@@ -1,0 +1,44 @@
+import * as env from "$app/env/private";
+import type { EnvValues } from "../../env.ts";
+import {
+	type Config,
+	ConfigError,
+	reportConfigError,
+	resolveConfig,
+} from "./config.ts";
+import { log } from "./log.ts";
+
+let current: Config | undefined;
+
+/**
+ * Validates the configuration once at startup and logs the instance time zone and any warnings.
+ * An invalid configuration ends the process with a readable list of problems (no secret values).
+ */
+export function startup(
+	values: EnvValues = env as unknown as EnvValues,
+	exit: (code: number) => never = process.exit,
+): Config {
+	try {
+		current = resolveConfig(values);
+	} catch (error) {
+		if (!(error instanceof ConfigError)) throw error;
+		reportConfigError(error);
+		return exit(1);
+	}
+	const { zone, source } = current.timezone;
+	log(
+		"info",
+		source === "TZ"
+			? `Instance time zone ${zone} (from TZ)`
+			: `Instance time zone ${zone} (system default; set TZ to choose one, and do so when running several instances)`,
+		{ timezone: zone, timezoneSource: source },
+	);
+	for (const warning of current.warnings) log("warn", warning);
+	return current;
+}
+
+/** The configuration validated by `startup()`. */
+export function config(): Config {
+	if (!current) throw new Error("config() was called before startup()");
+	return current;
+}

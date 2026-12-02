@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { validateEnv } from "./config.ts";
+
+// Every declared variable unset, as SvelteKit's module would export it.
+vi.mock("$app/env/private", async () => {
+	const { variables } = await import("../../env.ts");
+	return {
+		...Object.fromEntries(
+			Object.keys(variables).map((name) => [name, undefined]),
+		),
+		SECRETS_DIR: "/nonexistent-secrets",
+	};
+});
+
+const KEY = Buffer.alloc(32, 1).toString("base64");
+const valid = (extra: Record<string, string> = {}) =>
+	validateEnv({
+		PUBLIC_URL: "http://localhost:3000",
+		DB_NAME: "tingbok",
+		DB_USER: "app",
+		DB_PASSWORD: "pw",
+		SETTINGS_ENCRYPTION_KEY: KEY,
+		SECRETS_DIR: "/nonexistent-secrets",
+		...extra,
+	});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.resetModules();
+	vi.unstubAllEnvs();
+});
+
+async function load() {
+	const out = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+	const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+	const module = await import("./startup.ts");
+	return { ...module, out, err };
+}
+
+describe("startup", () => {
+	it("validates the configuration and logs the time zone and its source", async () => {
+		vi.stubEnv("TZ", "Europe/Berlin");
+		const { startup, config, out } = await load();
+		const result = startup(valid({ DB_HOST: "db.example.org" }));
+		expect(config()).toBe(result);
+		expect(out).toHaveBeenCalledWith(
+			expect.stringContaining(
+				'"msg":"Instance time zone Europe/Berlin (from TZ)"',
+			),
+		);
+		expect(out).toHaveBeenCalledWith(expect.stringContaining('"level":"warn"'));
+	});
+
+	it("logs the system zone when TZ is unset", async () => {
+		vi.stubEnv("TZ", "");
+		const { startup, out } = await load();
+		startup(valid());
+		expect(out).toHaveBeenCalledWith(
+			expect.stringContaining("(system default; set TZ to choose one"),
+		);
+	});
+
+	it("ends the process with a readable message when the configuration is invalid", async () => {
+		const { startup, err } = await load();
+		const exit = vi.fn(() => {
+			throw new Error("exit");
+		}) as unknown as (code: number) => never;
+		expect(() => startup(validateEnv({}), exit)).toThrow("exit");
+		expect(exit).toHaveBeenCalledWith(1);
+		expect(err).toHaveBeenCalledWith(
+			expect.stringMatching(
+				/^Invalid configuration:\n {2}- PUBLIC_URL is required/,
+			),
+		);
+	});
+
+	it("rethrows unexpected errors", async () => {
+		const { startup } = await load();
+		expect(() => startup(null as never)).toThrow(TypeError);
+	});
+
+	it("reads $app/env/private by default", async () => {
+		const { startup } = await load();
+		const exit = vi.fn(() => {
+			throw new Error("exit");
+		}) as unknown as (code: number) => never;
+		expect(() => startup(undefined, exit)).toThrow("exit");
+	});
+
+	it("refuses to hand out the configuration before startup", async () => {
+		const { config } = await load();
+		expect(() => config()).toThrow("config() was called before startup()");
+	});
+});
