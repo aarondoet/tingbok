@@ -25,5 +25,34 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # Mock OIDC provider for development and tests only (tools/mock-oidc), run from the checkout.
+  # Never use it in production; the app image does not contain it.
+  mock-oidc:
+    image: node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+    working_dir: /mock
+    command: ["node", "src/cli.ts"]
+    environment:
+      MOCK_OIDC_HOST: 0.0.0.0
+      MOCK_OIDC_PORT: 4010
+      MOCK_OIDC_ISSUER: http://localhost:4010
+      MOCK_OIDC_KEY_FILE: /data/signing-key.pem
+    ports:
+      - "4010:4010"
+    volumes:
+      - ./tools/mock-oidc:/mock:ro
+      - mock-oidc-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4010/__mock/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   db-data:
+  mock-oidc-data:
