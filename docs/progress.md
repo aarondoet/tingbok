@@ -46,7 +46,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-7 | Permissions overview | open |  |
 | P2-8 | Jobs | open |  |
 | P2-9 | Stored files | open |  |
-| P2-10 | Observability: logger, /readyz, /metrics | open |  |
+| P2-10 | Observability: logger, /readyz, /metrics | open | The pino logger, `LOG_LEVEL` and the SDK's `Logger` type came first (decided); request and instance IDs, redaction, /readyz and /metrics are still open. |
 | P2-11 | Bus | open |  |
 | P2-12 | Outbox | open |  |
 | P2-13 | Core rate limiter | open |  |

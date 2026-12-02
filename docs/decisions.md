@@ -239,6 +239,19 @@ Questions that are still open are listed at the end with the task they block. Th
   - The rule `tingbok/no-svelte-raw-text` is off for `*.example.svelte` only: dev-only demo content that users never see and that is never translated.
 - **Consequences:** the SDK's packed tarball leaves the example files out. All other components still take every text from messages.
 
+## Phase 2
+
+### The pino logger before the rest of P2-10 (2026-12-02)
+
+- **Question:** a minimal hand-written logger already existed. Should pino come before the rest of P2-10, and if so how?
+- **Decision:** yes. The logger part of P2-10 is done first, on its own branch and with P2-10 commits:
+  - Server logging goes through pino: JSON lines on stdout, error and fatal on stderr, the level as a label and the time as an ISO instant. Under the Vite dev server, pino-pretty prints readable lines. Builds never contain pino-pretty.
+  - A new `LOG_LEVEL` variable sets the level: `info` by default, and `debug` in `.env.development`.
+  - An invalid configuration is reported through the logger as one `fatal` entry that lists the problems. It is no longer plain text.
+  - Command output (`config:check`, the release and i18n scripts), the Vite dev plugins and the mock OIDC provider's CLI keep printing to the console.
+  - The plugin SDK does not depend on pino. It exports a `Logger` type (`@tingbok/plugin-sdk/log`), a subset of pino's API that pino's logger satisfies, so the host passes a pino child logger as `ctx.logger`.
+- **Consequences:** P2-10 still owes request and instance IDs, redaction, `/readyz` and `/metrics`. pino and pino-pretty are `devDependencies` because pino is bundled.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
