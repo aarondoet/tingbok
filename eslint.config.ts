@@ -110,6 +110,8 @@ export default defineConfig(
 	globalIgnores([
 		".svelte-kit/",
 		"build/",
+		// Local development outputs (the bundled seed command, mock OIDC keys).
+		".dev/",
 		"dist/",
 		"coverage/",
 		"test-results/",
@@ -119,7 +121,6 @@ export default defineConfig(
 		"src/lib/i18n/generated/",
 		"tests/fixtures/i18n/generated/",
 		"**/i18n.gen.*",
-		"drizzle/meta/",
 	]),
 	js.configs.recommended,
 	tseslint.configs.recommended,

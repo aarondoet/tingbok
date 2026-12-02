@@ -5,8 +5,9 @@
 #   openssl rand -base64 32 > secrets/settings_encryption_key
 #   docker compose -f docker-compose.replicas.yml up -d
 #
-# Then open http://localhost:3000. The one-off `migrate` service applies migrations before the
-# instances start. Every instance must get identical configuration, including TZ.
+# Then open http://localhost:3000. Each instance applies pending migrations at startup; a lock
+# makes them take turns, so one migrates and the other finds nothing left to do. Every instance
+# must get identical configuration, including TZ.
 name: tingbok-replicas
 
 x-app: &app
@@ -24,19 +25,11 @@ x-app: &app
     - settings_encryption_key
 
 services:
-  migrate:
-    <<: *app
-    restart: "no"
-    command: ["node", "build/migrate.js"]
-    depends_on:
-      db:
-        condition: service_healthy
-
   app-1: &instance
     <<: *app
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
 
   app-2: *instance
 

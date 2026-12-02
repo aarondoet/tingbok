@@ -37,7 +37,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P2-1 | Database foundation and migrate command | open | Replaces the placeholder migrate command. |
+| P2-1 | Database foundation and migrate command | ✅ done | Every instance migrates at startup under an advisory lock (no `MIGRATE_ON_START`); optional separate migrator login; schema range from migration counts plus `schema_version.compatible_from`; `/readyz` with database and schema checks; seeds only in development (decided, ADR 0022). |
 | P2-2 | better-auth with OIDC | open | Also takes over from P0-10: the loginAs e2e fixture, "a fresh clone runs npm run dev and signs in as a seeded user", and the OIDC defaults in .env.development (decided). Fills `locals.user` before the locale strategy; takes over from P1-2 the e2e check that a signed-in user gets the server-rendered page in their saved language (decided). |
 | P2-3 | Groups snapshot and refresh | open |  |
 | P2-4 | Policy seam and permission registry | open |  |

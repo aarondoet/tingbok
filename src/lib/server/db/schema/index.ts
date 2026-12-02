@@ -1,0 +1,6 @@
+/*
+ * The core schema: every core table, exported for Drizzle (queries and relations) and drizzle-kit
+ * (migrations). Append-only: add new tables at the end.
+ */
+export * from "./schema-version.ts";
+export * from "./instance-setting.ts";

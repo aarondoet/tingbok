@@ -7,6 +7,7 @@ import {
 	ConfigError,
 	dbConnectionOptions,
 	describeSources,
+	isProductionEnv,
 	readSecretFile,
 	reportConfigError,
 	resolveConfig,
@@ -68,6 +69,8 @@ describe("resolveConfig", () => {
 			ssl: "off",
 			ca: undefined,
 			bus: { host: "localhost", port: 5432 },
+			poolMax: 10,
+			migrator: undefined,
 		});
 		expect(config.db.password.reveal()).toBe("p@ss:/?#%word");
 		expect(config.settingsEncryptionKey.reveal()).toEqual(
@@ -102,6 +105,44 @@ describe("resolveConfig", () => {
 		expect(config.appVersion).toBe("1.2.3");
 	});
 
+	it("reads the pool size and a separate migrator login", () => {
+		const config = configFrom({
+			...base,
+			DB_POOL_MAX: "25",
+			DB_MIGRATE_USER: "owner",
+			DB_MIGRATE_PASSWORD: "m1gr@te",
+		});
+		expect(config.db.poolMax).toBe(25);
+		expect(config.db.migrator?.user).toBe("owner");
+		expect(config.db.migrator?.password.reveal()).toBe("m1gr@te");
+		expect(JSON.stringify(config)).not.toContain("m1gr@te");
+	});
+
+	it("rejects a pool size outside 1 to 100", () => {
+		for (const value of ["0", "101", "ten", "2.5"]) {
+			expect(() => validateEnv({ ...base, DB_POOL_MAX: value })).toThrow(
+				"DB_POOL_MAX must be a whole number from 1 to 100",
+			);
+		}
+	});
+
+	it("requires the migrator user and password together", () => {
+		expect(problemsOf({ ...base, DB_MIGRATE_USER: "owner" })).toEqual([
+			"DB_MIGRATE_PASSWORD is required: set DB_MIGRATE_PASSWORD or DB_MIGRATE_PASSWORD_FILE, or provide /run/secrets/db_migrate_password when DB_MIGRATE_USER is set",
+		]);
+		expect(problemsOf({ ...base, DB_MIGRATE_PASSWORD: "x" })).toEqual([
+			"DB_MIGRATE_USER is required when DB_MIGRATE_PASSWORD is set",
+		]);
+		const both = problemsOf({
+			...base,
+			DB_MIGRATE_USER: "owner",
+			DB_MIGRATE_PASSWORD: "x",
+			DB_MIGRATE_PASSWORD_FILE: "/pw",
+		});
+		expect(both).toHaveLength(1);
+		expect(both[0]).toContain("DB_MIGRATE_PASSWORD_FILE");
+	});
+
 	it("ignores DATABASE_URL entirely", () => {
 		const config = configFrom({
 			...base,
@@ -131,6 +172,7 @@ describe("resolveConfig", () => {
 		expect(config.db.password.reveal()).toBe("from-file");
 		expect(config.secretSources).toEqual({
 			DB_PASSWORD: "secret from /run/pw (DB_PASSWORD_FILE)",
+			DB_MIGRATE_PASSWORD: "unset",
 			DB_SSL_CA: "unset",
 			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
 		});
@@ -281,6 +323,24 @@ describe("database connection options", () => {
 		});
 	});
 
+	it("migrates as DB_MIGRATE_USER when set, otherwise as DB_USER", () => {
+		expect(dbConnectionOptions(db({}), "migrate")).toMatchObject({
+			username: "app",
+			password: "p@ss:/?#%word",
+		});
+		expect(
+			dbConnectionOptions(
+				db({ DB_MIGRATE_USER: "owner", DB_MIGRATE_PASSWORD: "m" }),
+				"migrate",
+			),
+		).toMatchObject({ host: "localhost", username: "owner", password: "m" });
+		expect(
+			dbConnectionOptions(
+				db({ DB_MIGRATE_USER: "owner", DB_MIGRATE_PASSWORD: "m" }),
+			),
+		).toMatchObject({ username: "app" });
+	});
+
 	it("maps each DB_SSL mode to TLS options", () => {
 		expect(tlsOptions(db({ DB_SSL: "off" }))).toBe(false);
 		expect(tlsOptions(db({ DB_SSL: "no-verify" }))).toEqual({
@@ -319,6 +379,9 @@ describe("describeSources", () => {
 			DB_NAME: "environment",
 			DB_USER: "environment",
 			DB_PASSWORD: "secret from /pw (DB_PASSWORD_FILE)",
+			DB_MIGRATE_USER: "unset",
+			DB_MIGRATE_PASSWORD: "unset",
+			DB_POOL_MAX: "default",
 			DB_SSL: "default",
 			DB_SSL_CA: "unset",
 			DB_BUS_HOST: "unset",
@@ -374,5 +437,15 @@ describe("readSecretFile", () => {
 
 	it("throws for any other failure", () => {
 		expect(() => readSecretFile(dir)).toThrow(/EISDIR/);
+	});
+});
+
+describe("isProductionEnv", () => {
+	it("is true only for NODE_ENV=production", () => {
+		expect(isProductionEnv({ NODE_ENV: "production" })).toBe(true);
+		expect(isProductionEnv({ NODE_ENV: " production\n" })).toBe(true);
+		expect(isProductionEnv({ NODE_ENV: "development" })).toBe(false);
+		expect(isProductionEnv({})).toBe(false);
+		expect(typeof isProductionEnv()).toBe("boolean");
 	});
 });

@@ -69,10 +69,25 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - The database in parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL` (`verify`, `no-verify` or `off`). A `DATABASE_URL` is not supported.
 - `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
+- `DB_POOL_MAX`: the most database connections each instance opens (default 10).
 
-**Secrets** (`DB_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
+**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
+
+### Database and migrations
+
+The app needs PostgreSQL 19. Every instance brings the database schema up to date when it starts, before it serves anything: instances take turns, so with several of them one migrates and the others find nothing left to do. If an instance cannot migrate (the database is unreachable, a migration fails, privileges are missing), it logs why and exits; your orchestrator restarts it. To migrate before a rollout instead, run `node build/migrate.js` with the same configuration.
+
+By default `DB_USER` migrates, so it must own the schema (as the database's owner does in the compose files). To keep DDL rights away from the login that serves requests, use two logins: an owner that migrates, set as `DB_MIGRATE_USER` and `DB_MIGRATE_PASSWORD`, and a plain login as `DB_USER`. The instance then migrates as the owner and grants `DB_USER` only what it needs. For example:
+
+```sql
+CREATE ROLE tingbok_owner LOGIN PASSWORD '…';
+CREATE ROLE tingbok_app LOGIN PASSWORD '…';
+CREATE DATABASE tingbok OWNER tingbok_owner;
+```
+
+`GET /readyz` answers 200 when the instance can take traffic: the database answers and its schema matches what this version supports. Otherwise it answers 503 and names the failing check. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
 
 ### Single sign-on *(planned)*
 
@@ -84,14 +99,15 @@ Put the app behind a TLS-terminating reverse proxy and set `PUBLIC_URL` to the p
 
 ### Running several instances
 
-Any number of identical instances can run against one database: no sticky sessions, no instance affinity. `docker-compose.replicas.yml` shows two instances behind a round-robin Caddy proxy, after a one-off `migrate` service:
+Any number of identical instances can run against one database: no sticky sessions, no instance affinity. `docker-compose.replicas.yml` shows two instances behind a round-robin Caddy proxy:
 
 ```sh
 docker compose -f docker-compose.replicas.yml up -d
 ```
 
 - Give every instance **identical configuration**, including `TZ`.
-- Run migrations once per upgrade with `node build/migrate.js` (the `migrate` service does this) before starting the new instances.
+- Each instance migrates the database at startup (see above); no separate step is needed.
+- Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), plus one short-lived connection while it migrates. Keep instances × `DB_POOL_MAX` below the server's `max_connections`.
 - Shared storage and the database bus connection *(planned)*: details follow with those features.
 
 ### Backups
@@ -100,7 +116,7 @@ Back up the database with `pg_dump` and copy the file storage *(planned)*. There
 
 ### Upgrading
 
-Upgrades between released versions are rolling: start the `migrate` service of the new version, then replace instances one at a time. A release only adds to the database schema; anything that needs an admin's action is described in the release notes under *Upgrade*.
+Upgrades between released versions are rolling: replace instances one at a time. The first new instance migrates the database; the old ones keep working, because a release only adds to the database schema. An old instance whose version the database no longer supports reports not ready on `/readyz` and should be replaced; anything that needs an admin's action is described in the release notes under *Upgrade*.
 
 ### Printers, calendars, plugins, search engines *(planned)*
 
@@ -109,4 +125,6 @@ Network requirements for printers (IPP) and CalDAV servers, installing third-par
 ### Troubleshooting
 
 - **The container exits at startup with "Invalid configuration":** the lines after it name every missing or invalid variable. Fix them and start again; `config-check.js` (above) shows the same list without starting the app.
+- **The container exits at startup with "Could not migrate the database":** the entry's `err` says why. Usually the database is not reachable yet or the migrating login (`DB_MIGRATE_USER`, or `DB_USER`) does not own the schema.
+- **`/readyz` answers 503 with `schema` failing:** `migrations-pending` means this instance's migrations are not applied (it should have applied them itself; check its startup log). `code-too-old` means a newer version removed something this one needs: finish the upgrade.
 - **The startup log says "Instance time zone UTC (system default…)":** set `TZ` if your meetings happen in another zone.

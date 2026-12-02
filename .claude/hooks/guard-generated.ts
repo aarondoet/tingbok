@@ -8,7 +8,7 @@ import { relative } from "node:path";
 const GENERATED = [
 	/^src\/lib\/i18n\/generated\//,
 	/(^|\/)i18n\.gen\.[^/]+$/,
-	/^drizzle\/meta\//,
+	/^drizzle\/[^/]+\/snapshot\.json$/,
 	/^CHANGELOG\.md$/,
 	/^package-lock\.json$/,
 ];

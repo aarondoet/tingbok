@@ -6,7 +6,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 
 1. Install **Node.js 26** (the exact version is in `.node-version`) and Docker.
 2. Install dependencies: `npm ci`.
-3. Start the development database: `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL 19 on port 5432, Mailpit on 1025/8025).
+3. Start the development database: `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL 19 on port 5432, Mailpit on 1025/8025). The app migrates it when it starts; `npm run seed` adds demo data.
 4. Start the app: `npm run dev`, then open <http://localhost:5173>. `.env.development` holds matching settings; put local overrides in `.env.development.local` (git-ignored).
 5. Install the Playwright browsers once for the browser tests: `npx playwright install chromium firefox webkit`.
 
@@ -25,6 +25,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run format` / `format:check` | Prettier: write / check |
 | `npm run build`, `npm start` | Production build and server (`build/server.js`) |
 | `npm run config:check` | After a build: validate the configuration, print where each value comes from |
+| `npx drizzle-kit generate --name <name>` | Generate a migration from the schema (see `.claude/skills/add-migration`) |
+| `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
 | `npm run changeset` | Add a changeset (a changelog entry) |
 | `npm run release:preview` | Show the next version, its notes and its image tags (changes nothing) |
 
@@ -35,7 +37,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/routes/` | SvelteKit routes: app pages under `(app)/`, framed by the app shell (a page sets its `<title>` through `title` in its load data); `+error.svelte` for error pages and `src/error.html` as the static fallback; `(test)/` holds test-only routes (see "Testing") |
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
-| `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
+| `src/lib/server/db/` | Database code: the core schema (`schema/`, append-only index), relations, the pool (`index.ts`: `db()`), migrations at startup (`migrate.ts`), the schema range check (`schema-status.ts`), Temporal column types (`types.ts`), UUIDv7 (`columns.ts` `id()`, `uuid.ts`), instance settings and seeds (`seed/`) |
+| `drizzle/` | Core migrations, one folder per migration (`migration.sql` and the generated `snapshot.json`) |
 | `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/log` exports the `Logger` type plugins get as `ctx.logger` (pino's logger matches it, so the SDK does not depend on pino); `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
 | `src/app.css` | The app's styles: Tailwind with the SDK's tokens |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
@@ -43,7 +46,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
 | `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the main navigation from `nav.ts`), the language picker and the theme toggle |
 | `src/env.ts` | Every environment variable with its format and default |
-| `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
+| `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`, and `seed`, which is built into `.dev/` only) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
 | `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress |
@@ -96,6 +99,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 Helpers in `tests/helpers/`:
 
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
+- `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
 - `FakeClock` for deterministic time.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
 - The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
@@ -119,6 +123,8 @@ Pages and remote functions that only tests need live under `src/routes/(test)/`.
 ### Component gallery and visual check
 
 `/dev/components` (development and e2e builds only) renders every gallery example. The e2e tests run axe on it in light and dark, English and German, and the visual project compares a screenshot of each example with its baseline. Screenshots depend on the system fonts, so the baselines come from CI's Playwright image: `npm run test:visual` builds the app and runs the tests on this machine with the browser in that image (Docker with host networking; `npm run verify` runs it too). After a deliberate visual change, refresh the baselines with `npm run test:visual -- --update-snapshots` and commit the changed images under `tests/e2e/__screenshots__/`.
+
+The end-to-end tests start the production build through `tests/e2e/server.ts`, which gives it a database of its own: a scratch database on the server named by `DB_*` when `DB_NAME` is set (CI), otherwise a Testcontainers `postgres:19` (Docker needed). The app migrates it at startup.
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. In one Vitest run the component layer runs first and the other layers after it: starting a Docker container (Testcontainers) adds a network interface, and Chromium then cancels the requests it has in flight, so a container must never start while browser tests load. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 

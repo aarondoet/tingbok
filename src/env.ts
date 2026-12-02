@@ -39,6 +39,18 @@ const port = (name: string) =>
 		v.transform((value) => (value === undefined ? undefined : Number(value))),
 	);
 
+const poolSize = v.pipe(
+	text,
+	v.rawCheck(({ dataset, addIssue }) => {
+		if (!dataset.typed || dataset.value === undefined) return;
+		const value = Number(dataset.value);
+		if (!/^\d+$/.test(dataset.value) || value < 1 || value > 100) {
+			addIssue({ message: "DB_POOL_MAX must be a whole number from 1 to 100" });
+		}
+	}),
+	v.transform((value) => (value === undefined ? undefined : Number(value))),
+);
+
 const withDefault = <T>(
 	schema: v.GenericSchema<string | undefined, T | undefined>,
 	fallback: T,
@@ -107,6 +119,16 @@ export const variables = defineEnvVars({
 	/** A PEM with the CA that signs the database server certificate (secret). */
 	DB_SSL_CA: secret,
 	DB_SSL_CA_FILE: secret,
+	/**
+	 * The login that runs migrations (schema owner), when it differs from DB_USER. Unset: DB_USER
+	 * migrates. Each instance migrates at startup as this login and serves requests as DB_USER.
+	 */
+	DB_MIGRATE_USER: { schema: text },
+	/** Required with DB_MIGRATE_USER (secret). */
+	DB_MIGRATE_PASSWORD: secret,
+	DB_MIGRATE_PASSWORD_FILE: secret,
+	/** The most connections each instance's pool opens. */
+	DB_POOL_MAX: { schema: withDefault(poolSize, 10) },
 	/** The bus connection's host and port when they differ from DB_HOST and DB_PORT. */
 	DB_BUS_HOST: { schema: text },
 	DB_BUS_PORT: { schema: port("DB_BUS_PORT") },
