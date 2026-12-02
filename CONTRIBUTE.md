@@ -209,7 +209,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
 | test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
-| test | `coverage:gate` | Merges the coverage of the unit, component and integration jobs and fails below 100%. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
+| test | `coverage:gate` | Runs the unit, component and integration layers in one Vitest run (like `npm test`) and fails below 100% of their combined coverage. Merging the layer jobs' reports would miscount Svelte components, whose server and browser builds map some statements differently. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
 | check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |
 | build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
 | build | `build:image` | The Docker image (Buildx, default target). Pull requests: build only, handed on as an artifact. Pushes: pushed to GHCR as `sha-<short>`, plus `edge` from `master`. Needs `packages: write`. |

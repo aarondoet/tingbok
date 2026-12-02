@@ -94,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npm run test:unit -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-unit.json --reporter=junit --outputFile.junit=test-results/junit-unit.xml
+      - run: npm run test:unit -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-unit.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: unit
@@ -104,16 +104,13 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Runs on the runner itself, not in the Playwright image: coverage reports hold absolute paths,
-    # and the merged report needs the same checkout path as the other test jobs. The runner image
-    # has Chrome's system libraries, so only the browser is downloaded (no slow apt install).
+    # The runner image has Chrome's system libraries, so only the browser is downloaded (no slow
+    # apt install).
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npx playwright install chromium
-      - env:
-          COVERAGE_LAYER: component
-        run: npm run test:component -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-component.json --reporter=junit --outputFile.junit=test-results/junit-component.xml
+      - run: npm run test:component -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-component.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: component
@@ -143,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npm run test:integration -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-integration.json --reporter=junit --outputFile.junit=test-results/junit-integration.xml
+      - run: npm run test:integration -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-integration.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: integration
@@ -208,21 +205,38 @@ jobs:
             test-results/
           retention-days: 14
 
+  # Runs the unit, component and integration layers again, in one Vitest run like `npm test`, and
+  # applies the 100% thresholds to their combined coverage. Merging the layer jobs' blob reports
+  # miscounts Svelte components, whose server and browser builds map some statements to different
+  # source locations.
   coverage-gate:
     name: coverage:gate
-    needs: [test-unit, test-component, test-integration]
+    needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: test-results-*
-          merge-multiple: true
-      # Merges the coverage of the three layers and applies the 100% thresholds.
+      - run: npx playwright install chromium
       - id: gate
-        run: npx vitest run --merge-reports=.vitest-reports --coverage --reporter=default --reporter=junit --outputFile.junit=test-results/junit-merged.xml
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-coverage.xml
       - if: ${{ !cancelled() }}
         run: node scripts/coverage-summary.ts coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}

@@ -29,20 +29,6 @@ const INTEGRATION = [
 	"tests/integration/**/*.test.ts",
 ];
 
-/*
- * Server-only modules never run in the browser. The component layer would still report them,
- * transformed for the browser (a `node:` import becomes an extra uncovered statement), and that
- * entry would spoil the merged report. CI's component job sets COVERAGE_LAYER=component; the Node
- * layers cover these files.
- */
-const SERVER_ONLY = [
-	"src/lib/server/**",
-	"src/hooks.server.ts",
-	"src/**/+server.ts",
-	"src/**/*.server.ts",
-	"src/env.ts",
-];
-
 export const coverageExclude = [
 	"**/*.d.ts",
 	"**/*.test.ts",
@@ -59,10 +45,7 @@ export default mergeConfig(
 			coverage: {
 				provider: "v8",
 				include: ["src/**", "packages/*/src/**"],
-				exclude: [
-					...coverageExclude,
-					...(process.env.COVERAGE_LAYER === "component" ? SERVER_ONLY : []),
-				],
+				exclude: coverageExclude,
 				thresholds: { 100: true },
 				reporter: ["text", "html", "json-summary", "cobertura"],
 			},

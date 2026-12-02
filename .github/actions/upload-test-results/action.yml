@@ -1,5 +1,5 @@
 name: Upload test results
-description: Uploads a test layer's blob report (for the merged coverage) and its JUnit report.
+description: Uploads a test layer's JUnit report.
 inputs:
   name:
     description: The test layer, e.g. unit.
@@ -11,9 +11,6 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: test-results-${{ inputs.name }}
-        path: |
-          .vitest-reports/
-          test-results/
-        include-hidden-files: true
+        path: test-results/
         if-no-files-found: ignore
         retention-days: 7

@@ -181,6 +181,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the service uses the same pinned `node:26-slim` image as the Dockerfile, mounts `tools/mock-oidc` read-only and runs `node src/cli.ts`. Its signing key lives in a named volume. There is no separate Dockerfile.
 - **Consequences:** the service works only from a checkout, which fits its use (development, CI and trying Tingbok from zero). No second image needs building or scanning. CI checks that neither the app build nor the image contains mock code.
 
+### The coverage gate runs all test layers in one Vitest run (2026-12-02)
+
+- **Question:** the `coverage:gate` job merged the blob reports of the unit, component and integration jobs. With P1-5's `Combobox`, the merged report counted a few statements as uncovered that `npm test` (one run of all layers) covers: the server build (server rendering in the unit layer) and the browser build (component layer) map them to slightly different source locations, and the blob merge keeps both. Merging a combined unit and component report with the integration report miscounted too. How should the gate work?
+- **Decision:** `coverage:gate` runs `npm test` itself, in one Vitest run with a PostgreSQL service and Chromium, exactly like local verification. The layer jobs keep running for fast feedback and their JUnit reports, without coverage. The required check names stay the same. The `COVERAGE_LAYER` switch for the component job is gone with the merge.
+- **Consequences:** the unit, component and integration tests run twice in CI (about a minute of runner time more). A passing `npm run verify` and a passing gate now agree.
+
 ## Phase 1
 
 ### The plugin SDK is called `@tingbok/plugin-sdk` (2026-12-02)
