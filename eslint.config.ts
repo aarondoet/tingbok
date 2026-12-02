@@ -143,6 +143,7 @@ export default defineConfig(
 			"no-restricted-syntax": restrictedSyntaxTz,
 			"tingbok/require-raw-sql-reason": "error",
 			"tingbok/no-svelte-raw-text": "error",
+			"tingbok/coverage-ignore-exception": "error",
 		},
 	},
 	{
