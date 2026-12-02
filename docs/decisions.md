@@ -317,6 +317,48 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** a test. It changes the Button example's colour with an injected style and expects the comparison with the committed baseline to fail. It is skipped while baselines are updated, so it never writes one.
 - **Consequences:** the visual project always has one test more than there are examples.
 
+### The app shell frames app pages and error pages, not test-only pages (2026-12-02)
+
+- **Question:** which pages does the app shell wrap? The gallery has its own `<main>` and a `Navbar` example whose "Main" navigation would appear twice inside the shell.
+- **Decision:** the root layout keeps only what every page needs (the locale, toasts, confirmations). App pages live in the route group `src/routes/(app)/`, whose layout renders the frame (`AppFrame`: the app shell with the brand, the main navigation and the footer). The root `+error.svelte` renders the same frame itself, so every error page, a 404 on an unknown address included, has it. The test-only pages under `(test)` stay bare; one that needs the frame renders `AppFrame` itself.
+- **Consequences:** a new app page goes under `(app)`. The gallery and its screenshots are unchanged.
+
+### Placeholder navigation: only the start page (2026-12-02)
+
+- **Question:** which items does the main navigation have before the real sections exist?
+- **Decision:** a single "Home" link to `/`. The list lives in `src/lib/components/nav.ts`; later tasks append their sections, and plugins add items through the `nav.main` slot once it exists. No link leads to a page that does not exist yet.
+- **Consequences:** the start page is the only current item for now.
+
+### The footer: version, language picker and theme toggle (2026-12-02)
+
+- **Question:** what does the footer show, and where do the language picker and the theme toggle go?
+- **Decision:** the footer shows "Tingbok <version>" (plain text, from `APP_VERSION` or the package version, like `/healthz`) beside the language picker and the theme toggle.
+- **Consequences:** both controls stay "at the bottom of every page", as the earlier changelog entries say.
+
+### Page titles come from load data (2026-12-02)
+
+- **Question:** how does a page set its `<title>` ("<page title> · <site name>")?
+- **Decision:** a page returns `title` from its universal load as a message reference (`{ title: m.home_title }`); the app layout resolves it and renders `<title>`. A page without a title gets the site name alone. Error pages use their heading. The site name is the constant "Tingbok" (`src/lib/site.ts`) until the search-engine and sharing settings make it an instance setting, and the `SeoHead` component takes over the head then.
+- **Consequences:** a message reference, not a string, so it resolves in the page's language on the server and in the browser.
+
+### `NoScriptNotice` in the SDK (2026-12-02)
+
+- **Question:** where does the notice for pages that need JavaScript live?
+- **Decision:** in the plugin SDK (`@tingbok/plugin-sdk/ui`), so plugin pages that need JavaScript use the same notice. It renders in `<noscript>` and takes an optional `href` to the read-only view.
+- **Consequences:** a new part of the SDK's public API. Playwright's text locators skip `<noscript>` content, so the e2e test finds the notice with CSS and role locators.
+
+### A static bilingual fallback error page (2026-12-02)
+
+- **Question:** SvelteKit sends the static `src/error.html` when even the error page cannot render. It cannot use messages. Keep SvelteKit's built-in English page, or write one?
+- **Decision:** a minimal `src/error.html` that says the same in English and German, with the status and a link to the start page. It needs no JavaScript and follows the system's light or dark setting.
+- **Consequences:** its two texts are maintained by hand, outside the message catalogues.
+
+### The start page shows only its heading (2026-12-02)
+
+- **Question:** what does the start page show until the dashboard exists?
+- **Decision:** only the heading "Home" / "Startseite". No tag line; `/` becomes the dashboard later.
+- **Consequences:** none.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)
