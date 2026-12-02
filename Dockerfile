@@ -46,6 +46,8 @@ RUN npm ci --omit=dev --ignore-scripts \
 	&& npm cache clean --force \
 	&& rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 COPY --from=build /app/build ./build
+# The core migrations, applied by every instance at startup (and by `node build/migrate.js`).
+COPY --from=build /app/drizzle ./drizzle
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
