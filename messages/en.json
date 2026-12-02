@@ -168,5 +168,13 @@
 	"ui_time_picker_ambiguous": {
 		"message": "The clocks go back that day, so this time occurs twice. The first one counts.",
 		"description": "Hint under a time field: on the chosen day the clocks are set back, so the entered time happens twice"
+	},
+	"shell_menu": {
+		"message": "Menu",
+		"description": "Button on small screens that opens the navigation"
+	},
+	"shell_nav_main": {
+		"message": "Main",
+		"description": "Name of the main navigation (screen readers add “navigation”)"
 	}
 }

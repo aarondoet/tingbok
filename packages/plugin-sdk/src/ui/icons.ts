@@ -18,7 +18,6 @@ export const icons = {
 	calendar: "M4 1h1.5v1.5h5V1H12v1.5h2.5v12h-13v-12H4V1Zm-1 5v7h10V6H3Z",
 	clock:
 		"M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11ZM7.25 4h1.5v3.7l2.6 1.5-.75 1.3-3.35-1.95V4Z",
-	menu: "M2 3.5h12V5H2zm0 3.75h12v1.5H2zM2 11h12v1.5H2z",
 } as const;
 
 export type IconName = keyof typeof icons;

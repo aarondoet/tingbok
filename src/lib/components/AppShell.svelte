@@ -1,0 +1,95 @@
+<!--
+	The page frame: a header with the brand, the main navigation and the user area; an optional
+	sidebar; the main content; an optional footer. On wide screens (`md` and up) the navigation
+	runs across the header and the sidebar is a column beside the content. On small screens the
+	navigation, the sidebar and the user area collapse into a "Menu" disclosure (`<details>`),
+	which opens without JavaScript; with JavaScript it also closes on Escape and when a link in it
+	is followed. The main content is `<main id="main">`, the target of the skip link.
+	The sidebar and user snippets render twice (one copy for each screen size, the other hidden),
+	so they must not contain fixed ids.
+-->
+<script lang="ts">
+	import type { Snippet } from "svelte";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import Navbar from "./Navbar.svelte";
+	import type { NavItem } from "./shell.ts";
+	import Sidebar from "./Sidebar.svelte";
+
+	type Props = {
+		brand: Snippet;
+		nav: readonly NavItem[];
+		user?: Snippet;
+		/** The sidebar's content and its accessible name. */
+		sidebar?: { label: string; content: Snippet };
+		footer?: Snippet;
+		children: Snippet;
+	};
+	const { brand, nav, user, sidebar, footer, children }: Props = $props();
+
+	let open = $state(false);
+	let summary: HTMLElement;
+
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key !== "Escape" || !open) return;
+		open = false;
+		summary.focus();
+	}
+
+	function onclick(event: MouseEvent) {
+		if ((event.target as Element).closest("a")) open = false;
+	}
+
+	const focusRing =
+		"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+</script>
+
+<div class="flex min-h-dvh flex-col bg-surface text-fg">
+	<header
+		class="relative flex items-center gap-2 border-b border-border px-2 py-1"
+	>
+		<div class="flex items-center">{@render brand()}</div>
+		<Navbar items={nav} class="hidden flex-1 md:block" />
+		{#if user}<div class="ms-auto hidden items-center gap-1 md:flex">
+				{@render user()}
+			</div>{/if}
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape and following a link close the menu; the summary and links keep their own keys) -->
+		<details bind:open class="ms-auto md:hidden" {onkeydown} {onclick}>
+			<summary
+				bind:this={summary}
+				class={`flex min-h-control cursor-pointer list-none items-center gap-1 rounded px-2 text-sm font-medium hover:bg-fg/10 pointer-coarse:min-h-touch [&::-webkit-details-marker]:hidden ${focusRing}`}
+			>
+				<svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 fill-current">
+					<path d="M2 3.5h12V5H2zm0 3.75h12v1.5H2zM2 11h12v1.5H2z" />
+				</svg>
+				<span>{m.shell_menu()}</span>
+			</summary>
+			<div
+				class="absolute inset-x-0 top-full z-10 flex flex-col gap-2 border-b border-border bg-surface p-2 shadow-md"
+			>
+				<Navbar items={nav} vertical />
+				{#if sidebar}<Sidebar label={sidebar.label}>
+						{@render sidebar.content()}
+					</Sidebar>{/if}
+				{#if user}<div class="flex flex-wrap items-center gap-1">
+						{@render user()}
+					</div>{/if}
+			</div>
+		</details>
+	</header>
+	<div class="flex flex-1">
+		{#if sidebar}<Sidebar
+				label={sidebar.label}
+				class="hidden w-56 shrink-0 border-e border-border p-2 md:flex"
+			>
+				{@render sidebar.content()}
+			</Sidebar>{/if}
+		<main id="main" tabindex="-1" class="min-w-0 flex-1 p-2 outline-none">
+			{@render children()}
+		</main>
+	</div>
+	{#if footer}<footer
+			class="border-t border-border px-2 py-1 text-xs text-muted"
+		>
+			{@render footer()}
+		</footer>{/if}
+</div>
