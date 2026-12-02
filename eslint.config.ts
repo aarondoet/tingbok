@@ -1,0 +1,172 @@
+import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import svelte from "eslint-plugin-svelte";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+import tingbok from "./eslint/plugin.ts";
+
+/*
+ * Banned APIs. ESLint replaces a rule's options per matching config block instead of merging them,
+ * so each scope below builds its complete list from these pieces.
+ */
+
+type Ban = { name: string; message: string };
+
+const DATE: Ban = {
+	name: "Date",
+	message:
+		"Use Temporal (#lib/time/temporal.ts). Date is allowed only in src/lib/time/interop.ts.",
+};
+const SET_INTERVAL: Ban = {
+	name: "setInterval",
+	message:
+		"No process-local timers for business logic on the server; use a keyed job.",
+};
+const FETCH: Ban = {
+	name: "fetch",
+	message:
+		"Server-side requests go through the SSRF-guarded wrapper in #lib/server/http/fetch.ts.",
+};
+
+const globalBans = (bans: Ban[]) =>
+	[
+		["no-restricted-globals", "error", ...bans],
+		[
+			"no-restricted-properties",
+			"error",
+			...bans.map(({ name, message }) => ({
+				object: "globalThis",
+				property: name,
+				message,
+			})),
+		],
+	] as const;
+
+/** Only a severity would keep the options of earlier blocks, so an empty list turns the rules off. */
+const banRules = (bans: Ban[]) =>
+	Object.fromEntries(
+		globalBans(bans).map(([rule, ...options]) => [
+			rule,
+			bans.length > 0 ? options : "off",
+		]),
+	);
+
+const restrictedImports = (extraPaths: Ban[] = []) => [
+	"error",
+	{
+		paths: [
+			{ name: "moment", message: "Use Temporal." },
+			{ name: "dayjs", message: "Use Temporal." },
+			{
+				name: "tailwind-merge",
+				message: "Use tailwind-variants' built-in cn/twMerge.",
+			},
+			...extraPaths,
+		],
+		patterns: [
+			{
+				group: ["$lib", "$lib/**"],
+				message: "Use the #lib alias with an explicit file extension.",
+			},
+			{ group: ["moment/**", "dayjs/**"], message: "Use Temporal." },
+			{
+				group: ["tailwind-merge/**"],
+				message: "Use tailwind-variants' built-in cn/twMerge.",
+			},
+		],
+	},
+];
+
+const STATELESS =
+	"Instances are stateless: use the job queue or limits counted in PostgreSQL.";
+const SERVER_IMPORT_BANS: Ban[] = [
+	"node-cron",
+	"cron",
+	"node-schedule",
+	"toad-scheduler",
+	"express-rate-limit",
+	"rate-limiter-flexible",
+	"limiter",
+	"bottleneck",
+	"p-throttle",
+].map((name) => ({ name, message: STATELESS }));
+
+const TZ_MESSAGE =
+	"Obtain time zones through getTimezone(); process.env.TZ is read only in #lib/time/timezone.ts.";
+const PROCESS_ENV =
+	"[object.type='MemberExpression'][object.object.name='process'][object.property.name='env']";
+const restrictedSyntaxTz = [
+	"error",
+	{
+		selector: `MemberExpression${PROCESS_ENV}[property.name='TZ']`,
+		message: TZ_MESSAGE,
+	},
+	{
+		selector: `MemberExpression${PROCESS_ENV}[property.value='TZ']`,
+		message: TZ_MESSAGE,
+	},
+	{
+		selector:
+			"VariableDeclarator[init.object.name='process'][init.property.name='env'] > ObjectPattern > Property[key.name='TZ']",
+		message: TZ_MESSAGE,
+	},
+];
+
+export default defineConfig(
+	globalIgnores([
+		".svelte-kit/",
+		"build/",
+		"dist/",
+		"coverage/",
+		"test-results/",
+		"playwright-report/",
+		"src/lib/i18n/generated/",
+		"**/i18n.gen.*",
+		"drizzle/meta/",
+	]),
+	js.configs.recommended,
+	tseslint.configs.recommended,
+	svelte.configs.recommended,
+	svelte.configs.prettier,
+	{
+		languageOptions: { globals: { ...globals.browser, ...globals.node } },
+	},
+	{
+		files: ["**/*.svelte", "**/*.svelte.ts", "**/*.svelte.js"],
+		languageOptions: {
+			parserOptions: {
+				parser: tseslint.parser,
+				extraFileExtensions: [".svelte"],
+			},
+		},
+	},
+	{
+		plugins: { tingbok },
+		rules: {
+			...banRules([DATE]),
+			"no-restricted-imports": restrictedImports(),
+			"no-restricted-syntax": restrictedSyntaxTz,
+			"tingbok/require-raw-sql-reason": "error",
+			"tingbok/no-svelte-raw-text": "error",
+		},
+	},
+	{
+		files: ["src/lib/server/**"],
+		rules: {
+			...banRules([DATE, SET_INTERVAL, FETCH]),
+			"no-restricted-imports": restrictedImports(SERVER_IMPORT_BANS),
+		},
+	},
+	{
+		files: ["src/lib/server/http/fetch.ts"],
+		rules: banRules([DATE, SET_INTERVAL]),
+	},
+	{
+		files: ["src/lib/time/interop.ts"],
+		rules: banRules([]),
+	},
+	{
+		files: ["src/lib/time/timezone.ts"],
+		rules: { "no-restricted-syntax": "off" },
+	},
+);
