@@ -10,7 +10,7 @@ interface Options {
 
 const REASON = /\braw-sql:[^\S\n]*\S/;
 
-type Node = ESTree.Node & Rule.NodeParentExtension;
+type Node = Rule.Node;
 
 /** The statement or declaration that contains `node` (its own line is where a reason comment goes). */
 function enclosingStatement(node: Node): Node {

@@ -90,7 +90,7 @@ const rule: Rule.RuleModule = {
 					if (text !== undefined && LETTER.test(text)) report(part);
 				}
 			},
-		} as Rule.RuleListener;
+		} as unknown as Rule.RuleListener;
 	},
 };
 
