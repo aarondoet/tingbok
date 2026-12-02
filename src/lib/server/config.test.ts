@@ -73,7 +73,12 @@ describe("resolveConfig", () => {
 		expect(config.settingsEncryptionKey.reveal()).toEqual(
 			new Uint8Array(32).fill(7),
 		);
+		expect(config.logLevel).toBe("info");
 		expect(config.warnings).toEqual([]);
+	});
+
+	it("reads the log level", () => {
+		expect(configFrom({ ...base, LOG_LEVEL: "debug" }).logLevel).toBe("debug");
 	});
 
 	it("reads every database setting and a separate bus host and port", () => {
@@ -221,6 +226,7 @@ describe("validateEnv", () => {
 				DB_PORT: "70000",
 				DB_SSL: "maybe",
 				DB_BUS_PORT: "x",
+				LOG_LEVEL: "verbose",
 			}),
 		).toThrow(
 			[
@@ -229,6 +235,7 @@ describe("validateEnv", () => {
 				"  - DB_PORT must be a port number (1-65535)",
 				"  - DB_SSL must be one of verify, no-verify, off",
 				"  - DB_BUS_PORT must be a port number (1-65535)",
+				"  - LOG_LEVEL must be one of fatal, error, warn, info, debug, trace, silent",
 			].join("\n"),
 		);
 	});
@@ -316,6 +323,7 @@ describe("describeSources", () => {
 			DB_SSL_CA: "unset",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
+			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:
 				"secret from the variable SETTINGS_ENCRYPTION_KEY",
 			SECRETS_DIR: "default",
@@ -337,11 +345,20 @@ describe("describeSources", () => {
 });
 
 describe("reportConfigError", () => {
-	it("prints the problems as plain text on stderr", () => {
+	it("logs the problems as one fatal entry", () => {
+		const fatal = vi.fn();
+		reportConfigError(new ConfigError(["DB_NAME is required"]), { fatal });
+		expect(fatal).toHaveBeenCalledWith(
+			{ problems: ["DB_NAME is required"] },
+			"Invalid configuration",
+		);
+	});
+
+	it("logs through the server logger by default", () => {
 		const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 		reportConfigError(new ConfigError(["DB_NAME is required"]));
 		expect(write).toHaveBeenCalledWith(
-			"Invalid configuration:\n  - DB_NAME is required\n",
+			expect.stringContaining('"problems":["DB_NAME is required"]'),
 		);
 	});
 });

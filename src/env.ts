@@ -49,6 +49,15 @@ const withDefault = <T>(
 	);
 
 export const DB_SSL_MODES = ["verify", "no-verify", "off"] as const;
+export const LOG_LEVELS = [
+	"fatal",
+	"error",
+	"warn",
+	"info",
+	"debug",
+	"trace",
+	"silent",
+] as const;
 
 export const variables = defineEnvVars({
 	/** Overrides the version from package.json, e.g. with the image tag or git SHA. */
@@ -104,6 +113,19 @@ export const variables = defineEnvVars({
 	/** Required (secret): the base64 encoding of 32 random bytes. */
 	SETTINGS_ENCRYPTION_KEY: secret,
 	SETTINGS_ENCRYPTION_KEY_FILE: secret,
+	/** The lowest level that is logged. */
+	LOG_LEVEL: {
+		schema: withDefault(
+			v.pipe(
+				text,
+				v.union(
+					[v.undefined(), v.picklist(LOG_LEVELS)],
+					`LOG_LEVEL must be one of ${LOG_LEVELS.join(", ")}`,
+				),
+			),
+			"info",
+		),
+	},
 	/** Where Docker and Kubernetes secrets are mounted. */
 	SECRETS_DIR: { schema: withDefault(text, "/run/secrets") },
 });

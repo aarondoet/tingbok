@@ -51,6 +51,16 @@ describe("startup", () => {
 		expect(out).toHaveBeenCalledWith(expect.stringContaining('"level":"warn"'));
 	});
 
+	it("applies the configured log level", async () => {
+		const { startup, out } = await load();
+		const { logger } = await import("./log.ts");
+		startup(valid({ LOG_LEVEL: "warn" }));
+		expect(logger.level).toBe("warn");
+		expect(out).not.toHaveBeenCalledWith(
+			expect.stringContaining("Instance time zone"),
+		);
+	});
+
 	it("logs the system zone when TZ is unset", async () => {
 		vi.stubEnv("TZ", "");
 		const { startup, out } = await load();
@@ -69,7 +79,7 @@ describe("startup", () => {
 		expect(exit).toHaveBeenCalledWith(1);
 		expect(err).toHaveBeenCalledWith(
 			expect.stringMatching(
-				/^Invalid configuration:\n {2}- PUBLIC_URL is required/,
+				/^\{"level":"fatal",.*"problems":\["PUBLIC_URL is required",.*"msg":"Invalid configuration"\}\n$/,
 			),
 		);
 	});
