@@ -1,3 +1,4 @@
+import { createRawSnippet } from "svelte";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
@@ -6,6 +7,7 @@ import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import Example from "./DataTable.example.svelte";
+import DataTable from "./DataTable.svelte";
 
 useLocale("en");
 
@@ -47,6 +49,44 @@ describe("DataTable", () => {
 			.toHaveAttribute("href", "?sort=title&dir=ascending");
 		const items = table.getByRole("columnheader", { name: "Items" });
 		expect(items.element().querySelector("a")).toBeNull();
+	});
+
+	it("links an ascending column to descending, and sortable columns without links to nothing", async () => {
+		const cell = createRawSnippet((row: () => { name: string }) => ({
+			render: () => `<span>${row().name}</span>`,
+		}));
+		const screen = await render(DataTable<{ id: string; name: string }>, {
+			caption: "People",
+			columns: [{ id: "name", header: "Name", cell, sortable: true }],
+			rows: people,
+			key: (row) => row.id,
+			sort: { column: "name", direction: "ascending" },
+			sortHref: (column, direction) => `?${column}=${direction}`,
+			class: "mt-1",
+		});
+		const header = screen.getByRole("columnheader", { name: "Name" });
+		await expect.element(header).toHaveAttribute("aria-sort", "ascending");
+		await expect
+			.element(header.getByRole("link"))
+			.toHaveAttribute("href", "?name=descending");
+		expect(screen.container.firstElementChild?.className).toContain("mt-1");
+		const plain = await render(DataTable<{ id: string; name: string }>, {
+			caption: "Plain",
+			columns: [{ id: "name", header: "Name", cell, sortable: true }],
+			rows: people,
+			key: (row) => row.id,
+		});
+		expect(plain.container.querySelector("th a")).toBeNull();
+		const empty = await render(DataTable<{ id: string; name: string }>, {
+			caption: "Nobody",
+			columns: [{ id: "name", header: "Name", cell }],
+			rows: [],
+			key: (row) => row.id,
+			empty: createRawSnippet(() => ({ render: () => "<p>Nobody here</p>" })),
+		});
+		expect(empty.container.querySelector("td")?.getAttribute("colspan")).toBe(
+			"1",
+		);
 	});
 
 	it("selects rows with their checkboxes and sends them with the form", async () => {
@@ -92,7 +132,10 @@ describe("DataTable", () => {
 		await expect
 			.element(archived.getByRole("heading", { name: "No archived protocols" }))
 			.toBeVisible();
-		expect(archived.element().querySelector("input")).toBeNull();
+		expect(archived.element().querySelector("input")).toHaveProperty(
+			"disabled",
+			true,
+		);
 		const empty = await render(Harness, { rows: [] });
 		expect(
 			empty.container.querySelector<HTMLInputElement>(

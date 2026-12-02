@@ -1,4 +1,4 @@
-<!-- Gallery: a card with a title, actions and a footer, and a plain card. -->
+<!-- Gallery: cards with and without a title, actions and a footer. -->
 <script lang="ts">
 	import Button from "./Button.svelte";
 	import Card from "./Card.svelte";
@@ -11,4 +11,9 @@
 		{#snippet footer()}<span class="text-muted">12 protocols</span>{/snippet}
 	</Card>
 	<Card>A card without a title.</Card>
+	<Card title="Next meeting" level={3}>Tuesday, 18:00.</Card>
+	<Card>
+		A card with a footer only.
+		{#snippet footer()}<span class="text-muted">Updated today</span>{/snippet}
+	</Card>
 </div>

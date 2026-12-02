@@ -52,7 +52,13 @@
 	>
 		{#snippet footer()}<Pagination page={1} pages={4} {href} />{/snippet}
 	</DataTable>
-	<DataTable caption="Archived protocols" {columns} rows={[]} {key}>
+	<DataTable
+		caption="Archived protocols"
+		{columns}
+		rows={[]}
+		{key}
+		selection={{ name: "archived", rowLabel }}
+	>
 		{#snippet empty()}<EmptyState
 				title="No archived protocols"
 				level={3}
