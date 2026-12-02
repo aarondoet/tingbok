@@ -13,6 +13,7 @@ These patterns are excluded in `vitest.config.ts` (`coverageExclude`). A tooling
 | `src/app.html` | The page template; SvelteKit fills it in, and it contains no code. |
 | `src/lib/i18n/generated/**` | Generated message modules; their generator is tested instead. |
 | `**/i18n.gen.*` | Generated plugin message modules; their generator is tested instead. |
+| `src/routes/\(test\)/**` | Test-only routes that exist only in development and e2e builds (`TINGBOK_TEST_ROUTES=1`); they are test code themselves and are exercised by the e2e tests. |
 
 ## Inline ignore comments
 

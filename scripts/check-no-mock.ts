@@ -21,23 +21,39 @@ const ROOT_MANIFESTS = new Set(["package.json", "package-lock.json"]);
 
 export type Finding = { path: string; marker: string; in: "name" | "content" };
 
-export function findMockCode(root: string): Finding[] {
+export type ScanOptions = {
+	/** File names whose contents are not checked (names are still checked). */
+	skipContent?: (name: string, depth: number) => boolean;
+};
+
+/** Finds the markers in the file and directory names and file contents under `root`. */
+export function findMarkers(
+	root: string,
+	markers: readonly string[],
+	{ skipContent = () => false }: ScanOptions = {},
+): Finding[] {
 	const findings: Finding[] = [];
 	const visit = (path: string, name: string, depth: number) => {
-		const nameMarker = MOCK_MARKERS.find((marker) => name.includes(marker));
+		const nameMarker = markers.find((marker) => name.includes(marker));
 		if (nameMarker) findings.push({ path, marker: nameMarker, in: "name" });
 		const stat = lstatSync(path);
 		if (stat.isDirectory()) {
 			for (const entry of readdirSync(path))
 				visit(join(path, entry), entry, depth + 1);
-		} else if (stat.isFile() && !(depth === 1 && ROOT_MANIFESTS.has(name))) {
+		} else if (stat.isFile() && !skipContent(name, depth)) {
 			const content = readFileSync(path).toString("latin1");
-			const marker = MOCK_MARKERS.find((marker) => content.includes(marker));
+			const marker = markers.find((marker) => content.includes(marker));
 			if (marker) findings.push({ path, marker, in: "content" });
 		}
 	};
 	visit(root, "", 0);
 	return findings;
+}
+
+export function findMockCode(root: string): Finding[] {
+	return findMarkers(root, MOCK_MARKERS, {
+		skipContent: (name, depth) => depth === 1 && ROOT_MANIFESTS.has(name),
+	});
 }
 
 if (import.meta.main) {

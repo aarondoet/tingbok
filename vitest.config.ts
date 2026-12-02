@@ -49,6 +49,7 @@ export const coverageExclude = [
 	"src/app.html",
 	"src/lib/i18n/generated/**",
 	"**/i18n.gen.*",
+	"src/routes/\\(test\\)/**",
 ];
 
 export default mergeConfig(

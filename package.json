@@ -21,7 +21,7 @@
 		"test:integration": "vitest run --project integration",
 		"test:multi-instance": "vitest run --project multi-instance --passWithNoTests",
 		"test:tooling": "vitest run --project tooling",
-		"test:e2e": "npm run build && playwright test",
+		"test:e2e": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test",
 		"verify": "npm run check && npm run lint && npm run format:check && npm run test:tooling && npm test && npm run test:e2e",
 		"dev": "vite dev",
 		"mock-oidc": "node tools/mock-oidc/src/cli.ts",

@@ -3,6 +3,7 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { collabDevServer } from "./server/vite-collab-dev.ts";
+import { testRoutes } from "./server/vite-test-routes.ts";
 import { mockOidcDev } from "./tools/mock-oidc/src/vite.ts";
 
 const { version } = JSON.parse(
@@ -14,6 +15,7 @@ const { version } = JSON.parse(
 export default defineConfig({
 	define: { __APP_VERSION__: JSON.stringify(version) },
 	plugins: [
+		testRoutes(),
 		collabDevServer(),
 		mockOidcDev(),
 		sveltekit({
