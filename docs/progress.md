@@ -28,10 +28,10 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-3 | Theme without flash of unstyled content | ✅ done |  |
 | P1-4 | Primitives (batch A) | ✅ done |  |
 | P1-5 | Controls (batch B) | ✅ done |  |
-| P1-6 | Overlays and feedback (batch C) | open |  |
-| P1-7 | Layout (batch D) | open |  |
+| P1-6 | Overlays and feedback (batch C) | ✅ done |  |
+| P1-7 | Layout (batch D) | open | Pickers are a text field in the locale's format with a calendar or time list; `:date` takes field options; DataTable sorts by links and selects with form checkboxes; the shell collapses into a `<details>` menu on small screens (decided). |
 | P1-8 | Component gallery | open | Lists the `*.example.svelte` files beside the components (decided in P1-4). |
-| P1-9 | App shell, error pages, skip links, landmarks | open |  |
+| P1-9 | App shell, error pages, skip links, landmarks | open | Builds on `AppShell` from P1-7; its skip link targets `<main id="main">`. |
 
 ## Phase 2: data, auth, permissions, audit, multi-instance infrastructure
 
