@@ -1,0 +1,72 @@
+{
+	"$schema": "https://json.schemastore.org/claude-code-settings.json",
+	"permissions": {
+		"allow": [
+			"Bash(npm run *)",
+			"Bash(npm test)",
+			"Bash(npm test *)",
+			"Bash(npm ci)",
+			"Bash(npx prettier *)",
+			"Bash(npx eslint *)",
+			"Bash(npx vitest *)",
+			"Bash(npx playwright *)",
+			"Bash(npx svelte-check *)",
+			"Bash(npx drizzle-kit *)",
+			"Bash(npx changeset *)",
+			"Bash(docker compose *)",
+			"Bash(git status*)",
+			"Bash(git diff*)",
+			"Bash(git log*)",
+			"Bash(git show*)",
+			"Bash(git branch*)",
+			"Bash(git fetch*)",
+			"Bash(git pull --ff-only*)",
+			"Bash(git checkout master)",
+			"Bash(git checkout -b p*)",
+			"Bash(git add *)",
+			"Bash(git commit *)",
+			"Bash(git push -u origin p*)",
+			"Bash(git push origin p*)",
+			"Bash(git push)",
+			"Bash(gh pr create *)",
+			"Bash(gh pr view *)",
+			"Bash(gh pr checks *)",
+			"Bash(gh pr merge * --merge --delete-branch)"
+		],
+		"deny": [
+			"Bash(git push * master*)",
+			"Bash(git push origin HEAD:master*)",
+			"Bash(git push --force*)",
+			"Bash(git push -f*)",
+			"Bash(git add -f *)",
+			"Bash(git add --force *)",
+			"Bash(gh pr merge * --admin*)",
+			"Bash(gh pr merge * --squash*)",
+			"Bash(gh pr merge * --rebase*)"
+		]
+	},
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Edit|Write|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-generated.ts\""
+					}
+				]
+			}
+		],
+		"PostToolUse": [
+			{
+				"matcher": "Edit|Write|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-and-lint.ts\""
+					}
+				]
+			}
+		]
+	}
+}

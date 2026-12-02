@@ -4,6 +4,14 @@
 		"strict": true,
 		"checkJs": false
 	},
-	"include": ["src", "server", "tests", "eslint", "scripts", "*.ts"],
+	"include": [
+		"src",
+		"server",
+		"tests",
+		"eslint",
+		"scripts",
+		".claude/hooks",
+		"*.ts"
+	],
 	"exclude": ["build", "coverage", "node_modules", ".svelte-kit/output"]
 }
