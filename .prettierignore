@@ -1,0 +1,18 @@
+# Generated files: never formatted and never edited by hand.
+src/lib/i18n/generated/
+**/i18n.gen.*
+drizzle/meta/
+drizzle/**/*.sql
+CHANGELOG.md
+package-lock.json
+
+# Markdown is not reformatted.
+*.md
+
+# Build and test outputs.
+.svelte-kit/
+build/
+dist/
+coverage/
+test-results/
+playwright-report/
