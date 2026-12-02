@@ -188,5 +188,9 @@
 	"ui_noscript_read_only": {
 		"message": "Open the read-only view",
 		"description": "Link in the JavaScript notice to a version of the page that only shows the content and works without JavaScript"
+	},
+	"shell_skip_to_main": {
+		"message": "Skip to main content",
+		"description": "First link on every page, visible when focused with the keyboard; jumps past the navigation"
 	}
 }

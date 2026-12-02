@@ -4,7 +4,8 @@
 	runs across the header and the sidebar is a column beside the content. On small screens the
 	navigation, the sidebar and the user area collapse into a "Menu" disclosure (`<details>`),
 	which opens without JavaScript; with JavaScript it also closes on Escape and when a link in it
-	is followed. The main content is `<main id="main">`, the target of the skip link.
+	is followed. The main content is `<main id="main">`, the target of the skip link that comes
+	first on the page and shows, above the header, while it has the focus.
 	The sidebar and user snippets render twice (one copy for each screen size, the other hidden),
 	so they must not contain fixed ids.
 -->
@@ -41,9 +42,11 @@
 
 	const focusRing =
 		"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+	const skipLink = `sr-only min-h-control items-center rounded border-border bg-surface text-sm font-medium text-primary-700 shadow-md focus:not-sr-only focus:m-1 focus:inline-flex focus:self-start focus:border focus:px-2 dark:text-primary-400 pointer-coarse:min-h-touch ${focusRing}`;
 </script>
 
 <div class="flex min-h-dvh flex-col bg-surface text-fg">
+	<a href="#main" class={skipLink}>{m.shell_skip_to_main()}</a>
 	<header
 		class="relative flex items-center gap-2 border-b border-border px-2 py-1"
 	>

@@ -70,6 +70,7 @@ describe("AppShell in English", () => {
 		const screen = await render(Harness);
 		await userEvent.tab();
 		await userEvent.tab();
+		await userEvent.tab();
 		const summary = screen.container.querySelector("summary")!;
 		expect(document.activeElement).toBe(summary);
 		await userEvent.keyboard("{Enter}");
@@ -86,6 +87,28 @@ describe("AppShell in English", () => {
 		await summary.click();
 		await screen.getByRole("main").click();
 		expect(details.open).toBe(true);
+	});
+
+	it("starts with a skip link that shows on focus and moves the focus to the main content", async () => {
+		await wide();
+		const screen = await render(Harness);
+		const skip = screen.getByRole("link", { name: "Skip to main content" });
+		expect(skip.element().getBoundingClientRect().width).toBeLessThanOrEqual(1);
+		await userEvent.tab();
+		expect(document.activeElement).toBe(skip.element());
+		await expect.element(skip).toHaveAttribute("href", "#main");
+		await forEachPointer(async (mode) => {
+			const box = skip.element().getBoundingClientRect();
+			expect(box.height).toBeGreaterThanOrEqual(mode === "coarse" ? 44 : 24);
+			expect(box.width).toBeGreaterThanOrEqual(24);
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await userEvent.keyboard("{Enter}");
+		await expect.element(screen.getByRole("main")).toHaveFocus();
+		await userEvent.tab();
+		expect(
+			screen.getByRole("main").element().contains(document.activeElement),
+		).toBe(false);
 	});
 
 	it("works without the optional parts", async () => {
@@ -121,9 +144,12 @@ describe("AppShell in English", () => {
 describe("AppShell in German", () => {
 	useLocale("de");
 
-	it("translates the menu and the navigation's name", async () => {
+	it("translates the menu, the navigation's name and the skip link", async () => {
 		await narrow();
 		const screen = await render(Harness);
+		await expect
+			.element(screen.getByRole("link", { name: "Zum Hauptinhalt springen" }))
+			.toBeInTheDocument();
 		await screen.getByText("Menü").click();
 		await expect
 			.element(screen.getByRole("navigation", { name: "Haupt" }))

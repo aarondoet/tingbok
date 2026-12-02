@@ -47,5 +47,6 @@
 	"shell_nav_main": "Haupt",
 	"ui_noscript_title": "Diese Seite braucht JavaScript",
 	"ui_noscript_text": "Zum Verwenden JavaScript im Browser einschalten.",
-	"ui_noscript_read_only": "Nur-Lese-Ansicht öffnen"
+	"ui_noscript_read_only": "Nur-Lese-Ansicht öffnen",
+	"shell_skip_to_main": "Zum Hauptinhalt springen"
 }
