@@ -7,5 +7,6 @@
 	"theme_label": "Darstellung",
 	"theme_system": "Wie das System",
 	"theme_light": "Hell",
-	"theme_dark": "Dunkel"
+	"theme_dark": "Dunkel",
+	"ui_field_required": "(Pflichtfeld)"
 }

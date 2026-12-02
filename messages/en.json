@@ -28,5 +28,9 @@
 		"description": "Theme option: follow the operating system's light or dark setting"
 	},
 	"theme_light": "Light",
-	"theme_dark": "Dark"
+	"theme_dark": "Dark",
+	"ui_field_required": {
+		"message": "(required)",
+		"description": "Shown after the label of a field that must be filled in"
+	}
 }
