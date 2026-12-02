@@ -48,5 +48,8 @@
 	"ui_noscript_title": "Diese Seite braucht JavaScript",
 	"ui_noscript_text": "Zum Verwenden JavaScript im Browser einschalten.",
 	"ui_noscript_read_only": "Nur-Lese-Ansicht öffnen",
-	"shell_skip_to_main": "Zum Hauptinhalt springen"
+	"shell_skip_to_main": "Zum Hauptinhalt springen",
+	"shell_home": "Startseite",
+	"shell_version": "Tingbok {$version}",
+	"home_title": "Startseite"
 }

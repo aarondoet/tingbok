@@ -14,6 +14,7 @@ const data = (locale: string) => ({
 	i18n: { locale, sources: [0], epoch: 0 },
 	timeZone: "Europe/Berlin",
 	languages: [{ locale, label: locale }],
+	version: "1.0.0",
 });
 const children = createRawSnippet(() => ({ render: () => "<main></main>" }));
 
@@ -26,7 +27,7 @@ it("gives messages the page's locale and zone and sets lang and dir", async () =
 	expect(hello()).toBe("مرحبا");
 	expect(document.documentElement.lang).toBe("ar");
 	expect(document.documentElement.dir).toBe("rtl");
-	await expect.element(screen.getByRole("contentinfo")).toBeInTheDocument();
+	await expect.element(screen.getByRole("main")).toBeInTheDocument();
 });
 
 it("sets a left-to-right direction for other locales", async () => {

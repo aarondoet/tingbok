@@ -2,8 +2,6 @@
 	import { browser } from "$app/env";
 	import { Confirmations, ToastRegion } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
-	import LanguagePicker from "#lib/components/LanguagePicker.svelte";
-	import ThemeToggle from "#lib/components/ThemeToggle.svelte";
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
 	import type { LayoutProps } from "./$types";
 
@@ -23,11 +21,7 @@
 	});
 </script>
 
+<!-- App pages get their frame from (app)/+layout.svelte, error pages from +error.svelte. -->
 {@render children()}
-
-<footer>
-	<LanguagePicker languages={data.languages} current={data.i18n.locale} />
-	<ThemeToggle />
-</footer>
 <ToastRegion />
 <Confirmations />

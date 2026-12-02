@@ -192,5 +192,17 @@
 	"shell_skip_to_main": {
 		"message": "Skip to main content",
 		"description": "First link on every page, visible when focused with the keyboard; jumps past the navigation"
+	},
+	"shell_home": {
+		"message": "Home",
+		"description": "Link to the start page in the main navigation"
+	},
+	"shell_version": {
+		"message": "Tingbok {$version}",
+		"description": "In the page footer: the software's name and the running version, e.g. “Tingbok 1.4.0”"
+	},
+	"home_title": {
+		"message": "Home",
+		"description": "Heading and browser tab title of the start page"
 	}
 }
