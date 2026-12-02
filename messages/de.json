@@ -51,5 +51,15 @@
 	"shell_skip_to_main": "Zum Hauptinhalt springen",
 	"shell_home": "Startseite",
 	"shell_version": "Tingbok {$version}",
-	"home_title": "Startseite"
+	"home_title": "Startseite",
+	"error_not_found_title": "Seite nicht gefunden",
+	"error_not_found_text": "Diese Seite gibt es nicht oder sie ist umgezogen. Die Adresse prüfen oder auf der Startseite neu beginnen.",
+	"error_forbidden_title": "Kein Zugriff",
+	"error_forbidden_text": "Für diese Seite fehlt die Berechtigung. Wenn das nicht stimmt, bitte an die Administration wenden.",
+	"error_server_title": "Etwas ist schiefgegangen",
+	"error_server_text": "Der Server konnte die Anfrage nicht abschließen. Gleich noch einmal versuchen.",
+	"error_other_title": "Die Anfrage ist fehlgeschlagen",
+	"error_other_text": "Der Server konnte diese Anfrage nicht bearbeiten. Zurückgehen und es noch einmal versuchen oder auf der Startseite neu beginnen.",
+	"error_status": "Fehler {$status}",
+	"error_home": "Zur Startseite"
 }
