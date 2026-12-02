@@ -1,0 +1,21 @@
+# Only the sources the build needs go into the build context.
+.git/
+.github/
+.claude/
+.dev/
+.env
+.env.*.local
+node_modules/
+.svelte-kit/
+build/
+dist/
+coverage/
+test-results/
+playwright-report/
+.vitest/
+.vitest-reports/
+secrets/
+docker-compose*.yml
+deploy/
+# Markdown in the root (README and other documents) is not needed by the build.
+*.md

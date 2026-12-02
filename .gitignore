@@ -20,3 +20,6 @@ src/lib/i18n/generated/
 .env
 .env.local
 .env.*.local
+
+# Docker secrets for the compose files
+secrets/

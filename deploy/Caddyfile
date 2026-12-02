@@ -1,0 +1,9 @@
+# Round-robin proxy in front of the app instances of docker-compose.replicas.yml.
+# Caddy forwards WebSocket upgrades without extra configuration.
+:80 {
+	reverse_proxy app-1:3000 app-2:3000 {
+		lb_policy round_robin
+		health_uri /healthz
+		health_interval 5s
+	}
+}
