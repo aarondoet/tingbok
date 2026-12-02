@@ -11,14 +11,19 @@ import AlertExample from "./Alert.example.svelte";
 import AExample from "./A.example.svelte";
 import BadgeExample from "./Badge.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
+import BreadcrumbExample from "./Breadcrumb.example.svelte";
 import ButtonExample from "./Button.example.svelte";
+import CardExample from "./Card.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
 import CodeExample from "./Code.example.svelte";
 import ComboboxExample from "./Combobox.example.svelte";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
+import DataTableExample from "./DataTable.example.svelte";
+import DatePickerExample from "./DatePicker.example.svelte";
 import DetailsExample from "./Details.example.svelte";
 import DropdownExample from "./Dropdown.example.svelte";
+import EmptyStateExample from "./EmptyState.example.svelte";
 import FieldExample from "./Field.example.svelte";
 import Heading from "./Heading.svelte";
 import HeadingExample from "./Heading.example.svelte";
@@ -32,11 +37,13 @@ import ListExample from "./List.example.svelte";
 import LoadingExample from "./Loading.example.svelte";
 import Modal from "./Modal.svelte";
 import ModalExample from "./Modal.example.svelte";
+import PaginationExample from "./Pagination.example.svelte";
 import PopoverExample from "./Popover.example.svelte";
 import PExample from "./P.example.svelte";
 import Spinner from "./Spinner.svelte";
 import TableExample from "./Table.example.svelte";
 import TabsExample from "./Tabs.example.svelte";
+import TimePickerExample from "./TimePicker.example.svelte";
 import { toasts } from "./toast.svelte.ts";
 import ToastRegion from "./ToastRegion.svelte";
 import ToastExample from "./Toast.example.svelte";
@@ -146,6 +153,41 @@ describe("server rendering", () => {
 			"Spinner, Skeleton",
 			LoadingExample,
 			/<span role="status"[\s\S]*Loading protocols…[\s\S]*aria-hidden="true" class="block/,
+		],
+		[
+			"Breadcrumb",
+			BreadcrumbExample,
+			/<nav aria-label="Breadcrumb"[^>]*><ol [^>]*><li [^>]*><a href="#types"[^>]*>Meeting types<\/a>[\s\S]*<span aria-current="page"[^>]*>Protocol of 24 December<\/span>/,
+		],
+		[
+			"Card",
+			CardExample,
+			/<section aria-labelledby="([^"]+)-title"[^>]*><header [^>]*><h2 [^>]*id="\1-title">Board meeting<\/h2>[\s\S]*<footer [^>]*>[\s\S]*12 protocols/,
+		],
+		[
+			"EmptyState",
+			EmptyStateExample,
+			/<span aria-hidden="true"[^>]*><svg[\s\S]*<h2 [^>]*>No protocols yet<\/h2>[\s\S]*<a href="#new"/,
+		],
+		[
+			"Pagination",
+			PaginationExample,
+			/<nav aria-label="Pagination"[^>]*><ul [^>]*><li><span aria-disabled="true"[\s\S]*<a href="\?page=1" aria-label="Page 1" aria-current="page"[\s\S]*<a href="\?page=2" rel="next"[\s\S]*<nav aria-label="Search results"/,
+		],
+		[
+			"DataTable",
+			DataTableExample,
+			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Pagination"[\s\S]*<td colspan="4"[^>]*>[\s\S]*No archived protocols/,
+		],
+		[
+			"DatePicker",
+			DatePickerExample,
+			/<input id="[^"]+" type="text" name="date" value="2026-12-24" pattern="\\d\{4\}-\\d\{2\}-\\d\{2\}"[^>]*>\s*<button type="button" aria-label="Choose date"[^>]*hidden=""[\s\S]*popover="auto" role="dialog"[\s\S]*name="due" value="" disabled=""/,
+		],
+		[
+			"TimePicker",
+			TimePickerExample,
+			/<input id="[^"]+" type="text" name="start" value="02:30" pattern="\\d\{2\}:\\d\{2\}"[\s\S]*aria-label="Choose time"[^>]*hidden=""[\s\S]*name="start" value="02:30" disabled=""[\s\S]*>The clocks go forward that day, so this time does not exist\. It becomes 3:30\sAM\.\s*<\/p>[\s\S]*role="listbox"[\s\S]*>8:00\sAM\s*<\/li>/,
 		],
 		[
 			"ToastRegion",

@@ -148,6 +148,24 @@ function temporal(
 	return value as Formattable;
 }
 
+/** The field options of `:date`; given any of them, they replace `style`. */
+const DATE_FIELDS = ["weekday", "year", "month", "day"] as const;
+
+function dateOptions(options: FunctionOptions): Intl.DateTimeFormatOptions {
+	const fields = Object.fromEntries(
+		DATE_FIELDS.filter((name) => options[name] !== undefined).map((name) => [
+			name,
+			options[name],
+		]),
+	);
+	return Object.keys(fields).length > 0
+		? fields
+		: {
+				dateStyle: (options.style ??
+					"medium") as Intl.DateTimeFormatOptions["dateStyle"],
+			};
+}
+
 const DATE_TYPES = [
 	Temporal.PlainDate,
 	Temporal.PlainDateTime,
@@ -195,10 +213,10 @@ export const functions: Readonly<Record<string, MessageFunction>> = {
 		input:
 			"Temporal.PlainDate | Temporal.PlainDateTime | Temporal.ZonedDateTime | Temporal.Instant",
 		format: (value, options, ctx) =>
-			temporal(value, DATE_TYPES, ctx).toLocaleString(ctx.locale, {
-				dateStyle: (options.style ??
-					"medium") as Intl.DateTimeFormatOptions["dateStyle"],
-			}),
+			temporal(value, DATE_TYPES, ctx).toLocaleString(
+				ctx.locale,
+				dateOptions(options),
+			),
 	},
 	time: {
 		input:

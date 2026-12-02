@@ -11,6 +11,13 @@ export const icons = {
 	danger:
 		"M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.75 3.5h1.5v5h-1.5v-5Zm0 6.25h1.5v1.5h-1.5v-1.5Z",
 	chevronDown: "m8 11.4-5-5 1.1-1.1L8 9.2l3.9-3.9L13 6.4z",
+	chevronUp: "m8 4.6-5 5 1.1 1.1L8 6.8l3.9 3.9L13 9.6z",
+	chevronLeft: "m4.6 8 5 5 1.1-1.1L6.8 8l3.9-3.9L9.6 3z",
+	chevronRight: "m11.4 8-5 5-1.1-1.1L9.2 8 5.3 4.1 6.4 3z",
+	sortable: "m8 2 3.5 4h-7zm0 12-3.5-4h7z",
+	calendar: "M4 1h1.5v1.5h5V1H12v1.5h2.5v12h-13v-12H4V1Zm-1 5v7h10V6H3Z",
+	clock:
+		"M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11ZM7.25 4h1.5v3.7l2.6 1.5-.75 1.3-3.35-1.95V4Z",
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -263,6 +263,36 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** confirmations are JavaScript only. Without JavaScript a form with a critical action is sent straight away and the action runs without confirmation; there are no confirmation pages. `@aarondoet/svelte-enhanced-form` (now on npm) attaches `ConfirmDialog`: the `confirmation` snippet of its `Form` for remote forms, and `requestConfirmation(snippet, data)` for actions without a form, both rendered by `Confirmations` in the root layout. `ConfirmDialog` is shaped for these snippets (it opens when rendered and reports through `onconfirm`/`onabort`). The SDK re-exports the package's API unchanged (`Form`, `Confirmations`, `requestConfirmation`, `goto` and its types), so plugins reach it through `@tingbok/plugin-sdk/ui`; the in-repo stand-in planned until the package was installable was dropped before it merged.
 - **Consequences:** every critical action still uses `ConfirmDialog` when JavaScript runs, and the server checks every action regardless. The package is a devDependency (Vite bundles it) and a peer dependency of the SDK. Its unsaved-changes guard (`unsaved` snippet, `goto`) comes with `Form` and is available to features that need it.
 
+### Date and time pickers: a text field with a calendar or a time list (2026-12-02)
+
+- **Question:** should `DatePicker` and `TimePicker` wrap the native `<input type="date|time">`, or be our own text field with a calendar and a time list?
+- **Decisions:**
+  - Our own: a text field that shows and takes the value in the locale's short numeric format (German `24.12.2026`, English `12/24/2026`; times `14:30` or `2:30 PM`). ISO input is accepted too. A button opens a calendar grid in a popover (the ARIA date picker dialog: arrow keys, Page Up/Down, Home/End). `TimePicker` offers a list of times at a set step.
+  - A hidden input submits the ISO value (`2026-12-24`, `14:30`) under `name`. Server-rendered and without JavaScript, the visible field is a plain text field with the ISO value under `name`.
+  - Month and weekday names come from core messages. To make that possible, `:date` and `:datetime` accept the MessageFormat 2 field options (`weekday`, `year`, `month`, `day`, and for `:datetime` also `hour` and `minute`). The first day of the week is a translatable core message (`ui_date_picker_first_day`, ISO weekday number).
+  - On days with a time zone transition: `TimePicker` takes an optional `date` and `timeZone`. A time that does not exist is accepted with a hint naming the time it becomes (Temporal's `compatible` rule). An ambiguous time is accepted with a hint that the first occurrence counts. The value stays a wall-clock `PlainTime`.
+- **Consequences:** the pickers look the same in every browser and follow the app's locale, not the browser's. The SDK still imports no host internal: names come from messages and the locale from the message system.
+
+### DataTable: columns, sorting links, selection by form checkboxes, a footer (2026-12-02)
+
+- **Question:** what does `DataTable` do beyond the table primitives?
+- **Decisions:**
+  - Typed column definitions (header, cell snippet, alignment) over an array of rows, a caption, an empty-state snippet, and horizontal scrolling on narrow screens.
+  - Sortable column headers are real links (`sortHref(column, direction)`) with `aria-sort`, so the server sorts and sorting works without JavaScript.
+  - Row selection: each row has a real checkbox (`name`, with the row's key as value), so a surrounding form sends the selection without JavaScript. `selected` is a bindable array of keys. The select-all checkbox (with the mixed state) needs JavaScript and is hidden without it. Checkbox labels come from `rowLabel(row)`.
+  - A footer snippet, for `Pagination`.
+
+### Pagination: numbered real links (2026-12-02)
+
+- **Question:** which pagination style?
+- **Decision:** Previous, the first page, an ellipsis, a window around the current page, an ellipsis, the last page, Next. Every page is a real link from `href(page)`. The current page carries `aria-current="page"`. At the ends, Previous and Next are shown disabled, not as links. Labels come from core messages.
+- **Consequences:** works without JavaScript and suits page-number queries. Cursor-based lists would need another variant when a feature needs one.
+
+### Shell on small screens: a `<details>` menu (2026-12-02)
+
+- **Question:** how do `AppShell`, `Navbar` and `Sidebar` fit small screens when navigation must work without JavaScript?
+- **Decision:** below the `md` breakpoint, the navbar's links and the sidebar collapse behind a `<details>`/`<summary>` "Menu" disclosure, which opens without JavaScript. Every item is a real link. On wider screens the navbar runs across the top and the sidebar is a column beside the main content. The parts are filled through snippets (brand, navigation items, user area, sidebar content). The plugin slots `nav.main` and `nav.user` are connected when the plugin system exists.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)
