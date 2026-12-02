@@ -1,0 +1,118 @@
+# Decisions
+
+This file records every decision the project owner has made about open questions, with its date. Each entry states the question, the decision and its consequences in full, so it can be read without other material. Architectural decisions also have an ADR in `docs/adr/`.
+
+Questions that are still open are listed at the end with the task they block. They are asked when that task is reached, never decided silently.
+
+## Process
+
+### Default branch is `master` (2026-12-02)
+
+- **Question:** what is the repository's default branch called?
+- **Decision:** `master`.
+- **Consequences:** CI triggers, the branch ruleset, pull request bases (`gh pr create --base master`) and release workflows all target `master`. Wherever project documentation says "default branch", it means `master`.
+
+### The implementing agent pushes, opens and merges task pull requests (2026-12-02)
+
+- **Question:** may the implementing agent push to GitHub?
+- **Decision:** yes, in this repository. Every task is done on its own branch (`p<phase>-<n>-<short-slug>`), pushed, and opened as a pull request against `master` with `gh`. Once every required check is green, the agent merges it with a merge commit (never squash or rebase).
+- **Consequences:** the agent never pushes to `master` directly and never force-pushes a branch whose pull request is open, except to fix its own unreviewed commits. It never merges the "Release vX.Y.Z" pull request and never runs `release:cut` without `dry_run`. Releases are cut only by the project owner.
+
+### The owner pushes the bootstrap commit (2026-12-02)
+
+- **Question:** the remote is empty, so pull requests have no base branch yet. How does the first commit reach `master`?
+- **Decision:** the agent makes the first commit (this file) locally on `master`, and the project owner pushes it with `git push -u origin master`.
+- **Consequences:** all later work goes through task branches and pull requests.
+
+## Release pipeline
+
+### Q10: release trigger, both flows with the Release PR as default (2026-12-02)
+
+- **Question:** should a release be cut through a Release PR, a one-click workflow, or both?
+- **Decision:** both.
+  - Flow A, the default: Changesets keeps a "Release vX.Y.Z" pull request up to date, and merging it tags and publishes the release.
+  - Flow B: the `release:cut` workflow (`workflow_dispatch`, inputs `bump_override` and `dry_run`) cuts a release immediately.
+- **Consequences:** both flows share one `concurrency` group (`release`) and the same tag, publish and GitHub Release jobs, so they cannot race and they produce identical results. Only the owner merges the Release PR or runs `release:cut` for real.
+
+### Q11: GitHub-hosted runners, amd64 images only (2026-12-02)
+
+- **Question:** which runners does CI use, and which image platforms are built?
+- **Decision:** GitHub-hosted `ubuntu-latest` runners. Images are built for `linux/amd64` only.
+- **Consequences:** builds need no QEMU and no multi-arch manifests. Adding `linux/arm64` later means adding a Buildx platform and checking the native dependencies (Chromium, fonts) on arm64.
+
+### Q17: no pre-release channel in v1 (2026-12-02)
+
+- **Question:** should pre-release tags such as `v1.2.0-rc.1` be supported?
+- **Decision:** not in v1. Only stable semver releases are cut.
+- **Consequences:** Changesets pre mode is not used. Every release moves the `X.Y.Z`, `X.Y`, `X` and `latest` image tags.
+
+## Build
+
+### Q16: bundling of the custom server entry, decided after the stack spike (2026-12-02)
+
+- **Question:** the custom Node server entry (`server/index.ts`, which wraps the adapter-node handler and hosts the WebSocket upgrade) must be bundled for production, either as an additional Vite SSR entry or by a separate bundler step after `vite build`. Which one?
+- **Decision:** the stack-verification spike (P0-2) tries both. Its findings and a recommendation go to the owner, who confirms the choice before P0-3 starts.
+- **Consequences:** P0-3 is blocked until the choice is confirmed. The confirmed choice is recorded here and in an ADR.
+
+## Previously resolved
+
+The owner decided these before implementation started. They are repeated here so that this file is the complete record.
+
+- **Q1, name and licence:** the app is called Tingbok (identifier `tingbok`). The licence will be decided later. Until then the repository has no `LICENSE` file, no licence field and no licence headers.
+- **Q2, binary storage of the collaboration log:** the Yjs update log and document states are stored as binary (`bytea`). The rule that file data never goes into the database is about uploaded files only.
+- **Q3, Yjs version:** Yjs 14 is used, with authorship attribution through its IdMap/attribution manager.
+- **Q4, permissions:** the v1 permission matrix uses four levels: `public`, `internal`, `editorial` and `manage`. An empty `public` list means every authenticated user. `GROUPS_REFRESH_INTERVAL_SECONDS` defaults to 300 and `GROUPS_MAX_AGE_SECONDS` to 3600.
+- **Q5, groups claim:** the OIDC groups claim is `groups`. Keycloak is the reference provider, documented and covered by a scheduled Keycloak test. The implementation stays generic OIDC.
+- **Q7, attachment limits:** attachment limits are admin settings. The defaults are 25 MB per file, and documents, images and archives as the allowed types.
+- **Q9, changelog:** the changelog is English only. It is kept in `CHANGELOG.md` and published as GitHub Release notes. There is no changelog page and no in-app display.
+- **Rate limiting:** better-auth rate limiting uses `rateLimit.storage: "database"`, so the limits hold across several instances.
+- **Q15, plugin SDK distribution:** the plugin SDK is not published to a package registry in v1. It stays packageable (CI job `sdk:pack-smoke`), and its tarball is attached to every GitHub Release.
+- **Hosting:** the project lives on GitHub. GitHub Actions runs CI and releases, images go to GHCR, and release notes and assets (SBOM, packed SDK) go to GitHub Releases. Release flows authenticate with a fine-grained personal access token, `RELEASE_TOKEN`.
+- **Internationalisation:**
+  - An in-repo MessageFormat 2 compiler is used instead of Paraglide.
+  - Every locale that any string exists in is selectable, and its coverage is shown.
+  - Plugins may translate messages they do not own. The most recently enabled plugin wins.
+  - The fallback order is: the locale, its parent locales, `en`, `de`, then the alphabetically first locale.
+  - Core and built-in plugins stay complete in `en` and `de`.
+  - `I18nKey` is a message reference.
+  - Per-locale loading is built in Phase 1 right after the basic compiler.
+- **Q29, search:**
+  - `builtin:search` is part of v1 and uses a push model: providers push entries to it, and it never knows their kinds.
+  - Text in internal scopes is indexed as a separate internal entry per source and is found only by readers allowed to read it.
+  - The text-search language is a meeting type setting, defaulting to the instance locale.
+  - Anonymous visitors may search the public version of published protocols whose type allows anonymous reading.
+  - Protocols are indexed in every status from their current text. Plugins read protocol content through the core `ctx.protocols` reader.
+  - People and people groups (display name and handle) are findable by every signed-in user.
+  - People, todos, motions and attachment file names are indexed in v1.
+- **Q30, SEO:**
+  - Meta tags, Open Graph and JSON-LD are core features, always emitted on public pages.
+  - `noindex` resolves protocol → meeting type → instance (`SEO_NOINDEX`: optional, unset means indexable). The most specific explicit value (`index` or `noindex`) wins, and plugins may override the result in either direction.
+  - The protocol level is a protocol setting, not part of the Markdown. Editorial users can change it at any time, including after publishing.
+  - `noindex` also covers the protocol's PDF and public attachments (`X-Robots-Tag`) and removes the protocol from `sitemap.xml`. It does not remove the protocol from the anonymous in-app search.
+  - Site name, description and share image are admin instance settings.
+  - `robots.txt` and `sitemap.xml` are generated.
+  - JSON-LD is a `Report` about an `Event` within a `CreativeWorkSeries`, plus `BreadcrumbList`, `WebSite` and `Organization`.
+  - The page description is generated from metadata and public agenda titles, never from body text.
+  - Private responses are always `noindex, nofollow`.
+
+## Still open
+
+| # | Question | Blocks | Proposed answer |
+| --- | --- | --- | --- |
+| Q6 | Public URL scheme for published protocols | P7 | `/p/<type short name>/<slug>` |
+| Q8 | Audit log retention | P2-6 | indefinite; admin-configured purge |
+| Q12 | Calendar providers beyond CalDAV (Google, Microsoft Graph) | P8 | CalDAV only |
+| Q13 | Printer backend: IPP library vs in-repo IPP encoder; also a CUPS `lp` backend? | P8 | IPP only; library chosen during stack verification |
+| Q14 | Agenda-lock strictness in v1 | P9-3 | soft lock first, enforcement in the same phase |
+| Q16 | Confirmation of the server-entry bundling choice (see above) | P0-3 | from the stack-verification findings |
+| Q18 | "Upcoming" block at publish: capture the events into the document, or always show live calendar data | P8-4 | capture at publish |
+| Q19 | Calendar-side changes to events the app pushed: overwrite at the next app-side change, or leave them and only flag them | P8-2 | overwrite, flag in the UI |
+| Q20 | People and people-group handles: immutable once created, or renamable with alias redirects | P8-0 | immutable; archive and create a new person or group |
+| Q21 | Data protection for people: what "forget" does to names inside already published protocols | P8-0 | anonymise the registry only; published text stays |
+| Q22 | People-group members: persons only, or also SSO groups mirrored or resolved live | P8-0 | persons only; people groups grant no permissions and are not mirrored from SSO |
+| Q23 | Majority placeholder `M` in motion votes: allowed per meeting type, per category, or both | P8-6 | both, each off by default; allowed only if the type and the category allow it |
+| Q24 | Owning meeting type of todos and motions: fixed to the type of the first occurrence, or an explicit movable field | P8-5, P8-6 | derived from the first occurrence and fixed |
+| Q25 | Todo reminders after creation: which creation date, and the default | P8-5 | protocol date of the first occurrence; default `[7]` days |
+| Q26 | One-off todo reminder `remind`: relative offsets resolved from the first draft instant; past instants skipped with a warning; opt-outs honoured | P8-5 | as stated |
+| Q27 | Protocol lifecycle: publish only from `draft`; reopening; when `drafted_at` is set; when items follow the text | P6-10, P8-5 | publish only from `draft`; reopening allowed; `drafted_at` set once; items update only at compile or publish |
+| Q28 | People plugin: groups inside `builtin:people` or a separate plugin; dependency kinds; todo targets and attendance guests as people | P8-0, P8-1, P8-5, P8-6 | groups inside `builtin:people`; required for attendance, optional for todos and motions; targets and guests become people and people groups |
