@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
-import { setLocale } from "#lib/remote/locale.remote.ts";
 import LanguagePicker from "./LanguagePicker.svelte";
 
 const languages = [
@@ -30,13 +29,6 @@ describe("LanguagePicker", () => {
 			.element(screen.getByRole("button", { name: "Sprache ändern" }))
 			.toBeVisible();
 		await expectNoAxeViolations(screen.container);
-	});
-
-	it("shows validation issues as an alert", async () => {
-		const screen = await render(LanguagePicker, { languages, current: "de" });
-		setLocale.fields.locale.set("");
-		await setLocale.validate({ all: true });
-		await expect.element(screen.getByRole("alert")).toBeVisible();
 	});
 
 	it("renders without languages", async () => {

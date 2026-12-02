@@ -4,24 +4,18 @@ import { setContextProvider } from "#lib/i18n/runtime.ts";
 import LanguagePicker from "./LanguagePicker.svelte";
 
 // The remote form outside a request: a stand-in with the same shape.
-vi.mock("#lib/remote/locale.remote.ts", () => {
-	// Spread onto <form>: only method and action are enumerable, like the real form object.
-	const form = Object.defineProperty(
-		{ method: "POST", action: "?/remote=locale" },
-		"fields",
-		{
-			value: {
-				locale: {
-					as: () => ({ name: "locale" }),
-					issues: () => [{ message: "Diese Sprache ist nicht verfügbar." }],
-				},
+vi.mock("#lib/remote/locale.remote.ts", () => ({
+	setLocale: {
+		method: "POST",
+		action: "?/remote=locale",
+		fields: {
+			locale: {
+				as: () => ({ name: "locale" }),
+				issues: () => [{ message: "Diese Sprache ist nicht verfügbar." }],
 			},
 		},
-	);
-	return {
-		setLocale: Object.defineProperty({}, "preflight", { value: () => form }),
-	};
-});
+	},
+}));
 
 afterEach(() => setContextProvider(() => undefined));
 
