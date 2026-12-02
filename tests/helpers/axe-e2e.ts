@@ -6,6 +6,7 @@ import { AXE_TAGS, formatViolations } from "./axe-rules.ts";
  * End-to-end tests: runs axe on the whole page and fails on any violation. axe is JavaScript, so
  * in the no-js project it analyses the same URL in a fresh page with JavaScript enabled; the pages
  * that must work without JavaScript are rendered on the server, so their markup is the same.
+ * Running finite animations (e.g. a fading-in dialog) finish first, so axe sees the final colours.
  */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
 	const scriptsAllowed = test.info().project.use.javaScriptEnabled !== false;
@@ -17,6 +18,17 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
 		await target.goto(page.url());
 	}
 	try {
+		await target.evaluate(() =>
+			Promise.all(
+				document
+					.getAnimations()
+					.filter(
+						(animation) =>
+							animation.effect?.getTiming().iterations !== Infinity,
+					)
+					.map((animation) => animation.finished.catch(() => undefined)),
+			),
+		);
 		const { violations } = await new AxeBuilder({ page: target })
 			.withTags(AXE_TAGS)
 			.analyze();
