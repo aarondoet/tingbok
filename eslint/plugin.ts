@@ -1,4 +1,5 @@
 import type { ESLint } from "eslint";
+import coverageIgnoreException from "./rules/coverage-ignore-exception.ts";
 import noSvelteRawText from "./rules/no-svelte-raw-text.ts";
 import requireRawSqlReason from "./rules/require-raw-sql-reason.ts";
 
@@ -6,6 +7,7 @@ import requireRawSqlReason from "./rules/require-raw-sql-reason.ts";
 const plugin: ESLint.Plugin = {
 	meta: { name: "tingbok" },
 	rules: {
+		"coverage-ignore-exception": coverageIgnoreException,
 		"no-svelte-raw-text": noSvelteRawText,
 		"require-raw-sql-reason": requireRawSqlReason,
 	},

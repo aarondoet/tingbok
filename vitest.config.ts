@@ -1,0 +1,99 @@
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig, mergeConfig } from "vitest/config";
+import viteConfig from "./vite.config.ts";
+
+/*
+ * Test layers (see CONTRIBUTE.md, "Testing"):
+ * - unit:        `*.test.ts` next to the code, in Node
+ * - component:   `*.svelte.test.ts`, in a real Chromium (Vitest browser mode)
+ * - integration: `*.integration.test.ts` and `tests/integration/`, in Node against PostgreSQL 19
+ * - tooling:     `tests/tooling/`, the lint and format setup; not part of the coverage
+ * The coverage of unit, component and integration is merged and must stay at 100%.
+ * Every exclusion below is listed with its reason in COVERAGE_EXCEPTIONS.md.
+ */
+
+const UNIT = [
+	"src/**/*.test.ts",
+	"packages/*/src/**/*.test.ts",
+	"tests/helpers/**/*.test.ts",
+];
+const COMPONENT = [
+	"src/**/*.svelte.test.ts",
+	"packages/*/src/**/*.svelte.test.ts",
+	"tests/helpers/**/*.svelte.test.ts",
+];
+const INTEGRATION = [
+	"src/**/*.integration.test.ts",
+	"packages/*/src/**/*.integration.test.ts",
+	"tests/integration/**/*.test.ts",
+];
+
+export const coverageExclude = [
+	"**/*.d.ts",
+	"**/*.test.ts",
+	"src/app.html",
+	"src/lib/i18n/generated/**",
+	"**/i18n.gen.*",
+];
+
+export default mergeConfig(
+	viteConfig,
+	defineConfig({
+		test: {
+			coverage: {
+				provider: "v8",
+				include: ["src/**", "packages/*/src/**"],
+				exclude: coverageExclude,
+				thresholds: { 100: true },
+				reporter: ["text", "html", "json-summary", "cobertura"],
+			},
+			projects: [
+				{
+					extends: true,
+					test: {
+						name: "unit",
+						environment: "node",
+						include: UNIT,
+						exclude: [...COMPONENT, ...INTEGRATION],
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "component",
+						include: COMPONENT,
+						setupFiles: ["tests/helpers/component-setup.ts"],
+						browser: {
+							enabled: true,
+							headless: true,
+							provider: playwright(),
+							instances: [{ browser: "chromium" }],
+							commands: {
+								setPointer: (await import("./tests/helpers/pointer-command.ts"))
+									.setPointer,
+							},
+						},
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "integration",
+						environment: "node",
+						include: INTEGRATION,
+						globalSetup: ["tests/helpers/postgres-global.ts"],
+						testTimeout: 30_000,
+						hookTimeout: 120_000,
+					},
+				},
+				{
+					test: {
+						name: "tooling",
+						environment: "node",
+						include: ["tests/tooling/**/*.test.ts"],
+					},
+				},
+			],
+		},
+	}),
+);

@@ -1,0 +1,22 @@
+# Coverage exceptions
+
+Tests must cover 100% of the statements, branches, functions and lines in `src/` and `packages/*/src/`. Unit, component and integration coverage are merged before the check. This file lists every exception, with its reason. Nothing may be excluded or ignored without an entry here.
+
+## Excluded paths
+
+These patterns are excluded in `vitest.config.ts` (`coverageExclude`). A tooling test checks that the two lists match.
+
+| Pattern | Reason |
+| --- | --- |
+| `**/*.d.ts` | Type declarations only; no runtime code. |
+| `**/*.test.ts` | The tests themselves. |
+| `src/app.html` | The page template; SvelteKit fills it in, and it contains no code. |
+| `src/lib/i18n/generated/**` | Generated message modules; their generator is tested instead. |
+| `**/i18n.gen.*` | Generated plugin message modules; their generator is tested instead. |
+
+## Inline ignore comments
+
+An inline hint (`/* v8 ignore next -- <reason> */`, `start`/`stop`, `if`/`else`) is allowed only in a file listed in this table, and the comment itself must give its reason after ` -- `. The lint rule `tingbok/coverage-ignore-exception` enforces both. Prefer a test. Use a hint only for code that cannot run in any test environment.
+
+| File | What is ignored | Reason |
+| --- | --- | --- |
