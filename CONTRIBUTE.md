@@ -18,6 +18,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run verify` | Everything CI checks: types, lint, format, tooling tests, all test layers with the coverage gate, build and e2e |
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
+| `npm run test:visual` | Screenshots of the component gallery, with the browser of CI's Playwright image (Docker); `-- --update-snapshots` refreshes the baselines |
 | `npm run check` | Type check (`svelte-check`; generates the message modules first) |
 | `npm run i18n:gen` / `i18n:check` | Compile the message catalogues / check that they are valid and complete in English and German |
 | `npm run lint` | ESLint, including the banned-API rules |
@@ -89,6 +90,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 | Integration | `*.integration.test.ts`, `tests/integration/` | Anything touching PostgreSQL 19: queries, transactions, jobs, remote functions |
 | Multi-instance | `tests/multi-instance/` | Shared state across instances: rate limits, jobs, caches, collaboration, publishing |
 | End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
+| Visual | `tests/e2e/visual.test.ts` | Screenshots of every gallery example, compared with the baselines in `tests/e2e/__screenshots__/`; catches styling regressions, not a coverage metric |
 | Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
 
 Helpers in `tests/helpers/`:
@@ -111,7 +113,11 @@ Helpers in `tests/helpers/`:
 
 ### Test-only routes
 
-Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage. The same builds also compile a French test-only message source (`tests/fixtures/i18n/sources/fr`), which the e2e tests of per-locale message loading use.
+Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage. The component gallery at `/dev/components` is one of them: it lists every `*.example.svelte` beside the SDK's components and the shell components. The same builds also compile a French test-only message source (`tests/fixtures/i18n/sources/fr`), which the e2e tests of per-locale message loading use.
+
+### Component gallery and visual check
+
+`/dev/components` (development and e2e builds only) renders every gallery example. The e2e tests run axe on it in light and dark, English and German, and the visual project compares a screenshot of each example with its baseline. Screenshots depend on the system fonts, so the baselines come from CI's Playwright image: `npm run test:visual` builds the app and runs the tests on this machine with the browser in that image (Docker with host networking; `npm run verify` runs it too). After a deliberate visual change, refresh the baselines with `npm run test:visual -- --update-snapshots` and commit the changed images under `tests/e2e/__screenshots__/`.
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 
@@ -208,7 +214,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | test | `test:component` | Vitest component tests in Chromium. |
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
 | test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
-| test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
+| test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, the no-JavaScript journeys and the visual check of the component gallery. |
 | test | `coverage:gate` | Runs the unit, component and integration layers in one Vitest run (like `npm test`) and fails below 100% of their combined coverage. Merging the layer jobs' reports would miscount Svelte components, whose server and browser builds map some statements differently. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
 | check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |
 | build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
