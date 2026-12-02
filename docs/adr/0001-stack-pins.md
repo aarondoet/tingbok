@@ -95,7 +95,7 @@ Exact pins (no range) apply to the Yjs 14 packages because they are release cand
 - **Two instances refreshing the same account concurrently would trip reuse detection**, so the forced refresh is serialised per account (a row or advisory lock in the group-refresh job).
 - Groups source: after a refresh, the access token (a JWT on Keycloak), the ID token (Keycloak issues one on refresh) and `userinfo` all carry the new groups. OIDC does not guarantee an ID token on refresh, so **`OIDC_GROUPS_SOURCE` defaults to `access_token`**.
 - `rateLimit: { storage: "database" }`: the counter is shared by two instances and stays exact under 40 parallel requests (4 of 40 passed with a limit of 4). Requests without a trusted client-IP header all share the key `no-trusted-ip`, so `advanced.ipAddress.ipAddressHeaders` must name the proxy's header.
-- The same claim re-fetch against the in-repo mock OIDC provider is verified when the mock is built (task P0-10).
+- **Against the in-repo mock OIDC provider** (`tools/mock-oidc`), the same results hold: better-auth's generic OIDC provider signs in through `/sign-in/social` with PKCE `S256` and `offline_access`, and a session exists afterwards. A forced `refreshToken({ body: { accountId, userId } })` returns tokens with the changed groups, the mock rotates the refresh token, and a refresh fails for a revoked user.
 
 ### Collaboration (Yjs 14)
 

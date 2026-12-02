@@ -8,15 +8,15 @@ The state of every task. A task is done when its pull request is merged, its acc
 | --- | --- | --- | --- |
 | P0-0 | Decision round for the early open questions | ✅ done |  |
 | P0-1 | Repository, package.json, formatting and the banned-API lint rules | ✅ done |  |
-| P0-2 | Stack verification (ADR 0001) | ✅ done | The claim re-fetch against the mock OIDC provider is verified with P0-10. |
+| P0-2 | Stack verification (ADR 0001) | ✅ done | The claim re-fetch is also verified against the mock OIDC provider (P0-10). |
 | P0-3 | SvelteKit 3 scaffold, custom server entry, /healthz | ✅ done |  |
-| P0-4 | Test infrastructure: Vitest layers, 100% coverage gate, Playwright, fixtures | ✅ done | The fake printer, mail and Radicale fixtures are stubs until their plugins; loginAs arrives with P0-10. |
+| P0-4 | Test infrastructure: Vitest layers, 100% coverage gate, Playwright, fixtures | ✅ done | The fake printer, mail and Radicale fixtures are stubs until their plugins; loginAs arrives with the app's sign-in (P2-2, decided). |
 | P0-5 | GitHub Actions CI and the master ruleset | ✅ done |  |
-| P0-6 | Configuration module, Docker image, compose files | ✅ done | The mock-oidc compose service is added with P0-10 (decided). |
+| P0-6 | Configuration module, Docker image, compose files | ✅ done | The mock-oidc compose service was added with P0-10 (decided). |
 | P0-7 | README draft, CONTRIBUTE.md, the .claude folder | ✅ done | Proving the add-remote-function skill end to end (a passing, covered function) waits for the remote-function infrastructure (P2-5), as agreed. |
 | P0-8 | Progress, open questions, ADR template, ADRs for D1–D19 | ✅ done |  |
-| P0-9 | Changelog and release skeleton | open | Verified by dry runs only; no real test releases (decided). |
-| P0-10 | Mock OIDC provider | open |  |
+| P0-9 | Changelog and release skeleton | ✅ done | Verified by dry runs only; no real test releases (decided). |
+| P0-10 | Mock OIDC provider | ✅ done | loginAs, the app-level sign-in check and the OIDC defaults in .env.development move to P2-2 (decided). |
 
 ## Phase 1: design system, shell, i18n, time
 
@@ -38,7 +38,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P2-1 | Database foundation and migrate command | open | Replaces the placeholder migrate command. |
-| P2-2 | better-auth with OIDC | open |  |
+| P2-2 | better-auth with OIDC | open | Also takes over from P0-10: the loginAs e2e fixture, "a fresh clone runs npm run dev and signs in as a seeded user", and the OIDC defaults in .env.development (decided). |
 | P2-3 | Groups snapshot and refresh | open |  |
 | P2-4 | Policy seam and permission registry | open |  |
 | P2-5 | Remote-function infrastructure | open | Then verify and correct the add-remote-function skill. |

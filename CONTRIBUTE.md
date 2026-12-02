@@ -90,7 +90,17 @@ Helpers in `tests/helpers/`:
 - `FakeClock` for deterministic time.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
-- `loginAs` (e2e sign-in through the mock OIDC provider; arrives with it).
+- `upsertMockUser` creates a user with any name, email, groups and claims at the mock OIDC provider. `loginAs` (signing the app in as such a user) arrives with the app's sign-in.
+
+### Mock OIDC provider
+
+`tools/mock-oidc` is an OpenID Connect provider for development and tests only, so nobody needs a real identity provider locally. `npm run dev` starts it on port 4010 (or reuses one already running there); `MOCK_OIDC=0` turns that off. `npm run mock-oidc` runs it on its own, and `docker-compose.dev.yml` has it as the `mock-oidc` service (the other compose files behind `--profile mock-oidc`). The e2e tests start it beside the app.
+
+- It offers discovery, JWKS, `/authorize` with PKCE, `/token` (including refresh), `/userinfo` with the user's current claims, and end-session. Access and ID tokens are JWTs with the same claims, nested claims included.
+- Its login page offers the seeded users from `tools/mock-oidc/users.json` and a form for any name, email, groups and extra claims. It works without JavaScript.
+- The control API under `/__mock/` creates or changes users (`PUT /__mock/users/<id>`), revokes their tokens, resets the state and reports it. Changed groups appear at the next refresh. A revoked user's next refresh fails with `invalid_grant`.
+- `MOCK_OIDC_*` variables configure it: port, host, issuer, client id and secret, groups claim, refresh-token rotation with reuse detection (`MOCK_OIDC_ROTATE_REFRESH=1`), auto-login and the users file. The signing key is generated into the git-ignored `.dev/` directory.
+- It refuses to run with `NODE_ENV=production`, and CI checks that neither the app build nor the image contains it (`scripts/check-no-mock.ts`).
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 

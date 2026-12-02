@@ -169,6 +169,18 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the service is added together with the mock provider, not before.
 - **Consequences:** no placeholder service. Until then, development and the compose files run without sign-in.
 
+### The app-side sign-in checks of the mock provider move to authentication (2026-12-02)
+
+- **Question:** the mock OIDC provider task also asks for a working `loginAs` e2e fixture, for "a fresh clone runs `npm run dev` and signs in as a seeded user", and for OIDC defaults in `.env.development`. The app has no sign-in and no OIDC settings until authentication (better-auth) is built.
+- **Decision:** the mock task delivers the provider, `upsertMockUser` and e2e tests that drive the mock's own flow. `loginAs`, the app-level sign-in check and the `.env.development` OIDC defaults (with the configuration variables that read them) become acceptance criteria of the authentication task.
+- **Consequences:** until then `loginAs` throws a clear error, and `npm run dev` starts the mock without the app using it. better-auth's flow against the mock is verified by the stack spike (ADR 0001).
+
+### The compose mock provider runs from the checkout (2026-12-02)
+
+- **Question:** how the `mock-oidc` compose service runs the mock, which must never be in the app image.
+- **Decision:** the service uses the same pinned `node:26-slim` image as the Dockerfile, mounts `tools/mock-oidc` read-only and runs `node src/cli.ts`. Its signing key lives in a named volume. There is no separate Dockerfile.
+- **Consequences:** the service works only from a checkout, which fits its use (development, CI and trying Tingbok from zero). No second image needs building or scanning. CI checks that neither the app build nor the image contains mock code.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
