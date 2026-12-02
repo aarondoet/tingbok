@@ -28,7 +28,7 @@ describe("check-no-test-routes", () => {
 			"server/chunks/a.js.map": '{"sourcesContent":["tingbok-test-route"]}',
 		});
 		expect(findTestRouteCode(root)).toEqual([]);
-		expect(run(root)).toContain("No test-only route code");
+		expect(run(root)).toContain("No test-only route or seed code");
 	});
 
 	it("fails on test-only code", () => {
@@ -40,7 +40,18 @@ describe("check-no-test-routes", () => {
 				in: "content",
 			},
 		]);
-		expect(() => run(root)).toThrow(/Test-only route code/);
+		expect(() => run(root)).toThrow(/Test-only route or seed code/);
+	});
+
+	it("fails on seed code", () => {
+		const root = tree({ "server/chunks/b.js": 'lock("tingbok-seed")' });
+		expect(findTestRouteCode(root)).toEqual([
+			{
+				path: join(root, "server/chunks/b.js"),
+				marker: "tingbok-seed",
+				in: "content",
+			},
+		]);
 	});
 
 	it("needs a directory", () => {

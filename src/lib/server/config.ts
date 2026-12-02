@@ -363,3 +363,10 @@ const DEFAULTS = new Set([
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);
+
+/** Whether `NODE_ENV` says production. Development-only tools (`npm run seed`) refuse to run then. */
+export function isProductionEnv(
+	env: Record<string, string | undefined> = process.env,
+): boolean {
+	return env.NODE_ENV?.trim() === "production";
+}

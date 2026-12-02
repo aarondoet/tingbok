@@ -7,6 +7,7 @@ import {
 	ConfigError,
 	dbConnectionOptions,
 	describeSources,
+	isProductionEnv,
 	readSecretFile,
 	reportConfigError,
 	resolveConfig,
@@ -436,5 +437,15 @@ describe("readSecretFile", () => {
 
 	it("throws for any other failure", () => {
 		expect(() => readSecretFile(dir)).toThrow(/EISDIR/);
+	});
+});
+
+describe("isProductionEnv", () => {
+	it("is true only for NODE_ENV=production", () => {
+		expect(isProductionEnv({ NODE_ENV: "production" })).toBe(true);
+		expect(isProductionEnv({ NODE_ENV: " production\n" })).toBe(true);
+		expect(isProductionEnv({ NODE_ENV: "development" })).toBe(false);
+		expect(isProductionEnv({})).toBe(false);
+		expect(typeof isProductionEnv()).toBe("boolean");
 	});
 });
