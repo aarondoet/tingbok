@@ -3,5 +3,9 @@
 	"language_picker_submit": "Sprache ändern",
 	"language_option": "{$name} ({$uiName}) {$coverage :percent maximumFractionDigits=0}",
 	"language_option_same_name": "{$name} {$coverage :percent maximumFractionDigits=0}",
-	"language_picker_unavailable": "Diese Sprache ist nicht verfügbar."
+	"language_picker_unavailable": "Diese Sprache ist nicht verfügbar.",
+	"theme_label": "Darstellung",
+	"theme_system": "Wie das System",
+	"theme_light": "Hell",
+	"theme_dark": "Dunkel"
 }

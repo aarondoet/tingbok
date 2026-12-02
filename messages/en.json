@@ -18,5 +18,15 @@
 	"language_picker_unavailable": {
 		"message": "This language is not available.",
 		"description": "Error when the chosen language cannot be used"
-	}
+	},
+	"theme_label": {
+		"message": "Theme",
+		"description": "Label of the light/dark theme choice"
+	},
+	"theme_system": {
+		"message": "As the system",
+		"description": "Theme option: follow the operating system's light or dark setting"
+	},
+	"theme_light": "Light",
+	"theme_dark": "Dark"
 }

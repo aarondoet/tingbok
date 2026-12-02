@@ -19,7 +19,8 @@ import {
 export const REQUIRED_LOCALES = ["en", "de"] as const;
 
 const CODE = /\.(ts|js|svelte)$/;
-const SKIP = /(^|\/)(node_modules|generated|i18n\.gen\.[a-z]+$)|\.test\.ts$/;
+const SKIP =
+	/(^|\/)(node_modules|generated|i18n\.gen\.[a-z]+$)|\.test\.ts$|\.d\.ts$/;
 
 function codeFiles(root: string, dirs: string[]): string[] {
 	return dirs.flatMap((dir) => {

@@ -1,0 +1,96 @@
+/*
+ * Tingbok design tokens for Tailwind CSS 4, shared by core and plugins
+ * (`@import "@tingbok/plugin-sdk/ui/theme.css"`).
+ *
+ * Light and dark without a flash: the choice (light, dark or system) lives in the browser's
+ * localStorage; a synchronous script in the page head sets `data-theme` on <html> for an explicit
+ * choice. Dark applies under `[data-theme="dark"]`, and under `prefers-color-scheme: dark` unless
+ * `[data-theme="light"]`, so "system" is resolved by CSS alone and works without JavaScript.
+ */
+
+/* `dark:` utilities follow the same rule as the dark tokens below. */
+@custom-variant dark {
+	&:where([data-theme="dark"], [data-theme="dark"] *) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:where(
+			:root:not([data-theme="light"]),
+			:root:not([data-theme="light"]) *
+		) {
+			@slot;
+		}
+	}
+}
+
+@theme {
+	/* Flowbite's blue and red. */
+	--color-primary-50: #ebf5ff;
+	--color-primary-100: #e1effe;
+	--color-primary-200: #c3ddfd;
+	--color-primary-300: #a4cafe;
+	--color-primary-400: #76a9fa;
+	--color-primary-500: #3f83f8;
+	--color-primary-600: #1c64f2;
+	--color-primary-700: #1a56db;
+	--color-primary-800: #1e429f;
+	--color-primary-900: #233876;
+	--color-danger-50: #fdf2f2;
+	--color-danger-100: #fde8e8;
+	--color-danger-200: #fbd5d5;
+	--color-danger-300: #f8b4b4;
+	--color-danger-400: #f98080;
+	--color-danger-500: #f05252;
+	--color-danger-600: #e02424;
+	--color-danger-700: #c81e1e;
+	--color-danger-800: #9b1c1c;
+	--color-danger-900: #771d1d;
+
+	/*
+	 * Compact density: controls are at least 24 px (`min-h-control`, WCAG 2.2 2.5.8); with a
+	 * coarse pointer they grow to 44 px through `pointer-coarse:min-h-touch`, never globally.
+	 */
+	--spacing-control: 1.5rem;
+	--spacing-touch: 2.75rem;
+}
+
+/* Semantic colours: surface, text, muted text and borders, for both themes. */
+:root {
+	color-scheme: light;
+	--tb-surface: #ffffff;
+	--tb-fg: #111928;
+	--tb-muted: #4b5563;
+	--tb-border: #d1d5db;
+}
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--tb-surface: #111928;
+	--tb-fg: #ffffff;
+	--tb-muted: #9ca3af;
+	--tb-border: #374151;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		color-scheme: dark;
+		--tb-surface: #111928;
+		--tb-fg: #ffffff;
+		--tb-muted: #9ca3af;
+		--tb-border: #374151;
+	}
+}
+
+@theme inline {
+	--color-surface: var(--tb-surface);
+	--color-fg: var(--tb-fg);
+	--color-muted: var(--tb-muted);
+	--color-border: var(--tb-border);
+}
+
+@layer base {
+	html {
+		background-color: var(--color-surface);
+		color: var(--color-fg);
+	}
+}
