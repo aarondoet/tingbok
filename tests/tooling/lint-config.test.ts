@@ -134,7 +134,7 @@ describe("allowed places", () => {
 		],
 		["src/lib/foo.ts", 'import { x } from "#lib/x.ts";\nexport { x };\n'],
 		[
-			"src/routes/+page.svelte",
+			"src/lib/components/Greeting.svelte",
 			'<script lang="ts">\n\tconst { m } = $props();\n</script>\n\n<p>{m.hello()}</p>\n',
 		],
 	])("%s: %j passes", async (filePath, code) => {
