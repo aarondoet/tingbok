@@ -64,6 +64,23 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** not in v1. Only stable semver releases are cut.
 - **Consequences:** Changesets pre mode is not used. Every release moves the `X.Y.Z`, `X.Y`, `X` and `latest` image tags.
 
+### Release setup: token, tag ruleset, edge images and upgrade notes (2026-12-02)
+
+- **Questions:** what do the release jobs do until the `RELEASE_TOKEN` secret exists? Are `v*` tags protected by a ruleset now? May every push to `master` publish `edge` images? Where do `Upgrade:` paragraphs appear in the changelog?
+- **Decisions:**
+  - Without `RELEASE_TOKEN`, `release:pr` and `release:tag` log a notice and skip, and `release:cut` works only as a dry run. The owner creates the token when releases start.
+  - A tag ruleset (`.github/rulesets/tags.json`) lets only repository admins create, move or delete `v*` tags. It was created right away.
+  - Every push to `master` publishes `edge` and `sha-<short>` to GHCR from now on.
+  - A version's `Upgrade:` paragraphs are collected into an "Upgrade notes" section at the top of its changelog section, before Major, Minor and Patch changes.
+- **Consequences:** merging changesets does not yet open Release pull requests. The image package becomes visible after the first push to `master`. Operators read what they must do before what changed.
+
+### The root package is its own workspace (2026-12-02)
+
+- **Question:** Changesets versions only workspace packages, and treats a root that declares `workspaces` as a monorepo root that it never versions. How is the app's version, in the root `package.json`, released?
+- **Finding:** listing the root itself as a workspace (`"workspaces": [".", "packages/*"]`) is accepted by npm, and Changesets then versions it like any package.
+- **Decision:** the root is listed as a workspace.
+- **Consequences:** `npm run changeset` offers `tingbok` (and later the plugin SDK). npm links the root into `node_modules/tingbok`, which tools ignore with the rest of `node_modules`.
+
 ### Image scanning and SBOM with Trivy (2026-12-02)
 
 - **Question:** which tool scans images for vulnerabilities and generates the SBOM, and what fails the scan?

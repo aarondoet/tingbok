@@ -23,6 +23,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run format` / `format:check` | Prettier: write / check |
 | `npm run build`, `npm start` | Production build and server (`build/server.js`) |
 | `npm run config:check` | After a build: validate the configuration, print where each value comes from |
+| `npm run changeset` | Add a changeset (a changelog entry) |
+| `npm run release:preview` | Show the next version, its notes and its image tags (changes nothing) |
 
 ## Repository map
 
@@ -106,7 +108,42 @@ Every decision of the project owner is recorded in `docs/decisions.md` with its 
 
 ## Releases
 
-Releases are cut only by the project owner. The changelog is generated from changesets and published as GitHub Release notes; images go to the GitHub Container Registry. The release workflows, their repository setup (the `RELEASE_TOKEN`, the tag ruleset, package access) and the release steps are described here once they exist.
+Releases are cut only by the project owner. Versions follow semantic versioning; the root `package.json` `version` is the app's version.
+
+### Changesets and the changelog
+
+Every pull request that changes something users or admins notice adds a changeset with `npm run changeset` (see `.claude/skills/add-changeset`): the bump (major for breaking changes or when an admin must act, minor for features, patch for fixes) and a short English text for users and admins. A breaking or operator-relevant change adds a paragraph starting with `Upgrade:`. Pull requests that nobody outside development notices carry the `no-changeset` label instead; the `changeset-check` job requires one or the other.
+
+When a release is made, the pending changesets become the new version and a section of `CHANGELOG.md`: upgrade notes first, then Major, Minor and Patch changes. That section is also the GitHub Release notes. `CHANGELOG.md` is generated; never edit it by hand. There is no changelog page in the app.
+
+`npm run release:preview` prints the next version, its notes and its image tags without changing anything.
+
+### Cutting a release
+
+- **Release pull request (default).** On every push to `master`, `release:pr` opens or updates a pull request "Release vX.Y.Z" with the version bump and the changelog. Merging it is the release: `release:tag` pushes the tag `vX.Y.Z`, and the tag run of CI tests, builds, scans and publishes. Only the owner merges it.
+- **One click.** Actions → Release → Run workflow, with `flow` = `cut`. It versions, commits `chore(release): vX.Y.Z` to `master`, tags and pushes. `bump_override` raises the bump to at least the chosen level (for a release without changesets, for example). `dry_run` is on by default and only prints the version, the notes and the tags; switch it off to release.
+- **Preview the Release pull request:** Run workflow with `flow` = `pr` (always a dry run).
+
+Both flows share the concurrency group `release`, so they never overlap. Rerunning them is safe: an existing tag is skipped, and `release:publish` only adds what is missing.
+
+### What a release publishes
+
+The tag run of `ci.yml` (`release:publish`) checks that the tag matches `package.json`, takes the notes from `CHANGELOG.md` (and fails when the version has no section), and then:
+
+- tags the scanned image `ghcr.io/aarondoet/tingbok` as `X.Y.Z`, `X.Y`, `X` and `latest`. `X.Y.Z` is immutable: the job fails if it already exists with a different digest;
+- creates or updates the GitHub Release `vX.Y.Z` with those notes and attaches the SBOM (`sbom.cdx.json`).
+
+Every push to `master` also publishes `edge` and `sha-<short>`; every other build publishes `sha-<short>`. Pull requests only build and scan.
+
+### Repository setup
+
+These settings are made once, by an admin:
+
+1. **`RELEASE_TOKEN`.** Pushes, tags and pull requests made with the workflow's built-in token start no further workflows, so the release flows use a personal access token. Create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens) for this repository only, with the permissions *Contents: read and write* and *Pull requests: read and write*, owned by a repository admin (the rulesets let admins push the release commit and tags). Save it as the Actions secret `RELEASE_TOKEN` (repository Settings → Secrets and variables → Actions). Without it, `release:pr` and `release:tag` skip with a notice and `release:cut` works only as a dry run. Renew it before it expires.
+2. **Rulesets.** `.github/rulesets/master.json` protects `master` (see "Continuous integration" below). `.github/rulesets/tags.json` protects the `v*` tags: only admins (and so `RELEASE_TOKEN`) may create, move or delete them. Create or update them with `gh api` as shown below.
+3. **Container package.** After the first push, open the package `tingbok` (GitHub profile → Packages) → Package settings: link it to this repository, give the repository's Actions *write* access, make sure no other repository has write access, and set its visibility to public. GHCR has no protected tags; the immutability check in `release:publish` guards `X.Y.Z`.
+4. **Labels.** The `no-changeset` label must exist.
+5. **Runners.** The workflows use GitHub-hosted `ubuntu-latest` runners; images are built for `linux/amd64` with Buildx.
 
 ## Definition of Done
 
@@ -138,7 +175,7 @@ A change is done when all of these hold:
 
 ## Continuous integration
 
-GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every push to `master` and on every pushed `v*` tag. Every job only reads the repository unless it states otherwise. The job names are fixed, because the branch ruleset refers to them.
+GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when its labels change), on every push to `master` and on every pushed `v*` tag. Every job only reads the repository unless it states otherwise. The job names are fixed, because the branch ruleset refers to them.
 
 | Stage | Job | What it does |
 | --- | --- | --- |
@@ -152,7 +189,12 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every p
 | test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
 | test | `coverage:gate` | Merges the coverage of the unit, component and integration jobs and fails below 100%. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
+| check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |
 | build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
+| build | `build:image` | The Docker image (Buildx, default target). Pull requests: build only, handed on as an artifact. Pushes: pushed to GHCR as `sha-<short>`, plus `edge` from `master`. Needs `packages: write`. |
+| verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix. |
+| verify-image | `sbom` | CycloneDX SBOM of the built image, kept as the `sbom` artifact. |
+| release | `release:publish` | Tags `v*` only: see "Releases". Not a required check. |
 
 ### Branch ruleset
 
@@ -163,14 +205,17 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every p
 - `master` cannot be deleted or force-pushed.
 - Repository admins can bypass the ruleset. The release workflow needs this to push its release commit with the `RELEASE_TOKEN` of an admin. Never use the bypass to merge a pull request with failing checks.
 
-To create the ruleset (for example in a fork), or to update it after a change to the file:
+To create the rulesets (for example in a fork), or to update one after a change to its file:
 
 ```sh
 # create
 gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/master.json
-# update: look up the id first
+gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/tags.json
+# update: look up the id first ("master" or "release tags")
 gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name == "master") | .id'
 gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input .github/rulesets/master.json
 ```
+
+`.github/workflows/release.yml` holds the release jobs `release:pr`, `release:tag` and `release:cut` (see "Releases"); they are not required checks.
 
 When a job is added, renamed or removed, update `ci.yml`, the ruleset file and the table above in the same pull request, then apply the ruleset after the merge.
