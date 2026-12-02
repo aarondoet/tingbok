@@ -1,0 +1,107 @@
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+	formatDiagnostic,
+	generateCore,
+	readCatalogues,
+	writeGenerated,
+} from "./fs.ts";
+
+const scratch = () => mkdtempSync(join(tmpdir(), "i18n-fs-"));
+
+describe("readCatalogues", () => {
+	it("reads the JSON files of a directory in order and ignores others", () => {
+		const dir = scratch();
+		writeFileSync(join(dir, "en.json"), "{}");
+		writeFileSync(join(dir, "de.json"), '{"a":"A"}');
+		writeFileSync(join(dir, "notes.md"), "x");
+		expect(readCatalogues(dir)).toEqual([
+			{ path: join(dir, "de.json"), locale: "de", text: '{"a":"A"}' },
+			{ path: join(dir, "en.json"), locale: "en", text: "{}" },
+		]);
+	});
+
+	it("returns nothing for a missing directory", () => {
+		expect(readCatalogues(join(scratch(), "missing"))).toEqual([]);
+	});
+});
+
+describe("writeGenerated", () => {
+	it("writes changed files only and removes stale ones", () => {
+		const dir = scratch();
+		expect(
+			writeGenerated(
+				dir,
+				new Map([
+					["a.js", "A"],
+					["m/b.js", "B"],
+					["m/c.js", "C"],
+				]),
+			),
+		).toEqual({ written: ["a.js", "m/b.js", "m/c.js"], removed: [] });
+		const before = statSync(join(dir, "a.js")).mtimeMs;
+		expect(
+			writeGenerated(
+				dir,
+				new Map([
+					["a.js", "A"],
+					["m/b.js", "B2"],
+				]),
+			),
+		).toEqual({ written: ["m/b.js"], removed: ["m/c.js"] });
+		expect(statSync(join(dir, "a.js")).mtimeMs).toBe(before);
+		expect(readFileSync(join(dir, "m/b.js"), "utf8")).toBe("B2");
+		expect(existsSync(join(dir, "m/c.js"))).toBe(false);
+	});
+});
+
+describe("writeGenerated into a new directory", () => {
+	it("writes nothing for no files", () => {
+		expect(writeGenerated(join(scratch(), "new"), new Map())).toEqual({
+			written: [],
+			removed: [],
+		});
+	});
+});
+
+describe("generateCore", () => {
+	it("compiles messages/ into src/lib/i18n/generated", () => {
+		const root = scratch();
+		mkdirSync(join(root, "messages"));
+		writeFileSync(join(root, "messages/en.json"), '{ "hello": "Hello" }');
+		const result = generateCore(root);
+		expect(result.diagnostics).toEqual([]);
+		expect(result.written).toContain("m/hello.js");
+		expect(
+			readFileSync(join(root, "src/lib/i18n/generated/m/hello.js"), "utf8"),
+		).toContain('import { msg } from "../../runtime.ts";');
+	});
+
+	it("writes nothing when a catalogue has an error", () => {
+		const root = scratch();
+		mkdirSync(join(root, "messages"));
+		writeFileSync(join(root, "messages/en.json"), '{ "hello": "{$x" }');
+		const result = generateCore(root);
+		expect(result.diagnostics).toHaveLength(1);
+		expect(result.written).toEqual([]);
+		expect(existsSync(join(root, "src/lib/i18n/generated"))).toBe(false);
+		expect(formatDiagnostic(result.diagnostics[0]!, root)).toBe(
+			"error: messages/en.json:1 hello: syntax error (missing-syntax) at position 3 of the message",
+		);
+		expect(
+			formatDiagnostic(
+				{ level: "warning", file: join(root, "x.json"), message: "m" },
+				root,
+			),
+		).toBe("warning: x.json: m");
+	});
+});

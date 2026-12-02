@@ -1,0 +1,22 @@
+{
+	"language_picker_label": {
+		"message": "Language",
+		"description": "Label of the language picker"
+	},
+	"language_picker_submit": {
+		"message": "Change language",
+		"description": "Button that applies the language chosen in the picker"
+	},
+	"language_option": {
+		"message": "{$name} ({$uiName}) {$coverage :percent maximumFractionDigits=0}",
+		"description": "A language in the picker: its own name, its name in the current language, and how much of the interface is translated"
+	},
+	"language_option_same_name": {
+		"message": "{$name} {$coverage :percent maximumFractionDigits=0}",
+		"description": "A language in the picker whose own name is the same as in the current language"
+	},
+	"language_picker_unavailable": {
+		"message": "This language is not available.",
+		"description": "Error when the chosen language cannot be used"
+	}
+}

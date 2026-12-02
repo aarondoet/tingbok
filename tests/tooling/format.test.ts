@@ -60,6 +60,7 @@ describe("code style", () => {
 /** Generated paths and build outputs: never formatted (and never hand-edited). */
 const GENERATED = [
 	"src/lib/i18n/generated/en.ts",
+	"tests/fixtures/i18n/generated/m/plain.js",
 	"src/plugins/builtin/todos/i18n.gen.ts",
 	"drizzle/meta/_journal.json",
 	"drizzle/20261202000000_init/migration.sql",
@@ -92,6 +93,7 @@ describe(".prettierignore", () => {
 			.filter((line) => line !== "" && !line.startsWith("#"));
 		expect(entries).toEqual([
 			"src/lib/i18n/generated/",
+			"tests/fixtures/i18n/generated/",
 			"**/i18n.gen.*",
 			"drizzle/meta/",
 			"drizzle/**/*.sql",

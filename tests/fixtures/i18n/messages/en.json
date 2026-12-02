@@ -1,0 +1,14 @@
+{
+	"plain": "Home",
+	"greeting": "Hello {$name}",
+	"items": ".input {$count :integer}\n.match $count\none {{One item}}\n* {{{$count} items}}",
+	"due": ".input {$at :datetime dateStyle=medium timeStyle=short}\n{{Due {$at}}}",
+	"cta": "Read {#link href=$url}the {#b}documentation{/b}{/link} or {#button}ask an admin{/button}.{#br/}",
+	"kind": ".input {$kind :string}\n.match $kind\nprotocol {{a protocol}}\ntodo {{a todo}}\n* {{something}}",
+	"total": ".local $sum = {$amount :currency currency=|EUR|}\n{{Total: {$sum}}}",
+	"described": {
+		"message": "Described",
+		"description": "A note for translators"
+	},
+	"only_en": "Only in English"
+}

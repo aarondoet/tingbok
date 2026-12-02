@@ -1,0 +1,7 @@
+{
+	"language_picker_label": "Sprache",
+	"language_picker_submit": "Sprache ändern",
+	"language_option": "{$name} ({$uiName}) {$coverage :percent maximumFractionDigits=0}",
+	"language_option_same_name": "{$name} {$coverage :percent maximumFractionDigits=0}",
+	"language_picker_unavailable": "Diese Sprache ist nicht verfügbar."
+}

@@ -3,6 +3,7 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { collabDevServer } from "./server/vite-collab-dev.ts";
+import { i18n } from "./server/vite-i18n.ts";
 import { testRoutes } from "./server/vite-test-routes.ts";
 import { mockOidcDev } from "./tools/mock-oidc/src/vite.ts";
 
@@ -16,6 +17,7 @@ export default defineConfig({
 	define: { __APP_VERSION__: JSON.stringify(version) },
 	plugins: [
 		testRoutes(),
+		i18n(),
 		collabDevServer(),
 		mockOidcDev(),
 		sveltekit({

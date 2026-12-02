@@ -1,0 +1,234 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+import { decodeBitset } from "../locales.ts";
+import { compile, type MessageFile } from "./compile.ts";
+import { readCatalogues, writeGenerated } from "./fs.ts";
+
+/** The golden fixture: tests/fixtures/i18n/messages → tests/fixtures/i18n/generated. */
+const FIXTURE = join(import.meta.dirname, "../../../../tests/fixtures/i18n");
+const OPTIONS = {
+	runtimeImport: "../../../../../src/lib/i18n/runtime.ts",
+	localesImport: "../../../../src/lib/i18n/locales.ts",
+};
+
+const file = (locale: string, catalogue: unknown): MessageFile => ({
+	path: `messages/${locale}.json`,
+	locale,
+	text:
+		typeof catalogue === "string"
+			? catalogue
+			: JSON.stringify(catalogue, null, "\t"),
+});
+const run = (...files: MessageFile[]) => compile([{ id: 0, files }], OPTIONS);
+const problems = (...files: MessageFile[]) =>
+	run(...files).diagnostics.map(({ level, key, line, message }) => ({
+		level,
+		key,
+		line,
+		message,
+	}));
+
+describe("golden output", () => {
+	it("matches tests/fixtures/i18n/generated (UPDATE_GOLDEN=1 rewrites it)", () => {
+		const result = compile(
+			[{ id: 0, files: readCatalogues(join(FIXTURE, "messages")) }],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([]);
+		const out = join(FIXTURE, "generated");
+		if (process.env.UPDATE_GOLDEN === "1") writeGenerated(out, result.files);
+		const onDisk = readdirSync(out, { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile())
+			.map((entry) => relative(out, join(entry.parentPath, entry.name)))
+			.sort();
+		expect(onDisk).toEqual([...result.files.keys()].sort());
+		for (const [path, content] of result.files) {
+			expect(content, path).toBe(readFileSync(join(out, path), "utf8"));
+		}
+	});
+});
+
+describe("compile", () => {
+	it("stores plain texts as strings and the rest as functions", () => {
+		const { files } = run(file("en", { a: "Plain", b: "Hi {$name}" }));
+		expect(files.get("m/a.js")).toContain('[0, "en", "Plain"]');
+		expect(files.get("m/b.js")).toContain('[0, "en", (c) => {');
+		expect(files.get("m/b.js")).toContain("/* @__PURE__ */ msg(");
+	});
+
+	it("derives the signature from every locale", () => {
+		const { files, diagnostics } = run(
+			file("en", { a: "{$n :number} {$who}" }),
+			file("de", { a: "{$n} {#b}{$extra}{/b}" }),
+		);
+		expect(diagnostics).toEqual([]);
+		expect(files.get("m/a.d.ts")).toContain(
+			"declare const message: Msg<{ extra: string; n: number; who: string }, { b: { options: Record<never, never>; children: true } }>;",
+		);
+	});
+
+	it("types markup options from their inputs, and quotes names that are not identifiers", () => {
+		const { files } = run(
+			file("en", {
+				a: ".input {$n :number}\n{{{#x a-b=$n c=|lit| d=$s/}{$my-var}}}",
+			}),
+		);
+		expect(files.get("m/a.d.ts")).toContain(
+			'Msg<{ "my-var": string; n: number; s: string }, { x: { options: { "a-b": number; c: string; d: string } } }>',
+		);
+	});
+
+	it("rejects one variable with different functions in different locales", () => {
+		const result = run(
+			file("en", { a: "{$n :number}" }),
+			file("de", { a: "{$n :integer}" }),
+		);
+		expect(result.diagnostics).toEqual([
+			{
+				level: "error",
+				file: "messages/en.json",
+				key: "a",
+				message: "$n is annotated with :number in en but with :integer in de",
+			},
+		]);
+		expect(result.files.has("m/a.js")).toBe(false);
+	});
+
+	it("names file, key, line and position of a syntax error", () => {
+		expect(
+			problems(file("en", '{\n\t"ok": "x",\n\t"bad": "Hello {$name"\n}')),
+		).toEqual([
+			{
+				level: "error",
+				key: "bad",
+				line: 3,
+				message: "syntax error (missing-syntax) at position 12 of the message",
+			},
+		]);
+	});
+
+	it("reports invalid messages, keys and values", () => {
+		expect(
+			problems(
+				file("en", {
+					"Bad-Key": "x",
+					n: 5,
+					o: { description: "no message" },
+					u: "{$x :money}",
+				}),
+			),
+		).toEqual([
+			{
+				level: "error",
+				key: "Bad-Key",
+				line: 2,
+				message:
+					"a key must be snake case (a-z, 0-9, _), starting with a letter",
+			},
+			{
+				level: "error",
+				key: "n",
+				line: 3,
+				message: 'a value must be a message string or { "message": "…" }',
+			},
+			{
+				level: "error",
+				key: "o",
+				line: 4,
+				message: 'a value must be a message string or { "message": "…" }',
+			},
+			{
+				level: "error",
+				key: "u",
+				line: 7,
+				message: "unknown function :money",
+			},
+		]);
+	});
+
+	it("reports a key it cannot find in the file without a line", () => {
+		expect(problems(file("en", '{ "\\u0041": "x" }'))).toEqual([
+			{
+				level: "error",
+				key: "A",
+				line: undefined,
+				message:
+					"a key must be snake case (a-z, 0-9, _), starting with a letter",
+			},
+		]);
+	});
+
+	it("reports broken files and non-canonical file names", () => {
+		expect(
+			problems(
+				file("en-us", {}),
+				file("x y", {}),
+				file("de", "{ nope"),
+				file("fr", "[]"),
+				file("it", "null"),
+			).map(({ message }) => message),
+		).toEqual([
+			'the file name must be the canonical locale "en-US"',
+			'"x y" is not a valid locale',
+			expect.stringMatching(/^invalid JSON: /),
+			"a catalogue must be a JSON object",
+			"a catalogue must be a JSON object",
+		]);
+	});
+
+	it("writes server metadata: locales, keys, owners and definitions per source and locale", () => {
+		const { files } = compile(
+			[
+				{
+					id: 0,
+					files: [file("en", { a: "A", b: "B" }), file("de", { a: "A" })],
+				},
+				{ id: 4, files: [file("ja", { c: "C" })] },
+			],
+			OPTIONS,
+		);
+		const meta = JSON.parse(
+			files
+				.get("meta.js")!
+				.split("export const meta = ")[1]!
+				.replace(/;\n$/, ""),
+		);
+		expect(meta).toMatchObject({
+			locales: ["de", "en", "ja"],
+			keys: ["a", "b", "c"],
+			owners: [0, 0, 4],
+		});
+		expect([...decodeBitset(meta.defined[0].en)]).toEqual([0, 1]);
+		expect([...decodeBitset(meta.defined[0].de)]).toEqual([0]);
+		expect([...decodeBitset(meta.defined[4].ja)]).toEqual([2]);
+		expect(files.get("meta.d.ts")).toContain("I18nMeta");
+	});
+
+	it("orders definitions by locale, then source, and keeps the first source as owner", () => {
+		const { files } = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Core" })] },
+				{
+					id: 4,
+					files: [file("en", { a: "Plugin" }), file("de", { a: "DE" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(files.get("m/a.js")).toContain(
+			'\t[4, "de", "DE"],\n\t[0, "en", "Core"],\n\t[4, "en", "Plugin"],',
+		);
+		expect(files.get("meta.js")).toMatch(/"owners": \[\s*0\s*\]/);
+	});
+
+	it("re-exports every key from the m namespace", () => {
+		const { files } = run(file("en", { b: "B", a: "A" }));
+		expect(files.get("m/index.js")).toContain(
+			'export { default as a } from "./a.js";\nexport { default as b } from "./b.js";',
+		);
+		expect(files.get("messages.js")).toContain(
+			'export * as m from "./m/index.js";',
+		);
+	});
+});

@@ -1,5 +1,7 @@
 # Generated files: never formatted and never edited by hand.
 src/lib/i18n/generated/
+# The i18n compiler's golden output (regenerate with UPDATE_GOLDEN=1).
+tests/fixtures/i18n/generated/
 **/i18n.gen.*
 drizzle/meta/
 drizzle/**/*.sql
