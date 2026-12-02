@@ -54,6 +54,7 @@
 		"@vitest/coverage-v8": "^5.1.2",
 		"axe-core": "^4.14.1",
 		"devalue": "^6.0.4",
+		"drizzle-kit": "1.0.0-rc.6",
 		"drizzle-orm": "1.0.0-rc.6",
 		"eslint": "^10.16.0",
 		"eslint-plugin-svelte": "^3.24.1",

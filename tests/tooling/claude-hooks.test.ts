@@ -9,7 +9,7 @@ describe("guard-generated hook", () => {
 	it.each([
 		"src/lib/i18n/generated/en.ts",
 		"src/plugins/builtin/todos/i18n.gen.ts",
-		"drizzle/meta/_journal.json",
+		"drizzle/20261202000000_init/snapshot.json",
 		"CHANGELOG.md",
 		"package-lock.json",
 	])("blocks %s", (file) => {
@@ -31,9 +31,11 @@ describe("guard-generated hook", () => {
 				env: { ...process.env, CLAUDE_PROJECT_DIR: root },
 				encoding: "utf8",
 			});
-		const blocked = run("drizzle/meta/_journal.json");
+		const blocked = run("drizzle/20261202000000_init/snapshot.json");
 		expect(blocked.status).toBe(2);
-		expect(blocked.stderr).toContain("drizzle/meta/_journal.json is generated");
+		expect(blocked.stderr).toContain(
+			"drizzle/20261202000000_init/snapshot.json is generated",
+		);
 		expect(run("src/lib/a.ts").status).toBe(0);
 	});
 });

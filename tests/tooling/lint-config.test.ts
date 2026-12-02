@@ -161,7 +161,6 @@ describe("ignored paths", () => {
 	it.each([
 		"src/lib/i18n/generated/en.ts",
 		"src/plugins/builtin/todos/i18n.gen.ts",
-		"drizzle/meta/snapshot.ts",
 		".svelte-kit/output/server/index.js",
 		"build/index.js",
 		"coverage/lcov-report/prettify.js",
