@@ -93,7 +93,8 @@ export interface Ctx {
 }
 
 export type Body = string | ((c: Ctx) => Part[]);
-export type Definition = readonly [source: number, locale: string, body: Body];
+/** A definition with its body; without one (client builds), the body comes from a loaded file. */
+export type Definition = readonly [source: number, locale: string, body?: Body];
 
 const FSI = "⁨";
 const PDI = "⁩";
@@ -222,14 +223,103 @@ export function toText(parts: readonly Part[]): string {
 	return parts.map((part) => (typeof part === "string" ? part : "")).join("");
 }
 
+/** A definition's place: which source defines it in which locale. */
+export type DefinitionRef = readonly [source: number, locale: string];
+
+/**
+ * The definition a key resolves to: the first locale in `chain(locale)` in which an active source
+ * defines it, and within that locale the highest-priority source.
+ */
+export function resolveDefinition<
+	D extends readonly [number, string, ...unknown[]],
+>(
+	definitions: readonly D[],
+	locale: string,
+	sources: readonly number[],
+): D | undefined {
+	const locales = [...new Set(definitions.map(([, l]) => l))];
+	for (const candidate of chain(locale, locales)) {
+		for (const source of sources) {
+			const found = definitions.find(
+				([s, l]) => s === source && l === candidate,
+			);
+			if (found) return found;
+		}
+	}
+	return undefined;
+}
+
+/** Bodies loaded from per-locale message files, by key and `source:locale` (stage 2). */
+const loaded = new Map<string, Map<string, Body>>();
+let loadedVersion = 0;
+
+/** Registers the bodies of one locale's message file. */
+export function registerMessages(
+	locale: string,
+	messages: Readonly<
+		Record<string, readonly (readonly [source: number, body: Body])[]>
+	>,
+): void {
+	for (const [key, definitions] of Object.entries(messages)) {
+		const bodies = loaded.get(key) ?? new Map<string, Body>();
+		for (const [source, body] of definitions)
+			bodies.set(`${source}:${locale}`, body);
+		loaded.set(key, bodies);
+	}
+	loadedVersion++;
+}
+
+/** The locales a set of keys resolves to for a locale and the active sources. */
+export function neededLocales(
+	keys: Readonly<Record<string, readonly DefinitionRef[]>>,
+	locale: string,
+	sources: readonly number[],
+): string[] {
+	const locales = new Set<string>();
+	for (const definitions of Object.values(keys)) {
+		const found = resolveDefinition(definitions, locale, sources);
+		if (found) locales.add(found[1]);
+	}
+	return [...locales].sort();
+}
+
+/**
+ * Loads the message files a chunk needs (stage 2; the build appends a call to every client chunk
+ * that contains messages). The locale and the active sources come from the page's `<html>`,
+ * written by the server.
+ */
+export async function loadMessages(
+	files: Readonly<Record<string, string>>,
+	keys: Readonly<Record<string, readonly DefinitionRef[]>>,
+	{
+		root = document.documentElement,
+		load = (url: string) => import(/* @vite-ignore */ url),
+	}: {
+		root?: HTMLElement;
+		load?: (
+			url: string,
+		) => Promise<{ default: Parameters<typeof registerMessages>[1] }>;
+	} = {},
+): Promise<void> {
+	const sources = (root.dataset.i18nSources ?? "0").split(",").map(Number);
+	const locales = neededLocales(keys, root.lang, sources);
+	const modules = await Promise.all(
+		locales.map((locale) => load(files[locale]!)),
+	);
+	locales.forEach((locale, index) =>
+		registerMessages(locale, modules[index]!.default),
+	);
+}
+
+/** Where the build's appended code finds `loadMessages` (it cannot import it). */
+export const LOADER = Symbol.for("tingbok.i18n.loadMessages");
+(globalThis as Record<symbol, unknown>)[LOADER] = loadMessages;
+
 /** Creates a message from its definitions (called by generated modules). */
 export function msg<
 	I extends Inputs = NoInputs,
 	M extends MarkupSchema = NoInputs,
 >(key: string, definitions: readonly Definition[]): Msg<I, M> {
-	const definitionLocales = [
-		...new Set(definitions.map(([, locale]) => locale)),
-	];
 	const memo = new Map<string, Definition | undefined>();
 
 	const resolve = (
@@ -237,16 +327,16 @@ export function msg<
 		sources: readonly number[],
 		epoch: number,
 	) => {
-		const id = `${epoch}\u0000${sources.join(",")}\u0000${locale}`;
+		const id = `${epoch}\u0000${loadedVersion}\u0000${sources.join(",")}\u0000${locale}`;
 		if (!memo.has(id)) {
-			let found: Definition | undefined;
-			search: for (const candidate of chain(locale, definitionLocales)) {
-				for (const source of sources) {
-					found = definitions.find(([s, l]) => s === source && l === candidate);
-					if (found) break search;
-				}
-			}
-			memo.set(id, found);
+			const bodies = loaded.get(key);
+			const available = definitions.flatMap(
+				([source, l, body]): Definition[] => {
+					const found = body ?? bodies?.get(`${source}:${l}`);
+					return found === undefined ? [] : [[source, l, found]];
+				},
+			);
+			memo.set(id, resolveDefinition(available, locale, sources));
 		}
 		return memo.get(id);
 	};
@@ -267,7 +357,7 @@ export function msg<
 		if (!definition) return [key];
 		const [, definitionLocale, body] = definition;
 		if (typeof body === "string") return [body];
-		return body(
+		return body!(
 			new Context(inputs, {
 				locale: definitionLocale,
 				timeZone: options.timeZone ?? context?.timeZone,
