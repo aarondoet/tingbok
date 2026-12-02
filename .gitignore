@@ -8,6 +8,7 @@ coverage/
 test-results/
 playwright-report/
 .vitest/
+.vitest-reports/
 
 # Generated
 src/lib/i18n/generated/

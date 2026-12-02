@@ -7,7 +7,8 @@ import viteConfig from "./vite.config.ts";
  * - unit:        `*.test.ts` next to the code, in Node
  * - component:   `*.svelte.test.ts`, in a real Chromium (Vitest browser mode)
  * - integration: `*.integration.test.ts` and `tests/integration/`, in Node against PostgreSQL 19
- * - tooling:     `tests/tooling/`, the lint and format setup; not part of the coverage
+ * - multi-instance: `tests/multi-instance/`, several app instances on one database
+ * - tooling:     `tests/tooling/`, the lint and format setup and scripts; not part of the coverage
  * The coverage of unit, component and integration is merged and must stay at 100%.
  * Every exclusion below is listed with its reason in COVERAGE_EXCEPTIONS.md.
  */
@@ -83,6 +84,17 @@ export default mergeConfig(
 						include: INTEGRATION,
 						globalSetup: ["tests/helpers/postgres-global.ts"],
 						testTimeout: 30_000,
+						hookTimeout: 120_000,
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "multi-instance",
+						environment: "node",
+						include: ["tests/multi-instance/**/*.test.ts"],
+						globalSetup: ["tests/helpers/postgres-global.ts"],
+						testTimeout: 60_000,
 						hookTimeout: 120_000,
 					},
 				},

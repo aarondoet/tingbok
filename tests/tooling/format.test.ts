@@ -105,6 +105,7 @@ describe(".prettierignore", () => {
 			"test-results/",
 			"playwright-report/",
 			".vitest/",
+			".vitest-reports/",
 		]);
 	});
 });
