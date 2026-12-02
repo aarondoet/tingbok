@@ -78,6 +78,12 @@ export default mergeConfig(
 				},
 				{
 					extends: true,
+					// Pre-bundle what the browser tests load: a dependency found only while tests run
+					// (temporal-polyfill is loaded through a dynamic import) makes Vite re-bundle and
+					// reload the page, which fails the test files being imported at that moment.
+					optimizeDeps: {
+						include: ["temporal-polyfill", "tailwind-variants", "axe-core"],
+					},
 					test: {
 						name: "component",
 						include: COMPONENT,
