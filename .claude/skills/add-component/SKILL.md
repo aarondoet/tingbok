@@ -1,0 +1,66 @@
+---
+name: add-component
+description: Add or extend a UI component (SDK core component or host shell component) with variants, messages, both pointer modes and an accessibility-checked component test.
+---
+
+# Add a component
+
+Read `.claude/rules/components.md`, `a11y.md` and `no-js.md` first.
+
+1. **Place it.** Shared components (primitives, controls, overlays, layout, feedback) go in `packages/plugin-sdk/src/ui/` and are exported from the SDK's `ui` entry. Host-only shell parts go in `src/lib/components/`.
+2. **Write it** with Svelte 5 runes. Variants with `tv()` (only the ones in use); compact spacing; touch sizing only through `pointer-coarse:`.
+
+   ```svelte
+   <script lang="ts">
+   	import type { Snippet } from "svelte";
+   	import type { HTMLButtonAttributes } from "svelte/elements";
+   	import { tv, type VariantProps } from "tailwind-variants";
+
+   	const button = tv({
+   		base: "inline-flex min-h-6 items-center gap-1 rounded px-2 text-sm focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:px-3",
+   		variants: {
+   			color: {
+   				primary: "bg-primary-600 text-white hover:bg-primary-700",
+   				danger: "bg-danger-600 text-white hover:bg-danger-700",
+   			},
+   		},
+   		defaultVariants: { color: "primary" },
+   	});
+
+   	type Props = HTMLButtonAttributes &
+   		VariantProps<typeof button> & { children: Snippet };
+   	let { color, class: className, children, ...rest }: Props = $props();
+   </script>
+
+   <button class={button({ color, class: className })} {...rest}>
+   	{@render children()}
+   </button>
+   ```
+
+   No text in the component itself: labels come in as props or snippets from messages.
+3. **Test it** in `<Name>.svelte.test.ts` next to it:
+
+   ```ts
+   import { expect, it } from "vitest";
+   import { render } from "vitest-browser-svelte";
+   import { createRawSnippet } from "svelte";
+   import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
+   import { forEachPointer } from "../../../tests/helpers/pointer.ts";
+   import Button from "./Button.svelte";
+
+   const label = createRawSnippet(() => ({ render: () => "<span>Save</span>" }));
+
+   it("meets the target size for mouse and touch", async () => {
+   	const screen = await render(Button, { children: label });
+   	await forEachPointer(async (mode) => {
+   		const box = screen.getByRole("button").element().getBoundingClientRect();
+   		expect(box.height).toBeGreaterThanOrEqual(mode === "coarse" ? 44 : 24);
+   	});
+   	await expectNoAxeViolations(screen.container);
+   });
+   ```
+
+   Cover every variant, keyboard use (`userEvent` from `vitest/browser`), focus handling, emitted events, light and dark.
+4. **Gallery:** add the component and each variant to `/dev/components`.
+5. If it performs a critical action, wire it through `ConfirmDialog`.
+6. Run `npm run verify`.

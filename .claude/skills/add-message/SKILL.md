@@ -1,0 +1,24 @@
+---
+name: add-message
+description: Add or change user-facing text as MessageFormat 2 messages in English and German and use it from code or Svelte markup.
+---
+
+# Add a message
+
+Read `.claude/rules/i18n.md` first.
+
+1. **Pick the file:** core text in `messages/en.json` and `messages/de.json`; a plugin's own text in its `messages/`; a translation of someone else's message in `translations/<locale>.json` under the full global key. The JSON files are append-only (add new keys at the end).
+2. **Name the key** after where it appears and what it says: `protocol_list_empty`, `confirm_delete_protocol_title`. Snake case, no prefix for core (plugins get theirs automatically).
+3. **Write MessageFormat 2** in both locales:
+
+   ```json
+   {
+   	"protocol_list_count": ".input {$count :integer}\n.match $count\none {{One protocol}}\n* {{{$count} protocols}}",
+   	"protocol_due": ".input {$at :datetime dateStyle=medium timeStyle=short}\n{{Due {$at}}}",
+   	"confirm_delete_protocol_title": { "message": "Delete {$title}?", "description": "Title of the confirmation dialog" }
+   }
+   ```
+
+   Every locale must use the same inputs with the same annotations and the same markup tags. Markup like `{#link href=$url}…{/link}` must be balanced.
+4. **Use it:** `m.protocol_list_count({ count })` in code and markup. Never concatenate translated fragments; one message per sentence.
+5. Run `npm run i18n:gen` (the dev server does it automatically) and `npm run i18n:check`, then `npm run verify`.
