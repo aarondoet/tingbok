@@ -90,8 +90,10 @@ test(
 test(
 	"a page that needs JavaScript says so without it and links to the read-only view",
 	{ tag: ["@no-js"] },
-	async ({ page, javaScriptEnabled, expectAccessible }) => {
-		await page.goto("/test/needs-js");
+	async ({ page, javaScriptEnabled, gotoHydrated, expectAccessible }) => {
+		await (javaScriptEnabled
+			? gotoHydrated("/test/needs-js")
+			: page.goto("/test/needs-js"));
 		// Playwright's text locators skip <noscript> content, so it is located with CSS and roles.
 		const notice = page.locator("main noscript");
 		const link = notice.getByRole("link", { name: "Open the read-only view" });
