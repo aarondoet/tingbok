@@ -9,7 +9,8 @@
 	import { cn } from "./utils.ts";
 
 	type Props = Omit<HTMLInputAttributes, "type" | "children"> & {
-		value: string;
+		/** The value sent when chosen; required with `group`. */
+		value?: string;
 		/** The chosen value of the whole group. */
 		group?: string | undefined;
 		children: Snippet;
