@@ -245,6 +245,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm run build
+      # The mock OIDC provider is for development and tests only and must never be bundled.
+      - run: node scripts/check-no-mock.ts build
       - uses: actions/upload-artifact@v7
         with:
           name: app-build
@@ -324,6 +326,26 @@ jobs:
         with:
           image: ${{ needs.build-image.outputs.image }}
           digest: ${{ needs.build-image.outputs.digest }}
+      # The runtime image's app directory must not contain the mock OIDC provider.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: No mock code in the image
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+          INPUT: ${{ steps.ref.outputs.input }}
+        run: |
+          if [ -n "$INPUT" ]; then
+            image="$(docker load -q -i "$INPUT" | sed -n 's/^Loaded image[^:]*: //p' | tail -n1)"
+          else
+            docker pull -q "$REF" >/dev/null
+            image="$REF"
+          fi
+          container="$(docker create "$image")"
+          mkdir -p "$RUNNER_TEMP/image-fs"
+          docker export "$container" | tar -x -C "$RUNNER_TEMP/image-fs" app
+          docker rm "$container" >/dev/null
+          node scripts/check-no-mock.ts "$RUNNER_TEMP/image-fs/app"
       # Fails on HIGH and CRITICAL vulnerabilities that have a fixed version.
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
