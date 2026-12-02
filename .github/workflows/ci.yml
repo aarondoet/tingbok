@@ -19,6 +19,7 @@ jobs:
   install:
     name: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -37,6 +38,7 @@ jobs:
     name: lint
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -48,6 +50,7 @@ jobs:
     name: typecheck
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -57,6 +60,7 @@ jobs:
     name: i18n-check
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -67,6 +71,7 @@ jobs:
     name: test:unit
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -79,6 +84,7 @@ jobs:
     name: test:component
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -92,6 +98,7 @@ jobs:
     name: test:integration
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:19
@@ -121,6 +128,7 @@ jobs:
     name: test:multi-instance
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:19
@@ -150,6 +158,13 @@ jobs:
     name: test:e2e
     needs: build-app
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Playwright image has the browsers and their system libraries, which take too long to
+    # install with apt on the runner. Its tag follows the @playwright/test version (a tooling test
+    # checks it). User 1001 is the runner user, which Firefox needs to own HOME.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -157,7 +172,6 @@ jobs:
         with:
           name: app-build
           path: build
-      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npx playwright test
         env:
           CI: "true"
@@ -174,6 +188,7 @@ jobs:
     name: coverage:gate
     needs: [test-unit, test-component, test-integration]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -201,6 +216,7 @@ jobs:
     name: build:app
     needs: install
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
