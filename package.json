@@ -4,7 +4,8 @@
 	"type": "module",
 	"workspaces": [
 		".",
-		"packages/*"
+		"packages/*",
+		"tools/*"
 	],
 	"engines": {
 		"node": "^26.14.0"
@@ -23,6 +24,7 @@
 		"test:e2e": "npm run build && playwright test",
 		"verify": "npm run check && npm run lint && npm run format:check && npm run test:tooling && npm test && npm run test:e2e",
 		"dev": "vite dev",
+		"mock-oidc": "node tools/mock-oidc/src/cli.ts",
 		"build": "vite build && vite build -c vite.server.config.ts",
 		"start": "node build/server.js",
 		"config:check": "node build/config-check.js",

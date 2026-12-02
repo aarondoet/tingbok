@@ -119,7 +119,7 @@ export default mergeConfig(
 					test: {
 						name: "tooling",
 						environment: "node",
-						include: ["tests/tooling/**/*.test.ts"],
+						include: ["tests/tooling/**/*.test.ts", "tools/*/src/**/*.test.ts"],
 					},
 				},
 			],

@@ -1,0 +1,38 @@
+[
+	{
+		"id": "admin",
+		"name": "Ada Admin",
+		"email": "admin@example.org",
+		"groups": ["admin"]
+	},
+	{
+		"id": "chair",
+		"name": "Charlie Chair",
+		"email": "chair@example.org",
+		"groups": ["chair", "member"]
+	},
+	{
+		"id": "recorder",
+		"name": "Rita Recorder",
+		"email": "recorder@example.org",
+		"groups": ["recorder", "member"]
+	},
+	{
+		"id": "board",
+		"name": "Bo Board",
+		"email": "board@example.org",
+		"groups": ["board-member", "member"]
+	},
+	{
+		"id": "member",
+		"name": "Mia Member",
+		"email": "member@example.org",
+		"groups": ["member"]
+	},
+	{
+		"id": "outsider",
+		"name": "Otto Outsider",
+		"email": "outsider@example.org",
+		"groups": []
+	}
+]
