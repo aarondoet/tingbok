@@ -15,8 +15,6 @@ import ButtonExample from "./Button.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
 import CodeExample from "./Code.example.svelte";
 import ComboboxExample from "./Combobox.example.svelte";
-import Confirmations from "./Confirmations.svelte";
-import { pending, requestConfirmation } from "./confirmations.svelte.ts";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DetailsExample from "./Details.example.svelte";
@@ -111,7 +109,7 @@ describe("server rendering", () => {
 		[
 			"ConfirmDialog",
 			ConfirmDialogExample,
-			/<form class="flex gap-1">[\s\S]*name="action" value="delete"/,
+			/<div class="flex gap-1">[\s\S]*Delete protocol[\s\S]*Purge todos/,
 		],
 		[
 			"Popover",
@@ -154,7 +152,6 @@ describe("server rendering", () => {
 			ToastRegion,
 			/<section aria-label="Notifications"[^>]*><div role="alert"[^>]*><\/div> <div role="status"/,
 		],
-		["Confirmations", Confirmations, /^$/],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
 	});
@@ -177,15 +174,6 @@ describe("server rendering of open layers", () => {
 		expect(body).toMatch(
 			/To confirm, type “Budget”\.[\s\S]*disabled[^>]*>\s*Delete protocol/,
 		);
-	});
-
-	it("renders open confirmations", () => {
-		const answer = requestConfirmation(
-			createRawSnippet(() => ({ render: () => "<p>Sure?</p>" })),
-		);
-		expect(render(Confirmations).body).toContain("<p>Sure?</p>");
-		pending[0]!.args.abort();
-		return expect(answer).resolves.toBe(false);
 	});
 
 	it("renders toasts", () => {

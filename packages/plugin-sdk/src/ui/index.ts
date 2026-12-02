@@ -8,7 +8,6 @@ export { default as Checkbox } from "./Checkbox.svelte";
 export { default as Code } from "./Code.svelte";
 export { default as Combobox } from "./Combobox.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
-export { default as Confirmations } from "./Confirmations.svelte";
 export { default as Details } from "./Details.svelte";
 export { default as Drawer } from "./Drawer.svelte";
 export { default as Dropdown } from "./Dropdown.svelte";
@@ -45,12 +44,22 @@ export { default as Tooltip } from "./Tooltip.svelte";
 export { default as Ul } from "./Ul.svelte";
 export { cn, tv, type VariantProps } from "./utils.ts";
 export type { ComboboxOption, ComboboxSearch } from "./combobox.ts";
+// Confirmations, unsaved changes and form state, re-exported unchanged so that plugins reach them
+// through the SDK (see the package's README).
 export {
-	confirmSubmit,
+	Confirmations,
+	Form,
+	goto,
 	requestConfirmation,
-	type ConfirmationArgs,
 	type ConfirmationSnippet,
-	type ConfirmSubmitOptions,
-} from "./confirmations.svelte.ts";
+	type EnhanceCallback,
+	type EnhanceDetails,
+	type FormState,
+	type FormSubmit,
+	type FormValues,
+	type ModalSnippet,
+	type ShouldConfirm,
+	type UnsavedSnippet,
+} from "@aarondoet/svelte-enhanced-form";
 export type { PopoverTrigger } from "./popover.ts";
 export { dismiss, toast, type ToastKind } from "./toast.svelte.ts";

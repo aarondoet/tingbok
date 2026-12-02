@@ -6,9 +6,9 @@
 	`confirmName`, the confirm button stays disabled until that name is typed.
 
 	`onconfirm` is called at most once, and only by the confirm button; Cancel, the close button
-	and Escape call `onabort` instead. Shaped to be rendered from `requestConfirmation()` or
-	`confirmSubmit()`: `<ConfirmDialog onconfirm={confirm} onabort={abort} … />`. The server never
-	relies on it.
+	and Escape call `onabort` instead. Shaped to be rendered from the `confirmation` snippet of
+	`Form` or from `requestConfirmation()`: `<ConfirmDialog onconfirm={confirm} onabort={abort} … />`.
+	The server never relies on it.
 -->
 <script lang="ts">
 	import type { Snippet } from "svelte";

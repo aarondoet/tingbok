@@ -65,7 +65,12 @@ export default mergeConfig(
 					// (temporal-polyfill is loaded through a dynamic import) makes Vite re-bundle and
 					// reload the page, which fails the test files being imported at that moment.
 					optimizeDeps: {
-						include: ["temporal-polyfill", "tailwind-variants", "axe-core"],
+						include: [
+							"temporal-polyfill",
+							"tailwind-variants",
+							"axe-core",
+							"@aarondoet/svelte-enhanced-form",
+						],
 					},
 					test: {
 						name: "component",

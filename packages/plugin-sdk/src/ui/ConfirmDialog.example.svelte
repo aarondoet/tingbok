@@ -1,21 +1,20 @@
 <!--
-	Gallery: a form that confirms before it is sent, a plain button that asks first, and a
-	confirmation that needs the name typed. The root layout renders the open confirmations.
+	Gallery: two critical actions that ask first with `requestConfirmation`, one of them only once
+	the name is typed. The root layout renders the open confirmations (`Confirmations`). A remote
+	form asks through the `confirmation` snippet of `Form` instead.
 -->
 <script lang="ts">
-	import Button from "./Button.svelte";
-	import ConfirmDialog from "./ConfirmDialog.svelte";
 	import {
 		type ConfirmationSnippet,
-		confirmSubmit,
 		requestConfirmation,
-	} from "./confirmations.svelte.ts";
+	} from "@aarondoet/svelte-enhanced-form";
+	import Button from "./Button.svelte";
+	import ConfirmDialog from "./ConfirmDialog.svelte";
 
 	let log = $state<string[]>([]);
 
-	function onsubmit(event: SubmitEvent) {
-		event.preventDefault();
-		log.push(`submitted ${(event.submitter as HTMLButtonElement).value}`);
+	async function remove() {
+		log.push((await requestConfirmation(confirmDelete)) ? "deleted" : "kept");
 	}
 
 	async function purge() {
@@ -54,15 +53,8 @@
 	</ConfirmDialog>
 {/snippet}
 
-<form
-	class="flex gap-1"
-	{onsubmit}
-	{@attach confirmSubmit(confirmDelete, {
-		when: (submitter) => submitter?.getAttribute("value") === "delete",
-	})}
->
-	<Button name="action" value="save">Save</Button>
-	<Button name="action" value="delete" color="danger">Delete protocol</Button>
-	<Button type="button" color="secondary" onclick={purge}>Purge todos</Button>
-</form>
+<div class="flex gap-1">
+	<Button color="danger" onclick={remove}>Delete protocol</Button>
+	<Button color="secondary" onclick={purge}>Purge todos</Button>
+</div>
 <p data-testid="log">{log.join(", ")}</p>

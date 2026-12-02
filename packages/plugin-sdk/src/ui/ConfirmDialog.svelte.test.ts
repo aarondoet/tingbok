@@ -1,5 +1,5 @@
 import { createRawSnippet } from "svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import Harness from "../../../../tests/fixtures/ui/ConfirmHarness.svelte";
@@ -7,13 +7,8 @@ import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import ConfirmDialog from "./ConfirmDialog.svelte";
-import { pending } from "./confirmations.svelte.ts";
 
 useLocale("en");
-// A test may end with a confirmation open; it must not reach the next one.
-afterEach(() => {
-	for (const entry of [...pending]) entry.args.abort();
-});
 
 const body = createRawSnippet(() => ({
 	render: () => "<span>It is gone for good.</span>",
@@ -109,50 +104,8 @@ describe("ConfirmDialog", () => {
 	});
 });
 
-describe("confirmSubmit and requestConfirmation", () => {
-	it("submit a form only once confirmed, with the same button", async () => {
-		const screen = await render(Harness);
-		const log = screen.getByTestId("log");
-		await screen.getByRole("button", { name: "Save" }).click();
-		await expect.element(log).toHaveTextContent("submitted save");
-		await screen.getByRole("button", { name: "Delete protocol" }).click();
-		await expect.element(screen.getByRole("dialog")).toBeVisible();
-		expect(log.element().textContent).toBe("submitted save");
-		await screen.getByRole("button", { name: "Cancel" }).click();
-		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
-		expect(log.element().textContent).toBe("submitted save");
-		await screen.getByRole("button", { name: "Delete protocol" }).click();
-		await screen
-			.getByRole("dialog")
-			.getByRole("button", { name: "Delete protocol" })
-			.click();
-		await expect
-			.element(log)
-			.toHaveTextContent("submitted save, submitted delete");
-	});
-
-	it("ignore further submissions while a confirmation is open", async () => {
-		const screen = await render(Harness);
-		const form = screen.container.querySelector("form")!;
-		const remove = screen
-			.getByRole("button", { name: "Delete protocol" })
-			.element() as HTMLButtonElement;
-		form.requestSubmit(remove);
-		form.requestSubmit(remove);
-		await expect.element(screen.getByRole("dialog")).toBeVisible();
-		expect(screen.getByRole("dialog").elements()).toHaveLength(1);
-	});
-
-	it("abort the confirmation of a form that is removed", async () => {
-		const screen = await render(Harness);
-		await screen.getByRole("button", { name: "Delete protocol" }).click();
-		await expect.element(screen.getByRole("dialog")).toBeVisible();
-		await screen.rerender({ shown: false });
-		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
-		expect(pending).toHaveLength(0);
-	});
-
-	it("resolve requestConfirmation to the choice, with the data", async () => {
+describe("ConfirmDialog with requestConfirmation", () => {
+	it("resolves to the choice, with the data", async () => {
 		const screen = await render(Harness);
 		const log = screen.getByTestId("log");
 		await screen.getByRole("button", { name: "Purge todos" }).click();
@@ -168,5 +121,15 @@ describe("confirmSubmit and requestConfirmation", () => {
 			"Todos{Enter}",
 		);
 		await expect.element(log).toHaveTextContent("kept, purged");
+		const remove = screen.getByRole("button", { name: "Delete protocol" });
+		await remove.click();
+		await screen.getByRole("button", { name: "Cancel" }).click();
+		await expect.element(log).toHaveTextContent("kept, purged, kept");
+		await remove.click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Delete protocol" })
+			.click();
+		await expect.element(log).toHaveTextContent("kept, purged, kept, deleted");
 	});
 });
