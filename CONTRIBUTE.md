@@ -18,7 +18,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run verify` | Everything CI checks: types, lint, format, tooling tests, all test layers with the coverage gate, build and e2e |
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
-| `npm run check` | Type check (`svelte-check`) |
+| `npm run check` | Type check (`svelte-check`; generates the message modules first) |
+| `npm run i18n:gen` / `i18n:check` | Compile the message catalogues / check that they are valid and complete in English and German |
 | `npm run lint` | ESLint, including the banned-API rules |
 | `npm run format` / `format:check` | Prettier: write / check |
 | `npm run build`, `npm start` | Production build and server (`build/server.js`) |
@@ -36,6 +37,9 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
 | `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`) |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
+| `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
+| `src/lib/i18n/` | The message compiler (`compiler/`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
+| `src/lib/components/` | Host-only shell components (the language picker so far) |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |

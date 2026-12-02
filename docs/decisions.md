@@ -201,6 +201,24 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** a build-time flag. Builds made with `TINGBOK_TEST_ROUTES=1` contain the test-only routes under `src/routes/(test)/`. `npm run test:e2e` and CI's `build:app` (whose artefact only the e2e tests use) set it. Every other build, the Docker image included, compiles them to a plain 404 and folds their code away. In development they are always on. `scripts/check-no-test-routes.ts` checks the image's files in CI, next to the mock check.
 - **Consequences:** e2e tests can use test endpoints while the image has none of their code. The gallery (`/dev/components`) uses the same flag. Test-only routes are excluded from coverage (listed in `COVERAGE_EXCEPTIONS.md`), being test code themselves.
 
+### Per-locale message loading is built together with the first i18n tasks (2026-12-02)
+
+- **Question:** the owner asked for the first Phase 1 tasks up to the primitives; per-locale message loading sits between the i18n compiler and the theme in the plan's order. Is it part of the batch?
+- **Decision:** yes, in the plan's order: time layer, i18n compiler and runtime, per-locale loading, theme, primitives.
+- **Consequences:** none beyond the plan's order.
+
+### The signed-in user's language: a seam now, the checks with authentication (2026-12-02)
+
+- **Question:** the locale strategy puts a signed-in user's saved language first, and the language picker writes that setting for signed-in users. Users, sessions and the database layer do not exist yet.
+- **Decision:** the locale strategy already reads an optional `locals.user.locale` (unit-tested with a stubbed user), and the picker works for anonymous visitors through the cookie. The end-to-end check that a signed-in user gets the server-rendered page in their saved language, and the picker writing the user's setting, become acceptance criteria of authentication and the user language setting.
+- **Consequences:** once sessions exist, `locals.user` is filled before the locale strategy runs and the signed-in behaviour works without changes to the strategy.
+
+### The language picker is a remote form without a permission check until the permission helper exists (2026-12-02)
+
+- **Question:** the picker must be a plain form post that works without JavaScript. Remote functions need a permission check through `requirePermission()`, which arrives with the remote-function infrastructure.
+- **Decision:** the picker is the remote `form` `setLocale` (`src/lib/remote/locale.remote.ts` with its schema) now. It only sets a cookie and anyone may use it, so it has no permission check until `requirePermission()` exists; then it gets one with a rule that allows everyone.
+- **Consequences:** the remote-function infrastructure task adds that check. Until then this is the one remote function without one.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

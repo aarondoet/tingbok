@@ -20,5 +20,5 @@ Read `.claude/rules/i18n.md` first.
    ```
 
    Every locale must use the same inputs with the same annotations and the same markup tags. Markup like `{#link href=$url}…{/link}` must be balanced.
-4. **Use it:** `m.protocol_list_count({ count })` in code and markup. Never concatenate translated fragments; one message per sentence.
+4. **Use it:** `import { m } from "#lib/i18n/generated/messages.js"`, then `m.protocol_list_count({ count })` in code and markup. Never call a message at module level (lint rule `tingbok/no-module-level-messages`); pass the reference (`label: m.save`) instead. Render markup messages with `Message` (`#lib/i18n/Message.svelte`), one snippet per tag. Never concatenate translated fragments; one message per sentence.
 5. Run `npm run i18n:gen` (the dev server does it automatically) and `npm run i18n:check`, then `npm run verify`.

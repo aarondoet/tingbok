@@ -38,10 +38,10 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P2-1 | Database foundation and migrate command | open | Replaces the placeholder migrate command. |
-| P2-2 | better-auth with OIDC | open | Also takes over from P0-10: the loginAs e2e fixture, "a fresh clone runs npm run dev and signs in as a seeded user", and the OIDC defaults in .env.development (decided). |
+| P2-2 | better-auth with OIDC | open | Also takes over from P0-10: the loginAs e2e fixture, "a fresh clone runs npm run dev and signs in as a seeded user", and the OIDC defaults in .env.development (decided). Fills `locals.user` before the locale strategy; takes over from P1-2 the e2e check that a signed-in user gets the server-rendered page in their saved language (decided). |
 | P2-3 | Groups snapshot and refresh | open |  |
 | P2-4 | Policy seam and permission registry | open |  |
-| P2-5 | Remote-function infrastructure | open | Then verify and correct the add-remote-function skill. |
+| P2-5 | Remote-function infrastructure | open | Then verify and correct the add-remote-function skill. Adds the permission check (a rule allowing everyone) to the language picker's `setLocale` (decided in P1-2). |
 | P2-6 | Audit log | open | Blocked on Q8 until asked. |
 | P2-7 | Permissions overview | open |  |
 | P2-8 | Jobs | open |  |
@@ -51,7 +51,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-12 | Outbox | open |  |
 | P2-13 | Core rate limiter | open |  |
 | P2-14 | Multi-instance test harness | open |  |
-| P2-15 | User language setting | open |  |
+| P2-15 | User language setting | open | Takes over from P1-2: the language picker writes the signed-in user's setting (decided). |
 
 ## Phase 3: plugin runtime and SDK
 
