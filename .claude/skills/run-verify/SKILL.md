@@ -13,12 +13,15 @@ description: Run the full local verification (typecheck, lint, format, tooling t
 4. `npm run test:tooling`: lint/format setup, CI and docs consistency tests.
 5. `npm test`: unit, component and integration tests with the 100% coverage gate. Integration tests need Docker (Testcontainers) unless the `DB_*` variables point at a PostgreSQL 19 server.
 6. `npm run test:e2e`: builds, then runs Playwright (Chromium; Firefox and WebKit for `@smoke`; the `no-js` project).
+7. `node scripts/test-visual.ts` (what `npm run test:visual` runs after its build): the `visual` project, screenshots of every gallery example with the browser of CI's Playwright image in Docker.
 
 Failures:
 
 - **Coverage below 100%:** the report lists files and uncovered lines. Add tests; do not exclude.
 - **Lint `no-restricted-*`:** a banned API; see `.claude/rules/code-style.md` for the allowed alternative.
 - **Playwright browsers missing:** `npx playwright install chromium firefox webkit`.
+- **Visual check fails:** open the diff in `test-results/` (`*-diff.png`). An unintended change is a bug. A deliberate one: refresh the baselines with `npm run test:visual -- --update-snapshots`, look at the changed images and commit them. Never create baselines outside the Docker image.
+- **Visual check cannot start:** Docker must run and allow host networking (Docker Desktop: switch it on in the settings).
 - **Port 4173 in use:** an old server; Playwright reuses an existing one locally, so stop it if it runs old code.
 
 CI runs the same steps as separate jobs (see `CONTRIBUTE.md`). A pull request merges only when all of them pass.

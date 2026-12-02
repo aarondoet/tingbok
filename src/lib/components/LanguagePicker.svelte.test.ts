@@ -3,6 +3,7 @@ import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
 import LanguagePicker from "./LanguagePicker.svelte";
+import Example from "./LanguagePicker.example.svelte";
 
 const languages = [
 	{ locale: "de", label: "Deutsch 100 %" },
@@ -54,5 +55,13 @@ describe("LanguagePicker", () => {
 		await expect
 			.element(screen.getByRole("option", { name: "?" }))
 			.toHaveValue("");
+	});
+
+	it("renders its gallery example", async () => {
+		const screen = await render(Example);
+		await expect
+			.element(screen.getByRole("option", { name: "français (French) 40 %" }))
+			.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
 	});
 });

@@ -4,6 +4,7 @@ import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import Navbar from "./Navbar.svelte";
+import Example from "./Navbar.example.svelte";
 
 useLocale("en");
 
@@ -39,5 +40,13 @@ describe("Navbar", () => {
 		expect(screen.container.querySelector("ul")?.className).toContain(
 			"flex-col",
 		);
+	});
+
+	it("renders its gallery example", async () => {
+		const screen = await render(Example);
+		await expect
+			.element(screen.getByRole("link", { name: "Protocols" }))
+			.toHaveAttribute("aria-current", "page");
+		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 });

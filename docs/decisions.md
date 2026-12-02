@@ -293,6 +293,30 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Question:** how do `AppShell`, `Navbar` and `Sidebar` fit small screens when navigation must work without JavaScript?
 - **Decision:** below the `md` breakpoint, the navbar's links and the sidebar collapse behind a `<details>`/`<summary>` "Menu" disclosure, which opens without JavaScript. Every item is a real link. On wider screens the navbar runs across the top and the sidebar is a column beside the main content. The parts are filled through snippets (brand, navigation items, user area, sidebar content). The plugin slots `nav.main` and `nav.user` are connected when the plugin system exists.
 
+### Visual baselines come from CI's Playwright image (2026-12-02)
+
+- **Question:** the gallery's screenshots depend on the system fonts, which differ between a developer's machine and CI's Playwright image. Where do the committed baselines come from, and where does the visual check run?
+- **Decision:** from CI's Playwright image (the `test:e2e` job's container). The visual tests are their own Playwright project, `visual`, which exists in CI and for `npm run test:visual`. That command runs the browser in the same image through Docker (`playwright run-server` on the host network) while the app and the test runner stay on the machine; `npm run verify` runs it too. Baselines are refreshed with `npm run test:visual -- --update-snapshots`. Because both sides use one browser build and its fonts, the comparison's colour tolerance is tight (`threshold: 0.02`).
+- **Consequences:** `npm run verify` needs Docker (the integration tests already do) and host networking (Docker on Linux; Docker Desktop needs it switched on). The app keeps its system fonts.
+
+### The gallery shows the SDK's components and the smaller shell parts (2026-12-02)
+
+- **Question:** the gallery renders every component. The host's shell components had no gallery examples, and `AppShell` is a whole page frame with its own `<main>` and landmarks.
+- **Decision:** the gallery lists every `*.example.svelte` of the SDK's core components and of the shell components `Navbar`, `Sidebar`, `ThemeToggle` and `LanguagePicker`. `AppShell` has no example: it frames every page from P1-9 on, where the e2e axe tests check it.
+- **Consequences:** a new shell component gets an example beside it in `src/lib/components`. An example may not repeat a landmark another example has (for instance a second navigation named "Main"); the gallery's axe sweep fails if it does.
+
+### The gallery is absent from production builds (2026-12-02)
+
+- **Question:** how is it shown that `/dev/components` is not in the production build?
+- **Decision:** the gallery's load function loads the examples only behind `__TEST_ROUTES__` and carries the `tingbok-test-route` marker, so a build without test routes contains neither the examples nor the marker, and the route answers 404. The existing image check (`scripts/check-no-test-routes.ts` in `build:image`) proves it for the image, and a unit test covers the 404.
+- **Consequences:** no extra production build in the local tests.
+
+### A deliberate style change must fail the visual check, tested automatically (2026-12-02)
+
+- **Question:** prove the visual check catches a style change by hand once, or with a test?
+- **Decision:** a test. It changes the Button example's colour with an injected style and expects the comparison with the committed baseline to fail. It is skipped while baselines are updated, so it never writes one.
+- **Consequences:** the visual project always has one test more than there are examples.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)

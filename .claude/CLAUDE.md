@@ -14,6 +14,7 @@ Read `CONTRIBUTE.md` before your first change: setup, conventions, testing and t
 | `npm run verify` | Everything CI checks |
 | `npm test` | Unit, component and integration tests with the coverage gate |
 | `npm run test:unit` / `test:component` / `test:integration` / `test:e2e` | One layer |
+| `npm run test:visual` | Gallery screenshots in CI's Playwright image (Docker); `-- --update-snapshots` after a deliberate visual change |
 | `npm run lint` / `format` / `check` | ESLint / Prettier / svelte-check |
 | `npm run build` then `npm run config:check` | Validate a configuration without starting the app |
 

@@ -50,7 +50,12 @@
 		selection={{ name: "protocol", rowLabel }}
 		bind:selected
 	>
-		{#snippet footer()}<Pagination page={1} pages={4} {href} />{/snippet}
+		{#snippet footer()}<Pagination
+				page={1}
+				pages={4}
+				{href}
+				label="Protocol pages"
+			/>{/snippet}
 	</DataTable>
 	<DataTable
 		caption="Archived protocols"
