@@ -38,6 +38,17 @@ describe("checkCatalogues", () => {
 		expect(checkCatalogues(root)).toEqual({ errors: [], unused: ["spare"] });
 	});
 
+	it("fails on unbalanced markup", () => {
+		const root = project({
+			"messages/en.json": '{ "cta": "Read {#link}the docs" }',
+			"messages/de.json": '{ "cta": "Lies {#link}die Doku{/link}" }',
+		});
+		expect(checkCatalogues(root).errors).toEqual([
+			"error: messages/en.json:1 cta: unbalanced markup: {#link} is never closed",
+			"error: cta is missing in en",
+		]);
+	});
+
 	it("fails on a missing German message, a syntax error and an unknown key", () => {
 		const root = project({
 			"messages/en.json": '{ "hello": "Hello", "only": "Only", "bad": "{$x" }',
