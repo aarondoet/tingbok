@@ -93,12 +93,16 @@ describe(":date, :time, :datetime", () => {
 
 	it("format dates with field options instead of a style", () => {
 		const date = Temporal.PlainDate.from("2026-03-29");
-		expect(
-			format("date", date, { month: "long", year: "numeric" }, de),
-		).toBe("März 2026");
+		expect(format("date", date, { month: "long", year: "numeric" }, de)).toBe(
+			"März 2026",
+		);
 		expect(format("date", date, { weekday: "short" })).toBe("Sun");
 		expect(
-			format("date", date, { year: "numeric", month: "2-digit", day: "2-digit" }),
+			format("date", date, {
+				year: "numeric",
+				month: "2-digit",
+				day: "2-digit",
+			}),
 		).toBe("03/29/2026");
 		expect(format("date", date, { day: "numeric", style: "long" })).toBe("29");
 	});
