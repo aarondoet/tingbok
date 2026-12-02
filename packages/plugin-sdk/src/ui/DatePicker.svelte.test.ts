@@ -45,6 +45,9 @@ describe("DatePicker in English", () => {
 		)!;
 		expect(hidden.value).toBe("2026-12-24");
 		await expectNoAxeViolationsInBothThemes(screen.container);
+		await input.fill("12/31/2026");
+		await userEvent.keyboard("{Tab}");
+		expect(hidden.value).toBe("2026-12-31");
 	});
 
 	it("reads typed dates in the locale's order and in ISO", async () => {

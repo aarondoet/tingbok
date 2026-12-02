@@ -45,6 +45,9 @@ describe("TimePicker in English", () => {
 		)!;
 		expect(hidden.value).toBe("02:30");
 		await expectNoAxeViolationsInBothThemes(screen.container);
+		await input.fill("3:15 AM");
+		await userEvent.keyboard("{Tab}");
+		expect(hidden.value).toBe("03:15");
 	});
 
 	it("explains a time the clocks skip that day", async () => {
