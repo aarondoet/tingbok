@@ -85,11 +85,16 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Chromium and its system libraries come with the Playwright image (see test:e2e).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:component -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-component.json --reporter=junit --outputFile.junit=test-results/junit-component.xml
+      - env:
+          COVERAGE_LAYER: component
+        run: npm run test:component -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-component.json --reporter=junit --outputFile.junit=test-results/junit-component.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: component
