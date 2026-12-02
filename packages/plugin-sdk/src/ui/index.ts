@@ -44,6 +44,7 @@ export { default as TableHeaderCell } from "./TableHeaderCell.svelte";
 export { default as TableRow } from "./TableRow.svelte";
 export { default as Tabs } from "./Tabs.svelte";
 export { default as Textarea } from "./Textarea.svelte";
+export { default as TimePicker } from "./TimePicker.svelte";
 export { default as ToastRegion } from "./ToastRegion.svelte";
 export { default as Toggle } from "./Toggle.svelte";
 export { default as Tooltip } from "./Tooltip.svelte";

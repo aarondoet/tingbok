@@ -140,5 +140,33 @@
 	"ui_date_picker_too_late": {
 		"message": ".input {$max :date}\n{{Choose {$max} or earlier.}}",
 		"description": "Shown under a date field when the date is after the latest allowed one"
+	},
+	"ui_time_picker_numeric": {
+		"message": "{$time :time}",
+		"description": "A time of day in the short form people type into a time field. Keep the placeholder as it is"
+	},
+	"ui_time_picker_choose": {
+		"message": "Choose time",
+		"description": "Button next to a time field that opens a list of times, and the list's name"
+	},
+	"ui_time_picker_invalid": {
+		"message": "Enter a time like {$example}.",
+		"description": "Shown under a time field when its text is no valid time; $example is a time in the expected form"
+	},
+	"ui_time_picker_too_early": {
+		"message": ".input {$min :time}\n{{Choose {$min} or later.}}",
+		"description": "Shown under a time field when the time is before the earliest allowed one"
+	},
+	"ui_time_picker_too_late": {
+		"message": ".input {$max :time}\n{{Choose {$max} or earlier.}}",
+		"description": "Shown under a time field when the time is after the latest allowed one"
+	},
+	"ui_time_picker_gap": {
+		"message": ".input {$time :time}\n{{The clocks go forward that day, so this time does not exist. It becomes {$time}.}}",
+		"description": "Hint under a time field: on the chosen day the clocks skip the entered time (daylight saving time starts); $time is the time it becomes"
+	},
+	"ui_time_picker_ambiguous": {
+		"message": "The clocks go back that day, so this time occurs twice. The first one counts.",
+		"description": "Hint under a time field: on the chosen day the clocks are set back, so the entered time happens twice"
 	}
 }

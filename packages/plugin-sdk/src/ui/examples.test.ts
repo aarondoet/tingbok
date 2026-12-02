@@ -43,6 +43,7 @@ import PExample from "./P.example.svelte";
 import Spinner from "./Spinner.svelte";
 import TableExample from "./Table.example.svelte";
 import TabsExample from "./Tabs.example.svelte";
+import TimePickerExample from "./TimePicker.example.svelte";
 import { toasts } from "./toast.svelte.ts";
 import ToastRegion from "./ToastRegion.svelte";
 import ToastExample from "./Toast.example.svelte";
@@ -182,6 +183,11 @@ describe("server rendering", () => {
 			"DatePicker",
 			DatePickerExample,
 			/<input id="[^"]+" type="text" name="date" value="2026-12-24" pattern="\\d\{4\}-\\d\{2\}-\\d\{2\}"[^>]*>\s*<button type="button" aria-label="Choose date"[^>]*hidden=""[\s\S]*popover="auto" role="dialog"[\s\S]*name="due" value="" disabled=""/,
+		],
+		[
+			"TimePicker",
+			TimePickerExample,
+			/<input id="[^"]+" type="text" name="start" value="02:30" pattern="\\d\{2\}:\\d\{2\}"[\s\S]*aria-label="Choose time"[^>]*hidden=""[\s\S]*name="start" value="02:30" disabled=""[\s\S]*>The clocks go forward that day, so this time does not exist\. It becomes 3:30\sAM\.\s*<\/p>[\s\S]*role="listbox"[\s\S]*>8:00\sAM\s*<\/li>/,
 		],
 		[
 			"ToastRegion",
