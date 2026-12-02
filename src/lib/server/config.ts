@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { ConnectionOptions } from "node:tls";
 import * as v from "valibot";
-import { type EnvValues, variables } from "../../env.ts";
+import { type EnvValues, type LOG_LEVELS, variables } from "../../env.ts";
 import { type InstanceZone, resolveInstanceZone } from "#lib/time/timezone.ts";
 import {
 	type ReadSecretFile,
@@ -39,11 +39,15 @@ export type DbConfig = {
 	bus: { host: string; port: number };
 };
 
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
+	/** The lowest level that is logged. */
+	logLevel: LogLevel;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
 	settingsEncryptionKey: Secret<Uint8Array>;
 	/** Where each secret came from, for `config:check` (never the value). */
@@ -189,6 +193,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 				port: values.DB_BUS_PORT ?? values.DB_PORT,
 			},
 		},
+		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,
@@ -315,4 +320,10 @@ export function describeSources(
 	return rows;
 }
 
-const DEFAULTS = new Set(["DB_HOST", "DB_PORT", "DB_SSL", "SECRETS_DIR"]);
+const DEFAULTS = new Set([
+	"DB_HOST",
+	"DB_PORT",
+	"DB_SSL",
+	"LOG_LEVEL",
+	"SECRETS_DIR",
+]);
