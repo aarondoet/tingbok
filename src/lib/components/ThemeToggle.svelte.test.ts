@@ -5,6 +5,7 @@ import { forEachPointer } from "../../../tests/helpers/pointer.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
 import "../../app.css";
 import ThemeToggle from "./ThemeToggle.svelte";
+import Example from "./ThemeToggle.example.svelte";
 
 const root = document.documentElement;
 
@@ -75,5 +76,11 @@ describe("ThemeToggle", () => {
 			root.dataset.theme = theme;
 			await expectNoAxeViolations(screen.container);
 		}
+	});
+
+	it("renders its gallery example", async () => {
+		const screen = await render(Example);
+		await expect.element(screen.getByLabelText("Theme")).toBeVisible();
+		await expectNoAxeViolations(screen.container);
 	});
 });
