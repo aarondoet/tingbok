@@ -1,8 +1,15 @@
 import { createServer } from "node:http";
-import { handler } from "../build/handler.js";
 import { registeredUpgradeHandler } from "./upgrade.ts";
 
-// Importing the handler ran the app's init(), which registered the upgrade handler.
+// adapter-node reads its origin from ORIGIN when handler.js loads; the app's origin is PUBLIC_URL.
+// A malformed PUBLIC_URL is left to the app's configuration check, which reports it readably.
+const publicUrl = URL.parse(process.env.PUBLIC_URL?.trim() ?? "");
+if (publicUrl && /^https?:$/.test(publicUrl.protocol)) {
+	process.env.ORIGIN = publicUrl.origin;
+}
+
+// Loading the handler runs the app's init(): configuration check and upgrade-handler registration.
+const { handler } = await import("../build/handler.js");
 const upgrade = registeredUpgradeHandler();
 
 const server = createServer((req, res) => {

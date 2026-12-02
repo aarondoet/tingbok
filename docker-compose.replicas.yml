@@ -1,0 +1,80 @@
+# Two app instances on one database behind a round-robin proxy, showing multi-instance operation.
+#
+#   mkdir -p secrets
+#   openssl rand -base64 24 > secrets/db_password
+#   openssl rand -base64 32 > secrets/settings_encryption_key
+#   docker compose -f docker-compose.replicas.yml up -d
+#
+# Then open http://localhost:3000. The one-off `migrate` service applies migrations before the
+# instances start. Every instance must get identical configuration, including TZ.
+name: tingbok-replicas
+
+x-app: &app
+  image: ghcr.io/aarondoet/tingbok:${APP_VERSION:-latest}
+  build: .
+  restart: unless-stopped
+  environment:
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+    DB_HOST: db
+    DB_NAME: tingbok
+    DB_USER: tingbok
+    TZ: ${TZ:-UTC}
+  secrets:
+    - db_password
+    - settings_encryption_key
+
+services:
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "build/migrate.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app-1: &instance
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  app-2: *instance
+
+  proxy:
+    image: caddy:2.11
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      app-1:
+        condition: service_healthy
+      app-2:
+        condition: service_healthy
+
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tingbok
+      POSTGRES_USER: tingbok
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tingbok -d tingbok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  settings_encryption_key:
+    file: ./secrets/settings_encryption_key
+
+volumes:
+  db-data:

@@ -24,6 +24,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the agent makes the first commit (this file) locally on `master`, and the project owner pushes it with `git push -u origin master`.
 - **Consequences:** all later work goes through task branches and pull requests.
 
+### The repository is public and `master` is protected by a ruleset (2026-12-02)
+
+- **Question:** rulesets on private repositories need a paid GitHub plan. How is `master` protected?
+- **Decision:** the owner made the repository public. A repository ruleset, kept in `.github/rulesets/master.json`, requires every CI job and a pull request for every change to `master`, allows only merge commits, and forbids deleting or force-pushing `master`. Repository admins can bypass it.
+- **Consequences:** a pull request with a failing check cannot be merged. The admin bypass exists so that the release workflow can push its release commit with an admin's `RELEASE_TOKEN`. Nobody uses it to merge a pull request with failing checks. CI minutes are free for the public repository.
+
 ## Release pipeline
 
 ### Q10: release trigger, both flows with the Release PR as default (2026-12-02)
@@ -45,6 +51,24 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Question:** should pre-release tags such as `v1.2.0-rc.1` be supported?
 - **Decision:** not in v1. Only stable semver releases are cut.
 - **Consequences:** Changesets pre mode is not used. Every release moves the `X.Y.Z`, `X.Y`, `X` and `latest` image tags.
+
+### Image scanning and SBOM with Trivy (2026-12-02)
+
+- **Question:** which tool scans images for vulnerabilities and generates the SBOM, and what fails the scan?
+- **Decision:** Trivy does both. The scan fails on vulnerabilities of severity HIGH or CRITICAL that have a fixed version available. The SBOM is CycloneDX.
+- **Consequences:** a vulnerability without a fix does not block CI. It shows up in the scan report and is fixed when a fixed version exists.
+
+### Release flows are verified by dry runs only (2026-12-02)
+
+- **Question:** the release flows (Release PR and `release:cut`) could be proven with real releases, either in a sandbox repository or in this one. That leaves tags, GitHub Releases and images behind.
+- **Decision:** no real test releases. The release workflows are verified with their `dry_run` mode, and the first real release is the first real version.
+- **Consequences:** the parts that only a real run exercises are first exercised by the first real release: pushing tags with `RELEASE_TOKEN`, the tag-triggered publish, the GitHub Release, and the immutability check against an existing tag. The owner watches that run.
+
+### The slim image is a build target, not published (2026-12-02)
+
+- **Question:** the image has a default variant (Chromium and fonts for PDF export) and a slim variant without PDF. Is the slim variant published?
+- **Decision:** no. `docker build --target slim .` builds it, and the hosting documentation describes it. CI builds, scans and publishes only the default image.
+- **Consequences:** one set of image tags. Operators who want the slim image build it themselves.
 
 ## Build
 
@@ -75,6 +99,46 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Question:** where does the version reported by `/healthz` come from?
 - **Decision:** the root `package.json` has a `version` (starting at `0.0.0`), which the release flow bumps. The build inlines it. At runtime, an optional `APP_VERSION` variable (for example the image tag or git SHA) overrides it.
 - **Consequences:** development and production builds report a version without any setup, and images can report exactly what they were built from.
+
+### Configuration: formats in `src/env.ts`, requirements in the config module (2026-12-02)
+
+- **Question:** where are environment variables validated?
+- **Finding:** SvelteKit validates the variables declared in `src/env.ts` when the app starts, and also against the build environment while it analyses the build. A required variable there would make every build, including the image build, need runtime configuration.
+- **Decision:**
+  - `src/env.ts` declares every variable with its format and default, and none of them is required. SvelteKit loads them, including from `.env.development` in development.
+  - `src/lib/server/config.ts` checks the required variables, resolves secrets, derives the database TLS options and logs warnings. `hooks.server.ts` calls it from `init()`, and the command-line entries (`config:check`, `migrate`) call it as well.
+  - An invalid configuration ends the process with a plain-text list of every problem.
+- **Consequences:** the image builds without configuration. One module decides what the app runs with, and `config:check` uses the same code as the app.
+
+### `SETTINGS_ENCRYPTION_KEY` is 32 random bytes in base64 (2026-12-02)
+
+- **Question:** what format does the key for secrets stored in settings have?
+- **Decision:** the base64 encoding of exactly 32 bytes, generated with `openssl rand -base64 32`. It is the AES-256-GCM key itself. Other keys, such as the passwords of plugin database roles, are derived from it with HKDF.
+- **Consequences:** the app refuses to start with a key of any other length or encoding. The key must be kept: a different key makes stored secrets unreadable.
+
+### An empty or unusable system time zone counts as UTC (2026-12-02)
+
+- **Question:** with `TZ` set to an empty string, Node reports the system zone as `Etc/Unknown`. What is the instance zone then?
+- **Decision:** an empty `TZ` counts as unset. A system zone that is not a usable IANA zone counts as UTC. The compose files never pass an empty `TZ`.
+- **Consequences:** the instance zone is always a valid zone, and the startup log says where it came from.
+
+### Caddy as the round-robin proxy of the multi-instance example (2026-12-02)
+
+- **Question:** which reverse proxy balances the two instances in `docker-compose.replicas.yml`?
+- **Decision:** Caddy (`caddy:2.11`), configured in `deploy/Caddyfile` with `lb_policy round_robin` and health checks on `/healthz`.
+- **Consequences:** WebSocket upgrades are forwarded without extra configuration. The hosting documentation can show the same few lines for a real deployment.
+
+### A placeholder `migrate` command until the database layer exists (2026-12-02)
+
+- **Question:** the multi-instance compose file runs a one-off `migrate` service before the instances start, but there are no migrations yet.
+- **Decision:** `node build/migrate.js` exists now. It validates the configuration and reports that there is nothing to apply. The database layer replaces its body with the real, advisory-locked migration run.
+- **Consequences:** the compose files, the service ordering (`service_completed_successfully`) and the image are final already.
+
+### The mock OIDC compose service arrives with the mock provider (2026-12-02)
+
+- **Question:** the compose files need a `mock-oidc` service (in `docker-compose.dev.yml`, and as a `mock-oidc` profile in the others), but the mock provider does not exist yet.
+- **Decision:** the service is added together with the mock provider, not before.
+- **Consequences:** no placeholder service. Until then, development and the compose files run without sign-in.
 
 ## Libraries
 

@@ -1,0 +1,29 @@
+# Services for development: run them with `docker compose -f docker-compose.dev.yml up -d`, then
+# `npm run dev`. The app itself runs on the host; .env.development matches these settings.
+name: tingbok-dev
+
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: tingbok
+      POSTGRES_USER: tingbok
+      POSTGRES_PASSWORD: tingbok-dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tingbok -d tingbok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  db-data:

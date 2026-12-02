@@ -14,7 +14,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every p
 | test | `test:component` | Vitest component tests in Chromium. |
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
 | test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
-| test | `test:e2e` | Playwright against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
+| test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
 | test | `coverage:gate` | Merges the coverage of the unit, component and integration jobs and fails below 100%. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
 | build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
 

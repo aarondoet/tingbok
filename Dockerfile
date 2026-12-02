@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1
+
+# Node 26 slim (Debian trixie), pinned by digest. Update the tag and the digest together.
+ARG NODE_IMAGE=node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+
+# ── deps: every package, for the build ─────────────────────────────────────
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+
+# ── build: the app, the server entry and the command-line entries ─────────
+FROM deps AS build
+COPY . .
+RUN npm run build
+
+# ── slim: the runtime without PDF support (no Chromium) ───────────────────
+FROM ${NODE_IMAGE} AS slim
+ARG APP_VERSION=""
+ARG REVISION=""
+ARG CREATED=""
+ARG SOURCE="https://github.com/aarondoet/tingbok"
+LABEL org.opencontainers.image.title="Tingbok" \
+	org.opencontainers.image.description="Meeting protocols, written together" \
+	org.opencontainers.image.version="${APP_VERSION}" \
+	org.opencontainers.image.revision="${REVISION}" \
+	org.opencontainers.image.created="${CREATED}" \
+	org.opencontainers.image.source="${SOURCE}"
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends tzdata ca-certificates \
+	&& rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production \
+	PORT=3000 \
+	HOST=0.0.0.0 \
+	APP_VERSION="${APP_VERSION}"
+WORKDIR /app
+# Only packages that cannot be bundled are runtime dependencies (docs/dependencies.md).
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+COPY --from=build /app/build ./build
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+	CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/healthz`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "build/server.js"]
+
+# ── default: the runtime with Chromium and fonts for PDF export ───────────
+FROM slim AS default
+USER root
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends chromium fonts-dejavu-core fonts-liberation \
+	&& rm -rf /var/lib/apt/lists/*
+ENV CHROMIUM_PATH=/usr/bin/chromium
+USER node

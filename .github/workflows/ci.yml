@@ -85,11 +85,16 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Runs on the runner itself, not in the Playwright image: coverage reports hold absolute paths,
+    # and the merged report needs the same checkout path as the other test jobs. The runner image
+    # has Chrome's system libraries, so only the browser is downloaded (no slow apt install).
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:component -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-component.json --reporter=junit --outputFile.junit=test-results/junit-component.xml
+      - run: npx playwright install chromium
+      - env:
+          COVERAGE_LAYER: component
+        run: npm run test:component -- --coverage --coverage.thresholds.100=false --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-component.json --reporter=junit --outputFile.junit=test-results/junit-component.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: component

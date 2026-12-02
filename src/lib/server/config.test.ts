@@ -1,0 +1,361 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	type Config,
+	ConfigError,
+	dbConnectionOptions,
+	describeSources,
+	readSecretFile,
+	reportConfigError,
+	resolveConfig,
+	tlsOptions,
+	validateEnv,
+} from "./config.ts";
+
+const KEY = Buffer.alloc(32, 7).toString("base64");
+const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+const berlin = () => ({ zone: "Europe/Berlin", source: "TZ" as const });
+const noFiles = () => undefined;
+
+const base = {
+	PUBLIC_URL: "https://tingbok.example.org",
+	DB_NAME: "tingbok",
+	DB_USER: "app",
+	DB_PASSWORD: "p@ss:/?#%word",
+	SETTINGS_ENCRYPTION_KEY: KEY,
+};
+
+function configFrom(
+	env: Record<string, string | undefined>,
+	files: Record<string, string> = {},
+): Config {
+	return resolveConfig(validateEnv(env), {
+		timezone: berlin,
+		readFile: (path) => files[path],
+	});
+}
+
+function problemsOf(
+	env: Record<string, string | undefined>,
+	files: Record<string, string> = {},
+): string[] {
+	try {
+		configFrom(env, files);
+	} catch (error) {
+		expect(error).toBeInstanceOf(ConfigError);
+		return (error as ConfigError).problems;
+	}
+	throw new Error("expected an invalid configuration");
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe("resolveConfig", () => {
+	it("applies the database defaults", () => {
+		const config = configFrom(base);
+		expect(config.publicUrl).toBe("https://tingbok.example.org");
+		expect(config.appVersion).toBeUndefined();
+		expect(config.timezone).toEqual({ zone: "Europe/Berlin", source: "TZ" });
+		expect(config.db).toMatchObject({
+			host: "localhost",
+			port: 5432,
+			database: "tingbok",
+			user: "app",
+			ssl: "off",
+			ca: undefined,
+			bus: { host: "localhost", port: 5432 },
+		});
+		expect(config.db.password.reveal()).toBe("p@ss:/?#%word");
+		expect(config.settingsEncryptionKey.reveal()).toEqual(
+			new Uint8Array(32).fill(7),
+		);
+		expect(config.warnings).toEqual([]);
+	});
+
+	it("reads every database setting and a separate bus host and port", () => {
+		const config = configFrom({
+			...base,
+			DB_HOST: "db.internal",
+			DB_PORT: "6432",
+			DB_SSL: "verify",
+			DB_SSL_CA: PEM,
+			DB_BUS_HOST: "db-direct.internal",
+			DB_BUS_PORT: "5432",
+			APP_VERSION: "1.2.3",
+		});
+		expect(config.db).toMatchObject({
+			host: "db.internal",
+			port: 6432,
+			ssl: "verify",
+			bus: { host: "db-direct.internal", port: 5432 },
+		});
+		expect(config.db.ca?.reveal()).toBe(PEM);
+		expect(config.appVersion).toBe("1.2.3");
+	});
+
+	it("ignores DATABASE_URL entirely", () => {
+		const config = configFrom({
+			...base,
+			DATABASE_URL: "postgres://other:secret@elsewhere:1/x",
+		});
+		expect(JSON.stringify(config)).not.toContain("elsewhere");
+		expect(config.db.host).toBe("localhost");
+	});
+
+	it("never exposes secrets when serialised", () => {
+		const text = JSON.stringify(configFrom(base));
+		expect(text).not.toContain("p@ss");
+		expect(text).not.toContain(KEY);
+	});
+
+	it("resolves secrets from _FILE and from the secrets directory", () => {
+		const config = configFrom(
+			{
+				...base,
+				DB_PASSWORD: undefined,
+				DB_PASSWORD_FILE: "/run/pw",
+				SETTINGS_ENCRYPTION_KEY: undefined,
+				SECRETS_DIR: "/s",
+			},
+			{ "/run/pw": "from-file\n", "/s/settings_encryption_key": `${KEY}\n` },
+		);
+		expect(config.db.password.reveal()).toBe("from-file");
+		expect(config.secretSources).toEqual({
+			DB_PASSWORD: "secret from /run/pw (DB_PASSWORD_FILE)",
+			DB_SSL_CA: "unset",
+			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
+		});
+	});
+
+	it("reports every missing required variable at once", () => {
+		expect(problemsOf({})).toEqual([
+			"PUBLIC_URL is required",
+			"DB_NAME is required",
+			"DB_USER is required",
+			"DB_PASSWORD is required: set DB_PASSWORD or DB_PASSWORD_FILE, or provide /run/secrets/db_password",
+			"SETTINGS_ENCRYPTION_KEY is required: set SETTINGS_ENCRYPTION_KEY or SETTINGS_ENCRYPTION_KEY_FILE, or provide /run/secrets/settings_encryption_key",
+		]);
+	});
+
+	it("reports secret errors once, naming the variables but not the values", () => {
+		const problems = problemsOf({
+			...base,
+			DB_PASSWORD_FILE: "/pw",
+			SETTINGS_ENCRYPTION_KEY: undefined,
+			SETTINGS_ENCRYPTION_KEY_FILE: "/missing",
+			DB_SSL_CA_FILE: "/missing-ca",
+		});
+		expect(problems).toEqual([
+			"DB_PASSWORD and DB_PASSWORD_FILE are both set; set only one of them",
+			"DB_SSL_CA_FILE points to /missing-ca, which does not exist",
+			"SETTINGS_ENCRYPTION_KEY_FILE points to /missing, which does not exist",
+		]);
+		expect(problems.join()).not.toContain("p@ss");
+	});
+
+	it.each([
+		["too short", Buffer.alloc(16).toString("base64")],
+		["too long", Buffer.alloc(33).toString("base64")],
+		["not base64", "x".repeat(44)],
+	])("rejects an encryption key that is %s", (_case, key) => {
+		expect(problemsOf({ ...base, SETTINGS_ENCRYPTION_KEY: key })).toEqual([
+			"SETTINGS_ENCRYPTION_KEY must be the base64 encoding of exactly 32 bytes (generate one with `openssl rand -base64 32`)",
+		]);
+	});
+
+	it("rejects a CA that is not a PEM certificate", () => {
+		expect(
+			problemsOf({ ...base, DB_SSL: "verify", DB_SSL_CA: "not a pem" }),
+		).toEqual([
+			"DB_SSL_CA must be a PEM certificate (-----BEGIN CERTIFICATE-----)",
+		]);
+	});
+
+	it("warns about a CA that is not used and about plain text to a remote host", () => {
+		expect(
+			configFrom({ ...base, DB_SSL: "no-verify", DB_SSL_CA: PEM }).warnings,
+		).toEqual(['DB_SSL_CA is ignored because DB_SSL is "no-verify"']);
+		expect(configFrom({ ...base, DB_HOST: "db.example.org" }).warnings).toEqual(
+			[
+				'DB_SSL is "off" for the non-local database host db.example.org: the connection is not encrypted',
+			],
+		);
+		for (const host of ["localhost", "127.0.0.1", "::1"]) {
+			expect(configFrom({ ...base, DB_HOST: host }).warnings).toEqual([]);
+		}
+	});
+
+	it("reports an invalid TZ with the other problems", () => {
+		const timezone = () => {
+			throw new RangeError(
+				'TZ must be an IANA time zone such as Europe/Berlin, got "Mars"',
+			);
+		};
+		expect(() =>
+			resolveConfig(validateEnv({ ...base, DB_NAME: undefined }), {
+				timezone,
+				readFile: noFiles,
+			}),
+		).toThrow(
+			'Invalid configuration:\n  - DB_NAME is required\n  - TZ must be an IANA time zone such as Europe/Berlin, got "Mars"',
+		);
+	});
+
+	it("resolves the time zone and reads files itself by default", () => {
+		const config = resolveConfig(
+			validateEnv({ ...base, SECRETS_DIR: "/nonexistent-secrets" }),
+		);
+		expect(config.timezone.zone).toBeTypeOf("string");
+	});
+});
+
+describe("validateEnv", () => {
+	it("checks formats with the src/env.ts schemas", () => {
+		expect(() =>
+			validateEnv({
+				PUBLIC_URL: "ftp://x",
+				DB_PORT: "70000",
+				DB_SSL: "maybe",
+				DB_BUS_PORT: "x",
+			}),
+		).toThrow(
+			[
+				"Invalid configuration:",
+				"  - PUBLIC_URL must be an absolute http:// or https:// URL",
+				"  - DB_PORT must be a port number (1-65535)",
+				"  - DB_SSL must be one of verify, no-verify, off",
+				"  - DB_BUS_PORT must be a port number (1-65535)",
+			].join("\n"),
+		);
+	});
+
+	it("names the variable when a message does not", () => {
+		expect(() => validateEnv({ DB_HOST: 5 as unknown as string })).toThrow(
+			/ - DB_HOST: Invalid type/,
+		);
+	});
+
+	it("reads the process environment by default", () => {
+		vi.stubEnv("DB_SSL", "nope");
+		expect(() => validateEnv()).toThrow(/DB_SSL must be one of/);
+		vi.unstubAllEnvs();
+	});
+});
+
+describe("database connection options", () => {
+	const db = (env: Record<string, string>) =>
+		configFrom({ ...base, ...env }).db;
+
+	it("connects with separate options, never a URL", () => {
+		expect(
+			dbConnectionOptions(
+				db({ DB_HOST: "db", DB_BUS_HOST: "direct", DB_BUS_PORT: "5433" }),
+			),
+		).toEqual({
+			host: "db",
+			port: 5432,
+			database: "tingbok",
+			username: "app",
+			password: "p@ss:/?#%word",
+			ssl: false,
+		});
+		expect(
+			dbConnectionOptions(
+				db({ DB_HOST: "db", DB_BUS_HOST: "direct", DB_BUS_PORT: "5433" }),
+				"bus",
+			),
+		).toMatchObject({
+			host: "direct",
+			port: 5433,
+		});
+	});
+
+	it("maps each DB_SSL mode to TLS options", () => {
+		expect(tlsOptions(db({ DB_SSL: "off" }))).toBe(false);
+		expect(tlsOptions(db({ DB_SSL: "no-verify" }))).toEqual({
+			rejectUnauthorized: false,
+		});
+		expect(tlsOptions(db({ DB_SSL: "verify" }))).toEqual({
+			rejectUnauthorized: true,
+		});
+		expect(tlsOptions(db({ DB_SSL: "verify", DB_SSL_CA: PEM }))).toEqual({
+			rejectUnauthorized: true,
+			ca: PEM,
+		});
+	});
+});
+
+describe("describeSources", () => {
+	it("says where every value came from, never what it is", () => {
+		const config = configFrom(
+			{
+				...base,
+				DB_PORT: "5433",
+				DB_PASSWORD: undefined,
+				DB_PASSWORD_FILE: "/pw",
+			},
+			{ "/pw": "x" },
+		);
+		const raw = { ...base, DB_PORT: "5433", DB_HOST: " " };
+		const rows = describeSources(config, raw);
+		expect(
+			Object.fromEntries(rows.map((row) => [row.name, row.source])),
+		).toEqual({
+			APP_VERSION: "unset",
+			PUBLIC_URL: "environment",
+			DB_HOST: "default",
+			DB_PORT: "environment",
+			DB_NAME: "environment",
+			DB_USER: "environment",
+			DB_PASSWORD: "secret from /pw (DB_PASSWORD_FILE)",
+			DB_SSL: "default",
+			DB_SSL_CA: "unset",
+			DB_BUS_HOST: "unset",
+			DB_BUS_PORT: "unset",
+			SETTINGS_ENCRYPTION_KEY:
+				"secret from the variable SETTINGS_ENCRYPTION_KEY",
+			SECRETS_DIR: "default",
+			TZ: "environment",
+		});
+		expect(JSON.stringify(rows)).not.toContain(KEY);
+	});
+
+	it("reports the system zone and reads the process environment by default", () => {
+		const config = {
+			...configFrom(base),
+			timezone: { zone: "UTC", source: "system" as const },
+		};
+		expect(describeSources(config).at(-1)).toEqual({
+			name: "TZ",
+			source: "system default",
+		});
+	});
+});
+
+describe("reportConfigError", () => {
+	it("prints the problems as plain text on stderr", () => {
+		const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		reportConfigError(new ConfigError(["DB_NAME is required"]));
+		expect(write).toHaveBeenCalledWith(
+			"Invalid configuration:\n  - DB_NAME is required\n",
+		);
+	});
+});
+
+describe("readSecretFile", () => {
+	const dir = mkdtempSync(join(tmpdir(), "tingbok-secret-"));
+
+	it("reads a file, and returns undefined when it does not exist", () => {
+		writeFileSync(join(dir, "s"), "value\n");
+		expect(readSecretFile(join(dir, "s"))).toBe("value\n");
+		expect(readSecretFile(join(dir, "missing"))).toBeUndefined();
+	});
+
+	it("throws for any other failure", () => {
+		expect(() => readSecretFile(dir)).toThrow(/EISDIR/);
+	});
+});

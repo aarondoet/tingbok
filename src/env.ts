@@ -1,9 +1,113 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
 import * as v from "valibot";
 
+/*
+ * Every environment variable the app reads, with its format and default. SvelteKit validates
+ * these when the app starts, and also against the build environment when it analyses the build,
+ * so nothing here may be required: required variables, secrets (a value, a `_FILE` or a file in
+ * SECRETS_DIR), TLS options and warnings are checked by #lib/server/config.ts at startup, which is
+ * the only module that hands configuration to the app.
+ * Unset and empty values both count as "not set".
+ * `TZ` is not declared here: it is read by #lib/time/timezone.ts alone.
+ * `DATABASE_URL` is deliberately not supported and never read.
+ */
+
+/** A trimmed value, or undefined when unset or empty. */
+const text = v.pipe(
+	v.optional(v.string()),
+	v.transform((value) => value?.trim() || undefined),
+);
+
+/** A secret's value or `_FILE` path: never trimmed, undefined when unset or empty. */
+const secret = {
+	schema: v.pipe(
+		v.optional(v.string()),
+		v.transform((value) => (value?.trim() ? value : undefined)),
+	),
+};
+
+const port = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			const value = Number(dataset.value);
+			if (!/^\d+$/.test(dataset.value) || value < 1 || value > 65535) {
+				addIssue({ message: `${name} must be a port number (1-65535)` });
+			}
+		}),
+		v.transform((value) => (value === undefined ? undefined : Number(value))),
+	);
+
+const withDefault = <T>(
+	schema: v.GenericSchema<string | undefined, T | undefined>,
+	fallback: T,
+) =>
+	v.pipe(
+		schema,
+		v.transform((value) => value ?? fallback),
+	);
+
+export const DB_SSL_MODES = ["verify", "no-verify", "off"] as const;
+
 export const variables = defineEnvVars({
 	/** Overrides the version from package.json, e.g. with the image tag or git SHA. */
-	APP_VERSION: {
-		schema: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
+	APP_VERSION: { schema: text },
+	/** The public origin of the app, e.g. `https://tingbok.example.org` (no path). Required. */
+	PUBLIC_URL: {
+		schema: v.pipe(
+			text,
+			v.rawCheck(({ dataset, addIssue }) => {
+				if (!dataset.typed || dataset.value === undefined) return;
+				const url = URL.parse(dataset.value);
+				if (!url || !/^https?:$/.test(url.protocol)) {
+					addIssue({
+						message: "PUBLIC_URL must be an absolute http:// or https:// URL",
+					});
+				} else if (url.pathname !== "/" || url.search || url.hash) {
+					addIssue({
+						message:
+							"PUBLIC_URL must be an origin without a path, query or fragment",
+					});
+				}
+			}),
+			v.transform((value) => value && new URL(value).origin),
+		),
 	},
+	DB_HOST: { schema: withDefault(text, "localhost") },
+	DB_PORT: { schema: withDefault(port("DB_PORT"), 5432) },
+	/** Required. */
+	DB_NAME: { schema: text },
+	/** Required. */
+	DB_USER: { schema: text },
+	/** Required (secret). */
+	DB_PASSWORD: secret,
+	DB_PASSWORD_FILE: secret,
+	DB_SSL: {
+		schema: withDefault(
+			v.pipe(
+				text,
+				v.union(
+					[v.undefined(), v.picklist(DB_SSL_MODES)],
+					"DB_SSL must be one of verify, no-verify, off",
+				),
+			),
+			"off",
+		),
+	},
+	/** A PEM with the CA that signs the database server certificate (secret). */
+	DB_SSL_CA: secret,
+	DB_SSL_CA_FILE: secret,
+	/** The bus connection's host and port when they differ from DB_HOST and DB_PORT. */
+	DB_BUS_HOST: { schema: text },
+	DB_BUS_PORT: { schema: port("DB_BUS_PORT") },
+	/** Required (secret): the base64 encoding of 32 random bytes. */
+	SETTINGS_ENCRYPTION_KEY: secret,
+	SETTINGS_ENCRYPTION_KEY_FILE: secret,
+	/** Where Docker and Kubernetes secrets are mounted. */
+	SECRETS_DIR: { schema: withDefault(text, "/run/secrets") },
 });
+
+export type EnvValues = {
+	[K in keyof typeof variables]: v.InferOutput<(typeof variables)[K]["schema"]>;
+};

@@ -37,7 +37,16 @@ export default defineConfig({
 		{
 			command: "node build/server.js",
 			url: `${BASE_URL}/healthz`,
-			env: { PORT: String(PORT), HOST: "127.0.0.1", ORIGIN: BASE_URL },
+			env: {
+				PORT: String(PORT),
+				HOST: "127.0.0.1",
+				PUBLIC_URL: BASE_URL,
+				// Nothing connects to the database yet; the values only satisfy the startup check.
+				DB_NAME: "tingbok",
+				DB_USER: "tingbok",
+				DB_PASSWORD: "e2e",
+				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+			},
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",
 		},

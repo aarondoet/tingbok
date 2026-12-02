@@ -1,0 +1,64 @@
+# Tingbok for evaluation: the app, PostgreSQL 19 and, with `--profile mail`, Mailpit.
+#
+#   mkdir -p secrets
+#   openssl rand -base64 24 > secrets/db_password
+#   openssl rand -base64 32 > secrets/settings_encryption_key
+#   docker compose up -d
+#
+# Then open http://localhost:3000. Every variable is described in .env.example.
+# APP_VERSION selects the image tag (default: the latest release).
+name: tingbok
+
+services:
+  app:
+    image: ghcr.io/aarondoet/tingbok:${APP_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      DB_HOST: db
+      DB_NAME: tingbok
+      DB_USER: tingbok
+      # Docker secrets are found in /run/secrets: db_password, settings_encryption_key.
+      # The instance time zone defaults to the image's system zone (UTC); to choose one:
+      # TZ: Europe/Berlin
+    secrets:
+      - db_password
+      - settings_encryption_key
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tingbok
+      POSTGRES_USER: tingbok
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tingbok -d tingbok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    profiles: [mail]
+    ports:
+      - "8025:8025"
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  settings_encryption_key:
+    file: ./secrets/settings_encryption_key
+
+volumes:
+  db-data:
