@@ -98,6 +98,7 @@ Helpers in `tests/helpers/`:
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
 - `FakeClock` for deterministic time.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
+- The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
 - `upsertMockUser` creates a user with any name, email, groups and claims at the mock OIDC provider. `loginAs` (signing the app in as such a user) arrives with the app's sign-in.
 
@@ -119,7 +120,7 @@ Pages and remote functions that only tests need live under `src/routes/(test)/`.
 
 `/dev/components` (development and e2e builds only) renders every gallery example. The e2e tests run axe on it in light and dark, English and German, and the visual project compares a screenshot of each example with its baseline. Screenshots depend on the system fonts, so the baselines come from CI's Playwright image: `npm run test:visual` builds the app and runs the tests on this machine with the browser in that image (Docker with host networking; `npm run verify` runs it too). After a deliberate visual change, refresh the baselines with `npm run test:visual -- --update-snapshots` and commit the changed images under `tests/e2e/__screenshots__/`.
 
-Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
+Tests are deterministic: inject the clock, seed randomness, never use the network. In one Vitest run the component layer runs first and the other layers after it: starting a Docker container (Testcontainers) adds a network interface, and Chromium then cancels the requests it has in flight, so a container must never start while browser tests load. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 
 ## Commits, branches and pull requests
 

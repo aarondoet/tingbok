@@ -359,6 +359,18 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** only the heading "Home" / "Startseite". No tag line; `/` becomes the dashboard later.
 - **Consequences:** none.
 
+### Browser tests run before the other layers (2026-12-02)
+
+- **Question:** component tests sometimes failed to import ("Failed to fetch dynamically imported module"), mostly with a cold Vite cache. The cause: starting a Docker container adds a network interface, and Chromium then cancels every request in flight (`ERR_NETWORK_CHANGED`). `config.integration.test.ts` starts its own TLS PostgreSQL while the browser loads the first test modules (also in CI, where `DB_NAME` is set). Fix it by ordering the layers, or by moving that container into the global setup?
+- **Decision:** order the layers. In `vitest.config.ts` the component layer has `sequence.groupOrder` 0 and every other layer 1, so the browser tests finish before any test file can start a container. Global setups still run before all tests.
+- **Consequences:** a full run takes about as long as the component layer longer. Tests may keep starting their own containers (later fixtures such as Radicale or Keycloak), as long as they are not component tests. These fixes were done as a follow-up to P1-9 (branch `p1-9-test-flakes`).
+
+### E2E tests wait for hydration (2026-12-02)
+
+- **Question:** some e2e tests clicked right after `goto`, before SvelteKit had hydrated the page, so the click was a plain form post or did nothing (`confirm.test.ts` failed about one run in ten). SvelteKit has no public hydration signal. A marker for all pages, or per-page signals?
+- **Decision:** a marker. The root layout sets `data-hydrated` on `<html>` on mount (after every child component has mounted), and the e2e `test` has a `gotoHydrated(url)` fixture that opens a page and waits for it. Tests use it before clicks or keys that need JavaScript.
+- **Consequences:** the attribute is also set in production, where it does nothing.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)
