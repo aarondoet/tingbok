@@ -72,5 +72,21 @@
 	"ui_breadcrumb": {
 		"message": "Breadcrumb",
 		"description": "Name of the navigation that shows where the current page sits (for screen readers)"
+	},
+	"ui_pagination": {
+		"message": "Pagination",
+		"description": "Name of the navigation between the pages of a long list (for screen readers)"
+	},
+	"ui_pagination_previous": {
+		"message": "Previous",
+		"description": "Link to the previous page of a long list"
+	},
+	"ui_pagination_next": {
+		"message": "Next",
+		"description": "Link to the next page of a long list"
+	},
+	"ui_pagination_page": {
+		"message": "Page {$page :integer}",
+		"description": "Accessible name of the link to a numbered page of a long list"
 	}
 }

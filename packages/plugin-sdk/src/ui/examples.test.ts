@@ -35,6 +35,7 @@ import ListExample from "./List.example.svelte";
 import LoadingExample from "./Loading.example.svelte";
 import Modal from "./Modal.svelte";
 import ModalExample from "./Modal.example.svelte";
+import PaginationExample from "./Pagination.example.svelte";
 import PopoverExample from "./Popover.example.svelte";
 import PExample from "./P.example.svelte";
 import Spinner from "./Spinner.svelte";
@@ -164,6 +165,11 @@ describe("server rendering", () => {
 			"EmptyState",
 			EmptyStateExample,
 			/<span aria-hidden="true"[^>]*><svg[\s\S]*<h2 [^>]*>No protocols yet<\/h2>[\s\S]*<a href="#new"/,
+		],
+		[
+			"Pagination",
+			PaginationExample,
+			/<nav aria-label="Pagination"[^>]*><ul [^>]*><li><span aria-disabled="true"[\s\S]*<a href="\?page=1" aria-label="Page 1" aria-current="page"[\s\S]*<a href="\?page=2" rel="next"[\s\S]*<nav aria-label="Search results"/,
 		],
 		[
 			"ToastRegion",

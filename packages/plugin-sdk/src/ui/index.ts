@@ -27,6 +27,7 @@ export { default as Li } from "./Li.svelte";
 export { default as Modal } from "./Modal.svelte";
 export { default as Ol } from "./Ol.svelte";
 export { default as P } from "./P.svelte";
+export { default as Pagination } from "./Pagination.svelte";
 export { default as Popover } from "./Popover.svelte";
 export { default as Radio } from "./Radio.svelte";
 export { default as Select } from "./Select.svelte";

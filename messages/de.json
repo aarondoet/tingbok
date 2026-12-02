@@ -18,5 +18,9 @@
 	"ui_cancel": "Abbrechen",
 	"ui_confirm_type_name": "Zur Bestätigung „{$name}“ eingeben.",
 	"ui_notifications": "Benachrichtigungen",
-	"ui_breadcrumb": "Pfadnavigation"
+	"ui_breadcrumb": "Pfadnavigation",
+	"ui_pagination": "Seitennavigation",
+	"ui_pagination_previous": "Zurück",
+	"ui_pagination_next": "Weiter",
+	"ui_pagination_page": "Seite {$page :integer}"
 }
