@@ -165,6 +165,11 @@ export default defineConfig(
 		rules: banRules([]),
 	},
 	{
+		// Gallery examples: dev-only demo content, never shown to users or translated.
+		files: ["**/*.example.svelte"],
+		rules: { "tingbok/no-svelte-raw-text": "off" },
+	},
+	{
 		files: ["src/lib/time/timezone.ts"],
 		rules: { "no-restricted-syntax": "off" },
 	},
