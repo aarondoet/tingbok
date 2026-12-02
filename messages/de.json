@@ -17,5 +17,6 @@
 	"ui_close": "Schließen",
 	"ui_cancel": "Abbrechen",
 	"ui_confirm_type_name": "Zur Bestätigung „{$name}“ eingeben.",
-	"ui_notifications": "Benachrichtigungen"
+	"ui_notifications": "Benachrichtigungen",
+	"ui_breadcrumb": "Pfadnavigation"
 }

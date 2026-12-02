@@ -11,7 +11,9 @@ import AlertExample from "./Alert.example.svelte";
 import AExample from "./A.example.svelte";
 import BadgeExample from "./Badge.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
+import BreadcrumbExample from "./Breadcrumb.example.svelte";
 import ButtonExample from "./Button.example.svelte";
+import CardExample from "./Card.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
 import CodeExample from "./Code.example.svelte";
 import ComboboxExample from "./Combobox.example.svelte";
@@ -19,6 +21,7 @@ import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DetailsExample from "./Details.example.svelte";
 import DropdownExample from "./Dropdown.example.svelte";
+import EmptyStateExample from "./EmptyState.example.svelte";
 import FieldExample from "./Field.example.svelte";
 import Heading from "./Heading.svelte";
 import HeadingExample from "./Heading.example.svelte";
@@ -146,6 +149,21 @@ describe("server rendering", () => {
 			"Spinner, Skeleton",
 			LoadingExample,
 			/<span role="status"[\s\S]*Loading protocols…[\s\S]*aria-hidden="true" class="block/,
+		],
+		[
+			"Breadcrumb",
+			BreadcrumbExample,
+			/<nav aria-label="Breadcrumb"[^>]*><ol [^>]*><li [^>]*><a href="#types"[^>]*>Meeting types<\/a>[\s\S]*<span aria-current="page"[^>]*>Protocol of 24 December<\/span>/,
+		],
+		[
+			"Card",
+			CardExample,
+			/<section aria-labelledby="([^"]+)-title"[^>]*><header [^>]*><h2 [^>]*id="\1-title">Board meeting<\/h2>[\s\S]*<footer [^>]*>[\s\S]*12 protocols/,
+		],
+		[
+			"EmptyState",
+			EmptyStateExample,
+			/<span aria-hidden="true"[^>]*><svg[\s\S]*<h2 [^>]*>No protocols yet<\/h2>[\s\S]*<a href="#new"/,
 		],
 		[
 			"ToastRegion",

@@ -68,5 +68,9 @@
 	"ui_notifications": {
 		"message": "Notifications",
 		"description": "Name of the area where short notifications appear (for screen readers)"
+	},
+	"ui_breadcrumb": {
+		"message": "Breadcrumb",
+		"description": "Name of the navigation that shows where the current page sits (for screen readers)"
 	}
 }
