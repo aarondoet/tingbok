@@ -10,6 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
+const MOCK_OIDC_PORT = 4010;
+export const MOCK_OIDC_URL = `http://localhost:${MOCK_OIDC_PORT}`;
 
 export default defineConfig({
 	testDir: "tests/e2e",
@@ -50,6 +52,12 @@ export default defineConfig({
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",
 		},
-		// The mock OIDC provider joins here once it exists; until then loginAs() is a stub.
+		{
+			command: "node tools/mock-oidc/src/cli.ts",
+			url: `${MOCK_OIDC_URL}/__mock/health`,
+			env: { MOCK_OIDC_PORT: String(MOCK_OIDC_PORT) },
+			reuseExistingServer: !process.env.CI,
+			stdout: "pipe",
+		},
 	],
 });
