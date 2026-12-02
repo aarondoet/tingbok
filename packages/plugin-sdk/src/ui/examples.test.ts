@@ -1,0 +1,76 @@
+/**
+ * Server rendering of every gallery example: the components need no JavaScript, and this covers
+ * their server build (the browser tests cover the client build).
+ */
+import type { Component, ComponentProps } from "svelte";
+import { render } from "svelte/server";
+import { describe, expect, it } from "vitest";
+import A from "./A.svelte";
+import AExample from "./A.example.svelte";
+import BlockquoteExample from "./Blockquote.example.svelte";
+import CodeExample from "./Code.example.svelte";
+import DetailsExample from "./Details.example.svelte";
+import Heading from "./Heading.svelte";
+import HeadingExample from "./Heading.example.svelte";
+import HrExample from "./Hr.example.svelte";
+import Img from "./Img.svelte";
+import ImgExample from "./Img.example.svelte";
+import KbdExample from "./Kbd.example.svelte";
+import ListExample from "./List.example.svelte";
+import PExample from "./P.example.svelte";
+import TableExample from "./Table.example.svelte";
+
+const html = (example: Component) =>
+	render(example).body.replaceAll(/<!--.*?-->/g, "");
+
+describe("server rendering", () => {
+	it.each([
+		["Heading", HeadingExample, /<h1 [^>]*>Heading level 1<\/h1>[\s\S]*<h6 /],
+		["P", PExample, /<p class="[^"]*">The meeting opened/],
+		[
+			"A",
+			AExample,
+			/<a href="#agenda" class="[^"]*underline[^"]*">agenda<\/a>/,
+		],
+		["Ul, Ol, Li", ListExample, /<ul [^>]*><li [^>]*>Budget<\/li>[\s\S]*<ol /],
+		["Blockquote", BlockquoteExample, /<blockquote [^>]*>The board/],
+		["Code", CodeExample, /<code [^>]*>- \[x\]<\/code>/],
+		["Hr", HrExample, /<hr class="[^"]*"\/?>/],
+		["Kbd", KbdExample, /<kbd [^>]*>Ctrl<\/kbd>/],
+		[
+			"Img",
+			ImgExample,
+			/<img src="data:image\/svg\+xml,[^"]*" alt="A blue square"/,
+		],
+		[
+			"Details",
+			DetailsExample,
+			/<details [^>]*><summary [^>]*>Attendance<\/summary>[\s\S]*<details [^>]*open/,
+		],
+		[
+			"Table",
+			TableExample,
+			/<table [^>]*><caption [^>]*>Votes on the budget<\/caption>\s*<thead [^>]*><tr [^>]*><th scope="col"/,
+		],
+	])("%s", (_name, example, pattern) => {
+		expect(html(example as Component)).toMatch(pattern);
+	});
+});
+
+describe("required props", () => {
+	it("are enforced by the types", () => {
+		const props: [
+			ComponentProps<typeof Heading>,
+			ComponentProps<typeof A>,
+			ComponentProps<typeof Img>,
+		] = [
+			// @ts-expect-error: a heading needs its level
+			{ children: (() => {}) as never },
+			// @ts-expect-error: a link needs an href
+			{ children: (() => {}) as never },
+			// @ts-expect-error: an image needs alt text ("" for a decorative one)
+			{ src: "x.png" },
+		];
+		expect(props).toHaveLength(3);
+	});
+});
