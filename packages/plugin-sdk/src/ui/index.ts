@@ -1,2 +1,21 @@
 /** The core UI components and helpers, shared by core and plugins. */
+export { default as A } from "./A.svelte";
+export { default as Blockquote } from "./Blockquote.svelte";
+export { default as Code } from "./Code.svelte";
+export { default as Details } from "./Details.svelte";
+export { default as Heading } from "./Heading.svelte";
+export { default as Hr } from "./Hr.svelte";
+export { default as Img } from "./Img.svelte";
+export { default as Kbd } from "./Kbd.svelte";
+export { default as Li } from "./Li.svelte";
+export { default as Ol } from "./Ol.svelte";
+export { default as P } from "./P.svelte";
+export { default as Table } from "./Table.svelte";
+export { default as TableBody } from "./TableBody.svelte";
+export { default as TableCaption } from "./TableCaption.svelte";
+export { default as TableCell } from "./TableCell.svelte";
+export { default as TableHead } from "./TableHead.svelte";
+export { default as TableHeaderCell } from "./TableHeaderCell.svelte";
+export { default as TableRow } from "./TableRow.svelte";
+export { default as Ul } from "./Ul.svelte";
 export { cn, tv, type VariantProps } from "./utils.ts";

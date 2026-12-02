@@ -231,6 +231,14 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the page is loaded anew, rendered by the server in the new language. The language picker is therefore a native form post (the remote form's method and action, without client-side handling), with or without JavaScript.
 - **Consequences:** one full page load per switch; the page never shows mixed languages. The picker validates on the server only, which is enough for a list of fixed choices.
 
+### Gallery examples beside the components, with demo text (2026-12-02)
+
+- **Question:** the component tasks deliver "gallery entries" before the gallery route exists, and the entries need demo text, which the no-hard-coded-text lint rule forbids.
+- **Decisions:**
+  - Each component (or component family) gets a `<Name>.example.svelte` beside it that shows all its variants. The component tests render the examples, and the dev-only gallery route lists them once it exists.
+  - The rule `tingbok/no-svelte-raw-text` is off for `*.example.svelte` only: dev-only demo content that users never see and that is never translated.
+- **Consequences:** the SDK's packed tarball leaves the example files out. All other components still take every text from messages.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

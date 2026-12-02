@@ -18,3 +18,20 @@ export async function expectNoAxeViolations(
 	});
 	expect(result.violations, formatViolations(result.violations)).toEqual([]);
 }
+
+/** Runs axe in the light and in the dark theme (restoring the previous theme afterwards). */
+export async function expectNoAxeViolationsInBothThemes(
+	root: Element = document.body,
+): Promise<void> {
+	const html = document.documentElement;
+	const previous = html.dataset.theme;
+	try {
+		for (const theme of ["light", "dark"]) {
+			html.dataset.theme = theme;
+			await expectNoAxeViolations(root);
+		}
+	} finally {
+		if (previous === undefined) delete html.dataset.theme;
+		else html.dataset.theme = previous;
+	}
+}
