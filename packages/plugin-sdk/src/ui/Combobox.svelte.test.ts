@@ -164,9 +164,14 @@ describe("Combobox", () => {
 	it("loads its options with search, aborting outdated searches", async () => {
 		const signals: AbortSignal[] = [];
 		let fail = false;
+		// The first search waits until the test has seen it loading, however long the click takes.
+		let release = () => {};
+		let held: Promise<void> | undefined = new Promise((resolve) => {
+			release = resolve;
+		});
 		const search = vi.fn(async (query: string, signal: AbortSignal) => {
 			signals.push(signal);
-			await new Promise((resolve) => setTimeout(resolve, 20));
+			await (held ?? new Promise((resolve) => setTimeout(resolve, 20)));
 			if (fail) throw new Error("offline");
 			return people.filter((p) => p.label.toLowerCase().includes(query));
 		});
@@ -175,7 +180,9 @@ describe("Combobox", () => {
 			search,
 		});
 		await input.click();
-		expect(status()).toBe("Loading…");
+		await expect.poll(status).toBe("Loading…");
+		held = undefined;
+		release();
 		await expect.poll(status).toBe("4 results");
 		await userEvent.type(input, "ad");
 		await expect.poll(status).toBe("1 result");
