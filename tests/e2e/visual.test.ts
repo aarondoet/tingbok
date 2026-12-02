@@ -1,0 +1,48 @@
+/**
+ * Visual check of the component gallery (project `visual`, light theme, English): a screenshot of
+ * every example, compared with the committed baseline in `__screenshots__/`. It catches styling
+ * regressions; it is not a coverage metric. The baselines come from CI's Playwright image; run
+ * `npm run test:visual` locally (`-- --update-snapshots` after a deliberate change).
+ */
+import { existsSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { GALLERY_EXAMPLES } from "../helpers/gallery.ts";
+import { expect, test } from "./test.ts";
+
+async function openGallery(page: Page) {
+	await page.goto("/dev/components");
+	// The theme toggle appears once the page is hydrated.
+	await expect(page.locator("footer").getByLabel("Theme")).toBeVisible();
+}
+
+const example = (page: Page, name: string) =>
+	page.locator(`[data-example="${name}"]`);
+
+for (const name of GALLERY_EXAMPLES) {
+	test(`the ${name} example looks as before`, async ({ page }) => {
+		await openGallery(page);
+		await expect(example(page, name)).toHaveScreenshot(`${name}.png`);
+	});
+}
+
+test("a style change in a component fails the comparison", async ({
+	page,
+}, testInfo) => {
+	test.skip(
+		testInfo.config.updateSnapshots === "all" ||
+			testInfo.config.updateSnapshots === "changed",
+		"Updating baselines: this test would write the changed screenshot as the baseline.",
+	);
+	const baseline = testInfo.snapshotPath("Button.png", { kind: "screenshot" });
+	expect(existsSync(baseline), `missing baseline ${baseline}`).toBe(true);
+	await openGallery(page);
+	// What a changed colour class in Button.svelte would do.
+	await page.addStyleTag({
+		content: '[data-example="Button"] button { background-color: #b45309 }',
+	});
+	await expect(
+		expect(example(page, "Button")).toHaveScreenshot("Button.png", {
+			timeout: 2_000,
+		}),
+	).rejects.toThrow(/pixels .* are different/);
+});

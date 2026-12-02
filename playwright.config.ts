@@ -6,12 +6,19 @@ import { defineConfig, devices } from "@playwright/test";
  * - chromium: every journey, including those tagged @no-js (they must also work with JavaScript)
  * - firefox, webkit: the smoke journeys (@smoke)
  * - no-js: the journeys that must work without JavaScript (@no-js), with JavaScript disabled
+ * - visual: screenshots of the component gallery (`visual.test.ts`), compared with baselines made in
+ *   CI's Playwright image. It runs in CI (inside that image) and through `npm run test:visual`,
+ *   which runs the browser in that image (scripts/test-visual.ts); elsewhere system fonts differ.
  */
 
 const PORT = 4173;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
 const MOCK_OIDC_PORT = 4010;
 export const MOCK_OIDC_URL = `http://localhost:${MOCK_OIDC_PORT}`;
+const VISUAL = /visual\.test\.ts$/;
+const visual = !!process.env.CI || process.env.TINGBOK_VISUAL === "1";
+/** The browser server in CI's Playwright image, started by scripts/test-visual.ts. */
+const visualBrowser = process.env.TINGBOK_VISUAL_BROWSER;
 
 export default defineConfig({
 	testDir: "tests/e2e",
@@ -26,14 +33,51 @@ export default defineConfig({
 		: [["list"]],
 	use: { baseURL: BASE_URL, trace: "retain-on-failure" },
 	projects: [
-		{ name: "chromium", use: { ...devices["Desktop Chrome"] } },
-		{ name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@smoke/ },
-		{ name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@smoke/ },
+		{
+			name: "chromium",
+			use: { ...devices["Desktop Chrome"] },
+			testIgnore: VISUAL,
+		},
+		{
+			name: "firefox",
+			use: { ...devices["Desktop Firefox"] },
+			grep: /@smoke/,
+			testIgnore: VISUAL,
+		},
+		{
+			name: "webkit",
+			use: { ...devices["Desktop Safari"] },
+			grep: /@smoke/,
+			testIgnore: VISUAL,
+		},
 		{
 			name: "no-js",
 			use: { ...devices["Desktop Chrome"], javaScriptEnabled: false },
 			grep: /@no-js/,
+			testIgnore: VISUAL,
 		},
+		...(visual
+			? [
+					{
+						name: "visual",
+						testMatch: VISUAL,
+						use: {
+							...devices["Desktop Chrome"],
+							locale: "en-GB",
+							colorScheme: "light" as const,
+							connectOptions: visualBrowser
+								? { wsEndpoint: visualBrowser }
+								: undefined,
+						},
+						snapshotPathTemplate:
+							"{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
+						// Baselines and runs share one browser build and its fonts, so the colour
+						// tolerance can be tight (Playwright's default, 0.2, misses a one-step change of
+						// a colour token such as primary-700 to primary-600).
+						expect: { toHaveScreenshot: { threshold: 0.02 } },
+					},
+				]
+			: []),
 	],
 	webServer: [
 		{

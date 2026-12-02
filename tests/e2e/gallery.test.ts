@@ -1,16 +1,5 @@
-import { readdirSync } from "node:fs";
+import { GALLERY_EXAMPLES } from "../helpers/gallery.ts";
 import { expect, test } from "./test.ts";
-
-/** The names of the gallery examples beside the components, as the gallery lists them. */
-const examples = (dir: string) =>
-	readdirSync(dir)
-		.filter((file) => file.endsWith(".example.svelte"))
-		.map((file) => file.slice(0, -".example.svelte".length));
-
-const EXAMPLES = [
-	...examples("packages/plugin-sdk/src/ui"),
-	...examples("src/lib/components"),
-];
 
 const LOCALES = [
 	{ locale: "en", browser: "en-GB" },
@@ -41,7 +30,7 @@ for (const { locale, browser } of LOCALES) {
 					.evaluateAll((sections) =>
 						sections.map((section) => section.getAttribute("data-example")),
 					);
-				expect(rendered.toSorted()).toEqual(EXAMPLES.toSorted());
+				expect(rendered.toSorted()).toEqual(GALLERY_EXAMPLES);
 				await expectAccessible();
 			});
 		}
