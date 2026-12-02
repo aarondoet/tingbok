@@ -26,7 +26,9 @@ LABEL org.opencontainers.image.title="Tingbok" \
 	org.opencontainers.image.revision="${REVISION}" \
 	org.opencontainers.image.created="${CREATED}" \
 	org.opencontainers.image.source="${SOURCE}"
+# Security updates of the base image's packages, then the time zone data and CA certificates.
 RUN apt-get update \
+	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends tzdata ca-certificates \
 	&& rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
@@ -36,7 +38,11 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # Only packages that cannot be bundled are runtime dependencies (docs/dependencies.md).
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+# npm is needed only for this install; removing it keeps its own bundled packages (and their
+# vulnerabilities) out of the runtime image. Run the command-line entries with node directly.
+RUN npm ci --omit=dev --ignore-scripts \
+	&& npm cache clean --force \
+	&& rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 COPY --from=build /app/build ./build
 USER node
 EXPOSE 3000
@@ -48,6 +54,7 @@ CMD ["node", "build/server.js"]
 FROM slim AS default
 USER root
 RUN apt-get update \
+	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends chromium fonts-dejavu-core fonts-liberation \
 	&& rm -rf /var/lib/apt/lists/*
 ENV CHROMIUM_PATH=/usr/bin/chromium

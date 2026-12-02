@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"workspaces": [
+		".",
 		"packages/*"
 	],
 	"engines": {
@@ -26,11 +27,15 @@
 		"start": "node build/server.js",
 		"config:check": "node build/config-check.js",
 		"migrate": "node build/migrate.js",
+		"changeset": "changeset",
+		"release:preview": "node scripts/release/preview.ts",
+		"release:version": "node scripts/release/version.ts",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"prepare": "svelte-kit sync || echo ''"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
+		"@changesets/cli": "^3.1.0",
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "^1.65.2",
 		"@sveltejs/adapter-node": "^6.0.6",

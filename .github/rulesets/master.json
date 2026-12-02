@@ -3,14 +3,25 @@
 	"target": "branch",
 	"enforcement": "active",
 	"conditions": {
-		"ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+		"ref_name": {
+			"include": ["~DEFAULT_BRANCH"],
+			"exclude": []
+		}
 	},
 	"bypass_actors": [
-		{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
+		{
+			"actor_id": 5,
+			"actor_type": "RepositoryRole",
+			"bypass_mode": "always"
+		}
 	],
 	"rules": [
-		{ "type": "deletion" },
-		{ "type": "non_fast_forward" },
+		{
+			"type": "deletion"
+		},
+		{
+			"type": "non_fast_forward"
+		},
 		{
 			"type": "pull_request",
 			"parameters": {
@@ -28,17 +39,66 @@
 				"strict_required_status_checks_policy": false,
 				"do_not_enforce_on_create": false,
 				"required_status_checks": [
-					{ "context": "install", "integration_id": 15368 },
-					{ "context": "lint", "integration_id": 15368 },
-					{ "context": "typecheck", "integration_id": 15368 },
-					{ "context": "i18n-check", "integration_id": 15368 },
-					{ "context": "test:unit", "integration_id": 15368 },
-					{ "context": "test:component", "integration_id": 15368 },
-					{ "context": "test:integration", "integration_id": 15368 },
-					{ "context": "test:multi-instance", "integration_id": 15368 },
-					{ "context": "test:e2e", "integration_id": 15368 },
-					{ "context": "coverage:gate", "integration_id": 15368 },
-					{ "context": "build:app", "integration_id": 15368 }
+					{
+						"context": "install",
+						"integration_id": 15368
+					},
+					{
+						"context": "lint",
+						"integration_id": 15368
+					},
+					{
+						"context": "typecheck",
+						"integration_id": 15368
+					},
+					{
+						"context": "i18n-check",
+						"integration_id": 15368
+					},
+					{
+						"context": "test:unit",
+						"integration_id": 15368
+					},
+					{
+						"context": "test:component",
+						"integration_id": 15368
+					},
+					{
+						"context": "test:integration",
+						"integration_id": 15368
+					},
+					{
+						"context": "test:multi-instance",
+						"integration_id": 15368
+					},
+					{
+						"context": "test:e2e",
+						"integration_id": 15368
+					},
+					{
+						"context": "coverage:gate",
+						"integration_id": 15368
+					},
+					{
+						"context": "build:app",
+						"integration_id": 15368
+					},
+					{
+						"context": "changeset-check",
+						"integration_id": 15368
+					},
+					{
+						"context": "build:image",
+						"integration_id": 15368
+					},
+					{
+						"context": "scan:image",
+						"integration_id": 15368
+					},
+					{
+						"context": "sbom",
+						"integration_id": 15368
+					}
 				]
 			}
 		}

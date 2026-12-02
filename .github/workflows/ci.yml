@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # labeled/unlabeled: changeset-check reacts to the no-changeset label.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [master]
     tags: ["v*"]
@@ -55,6 +57,23 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm run check
+
+  changeset-check:
+    name: changeset-check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: node scripts/release/changeset-check.ts
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
 
   i18n-check:
     name: i18n-check
@@ -231,3 +250,191 @@ jobs:
           name: app-build
           path: build/
           retention-days: 7
+
+  # ── image: build, then scan and describe the exact image that is published ─
+  build-image:
+    name: build:image
+    needs: build-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: vars
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          short="${GITHUB_SHA::7}"
+          tags="$image:sha-$short"
+          if [ "$GITHUB_REF" = "refs/heads/master" ]; then tags="$tags,$image:edge"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; else version="sha-$short"; fi
+          {
+            echo "image=$image"
+            echo "tags=$tags"
+            echo "version=$version"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Pull requests: build only, handed to the scan and SBOM jobs as an artifact.
+      # Pushes: sha-<short> (and edge on master); release tags are added by release:publish.
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: default
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.vars.outputs.tags }}
+          outputs: ${{ github.event_name == 'pull_request' && format('type=docker,dest={0}/image.tar', runner.temp) || '' }}
+          build-args: |
+            APP_VERSION=${{ steps.vars.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.vars.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+  scan-image:
+    name: scan:image
+    needs: build-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/image-ref
+        id: ref
+        with:
+          image: ${{ needs.build-image.outputs.image }}
+          digest: ${{ needs.build-image.outputs.digest }}
+      # Fails on HIGH and CRITICAL vulnerabilities that have a fixed version.
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.ref.outputs.ref }}
+          input: ${{ steps.ref.outputs.input }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+  sbom:
+    name: sbom
+    needs: build-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/image-ref
+        id: ref
+        with:
+          image: ${{ needs.build-image.outputs.image }}
+          digest: ${{ needs.build-image.outputs.digest }}
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.ref.outputs.ref }}
+          input: ${{ steps.ref.outputs.input }}
+          format: cyclonedx
+          output: sbom.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          retention-days: 90
+
+  # ── release: on a v* tag, publish the scanned image and the GitHub Release ─
+  release-publish:
+    name: release:publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - lint
+      - typecheck
+      - i18n-check
+      - test-unit
+      - test-component
+      - test-integration
+      - test-multi-instance
+      - test-e2e
+      - coverage-gate
+      - build-image
+      - scan-image
+      - sbom
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ${{ needs.build-image.outputs.image }}
+      DIGEST: ${{ needs.build-image.outputs.digest }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Check that the tag matches package.json
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Release notes from CHANGELOG.md (fails when the version has no section)
+        run: node scripts/release/release-notes.ts "$VERSION" "$IMAGE" > "$RUNNER_TEMP/notes.md"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the image (X.Y.Z is immutable)
+        run: |
+          existing="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest || true)"
+          if [ -n "$existing" ] && [ "$existing" != "$DIGEST" ]; then
+            echo "::error::$IMAGE:$VERSION already exists with digest $existing; release tags are immutable"
+            exit 1
+          fi
+          tags="$(node --input-type=module -e "import { releaseImageTags } from './scripts/release/notes.ts'; console.log(releaseImageTags(process.argv[1]).map((t) => '-t $IMAGE:' + t).join(' '))" "$VERSION")"
+          # shellcheck disable=SC2086
+          docker buildx imagetools create $tags "$IMAGE@$DIGEST"
+      - uses: actions/download-artifact@v8
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom
+      - name: Create or update the GitHub Release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          # An SBOM that is already attached is kept, so a rerun changes nothing.
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx sbom.cdx.json; then
+            gh release upload "$TAG" "$RUNNER_TEMP/sbom/sbom.cdx.json"
+          fi
