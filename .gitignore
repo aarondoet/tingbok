@@ -1,0 +1,20 @@
+node_modules/
+
+# Build and test outputs
+.svelte-kit/
+build/
+dist/
+coverage/
+test-results/
+playwright-report/
+
+# Generated
+src/lib/i18n/generated/
+
+# Local development data (keys, state)
+.dev/
+
+# Local environment
+.env
+.env.local
+.env.*.local
