@@ -16,5 +16,6 @@
 	"ui_combobox_remove": "{$label} entfernen",
 	"ui_close": "Schließen",
 	"ui_cancel": "Abbrechen",
-	"ui_confirm_type_name": "Zur Bestätigung „{$name}“ eingeben."
+	"ui_confirm_type_name": "Zur Bestätigung „{$name}“ eingeben.",
+	"ui_notifications": "Benachrichtigungen"
 }

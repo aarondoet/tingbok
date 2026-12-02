@@ -64,5 +64,9 @@
 	"ui_confirm_type_name": {
 		"message": "To confirm, type “{$name}”.",
 		"description": "Label of the field in which one types the name of the thing to delete, to confirm the action"
+	},
+	"ui_notifications": {
+		"message": "Notifications",
+		"description": "Name of the area where short notifications appear (for screen readers)"
 	}
 }

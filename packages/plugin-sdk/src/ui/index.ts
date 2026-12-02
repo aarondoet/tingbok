@@ -1,5 +1,7 @@
 /** The core UI components and helpers, shared by core and plugins. */
 export { default as A } from "./A.svelte";
+export { default as Alert } from "./Alert.svelte";
+export { default as Badge } from "./Badge.svelte";
 export { default as Blockquote } from "./Blockquote.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as Checkbox } from "./Checkbox.svelte";
@@ -26,6 +28,8 @@ export { default as P } from "./P.svelte";
 export { default as Popover } from "./Popover.svelte";
 export { default as Radio } from "./Radio.svelte";
 export { default as Select } from "./Select.svelte";
+export { default as Skeleton } from "./Skeleton.svelte";
+export { default as Spinner } from "./Spinner.svelte";
 export { default as Table } from "./Table.svelte";
 export { default as TableBody } from "./TableBody.svelte";
 export { default as TableCaption } from "./TableCaption.svelte";
@@ -35,6 +39,7 @@ export { default as TableHeaderCell } from "./TableHeaderCell.svelte";
 export { default as TableRow } from "./TableRow.svelte";
 export { default as Tabs } from "./Tabs.svelte";
 export { default as Textarea } from "./Textarea.svelte";
+export { default as ToastRegion } from "./ToastRegion.svelte";
 export { default as Toggle } from "./Toggle.svelte";
 export { default as Tooltip } from "./Tooltip.svelte";
 export { default as Ul } from "./Ul.svelte";
@@ -48,3 +53,4 @@ export {
 	type ConfirmSubmitOptions,
 } from "./confirmations.svelte.ts";
 export type { PopoverTrigger } from "./popover.ts";
+export { dismiss, toast, type ToastKind } from "./toast.svelte.ts";
