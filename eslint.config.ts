@@ -110,6 +110,8 @@ export default defineConfig(
 	globalIgnores([
 		".svelte-kit/",
 		"build/",
+		// Local development outputs (the bundled seed command, mock OIDC keys).
+		".dev/",
 		"dist/",
 		"coverage/",
 		"test-results/",
