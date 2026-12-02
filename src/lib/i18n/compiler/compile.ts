@@ -26,6 +26,12 @@ export type Diagnostic = {
 	message: string;
 };
 
+export type CompiledDefinition = {
+	source: number;
+	locale: string;
+	code: string;
+};
+
 export type CompileOptions = {
 	/** How the per-key modules (in `m/`) import the runtime. */
 	runtimeImport: string;
@@ -39,6 +45,8 @@ export type CompileResult = {
 	diagnostics: Diagnostic[];
 	/** Per key, the locales its owner defines it in. */
 	locales: Map<string, Set<string>>;
+	/** Per generated key, each definition's body as JavaScript (for per-locale files). */
+	bodies: Map<string, CompiledDefinition[]>;
 };
 
 const HEADER =
@@ -151,6 +159,14 @@ export function compile(
 			}
 			for (const [key, value] of Object.entries(catalogue)) {
 				const at = { file: file.path, key, line: lineOf(file.text, key) };
+				if (key === "index") {
+					diagnostics.push({
+						level: "error",
+						...at,
+						message: '"index" is reserved for the generated index module',
+					});
+					continue;
+				}
 				if (!KEY.test(key)) {
 					diagnostics.push({
 						level: "error",
@@ -207,6 +223,7 @@ export function compile(
 	const files = new Map<string, string>();
 	const keys = [...definitions.keys()].sort();
 	const locales = new Map<string, Set<string>>();
+	const bodies = new Map<string, CompiledDefinition[]>();
 
 	for (const key of keys) {
 		const defs = definitions
@@ -259,9 +276,15 @@ export function compile(
 		}
 		if (conflict) continue;
 
-		const entries = defs.map(
-			({ source, locale, analysis }) =>
-				`\t[${source}, ${JSON.stringify(locale)}, ${bodyCode(analysis.model)}],`,
+		const compiled = defs.map(({ source, locale, analysis }) => ({
+			source,
+			locale,
+			code: bodyCode(analysis.model),
+		}));
+		bodies.set(key, compiled);
+		const entries = compiled.map(
+			({ source, locale, code }) =>
+				`\t[${source}, ${JSON.stringify(locale)}, ${code}],`,
 		);
 		files.set(
 			`m/${key}.js`,
@@ -315,5 +338,5 @@ export function compile(
 		`${HEADER}import type { I18nMeta } from ${JSON.stringify(localesImport)};\n\nexport declare const meta: I18nMeta;\n`,
 	);
 
-	return { files, diagnostics, locales };
+	return { files, diagnostics, locales, bodies };
 }

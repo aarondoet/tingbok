@@ -147,6 +147,12 @@ describe("compile", () => {
 		]);
 	});
 
+	it("reserves the key index", () => {
+		expect(problems(file("en", { index: "x" }))[0]!.message).toBe(
+			'"index" is reserved for the generated index module',
+		);
+	});
+
 	it("reports a key it cannot find in the file without a line", () => {
 		expect(problems(file("en", '{ "\\u0041": "x" }'))).toEqual([
 			{
@@ -220,6 +226,18 @@ describe("compile", () => {
 			'\t[4, "de", "DE"],\n\t[0, "en", "Core"],\n\t[4, "en", "Plugin"],',
 		);
 		expect(files.get("meta.js")).toMatch(/"owners": \[\s*0\s*\]/);
+	});
+
+	it("returns each key's compiled definitions", () => {
+		const { bodies } = run(
+			file("en", { a: "A", b: "Hi {$x}" }),
+			file("de", { a: "A2" }),
+		);
+		expect(bodies.get("a")).toEqual([
+			{ source: 0, locale: "de", code: '"A2"' },
+			{ source: 0, locale: "en", code: '"A"' },
+		]);
+		expect(bodies.get("b")![0]!.code).toMatch(/^\(c\) => \{/);
 	});
 
 	it("re-exports every key from the m namespace", () => {
