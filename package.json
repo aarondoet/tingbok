@@ -24,6 +24,8 @@
 		"dev": "vite dev",
 		"build": "vite build && vite build -c vite.server.config.ts",
 		"start": "node build/server.js",
+		"config:check": "node build/config-check.js",
+		"migrate": "node build/migrate.js",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"prepare": "svelte-kit sync || echo ''"
 	},
