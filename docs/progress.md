@@ -22,7 +22,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P1-1 | Time layer: Temporal accessor, getTimezone, codecs, transport, column types | open |  |
+| P1-1 | Time layer: Temporal accessor, getTimezone, codecs, transport, column types | ✅ done | Test-only routes (build flag `TINGBOK_TEST_ROUTES`) were added for the remote-function round trip (decided). |
 | P1-2 | i18n compiler and runtime (core) | open |  |
 | P1-10 | i18n per-locale loading | open |  |
 | P1-3 | Theme without flash of unstyled content | open |  |
