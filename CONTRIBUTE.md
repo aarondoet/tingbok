@@ -35,11 +35,12 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
 | `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
-| `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`) |
+| `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
+| `src/app.css` | The app's styles: Tailwind with the SDK's tokens |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
 | `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
-| `src/lib/components/` | Host-only shell components (the language picker so far) |
+| `src/lib/components/` | Host-only shell components (the language picker and the theme toggle so far) |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |
