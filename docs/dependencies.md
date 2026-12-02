@@ -1,0 +1,23 @@
+# Runtime dependencies
+
+The production bundle includes everything it imports, so nearly every package is a `devDependency`. A package goes into `dependencies`, and is installed in the image with `npm ci --omit=dev`, only if it cannot be bundled. Typical reasons: a native addon, a package that locates its own binaries or data files at runtime, or unbundleable dynamic loading. Every entry in `dependencies` has a line here saying why.
+
+CI proves the rule. It builds the app, installs it with `npm ci --omit=dev` into a clean directory (as the Docker runtime stage does), boots it and runs the smoke tests.
+
+## `dependencies`
+
+| Package | Why it cannot be bundled |
+| --- | --- |
+| `playwright-core` | Locates and drives a browser binary at runtime and ships protocol data files. Used for PDF rendering with the image's Chromium. |
+| `@opentelemetry/api` | SvelteKit 3 always keeps it external, so that instrumentation and the SvelteKit runtime share one instance of its global tracer. `pg-boss` imports it statically. Without it installed, the server fails at startup with `ERR_MODULE_NOT_FOUND`. |
+
+(Neither is in `package.json` yet. Each is added by the task that first imports it.)
+
+## In-repo replacements and extensions
+
+Small pieces written in this repository instead of using, patching or fighting a library:
+
+| Piece | Instead of | Why |
+| --- | --- | --- |
+| IPP encoder/decoder (RFC 8010) | `ipp`, `@sealsystems/ipp`, `ipp-easyprint`, `ipp-encoder` | `ipp` cannot be bundled (it uses `arguments.callee`). `@sealsystems/ipp` depends on `moment`, which is banned here and has a known vulnerability. `ipp-easyprint` wraps it, and `ipp-encoder` is unmaintained since 2016. The needed subset (printer attributes, validate, print, job attributes) is about 70 lines and is tested against CUPS' `ippeveprinter`. |
+| ESLint rules `require-raw-sql-reason` and `no-svelte-raw-text` | — | No existing rule requires a reason comment on raw SQL, and `eslint-plugin-svelte` has no rule against hard-coded text in markup. |
