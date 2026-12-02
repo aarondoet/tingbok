@@ -384,6 +384,66 @@ Questions that are still open are listed at the end with the task they block. Th
   - The plugin SDK does not depend on pino. It exports a `Logger` type (`@tingbok/plugin-sdk/log`), a subset of pino's API that pino's logger satisfies, so the host passes a pino child logger as `ctx.logger`.
 - **Consequences:** P2-10 still owes request and instance IDs, redaction, `/readyz` and `/metrics`. pino and pino-pretty are `devDependencies` because pino is bundled.
 
+### Every instance migrates at startup (2026-12-02)
+
+- **Question:** should migrations run in a separate `migrate` step before the instances start, with `MIGRATE_ON_START=1` as an opt-in for single-instance setups, or in every instance at startup?
+- **Decision:** every instance applies pending migrations at startup under an advisory lock: instances take turns, and once one has migrated the others find nothing to do. There is no `MIGRATE_ON_START` switch. `node build/migrate.js` stays for operators who want to migrate before a rollout. An instance that cannot migrate logs why and exits with code 1. See ADR 0022.
+- **Consequences:** every instance needs credentials that may migrate. The image ships `drizzle/`. The `migrate` service is removed from `docker-compose.replicas.yml`. Everything that starts the server needs a database, including the e2e tests.
+
+### A separate, optional migrator login (2026-12-02)
+
+- **Question:** the app and migrator roles need credentials, but the configuration had one `DB_USER`/`DB_PASSWORD`. How do the two roles log in?
+- **Decision:** optional `DB_MIGRATE_USER` and `DB_MIGRATE_PASSWORD` (a secret, in all three secret forms). When set, the instance migrates as that login, which owns the schema, and then grants `DB_USER` exactly its privileges on the core tables: read and write by default, narrower where the code's privilege map says so (`schema_version`: `SELECT` only). The grants are revoked and re-applied on every run. When unset, `DB_USER` migrates. Setting only one of the two is a configuration error. See ADR 0022.
+- **Consequences:** the pool that serves requests has no DDL rights when the separate login is used. The audit log will add its narrower grants to the privilege map. Integration tests that create roles need a test-server user with `CREATEROLE`.
+
+### Schema version and compatibility range (2026-12-02)
+
+- **Question:** what is the schema version, what range does code support, and how is the record written so it can never disagree with the applied migrations?
+- **Decision:** the schema version is the number of migrations in Drizzle's migrations table, written in the same transaction as the migrations. The code version is the number of migrations the code ships. The one-row table `schema_version` holds `compatible_from`, which a contract migration raises with its own SQL statement. Code is in range when `compatible_from ≤ code ≤ schema version`. See ADR 0022.
+- **Consequences:** a contract migration is a hand-written migration that sets `compatible_from`. Released migrations are never removed or squashed.
+
+### `/readyz` arrives with the database (2026-12-02)
+
+- **Question:** `/readyz` belongs to observability (P2-10), but the database task must show that an instance outside the supported schema range reports not ready.
+- **Decision:** the database task adds `GET /readyz` with two checks, `database` and `schema` (version, `compatible_from`, the code's version, and a reason when out of range). It answers 200 when both pass and 503 otherwise, without host names or secrets.
+- **Consequences:** P2-10 adds the bus and the jobs to the same route. The e2e web server waits for `/readyz`.
+
+### UUIDv7 from the database, plus a small in-repo generator (2026-12-02)
+
+- **Question:** how are UUIDv7 primary keys generated?
+- **Decision:** the column helper `id()` declares a `uuid` primary key with default `uuidv7()` (native since PostgreSQL 18). An in-repo `uuidv7()` (RFC 9562, injectable clock and randomness) covers IDs needed before an insert. No package is added.
+- **Consequences:** listed in `docs/dependencies.md` as an in-repo replacement.
+
+### `instance_setting`: key, value, version, updated_at (2026-12-02)
+
+- **Question:** what shape does `instance_setting` have?
+- **Decision:** `key text primary key, value jsonb not null, version integer not null default 1, updated_at timestamptz not null default now()`, with typed helpers that validate with a Valibot schema per key. Every write raises `version`; a write may require an expected version (compare-and-set; 0 means "nothing stored yet"). Who changed a setting goes into the audit log, not the row.
+- **Consequences:** settings screens can detect concurrent edits instead of silently overwriting them.
+
+### `DB_POOL_MAX` (2026-12-02)
+
+- **Question:** should the core pool size be configurable?
+- **Decision:** yes: `DB_POOL_MAX`, a whole number from 1 to 100, default 10.
+- **Consequences:** documented in `.env.example` and the README with the connection budget (instances × pool size).
+
+### Seeds: a development command, never in the image (2026-12-02)
+
+- **Question:** what does the seed framework consist of?
+- **Decision:** seeds are named, idempotent functions in an append-only registry. `npm run seed [-- --seed <n>]` migrates the database and runs all seeds in one transaction under an advisory lock. Each seed gets a clock and reproducible randomness (its own stream per name, so adding a seed does not change the others). The command is bundled into `.dev/seed/` with `.env.development` loaded, never into `build/` or the image; the image check looks for its marker. It refuses `NODE_ENV=production`.
+- **Consequences:** demo data arrives with the features it shows. The README screenshots will use `--seed` to reproduce data.
+
+### The e2e server gets a database of its own (2026-12-02)
+
+- **Question:** the e2e tests ran without a database. Now that every start migrates, how do they get one?
+- **Decision:** Playwright starts `tests/e2e/server.ts`. With `DB_NAME` set, it creates a scratch database on that server; otherwise it starts a Testcontainers `postgres:19`. Then it starts `build/server.js` and removes the database when stopped. CI's `test:e2e` job has a `postgres:19` service container.
+- **Consequences:** local e2e and visual runs need Docker, or a server named by `DB_*` whose user may create databases.
+
+### Drizzle v1's migration layout counts as generated (2026-12-02)
+
+- **Question:** drizzle-kit 1.0 writes `drizzle/<timestamp>_<name>/migration.sql` and `snapshot.json` instead of `drizzle/meta/`. Which files are generated?
+- **Decision:** `drizzle/*/snapshot.json` replaces `drizzle/meta/` in `.prettierignore`, the generated-files guard and the code-style rule. `migration.sql` stays editable only for hand-written (custom) migrations; Prettier never formats SQL.
+- **Consequences:** none beyond the lists; drizzle-kit is a `devDependency` pinned to `1.0.0-rc.6` like `drizzle-orm`.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
