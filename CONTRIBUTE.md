@@ -35,7 +35,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
 | `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
-| `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
+| `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/log` exports the `Logger` type plugins get as `ctx.logger` (pino's logger matches it, so the SDK does not depend on pino); `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
 | `src/app.css` | The app's styles: Tailwind with the SDK's tokens |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |

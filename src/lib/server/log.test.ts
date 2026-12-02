@@ -1,7 +1,8 @@
 import { Writable } from "node:stream";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Logger as SdkLogger } from "@tingbok/plugin-sdk/log";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Secret } from "./config/secret.ts";
-import { createLogger, processStreams } from "./log.ts";
+import { createLogger, type Logger, processStreams } from "./log.ts";
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -59,6 +60,20 @@ describe("createLogger", () => {
 			expect.stringContaining('"msg":"careful"'),
 		);
 		expect(err).toHaveBeenCalledWith(expect.stringContaining('"msg":"dead"'));
+	});
+});
+
+describe("the SDK's Logger", () => {
+	it("is satisfied by the pino logger, so plugins get it without an adapter", () => {
+		expectTypeOf<Logger>().toExtend<SdkLogger>();
+		const { lines, streams } = capture();
+		const plugin: SdkLogger = createLogger(streams).child({
+			plugin: "builtin:example",
+		});
+		plugin.info({ meetingId: "m1" }, "hello");
+		plugin.warn(new Error("careful"));
+		expect(lines[0]).toContain('"plugin":"builtin:example","meetingId":"m1"');
+		expect(lines[1]).toContain('"message":"careful"');
 	});
 });
 
