@@ -1,0 +1,17 @@
+---
+paths:
+  - "src/lib/components/**"
+  - "packages/plugin-sdk/src/ui/**"
+---
+
+# Components
+
+- **Where:** core components (styled HTML primitives, controls, overlays, layout, feedback) live in the plugin SDK, `packages/plugin-sdk/src/ui`, so core and plugins use the same components. Host-only shell UI lives in `src/lib/components`.
+- **Compact by default.** Small paddings and margins, tight line and row heights, no decorative whitespace. A component never adds padding its content does not need.
+- **Touch sizing only through `pointer-coarse:`.** Where a control must be larger for touch, add Tailwind `pointer-coarse:` classes (`pointer-coarse:min-h-11 pointer-coarse:px-3`). Never enlarge globally. The compact default still meets the 24×24 CSS px minimum target size; with a coarse pointer, targets reach 44×44. Component tests run both pointer modes (`forEachPointer` from `tests/helpers/pointer.ts`) and assert target sizes.
+- **Variants** use `tv()` from `tailwind-variants`. Define only variants that are used; add one when a feature needs it, with a component test. Merge `class` props with the built-in `cn`/`twMerge`, never `tailwind-merge`.
+- **No hard-coded text.** Every visible string, `aria-label` and `title` comes from messages. Components that need text take it as props or use their own messages.
+- **Accessible names are required by the types** (an `IconButton` without a label does not compile). Overlays trap and restore focus. Toasts and live status use `aria-live`. Respect reduced motion.
+- **Critical actions use `ConfirmDialog`.** Deleting anything, unpublishing, restoring a history version, purging plugin data, disabling a plugin, revoking tokens and similar actions ask first. The dialog names the object and the consequence; the confirm button carries the verb ("Delete protocol"), never "OK"; Cancel has focus by default; destructive confirmations use the danger style; the highest-impact actions also require typing the object's name. The server never relies on the dialog.
+- **Without JavaScript:** a component used on a page that must work without JavaScript renders real links and forms (see `no-js.md`).
+- **Tests:** every component has a `*.svelte.test.ts` (Vitest browser mode, `vitest-browser-svelte`) covering rendering, each variant, keyboard use, focus, events, both pointer modes and an axe check (`expectNoAxeViolations` from `tests/helpers/axe.ts`) in light and dark.
