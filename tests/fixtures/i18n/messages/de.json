@@ -1,0 +1,10 @@
+{
+	"plain": "Startseite",
+	"greeting": "Hallo {$name}",
+	"items": ".input {$count :integer}\n.match $count\none {{Ein Eintrag}}\n* {{{$count} Einträge}}",
+	"due": "Fällig {$at :datetime dateStyle=medium timeStyle=short}",
+	"cta": "Lies {#link href=$url}die {#b}Dokumentation{/b}{/link} oder {#button}bitte um Hilfe{/button}.{#br/}",
+	"kind": ".input {$kind :string}\n.match $kind\nprotocol {{ein Protokoll}}\n* {{etwas}}",
+	"total": "Summe: {$amount :currency currency=|EUR|}",
+	"described": "Beschrieben"
+}
