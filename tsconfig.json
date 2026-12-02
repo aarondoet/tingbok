@@ -10,6 +10,7 @@
 		"tests",
 		"eslint",
 		"scripts",
+		"tools",
 		".claude/hooks",
 		"*.ts"
 	],
