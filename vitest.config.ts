@@ -10,6 +10,11 @@ import viteConfig from "./vite.config.ts";
  * - multi-instance: `tests/multi-instance/`, several app instances on one database
  * - tooling:     `tests/tooling/`, the lint and format setup and scripts; not part of the coverage
  * The coverage of unit, component and integration is merged and must stay at 100%.
+ *
+ * The component layer runs first, the other layers after it (`sequence.groupOrder`). Starting a
+ * Docker container (Testcontainers, in integration tests) adds a network interface, and Chromium
+ * then cancels every request in flight (ERR_NETWORK_CHANGED): test modules the browser was still
+ * loading fail to import. So no container may start while browser tests run.
  * Every exclusion below is listed with its reason in COVERAGE_EXCEPTIONS.md.
  */
 
@@ -55,6 +60,7 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "unit",
+						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: UNIT,
 						exclude: [...COMPONENT, ...INTEGRATION],
@@ -75,6 +81,7 @@ export default mergeConfig(
 					},
 					test: {
 						name: "component",
+						sequence: { groupOrder: 0 },
 						include: COMPONENT,
 						setupFiles: ["tests/helpers/component-setup.ts"],
 						browser: {
@@ -93,6 +100,7 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "integration",
+						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: INTEGRATION,
 						globalSetup: ["tests/helpers/postgres-global.ts"],
@@ -104,6 +112,7 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "multi-instance",
+						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/multi-instance/**/*.test.ts"],
 						globalSetup: ["tests/helpers/postgres-global.ts"],
@@ -114,6 +123,7 @@ export default mergeConfig(
 				{
 					test: {
 						name: "tooling",
+						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/tooling/**/*.test.ts", "tools/*/src/**/*.test.ts"],
 					},
