@@ -27,7 +27,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-10 | i18n per-locale loading | ✅ done | A French test-only source in e2e builds; switching the language loads the page anew (decided). |
 | P1-3 | Theme without flash of unstyled content | ✅ done |  |
 | P1-4 | Primitives (batch A) | ✅ done |  |
-| P1-5 | Controls (batch B) | open |  |
+| P1-5 | Controls (batch B) | ✅ done |  |
 | P1-6 | Overlays and feedback (batch C) | open |  |
 | P1-7 | Layout (batch D) | open |  |
 | P1-8 | Component gallery | open | Lists the `*.example.svelte` files beside the components (decided in P1-4). |
