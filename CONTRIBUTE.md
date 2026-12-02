@@ -38,7 +38,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`) |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
-| `src/lib/i18n/` | The message compiler (`compiler/`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
+| `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
 | `src/lib/components/` | Host-only shell components (the language picker so far) |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
@@ -110,7 +110,7 @@ Helpers in `tests/helpers/`:
 
 ### Test-only routes
 
-Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage.
+Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage. The same builds also compile a French test-only message source (`tests/fixtures/i18n/sources/fr`), which the e2e tests of per-locale message loading use.
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 
