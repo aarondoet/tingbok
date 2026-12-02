@@ -22,6 +22,7 @@ export type DbSsl = "verify" | "no-verify" | "off";
 
 export const SECRET_NAMES = [
 	"DB_PASSWORD",
+	"DB_MIGRATE_PASSWORD",
 	"DB_SSL_CA",
 	"SETTINGS_ENCRYPTION_KEY",
 ] as const;
@@ -38,6 +39,10 @@ export type DbConfig = {
 	ca: Secret | undefined;
 	/** The bus connection's own host and port (a pooler in front of the pool must be bypassed). */
 	bus: { host: string; port: number };
+	/** The most connections the instance's pool opens. */
+	poolMax: number;
+	/** The login that runs migrations, when it differs from `user` (otherwise `user` migrates). */
+	migrator: { user: string; password: Secret } | undefined;
 };
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -139,6 +144,22 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		problems.push(missingSecret("DB_PASSWORD", values.SECRETS_DIR));
 	}
 
+	const migratePassword = secret("DB_MIGRATE_PASSWORD");
+	if (sources.DB_MIGRATE_PASSWORD !== "invalid") {
+		if (values.DB_MIGRATE_USER !== undefined && migratePassword === undefined) {
+			problems.push(
+				`${missingSecret("DB_MIGRATE_PASSWORD", values.SECRETS_DIR)} when DB_MIGRATE_USER is set`,
+			);
+		} else if (
+			values.DB_MIGRATE_USER === undefined &&
+			migratePassword !== undefined
+		) {
+			problems.push(
+				"DB_MIGRATE_USER is required when DB_MIGRATE_PASSWORD is set",
+			);
+		}
+	}
+
 	const ca = secret("DB_SSL_CA");
 	if (ca !== undefined) {
 		if (!ca.includes("-----BEGIN CERTIFICATE-----")) {
@@ -193,6 +214,14 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 				host: values.DB_BUS_HOST ?? values.DB_HOST,
 				port: values.DB_BUS_PORT ?? values.DB_PORT,
 			},
+			poolMax: values.DB_POOL_MAX,
+			migrator:
+				values.DB_MIGRATE_USER === undefined
+					? undefined
+					: {
+							user: values.DB_MIGRATE_USER,
+							password: new Secret(migratePassword!),
+						},
 		},
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
@@ -258,17 +287,22 @@ export type DbConnectionOptions = {
 	ssl: false | ConnectionOptions;
 };
 
+/**
+ * `pool`: the app's pool (DB_USER). `bus`: the bus connection (DB_USER on the bus host and port).
+ * `migrate`: the migrator login (DB_MIGRATE_USER when set, otherwise DB_USER).
+ */
 export function dbConnectionOptions(
 	db: DbConfig,
-	purpose: "pool" | "bus" = "pool",
+	purpose: "pool" | "bus" | "migrate" = "pool",
 ): DbConnectionOptions {
 	const target = purpose === "bus" ? db.bus : db;
+	const login = (purpose === "migrate" && db.migrator) || db;
 	return {
 		host: target.host,
 		port: target.port,
 		database: db.database,
-		username: db.user,
-		password: db.password.reveal(),
+		username: login.user,
+		password: login.password.reveal(),
 		ssl: tlsOptions(db),
 	};
 }
@@ -325,6 +359,7 @@ const DEFAULTS = new Set([
 	"DB_HOST",
 	"DB_PORT",
 	"DB_SSL",
+	"DB_POOL_MAX",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);
