@@ -1,0 +1,24 @@
+---
+name: run-verify
+description: Run the full local verification (typecheck, lint, format, tooling tests, all test layers with the coverage gate, build and e2e) and interpret failures.
+---
+
+# Run verify
+
+`npm run verify` runs, in order, and stops at the first failure:
+
+1. `npm run check`: svelte-check (types).
+2. `npm run lint`: ESLint with the banned-API rules.
+3. `npm run format:check`: Prettier. Fix with `npm run format`.
+4. `npm run test:tooling`: lint/format setup, CI and docs consistency tests.
+5. `npm test`: unit, component and integration tests with the 100% coverage gate. Integration tests need Docker (Testcontainers) unless the `DB_*` variables point at a PostgreSQL 19 server.
+6. `npm run test:e2e`: builds, then runs Playwright (Chromium; Firefox and WebKit for `@smoke`; the `no-js` project).
+
+Failures:
+
+- **Coverage below 100%:** the report lists files and uncovered lines. Add tests; do not exclude.
+- **Lint `no-restricted-*`:** a banned API; see `.claude/rules/code-style.md` for the allowed alternative.
+- **Playwright browsers missing:** `npx playwright install chromium firefox webkit`.
+- **Port 4173 in use:** an old server; Playwright reuses an existing one locally, so stop it if it runs old code.
+
+CI runs the same steps as separate jobs (see `CONTRIBUTE.md`). A pull request merges only when all of them pass.

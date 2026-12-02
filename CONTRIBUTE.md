@@ -1,5 +1,141 @@
 # Contributing to Tingbok
 
+This guide is for everyone who changes the code: people and coding agents alike. Agents also follow `.claude/CLAUDE.md`, the path-scoped rules in `.claude/rules/` and the step-by-step skills in `.claude/skills/`.
+
+## Setup
+
+1. Install **Node.js 26** (the exact version is in `.node-version`) and Docker.
+2. Install dependencies: `npm ci`.
+3. Start the development database: `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL 19 on port 5432, Mailpit on 1025/8025).
+4. Start the app: `npm run dev`, then open <http://localhost:5173>. `.env.development` holds matching settings; put local overrides in `.env.development.local` (git-ignored).
+5. Install the Playwright browsers once for the browser tests: `npx playwright install chromium firefox webkit`.
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server with hot reload |
+| `npm run verify` | Everything CI checks: types, lint, format, tooling tests, all test layers with the coverage gate, build and e2e |
+| `npm test` | Unit, component and integration tests with the 100% coverage gate |
+| `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
+| `npm run check` | Type check (`svelte-check`) |
+| `npm run lint` | ESLint, including the banned-API rules |
+| `npm run format` / `format:check` | Prettier: write / check |
+| `npm run build`, `npm start` | Production build and server (`build/server.js`) |
+| `npm run config:check` | After a build: validate the configuration, print where each value comes from |
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| `src/routes/` | SvelteKit routes |
+| `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
+| `src/lib/time/` | Temporal helpers and the instance time zone |
+| `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
+| `src/env.ts` | Every environment variable with its format and default |
+| `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
+| `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |
+| `eslint/` | Project-specific ESLint rules |
+| `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress |
+| `deploy/` | Deployment examples (the Caddy proxy) |
+| `.claude/` | Agent instructions: rules, skills, reviewer agents, settings and hooks |
+
+## Conventions
+
+The details live in `.claude/rules/`; the essentials:
+
+- **Ask first** (`.claude/rules/ask-first.md`): open decisions, deviations from the design, contradicting facts and real ambiguities go to the project owner before any code. Answers are recorded in `docs/decisions.md`.
+- **Code style:** tabs, double quotes, Prettier; `#lib/...` imports with file extensions; `db.query` first and no raw SQL without a `// raw-sql: <reason>` comment (`code-style.md`).
+- **Remote functions** for client↔server calls, each with a Valibot schema, a permission check, one transaction for writes and audit events (`remote-functions.md`).
+- **Temporal** for all dates and times; time zones only through `getTimezone()` (`temporal-and-timezones.md`).
+- **No hard-coded UI text;** messages in MessageFormat 2, complete in English and German (`i18n.md`).
+- **Stateless instances:** no process-local state that affects behaviour; limits, locks, schedules and caches live in PostgreSQL or on the bus (`stateless-instances.md`).
+- **Atomic changes:** one transaction per operation, side effects through the outbox, no file data in the database (`db-atomicity-storage.md`).
+- **Confidentiality:** internal protocol text only through `readProtocolText` (`confidentiality.md`); **permissions** only through `can`/`filter` (`permissions.md`).
+- **UI:** compact, touch sizing only through `pointer-coarse:`, critical actions confirmed with `ConfirmDialog`, accessible (WCAG 2.2 AA), and the reading journeys work without JavaScript (`components.md`, `a11y.md`, `no-js.md`).
+- **Dependencies:** `devDependencies` unless unbundleable; every runtime dependency is justified in `docs/dependencies.md` (`dependencies.md`).
+
+## How to add …
+
+| Change | Skill |
+| --- | --- |
+| A remote function | `.claude/skills/add-remote-function` |
+| A component | `.claude/skills/add-component` |
+| A plugin | `.claude/skills/add-plugin` |
+| A block type in the document format | `.claude/skills/add-block-type` |
+| A database migration | `.claude/skills/add-migration` |
+| A message (UI text) | `.claude/skills/add-message` |
+| A changelog entry | `.claude/skills/add-changeset` |
+| Tests | `.claude/skills/write-tests`, `.claude/skills/multi-instance-test` |
+| An architectural decision | `.claude/skills/write-adr` |
+
+## Testing
+
+Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, branches, functions, lines), merged over the unit, component and integration layers. Exclusions and inline ignore hints need an entry with a reason in `COVERAGE_EXCEPTIONS.md`.
+
+| Layer | Files | Use it for |
+| --- | --- | --- |
+| Unit | `*.test.ts` next to the code | Pure logic: the document format, recurrence, time zones, permissions, utilities |
+| Component | `*.svelte.test.ts` | Every component in Chromium: rendering, variants, keyboard, focus, both pointer modes, axe |
+| Integration | `*.integration.test.ts`, `tests/integration/` | Anything touching PostgreSQL 19: queries, transactions, jobs, remote functions |
+| Multi-instance | `tests/multi-instance/` | Shared state across instances: rate limits, jobs, caches, collaboration, publishing |
+| End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
+| Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
+
+Helpers in `tests/helpers/`:
+
+- `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
+- `FakeClock` for deterministic time.
+- `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
+- `setPointer` / `forEachPointer` for mouse and touch sizing.
+- `loginAs` (e2e sign-in through the mock OIDC provider; arrives with it).
+
+Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
+
+## Commits, branches and pull requests
+
+- Work happens in **one branch and one pull request per task**, branched from the current `master` and named `p<phase>-<n>-<short-slug>` (for example `p2-3-session-cookies`).
+- **Commit in small logical steps:** one coherent change per commit, each with its tests, each message starting with the task ID (`P2-3: add the session cookie options`). Never one mixed commit for unrelated changes.
+- Docs, the changeset and README screenshots travel in the same pull request as the change that needs them.
+- Open the pull request against `master` with a title `P<phase>-<n>: <summary>` and a description of what changed, how it was tested, and its changeset (or the `no-changeset` label).
+- Merge with a **merge commit** once every required check passes (squash and rebase merges are disabled, so the logical commits survive). Never push to `master` directly.
+
+## Decisions and ADRs
+
+Every decision of the project owner is recorded in `docs/decisions.md` with its question, decision, consequences and date. Questions that are still open are listed there with the work they block. Architectural decisions also get an ADR in `docs/adr/` (template `docs/adr/0000-template.md`), written so that it can be understood on its own. ADRs are never deleted; a replaced one is marked superseded.
+
+## Releases
+
+Releases are cut only by the project owner. The changelog is generated from changesets and published as GitHub Release notes; images go to the GitHub Container Registry. The release workflows, their repository setup (the `RELEASE_TOKEN`, the tag ruleset, package access) and the release steps are described here once they exist.
+
+## Definition of Done
+
+A change is done when all of these hold:
+
+1. The behaviour is implemented as designed; every deviation or open decision was asked about and recorded.
+2. Tests at the right layers; coverage stays at 100%; no new exclusion without a reason; multi-instance tests for anything touching shared state.
+3. UI: keyboard operable, axe-clean in light and dark, messages complete in English and German, critical actions behind `ConfirmDialog`, compact with touch sizing only through `pointer-coarse:`, and the no-JavaScript journeys still work.
+4. Permissions checked on the server; audit entries and outbox or webhook events where needed; changes atomic; no process-local state.
+5. User docs (`docs/`), the README where relevant, and `CONTRIBUTE.md` or the skills when a convention changed are updated. A changeset for user-visible changes. README screenshots regenerated when an important page changed. Work committed in logical steps.
+6. `npm run verify` passes; dependency placement follows the rules.
+
+## Things not to do
+
+- No `Date`, `moment` or `dayjs` (use Temporal); no `process.env` outside the config module.
+- No hard-coded UI strings.
+- No in-memory shared state: no in-process rate limiters, sessions, queues, schedulers, timers or mutexes for business logic.
+- No multi-step write outside a transaction; no external effect outside the outbox.
+- No file data in the database.
+- No plugin code reading tables it does not own.
+- No `db.select()` where `db.query` works, and no raw `sql` without a `// raw-sql:` reason.
+- No large paddings or margins, and no touch sizing outside `pointer-coarse:`.
+- No login, reading or download path that needs JavaScript.
+- No `tailwind-merge`.
+- No remote function without a Valibot schema and a permission check.
+- No critical action without a confirmation dialog.
+- No mixed-purpose commits.
+- No package in `dependencies` without a reason in `docs/dependencies.md`.
+
 ## Continuous integration
 
 GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every push to `master` and on every pushed `v*` tag. Every job only reads the repository unless it states otherwise. The job names are fixed, because the branch ruleset refers to them.
