@@ -177,7 +177,7 @@ describe("server rendering", () => {
 		[
 			"DataTable",
 			DataTableExample,
-			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Pagination"[\s\S]*<td colspan="4"[^>]*>[\s\S]*No archived protocols/,
+			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Protocol pages"[\s\S]*<td colspan="4"[^>]*>[\s\S]*No archived protocols/,
 		],
 		[
 			"DatePicker",
