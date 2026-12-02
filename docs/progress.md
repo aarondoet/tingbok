@@ -26,7 +26,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-2 | i18n compiler and runtime (core) | ✅ done | The signed-in parts of the locale strategy move to P2-2/P2-15; the language picker gets its permission check in P2-5 (decided). |
 | P1-10 | i18n per-locale loading | ✅ done | A French test-only source in e2e builds; switching the language loads the page anew (decided). |
 | P1-3 | Theme without flash of unstyled content | ✅ done |  |
-| P1-4 | Primitives (batch A) | open |  |
+| P1-4 | Primitives (batch A) | ✅ done |  |
 | P1-5 | Controls (batch B) | open |  |
 | P1-6 | Overlays and feedback (batch C) | open |  |
 | P1-7 | Layout (batch D) | open |  |
