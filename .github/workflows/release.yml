@@ -1,0 +1,154 @@
+name: Release
+
+# Flow A (default): every push to master keeps the "Release vX.Y.Z" pull request up to date
+# (release:pr); merging it changes the version, and release:tag pushes the tag vX.Y.Z.
+# Flow B: "Run workflow" with flow = cut releases immediately (release:cut).
+# Both stop at the tag: the tag run of ci.yml builds, scans and publishes the image and the GitHub
+# Release. With dry_run (the default for manual runs) they only print the version, the notes and
+# the tags. Pushes use RELEASE_TOKEN, because pushes made with GITHUB_TOKEN start no workflows;
+# without it the jobs skip with a notice.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: "cut: release now. pr: preview the Release pull request (dry run only)."
+        type: choice
+        options: [cut, pr]
+        default: cut
+      bump_override:
+        description: "from-changesets, or raise the bump to at least patch, minor or major"
+        type: choice
+        options: [from-changesets, patch, minor, major]
+        default: from-changesets
+      dry_run:
+        description: "Only print what would happen"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+
+jobs:
+  release-pr:
+    name: release:pr
+    if: github.event_name == 'push' || inputs.flow == 'pr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - id: preview
+        run: |
+          node scripts/release/preview.ts --json > "$RUNNER_TEMP/preview.json"
+          node scripts/release/summary.ts "$RUNNER_TEMP/preview.json" "Release pull request" >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))?.tag ?? ""' "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          echo "Dry run: nothing was pushed."
+          cat "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'push' && steps.preview.outputs.tag != '' && env.HAS_RELEASE_TOKEN != 'true'
+        run: echo "::notice::RELEASE_TOKEN is not set, so the Release pull request is not opened (see CONTRIBUTE.md, Releases)."
+      - if: github.event_name == 'push' && steps.preview.outputs.tag != '' && env.HAS_RELEASE_TOKEN == 'true'
+        uses: changesets/action@v2.1.2
+        with:
+          version: npm run release:version
+          title: Release ${{ steps.preview.outputs.tag }}
+          commit: "chore(release): ${{ steps.preview.outputs.tag }}"
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+
+  release-tag:
+    name: release:tag
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - id: version
+        run: |
+          now="$(node -p 'require("./package.json").version')"
+          before="$(git show HEAD^1:package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          echo "now=$now" >> "$GITHUB_OUTPUT"
+          if [ "$now" = "$before" ]; then
+            echo "The version did not change ($now); nothing to tag."
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$now" > /dev/null; then
+            echo "v$now already exists; nothing to do."
+          else
+            echo "tag=v$now" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.tag != '' && env.HAS_RELEASE_TOKEN != 'true'
+        run: echo "::notice::The version changed to ${{ steps.version.outputs.now }}, but RELEASE_TOKEN is not set, so ${{ steps.version.outputs.tag }} is not pushed (see CONTRIBUTE.md, Releases)."
+      - if: steps.version.outputs.tag != '' && env.HAS_RELEASE_TOKEN == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "refs/tags/$TAG"
+
+  release-cut:
+    name: release:cut
+    if: github.event_name == 'workflow_dispatch' && inputs.flow == 'cut'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::release:cut runs on master only."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ (inputs.dry_run || secrets.RELEASE_TOKEN == '') && github.token || secrets.RELEASE_TOKEN }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - name: Preview
+        env:
+          BUMP: ${{ inputs.bump_override != 'from-changesets' && inputs.bump_override || '' }}
+        run: |
+          node scripts/release/preview.ts --bump "$BUMP" --json > "$RUNNER_TEMP/preview.json"
+          node scripts/release/summary.ts "$RUNNER_TEMP/preview.json" "release:cut" >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+          if [ "$(cat "$RUNNER_TEMP/preview.json")" = "null" ]; then
+            echo "::error::Nothing to release: there are no pending changesets (set bump_override to release anyway)."
+            exit 1
+          fi
+      - if: inputs.dry_run
+        run: |
+          echo "Dry run: nothing was committed, tagged or pushed."
+      - if: ${{ !inputs.dry_run && env.HAS_RELEASE_TOKEN != 'true' }}
+        run: |
+          echo "::error::RELEASE_TOKEN is not set (see CONTRIBUTE.md, Releases)."
+          exit 1
+      - if: ${{ !inputs.dry_run && env.HAS_RELEASE_TOKEN == 'true' }}
+        env:
+          BUMP: ${{ inputs.bump_override != 'from-changesets' && inputs.bump_override || '' }}
+        run: |
+          tag="v$(npm run --silent release:version -- --bump "$BUMP")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(release): $tag"
+          git tag -a "$tag" -m "$tag"
+          git push origin HEAD:master
+          git push origin "refs/tags/$tag"
