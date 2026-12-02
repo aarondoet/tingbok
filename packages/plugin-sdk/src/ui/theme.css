@@ -61,6 +61,8 @@
 	--tb-fg: #111928;
 	--tb-muted: #4b5563;
 	--tb-border: #d1d5db;
+	/* Boundaries of controls (inputs, checkboxes): at least 3:1 against the surface (WCAG 1.4.11). */
+	--tb-control: #6b7280;
 }
 
 :root[data-theme="dark"] {
@@ -69,6 +71,7 @@
 	--tb-fg: #ffffff;
 	--tb-muted: #9ca3af;
 	--tb-border: #374151;
+	--tb-control: #9ca3af;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -86,6 +89,7 @@
 	--color-fg: var(--tb-fg);
 	--color-muted: var(--tb-muted);
 	--color-border: var(--tb-border);
+	--color-control: var(--tb-control);
 }
 
 @layer base {

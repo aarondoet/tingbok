@@ -5,9 +5,13 @@
 import type { Component, ComponentProps } from "svelte";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import A from "./A.svelte";
 import AExample from "./A.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
+import ButtonExample from "./Button.example.svelte";
+import IconButton from "./IconButton.svelte";
+import IconButtonExample from "./IconButton.example.svelte";
 import CodeExample from "./Code.example.svelte";
 import DetailsExample from "./Details.example.svelte";
 import Heading from "./Heading.svelte";
@@ -22,6 +26,8 @@ import TableExample from "./Table.example.svelte";
 
 const html = (example: Component) =>
 	render(example).body.replaceAll(/<!--.*?-->/g, "");
+
+useLocale("en");
 
 describe("server rendering", () => {
 	it.each([
@@ -52,6 +58,16 @@ describe("server rendering", () => {
 			TableExample,
 			/<table [^>]*><caption [^>]*>Votes on the budget<\/caption>\s*<thead [^>]*><tr [^>]*><th scope="col"/,
 		],
+		[
+			"Button",
+			ButtonExample,
+			/<button class="[^"]*bg-danger-700[^"]*" type="button">Delete protocol<\/button>/,
+		],
+		[
+			"IconButton",
+			IconButtonExample,
+			/<button type="button" aria-label="Close"/,
+		],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
 	});
@@ -63,6 +79,7 @@ describe("required props", () => {
 			ComponentProps<typeof Heading>,
 			ComponentProps<typeof A>,
 			ComponentProps<typeof Img>,
+			ComponentProps<typeof IconButton>,
 		] = [
 			// @ts-expect-error: a heading needs its level
 			{ children: (() => {}) as never },
@@ -70,7 +87,9 @@ describe("required props", () => {
 			{ children: (() => {}) as never },
 			// @ts-expect-error: an image needs alt text ("" for a decorative one)
 			{ src: "x.png" },
+			// @ts-expect-error: an icon button needs its label
+			{ icon: (() => {}) as never },
 		];
-		expect(props).toHaveLength(3);
+		expect(props).toHaveLength(4);
 	});
 });
