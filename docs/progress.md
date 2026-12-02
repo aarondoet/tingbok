@@ -30,7 +30,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-5 | Controls (batch B) | open |  |
 | P1-6 | Overlays and feedback (batch C) | open |  |
 | P1-7 | Layout (batch D) | open |  |
-| P1-8 | Component gallery | open |  |
+| P1-8 | Component gallery | open | Lists the `*.example.svelte` files beside the components (decided in P1-4). |
 | P1-9 | App shell, error pages, skip links, landmarks | open |  |
 
 ## Phase 2: data, auth, permissions, audit, multi-instance infrastructure
@@ -68,7 +68,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P3-9 | Plugin admin UI | open |  |
 | P3-10 | Testkit | open |  |
 | P3-11 | Plugin API versioning check | open |  |
-| P3-12 | SDK packaging and release asset | open |  |
+| P3-12 | SDK packaging and release asset | open | The tarball leaves out `*.example.svelte` (decided in P1-4). |
 
 ## Phase 4: document format engine
 

@@ -66,6 +66,6 @@ Read `.claude/rules/components.md`, `a11y.md` and `no-js.md` first.
    - give every component a server-render test as well (it also proves the output without JavaScript);
    - declare event handlers in `<script>` (`onclick={save}`), not as inline arrows in the markup, which the two builds count as different functions;
    - prefer attributes such as `hidden={!mounted}` over `{#if}` blocks whose branches only one build can take.
-4. **Gallery:** add the component and each variant to `/dev/components`.
+4. **Gallery:** add `<Name>.example.svelte` beside the component, showing every variant (demo text is allowed in `*.example.svelte` only), render it in the browser test, and add it to the server-render test (`examples.test.ts` in the SDK's `ui` folder). The dev-only gallery at `/dev/components` lists the examples.
 5. If it performs a critical action, wire it through `ConfirmDialog`.
 6. Run `npm run verify`.
