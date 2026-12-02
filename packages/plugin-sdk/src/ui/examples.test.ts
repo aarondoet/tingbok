@@ -18,6 +18,7 @@ import { pending, requestConfirmation } from "./confirmations.svelte.ts";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DetailsExample from "./Details.example.svelte";
+import DropdownExample from "./Dropdown.example.svelte";
 import FieldExample from "./Field.example.svelte";
 import Heading from "./Heading.svelte";
 import HeadingExample from "./Heading.example.svelte";
@@ -30,8 +31,11 @@ import KbdExample from "./Kbd.example.svelte";
 import ListExample from "./List.example.svelte";
 import Modal from "./Modal.svelte";
 import ModalExample from "./Modal.example.svelte";
+import PopoverExample from "./Popover.example.svelte";
 import PExample from "./P.example.svelte";
 import TableExample from "./Table.example.svelte";
+import TabsExample from "./Tabs.example.svelte";
+import TooltipExample from "./Tooltip.example.svelte";
 
 const html = (example: Component) =>
 	render(example).body.replaceAll(/<!--.*?-->/g, "");
@@ -101,6 +105,26 @@ describe("server rendering", () => {
 			"ConfirmDialog",
 			ConfirmDialogExample,
 			/<form class="flex gap-1">[\s\S]*name="action" value="delete"/,
+		],
+		[
+			"Popover",
+			PopoverExample,
+			/<button[^>]*popovertarget="([^"]+)"[^>]*>Filter<\/button>\s*<div id="\1" popover="auto" role="dialog" aria-label="Filter"/,
+		],
+		[
+			"Dropdown",
+			DropdownExample,
+			/aria-haspopup="menu"[\s\S]*popover="auto" role="menu"[^>]*aria-label="Protocol actions"[\s\S]*<a role="menuitem" tabindex="-1"[^>]*href="#history"/,
+		],
+		[
+			"Tooltip",
+			TooltipExample,
+			/aria-describedby="([^"]+)"[\s\S]*<div id="\1" popover="manual" role="tooltip"/,
+		],
+		[
+			"Tabs",
+			TabsExample,
+			/role="tablist"[\s\S]*aria-selected="true"[\s\S]*role="tabpanel"[\s\S]*hidden/,
 		],
 		["Confirmations", Confirmations, /^$/],
 	])("%s", (_name, example, pattern) => {

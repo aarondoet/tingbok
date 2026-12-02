@@ -9,6 +9,8 @@ export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
 export { default as Confirmations } from "./Confirmations.svelte";
 export { default as Details } from "./Details.svelte";
 export { default as Drawer } from "./Drawer.svelte";
+export { default as Dropdown } from "./Dropdown.svelte";
+export { default as DropdownItem } from "./DropdownItem.svelte";
 export { default as Field } from "./Field.svelte";
 export { default as Heading } from "./Heading.svelte";
 export { default as Hr } from "./Hr.svelte";
@@ -21,6 +23,7 @@ export { default as Li } from "./Li.svelte";
 export { default as Modal } from "./Modal.svelte";
 export { default as Ol } from "./Ol.svelte";
 export { default as P } from "./P.svelte";
+export { default as Popover } from "./Popover.svelte";
 export { default as Radio } from "./Radio.svelte";
 export { default as Select } from "./Select.svelte";
 export { default as Table } from "./Table.svelte";
@@ -30,8 +33,10 @@ export { default as TableCell } from "./TableCell.svelte";
 export { default as TableHead } from "./TableHead.svelte";
 export { default as TableHeaderCell } from "./TableHeaderCell.svelte";
 export { default as TableRow } from "./TableRow.svelte";
+export { default as Tabs } from "./Tabs.svelte";
 export { default as Textarea } from "./Textarea.svelte";
 export { default as Toggle } from "./Toggle.svelte";
+export { default as Tooltip } from "./Tooltip.svelte";
 export { default as Ul } from "./Ul.svelte";
 export { cn, tv, type VariantProps } from "./utils.ts";
 export type { ComboboxOption, ComboboxSearch } from "./combobox.ts";
@@ -42,3 +47,4 @@ export {
 	type ConfirmationSnippet,
 	type ConfirmSubmitOptions,
 } from "./confirmations.svelte.ts";
+export type { PopoverTrigger } from "./popover.ts";
