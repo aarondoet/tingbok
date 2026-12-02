@@ -1,0 +1,176 @@
+# Progress
+
+The state of every task. A task is done when its pull request is merged, its acceptance criteria hold and the Definition of Done in `CONTRIBUTE.md` is met. *Blocked* means waiting for an answer from the project owner (see `docs/open-questions.md`); "blocked on Qn until asked" marks tasks whose open question is asked when the task is reached.
+
+## Phase 0: foundations, stack verification, release skeleton
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P0-0 | Decision round for the early open questions | ✅ done |  |
+| P0-1 | Repository, package.json, formatting and the banned-API lint rules | ✅ done |  |
+| P0-2 | Stack verification (ADR 0001) | ✅ done | The claim re-fetch against the mock OIDC provider is verified with P0-10. |
+| P0-3 | SvelteKit 3 scaffold, custom server entry, /healthz | ✅ done |  |
+| P0-4 | Test infrastructure: Vitest layers, 100% coverage gate, Playwright, fixtures | ✅ done | The fake printer, mail and Radicale fixtures are stubs until their plugins; loginAs arrives with P0-10. |
+| P0-5 | GitHub Actions CI and the master ruleset | ✅ done |  |
+| P0-6 | Configuration module, Docker image, compose files | ✅ done | The mock-oidc compose service is added with P0-10 (decided). |
+| P0-7 | README draft, CONTRIBUTE.md, the .claude folder | ✅ done | Proving the add-remote-function skill end to end (a passing, covered function) waits for the remote-function infrastructure (P2-5), as agreed. |
+| P0-8 | Progress, open questions, ADR template, ADRs for D1–D19 | ✅ done |  |
+| P0-9 | Changelog and release skeleton | open | Verified by dry runs only; no real test releases (decided). |
+| P0-10 | Mock OIDC provider | open |  |
+
+## Phase 1: design system, shell, i18n, time
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P1-1 | Time layer: Temporal accessor, getTimezone, codecs, transport, column types | open |  |
+| P1-2 | i18n compiler and runtime (core) | open |  |
+| P1-10 | i18n per-locale loading | open |  |
+| P1-3 | Theme without flash of unstyled content | open |  |
+| P1-4 | Primitives (batch A) | open |  |
+| P1-5 | Controls (batch B) | open |  |
+| P1-6 | Overlays and feedback (batch C) | open |  |
+| P1-7 | Layout (batch D) | open |  |
+| P1-8 | Component gallery | open |  |
+| P1-9 | App shell, error pages, skip links, landmarks | open |  |
+
+## Phase 2: data, auth, permissions, audit, multi-instance infrastructure
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P2-1 | Database foundation and migrate command | open | Replaces the placeholder migrate command. |
+| P2-2 | better-auth with OIDC | open |  |
+| P2-3 | Groups snapshot and refresh | open |  |
+| P2-4 | Policy seam and permission registry | open |  |
+| P2-5 | Remote-function infrastructure | open | Then verify and correct the add-remote-function skill. |
+| P2-6 | Audit log | open | Blocked on Q8 until asked. |
+| P2-7 | Permissions overview | open |  |
+| P2-8 | Jobs | open |  |
+| P2-9 | Stored files | open |  |
+| P2-10 | Observability: logger, /readyz, /metrics | open |  |
+| P2-11 | Bus | open |  |
+| P2-12 | Outbox | open |  |
+| P2-13 | Core rate limiter | open |  |
+| P2-14 | Multi-instance test harness | open |  |
+| P2-15 | User language setting | open |  |
+
+## Phase 3: plugin runtime and SDK
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P3-1 | SDK package | open |  |
+| P3-2 | Registry and dependency resolution | open |  |
+| P3-3 | Vite build plugin | open |  |
+| P3-4 | Hooks engine | open |  |
+| P3-5 | Database isolation | open |  |
+| P3-6 | Settings system | open |  |
+| P3-7 | Actions, routes, events and jobs registration | open |  |
+| P3-8 | Client runtime | open |  |
+| P3-9 | Plugin admin UI | open |  |
+| P3-10 | Testkit | open |  |
+| P3-11 | Plugin API versioning check | open |  |
+| P3-12 | SDK packaging and release asset | open |  |
+
+## Phase 4: document format engine
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P4-1 | Parser pipeline | open |  |
+| P4-2 | Syntax registry and inline tokens | open |  |
+| P4-3 | Fence blocks | open |  |
+| P4-4 | Task lines | open |  |
+| P4-5 | Serializer | open |  |
+| P4-6 | Front matter | open |  |
+| P4-7 | Lint | open |  |
+| P4-8 | Shorthand expansion | open |  |
+| P4-9 | Structured edits and ID assignment | open |  |
+| P4-10 | Fixtures corpus | open |  |
+| P4-11 | Internal parts and the public version | open |  |
+| P4-12 | Nesting rules | open |  |
+| P4-13 | Images and attachments | open |  |
+
+## Phase 5: collaboration core and editors
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P5-1 | Bridge spike and fuzz harness | open |  |
+| P5-2 | Collaboration server | open |  |
+| P5-3 | Persistence | open |  |
+| P5-4 | Attribution store | open |  |
+| P5-5 | Source editor | open |  |
+| P5-6 | Undo and redo | open |  |
+| P5-7 | Visual editor | open |  |
+| P5-8 | Front-matter form | open |  |
+| P5-9 | Preview pane | open |  |
+| P5-10 | Connection UX | open |  |
+| P5-11 | History UI | open |  |
+| P5-12 | Collapsing agenda items and subheadings | open |  |
+
+## Phase 6: meeting types and protocols
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P6-1 | Schema and migrations for meeting types and protocols | open |  |
+| P6-2 | Recurrence | open |  |
+| P6-3 | Meeting type admin | open |  |
+| P6-4 | Protocol create, list and view | open |  |
+| P6-5 | Indexer | open |  |
+| P6-6 | Attachments | open |  |
+| P6-7 | Search and dashboard | open |  |
+| P6-8 | Core hook emitters | open |  |
+| P6-9 | Access enforcement | open |  |
+| P6-10 | Lifecycle and compile | open | Blocked on Q27 until asked. |
+| P6-11 | Screenshot tooling | open |  |
+
+## Phase 7: PDF export, stored exports, publishing
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P7-1 | HTML renderer | open |  |
+| P7-2 | Chromium pool and export routes | open |  |
+| P7-3 | Template admin | open |  |
+| P7-4 | Publishing | open |  |
+| P7-5 | Public pages | open | Blocked on Q6 until asked. |
+| P7-6 | No-JavaScript journeys | open |  |
+| P7-7 | SEO, sharing metadata and indexing | open |  |
+
+## Phase 8: built-in plugins
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P8-0 | People | open | Blocked on Q20, Q21, Q22, Q28 until asked. |
+| P8-1 | Attendance | open |  |
+| P8-2 | Calendar: accounts, source events, push | open | Blocked on Q12, Q19 until asked. |
+| P8-3 | Calendar: feed | open |  |
+| P8-4 | Calendar: pull and the Upcoming block | open | Blocked on Q18 until asked. |
+| P8-5 | Todos | open | Blocked on Q24–Q27 until asked. |
+| P8-6 | Motions | open | Blocked on Q23, Q24 until asked. |
+| P8-7 | Printer | open | Blocked on Q13 until asked. |
+| P8-8 | Meetings | open |  |
+| P8-9 | Mail | open |  |
+| P8-11 | Search | open |  |
+| P8-10 | Plugin matrix tests | open |  |
+
+## Phase 9: rules, lock enforcement, API, webhooks
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P9-1 | Rules engine | open |  |
+| P9-2 | Invitations | open |  |
+| P9-3 | Agenda lock | open | Blocked on Q14 until asked. |
+| P9-4 | REST API and OpenAPI 3.1 | open |  |
+| P9-5 | API tokens | open |  |
+| P9-6 | Webhooks | open |  |
+| P9-7 | Append endpoint | open |  |
+
+## Phase 10: documentation, hardening, release
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| P10-1 | In-app docs | open |  |
+| P10-2 | Accessibility pass | open |  |
+| P10-3 | Security pass | open |  |
+| P10-4 | Performance pass | open |  |
+| P10-5 | Reproducibility and from-zero | open |  |
+| P10-6 | Upgrade path test | open |  |
+| P10-7 | Finish README and CONTRIBUTE | open |  |
+| P10-8 | First release | open | Cut by the project owner. |

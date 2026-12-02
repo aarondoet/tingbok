@@ -30,6 +30,18 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the owner made the repository public. A repository ruleset, kept in `.github/rulesets/master.json`, requires every CI job and a pull request for every change to `master`, allows only merge commits, and forbids deleting or force-pushing `master`. Repository admins can bypass it.
 - **Consequences:** a pull request with a failing check cannot be merged. The admin bypass exists so that the release workflow can push its release commit with an admin's `RELEASE_TOKEN`. Nobody uses it to merge a pull request with failing checks. CI minutes are free for the public repository.
 
+### One ADR per architectural decision, D1 to D19 (2026-12-02)
+
+- **Question:** the architectural decisions made before implementation (D1 to D19) are recorded in ADRs. Do the two later ones, the in-repo MessageFormat 2 compiler (D18) and SEO in core (D19), get ADRs now as well?
+- **Decision:** yes, all nineteen: ADRs 0003 to 0021.
+- **Consequences:** every architectural decision has a self-contained ADR in `docs/adr/` from the start.
+
+### The remote-function skill is proven once the server foundation exists (2026-12-02)
+
+- **Question:** the `add-remote-function` skill should lead a fresh agent to a passing, fully covered remote function. Its template needs the permission check, the transaction helper and a test helper that calls remote functions (SvelteKit has no public one), and none of these exist yet.
+- **Decision:** the skill is written now against the final conventions. It is proven end to end, and corrected where needed, when the remote-function infrastructure is built.
+- **Consequences:** until then the skill tells agents to stop and ask if a helper it names is missing.
+
 ## Release pipeline
 
 ### Q10: release trigger, both flows with the Release PR as default (2026-12-02)
@@ -201,6 +213,8 @@ The owner decided these before implementation started. They are repeated here so
   - Private responses are always `noindex, nofollow`.
 
 ## Still open
+
+Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
 
 | # | Question | Blocks | Proposed answer |
 | --- | --- | --- | --- |
