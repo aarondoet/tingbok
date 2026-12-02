@@ -81,20 +81,21 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			command: "node build/server.js",
-			url: `${BASE_URL}/healthz`,
+			// The build with a database of its own (DB_* select a server, otherwise a container).
+			command: "node tests/e2e/server.ts",
+			url: `${BASE_URL}/readyz`,
 			env: {
 				PORT: String(PORT),
 				HOST: "127.0.0.1",
 				PUBLIC_URL: BASE_URL,
-				// Nothing connects to the database yet; the values only satisfy the startup check.
-				DB_NAME: "tingbok",
-				DB_USER: "tingbok",
-				DB_PASSWORD: "e2e",
 				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
 			},
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",
+			// Starting a container can take a while on a cold Docker cache.
+			timeout: 180_000,
+			// SIGTERM lets the launcher stop the app and remove its database.
+			gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
 		},
 		{
 			command: "node tools/mock-oidc/src/cli.ts",

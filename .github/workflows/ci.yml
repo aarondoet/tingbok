@@ -186,6 +186,17 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-resolute
       options: --user 1001
+    # The app migrates a scratch database on this server at startup (tests/e2e/server.ts).
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -196,6 +207,11 @@ jobs:
       - run: npx playwright test
         env:
           CI: "true"
+          DB_HOST: postgres
+          DB_PORT: "5432"
+          DB_NAME: postgres
+          DB_USER: postgres
+          DB_PASSWORD: postgres
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
