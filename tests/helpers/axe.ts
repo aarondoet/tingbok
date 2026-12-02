@@ -9,6 +9,7 @@ import { AXE_TAGS, formatViolations } from "./axe-rules.ts";
 export async function expectNoAxeViolations(
 	root: Element = document.body,
 ): Promise<void> {
+	await finishAnimations();
 	const result = await axe.run(root, {
 		runOnly: { type: "tag", values: AXE_TAGS },
 		rules: {
@@ -17,6 +18,18 @@ export async function expectNoAxeViolations(
 		},
 	});
 	expect(result.violations, formatViolations(result.violations)).toEqual([]);
+}
+
+/** Waits for running finite animations (e.g. a fading-in dialog), so axe sees the final colours. */
+async function finishAnimations(): Promise<void> {
+	await Promise.all(
+		document
+			.getAnimations()
+			.filter(
+				(animation) => animation.effect?.getTiming().iterations !== Infinity,
+			)
+			.map((animation) => animation.finished.catch(() => undefined)),
+	);
 }
 
 /** Runs axe in the light and in the dark theme (restoring the previous theme afterwards). */

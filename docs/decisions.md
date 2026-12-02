@@ -257,6 +257,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** more than the first feature needs: single or multiple choice, options filtered as one types, and options loaded asynchronously from a search function. No free text.
 - **Consequences:** features such as assignee and tag pickers can use it directly. It sends its value through hidden inputs, so it works inside ordinary and remote forms.
 
+### Confirmations need JavaScript; without it the action runs unconfirmed (2026-12-02)
+
+- **Question:** the design asked for a server-rendered confirmation page where a flow with a critical action must work without JavaScript. Should such pages be built, and how is `ConfirmDialog` attached to forms?
+- **Decision:** confirmations are JavaScript only. Without JavaScript a form with a critical action is sent straight away and the action runs without confirmation; there are no confirmation pages. `@aarondoet/svelte-enhanced-form` (now on npm) attaches `ConfirmDialog`: the `confirmation` snippet of its `Form` for remote forms, and `requestConfirmation(snippet, data)` for actions without a form, both rendered by `Confirmations` in the root layout. `ConfirmDialog` is shaped for these snippets (it opens when rendered and reports through `onconfirm`/`onabort`). The SDK re-exports the package's API unchanged (`Form`, `Confirmations`, `requestConfirmation`, `goto` and its types), so plugins reach it through `@tingbok/plugin-sdk/ui`; the in-repo stand-in planned until the package was installable was dropped before it merged.
+- **Consequences:** every critical action still uses `ConfirmDialog` when JavaScript runs, and the server checks every action regardless. The package is a devDependency (Vite bundles it) and a peer dependency of the SDK. Its unsaved-changes guard (`unsaved` snippet, `goto`) comes with `Form` and is available to features that need it.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)

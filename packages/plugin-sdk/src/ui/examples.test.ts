@@ -2,30 +2,45 @@
  * Server rendering of every gallery example: the components need no JavaScript, and this covers
  * their server build (the browser tests cover the client build).
  */
-import type { Component, ComponentProps } from "svelte";
+import { type Component, type ComponentProps, createRawSnippet } from "svelte";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import A from "./A.svelte";
+import AlertExample from "./Alert.example.svelte";
 import AExample from "./A.example.svelte";
+import BadgeExample from "./Badge.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
 import ButtonExample from "./Button.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
-import ComboboxExample from "./Combobox.example.svelte";
-import FieldExample from "./Field.example.svelte";
-import IconButton from "./IconButton.svelte";
-import IconButtonExample from "./IconButton.example.svelte";
 import CodeExample from "./Code.example.svelte";
+import ComboboxExample from "./Combobox.example.svelte";
+import ConfirmDialog from "./ConfirmDialog.svelte";
+import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DetailsExample from "./Details.example.svelte";
+import DropdownExample from "./Dropdown.example.svelte";
+import FieldExample from "./Field.example.svelte";
 import Heading from "./Heading.svelte";
 import HeadingExample from "./Heading.example.svelte";
 import HrExample from "./Hr.example.svelte";
+import IconButton from "./IconButton.svelte";
+import IconButtonExample from "./IconButton.example.svelte";
 import Img from "./Img.svelte";
 import ImgExample from "./Img.example.svelte";
 import KbdExample from "./Kbd.example.svelte";
 import ListExample from "./List.example.svelte";
+import LoadingExample from "./Loading.example.svelte";
+import Modal from "./Modal.svelte";
+import ModalExample from "./Modal.example.svelte";
+import PopoverExample from "./Popover.example.svelte";
 import PExample from "./P.example.svelte";
+import Spinner from "./Spinner.svelte";
 import TableExample from "./Table.example.svelte";
+import TabsExample from "./Tabs.example.svelte";
+import { toasts } from "./toast.svelte.ts";
+import ToastRegion from "./ToastRegion.svelte";
+import ToastExample from "./Toast.example.svelte";
+import TooltipExample from "./Tooltip.example.svelte";
 
 const html = (example: Component) =>
 	render(example).body.replaceAll(/<!--.*?-->/g, "");
@@ -86,8 +101,93 @@ describe("server rendering", () => {
 			ComboboxExample,
 			/<input type="hidden" name="chair" value="ada"\/?>\s*<input value="Ada Lovelace"[^>]*role="combobox"[\s\S]*name="assignee" value=""/,
 		],
+		[
+			"Modal, Drawer",
+			ModalExample,
+			/<dialog aria-labelledby="([^"]+)-title"[^>]*>(?![\s\S]*<dialog[^>]* open[ =>])[\s\S]*<h2 id="\1-title"[^>]*>Edit meeting<\/h2>/,
+		],
+		[
+			"ConfirmDialog",
+			ConfirmDialogExample,
+			/<div class="flex gap-1">[\s\S]*Delete protocol[\s\S]*Purge todos/,
+		],
+		[
+			"Popover",
+			PopoverExample,
+			/<button[^>]*popovertarget="([^"]+)"[^>]*>Filter<\/button>\s*<div id="\1" popover="auto" role="dialog" aria-label="Filter"/,
+		],
+		[
+			"Dropdown",
+			DropdownExample,
+			/aria-haspopup="menu"[\s\S]*popover="auto" role="menu"[^>]*aria-label="Protocol actions"[\s\S]*<a role="menuitem" tabindex="-1"[^>]*href="#history"/,
+		],
+		[
+			"Tooltip",
+			TooltipExample,
+			/aria-describedby="([^"]+)"[\s\S]*<div id="\1" popover="manual" role="tooltip"/,
+		],
+		[
+			"Tabs",
+			TabsExample,
+			/role="tablist"[\s\S]*aria-selected="true"[\s\S]*role="tabpanel"[\s\S]*hidden/,
+		],
+		["Toast", ToastExample, />Information<\/button>/],
+		[
+			"Alert",
+			AlertExample,
+			/<div class="[^"]*border-danger-300[^"]*" role="alert">/,
+		],
+		[
+			"Badge",
+			BadgeExample,
+			/<span class="[^"]*bg-green-100[^"]*">Published<\/span>/,
+		],
+		[
+			"Spinner, Skeleton",
+			LoadingExample,
+			/<span role="status"[\s\S]*Loading protocols…[\s\S]*aria-hidden="true" class="block/,
+		],
+		[
+			"ToastRegion",
+			ToastRegion,
+			/<section aria-label="Notifications"[^>]*><div role="alert"[^>]*><\/div> <div role="status"/,
+		],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
+	});
+});
+
+describe("server rendering of open layers", () => {
+	it("renders a confirmation dialog with its type-the-name field", () => {
+		const body = render(ConfirmDialog, {
+			props: {
+				title: "Delete?",
+				confirmLabel: "Delete protocol",
+				confirmName: "Budget",
+				onconfirm() {},
+				onabort() {},
+				children: createRawSnippet(() => ({
+					render: () => "<span>Gone.</span>",
+				})),
+			},
+		}).body.replaceAll(/<!--.*?-->/g, "");
+		expect(body).toMatch(
+			/To confirm, type “Budget”\.[\s\S]*disabled[^>]*>\s*Delete protocol/,
+		);
+	});
+
+	it("renders toasts", () => {
+		toasts.push(
+			{ id: -1, kind: "info", text: "Saved." },
+			{ id: -2, kind: "error", text: "Failed." },
+		);
+		try {
+			expect(html(ToastRegion as Component)).toMatch(
+				/role="alert"[^>]*>[\s\S]*Failed\.[\s\S]*role="status"[^>]*>[\s\S]*Saved\./,
+			);
+		} finally {
+			toasts.splice(0);
+		}
 	});
 });
 
@@ -98,6 +198,9 @@ describe("required props", () => {
 			ComponentProps<typeof A>,
 			ComponentProps<typeof Img>,
 			ComponentProps<typeof IconButton>,
+			ComponentProps<typeof Modal>,
+			ComponentProps<typeof ConfirmDialog>,
+			ComponentProps<typeof Spinner>,
 		] = [
 			// @ts-expect-error: a heading needs its level
 			{ children: (() => {}) as never },
@@ -107,7 +210,18 @@ describe("required props", () => {
 			{ src: "x.png" },
 			// @ts-expect-error: an icon button needs its label
 			{ icon: (() => {}) as never },
+			// @ts-expect-error: a modal needs its title
+			{ children: (() => {}) as never },
+			// @ts-expect-error: a confirmation needs the verb of its button
+			{
+				title: "Delete?",
+				onconfirm() {},
+				onabort() {},
+				children: (() => {}) as never,
+			},
+			// @ts-expect-error: a spinner needs its label
+			{},
 		];
-		expect(props).toHaveLength(4);
+		expect(props).toHaveLength(7);
 	});
 });
