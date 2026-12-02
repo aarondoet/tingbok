@@ -48,11 +48,46 @@ Questions that are still open are listed at the end with the task they block. Th
 
 ## Build
 
-### Q16: bundling of the custom server entry, decided after the stack spike (2026-12-02)
+### Q16: custom server entry with a registered upgrade handler, bundled by a Vite SSR build (2026-12-02)
 
 - **Question:** the custom Node server entry (`server/index.ts`, which wraps the adapter-node handler and hosts the WebSocket upgrade) must be bundled for production, either as an additional Vite SSR entry or by a separate bundler step after `vite build`. Which one?
-- **Decision:** the stack-verification spike (P0-2) tries both. Its findings and a recommendation go to the owner, who confirms the choice before P0-3 starts.
-- **Consequences:** P0-3 is blocked until the choice is confirmed. The confirmed choice is recorded here and in an ADR.
+- **Finding:** both work. But if the entry imports app code from `src/lib`, either way bundles a second copy of those modules next to SvelteKit's server bundle (a second database pool, a second plugin registry).
+- **Decision:**
+  - The collaboration code lives inside SvelteKit's server bundle, and `hooks.server.ts` registers its upgrade function in `init()` on a global symbol.
+  - `server/index.ts` only wires `node:http`, adapter-node's `handler` and that function. It imports nothing from `src/lib`, and a second, small Vite SSR build bundles it.
+  - In development, a Vite plugin forwards `/collab` upgrades to the same module through Vite's SSR module runner.
+- **Consequences:** one module instance per process in production and in development; no extra bundler. Details in ADR 0002.
+
+### Origin from `PUBLIC_URL` (2026-12-02)
+
+- **Question:** contrary to what was assumed, adapter-node 6 still reads the `ORIGIN` variable at runtime. `kit.paths.origin` is a build-time setting that would bake one deployment's URL into the shared image. How is the app's public origin configured?
+- **Decision:** the validated `PUBLIC_URL` setting in the config module is handed to adapter-node as its origin by the server entry. `kit.paths.origin` is never set.
+- **Consequences:** one image serves any deployment. CSRF checks for forms and remote functions use `PUBLIC_URL`. The hosting documentation explains `PUBLIC_URL` and the reverse-proxy setup (WebSocket upgrade forwarding) instead of `paths.origin`.
+
+### Node.js 26.14.0 (2026-12-02)
+
+- **Question:** which exact Node.js version is pinned?
+- **Decision:** 26.14.0, the current release of the Node 26 LTS line. It matches the `node:26-slim` image.
+- **Consequences:** `.node-version` is `26.14.0` and `engines.node` is `^26.14.0`. Development machines use 26.14.0 or a later 26.x.
+
+## Libraries
+
+### Yjs 14 release candidates, pinned exactly (2026-12-02)
+
+- **Question:** Yjs 14 (chosen for its attribution support) has no stable release. `@y/y` is at 14.0.0-rc.30, and its companions `@y/protocols` 1.0.6-rc.1 and `@y/codemirror` 0.0.0-4 are pre-releases too. The Yjs 13 packages `y-protocols` and `y-codemirror.next` do not work with 14. Use the release candidates, fall back to Yjs 13 with self-built attribution, or wait?
+- **Decision:** use `@y/y` 14.0.0-rc.30 with `@y/protocols` and `@y/codemirror`, each pinned to an exact version. The stack check showed that rc.30 provides everything needed: attribution per accepted update, blame now and at an earlier version, blame after compaction, sync and undo.
+- **Consequences:** Yjs stays behind the `AttributionStore` interface. Upgrades of these packages are deliberate, with the attribution and collaboration tests as the gate, until 14.0 is final.
+
+### In-repo IPP encoder (2026-12-02)
+
+- **Question:** which IPP implementation does server-side printing use?
+- **Finding:** no npm library is usable:
+  - `ipp` cannot be bundled (it uses `arguments.callee`).
+  - `@sealsystems/ipp` depends on `moment` (banned here, with a known vulnerability).
+  - `ipp-easyprint` wraps it.
+  - `ipp-encoder` is unmaintained since 2016.
+- **Decision:** a small in-repo RFC 8010 encoder and decoder, tested against CUPS' `ippeveprinter` as the fake printer.
+- **Consequences:** about 70 lines of code to own, listed in `docs/dependencies.md`. Whether to also offer a CUPS `lp` backend stays open (Q13).
 
 ## Previously resolved
 
@@ -102,9 +137,8 @@ The owner decided these before implementation started. They are repeated here so
 | Q6 | Public URL scheme for published protocols | P7 | `/p/<type short name>/<slug>` |
 | Q8 | Audit log retention | P2-6 | indefinite; admin-configured purge |
 | Q12 | Calendar providers beyond CalDAV (Google, Microsoft Graph) | P8 | CalDAV only |
-| Q13 | Printer backend: IPP library vs in-repo IPP encoder; also a CUPS `lp` backend? | P8 | IPP only; library chosen during stack verification |
+| Q13 | Printer backend: besides IPP (in-repo encoder, decided above), also a CUPS `lp` backend? | P8 | IPP only |
 | Q14 | Agenda-lock strictness in v1 | P9-3 | soft lock first, enforcement in the same phase |
-| Q16 | Confirmation of the server-entry bundling choice (see above) | P0-3 | from the stack-verification findings |
 | Q18 | "Upcoming" block at publish: capture the events into the document, or always show live calendar data | P8-4 | capture at publish |
 | Q19 | Calendar-side changes to events the app pushed: overwrite at the next app-side change, or leave them and only flag them | P8-2 | overwrite, flag in the UI |
 | Q20 | People and people-group handles: immutable once created, or renamable with alias redirects | P8-0 | immutable; archive and create a new person or group |
