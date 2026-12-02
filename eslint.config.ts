@@ -165,8 +165,9 @@ export default defineConfig(
 		rules: banRules([]),
 	},
 	{
-		// Gallery examples: dev-only demo content, never shown to users or translated.
-		files: ["**/*.example.svelte"],
+		// Gallery examples and test fixtures: dev-only demo content, never shown to users or
+		// translated.
+		files: ["**/*.example.svelte", "tests/**/*.svelte"],
 		rules: { "tingbok/no-svelte-raw-text": "off" },
 	},
 	{
