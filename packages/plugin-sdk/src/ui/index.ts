@@ -11,6 +11,7 @@ export { default as Code } from "./Code.svelte";
 export { default as Combobox } from "./Combobox.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
 export { default as DataTable } from "./DataTable.svelte";
+export { default as DatePicker } from "./DatePicker.svelte";
 export { default as Details } from "./Details.svelte";
 export { default as Drawer } from "./Drawer.svelte";
 export { default as Dropdown } from "./Dropdown.svelte";

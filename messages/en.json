@@ -92,5 +92,53 @@
 	"ui_data_table_select_all": {
 		"message": "Select all rows",
 		"description": "Checkbox in the header of a table that selects or clears every row"
+	},
+	"ui_date_picker_first_day": {
+		"message": "7",
+		"description": "The first day of the week in the calendar, as an ISO weekday number: 1 for Monday, 7 for Sunday. Not shown; write only the digit"
+	},
+	"ui_date_picker_numeric": {
+		"message": "{$date :date year=numeric month=2-digit day=2-digit}",
+		"description": "A date in the short numeric form people type into a date field. Keep the placeholder as it is"
+	},
+	"ui_date_picker_month": {
+		"message": "{$date :date year=numeric month=long}",
+		"description": "Heading of the calendar: the month shown and its year. Keep the placeholder as it is"
+	},
+	"ui_date_picker_weekday_short": {
+		"message": "{$date :date weekday=short}",
+		"description": "Abbreviated weekday name in the calendar's column headers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_weekday_long": {
+		"message": "{$date :date weekday=long}",
+		"description": "Full weekday name of a calendar column, for screen readers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_day": {
+		"message": "{$date :date style=full}",
+		"description": "A day in the calendar, read out in full by screen readers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_choose": {
+		"message": "Choose date",
+		"description": "Button next to a date field that opens a calendar, and the calendar's name"
+	},
+	"ui_date_picker_previous_month": {
+		"message": "Previous month",
+		"description": "Button in the calendar that shows the month before"
+	},
+	"ui_date_picker_next_month": {
+		"message": "Next month",
+		"description": "Button in the calendar that shows the month after"
+	},
+	"ui_date_picker_invalid": {
+		"message": "Enter a date like {$example}.",
+		"description": "Shown under a date field when its text is no valid date; $example is a date in the expected form"
+	},
+	"ui_date_picker_too_early": {
+		"message": ".input {$min :date}\n{{Choose {$min} or later.}}",
+		"description": "Shown under a date field when the date is before the earliest allowed one"
+	},
+	"ui_date_picker_too_late": {
+		"message": ".input {$max :date}\n{{Choose {$max} or earlier.}}",
+		"description": "Shown under a date field when the date is after the latest allowed one"
 	}
 }

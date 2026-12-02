@@ -20,6 +20,7 @@ import ComboboxExample from "./Combobox.example.svelte";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DataTableExample from "./DataTable.example.svelte";
+import DatePickerExample from "./DatePicker.example.svelte";
 import DetailsExample from "./Details.example.svelte";
 import DropdownExample from "./Dropdown.example.svelte";
 import EmptyStateExample from "./EmptyState.example.svelte";
@@ -175,7 +176,12 @@ describe("server rendering", () => {
 		[
 			"DataTable",
 			DataTableExample,
-			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Pagination"[\s\S]*<td colspan="3"[^>]*>[\s\S]*No archived protocols/,
+			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Pagination"[\s\S]*<td colspan="4"[^>]*>[\s\S]*No archived protocols/,
+		],
+		[
+			"DatePicker",
+			DatePickerExample,
+			/<input id="[^"]+" type="text" name="date" value="2026-12-24" pattern="\\d\{4\}-\\d\{2\}-\\d\{2\}"[^>]*>\s*<button type="button" aria-label="Choose date"[^>]*hidden=""[\s\S]*popover="auto" role="dialog"[\s\S]*name="due" value="" disabled=""/,
 		],
 		[
 			"ToastRegion",
