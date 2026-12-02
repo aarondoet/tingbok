@@ -52,6 +52,14 @@
 	 */
 	--spacing-control: 1.5rem;
 	--spacing-touch: 2.75rem;
+
+	/* Overlays fade in, only for people who allow motion (`motion-safe:`). */
+	--animate-fade-in: fade-in 150ms ease-out;
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
 }
 
 /* Semantic colours: surface, text, muted text and borders, for both themes. */

@@ -257,6 +257,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** more than the first feature needs: single or multiple choice, options filtered as one types, and options loaded asynchronously from a search function. No free text.
 - **Consequences:** features such as assignee and tag pickers can use it directly. It sends its value through hidden inputs, so it works inside ordinary and remote forms.
 
+### Confirmations need JavaScript; without it the action runs unconfirmed (2026-12-02)
+
+- **Question:** the design asked for a server-rendered confirmation page where a flow with a critical action must work without JavaScript. Should such pages be built, and how is `ConfirmDialog` attached to forms?
+- **Decision:** confirmations are JavaScript only. Without JavaScript a form with a critical action is sent straight away and the action runs without confirmation; there are no confirmation pages. `ConfirmDialog` is shaped like the confirmation snippets of `@aaron/svelte-enhanced-form` (it opens when rendered and reports through `onconfirm`/`onabort`). Until that package can be installed from GitHub, a small stand-in in the SDK attaches it: `confirmSubmit(snippet)` on a `<form>` and `requestConfirmation(snippet, data)` for actions without a form, rendered by `Confirmations` in the root layout.
+- **Consequences:** every critical action still uses `ConfirmDialog` when JavaScript runs, and the server checks every action regardless. Once `@aaron/svelte-enhanced-form` is on GitHub, its `Form`, `requestConfirmation` and `Confirmations` replace the stand-in.
+
 ## Phase 2
 
 ### The pino logger before the rest of P2-10 (2026-12-02)

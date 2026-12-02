@@ -2,7 +2,7 @@
  * Server rendering of every gallery example: the components need no JavaScript, and this covers
  * their server build (the browser tests cover the client build).
  */
-import type { Component, ComponentProps } from "svelte";
+import { type Component, type ComponentProps, createRawSnippet } from "svelte";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
@@ -11,19 +11,25 @@ import AExample from "./A.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
 import ButtonExample from "./Button.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
-import ComboboxExample from "./Combobox.example.svelte";
-import FieldExample from "./Field.example.svelte";
-import IconButton from "./IconButton.svelte";
-import IconButtonExample from "./IconButton.example.svelte";
 import CodeExample from "./Code.example.svelte";
+import ComboboxExample from "./Combobox.example.svelte";
+import Confirmations from "./Confirmations.svelte";
+import { pending, requestConfirmation } from "./confirmations.svelte.ts";
+import ConfirmDialog from "./ConfirmDialog.svelte";
+import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
 import DetailsExample from "./Details.example.svelte";
+import FieldExample from "./Field.example.svelte";
 import Heading from "./Heading.svelte";
 import HeadingExample from "./Heading.example.svelte";
 import HrExample from "./Hr.example.svelte";
+import IconButton from "./IconButton.svelte";
+import IconButtonExample from "./IconButton.example.svelte";
 import Img from "./Img.svelte";
 import ImgExample from "./Img.example.svelte";
 import KbdExample from "./Kbd.example.svelte";
 import ListExample from "./List.example.svelte";
+import Modal from "./Modal.svelte";
+import ModalExample from "./Modal.example.svelte";
 import PExample from "./P.example.svelte";
 import TableExample from "./Table.example.svelte";
 
@@ -86,8 +92,48 @@ describe("server rendering", () => {
 			ComboboxExample,
 			/<input type="hidden" name="chair" value="ada"\/?>\s*<input value="Ada Lovelace"[^>]*role="combobox"[\s\S]*name="assignee" value=""/,
 		],
+		[
+			"Modal, Drawer",
+			ModalExample,
+			/<dialog aria-labelledby="([^"]+)-title"[^>]*>(?![\s\S]*<dialog[^>]* open[ =>])[\s\S]*<h2 id="\1-title"[^>]*>Edit meeting<\/h2>/,
+		],
+		[
+			"ConfirmDialog",
+			ConfirmDialogExample,
+			/<form class="flex gap-1">[\s\S]*name="action" value="delete"/,
+		],
+		["Confirmations", Confirmations, /^$/],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
+	});
+});
+
+describe("server rendering of open layers", () => {
+	it("renders a confirmation dialog with its type-the-name field", () => {
+		const body = render(ConfirmDialog, {
+			props: {
+				title: "Delete?",
+				confirmLabel: "Delete protocol",
+				confirmName: "Budget",
+				onconfirm() {},
+				onabort() {},
+				children: createRawSnippet(() => ({
+					render: () => "<span>Gone.</span>",
+				})),
+			},
+		}).body.replaceAll(/<!--.*?-->/g, "");
+		expect(body).toMatch(
+			/To confirm, type “Budget”\.[\s\S]*disabled[^>]*>\s*Delete protocol/,
+		);
+	});
+
+	it("renders open confirmations", () => {
+		const answer = requestConfirmation(
+			createRawSnippet(() => ({ render: () => "<p>Sure?</p>" })),
+		);
+		expect(render(Confirmations).body).toContain("<p>Sure?</p>");
+		pending[0]!.args.abort();
+		return expect(answer).resolves.toBe(false);
 	});
 });
 
@@ -98,6 +144,8 @@ describe("required props", () => {
 			ComponentProps<typeof A>,
 			ComponentProps<typeof Img>,
 			ComponentProps<typeof IconButton>,
+			ComponentProps<typeof Modal>,
+			ComponentProps<typeof ConfirmDialog>,
 		] = [
 			// @ts-expect-error: a heading needs its level
 			{ children: (() => {}) as never },
@@ -107,7 +155,16 @@ describe("required props", () => {
 			{ src: "x.png" },
 			// @ts-expect-error: an icon button needs its label
 			{ icon: (() => {}) as never },
+			// @ts-expect-error: a modal needs its title
+			{ children: (() => {}) as never },
+			// @ts-expect-error: a confirmation needs the verb of its button
+			{
+				title: "Delete?",
+				onconfirm() {},
+				onabort() {},
+				children: (() => {}) as never,
+			},
 		];
-		expect(props).toHaveLength(4);
+		expect(props).toHaveLength(6);
 	});
 });

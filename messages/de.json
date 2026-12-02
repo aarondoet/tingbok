@@ -13,5 +13,8 @@
 	"ui_combobox_no_results": "Keine Treffer",
 	"ui_combobox_failed": "Die Auswahl konnte nicht geladen werden.",
 	"ui_combobox_results": ".input {$count :integer}\n.match $count\none {{{$count} Treffer}}\n* {{{$count} Treffer}}",
-	"ui_combobox_remove": "{$label} entfernen"
+	"ui_combobox_remove": "{$label} entfernen",
+	"ui_close": "Schließen",
+	"ui_cancel": "Abbrechen",
+	"ui_confirm_type_name": "Zur Bestätigung „{$name}“ eingeben."
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from "$app/env";
+	import { Confirmations } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
 	import LanguagePicker from "#lib/components/LanguagePicker.svelte";
 	import ThemeToggle from "#lib/components/ThemeToggle.svelte";
@@ -28,3 +29,4 @@
 	<LanguagePicker languages={data.languages} current={data.i18n.locale} />
 	<ThemeToggle />
 </footer>
+<Confirmations />

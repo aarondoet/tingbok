@@ -52,5 +52,17 @@
 	"ui_combobox_remove": {
 		"message": "Remove {$label}",
 		"description": "Button on a chosen option in a multiple-choice list; removes that choice"
+	},
+	"ui_close": {
+		"message": "Close",
+		"description": "Button that closes a dialog, drawer or notification"
+	},
+	"ui_cancel": {
+		"message": "Cancel",
+		"description": "Button that closes a confirmation without doing anything"
+	},
+	"ui_confirm_type_name": {
+		"message": "To confirm, type “{$name}”.",
+		"description": "Label of the field in which one types the name of the thing to delete, to confirm the action"
 	}
 }
