@@ -11,6 +11,7 @@ import AExample from "./A.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
 import ButtonExample from "./Button.example.svelte";
 import ChoiceExample from "./Choice.example.svelte";
+import ComboboxExample from "./Combobox.example.svelte";
 import FieldExample from "./Field.example.svelte";
 import IconButton from "./IconButton.svelte";
 import IconButtonExample from "./IconButton.example.svelte";
@@ -79,6 +80,11 @@ describe("server rendering", () => {
 			"Checkbox, Radio, Toggle",
 			ChoiceExample,
 			/<fieldset [^>]*aria-describedby="[^"]+-hint"><legend[^>]*>Notify[\s\S]*type="radio"[\s\S]*role="switch"/,
+		],
+		[
+			"Combobox",
+			ComboboxExample,
+			/<input type="hidden" name="chair" value="ada"\/?>\s*<input value="Ada Lovelace"[^>]*role="combobox"[\s\S]*name="assignee" value=""/,
 		],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
