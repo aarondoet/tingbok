@@ -6,7 +6,7 @@ import {
 	reportConfigError,
 	resolveConfig,
 } from "./config.ts";
-import { log } from "./log.ts";
+import { logger } from "./log.ts";
 
 let current: Config | undefined;
 
@@ -25,15 +25,15 @@ export function startup(
 		reportConfigError(error);
 		return exit(1);
 	}
+	logger.level = current.logLevel;
 	const { zone, source } = current.timezone;
-	log(
-		"info",
+	logger.info(
+		{ timezone: zone, timezoneSource: source },
 		source === "TZ"
 			? `Instance time zone ${zone} (from TZ)`
 			: `Instance time zone ${zone} (system default; set TZ to choose one, and do so when running several instances)`,
-		{ timezone: zone, timezoneSource: source },
 	);
-	for (const warning of current.warnings) log("warn", warning);
+	for (const warning of current.warnings) logger.warn(warning);
 	return current;
 }
 

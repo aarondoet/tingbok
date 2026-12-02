@@ -3,6 +3,7 @@ import type { ConnectionOptions } from "node:tls";
 import * as v from "valibot";
 import { type EnvValues, type LOG_LEVELS, variables } from "../../env.ts";
 import { type InstanceZone, resolveInstanceZone } from "#lib/time/timezone.ts";
+import { type Logger, logger } from "./log.ts";
 import {
 	type ReadSecretFile,
 	resolveSecret,
@@ -66,14 +67,14 @@ export class ConfigError extends Error {
 }
 
 /**
- * Prints an invalid configuration as plain text on stderr, one problem per line, so an operator
- * can read it in the container log. Problems never contain secret values.
+ * Logs an invalid configuration as one fatal entry that lists every problem, so an operator can
+ * read all of them in the container log. Problems never contain secret values.
  */
 export function reportConfigError(
 	error: ConfigError,
-	write: (text: string) => void = (text) => process.stderr.write(text),
+	log: Pick<Logger, "fatal"> = logger,
 ): void {
-	write(`${error.message}\n`);
+	log.fatal({ problems: error.problems }, "Invalid configuration");
 }
 
 type Io = {

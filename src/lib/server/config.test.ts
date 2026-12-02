@@ -345,11 +345,20 @@ describe("describeSources", () => {
 });
 
 describe("reportConfigError", () => {
-	it("prints the problems as plain text on stderr", () => {
+	it("logs the problems as one fatal entry", () => {
+		const fatal = vi.fn();
+		reportConfigError(new ConfigError(["DB_NAME is required"]), { fatal });
+		expect(fatal).toHaveBeenCalledWith(
+			{ problems: ["DB_NAME is required"] },
+			"Invalid configuration",
+		);
+	});
+
+	it("logs through the server logger by default", () => {
 		const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 		reportConfigError(new ConfigError(["DB_NAME is required"]));
 		expect(write).toHaveBeenCalledWith(
-			"Invalid configuration:\n  - DB_NAME is required\n",
+			expect.stringContaining('"problems":["DB_NAME is required"]'),
 		);
 	});
 });

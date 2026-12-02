@@ -1,4 +1,4 @@
-import { log } from "#lib/server/log.ts";
+import { logger } from "#lib/server/log.ts";
 import { cliConfig } from "./cli.ts";
 
 /**
@@ -6,4 +6,4 @@ import { cliConfig } from "./cli.ts";
  * The database layer does not exist yet, so this only validates the configuration.
  */
 cliConfig();
-log("info", "No migrations to apply yet.");
+logger.info("No migrations to apply yet.");
