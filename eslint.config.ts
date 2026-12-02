@@ -114,6 +114,7 @@ export default defineConfig(
 		"coverage/",
 		"test-results/",
 		"playwright-report/",
+		".vitest/",
 		"src/lib/i18n/generated/",
 		"**/i18n.gen.*",
 		"drizzle/meta/",

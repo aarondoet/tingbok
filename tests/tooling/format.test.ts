@@ -68,6 +68,7 @@ const GENERATED = [
 	".svelte-kit/output/x.js",
 	"build/index.js",
 	"coverage/index.html",
+	".vitest/attachments/x.png",
 ];
 
 describe(".prettierignore", () => {
@@ -103,6 +104,7 @@ describe(".prettierignore", () => {
 			"coverage/",
 			"test-results/",
 			"playwright-report/",
+			".vitest/",
 		]);
 	});
 });

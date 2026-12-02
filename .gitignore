@@ -7,6 +7,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+.vitest/
 
 # Generated
 src/lib/i18n/generated/
