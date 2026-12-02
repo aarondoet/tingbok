@@ -30,8 +30,8 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-5 | Controls (batch B) | ✅ done |  |
 | P1-6 | Overlays and feedback (batch C) | ✅ done |  |
 | P1-7 | Layout (batch D) | ✅ done | Pickers are a text field in the locale's format with a calendar or time list; `:date` takes field options; DataTable sorts by links and selects with form checkboxes; the shell collapses into a `<details>` menu on small screens (decided). |
-| P1-8 | Component gallery | open | Lists the `*.example.svelte` files of the SDK and of the shell parts (not `AppShell`); visual baselines come from CI's Playwright image through `npm run test:visual`; absence from production builds proven by the image check (decided). |
-| P1-9 | App shell, error pages, skip links, landmarks | open | Builds on `AppShell` from P1-7; its skip link targets `<main id="main">`. The gallery (`/dev/components`) shows a `Navbar` example: if the shell wraps the gallery too, its "Main" navigation would appear twice. |
+| P1-8 | Component gallery | ✅ done | Lists the `*.example.svelte` files of the SDK and of the shell parts (not `AppShell`); visual baselines come from CI's Playwright image through `npm run test:visual`; absence from production builds proven by the image check (decided). |
+| P1-9 | App shell, error pages, skip links, landmarks | ✅ done | App pages live in the `(app)` route group; error pages render the frame themselves; test-only pages stay bare. Navigation has only "Home" for now; titles come from load data; `NoScriptNotice` is in the SDK; a static bilingual `src/error.html` (decided). |
 
 ## Phase 2: data, auth, permissions, audit, multi-instance infrastructure
 

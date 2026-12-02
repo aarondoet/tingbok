@@ -15,7 +15,7 @@ const html = (props = {}) =>
 it("renders real links, a details menu and the main landmark", () => {
 	const body = html();
 	expect(body).toMatch(
-		/<header [^>]*>[\s\S]*<nav aria-label="Main"[^>]*>[\s\S]*<a href="#protocols" aria-current="page"[\s\S]*<details [^>]*><summary [^>]*>[\s\S]*<span>Menu<\/span><\/summary>[\s\S]*<aside aria-label="Administration"[\s\S]*<\/header>[\s\S]*<aside aria-label="Administration"[^>]*>[\s\S]*<main id="main" tabindex="-1"[^>]*><h1>Protocols<\/h1><\/main>[\s\S]*<footer [^>]*><span>Version 1\.0\.0<\/span><\/footer>/,
+		/^<div [^>]*><a href="#main" class="sr-only [^"]*">Skip to main content<\/a>\s*<header [^>]*>[\s\S]*<nav aria-label="Main"[^>]*>[\s\S]*<a href="#protocols" aria-current="page"[\s\S]*<details [^>]*><summary [^>]*>[\s\S]*<span>Menu<\/span><\/summary>[\s\S]*<aside aria-label="Administration"[\s\S]*<\/header>[\s\S]*<aside aria-label="Administration"[^>]*>[\s\S]*<main id="main" tabindex="-1"[^>]*><h1>Protocols<\/h1><\/main>[\s\S]*<footer [^>]*><span>Version 1\.0\.0<\/span><\/footer>/,
 	);
 	expect(body).not.toMatch(/<details[^>]* open/);
 });

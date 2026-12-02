@@ -27,6 +27,7 @@ export { default as Kbd } from "./Kbd.svelte";
 export { default as Label } from "./Label.svelte";
 export { default as Li } from "./Li.svelte";
 export { default as Modal } from "./Modal.svelte";
+export { default as NoScriptNotice } from "./NoScriptNotice.svelte";
 export { default as Ol } from "./Ol.svelte";
 export { default as P } from "./P.svelte";
 export { default as Pagination } from "./Pagination.svelte";

@@ -176,5 +176,73 @@
 	"shell_nav_main": {
 		"message": "Main",
 		"description": "Name of the main navigation (screen readers add “navigation”)"
+	},
+	"ui_noscript_title": {
+		"message": "This page needs JavaScript",
+		"description": "Title of the notice shown on pages that do not work without JavaScript, when it is turned off"
+	},
+	"ui_noscript_text": {
+		"message": "Turn on JavaScript in your browser to use it.",
+		"description": "Text of the notice shown on pages that do not work without JavaScript"
+	},
+	"ui_noscript_read_only": {
+		"message": "Open the read-only view",
+		"description": "Link in the JavaScript notice to a version of the page that only shows the content and works without JavaScript"
+	},
+	"shell_skip_to_main": {
+		"message": "Skip to main content",
+		"description": "First link on every page, visible when focused with the keyboard; jumps past the navigation"
+	},
+	"shell_home": {
+		"message": "Home",
+		"description": "Link to the start page in the main navigation"
+	},
+	"shell_version": {
+		"message": "Tingbok {$version}",
+		"description": "In the page footer: the software's name and the running version, e.g. “Tingbok 1.4.0”"
+	},
+	"home_title": {
+		"message": "Home",
+		"description": "Heading and browser tab title of the start page"
+	},
+	"error_not_found_title": {
+		"message": "Page not found",
+		"description": "Heading of the error page for an address that does not exist (404)"
+	},
+	"error_not_found_text": {
+		"message": "This page does not exist or has moved. Check the address or start again from the home page.",
+		"description": "Text of the error page for an address that does not exist (404)"
+	},
+	"error_forbidden_title": {
+		"message": "No access",
+		"description": "Heading of the error page when the user may not open a page (403)"
+	},
+	"error_forbidden_text": {
+		"message": "You are not allowed to open this page. If you think you should be, ask an administrator.",
+		"description": "Text of the error page when the user may not open a page (403)"
+	},
+	"error_server_title": {
+		"message": "Something went wrong",
+		"description": "Heading of the error page for a server error (500 and other 5xx)"
+	},
+	"error_server_text": {
+		"message": "The server could not complete the request. Try again in a moment.",
+		"description": "Text of the error page for a server error (500 and other 5xx)"
+	},
+	"error_other_title": {
+		"message": "The request failed",
+		"description": "Heading of the error page for other errors (e.g. 400 or 405)"
+	},
+	"error_other_text": {
+		"message": "The server could not handle this request. Go back and try again, or start again from the home page.",
+		"description": "Text of the error page for other errors"
+	},
+	"error_status": {
+		"message": "Error {$status}",
+		"description": "Above the error page's heading: the HTTP status code, e.g. “Error 404”"
+	},
+	"error_home": {
+		"message": "Go to the home page",
+		"description": "Link on error pages back to the start page"
 	}
 }

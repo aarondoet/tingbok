@@ -33,6 +33,7 @@ export const coverageExclude = [
 	"**/*.d.ts",
 	"**/*.test.ts",
 	"src/app.html",
+	"src/error.html",
 	"src/lib/i18n/generated/**",
 	"**/i18n.gen.*",
 	"src/routes/\\(test\\)/**",

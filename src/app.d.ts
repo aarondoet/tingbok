@@ -17,7 +17,13 @@ declare global {
 			/** The signed-in user; set by authentication. Only the language is read so far. */
 			user?: { id: string; locale: string | null };
 		}
-		// interface PageData {}
+		interface PageData {
+			/**
+			 * The page's title without the site name, as a message (resolved when the frame renders,
+			 * in the page's locale). Set it from the page's universal load.
+			 */
+			title?: () => string;
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}

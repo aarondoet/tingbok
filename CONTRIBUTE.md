@@ -32,7 +32,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 
 | Path | Contents |
 | --- | --- |
-| `src/routes/` | SvelteKit routes; `(test)/` holds test-only routes (see "Testing") |
+| `src/routes/` | SvelteKit routes: app pages under `(app)/`, framed by the app shell (a page sets its `<title>` through `title` in its load data); `+error.svelte` for error pages and `src/error.html` as the static fallback; `(test)/` holds test-only routes (see "Testing") |
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
 | `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
@@ -41,7 +41,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
 | `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
-| `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the language picker and the theme toggle |
+| `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the main navigation from `nav.ts`), the language picker and the theme toggle |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |

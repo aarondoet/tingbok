@@ -11,8 +11,10 @@ import { expect, test } from "./test.ts";
 
 async function openGallery(page: Page) {
 	await page.goto("/dev/components");
-	// The theme toggle appears once the page is hydrated.
-	await expect(page.locator("footer").getByLabel("Theme")).toBeVisible();
+	// The theme toggle's example appears once the page is hydrated.
+	await expect(
+		page.locator('[data-example="ThemeToggle"]').getByLabel("Theme"),
+	).toBeVisible();
 }
 
 const example = (page: Page, name: string) =>

@@ -37,6 +37,8 @@ import ListExample from "./List.example.svelte";
 import LoadingExample from "./Loading.example.svelte";
 import Modal from "./Modal.svelte";
 import ModalExample from "./Modal.example.svelte";
+import NoScriptNotice from "./NoScriptNotice.svelte";
+import NoScriptNoticeExample from "./NoScriptNotice.example.svelte";
 import PaginationExample from "./Pagination.example.svelte";
 import PopoverExample from "./Popover.example.svelte";
 import PExample from "./P.example.svelte";
@@ -188,6 +190,16 @@ describe("server rendering", () => {
 			"TimePicker",
 			TimePickerExample,
 			/<input id="[^"]+" type="text" name="start" value="02:30" pattern="\\d\{2\}:\\d\{2\}"[\s\S]*aria-label="Choose time"[^>]*hidden=""[\s\S]*name="start" value="02:30" disabled=""[\s\S]*>The clocks go forward that day, so this time does not exist\. It becomes 3:30\sAM\.\s*<\/p>[\s\S]*role="listbox"[\s\S]*>8:00\sAM\s*<\/li>/,
+		],
+		[
+			"NoScriptNotice",
+			NoScriptNoticeExample,
+			/^<noscript><div class="[^"]*border-amber-300[^"]*">[\s\S]*<p class="font-semibold">This page needs JavaScript<\/p>[\s\S]*<p>Turn on JavaScript in your browser to use it\.<\/p>\s*<p><a href="#read-only"[^>]*>Open the read-only view<\/a><\/p>[\s\S]*<\/noscript>$/,
+		],
+		[
+			"NoScriptNotice without a read-only view",
+			NoScriptNotice,
+			/^<noscript>(?![\s\S]*<a )[\s\S]*This page needs JavaScript[\s\S]*<\/noscript>$/,
 		],
 		[
 			"ToastRegion",
