@@ -70,6 +70,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** 26.14.0, the current release of the Node 26 LTS line. It matches the `node:26-slim` image.
 - **Consequences:** `.node-version` is `26.14.0` and `engines.node` is `^26.14.0`. Development machines use 26.14.0 or a later 26.x.
 
+### App version from `package.json`, overridable by `APP_VERSION` (2026-12-02)
+
+- **Question:** where does the version reported by `/healthz` come from?
+- **Decision:** the root `package.json` has a `version` (starting at `0.0.0`), which the release flow bumps. The build inlines it. At runtime, an optional `APP_VERSION` variable (for example the image tag or git SHA) overrides it.
+- **Consequences:** development and production builds report a version without any setup, and images can report exactly what they were built from.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

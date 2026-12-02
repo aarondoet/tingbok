@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import type { Linter } from "eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import svelte from "eslint-plugin-svelte";
 import globals from "globals";
@@ -28,30 +29,23 @@ const FETCH: Ban = {
 		"Server-side requests go through the SSRF-guarded wrapper in #lib/server/http/fetch.ts.",
 };
 
-const globalBans = (bans: Ban[]) =>
-	[
-		["no-restricted-globals", "error", ...bans],
-		[
-			"no-restricted-properties",
-			"error",
-			...bans.map(({ name, message }) => ({
-				object: "globalThis",
-				property: name,
-				message,
-			})),
-		],
-	] as const;
-
 /** Only a severity would keep the options of earlier blocks, so an empty list turns the rules off. */
-const banRules = (bans: Ban[]) =>
-	Object.fromEntries(
-		globalBans(bans).map(([rule, ...options]) => [
-			rule,
-			bans.length > 0 ? options : "off",
-		]),
-	);
+const banRules = (bans: Ban[]): Linter.RulesRecord =>
+	bans.length === 0
+		? { "no-restricted-globals": "off", "no-restricted-properties": "off" }
+		: {
+				"no-restricted-globals": ["error", ...bans],
+				"no-restricted-properties": [
+					"error",
+					...bans.map(({ name, message }) => ({
+						object: "globalThis",
+						property: name,
+						message,
+					})),
+				],
+			};
 
-const restrictedImports = (extraPaths: Ban[] = []) => [
+const restrictedImports = (extraPaths: Ban[] = []): Linter.RuleEntry => [
 	"error",
 	{
 		paths: [
@@ -95,7 +89,7 @@ const TZ_MESSAGE =
 	"Obtain time zones through getTimezone(); process.env.TZ is read only in #lib/time/timezone.ts.";
 const PROCESS_ENV =
 	"[object.type='MemberExpression'][object.object.name='process'][object.property.name='env']";
-const restrictedSyntaxTz = [
+const restrictedSyntaxTz: Linter.RuleEntry = [
 	"error",
 	{
 		selector: `MemberExpression${PROCESS_ENV}[property.name='TZ']`,
