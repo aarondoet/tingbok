@@ -10,6 +10,7 @@ import A from "./A.svelte";
 import AExample from "./A.example.svelte";
 import BlockquoteExample from "./Blockquote.example.svelte";
 import ButtonExample from "./Button.example.svelte";
+import ChoiceExample from "./Choice.example.svelte";
 import FieldExample from "./Field.example.svelte";
 import IconButton from "./IconButton.svelte";
 import IconButtonExample from "./IconButton.example.svelte";
@@ -73,6 +74,11 @@ describe("server rendering", () => {
 			"Field, Input, Textarea, Select, Label",
 			FieldExample,
 			/<label id="[^"]+-label" for="([^"]+)"[^>]*>Title <span[^>]*>\(required\)<\/span><\/label> <input id="\1"[^>]*required[^>]*aria-describedby="\1-hint"/,
+		],
+		[
+			"Checkbox, Radio, Toggle",
+			ChoiceExample,
+			/<fieldset [^>]*aria-describedby="[^"]+-hint"><legend[^>]*>Notify[\s\S]*type="radio"[\s\S]*role="switch"/,
 		],
 	])("%s", (_name, example, pattern) => {
 		expect(html(example as Component)).toMatch(pattern);
