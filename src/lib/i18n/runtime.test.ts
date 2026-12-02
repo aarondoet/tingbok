@@ -4,7 +4,11 @@ import {
 	type Ctx,
 	type Definition,
 	isRtl,
+	loadMessages,
 	msg,
+	neededLocales,
+	registerMessages,
+	resolveDefinition,
 	setContextProvider,
 	textDirection,
 	toText,
@@ -264,5 +268,52 @@ describe("variant selection", () => {
 	it("keeps the first variant among equal ones and treats a failing selector as no match", () => {
 		expect(pick([["x", "string"]], [[null], [null]])).toBe(0);
 		expect(pick([["x", "integer"]], [["one"], [null]])).toBe(1);
+	});
+});
+
+describe("per-locale loading", () => {
+	const refs = {
+		title: [
+			[0, "en"],
+			[0, "de"],
+			[1, "fr"],
+		],
+		hint: [
+			[0, "en"],
+			[0, "de"],
+		],
+	} as const;
+
+	it("resolves definitions and computes the locales a chunk needs", () => {
+		expect(resolveDefinition(refs.title, "fr-CA", [1, 0])).toEqual([1, "fr"]);
+		expect(resolveDefinition(refs.title, "fr", [0])).toEqual([0, "en"]);
+		expect(resolveDefinition([], "fr", [0])).toBeUndefined();
+		expect(neededLocales(refs, "fr", [1, 0])).toEqual(["en", "fr"]);
+		expect(neededLocales(refs, "de-AT", [1, 0])).toEqual(["de"]);
+		expect(neededLocales({ none: [] }, "de", [0])).toEqual([]);
+	});
+
+	it("uses loaded bodies for definitions without one", () => {
+		const title = msg("lazy_title", [
+			[0, "en"],
+			[1, "fr"],
+		]);
+		expect(title({}, { locale: "fr" })).toBe("lazy_title");
+		registerMessages("en", { lazy_title: [[0, "Title"]] });
+		expect(title({}, { locale: "fr" })).toBe("Title");
+		registerMessages("fr", { lazy_title: [[1, "Titre"]], other: [[1, "x"]] });
+		setContextProvider(() => ({ locale: "fr", sources: [1, 0], epoch: 0 }));
+		expect(title()).toBe("Titre");
+	});
+});
+
+describe("loadMessages on Node", () => {
+	it("imports the files with the default loader", async () => {
+		const root = { lang: "en", dataset: {} } as unknown as HTMLElement;
+		const url = `data:text/javascript,${encodeURIComponent('export default { "node_data": [[0, "From Node"]] };')}`;
+		await loadMessages({ en: url }, { node_data: [[0, "en"]] }, { root });
+		expect(msg("node_data", [[0, "en"]])({}, { locale: "en" })).toBe(
+			"From Node",
+		);
 	});
 });

@@ -22,6 +22,11 @@ describe("referencedKeys", () => {
 		expect(referencedKeys(USES)).toEqual(new Set(["hello"]));
 		expect(referencedKeys("const m = {}; m.hello();")).toEqual(new Set());
 		expect(
+			referencedKeys(
+				'if (id.endsWith("i18n/generated/messages.js")) m.local();',
+			),
+		).toEqual(new Set());
+		expect(
 			referencedKeys('import close from "virtual:i18n/m/ui_close";'),
 		).toEqual(new Set(["ui_close"]));
 	});

@@ -42,7 +42,11 @@ export function referencedKeys(source: string): Set<string> {
 	const keys = new Set<string>();
 	for (const [, key] of source.matchAll(/virtual:i18n\/m\/([a-z][a-z0-9_]*)/g))
 		keys.add(key!);
-	if (/i18n\/generated\/messages\.js["']/.test(source)) {
+	if (
+		/import\s*\{[^}]*\bm\b[^}]*\}\s*from\s*["'][^"']*i18n\/generated\/messages\.js["']/.test(
+			source,
+		)
+	) {
 		for (const [, key] of source.matchAll(/\bm\.([a-z][a-z0-9_]*)\b/g))
 			keys.add(key!);
 	}

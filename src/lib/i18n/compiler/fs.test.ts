@@ -86,6 +86,21 @@ describe("generateCore", () => {
 		).toContain('import { msg } from "../../runtime.ts";');
 	});
 
+	it("adds further sources after core", () => {
+		const root = scratch();
+		mkdirSync(join(root, "messages"));
+		mkdirSync(join(root, "extra"));
+		writeFileSync(join(root, "messages/en.json"), '{ "hello": "Hello" }');
+		writeFileSync(join(root, "extra/fr.json"), '{ "hello": "Bonjour" }');
+		const result = generateCore(root, {
+			extraSources: [{ id: 1, dir: "extra" }],
+		});
+		expect(result.bodies.get("hello")).toEqual([
+			{ source: 0, locale: "en", code: '"Hello"' },
+			{ source: 1, locale: "fr", code: '"Bonjour"' },
+		]);
+	});
+
 	it("writes nothing when a catalogue has an error", () => {
 		const root = scratch();
 		mkdirSync(join(root, "messages"));

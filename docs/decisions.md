@@ -219,6 +219,18 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the picker is the remote `form` `setLocale` (`src/lib/remote/locale.remote.ts` with its schema) now. It only sets a cookie and anyone may use it, so it has no permission check until `requirePermission()` exists; then it gets one with a rule that allows everyone.
 - **Consequences:** the remote-function infrastructure task adds that check. Until then this is the one remote function without one.
 
+### A French test-only message source in e2e builds (2026-12-02)
+
+- **Question:** per-locale message loading must be shown with a source that provides French: a French page loads only the French and English message files. Plugin message sources only arrive with the plugin runtime.
+- **Decision:** a fixture catalogue (`tests/fixtures/i18n/sources/fr`) is compiled in as an extra, active source only in builds made with `TINGBOK_TEST_ROUTES=1`, like the test-only routes. Development, unit tests, production builds and the image never contain it.
+- **Consequences:** e2e builds offer French in the language picker with partial coverage. The plugin runtime later replaces this with real plugin sources.
+
+### Switching the language loads the page anew (2026-12-02)
+
+- **Question:** with per-locale loading the browser holds message texts only for the current locale and its fallbacks. What happens when someone switches the language while JavaScript is on?
+- **Decision:** the page is loaded anew, rendered by the server in the new language. The language picker is therefore a native form post (the remote form's method and action, without client-side handling), with or without JavaScript.
+- **Consequences:** one full page load per switch; the page never shows mixed languages. The picker validates on the server only, which is enough for a list of fixed choices.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

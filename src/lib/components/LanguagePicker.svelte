@@ -1,11 +1,11 @@
 <!--
-	The language picker: a plain form that works without JavaScript. Lists every available language
-	with its coverage.
+	The language picker: a plain form post, with or without JavaScript. The browser loads the page
+	the server renders in the new language (a full page load), because the browser holds message
+	texts only for the current language. Lists every available language with its coverage.
 -->
 <script lang="ts">
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { setLocale } from "#lib/remote/locale.remote.ts";
-	import { LocaleChoice } from "#lib/remote/locale.schema.ts";
 
 	type Props = {
 		languages: { locale: string; label: string }[];
@@ -13,11 +13,10 @@
 	};
 	const { languages, current }: Props = $props();
 	const id = $props.id();
-	const picker = setLocale.preflight(LocaleChoice);
-	const field = picker.fields.locale;
+	const field = setLocale.fields.locale;
 </script>
 
-<form {...picker}>
+<form method={setLocale.method} action={setLocale.action}>
 	<label for="{id}-locale">{m.language_picker_label()}</label>
 	<select id="{id}-locale" {...field.as("select")}>
 		{#each languages as { locale, label } (locale)}

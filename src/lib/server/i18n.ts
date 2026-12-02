@@ -2,13 +2,21 @@
  * Internationalisation on the server: the locale strategy (`handleLocale`), where messages find
  * the request's locale, and the locales offered in the language picker.
  *
- * Only core's messages exist so far: the active sources are core alone and never change (epoch
- * 0). The plugin runtime replaces both with the cached plugin-enablement state.
+ * The active sources are every compiled source (core, and a test-only fixture in e2e builds) and
+ * never change (epoch 0). The plugin runtime replaces both with the cached plugin-enablement
+ * state.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { RequestEvent } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { getRequestEvent } from "$app/server";
 import { m } from "#lib/i18n/generated/messages.js";
+import {
+	SIDECAR_MANIFEST,
+	type SidecarManifest,
+} from "#lib/i18n/compiler/stage2.ts";
 import { meta } from "#lib/i18n/generated/meta.js";
 import {
 	compareCodePoints,
@@ -20,6 +28,7 @@ import {
 import {
 	type I18nContext,
 	isRtl,
+	neededLocales,
 	setContextProvider,
 } from "#lib/i18n/runtime.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -28,10 +37,60 @@ import { getTimezone } from "#lib/time/timezone.ts";
 export const LOCALE_COOKIE = "locale";
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-/** The active message sources, highest priority first, and their epoch. */
-export function activeSources(): Pick<I18nContext, "sources" | "epoch"> {
-	return { sources: [0], epoch: 0 };
+/** The active message sources, highest priority first (core last), and their epoch. */
+export function activeSources(
+	buildMeta: I18nMeta = meta,
+): Pick<I18nContext, "sources" | "epoch"> {
+	const sources = Object.keys(buildMeta.defined)
+		.map(Number)
+		.sort((a, b) => b - a);
+	return { sources, epoch: 0 };
 }
+
+/**
+ * Finds the client build's map of chunks to message files, which the build writes into the server
+ * output; looks in the directories above `from`. Empty in development and tests.
+ */
+export function findSidecarManifest(
+	from: string = import.meta.url,
+): SidecarManifest {
+	let dir = dirname(fileURLToPath(from));
+	for (let level = 0; level < 4; level++) {
+		const path = join(dir, SIDECAR_MANIFEST);
+		if (existsSync(path))
+			return JSON.parse(readFileSync(path, "utf8")) as SidecarManifest;
+		dir = dirname(dir);
+	}
+	return {};
+}
+
+/**
+ * Adds `modulepreload` links for the message files of every preloaded chunk, in the locales the
+ * page needs, so they load in parallel with the chunks instead of after them.
+ */
+export function addSidecarPreloads(
+	html: string,
+	manifest: SidecarManifest,
+	{ locale, sources }: Pick<I18nContext, "locale" | "sources">,
+): string {
+	return html.replace(/<link\b[^>]*\brel="modulepreload"[^>]*>/g, (tag) => {
+		const href = /\bhref="([^"]+)"/.exec(tag)?.[1] ?? "";
+		const at = href.indexOf("_app/");
+		const entry = at < 0 ? undefined : manifest[href.slice(at)];
+		if (!entry) return tag;
+		const prefix = href.slice(0, at);
+		return (
+			tag +
+			neededLocales(entry.keys, locale, sources)
+				.map(
+					(l) => `<link rel="modulepreload" href="${prefix}${entry.files[l]}">`,
+				)
+				.join("")
+		);
+	});
+}
+
+let sidecarManifest: SidecarManifest | undefined;
 
 /** The available locales with their coverage, for the active sources. */
 export function availableLocales(
@@ -61,10 +120,18 @@ export const handleLocale: Handle = async ({ event, resolve }) => {
 	);
 	return resolve(event, {
 		// Read when the page is written: choosing a language changes the locale of this request.
-		transformPageChunk: ({ html }) =>
-			html
-				.replace("%lang%", event.locals.i18n.locale)
-				.replace("%dir%", isRtl(event.locals.i18n.locale) ? "rtl" : "ltr"),
+		transformPageChunk: ({ html }) => {
+			const { i18n } = event.locals;
+			sidecarManifest ??= findSidecarManifest();
+			return addSidecarPreloads(
+				html
+					.replace("%lang%", i18n.locale)
+					.replace("%dir%", isRtl(i18n.locale) ? "rtl" : "ltr")
+					.replace("%i18n.sources%", i18n.sources.join(",")),
+				sidecarManifest,
+				i18n,
+			);
+		},
 	});
 };
 

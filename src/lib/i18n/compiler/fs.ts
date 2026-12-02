@@ -66,9 +66,21 @@ export const CORE_PATHS = {
 /** Compiles core's catalogues into `src/lib/i18n/generated` (`npm run i18n:gen`). */
 export function generateCore(
 	root: string,
+	{
+		extraSources = [],
+	}: {
+		/** Further sources after core (test-only fixtures), as directories of catalogues. */
+		extraSources?: readonly { id: number; dir: string }[];
+	} = {},
 ): CompileResult & { written: string[]; removed: string[] } {
 	const result = compile(
-		[{ id: 0, files: readCatalogues(join(root, CORE_PATHS.messages)) }],
+		[
+			{ id: 0, files: readCatalogues(join(root, CORE_PATHS.messages)) },
+			...extraSources.map(({ id, dir }) => ({
+				id,
+				files: readCatalogues(join(root, dir)),
+			})),
+		],
 		CORE_PATHS,
 	);
 	if (result.diagnostics.some((d) => d.level === "error")) {
