@@ -88,5 +88,9 @@
 	"ui_pagination_page": {
 		"message": "Page {$page :integer}",
 		"description": "Accessible name of the link to a numbered page of a long list"
+	},
+	"ui_data_table_select_all": {
+		"message": "Select all rows",
+		"description": "Checkbox in the header of a table that selects or clears every row"
 	}
 }

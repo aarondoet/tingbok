@@ -19,6 +19,7 @@ import CodeExample from "./Code.example.svelte";
 import ComboboxExample from "./Combobox.example.svelte";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 import ConfirmDialogExample from "./ConfirmDialog.example.svelte";
+import DataTableExample from "./DataTable.example.svelte";
 import DetailsExample from "./Details.example.svelte";
 import DropdownExample from "./Dropdown.example.svelte";
 import EmptyStateExample from "./EmptyState.example.svelte";
@@ -170,6 +171,11 @@ describe("server rendering", () => {
 			"Pagination",
 			PaginationExample,
 			/<nav aria-label="Pagination"[^>]*><ul [^>]*><li><span aria-disabled="true"[\s\S]*<a href="\?page=1" aria-label="Page 1" aria-current="page"[\s\S]*<a href="\?page=2" rel="next"[\s\S]*<nav aria-label="Search results"/,
+		],
+		[
+			"DataTable",
+			DataTableExample,
+			/<label hidden=""><input type="checkbox"[^>]*aria-label="Select all rows"[\s\S]*<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=date&amp;dir=ascending"[\s\S]*name="protocol" value="p1" aria-label="Select Board meeting"[\s\S]*<th scope="row"[\s\S]*Board meeting[\s\S]*<nav aria-label="Pagination"[\s\S]*<td colspan="3"[^>]*>[\s\S]*No archived protocols/,
 		],
 		[
 			"ToastRegion",

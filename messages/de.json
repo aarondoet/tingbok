@@ -22,5 +22,6 @@
 	"ui_pagination": "Seitennavigation",
 	"ui_pagination_previous": "Zurück",
 	"ui_pagination_next": "Weiter",
-	"ui_pagination_page": "Seite {$page :integer}"
+	"ui_pagination_page": "Seite {$page :integer}",
+	"ui_data_table_select_all": "Alle Zeilen auswählen"
 }

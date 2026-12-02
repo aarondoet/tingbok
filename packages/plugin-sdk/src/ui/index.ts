@@ -10,6 +10,7 @@ export { default as Checkbox } from "./Checkbox.svelte";
 export { default as Code } from "./Code.svelte";
 export { default as Combobox } from "./Combobox.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
+export { default as DataTable } from "./DataTable.svelte";
 export { default as Details } from "./Details.svelte";
 export { default as Drawer } from "./Drawer.svelte";
 export { default as Dropdown } from "./Dropdown.svelte";
@@ -48,7 +49,12 @@ export { default as Tooltip } from "./Tooltip.svelte";
 export { default as Ul } from "./Ul.svelte";
 export { cn, tv, type VariantProps } from "./utils.ts";
 export type { ComboboxOption, ComboboxSearch } from "./combobox.ts";
-export type { BreadcrumbItem } from "./layout.ts";
+export type {
+	BreadcrumbItem,
+	DataTableColumn,
+	DataTableSelection,
+	SortDirection,
+} from "./layout.ts";
 // Confirmations, unsaved changes and form state, re-exported unchanged so that plugins reach them
 // through the SDK (see the package's README).
 export {
