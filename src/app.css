@@ -1,0 +1,6 @@
+/* The app's styles: Tailwind CSS 4 with the SDK's design tokens. */
+@import "tailwindcss";
+@import "@tingbok/plugin-sdk/ui/theme.css";
+
+/* Generate the classes the SDK's components use. */
+@source "../packages/plugin-sdk/src/ui";

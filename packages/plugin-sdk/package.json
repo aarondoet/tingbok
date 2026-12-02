@@ -4,11 +4,16 @@
 	"private": true,
 	"description": "The Tingbok plugin SDK: types, helpers, the Temporal accessor and the core UI components.",
 	"type": "module",
-	"sideEffects": false,
+	"sideEffects": [
+		"**/*.css"
+	],
 	"exports": {
-		"./time": "./src/time/index.ts"
+		"./time": "./src/time/index.ts",
+		"./ui": "./src/ui/index.ts",
+		"./ui/theme.css": "./src/ui/theme.css"
 	},
 	"peerDependencies": {
+		"tailwind-variants": "^4.1.0",
 		"temporal-polyfill": "^1.0.9"
 	},
 	"peerDependenciesMeta": {

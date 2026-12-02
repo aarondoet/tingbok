@@ -1,5 +1,6 @@
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
+import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { collabDevServer } from "./server/vite-collab-dev.ts";
@@ -18,6 +19,7 @@ export default defineConfig({
 	plugins: [
 		testRoutes(),
 		i18n(),
+		tailwindcss(),
 		collabDevServer(),
 		mockOidcDev(),
 		sveltekit({
