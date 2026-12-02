@@ -61,6 +61,11 @@ Read `.claude/rules/components.md`, `a11y.md` and `no-js.md` first.
    ```
 
    Cover every variant, keyboard use (`userEvent` from `vitest/browser`), focus handling, emitted events, light and dark.
+
+   **Coverage is merged across two builds of the component.** The browser tests cover the client build and a server-render test (`<Name>.test.ts` with `render` from `svelte/server`) covers the server build; CI adds them up per source position. So:
+   - give every component a server-render test as well (it also proves the output without JavaScript);
+   - declare event handlers in `<script>` (`onclick={save}`), not as inline arrows in the markup, which the two builds count as different functions;
+   - prefer attributes such as `hidden={!mounted}` over `{#if}` blocks whose branches only one build can take.
 4. **Gallery:** add the component and each variant to `/dev/components`.
 5. If it performs a critical action, wire it through `ConfirmDialog`.
 6. Run `npm run verify`.

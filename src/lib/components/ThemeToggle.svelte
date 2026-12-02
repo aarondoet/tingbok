@@ -18,6 +18,10 @@
 	let mounted = $state(false);
 	let choice = $state<ThemeChoice>("system");
 
+	function save() {
+		writeTheme(choice);
+	}
+
 	onMount(() => {
 		choice = readTheme();
 		mounted = true;
@@ -37,7 +41,7 @@
 		id="{id}-theme"
 		class="min-h-control rounded border border-border bg-surface px-1 text-fg pointer-coarse:min-h-touch"
 		bind:value={choice}
-		onchange={() => writeTheme(choice)}
+		onchange={save}
 	>
 		<option value="system">{m.theme_system()}</option>
 		<option value="light">{m.theme_light()}</option>
