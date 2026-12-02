@@ -1,10 +1,17 @@
 import type { Cookies, RequestEvent } from "@sveltejs/kit";
 import type { ResolveOptions } from "@sveltejs/kit/hooks";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SIDECAR_MANIFEST } from "#lib/i18n/compiler/stage2.ts";
 import { encodeBitset } from "#lib/i18n/locales.ts";
 import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
 import {
 	activeSources,
+	addSidecarPreloads,
+	findSidecarManifest,
 	availableLocales,
 	chooseLocale,
 	handleLocale,
@@ -246,5 +253,77 @@ describe("the locale of the written page", () => {
 			},
 		});
 		expect(page).toBe("de");
+	});
+});
+
+describe("per-locale message files on the server", () => {
+	it("orders the compiled sources by priority, core last", () => {
+		const meta = {
+			locales: [],
+			keys: [],
+			owners: [],
+			defined: { 0: {}, 1: {}, 4: {} },
+		};
+		expect(activeSources(meta)).toEqual({ sources: [4, 1, 0], epoch: 0 });
+	});
+
+	it("finds the manifest in a directory above the server code, or returns none", () => {
+		const root = mkdtempSync(join(tmpdir(), "sidecars-"));
+		mkdirSync(join(root, "server/chunks"), { recursive: true });
+		const from = pathToFileURL(join(root, "server/chunks/hooks.js")).href;
+		expect(findSidecarManifest(from)).toEqual({});
+		writeFileSync(
+			join(root, "server", SIDECAR_MANIFEST),
+			'{"a.js":{"files":{},"keys":{}}}',
+		);
+		expect(findSidecarManifest(from)).toEqual({
+			"a.js": { files: {}, keys: {} },
+		});
+		expect(findSidecarManifest()).toEqual({});
+	});
+
+	it("preloads the message files of preloaded chunks in the locales the page needs", () => {
+		const manifest = {
+			"_app/immutable/nodes/0.js": {
+				files: {
+					de: "_app/immutable/i18n/a.de.js",
+					en: "_app/immutable/i18n/a.en.js",
+					fr: "_app/immutable/i18n/a.fr.js",
+				},
+				keys: {
+					title: [
+						[0, "en"],
+						[0, "de"],
+						[1, "fr"],
+					] as [number, string][],
+					hint: [
+						[0, "en"],
+						[0, "de"],
+					] as [number, string][],
+				},
+			},
+		};
+		const html =
+			'<link href="../_app/immutable/nodes/0.js" rel="modulepreload">' +
+			'<link rel="modulepreload" href="./_app/immutable/entry/app.js">' +
+			'<link rel="modulepreload" href="https://cdn.example/x.js">' +
+			'<link rel="modulepreload">';
+		expect(
+			addSidecarPreloads(html, manifest, { locale: "fr", sources: [1, 0] }),
+		).toBe(
+			'<link href="../_app/immutable/nodes/0.js" rel="modulepreload">' +
+				'<link rel="modulepreload" href="../_app/immutable/i18n/a.en.js">' +
+				'<link rel="modulepreload" href="../_app/immutable/i18n/a.fr.js">' +
+				'<link rel="modulepreload" href="./_app/immutable/entry/app.js">' +
+				'<link rel="modulepreload" href="https://cdn.example/x.js">' +
+				'<link rel="modulepreload">',
+		);
+	});
+
+	it("writes the active sources into the page", async () => {
+		const e = event({});
+		expect(await handle(e, '<html data-i18n-sources="%i18n.sources%">')).toBe(
+			'<html data-i18n-sources="0">',
+		);
 	});
 });
