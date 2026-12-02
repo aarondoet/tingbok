@@ -11,7 +11,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request, on every p
 | check | `typecheck` | `svelte-check` over the whole project. |
 | check | `i18n-check` | Message completeness in English and German. |
 | test | `test:unit` | Vitest unit tests. |
-| test | `test:component` | Vitest component tests in Chromium, in the Playwright image. |
+| test | `test:component` | Vitest component tests in Chromium. |
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
 | test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, and the no-JavaScript journeys. |
