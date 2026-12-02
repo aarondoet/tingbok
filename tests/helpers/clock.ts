@@ -2,6 +2,8 @@
  * A clock for deterministic tests. Code under test takes its current instant from an injected
  * clock (`() => Temporal.Instant`) instead of `Temporal.Now`, and tests pass `clock.now`.
  */
+import { Temporal } from "#lib/time/temporal.ts";
+
 export class FakeClock {
 	#instant: Temporal.Instant;
 
