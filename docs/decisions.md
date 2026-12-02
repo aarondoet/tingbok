@@ -181,6 +181,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the service uses the same pinned `node:26-slim` image as the Dockerfile, mounts `tools/mock-oidc` read-only and runs `node src/cli.ts`. Its signing key lives in a named volume. There is no separate Dockerfile.
 - **Consequences:** the service works only from a checkout, which fits its use (development, CI and trying Tingbok from zero). No second image needs building or scanning. CI checks that neither the app build nor the image contains mock code.
 
+### The coverage gate runs all test layers in one Vitest run (2026-12-02)
+
+- **Question:** the `coverage:gate` job merged the blob reports of the unit, component and integration jobs. With P1-5's `Combobox`, the merged report counted a few statements as uncovered that `npm test` (one run of all layers) covers: the server build (server rendering in the unit layer) and the browser build (component layer) map them to slightly different source locations, and the blob merge keeps both. Merging a combined unit and component report with the integration report miscounted too. How should the gate work?
+- **Decision:** `coverage:gate` runs `npm test` itself, in one Vitest run with a PostgreSQL service and Chromium, exactly like local verification. The layer jobs keep running for fast feedback and their JUnit reports, without coverage. The required check names stay the same. The `COVERAGE_LAYER` switch for the component job is gone with the merge.
+- **Consequences:** the unit, component and integration tests run twice in CI (about a minute of runner time more). A passing `npm run verify` and a passing gate now agree.
+
 ## Phase 1
 
 ### The plugin SDK is called `@tingbok/plugin-sdk` (2026-12-02)
@@ -237,7 +243,19 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decisions:**
   - Each component (or component family) gets a `<Name>.example.svelte` beside it that shows all its variants. The component tests render the examples, and the dev-only gallery route lists them once it exists.
   - The rule `tingbok/no-svelte-raw-text` is off for `*.example.svelte` only: dev-only demo content that users never see and that is never translated.
-- **Consequences:** the SDK's packed tarball leaves the example files out. All other components still take every text from messages.
+- **Consequences:** the SDK's packed tarball leaves the example files out. All other components still take every text from messages. Test fixtures (`tests/**/*.svelte`, such as the harnesses component tests render) are exempt from the rule for the same reason.
+
+### Overlays on the native platform: `<dialog>`, `popover` and CSS anchor positioning (2026-12-02)
+
+- **Question:** popovers, dropdowns, tooltips, the combobox list and the date picker's calendar open a layer next to their trigger. Position them with a library (`@floating-ui/dom`) or with the platform?
+- **Decision:** the platform. Modal and Drawer use `<dialog>` with `showModal()` (Esc, inert background, focus inside); the other layers use the `popover` attribute and CSS anchor positioning with `position-try-fallbacks`. No positioning dependency.
+- **Consequences:** buttons with `popovertarget` open a dropdown or popover even without JavaScript. The layers live in the top layer, so no container clips them. It needs browsers with anchor positioning (current Chromium, Firefox and WebKit have it; checked on the test browsers). Tooltips do not use interest invokers, which only Chromium has.
+
+### Combobox: single and multiple choice, filtering and asynchronous options (2026-12-02)
+
+- **Question:** the design says to define only what is used. How much does the first `Combobox` do?
+- **Decision:** more than the first feature needs: single or multiple choice, options filtered as one types, and options loaded asynchronously from a search function. No free text.
+- **Consequences:** features such as assignee and tag pickers can use it directly. It sends its value through hidden inputs, so it works inside ordinary and remote forms.
 
 ## Phase 2
 

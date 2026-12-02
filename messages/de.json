@@ -7,5 +7,11 @@
 	"theme_label": "Darstellung",
 	"theme_system": "Wie das System",
 	"theme_light": "Hell",
-	"theme_dark": "Dunkel"
+	"theme_dark": "Dunkel",
+	"ui_field_required": "(Pflichtfeld)",
+	"ui_combobox_loading": "Wird geladen …",
+	"ui_combobox_no_results": "Keine Treffer",
+	"ui_combobox_failed": "Die Auswahl konnte nicht geladen werden.",
+	"ui_combobox_results": ".input {$count :integer}\n.match $count\none {{{$count} Treffer}}\n* {{{$count} Treffer}}",
+	"ui_combobox_remove": "{$label} entfernen"
 }

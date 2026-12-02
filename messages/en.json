@@ -28,5 +28,29 @@
 		"description": "Theme option: follow the operating system's light or dark setting"
 	},
 	"theme_light": "Light",
-	"theme_dark": "Dark"
+	"theme_dark": "Dark",
+	"ui_field_required": {
+		"message": "(required)",
+		"description": "Shown after the label of a field that must be filled in"
+	},
+	"ui_combobox_loading": {
+		"message": "Loading…",
+		"description": "Shown in a searchable choice list while options are being loaded"
+	},
+	"ui_combobox_no_results": {
+		"message": "No results",
+		"description": "Shown in a searchable choice list when no option matches the typed text"
+	},
+	"ui_combobox_failed": {
+		"message": "The options could not be loaded.",
+		"description": "Shown in a searchable choice list when loading the options failed"
+	},
+	"ui_combobox_results": {
+		"message": ".input {$count :integer}\n.match $count\none {{{$count} result}}\n* {{{$count} results}}",
+		"description": "Announced to screen readers: how many options match the typed text"
+	},
+	"ui_combobox_remove": {
+		"message": "Remove {$label}",
+		"description": "Button on a chosen option in a multiple-choice list; removes that choice"
+	}
 }

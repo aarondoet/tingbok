@@ -66,6 +66,9 @@ Read `.claude/rules/components.md`, `a11y.md` and `no-js.md` first.
    - give every component a server-render test as well (it also proves the output without JavaScript);
    - declare event handlers in `<script>` (`onclick={save}`), not as inline arrows in the markup, which the two builds count as different functions;
    - prefer attributes such as `hidden={!mounted}` over `{#if}` blocks whose branches only one build can take.
-4. **Gallery:** add `<Name>.example.svelte` beside the component, showing every variant (demo text is allowed in `*.example.svelte` only), render it in the browser test, and add it to the server-render test (`examples.test.ts` in the SDK's `ui` folder). The dev-only gallery at `/dev/components` lists the examples.
+   - Svelte adds `?? ""` to an expression inside an attribute string (`class="a {b}"`, `id="{x}-label"`) and to text that shares a text node with other text (`{label} ` before a component), and that empty branch is never taken. Write such attributes as one expression (`` id={`${x}-label`} ``, a class string built in `<script>`) and wrap such text in its own element (`<span>{label}</span>`).
+
+   Components with built-in texts import core messages (`import close from "virtual:i18n/m/ui_close"`); their tests call `useLocale("en")` from `tests/helpers/i18n.ts` so the messages resolve. Test-only wrapper components (to bind a prop or put a control in a form) go in `tests/fixtures/ui/`, not into the SDK. Controls inside a `Field` take its id, description and invalid/required state through `getFieldControl()` (`field.ts`).
+4. **Gallery:** add `<Name>.example.svelte` beside the component, showing every variant (demo text is allowed in `*.example.svelte` and in test fixtures only), render it in the browser test, and add it to the server-render test (`examples.test.ts` in the SDK's `ui` folder). The dev-only gallery at `/dev/components` lists the examples.
 5. If it performs a critical action, wire it through `ConfirmDialog`.
 6. Run `npm run verify`.
