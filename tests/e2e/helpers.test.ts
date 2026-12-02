@@ -25,3 +25,13 @@ test("loginAs is a stub until the mock OIDC provider exists", async ({
 		loginAs({ name: "Ada", email: "ada@example.org" }),
 	).rejects.toThrow(/not available yet/);
 });
+
+test("gotoHydrated returns once the page's JavaScript has taken over", async ({
+	page,
+	gotoHydrated,
+}) => {
+	await gotoHydrated("/");
+	await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+	// The theme toggle is shown only once it is mounted.
+	await expect(page.getByLabel("Theme")).toBeVisible({ timeout: 1 });
+});

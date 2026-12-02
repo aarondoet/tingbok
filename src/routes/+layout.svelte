@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import { browser } from "$app/env";
 	import { Confirmations, ToastRegion } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
@@ -18,6 +19,12 @@
 		const { locale } = data.i18n;
 		document.documentElement.lang = locale;
 		document.documentElement.dir = isRtl(locale) ? "rtl" : "ltr";
+	});
+
+	// Marks the page as hydrated: its event handlers are attached. The e2e tests wait for it before
+	// they use behaviour that needs JavaScript.
+	onMount(() => {
+		document.documentElement.dataset.hydrated = "";
 	});
 </script>
 

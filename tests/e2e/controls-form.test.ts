@@ -31,8 +31,11 @@ test(
 	},
 );
 
-test("a remote form sends every control's value", async ({ page }) => {
-	await page.goto("/test/form");
+test("a remote form sends every control's value", async ({
+	page,
+	gotoHydrated,
+}) => {
+	await gotoHydrated("/test/form");
 	await page.getByRole("textbox", { name: "Title (required)" }).fill("Budget");
 	await page.getByRole("textbox", { name: "Email" }).fill("board@example.org");
 	await page.getByRole("textbox", { name: "Notes" }).fill("Draft");

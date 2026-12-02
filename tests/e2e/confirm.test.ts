@@ -3,8 +3,8 @@ import { expect, test } from "./test.ts";
 test(
 	"a critical action asks first with JavaScript",
 	{ tag: ["@smoke"] },
-	async ({ page, expectAccessible }) => {
-		await page.goto("/test/confirm");
+	async ({ page, gotoHydrated, expectAccessible }) => {
+		await gotoHydrated("/test/confirm");
 		const action = page.getByRole("button", { name: "Delete protocol" });
 		await action.click();
 		const dialog = page.getByRole("dialog", {
