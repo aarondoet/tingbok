@@ -8,6 +8,7 @@ afterEach(() => {
 	setContextProvider(() => undefined);
 	document.documentElement.lang = "en";
 	document.documentElement.dir = "ltr";
+	delete document.documentElement.dataset.hydrated;
 });
 
 const data = (locale: string) => ({
@@ -28,6 +29,12 @@ it("gives messages the page's locale and zone and sets lang and dir", async () =
 	expect(document.documentElement.lang).toBe("ar");
 	expect(document.documentElement.dir).toBe("rtl");
 	await expect.element(screen.getByRole("main")).toBeInTheDocument();
+});
+
+it("marks the page as hydrated once it is mounted", async () => {
+	expect(document.documentElement.dataset.hydrated).toBeUndefined();
+	await render(Layout, { data: data("en"), children } as never);
+	expect(document.documentElement.dataset.hydrated).toBe("");
 });
 
 it("sets a left-to-right direction for other locales", async () => {
