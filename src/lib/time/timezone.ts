@@ -2,6 +2,7 @@
  * The instance time zone. This module is the only place that reads `process.env.TZ`; the rest of
  * the app obtains zones through it.
  */
+import { Temporal } from "#lib/time/temporal.ts";
 
 export type InstanceZone = {
 	/** An IANA time zone id, e.g. `Europe/Berlin`. */
@@ -45,4 +46,48 @@ export function resolveInstanceZone(
 		);
 	}
 	return { zone: tz, source: "TZ" };
+}
+
+/** What a time zone is asked for. Each reference is optional; an empty context asks for the instance zone. */
+export type TimezoneContext = {
+	protocol?: { id: string };
+	meetingType?: { id: string };
+	user?: { id: string };
+};
+
+/**
+ * Asks for a zone per context (the `time.timezone` resolve hook, connected by the plugin runtime).
+ * `undefined` means "no opinion": the instance zone is used.
+ */
+export type TimezoneResolver = {
+	resolve: (
+		ctx: TimezoneContext,
+	) => string | undefined | Promise<string | undefined>;
+	/** Called with a result that is not a valid IANA zone; that result is ignored. */
+	onInvalid: (zone: string, ctx: TimezoneContext) => void;
+};
+
+let resolver: TimezoneResolver | undefined;
+
+/**
+ * Connects the resolver that `getTimezone()` asks first, or disconnects it with `undefined`.
+ * Every instance registers the same resolver at startup, so this holds no per-instance state.
+ */
+export function setTimezoneResolver(next: TimezoneResolver | undefined): void {
+	resolver = next;
+}
+
+/**
+ * The only way to obtain a time zone: the resolver's answer when it gives a valid IANA zone,
+ * otherwise the instance zone (`TZ`, or the system zone when `TZ` is unset).
+ */
+export async function getTimezone(ctx: TimezoneContext = {}): Promise<string> {
+	if (resolver) {
+		const zone = await resolver.resolve(ctx);
+		if (zone !== undefined) {
+			if (isTimeZoneId(zone)) return zone;
+			resolver.onInvalid(zone, ctx);
+		}
+	}
+	return resolveInstanceZone().zone;
 }

@@ -7,6 +7,8 @@ ARG NODE_IMAGE=node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# Workspace packages the build imports need their manifests here, so that npm links them.
+COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 RUN npm ci --ignore-scripts
 
 # ── build: the app, the server entry and the command-line entries ─────────

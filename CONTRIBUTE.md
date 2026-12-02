@@ -30,9 +30,11 @@ This guide is for everyone who changes the code: people and coding agents alike.
 
 | Path | Contents |
 | --- | --- |
-| `src/routes/` | SvelteKit routes |
+| `src/routes/` | SvelteKit routes; `(test)/` holds test-only routes (see "Testing") |
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
-| `src/lib/time/` | Temporal helpers and the instance time zone |
+| `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
+| `src/lib/server/db/` | Database code; for now the Temporal column types (`types.ts`) |
+| `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/time` exports `Temporal` (native, or `temporal-polyfill`) |
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`) |
@@ -101,6 +103,10 @@ Helpers in `tests/helpers/`:
 - The control API under `/__mock/` creates or changes users (`PUT /__mock/users/<id>`), revokes their tokens, resets the state and reports it. Changed groups appear at the next refresh. A revoked user's next refresh fails with `invalid_grant`.
 - `MOCK_OIDC_*` variables configure it: port, host, issuer, client id and secret, groups claim, refresh-token rotation with reuse detection (`MOCK_OIDC_ROTATE_REFRESH=1`), auto-login and the users file. The signing key is generated into the git-ignored `.dev/` directory.
 - It refuses to run with `NODE_ENV=production`, and CI checks that neither the app build nor the image contains it (`scripts/check-no-mock.ts`).
+
+### Test-only routes
+
+Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage.
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
 

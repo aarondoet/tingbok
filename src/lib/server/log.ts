@@ -2,6 +2,8 @@
  * Minimal structured logging: one JSON object per line on stdout (errors on stderr).
  * Values are serialised with JSON.stringify, so `Secret`s appear as `[redacted]`.
  */
+import { Temporal } from "#lib/time/temporal.ts";
+
 export type LogLevel = "debug" | "info" | "warn" | "error" | "fatal";
 
 export type LogSink = {

@@ -181,6 +181,26 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the service uses the same pinned `node:26-slim` image as the Dockerfile, mounts `tools/mock-oidc` read-only and runs `node src/cli.ts`. Its signing key lives in a named volume. There is no separate Dockerfile.
 - **Consequences:** the service works only from a checkout, which fits its use (development, CI and trying Tingbok from zero). No second image needs building or scanning. CI checks that neither the app build nor the image contains mock code.
 
+## Phase 1
+
+### The plugin SDK is called `@tingbok/plugin-sdk` (2026-12-02)
+
+- **Question:** the design left the SDK's package scope open. Its import paths (`…/time`, `…/ui`, later `…/i18n` and `…/testing`) are public plugin API. Which name does it get?
+- **Decision:** `@tingbok/plugin-sdk`.
+- **Consequences:** core and plugins import `@tingbok/plugin-sdk/time`, `@tingbok/plugin-sdk/ui` and so on. The package is not published to a registry in v1 (see Q15), so the npm scope does not need to exist yet. The package is marked `private` so that it cannot be published by accident.
+
+### Temporal values through remote functions: transport unit tests plus one e2e round trip (2026-12-02)
+
+- **Question:** the time layer must prove that every Temporal type crosses a remote function. SvelteKit has no public helper that calls remote functions from tests, and the project's own helper comes with the remote-function infrastructure.
+- **Decision:** unit tests send every type, including Europe/Berlin DST edge values, through the `transport` hook with devalue, which is what remote functions use. One e2e test calls a real remote `query` from the browser on a test-only page.
+- **Consequences:** both the serialisation and a real HTTP round trip are covered before the remote-function infrastructure exists.
+
+### Test-only routes exist only in development and e2e builds (2026-12-02)
+
+- **Question:** e2e tests run against the production build, so a test-only page or remote function cannot simply be left out of "the production build". The component gallery needs the same thing. Remote functions are exposed wherever their file lives, so the gate has to be in the code.
+- **Decision:** a build-time flag. Builds made with `TINGBOK_TEST_ROUTES=1` contain the test-only routes under `src/routes/(test)/`. `npm run test:e2e` and CI's `build:app` (whose artefact only the e2e tests use) set it. Every other build, the Docker image included, compiles them to a plain 404 and folds their code away. In development they are always on. `scripts/check-no-test-routes.ts` checks the image's files in CI, next to the mock check.
+- **Consequences:** e2e tests can use test endpoints while the image has none of their code. The gallery (`/dev/components`) uses the same flag. Test-only routes are excluded from coverage (listed in `COVERAGE_EXCEPTIONS.md`), being test code themselves.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

@@ -244,7 +244,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # This build is used only by the e2e tests, so it includes the test-only routes. The image
+      # builds the app itself, without them (checked in build:image).
       - run: npm run build
+        env:
+          TINGBOK_TEST_ROUTES: "1"
       # The mock OIDC provider is for development and tests only and must never be bundled.
       - run: node scripts/check-no-mock.ts build
       - uses: actions/upload-artifact@v7
@@ -326,11 +330,11 @@ jobs:
         with:
           image: ${{ needs.build-image.outputs.image }}
           digest: ${{ needs.build-image.outputs.digest }}
-      # The runtime image's app directory must not contain the mock OIDC provider.
+      # The runtime image's app directory must contain neither the mock OIDC provider nor test routes.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - name: No mock code in the image
+      - name: No mock or test-only code in the image
         env:
           REF: ${{ steps.ref.outputs.ref }}
           INPUT: ${{ steps.ref.outputs.input }}
@@ -346,6 +350,7 @@ jobs:
           docker export "$container" | tar -x -C "$RUNNER_TEMP/image-fs" app
           docker rm "$container" >/dev/null
           node scripts/check-no-mock.ts "$RUNNER_TEMP/image-fs/app"
+          node scripts/check-no-test-routes.ts "$RUNNER_TEMP/image-fs/app"
       # Fails on HIGH and CRITICAL vulnerabilities that have a fixed version.
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
