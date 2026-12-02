@@ -10,11 +10,11 @@ test.describe("language", () => {
 			await page.goto("/");
 			await expect(page.locator("html")).toHaveAttribute("lang", "de");
 			const picker = page.getByLabel("Sprache");
-			// e2e builds also have a partial French test source.
+			// e2e builds also have a partial French test source (its coverage changes with core's messages).
 			await expect(picker.locator("option")).toHaveText([
 				/^Deutsch 100\s?%$/,
 				/^English \(Englisch\) 100\s?%$/,
-				/^français \(Französisch\) 40\s?%$/,
+				/^français \(Französisch\) \d{1,2}\s?%$/,
 			]);
 			await picker.selectOption("en");
 			await page.getByRole("button", { name: "Sprache ändern" }).click();
