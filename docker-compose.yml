@@ -3,10 +3,21 @@
 #   mkdir -p secrets
 #   openssl rand -base64 24 > secrets/db_password
 #   openssl rand -base64 32 > secrets/settings_encryption_key
+#   printf %s '<client secret>' > secrets/oidc_client_secret
+#   export OIDC_ISSUER=https://sso.example.org/realms/main OIDC_CLIENT_ID=tingbok
 #   docker compose up -d
 #
 # Then open http://localhost:3000. Every variable is described in .env.example.
 # APP_VERSION selects the image tag (default: the latest release).
+#
+# Users sign in through your OpenID Connect provider (OIDC_ISSUER, OIDC_CLIENT_ID and the secret
+# above; the redirect URI to register is <PUBLIC_URL>/api/auth/callback/oidc). To try it with the
+# mock provider (development only) instead, the browser and the app container must reach it at one
+# address, such as this machine's LAN address:
+#   export MOCK_OIDC_ISSUER=http://<host-ip>:4010 OIDC_ISSUER=http://<host-ip>:4010
+#   export OIDC_CLIENT_ID=tingbok-dev; printf %s tingbok-dev-secret > secrets/oidc_client_secret
+#   docker compose --profile mock-oidc ... up -d
+
 name: tingbok
 
 services:
@@ -21,12 +32,16 @@ services:
       DB_HOST: db
       DB_NAME: tingbok
       DB_USER: tingbok
-      # Docker secrets are found in /run/secrets: db_password, settings_encryption_key.
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER to your identity provider's issuer URL}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
+      # Docker secrets are found in /run/secrets: db_password, settings_encryption_key,
+      # oidc_client_secret.
       # The instance time zone defaults to the image's system zone (UTC); to choose one:
       # TZ: Europe/Berlin
     secrets:
       - db_password
       - settings_encryption_key
+      - oidc_client_secret
     depends_on:
       db:
         condition: service_healthy
@@ -64,7 +79,7 @@ services:
     environment:
       MOCK_OIDC_HOST: 0.0.0.0
       MOCK_OIDC_PORT: 4010
-      MOCK_OIDC_ISSUER: http://localhost:4010
+      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-http://localhost:4010}
       MOCK_OIDC_KEY_FILE: /data/signing-key.pem
     ports:
       - "4010:4010"
@@ -88,6 +103,8 @@ secrets:
     file: ./secrets/db_password
   settings_encryption_key:
     file: ./secrets/settings_encryption_key
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
 
 volumes:
   db-data:

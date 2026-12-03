@@ -26,6 +26,9 @@ const base = {
 	DB_USER: "app",
 	DB_PASSWORD: "p@ss:/?#%word",
 	SETTINGS_ENCRYPTION_KEY: KEY,
+	OIDC_ISSUER: "https://sso.example.org/realms/main",
+	OIDC_CLIENT_ID: "tingbok",
+	OIDC_CLIENT_SECRET: "client-secret",
 };
 
 function configFrom(
@@ -175,6 +178,7 @@ describe("resolveConfig", () => {
 			DB_MIGRATE_PASSWORD: "unset",
 			DB_SSL_CA: "unset",
 			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
+			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
 		});
 	});
 
@@ -183,8 +187,11 @@ describe("resolveConfig", () => {
 			"PUBLIC_URL is required",
 			"DB_NAME is required",
 			"DB_USER is required",
+			"OIDC_ISSUER is required",
+			"OIDC_CLIENT_ID is required",
 			"DB_PASSWORD is required: set DB_PASSWORD or DB_PASSWORD_FILE, or provide /run/secrets/db_password",
 			"SETTINGS_ENCRYPTION_KEY is required: set SETTINGS_ENCRYPTION_KEY or SETTINGS_ENCRYPTION_KEY_FILE, or provide /run/secrets/settings_encryption_key",
+			"OIDC_CLIENT_SECRET is required: set OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, or provide /run/secrets/oidc_client_secret",
 		]);
 	});
 
@@ -356,6 +363,51 @@ describe("database connection options", () => {
 	});
 });
 
+describe("OIDC settings", () => {
+	it("reads the provider, the client and the default scopes", () => {
+		const { auth } = configFrom(base);
+		expect(auth).toMatchObject({
+			issuer: "https://sso.example.org/realms/main",
+			clientId: "tingbok",
+			scopes: ["openid", "profile", "email", "offline_access"],
+		});
+		expect(auth.clientSecret.reveal()).toBe("client-secret");
+	});
+
+	it("drops a trailing slash from the issuer and splits custom scopes", () => {
+		const { auth } = configFrom({
+			...base,
+			OIDC_ISSUER: "http://localhost:4010/",
+			OIDC_SCOPES: " openid  email ",
+		});
+		expect(auth.issuer).toBe("http://localhost:4010");
+		expect(auth.scopes).toEqual(["openid", "email"]);
+	});
+
+	it("rejects an issuer that is not an http(s) URL, and scopes without openid", () => {
+		for (const issuer of ["sso.example.org", "ftp://x", "https://x/?a=1"]) {
+			expect(() => validateEnv({ ...base, OIDC_ISSUER: issuer })).toThrow(
+				"OIDC_ISSUER must be an absolute http:// or https:// URL without a query or fragment",
+			);
+		}
+		expect(() => validateEnv({ ...base, OIDC_SCOPES: "profile" })).toThrow(
+			"OIDC_SCOPES must include openid",
+		);
+	});
+
+	it("derives the authentication secret from the settings key", () => {
+		const first = configFrom(base).auth.secret.reveal();
+		expect(first).toMatch(/^[\w-]{43}$/);
+		expect(first).toBe(configFrom(base).auth.secret.reveal());
+		expect(first).not.toContain(KEY);
+		const other = configFrom({
+			...base,
+			SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString("base64"),
+		});
+		expect(other.auth.secret.reveal()).not.toBe(first);
+	});
+});
+
 describe("describeSources", () => {
 	it("says where every value came from, never what it is", () => {
 		const config = configFrom(
@@ -386,6 +438,10 @@ describe("describeSources", () => {
 			DB_SSL_CA: "unset",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
+			OIDC_ISSUER: "environment",
+			OIDC_CLIENT_ID: "environment",
+			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
+			OIDC_SCOPES: "default",
 			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:
 				"secret from the variable SETTINGS_ENCRYPTION_KEY",
@@ -393,6 +449,7 @@ describe("describeSources", () => {
 			TZ: "environment",
 		});
 		expect(JSON.stringify(rows)).not.toContain(KEY);
+		expect(JSON.stringify(rows)).not.toContain("client-secret");
 	});
 
 	it("reports the system zone and reads the process environment by default", () => {

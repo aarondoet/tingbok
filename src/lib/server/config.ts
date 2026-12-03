@@ -11,6 +11,7 @@ import {
 	SecretError,
 	type SecretSource,
 } from "./config/secret.ts";
+import { deriveKeyText } from "./config/derive.ts";
 
 /*
  * The validated configuration. This module is the only place that reads the environment
@@ -25,6 +26,7 @@ export const SECRET_NAMES = [
 	"DB_MIGRATE_PASSWORD",
 	"DB_SSL_CA",
 	"SETTINGS_ENCRYPTION_KEY",
+	"OIDC_CLIENT_SECRET",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
@@ -47,11 +49,23 @@ export type DbConfig = {
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+/** Sign-in through the OpenID Connect provider (better-auth). */
+export type AuthConfig = {
+	/** The provider's issuer URL, without a trailing slash. */
+	issuer: string;
+	clientId: string;
+	clientSecret: Secret;
+	scopes: string[];
+	/** better-auth's secret (cookie signatures, encrypted OAuth tokens), derived from the settings key. */
+	secret: Secret;
+};
+
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
+	auth: AuthConfig;
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
@@ -110,7 +124,13 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 	const sources = {} as Record<SecretName, string>;
 	const readFile = io.readFile ?? readSecretFile;
 
-	for (const name of ["PUBLIC_URL", "DB_NAME", "DB_USER"] as const) {
+	for (const name of [
+		"PUBLIC_URL",
+		"DB_NAME",
+		"DB_USER",
+		"OIDC_ISSUER",
+		"OIDC_CLIENT_ID",
+	] as const) {
 		if (values[name] === undefined) problems.push(`${name} is required`);
 	}
 
@@ -190,6 +210,11 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		}
 	}
 
+	const clientSecret = secret("OIDC_CLIENT_SECRET");
+	if (clientSecret === undefined && sources.OIDC_CLIENT_SECRET !== "invalid") {
+		problems.push(missingSecret("OIDC_CLIENT_SECRET", values.SECRETS_DIR));
+	}
+
 	if (values.DB_SSL === "off" && !LOOPBACK.test(values.DB_HOST)) {
 		warnings.push(
 			`DB_SSL is "off" for the non-local database host ${values.DB_HOST}: the connection is not encrypted`,
@@ -222,6 +247,13 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 							user: values.DB_MIGRATE_USER,
 							password: new Secret(migratePassword!),
 						},
+		},
+		auth: {
+			issuer: values.OIDC_ISSUER!,
+			clientId: values.OIDC_CLIENT_ID!,
+			clientSecret: new Secret(clientSecret!),
+			scopes: values.OIDC_SCOPES,
+			secret: new Secret(deriveKeyText(key!, "tingbok/auth-secret")),
 		},
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
@@ -360,6 +392,7 @@ const DEFAULTS = new Set([
 	"DB_PORT",
 	"DB_SSL",
 	"DB_POOL_MAX",
+	"OIDC_SCOPES",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

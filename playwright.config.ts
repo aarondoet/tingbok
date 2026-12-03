@@ -89,6 +89,10 @@ export default defineConfig({
 				HOST: "127.0.0.1",
 				PUBLIC_URL: BASE_URL,
 				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+				// The mock OIDC provider below, with its default client.
+				OIDC_ISSUER: MOCK_OIDC_URL,
+				OIDC_CLIENT_ID: "tingbok-dev",
+				OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 			},
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",

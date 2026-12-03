@@ -67,11 +67,13 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 
 - `PUBLIC_URL`: the address users open, without a path, for example `https://tingbok.example.org`.
 - The database in parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL` (`verify`, `no-verify` or `off`). A `DATABASE_URL` is not supported.
-- `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable.
+- `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable and signs every user out.
+- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`.
+- Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
 
-**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
+**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
 

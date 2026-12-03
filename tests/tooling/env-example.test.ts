@@ -16,12 +16,20 @@ describe(".env.example", () => {
 	});
 
 	it("documents the variables read outside src/env.ts", () => {
-		for (const name of ["TZ", "PORT", "HOST"])
+		for (const name of ["TZ", "PORT", "HOST", "ADDRESS_HEADER", "XFF_DEPTH"])
 			expect(documented).toContain(name);
 	});
 
 	it("mentions no variable the app does not read", () => {
-		const known = new Set([...Object.keys(variables), "TZ", "PORT", "HOST"]);
+		const known = new Set([
+			...Object.keys(variables),
+			"TZ",
+			"PORT",
+			"HOST",
+			// Read by adapter-node (the client address behind a proxy).
+			"ADDRESS_HEADER",
+			"XFF_DEPTH",
+		]);
 		expect([...documented].filter((name) => !known.has(name!))).toEqual([]);
 	});
 });

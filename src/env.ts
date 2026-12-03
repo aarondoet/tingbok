@@ -135,6 +135,39 @@ export const variables = defineEnvVars({
 	/** Required (secret): the base64 encoding of 32 random bytes. */
 	SETTINGS_ENCRYPTION_KEY: secret,
 	SETTINGS_ENCRYPTION_KEY_FILE: secret,
+	/** Required. The OpenID Connect provider's issuer URL (its discovery document lives below it). */
+	OIDC_ISSUER: {
+		schema: v.pipe(
+			text,
+			v.rawCheck(({ dataset, addIssue }) => {
+				if (!dataset.typed || dataset.value === undefined) return;
+				const url = URL.parse(dataset.value);
+				if (!url || !/^https?:$/.test(url.protocol) || url.search || url.hash) {
+					addIssue({
+						message:
+							"OIDC_ISSUER must be an absolute http:// or https:// URL without a query or fragment",
+					});
+				}
+			}),
+			v.transform((value) => value?.replace(/\/+$/, "")),
+		),
+	},
+	/** Required. The app's client id at the provider. */
+	OIDC_CLIENT_ID: { schema: text },
+	/** Required (secret). The app's client secret at the provider. */
+	OIDC_CLIENT_SECRET: secret,
+	OIDC_CLIENT_SECRET_FILE: secret,
+	/** The scopes requested at sign-in, separated by spaces. `offline_access` yields a refresh token. */
+	OIDC_SCOPES: {
+		schema: v.pipe(
+			withDefault(text, "openid profile email offline_access"),
+			v.transform((value) => value.split(/\s+/)),
+			v.check(
+				(scopes) => scopes.includes("openid"),
+				"OIDC_SCOPES must include openid",
+			),
+		),
+	},
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {
 		schema: withDefault(
