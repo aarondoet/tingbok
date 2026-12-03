@@ -444,6 +444,56 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** `drizzle/*/snapshot.json` replaces `drizzle/meta/` in `.prettierignore`, the generated-files guard and the code-style rule. `migration.sql` stays editable only for hand-written (custom) migrations; Prettier never formats SQL.
 - **Consequences:** none beyond the lists; drizzle-kit is a `devDependency` pinned to `1.0.0-rc.6` like `drizzle-orm`.
 
+### The `auth.login` hook is a typed seam until the hooks engine exists (2026-12-03)
+
+- **Question:** every successful sign-in must emit the `auth.login` hook, but the hooks engine and the outbox, through which after-hooks are delivered, come later. Build the outbox first, leave the hook out, or add a seam?
+- **Decision:** a typed seam. Authentication calls one emit function with a typed payload exactly once per successful sign-in, when the session is created. Until the hooks engine exists it only logs. The hooks engine connects it to the hook system and the outbox.
+- **Consequences:** the tests already check that it fires exactly once per sign-in. No reordering of the plan.
+
+### A minimal two-instance harness comes with authentication (2026-12-03)
+
+- **Question:** authentication must show that a session made on one instance is valid on another and that the sign-in rate limit counts across both. The multi-instance harness is a later task.
+- **Decision:** authentication adds a small helper in `tests/multi-instance/` that starts two processes of the built server on one scratch database (no proxy, no kill or restart), plus those two tests. The harness task extends it with the proxy and the kill and restart helpers.
+- **Consequences:** the `test:multi-instance` job runs real tests from now on.
+
+### `requireUser()` before the remote-function infrastructure (2026-12-03)
+
+- **Question:** an unauthenticated call to a protected remote function must be rejected, but the remote-function wrappers come later.
+- **Decision:** a small `requireUser()` in `src/lib/server/auth/` answers 401 without a session. A test-only remote query uses it. The remote-function infrastructure folds the helper into its wrappers.
+- **Consequences:** none for users; the check is proven before the wrappers exist.
+
+### The authentication secret is derived from `SETTINGS_ENCRYPTION_KEY` (2026-12-03)
+
+- **Question:** better-auth needs a secret to sign its cookies and to encrypt the stored OAuth tokens. Add a new secret variable, or derive it?
+- **Decision:** derived from `SETTINGS_ENCRYPTION_KEY` with HKDF, as other keys are. There is no new variable.
+- **Consequences:** changing `SETTINGS_ENCRYPTION_KEY` signs everyone out and makes the stored refresh tokens unreadable, so users must sign in again.
+
+### The client address comes from adapter-node (2026-12-03)
+
+- **Question:** better-auth's sign-in rate limit counts per client IP, which it reads from a request header. Without one, all visitors share one counter. How does the app find the client's address?
+- **Decision:** SvelteKit's adapter-node works it out (the socket address by default; behind a proxy as configured with its `ADDRESS_HEADER` and `XFF_DEPTH` variables), and `event.getClientAddress()` returns it. Before better-auth sees a request, the app replaces its `X-Forwarded-For` header with that single address, and better-auth trusts it.
+- **Consequences:** a client cannot choose its own address by sending the header. Operators behind a reverse proxy set `ADDRESS_HEADER` (and `XFF_DEPTH`), as adapter-node documents; the multi-instance compose file does so for Caddy.
+
+### OIDC settings and `Secure` cookies (2026-12-03)
+
+- **Question:** which OIDC settings does authentication add now, and when are its cookies `Secure` (the design says "in production")?
+- **Decision:** `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` (a secret) are required; `OIDC_SCOPES` defaults to `openid profile email offline_access`. The groups settings and the required `OIDC_ADMIN_GROUP` come with the groups task. Cookies are `Secure` whenever `PUBLIC_URL` is `https`, like the language cookie.
+- **Consequences:** an instance without OIDC settings does not start. A local setup over plain `http` keeps working.
+
+### The compose files take the OIDC settings from the environment (2026-12-03)
+
+- **Question:** the compose files must now give the app its OIDC settings. With the `mock-oidc` profile, the browser and the app container need one issuer address that both can reach: `localhost:4010` fails inside the container, and `mock-oidc:4010` fails in the browser.
+- **Decision:** the compose files require `OIDC_ISSUER` and `OIDC_CLIENT_ID` from the shell or `.env`, and read the client secret as the Docker secret `oidc_client_secret`. Their header comments explain how to use the mock provider: an address both sides reach, such as the host's LAN address, set as both `OIDC_ISSUER` and `MOCK_OIDC_ISSUER`.
+- **Consequences:** no compose file points at the mock by default. Trying Tingbok from zero with the mock needs one extra variable.
+
+### Sign-in page, navbar and sign-out (2026-12-03)
+
+- **Questions:** how do signing in and out look, and what does signing out end?
+- **Decisions:**
+  - A `/login` page with a heading, one "Sign in" button (a form post) and a message after a failed or rate-limited sign-in. The navbar's user area shows a "Sign in" link to it when nobody is signed in, and the user's name with a "Sign out" button (a form post) otherwise. After signing in, the user returns to the page they came from (`redirect`, same-site paths only). No page requires sign-in yet.
+  - Signing out ends the app's session only, then shows the start page. The provider's session stays, so signing in again may not ask for a password.
+- **Consequences:** both work without JavaScript. The user documentation explains that signing out does not sign out of the identity provider.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
