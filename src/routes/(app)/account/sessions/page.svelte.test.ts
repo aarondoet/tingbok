@@ -5,6 +5,7 @@ import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/
 import { forEachPointer } from "../../../../../tests/helpers/pointer.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { EndOtherSessions } from "#lib/remote/session.schema.ts";
 import Page from "./+page.svelte";
 
 const FIREFOX =
@@ -24,6 +25,7 @@ const session = (id: string, extra: object = {}) => ({
 const remote = vi.hoisted(() => ({
 	list: [] as unknown[],
 	result: undefined as { ended: number } | undefined,
+	preflight: undefined as unknown,
 }));
 vi.mock("#lib/remote/session.remote.ts", () => ({
 	sessions: () => Promise.resolve(remote.list),
@@ -34,6 +36,10 @@ vi.mock("#lib/remote/session.remote.ts", () => ({
 		pending: 0,
 		fields: { allIssues: () => [] },
 		enhance: () => ({ method: "POST", action: "?/remote=end-other-sessions" }),
+		preflight(schema: unknown) {
+			remote.preflight = schema;
+			return this;
+		},
 	},
 }));
 
@@ -88,6 +94,8 @@ describe("the sessions page in English", () => {
 		await expect.element(cells(2).nth(0)).toHaveTextContent("curl/8.11.0");
 		await expect.element(cells(2).nth(1)).toHaveTextContent("Unknown");
 		await expect.element(cells(3).nth(0)).toHaveTextContent("Unknown browser");
+		// The form checks its input with the schema the server revalidates with.
+		expect(remote.preflight).toBe(EndOtherSessions);
 		const button = screen.getByRole("button", {
 			name: "Sign out everywhere else",
 		});

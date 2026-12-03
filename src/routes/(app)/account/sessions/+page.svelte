@@ -22,6 +22,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { endOtherSessions, sessions } from "#lib/remote/session.remote.ts";
+	import { EndOtherSessions } from "#lib/remote/session.schema.ts";
 
 	type Session = Awaited<ReturnType<typeof sessions>>[number];
 
@@ -71,7 +72,8 @@
 		</TableBody>
 	</Table>
 	{#if others}
-		<Form form={endOtherSessions}>
+		<!-- The schema the server revalidates with also checks the form before it is sent. -->
+		<Form form={endOtherSessions.preflight(EndOtherSessions)}>
 			{#snippet confirmation({ confirm, abort })}
 				<ConfirmDialog
 					title={m.sessions_end_others_title()}
