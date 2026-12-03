@@ -158,6 +158,12 @@ export default defineConfig(
 		},
 	},
 	{
+		// Only the permission policy looks at groups (tests may build and inspect snapshots).
+		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		ignores: ["src/lib/server/permissions/**", "**/*.test.ts"],
+		rules: { "tingbok/no-group-checks": "error" },
+	},
+	{
 		files: ["src/lib/server/http/fetch.ts"],
 		rules: banRules([DATE, SET_INTERVAL]),
 	},

@@ -111,6 +111,21 @@ describe("banned APIs", () => {
 			"tingbok/require-raw-sql-reason",
 		],
 		["src/routes/+page.svelte", "<p>Hello</p>\n", "tingbok/no-svelte-raw-text"],
+		[
+			"src/lib/server/x.ts",
+			'export const ok = user.groups.has("chair");\n',
+			"tingbok/no-group-checks",
+		],
+		[
+			"packages/plugin-sdk/src/x.ts",
+			'export const ok = policy.hasGroup(actor, "admin");\n',
+			"tingbok/no-group-checks",
+		],
+		[
+			"src/routes/+page.svelte",
+			'<script lang="ts">\n\tconst { groups } = $props();\n</script>\n\n<p>{groups.includes("admin")}</p>\n',
+			"tingbok/no-group-checks",
+		],
 	])("%s: %j is reported by %s", async (filePath, code, expected) => {
 		expect(await ruleIds(filePath, code)).toContain(expected);
 	});
@@ -133,6 +148,14 @@ describe("allowed places", () => {
 			"// raw-sql: advisory lock\nexport const r = sql`select 1`;\n",
 		],
 		["src/lib/foo.ts", 'import { x } from "#lib/x.ts";\nexport { x };\n'],
+		[
+			"src/lib/server/permissions/policy.ts",
+			'export const admin = user.groups.has("admin");\n',
+		],
+		[
+			"src/lib/server/x.test.ts",
+			'expect(user.groups.has("admin")).toBe(true);\n',
+		],
 		[
 			"src/lib/components/Greeting.svelte",
 			'<script lang="ts">\n\tconst { m } = $props();\n</script>\n\n<p>{m.hello()}</p>\n',
