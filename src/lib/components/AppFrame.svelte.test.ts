@@ -110,6 +110,9 @@ describe("AppFrame in English", () => {
 			.element(banner.getByText("Signed in as Ida Integration").first())
 			.toBeVisible();
 		await expect
+			.element(banner.getByRole("link", { name: "Sessions" }))
+			.toHaveAttribute("href", "/account/sessions");
+		await expect
 			.element(banner.getByRole("button", { name: "Sign out" }))
 			.toBeVisible();
 		await expectNoAxeViolationsInBothThemes(signedIn.container);

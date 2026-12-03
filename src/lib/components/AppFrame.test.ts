@@ -56,9 +56,12 @@ it("links to the sign-in page, returning to the current page, when nobody is sig
 	expect(frame({ pathname: "/login" })).not.toContain("Sign in</a>");
 });
 
-it("shows who is signed in and a sign-out form post", () => {
+it("shows who is signed in, a link to their sessions and a sign-out form post", () => {
 	const html = frame({ user: { name: "Ida Integration" } });
 	expect(html).toContain("Signed in as Ida Integration");
+	expect(html).toMatch(
+		/<a href="\/account\/sessions"[^>]*>\s*Sessions\s*<\/a>/,
+	);
 	expect(html).toMatch(
 		/<form method="post" action="\/auth\/sign-out"><button[^>]*>Sign out<\/button><\/form>/,
 	);

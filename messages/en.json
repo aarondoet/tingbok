@@ -408,5 +408,77 @@
 	"error_code_forbidden": {
 		"message": "You are not allowed to do this.",
 		"description": "A typed error: the signed-in user lacks the permission"
+	},
+	"account_sessions_link": {
+		"message": "Sessions",
+		"description": "In the page header: link to the page that lists where the user is signed in"
+	},
+	"sessions_title": {
+		"message": "Sessions",
+		"description": "Title of the page listing every browser the user is signed in on"
+	},
+	"sessions_intro": {
+		"message": "These are the browsers and devices where you are signed in to Tingbok. If you do not recognise one, sign out everywhere else.",
+		"description": "Introduction on the sessions page"
+	},
+	"sessions_caption": {
+		"message": "Active sessions",
+		"description": "Caption of the table of sessions"
+	},
+	"sessions_column_browser": {
+		"message": "Browser",
+		"description": "Column header: which browser and system the session is on"
+	},
+	"sessions_column_address": {
+		"message": "IP address",
+		"description": "Column header: the network address the session was started from"
+	},
+	"sessions_column_started": {
+		"message": "Signed in",
+		"description": "Column header: when the session started"
+	},
+	"sessions_column_expires": {
+		"message": "Expires",
+		"description": "Column header: when the session ends unless it is renewed"
+	},
+	"sessions_browser_on_system": {
+		"message": "{$browser} on {$system}",
+		"description": "A session's browser and operating system, e.g. Firefox on Linux; the names are not translated"
+	},
+	"sessions_browser_unknown": {
+		"message": "Unknown browser",
+		"description": "A session whose browser did not identify itself"
+	},
+	"sessions_address_unknown": {
+		"message": "Unknown",
+		"description": "A session whose network address is not known"
+	},
+	"sessions_time": {
+		"message": "{$at :datetime}",
+		"description": "A date and time in the sessions table"
+	},
+	"sessions_current": {
+		"message": "This browser",
+		"description": "Badge on the session of the browser showing the page"
+	},
+	"sessions_none_other": {
+		"message": "You are not signed in anywhere else.",
+		"description": "Shown when the current session is the only one"
+	},
+	"sessions_end_others": {
+		"message": "Sign out everywhere else",
+		"description": "Button that ends every session except the current one"
+	},
+	"sessions_end_others_title": {
+		"message": "Sign out on every other browser?",
+		"description": "Title of the confirmation dialog for signing out everywhere else"
+	},
+	"sessions_end_others_consequence": {
+		"message": "Every other browser and device is signed out at once and must sign in again. This browser stays signed in.",
+		"description": "Text of the confirmation dialog for signing out everywhere else"
+	},
+	"sessions_ended": {
+		"message": ".input {$count :integer}\n.match $count\none {{Signed out on {$count} other session.}}\n* {{Signed out on {$count} other sessions.}}",
+		"description": "Status after signing out everywhere else; $count is how many sessions ended"
 	}
 }
