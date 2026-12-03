@@ -42,6 +42,8 @@ export const user = pgTable("user", {
 	 * language the sign-in was made in, and changed only by the user.
 	 */
 	locale: text("locale").notNull(),
+	/** The provider's `preferred_username`, updated at every sign-in (none when it sends none). */
+	username: text("username"),
 	createdAt: createdAt(),
 	updatedAt: updatedAt(),
 });

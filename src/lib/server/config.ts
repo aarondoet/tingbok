@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import type { ConnectionOptions } from "node:tls";
 import * as v from "valibot";
-import { type EnvValues, type LOG_LEVELS, variables } from "../../env.ts";
+import {
+	type EnvValues,
+	type GROUPS_SOURCES,
+	type LOG_LEVELS,
+	variables,
+} from "../../env.ts";
 import { type InstanceZone, resolveInstanceZone } from "#lib/time/timezone.ts";
 import { type Logger, logger } from "./log.ts";
 import {
@@ -49,6 +54,22 @@ export type DbConfig = {
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+/** Where the groups claim is read: the access token, the ID token or the userinfo response. */
+export type GroupsSource = (typeof GROUPS_SOURCES)[number];
+
+/** The user's groups from the provider's claim (#lib/server/auth/groups.ts). */
+export type GroupsConfig = {
+	/** The claim's name, or a dotted path into nested claims. */
+	claim: string;
+	source: GroupsSource;
+	/** The group whose members are admins, verbatim. */
+	adminGroup: string;
+	/** Seconds after which a request refreshes the groups at the provider. */
+	refreshIntervalSeconds: number;
+	/** Seconds after the last successful sync after which the session ends (provider down). */
+	maxAgeSeconds: number;
+};
+
 /** Sign-in through the OpenID Connect provider (better-auth). */
 export type AuthConfig = {
 	/** The provider's issuer URL, without a trailing slash. */
@@ -58,6 +79,7 @@ export type AuthConfig = {
 	scopes: string[];
 	/** better-auth's secret (cookie signatures, encrypted OAuth tokens), derived from the settings key. */
 	secret: Secret;
+	groups: GroupsConfig;
 };
 
 export type Config = {
@@ -130,6 +152,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		"DB_USER",
 		"OIDC_ISSUER",
 		"OIDC_CLIENT_ID",
+		"OIDC_ADMIN_GROUP",
 	] as const) {
 		if (values[name] === undefined) problems.push(`${name} is required`);
 	}
@@ -215,6 +238,12 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		problems.push(missingSecret("OIDC_CLIENT_SECRET", values.SECRETS_DIR));
 	}
 
+	if (values.GROUPS_MAX_AGE_SECONDS < values.GROUPS_REFRESH_INTERVAL_SECONDS) {
+		problems.push(
+			"GROUPS_MAX_AGE_SECONDS must be at least GROUPS_REFRESH_INTERVAL_SECONDS",
+		);
+	}
+
 	if (values.DB_SSL === "off" && !LOOPBACK.test(values.DB_HOST)) {
 		warnings.push(
 			`DB_SSL is "off" for the non-local database host ${values.DB_HOST}: the connection is not encrypted`,
@@ -254,6 +283,13 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			clientSecret: new Secret(clientSecret!),
 			scopes: values.OIDC_SCOPES,
 			secret: new Secret(deriveKeyText(key!, "tingbok/auth-secret")),
+			groups: {
+				claim: values.OIDC_GROUPS_CLAIM,
+				source: values.OIDC_GROUPS_SOURCE,
+				adminGroup: values.OIDC_ADMIN_GROUP!,
+				refreshIntervalSeconds: values.GROUPS_REFRESH_INTERVAL_SECONDS,
+				maxAgeSeconds: values.GROUPS_MAX_AGE_SECONDS,
+			},
 		},
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
@@ -393,6 +429,10 @@ const DEFAULTS = new Set([
 	"DB_SSL",
 	"DB_POOL_MAX",
 	"OIDC_SCOPES",
+	"OIDC_GROUPS_CLAIM",
+	"OIDC_GROUPS_SOURCE",
+	"GROUPS_REFRESH_INTERVAL_SECONDS",
+	"GROUPS_MAX_AGE_SECONDS",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

@@ -46,6 +46,7 @@ openssl rand -base64 24 > secrets/db_password
 openssl rand -base64 32 > secrets/settings_encryption_key
 printf %s '<client secret>' > secrets/oidc_client_secret
 export OIDC_ISSUER=https://sso.example.org/realms/main OIDC_CLIENT_ID=tingbok
+export OIDC_ADMIN_GROUP=tingbok-admins
 docker compose up -d
 ```
 
@@ -70,7 +71,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - `PUBLIC_URL`: the address users open, without a path, for example `https://tingbok.example.org`.
 - The database in parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL` (`verify`, `no-verify` or `off`). A `DATABASE_URL` is not supported.
 - `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable and signs every user out.
-- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`. Signing out of Tingbok ends the Tingbok session only; the session at the provider stays, so the next sign-in may not ask for a password again.
+- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`. `OIDC_ADMIN_GROUP` is required: members of this group at the provider are admins. The groups come from the claim `OIDC_GROUPS_CLAIM` (default `groups`) in the token named by `OIDC_GROUPS_SOURCE` (default `access_token`) and are refreshed every `GROUPS_REFRESH_INTERVAL_SECONDS` (default 300); see "Single sign-on" below. Signing out of Tingbok ends the Tingbok session only; the session at the provider stays, so the next sign-in may not ask for a password again.
 - Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
@@ -93,9 +94,36 @@ CREATE DATABASE tingbok OWNER tingbok_owner;
 
 `GET /readyz` answers 200 when the instance can take traffic: the database answers and its schema matches what this version supports. Otherwise it answers 503 and names the failing check. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
 
-### Single sign-on *(planned)*
+### Single sign-on
 
-A walkthrough for a generic OpenID Connect provider, with Keycloak as the worked example (group mapper, `offline_access`), and notes for other providers will follow.
+Tingbok signs users in only through your OpenID Connect provider. Register it as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`, and allow refresh tokens (the default scopes include `offline_access`).
+
+**Groups.** Access in Tingbok is granted to groups from the provider. At every sign-in Tingbok reads the user's groups from the claim `OIDC_GROUPS_CLAIM` (default `groups`) and stores them. The claim may be a list of names or a single name; a dotted name such as `realm_access.roles` reads a nested claim (a claim whose own name contains the dot wins). Group names are used exactly as the provider sends them, so `/board/members` and `members` are different groups. `OIDC_GROUPS_SOURCE` says where the claim is read from:
+
+- `access_token` (default): the access token, which must then be a signed JWT. Some providers issue opaque access tokens; Tingbok then reports that it cannot read the groups, and you choose another source.
+- `id_token`: the ID token.
+- `userinfo`: the provider's userinfo endpoint.
+
+Tokens are checked against the provider's published keys, issuer and expiry before their groups are used.
+
+**Users without groups.** If the claim is missing, the user signs in without groups and sees a page once that explains this and asks them to contact an admin. Group overage (Microsoft Entra ID replacing a long group list with a link) is not supported: limit the groups sent to the client instead.
+
+**Refreshing.** Group changes at the provider apply at the next sign-in, and also while a user stays signed in: once the stored groups are older than `GROUPS_REFRESH_INTERVAL_SECONDS` (default 300), Tingbok uses the refresh token to get new tokens and reads the groups again. Only one request refreshes a user at a time, across all instances, so providers that rotate refresh tokens (and reject a reused one) work with several instances; the user's other requests meanwhile see the previous groups. Removing someone from `OIDC_ADMIN_GROUP` removes their admin rights at the next refresh.
+
+- If the provider rejects the refresh token (the user was disabled, logged out by an admin, or the token was revoked), all of the user's Tingbok sessions end at once, and the next page asks them to sign in again.
+- If the provider cannot be reached, Tingbok keeps using the stored groups until they are `GROUPS_MAX_AGE_SECONDS` old (default 3600, at least the refresh interval), and asks the provider again at most once a minute per user (or once per refresh interval, if shorter). Then the user's sessions end, and the sign-in page says that the provider could not be reached; they sign in again once it is back.
+- The token request times out after 10 seconds. With refresh-token rotation, a request the provider still processed after the timeout leaves Tingbok with an outdated refresh token, and the user has to sign in again at the next refresh.
+
+Name, email address and username follow the provider: changes there apply at the next sign-in or refresh.
+
+**Keycloak.** In the realm:
+
+1. Create a client (Client authentication on, Standard flow on) with the redirect URI above. Its secret goes into `OIDC_CLIENT_SECRET`, the issuer `https://<keycloak>/realms/<realm>` into `OIDC_ISSUER`.
+2. In the client's dedicated scope, add a mapper "Group Membership" with the token claim name `groups`, and switch on "Add to ID token", "Add to access token" and "Add to userinfo".
+3. Decide on "Full group path": on, groups are sent as `/parent/child`; off, only the group's own name is sent. Use the same form in `OIDC_ADMIN_GROUP` and in the access settings of your meeting types. Changing it later changes every group name Tingbok receives, so update those settings at the same time.
+4. Leave the `offline_access` client scope assigned (it is by default). Refresh-token rotation ("Revoke Refresh Token" in the realm's token settings) works.
+
+A nightly check runs Tingbok's groups handling against a current Keycloak release with this setup.
 
 ### Reverse proxy
 

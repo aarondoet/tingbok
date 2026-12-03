@@ -9,6 +9,7 @@
   | component | `*.svelte.test.ts` | Chromium (Vitest browser mode) |
   | integration | `*.integration.test.ts`, `tests/integration/` | Node + PostgreSQL 19 |
   | multi-instance | `tests/multi-instance/` | several app instances on one database |
+  | idp | `tests/idp/` | Node + a real identity provider (Keycloak) in a container: `npm run test:idp-keycloak`, nightly in CI (not coverage, not `verify`) |
   | e2e | `tests/e2e/` | Playwright: Chromium; `@smoke` also in Firefox and WebKit; `@no-js` also without JavaScript |
   | visual | `tests/e2e/visual.test.ts` | Playwright project `visual`: screenshots of the gallery in CI's Playwright image (`npm run test:visual`; not coverage) |
   | tooling | `tests/tooling/` | lint and format setup, scripts (not in coverage) |

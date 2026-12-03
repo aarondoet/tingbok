@@ -276,5 +276,29 @@
 	"login_rate_limited": {
 		"message": "Too many sign-in attempts. Wait a few seconds and try again.",
 		"description": "Shown on the sign-in page when sign-in attempts from this address came too quickly"
+	},
+	"login_session_ended": {
+		"message": "Your session has ended because your organisation's sign-in no longer confirms your account. Sign in again to continue.",
+		"description": "Shown on the sign-in page after Tingbok ended the session because the identity provider rejected the account (for example, it was disabled or logged out there)"
+	},
+	"login_session_expired": {
+		"message": "Your session has ended because your organisation's sign-in could not be reached for a while. Sign in again to continue.",
+		"description": "Shown on the sign-in page after Tingbok ended the session because the identity provider could not be reached for longer than allowed"
+	},
+	"no_groups_title": {
+		"message": "No groups received",
+		"description": "Heading and browser tab title of the page shown after signing in when the identity provider sent no groups for the user"
+	},
+	"no_groups_explanation": {
+		"message": "You are signed in, but your organisation's sign-in did not tell Tingbok which groups you belong to. Until it does, you can see only what every signed-in user may see.",
+		"description": "Text on the no-groups page: the groups claim from the identity provider was missing or unusable"
+	},
+	"no_groups_ask_admin": {
+		"message": "If you expected more access, ask an administrator to check that the sign-in sends your groups to Tingbok.",
+		"description": "Text on the no-groups page: who can fix it"
+	},
+	"no_groups_continue": {
+		"message": "Continue",
+		"description": "Link on the no-groups page to the page the user wanted to open"
 	}
 }

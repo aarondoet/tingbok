@@ -37,6 +37,7 @@ describe("the sign-in page's data", () => {
 				name: "Ida",
 				email: "ida@example.org",
 				locale: "en",
+				groups: new Set(),
 			});
 		} catch (error) {
 			thrown = error;
@@ -58,7 +59,9 @@ describe("the sign-in page's data", () => {
 });
 
 describe("the sign-in page on the server", () => {
-	const html = (problem?: "failed" | "rate-limited") =>
+	const html = (
+		problem?: "failed" | "rate-limited" | "session-ended" | "session-expired",
+	) =>
 		render(Page, {
 			props: { data: { redirect: "/protocols", problem } } as never,
 		}).body.replaceAll(/<!--.*?-->/g, "");
@@ -72,8 +75,10 @@ describe("the sign-in page on the server", () => {
 		expect(body).not.toContain('role="alert"');
 	});
 
-	it("explains a failed or rate-limited attempt", () => {
+	it("explains a failed or rate-limited attempt, and an ended session", () => {
 		expect(html("failed")).toContain("Signing in did not work.");
 		expect(html("rate-limited")).toContain("Too many sign-in attempts.");
+		expect(html("session-ended")).toContain("no longer confirms your account");
+		expect(html("session-expired")).toContain("could not be reached");
 	});
 });

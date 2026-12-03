@@ -1,21 +1,55 @@
-import type { RequestEvent } from "@sveltejs/kit";
+import { isRedirect, type RequestEvent } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
 import { authHeaders, handleAuth, withClientAddress } from "./handle.ts";
 
 const handler = vi.hoisted(() => vi.fn());
 const getSession = vi.hoisted(() => vi.fn());
+const current = vi.hoisted(() => vi.fn());
+const context = vi.hoisted(() => ({
+	authCookies: {
+		sessionToken: {
+			name: "__Secure-tingbok.session_token",
+			attributes: { secure: true as boolean | undefined },
+		},
+	},
+}));
 vi.mock("./index.ts", () => ({
-	auth: () => ({ handler, api: { getSession } }),
+	auth: () => ({
+		handler,
+		api: { getSession },
+		groups: { current },
+		$context: Promise.resolve(context),
+	}),
 }));
 
-function event(path: string, headers: Record<string, string> = {}) {
+function event(
+	path: string,
+	headers: Record<string, string> = {},
+	{ method = "GET", isRemoteRequest = false } = {},
+) {
 	return {
 		url: new URL(`http://localhost:4173${path}`),
-		request: new Request(`http://localhost:4173${path}`, { headers }),
+		request: new Request(`http://localhost:4173${path}`, { headers, method }),
 		getClientAddress: () => "203.0.113.9",
 		locals: {} as App.Locals,
+		cookies: { delete: vi.fn() },
+		isRemoteRequest,
 	} as unknown as RequestEvent;
 }
+
+const signedIn = {
+	headers: new Headers(),
+	response: {
+		user: {
+			id: "u1",
+			name: "Ida",
+			email: "ida@example.org",
+			locale: "de",
+			image: null,
+		},
+		session: { id: "s1", token: "secret" },
+	},
+};
 
 describe("withClientAddress", () => {
 	it("replaces X-Forwarded-For with the address adapter-node determined", () => {
@@ -95,6 +129,10 @@ describe("handleAuth", () => {
 				session: { id: "s1", token: "secret" },
 			},
 		});
+		current.mockResolvedValueOnce({
+			kind: "groups",
+			groups: new Set(["member"]),
+		});
 		const e = event("/", { cookie: "tingbok.session_token=old" });
 		const response = await handleAuth({
 			event: e,
@@ -105,7 +143,9 @@ describe("handleAuth", () => {
 			name: "Ida",
 			email: "ida@example.org",
 			locale: "de",
+			groups: new Set(["member"]),
 		});
+		expect(current).toHaveBeenCalledWith("u1");
 		expect(e.locals.session).toEqual({ id: "s1" });
 		expect(response.headers.getSetCookie()).toEqual([
 			"tingbok.session_token=new; Path=/",
@@ -128,5 +168,72 @@ describe("handleAuth", () => {
 		expect(e.locals.user).toBeUndefined();
 		expect(e.locals.session).toBeUndefined();
 		expect(response.headers.getSetCookie()).toEqual([]);
+	});
+
+	it("sends a page request to the sign-in page when the refresh ended the session", async () => {
+		getSession.mockResolvedValueOnce(signedIn);
+		current.mockResolvedValueOnce({ kind: "ended", reason: "rejected" });
+		const e = event("/meetings?type=board");
+		const resolve = vi.fn();
+		const thrown = await Promise.resolve(
+			handleAuth({ event: e, resolve }),
+		).catch((error: unknown) => error);
+		expect(isRedirect(thrown)).toBe(true);
+		expect(thrown).toMatchObject({
+			status: 303,
+			location:
+				"/login?redirect=%2Fmeetings%3Ftype%3Dboard&error=session-ended",
+		});
+		expect(resolve).not.toHaveBeenCalled();
+		expect(e.locals.user).toBeUndefined();
+		expect(e.cookies.delete).toHaveBeenCalledWith(
+			"__Secure-tingbok.session_token",
+			{ path: "/", httpOnly: true, sameSite: "lax", secure: true },
+		);
+	});
+
+	it("says on the sign-in page when the session expired during an outage", async () => {
+		getSession.mockResolvedValueOnce(signedIn);
+		current.mockResolvedValueOnce({ kind: "ended", reason: "expired" });
+		const thrown = await Promise.resolve(
+			handleAuth({ event: event("/"), resolve: vi.fn() }),
+		).catch((error: unknown) => error);
+		expect(thrown).toMatchObject({
+			status: 303,
+			location: "/login?error=session-expired",
+		});
+	});
+
+	it("goes on signed out for other requests when the session ended", async () => {
+		for (const options of [
+			{ isRemoteRequest: true },
+			{ method: "POST" },
+			{ method: "HEAD", isRemoteRequest: true },
+		]) {
+			getSession.mockResolvedValueOnce(signedIn);
+			current.mockResolvedValueOnce({ kind: "ended", reason: "expired" });
+			const e = event("/_app/remote/x", {}, options);
+			const page = new Response("401", { status: 401 });
+			expect(
+				await handleAuth({ event: e, resolve: async () => page }),
+				JSON.stringify(options),
+			).toBe(page);
+			expect(e.locals.user).toBeUndefined();
+			expect(e.cookies.delete).toHaveBeenCalledOnce();
+		}
+	});
+
+	it("clears a cookie without the Secure flag over plain http", async () => {
+		context.authCookies.sessionToken.attributes.secure = undefined;
+		getSession.mockResolvedValueOnce(signedIn);
+		current.mockResolvedValueOnce({ kind: "ended", reason: "rejected" });
+		const e = event("/", {}, { method: "HEAD" });
+		await Promise.resolve(handleAuth({ event: e, resolve: vi.fn() })).catch(
+			() => {},
+		);
+		expect(e.cookies.delete).toHaveBeenCalledWith(
+			"__Secure-tingbok.session_token",
+			expect.objectContaining({ secure: false }),
+		);
 	});
 });

@@ -1,0 +1,28 @@
+name: IdP Keycloak
+
+# The groups snapshot against a real Keycloak container (tests/idp/keycloak.test.ts): the group
+# mapper, token signatures, refresh-token rotation and revocation. Nightly and on demand; it is
+# not a required check, because a new Keycloak release must not block pull requests.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-idp-keycloak:
+    name: test:idp-keycloak
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npx svelte-kit sync
+      # The test starts PostgreSQL 19 and Keycloak with Testcontainers.
+      - run: npm run test:idp-keycloak

@@ -6,6 +6,14 @@ export const relations = defineRelations(schema, (r) => ({
 	user: {
 		sessions: r.many.session(),
 		accounts: r.many.account(),
+		groups: r.many.group({
+			from: r.user.id.through(r.userGroup.userId),
+			to: r.group.id.through(r.userGroup.groupId),
+		}),
+		groupSync: r.one.userGroupSync({
+			from: r.user.id,
+			to: r.userGroupSync.userId,
+		}),
 	},
 	session: {
 		user: r.one.user({

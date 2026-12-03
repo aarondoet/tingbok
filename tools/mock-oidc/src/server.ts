@@ -119,6 +119,13 @@ export class MockOidc {
 	users = new Map<string, MockUser>();
 	codes = new Map<string, Code>();
 	refreshTokens = new Map<string, RefreshToken>();
+	/** Refresh-token grants received (successful or not), per user id. */
+	refreshGrants = new Map<string, number>();
+	/**
+	 * A simulated outage: while set, `/token` and `/userinfo` answer with this status (for example
+	 * 503), as a provider that is down or failing would.
+	 */
+	outage: number | undefined;
 
 	constructor(options: MockOidcOptions) {
 		if (options.nodeEnv === "production") {
@@ -143,6 +150,8 @@ export class MockOidc {
 		this.users = new Map(seeded.map((user) => [user.id, user]));
 		this.codes.clear();
 		this.refreshTokens.clear();
+		this.refreshGrants.clear();
+		this.outage = undefined;
 	}
 
 	upsertUser(id: string, data: Omit<MockUser, "id">): MockUser {
@@ -318,6 +327,12 @@ export class MockOidc {
 		}
 		if (grant === "refresh_token") {
 			const refresh = this.refreshTokens.get(form.get("refresh_token") ?? "");
+			if (refresh) {
+				this.refreshGrants.set(
+					refresh.userId,
+					(this.refreshGrants.get(refresh.userId) ?? 0) + 1,
+				);
+			}
 			const user = refresh && this.users.get(refresh.userId);
 			if (!refresh || !refresh.active || !user) {
 				if (refresh && this.options.rotateRefreshTokens)
@@ -575,6 +590,16 @@ export async function handle(
 		return redirect(res, mock.issueCode(id, params));
 	}
 
+	if (
+		mock.outage !== undefined &&
+		(path === "/token" || path === "/userinfo")
+	) {
+		return send(res, mock.outage, {
+			error: "temporarily_unavailable",
+			error_description: "simulated outage",
+		});
+	}
+
 	if (path === "/token" && method === "POST") {
 		const [status, body] = mock.exchange(
 			new URLSearchParams(await readBody(req)),
@@ -643,7 +668,33 @@ async function control(
 			activeRefreshTokens: [...mock.refreshTokens.values()].filter(
 				(refresh) => refresh.active,
 			).length,
+			refreshGrants: Object.fromEntries(mock.refreshGrants),
+			outage: mock.outage ?? null,
 		});
+	}
+	if (path === "/outage" && method === "PUT") {
+		let body: { status?: unknown };
+		try {
+			body = JSON.parse(await readBody(req)) as { status?: unknown };
+		} catch {
+			return send(res, 400, { error: "the body must be JSON" });
+		}
+		const status = body?.status;
+		if (
+			status !== null &&
+			!(
+				Number.isInteger(status) &&
+				(status as number) >= 400 &&
+				(status as number) <= 599
+			)
+		) {
+			return send(res, 400, {
+				error: "status must be an HTTP error status (400-599) or null",
+			});
+		}
+		mock.outage = (status as number | null) ?? undefined;
+		res.writeHead(204).end();
+		return;
 	}
 	if (path === "/reset" && method === "POST") {
 		mock.reset();

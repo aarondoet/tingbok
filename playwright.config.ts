@@ -101,6 +101,9 @@ export default defineConfig({
 				OIDC_ISSUER: MOCK_OIDC_URL,
 				OIDC_CLIENT_ID: "tingbok-dev",
 				OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+				OIDC_ADMIN_GROUP: "admin",
+				// Short, so the tests see the groups refreshed after a change at the provider.
+				GROUPS_REFRESH_INTERVAL_SECONDS: "2",
 				// Each test sends its own client address (tests/e2e/test.ts), so tests running in
 				// parallel never share the sign-in rate limit.
 				ADDRESS_HEADER: "X-Forwarded-For",

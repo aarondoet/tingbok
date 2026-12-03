@@ -507,6 +507,78 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** yes, always. A rule in `.claude/rules/code-style.md` and the tooling test `tests/tooling/secrets.test.ts` enforce it. The test checks that a variable whose name says it holds a secret is in `SECRET_NAMES`, that each secret has a `_FILE` form (and only secrets have one), and that `.env.example` and the README document it as a secret. At the time of this decision all five secrets (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) already met it.
 - **Consequences:** a new secret that misses either form, or its documentation, fails the tooling tests.
 
+### The app performs the forced group refresh itself (2026-12-03)
+
+- **Question:** better-auth's `refreshToken` endpoint reports every failure as `FAILED_TO_REFRESH_ACCESS_TOKEN`, so the app cannot tell a revoked user (`invalid_grant`: end the session) from an unreachable provider (keep the last groups until `GROUPS_MAX_AGE_SECONDS`). Refresh through better-auth anyway and end the session on any failure, probe the provider after a failure, or refresh in the app?
+- **Decision:** the app refreshes itself with better-auth's public `better-auth/oauth2` exports (`refreshAccessToken`, `decryptOAuthToken`, `setTokenUtil`): the same token request with the same client authentication, the new tokens stored encrypted in `account`, and the token and group writes in one transaction while a per-account advisory lock is held (outside any transaction, so no provider call runs inside one). See ADR 0023. (The lock was replaced by a lease, and the request is built with `refreshAccessTokenRequest`; see below.)
+- **Consequences:** a deviation from "better-auth's `refreshToken`" in the design. An outage keeps users signed in until the hard maximum; a revocation ends the session at the next check.
+
+### Group and user events are typed seams until the outbox exists (2026-12-03)
+
+- **Question:** `group.changed`, `user.created`, `user.updated` and `user.deleted` go through the outbox, which comes later (with the jobs and the hooks engine). Build the outbox first, or emit through seams?
+- **Decision:** typed seams, as for `auth.login`: one emit function per event with its payload, called with the transaction that makes the change, logging only for now. The outbox task turns them into `emit(tx, event)`.
+- **Consequences:** the tests already check that each event is emitted exactly once per change. No reordering of the plan.
+
+### Name, email and username follow the provider (2026-12-03)
+
+- **Question:** `user.updated` lists the changed `name`, `email`, `locale` or `username` claims at sign-in, but the user table had no username, kept name and email from the first sign-in, and its `locale` is the user's own setting.
+- **Decision:** at every sign-in, `name` and `email` are taken from the provider and a new nullable column `user.username` holds `preferred_username`. `user.updated` lists those that changed. A sign-in never touches the language setting, so `locale` never appears at sign-in; changing the language setting may emit `user.updated` with `locale` later.
+- **Consequences:** a changed email that another user already has is kept unchanged and logged.
+
+### `user.deleted` is a seam without a caller (2026-12-03)
+
+- **Question:** nothing deletes users in version 1. What should the groups task do about `user.deleted`?
+- **Decision:** define the payload (`{ userId }`) and the emit function, with a test. Whatever deletes users later calls it in its transaction.
+- **Consequences:** none for users.
+
+### The "no groups received" page is shown once after signing in (2026-12-03)
+
+- **Question:** a missing or malformed groups claim means no groups and an explanatory page. Show it on every app page while the claim is missing, or once after signing in?
+- **Decision:** once: a sign-in whose claim was missing or malformed ends on `/no-groups`, which explains it and links on to the page the user came from. The user is then signed in without groups. Nothing about the missing claim is stored; it is logged.
+- **Consequences:** a refresh that loses the claim removes the groups without showing the page.
+
+### Ending a session after a failed refresh (2026-12-03)
+
+- **Question:** what is ended when the provider rejects the refresh, or the groups pass `GROUPS_MAX_AGE_SECONDS` during an outage, and what does the user see?
+- **Decision:** every session of the user is deleted (they share one refresh token), and the cookie is cleared. A page request is redirected to the sign-in page with the message that the session has ended, returning to the page afterwards. Other requests continue signed out, so a protected remote function answers 401.
+- **Consequences:** the user's other browsers see the same at their next request.
+
+### Server requests go through `#lib/server/http/fetch.ts` from now on (2026-12-03)
+
+- **Question:** reading the groups from userinfo (and the provider's discovery document and keys) needs server-side requests, but the request wrapper that the lint rule points to did not exist yet.
+- **Decision:** the wrapper is created now as the one place for server requests: a timeout, no redirects, a user agent. The private-address guard joins it with webhooks or the security pass; the identity provider is an admin-configured endpoint and stays exempt from it.
+- **Consequences:** none for users.
+
+### The Keycloak check runs nightly (2026-12-03)
+
+- **Question:** how often does the scheduled `test:idp-keycloak` job, which repeats the refresh flow against a real Keycloak, run, and where?
+- **Decision:** a separate workflow, `.github/workflows/idp-keycloak.yml`, nightly and on demand (`workflow_dispatch`). It is not a required check.
+- **Consequences:** a Keycloak or better-auth change that breaks the refresh shows up within a day, without slowing down pull requests.
+
+### The refresh is claimed with a lease, not an advisory lock (2026-12-03)
+
+- **Question:** review found that the advisory lock held on a reserved pool connection, with the refresh's queries on further connections, can deadlock an instance once as many users refresh at once as the pool has connections, and that during an outage the waiting requests of one user call the provider again one after another. Use a lease column, a non-blocking try-lock on one connection, or keep the lock and run everything on its connection?
+- **Decision:** a lease. `user_group_sync` gets `refreshing_until` (claimed by compare-and-set, ending on its own) and `retry_after` (a pause after a failed attempt: the refresh interval, at most 60 seconds); `refreshed_at` becomes nullable (never synced). No connection is held during the provider call, and requests that lose the claim serve the stored snapshot. The token request is built with better-auth's `refreshAccessTokenRequest` and sent through `#lib/server/http/fetch.ts`, so the timeout cancels it. ADR 0023 is revised accordingly.
+- **Consequences:** while a refresh is in flight, other requests of that user see the previous groups for at most the lease (about 15 seconds). A provider that is down is asked at most once per pause per user.
+
+### Name, email and username also follow the provider at a refresh (2026-12-03)
+
+- **Question:** the profile was brought in line at every sign-in only. Also at every group refresh?
+- **Decision:** yes. A refresh reads the profile from the new, verified ID token and updates name, email and username in the snapshot's transaction, emitting `user.updated` with the changed fields. Without a new ID token the profile stays as it is.
+- **Consequences:** a renamed user shows the new name within the refresh interval.
+
+### An ended session says why it ended (2026-12-03)
+
+- **Question:** the sign-in page said that the provider "no longer confirms your account" also when the groups had expired during an outage. One neutral message, or a separate one?
+- **Decision:** a separate problem code, `session-expired`, with its own message in English and German: the organisation's sign-in could not be reached for a while. `session-ended` stays for a rejection by the provider.
+- **Consequences:** users of an outage are not sent to their admin about an account problem that does not exist.
+
+### The groups snapshot is in `event.locals` (2026-12-03)
+
+- **Question:** a removed admin must lose admin at the next refresh, but the policy with `isAdmin` comes with the permissions task.
+- **Decision:** the request handle puts the current, refreshed snapshot into `event.locals.user.groups`; it is never copied into the session. The tests check that the admin group is gone after the refresh. The permission policy reads it from there.
+- **Consequences:** none for users.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
