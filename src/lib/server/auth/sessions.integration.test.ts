@@ -1,16 +1,13 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
-import { logger } from "../log.ts";
-import {
-	endOtherSessions,
-	listSessions,
-	loggedSessionEvents,
-} from "./sessions.ts";
+import { eq } from "drizzle-orm";
+import { auditLog } from "../db/schema/index.ts";
+import { endOtherSessions, endSession, listSessions } from "./sessions.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -111,63 +108,91 @@ describe("listSessions", () => {
 });
 
 describe("endOtherSessions", () => {
-	it("ends every other session of the user in the caller's transaction and reports it", async () => {
-		const otherSessionsEnded = vi.fn();
+	const request = { ip: "192.0.2.9", userAgent: FIREFOX };
+
+	it("ends every other session of the user in the caller's transaction and audits it", async () => {
 		const result = await db.transaction((tx) =>
-			endOtherSessions(tx, ida!.id, current, { otherSessionsEnded }),
+			endOtherSessions(tx, ida!.id, current, request, () => now),
 		);
 		expect(result).toEqual({ ended: 3 });
-		expect(otherSessionsEnded).toHaveBeenCalledExactlyOnceWith(
-			expect.anything(),
-			{
-				userId: ida!.id,
-				keptSessionId: current,
-				endedSessionIds: expect.arrayContaining([older, newer]),
-			},
-		);
 		// raw-sql: what is left of both users' sessions.
 		const left = await database.sql`SELECT token FROM session ORDER BY token`;
 		expect(left.map((row) => row.token)).toEqual(["t-current", "t-max"]);
+		const entry = await db.query.auditLog.findFirst({
+			where: { action: "core:session.ended-others" },
+		});
+		expect(entry).toMatchObject({
+			at: now,
+			actorKind: "user",
+			actorId: ida!.id,
+			targetKind: "user",
+			targetId: ida!.id,
+			ip: "192.0.2.9",
+			userAgent: FIREFOX,
+			metadata: {
+				keptSessionId: current,
+				endedSessionIds: expect.arrayContaining([older, newer]),
+			},
+		});
+		expect(entry!.metadata.endedSessionIds).toHaveLength(3);
 	});
 
-	it("ends nothing when the transaction rolls back", async () => {
+	it("ends nothing and audits nothing when the transaction rolls back", async () => {
 		const extra = await addSession(
 			ida!.id,
 			"t-extra",
 			"2026-12-03T09:00:00Z",
 			"2026-12-10T09:00:00Z",
 		);
+		const audited = () =>
+			db.$count(auditLog, eq(auditLog.action, "core:session.ended-others"));
+		const before = await audited();
 		await expect(
 			db.transaction(async (tx) => {
-				await endOtherSessions(tx, ida!.id, current, {
-					otherSessionsEnded: () => {
-						throw new Error("could not record it");
-					},
-				});
+				await endOtherSessions(tx, ida!.id, current, request);
+				throw new Error("the page failed");
 			}),
-		).rejects.toThrow("could not record it");
+		).rejects.toThrow("the page failed");
 		expect(
 			(await listSessions(db, ida!.id, current, now)).map((s) => s.id),
 		).toContain(extra);
+		expect(await audited()).toBe(before);
+	});
+});
+
+describe("endSession", () => {
+	it("ends the session and records the sign-out once", async () => {
+		const session = await addSession(
+			max!.id,
+			"t-signout",
+			"2026-12-03T09:00:00Z",
+			"2026-12-10T09:00:00Z",
+		);
+		const request = { ip: "192.0.2.3" };
+		expect(
+			await db.transaction((tx) =>
+				endSession(tx, max!.id, session, request, () => now),
+			),
+		).toBe(true);
+		expect(
+			await db.transaction((tx) => endSession(tx, max!.id, session, request)),
+		).toBe(false);
+		expect(
+			await db.query.auditLog.findMany({
+				where: { action: "core:auth.logout" },
+				columns: { at: true, actorId: true, targetId: true, ip: true },
+			}),
+		).toEqual([
+			{ at: now, actorId: max!.id, targetId: session, ip: "192.0.2.3" },
+		]);
 	});
 
-	it("logs the event until the audit log records it", async () => {
-		const info = vi.fn();
-		await db.transaction((tx) =>
-			endOtherSessions(tx, max!.id, maxSession, loggedSessionEvents({ info })),
-		);
-		expect(info).toHaveBeenCalledExactlyOnceWith(
-			{
-				hook: "session.ended-others",
-				userId: max!.id,
-				keptSessionId: maxSession,
-				endedSessionIds: [],
-			},
-			"User signed out on their other browsers",
-		);
-		const spy = vi.spyOn(logger, "info").mockImplementation(() => {});
-		await db.transaction((tx) => endOtherSessions(tx, max!.id, maxSession));
-		expect(spy).toHaveBeenCalledOnce();
-		spy.mockRestore();
+	it("never ends another user's session", async () => {
+		expect(
+			await db.transaction((tx) => endSession(tx, ida!.id, maxSession, {})),
+		).toBe(false);
+		expect(
+			(await listSessions(db, max!.id, maxSession, now)).map((s) => s.id),
+		).toContain(maxSession);
 	});
 });

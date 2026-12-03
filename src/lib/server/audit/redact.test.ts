@@ -63,7 +63,7 @@ describe("redact", () => {
 		expect(redact(Object.assign(Object.create(null), { secret: 1 }))).toEqual({
 			secret: REDACTED,
 		});
-		expect(redact({ date }).date).toEqual(date);
+		expect(redact({ date })).toEqual({ date });
 		expect(redact(instance)).toBe(instance);
 	});
 });

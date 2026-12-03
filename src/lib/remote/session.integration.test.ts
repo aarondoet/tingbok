@@ -122,5 +122,15 @@ describe("endOtherSessions", () => {
 				(s) => s.id,
 			),
 		).toContain(maxs!.id);
+		expect(
+			await db().query.auditLog.findFirst({
+				where: { action: "core:session.ended-others" },
+			}),
+		).toMatchObject({
+			actorId: ida!.id,
+			ip: "192.0.2.1",
+			userAgent: "Vitest",
+			metadata: { keptSessionId: here!.id, endedSessionIds: [phone!.id] },
+		});
 	});
 });

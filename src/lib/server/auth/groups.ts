@@ -39,6 +39,7 @@ import {
 	type Profile,
 	profileFromClaims,
 } from "./claims.ts";
+import { auditGroupsChanged } from "../audit/core.ts";
 import { loggedUserEvents, type UserEvents, type UserField } from "./events.ts";
 import {
 	claimsFrom,
@@ -303,6 +304,11 @@ export function createGroups({
 		const added = next.filter((name) => !previous.has(name));
 		const removed = [...previous].filter((name) => !next.includes(name)).sort();
 		if (added.length > 0 || removed.length > 0) {
+			await auditGroupsChanged(
+				tx,
+				{ userId, before: [...previous], after: next },
+				() => now,
+			);
 			await events.groupChanged(tx, { userId, groups: next, added, removed });
 		}
 	}
