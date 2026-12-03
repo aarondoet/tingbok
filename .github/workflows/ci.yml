@@ -147,7 +147,8 @@ jobs:
 
   test-multi-instance:
     name: test:multi-instance
-    needs: install
+    # The instances run the app build (tests/multi-instance/harness.ts).
+    needs: build-app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -170,7 +171,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npm run test:multi-instance -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-multi-instance.xml
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: build
+      - run: npx vitest run --project multi-instance --reporter=default --reporter=junit --outputFile.junit=test-results/junit-multi-instance.xml
       - uses: ./.github/actions/upload-test-results
         with:
           name: multi-instance

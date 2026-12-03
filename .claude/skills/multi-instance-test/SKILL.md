@@ -19,4 +19,4 @@ Read `.claude/rules/stateless-instances.md` first. Files go in `tests/multi-inst
 4. **Crash cases** where relevant: kill an instance mid-operation (`SIGKILL`) and assert the other completes or recovers it (outbox, storage cleanup).
 5. Use bounded waits (poll with a deadline), never fixed sleeps.
 
-The harness itself arrives with the bus and job infrastructure. If it is missing, stop and ask (`.claude/rules/ask-first.md`).
+The harness (`tests/multi-instance/harness.ts`) is minimal so far: `startInstances(count, database, env)` starts processes of `build/server.js` and stops them after the file. `npm run test:multi-instance` builds first; CI uses the `app-build` artifact. A round-robin proxy and kill/restart helpers arrive with the bus and job infrastructure; if a test needs one before then, stop and ask (`.claude/rules/ask-first.md`).
