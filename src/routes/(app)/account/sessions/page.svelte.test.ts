@@ -6,6 +6,7 @@ import { forEachPointer } from "../../../../../tests/helpers/pointer.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { EndOtherSessions } from "#lib/remote/session.schema.ts";
+import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
 import Page from "./+page.svelte";
 
 const FIREFOX =
@@ -26,6 +27,7 @@ const remote = vi.hoisted(() => ({
 	list: [] as unknown[],
 	result: undefined as { ended: number } | undefined,
 	preflight: undefined as unknown,
+	submitted: 0,
 }));
 vi.mock("#lib/remote/session.remote.ts", () => ({
 	sessions: () => Promise.resolve(remote.list),
@@ -35,7 +37,23 @@ vi.mock("#lib/remote/session.remote.ts", () => ({
 		},
 		pending: 0,
 		fields: { allIssues: () => [] },
-		enhance: () => ({ method: "POST", action: "?/remote=end-other-sessions" }),
+		// As SvelteKit's: the submit event goes to the callback instead of the server.
+		enhance: (callback: (instance: unknown) => unknown) => ({
+			method: "POST",
+			action: "?/remote=end-other-sessions",
+			onsubmit: (event: SubmitEvent) => {
+				event.preventDefault();
+				void callback({
+					element: event.currentTarget,
+					submit: () => {
+						remote.submitted++;
+						return Object.assign(Promise.resolve(true), {
+							updates: () => {},
+						});
+					},
+				});
+			},
+		}),
 		preflight(schema: unknown) {
 			remote.preflight = schema;
 			return this;
@@ -107,6 +125,42 @@ describe("the sessions page in English", () => {
 			expect(height).toBeGreaterThanOrEqual(mode === "coarse" ? 44 : 24);
 		});
 		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("asks before signing out everywhere else: Cancel keeps everything, confirming sends it", async () => {
+		remote.list = ALL;
+		const screen = await render(WithConfirmations, { component: Page });
+		await screen
+			.getByRole("button", { name: "Sign out everywhere else" })
+			.click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Sign out on every other browser?",
+		});
+		await expect.element(dialog).toBeVisible();
+		await expect
+			.element(dialog.getByRole("button", { name: "Cancel" }))
+			.toHaveFocus();
+		await expect
+			.element(
+				dialog.getByText(
+					"Every other browser and device is signed out at once and must sign in again. This browser stays signed in.",
+				),
+			)
+			.toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(remote.submitted).toBe(0);
+
+		const action = screen.getByRole("button", {
+			name: "Sign out everywhere else",
+		});
+		await action.click();
+		await dialog
+			.getByRole("button", { name: "Sign out everywhere else" })
+			.click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(remote.submitted).toBe(1);
 	});
 
 	it("says how many sessions ended", async () => {
