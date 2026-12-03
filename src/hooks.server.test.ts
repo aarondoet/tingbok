@@ -11,6 +11,8 @@ const startDatabase = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
 const startAuth = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/auth/index.ts", () => ({ startAuth }));
+const startPermissions = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/permissions/index.ts", () => ({ startPermissions }));
 const handleAuth = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/auth/handle.ts", () => ({ handleAuth }));
 const provideRequestContext = vi.hoisted(() => vi.fn());
@@ -21,7 +23,7 @@ vi.mock("@sveltejs/kit/hooks", () => ({
 }));
 
 describe("init", () => {
-	it("validates the configuration, migrates and opens the database, starts authentication, then registers the upgrade handler, which declines until collaboration exists", async () => {
+	it("validates the configuration, migrates and opens the database, starts authentication and the permissions, then registers the upgrade handler, which declines until collaboration exists", async () => {
 		startup.mockReturnValue(config);
 		await init();
 		expect(startup).toHaveBeenCalledOnce();
@@ -29,6 +31,10 @@ describe("init", () => {
 		expect(startAuth).toHaveBeenCalledWith(config);
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startAuth.mock.invocationCallOrder[0]!,
+		);
+		expect(startPermissions).toHaveBeenCalledWith(config);
+		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
+			startPermissions.mock.invocationCallOrder[0]!,
 		);
 		expect(provideRequestContext).toHaveBeenCalledOnce();
 		const upgrade = registeredUpgradeHandler();
