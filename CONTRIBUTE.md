@@ -38,6 +38,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/routes/` | SvelteKit routes: app pages under `(app)/`, framed by the app shell (a page sets its `<title>` through `title` in its load data); `+error.svelte` for error pages and `src/error.html` as the static fallback; `(test)/` holds test-only routes (see "Testing") |
 | `src/lib/server/` | Server-only code: configuration, logging, and later the database, auth, permissions, jobs, bus, outbox, storage, collaboration |
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
+| `src/lib/server/permissions/` | The permission policy: core's permissions (`core.ts`), the registry with implications (`registry.ts`), the `Policy` (`policy.ts`: `can`, `filter`, `accessLevel`), the access-list cache (`type-access.ts`), `filterCondition` for list queries (`filter.ts`) and `requirePermission()` (`request.ts`) |
 | `src/lib/server/db/` | Database code: the core schema (`schema/`, append-only index), relations, the pool (`index.ts`: `db()`), migrations at startup (`migrate.ts`), the schema range check (`schema-status.ts`), Temporal column types (`types.ts`), UUIDv7 (`columns.ts` `id()`, `uuid.ts`), instance settings and seeds (`seed/`) |
 | `drizzle/` | Core migrations, one folder per migration (`migration.sql` and the generated `snapshot.json`) |
 | `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/log` exports the `Logger` type plugins get as `ctx.logger` (pino's logger matches it, so the SDK does not depend on pino); `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
@@ -103,6 +104,7 @@ Helpers in `tests/helpers/`:
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
 - `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
 - `FakeClock` for deterministic time.
+- `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
 - The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
