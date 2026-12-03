@@ -45,6 +45,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-6 | Audit log | open | Blocked on Q8 until asked. |
 | P2-7 | Permissions overview | open |  |
 | P2-8 | Jobs | open |  |
+| P2-16 | Background group refresh | open | Added 2026-12-03 (decided): a cron job refreshes every signed-in user's groups every 4 hours, so a short provider outage logs nobody out. Comes right after P2-8. |
 | P2-9 | Stored files | open |  |
 | P2-10 | Observability: logger, /readyz, /metrics | open | The pino logger, `LOG_LEVEL` and the SDK's `Logger` type came first (decided); request and instance IDs, redaction, /readyz and /metrics are still open. |
 | P2-11 | Bus | open |  |
