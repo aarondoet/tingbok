@@ -7,3 +7,4 @@ export * from "./instance-setting.ts";
 export * from "./auth.ts";
 export * from "./groups.ts";
 export * from "./meeting-types.ts";
+export * from "./audit.ts";

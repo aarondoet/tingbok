@@ -203,3 +203,76 @@ describe("a failing migration", async () => {
 		expect(await tables(database)).toEqual([]);
 	});
 });
+
+describe("the audit log's logins", async () => {
+	const database = await useTestDatabase();
+	const app = await useTestRole(database);
+	const purger = await useTestRole(database);
+	const owner = {
+		user: database.env.DB_USER,
+		password: database.env.DB_PASSWORD,
+	};
+	const logins = {
+		DB_USER: app.name,
+		DB_PASSWORD: app.password,
+		DB_MIGRATE_USER: owner.user,
+		DB_MIGRATE_PASSWORD: owner.password,
+	};
+	const purgeLogin = async () =>
+		// raw-sql: reads the login the migration run recorded.
+		(await database.sql`SELECT login FROM audit_purge_login`)[0]!.login;
+
+	it("let the app login add and read entries, but never change or delete them", async () => {
+		await migrateDatabase(configFor(database, logins).db);
+		expect(await purgeLogin()).toBe(owner.user);
+		// raw-sql: what the app login may and may not do with audit entries.
+		await app.sql`INSERT INTO audit_log (actor_kind, action) VALUES ('system', 'core:test.app')`;
+		expect(await app.sql`SELECT action FROM audit_log`).toEqual([
+			{ action: "core:test.app" },
+		]);
+		await expect(
+			app.sql`UPDATE audit_log SET action = 'core:test.changed'`,
+		).rejects.toThrow(/permission denied/);
+		await expect(app.sql`DELETE FROM audit_log`).rejects.toThrow(
+			/permission denied/,
+		);
+		await expect(app.sql`TRUNCATE audit_log`).rejects.toThrow(
+			/permission denied/,
+		);
+		await expect(
+			app.sql`UPDATE audit_purge_login SET login = ${app.name}`,
+		).rejects.toThrow(/permission denied/);
+	});
+
+	it("let only a separate purge login delete, not even the owner", async () => {
+		await migrateDatabase(
+			configFor(database, {
+				...logins,
+				DB_AUDIT_PURGE_USER: purger.name,
+				DB_AUDIT_PURGE_PASSWORD: purger.password,
+			}).db,
+		);
+		expect(await purgeLogin()).toBe(purger.name);
+		// raw-sql: the owner may not delete; the purge login may, and may append its own entry.
+		await expect(database.sql`DELETE FROM audit_log`).rejects.toThrow(
+			/append-only: DELETE/,
+		);
+		await purger.sql`DELETE FROM audit_log WHERE action = 'core:test.app'`;
+		await purger.sql`INSERT INTO audit_log (actor_kind, action) VALUES ('system', 'core:audit.purged')`;
+		await expect(
+			purger.sql`UPDATE audit_log SET action = 'core:test.changed'`,
+		).rejects.toThrow(/permission denied/);
+		await expect(purger.sql`SELECT * FROM instance_setting`).rejects.toThrow(
+			/permission denied/,
+		);
+	});
+
+	it("follow the configuration when the purge login is dropped from it", async () => {
+		await migrateDatabase(configFor(database, logins).db);
+		expect(await purgeLogin()).toBe(owner.user);
+		// raw-sql: the former purge login lost its right to delete.
+		await expect(purger.sql`DELETE FROM audit_log`).rejects.toThrow(
+			/append-only: DELETE/,
+		);
+	});
+});
