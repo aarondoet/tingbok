@@ -8,7 +8,11 @@
  * Messages need a locale: call `useLocale()` in the test file. Permissions need
  * `startPermissions()`, and writes a database (`database`, or the pool of `startDatabase()`).
  */
-import { isValidationError, type RequestEvent } from "@sveltejs/kit";
+import {
+	error,
+	isValidationError,
+	type RequestEvent,
+} from "@sveltejs/kit";
 import * as v from "valibot";
 import type { Database } from "../../src/lib/server/db/index.ts";
 import { raise } from "../../src/lib/server/errors.ts";
@@ -61,6 +65,8 @@ export async function callRemote<Output>(
 		);
 	}
 	let value = input;
+	// As SvelteKit: a function without a schema takes no input.
+	if (!def.schema && input !== undefined) error(400, "Bad Request");
 	if (def.schema) {
 		const result = await v.safeParseAsync(def.schema, input);
 		if (!result.success) raise("invalid-input");
