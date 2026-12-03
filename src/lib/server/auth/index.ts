@@ -1,6 +1,6 @@
 /**
  * The instance's authentication: created at startup from the configuration and the pool, then
- * used by the request handle, the sign-in and sign-out routes and `requireUser()`.
+ * used by the request handle and the sign-in and sign-out routes.
  */
 import type { Config } from "../config.ts";
 import { db } from "../db/index.ts";
