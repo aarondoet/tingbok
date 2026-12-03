@@ -6,3 +6,4 @@ export * from "./schema-version.ts";
 export * from "./instance-setting.ts";
 export * from "./auth.ts";
 export * from "./groups.ts";
+export * from "./meeting-types.ts";

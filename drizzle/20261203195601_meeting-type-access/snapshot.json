@@ -1,0 +1,230 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e995e40b-4b3f-49f1-a9f8-431cf14963a4",
+  "prevIds": [
+    "93540f0d-f924-4df0-b716-51b53fd01818"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_type",
+        "n|tbl|public.meeting_type",
+        "e|tbl|public.meeting_type",
+        "n|rel|public.meeting_type",
+        "n|type|public.meeting_type",
+        "n|rel|public.meeting_type_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type_access"
+      ],
+      "writes": [
+        "s|tbl|public.meeting_type_access",
+        "n|tbl|public.meeting_type_access",
+        "e|tbl|public.meeting_type_access",
+        "n|rel|public.meeting_type_access",
+        "n|type|public.meeting_type_access",
+        "n|rel|public.meeting_type_access_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type_access"
+      ],
+      "writes": [
+        "s|fk|public.meeting_type_access.meeting_type_access_type_id_meeting_type_id_fkey",
+        "n|fk|public.meeting_type_access.meeting_type_access_type_id_meeting_type_id_fkey",
+        "e|fk|public.meeting_type_access.meeting_type_access_type_id_meeting_type_id_fkey",
+        "n|con|public.meeting_type_access.meeting_type_access_type_id_meeting_type_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type_access",
+        "n|sch|public",
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type_access.type_id",
+        "n|col|public.meeting_type.id",
+        "e|uniqueness|public.meeting_type.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "meeting_type",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "meeting_type_access",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "anonymous_read",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "type_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "level",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "group_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "meeting_type_access_type_id_meeting_type_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "type_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "meeting_type",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "meeting_type_access_pkey",
+        "columns": [
+          "type_id",
+          "level",
+          "group_name"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type_access",
+        "name": "meeting_type_access_level",
+        "value": "\"level\" IN ('public', 'internal', 'editorial', 'manage')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
