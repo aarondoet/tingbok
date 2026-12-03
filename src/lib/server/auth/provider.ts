@@ -31,6 +31,7 @@ export class TokenError extends Error {
 type Discovery = {
 	issuer: string;
 	jwksUri: string;
+	tokenEndpoint: string | undefined;
 	userinfoEndpoint: string | undefined;
 };
 
@@ -79,6 +80,10 @@ export function createProvider({
 		const meta: Discovery = {
 			issuer: body.issuer,
 			jwksUri: body.jwks_uri,
+			tokenEndpoint:
+				typeof body.token_endpoint === "string"
+					? body.token_endpoint
+					: undefined,
 			userinfoEndpoint:
 				typeof body.userinfo_endpoint === "string"
 					? body.userinfo_endpoint
@@ -192,7 +197,18 @@ export function createProvider({
 		return claims as Claims;
 	}
 
-	return { verify, userinfo };
+	/** The provider's token endpoint, where refresh tokens are redeemed. */
+	async function tokenEndpoint(): Promise<string> {
+		const { meta } = await metadata();
+		if (!meta.tokenEndpoint) {
+			throw new ProviderUnavailableError(
+				"The provider's discovery document names no token_endpoint",
+			);
+		}
+		return meta.tokenEndpoint;
+	}
+
+	return { verify, userinfo, tokenEndpoint };
 }
 
 /**

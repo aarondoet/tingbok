@@ -1,9 +1,10 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import postgres, { type Sql } from "postgres";
 import type { DbConnectionOptions } from "../config.ts";
 import { relations } from "./relations.ts";
 
-export type Database = PostgresJsDatabase<typeof relations>;
+/** The pool, with its postgres.js client (`$client`) for what Drizzle cannot do (reserved connections). */
+export type Database = PostgresJsDatabase<typeof relations> & { $client: Sql };
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export type Connection = {

@@ -284,6 +284,27 @@ describe("an unavailable provider", () => {
 	});
 });
 
+describe("tokenEndpoint", () => {
+	it("is the one from the discovery document", async () => {
+		expect(await provider().tokenEndpoint()).toBe(`${mock.url}/token`);
+	});
+
+	it("is unavailable when the discovery document names none", async () => {
+		const without = createProvider({
+			issuer: mock.url,
+			clientId: "tingbok-dev",
+			fetch: answering(() =>
+				Response.json({ issuer: mock.url, jwks_uri: `${mock.url}/jwks` }),
+			),
+		});
+		await expect(without.tokenEndpoint()).rejects.toThrow(
+			new ProviderUnavailableError(
+				"The provider's discovery document names no token_endpoint",
+			),
+		);
+	});
+});
+
 describe("claimsFrom", () => {
 	it("reads the claims from the configured source", async () => {
 		const tokens = tokensOf();
