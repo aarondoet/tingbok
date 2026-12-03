@@ -2,7 +2,8 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { registeredUpgradeHandler } from "../server/upgrade.ts";
-import { handle, init } from "./hooks.server.ts";
+import { handleError as typedErrors } from "#lib/server/errors.ts";
+import { handle, handleError, init } from "./hooks.server.ts";
 
 const config = { marker: "config" };
 const startup = vi.hoisted(() => vi.fn());
@@ -48,5 +49,11 @@ describe("init", () => {
 describe("handle", () => {
 	it("loads the session before the locale strategy reads the user's language", () => {
 		expect(handle).toEqual([handleAuth, handleLocale]);
+	});
+});
+
+describe("handleError", () => {
+	it("is the typed-error hook", () => {
+		expect(handleError).toBe(typedErrors);
 	});
 });

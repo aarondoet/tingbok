@@ -621,6 +621,36 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** with the registry. `label` is a required message reference, and core's permissions have English and German labels.
 - **Consequences:** the permissions overview only needs to show them.
 
+### The remote-function example is a real session page (2026-12-03)
+
+- **Question:** the remote-function infrastructure needs an example `session.remote.ts` with a form that has client preflight, server revalidation and a permission denial with a typed error, but nothing said what it does.
+- **Decision:** a real feature. `session.remote.ts` has a query listing the signed-in user's active sessions and a form `endOtherSessions` that signs the user out everywhere else and keeps the current session. The form has no fields (an empty schema; preflight and revalidation still run) and is confirmed with a `ConfirmDialog`. A new page `/account/sessions`, linked from the header's user area, shows every active session with its browser, IP address, start and expiry, the current one marked; there is no "last active", because only the start and the expiry are stored reliably. The browser is a short "browser on system" summary from a small in-repo user-agent parser, falling back to the raw text. Both functions check a new global permission `core:session.manage` (every signed-in user).
+- **Consequences:** user-visible, with a changeset. Ending other sessions is security-relevant: until the audit log exists it emits a typed seam event that only logs, and the audit log task turns it into an audit entry.
+
+### Typed errors are thrown HTTP errors with a code (2026-12-03)
+
+- **Question:** should a typed error (permission denied, not found, …) be thrown or returned as a result value?
+- **Decision:** thrown, as a SvelteKit HTTP error whose body is `App.Error = { message, code }`: `code` is a typed union, `message` is localised on the server in the request's locale. `requirePermission()` uses it for its 401 and 403.
+- **Consequences:** callers need no result unions; without JavaScript a denied form shows the error page.
+
+### A rule that allows everyone (2026-12-03)
+
+- **Question:** the language picker's permission check needs a rule that allows everyone, anonymous visitors included, which the rule kinds did not offer.
+- **Decision:** a new rule kind `{ anyone: true }`, for global permissions only, and the permission `core:locale.choose` with it. Anonymous visitors hold a permission whose own rule is `anyone`; tokens still need it in their scopes.
+- **Consequences:** plugins can declare such permissions too, and they appear in the permissions overview.
+
+### A remote function may skip the permission check when it says why (2026-12-03)
+
+- **Question:** every remote function had to check a permission. Should a function that anyone may call be allowed to state why it needs no check instead?
+- **Decision:** yes. The wrappers take either `{ permission, resource? }` or `{ noPermission: "<reason>" }`; the reason must not be empty and is kept in the function's definition. The rule, the skill, `CONTRIBUTE.md` and the specification say: check a permission, or give the reason. The language picker keeps its permission `core:locale.choose`.
+- **Consequences:** such a function runs for anyone, anonymous visitors included, and the `permission.check` hook cannot deny it, nor does it show in the permissions overview; reviewers check that the reason holds. A permission is still preferred wherever one fits.
+
+### Remote functions are tested by running their definition (2026-12-03)
+
+- **Question:** SvelteKit has no public helper that calls remote functions in tests.
+- **Decision:** the wrappers remember each remote function's schema, permission and handler. `tests/helpers/remote.ts` runs that definition as SvelteKit would (validation, permission, transaction, typed errors) with given request data and a test database. One e2e test covers the real HTTP round trip.
+- **Consequences:** remote functions are covered by fast integration tests without a running app.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

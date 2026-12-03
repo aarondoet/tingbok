@@ -43,7 +43,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `drizzle/` | Core migrations, one folder per migration (`migration.sql` and the generated `snapshot.json`) |
 | `packages/plugin-sdk/` | The plugin SDK `@tingbok/plugin-sdk`, consumed as source: `/log` exports the `Logger` type plugins get as `ctx.logger` (pino's logger matches it, so the SDK does not depend on pino); `/time` exports `Temporal` (native, or `temporal-polyfill`); `/ui` exports the core components and `cn`/`tv`; `/ui/theme.css` holds the design tokens (Tailwind CSS 4) |
 | `src/app.css` | The app's styles: Tailwind with the SDK's tokens |
-| `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`) |
+| `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`), built with the wrappers in `src/lib/server/remote-functions.ts` (permission, transaction); typed errors with `raise()` from `src/lib/server/errors.ts`, their codes and messages in `src/lib/errors.ts` |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
 | `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
 | `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the main navigation from `nav.ts`), the language picker and the theme toggle |
@@ -61,7 +61,7 @@ The details live in `.claude/rules/`; the essentials:
 
 - **Ask first** (`.claude/rules/ask-first.md`): open decisions, deviations from the design, contradicting facts and real ambiguities go to the project owner before any code. Answers are recorded in `docs/decisions.md`.
 - **Code style:** tabs, double quotes, Prettier; `#lib/...` imports with file extensions; `db.query` first and no raw SQL without a `// raw-sql: <reason>` comment (`code-style.md`).
-- **Remote functions** for client↔server calls, each with a Valibot schema, a permission check, one transaction for writes and audit events (`remote-functions.md`).
+- **Remote functions** for client↔server calls, built with the wrappers (`remoteQuery`, `remoteCommand`, `remoteForm`), each with a Valibot schema, a permission check (or the reason it needs none), one transaction for writes, audit events and typed errors (`remote-functions.md`).
 - **Temporal** for all dates and times; time zones only through `getTimezone()` (`temporal-and-timezones.md`).
 - **No hard-coded UI text;** messages in MessageFormat 2, complete in English and German (`i18n.md`).
 - **Stateless instances:** no process-local state that affects behaviour; limits, locks, schedules and caches live in PostgreSQL or on the bus (`stateless-instances.md`).
@@ -105,6 +105,7 @@ Helpers in `tests/helpers/`:
 - `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
 - `FakeClock` for deterministic time.
 - `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.
+- `callRemote` and `submitForm` (`tests/helpers/remote-functions.ts`) call a remote function as SvelteKit would (validation, permission, transaction, typed errors) with the request's locals and an optional test database; mock `$app/server` with `tests/helpers/app-server.ts`.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
 - The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
@@ -208,7 +209,7 @@ A change is done when all of these hold:
 - No large paddings or margins, and no touch sizing outside `pointer-coarse:`.
 - No login, reading or download path that needs JavaScript.
 - No `tailwind-merge`.
-- No remote function without a Valibot schema and a permission check.
+- No remote function without a Valibot schema, and none without a permission check unless it states why it needs none.
 - No critical action without a confirmation dialog.
 - No mixed-purpose commits.
 - No package in `dependencies` without a reason in `docs/dependencies.md`.

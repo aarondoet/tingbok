@@ -5,7 +5,12 @@
  */
 import { type Config, dbConnectionOptions } from "../config.ts";
 import { type Logger, logger } from "../log.ts";
-import { connect, type Connection, type Database } from "./client.ts";
+import {
+	connect,
+	type Connection,
+	type Database,
+	type Transaction,
+} from "./client.ts";
 import { migrateDatabase } from "./migrate.ts";
 import { codeSchemaVersion, MIGRATIONS_FOLDER } from "./schema-status.ts";
 
@@ -55,6 +60,17 @@ export async function startDatabase(
 /** The instance's pool. */
 export function db(): Database {
 	return started().connection.db;
+}
+
+/**
+ * Runs `work` in one transaction: committed when it resolves, rolled back when it throws. Every
+ * write that changes more than one row, or a row plus an invariant, goes through one.
+ */
+export function transaction<T>(
+	work: (tx: Transaction) => Promise<T>,
+	database: Database = db(),
+): Promise<T> {
+	return database.transaction(work);
 }
 
 /** The number of migrations the running code ships (its schema version). */

@@ -5,7 +5,14 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { id } from "./columns.ts";
-import { codeVersion, db, startDatabase, stopDatabase } from "./index.ts";
+import { instanceSetting } from "./schema/index.ts";
+import {
+	codeVersion,
+	db,
+	startDatabase,
+	stopDatabase,
+	transaction,
+} from "./index.ts";
 import { codeSchemaVersion, schemaStatus } from "./schema-status.ts";
 
 const database = await useTestDatabase();
@@ -41,6 +48,22 @@ describe("startDatabase", () => {
 			{ applied: 0, schemaVersion: codeSchemaVersion() },
 			`Database schema is up to date (version ${codeSchemaVersion()})`,
 		);
+	});
+
+	it("runs a transaction on the pool: committed on success, rolled back on failure", async () => {
+		await transaction((tx) =>
+			tx.insert(instanceSetting).values({ key: "kept", value: 1 }),
+		);
+		await expect(
+			transaction(async (tx) => {
+				await tx.insert(instanceSetting).values({ key: "dropped", value: 2 });
+				throw new Error("later step failed");
+			}),
+		).rejects.toThrow("later step failed");
+		const keys = (await db().query.instanceSetting.findMany()).map(
+			(row) => row.key,
+		);
+		expect(keys).toEqual(["kept"]);
 	});
 
 	it("logs the reason and exits with 1 when it cannot migrate", async () => {

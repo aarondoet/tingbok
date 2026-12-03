@@ -108,7 +108,7 @@ test("a protected remote function rejects a caller who is not signed in", async 
 	// Remote functions report errors in the body of their response.
 	expect(await (await answer).json()).toMatchObject({
 		type: "error",
-		error: { status: 401 },
+		error: { status: 401, code: "unauthenticated" },
 	});
 	await expect(page.getByTestId("whoami-error")).toHaveText("401");
 

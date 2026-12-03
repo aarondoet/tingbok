@@ -31,7 +31,10 @@ export interface Policy {
 	filter(actor: Actor, permission: PermissionId): TypeFilter;
 }
 
-/** The permission anonymous visitors may hold at most (on published protocols of open types). */
+/**
+ * The type-scoped permission anonymous visitors may hold (on published protocols of open types).
+ * Besides it they hold only global permissions whose own rule is `{ anyone: true }`.
+ */
 const ANONYMOUS_PERMISSION: PermissionId = "core:protocol.read";
 
 /**
@@ -148,10 +151,11 @@ export function createPolicy(options: {
 		if (actor.kind === "system" || isAdmin(actor)) return true;
 		const { rule } = permission;
 		if ("authenticated" in rule) return signedIn(actor);
+		if ("anyone" in rule) return true;
 		if ("level" in rule)
 			return rank(baseLevel(actor, resource!)) >= rank(rule.level);
 		if ("anyType" in rule) {
-			if (!signedIn(actor)) return false;
+			// Anonymous visitors have no groups, so no level on any type.
 			const groups = groupsOf(actor);
 			return [...types.values()].some(
 				(type) => rank(groupLevel(groups, type)) >= rank(rule.anyType),
@@ -184,13 +188,24 @@ export function createPolicy(options: {
 			result =
 				located &&
 				(holdsRule(actor, permission, scoped) ||
-					permission.impliedBy.some((source) =>
-						holds(actor, source, resource, memo, hook),
-					)) &&
+					// Anonymous visitors hold a permission only through its own rule.
+					(actor.kind !== "anonymous" &&
+						permission.impliedBy.some((source) =>
+							holds(actor, source, resource, memo, hook),
+						))) &&
 				hook(actor, id, scoped);
 		}
 		memo.set(id, result);
 		return result;
+	};
+
+	const allowsAnyone = (permission: RegisteredPermission): boolean =>
+		"anyone" in permission.rule;
+	/** Whether anonymous visitors may hold the permission at all. */
+	const openToAnonymous = (id: PermissionId): boolean => {
+		if (id === ANONYMOUS_PERMISSION) return true;
+		const permission = registry.get(id);
+		return permission !== undefined && allowsAnyone(permission);
 	};
 
 	const can = (
@@ -198,7 +213,7 @@ export function createPolicy(options: {
 		permission: PermissionId,
 		resource?: Resource,
 	): boolean => {
-		if (actor.kind === "anonymous" && permission !== ANONYMOUS_PERMISSION) {
+		if (actor.kind === "anonymous" && !openToAnonymous(permission)) {
 			return false;
 		}
 		if (actor.kind === "token" && !tokenScopes(actor).has(permission)) {
@@ -231,6 +246,7 @@ export function createPolicy(options: {
 		const permission = registry.get(id);
 		if (!permission) return { kind: "none" };
 		if (actor.kind === "anonymous") {
+			if (allowsAnyone(permission)) return { kind: "all" };
 			if (id !== ANONYMOUS_PERMISSION) return { kind: "none" };
 			const typeIds = [...types.keys()]
 				.filter((typeId) =>

@@ -141,6 +141,18 @@ describe("buildRegistry", () => {
 				]),
 			).message,
 		).toBe('Permission "core:a.read": a anyType rule needs global scope');
+		expect(
+			errorOf(() =>
+				buildRegistry([
+					set("core", def("core:a.read", "type", [], { anyone: true })),
+				]),
+			).message,
+		).toBe('Permission "core:a.read": a anyone rule needs global scope');
+		expect(
+			buildRegistry([
+				set("core", def("core:a.read", "global", [], { anyone: true })),
+			]).get("core:a.read")?.rule,
+		).toEqual({ anyone: true });
 	});
 
 	it("allows type ⇒ type, global ⇒ global and global ⇒ type, and rejects type ⇒ global naming it", () => {

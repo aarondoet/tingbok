@@ -5,10 +5,13 @@ import {
 	typeAccess,
 	typeRef,
 } from "../../../../tests/helpers/permissions.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { corePermissions } from "./core.ts";
 import { createPolicy } from "./policy.ts";
 import { buildRegistry } from "./registry.ts";
 import { actorOf, requestPolicy, requirePermission } from "./request.ts";
+
+useLocale("en");
 
 const getRequestEvent = vi.hoisted(() => vi.fn());
 vi.mock("$app/server", () => ({ getRequestEvent }));
@@ -39,11 +42,11 @@ function locals(groups?: string[]): App.Locals {
 
 async function statusOf(
 	promise: Promise<unknown>,
-): Promise<number | undefined> {
+): Promise<string | undefined> {
 	try {
 		await promise;
 	} catch (error) {
-		if (isHttpError(error)) return error.status;
+		if (isHttpError(error)) return `${error.status} ${error.body.code}`;
 		throw error;
 	}
 	return undefined;
@@ -101,7 +104,7 @@ describe("requirePermission", () => {
 		).toBe("user");
 	});
 
-	it("answers 403 to a signed-in user and 401 to an anonymous visitor", async () => {
+	it("answers a signed-in user with forbidden (403) and an anonymous visitor with unauthenticated (401)", async () => {
 		loadPolicy.mockReset().mockResolvedValue(policy);
 		expect(
 			await statusOf(
@@ -111,17 +114,17 @@ describe("requirePermission", () => {
 					locals(["member"]),
 				),
 			),
-		).toBe(403);
+		).toBe("403 forbidden");
 		expect(
 			await statusOf(
 				requirePermission("core:protocol.read", typeRef("t"), locals()),
 			),
-		).toBe(401);
+		).toBe("401 unauthenticated");
 		// Fail closed: a type-scoped permission without its resource.
 		expect(
 			await statusOf(
 				requirePermission("core:protocol.read", undefined, locals(["member"])),
 			),
-		).toBe(403);
+		).toBe("403 forbidden");
 	});
 });

@@ -15,7 +15,7 @@ Check:
 3. **Database:** `db.query` used wherever it can express the query (lint cannot check this); `db.select()` only for aggregates, grouping or set operations; raw `sql`/`db.execute` only with a `// raw-sql: <reason>` that is a real reason.
 4. **Statelessness:** no process-local state that affects behaviour; caches invalidated over the bus; time-based work as keyed jobs; mutual exclusion in PostgreSQL.
 5. **Atomicity:** multi-step writes in one transaction; invariants as constraints; side effects through the outbox; no file data in the database; the storage write and delete sequences followed.
-6. **Remote functions:** a Valibot schema, a permission check before any work, one transaction for writes, audit events for security-relevant writes.
+6. **Remote functions:** a Valibot schema, a permission check before any work (or a `noPermission` reason that holds up: anyone may call it, and it reveals or changes nothing that needs a permission), one transaction for writes, audit events for security-relevant writes.
 7. **Confidentiality:** internal protocol text only through `readProtocolText`; every new read path has a confidentiality test; webhook payloads without document text.
 8. **Permissions:** `can`/`filter`/`requirePermission`, never group inspection; new permissions have matrix rows.
 9. **UI:** every critical action (delete, unpublish, restore, purge, revoke, disable a plugin, …) goes through `ConfirmDialog` with a verb on the confirm button and Cancel focused; compact spacing; touch sizing only through `pointer-coarse:`; the no-JavaScript journeys still work; messages in `en` and `de`.

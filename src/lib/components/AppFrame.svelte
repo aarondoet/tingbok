@@ -1,8 +1,8 @@
 <!--
 	The app's page frame: the app shell filled with the brand (a link to the start page), the main
-	navigation, the user area (who is signed in and a sign-out button, or a link to sign in) and
-	the footer (the running version, the language picker and the theme toggle). It
-	also sets the document title, "<title> · <site name>". Every app page and every error page is
+	navigation, the user area (who is signed in, a link to their sessions and a sign-out button, or
+	a link to sign in) and the footer (the running version, the language picker and the theme
+	toggle). It also sets the document title, "<title> · <site name>". Every app page and every error page is
 	rendered in it.
 -->
 <script lang="ts">
@@ -64,6 +64,9 @@
 {#snippet userArea()}
 	{#if user}
 		<span class="text-sm">{m.auth_signed_in_as({ name: user.name })}</span>
+		<a href={resolve("/(app)/account/sessions")} class={userLink}>
+			{m.account_sessions_link()}
+		</a>
 		<form method="post" action="/auth/sign-out">
 			<Button color="secondary">{m.auth_sign_out()}</Button>
 		</form>

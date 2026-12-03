@@ -148,5 +148,21 @@ registerPermission({
 	impliedBy: ["core:token.manage"],
 });
 
+// The signed-in user's own sessions (listing them, signing out elsewhere).
+registerPermission({
+	id: "core:session.manage",
+	scope: "global",
+	rule: { authenticated: true },
+	label: m.permission_session_manage,
+});
+
+// Everyone, anonymous visitors included.
+registerPermission({
+	id: "core:locale.choose",
+	scope: "global",
+	rule: { anyone: true },
+	label: m.permission_locale_choose,
+});
+
 /** Core's permission declarations. */
 export const corePermissions = core.set;

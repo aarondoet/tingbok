@@ -43,6 +43,8 @@ export function send(
 		method: form ? "POST" : "GET",
 		redirect: "manual",
 		headers: {
+			// As a browser navigating: SvelteKit takes a POST that accepts anything for a JSON action call.
+			accept: "text/html",
 			cookie: cookies.header(),
 			"x-forwarded-for": address,
 			...(form ? { origin: PUBLIC_URL } : {}),
