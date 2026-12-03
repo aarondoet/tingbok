@@ -494,6 +494,19 @@ Questions that are still open are listed at the end with the task they block. Th
   - Signing out ends the app's session only, then shows the start page. The provider's session stays, so signing in again may not ask for a password.
 - **Consequences:** both work without JavaScript. The user documentation explains that signing out does not sign out of the identity provider.
 
+### better-auth serves only an allowlist of endpoints over HTTP (2026-12-03)
+
+- **Question:** better-auth serves about 30 endpoints under `/api/auth/` (session lists, account linking, token access, user updates and more), and the app uses only a few of them. Should the unused ones be closed, and how?
+- **Decision:** an allowlist in code. `HTTP_ENDPOINTS` in `src/lib/server/auth/auth.ts` names the endpoints served over HTTP; today that is only the provider's callback (`/callback/:id`). The app's request handler (`handleAuth`) passes only those paths to better-auth. Every other path under `/api/auth/` goes to the app, which answers with its 404 page. The app keeps calling what it needs on the server: the session through `auth().api`, and the start of a sign-in through `auth().handler` with a request it builds (`/auth/sign-in`). `disabledPaths` still closes the credential endpoints as a second line. better-auth's own error page is replaced by the sign-in page (`onAPIError.errorURL`), which shows that signing in failed.
+- **Why in the handler, not in a better-auth plugin:** better-auth counts a request in its database rate limiter before a plugin's `onRequest` runs, so closed paths would still cost a database write each.
+- **Consequences:** endpoints that a later better-auth version adds stay closed until someone lists them. To serve one again, add its path to `HTTP_ENDPOINTS` with a test and record why here.
+
+### Every secret can be given as a variable, a file or a mounted secret (2026-12-03)
+
+- **Question:** should every secret the app reads from the environment also be accepted as `NAME_FILE` and as a mounted Docker or Kubernetes secret?
+- **Decision:** yes, always. A rule in `.claude/rules/code-style.md` and the tooling test `tests/tooling/secrets.test.ts` enforce it. The test checks that a variable whose name says it holds a secret is in `SECRET_NAMES`, that each secret has a `_FILE` form (and only secrets have one), and that `.env.example` and the README document it as a secret. At the time of this decision all five secrets (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) already met it.
+- **Consequences:** a new secret that misses either form, or its documentation, fails the tooling tests.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

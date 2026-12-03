@@ -57,6 +57,28 @@ describe("handleAuth", () => {
 		).toBe("203.0.113.9");
 	});
 
+	it("leaves better-auth's other paths to the app, which answers 404", async () => {
+		getSession.mockResolvedValue({ headers: new Headers(), response: null });
+		for (const path of [
+			"/api/auth/sign-in/email",
+			"/api/auth/sign-in/social",
+			"/api/auth/get-session",
+			"/api/auth/update-user",
+			"/api/auth/callback",
+			"/api/auth/callback/oidc/x",
+			"/api/auth/error",
+		]) {
+			const page = new Response("not found", { status: 404 });
+			const response = await handleAuth({
+				event: event(path),
+				resolve: async () => page,
+			});
+			expect(response, path).toBe(page);
+		}
+		expect(handler).not.toHaveBeenCalled();
+		getSession.mockReset();
+	});
+
 	it("puts the signed-in user and session into locals and passes a renewed cookie on", async () => {
 		const renewed = new Headers();
 		renewed.append("set-cookie", "tingbok.session_token=new; Path=/");

@@ -1,6 +1,6 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
-import { AUTH_BASE_PATH } from "./auth.ts";
+import { AUTH_BASE_PATH, isHttpEndpoint } from "./auth.ts";
 import { auth } from "./index.ts";
 
 /**
@@ -25,12 +25,18 @@ export function authHeaders(
 }
 
 /**
- * Serves better-auth's endpoints under `/api/auth/` and puts the signed-in user and session into
- * `event.locals` for everything else. Runs before the locale strategy, which reads the user's
- * language. A session whose expiry better-auth extended gets its renewed cookie on the response.
+ * Serves the better-auth endpoints listed in `HTTP_ENDPOINTS` under `/api/auth/` and puts the
+ * signed-in user and session into `event.locals` for everything else, including the other paths
+ * under `/api/auth/`, which the app answers with its 404 page. Runs before the locale strategy, which
+ * reads the user's language. A session whose expiry better-auth extended gets its renewed cookie on
+ * the response.
  */
 export const handleAuth: Handle = async ({ event, resolve }) => {
-	if (event.url.pathname.startsWith(`${AUTH_BASE_PATH}/`)) {
+	const { pathname } = event.url;
+	if (
+		pathname.startsWith(`${AUTH_BASE_PATH}/`) &&
+		isHttpEndpoint(pathname.slice(AUTH_BASE_PATH.length))
+	) {
 		return auth().handler(
 			withClientAddress(event.request, event.getClientAddress()),
 		);
