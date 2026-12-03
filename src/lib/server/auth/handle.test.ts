@@ -1,6 +1,12 @@
 import { isRedirect, type RequestEvent } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
-import { authHeaders, handleAuth, withClientAddress } from "./handle.ts";
+import {
+	authHeaders,
+	failedSignInReason,
+	handleAuth,
+	recordFailedSignIn,
+	withClientAddress,
+} from "./handle.ts";
 
 const handler = vi.hoisted(() => vi.fn());
 const getSession = vi.hoisted(() => vi.fn());
@@ -13,6 +19,9 @@ const context = vi.hoisted(() => ({
 		},
 	},
 }));
+const auditLoginFailed = vi.hoisted(() => vi.fn());
+vi.mock("../audit/core.ts", () => ({ auditLoginFailed }));
+vi.mock("../db/index.ts", () => ({ db: () => "pool" }));
 vi.mock("./index.ts", () => ({
 	auth: () => ({
 		handler,
@@ -235,5 +244,103 @@ describe("handleAuth", () => {
 			"__Secure-tingbok.session_token",
 			expect.objectContaining({ secure: false }),
 		);
+	});
+});
+
+describe("failedSignInReason", () => {
+	const redirect = (location: string, status = 302) =>
+		new Response(null, { status, headers: { location } });
+
+	it("reads the error of a redirect", () => {
+		expect(
+			failedSignInReason(
+				redirect("/login?error=access_denied&error_description=x"),
+			),
+		).toBe("access_denied");
+		expect(
+			failedSignInReason(
+				redirect("http://localhost:4173/login?error=state_mismatch"),
+			),
+		).toBe("state_mismatch");
+		expect(failedSignInReason(redirect("/login?error="))).toBe("unknown");
+		expect(
+			failedSignInReason(redirect(`/login?error=${"x".repeat(300)}`)),
+		).toBe("x".repeat(100));
+	});
+
+	it("names a refused or broken callback by its status", () => {
+		expect(failedSignInReason(new Response(null, { status: 429 }))).toBe(
+			"rate-limited",
+		);
+		expect(failedSignInReason(new Response(null, { status: 500 }))).toBe(
+			"status-500",
+		);
+	});
+
+	it("is undefined for a sign-in that went on", () => {
+		expect(failedSignInReason(redirect("/"))).toBeUndefined();
+		expect(
+			failedSignInReason(redirect("/no-groups?redirect=%2Fx")),
+		).toBeUndefined();
+		expect(
+			failedSignInReason(redirect("/api/auth/callback/oidc?code=c&state=s")),
+		).toBeUndefined();
+		expect(failedSignInReason(new Response("ok"))).toBeUndefined();
+	});
+});
+
+describe("recordFailedSignIn", () => {
+	it("audits a failed callback with the visitor's address", async () => {
+		auditLoginFailed.mockClear();
+		await recordFailedSignIn(
+			event("/api/auth/callback/oidc", { "user-agent": "Firefox" }),
+			new Response(null, {
+				status: 302,
+				headers: { location: "/login?error=access_denied" },
+			}),
+		);
+		expect(auditLoginFailed).toHaveBeenCalledExactlyOnceWith("pool", {
+			reason: "access_denied",
+			request: { ip: "203.0.113.9", userAgent: "Firefox" },
+		});
+	});
+
+	it("records nothing for a successful callback", async () => {
+		auditLoginFailed.mockClear();
+		await recordFailedSignIn(
+			event("/api/auth/callback/oidc"),
+			new Response(null, { status: 302, headers: { location: "/" } }),
+		);
+		expect(auditLoginFailed).not.toHaveBeenCalled();
+	});
+
+	it("logs when the entry cannot be written, and does not throw", async () => {
+		const failure = new Error("database down");
+		auditLoginFailed.mockRejectedValueOnce(failure);
+		const log = { error: vi.fn() };
+		await recordFailedSignIn(
+			event("/api/auth/callback/oidc"),
+			new Response(null, { status: 429 }),
+			log,
+		);
+		expect(log.error).toHaveBeenCalledExactlyOnceWith(
+			{ err: failure, reason: "rate-limited" },
+			"A failed sign-in could not be audited",
+		);
+	});
+
+	it("is checked for every callback that handleAuth serves", async () => {
+		auditLoginFailed.mockClear();
+		handler.mockResolvedValueOnce(
+			new Response(null, {
+				status: 302,
+				headers: { location: "/login?error=invalid_code" },
+			}),
+		);
+		await handleAuth({
+			event: event("/api/auth/callback/oidc"),
+			resolve: vi.fn(),
+		});
+		expect(auditLoginFailed).toHaveBeenCalledOnce();
 	});
 });

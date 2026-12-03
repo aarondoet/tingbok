@@ -1,6 +1,10 @@
 import { redirect, type RequestEvent } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { AUTH_BASE_PATH, isHttpEndpoint } from "./auth.ts";
+import { auditLoginFailed } from "../audit/core.ts";
+import { auditRequestOf } from "../audit/log.ts";
+import { db } from "../db/index.ts";
+import { type Logger, logger } from "../log.ts";
 import { auth } from "./index.ts";
 import { loginPath } from "./redirect.ts";
 
@@ -42,9 +46,12 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		pathname.startsWith(`${AUTH_BASE_PATH}/`) &&
 		isHttpEndpoint(pathname.slice(AUTH_BASE_PATH.length))
 	) {
-		return auth().handler(
+		const response = await auth().handler(
 			withClientAddress(event.request, event.getClientAddress()),
 		);
+		// Every served endpoint is the provider's callback (HTTP_ENDPOINTS).
+		await recordFailedSignIn(event, response);
+		return response;
 	}
 	const { headers, response: found } = await auth().api.getSession({
 		headers: event.request.headers,
@@ -96,4 +103,40 @@ function isPageRequest(
 ): boolean {
 	const { method } = event.request;
 	return (method === "GET" || method === "HEAD") && !event.isRemoteRequest;
+}
+
+/** The longest failure reason recorded (it may come from the provider's redirect). */
+const MAX_REASON = 100;
+
+/**
+ * Why the provider's callback ended without a session, or undefined when it did not fail. A
+ * failure is a redirect with an `error` parameter (better-auth's code, or the provider's, such as
+ * `access_denied`) or an error status; `rate-limited` when better-auth's limiter refused it. The
+ * redirect of a form-post callback to its GET form is not an outcome.
+ */
+export function failedSignInReason(response: Response): string | undefined {
+	if (response.status === 429) return "rate-limited";
+	if (response.status >= 400) return `status-${response.status}`;
+	const location = response.headers.get("location");
+	if (location === null) return undefined;
+	const error = new URL(location, "http://localhost").searchParams.get("error");
+	return error === null ? undefined : error.slice(0, MAX_REASON) || "unknown";
+}
+
+/**
+ * Records a failed sign-in (`core:auth.login-failed`). There is no change to record it with, so it
+ * is written on its own; if that fails, the failure is logged and the visitor still gets the answer.
+ */
+export async function recordFailedSignIn(
+	event: Pick<RequestEvent, "request" | "getClientAddress">,
+	response: Response,
+	log: Pick<Logger, "error"> = logger,
+): Promise<void> {
+	const reason = failedSignInReason(response);
+	if (reason === undefined) return;
+	try {
+		await auditLoginFailed(db(), { reason, request: auditRequestOf(event) });
+	} catch (error) {
+		log.error({ err: error, reason }, "A failed sign-in could not be audited");
+	}
 }

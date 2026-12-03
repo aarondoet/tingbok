@@ -62,6 +62,8 @@ export const CREDENTIAL_PATHS = [
  * builds, as `/auth/sign-in` does), which this list does not restrict.
  *
  * To serve another endpoint, add its path here, test it, and record why in `docs/decisions.md`.
+ * `handleAuth` audits every answer of these endpoints that carries an error as a failed sign-in,
+ * so a new endpoint that is not a sign-in callback must be left out of that.
  */
 export const HTTP_ENDPOINTS: readonly string[] = [
 	// The provider sends the browser back here after signing in.
