@@ -74,6 +74,8 @@ describe("migrateDatabase from the previous migration", async () => {
 		});
 		// raw-sql: representative data written by the previous schema.
 		await database.sql`INSERT INTO instance_setting (key, value) VALUES ('seo', '{"siteName":"Minutes"}')`;
+		// raw-sql: a user signed in before the groups snapshot existed.
+		await database.sql`INSERT INTO "user" (name, email, locale) VALUES ('Ida', 'ida@example.org', 'de')`;
 		expect(await migrateDatabase(config)).toEqual({
 			applied: 1,
 			version: migrations.length,
@@ -82,6 +84,11 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT key, value, version FROM instance_setting`,
 		).toEqual([{ key: "seo", value: { siteName: "Minutes" }, version: 1 }]);
+		// raw-sql: the existing user has no username and no snapshot yet, so the next request
+		// refreshes the groups.
+		expect(
+			await database.sql`SELECT u.username, s.refreshed_at FROM "user" u LEFT JOIN user_group_sync s ON s.user_id = u.id`,
+		).toEqual([{ username: null, refreshed_at: null }]);
 	});
 });
 
