@@ -12,16 +12,6 @@ Decisions that are still open. Each one is asked when the first task that depend
   3. `/<type short name>/<year>/<slug>`, readable but deeper and harder to keep unique.
 - **Recommendation:** option 1. Readable, short, unique per type, and stable because the slug is fixed when the protocol is published.
 
-## Q8: audit log retention
-
-- **Blocks:** the audit log (P2-6).
-- **Context:** the audit log records security-relevant actions (sign-ins, permission changes, publishing, deletions, plugin changes). It grows without bound. Some organisations must keep records, others must delete personal data after a period.
-- **Options:**
-  1. Keep entries indefinitely; admins can purge entries older than a chosen age (an audited purge with its own database role).
-  2. A fixed retention period with automatic deletion.
-  3. A configurable retention period with automatic deletion, off by default.
-- **Recommendation:** option 1. Nothing is lost unless an admin decides so; the purge is itself audited.
-
 ## Q12: calendar providers beyond CalDAV
 
 - **Blocks:** the calendar plugin (P8-2 to P8-4).
