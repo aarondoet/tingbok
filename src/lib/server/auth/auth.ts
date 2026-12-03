@@ -43,6 +43,37 @@ export const CREDENTIAL_PATHS = [
 	"/verify-email",
 ];
 
+/**
+ * The only better-auth endpoints served over HTTP under `AUTH_BASE_PATH` (better-auth's names, with
+ * `:name` for a path segment). Every other path there is left to the app, which answers 404, so an
+ * endpoint better-auth adds in a later version stays closed until it is listed here. The app itself
+ * calls the endpoints it needs on the server (`auth().api`, or `auth().handler` with a request it
+ * builds, as `/auth/sign-in` does), which this list does not restrict.
+ *
+ * To serve another endpoint, add its path here, test it, and record why in `docs/decisions.md`.
+ */
+export const HTTP_ENDPOINTS: readonly string[] = [
+	// The provider sends the browser back here after signing in.
+	"/callback/:id",
+];
+
+/** Whether `path` (below `AUTH_BASE_PATH`, e.g. `/callback/oidc`) is one of the `endpoints`. */
+export function isHttpEndpoint(
+	path: string,
+	endpoints: readonly string[] = HTTP_ENDPOINTS,
+): boolean {
+	const segments = path.split("/");
+	return endpoints.some((endpoint) => {
+		const pattern = endpoint.split("/");
+		return (
+			pattern.length === segments.length &&
+			pattern.every((part, i) =>
+				part.startsWith(":") ? segments[i] !== "" : part === segments[i],
+			)
+		);
+	});
+}
+
 type AuthOptions = {
 	config: Pick<Config, "publicUrl" | "auth">;
 	db: Database;
@@ -68,7 +99,11 @@ export function createAuth({
 		secret: config.auth.secret.reveal(),
 		database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
 		emailAndPassword: { enabled: false },
+		// A second line behind HTTP_ENDPOINTS: closed even to requests the app builds itself.
 		disabledPaths: CREDENTIAL_PATHS,
+		// Where a failed sign-in ends when better-auth cannot tell where it started (for example an
+		// invalid `state`): the sign-in page, which shows that signing in failed.
+		onAPIError: { errorURL: "/login" },
 		user: {
 			additionalFields: {
 				// Set when the account is created (`databaseHooks` below; the default only satisfies

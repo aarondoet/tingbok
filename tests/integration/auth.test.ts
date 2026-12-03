@@ -249,6 +249,16 @@ describe("signing in through the OpenID Connect provider", () => {
 	});
 });
 
+describe("a failed callback", () => {
+	it("ends on the sign-in page, which shows that signing in failed", async () => {
+		const response = await auth.handler(
+			request("/callback/oidc?code=forged&state=forged"),
+		);
+		expect(response.status).toBe(302);
+		expect(response.headers.get("location")).toMatch(/^\/login\?error=/);
+	});
+});
+
 describe("credential sign-in", () => {
 	it("does not exist: every credential endpoint answers 404", async () => {
 		for (const path of CREDENTIAL_PATHS) {

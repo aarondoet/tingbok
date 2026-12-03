@@ -140,6 +140,33 @@ test("there is no password or other credential sign-in", async ({
 	}
 });
 
+test("better-auth serves only the provider's callback over HTTP", async ({
+	request,
+}) => {
+	for (const path of [
+		"/api/auth/sign-in/social",
+		"/api/auth/update-user",
+		"/api/auth/get-access-token",
+		"/api/auth/refresh-token",
+		"/api/auth/link-social",
+		"/api/auth/revoke-sessions",
+		"/api/auth/delete-user",
+	]) {
+		const response = await request.post(path, { data: {} });
+		expect(response.status(), path).toBe(404);
+	}
+	for (const path of [
+		"/api/auth/get-session",
+		"/api/auth/list-sessions",
+		"/api/auth/list-accounts",
+		"/api/auth/account-info",
+		"/api/auth/ok",
+		"/api/auth/error",
+	]) {
+		expect((await request.get(path)).status(), path).toBe(404);
+	}
+});
+
 test.describe("the user's language", () => {
 	test(
 		"is the one of the first sign-in, and later sign-ins in another language keep it",
