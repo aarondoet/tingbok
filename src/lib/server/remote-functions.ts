@@ -2,11 +2,12 @@
  * The remote-function wrappers: `remoteQuery`, `remoteCommand` and `remoteForm` wrap SvelteKit's
  * `query`, `command` and `form`. Each validates its input with its Valibot schema (SvelteKit
  * does, before the handler runs), checks its permission with `requirePermission()` (a typed
- * `unauthenticated` or `forbidden` error otherwise), opens one transaction when it writes, and
- * hands the handler the actor, the policy, the request and the transaction.
+ * `unauthenticated` or `forbidden` error otherwise) unless it states why it needs none
+ * (`noPermission`), opens one transaction when it writes, and hands the handler the actor, the
+ * policy, the request and the transaction.
  *
  * Each wrapper remembers its definition, so tests run it without SvelteKit
- * (`tests/helpers/remote.ts`).
+ * (`tests/helpers/remote-functions.ts`).
  */
 import type { RequestEvent } from "@sveltejs/kit";
 import {
@@ -23,7 +24,11 @@ import {
 import type * as v from "valibot";
 import { type Database, transaction, type Transaction } from "./db/index.ts";
 import type { Policy } from "./permissions/policy.ts";
-import { requirePermission } from "./permissions/request.ts";
+import {
+	actorOf,
+	requestPolicy,
+	requirePermission,
+} from "./permissions/request.ts";
 import type { Actor, PermissionId, Resource } from "./permissions/types.ts";
 
 type MaybePromise<T> = T | Promise<T>;
@@ -42,13 +47,24 @@ type ContextFor<Write extends boolean> = Write extends true
 	? WriteContext
 	: ReadContext;
 
-/** Who may call a remote function. */
-export type Access<Input> = {
-	/** Checked before the handler reads or writes anything. */
-	permission: PermissionId;
-	/** The resource a type-scoped permission is checked on, from the validated input. */
-	resource?: (input: Input, event: RequestEvent) => MaybePromise<Resource>;
-};
+/**
+ * Who may call a remote function: everyone holding `permission` (checked before the handler reads
+ * or writes anything), or everyone, with the reason it needs no permission check in
+ * `noPermission`.
+ */
+export type Access<Input> =
+	| {
+			permission: PermissionId;
+			/** The resource a type-scoped permission is checked on, from the validated input. */
+			resource?: (input: Input, event: RequestEvent) => MaybePromise<Resource>;
+			noPermission?: never;
+	  }
+	| {
+			/** Why anyone may call it without a permission check (not empty). */
+			noPermission: string;
+			permission?: never;
+			resource?: never;
+	  };
 
 /** Access for a command or form, which says whether it writes (one transaction around it). */
 export type WriteAccess<Input, Write extends boolean> = Access<Input> & {
@@ -61,13 +77,33 @@ export type RemoteKind = "query" | "command" | "form";
 export type RemoteDefinition = {
 	kind: RemoteKind;
 	schema: v.GenericSchema | undefined;
-	permission: PermissionId;
-	resource: Access<unknown>["resource"];
+	/** The permission checked, or none when `noPermission` says why. */
+	permission: PermissionId | undefined;
+	noPermission: string | undefined;
+	resource:
+		| ((input: unknown, event: RequestEvent) => MaybePromise<Resource>)
+		| undefined;
 	write: boolean;
 	handler: (input: unknown, context: never, issue?: unknown) => unknown;
 };
 
 const definitions = new WeakMap<object, RemoteDefinition>();
+
+/** The access part of a definition; a missing reason for skipping the check is refused. */
+function accessOf(
+	access: Access<never>,
+): Pick<RemoteDefinition, "permission" | "noPermission" | "resource"> {
+	if (access.noPermission !== undefined && !access.noPermission.trim()) {
+		throw new Error(
+			"A remote function without a permission check must say why (noPermission)",
+		);
+	}
+	return {
+		permission: access.permission,
+		noPermission: access.noPermission,
+		resource: access.resource as RemoteDefinition["resource"],
+	};
+}
 
 /** The definition behind a remote function made with these wrappers. */
 export function definitionOf(remote: object): RemoteDefinition | undefined {
@@ -84,12 +120,16 @@ export async function execute(
 	event: RequestEvent,
 	{ issue, database }: { issue?: unknown; database?: Database } = {},
 ): Promise<unknown> {
-	const resource = await definition.resource?.(input, event);
-	const { actor, policy } = await requirePermission(
-		definition.permission,
-		resource,
-		event.locals,
-	);
+	const { actor, policy } = definition.permission
+		? await requirePermission(
+				definition.permission,
+				await definition.resource?.(input, event),
+				event.locals,
+			)
+		: {
+				actor: actorOf(event.locals),
+				policy: await requestPolicy(event.locals),
+			};
 	const context: ReadContext = { actor, policy, event };
 	const handler = definition.handler as (
 		input: unknown,
@@ -140,8 +180,7 @@ export function remoteQuery(...args: unknown[]): unknown {
 		{
 			kind: "query",
 			schema,
-			...access,
-			resource: access.resource,
+			...accessOf(access as Access<never>),
 			write: false,
 			handler,
 		},
@@ -179,7 +218,13 @@ export function remoteCommand(...args: unknown[]): unknown {
 		RemoteDefinition["handler"],
 	];
 	return define(
-		{ kind: "command", schema, ...access, resource: access.resource, handler },
+		{
+			kind: "command",
+			schema,
+			...accessOf(access as Access<never>),
+			write: access.write,
+			handler,
+		},
 		(run) =>
 			schema
 				? command(schema, (input) => run(input))
@@ -209,8 +254,8 @@ export function remoteForm<
 		{
 			kind: "form",
 			schema,
-			...access,
-			resource: access.resource as Access<unknown>["resource"],
+			...accessOf(access as Access<never>),
+			write: access.write,
 			handler: handler as RemoteDefinition["handler"],
 		},
 		(run) =>

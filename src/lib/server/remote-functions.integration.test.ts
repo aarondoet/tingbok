@@ -65,6 +65,15 @@ const double = remoteQuery(
 	}),
 );
 const greeting = remoteQuery({ permission: "core:locale.choose" }, () => "hi");
+const open = remoteQuery(
+	v.string(),
+	{ noPermission: "Echoes its input; reads and changes nothing." },
+	(input, { actor, policy }) => ({
+		input,
+		actor: actor.kind,
+		policy: typeof policy.can,
+	}),
+);
 
 const save = remoteCommand(
 	v.object({ key: v.string(), fail: v.optional(v.boolean(), false) }),
@@ -133,6 +142,29 @@ describe("the wrappers", () => {
 		expect(definitionOf(save)).toMatchObject({ kind: "command", write: true });
 		expect(definitionOf(rename)).toMatchObject({ kind: "form", write: false });
 		expect(definitionOf({})).toBeUndefined();
+	});
+});
+
+describe("a remote function without a permission check", () => {
+	it("runs for anyone, with the actor and the policy, and keeps its reason", async () => {
+		expect(await callRemote(open, "x")).toEqual({
+			input: "x",
+			actor: "anonymous",
+			policy: "function",
+		});
+		expect(await callRemote(open, "y", { locals: member })).toMatchObject({
+			actor: "user",
+		});
+		expect(definitionOf(open)).toMatchObject({
+			permission: undefined,
+			noPermission: "Echoes its input; reads and changes nothing.",
+		});
+	});
+
+	it("must say why it needs no check", () => {
+		expect(() => remoteQuery({ noPermission: "  " }, () => "never")).toThrow(
+			"must say why (noPermission)",
+		);
 	});
 });
 
