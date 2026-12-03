@@ -2,8 +2,8 @@
  * The policy for a request: the actor from `event.locals` and `requirePermission()` for remote
  * functions and routes.
  */
-import { error } from "@sveltejs/kit";
 import { getRequestEvent } from "$app/server";
+import { raise } from "../errors.ts";
 import { loadPolicy } from "./index.ts";
 import type { Policy } from "./policy.ts";
 import type { Actor, PermissionId, Resource } from "./types.ts";
@@ -33,8 +33,8 @@ export function requestPolicy(
 
 /**
  * Ensures the request's actor holds the permission (on the resource, for a type-scoped one), or
- * ends the request: 401 for anonymous visitors (signing in may help), 403 otherwise. Returns the
- * actor and the policy for further checks.
+ * ends the request with a typed error: `unauthenticated` (401) for anonymous visitors (signing in
+ * may help), `forbidden` (403) otherwise. Returns the actor and the policy for further checks.
  */
 export async function requirePermission(
 	permission: PermissionId,
@@ -44,7 +44,7 @@ export async function requirePermission(
 	const actor = actorOf(locals);
 	const policy = await requestPolicy(locals);
 	if (!policy.can(actor, permission, resource)) {
-		error(actor.kind === "anonymous" ? 401 : 403);
+		raise(actor.kind === "anonymous" ? "unauthenticated" : "forbidden");
 	}
 	return { actor, policy };
 }

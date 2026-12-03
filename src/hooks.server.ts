@@ -20,3 +20,6 @@ export const init: ServerInit = async () => {
 
 /** Request handling. The locale strategy runs after the session is loaded (authentication). */
 export const handle: Handle = sequence(handleAuth, handleLocale);
+
+/** Typed errors for invalid remote-function input; unexpected errors are logged. */
+export { handleError } from "#lib/server/errors.ts";

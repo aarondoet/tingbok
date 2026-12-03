@@ -1,4 +1,5 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
+import type { ErrorCode } from "#lib/errors.ts";
 import type { I18nContext } from "#lib/i18n/runtime.ts";
 
 declare global {
@@ -8,7 +9,10 @@ declare global {
 	const __TEST_ROUTES__: boolean;
 
 	namespace App {
-		// interface Error {}
+		interface Error {
+			/** Set on typed errors (`raise(code)`); `message` is then in the request's language. */
+			code?: ErrorCode;
+		}
 		interface Locals {
 			/** The request's locale and active message sources (set by the locale strategy). */
 			i18n: Omit<I18nContext, "timeZone">;

@@ -16,3 +16,23 @@ export function errorTexts(status: number): ErrorTexts {
 	}
 	return { title: m.error_other_title, text: m.error_other_text };
 }
+
+/**
+ * The codes of typed errors with their HTTP status. A typed error is thrown on the server
+ * (`raise(code)` in `#lib/server/errors.ts`) and reaches the client as `App.Error` with its `code`
+ * and a message in the request's language.
+ */
+export const ERROR_STATUS = {
+	"invalid-input": 400,
+	unauthenticated: 401,
+	forbidden: 403,
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_STATUS;
+
+/** The message for each typed error. */
+export const errorMessages: Record<ErrorCode, () => string> = {
+	"invalid-input": m.error_code_invalid_input,
+	unauthenticated: m.error_code_unauthenticated,
+	forbidden: m.error_code_forbidden,
+};

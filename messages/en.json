@@ -396,5 +396,17 @@
 	"permission_locale_choose": {
 		"message": "Choose the language",
 		"description": "A permission in the permissions overview"
+	},
+	"error_code_invalid_input": {
+		"message": "The request was not valid.",
+		"description": "A typed error: a remote function received input that failed its schema"
+	},
+	"error_code_unauthenticated": {
+		"message": "Sign in to do this.",
+		"description": "A typed error: the action needs a signed-in user"
+	},
+	"error_code_forbidden": {
+		"message": "You are not allowed to do this.",
+		"description": "A typed error: the signed-in user lacks the permission"
 	}
 }
