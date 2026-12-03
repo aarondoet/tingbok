@@ -403,7 +403,7 @@ describe("OIDC settings", () => {
 			source: "access_token",
 			adminGroup: "/tingbok/admins",
 			refreshIntervalSeconds: 300,
-			maxAgeSeconds: 3600,
+			maxAgeSeconds: 86_400,
 		});
 		expect(
 			configFrom({

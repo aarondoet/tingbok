@@ -11,7 +11,7 @@ Groups change at the provider while users stay signed in. The app must notice:
 
 - a group that was added or removed, within a few minutes (`GROUPS_REFRESH_INTERVAL_SECONDS`, default 300);
 - a revoked user (the provider answers the refresh with `invalid_grant`): the session must end at once, on every instance;
-- an unreachable provider (network error, 5xx): users keep the last known groups, but only until `GROUPS_MAX_AGE_SECONDS` (default 3600) after the last successful sync; then the session ends.
+- an unreachable provider (network error, 5xx): users keep the last known groups, but only until `GROUPS_MAX_AGE_SECONDS` (default 86400, 24 hours; originally 3600) after the last successful sync; then the session ends. A scheduled background refresh of all signed-in users keeps idle users' snapshots fresh as well, so a short outage logs nobody out (task P2-16, with the job queue).
 
 Only a refresh-token grant yields fresh claims; better-auth's `getAccessToken` refreshes only expired tokens. Providers such as Keycloak may rotate refresh tokens and treat a reused one as theft, revoking the whole token family. Two requests or instances refreshing one account at the same time would therefore sign the user out.
 
