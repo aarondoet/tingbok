@@ -240,6 +240,108 @@ describe("compile", () => {
 		expect(bodies.get("b")![0]!.code).toMatch(/^\(c\) => \{/);
 	});
 
+	describe("documentation comment", () => {
+		const doc = (sources: Parameters<typeof compile>[0]) =>
+			compile(sources, OPTIONS)
+				.files.get("m/a.d.ts")!
+				.split("\n\n")[1]!
+				.split("declare const")[0];
+
+		it("uses the description in en, else the first locale that has one", () => {
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("de", { a: { message: "A", description: "Deutsch" } }),
+							file("en", { a: { message: "A", description: " English " } }),
+						],
+					},
+				]),
+			).toBe("/**\n * English\n */\n");
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("de", { a: { message: "A", description: "Deutsch" } }),
+							file("en", { a: "A" }),
+							file("fr", { a: { message: "A", description: "Français" } }),
+						],
+					},
+				]),
+			).toBe("/**\n * Deutsch\n */\n");
+		});
+
+		it("falls back to the message text in en, else in the first locale", () => {
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("de", { a: "Hallo" }),
+							file("en", { a: { message: "Hello", description: "  " } }),
+						],
+					},
+				]),
+			).toBe("/**\n * ```\n * Hello\n * ```\n */\n");
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("fr", { a: "Bonjour" }),
+							file("de", { a: { message: "Hallo", description: 5 } }),
+						],
+					},
+				]),
+			).toBe("/**\n * ```\n * Hallo\n * ```\n */\n");
+		});
+
+		it("ignores descriptions and texts of sources that do not own the key", () => {
+			expect(
+				doc([
+					{ id: 0, files: [file("de", { a: "Kern" })] },
+					{
+						id: 4,
+						files: [
+							file("en", { a: { message: "Core", description: "Plugin" } }),
+						],
+					},
+				]),
+			).toBe("/**\n * ```\n * Kern\n * ```\n */\n");
+		});
+
+		it("keeps line breaks and escapes the end of the comment", () => {
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("en", {
+								a: { message: "A", description: "First */ line\n\nThird" },
+							}),
+						],
+					},
+				]),
+			).toBe("/**\n * First *\\/ line\n *\n * Third\n */\n");
+			expect(
+				doc([
+					{
+						id: 0,
+						files: [
+							file("en", {
+								a: ".input {$n :integer}\n.match $n\none {{1 */}}\n* {{{$n}}}",
+							}),
+						],
+					},
+				]),
+			).toBe(
+				"/**\n * ```\n * .input {$n :integer}\n * .match $n\n * one {{1 *\\/}}\n * * {{{$n}}}\n * ```\n */\n",
+			);
+		});
+	});
+
 	it("re-exports every key from the m namespace", () => {
 		const { files } = run(file("en", { b: "B", a: "A" }));
 		expect(files.get("m/index.js")).toContain(
