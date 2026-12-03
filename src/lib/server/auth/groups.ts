@@ -5,15 +5,17 @@
  * snapshot for every request (`event.locals.user.groups`), and only the permission policy may look
  * at it.
  *
- * A refresh runs under a session-level advisory lock per account, on a reserved connection, and
- * compares `user_group_sync.refreshed_at` with the value seen before the lock: concurrent requests
- * and instances refresh once, and a rotating refresh token is never used twice. No provider call
- * runs inside a transaction.
+ * A refresh is claimed by a compare-and-set on `user_group_sync` that sets a lease
+ * (`refreshing_until`): concurrent requests and instances refresh once, and a rotating refresh
+ * token is never used twice. No connection is held and no transaction is open during the provider
+ * call; the lease outlasts the call's timeout and ends on its own if the instance dies. Requests
+ * that find a refresh in flight use the stored snapshot. After a failed attempt, `retry_after`
+ * holds further attempts back, so an unreachable provider is not asked again by every request.
  */
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, isNull, lte, notInArray, or } from "drizzle-orm";
 import {
 	decryptOAuthToken,
-	refreshAccessToken,
+	refreshAccessTokenRequest,
 	setTokenUtil,
 } from "better-auth/oauth2";
 import type { GroupsConfig } from "../config.ts";
@@ -26,6 +28,7 @@ import {
 	userGroup,
 	userGroupSync,
 } from "../db/schema/index.ts";
+import { serverFetch } from "../http/fetch.ts";
 import { type Logger, logger } from "../log.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -49,6 +52,12 @@ export const GROUPS_PROVIDER_ID = "oidc";
 
 /** How long the token request of a refresh may take, in milliseconds. */
 export const REFRESH_TIMEOUT_MS = 10_000;
+
+/** How much longer than the token request a refresh's lease lasts, for the database writes. */
+export const LEASE_MARGIN_MS = 5_000;
+
+/** The longest pause between attempts while the provider fails, in seconds. */
+export const MAX_RETRY_SECONDS = 60;
 
 /** A user's current groups. */
 export type GroupSet = ReadonlySet<string>;
@@ -76,8 +85,8 @@ export type GroupsOptions = {
 	events?: UserEvents;
 	clock?: () => Temporal.Instant;
 	log?: Pick<Logger, "info" | "warn" | "error">;
-	/** The token request (better-auth's `refreshAccessToken`), injectable for tests. */
-	refresh?: typeof refreshAccessToken;
+	/** The HTTP client of the token request, injectable for tests. */
+	fetch?: typeof serverFetch;
 	refreshTimeoutMs?: number;
 };
 
@@ -102,11 +111,19 @@ type Refreshed =
 			accessToken: string;
 			refreshToken: string | undefined;
 			idToken: string | undefined;
-			accessTokenExpiresAt: Date | undefined;
-			refreshTokenExpiresAt: Date | undefined;
+			accessTokenExpiresAt: Temporal.Instant | undefined;
+			refreshTokenExpiresAt: Temporal.Instant | undefined;
 	  }
 	| { kind: "rejected"; reason: string }
 	| { kind: "failed"; reason: string };
+
+/** The stored snapshot and the state of its refresh. */
+type Snapshot = {
+	groups: GroupSet;
+	refreshedAt: Temporal.Instant | null;
+	refreshingUntil: Temporal.Instant | null;
+	retryAfter: Temporal.Instant | null;
+};
 
 export function createGroups({
 	db,
@@ -117,13 +134,19 @@ export function createGroups({
 	events = loggedUserEvents(),
 	clock = () => Temporal.Now.instant(),
 	log = logger,
-	refresh = refreshAccessToken,
+	fetch = serverFetch,
 	refreshTimeoutMs = REFRESH_TIMEOUT_MS,
 }: GroupsOptions) {
 	const interval = Temporal.Duration.from({
 		seconds: config.refreshIntervalSeconds,
 	});
 	const maxAge = Temporal.Duration.from({ seconds: config.maxAgeSeconds });
+	const lease = Temporal.Duration.from({
+		milliseconds: refreshTimeoutMs + LEASE_MARGIN_MS,
+	});
+	const retry = Temporal.Duration.from({
+		seconds: Math.min(config.refreshIntervalSeconds, MAX_RETRY_SECONDS),
+	});
 
 	/** Whether `refreshedAt` lies more than `age` before `now`. */
 	const olderThan = (
@@ -134,8 +157,12 @@ export function createGroups({
 		refreshedAt === null ||
 		Temporal.Instant.compare(refreshedAt.add(age), now) <= 0;
 
-	/** The user's snapshot and when it was last synced (null: never). */
-	async function read(userId: string) {
+	/** Whether `instant` is set and still ahead of `now`. */
+	const ahead = (instant: Temporal.Instant | null, now: Temporal.Instant) =>
+		instant !== null && Temporal.Instant.compare(instant, now) > 0;
+
+	/** The user's snapshot and its sync state (all null: never synced). */
+	async function read(userId: string): Promise<Snapshot> {
 		const found = await db.query.user.findFirst({
 			where: { id: userId },
 			columns: { id: true },
@@ -144,6 +171,8 @@ export function createGroups({
 		return {
 			groups: new Set(found?.groups.map(({ name }) => name)) as GroupSet,
 			refreshedAt: found?.groupSync?.refreshedAt ?? null,
+			refreshingUntil: found?.groupSync?.refreshingUntil ?? null,
+			retryAfter: found?.groupSync?.retryAfter ?? null,
 		};
 	}
 
@@ -154,45 +183,76 @@ export function createGroups({
 		});
 	}
 
+	/** `column` equals `value`, where null equals null. */
+	const matches = (
+		column: typeof userGroupSync.refreshedAt,
+		value: Temporal.Instant | null,
+	) => (value === null ? isNull(column) : eq(column, value));
+
 	/**
-	 * Writes a snapshot in `tx`: the sync record (a compare-and-set against `expected` when given:
-	 * `null` means no record was seen), the group rows and the user's memberships. Emits `user.created`
-	 * with the first snapshot of a user and `group.changed` when the set changed. Returns false when
-	 * the compare-and-set lost (someone else wrote a newer snapshot); nothing is written then.
+	 * Marks the snapshot as synced at `now` in `tx`. At sign-in (`claim` undefined) always; for a
+	 * refresh only while its claim holds (the lease is still this refresh's, and nobody synced since
+	 * `seen`). Returns whether it was marked, and whether this is the user's first snapshot.
 	 */
-	async function writeSnapshot(
+	async function markSynced(
+		tx: Transaction,
+		userId: string,
+		now: Temporal.Instant,
+		claim?: { seen: Temporal.Instant | null; until: Temporal.Instant },
+	): Promise<{ marked: boolean; created: boolean }> {
+		const synced = { refreshedAt: now, retryAfter: null };
+		const returning = { userId: userGroupSync.userId };
+		if (claim) {
+			const updated = await tx
+				.update(userGroupSync)
+				.set({ ...synced, refreshingUntil: null })
+				.where(
+					and(
+						eq(userGroupSync.userId, userId),
+						eq(userGroupSync.refreshingUntil, claim.until),
+						matches(userGroupSync.refreshedAt, claim.seen),
+					),
+				)
+				.returning(returning);
+			return { marked: updated.length > 0, created: claim.seen === null };
+		}
+		// The first snapshot is the one that finds no row, or a row never synced (a claim made
+		// before the first sign-in sync). Row locks serialize concurrent sign-ins: one creates.
+		const inserted = await tx
+			.insert(userGroupSync)
+			.values({ userId, ...synced })
+			.onConflictDoNothing()
+			.returning(returning);
+		if (inserted.length > 0) return { marked: true, created: true };
+		const first = await tx
+			.update(userGroupSync)
+			.set(synced)
+			.where(
+				and(
+					eq(userGroupSync.userId, userId),
+					isNull(userGroupSync.refreshedAt),
+				),
+			)
+			.returning(returning);
+		if (first.length > 0) return { marked: true, created: true };
+		await tx
+			.update(userGroupSync)
+			.set(synced)
+			.where(eq(userGroupSync.userId, userId));
+		return { marked: true, created: false };
+	}
+
+	/**
+	 * Writes the user's memberships in `tx`: the group rows and the user's links to them. Emits
+	 * `user.created` with the first snapshot of a user and `group.changed` when the set changed.
+	 */
+	async function writeMemberships(
 		tx: Transaction,
 		userId: string,
 		groups: readonly string[],
 		now: Temporal.Instant,
-		expected?: Temporal.Instant | null,
-	): Promise<boolean> {
-		const inserted =
-			expected === undefined || expected === null
-				? await tx
-						.insert(userGroupSync)
-						.values({ userId, refreshedAt: now })
-						.onConflictDoNothing()
-						.returning({ userId: userGroupSync.userId })
-				: [];
-		if (inserted.length === 0) {
-			if (expected === null) return false;
-			const updated = await tx
-				.update(userGroupSync)
-				.set({ refreshedAt: now })
-				.where(
-					and(
-						eq(userGroupSync.userId, userId),
-						expected === undefined
-							? undefined
-							: eq(userGroupSync.refreshedAt, expected),
-					),
-				)
-				.returning({ userId: userGroupSync.userId });
-			if (updated.length === 0) return false;
-		}
-		const created = inserted.length > 0;
-
+		created: boolean,
+	) {
 		const before = await tx.query.user.findFirst({
 			where: { id: userId },
 			columns: { name: true, email: true, locale: true, username: true },
@@ -245,7 +305,6 @@ export function createGroups({
 		if (added.length > 0 || removed.length > 0) {
 			await events.groupChanged(tx, { userId, groups: next, added, removed });
 		}
-		return true;
 	}
 
 	/**
@@ -291,6 +350,31 @@ export function createGroups({
 		return changed;
 	}
 
+	/**
+	 * Writes a synced snapshot in `tx`: the profile (from the ID token's claims, when there are
+	 * any), then the memberships. Emits `user.updated` for a changed profile of a known user. For a
+	 * refresh, writes nothing when its claim no longer holds; returns whether it wrote.
+	 */
+	async function writeSnapshot(
+		tx: Transaction,
+		userId: string,
+		groups: readonly string[],
+		profileClaims: Claims | undefined,
+		now: Temporal.Instant,
+		claim?: { seen: Temporal.Instant | null; until: Temporal.Instant },
+	): Promise<boolean> {
+		const { marked, created } = await markSynced(tx, userId, now, claim);
+		if (!marked) return false;
+		const changed = profileClaims
+			? await updateProfile(tx, userId, profileFromClaims(profileClaims), now)
+			: [];
+		if (changed.length > 0 && !created) {
+			await events.userUpdated(tx, { userId, changed });
+		}
+		await writeMemberships(tx, userId, groups, now, created);
+		return true;
+	}
+
 	/** The claims of `source` in the account's tokens; a token that cannot be used yields none. */
 	async function claimsOf(
 		tokens: { accessToken: string; idToken: string | undefined },
@@ -303,6 +387,13 @@ export function createGroups({
 			log.error({ err: error }, `The groups cannot be read: ${error.message}`);
 			return undefined;
 		}
+	}
+
+	/** The verified claims of an ID token, for the profile; none when it cannot be verified. */
+	function profileClaimsOf(idToken: string | undefined, subject: string) {
+		return idToken
+			? provider.verify(idToken, "id_token", subject).catch(() => undefined)
+			: Promise.resolve(undefined);
 	}
 
 	/** The groups claim, logging why it is missing. */
@@ -332,8 +423,10 @@ export function createGroups({
 	/**
 	 * At sign-in (after better-auth stored the account's tokens): brings the profile in line with
 	 * the ID token and writes the snapshot from the configured source, in one transaction. Returns
-	 * the groups claim, so that a missing one can be explained to the user. When the claims cannot
-	 * be read now, nothing is written and the next request refreshes.
+	 * the groups claim, so that a missing one can be explained to the user. A token whose groups
+	 * cannot be read (not a JWT, a bad signature) counts as a missing claim: the user gets no groups.
+	 * When the provider cannot be reached, nothing is written and this throws; the next request
+	 * refreshes.
 	 */
 	async function syncAtSignIn(userId: string): Promise<GroupsClaim> {
 		const found = await accountOf(userId);
@@ -346,30 +439,21 @@ export function createGroups({
 			idToken: found.idToken ?? undefined,
 		};
 		const claims = await claimsOf(tokens, found.accountId);
-		const profileClaims = tokens.idToken
-			? await provider
-					.verify(tokens.idToken, "id_token", found.accountId)
-					.catch(() => undefined)
-			: undefined;
+		const profileClaims = await profileClaimsOf(
+			tokens.idToken,
+			found.accountId,
+		);
 		const claim = groupsOf(claims, userId);
 		const now = clock();
-		await db.transaction(async (tx) => {
-			const first = !(await tx.query.userGroupSync.findFirst({
-				where: { userId },
-			}));
-			const changed = profileClaims
-				? await updateProfile(tx, userId, profileFromClaims(profileClaims), now)
-				: [];
-			if (changed.length > 0 && !first) {
-				await events.userUpdated(tx, { userId, changed });
-			}
-			await writeSnapshot(
+		await db.transaction((tx) =>
+			writeSnapshot(
 				tx,
 				userId,
 				claim.kind === "groups" ? claim.groups : [],
+				profileClaims,
 				now,
-			);
-		});
+			),
+		);
 		return claim;
 	}
 
@@ -378,99 +462,155 @@ export function createGroups({
 		await db.delete(session).where(eq(session.userId, userId));
 	}
 
-	/** The token request with a timeout; classifies the answer. */
+	/** The token request, cancelled after `refreshTimeoutMs`; classifies the answer. */
 	async function redeem(refreshToken: string): Promise<Refreshed> {
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const timeout = new Promise<never>((_, reject) => {
-			timer = setTimeout(
-				() => reject(new Error("the token request timed out")),
-				refreshTimeoutMs,
-			);
-		});
 		try {
-			const tokens = await Promise.race([
-				(async () =>
-					refresh({
-						refreshToken,
-						options: {
-							clientId: client.clientId,
-							clientSecret: client.clientSecret,
-						},
-						tokenEndpoint: await provider.tokenEndpoint(),
-					}))(),
-				timeout,
-			]);
+			const tokenEndpoint = await provider.tokenEndpoint();
+			const { body, headers } = await refreshAccessTokenRequest({
+				refreshToken,
+				options: {
+					clientId: client.clientId,
+					clientSecret: client.clientSecret,
+				},
+				tokenEndpoint,
+			});
+			const response = await fetch(tokenEndpoint, {
+				method: "POST",
+				body,
+				headers,
+				timeoutMs: refreshTimeoutMs,
+			});
+			const data = (await response.json().catch(() => ({}))) as Record<
+				string,
+				unknown
+			>;
+			if (!response.ok) {
+				if (data.error === "invalid_grant") {
+					return { kind: "rejected", reason: "invalid_grant" };
+				}
+				return {
+					kind: "failed",
+					reason: `the provider answered ${response.status}: ${String(data.error)}`,
+				};
+			}
+			if (typeof data.access_token !== "string" || data.access_token === "") {
+				return { kind: "failed", reason: "the answer has no access token" };
+			}
+			const now = clock();
+			const expiry = (seconds: unknown) =>
+				typeof seconds === "number" ? now.add({ seconds }) : undefined;
+			const text = (value: unknown) =>
+				typeof value === "string" ? value : undefined;
 			return {
 				kind: "tokens",
-				accessToken: tokens.accessToken!,
-				refreshToken: tokens.refreshToken,
-				idToken: tokens.idToken,
-				accessTokenExpiresAt: tokens.accessTokenExpiresAt,
-				refreshTokenExpiresAt: tokens.refreshTokenExpiresAt,
+				accessToken: data.access_token,
+				refreshToken: text(data.refresh_token),
+				idToken: text(data.id_token),
+				accessTokenExpiresAt: expiry(data.expires_in),
+				refreshTokenExpiresAt: expiry(data.refresh_token_expires_in),
 			};
 		} catch (error) {
-			const answer = error as { error?: unknown; status?: unknown };
-			if (answer?.error === "invalid_grant") {
-				return { kind: "rejected", reason: "invalid_grant" };
-			}
-			return {
-				kind: "failed",
-				reason:
-					error instanceof Error
-						? error.message
-						: `the provider answered ${String(answer?.status ?? "with an error")}: ${String(answer?.error)}`,
-			};
-		} finally {
-			clearTimeout(timer);
+			return { kind: "failed", reason: (error as Error).message };
 		}
+	}
+
+	/** Gives up this refresh's lease; after a failure, holds attempts back for a while. */
+	async function release(
+		userId: string,
+		until: Temporal.Instant,
+		retryAfter: Temporal.Instant | null,
+	) {
+		await db
+			.update(userGroupSync)
+			.set({ refreshingUntil: null, retryAfter })
+			.where(
+				and(
+					eq(userGroupSync.userId, userId),
+					eq(userGroupSync.refreshingUntil, until),
+				),
+			);
 	}
 
 	/**
-	 * Refreshes the snapshot seen as `seen` (its `refreshed_at`), under the account's lock. Ends the
-	 * sessions when the provider rejects the refresh, or when it fails and the snapshot has passed
-	 * the hard maximum.
+	 * Claims the refresh of the snapshot seen as `seen`: sets the lease if nobody synced since, no
+	 * refresh is in flight and no retry pause runs. Returns the lease's end, or undefined.
 	 */
-	async function refreshSnapshot(
+	async function claimRefresh(
 		userId: string,
 		seen: Temporal.Instant | null,
-	): Promise<CurrentGroups> {
-		const known = await accountOf(userId);
-		if (!known) {
-			log.warn({ userId }, "No account at the provider: ending the sessions");
-			await endSessions(userId);
-			return { kind: "ended", reason: "rejected" };
-		}
-		const reserved = await db.$client.reserve();
-		try {
-			// raw-sql: a session-level advisory lock per account, held during the provider call (no
-			// transaction is open meanwhile).
-			await reserved`SELECT pg_advisory_lock(hashtextextended(${`tingbok:groups:${known.id}`}, 0))`;
-			try {
-				return await refreshLocked(userId, seen);
-			} finally {
-				// raw-sql: releases the lock taken above.
-				await reserved`SELECT pg_advisory_unlock(hashtextextended(${`tingbok:groups:${known.id}`}, 0))`;
-			}
-		} finally {
-			reserved.release();
-		}
+		now: Temporal.Instant,
+	): Promise<Temporal.Instant | undefined> {
+		// Milliseconds, so the stored lease compares equal to this value.
+		const until = now
+			.add(lease)
+			.round({ smallestUnit: "millisecond", roundingMode: "floor" });
+		const claimed = await db
+			.insert(userGroupSync)
+			.values({ userId, refreshedAt: null, refreshingUntil: until })
+			.onConflictDoUpdate({
+				target: userGroupSync.userId,
+				set: { refreshingUntil: until },
+				setWhere: and(
+					matches(userGroupSync.refreshedAt, seen),
+					or(
+						isNull(userGroupSync.refreshingUntil),
+						lte(userGroupSync.refreshingUntil, now),
+					),
+					or(
+						isNull(userGroupSync.retryAfter),
+						lte(userGroupSync.retryAfter, now),
+					),
+				),
+			})
+			.returning({ userId: userGroupSync.userId });
+		return claimed.length > 0 ? until : undefined;
 	}
 
-	async function refreshLocked(
+	/** Ends the sessions because the snapshot passed the hard maximum. */
+	async function expire(
 		userId: string,
-		seen: Temporal.Instant | null,
+		reason: string,
 	): Promise<CurrentGroups> {
-		const current = await read(userId);
-		if (!sameInstant(current.refreshedAt, seen)) {
-			// Another request or instance refreshed while this one waited for the lock.
-			return { kind: "groups", groups: current.groups };
+		log.warn(
+			{ userId, reason },
+			"The groups could not be refreshed and have passed GROUPS_MAX_AGE_SECONDS: ending the user's sessions",
+		);
+		await endSessions(userId);
+		return { kind: "ended", reason: "expired" };
+	}
+
+	/**
+	 * The groups of a snapshot that this request does not refresh: it is fresh, a refresh is in
+	 * flight elsewhere (its result decides), or attempts are held back after a failure (then the
+	 * snapshot may be used up to the hard maximum).
+	 */
+	async function withoutRefresh(
+		userId: string,
+		snapshot: Snapshot,
+		now: Temporal.Instant,
+	): Promise<CurrentGroups> {
+		if (
+			!ahead(snapshot.refreshingUntil, now) &&
+			olderThan(snapshot.refreshedAt, maxAge, now)
+		) {
+			return expire(userId, "the provider failed at the last attempt");
 		}
-		// Read after the lock: the previous holder may have stored a rotated refresh token.
-		const found = (await accountOf(userId))!;
-		const now = clock();
-		const result: Refreshed = found.refreshToken
-			? await redeem(await cipher.decrypt(found.refreshToken))
+		return { kind: "groups", groups: snapshot.groups };
+	}
+
+	/** Refreshes the snapshot under the claim that ends at `until`. */
+	async function refresh(
+		userId: string,
+		snapshot: Snapshot,
+		until: Temporal.Instant,
+		accountId: string,
+		encryptedRefreshToken: string | null,
+	): Promise<CurrentGroups> {
+		const seen = snapshot.refreshedAt;
+		const result: Refreshed = encryptedRefreshToken
+			? await redeem(await cipher.decrypt(encryptedRefreshToken))
 			: { kind: "rejected", reason: "no refresh token is stored" };
+		const now = clock();
 
 		if (result.kind === "rejected") {
 			log.info(
@@ -478,22 +618,21 @@ export function createGroups({
 				"The provider rejected the refresh: ending the user's sessions",
 			);
 			await endSessions(userId);
+			await release(userId, until, null);
 			return { kind: "ended", reason: "rejected" };
 		}
 
-		let claims: Claims | undefined;
 		let failure = result.kind === "failed" ? result.reason : undefined;
 		if (result.kind === "tokens") {
+			let claims: Claims | undefined;
+			let profileClaims: Claims | undefined;
+			let unexpected: unknown;
 			try {
-				claims = await claimsOf(
-					{
-						accessToken: result.accessToken,
-						idToken: result.idToken,
-					},
-					found.accountId,
-				);
+				claims = await claimsOf(result, accountId);
+				profileClaims = await profileClaimsOf(result.idToken, accountId);
 			} catch (error) {
-				failure = (error as ProviderUnavailableError).message;
+				if (error instanceof ProviderUnavailableError) failure = error.message;
+				else unexpected = error;
 			}
 			// The provider may have rotated the refresh token: store the new tokens in any case.
 			await db.transaction(async (tx) => {
@@ -505,54 +644,84 @@ export function createGroups({
 							? { refreshToken: await cipher.encrypt(result.refreshToken) }
 							: {}),
 						...(result.idToken ? { idToken: result.idToken } : {}),
-						accessTokenExpiresAt: result.accessTokenExpiresAt ?? null,
+						accessTokenExpiresAt: result.accessTokenExpiresAt
+							? dateFromInstant(result.accessTokenExpiresAt)
+							: null,
 						...(result.refreshTokenExpiresAt
-							? { refreshTokenExpiresAt: result.refreshTokenExpiresAt }
+							? {
+									refreshTokenExpiresAt: dateFromInstant(
+										result.refreshTokenExpiresAt,
+									),
+								}
 							: {}),
 						updatedAt: dateFromInstant(now),
 					})
-					.where(eq(account.id, found.id));
-				if (failure === undefined) {
+					.where(
+						and(
+							eq(account.userId, userId),
+							eq(account.providerId, GROUPS_PROVIDER_ID),
+						),
+					);
+				if (failure === undefined && unexpected === undefined) {
 					const claim = groupsOf(claims, userId);
 					await writeSnapshot(
 						tx,
 						userId,
 						claim.kind === "groups" ? claim.groups : [],
+						profileClaims,
 						now,
-						current.refreshedAt,
+						{ seen, until },
 					);
 				}
 			});
+			if (unexpected !== undefined) {
+				await release(userId, until, null);
+				throw unexpected;
+			}
 		}
 
 		if (failure !== undefined) {
-			if (olderThan(current.refreshedAt, maxAge, now)) {
-				log.warn(
-					{ userId, reason: failure },
-					"The groups could not be refreshed and have passed GROUPS_MAX_AGE_SECONDS: ending the user's sessions",
-				);
-				await endSessions(userId);
-				return { kind: "ended", reason: "expired" };
-			}
+			await release(userId, until, now.add(retry));
+			if (olderThan(seen, maxAge, now)) return expire(userId, failure);
 			log.warn(
 				{ userId, reason: failure },
 				"The groups could not be refreshed: keeping the last ones until GROUPS_MAX_AGE_SECONDS",
 			);
-			return { kind: "groups", groups: current.groups };
+			return { kind: "groups", groups: snapshot.groups };
 		}
 		return { kind: "groups", groups: (await read(userId)).groups };
 	}
 
 	/**
 	 * The user's current groups for a request: the snapshot, refreshed first when it is older than
-	 * the refresh interval.
+	 * the refresh interval and this request wins the claim. A request that loses it decides on
+	 * what the winner left: a refresh in flight, a fresh snapshot or a retry pause.
 	 */
 	async function current(userId: string): Promise<CurrentGroups> {
 		const snapshot = await read(userId);
-		if (!olderThan(snapshot.refreshedAt, interval, clock())) {
+		const now = clock();
+		if (!olderThan(snapshot.refreshedAt, interval, now)) {
 			return { kind: "groups", groups: snapshot.groups };
 		}
-		return refreshSnapshot(userId, snapshot.refreshedAt);
+		const until = await claimRefresh(userId, snapshot.refreshedAt, now);
+		if (until === undefined) {
+			return withoutRefresh(userId, await read(userId), now);
+		}
+		// Read after the claim: the previous refresh may have stored a rotated refresh token.
+		const found = await accountOf(userId);
+		if (!found) {
+			log.warn({ userId }, "No account at the provider: ending the sessions");
+			await endSessions(userId);
+			await release(userId, until, null);
+			return { kind: "ended", reason: "rejected" };
+		}
+		return refresh(
+			userId,
+			snapshot,
+			until,
+			found.accountId,
+			found.refreshToken,
+		);
 	}
 
 	return {
@@ -561,8 +730,4 @@ export function createGroups({
 		/** The snapshot as stored, without refreshing (tests, diagnostics). */
 		read,
 	};
-}
-
-function sameInstant(a: Temporal.Instant | null, b: Temporal.Instant | null) {
-	return a === null || b === null ? a === b : a.equals(b);
 }

@@ -1,7 +1,8 @@
 import { mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { refreshAccessToken } from "better-auth/oauth2";
 import { eq } from "drizzle-orm";
 import {
 	afterAll,
@@ -23,6 +24,7 @@ import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions, type GroupsConfig } from "../config.ts";
 import { connect, type Connection } from "../db/client.ts";
+import { serverFetch } from "../http/fetch.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import {
 	account,
@@ -47,6 +49,7 @@ const SCOPE = "openid profile email offline_access";
 let mock: RunningMockOidc;
 let a: Connection;
 let b: Connection;
+let dbConfig: ReturnType<typeof configFor>["db"];
 
 /** A cipher that marks what it encrypted, so the tests see that stored tokens are encrypted. */
 const cipher: TokenCipher = {
@@ -83,6 +86,7 @@ beforeAll(async () => {
 	mock.mock.options.issuer = mock.url;
 	const config = configFor(database, { OIDC_ISSUER: mock.url });
 	await migrateDatabase(config.db);
+	dbConfig = config.db;
 	a = connect(dbConnectionOptions(config.db), 3);
 	b = connect(dbConnectionOptions(config.db), 3);
 });
@@ -168,6 +172,18 @@ const sessionCount = async (userId: string) =>
 
 const later = (seconds: number) => clock.advance({ seconds });
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A token request that passes the answer through `change` (the parsed JSON). */
+const rewriting =
+	(change: (data: Record<string, unknown>) => void): typeof serverFetch =>
+	async (url, init) => {
+		const response = await serverFetch(url, init);
+		const data = (await response.json()) as Record<string, unknown>;
+		change(data);
+		return Response.json(data, { status: response.status });
+	};
+
 describe("at sign-in", () => {
 	it("writes the snapshot from the access token and emits user.created once", async () => {
 		const { id, userId } = await provision({
@@ -214,7 +230,7 @@ describe("at sign-in", () => {
 		const sync = await a.db.query.userGroupSync.findFirst({
 			where: { userId },
 		});
-		expect(sync?.refreshedAt.equals(clock.now())).toBe(true);
+		expect(sync?.refreshedAt?.equals(clock.now())).toBe(true);
 	});
 
 	it("replaces the memberships with the groups of the next sign-in", async () => {
@@ -414,7 +430,7 @@ describe("at sign-in", () => {
 			kind: "missing",
 			reason: "absent",
 		});
-		expect(await groupsWith().read(userId)).toEqual({
+		expect(await groupsWith().read(userId)).toMatchObject({
 			groups: new Set(),
 			refreshedAt: null,
 		});
@@ -484,28 +500,85 @@ describe("refreshing", () => {
 		mock.mock.users.get(id)!.groups = ["member", "board"];
 		later(301);
 		let calls = 0;
-		const counting: typeof refreshAccessToken = async (options) => {
+		const counting: typeof serverFetch = async (url, init) => {
 			calls++;
-			// Holds the lock a little, so the other instance must wait for it.
-			await new Promise((resolve) => setTimeout(resolve, 50));
-			return refreshAccessToken(options);
+			// Keeps the refresh in flight a little, so the others find its lease.
+			await pause(50);
+			return serverFetch(url, init);
 		};
 		const results = await Promise.all([
-			groupsWith({ refresh: counting }).current(userId),
-			groupsWith({ db: b.db, refresh: counting }).current(userId),
-			groupsWith({ db: b.db, refresh: counting }).current(userId),
+			groupsWith({ fetch: counting }).current(userId),
+			groupsWith({ db: b.db, fetch: counting }).current(userId),
+			groupsWith({ db: b.db, fetch: counting }).current(userId),
 		]);
 		expect(calls).toBe(1);
 		expect(mock.mock.refreshGrants.get(id)).toBe(1);
-		for (const result of results) {
-			expect(result).toEqual({
-				kind: "groups",
-				groups: new Set(["board", "member"]),
-			});
-		}
+		// The winner serves the new groups; the others the stored ones while it runs.
+		expect(results).toContainEqual({
+			kind: "groups",
+			groups: new Set(["board", "member"]),
+		});
+		for (const result of results) expect(result.kind).toBe("groups");
+		expect(await groupNames(userId)).toEqual(["board", "member"]);
 		expect(recorded.filter(([name]) => name === "group.changed")).toHaveLength(
 			1,
 		);
+	});
+
+	it("serves the stored groups while another refresh holds the lease, even past the hard maximum", async () => {
+		const { id, userId } = await provision({ groups: ["member"] });
+		await groupsWith().syncAtSignIn(userId);
+		later(3600);
+		await a.db
+			.update(userGroupSync)
+			.set({ refreshingUntil: clock.now().add({ seconds: 15 }) })
+			.where(eq(userGroupSync.userId, userId));
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "groups",
+			groups: new Set(["member"]),
+		});
+		expect(mock.mock.refreshGrants.get(id)).toBeUndefined();
+
+		// The instance that held it died: its lease ends on its own.
+		later(15);
+		mock.mock.users.get(id)!.groups = ["board"];
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "groups",
+			groups: new Set(["board"]),
+		});
+		expect(mock.mock.refreshGrants.get(id)).toBe(1);
+		expect(await groupsWith().read(userId)).toMatchObject({
+			refreshingUntil: null,
+			retryAfter: null,
+		});
+	});
+
+	it("does not exhaust a small connection pool when many users refresh at once", async () => {
+		const small = connect(dbConnectionOptions(dbConfig), 2);
+		try {
+			const users = await Promise.all(
+				Array.from({ length: 6 }, () => provision({ groups: ["member"] })),
+			);
+			for (const { userId } of users) await groupsWith().syncAtSignIn(userId);
+			later(301);
+			const slow: typeof serverFetch = async (url, init) => {
+				await pause(30);
+				return serverFetch(url, init);
+			};
+			const results = await Promise.all(
+				users.map(({ userId }) =>
+					groupsWith({ db: small.db, fetch: slow }).current(userId),
+				),
+			);
+			for (const result of results) {
+				expect(result).toEqual({ kind: "groups", groups: new Set(["member"]) });
+			}
+			for (const { id } of users) {
+				expect(mock.mock.refreshGrants.get(id)).toBe(1);
+			}
+		} finally {
+			await small.close();
+		}
 	});
 
 	it("never reuses a rotated refresh token across consecutive refreshes", async () => {
@@ -586,67 +659,75 @@ describe("refreshing", () => {
 	});
 
 	it("recovers when the provider is back before the hard maximum", async () => {
-		const { userId } = await provision({ groups: ["member"] });
+		const { id, userId } = await provision({ groups: ["member"] });
 		await groupsWith().syncAtSignIn(userId);
 		mock.mock.outage = 500;
 		later(1000);
 		await groupsWith().current(userId);
 		mock.mock.outage = undefined;
+		// Within the retry pause (the refresh interval, at most 60 seconds) nobody asks again.
+		later(59);
+		await groupsWith().current(userId);
+		expect(mock.mock.refreshGrants.get(id)).toBeUndefined();
 		later(1);
 		await groupsWith().current(userId);
-		expect(
-			(await groupsWith().read(userId)).refreshedAt?.equals(clock.now()),
-		).toBe(true);
+		expect(mock.mock.refreshGrants.get(id)).toBe(1);
+		expect(await groupsWith().read(userId)).toMatchObject({
+			refreshedAt: clock.now(),
+			retryAfter: null,
+		});
 	});
 
-	it("treats an unreachable provider and a hung token request as an outage", async () => {
+	it("treats an unreachable provider, a hung token request and odd answers as an outage", async () => {
 		const { userId } = await provision();
 		await groupsWith().syncAtSignIn(userId);
-		later(301);
-		const unreachable = groupsWith({
+		const reasons: unknown[] = [];
+		async function attempt(options: Partial<GroupsOptions>) {
+			later(60);
+			expect(await groupsWith(options).current(userId)).toMatchObject({
+				kind: "groups",
+			});
+			reasons.push(log.warn.mock.lastCall?.[0]?.reason);
+		}
+		later(241);
+		await attempt({
 			provider: createProvider({
 				issuer: "http://127.0.0.1:9",
 				clientId: "tingbok-dev",
 			}),
 		});
-		expect(await unreachable.current(userId)).toMatchObject({
-			kind: "groups",
-		});
-		expect(log.warn).toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				reason: expect.stringContaining("could not be reached"),
-			}),
-			expect.any(String),
-		);
 
-		const hung = groupsWith({
-			refresh: () => new Promise(() => {}),
-			refreshTimeoutMs: 20,
+		// A token request that never answers is cancelled after the timeout.
+		const hanging: Server = createServer(() => {});
+		await new Promise<void>((resolve) =>
+			hanging.listen(0, "127.0.0.1", resolve),
+		);
+		const { port } = hanging.address() as AddressInfo;
+		try {
+			await attempt({
+				fetch: (url, init) =>
+					serverFetch(`http://127.0.0.1:${port}/token`, init),
+				refreshTimeoutMs: 50,
+			});
+		} finally {
+			hanging.closeAllConnections();
+			hanging.close();
+		}
+		await attempt({
+			fetch: async () => Response.json({}, { status: 502 }),
 		});
-		expect(await hung.current(userId)).toMatchObject({ kind: "groups" });
-		expect(log.warn).toHaveBeenLastCalledWith(
-			expect.objectContaining({ reason: "the token request timed out" }),
-			expect.any(String),
-		);
-
-		const odd = groupsWith({
-			refresh: () => Promise.reject({ status: 502 }),
+		await attempt({
+			fetch: async () => new Response("not json", { status: 500 }),
 		});
-		await odd.current(userId);
-		expect(log.warn).toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				reason: "the provider answered 502: undefined",
-			}),
-			expect.any(String),
-		);
-		const bare = groupsWith({ refresh: () => Promise.reject(null) });
-		await bare.current(userId);
-		expect(log.warn).toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				reason: "the provider answered with an error: undefined",
-			}),
-			expect.any(String),
-		);
+		await attempt({ fetch: async () => Response.json({ token_type: "x" }) });
+		expect(reasons).toEqual([
+			expect.stringContaining("could not be reached"),
+			expect.stringContaining("timeout"),
+			"the provider answered 502: undefined",
+			"the provider answered 500: undefined",
+			"the answer has no access token",
+		]);
+		expect(await sessionCount(userId)).toBe(1);
 	});
 
 	it("stores rotated tokens even when the groups cannot be read afterwards", async () => {
@@ -659,10 +740,10 @@ describe("refreshing", () => {
 		// The token request succeeds, then userinfo is down.
 		const failing = groupsWith({
 			config: { ...CONFIG, source: "userinfo" },
-			refresh: async (options) => {
-				const tokens = await refreshAccessToken(options);
+			fetch: async (url, init) => {
+				const response = await serverFetch(url, init);
 				mock.mock.outage = 503;
-				return tokens;
+				return response;
 			},
 		});
 		expect(await failing.current(userId)).toEqual({
@@ -672,7 +753,7 @@ describe("refreshing", () => {
 		const after = await a.db.query.account.findFirst({ where: { userId } });
 		expect(after?.refreshToken).not.toBe(before?.refreshToken);
 		mock.mock.outage = undefined;
-		later(1);
+		later(60);
 		expect(await userinfo.current(userId)).toMatchObject({ kind: "groups" });
 		expect(mock.mock.refreshGrants.get(id)).toBe(2);
 		expect(await sessionCount(userId)).toBe(1);
@@ -685,14 +766,15 @@ describe("refreshing", () => {
 		later(301);
 		const noIdToken = groupsWith({
 			config: { ...CONFIG, source: "id_token" },
-			refresh: async (options) => ({
-				...(await refreshAccessToken(options)),
-				idToken: undefined,
-				refreshToken: undefined,
-				accessTokenExpiresAt: undefined,
-				refreshTokenExpiresAt: dateFromInstant(
-					Temporal.Instant.from("2027-01-01T00:00:00Z"),
-				),
+			fetch: rewriting((data) => {
+				delete data.id_token;
+				delete data.refresh_token;
+				delete data.expires_in;
+				data.refresh_token_expires_in = Temporal.Instant.from(
+					"2027-01-01T00:00:00Z",
+				)
+					.since(clock.now())
+					.total("seconds");
 			}),
 		});
 		expect(await noIdToken.current(userId)).toEqual({
@@ -716,14 +798,14 @@ describe("refreshing", () => {
 		later(301);
 		mock.mock.users.get(id)!.groups = ["refreshed"];
 		const racing = groupsWith({
-			refresh: async (options) => {
-				const tokens = await refreshAccessToken(options);
+			fetch: async (url, init) => {
+				const response = await serverFetch(url, init);
 				// A sign-in on another instance writes its snapshot first.
 				await b.db
 					.update(userGroupSync)
 					.set({ refreshedAt: clock.now().add({ seconds: 1 }) })
 					.where(eq(userGroupSync.userId, userId));
-				return tokens;
+				return response;
 			},
 		});
 		expect(await racing.current(userId)).toEqual({
@@ -733,12 +815,13 @@ describe("refreshing", () => {
 
 		const fresh = await provision({ groups: ["member"] });
 		const first = groupsWith({
-			refresh: async (options) => {
-				const tokens = await refreshAccessToken(options);
+			fetch: async (url, init) => {
+				const response = await serverFetch(url, init);
 				await b.db
-					.insert(userGroupSync)
-					.values({ userId: fresh.userId, refreshedAt: clock.now() });
-				return tokens;
+					.update(userGroupSync)
+					.set({ refreshedAt: clock.now() })
+					.where(eq(userGroupSync.userId, fresh.userId));
+				return response;
 			},
 		});
 		expect(await first.current(fresh.userId)).toEqual({
@@ -746,13 +829,95 @@ describe("refreshing", () => {
 			groups: new Set(),
 		});
 	});
+
+	it("follows the provider's profile at a refresh and emits user.updated once", async () => {
+		const { id, userId } = await provision({ groups: ["member"] });
+		await groupsWith().syncAtSignIn(userId);
+		recorded.length = 0;
+		mock.mock.users.get(id)!.name = "Renamed Person";
+		later(301);
+		await groupsWith().current(userId);
+		expect(recorded).toEqual([["user.updated", { userId, changed: ["name"] }]]);
+		const stored = await a.db.query.user.findFirst({ where: { id: userId } });
+		expect(stored?.name).toBe("Renamed Person");
+		recorded.length = 0;
+		later(301);
+		await groupsWith().current(userId);
+		expect(recorded).toEqual([]);
+	});
+
+	it("stores the new tokens, gives up the lease and reports an unexpected error", async () => {
+		const { userId } = await provision({ groups: ["member"] });
+		await groupsWith().syncAtSignIn(userId);
+		const before = await a.db.query.account.findFirst({ where: { userId } });
+		later(301);
+		const real = createProvider({
+			issuer: mock.url,
+			clientId: "tingbok-dev",
+			clock: clock.now,
+		});
+		const broken = groupsWith({
+			provider: {
+				...real,
+				verify: () => Promise.reject(new Error("a bug")),
+			},
+		});
+		await expect(broken.current(userId)).rejects.toThrow("a bug");
+		const after = await a.db.query.account.findFirst({ where: { userId } });
+		expect(after?.accessToken).not.toBe(before?.accessToken);
+		expect(await groupsWith().read(userId)).toMatchObject({
+			refreshingUntil: null,
+			retryAfter: null,
+		});
+	});
+
+	it("ends the sessions at once when the first attempt after the hard maximum fails", async () => {
+		const { userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		mock.mock.outage = 503;
+		later(3600);
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "ended",
+			reason: "expired",
+		});
+		expect(await sessionCount(userId)).toBe(0);
+	});
+
+	it("counts a sign-in after a claim that never synced as the first snapshot", async () => {
+		const { userId } = await provision({ groups: ["member"] });
+		await a.db
+			.insert(userGroupSync)
+			.values({ userId, refreshedAt: null, refreshingUntil: clock.now() });
+		await groupsWith().syncAtSignIn(userId);
+		expect(recorded.map(([name]) => name)).toEqual([
+			"user.created",
+			"group.changed",
+		]);
+	});
+
+	it("gives up the lease when the account is gone", async () => {
+		const { userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		await a.db.delete(account).where(eq(account.userId, userId));
+		later(301);
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "ended",
+			reason: "rejected",
+		});
+		expect((await groupsWith().read(userId)).refreshingUntil).toBeNull();
+	});
 });
 
 describe("the snapshot", () => {
 	it("is empty for an unknown user", async () => {
 		expect(
 			await groupsWith().read("00000000-0000-7000-8000-000000000000"),
-		).toEqual({ groups: new Set(), refreshedAt: null });
+		).toEqual({
+			groups: new Set(),
+			refreshedAt: null,
+			refreshingUntil: null,
+			retryAfter: null,
+		});
 	});
 
 	it("records when each group was first and last seen", async () => {

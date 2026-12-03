@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { refreshAccessToken } from "better-auth/oauth2";
 import {
 	GenericContainer,
 	type StartedTestContainer,
@@ -210,9 +209,9 @@ function groupsOn(
 		}),
 		cipher,
 		clock: clock.now,
-		refresh: (...args) => {
+		fetch: (url, init) => {
 			calls.count++;
-			return refreshAccessToken(...args);
+			return serverFetch(url, init);
 		},
 	});
 }
@@ -254,9 +253,13 @@ describe("the groups from Keycloak", () => {
 				groupsOn(connection, "access_token", calls).current(userId),
 			),
 		);
-		for (const result of results)
-			expect(names(result)).toEqual(["admin", "member"]);
 		expect(calls.count).toBe(1);
+		// The winner serves the new groups; the others the stored ones while it runs.
+		expect(results.map(names)).toContainEqual(["admin", "member"]);
+		expect(names(await groupsOn(b).current(userId))).toEqual([
+			"admin",
+			"member",
+		]);
 
 		// The rotated refresh token was stored, so the next refresh works (on the other pool).
 		await leave(keycloakId, "admin");

@@ -353,7 +353,7 @@ describe("the groups at sign-in", () => {
 		const cookies = await signIn("ulla", { using: unreadable });
 		const found = await sessionOf(cookies);
 		expect(found).not.toBeNull();
-		expect(await auth.groups.read(found!.user.id)).toEqual({
+		expect(await auth.groups.read(found!.user.id)).toMatchObject({
 			groups: new Set(),
 			refreshedAt: null,
 		});
