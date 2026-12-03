@@ -74,6 +74,37 @@ describe("sessions on two instances", () => {
 	});
 });
 
+describe("ending the other sessions on two instances", () => {
+	it("signing out everywhere else on A ends the other session on B at once and keeps this one", async () => {
+		const id = `mi-${randomUUID()}`;
+		mockUser(mock, id, { name: "Mira Multi", email: `${id}@example.org` });
+		const here = await signIn(mock, id, a, a);
+		const there = await signIn(mock, id, b, b, "198.51.100.2");
+		expect(await signedInOn(b, there)).toBe(true);
+		// The sessions page's form, posted as a browser without JavaScript would.
+		const page = await (
+			await send(a, "/account/sessions", {
+				cookies: here,
+				address: "198.51.100.1",
+			})
+		).text();
+		const action =
+			/<form[^>]*action="([^"]+)"[^>]*>(?:(?!<\/form>)[\s\S])*Sign out everywhere else/.exec(
+				page,
+			)?.[1];
+		expect(action).toBeDefined();
+		const posted = await send(
+			a,
+			`/account/sessions${action!.replaceAll("&amp;", "&")}`,
+			{ cookies: here, address: "198.51.100.1", form: {} },
+		);
+		expect(posted.status).toBeLessThan(400);
+		expect(await signedInOn(b, there)).toBe(false);
+		expect(await signedInOn(b, here)).toBe(true);
+		expect(await signedInOn(a, here)).toBe(true);
+	});
+});
+
 describe("the sign-in rate limit on two instances", () => {
 	it("counts sign-ins from one address on both instances together", async () => {
 		const address = "203.0.113.200";
