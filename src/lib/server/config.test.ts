@@ -29,6 +29,7 @@ const base = {
 	OIDC_ISSUER: "https://sso.example.org/realms/main",
 	OIDC_CLIENT_ID: "tingbok",
 	OIDC_CLIENT_SECRET: "client-secret",
+	OIDC_ADMIN_GROUP: "/tingbok/admins",
 };
 
 function configFrom(
@@ -189,6 +190,7 @@ describe("resolveConfig", () => {
 			"DB_USER is required",
 			"OIDC_ISSUER is required",
 			"OIDC_CLIENT_ID is required",
+			"OIDC_ADMIN_GROUP is required",
 			"DB_PASSWORD is required: set DB_PASSWORD or DB_PASSWORD_FILE, or provide /run/secrets/db_password",
 			"SETTINGS_ENCRYPTION_KEY is required: set SETTINGS_ENCRYPTION_KEY or SETTINGS_ENCRYPTION_KEY_FILE, or provide /run/secrets/settings_encryption_key",
 			"OIDC_CLIENT_SECRET is required: set OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, or provide /run/secrets/oidc_client_secret",
@@ -395,6 +397,57 @@ describe("OIDC settings", () => {
 		);
 	});
 
+	it("reads the groups settings with their defaults", () => {
+		expect(configFrom(base).auth.groups).toEqual({
+			claim: "groups",
+			source: "access_token",
+			adminGroup: "/tingbok/admins",
+			refreshIntervalSeconds: 300,
+			maxAgeSeconds: 3600,
+		});
+		expect(
+			configFrom({
+				...base,
+				OIDC_GROUPS_CLAIM: "realm_access.roles",
+				OIDC_GROUPS_SOURCE: "userinfo",
+				GROUPS_REFRESH_INTERVAL_SECONDS: "60",
+				GROUPS_MAX_AGE_SECONDS: "60",
+			}).auth.groups,
+		).toMatchObject({
+			claim: "realm_access.roles",
+			source: "userinfo",
+			refreshIntervalSeconds: 60,
+			maxAgeSeconds: 60,
+		});
+	});
+
+	it("rejects an unknown groups source and intervals that are not whole seconds", () => {
+		expect(() =>
+			validateEnv({ ...base, OIDC_GROUPS_SOURCE: "cookie" }),
+		).toThrow(
+			"OIDC_GROUPS_SOURCE must be one of access_token, id_token, userinfo",
+		);
+		for (const value of ["0", "1.5", "-3", "soon"]) {
+			expect(() =>
+				validateEnv({ ...base, GROUPS_REFRESH_INTERVAL_SECONDS: value }),
+			).toThrow(
+				"GROUPS_REFRESH_INTERVAL_SECONDS must be a whole number of seconds (1 or more)",
+			);
+		}
+	});
+
+	it("requires the hard maximum to be at least the refresh interval", () => {
+		expect(
+			problemsOf({
+				...base,
+				GROUPS_REFRESH_INTERVAL_SECONDS: "600",
+				GROUPS_MAX_AGE_SECONDS: "300",
+			}),
+		).toEqual([
+			"GROUPS_MAX_AGE_SECONDS must be at least GROUPS_REFRESH_INTERVAL_SECONDS",
+		]);
+	});
+
 	it("derives the authentication secret from the settings key", () => {
 		const first = configFrom(base).auth.secret.reveal();
 		expect(first).toMatch(/^[\w-]{43}$/);
@@ -442,6 +495,11 @@ describe("describeSources", () => {
 			OIDC_CLIENT_ID: "environment",
 			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
 			OIDC_SCOPES: "default",
+			OIDC_GROUPS_CLAIM: "default",
+			OIDC_GROUPS_SOURCE: "default",
+			OIDC_ADMIN_GROUP: "environment",
+			GROUPS_REFRESH_INTERVAL_SECONDS: "default",
+			GROUPS_MAX_AGE_SECONDS: "default",
 			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:
 				"secret from the variable SETTINGS_ENCRYPTION_KEY",

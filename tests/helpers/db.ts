@@ -23,6 +23,7 @@ export function configFor(
 			OIDC_ISSUER: "http://localhost:4010",
 			OIDC_CLIENT_ID: "tingbok-dev",
 			OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+			OIDC_ADMIN_GROUP: "admin",
 			...database.env,
 			...extra,
 		}),

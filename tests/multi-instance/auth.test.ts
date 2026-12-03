@@ -29,6 +29,7 @@ const [a, b] = (await startInstances(2, database, {
 	OIDC_ISSUER: mock.url,
 	OIDC_CLIENT_ID: "tingbok-dev",
 	OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+	OIDC_ADMIN_GROUP: "admin",
 	// Lets each test choose its client address.
 	ADDRESS_HEADER: "X-Forwarded-For",
 })) as [Instance, Instance];

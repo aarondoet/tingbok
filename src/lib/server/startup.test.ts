@@ -11,6 +11,7 @@ vi.mock("$app/env/private", async () => {
 		OIDC_ISSUER: "http://localhost:4010",
 		OIDC_CLIENT_ID: "tingbok-dev",
 		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+		OIDC_ADMIN_GROUP: "admin",
 		SECRETS_DIR: "/nonexistent-secrets",
 	};
 });
@@ -26,6 +27,7 @@ const valid = (extra: Record<string, string> = {}) =>
 		OIDC_ISSUER: "http://localhost:4010",
 		OIDC_CLIENT_ID: "tingbok-dev",
 		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+		OIDC_ADMIN_GROUP: "admin",
 		SECRETS_DIR: "/nonexistent-secrets",
 		...extra,
 	});

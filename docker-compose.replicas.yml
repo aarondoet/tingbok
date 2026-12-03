@@ -5,6 +5,7 @@
 #   openssl rand -base64 32 > secrets/settings_encryption_key
 #   printf %s '<client secret>' > secrets/oidc_client_secret
 #   export OIDC_ISSUER=https://sso.example.org/realms/main OIDC_CLIENT_ID=tingbok
+#   export OIDC_ADMIN_GROUP=<the group whose members are admins>
 #   docker compose -f docker-compose.replicas.yml up -d
 #
 # Then open http://localhost:3000. Each instance applies pending migrations at startup; a lock
@@ -16,7 +17,8 @@
 # mock provider (development only) instead, the browser and the app container must reach it at one
 # address, such as this machine's LAN address:
 #   export MOCK_OIDC_ISSUER=http://<host-ip>:4010 OIDC_ISSUER=http://<host-ip>:4010
-#   export OIDC_CLIENT_ID=tingbok-dev; printf %s tingbok-dev-secret > secrets/oidc_client_secret
+#   export OIDC_CLIENT_ID=tingbok-dev OIDC_ADMIN_GROUP=admin
+#   printf %s tingbok-dev-secret > secrets/oidc_client_secret
 #   docker compose --profile mock-oidc ... up -d
 
 name: tingbok-replicas
@@ -32,6 +34,7 @@ x-app: &app
     DB_USER: tingbok
     OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER to your identity provider's issuer URL}
     OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
+    OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:?set OIDC_ADMIN_GROUP to the group whose members are admins}
     TZ: ${TZ:-UTC}
     # The client address comes from Caddy's X-Forwarded-For (one proxy in front).
     ADDRESS_HEADER: X-Forwarded-For

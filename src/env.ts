@@ -60,7 +60,23 @@ const withDefault = <T>(
 		v.transform((value) => value ?? fallback),
 	);
 
+/** A whole number of seconds, at least 1. */
+const seconds = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			if (!/^\d+$/.test(dataset.value) || Number(dataset.value) < 1) {
+				addIssue({
+					message: `${name} must be a whole number of seconds (1 or more)`,
+				});
+			}
+		}),
+		v.transform((value) => (value === undefined ? undefined : Number(value))),
+	);
+
 export const DB_SSL_MODES = ["verify", "no-verify", "off"] as const;
+export const GROUPS_SOURCES = ["access_token", "id_token", "userinfo"] as const;
 export const LOG_LEVELS = [
 	"fatal",
 	"error",
@@ -167,6 +183,37 @@ export const variables = defineEnvVars({
 				"OIDC_SCOPES must include openid",
 			),
 		),
+	},
+	/**
+	 * The claim that holds the user's groups: a name, or a dotted path into nested claims (for
+	 * example `realm_access.roles`). A claim whose whole name contains dots is found first.
+	 */
+	OIDC_GROUPS_CLAIM: { schema: withDefault(text, "groups") },
+	/** Where the groups claim is read: `access_token` (default), `id_token` or `userinfo`. */
+	OIDC_GROUPS_SOURCE: {
+		schema: withDefault(
+			v.pipe(
+				text,
+				v.union(
+					[v.undefined(), v.picklist(GROUPS_SOURCES)],
+					`OIDC_GROUPS_SOURCE must be one of ${GROUPS_SOURCES.join(", ")}`,
+				),
+			),
+			"access_token",
+		),
+	},
+	/** Required. The group whose members are admins, exactly as the provider sends it. */
+	OIDC_ADMIN_GROUP: { schema: text },
+	/** How old a user's groups may get before the next request refreshes them at the provider. */
+	GROUPS_REFRESH_INTERVAL_SECONDS: {
+		schema: withDefault(seconds("GROUPS_REFRESH_INTERVAL_SECONDS"), 300),
+	},
+	/**
+	 * While the provider cannot be reached, the last groups stay in use until they are this old;
+	 * then the user must sign in again.
+	 */
+	GROUPS_MAX_AGE_SECONDS: {
+		schema: withDefault(seconds("GROUPS_MAX_AGE_SECONDS"), 3600),
 	},
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {
