@@ -6,12 +6,14 @@ import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
+import { startPermissions } from "#lib/server/permissions/index.ts";
 import { startup } from "#lib/server/startup.ts";
 
 export const init: ServerInit = async () => {
 	const config = startup();
 	await startDatabase(config);
 	startAuth(config);
+	startPermissions(config);
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);
 };

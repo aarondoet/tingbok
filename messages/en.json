@@ -300,5 +300,93 @@
 	"no_groups_continue": {
 		"message": "Continue",
 		"description": "Link on the no-groups page to the page the user wanted to open"
+	},
+	"permission_protocol_read": {
+		"message": "Read protocols (public version)",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_read": {
+		"message": "See meeting types",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_read_internal": {
+		"message": "Read internal parts of protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_history_read": {
+		"message": "Read protocol history and authorship",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_create": {
+		"message": "Create protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_edit": {
+		"message": "Edit protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_publish": {
+		"message": "Publish protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_indexing": {
+		"message": "Choose whether search engines may index a protocol",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_history_restore": {
+		"message": "Restore earlier versions of protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_attachment_upload": {
+		"message": "Upload attachments",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_unpublish": {
+		"message": "Withdraw published protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_delete": {
+		"message": "Delete protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_agenda_override": {
+		"message": "Change a locked agenda",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_manage": {
+		"message": "Manage the settings of a meeting type",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_admin": {
+		"message": "Create and delete meeting types and edit their access lists",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_audit_read": {
+		"message": "Read the audit log",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_plugin_manage": {
+		"message": "Manage plugins",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_webhook_manage": {
+		"message": "Manage webhooks",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_template_manage": {
+		"message": "Manage PDF templates",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_seo_manage": {
+		"message": "Manage the site settings for search engines",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_token_manage": {
+		"message": "Manage every API token",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_token_create": {
+		"message": "Create own API tokens",
+		"description": "A permission in the permissions overview"
 	}
 }

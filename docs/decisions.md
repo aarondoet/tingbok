@@ -585,6 +585,42 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the request handle puts the current, refreshed snapshot into `event.locals.user.groups`; it is never copied into the session. The tests check that the admin group is gone after the refresh. The permission policy reads it from there.
 - **Consequences:** none for users.
 
+### The access lists get a minimal meeting type table now (2026-12-03)
+
+- **Question:** the policy reads the types' access lists from `meeting_type_access`, but the `meeting_type` table was planned with the protocol tables later in the plan. Create a minimal type table now, create only the access table without a foreign key, or keep the lists behind an interface until then?
+- **Decision:** create `meeting_type` now with only `id` and `anonymous_read`, and `meeting_type_access (type_id → meeting_type, level, group_name)` with its foreign key, primary key over all three columns and a check on the level. The protocol tables task adds the remaining columns as an expand migration.
+- **Consequences:** the access-list cache and its tests use real data from the start. Nothing writes the lists before the meeting type admin exists.
+
+### The access-list cache is invalidated by hand until the bus exists (2026-12-03)
+
+- **Question:** the per-instance cache of the access lists must be invalidated through the bus, which comes later. Build the bus first, cache without the bus, or load the lists on every request?
+- **Decision:** a per-instance cache with an explicit `invalidateTypeAccess()` and a 30-second time to live as a safety net. The bus task wires `invalidate()` to its messages.
+- **Consequences:** none for users: nothing writes the lists yet. Until the bus is wired, a change made on one instance would reach the others within 30 seconds.
+
+### Anonymous list queries get their own filter kind (2026-12-03)
+
+- **Question:** anonymous visitors may read only published protocols of types with `anonymous_read`, but a `TypeFilter` held only type ids, so `filter()` could not say "published". Add a new filter kind, a flag on the `types` kind, or leave the published condition to the callers?
+- **Decision:** a new kind, `{ kind: 'published'; typeIds }`. The Drizzle helper (`filterCondition`) needs a "published" condition for it and admits no rows without one. Anonymous visitors' `accessLevel` is `public` on a published protocol of such a type, otherwise `none`.
+- **Consequences:** a list query that switches over the filter kinds fails to compile until it handles the new kind, instead of showing drafts.
+
+### The system actor passes every check (2026-12-03)
+
+- **Question:** what may the `system` actor (jobs, the indexer) do?
+- **Decision:** everything: `can` is true for every known permission, `filter` is `all` and `accessLevel` is `manage`. An unknown permission, a type-scoped permission without a resource and an unknown type are still denied, and the `permission.check` hook can still deny.
+- **Consequences:** jobs act without groups. Restricting them later would be a policy change.
+
+### A token's level is capped by its scopes (2026-12-03)
+
+- **Question:** a token acts with its owner's live groups, limited to its scopes. What does `accessLevel` report for it?
+- **Decision:** the owner's level, capped by the scopes: `manage` if the token holds `core:meeting-type.manage` on the type, `editorial` for `core:protocol.edit`, `internal` for `core:protocol.read-internal`, `public` for `core:protocol.read`, otherwise `none`.
+- **Consequences:** code that reads the level instead of calling `can` still respects a token's scopes.
+
+### Permissions carry their labels from the start (2026-12-03)
+
+- **Question:** the specification gives `registerPermission` a `label` for the permissions overview, which the plan's permissions task left out. Add the labels with the registry or with the overview?
+- **Decision:** with the registry. `label` is a required message reference, and core's permissions have English and German labels.
+- **Consequences:** the permissions overview only needs to show them.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

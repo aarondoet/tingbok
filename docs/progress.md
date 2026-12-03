@@ -40,7 +40,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-1 | Database foundation and migrate command | ✅ done | Every instance migrates at startup under an advisory lock (no `MIGRATE_ON_START`); optional separate migrator login; schema range from migration counts plus `schema_version.compatible_from`; `/readyz` with database and schema checks; seeds only in development (decided, ADR 0022). |
 | P2-2 | better-auth with OIDC | ✅ done | Sign-in only through the OIDC provider (`genericOAuth`); the credential endpoints answer 404. Sessions and the sign-in rate limit live in PostgreSQL (multi-instance tested). The auth secret is derived from `SETTINGS_ENCRYPTION_KEY`; the client address comes from adapter-node (`ADDRESS_HEADER`, `XFF_DEPTH`); `auth.login` is a typed seam until the hook system; sign-out ends the app session only; `requireUser()` guards remote functions until the permission layer; the multi-instance harness is minimal (all decided). Also delivers the loginAs fixture, the OIDC defaults in .env.development and the saved-language e2e check. |
 | P2-3 | Groups snapshot and refresh | ✅ done | The app refreshes the tokens itself (better-auth hides `invalid_grant`), claimed by a lease on `user_group_sync` with a retry pause after failures; no connection is held and no transaction is open during the provider call (ADR 0023). The profile follows the provider at sign-in and at each refresh; an ended session says whether the provider rejected it or could not be reached. The groups are in `event.locals.user.groups`; a revoked or expired snapshot ends all of the user's sessions and leads to the sign-in page; the no-groups page shows once after sign-in; the user and group events are typed seams that log until the outbox exists; `user.deleted` has no caller yet; server requests go through `#lib/server/http/fetch.ts` (all decided). The Keycloak check runs nightly and on demand, not as a required check (decided). |
-| P2-4 | Policy seam and permission registry | open |  |
+| P2-4 | Policy seam and permission registry | ✅ done | A minimal `meeting_type` table (`id`, `anonymous_read`) holds the access lists until the protocol tables; the access-list cache is invalidated by hand with a 30-second safety TTL until the bus; anonymous list queries get a `published` filter kind; the system actor passes every check; a token's level is capped by its scopes; permissions carry message labels (all decided). The `permission.check` hook denies nothing until the hooks engine. |
 | P2-5 | Remote-function infrastructure | open | Then verify and correct the add-remote-function skill. Adds the permission check (a rule allowing everyone) to the language picker's `setLocale` (decided in P1-2). |
 | P2-6 | Audit log | open | Blocked on Q8 until asked. |
 | P2-7 | Permissions overview | open |  |
@@ -48,7 +48,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-16 | Background group refresh | open | Added 2026-12-03 (decided): a cron job refreshes every signed-in user's groups every 4 hours, so a short provider outage logs nobody out. Comes right after P2-8. |
 | P2-9 | Stored files | open |  |
 | P2-10 | Observability: logger, /readyz, /metrics | open | The pino logger, `LOG_LEVEL` and the SDK's `Logger` type came first (decided); request and instance IDs, redaction, /readyz and /metrics are still open. |
-| P2-11 | Bus | open |  |
+| P2-11 | Bus | open | Wires the access-list cache's `invalidateTypeAccess()` to bus messages (decided in P2-4). |
 | P2-12 | Outbox | open |  |
 | P2-13 | Core rate limiter | open |  |
 | P2-14 | Multi-instance test harness | open |  |
@@ -59,9 +59,9 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P3-1 | SDK package | open |  |
-| P3-2 | Registry and dependency resolution | open |  |
+| P3-2 | Registry and dependency resolution | open | Enabling or disabling a plugin calls `rebuildPermissionRegistry()` with the enabled plugins' permissions; a `PermissionRegistryError` keeps the plugin disabled (from P2-4). |
 | P3-3 | Vite build plugin | open |  |
-| P3-4 | Hooks engine | open |  |
+| P3-4 | Hooks engine | open | Replaces the `permission.check` stub in `src/lib/server/permissions/hook.ts` (from P2-4). |
 | P3-5 | Database isolation | open |  |
 | P3-6 | Settings system | open |  |
 | P3-7 | Actions, routes, events and jobs registration | open |  |
@@ -110,7 +110,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P6-1 | Schema and migrations for meeting types and protocols | open |  |
+| P6-1 | Schema and migrations for meeting types and protocols | open | `meeting_type` (`id`, `anonymous_read`) and `meeting_type_access` exist since P2-4; add the other columns as an expand migration (decided). |
 | P6-2 | Recurrence | open |  |
 | P6-3 | Meeting type admin | open |  |
 | P6-4 | Protocol create, list and view | open |  |

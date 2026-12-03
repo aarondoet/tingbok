@@ -29,4 +29,14 @@ export const relations = defineRelations(schema, (r) => ({
 			optional: false,
 		}),
 	},
+	meetingType: {
+		access: r.many.meetingTypeAccess(),
+	},
+	meetingTypeAccess: {
+		type: r.one.meetingType({
+			from: r.meetingTypeAccess.typeId,
+			to: r.meetingType.id,
+			optional: false,
+		}),
+	},
 }));

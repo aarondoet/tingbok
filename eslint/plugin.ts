@@ -1,5 +1,6 @@
 import type { ESLint } from "eslint";
 import coverageIgnoreException from "./rules/coverage-ignore-exception.ts";
+import noGroupChecks from "./rules/no-group-checks.ts";
 import noModuleLevelMessages from "./rules/no-module-level-messages.ts";
 import noSvelteRawText from "./rules/no-svelte-raw-text.ts";
 import requireRawSqlReason from "./rules/require-raw-sql-reason.ts";
@@ -9,6 +10,7 @@ const plugin: ESLint.Plugin = {
 	meta: { name: "tingbok" },
 	rules: {
 		"coverage-ignore-exception": coverageIgnoreException,
+		"no-group-checks": noGroupChecks,
 		"no-module-level-messages": noModuleLevelMessages,
 		"no-svelte-raw-text": noSvelteRawText,
 		"require-raw-sql-reason": requireRawSqlReason,

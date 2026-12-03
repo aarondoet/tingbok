@@ -74,8 +74,10 @@ describe("migrateDatabase from the previous migration", async () => {
 		});
 		// raw-sql: representative data written by the previous schema.
 		await database.sql`INSERT INTO instance_setting (key, value) VALUES ('seo', '{"siteName":"Minutes"}')`;
-		// raw-sql: a user signed in before the groups snapshot existed.
+		// raw-sql: a signed-in user with a groups snapshot, from before the meeting types.
 		await database.sql`INSERT INTO "user" (name, email, locale) VALUES ('Ida', 'ida@example.org', 'de')`;
+		await database.sql`INSERT INTO "group" (name) VALUES ('board')`;
+		await database.sql`INSERT INTO user_group (user_id, group_id) SELECT u.id, g.id FROM "user" u, "group" g`;
 		expect(await migrateDatabase(config)).toEqual({
 			applied: 1,
 			version: migrations.length,
@@ -84,11 +86,10 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT key, value, version FROM instance_setting`,
 		).toEqual([{ key: "seo", value: { siteName: "Minutes" }, version: 1 }]);
-		// raw-sql: the existing user has no username and no snapshot yet, so the next request
-		// refreshes the groups.
+		// raw-sql: the snapshot survives, and there are no meeting types (nor access lists) yet.
 		expect(
-			await database.sql`SELECT u.username, s.refreshed_at FROM "user" u LEFT JOIN user_group_sync s ON s.user_id = u.id`,
-		).toEqual([{ username: null, refreshed_at: null }]);
+			await database.sql`SELECT g.name, (SELECT count(*)::int FROM meeting_type) AS types, (SELECT count(*)::int FROM meeting_type_access) AS lists FROM user_group ug JOIN "group" g ON g.id = ug.group_id`,
+		).toEqual([{ name: "board", types: 0, lists: 0 }]);
 	});
 });
 
