@@ -8,11 +8,7 @@
  * Messages need a locale: call `useLocale()` in the test file. Permissions need
  * `startPermissions()`, and writes a database (`database`, or the pool of `startDatabase()`).
  */
-import {
-	error,
-	isValidationError,
-	type RequestEvent,
-} from "@sveltejs/kit";
+import { error, isValidationError, type RequestEvent } from "@sveltejs/kit";
 import * as v from "valibot";
 import type { Database } from "../../src/lib/server/db/index.ts";
 import { raise } from "../../src/lib/server/errors.ts";
