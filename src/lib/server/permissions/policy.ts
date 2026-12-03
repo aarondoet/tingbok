@@ -155,7 +155,7 @@ export function createPolicy(options: {
 		if ("level" in rule)
 			return rank(baseLevel(actor, resource!)) >= rank(rule.level);
 		if ("anyType" in rule) {
-			if (!signedIn(actor)) return false;
+			// Anonymous visitors have no groups, so no level on any type.
 			const groups = groupsOf(actor);
 			return [...types.values()].some(
 				(type) => rank(groupLevel(groups, type)) >= rank(rule.anyType),
