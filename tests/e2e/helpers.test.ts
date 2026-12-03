@@ -18,14 +18,6 @@ test.describe("axe", () => {
 	});
 });
 
-test("loginAs is a stub until the mock OIDC provider exists", async ({
-	loginAs,
-}) => {
-	await expect(
-		loginAs({ name: "Ada", email: "ada@example.org" }),
-	).rejects.toThrow(/not available yet/);
-});
-
 test("gotoHydrated returns once the page's JavaScript has taken over", async ({
 	page,
 	gotoHydrated,

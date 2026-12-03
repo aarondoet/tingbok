@@ -21,6 +21,7 @@
 <AppFrame
 	title={text.title}
 	pathname="/test/needs-js"
+	user={data.user}
 	version={data.version}
 	languages={data.languages}
 	locale={data.i18n.locale}
