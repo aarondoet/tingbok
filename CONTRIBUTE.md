@@ -61,7 +61,7 @@ The details live in `.claude/rules/`; the essentials:
 
 - **Ask first** (`.claude/rules/ask-first.md`): open decisions, deviations from the design, contradicting facts and real ambiguities go to the project owner before any code. Answers are recorded in `docs/decisions.md`.
 - **Code style:** tabs, double quotes, Prettier; `#lib/...` imports with file extensions; `db.query` first and no raw SQL without a `// raw-sql: <reason>` comment (`code-style.md`).
-- **Remote functions** for client↔server calls, built with the wrappers (`remoteQuery`, `remoteCommand`, `remoteForm`), each with a Valibot schema, a permission check, one transaction for writes, audit events and typed errors (`remote-functions.md`).
+- **Remote functions** for client↔server calls, built with the wrappers (`remoteQuery`, `remoteCommand`, `remoteForm`), each with a Valibot schema, a permission check (or the reason it needs none), one transaction for writes, audit events and typed errors (`remote-functions.md`).
 - **Temporal** for all dates and times; time zones only through `getTimezone()` (`temporal-and-timezones.md`).
 - **No hard-coded UI text;** messages in MessageFormat 2, complete in English and German (`i18n.md`).
 - **Stateless instances:** no process-local state that affects behaviour; limits, locks, schedules and caches live in PostgreSQL or on the bus (`stateless-instances.md`).
@@ -209,7 +209,7 @@ A change is done when all of these hold:
 - No large paddings or margins, and no touch sizing outside `pointer-coarse:`.
 - No login, reading or download path that needs JavaScript.
 - No `tailwind-merge`.
-- No remote function without a Valibot schema and a permission check.
+- No remote function without a Valibot schema, and none without a permission check unless it states why it needs none.
 - No critical action without a confirmation dialog.
 - No mixed-purpose commits.
 - No package in `dependencies` without a reason in `docs/dependencies.md`.

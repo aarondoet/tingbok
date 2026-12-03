@@ -639,6 +639,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** a new rule kind `{ anyone: true }`, for global permissions only, and the permission `core:locale.choose` with it. Anonymous visitors hold a permission whose own rule is `anyone`; tokens still need it in their scopes.
 - **Consequences:** plugins can declare such permissions too, and they appear in the permissions overview.
 
+### A remote function may skip the permission check when it says why (2026-12-03)
+
+- **Question:** every remote function had to check a permission. Should a function that anyone may call be allowed to state why it needs no check instead?
+- **Decision:** yes. The wrappers take either `{ permission, resource? }` or `{ noPermission: "<reason>" }`; the reason must not be empty and is kept in the function's definition. The rule, the skill, `CONTRIBUTE.md` and the specification say: check a permission, or give the reason. The language picker keeps its permission `core:locale.choose`.
+- **Consequences:** such a function runs for anyone, anonymous visitors included, and the `permission.check` hook cannot deny it, nor does it show in the permissions overview; reviewers check that the reason holds. A permission is still preferred wherever one fits.
+
 ### Remote functions are tested by running their definition (2026-12-03)
 
 - **Question:** SvelteKit has no public helper that calls remote functions in tests.
