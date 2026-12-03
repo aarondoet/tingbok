@@ -59,6 +59,9 @@ type Definition = {
 	locale: string;
 	path: string;
 	analysis: Analysis;
+	/** The message source text. */
+	text: string;
+	description: string | undefined;
 };
 
 type Signature = {
@@ -75,6 +78,27 @@ type Signature = {
 function lineOf(text: string, key: string): number | undefined {
 	const match = new RegExp(`"${key}"\\s*:`).exec(text);
 	return match ? text.slice(0, match.index).split("\n").length : undefined;
+}
+
+/**
+ * The JSDoc comment of a key's type, for editor hovers and completions: the owner's description
+ * in `en`, else in its first locale that has one; without any, the owner's message text in `en`,
+ * else in its first locale.
+ */
+function docComment(defs: readonly Definition[], owner: number): string {
+	const owned = defs.filter((d) => d.source === owner);
+	const preferred = [
+		...owned.filter((d) => d.locale === "en"),
+		...owned.filter((d) => d.locale !== "en"),
+	];
+	const described = preferred.find((d) => d.description !== undefined);
+	const lines = described
+		? described.description!.split("\n")
+		: ["```", ...preferred[0]!.text.split("\n"), "```"];
+	const body = lines
+		.map((line) => ` *${line && " "}${line.replaceAll("*/", "*\\/")}`.trimEnd())
+		.join("\n");
+	return `/**\n${body}\n */\n`;
 }
 
 const property = (name: string) =>
@@ -176,13 +200,15 @@ export function compile(
 					});
 					continue;
 				}
+				const entry =
+					typeof value === "object" && value !== null
+						? (value as { message?: unknown; description?: unknown })
+						: undefined;
 				const message =
 					typeof value === "string"
 						? value
-						: typeof value === "object" &&
-							  value !== null &&
-							  typeof (value as { message?: unknown }).message === "string"
-							? (value as { message: string }).message
+						: typeof entry?.message === "string"
+							? entry.message
 							: undefined;
 				if (message === undefined) {
 					diagnostics.push({
@@ -214,6 +240,11 @@ export function compile(
 					locale: file.locale,
 					path: file.path,
 					analysis: result.analysis,
+					text: message,
+					description:
+						typeof entry?.description === "string" && entry.description.trim()
+							? entry.description.trim()
+							: undefined,
 				});
 				definitions.set(key, list);
 			}
@@ -292,7 +323,7 @@ export function compile(
 		);
 		files.set(
 			`m/${key}.d.ts`,
-			`${HEADER}import type { Msg } from ${JSON.stringify(runtimeImport)};\n\ndeclare const message: ${typeOf(signature)};\nexport default message;\n`,
+			`${HEADER}import type { Msg } from ${JSON.stringify(runtimeImport)};\n\n${docComment(defs, owners.get(key)!)}declare const message: ${typeOf(signature)};\nexport default message;\n`,
 		);
 	}
 
