@@ -10,6 +10,8 @@
 <AppFrame
 	title={page.data.title?.()}
 	pathname={page.url.pathname}
+	search={page.url.search}
+	user={data.user}
 	version={data.version}
 	languages={data.languages}
 	locale={data.i18n.locale}

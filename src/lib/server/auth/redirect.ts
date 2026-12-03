@@ -1,0 +1,39 @@
+const BASE = "http://tingbok.invalid";
+
+/**
+ * A path on this site to return to after signing in, from untrusted input (a form field or a query
+ * parameter): its path, query and fragment if it is a same-site path, otherwise the start page.
+ * Absolute URLs, protocol-relative `//host` and `/\host` (which browsers read as `//host`) are
+ * refused, so a link cannot send a user elsewhere after signing in.
+ */
+export function returnPath(value: unknown): string {
+	if (
+		typeof value !== "string" ||
+		!value.startsWith("/") ||
+		/^\/[/\\]/.test(value)
+	) {
+		return "/";
+	}
+	// Browsers drop tabs and newlines in URLs, so "/\t/host" is "//host": compare the origin.
+	const url = new URL(value, BASE);
+	if (url.origin !== BASE) return "/";
+	return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** Why signing in did not complete, as shown on the sign-in page. */
+export type LoginProblem = "failed" | "rate-limited";
+
+/** The sign-in page, returning to `to` afterwards, with a problem to show. */
+export function loginPath(to: string, problem?: LoginProblem): string {
+	const query = new URLSearchParams();
+	if (to !== "/") query.set("redirect", to);
+	if (problem) query.set("error", problem);
+	const search = query.toString();
+	return search ? `/login?${search}` : "/login";
+}
+
+/** The problem named by the sign-in page's `error` parameter (better-auth sets its own codes). */
+export function loginProblem(value: string | null): LoginProblem | undefined {
+	if (!value) return undefined;
+	return value === "rate-limited" ? "rate-limited" : "failed";
+}

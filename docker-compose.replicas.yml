@@ -3,11 +3,22 @@
 #   mkdir -p secrets
 #   openssl rand -base64 24 > secrets/db_password
 #   openssl rand -base64 32 > secrets/settings_encryption_key
+#   printf %s '<client secret>' > secrets/oidc_client_secret
+#   export OIDC_ISSUER=https://sso.example.org/realms/main OIDC_CLIENT_ID=tingbok
 #   docker compose -f docker-compose.replicas.yml up -d
 #
 # Then open http://localhost:3000. Each instance applies pending migrations at startup; a lock
 # makes them take turns, so one migrates and the other finds nothing left to do. Every instance
 # must get identical configuration, including TZ.
+#
+# Users sign in through your OpenID Connect provider (OIDC_ISSUER, OIDC_CLIENT_ID and the secret
+# above; the redirect URI to register is <PUBLIC_URL>/api/auth/callback/oidc). To try it with the
+# mock provider (development only) instead, the browser and the app container must reach it at one
+# address, such as this machine's LAN address:
+#   export MOCK_OIDC_ISSUER=http://<host-ip>:4010 OIDC_ISSUER=http://<host-ip>:4010
+#   export OIDC_CLIENT_ID=tingbok-dev; printf %s tingbok-dev-secret > secrets/oidc_client_secret
+#   docker compose --profile mock-oidc ... up -d
+
 name: tingbok-replicas
 
 x-app: &app
@@ -19,10 +30,16 @@ x-app: &app
     DB_HOST: db
     DB_NAME: tingbok
     DB_USER: tingbok
+    OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER to your identity provider's issuer URL}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
     TZ: ${TZ:-UTC}
+    # The client address comes from Caddy's X-Forwarded-For (one proxy in front).
+    ADDRESS_HEADER: X-Forwarded-For
+    XFF_DEPTH: "1"
   secrets:
     - db_password
     - settings_encryption_key
+    - oidc_client_secret
 
 services:
   app-1: &instance
@@ -73,7 +90,7 @@ services:
     environment:
       MOCK_OIDC_HOST: 0.0.0.0
       MOCK_OIDC_PORT: 4010
-      MOCK_OIDC_ISSUER: http://localhost:4010
+      MOCK_OIDC_ISSUER: ${MOCK_OIDC_ISSUER:-http://localhost:4010}
       MOCK_OIDC_KEY_FILE: /data/signing-key.pem
     ports:
       - "4010:4010"
@@ -97,6 +114,8 @@ secrets:
     file: ./secrets/db_password
   settings_encryption_key:
     file: ./secrets/settings_encryption_key
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
 
 volumes:
   db-data:

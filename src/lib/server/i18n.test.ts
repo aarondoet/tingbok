@@ -11,6 +11,7 @@ import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
 import {
 	activeSources,
 	addSidecarPreloads,
+	anonymousLocale,
 	findSidecarManifest,
 	availableLocales,
 	chooseLocale,
@@ -114,13 +115,15 @@ describe("handleLocale", () => {
 		const e = event({
 			cookie: "en",
 			acceptLanguage: "en",
-			user: { id: "u1", locale: "de" },
+			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "de" },
 		});
 		expect(await handle(e)).toContain('lang="de"');
 	});
 
 	it("marks right-to-left locales", async () => {
-		const e = event({ user: { id: "u1", locale: "ar" } });
+		const e = event({
+			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "ar" },
+		});
 		expect(await handle(e)).toBe('<html lang="ar" dir="rtl">');
 	});
 });
@@ -191,6 +194,52 @@ describe("chooseLocale", () => {
 		expect(chooseLocale("ja", event)).toBe(false);
 		expect(event.cookies.set).not.toHaveBeenCalled();
 		expect(event.locals.i18n.locale).toBe("en");
+	});
+});
+
+describe("anonymousLocale", () => {
+	const available = ["de", "en"];
+	const headers = (init: Record<string, string>) => new Headers(init);
+
+	it("takes the language cookie first", () => {
+		expect(
+			anonymousLocale(
+				headers({
+					cookie: `theme=dark; ${LOCALE_COOKIE}=de; other=x`,
+					"accept-language": "en",
+				}),
+				available,
+			),
+		).toBe("de");
+	});
+
+	it("falls back to Accept-Language, then to en", () => {
+		expect(
+			anonymousLocale(
+				headers({ "accept-language": "de-AT, en;q=0.5" }),
+				available,
+			),
+		).toBe("de");
+		expect(
+			anonymousLocale(headers({ cookie: "theme=dark; x" }), available),
+		).toBe("en");
+		expect(anonymousLocale(headers({}), available)).toBe("en");
+	});
+
+	it("ignores a cookie that cannot be decoded or is not available", () => {
+		expect(
+			anonymousLocale(
+				headers({ cookie: `${LOCALE_COOKIE}=%E0`, "accept-language": "de" }),
+				available,
+			),
+		).toBe("de");
+		expect(
+			anonymousLocale(headers({ cookie: `${LOCALE_COOKIE}=ja` }), available),
+		).toBe("en");
+	});
+
+	it("offers the available locales by default", () => {
+		expect(anonymousLocale(headers({ "accept-language": "de" }))).toBe("de");
 	});
 });
 

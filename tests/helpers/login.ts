@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 /** The mock OIDC provider the e2e tests sign in through (started by playwright.config.ts). */
@@ -37,16 +37,44 @@ export async function upsertMockUser(
 }
 
 /**
- * Signs `page` in as `user` through the mock OIDC provider.
- * Not available yet: the mock exists, but the app has no sign-in yet. Once it has, this upserts the
- * user (`upsertMockUser`), follows the app's sign-in link with `mock_user=<id>` and caches the
- * resulting storage state.
+ * Signs `page` in through the app's sign-in page as the mock provider's user with `email` (which
+ * must be unique among the mock's users): starts signing in, then picks that user on the mock's
+ * sign-in page. Works with and without JavaScript. Returns once the browser is back in the app.
  */
-export const loginAs: (
-	page: Page,
-	user: TestUser,
-) => Promise<void> = async () => {
-	throw new Error(
-		"loginAs is not available yet: the app has no sign-in yet (it arrives with authentication).",
+export async function signInAs(page: Page, email: string): Promise<void> {
+	await page.goto("/login");
+	await page.getByRole("main").getByRole("button").click();
+	await page
+		.getByRole("listitem")
+		.filter({ hasText: email })
+		.getByRole("button")
+		.click();
+	await page.waitForURL(
+		(url) =>
+			url.origin !== new URL(MOCK_OIDC_URL).origin && url.pathname !== "/login",
 	);
-};
+}
+
+type Cookies = Awaited<ReturnType<BrowserContext["cookies"]>>;
+
+/** Sessions already made in this worker, by user: a repeated `loginAs` reuses the cookies. */
+const sessions = new Map<string, Cookies>();
+
+/**
+ * Signs `page` in as `user`: creates the user at the mock OIDC provider under a unique id and signs
+ * in as it (`signInAs`; the email must be unique). The session cookies are cached per user in the worker, so signing in as
+ * the same user again only sets them.
+ * Afterwards the page shows wherever the sign-in returned to (the start page).
+ */
+export async function loginAs(page: Page, user: TestUser): Promise<void> {
+	const key = JSON.stringify(user);
+	const cached = sessions.get(key);
+	if (cached) {
+		await page.context().addCookies(cached);
+		await page.goto("/");
+		return;
+	}
+	await upsertMockUser(user);
+	await signInAs(page, user.email);
+	sessions.set(key, await page.context().cookies());
+}

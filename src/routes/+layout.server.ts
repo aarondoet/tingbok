@@ -7,4 +7,5 @@ export const load: LayoutServerLoad = ({ locals }) => ({
 	timeZone: locals.timeZone,
 	languages: languageOptions(locals.i18n.locale),
 	version: appVersion,
+	user: locals.user ? { name: locals.user.name } : null,
 });

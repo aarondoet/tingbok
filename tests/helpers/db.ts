@@ -20,6 +20,9 @@ export function configFor(
 		validateEnv({
 			PUBLIC_URL: "http://localhost:4173",
 			SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+			OIDC_ISSUER: "http://localhost:4010",
+			OIDC_CLIENT_ID: "tingbok-dev",
+			OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 			...database.env,
 			...extra,
 		}),

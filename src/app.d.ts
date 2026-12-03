@@ -14,8 +14,10 @@ declare global {
 			i18n: Omit<I18nContext, "timeZone">;
 			/** The zone instants are shown in for this request (from `getTimezone()`). */
 			timeZone: string;
-			/** The signed-in user; set by authentication. Only the language is read so far. */
-			user?: { id: string; locale: string | null };
+			/** The signed-in user (set by authentication before the locale strategy runs). */
+			user?: { id: string; name: string; email: string; locale: string };
+			/** The signed-in user's session. */
+			session?: { id: string };
 		}
 		interface PageData {
 			/**

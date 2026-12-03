@@ -91,7 +91,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 | Unit | `*.test.ts` next to the code | Pure logic: the document format, recurrence, time zones, permissions, utilities |
 | Component | `*.svelte.test.ts` | Every component in Chromium: rendering, variants, keyboard, focus, both pointer modes, axe |
 | Integration | `*.integration.test.ts`, `tests/integration/` | Anything touching PostgreSQL 19: queries, transactions, jobs, remote functions |
-| Multi-instance | `tests/multi-instance/` | Shared state across instances: rate limits, jobs, caches, collaboration, publishing |
+| Multi-instance | `tests/multi-instance/` | Shared state across instances: rate limits, jobs, caches, collaboration, publishing. Runs processes of the app build (`npm run test:multi-instance` builds first) |
 | End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
 | Visual | `tests/e2e/visual.test.ts` | Screenshots of every gallery example, compared with the baselines in `tests/e2e/__screenshots__/`; catches styling regressions, not a coverage metric |
 | Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
@@ -104,7 +104,9 @@ Helpers in `tests/helpers/`:
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
 - The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
-- `upsertMockUser` creates a user with any name, email, groups and claims at the mock OIDC provider. `loginAs` (signing the app in as such a user) arrives with the app's sign-in.
+- `upsertMockUser` creates a user with any name, email, groups and claims at the mock OIDC provider.
+- The `loginAs(user)` e2e fixture creates that user at the mock provider and signs the page in through the real sign-in (`/login`, the provider's login page, the callback). It caches the session cookies per user, so later calls in the same worker skip the round trip. `signInAs(page, email)` (`tests/helpers/login.ts`) walks the same path from the current page, for tests about signing in itself.
+- Every e2e test sends its own `X-Forwarded-For` client address (the server trusts it through `ADDRESS_HEADER`), so tests running in parallel never share the sign-in rate limit.
 
 ### Mock OIDC provider
 
@@ -220,7 +222,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | test | `test:unit` | Vitest unit tests. |
 | test | `test:component` | Vitest component tests in Chromium. |
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
-| test | `test:multi-instance` | Tests with several app instances on one database, against a `postgres:19` service container. |
+| test | `test:multi-instance` | Tests with several app instances (the `app-build` artifact) on one database, against a `postgres:19` service container. |
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, the no-JavaScript journeys and the visual check of the component gallery. |
 | test | `coverage:gate` | Runs the unit, component and integration layers in one Vitest run (like `npm test`) and fails below 100% of their combined coverage. Merging the layer jobs' reports would miscount Svelte components, whose server and browser builds map some statements differently. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
 | check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |

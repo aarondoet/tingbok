@@ -80,6 +80,14 @@ export default defineConfig({
 			: []),
 	],
 	webServer: [
+		// The mock OIDC provider first, so the app finds it when it starts.
+		{
+			command: "node tools/mock-oidc/src/cli.ts",
+			url: `${MOCK_OIDC_URL}/__mock/health`,
+			env: { MOCK_OIDC_PORT: String(MOCK_OIDC_PORT) },
+			reuseExistingServer: !process.env.CI,
+			stdout: "pipe",
+		},
 		{
 			// The build with a database of its own (DB_* select a server, otherwise a container).
 			command: "node tests/e2e/server.ts",
@@ -89,6 +97,13 @@ export default defineConfig({
 				HOST: "127.0.0.1",
 				PUBLIC_URL: BASE_URL,
 				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+				// The mock OIDC provider above, with its default client.
+				OIDC_ISSUER: MOCK_OIDC_URL,
+				OIDC_CLIENT_ID: "tingbok-dev",
+				OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+				// Each test sends its own client address (tests/e2e/test.ts), so tests running in
+				// parallel never share the sign-in rate limit.
+				ADDRESS_HEADER: "X-Forwarded-For",
 			},
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",
@@ -96,13 +111,6 @@ export default defineConfig({
 			timeout: 180_000,
 			// SIGTERM lets the launcher stop the app and remove its database.
 			gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
-		},
-		{
-			command: "node tools/mock-oidc/src/cli.ts",
-			url: `${MOCK_OIDC_URL}/__mock/health`,
-			env: { MOCK_OIDC_PORT: String(MOCK_OIDC_PORT) },
-			reuseExistingServer: !process.env.CI,
-			stdout: "pipe",
 		},
 	],
 });

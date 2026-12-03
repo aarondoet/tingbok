@@ -244,5 +244,37 @@
 	"error_home": {
 		"message": "Go to the home page",
 		"description": "Link on error pages back to the start page"
+	},
+	"auth_sign_in": {
+		"message": "Sign in",
+		"description": "Link in the page header to the sign-in page, shown when nobody is signed in"
+	},
+	"auth_sign_out": {
+		"message": "Sign out",
+		"description": "Button in the page header that signs the user out"
+	},
+	"auth_signed_in_as": {
+		"message": "Signed in as {$name}",
+		"description": "In the page header: who is signed in; $name is the user's name"
+	},
+	"login_title": {
+		"message": "Sign in",
+		"description": "Heading and browser tab title of the sign-in page"
+	},
+	"login_intro": {
+		"message": "Sign in with your organisation's account. You will be taken to its sign-in page and brought back here.",
+		"description": "Text on the sign-in page: signing in happens at the organisation's single sign-on (identity provider)"
+	},
+	"login_button": {
+		"message": "Sign in",
+		"description": "Button on the sign-in page that starts signing in at the organisation's single sign-on"
+	},
+	"login_failed": {
+		"message": "Signing in did not work. Try again, or ask an administrator if it keeps failing.",
+		"description": "Shown on the sign-in page after signing in at the identity provider failed or was cancelled"
+	},
+	"login_rate_limited": {
+		"message": "Too many sign-in attempts. Wait a few seconds and try again.",
+		"description": "Shown on the sign-in page when sign-in attempts from this address came too quickly"
 	}
 }

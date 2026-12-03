@@ -8,6 +8,9 @@ vi.mock("$app/env/private", async () => {
 		...Object.fromEntries(
 			Object.keys(variables).map((name) => [name, undefined]),
 		),
+		OIDC_ISSUER: "http://localhost:4010",
+		OIDC_CLIENT_ID: "tingbok-dev",
+		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 		SECRETS_DIR: "/nonexistent-secrets",
 	};
 });
@@ -20,6 +23,9 @@ const valid = (extra: Record<string, string> = {}) =>
 		DB_USER: "app",
 		DB_PASSWORD: "pw",
 		SETTINGS_ENCRYPTION_KEY: KEY,
+		OIDC_ISSUER: "http://localhost:4010",
+		OIDC_CLIENT_ID: "tingbok-dev",
+		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 		SECRETS_DIR: "/nonexistent-secrets",
 		...extra,
 	});
