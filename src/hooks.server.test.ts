@@ -9,6 +9,10 @@ const startup = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/startup.ts", () => ({ startup }));
 const startDatabase = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
+const startAuth = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/auth/index.ts", () => ({ startAuth }));
+const handleAuth = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/auth/handle.ts", () => ({ handleAuth }));
 const provideRequestContext = vi.hoisted(() => vi.fn());
 const handleLocale = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/i18n.ts", () => ({ provideRequestContext, handleLocale }));
@@ -17,11 +21,15 @@ vi.mock("@sveltejs/kit/hooks", () => ({
 }));
 
 describe("init", () => {
-	it("validates the configuration, migrates and opens the database, then registers the upgrade handler, which declines until collaboration exists", async () => {
+	it("validates the configuration, migrates and opens the database, starts authentication, then registers the upgrade handler, which declines until collaboration exists", async () => {
 		startup.mockReturnValue(config);
 		await init();
 		expect(startup).toHaveBeenCalledOnce();
 		expect(startDatabase).toHaveBeenCalledWith(config);
+		expect(startAuth).toHaveBeenCalledWith(config);
+		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
+			startAuth.mock.invocationCallOrder[0]!,
+		);
 		expect(provideRequestContext).toHaveBeenCalledOnce();
 		const upgrade = registeredUpgradeHandler();
 		expect(upgrade).toBeTypeOf("function");
@@ -32,7 +40,7 @@ describe("init", () => {
 });
 
 describe("handle", () => {
-	it("is the locale strategy (later preceded by authentication)", () => {
-		expect(handle).toEqual([handleLocale]);
+	it("loads the session before the locale strategy reads the user's language", () => {
+		expect(handle).toEqual([handleAuth, handleLocale]);
 	});
 });

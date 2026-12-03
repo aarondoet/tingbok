@@ -4,3 +4,4 @@
  */
 export * from "./schema-version.ts";
 export * from "./instance-setting.ts";
+export * from "./auth.ts";

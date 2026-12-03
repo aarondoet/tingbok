@@ -41,6 +41,7 @@
 	"devDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
 		"@axe-core/playwright": "^4.14.1",
+		"@better-auth/drizzle-adapter": "^1.7.29",
 		"@changesets/cli": "^3.1.0",
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "^1.65.2",
@@ -54,6 +55,7 @@
 		"@vitest/browser-playwright": "^5.1.2",
 		"@vitest/coverage-v8": "^5.1.2",
 		"axe-core": "^4.14.1",
+		"better-auth": "^1.7.29",
 		"devalue": "^6.0.4",
 		"drizzle-kit": "1.0.0-rc.6",
 		"drizzle-orm": "1.0.0-rc.6",
