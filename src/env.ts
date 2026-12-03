@@ -213,7 +213,7 @@ export const variables = defineEnvVars({
 	 * then the user must sign in again.
 	 */
 	GROUPS_MAX_AGE_SECONDS: {
-		schema: withDefault(seconds("GROUPS_MAX_AGE_SECONDS"), 3600),
+		schema: withDefault(seconds("GROUPS_MAX_AGE_SECONDS"), 86_400),
 	},
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {

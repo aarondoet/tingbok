@@ -573,6 +573,12 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** a separate problem code, `session-expired`, with its own message in English and German: the organisation's sign-in could not be reached for a while. `session-ended` stays for a rejection by the provider.
 - **Consequences:** users of an outage are not sent to their admin about an account problem that does not exist.
 
+### Groups are kept fresh by a background refresh; the maximum age is 24 hours (2026-12-03)
+
+- **Question:** groups were refreshed only on a user's requests, and the hard maximum (`GROUPS_MAX_AGE_SECONDS`, 3600) counted from the last successful refresh. A short provider outage therefore logged out every user who had been idle for more than an hour. Measuring the outage's length instead would keep days-old groups in use, which is not wanted.
+- **Decision:** three parts. (1) `GROUPS_MAX_AGE_SECONDS` defaults to 86400 (24 hours): without a successful refresh for that long, the next failed refresh ends the sessions when the user becomes active. (2) A background job refreshes the groups of every user with an unexpired session, active or not, every `GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS` (default 14400, 4 hours); it is the new task P2-16 right after the job queue (P2-8). (3) The refresh on requests stays at `GROUPS_REFRESH_INTERVAL_SECONDS` (300); its failures never end a session before the maximum age. A rejection (`invalid_grant`) still ends the sessions at once, from either refresh.
+- **Consequences:** once P2-16 is done, a provider outage shorter than about 20 hours logs nobody out. Until then, the new default already spares users idle for less than 24 hours. During an outage, groups can be up to 24 hours old.
+
 ### The groups snapshot is in `event.locals` (2026-12-03)
 
 - **Question:** a removed admin must lose admin at the next refresh, but the policy with `isAdmin` comes with the permissions task.
@@ -605,7 +611,7 @@ The owner decided these before implementation started. They are repeated here so
 - **Q1, name and licence:** the app is called Tingbok (identifier `tingbok`). The licence will be decided later. Until then the repository has no `LICENSE` file, no licence field and no licence headers.
 - **Q2, binary storage of the collaboration log:** the Yjs update log and document states are stored as binary (`bytea`). The rule that file data never goes into the database is about uploaded files only.
 - **Q3, Yjs version:** Yjs 14 is used, with authorship attribution through its IdMap/attribution manager.
-- **Q4, permissions:** the v1 permission matrix uses four levels: `public`, `internal`, `editorial` and `manage`. An empty `public` list means every authenticated user. `GROUPS_REFRESH_INTERVAL_SECONDS` defaults to 300 and `GROUPS_MAX_AGE_SECONDS` to 3600.
+- **Q4, permissions:** the v1 permission matrix uses four levels: `public`, `internal`, `editorial` and `manage`. An empty `public` list means every authenticated user. `GROUPS_REFRESH_INTERVAL_SECONDS` defaults to 300 and `GROUPS_MAX_AGE_SECONDS` to 3600 (raised to 86400 on 2026-12-03, see "Groups are kept fresh by a background refresh").
 - **Q5, groups claim:** the OIDC groups claim is `groups`. Keycloak is the reference provider, documented and covered by a scheduled Keycloak test. The implementation stays generic OIDC.
 - **Q7, attachment limits:** attachment limits are admin settings. The defaults are 25 MB per file, and documents, images and archives as the allowed types.
 - **Q9, changelog:** the changelog is English only. It is kept in `CHANGELOG.md` and published as GitHub Release notes. There is no changelog page and no in-app display.
