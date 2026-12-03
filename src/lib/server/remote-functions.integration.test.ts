@@ -2,6 +2,7 @@ import { invalid, isHttpError } from "@sveltejs/kit";
 import * as v from "valibot";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
+import { fake, getRequestEvent } from "../../../tests/helpers/app-server.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import {
@@ -21,23 +22,7 @@ import {
 	remoteQuery,
 } from "./remote-functions.ts";
 
-/** SvelteKit's wrappers, reduced to what the tests need: the handler SvelteKit would call. */
-const getRequestEvent = vi.hoisted(() => vi.fn());
-vi.mock("$app/server", () => {
-	const make =
-		(type: string) =>
-		(...args: unknown[]) => ({
-			__: { type },
-			schema: args.length === 2 ? args[0] : undefined,
-			call: args.at(-1) as (input?: unknown, issue?: unknown) => unknown,
-		});
-	return {
-		query: make("query"),
-		command: make("command"),
-		form: make("form"),
-		getRequestEvent,
-	};
-});
+vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 
 useLocale("en");
 
@@ -123,32 +108,17 @@ const keys = async () =>
 
 describe("the wrappers", () => {
 	it("hand SvelteKit the schema and a handler that runs for the current request", async () => {
-		const sveltekit = double as unknown as {
-			schema: unknown;
-			call: (input: unknown) => Promise<unknown>;
-		};
-		expect(sveltekit.schema).toBe(definitionOf(double)!.schema);
+		expect(fake(double).schema).toBe(definitionOf(double)!.schema);
 		getRequestEvent.mockReturnValue(remoteEvent({ locals: member }));
-		expect(await sveltekit.call({ n: 2 })).toMatchObject({ doubled: 4 });
-		expect(
-			await (greeting as unknown as { call: () => Promise<unknown> }).call(),
-		).toBe("hi");
-		expect(
-			await (ping as unknown as { call: () => Promise<unknown> }).call(),
-		).toBe("user");
+		expect(await fake(double).call({ n: 2 })).toMatchObject({ doubled: 4 });
+		expect(await fake(greeting).call()).toBe("hi");
+		expect(await fake(ping).call()).toBe("user");
 		getRequestEvent.mockReturnValue(remoteEvent());
-		await expect(
-			(save as unknown as { call: (input: unknown) => Promise<unknown> }).call({
-				key: "x",
-			}),
-		).rejects.toMatchObject({ status: 401 });
-		const formCall = (
-			rename as unknown as {
-				call: (input: unknown, issue: unknown) => Promise<unknown>;
-			}
-		).call;
+		await expect(fake(save).call({ key: "x" })).rejects.toMatchObject({
+			status: 401,
+		});
 		getRequestEvent.mockReturnValue(remoteEvent({ locals: chair }));
-		expect(await formCall({ name: "Board" }, {})).toEqual({
+		expect(await fake(rename).call({ name: "Board" }, {})).toEqual({
 			renamed: "Board",
 		});
 	});
