@@ -97,5 +97,7 @@
 	"permission_template_manage": "PDF-Vorlagen verwalten",
 	"permission_seo_manage": "Die Website-Einstellungen für Suchmaschinen verwalten",
 	"permission_token_manage": "Alle API-Tokens verwalten",
-	"permission_token_create": "Eigene API-Tokens erstellen"
+	"permission_token_create": "Eigene API-Tokens erstellen",
+	"permission_session_manage": "Eigene Anmeldungen verwalten",
+	"permission_locale_choose": "Die Sprache wählen"
 }

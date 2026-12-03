@@ -207,6 +207,73 @@ describe("can and filter", () => {
 		});
 	});
 
+	it("grant a permission whose own rule is anyone to everyone, anonymous visitors included", () => {
+		const id = "builtin:x.choose";
+		const open = policyOf([
+			corePermissions,
+			plugin(
+				{ id, scope: "global", rule: { anyone: true }, label },
+				{
+					id: "builtin:x.implied",
+					scope: "global",
+					rule: { admin: true },
+					label,
+					impliedBy: [id],
+				},
+			),
+		]);
+		for (const actor of [anonymous, user("outsider"), user("admin"), system]) {
+			expect(open.can(actor, id)).toBe(true);
+			expect(open.filter(actor, id)).toEqual({ kind: "all" });
+		}
+		// A token still needs it in its scopes.
+		expect(open.can(token(["member"], [id]), id)).toBe(true);
+		expect(open.can(token(["member"], ["core:token.create"]), id)).toBe(false);
+		// Only its own rule opens it to anonymous visitors, not an implication.
+		expect(open.can(user("outsider"), "builtin:x.implied")).toBe(true);
+		expect(open.can(anonymous, "builtin:x.implied")).toBe(false);
+		expect(open.filter(anonymous, "builtin:x.implied")).toEqual({
+			kind: "none",
+		});
+		expect(open.can(anonymous, "builtin:x.unknown")).toBe(false);
+		// Not even core:protocol.read, when an anyone permission implies it.
+		const implying = policyOf([
+			{
+				owner: "core",
+				permissions: [
+					{
+						id: "core:protocol.read",
+						scope: "type",
+						rule: { level: "public" },
+						label,
+						impliedBy: ["core:x.choose"],
+					},
+					{
+						id: "core:x.choose",
+						scope: "global",
+						rule: { anyone: true },
+						label,
+					},
+				],
+			},
+		]);
+		expect(
+			implying.can(anonymous, "core:protocol.read", protocolRef("open")),
+		).toBe(false);
+		expect(
+			implying.can(user("outsider"), "core:protocol.read", protocolRef("open")),
+		).toBe(true);
+		// The permission.check hook can still deny.
+		const hooked = policyOf(
+			[
+				corePermissions,
+				plugin({ id, scope: "global", rule: { anyone: true }, label }),
+			],
+			{ check: () => false },
+		);
+		expect(hooked.can(anonymous, id)).toBe(false);
+	});
+
 	it("evaluate an anyType rule over every type", () => {
 		const anyType = policyOf([
 			corePermissions,

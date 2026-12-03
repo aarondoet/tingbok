@@ -130,12 +130,14 @@ export function buildRegistry(
 		for (const def of permissions) {
 			assertOwned(owner, def.id);
 			const rule = def.rule ?? { admin: true };
+			const needs = "level" in rule ? "type" : "global";
+			const kind = Object.keys(rule)[0]!;
 			if (
-				("level" in rule && def.scope !== "type") ||
-				("anyType" in rule && def.scope !== "global")
+				(kind === "level" || kind === "anyType" || kind === "anyone") &&
+				def.scope !== needs
 			) {
 				throw new PermissionRegistryError(
-					`Permission "${def.id}": a ${"level" in rule ? "level" : "anyType"} rule needs ${"level" in rule ? "type" : "global"} scope`,
+					`Permission "${def.id}": a ${kind} rule needs ${needs} scope`,
 					owner,
 				);
 			}

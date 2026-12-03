@@ -26,7 +26,7 @@ import type {
 	Resource,
 } from "./types.ts";
 
-type Requirement = Level | "admin" | "authenticated";
+type Requirement = Level | "admin" | "authenticated" | "anyone";
 
 /** permission × scope × who holds it (the matrix of SPEC §10.1). */
 const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
@@ -52,6 +52,8 @@ const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
 	["core:seo.manage", "global", "admin"],
 	["core:token.manage", "global", "admin"],
 	["core:token.create", "global", "authenticated"],
+	["core:session.manage", "global", "authenticated"],
+	["core:locale.choose", "global", "anyone"],
 ];
 
 const ORDER: Requirement[] = ["public", "internal", "editorial", "manage"];
@@ -107,6 +109,7 @@ function byGroups(
 	requirement: Requirement,
 ): boolean {
 	if (holds === "admin" || holds === "system") return true;
+	if (requirement === "anyone") return true;
 	if (holds === "anonymous") return false;
 	if (requirement === "authenticated") return true;
 	if (requirement === "admin") return false;
@@ -158,6 +161,7 @@ describe("the v1 permission matrix", () => {
 			resource: Resource | undefined,
 		): boolean => {
 			if (holds === "anonymous") {
+				if (requirement === "anyone") return true;
 				return (
 					permission === "core:protocol.read" &&
 					resource?.kind === "protocol" &&

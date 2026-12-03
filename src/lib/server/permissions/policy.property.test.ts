@@ -55,6 +55,7 @@ const shape = fc.oneof(
 			level.map((value): Rule => ({ anyType: value })),
 			fc.constant<Rule>({ admin: true }),
 			fc.constant<Rule>({ authenticated: true }),
+			fc.constant<Rule>({ anyone: true }),
 		),
 	}),
 );

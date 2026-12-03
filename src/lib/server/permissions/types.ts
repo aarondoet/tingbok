@@ -51,12 +51,15 @@ export type Resource = TypeRef | ProtocolRef;
  * Who holds a permission:
  * - `{ admin: true }`: admins only (the default);
  * - `{ authenticated: true }`: every signed-in user (and token);
+ * - `{ anyone: true }` (global scope): everyone, anonymous visitors included (tokens still need it
+ *   in their scopes);
  * - `{ level: L }` (type scope): the actor's level on the resource is at least `L`;
  * - `{ anyType: L }` (global scope): the actor holds at least `L` on some type.
  */
 export type Rule =
 	| { admin: true }
 	| { authenticated: true }
+	| { anyone: true }
 	| { level: Level }
 	| { anyType: Level };
 

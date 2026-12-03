@@ -388,5 +388,13 @@
 	"permission_token_create": {
 		"message": "Create own API tokens",
 		"description": "A permission in the permissions overview"
+	},
+	"permission_session_manage": {
+		"message": "Manage own sessions",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_locale_choose": {
+		"message": "Choose the language",
+		"description": "A permission in the permissions overview"
 	}
 }
