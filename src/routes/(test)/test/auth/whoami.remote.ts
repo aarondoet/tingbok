@@ -9,8 +9,9 @@ const MARKER = "tingbok-test-route";
  * Test-only: a remote function protected by `requireUser()`, which answers 401 without a
  * session. It takes no input, so it has no schema.
  */
-export const whoami = query(() => {
-	if (!__TEST_ROUTES__) error(404);
+function who() {
 	const { name, email } = requireUser();
 	return { name, email, marker: MARKER };
-});
+}
+
+export const whoami = query(() => (__TEST_ROUTES__ ? who() : error(404)));
