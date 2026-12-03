@@ -108,10 +108,11 @@ Tokens are checked against the provider's published keys, issuer and expiry befo
 
 **Users without groups.** If the claim is missing, the user signs in without groups and sees a page once that explains this and asks them to contact an admin. Group overage (Microsoft Entra ID replacing a long group list with a link) is not supported: limit the groups sent to the client instead.
 
-**Refreshing.** Group changes at the provider apply at the next sign-in, and also while a user stays signed in: once the stored groups are older than `GROUPS_REFRESH_INTERVAL_SECONDS` (default 300), Tingbok uses the refresh token to get new tokens and reads the groups again. Only one instance refreshes a user at a time, so providers that rotate refresh tokens (and reject a reused one) work with several instances. Removing someone from `OIDC_ADMIN_GROUP` removes their admin rights at the next refresh.
+**Refreshing.** Group changes at the provider apply at the next sign-in, and also while a user stays signed in: once the stored groups are older than `GROUPS_REFRESH_INTERVAL_SECONDS` (default 300), Tingbok uses the refresh token to get new tokens and reads the groups again. Only one request refreshes a user at a time, across all instances, so providers that rotate refresh tokens (and reject a reused one) work with several instances; the user's other requests meanwhile see the previous groups. Removing someone from `OIDC_ADMIN_GROUP` removes their admin rights at the next refresh.
 
 - If the provider rejects the refresh token (the user was disabled, logged out by an admin, or the token was revoked), all of the user's Tingbok sessions end at once, and the next page asks them to sign in again.
-- If the provider cannot be reached, Tingbok keeps using the stored groups until they are `GROUPS_MAX_AGE_SECONDS` old (default 3600, at least the refresh interval). Then the user's sessions end, and they sign in again once the provider is back.
+- If the provider cannot be reached, Tingbok keeps using the stored groups until they are `GROUPS_MAX_AGE_SECONDS` old (default 3600, at least the refresh interval), and asks the provider again at most once a minute per user (or once per refresh interval, if shorter). Then the user's sessions end, and the sign-in page says that the provider could not be reached; they sign in again once it is back.
+- The token request times out after 10 seconds. With refresh-token rotation, a request the provider still processed after the timeout leaves Tingbok with an outdated refresh token, and the user has to sign in again at the next refresh.
 
 Name, email address and username follow the provider: changes there apply at the next sign-in or refresh.
 
