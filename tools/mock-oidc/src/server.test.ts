@@ -428,6 +428,45 @@ describe("mock OIDC provider", () => {
 		expect((await fetch(`${mock.url}/__mock/nothing`)).status).toBe(404);
 	});
 
+	it("counts refresh grants and simulates an outage of /token and /userinfo", async () => {
+		const mock = await start();
+		const tokens = await signIn(mock, "member");
+		expect((await refresh(mock, tokens.refresh_token!)).status).toBe(200);
+		await refresh(mock, "unknown-token");
+		const control = (body: string) =>
+			fetch(`${mock.url}/__mock/outage`, { method: "PUT", body });
+		expect((await control('{"status":503}')).status).toBe(204);
+		const down = await refresh(mock, tokens.refresh_token!);
+		expect(down.status).toBe(503);
+		expect(await down.json()).toMatchObject({
+			error: "temporarily_unavailable",
+		});
+		expect(
+			(
+				await fetch(`${mock.url}/userinfo`, {
+					headers: { authorization: `Bearer ${tokens.access_token}` },
+				})
+			).status,
+		).toBe(503);
+		expect((await fetch(`${mock.url}/jwks`)).status).toBe(200);
+		expect(
+			await (await fetch(`${mock.url}/__mock/state`)).json(),
+		).toMatchObject({
+			refreshGrants: { member: 1 },
+			outage: 503,
+		});
+		for (const body of ["{", '{"status":200}', '{"status":"x"}', "{}"]) {
+			expect((await control(body)).status, body).toBe(400);
+		}
+		expect((await control('{"status":null}')).status).toBe(204);
+		expect((await refresh(mock, tokens.refresh_token!)).status).toBe(200);
+		expect(mock.mock.refreshGrants.get("member")).toBe(2);
+		mock.mock.outage = 500;
+		mock.mock.reset();
+		expect(mock.mock.outage).toBeUndefined();
+		expect(mock.mock.refreshGrants.size).toBe(0);
+	});
+
 	it("signs out to a local redirect", async () => {
 		const mock = await start();
 		const out = await fetch(

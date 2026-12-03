@@ -114,7 +114,7 @@ Helpers in `tests/helpers/`:
 
 - It offers discovery, JWKS, `/authorize` with PKCE, `/token` (including refresh), `/userinfo` with the user's current claims, and end-session. Access and ID tokens are JWTs with the same claims, nested claims included.
 - Its login page offers the seeded users from `tools/mock-oidc/users.json` and a form for any name, email, groups and extra claims. It works without JavaScript.
-- The control API under `/__mock/` creates or changes users (`PUT /__mock/users/<id>`), revokes their tokens, resets the state and reports it. Changed groups appear at the next refresh. A revoked user's next refresh fails with `invalid_grant`.
+- The control API under `/__mock/` creates or changes users (`PUT /__mock/users/<id>`), revokes their tokens, simulates an outage (`PUT /__mock/outage` with `{"status": 503}`, or `null` to end it: `/token` and `/userinfo` then answer with that status), resets the state and reports it, including the number of refresh grants per user. Changed groups appear at the next refresh. A revoked user's next refresh fails with `invalid_grant`.
 - `MOCK_OIDC_*` variables configure it: port, host, issuer, client id and secret, groups claim, refresh-token rotation with reuse detection (`MOCK_OIDC_ROTATE_REFRESH=1`), auto-login and the users file. The signing key is generated into the git-ignored `.dev/` directory.
 - It refuses to run with `NODE_ENV=production`, and CI checks that neither the app build nor the image contains it (`scripts/check-no-mock.ts`).
 
