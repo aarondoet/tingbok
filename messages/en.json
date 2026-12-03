@@ -279,7 +279,11 @@
 	},
 	"login_session_ended": {
 		"message": "Your session has ended because your organisation's sign-in no longer confirms your account. Sign in again to continue.",
-		"description": "Shown on the sign-in page after Tingbok ended the session: the identity provider rejected the account, or could not be reached for too long"
+		"description": "Shown on the sign-in page after Tingbok ended the session because the identity provider rejected the account (for example, it was disabled or logged out there)"
+	},
+	"login_session_expired": {
+		"message": "Your session has ended because your organisation's sign-in could not be reached for a while. Sign in again to continue.",
+		"description": "Shown on the sign-in page after Tingbok ended the session because the identity provider could not be reached for longer than allowed"
 	},
 	"no_groups_title": {
 		"message": "No groups received",

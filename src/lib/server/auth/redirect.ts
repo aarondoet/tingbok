@@ -22,9 +22,17 @@ export function returnPath(value: unknown): string {
 
 /**
  * What the sign-in page explains: signing in did not complete (`failed`, `rate-limited`), or the
- * session ended because the provider no longer confirms the user (`session-ended`).
+ * session ended because the provider no longer confirms the user (`session-ended`) or could not be
+ * reached for too long (`session-expired`).
  */
-export type LoginProblem = "failed" | "rate-limited" | "session-ended";
+export type LoginProblem =
+	"failed" | "rate-limited" | "session-ended" | "session-expired";
+
+const PROBLEMS: ReadonlySet<string> = new Set([
+	"rate-limited",
+	"session-ended",
+	"session-expired",
+]);
 
 /** The sign-in page, returning to `to` afterwards, with a problem to show. */
 export function loginPath(to: string, problem?: LoginProblem): string {
@@ -38,7 +46,5 @@ export function loginPath(to: string, problem?: LoginProblem): string {
 /** The problem named by the sign-in page's `error` parameter (better-auth sets its own codes). */
 export function loginProblem(value: string | null): LoginProblem | undefined {
 	if (!value) return undefined;
-	return value === "rate-limited" || value === "session-ended"
-		? value
-		: "failed";
+	return PROBLEMS.has(value) ? (value as LoginProblem) : "failed";
 }

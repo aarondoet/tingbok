@@ -39,11 +39,14 @@ it("shows the rate-limit notice", async () => {
 	expect(alert.element().textContent).toContain("Zu viele Anmeldeversuche.");
 });
 
-it("explains a session that has ended", async () => {
+it.each([
+	["session-ended", "das Konto nicht mehr bestätigt"],
+	["session-expired", "eine Weile nicht erreichbar war"],
+])("explains why the session has ended (%s)", async (problem, text) => {
 	const screen = await render(Page, {
-		data: { redirect: "/", problem: "session-ended" },
+		data: { redirect: "/", problem },
 	} as never);
 	const alert = screen.getByRole("alert");
 	await expect.element(alert).toBeVisible();
-	expect(alert.element().textContent).toContain("Die Sitzung wurde beendet");
+	expect(alert.element().textContent).toContain(text);
 });

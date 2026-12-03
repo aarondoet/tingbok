@@ -16,6 +16,8 @@
 		<Alert kind="warning" role="alert">{m.login_rate_limited()}</Alert>
 	{:else if data.problem === "session-ended"}
 		<Alert kind="warning" role="alert">{m.login_session_ended()}</Alert>
+	{:else if data.problem === "session-expired"}
+		<Alert kind="warning" role="alert">{m.login_session_expired()}</Alert>
 	{:else if data.problem === "failed"}
 		<Alert kind="danger" role="alert">{m.login_failed()}</Alert>
 	{/if}

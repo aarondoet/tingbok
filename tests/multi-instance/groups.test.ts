@@ -14,7 +14,7 @@ import { type Jar, mockUser, PUBLIC_URL, send, signIn } from "./session.ts";
 
 /*
  * The groups snapshot on two instances: the groups are refreshed after 1 second, and kept for at
- * most 3 seconds while the provider is down. The mock rotates refresh tokens and rejects a reused
+ * most 3 seconds while the provider is down (attempts pause for 1 second after a failure). The mock rotates refresh tokens and rejects a reused
  * one (revoking the whole family), as Keycloak does, so any double use would end the session.
  */
 const database = await useTestDatabase();
@@ -105,7 +105,7 @@ describe("refreshing the groups on two instances", () => {
 		expect(await visit(b, cookies, "Otto Outage")).toEqual({ signedIn: true });
 		await wait(1600);
 		expect(await visit(b, cookies, "Otto Outage")).toEqual({
-			location: "/login?error=session-ended",
+			location: "/login?error=session-expired",
 		});
 		expect(await visit(a, cookies, "Otto Outage")).toEqual({
 			signedIn: false,

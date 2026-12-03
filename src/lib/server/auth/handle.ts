@@ -34,7 +34,7 @@ export function authHeaders(
  *
  * The groups are refreshed at the provider first when they are older than the refresh interval. If
  * that ends the user's sessions, the request goes on signed out with the cookie cleared; a page
- * request is sent to the sign-in page, which says that the session has ended.
+ * request is sent to the sign-in page, which says why the session has ended.
  */
 export const handleAuth: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
@@ -64,7 +64,13 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 			});
 			if (isPageRequest(event)) {
 				const { pathname, search } = event.url;
-				redirect(303, loginPath(`${pathname}${search}`, "session-ended"));
+				redirect(
+					303,
+					loginPath(
+						`${pathname}${search}`,
+						current.reason === "expired" ? "session-expired" : "session-ended",
+					),
+				);
 			}
 			return resolve(event);
 		}

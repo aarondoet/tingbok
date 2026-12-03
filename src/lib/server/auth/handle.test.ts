@@ -192,6 +192,18 @@ describe("handleAuth", () => {
 		);
 	});
 
+	it("says on the sign-in page when the session expired during an outage", async () => {
+		getSession.mockResolvedValueOnce(signedIn);
+		current.mockResolvedValueOnce({ kind: "ended", reason: "expired" });
+		const thrown = await Promise.resolve(
+			handleAuth({ event: event("/"), resolve: vi.fn() }),
+		).catch((error: unknown) => error);
+		expect(thrown).toMatchObject({
+			status: 303,
+			location: "/login?error=session-expired",
+		});
+	});
+
 	it("goes on signed out for other requests when the session ended", async () => {
 		for (const options of [
 			{ isRemoteRequest: true },

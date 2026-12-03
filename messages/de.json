@@ -71,6 +71,7 @@
 	"login_failed": "Die Anmeldung hat nicht geklappt. Noch einmal versuchen oder, wenn es weiterhin nicht klappt, an die Administration wenden.",
 	"login_rate_limited": "Zu viele Anmeldeversuche. Ein paar Sekunden warten und es dann noch einmal versuchen.",
 	"login_session_ended": "Die Sitzung wurde beendet, weil die Anmeldung der Organisation das Konto nicht mehr bestätigt. Zum Fortfahren erneut anmelden.",
+	"login_session_expired": "Die Sitzung wurde beendet, weil die Anmeldung der Organisation eine Weile nicht erreichbar war. Zum Fortfahren erneut anmelden.",
 	"no_groups_title": "Keine Gruppen erhalten",
 	"no_groups_explanation": "Die Anmeldung war erfolgreich, aber die Anmeldung der Organisation hat Tingbok nicht mitgeteilt, zu welchen Gruppen das Konto gehört. Bis dahin ist nur sichtbar, was alle angemeldeten Personen sehen dürfen.",
 	"no_groups_ask_admin": "Wenn mehr Zugriff erwartet wurde, die Administration bitten zu prüfen, ob die Anmeldung die Gruppen an Tingbok übermittelt.",
