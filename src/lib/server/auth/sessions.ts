@@ -7,7 +7,8 @@ import { instantFromDate, dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { session } from "../db/schema/index.ts";
-import { type Logger, logger } from "../log.ts";
+import { auditLogout, auditOtherSessionsEnded } from "../audit/core.ts";
+import type { AuditRequest } from "../audit/log.ts";
 import { type BrowserSummary, summarizeUserAgent } from "./user-agent.ts";
 
 /** One active session, as the sessions page shows it. */
@@ -59,55 +60,45 @@ export async function listSessions(
 }
 
 /**
- * The payload of `session.ended-others`: the user signed out on every other browser and kept
- * `keptSessionId`.
- */
-export type OtherSessionsEndedPayload = {
-	userId: string;
-	keptSessionId: string;
-	endedSessionIds: string[];
-};
-
-/** Receives `session.ended-others` inside the transaction that ends the sessions. */
-export type SessionEvents = {
-	otherSessionsEnded(
-		tx: Transaction,
-		payload: OtherSessionsEndedPayload,
-	): void | Promise<void>;
-};
-
-/** The session events as log entries, until the audit log records them. */
-export function loggedSessionEvents(
-	log: Pick<Logger, "info"> = logger,
-): SessionEvents {
-	return {
-		otherSessionsEnded: (_tx, payload) =>
-			log.info(
-				{ hook: "session.ended-others", ...payload },
-				"User signed out on their other browsers",
-			),
-	};
-}
-
-/**
- * Ends every session of the user except `keptSessionId` and reports it as
- * `session.ended-others`, in the caller's transaction. Returns how many sessions ended.
+ * Ends every session of the user except `keptSessionId` and records it in the audit log
+ * (`core:session.ended-others`), in the caller's transaction. Returns how many sessions ended.
  */
 export async function endOtherSessions(
 	tx: Transaction,
 	userId: string,
 	keptSessionId: string,
-	events: SessionEvents = loggedSessionEvents(),
+	request: AuditRequest,
+	clock?: () => Temporal.Instant,
 ): Promise<{ ended: number }> {
 	const ended = await tx
 		.delete(session)
 		.where(and(eq(session.userId, userId), ne(session.id, keptSessionId)))
 		.returning({ id: session.id });
 	const endedSessionIds = ended.map((row) => row.id).sort();
-	await events.otherSessionsEnded(tx, {
-		userId,
-		keptSessionId,
-		endedSessionIds,
-	});
+	await auditOtherSessionsEnded(
+		tx,
+		{ userId, keptSessionId, endedSessionIds, request },
+		clock,
+	);
 	return { ended: endedSessionIds.length };
+}
+
+/**
+ * Signs the user out of `sessionId` and records it (`core:auth.logout`), in the caller's
+ * transaction. A session that has already ended is not recorded again. Returns whether it ended.
+ */
+export async function endSession(
+	tx: Transaction,
+	userId: string,
+	sessionId: string,
+	request: AuditRequest,
+	clock?: () => Temporal.Instant,
+): Promise<boolean> {
+	const ended = await tx
+		.delete(session)
+		.where(and(eq(session.userId, userId), eq(session.id, sessionId)))
+		.returning({ id: session.id });
+	if (ended.length === 0) return false;
+	await auditLogout(tx, { userId, sessionId, request }, clock);
+	return true;
 }

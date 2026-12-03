@@ -76,7 +76,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
 
-**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
+**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
 
@@ -93,6 +93,26 @@ CREATE DATABASE tingbok OWNER tingbok_owner;
 ```
 
 `GET /readyz` answers 200 when the instance can take traffic: the database answers and its schema matches what this version supports. Otherwise it answers 503 and names the failing check. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
+
+### Audit log
+
+Tingbok records security-relevant actions in an audit log: sign-ins, sign-outs, failed sign-ins (with the reason, such as the provider's `access_denied`), changes to a user's groups at the provider, and users signing out on their other browsers. Each entry names who acted, what was affected, when, and from which address and browser; passwords, tokens and other secrets are never written. An entry is saved together with the change it describes, so neither exists without the other.
+
+Entries are linked in a hash chain, so a changed or removed entry can be detected. The log is append-only: the database refuses to change entries, and only one login may delete them, through the purge.
+
+Entries are kept until you purge them. To delete entries older than a number of days, run:
+
+```sh
+docker compose run --rm app node build/audit-purge.js --older-than-days 730
+```
+
+`AUDIT_RETENTION_DAYS` (unset by default) sets the age the command uses when you give none. The purge records itself in the log, with how many entries it removed. It runs as `DB_AUDIT_PURGE_USER` and `DB_AUDIT_PURGE_PASSWORD` when set, otherwise as the migrating login (`DB_MIGRATE_USER`, or `DB_USER`). With three logins, the one that serves requests can only add and read entries:
+
+```sql
+CREATE ROLE tingbok_audit_purge LOGIN PASSWORD '…';
+```
+
+Each instance grants the purge login what it needs when it migrates.
 
 ### Single sign-on
 

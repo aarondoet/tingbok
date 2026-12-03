@@ -36,17 +36,29 @@ A plain function that takes the transaction, the actor (or the ids it needs) and
 
 ```ts
 import { eq } from "drizzle-orm";
+import { type AuditActor, type AuditRequest, appendAudit } from "#lib/server/audit/log.ts";
 import type { Transaction } from "#lib/server/db/client.ts";
 import { meetingType } from "#lib/server/db/schema/index.ts";
 import type { RenameMeetingType } from "#lib/remote/meeting-types.schema.ts";
 
-export async function renameMeetingType(tx: Transaction, input: RenameMeetingType) {
+export async function renameMeetingType(
+	tx: Transaction,
+	input: RenameMeetingType,
+	actor: AuditActor,
+	request: AuditRequest,
+) {
 	// db.query first; the builder only for writes and what db.query cannot express.
 	const before = await tx.query.meetingType.findFirst({ where: { id: input.id } });
 	if (!before) return { ok: false as const };
 	await tx.update(meetingType).set({ name: input.name }).where(eq(meetingType.id, input.id));
-	// Security-relevant writes record an audit entry in the same transaction (audit log, P2-6).
-	// Until it exists, emit a typed seam event that logs (see `#lib/server/auth/sessions.ts`).
+	// Security-relevant writes record an audit entry in the same transaction.
+	await appendAudit(tx, {
+		action: "core:meeting-type.renamed",
+		actor,
+		target: { kind: "meeting-type", id: input.id },
+		metadata: { before: before.name, after: input.name },
+		request,
+	});
 	return { ok: true as const };
 }
 ```
@@ -56,6 +68,7 @@ export async function renameMeetingType(tx: Transaction, input: RenameMeetingTyp
 Thin: use the wrappers from `#lib/server/remote-functions.ts`. Each takes the schema, the access (`permission`, an optional `resource` for type-scoped permissions, and `write` for commands and forms), and the handler. A function that anyone may call and that reveals or changes nothing needing a permission gives `noPermission: "<why>"` instead of `permission` (an empty reason is refused); prefer a permission whenever one fits, since only a permission shows in the permissions overview and can be denied by plugins. The wrapper validates (SvelteKit does, with the schema), checks the permission with `requirePermission()` before the handler runs (anonymous visitors get the typed error `unauthenticated`, 401; others `forbidden`, 403), and opens one transaction when `write: true`. The handler gets the input and `{ actor, policy, event }`, plus `tx` when it writes; a form's handler also gets `issue`.
 
 ```ts
+import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { raise } from "#lib/server/errors.ts";
 import { remoteCommand } from "#lib/server/remote-functions.ts";
 import { renameMeetingType } from "#lib/server/meeting-types/rename.ts";
@@ -68,8 +81,9 @@ export const rename = remoteCommand(
 		resource: (input) => ({ kind: "type", id: input.id }),
 		write: true,
 	},
-	async (input, { tx }) => {
-		const result = await renameMeetingType(tx, input);
+	async (input, { tx, actor, event }) => {
+		// The policy's actor is also the audit entry's actor.
+		const result = await renameMeetingType(tx, input, actor, auditRequestOf(event));
 		// `not-found` is not a code yet: add it to ERROR_STATUS in #lib/errors.ts first.
 		if (!result.ok) raise("not-found");
 		return result;
@@ -86,7 +100,7 @@ export const rename = remoteCommand(
 ## 4. Tests
 
 - **Schema** (in `<topic>.test.ts` or the integration test): valid input, every rejection, every transform.
-- **Logic** (`<action>.integration.test.ts`): use `useTestDatabase()` from `tests/helpers/postgres.ts`; cover success, not-found, the audit row (once the audit log exists), and rollback when a later step fails.
+- **Logic** (`<action>.integration.test.ts`): use `useTestDatabase()` from `tests/helpers/postgres.ts`; cover success, not-found, the audit row (`db.query.auditLog`), and rollback when a later step fails.
 - **Remote function** (`src/lib/remote/<topic>.integration.test.ts`): call it with `callRemote(fn, input, { locals, database })` or `submitForm(form, fields, { locals })` from `tests/helpers/remote-functions.ts`. They run the remote function's definition as SvelteKit would (validation, permission, transaction) and throw typed errors as `HttpError`s; a form resolves to `{ result }` or `{ issues }`. Mock `$app/server` with `vi.mock("$app/server", () => import("<path>/tests/helpers/app-server.ts"))`, call `useLocale()`, and start what the function uses: `startPermissions(config)` (after `startDatabase(config)`), or mock `loadPolicy` in a unit test. Cover a caller with the permission, one without (`unauthenticated` 401 / `forbidden` 403), or for `noPermission` an anonymous caller, and invalid input (`invalid-input` 400, or the form's issues).
 - **Journey** (e2e, if the UI uses it): the page that calls it, with `@no-js` when it is a form on a page that must work without JavaScript. Shared state (sessions, caches, …) also gets a multi-instance test.
 

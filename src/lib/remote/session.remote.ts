@@ -2,6 +2,7 @@ import {
 	endOtherSessions as endOthers,
 	listSessions,
 } from "#lib/server/auth/sessions.ts";
+import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { db } from "#lib/server/db/index.ts";
 import { remoteForm, remoteQuery } from "#lib/server/remote-functions.ts";
 import { EndOtherSessions } from "./session.schema.ts";
@@ -27,6 +28,6 @@ export const endOtherSessions = remoteForm(
 	{ permission: "core:session.manage", write: true },
 	(_input, { event, tx }) => {
 		const { user, session } = event.locals;
-		return endOthers(tx, user!.id, session!.id);
+		return endOthers(tx, user!.id, session!.id, auditRequestOf(event));
 	},
 );

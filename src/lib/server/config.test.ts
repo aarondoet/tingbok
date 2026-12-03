@@ -13,6 +13,8 @@ import {
 	resolveConfig,
 	tlsOptions,
 	validateEnv,
+	auditPurgeUser,
+	schemaOwner,
 } from "./config.ts";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
@@ -147,6 +149,40 @@ describe("resolveConfig", () => {
 		expect(both[0]).toContain("DB_MIGRATE_PASSWORD_FILE");
 	});
 
+	it("reads a separate audit purge login", () => {
+		const config = configFrom({
+			...base,
+			DB_AUDIT_PURGE_USER: "purger",
+			DB_AUDIT_PURGE_PASSWORD: "pur&e",
+		});
+		expect(config.db.auditPurger?.user).toBe("purger");
+		expect(config.db.auditPurger?.password.reveal()).toBe("pur&e");
+		expect(JSON.stringify(config)).not.toContain("pur&e");
+	});
+
+	it("requires the audit purge user and password together", () => {
+		expect(problemsOf({ ...base, DB_AUDIT_PURGE_USER: "purger" })).toEqual([
+			"DB_AUDIT_PURGE_PASSWORD is required: set DB_AUDIT_PURGE_PASSWORD or DB_AUDIT_PURGE_PASSWORD_FILE, or provide /run/secrets/db_audit_purge_password when DB_AUDIT_PURGE_USER is set",
+		]);
+		expect(problemsOf({ ...base, DB_AUDIT_PURGE_PASSWORD: "x" })).toEqual([
+			"DB_AUDIT_PURGE_USER is required when DB_AUDIT_PURGE_PASSWORD is set",
+		]);
+	});
+
+	it("reads the audit retention in days, unset by default", () => {
+		expect(configFrom(base).audit).toEqual({ retentionDays: undefined });
+		expect(configFrom({ ...base, AUDIT_RETENTION_DAYS: "365" }).audit).toEqual({
+			retentionDays: 365,
+		});
+		for (const value of ["0", "-1", "a year", "1.5"]) {
+			expect(() =>
+				validateEnv({ ...base, AUDIT_RETENTION_DAYS: value }),
+			).toThrow(
+				"AUDIT_RETENTION_DAYS must be a whole number of days (1 or more)",
+			);
+		}
+	});
+
 	it("ignores DATABASE_URL entirely", () => {
 		const config = configFrom({
 			...base,
@@ -177,6 +213,7 @@ describe("resolveConfig", () => {
 		expect(config.secretSources).toEqual({
 			DB_PASSWORD: "secret from /run/pw (DB_PASSWORD_FILE)",
 			DB_MIGRATE_PASSWORD: "unset",
+			DB_AUDIT_PURGE_PASSWORD: "unset",
 			DB_SSL_CA: "unset",
 			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
 			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
@@ -350,6 +387,32 @@ describe("database connection options", () => {
 		).toMatchObject({ username: "app" });
 	});
 
+	it("purges the audit log as DB_AUDIT_PURGE_USER, else the migrator, else DB_USER", () => {
+		const migrator = { DB_MIGRATE_USER: "owner", DB_MIGRATE_PASSWORD: "m" };
+		const purger = {
+			DB_AUDIT_PURGE_USER: "purger",
+			DB_AUDIT_PURGE_PASSWORD: "a",
+		};
+		expect(dbConnectionOptions(db({}), "audit-purge")).toMatchObject({
+			username: "app",
+		});
+		expect(dbConnectionOptions(db(migrator), "audit-purge")).toMatchObject({
+			username: "owner",
+			password: "m",
+		});
+		expect(
+			dbConnectionOptions(db({ ...migrator, ...purger }), "audit-purge"),
+		).toMatchObject({ username: "purger", password: "a" });
+		expect(dbConnectionOptions(db(purger), "migrate")).toMatchObject({
+			username: "app",
+		});
+		expect(auditPurgeUser(db({}))).toBe("app");
+		expect(auditPurgeUser(db(migrator))).toBe("owner");
+		expect(auditPurgeUser(db({ ...migrator, ...purger }))).toBe("purger");
+		expect(schemaOwner(db({}))).toBe("app");
+		expect(schemaOwner(db({ ...migrator, ...purger }))).toBe("owner");
+	});
+
 	it("maps each DB_SSL mode to TLS options", () => {
 		expect(tlsOptions(db({ DB_SSL: "off" }))).toBe(false);
 		expect(tlsOptions(db({ DB_SSL: "no-verify" }))).toEqual({
@@ -486,6 +549,8 @@ describe("describeSources", () => {
 			DB_PASSWORD: "secret from /pw (DB_PASSWORD_FILE)",
 			DB_MIGRATE_USER: "unset",
 			DB_MIGRATE_PASSWORD: "unset",
+			DB_AUDIT_PURGE_USER: "unset",
+			DB_AUDIT_PURGE_PASSWORD: "unset",
 			DB_POOL_MAX: "default",
 			DB_SSL: "default",
 			DB_SSL_CA: "unset",
@@ -500,6 +565,7 @@ describe("describeSources", () => {
 			OIDC_ADMIN_GROUP: "environment",
 			GROUPS_REFRESH_INTERVAL_SECONDS: "default",
 			GROUPS_MAX_AGE_SECONDS: "default",
+			AUDIT_RETENTION_DAYS: "unset",
 			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:
 				"secret from the variable SETTINGS_ENCRYPTION_KEY",

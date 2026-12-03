@@ -651,6 +651,48 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** the wrappers remember each remote function's schema, permission and handler. `tests/helpers/remote.ts` runs that definition as SvelteKit would (validation, permission, transaction, typed errors) with given request data and a test database. One e2e test covers the real HTTP round trip.
 - **Consequences:** remote functions are covered by fast integration tests without a running app.
 
+### Q8: audit log retention (2026-12-03)
+
+- **Question:** how long are audit entries kept: indefinitely with a purge by an admin, a fixed period with automatic deletion, or a configurable period, off by default?
+- **Decision:** a configurable retention, off by default. `AUDIT_RETENTION_DAYS` (unset by default) is the age the purge uses. The purge command `node build/audit-purge.js [--older-than-days N]` exists from the audit log task on; the daily job that purges automatically comes with the job queue (P2-8). Until then, the variable only sets the command's default. Without the variable and without `--older-than-days`, nothing is deleted. Every purge writes its own audit entry. See ADR 0024.
+- **Consequences:** a changeset and the README describe the variable and the command. The jobs task adds the job.
+
+### Only the audit purge login may delete audit entries (2026-12-03)
+
+- **Question:** the purge must run under its own role and the app login must not be able to change or delete entries, but without a separate migrator login the app login owns every table. How does the purge log in, and what protects the log in a single-login setup?
+- **Decision:** an optional purge login, `DB_AUDIT_PURGE_USER` and `DB_AUDIT_PURGE_PASSWORD` (a secret, in all three forms; both or neither). Unset, the migrating login purges (`DB_MIGRATE_USER`, else `DB_USER`); the automatic purge in the instances uses the same fallback. Every migration run records the purge login in `audit_purge_login` and grants it what the purge needs. A trigger rejects every `UPDATE` and `TRUNCATE` on `audit_log` and every `DELETE` except by that login, so not even an owning login can change entries through ordinary SQL. See ADR 0024.
+- **Consequences:** with separate migrator and purge logins, the app login can only add and read entries. With one login for everything, that login may purge.
+
+### Verification after a purge starts at a recorded anchor (2026-12-03)
+
+- **Question:** a purge removes the start of the hash chain. How does `verify()` still detect entries removed from the start?
+- **Decision:** the purge writes a `core:audit.purged` entry with the cutoff, the count and the anchor (the `prev_hash` the remaining chain starts with). `verify()` checks that the oldest remaining entry starts at the anchor of the newest purge entry, or at the genesis hash when nothing was purged. The purge never removes the newest entry, so its own entry links to the remaining chain.
+- **Consequences:** removing entries from the start without a purge is detected; removing the newest entries is not.
+
+### Sign-ins are recorded by a database trigger; the database keeps the chain (2026-12-03)
+
+- **Question:** better-auth creates the session itself and runs its after-hook only after that write has committed, so app code cannot write the sign-in entry in the session's transaction. How is the sign-in entry written?
+- **Decision:** a trigger on `INSERT` into `session` writes `core:auth.login` in the same transaction. So that the hash has one implementation, every audit entry gets its `seq`, `prev_hash` and `hash` from a `BEFORE INSERT` trigger on `audit_log` (advisory lock, previous hash, the SQL function `audit_row_hash()`); `verify()` recomputes with the same function. See ADR 0024.
+- **Consequences:** no writer can append a wrongly linked entry. Appends must run in `READ COMMITTED` transactions.
+
+### `audit_log.seq` fixes the chain order (2026-12-03)
+
+- **Question:** neither the UUIDv7 id nor the time is guaranteed to follow the order in which appends take the lock. May the table get a column for the order?
+- **Decision:** yes: `seq bigint`, unique, assigned from the sequence `audit_log_seq` while the append lock is held. Verification and the purge walk the chain by `seq`.
+- **Consequences:** the specification's column list gains `seq`; the audit log also accepts the actor kind `anonymous`, for failed sign-ins.
+
+### What counts as a failed sign-in (2026-12-03)
+
+- **Question:** sign-in is through the provider only. Which events are audited as failed sign-ins?
+- **Decision:** every answer of the provider callback that ends without a session: an error from the provider (such as `access_denied`), an invalid state, a failed token or ID-token check, and a callback refused by the sign-in rate limit. The entry has the anonymous actor, the address, the browser and the reason code; never a token or code. A sign-in whose groups claim was missing creates a session and is not a failure.
+- **Consequences:** the entry is written on its own transaction (there is no change to record it with); a failure to write it is logged and does not change the answer.
+
+### Access-list changes: a helper now, the call with the meeting type admin (2026-12-03)
+
+- **Question:** access-list changes must be audited, but nothing writes the access lists yet. What does the audit log task deliver for them?
+- **Decision:** a tested helper, `auditAccessListsChanged()` in `#lib/server/audit/core.ts`, which records the four lists before and after (group names, sorted). The meeting type admin (P6-3) calls it in the transaction that replaces the lists. No write path is added now.
+- **Consequences:** the meeting type admin task must call the helper; `docs/progress.md` notes it.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)
@@ -718,7 +760,6 @@ Each open question is written out with its context, options and recommendation i
 | # | Question | Blocks | Proposed answer |
 | --- | --- | --- | --- |
 | Q6 | Public URL scheme for published protocols | P7 | `/p/<type short name>/<slug>` |
-| Q8 | Audit log retention | P2-6 | indefinite; admin-configured purge |
 | Q12 | Calendar providers beyond CalDAV (Google, Microsoft Graph) | P8 | CalDAV only |
 | Q13 | Printer backend: besides IPP (in-repo encoder, decided above), also a CUPS `lp` backend? | P8 | IPP only |
 | Q14 | Agenda-lock strictness in v1 | P9-3 | soft lock first, enforcement in the same phase |

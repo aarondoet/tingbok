@@ -7,14 +7,22 @@
  * With a separate migrator login (`DB_MIGRATE_USER`), the run then grants the app login
  * (`DB_USER`) what it needs on the core tables: read and write by default, less where
  * `APP_PRIVILEGES` says so. The grants are re-applied on every run, so they follow the schema.
+ *
+ * Every run also records the audit purge login (`audit_purge_login`), the only login the audit log's
+ * guard lets delete entries, and grants it what the purge needs when it is not the schema owner.
  */
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { is, sql } from "drizzle-orm";
-import type { DbConfig } from "../config.ts";
-import { dbConnectionOptions } from "../config.ts";
+import {
+	auditPurgeUser,
+	type DbConfig,
+	dbConnectionOptions,
+	schemaOwner,
+} from "../config.ts";
 import { connect, type Database } from "./client.ts";
 import * as schema from "./schema/index.ts";
+import { auditPurgeLogin } from "./schema/audit.ts";
 import { databaseSchemaVersion, MIGRATIONS_FOLDER } from "./schema-status.ts";
 
 /** The advisory lock key of migration runs ("tingbok" and 1 as one 64-bit number). */
@@ -33,6 +41,10 @@ const READ_WRITE: readonly Privilege[] = [
 export const APP_PRIVILEGES: Readonly<Record<string, readonly Privilege[]>> = {
 	// Written only by migrations.
 	schema_version: ["SELECT"],
+	// Append-only; only the purge login deletes (ADR 0024).
+	audit_log: ["SELECT", "INSERT"],
+	// Written by every migration run.
+	audit_purge_login: ["SELECT"],
 };
 
 /** The names of the core tables (schema `public`). */
@@ -65,6 +77,7 @@ export async function migrateDatabase(
 		if (config.migrator && config.migrator.user !== config.user) {
 			await grantAppPrivileges(db, config.user);
 		}
+		await recordAuditPurger(db, config);
 		const version = await databaseSchemaVersion(db);
 		return { applied: version - before, version };
 	} finally {
@@ -95,5 +108,40 @@ async function grantAppPrivileges(db: Database, app: string): Promise<void> {
 		await tx.execute(
 			sql`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`,
 		);
+	});
+}
+
+/**
+ * Records the audit purge login and, when it is not the schema owner, grants it exactly what the
+ * purge needs: reading and deleting entries, appending the purge's own entry, and reading which
+ * login may purge.
+ */
+async function recordAuditPurger(
+	db: Database,
+	config: DbConfig,
+): Promise<void> {
+	const purger = auditPurgeUser(config);
+	await db.transaction(async (tx) => {
+		await tx
+			.insert(auditPurgeLogin)
+			.values({ login: purger })
+			.onConflictDoUpdate({
+				target: auditPurgeLogin.id,
+				set: { login: purger },
+			});
+		if (purger === schemaOwner(config)) return;
+		const role = sql.identifier(purger);
+		// raw-sql: GRANT and REVOKE are DDL; neither query builder expresses them.
+		await tx.execute(sql`GRANT USAGE ON SCHEMA public TO ${role}`);
+		// raw-sql: resets the purge login's grants on the audit tables, then grants what it needs.
+		await tx.execute(
+			sql`REVOKE ALL ON audit_log, audit_purge_login FROM ${role}`,
+		);
+		// raw-sql: DDL, as above.
+		await tx.execute(sql`GRANT SELECT, INSERT, DELETE ON audit_log TO ${role}`);
+		// raw-sql: DDL, as above.
+		await tx.execute(sql`GRANT SELECT ON audit_purge_login TO ${role}`);
+		// raw-sql: the append trigger draws the purge entry's position from the sequence.
+		await tx.execute(sql`GRANT USAGE ON SEQUENCE audit_log_seq TO ${role}`);
 	});
 }

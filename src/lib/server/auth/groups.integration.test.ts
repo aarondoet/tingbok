@@ -469,6 +469,28 @@ describe("refreshing", () => {
 				{ userId, groups: ["member"], added: [], removed: ["admin"] },
 			],
 		]);
+		const audited = await a.db.query.auditLog.findMany({
+			where: { action: "core:user.groups-changed", targetId: userId },
+			orderBy: { seq: "asc" },
+		});
+		expect(
+			audited.map(({ at, actorKind, metadata }) => ({
+				at,
+				actorKind,
+				metadata,
+			})),
+		).toEqual([
+			{
+				at: clock.now().subtract({ seconds: 300 }),
+				actorKind: "system",
+				metadata: { before: [], after: ["admin", "member"] },
+			},
+			{
+				at: clock.now(),
+				actorKind: "system",
+				metadata: { before: ["admin", "member"], after: ["member"] },
+			},
+		]);
 		const after = await a.db.query.account.findFirst({ where: { userId } });
 		expect(after?.accessToken).toMatch(/^enc:/);
 		expect(after?.accessToken).not.toBe(before?.accessToken);

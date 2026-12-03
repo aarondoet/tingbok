@@ -35,6 +35,10 @@ export function remoteEvent({
 }: CallOptions = {}): RequestEvent {
 	return {
 		url: new URL("http://localhost/"),
+		request: new Request("http://localhost/", {
+			headers: { "user-agent": "Vitest" },
+		}),
+		getClientAddress: () => "192.0.2.1",
 		...event,
 		locals: { ...locals } as App.Locals,
 	} as RequestEvent;

@@ -1,0 +1,158 @@
+/**
+ * Core's audit entries (SPEC §10.6), one function per action, so every caller writes the same
+ * shape. The sign-in entry (`core:auth.login`) is written by the database itself, with the session
+ * (`audit_session_login` trigger); see ADR 0024.
+ */
+import type { Temporal } from "#lib/time/temporal.ts";
+import type { Transaction } from "../db/client.ts";
+import {
+	type AuditActor,
+	type AuditRequest,
+	type AuditWriter,
+	appendAudit,
+} from "./log.ts";
+
+type Clock = () => Temporal.Instant;
+
+/** `core:auth.logout`: the user signed out and ended `sessionId`. */
+export function auditLogout(
+	tx: Transaction,
+	{
+		userId,
+		sessionId,
+		request,
+	}: { userId: string; sessionId: string; request: AuditRequest },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:auth.logout",
+			actor: { kind: "user", id: userId },
+			target: { kind: "session", id: sessionId },
+			request,
+		},
+		clock,
+	);
+}
+
+/**
+ * `core:auth.login-failed`: a sign-in at the provider came back without a session. `reason` is the
+ * error code (better-auth's or the provider's), never a token or code.
+ */
+export function auditLoginFailed(
+	writer: AuditWriter,
+	{ reason, request }: { reason: string; request: AuditRequest },
+	clock?: Clock,
+) {
+	return appendAudit(
+		writer,
+		{
+			action: "core:auth.login-failed",
+			actor: { kind: "anonymous" },
+			metadata: { reason },
+			request,
+		},
+		clock,
+	);
+}
+
+/**
+ * `core:user.groups-changed`: the provider reported a different group set for the user (at a
+ * sign-in or a refresh). Names only, before and after.
+ */
+export function auditGroupsChanged(
+	tx: Transaction,
+	{
+		userId,
+		before,
+		after,
+	}: { userId: string; before: string[]; after: string[] },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:user.groups-changed",
+			actor: { kind: "system" },
+			target: { kind: "user", id: userId },
+			metadata: { before: [...before].sort(), after: [...after].sort() },
+		},
+		clock,
+	);
+}
+
+/** `core:session.ended-others`: the user signed out on every other browser. */
+export function auditOtherSessionsEnded(
+	tx: Transaction,
+	{
+		userId,
+		keptSessionId,
+		endedSessionIds,
+		request,
+	}: {
+		userId: string;
+		keptSessionId: string;
+		endedSessionIds: string[];
+		request: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:session.ended-others",
+			actor: { kind: "user", id: userId },
+			target: { kind: "user", id: userId },
+			metadata: { keptSessionId, endedSessionIds },
+			request,
+		},
+		clock,
+	);
+}
+
+/** A meeting type's four access lists: the group names on each. */
+export type AccessLists = Record<
+	"public" | "internal" | "editorial" | "manage",
+	string[]
+>;
+
+/**
+ * `core:meeting-type.access-changed`: an admin changed a type's access lists (SPEC §10.1). Write it
+ * in the transaction that replaces the lists, with the lists before and after.
+ */
+export function auditAccessListsChanged(
+	tx: Transaction,
+	{
+		actor,
+		typeId,
+		before,
+		after,
+		request,
+	}: {
+		actor: AuditActor;
+		typeId: string;
+		before: AccessLists;
+		after: AccessLists;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	const sorted = (lists: AccessLists): AccessLists => ({
+		public: [...lists.public].sort(),
+		internal: [...lists.internal].sort(),
+		editorial: [...lists.editorial].sort(),
+		manage: [...lists.manage].sort(),
+	});
+	return appendAudit(
+		tx,
+		{
+			action: "core:meeting-type.access-changed",
+			actor,
+			target: { kind: "meeting-type", id: typeId },
+			metadata: { before: sorted(before), after: sorted(after) },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}

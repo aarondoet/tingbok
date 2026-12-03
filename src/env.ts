@@ -60,6 +60,21 @@ const withDefault = <T>(
 		v.transform((value) => value ?? fallback),
 	);
 
+/** A whole number of days, at least 1. */
+const days = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			if (!/^\d+$/.test(dataset.value) || Number(dataset.value) < 1) {
+				addIssue({
+					message: `${name} must be a whole number of days (1 or more)`,
+				});
+			}
+		}),
+		v.transform((value) => (value === undefined ? undefined : Number(value))),
+	);
+
 /** A whole number of seconds, at least 1. */
 const seconds = (name: string) =>
 	v.pipe(
@@ -143,6 +158,14 @@ export const variables = defineEnvVars({
 	/** Required with DB_MIGRATE_USER (secret). */
 	DB_MIGRATE_PASSWORD: secret,
 	DB_MIGRATE_PASSWORD_FILE: secret,
+	/**
+	 * The login that purges old audit entries, the only one allowed to delete them. Unset: the
+	 * migrating login (DB_MIGRATE_USER, otherwise DB_USER) purges.
+	 */
+	DB_AUDIT_PURGE_USER: { schema: text },
+	/** Required with DB_AUDIT_PURGE_USER (secret). */
+	DB_AUDIT_PURGE_PASSWORD: secret,
+	DB_AUDIT_PURGE_PASSWORD_FILE: secret,
 	/** The most connections each instance's pool opens. */
 	DB_POOL_MAX: { schema: withDefault(poolSize, 10) },
 	/** The bus connection's host and port when they differ from DB_HOST and DB_PORT. */
@@ -215,6 +238,11 @@ export const variables = defineEnvVars({
 	GROUPS_MAX_AGE_SECONDS: {
 		schema: withDefault(seconds("GROUPS_MAX_AGE_SECONDS"), 86_400),
 	},
+	/**
+	 * Audit entries older than this many days may be purged. Unset: they are kept until an admin
+	 * purges them with an explicit age.
+	 */
+	AUDIT_RETENTION_DAYS: { schema: days("AUDIT_RETENTION_DAYS") },
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {
 		schema: withDefault(
