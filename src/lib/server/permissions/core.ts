@@ -1,0 +1,152 @@
+/*
+ * Core's permissions and implications: the v1 matrix of SPEC §10.1. Adding one also adds its
+ * rows to the matrix test in `policy.matrix.test.ts`.
+ */
+import { m } from "#lib/i18n/generated/messages.js";
+import { permissionRegistrar } from "./registry.ts";
+
+const core = permissionRegistrar("core");
+const { registerPermission } = core;
+
+// Protocols and meeting types: by the actor's level on the type.
+registerPermission({
+	id: "core:protocol.read",
+	scope: "type",
+	rule: { level: "public" },
+	label: m.permission_protocol_read,
+	impliedBy: ["core:protocol.read-internal"],
+});
+registerPermission({
+	id: "core:meeting-type.read",
+	scope: "type",
+	rule: { level: "public" },
+	label: m.permission_meeting_type_read,
+});
+registerPermission({
+	id: "core:protocol.read-internal",
+	scope: "type",
+	rule: { level: "internal" },
+	label: m.permission_protocol_read_internal,
+	impliedBy: ["core:protocol.edit"],
+});
+registerPermission({
+	id: "core:history.read",
+	scope: "type",
+	rule: { level: "internal" },
+	label: m.permission_history_read,
+});
+registerPermission({
+	id: "core:protocol.create",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_protocol_create,
+});
+registerPermission({
+	id: "core:protocol.edit",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_protocol_edit,
+});
+registerPermission({
+	id: "core:protocol.publish",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_protocol_publish,
+});
+registerPermission({
+	id: "core:protocol.indexing",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_protocol_indexing,
+});
+registerPermission({
+	id: "core:history.restore",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_history_restore,
+});
+registerPermission({
+	id: "core:attachment.upload",
+	scope: "type",
+	rule: { level: "editorial" },
+	label: m.permission_attachment_upload,
+});
+registerPermission({
+	id: "core:protocol.unpublish",
+	scope: "type",
+	rule: { level: "manage" },
+	label: m.permission_protocol_unpublish,
+});
+registerPermission({
+	id: "core:protocol.delete",
+	scope: "type",
+	rule: { level: "manage" },
+	label: m.permission_protocol_delete,
+});
+registerPermission({
+	id: "core:protocol.agenda.override",
+	scope: "type",
+	rule: { level: "manage" },
+	label: m.permission_protocol_agenda_override,
+});
+registerPermission({
+	id: "core:meeting-type.manage",
+	scope: "type",
+	rule: { level: "manage" },
+	label: m.permission_meeting_type_manage,
+	impliedBy: ["core:meeting-type.admin"],
+});
+
+// Instance administration: admins only.
+registerPermission({
+	id: "core:meeting-type.admin",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_meeting_type_admin,
+});
+registerPermission({
+	id: "core:audit.read",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_audit_read,
+});
+registerPermission({
+	id: "core:plugin.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_plugin_manage,
+});
+registerPermission({
+	id: "core:webhook.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_webhook_manage,
+});
+registerPermission({
+	id: "core:template.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_template_manage,
+});
+registerPermission({
+	id: "core:seo.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_seo_manage,
+});
+registerPermission({
+	id: "core:token.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_token_manage,
+});
+registerPermission({
+	id: "core:token.create",
+	scope: "global",
+	rule: { authenticated: true },
+	label: m.permission_token_create,
+	impliedBy: ["core:token.manage"],
+});
+
+/** Core's permission declarations. */
+export const corePermissions = core.set;
