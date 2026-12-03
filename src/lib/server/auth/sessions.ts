@@ -4,7 +4,7 @@
  */
 import { and, eq, ne } from "drizzle-orm";
 import { instantFromDate, dateFromInstant } from "#lib/time/interop.ts";
-import type { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { session } from "../db/schema/index.ts";
 import { type Logger, logger } from "../log.ts";
@@ -32,7 +32,7 @@ export async function listSessions(
 	database: Database | Transaction,
 	userId: string,
 	currentSessionId: string,
-	now: Temporal.Instant,
+	now: Temporal.Instant = Temporal.Now.instant(),
 ): Promise<SessionSummary[]> {
 	const rows = await database.query.session.findMany({
 		where: { userId, expiresAt: { gt: dateFromInstant(now) } },
