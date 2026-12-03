@@ -69,5 +69,6 @@
 	"login_intro": "Die Anmeldung erfolgt mit dem Konto der Organisation: Es geht weiter zu ihrer Anmeldeseite und danach zurück hierher.",
 	"login_button": "Anmelden",
 	"login_failed": "Die Anmeldung hat nicht geklappt. Noch einmal versuchen oder, wenn es weiterhin nicht klappt, an die Administration wenden.",
-	"login_rate_limited": "Zu viele Anmeldeversuche. Ein paar Sekunden warten und es dann noch einmal versuchen."
+	"login_rate_limited": "Zu viele Anmeldeversuche. Ein paar Sekunden warten und es dann noch einmal versuchen.",
+	"login_session_ended": "Die Sitzung wurde beendet, weil die Anmeldung der Organisation das Konto nicht mehr bestätigt. Zum Fortfahren erneut anmelden."
 }

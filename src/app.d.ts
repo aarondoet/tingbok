@@ -14,8 +14,18 @@ declare global {
 			i18n: Omit<I18nContext, "timeZone">;
 			/** The zone instants are shown in for this request (from `getTimezone()`). */
 			timeZone: string;
-			/** The signed-in user (set by authentication before the locale strategy runs). */
-			user?: { id: string; name: string; email: string; locale: string };
+			/**
+			 * The signed-in user (set by authentication before the locale strategy runs). `groups` is the
+			 * user's current group snapshot from the identity provider; only the permission policy
+			 * looks at it.
+			 */
+			user?: {
+				id: string;
+				name: string;
+				email: string;
+				locale: string;
+				groups: ReadonlySet<string>;
+			};
 			/** The signed-in user's session. */
 			session?: { id: string };
 		}

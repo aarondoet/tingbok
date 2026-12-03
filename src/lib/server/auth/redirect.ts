@@ -20,8 +20,11 @@ export function returnPath(value: unknown): string {
 	return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** Why signing in did not complete, as shown on the sign-in page. */
-export type LoginProblem = "failed" | "rate-limited";
+/**
+ * What the sign-in page explains: signing in did not complete (`failed`, `rate-limited`), or the
+ * session ended because the provider no longer confirms the user (`session-ended`).
+ */
+export type LoginProblem = "failed" | "rate-limited" | "session-ended";
 
 /** The sign-in page, returning to `to` afterwards, with a problem to show. */
 export function loginPath(to: string, problem?: LoginProblem): string {
@@ -35,5 +38,7 @@ export function loginPath(to: string, problem?: LoginProblem): string {
 /** The problem named by the sign-in page's `error` parameter (better-auth sets its own codes). */
 export function loginProblem(value: string | null): LoginProblem | undefined {
 	if (!value) return undefined;
-	return value === "rate-limited" ? "rate-limited" : "failed";
+	return value === "rate-limited" || value === "session-ended"
+		? value
+		: "failed";
 }

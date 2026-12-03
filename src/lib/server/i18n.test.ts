@@ -115,14 +115,26 @@ describe("handleLocale", () => {
 		const e = event({
 			cookie: "en",
 			acceptLanguage: "en",
-			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "de" },
+			user: {
+				id: "u1",
+				name: "Ida",
+				email: "ida@example.org",
+				locale: "de",
+				groups: new Set(),
+			},
 		});
 		expect(await handle(e)).toContain('lang="de"');
 	});
 
 	it("marks right-to-left locales", async () => {
 		const e = event({
-			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "ar" },
+			user: {
+				id: "u1",
+				name: "Ida",
+				email: "ida@example.org",
+				locale: "ar",
+				groups: new Set(),
+			},
 		});
 		expect(await handle(e)).toBe('<html lang="ar" dir="rtl">');
 	});

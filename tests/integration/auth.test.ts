@@ -304,7 +304,7 @@ describe("the groups at sign-in", () => {
 		expect(stored!.accessToken).not.toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
 		const accessToken = await decryptOAuthToken(
 			stored!.accessToken!,
-			await auth.$context,
+			(await auth.$context) as never,
 		);
 		expect(accessToken.split(".")).toHaveLength(3);
 	});

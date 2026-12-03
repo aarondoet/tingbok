@@ -47,6 +47,7 @@ describe("loginProblem", () => {
 		expect(loginProblem(null)).toBeUndefined();
 		expect(loginProblem("")).toBeUndefined();
 		expect(loginProblem("rate-limited")).toBe("rate-limited");
+		expect(loginProblem("session-ended")).toBe("session-ended");
 		expect(loginProblem("access_denied")).toBe("failed");
 	});
 });

@@ -276,5 +276,9 @@
 	"login_rate_limited": {
 		"message": "Too many sign-in attempts. Wait a few seconds and try again.",
 		"description": "Shown on the sign-in page when sign-in attempts from this address came too quickly"
+	},
+	"login_session_ended": {
+		"message": "Your session has ended because your organisation's sign-in no longer confirms your account. Sign in again to continue.",
+		"description": "Shown on the sign-in page after Tingbok ended the session: the identity provider rejected the account, or could not be reached for too long"
 	}
 }
