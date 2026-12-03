@@ -158,18 +158,59 @@ export function chooseLocale(
 	{ cookies, locals, url }: Pick<RequestEvent, "cookies" | "locals" | "url">,
 ): boolean {
 	if (!availableLocales().some((l) => l.locale === locale)) return false;
-	cookies.set(LOCALE_COOKIE, locale, {
-		path: "/",
-		maxAge: ONE_YEAR,
-		sameSite: "lax",
-		httpOnly: true,
-		// Secure whenever the site is served over HTTPS (its URL comes from PUBLIC_URL). The
-		// language is not sensitive, and browsers that refuse secure cookies over plain HTTP
-		// would otherwise forget it on a local http://127.0.0.1 setup.
-		secure: url.protocol === "https:",
-	});
+	cookies.set(
+		LOCALE_COOKIE,
+		locale,
+		localeCookieOptions(url.protocol === "https:"),
+	);
 	locals.i18n = { ...locals.i18n, locale };
 	return true;
+}
+
+/**
+ * The language cookie's options. `secure` whenever the site is served over HTTPS (its URL comes
+ * from PUBLIC_URL): the language is not sensitive, and browsers that refuse secure cookies over
+ * plain HTTP would otherwise forget it on a local http://127.0.0.1 setup.
+ */
+export function localeCookieOptions(secure: boolean) {
+	return {
+		path: "/",
+		maxAge: ONE_YEAR,
+		sameSite: "lax" as const,
+		httpOnly: true,
+		secure,
+	};
+}
+
+/**
+ * The language a request is served in when nobody is signed in: the language cookie, then
+ * `Accept-Language`, then `en`. Sign-in uses it to set a new user's language to the one the
+ * sign-in was made in.
+ */
+export function anonymousLocale(
+	headers: Headers,
+	available: string[] = availableLocales().map(({ locale }) => locale),
+): string {
+	return negotiateLocale({
+		cookie: readCookie(headers.get("cookie"), LOCALE_COOKIE),
+		acceptLanguage: headers.get("accept-language"),
+		available,
+	});
+}
+
+/** One cookie's value from a `Cookie` header. */
+function readCookie(header: string | null, name: string): string | undefined {
+	for (const pair of header?.split(";") ?? []) {
+		const at = pair.indexOf("=");
+		if (at >= 0 && pair.slice(0, at).trim() === name) {
+			try {
+				return decodeURIComponent(pair.slice(at + 1).trim());
+			} catch {
+				return undefined;
+			}
+		}
+	}
+	return undefined;
 }
 
 export type LanguageOption = { locale: string; label: string };
