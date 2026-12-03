@@ -18,6 +18,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run verify` | Everything CI checks: types, lint, format, tooling tests, all test layers with the coverage gate, build and e2e |
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
+| `npm run test:idp-keycloak` | The groups snapshot against a real Keycloak container (not part of `verify`) |
 | `npm run test:visual` | Screenshots of the component gallery, with the browser of CI's Playwright image (Docker); `-- --update-snapshots` refreshes the baselines |
 | `npm run check` | Type check (`svelte-check`; generates the message modules first) |
 | `npm run i18n:gen` / `i18n:check` | Compile the message catalogues / check that they are valid and complete in English and German |
@@ -47,7 +48,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the main navigation from `nav.ts`), the language picker and the theme toggle |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`, and `seed`, which is built into `.dev/` only) |
-| `tests/` | `e2e/`, `integration/`, `multi-instance/`, `tooling/` and shared `helpers/` |
+| `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
 | `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress |
 | `deploy/` | Deployment examples (the Caddy proxy) |
@@ -94,6 +95,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 | Multi-instance | `tests/multi-instance/` | Shared state across instances: rate limits, jobs, caches, collaboration, publishing. Runs processes of the app build (`npm run test:multi-instance` builds first) |
 | End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
 | Visual | `tests/e2e/visual.test.ts` | Screenshots of every gallery example, compared with the baselines in `tests/e2e/__screenshots__/`; catches styling regressions, not a coverage metric |
+| Identity provider | `tests/idp/` | The groups snapshot against a real identity provider in a container (Keycloak: group mapper, signatures, refresh-token rotation, revocation). Run on request and nightly; not in `verify` or the coverage |
 | Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
 
 Helpers in `tests/helpers/`:
@@ -231,6 +233,8 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix. |
 | verify-image | `sbom` | CycloneDX SBOM of the built image, kept as the `sbom` artifact. |
 | release | `release:publish` | Tags `v*` only: see "Releases". Not a required check. |
+
+The workflow `idp-keycloak.yml` runs `test:idp-keycloak` nightly and on demand ("Run workflow"). It is not a required check: a new Keycloak release must not block pull requests, so a failure there is fixed in its own pull request.
 
 ### Branch ruleset
 

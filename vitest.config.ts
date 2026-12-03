@@ -9,6 +9,8 @@ import viteConfig from "./vite.config.ts";
  * - integration: `*.integration.test.ts` and `tests/integration/`, in Node against PostgreSQL 19
  * - multi-instance: `tests/multi-instance/`, several app instances on one database
  * - tooling:     `tests/tooling/`, the lint and format setup and scripts; not part of the coverage
+ * - idp:         `tests/idp/`, against real identity providers in containers; run only on request
+ *                (`npm run test:idp-keycloak`, nightly in CI), not part of the coverage
  * The coverage of unit, component and integration is merged and must stay at 100%.
  *
  * The component layer runs first, the other layers after it (`sequence.groupOrder`). Starting a
@@ -126,6 +128,18 @@ export default mergeConfig(
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/tooling/**/*.test.ts", "tools/*/src/**/*.test.ts"],
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "idp",
+						sequence: { groupOrder: 1 },
+						environment: "node",
+						include: ["tests/idp/**/*.test.ts"],
+						globalSetup: ["tests/helpers/postgres-global.ts"],
+						testTimeout: 60_000,
+						hookTimeout: 240_000,
 					},
 				},
 			],
