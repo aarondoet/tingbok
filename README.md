@@ -34,7 +34,7 @@ The app has built-in documentation in English and German, linked from every page
 
 - A container runtime (Docker with Compose v2, or any OCI runtime).
 - PostgreSQL 19.
-- An OpenID Connect provider for sign-in, for example Keycloak *(sign-in is planned)*.
+- An OpenID Connect provider for sign-in, for example Keycloak.
 - For several instances: shared storage, either S3-compatible or a volume mounted on every instance *(storage is planned)*.
 
 ### Quick start with Docker Compose
@@ -44,10 +44,12 @@ git clone https://github.com/aarondoet/tingbok.git && cd tingbok
 mkdir -p secrets
 openssl rand -base64 24 > secrets/db_password
 openssl rand -base64 32 > secrets/settings_encryption_key
+printf %s '<client secret>' > secrets/oidc_client_secret
+export OIDC_ISSUER=https://sso.example.org/realms/main OIDC_CLIENT_ID=tingbok
 docker compose up -d
 ```
 
-Then open <http://localhost:3000>. `docker-compose.yml` runs the app with PostgreSQL 19; add `--profile mail` for a Mailpit test mail server on <http://localhost:8025>. The image tag is chosen with `APP_VERSION` (default `latest`, the newest release).
+Then open <http://localhost:3000>. Register Tingbok at your OpenID Connect provider first (see "Configuration" below); the header of `docker-compose.yml` also shows how to try it with the mock provider instead. `docker-compose.yml` runs the app with PostgreSQL 19; add `--profile mail` for a Mailpit test mail server on <http://localhost:8025>. The image tag is chosen with `APP_VERSION` (default `latest`, the newest release).
 
 ### Image
 
@@ -68,7 +70,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - `PUBLIC_URL`: the address users open, without a path, for example `https://tingbok.example.org`.
 - The database in parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL` (`verify`, `no-verify` or `off`). A `DATABASE_URL` is not supported.
 - `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable and signs every user out.
-- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`.
+- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`. Signing out of Tingbok ends the Tingbok session only; the session at the provider stays, so the next sign-in may not ask for a password again.
 - Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
