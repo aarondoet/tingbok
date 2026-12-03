@@ -29,6 +29,7 @@ export type DbSsl = "verify" | "no-verify" | "off";
 export const SECRET_NAMES = [
 	"DB_PASSWORD",
 	"DB_MIGRATE_PASSWORD",
+	"DB_AUDIT_PURGE_PASSWORD",
 	"DB_SSL_CA",
 	"SETTINGS_ENCRYPTION_KEY",
 	"OIDC_CLIENT_SECRET",
@@ -49,8 +50,16 @@ export type DbConfig = {
 	/** The most connections the instance's pool opens. */
 	poolMax: number;
 	/** The login that runs migrations, when it differs from `user` (otherwise `user` migrates). */
-	migrator: { user: string; password: Secret } | undefined;
+	migrator: DbLogin | undefined;
+	/**
+	 * The login that purges old audit entries, when it differs from the migrating login (otherwise
+	 * that one purges). Only this login may delete audit entries.
+	 */
+	auditPurger: DbLogin | undefined;
 };
+
+/** A database login other than `DB_USER`. */
+export type DbLogin = { user: string; password: Secret };
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -82,12 +91,19 @@ export type AuthConfig = {
 	groups: GroupsConfig;
 };
 
+/** The audit log (#lib/server/audit/). */
+export type AuditConfig = {
+	/** Entries older than this many days may be purged; undefined keeps them until purged by hand. */
+	retentionDays: number | undefined;
+};
+
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
 	auth: AuthConfig;
+	audit: AuditConfig;
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
@@ -187,21 +203,26 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		problems.push(missingSecret("DB_PASSWORD", values.SECRETS_DIR));
 	}
 
-	const migratePassword = secret("DB_MIGRATE_PASSWORD");
-	if (sources.DB_MIGRATE_PASSWORD !== "invalid") {
-		if (values.DB_MIGRATE_USER !== undefined && migratePassword === undefined) {
+	const login = (
+		userName: "DB_MIGRATE_USER" | "DB_AUDIT_PURGE_USER",
+		passwordName: "DB_MIGRATE_PASSWORD" | "DB_AUDIT_PURGE_PASSWORD",
+	): DbLogin | undefined => {
+		const user = values[userName];
+		const value = secret(passwordName);
+		if (sources[passwordName] === "invalid") return undefined;
+		if (user !== undefined && value === undefined) {
 			problems.push(
-				`${missingSecret("DB_MIGRATE_PASSWORD", values.SECRETS_DIR)} when DB_MIGRATE_USER is set`,
+				`${missingSecret(passwordName, values.SECRETS_DIR)} when ${userName} is set`,
 			);
-		} else if (
-			values.DB_MIGRATE_USER === undefined &&
-			migratePassword !== undefined
-		) {
-			problems.push(
-				"DB_MIGRATE_USER is required when DB_MIGRATE_PASSWORD is set",
-			);
+		} else if (user === undefined && value !== undefined) {
+			problems.push(`${userName} is required when ${passwordName} is set`);
 		}
-	}
+		return user === undefined || value === undefined
+			? undefined
+			: { user, password: new Secret(value) };
+	};
+	const migrator = login("DB_MIGRATE_USER", "DB_MIGRATE_PASSWORD");
+	const auditPurger = login("DB_AUDIT_PURGE_USER", "DB_AUDIT_PURGE_PASSWORD");
 
 	const ca = secret("DB_SSL_CA");
 	if (ca !== undefined) {
@@ -269,13 +290,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 				port: values.DB_BUS_PORT ?? values.DB_PORT,
 			},
 			poolMax: values.DB_POOL_MAX,
-			migrator:
-				values.DB_MIGRATE_USER === undefined
-					? undefined
-					: {
-							user: values.DB_MIGRATE_USER,
-							password: new Secret(migratePassword!),
-						},
+			migrator,
+			auditPurger,
 		},
 		auth: {
 			issuer: values.OIDC_ISSUER!,
@@ -291,6 +307,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 				maxAgeSeconds: values.GROUPS_MAX_AGE_SECONDS,
 			},
 		},
+		audit: { retentionDays: values.AUDIT_RETENTION_DAYS },
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
@@ -358,13 +375,17 @@ export type DbConnectionOptions = {
 /**
  * `pool`: the app's pool (DB_USER). `bus`: the bus connection (DB_USER on the bus host and port).
  * `migrate`: the migrator login (DB_MIGRATE_USER when set, otherwise DB_USER).
+ * `audit-purge`: the audit purge login (DB_AUDIT_PURGE_USER when set, otherwise the migrator login).
  */
 export function dbConnectionOptions(
 	db: DbConfig,
-	purpose: "pool" | "bus" | "migrate" = "pool",
+	purpose: "pool" | "bus" | "migrate" | "audit-purge" = "pool",
 ): DbConnectionOptions {
 	const target = purpose === "bus" ? db.bus : db;
-	const login = (purpose === "migrate" && db.migrator) || db;
+	const login =
+		(purpose === "audit-purge" && db.auditPurger) ||
+		((purpose === "migrate" || purpose === "audit-purge") && db.migrator) ||
+		db;
 	return {
 		host: target.host,
 		port: target.port,
@@ -373,6 +394,16 @@ export function dbConnectionOptions(
 		password: login.password.reveal(),
 		ssl: tlsOptions(db),
 	};
+}
+
+/** The login that may purge the audit log: DB_AUDIT_PURGE_USER, else DB_MIGRATE_USER, else DB_USER. */
+export function auditPurgeUser(db: DbConfig): string {
+	return (db.auditPurger ?? db.migrator ?? db).user;
+}
+
+/** The login that owns the schema and migrates: DB_MIGRATE_USER, else DB_USER. */
+export function schemaOwner(db: DbConfig): string {
+	return (db.migrator ?? db).user;
 }
 
 /**

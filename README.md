@@ -76,7 +76,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
 
-**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
+**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
 
