@@ -24,6 +24,7 @@ const children = createRawSnippet(() => ({
 const props = (title?: string) => ({
 	title,
 	pathname: "/",
+	user: null as { name: string } | null,
 	version: "1.2.3",
 	languages: [
 		{ locale: "de", label: "Deutsch 100 %" },
@@ -77,12 +78,52 @@ describe("AppFrame in English", () => {
 		expect(document.title).toBe("");
 	});
 
+	it("offers signing in, or shows the user and signing out, accessible in both themes", async () => {
+		const screen = await render(AppFrame, {
+			...props("Protocols"),
+			pathname: "/protocols",
+		});
+		await expect
+			.element(
+				screen.getByRole("banner").getByRole("link", { name: "Sign in" }),
+			)
+			.toHaveAttribute("href", "/login?redirect=%2Fprotocols");
+		screen.unmount();
+		// The sign-in page itself does not link to itself.
+		const onLogin = await render(AppFrame, {
+			...props("Sign in"),
+			pathname: "/login",
+		});
+		await expect
+			.element(onLogin.getByRole("banner").getByRole("link", { name: "Home" }))
+			.toBeInTheDocument();
+		expect(
+			onLogin.getByRole("link", { name: "Sign in" }).elements(),
+		).toHaveLength(0);
+		onLogin.unmount();
+		const signedIn = await render(AppFrame, {
+			...props("Protocols"),
+			user: { name: "Ida Integration" },
+		});
+		const banner = signedIn.getByRole("banner");
+		await expect
+			.element(banner.getByText("Signed in as Ida Integration").first())
+			.toBeVisible();
+		await expect
+			.element(banner.getByRole("button", { name: "Sign out" }))
+			.toBeVisible();
+		await expectNoAxeViolationsInBothThemes(signedIn.container);
+	});
+
 	it("is accessible on small screens", async () => {
 		await page.viewport(375, 700);
 		const screen = await render(AppFrame, props("Protocols"));
 		await screen.getByText("Menu").click();
 		await expect
 			.element(screen.getByRole("link", { name: "Home" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "Sign in" }))
 			.toBeVisible();
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
@@ -99,5 +140,8 @@ describe("AppFrame in German", () => {
 		await expect
 			.element(screen.getByRole("contentinfo").getByLabelText("Sprache"))
 			.toHaveValue("de");
+		await expect
+			.element(screen.getByRole("link", { name: "Anmelden" }))
+			.toBeVisible();
 	});
 });

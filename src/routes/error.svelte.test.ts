@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 			timeZone: "UTC",
 			languages: [{ locale: "en", label: "English 100 %" }],
 			version: "1.2.3",
+			user: null,
 		},
 	},
 }));

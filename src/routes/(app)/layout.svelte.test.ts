@@ -22,6 +22,7 @@ const renderLayout = () =>
 			timeZone: "UTC",
 			languages: [{ locale: "en", label: "English 100 %" }],
 			version: "1.2.3",
+			user: null,
 		},
 		children: createRawSnippet(() => ({ render: () => "<h1>Home</h1>" })),
 	} as never);
