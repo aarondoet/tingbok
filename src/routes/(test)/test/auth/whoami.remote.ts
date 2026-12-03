@@ -7,11 +7,11 @@ const MARKER = "tingbok-test-route";
 
 /**
  * Test-only: a remote function protected by `requireUser()`, which answers 401 without a
- * session. It takes no input, so it has no schema.
+ * session, and reports the user's current groups. It takes no input, so it has no schema.
  */
 function who() {
-	const { name, email } = requireUser();
-	return { name, email, marker: MARKER };
+	const { name, email, groups } = requireUser();
+	return { name, email, groups: [...groups].sort(), marker: MARKER };
 }
 
 export const whoami = query(() => (__TEST_ROUTES__ ? who() : error(404)));

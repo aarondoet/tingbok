@@ -6,6 +6,7 @@
 	<svelte:boundary>
 		{@const user = await whoami()}
 		<p data-testid="whoami">{user.name} {user.email}</p>
+		<p data-testid="whoami-groups">{user.groups.join(",")}</p>
 		{#snippet failed(error)}
 			<p data-testid="whoami-error">
 				{(error as { status?: number }).status ?? "unknown"}

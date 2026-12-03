@@ -9,14 +9,18 @@ export const MOCK_OIDC_URL =
 export type TestUser = {
 	name: string;
 	email: string;
-	groups?: string[];
+	/**
+	 * The groups claim. Left out, the user gets an empty list; set it to `undefined` explicitly to
+	 * send no groups claim at all (the "no groups received" page).
+	 */
+	groups?: string[] | undefined;
 	/** Further claims, nested objects allowed. */
 	claims?: Record<string, unknown>;
 };
 
 /**
  * Creates (or replaces) a user at the mock OIDC provider under a unique id, so parallel tests never
- * share one, and returns that id.
+ * share one, and returns that id. A user without `groups` gets an empty groups claim.
  */
 export async function upsertMockUser(
 	user: TestUser,
@@ -26,7 +30,7 @@ export async function upsertMockUser(
 		`${MOCK_OIDC_URL}/__mock/users/${encodeURIComponent(id)}`,
 		{
 			method: "PUT",
-			body: JSON.stringify(user),
+			body: JSON.stringify("groups" in user ? user : { ...user, groups: [] }),
 		},
 	);
 	if (!response.ok)
