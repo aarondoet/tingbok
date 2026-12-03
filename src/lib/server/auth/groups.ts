@@ -84,12 +84,14 @@ export type GroupsOptions = {
 export type Groups = ReturnType<typeof createGroups>;
 
 /** A cipher from better-auth's context, so stored tokens stay readable to better-auth. */
-export function tokenCipher(
-	context: () => Promise<Parameters<typeof setTokenUtil>[1]>,
-): TokenCipher {
+export function tokenCipher(context: () => Promise<object>): TokenCipher {
+	// better-auth's helpers read only its options and secrets from the context; its generic
+	// context type does not match the one of a configured instance.
+	const ctx = async () =>
+		(await context()) as Parameters<typeof setTokenUtil>[1];
 	return {
-		encrypt: async (token) => (await setTokenUtil(token, await context()))!,
-		decrypt: async (token) => decryptOAuthToken(token, await context()),
+		encrypt: async (token) => (await setTokenUtil(token, await ctx()))!,
+		decrypt: async (token) => decryptOAuthToken(token, await ctx()),
 	};
 }
 

@@ -32,6 +32,7 @@ import {
 	userGroupSync,
 } from "../db/schema/index.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import type { UserEvents } from "./events.ts";
 import {
 	createGroups,
@@ -275,6 +276,18 @@ describe("at sign-in", () => {
 				columns: { name: true, username: true },
 			}),
 		).toEqual({ name: "Ida Renamed", username: "ida2" });
+
+		// A provider that stops sending a username clears it.
+		recorded.length = 0;
+		mockUser.preferred_username = "";
+		await a.db
+			.update(account)
+			.set({ idToken: mock.mock.tokens(mockUser, SCOPE).id_token as string })
+			.where(eq(account.accountId, id));
+		await groupsWith().syncAtSignIn(userId);
+		expect(recorded).toEqual([
+			["user.updated", { userId, changed: ["username"] }],
+		]);
 	});
 
 	it("keeps an email address that another user already has", async () => {
@@ -677,7 +690,9 @@ describe("refreshing", () => {
 				idToken: undefined,
 				refreshToken: undefined,
 				accessTokenExpiresAt: undefined,
-				refreshTokenExpiresAt: undefined,
+				refreshTokenExpiresAt: dateFromInstant(
+					Temporal.Instant.from("2027-01-01T00:00:00Z"),
+				),
 			}),
 		});
 		expect(await noIdToken.current(userId)).toEqual({
@@ -688,6 +703,11 @@ describe("refreshing", () => {
 			expect.anything(),
 			expect.stringContaining("The provider sent no ID token"),
 		);
+		const stored = await a.db.query.account.findFirst({ where: { userId } });
+		expect(stored?.refreshTokenExpiresAt?.toISOString()).toBe(
+			"2027-01-01T00:00:00.000Z",
+		);
+		expect(stored?.accessTokenExpiresAt).toBeNull();
 	});
 
 	it("leaves a snapshot written meanwhile (a sign-in) as it is", async () => {

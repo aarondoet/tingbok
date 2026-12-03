@@ -19,9 +19,20 @@ import {
 	localeCookieOptions,
 } from "../i18n.ts";
 import { emitLogin, type LoginListener } from "./events.ts";
+import {
+	createGroups,
+	GROUPS_PROVIDER_ID,
+	type GroupsOptions,
+	tokenCipher,
+} from "./groups.ts";
+import { createProvider } from "./provider.ts";
+import { returnPath } from "./redirect.ts";
 
 /** The provider id, part of the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. */
-export const PROVIDER_ID = "oidc";
+export const PROVIDER_ID = GROUPS_PROVIDER_ID;
+
+/** Where a sign-in ends whose groups claim was missing: a page that explains it once. */
+export const NO_GROUPS_PATH = "/no-groups";
 /** Where better-auth's own endpoints are served. */
 export const AUTH_BASE_PATH = "/api/auth";
 
@@ -82,6 +93,8 @@ type AuthOptions = {
 	/** The locales a new user's language is chosen from (default: the available locales). */
 	locales?: string[];
 	log?: Pick<Logger, "debug" | "info" | "warn" | "error">;
+	/** Overrides for the groups snapshot (tests: the clock, the events, the provider). */
+	groups?: Partial<Omit<GroupsOptions, "db" | "config" | "client" | "cipher">>;
 };
 
 export function createAuth({
@@ -90,9 +103,10 @@ export function createAuth({
 	onLogin = emitLogin,
 	locales,
 	log = logger,
+	groups: groupOptions = {},
 }: AuthOptions) {
 	const secure = new URL(config.publicUrl).protocol === "https:";
-	return betterAuth({
+	const auth = betterAuth({
 		appName: "Tingbok",
 		baseURL: config.publicUrl,
 		basePath: AUTH_BASE_PATH,
@@ -173,15 +187,49 @@ export function createAuth({
 		hooks: {
 			// At sign-in the language cookie follows the user's setting, so pages shown before the
 			// session is read (and after signing out) keep the language.
+			// After signing in through the provider, the groups snapshot is written from its tokens
+			// (a sign-in whose groups claim was missing ends on a page that explains it).
 			after: createAuthMiddleware(async (ctx) => {
 				const created = ctx.context.newSession;
-				if (created) {
-					const locale: string = created.user.locale;
-					ctx.setCookie(LOCALE_COOKIE, locale, localeCookieOptions(secure));
+				if (!created) return;
+				const locale: string = created.user.locale;
+				ctx.setCookie(LOCALE_COOKIE, locale, localeCookieOptions(secure));
+				let claim;
+				try {
+					claim = await groups.syncAtSignIn(created.user.id);
+				} catch (error) {
+					// The next request refreshes the snapshot.
+					log.error(
+						{ err: error, userId: created.user.id },
+						"The groups could not be read at sign-in",
+					);
+					return;
+				}
+				if (claim.kind === "missing") {
+					const to = returnPath(ctx.context.responseHeaders?.get("location"));
+					const query =
+						to === "/" ? "" : `?${new URLSearchParams({ redirect: to })}`;
+					throw ctx.redirect(`${NO_GROUPS_PATH}${query}`);
 				}
 			}),
 		},
 	});
+	const groups = createGroups({
+		db,
+		config: config.auth.groups,
+		client: {
+			clientId: config.auth.clientId,
+			clientSecret: config.auth.clientSecret.reveal(),
+		},
+		provider: createProvider({
+			issuer: config.auth.issuer,
+			clientId: config.auth.clientId,
+		}),
+		cipher: tokenCipher(() => auth.$context),
+		log,
+		...groupOptions,
+	});
+	return Object.assign(auth, { groups });
 }
 
 export type Auth = ReturnType<typeof createAuth>;

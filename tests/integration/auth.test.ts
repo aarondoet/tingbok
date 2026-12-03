@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { decryptOAuthToken } from "better-auth/oauth2";
 import { eq } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import {
@@ -27,6 +28,7 @@ import {
 	rateLimit,
 	session,
 	user,
+	userGroupSync,
 } from "../../src/lib/server/db/schema/index.ts";
 import { dateFromInstant } from "../../src/lib/time/interop.ts";
 import { Temporal } from "../../src/lib/time/temporal.ts";
@@ -146,9 +148,19 @@ async function signIn(
 		acceptLanguage = "en",
 		cookies = jar(),
 		address = `198.51.100.${Math.floor(Math.random() * 250)}`,
+		callbackURL = "/",
+		location = "/",
+		using = auth,
 	} = {},
 ): Promise<Jar> {
-	const started = await startSignIn(cookies, address);
+	const started = await using.handler(
+		request("/sign-in/social", {
+			method: "POST",
+			body: { provider: "oidc", callbackURL },
+			cookies,
+			headers: { "x-forwarded-for": address },
+		}),
+	);
 	expect(started.status).toBe(200);
 	cookies.take(started);
 	const { url } = (await started.json()) as { url: string };
@@ -157,7 +169,7 @@ async function signIn(
 	const fromProvider = await fetch(authorize, { redirect: "manual" });
 	expect(fromProvider.status).toBe(302);
 	const callback = new URL(fromProvider.headers.get("location")!);
-	const done = await auth.handler(
+	const done = await using.handler(
 		request(`${callback.pathname.replace("/api/auth", "")}${callback.search}`, {
 			cookies,
 			headers: {
@@ -167,7 +179,7 @@ async function signIn(
 		}),
 	);
 	expect(done.status).toBe(302);
-	expect(done.headers.get("location")).toBe("/");
+	expect(done.headers.get("location")).toBe(location);
 	cookies.take(done);
 	return cookies;
 }
@@ -246,6 +258,109 @@ describe("signing in through the OpenID Connect provider", () => {
 		});
 		expect(out.status).toBe(200);
 		expect(await sessionOf(cookies)).toBeNull();
+	});
+});
+
+describe("the groups at sign-in", () => {
+	it("writes the snapshot from the provider's token, which better-auth stored encrypted", async () => {
+		mock.mock.upsertUser("gina", {
+			name: "Gina Groups",
+			email: "gina@example.org",
+			groups: ["/board/members", "member"],
+			preferred_username: "gina",
+		});
+		const cookies = await signIn("gina");
+		const found = await sessionOf(cookies);
+		expect(await auth.groups.read(found!.user.id)).toMatchObject({
+			groups: new Set(["/board/members", "member"]),
+		});
+		const stored = await connection.db.query.user.findFirst({
+			where: { id: found!.user.id },
+		});
+		expect(stored?.username).toBe("gina");
+	});
+
+	it("refreshes through better-auth's stored tokens and keeps them readable for better-auth", async () => {
+		mock.mock.upsertUser("rita", {
+			name: "Rita Refresh",
+			email: "rita@example.org",
+			groups: ["admin"],
+		});
+		const cookies = await signIn("rita");
+		const { user: signedIn } = (await sessionOf(cookies))!;
+		mock.mock.users.get("rita")!.groups = ["member"];
+		// An old snapshot: refreshed long before the interval.
+		await connection.db
+			.update(userGroupSync)
+			.set({ refreshedAt: Temporal.Instant.from("2020-01-01T00:00:00Z") })
+			.where(eq(userGroupSync.userId, signedIn.id));
+		expect(await auth.groups.current(signedIn.id)).toEqual({
+			kind: "groups",
+			groups: new Set(["member"]),
+		});
+		const stored = await connection.db.query.account.findFirst({
+			where: { userId: signedIn.id },
+		});
+		expect(stored!.accessToken).not.toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+		const accessToken = await decryptOAuthToken(
+			stored!.accessToken!,
+			await auth.$context,
+		);
+		expect(accessToken.split(".")).toHaveLength(3);
+	});
+
+	it("ends on the no-groups page when the claim is missing, returning to the page afterwards", async () => {
+		mock.mock.upsertUser("nora", {
+			name: "Nora None",
+			email: "nora@example.org",
+		});
+		const cookies = await signIn("nora", { location: "/no-groups" });
+		expect(await sessionOf(cookies)).not.toBeNull();
+		await signIn("nora", {
+			callbackURL: "/meetings?x=1",
+			location: "/no-groups?redirect=%2Fmeetings%3Fx%3D1",
+		});
+		const found = await sessionOf(cookies);
+		expect(await auth.groups.read(found!.user.id)).toMatchObject({
+			groups: new Set(),
+		});
+	});
+
+	it("signs in without a snapshot when the groups cannot be read, and logs it", async () => {
+		const log = {
+			debug: vi.fn(),
+			info: vi.fn(),
+			warn: vi.fn(),
+			error: vi.fn(),
+		};
+		const unreadable = createAuth({
+			config: configFor(database, { PUBLIC_URL, OIDC_ISSUER: mock.url }),
+			db: connection.db,
+			log,
+			groups: {
+				provider: {
+					verify: () => Promise.reject(new Error("keys unreachable")),
+					userinfo: () => Promise.reject(new Error("unused")),
+					tokenEndpoint: () => Promise.reject(new Error("unused")),
+				},
+			},
+		});
+		mock.mock.upsertUser("ulla", {
+			name: "Ulla Unread",
+			email: "ulla@example.org",
+			groups: ["member"],
+		});
+		const cookies = await signIn("ulla", { using: unreadable });
+		const found = await sessionOf(cookies);
+		expect(found).not.toBeNull();
+		expect(await auth.groups.read(found!.user.id)).toEqual({
+			groups: new Set(),
+			refreshedAt: null,
+		});
+		expect(log.error).toHaveBeenCalledWith(
+			expect.objectContaining({ userId: found!.user.id }),
+			"The groups could not be read at sign-in",
+		);
 	});
 });
 
