@@ -51,7 +51,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-10 | Observability: logger, /readyz, /metrics | ✅ done | The pino logger, `LOG_LEVEL` and the SDK's `Logger` type came first (decided 2026-12-02). Request IDs (`X-Request-Id`), the instance name on every line (`INSTANCE_ID`), redaction, the storage check in `/readyz` and the token-protected `/metrics` (`METRICS_TOKEN`) follow ADR 0027 (decided 2026-12-05). The bus checks and the bus series of `/readyz` and `/metrics` are deferred to P2-11, which adds them to the same route (decided 2026-12-05). |
 | P2-11 | Bus | open | Wires the access-list cache's `invalidateTypeAccess()` to bus messages (decided in P2-4). |
 | P2-12 | Outbox | open |  |
-| P2-13 | Core rate limiter | open |  |
+| P2-13 | Core rate limiter | ✅ done | `rateLimit(rule)` counts requests in `rate_limit_bucket` (one row per key, fixed windows aligned to the epoch, unlogged table, hourly cleanup job `core:ratelimit/cleanup`). The two-instance check runs through a test-only route in the multi-instance harness; the lint ban on rate-limiter packages was already active (P0-1). No consumer yet: the REST API, tokens, mail, WebSocket budgets and webhooks come later. |
 | P2-14 | Multi-instance test harness | open | Must add the cross-instance test of the stored-file cleanup jobs, deferred from P2-9 (decided 2026-12-05). |
 | P2-15 | User language setting | open | Takes over from P1-2: the language picker writes the signed-in user's setting (decided). |
 

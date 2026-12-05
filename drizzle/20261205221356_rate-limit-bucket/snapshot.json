@@ -1,0 +1,165 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d3330a70-3c1d-4bcb-8c87-660ffa345e38",
+  "prevIds": [
+    "a7470812-ebcf-4972-b6dc-a51efa9cd435"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "rate_limit_bucket"
+      ],
+      "writes": [
+        "s|tbl|public.rate_limit_bucket",
+        "n|tbl|public.rate_limit_bucket",
+        "e|tbl|public.rate_limit_bucket",
+        "n|rel|public.rate_limit_bucket",
+        "n|type|public.rate_limit_bucket",
+        "n|rel|public.rate_limit_bucket_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rate_limit_bucket",
+        "rate_limit_bucket_window_start_idx"
+      ],
+      "writes": [
+        "s|idx|public.rate_limit_bucket_window_start_idx",
+        "n|idx|public.rate_limit_bucket_window_start_idx",
+        "e|idx|public.rate_limit_bucket_window_start_idx",
+        "n|rel|public.rate_limit_bucket_window_start_idx"
+      ],
+      "reads": [
+        "n|tbl|public.rate_limit_bucket",
+        "n|sch|public",
+        "n|col|public.rate_limit_bucket.window_start"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "rate_limit_bucket",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "window_start",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "rate_limit_bucket_window_start_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "window_start",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "rate_limit_bucket_pkey",
+        "columns": [
+          "key"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "rate_limit_bucket_count",
+        "value": "\"count\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rate_limit_bucket",
+        "name": "rate_limit_bucket_key",
+        "value": "length(\"key\") BETWEEN 1 AND 200",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

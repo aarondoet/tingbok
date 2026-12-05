@@ -9,3 +9,4 @@ export * from "./groups.ts";
 export * from "./meeting-types.ts";
 export * from "./audit.ts";
 export * from "./stored-file.ts";
+export * from "./rate-limit.ts";
