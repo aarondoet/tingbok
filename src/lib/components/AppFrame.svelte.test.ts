@@ -63,7 +63,9 @@ describe("AppFrame in English", () => {
 		const footer = screen.getByRole("contentinfo");
 		await expect.element(footer.getByText("Tingbok 1.2.3")).toBeVisible();
 		await expect.element(footer.getByLabelText("Language")).toHaveValue("en");
-		await expect.element(footer.getByLabelText("Theme")).toBeVisible();
+		await expect
+			.element(footer.getByRole("button", { name: /^Theme: / }))
+			.toBeVisible();
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 

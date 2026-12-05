@@ -10,7 +10,7 @@
 	import { tv, type VariantProps } from "./utils.ts";
 
 	const button = tv({
-		base: `inline-flex min-h-control min-w-control items-center justify-center gap-1 rounded px-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-touch pointer-coarse:min-w-touch pointer-coarse:px-3 ${focusRing}`,
+		base: `inline-flex min-h-control min-w-control items-center justify-center gap-1.5 rounded px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-touch pointer-coarse:min-w-touch pointer-coarse:px-3 ${focusRing}`,
 		variants: {
 			color: {
 				primary:

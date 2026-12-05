@@ -82,7 +82,7 @@ describe("Dropdown", () => {
 		const item = screen.getByRole("menuitem", { name: "Duplicate" }).element();
 		await forEachPointer(async (mode) => {
 			expect(item.getBoundingClientRect().height).toBe(
-				mode === "coarse" ? 44 : 24,
+				mode === "coarse" ? 44 : 28,
 			);
 		});
 	});

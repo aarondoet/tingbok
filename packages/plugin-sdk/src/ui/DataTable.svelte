@@ -84,7 +84,7 @@
 			: selected.filter((k) => k !== value);
 	}
 
-	const cell = "px-2 py-1 align-middle";
+	const cell = "px-2.5 py-1.5 align-middle";
 	const checkbox = `size-4 cursor-pointer accent-primary-700 ${focusRing}`;
 	const checkboxCell = `${cell} w-0 [&_label]:flex [&_label]:min-h-control [&_label]:min-w-control [&_label]:items-center [&_label]:justify-center pointer-coarse:[&_label]:min-h-touch pointer-coarse:[&_label]:min-w-touch`;
 	const sortLink = `inline-flex min-h-control items-center gap-0.5 rounded-sm hover:underline pointer-coarse:min-h-touch ${focusRing}`;

@@ -28,7 +28,7 @@
 	const id = $props.id();
 	const frame = $derived(
 		cn(
-			"flex flex-col gap-2 rounded border border-border bg-surface p-2 text-sm text-fg",
+			"flex flex-col gap-3 rounded border border-border bg-surface p-3 text-sm text-fg",
 			className as string,
 		),
 	);

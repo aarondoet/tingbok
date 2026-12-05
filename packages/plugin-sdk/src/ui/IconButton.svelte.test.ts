@@ -19,14 +19,14 @@ describe("IconButton", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
-	it("is a 24 px square with a mouse and 44 px with touch", async () => {
+	it("is a 28 px square with a mouse and 44 px with touch", async () => {
 		const screen = await render(Example);
 		const button = screen
 			.getByRole("button", { name: "Close", exact: true })
 			.element();
 		await forEachPointer(async (mode) => {
 			const { width, height } = button.getBoundingClientRect();
-			const size = mode === "coarse" ? 44 : 24;
+			const size = mode === "coarse" ? 44 : 28;
 			expect(width).toBe(size);
 			expect(height).toBe(size);
 		});

@@ -76,7 +76,7 @@
 	bind:this={dialog}
 	aria-labelledby={`${id}-title`}
 	class={cn(
-		"flex-col gap-2 bg-surface p-3 text-sm text-fg shadow-xl backdrop:bg-black/50 open:flex",
+		"flex-col gap-3 bg-surface p-4 text-sm text-fg shadow-xl backdrop:bg-black/50 open:flex",
 		frame,
 		className,
 	)}

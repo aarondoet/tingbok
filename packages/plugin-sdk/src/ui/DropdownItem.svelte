@@ -14,7 +14,7 @@
 	import { tv } from "./utils.ts";
 
 	const item = tv({
-		base: `flex min-h-control w-full items-center gap-1.5 rounded px-1.5 text-start text-sm no-underline hover:bg-fg/5 focus:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-touch ${focusRing}`,
+		base: `flex min-h-control w-full items-center gap-1.5 rounded px-2 text-start text-sm no-underline hover:bg-fg/5 focus:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-touch ${focusRing}`,
 		variants: {
 			danger: {
 				true: "text-danger-700 dark:text-danger-400",

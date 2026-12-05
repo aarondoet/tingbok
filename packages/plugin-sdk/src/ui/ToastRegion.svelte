@@ -35,7 +35,7 @@
 {#snippet item(entry: Toast)}
 	<div
 		class={[
-			"pointer-events-auto flex w-full items-start gap-2 rounded border bg-surface p-2 text-sm text-fg shadow-lg motion-safe:animate-fade-in",
+			"pointer-events-auto flex w-full items-start gap-2 rounded border bg-surface p-3 text-sm text-fg shadow-lg motion-safe:animate-fade-in",
 			entry.kind === "error"
 				? "border-danger-700 dark:border-danger-400"
 				: "border-border",

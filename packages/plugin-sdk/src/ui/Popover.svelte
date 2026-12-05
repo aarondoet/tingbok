@@ -32,7 +32,7 @@
 	popover="auto"
 	role="dialog"
 	aria-label={label}
-	class={cn(`${layerFrame} max-w-sm p-2`, className)}
+	class={cn(`${layerFrame} max-w-sm p-3`, className)}
 	style={anchoredBelow(anchor)}
 >
 	{@render children()}

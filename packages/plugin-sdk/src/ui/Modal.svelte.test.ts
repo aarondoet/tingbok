@@ -150,7 +150,7 @@ describe("Modal", () => {
 		const close = screen.getByRole("button", { name: "Close" }).element();
 		await forEachPointer(async (mode) => {
 			expect(close.getBoundingClientRect().height).toBe(
-				mode === "coarse" ? 44 : 24,
+				mode === "coarse" ? 44 : 28,
 			);
 		});
 	});

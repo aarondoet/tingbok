@@ -65,7 +65,7 @@
 	}
 </script>
 
-<div class={cn("flex flex-col gap-2", className)}>
+<div class={cn("flex flex-col gap-3", className)}>
 	<div
 		bind:this={list}
 		role="tablist"
@@ -84,7 +84,7 @@
 				tabindex={tab.id === current ? 0 : -1}
 				data-id={tab.id}
 				class={[
-					`-mb-px min-h-control border-b-2 px-2 text-sm font-medium pointer-coarse:min-h-touch ${focusRing}`,
+					`-mb-px min-h-control border-b-2 px-2.5 text-sm font-medium pointer-coarse:min-h-touch ${focusRing}`,
 					tab.id === current
 						? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
 						: "border-transparent text-muted hover:text-fg",

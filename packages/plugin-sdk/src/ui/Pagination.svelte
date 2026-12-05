@@ -27,7 +27,7 @@
 	};
 	const { page, pages, href, label: name, class: className }: Props = $props();
 	const items = $derived(pageItems(page, pages));
-	const item = `inline-flex min-h-control min-w-control items-center justify-center gap-0.5 rounded px-1.5 text-sm pointer-coarse:min-h-touch pointer-coarse:min-w-touch pointer-coarse:px-2`;
+	const item = `inline-flex min-h-control min-w-control items-center justify-center gap-0.5 rounded px-2 text-sm pointer-coarse:min-h-touch pointer-coarse:min-w-touch pointer-coarse:px-2`;
 	const link = `${item} text-fg hover:bg-fg/10 ${focusRing}`;
 	const current = `${item} bg-primary-700 font-semibold text-white hover:bg-primary-800 ${focusRing}`;
 	const disabled = `${item} cursor-not-allowed text-muted opacity-60`;

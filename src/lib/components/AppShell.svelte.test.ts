@@ -127,6 +127,26 @@ describe("AppShell in English", () => {
 		).toBe(false);
 	});
 
+	it("keeps the content at most 80rem wide and centred, with side margins", async () => {
+		await page.viewport(1800, 900);
+		const screen = await render(Harness, { withExtras: false });
+		const main = screen.getByRole("main").element();
+		const content = main.firstElementChild!.getBoundingClientRect();
+		const box = main.getBoundingClientRect();
+		expect(content.width).toBe(1280);
+		expect(
+			Math.abs(content.left - box.left - (box.right - content.right)),
+		).toBeLessThan(1);
+		await page.viewport(800, 700);
+		const padded = main.firstElementChild!.getBoundingClientRect();
+		expect(
+			padded.left - main.getBoundingClientRect().left,
+		).toBeGreaterThanOrEqual(24);
+		await page.viewport(375, 700);
+		const small = main.firstElementChild!.getBoundingClientRect();
+		expect(small.left - main.getBoundingClientRect().left).toBe(12);
+	});
+
 	it("works without the optional parts", async () => {
 		await wide();
 		const screen = await render(Harness, { withExtras: false });

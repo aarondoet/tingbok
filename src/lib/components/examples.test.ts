@@ -37,7 +37,7 @@ describe("server rendering", () => {
 			SidebarExample,
 			/<aside aria-label="Administration" class="[^"]*w-48[^"]*"><a href="#types"/,
 		],
-		["ThemeToggle", ThemeToggleExample, /^<span [^>]*hidden/],
+		["ThemeToggle", ThemeToggleExample, /^<button [^>]*hidden/],
 		[
 			"LanguagePicker",
 			LanguagePickerExample,

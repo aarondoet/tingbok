@@ -8,6 +8,6 @@
 	const { class: className, children, ...rest }: Props = $props();
 </script>
 
-<td class={cn("px-2 py-1", className as string)} {...rest}>
+<td class={cn("px-2.5 py-1.5", className as string)} {...rest}>
 	{@render children()}
 </td>
