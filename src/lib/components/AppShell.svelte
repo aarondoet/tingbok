@@ -3,8 +3,8 @@
 	sidebar; the main content; an optional footer. On wide screens (`md` and up) the navigation
 	runs across the header and the sidebar is a column beside the content. On small screens the
 	navigation, the sidebar and the user area collapse into a "Menu" disclosure (`<details>`),
-	which opens without JavaScript; with JavaScript it also closes on Escape and when a link in it
-	is followed. The main content is `<main id="main">`, the target of the skip link that comes
+	which opens without JavaScript; with JavaScript it also closes on Escape, on a click outside it
+	and when a link in it is followed. The main content is `<main id="main">`, the target of the skip link that comes
 	first on the page and shows, above the header, while it has the focus.
 	The sidebar and user snippets render twice (one copy for each screen size, the other hidden),
 	so they must not contain fixed ids.
@@ -28,7 +28,12 @@
 	const { brand, nav, user, sidebar, footer, children }: Props = $props();
 
 	let open = $state(false);
+	let menu: HTMLDetailsElement;
 	let summary: HTMLElement;
+
+	function onoutsideclick(event: MouseEvent) {
+		if (open && !menu.contains(event.target as Node)) open = false;
+	}
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key !== "Escape" || !open) return;
@@ -45,6 +50,8 @@
 	const skipLink = `sr-only min-h-control items-center rounded border-border bg-surface text-sm font-medium text-primary-700 shadow-md focus:not-sr-only focus:m-1 focus:inline-flex focus:self-start focus:border focus:px-2 dark:text-primary-400 pointer-coarse:min-h-touch ${focusRing}`;
 </script>
 
+<svelte:document onclick={onoutsideclick} />
+
 <div class="flex min-h-dvh flex-col bg-surface text-fg">
 	<a href="#main" class={skipLink}>{m.shell_skip_to_main()}</a>
 	<header
@@ -56,7 +63,13 @@
 				{@render user()}
 			</div>{/if}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape and following a link close the menu; the summary and links keep their own keys) -->
-		<details bind:open class="ms-auto md:hidden" {onkeydown} {onclick}>
+		<details
+			bind:this={menu}
+			bind:open
+			class="ms-auto md:hidden"
+			{onkeydown}
+			{onclick}
+		>
 			<summary
 				bind:this={summary}
 				class={`flex min-h-control list-none items-center gap-1 rounded px-2 text-sm font-medium hover:bg-fg/10 pointer-coarse:min-h-touch [&::-webkit-details-marker]:hidden ${focusRing}`}
