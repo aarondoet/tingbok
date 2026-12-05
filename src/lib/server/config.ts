@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { ConnectionOptions } from "node:tls";
 import * as v from "valibot";
 import {
@@ -33,6 +34,7 @@ export const SECRET_NAMES = [
 	"DB_SSL_CA",
 	"SETTINGS_ENCRYPTION_KEY",
 	"OIDC_CLIENT_SECRET",
+	"STORAGE_S3_SECRET_ACCESS_KEY",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
@@ -99,6 +101,33 @@ export type AuthConfig = {
  */
 export type WorkerMode = "all" | "only" | "disabled";
 
+/** The S3-compatible backend of stored files (#lib/server/storage/). */
+export type S3StorageConfig = {
+	kind: "s3";
+	/** The server's URL; undefined for AWS. */
+	endpoint: string | undefined;
+	region: string;
+	bucket: string;
+	accessKeyId: string;
+	secretAccessKey: Secret;
+	forcePathStyle: boolean;
+};
+
+/** Where stored files are kept: a directory on a volume every instance mounts, or S3. */
+export type StorageBackendConfig =
+	{ kind: "local"; dir: string } | S3StorageConfig;
+
+/** Stored files (SPEC §3.6 A5, §10.3; ADR 0026). */
+export type StorageConfig = {
+	backend: StorageBackendConfig;
+	/** Signs the links to local files, derived from the settings key. */
+	linkKey: Secret;
+	/** Seconds after which a `pending` upload is abandoned. */
+	pendingGraceSeconds: number;
+	/** Seconds after which an object that no row names is removed. */
+	orphanGraceSeconds: number;
+};
+
 /** The audit log (#lib/server/audit/). */
 export type AuditConfig = {
 	/** Entries older than this many days may be purged; undefined keeps them until purged by hand. */
@@ -112,6 +141,7 @@ export type Config = {
 	db: DbConfig;
 	auth: AuthConfig;
 	audit: AuditConfig;
+	storage: StorageConfig;
 	workers: { mode: WorkerMode };
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
@@ -254,6 +284,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		}
 	}
 
+	const s3Secret = secret("STORAGE_S3_SECRET_ACCESS_KEY");
 	const rawKey = secret("SETTINGS_ENCRYPTION_KEY");
 	let key: Uint8Array | undefined;
 	if (rawKey === undefined) {
@@ -275,6 +306,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 	if (clientSecret === undefined && sources.OIDC_CLIENT_SECRET !== "invalid") {
 		problems.push(missingSecret("OIDC_CLIENT_SECRET", values.SECRETS_DIR));
 	}
+
+	const backend = storageBackend(values, s3Secret, sources, problems, warnings);
 
 	if (values.GROUPS_MAX_AGE_SECONDS < values.GROUPS_REFRESH_INTERVAL_SECONDS) {
 		problems.push(
@@ -327,12 +360,81 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			},
 		},
 		audit: { retentionDays: values.AUDIT_RETENTION_DAYS },
+		storage: {
+			backend: backend!,
+			linkKey: new Secret(deriveKeyText(key!, "tingbok/storage-links")),
+			pendingGraceSeconds: values.STORAGE_PENDING_GRACE_SECONDS,
+			orphanGraceSeconds: values.STORAGE_ORPHAN_GRACE_SECONDS,
+		},
 		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,
 	};
+}
+
+/**
+ * The backend of stored files. `local` needs an absolute directory; `s3` needs its region, bucket,
+ * access key and secret. Problems are collected, never thrown here.
+ */
+function storageBackend(
+	values: EnvValues,
+	s3Secret: string | undefined,
+	sources: Record<SecretName, string>,
+	problems: string[],
+	warnings: string[],
+): StorageBackendConfig | undefined {
+	if (values.STORAGE_BACKEND === "s3") {
+		const required = [
+			["STORAGE_S3_REGION", values.STORAGE_S3_REGION],
+			["STORAGE_S3_BUCKET", values.STORAGE_S3_BUCKET],
+			["STORAGE_S3_ACCESS_KEY_ID", values.STORAGE_S3_ACCESS_KEY_ID],
+		] as const;
+		for (const [name, value] of required) {
+			if (value === undefined) {
+				problems.push(`${name} is required when STORAGE_BACKEND is s3`);
+			}
+		}
+		if (
+			s3Secret === undefined &&
+			sources.STORAGE_S3_SECRET_ACCESS_KEY !== "invalid"
+		) {
+			problems.push(
+				`${missingSecret("STORAGE_S3_SECRET_ACCESS_KEY", values.SECRETS_DIR)} when STORAGE_BACKEND is s3`,
+			);
+		}
+		if (
+			required.some(([, value]) => value === undefined) ||
+			s3Secret === undefined
+		) {
+			return undefined;
+		}
+		return {
+			kind: "s3",
+			endpoint: values.STORAGE_S3_ENDPOINT,
+			region: values.STORAGE_S3_REGION!,
+			bucket: values.STORAGE_S3_BUCKET!,
+			accessKeyId: values.STORAGE_S3_ACCESS_KEY_ID!,
+			secretAccessKey: new Secret(s3Secret),
+			forcePathStyle: values.STORAGE_S3_FORCE_PATH_STYLE,
+		};
+	}
+	if (
+		values.STORAGE_S3_BUCKET !== undefined ||
+		values.STORAGE_S3_ENDPOINT !== undefined
+	) {
+		warnings.push(
+			"The STORAGE_S3_* settings are ignored because STORAGE_BACKEND is local",
+		);
+	}
+	if (values.STORAGE_LOCAL_DIR === undefined) {
+		problems.push(
+			"STORAGE_LOCAL_DIR is required when STORAGE_BACKEND is local",
+		);
+		return undefined;
+	}
+	return { kind: "local", dir: resolve(values.STORAGE_LOCAL_DIR) };
 }
 
 function missingSecret(name: string, secretsDir: string): string {
@@ -485,6 +587,9 @@ const DEFAULTS = new Set([
 	"GROUPS_REFRESH_INTERVAL_SECONDS",
 	"GROUPS_MAX_AGE_SECONDS",
 	"GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS",
+	"STORAGE_BACKEND",
+	"STORAGE_PENDING_GRACE_SECONDS",
+	"STORAGE_ORPHAN_GRACE_SECONDS",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

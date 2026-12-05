@@ -1,4 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import postgres, { type Sql } from "postgres";
 import { afterAll } from "vitest";
 import {
@@ -24,6 +27,8 @@ export function configFor(
 			OIDC_CLIENT_ID: "tingbok-dev",
 			OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 			OIDC_ADMIN_GROUP: "admin",
+			// A directory of its own for stored files, so tests never share objects.
+			STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), "tingbok-storage-")),
 			...database.env,
 			...extra,
 		}),

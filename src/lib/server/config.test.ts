@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type Config,
@@ -32,6 +32,7 @@ const base = {
 	OIDC_CLIENT_ID: "tingbok",
 	OIDC_CLIENT_SECRET: "client-secret",
 	OIDC_ADMIN_GROUP: "/tingbok/admins",
+	STORAGE_LOCAL_DIR: "/srv/tingbok/storage",
 };
 
 function configFrom(
@@ -236,6 +237,7 @@ describe("resolveConfig", () => {
 			DB_SSL_CA: "unset",
 			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
 			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
+			STORAGE_S3_SECRET_ACCESS_KEY: "unset",
 		});
 	});
 
@@ -250,6 +252,7 @@ describe("resolveConfig", () => {
 			"DB_PASSWORD is required: set DB_PASSWORD or DB_PASSWORD_FILE, or provide /run/secrets/db_password",
 			"SETTINGS_ENCRYPTION_KEY is required: set SETTINGS_ENCRYPTION_KEY or SETTINGS_ENCRYPTION_KEY_FILE, or provide /run/secrets/settings_encryption_key",
 			"OIDC_CLIENT_SECRET is required: set OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, or provide /run/secrets/oidc_client_secret",
+			"STORAGE_LOCAL_DIR is required when STORAGE_BACKEND is local",
 		]);
 	});
 
@@ -564,6 +567,159 @@ describe("OIDC settings", () => {
 	});
 });
 
+describe("stored file settings", () => {
+	const local = { ...base };
+	const s3 = {
+		...base,
+		STORAGE_BACKEND: "s3",
+		STORAGE_S3_REGION: "eu-central-1",
+		STORAGE_S3_BUCKET: "tingbok-files",
+		STORAGE_S3_ACCESS_KEY_ID: "AKIA-TEST",
+		STORAGE_S3_SECRET_ACCESS_KEY: "s3-secret",
+	};
+
+	it("keeps files in the local directory by default, with one-hour and one-day grace periods", () => {
+		const config = configFrom(local);
+		expect(config.storage.backend).toEqual({
+			kind: "local",
+			dir: "/srv/tingbok/storage",
+		});
+		expect(config.storage.pendingGraceSeconds).toBe(3600);
+		expect(config.storage.orphanGraceSeconds).toBe(86_400);
+	});
+
+	it("requires the local directory, and resolves a relative one from the working directory", () => {
+		const withoutDir = { ...base, STORAGE_LOCAL_DIR: undefined };
+		expect(problemsOf(withoutDir)).toContain(
+			"STORAGE_LOCAL_DIR is required when STORAGE_BACKEND is local",
+		);
+		expect(
+			configFrom({ ...base, STORAGE_LOCAL_DIR: "relative/dir" }).storage
+				.backend,
+		).toEqual({ kind: "local", dir: resolve("relative/dir") });
+	});
+
+	it("derives the link key from the settings key, separately from the authentication secret", () => {
+		const config = configFrom(local);
+		const linkKey = config.storage.linkKey.reveal();
+		expect(linkKey).toMatch(/^[A-Za-z0-9_-]{43}$/);
+		expect(linkKey).not.toBe(config.auth.secret.reveal());
+		expect(linkKey).toBe(configFrom(local).storage.linkKey.reveal());
+	});
+
+	it("reads the S3 backend with its settings and a secret", () => {
+		const config = configFrom({
+			...s3,
+			STORAGE_S3_ENDPOINT: "https://s3.example.org",
+			STORAGE_S3_FORCE_PATH_STYLE: "1",
+		});
+		const backend = config.storage.backend;
+		expect(backend.kind).toBe("s3");
+		expect(backend).toMatchObject({
+			endpoint: "https://s3.example.org",
+			region: "eu-central-1",
+			bucket: "tingbok-files",
+			accessKeyId: "AKIA-TEST",
+			forcePathStyle: true,
+		});
+		expect(backend.kind === "s3" && backend.secretAccessKey.reveal()).toBe(
+			"s3-secret",
+		);
+		expect(JSON.stringify(config.storage)).not.toContain("s3-secret");
+	});
+
+	it("reads the S3 secret from its _FILE form and leaves the endpoint to AWS when unset", () => {
+		const config = configFrom(
+			{
+				...s3,
+				STORAGE_S3_SECRET_ACCESS_KEY: undefined,
+				STORAGE_S3_SECRET_ACCESS_KEY_FILE: "/run/s3-key",
+			},
+			{ "/run/s3-key": "file-secret" },
+		);
+		expect(config.storage.backend).toMatchObject({
+			kind: "s3",
+			endpoint: undefined,
+		});
+		expect(
+			config.storage.backend.kind === "s3" &&
+				config.storage.backend.secretAccessKey.reveal(),
+		).toBe("file-secret");
+		expect(config.secretSources.STORAGE_S3_SECRET_ACCESS_KEY).toContain(
+			"/run/s3-key",
+		);
+	});
+
+	it("reports every missing S3 setting and secret at once", () => {
+		const problems = problemsOf({
+			...base,
+			STORAGE_BACKEND: "s3",
+		});
+		expect(problems).toEqual(
+			expect.arrayContaining([
+				"STORAGE_S3_REGION is required when STORAGE_BACKEND is s3",
+				"STORAGE_S3_BUCKET is required when STORAGE_BACKEND is s3",
+				"STORAGE_S3_ACCESS_KEY_ID is required when STORAGE_BACKEND is s3",
+				expect.stringContaining(
+					"STORAGE_S3_SECRET_ACCESS_KEY is required: set STORAGE_S3_SECRET_ACCESS_KEY or STORAGE_S3_SECRET_ACCESS_KEY_FILE",
+				),
+			]),
+		);
+	});
+
+	it("names an invalid secret file without its value", () => {
+		const problems = problemsOf(
+			{
+				...s3,
+				STORAGE_S3_SECRET_ACCESS_KEY: undefined,
+				STORAGE_S3_SECRET_ACCESS_KEY_FILE: "/run/missing",
+			},
+			{},
+		);
+		expect(problems.join("\n")).not.toContain("s3-secret");
+		expect(
+			problems.some((problem) =>
+				problem.includes("STORAGE_S3_SECRET_ACCESS_KEY"),
+			),
+		).toBe(true);
+	});
+
+	it("rejects an unknown backend and an endpoint that is not an http(s) URL", () => {
+		expect(() => validateEnv({ ...base, STORAGE_BACKEND: "ftp" })).toThrow(
+			ConfigError,
+		);
+		expect(() =>
+			validateEnv({ ...s3, STORAGE_S3_ENDPOINT: "ftp://files.example.org" }),
+		).toThrow(/STORAGE_S3_ENDPOINT must be an absolute http/);
+	});
+
+	it("rejects grace periods that are not whole seconds", () => {
+		expect(() =>
+			validateEnv({ ...local, STORAGE_PENDING_GRACE_SECONDS: "0" }),
+		).toThrow(/STORAGE_PENDING_GRACE_SECONDS/);
+		expect(() =>
+			validateEnv({ ...local, STORAGE_ORPHAN_GRACE_SECONDS: "1.5" }),
+		).toThrow(/STORAGE_ORPHAN_GRACE_SECONDS/);
+	});
+
+	it("reads custom grace periods", () => {
+		const config = configFrom({
+			...local,
+			STORAGE_PENDING_GRACE_SECONDS: "600",
+			STORAGE_ORPHAN_GRACE_SECONDS: "7200",
+		});
+		expect(config.storage.pendingGraceSeconds).toBe(600);
+		expect(config.storage.orphanGraceSeconds).toBe(7200);
+	});
+
+	it("warns that S3 settings are ignored while the backend is local", () => {
+		const config = configFrom({ ...local, STORAGE_S3_BUCKET: "unused" });
+		expect(config.warnings).toContain(
+			"The STORAGE_S3_* settings are ignored because STORAGE_BACKEND is local",
+		);
+	});
+});
+
 describe("describeSources", () => {
 	it("says where every value came from, never what it is", () => {
 		const config = configFrom(
@@ -594,6 +750,16 @@ describe("describeSources", () => {
 			DB_POOL_MAX: "default",
 			DB_SSL: "default",
 			DB_SSL_CA: "unset",
+			STORAGE_BACKEND: "default",
+			STORAGE_LOCAL_DIR: "environment",
+			STORAGE_S3_ENDPOINT: "unset",
+			STORAGE_S3_REGION: "unset",
+			STORAGE_S3_BUCKET: "unset",
+			STORAGE_S3_ACCESS_KEY_ID: "unset",
+			STORAGE_S3_SECRET_ACCESS_KEY: "unset",
+			STORAGE_S3_FORCE_PATH_STYLE: "unset",
+			STORAGE_PENDING_GRACE_SECONDS: "default",
+			STORAGE_ORPHAN_GRACE_SECONDS: "default",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
 			WORKER_ONLY: "unset",
