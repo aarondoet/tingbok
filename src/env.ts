@@ -250,6 +250,16 @@ export const variables = defineEnvVars({
 		schema: withDefault(seconds("GROUPS_MAX_AGE_SECONDS"), 86_400),
 	},
 	/**
+	 * How often every user with an unexpired session has their groups refreshed at the provider,
+	 * whether or not they make a request (the background refresh, a job of the queue).
+	 */
+	GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: {
+		schema: withDefault(
+			seconds("GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS"),
+			14_400,
+		),
+	},
+	/**
 	 * Audit entries older than this many days may be purged. Unset: they are kept until an admin
 	 * purges them with an explicit age.
 	 */

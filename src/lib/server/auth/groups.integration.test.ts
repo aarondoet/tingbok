@@ -72,6 +72,7 @@ const CONFIG: GroupsConfig = {
 	adminGroup: "admin",
 	refreshIntervalSeconds: 300,
 	maxAgeSeconds: 3600,
+	backgroundRefreshIntervalSeconds: 14400,
 };
 
 beforeAll(async () => {
@@ -927,6 +928,60 @@ describe("refreshing", () => {
 			reason: "rejected",
 		});
 		expect((await groupsWith().read(userId)).refreshingUntil).toBeNull();
+	});
+});
+
+describe("the background refresh", () => {
+	it("refreshes a due snapshot of a user with a live session, without any request", async () => {
+		const { id, userId } = await provision({ groups: ["member"] });
+		await groupsWith().syncAtSignIn(userId);
+		mock.mock.users.get(id)!.groups = ["member", "auditor"];
+		later(300);
+		await groupsWith().backgroundRefresh(userId);
+		expect(mock.mock.refreshGrants.get(id)).toBe(1);
+		expect(await groupNames(userId)).toEqual(["auditor", "member"]);
+	});
+
+	it("does not ask the provider for a snapshot younger than the refresh interval", async () => {
+		const { id, userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		later(299);
+		await groupsWith().backgroundRefresh(userId);
+		expect(mock.mock.refreshGrants.get(id)).toBeUndefined();
+	});
+
+	it("skips a user whose sessions have all ended, and does not ask the provider", async () => {
+		const { id, userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		await a.db
+			.update(session)
+			.set({ expiresAt: dateFromInstant(clock.now().subtract({ seconds: 1 })) })
+			.where(eq(session.userId, userId));
+		later(301);
+		await groupsWith().backgroundRefresh(userId);
+		expect(mock.mock.refreshGrants.get(id)).toBeUndefined();
+	});
+
+	it("ends the sessions of a revoked idle user at its background run", async () => {
+		const { id, userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		mock.mock.revoke(id);
+		later(301);
+		await groupsWith().backgroundRefresh(userId);
+		expect(await sessionCount(userId)).toBe(0);
+	});
+
+	it("keeps an idle user's sessions through a provider outage shorter than the maximum age", async () => {
+		const { userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		mock.mock.outage = 503;
+		later(301);
+		await groupsWith().backgroundRefresh(userId);
+		expect(await sessionCount(userId)).toBe(1);
+		mock.mock.outage = undefined;
+		later(301);
+		await groupsWith().backgroundRefresh(userId);
+		expect(await sessionCount(userId)).toBe(1);
 	});
 });
 

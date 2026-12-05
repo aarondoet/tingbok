@@ -730,8 +730,22 @@ export function createGroups({
 		);
 	}
 
+	/**
+	 * A background run for one user (queued by the sweep, `background-refresh.ts`): refreshes the
+	 * snapshot when it is due, and only while the user still has an unexpired session. A user
+	 * whose sessions have ended since the sweep is skipped.
+	 */
+	async function backgroundRefresh(userId: string): Promise<void> {
+		const live = await db.query.session.findFirst({
+			where: { userId, expiresAt: { gt: dateFromInstant(clock()) } },
+			columns: { id: true },
+		});
+		if (live) await current(userId);
+	}
+
 	return {
 		current,
+		backgroundRefresh,
 		syncAtSignIn,
 		/** The snapshot as stored, without refreshing (tests, diagnostics). */
 		read,
