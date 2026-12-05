@@ -37,10 +37,14 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER to your identity provider's issuer URL}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:?set OIDC_ADMIN_GROUP to the group whose members are admins}
+      # Stored files: a volume on this host (the local backend; see README for S3).
+      STORAGE_LOCAL_DIR: /var/lib/tingbok/storage
       # Docker secrets are found in /run/secrets: db_password, settings_encryption_key,
       # oidc_client_secret.
       # The instance time zone defaults to the image's system zone (UTC); to choose one:
       # TZ: Europe/Berlin
+    volumes:
+      - storage-data:/var/lib/tingbok/storage
     secrets:
       - db_password
       - settings_encryption_key
@@ -110,5 +114,6 @@ secrets:
     file: ./secrets/oidc_client_secret
 
 volumes:
+  storage-data:
   db-data:
   mock-oidc-data:

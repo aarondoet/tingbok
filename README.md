@@ -35,7 +35,7 @@ The app has built-in documentation in English and German, linked from every page
 - A container runtime (Docker with Compose v2, or any OCI runtime).
 - PostgreSQL 19.
 - An OpenID Connect provider for sign-in, for example Keycloak.
-- For several instances: shared storage, either S3-compatible or a volume mounted on every instance *(storage is planned)*.
+- For several instances: shared storage, either an S3-compatible bucket or a volume mounted on every instance (see "Stored files").
 
 ### Quick start with Docker Compose
 
@@ -76,7 +76,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
 
-**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
+**Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `STORAGE_S3_SECRET_ACCESS_KEY`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
 
@@ -163,7 +163,7 @@ docker compose -f docker-compose.replicas.yml up -d
 - Give every instance **identical configuration**, including `TZ`.
 - Each instance migrates the database at startup (see above); no separate step is needed.
 - Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), up to four for the job queue, plus one short-lived connection while it migrates. Keep instances × (`DB_POOL_MAX` + 4) below the server's `max_connections`.
-- Shared storage and the database bus connection *(planned)*: details follow with those features.
+- Shared storage: every instance must use the same backend and location (see "Stored files"). The database bus connection *(planned)*: details follow with that feature.
 
 ### Background jobs
 
@@ -178,9 +178,15 @@ Without either, the instance does both. Setting both is a configuration error.
 
 On `SIGTERM` an instance drains: it stops accepting connections, lets running jobs finish for up to 30 seconds, closes its database connections and exits with code 0. A job still running after that is retried by an instance once its lease runs out (15 minutes by default), so a job can run twice and must be safe to repeat.
 
+### Stored files
+
+Files (attachments, exports, template assets) are kept outside the database. `STORAGE_BACKEND=local` (the default) keeps them in the directory `STORAGE_LOCAL_DIR`, which must be a volume that every instance mounts; the compose files create one. `STORAGE_BACKEND=s3` keeps them in an S3-compatible bucket: set `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID` and the secret `STORAGE_S3_SECRET_ACCESS_KEY`, and `STORAGE_S3_ENDPOINT` for a server other than AWS (`STORAGE_S3_FORCE_PATH_STYLE=1` for most self-hosted servers). Every instance must use the same backend and location.
+
+An upload is recorded before its bytes are written, and linked only when the change that needs it commits. Two background jobs clean up after failures: uploads that never completed are removed after `STORAGE_PENDING_GRACE_SECONDS` (default 3600), and objects that no record names are removed after `STORAGE_ORPHAN_GRACE_SECONDS` (default 86400). Nothing is removed while a change might still need it.
+
 ### Backups
 
-Back up the database with `pg_dump` and copy the file storage *(planned)*. There is no separate export.
+Back up the database with `pg_dump` and copy the stored files: the directory of `STORAGE_LOCAL_DIR`, or the bucket. Restore both together, so that every file a restored record names is present. There is no separate export.
 
 ### Upgrading
 
