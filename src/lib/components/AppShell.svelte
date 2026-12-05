@@ -59,7 +59,7 @@
 		<details bind:open class="ms-auto md:hidden" {onkeydown} {onclick}>
 			<summary
 				bind:this={summary}
-				class={`flex min-h-control cursor-pointer list-none items-center gap-1 rounded px-2 text-sm font-medium hover:bg-fg/10 pointer-coarse:min-h-touch [&::-webkit-details-marker]:hidden ${focusRing}`}
+				class={`flex min-h-control list-none items-center gap-1 rounded px-2 text-sm font-medium hover:bg-fg/10 pointer-coarse:min-h-touch [&::-webkit-details-marker]:hidden ${focusRing}`}
 			>
 				<svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 fill-current">
 					<path d="M2 3.5h12V5H2zm0 3.75h12v1.5H2zM2 11h12v1.5H2z" />

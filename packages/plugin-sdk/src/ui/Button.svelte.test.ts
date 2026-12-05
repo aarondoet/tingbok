@@ -27,6 +27,14 @@ describe("Button", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("shows the pointer cursor unless it is disabled", async () => {
+		const screen = await render(Example);
+		const cursor = (name: string) =>
+			getComputedStyle(screen.getByRole("button", { name }).element()).cursor;
+		expect(cursor("Save")).toBe("pointer");
+		expect(cursor("Publishing…")).toBe("not-allowed");
+	});
+
 	it("is compact with a mouse and 44 px with touch", async () => {
 		const screen = await render(Button, { children: text("Go") });
 		const button = screen.getByRole("button").element();
