@@ -66,12 +66,16 @@ for (const { stored, system, expected } of cases) {
 test("the toggle changes the theme and keeps it", async ({ page }) => {
 	await page.emulateMedia({ colorScheme: "light" });
 	await page.goto("/");
-	await page.getByLabel("Theme").selectOption("dark");
+	// The button cycles: as the system, light, dark.
+	const toggle = page.getByRole("button", { name: /^Theme: / });
+	await toggle.click();
+	await expect(toggle).toHaveAccessibleName("Theme: light");
+	await toggle.click();
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 	await recordFirstPaint(page);
 	await page.reload();
 	expect(await (await firstPaint(page)).jsonValue()).toBe(DARK);
-	await expect(page.getByLabel("Theme")).toHaveValue("dark");
+	await expect(page.getByRole("button", { name: "Theme: dark" })).toBeVisible();
 });
 
 test(

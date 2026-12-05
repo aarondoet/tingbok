@@ -19,16 +19,18 @@
 		"message": "This language is not available.",
 		"description": "Error when the chosen language cannot be used"
 	},
-	"theme_label": {
-		"message": "Theme",
-		"description": "Label of the light/dark theme choice"
-	},
 	"theme_system": {
-		"message": "As the system",
-		"description": "Theme option: follow the operating system's light or dark setting"
+		"message": "Theme: as the system",
+		"description": "Name of the theme button while the page follows the operating system's light or dark setting; pressing it switches to light"
 	},
-	"theme_light": "Light",
-	"theme_dark": "Dark",
+	"theme_light": {
+		"message": "Theme: light",
+		"description": "Name of the theme button while the light theme is chosen; pressing it switches to dark"
+	},
+	"theme_dark": {
+		"message": "Theme: dark",
+		"description": "Name of the theme button while the dark theme is chosen; pressing it switches to following the system"
+	},
 	"ui_field_required": {
 		"message": "(required)",
 		"description": "Shown after the label of a field that must be filled in"
