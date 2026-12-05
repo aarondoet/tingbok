@@ -4,9 +4,9 @@ import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import type { Database } from "../db/client.ts";
 
 const cleanup = vi.hoisted(() => ({
-	cleanupRateLimits: vi.fn(
-		async (_deps: { database: unknown; clock: () => unknown }) => 2,
-	),
+	cleanupRateLimits: vi.fn<
+		(deps: { database: unknown; clock: () => unknown }) => Promise<number>
+	>(async () => 2),
 }));
 vi.mock("./limiter.ts", () => cleanup);
 vi.mock("#lib/time/timezone.ts", () => ({

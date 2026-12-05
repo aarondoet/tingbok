@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 		db: vi.fn(() => "app-pool"),
 		backgroundRefreshJobs: vi.fn(async () => [{ name: "core:auth/test" }]),
 		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
+		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -34,6 +35,7 @@ vi.mock("../db/index.ts", () => ({ db: mocks.db }));
 vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
 vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
 vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
+vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../auth/background-refresh.ts", () => ({
 	backgroundRefreshJobs: mocks.backgroundRefreshJobs,
 }));
@@ -103,6 +105,7 @@ describe("startJobs", () => {
 			jobs: expect.any(Function),
 			auth: mocks.auth,
 		});
+		expect(mocks.rateLimitJobs).toHaveBeenCalledWith({ database: "app-pool" });
 		expect(mocks.storageJobs).toHaveBeenCalledWith({
 			database: "app-pool",
 			storage: "storage-client",
@@ -113,6 +116,7 @@ describe("startJobs", () => {
 			expect.anything(),
 			[
 				{ name: "core:test/job" },
+				{ name: "core:ratelimit/test" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],
