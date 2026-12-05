@@ -69,6 +69,7 @@
 		"jose": "^6.2.19",
 		"magic-string": "^0.30.21",
 		"messageformat": "^4.1.0",
+		"pg-boss": "^12.40.1",
 		"pino": "^10.4.0",
 		"pino-pretty": "^13.2.0",
 		"playwright": "^1.65.2",
@@ -93,5 +94,8 @@
 	"imports": {
 		"#lib": "./src/lib/index.ts",
 		"#lib/*": "./src/lib/*"
+	},
+	"dependencies": {
+		"@opentelemetry/api": "^1.10.0"
 	}
 }

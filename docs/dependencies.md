@@ -11,7 +11,7 @@ CI proves the rule. It builds the app, installs it with `npm ci --omit=dev` into
 | `playwright-core` | Locates and drives a browser binary at runtime and ships protocol data files. Used for PDF rendering with the image's Chromium. |
 | `@opentelemetry/api` | SvelteKit 3 always keeps it external, so that instrumentation and the SvelteKit runtime share one instance of its global tracer. `pg-boss` imports it statically. Without it installed, the server fails at startup with `ERR_MODULE_NOT_FOUND`. |
 
-(Neither is in `package.json` yet. Each is added by the task that first imports it.)
+(Both are in `package.json`. `@opentelemetry/api` was added with the job queue, P2-8; `pg-boss` is bundled, so it is a `devDependency`, pinned by ADR 0001 and ADR 0025.)
 
 ## In-repo replacements and extensions
 
