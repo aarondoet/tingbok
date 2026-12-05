@@ -855,6 +855,18 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** the upload helper receives `{ maxBytes, mimeTypes }` from its caller. P2-9 provides the defaults as constants and the checks. The admin settings arrive with the attachments task (P6-6), which passes its values in.
 - **Consequences:** the helper has no settings of its own, and no admin setting is added by P2-9.
 
+### The S3 contract tests run against adobe/s3mock, not MinIO (2026-12-05)
+
+- **Question:** the plan names MinIO as the S3 server for the tests. Its image cannot be pulled (`minio/minio` on Docker Hub and `quay.io/minio/minio` both answer "access denied"). Which S3 server runs the adapter's contract tests?
+- **Decision:** `adobe/s3mock` (Apache 2.0). It was checked locally: it starts, creates a bucket, accepts an object and serves it back. The alternatives were SeaweedFS and RustFS; both pull, but neither was run.
+- **Consequences:** the mock does not verify request signatures. Presigned-URL tests therefore check the URL the SDK produces (its host, key, expiry and signature parameters) and fetch it from the mock, but they cannot prove that a server would reject a bad signature. The adapter's behaviour otherwise follows the S3 API. A real MinIO or S3 bucket can be used later through the same contract suite with a configuration change. The contract suite is written against the S3 API only.
+
+### The signed-link route comes with its first consumer (2026-12-05)
+
+- **Question:** should P2-9 add the HTTP route `/storage/<token>` that serves a committed file through a signed link, or only the signing and verification in code?
+- **Decision:** only the signing and verification in code. The route arrives with the first consumer, attachments (P4-13 and P6-6), which adds the access checks and the confidentiality tests that a file route needs.
+- **Consequences:** P2-9 serves no file to users. The signed links it produces are verified in code and by the contract tests. The ADR's statement about the route is updated accordingly.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
