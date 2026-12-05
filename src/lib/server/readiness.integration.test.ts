@@ -23,22 +23,29 @@ afterAll(async () => {
 const code = codeSchemaVersion();
 const log = () => ({ warn: vi.fn() });
 const notStarted = async () => ({ status: "unknown" as const });
+const storageOk = async () => ({
+	status: "ok" as const,
+	backend: "local" as const,
+});
 
 describe("checkReadiness", () => {
 	it("is ready when the database answers and the schema is in range", async () => {
-		expect(await checkReadiness(pool.db, code, log(), notStarted)).toEqual({
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted, storageOk),
+		).toEqual({
 			status: "ready",
 			checks: {
 				database: { status: "ok" },
 				schema: { status: "ok", version: code, compatibleFrom: 0, code },
 				jobs: { status: "unknown" },
+				storage: { status: "ok", backend: "local" },
 			},
 		});
 	});
 
 	it("is not ready for code whose migrations are not applied", async () => {
 		expect(
-			await checkReadiness(pool.db, code + 1, log(), notStarted),
+			await checkReadiness(pool.db, code + 1, log(), notStarted, storageOk),
 		).toMatchObject({
 			status: "not-ready",
 			checks: {
@@ -52,7 +59,7 @@ describe("checkReadiness", () => {
 		// raw-sql: what a later contract migration does to the compatibility record.
 		await database.sql`UPDATE schema_version SET compatible_from = ${code + 1}`;
 		expect(
-			await checkReadiness(pool.db, code, log(), notStarted),
+			await checkReadiness(pool.db, code, log(), notStarted, storageOk),
 		).toMatchObject({
 			status: "not-ready",
 			checks: { schema: { status: "fail", reason: "code-too-old" } },
@@ -63,23 +70,49 @@ describe("checkReadiness", () => {
 
 	it("is not ready when the job queue does not answer, and names the queue's health otherwise", async () => {
 		expect(
-			await checkReadiness(pool.db, code, log(), async () => ({
-				status: "fail",
-			})),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				async () => ({ status: "fail" }),
+				storageOk,
+			),
 		).toMatchObject({
 			status: "not-ready",
 			checks: { jobs: { status: "fail" } },
 		});
 		expect(
-			await checkReadiness(pool.db, code, log(), async () => ({
-				status: "ok",
-				queued: 2,
-				active: 1,
-				dead: 0,
-			})),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				async () => ({ status: "ok", queued: 2, active: 1, dead: 0 }),
+				storageOk,
+			),
 		).toMatchObject({
 			status: "ready",
 			checks: { jobs: { status: "ok", queued: 2, active: 1, dead: 0 } },
+		});
+	});
+
+	it("is not ready when the stored-file storage fails, and says which backend", async () => {
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted, async () => ({
+				status: "fail",
+				backend: "local",
+			})),
+		).toMatchObject({
+			status: "not-ready",
+			checks: { storage: { status: "fail", backend: "local" } },
+		});
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted, async () => ({
+				status: "unknown",
+				backend: "s3",
+			})),
+		).toMatchObject({
+			status: "ready",
+			checks: { storage: { status: "unknown", backend: "s3" } },
 		});
 	});
 
@@ -90,6 +123,7 @@ describe("checkReadiness", () => {
 			code,
 			warnings,
 			notStarted,
+			storageOk,
 		);
 		expect(readiness).toEqual({
 			status: "not-ready",
@@ -97,6 +131,7 @@ describe("checkReadiness", () => {
 				database: { status: "fail" },
 				schema: { status: "unknown" },
 				jobs: { status: "unknown" },
+				storage: { status: "unknown" },
 			},
 		});
 		expect(warnings.warn).toHaveBeenCalledWith(

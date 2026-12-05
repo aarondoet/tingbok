@@ -8,10 +8,29 @@ vi.mock("#lib/server/db/index.ts", () => ({
 	codeVersion: () => 2,
 }));
 vi.mock("#lib/server/readiness.ts", () => ({
-	checkReadiness: vi.fn(async (db: string, code: number) => ({
-		...readiness,
-		db,
-		code,
+	checkReadiness: vi.fn(
+		async (
+			db: string,
+			code: number,
+			_log: unknown,
+			_jobs: unknown,
+			storage: () => Promise<unknown>,
+		) => ({
+			...readiness,
+			db,
+			code,
+			storage: await storage(),
+		}),
+	),
+}));
+vi.mock("#lib/server/startup.ts", () => ({
+	config: () => ({ storage: "storage-config" }),
+}));
+vi.mock("#lib/server/storage/health.ts", () => ({
+	checkStorage: vi.fn(async (storage: string) => ({
+		status: "ok",
+		backend: "local",
+		from: storage,
 	})),
 }));
 
@@ -26,6 +45,7 @@ describe("GET /readyz", () => {
 			status: "ready",
 			db: "db",
 			code: 2,
+			storage: { status: "ok", backend: "local", from: "storage-config" },
 		});
 	});
 
