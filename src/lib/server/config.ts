@@ -18,6 +18,7 @@ import {
 	type SecretSource,
 } from "./config/secret.ts";
 import { deriveKeyText } from "./config/derive.ts";
+import { uuidv7 } from "./db/uuid.ts";
 
 /*
  * The validated configuration. This module is the only place that reads the environment
@@ -35,6 +36,7 @@ export const SECRET_NAMES = [
 	"SETTINGS_ENCRYPTION_KEY",
 	"OIDC_CLIENT_SECRET",
 	"STORAGE_S3_SECRET_ACCESS_KEY",
+	"METRICS_TOKEN",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
@@ -137,6 +139,10 @@ export type AuditConfig = {
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
+	/** The name of this process in the logs (`INSTANCE_ID`, or a new random one per start). */
+	instanceId: string;
+	/** The bearer token of `/metrics`; undefined when the endpoint is off. */
+	metricsToken: Secret | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
 	auth: AuthConfig;
@@ -177,6 +183,8 @@ type Io = {
 	/** Resolves the instance zone (#lib/time/timezone.ts reads `TZ` from the process). */
 	timezone?: () => InstanceZone;
 	readFile?: ReadSecretFile;
+	/** The name of a process whose `INSTANCE_ID` is unset. */
+	newInstanceId?: () => string;
 };
 
 /** Reads a file, or returns undefined when it does not exist. */
@@ -307,6 +315,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		problems.push(missingSecret("OIDC_CLIENT_SECRET", values.SECRETS_DIR));
 	}
 
+	const metricsToken = secret("METRICS_TOKEN");
+
 	const backend = storageBackend(values, s3Secret, sources, problems, warnings);
 
 	if (values.GROUPS_MAX_AGE_SECONDS < values.GROUPS_REFRESH_INTERVAL_SECONDS) {
@@ -326,6 +336,9 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 	return {
 		publicUrl: values.PUBLIC_URL!,
 		appVersion: values.APP_VERSION,
+		instanceId: values.INSTANCE_ID ?? (io.newInstanceId ?? uuidv7)(),
+		metricsToken:
+			metricsToken === undefined ? undefined : new Secret(metricsToken),
 		timezone,
 		db: {
 			host: values.DB_HOST,
@@ -565,6 +578,8 @@ export function describeSources(
 			rows.push({ name, source: secretSource });
 		} else if (raw[name]?.trim()) {
 			rows.push({ name, source: "environment" });
+		} else if (name === "INSTANCE_ID") {
+			rows.push({ name, source: "new random name at startup" });
 		} else {
 			rows.push({ name, source: DEFAULTS.has(name) ? "default" : "unset" });
 		}

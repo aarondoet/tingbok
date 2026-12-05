@@ -238,7 +238,47 @@ describe("resolveConfig", () => {
 			SETTINGS_ENCRYPTION_KEY: "secret from /s/settings_encryption_key",
 			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",
 			STORAGE_S3_SECRET_ACCESS_KEY: "unset",
+			METRICS_TOKEN: "unset",
 		});
+	});
+
+	it("reads the instance name, or picks a new random one at each start", () => {
+		expect(configFrom({ ...base, INSTANCE_ID: "node-a.1_x" }).instanceId).toBe(
+			"node-a.1_x",
+		);
+		const fresh = resolveConfig(validateEnv(base), {
+			timezone: berlin,
+			readFile: noFiles,
+			newInstanceId: () => "generated",
+		});
+		expect(fresh.instanceId).toBe("generated");
+		expect(configFrom(base).instanceId).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+		);
+	});
+
+	it("rejects an instance name with other characters or longer than 64", () => {
+		expect(problemsOf({ ...base, INSTANCE_ID: "node a" }).join()).toContain(
+			"INSTANCE_ID must be 1 to 64 letters, digits, '.', '_' or '-'",
+		);
+		expect(
+			problemsOf({ ...base, INSTANCE_ID: "x".repeat(65) }).join(),
+		).toContain("INSTANCE_ID must be 1 to 64");
+	});
+
+	it("reads the metrics token from its variable or its _FILE form, and has none by default", () => {
+		expect(configFrom(base).metricsToken).toBeUndefined();
+		const config = configFrom(
+			{ ...base, METRICS_TOKEN: undefined, METRICS_TOKEN_FILE: "/run/metrics" },
+			{ "/run/metrics": "metrics-from-file\n" },
+		);
+		expect(config.metricsToken?.reveal()).toBe("metrics-from-file");
+		expect(config.secretSources.METRICS_TOKEN).toBe(
+			"secret from /run/metrics (METRICS_TOKEN_FILE)",
+		);
+		expect(
+			JSON.stringify(configFrom({ ...base, METRICS_TOKEN: "m-token" })),
+		).not.toContain("m-token");
 	});
 
 	it("reports every missing required variable at once", () => {
@@ -771,6 +811,8 @@ describe("describeSources", () => {
 			OIDC_GROUPS_CLAIM: "default",
 			OIDC_GROUPS_SOURCE: "default",
 			OIDC_ADMIN_GROUP: "environment",
+			INSTANCE_ID: "new random name at startup",
+			METRICS_TOKEN: "unset",
 			GROUPS_REFRESH_INTERVAL_SECONDS: "default",
 			GROUPS_MAX_AGE_SECONDS: "default",
 			GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: "default",
