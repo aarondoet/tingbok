@@ -2,12 +2,20 @@ import { Writable } from "node:stream";
 import type { Logger as SdkLogger } from "@tingbok/plugin-sdk/log";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Secret } from "./config/secret.ts";
-import { createLogger, type Logger, processStreams } from "./log.ts";
+import {
+	createLogger,
+	type Logger,
+	logContext,
+	processStreams,
+	setLogInstance,
+} from "./log.ts";
+import { runInRequest } from "./request-context.ts";
 
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	vi.resetModules();
+	setLogInstance(undefined);
 });
 
 function capture() {
@@ -60,6 +68,58 @@ describe("createLogger", () => {
 			expect.stringContaining('"msg":"careful"'),
 		);
 		expect(err).toHaveBeenCalledWith(expect.stringContaining('"msg":"dead"'));
+	});
+});
+
+describe("log context", () => {
+	it("names the instance on every line and the request inside a request", () => {
+		const { lines, streams } = capture();
+		const logger = createLogger(streams);
+		logger.info("before");
+		setLogInstance("node-a");
+		logger.info("named");
+		runInRequest({ requestId: "req-1" }, () => logger.info("inside"));
+		logger.info("after");
+		expect(lines[0]).not.toContain("instance");
+		expect(lines[1]).toContain('"instance":"node-a"');
+		expect(lines[1]).not.toContain("requestId");
+		expect(lines[2]).toContain('"instance":"node-a","requestId":"req-1"');
+		expect(lines[3]).not.toContain("requestId");
+		expect(logContext()).toEqual({ instance: "node-a" });
+	});
+
+	it("redacts credentials, at any of the first levels and under any key that holds them", () => {
+		const { lines, streams } = capture();
+		createLogger(streams).info(
+			{
+				req: {
+					headers: {
+						authorization: "bearer-value-1",
+						cookie: "cookie-value-2",
+					},
+				},
+				user: { refreshToken: "refresh-value-3", idToken: "id-value-4" },
+				deep: { a: { b: { clientSecret: "client-value-5" } } },
+				token: "token-value-6",
+				headers: { "set-cookie": "set-value-7" },
+				note: "visible",
+			},
+			"request",
+		);
+		const line = lines[0]!;
+		expect(line).toContain('"note":"visible"');
+		expect(line).toContain('"token":"[redacted]"');
+		for (const value of [
+			"bearer-value-1",
+			"cookie-value-2",
+			"refresh-value-3",
+			"id-value-4",
+			"client-value-5",
+			"token-value-6",
+			"set-value-7",
+		]) {
+			expect(line).not.toContain(value);
+		}
 	});
 });
 

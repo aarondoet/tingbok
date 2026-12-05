@@ -6,7 +6,7 @@ import {
 	reportConfigError,
 	resolveConfig,
 } from "./config.ts";
-import { logger } from "./log.ts";
+import { logger, setLogInstance } from "./log.ts";
 
 let current: Config | undefined;
 
@@ -26,6 +26,7 @@ export function startup(
 		return exit(1);
 	}
 	logger.level = current.logLevel;
+	setLogInstance(current.instanceId);
 	const { zone, source } = current.timezone;
 	logger.info(
 		{ timezone: zone, timezoneSource: source },

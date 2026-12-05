@@ -62,6 +62,18 @@ const poolSize = v.pipe(
 	v.transform((value) => (value === undefined ? undefined : Number(value))),
 );
 
+const instanceId = v.pipe(
+	text,
+	v.rawCheck(({ dataset, addIssue }) => {
+		if (!dataset.typed || dataset.value === undefined) return;
+		if (!/^[A-Za-z0-9._-]{1,64}$/.test(dataset.value)) {
+			addIssue({
+				message: "INSTANCE_ID must be 1 to 64 letters, digits, '.', '_' or '-'",
+			});
+		}
+	}),
+);
+
 const withDefault = <T>(
 	schema: v.GenericSchema<string | undefined, T | undefined>,
 	fallback: T,
@@ -322,6 +334,16 @@ export const variables = defineEnvVars({
 	STORAGE_ORPHAN_GRACE_SECONDS: {
 		schema: withDefault(seconds("STORAGE_ORPHAN_GRACE_SECONDS"), 86_400),
 	},
+	/**
+	 * The name this instance reports in its log lines. Unset, each process picks a new random name at
+	 * startup. Letters, digits, `.`, `_` and `-`, at most 64 characters.
+	 */
+	INSTANCE_ID: { schema: instanceId },
+	/**
+	 * Bearer token that the metrics endpoint (`/metrics`) requires. Unset, the endpoint does not exist.
+	 */
+	METRICS_TOKEN: secret,
+	METRICS_TOKEN_FILE: secret,
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {
 		schema: withDefault(
