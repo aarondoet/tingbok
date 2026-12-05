@@ -89,7 +89,7 @@ it("drains on SIGTERM: stops the job queue, closes the pool and exits with code 
 		HOST: "127.0.0.1",
 	});
 	spawned.push(instance.child);
-	await logged(instance, "Job workers started on this instance");
+	await logged(instance, "Instance started");
 	instance.child.kill("SIGTERM");
 	expect(await instance.exited).toBe(0);
 	expect(instance.output()).toContain("Drained the job queue");
@@ -104,7 +104,7 @@ it("runs jobs without listening on a worker-only instance", async () => {
 		HOST: "127.0.0.1",
 	});
 	spawned.push(instance.child);
-	await logged(instance, "Job workers started on this instance");
+	await logged(instance, "Instance started");
 	await expect(fetch(`http://127.0.0.1:${port}/readyz`)).rejects.toThrow();
 	instance.child.kill("SIGTERM");
 	expect(await instance.exited).toBe(0);

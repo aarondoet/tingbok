@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { registeredLifecycle } from "./lifecycle.ts";
 import { registeredUpgradeHandler } from "./upgrade.ts";
 
@@ -8,6 +8,28 @@ const publicUrl = URL.parse(process.env.PUBLIC_URL?.trim() ?? "");
 if (publicUrl && /^https?:$/.test(publicUrl.protocol)) {
 	process.env.ORIGIN = publicUrl.origin;
 }
+
+// SIGTERM (and SIGINT) drains the instance: no new connections, then the app's shutdown (jobs
+// finish or time out, the database pool closes). The handlers are installed before the app starts,
+// so a signal during startup is handled too: with nothing started yet there is nothing to drain.
+// A second signal, or a drain that takes too long, exits at once; the deadline does not keep the
+// process alive by itself.
+const DRAIN_DEADLINE_MS = 60_000;
+const state: { server?: Server; draining: boolean } = { draining: false };
+function drain(): void {
+	if (state.draining) process.exit(1);
+	state.draining = true;
+	setTimeout(() => process.exit(1), DRAIN_DEADLINE_MS).unref();
+	if (state.server?.listening) state.server.close();
+	const lifecycle = registeredLifecycle();
+	if (!lifecycle) process.exit(1);
+	lifecycle.shutdown().then(
+		() => process.exit(0),
+		() => process.exit(1),
+	);
+}
+process.on("SIGTERM", drain);
+process.on("SIGINT", drain);
 
 // Loading the handler runs the app's init(): configuration check, job workers and registrations.
 const { handler } = await import("../build/handler.js");
@@ -21,28 +43,10 @@ const server = createServer((req, res) => {
 	});
 });
 
+state.server = server;
 server.on("upgrade", (req, socket, head) => {
 	if (!upgrade?.(req, socket, head)) socket.destroy();
 });
-
-// SIGTERM (and SIGINT) drains the instance: no new connections, then the app's shutdown (jobs
-// finish or time out, the database pool closes). A second signal, or a drain that takes too long,
-// exits at once; the deadline does not keep the process alive by itself.
-const DRAIN_DEADLINE_MS = 60_000;
-let draining = false;
-function drain(): void {
-	if (draining) process.exit(1);
-	draining = true;
-	setTimeout(() => process.exit(1), DRAIN_DEADLINE_MS).unref();
-	if (server.listening) server.close();
-	const shutdown = lifecycle?.shutdown ?? (async () => {});
-	shutdown().then(
-		() => process.exit(0),
-		() => process.exit(1),
-	);
-}
-process.on("SIGTERM", drain);
-process.on("SIGINT", drain);
 
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";

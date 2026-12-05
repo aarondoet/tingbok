@@ -8,6 +8,7 @@ import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
 import { startJobs } from "#lib/server/jobs/index.ts";
 import { startPermissions } from "#lib/server/permissions/index.ts";
+import { logger } from "#lib/server/log.ts";
 import { drain } from "#lib/server/shutdown.ts";
 import { startup } from "#lib/server/startup.ts";
 import { registerLifecycle } from "../server/lifecycle.ts";
@@ -25,6 +26,7 @@ export const init: ServerInit = async () => {
 		listen: config.workers.mode !== "only",
 		shutdown: () => drain(),
 	});
+	logger.info({ workers: config.workers.mode }, "Instance started");
 };
 
 /** Request handling. The locale strategy runs after the session is loaded (authentication). */
