@@ -20,7 +20,7 @@
 		"test:unit": "vitest run --project unit",
 		"test:component": "vitest run --project component",
 		"test:integration": "vitest run --project integration",
-		"test:multi-instance": "npm run build && vitest run --project multi-instance",
+		"test:multi-instance": "TINGBOK_TEST_ROUTES=1 npm run build && vitest run --project multi-instance",
 		"test:tooling": "vitest run --project tooling",
 		"test:idp-keycloak": "vitest run --project idp tests/idp/keycloak.test.ts",
 		"test:e2e": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test",
