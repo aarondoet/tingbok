@@ -873,6 +873,32 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** defer it to the multi-instance harness (P2-14). P2-9 keeps the two-connection race test in the integration layer, which covers the compare-and-set on `pending` rows and the conditional delete of `deleting` rows. P2-14 adds the cross-instance check of the cleanup jobs, where the cron-once check of P2-8 already lives.
 - **Consequences:** until P2-14 lands, the cleanup is proven across two database connections but not across two running instances. P2-14 must add that test before the storage journey is complete.
 
+## Observability (P2-10)
+
+### The bus checks of P2-10 wait for the bus (2026-12-05)
+
+- **Question:** P2-10's acceptance includes bus checks (a stopped heartbeat fails `/readyz` on that instance; queue usage gives `bus: degraded`), but the bus is P2-11, which the plan lists after P2-10. How should the order be handled?
+- **Decision:** P2-10 is built now without the bus. The bus parts of `/readyz` and `/metrics` (heartbeat, `degraded`, reconnects, messages per channel) are added by P2-11, and P2-11's acceptance tests cover them. The P2-10 acceptance items about the bus are marked as deferred to P2-11.
+- **Consequences:** until P2-11 lands, `/readyz` has no bus check and `/metrics` has no bus series. The plan's order is kept, and no stub bus interface is added.
+
+### `/metrics` needs a token and is absent without one (2026-12-05)
+
+- **Question:** what is the metrics token setting, and what does `/metrics` do when it is unset?
+- **Decision:** `METRICS_TOKEN` is a secret (its value, `_FILE` or a file in `SECRETS_DIR`). A request needs `Authorization: Bearer <token>`, compared in constant time. Without a token configured, `/metrics` answers 404, so nothing is exposed by default. A missing or wrong token gets 401.
+- **Consequences:** the variable is listed in `SECRET_NAMES`, declared in `src/env.ts` with its `_FILE` form, marked in `.env.example` and listed in the README. Operators who scrape metrics set the token and give it to the scraper.
+
+### The storage check in `/readyz` looks at the directory only (2026-12-05)
+
+- **Question:** what should the storage check in `/readyz` do? The P2-9 progress note says it belongs to P2-10.
+- **Decision:** for the local backend, the check confirms that the directory exists and is writable (`access(2)`, with no probe file). It runs on each request. The S3 backend reports `unknown` and makes no network call from the probe. The answer names no path.
+- **Consequences:** a read-only or missing volume makes the instance not ready. A full disk or a broken write is found only when an upload fails.
+
+### Instance IDs are generated per process, with an optional override (2026-12-05)
+
+- **Question:** how is the instance ID generated, and how is the request ID formed?
+- **Decision:** each process generates a UUIDv7 at startup, which every log line carries as `instance`. `INSTANCE_ID` (optional, letters, digits, `.`, `_` and `-`, at most 64 characters) sets a stable name instead. Each request gets a new UUIDv7 as `requestId`, returned in the `X-Request-Id` response header. An incoming `X-Request-Id` is used only when it passes the same format check; anything else is replaced, so log lines cannot be forged.
+- **Consequences:** the instance ID is for logs and, later, the bus origin field. It is not business state. Restarting an instance without a fixed `INSTANCE_ID` gives it a new name.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
