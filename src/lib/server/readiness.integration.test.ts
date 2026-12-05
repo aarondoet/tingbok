@@ -22,20 +22,24 @@ afterAll(async () => {
 
 const code = codeSchemaVersion();
 const log = () => ({ warn: vi.fn() });
+const notStarted = async () => ({ status: "unknown" as const });
 
 describe("checkReadiness", () => {
 	it("is ready when the database answers and the schema is in range", async () => {
-		expect(await checkReadiness(pool.db, code, log())).toEqual({
+		expect(await checkReadiness(pool.db, code, log(), notStarted)).toEqual({
 			status: "ready",
 			checks: {
 				database: { status: "ok" },
 				schema: { status: "ok", version: code, compatibleFrom: 0, code },
+				jobs: { status: "unknown" },
 			},
 		});
 	});
 
 	it("is not ready for code whose migrations are not applied", async () => {
-		expect(await checkReadiness(pool.db, code + 1, log())).toMatchObject({
+		expect(
+			await checkReadiness(pool.db, code + 1, log(), notStarted),
+		).toMatchObject({
 			status: "not-ready",
 			checks: {
 				database: { status: "ok" },
@@ -47,7 +51,9 @@ describe("checkReadiness", () => {
 	it("is not ready for code that a contract migration left behind", async () => {
 		// raw-sql: what a later contract migration does to the compatibility record.
 		await database.sql`UPDATE schema_version SET compatible_from = ${code + 1}`;
-		expect(await checkReadiness(pool.db, code, log())).toMatchObject({
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted),
+		).toMatchObject({
 			status: "not-ready",
 			checks: { schema: { status: "fail", reason: "code-too-old" } },
 		});
@@ -55,12 +61,43 @@ describe("checkReadiness", () => {
 		await database.sql`UPDATE schema_version SET compatible_from = 0`;
 	});
 
+	it("is not ready when the job queue does not answer, and names the queue's health otherwise", async () => {
+		expect(
+			await checkReadiness(pool.db, code, log(), async () => ({
+				status: "fail",
+			})),
+		).toMatchObject({
+			status: "not-ready",
+			checks: { jobs: { status: "fail" } },
+		});
+		expect(
+			await checkReadiness(pool.db, code, log(), async () => ({
+				status: "ok",
+				queued: 2,
+				active: 1,
+				dead: 0,
+			})),
+		).toMatchObject({
+			status: "ready",
+			checks: { jobs: { status: "ok", queued: 2, active: 1, dead: 0 } },
+		});
+	});
+
 	it("is not ready, and logs why, when the database does not answer", async () => {
 		const warnings = log();
-		const readiness = await checkReadiness(unreachable.db, code, warnings);
+		const readiness = await checkReadiness(
+			unreachable.db,
+			code,
+			warnings,
+			notStarted,
+		);
 		expect(readiness).toEqual({
 			status: "not-ready",
-			checks: { database: { status: "fail" }, schema: { status: "unknown" } },
+			checks: {
+				database: { status: "fail" },
+				schema: { status: "unknown" },
+				jobs: { status: "unknown" },
+			},
 		});
 		expect(warnings.warn).toHaveBeenCalledWith(
 			{ err: expect.any(Error) },
