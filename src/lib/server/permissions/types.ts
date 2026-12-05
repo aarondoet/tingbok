@@ -75,6 +75,11 @@ export interface PermissionDef {
 	label: I18nKey;
 	/** Permissions whose holders also hold this one (declared on the target). */
 	impliedBy?: readonly PermissionId[];
+	/**
+	 * Where the permission is checked: the repository paths of the routes and remote functions that
+	 * check it. The permissions overview shows them; a unit test keeps them complete for core.
+	 */
+	uses?: readonly string[];
 }
 
 /**

@@ -37,6 +37,8 @@ export interface RegisteredPermission {
 	scope: PermissionScope;
 	rule: Rule;
 	label: PermissionDef["label"];
+	/** Where the permission is checked (see `PermissionDef.uses`). */
+	uses: readonly string[];
 	/** The registered permissions that imply this one directly. */
 	impliedBy: readonly PermissionId[];
 	/** Every registered permission that implies this one, directly or transitively. */
@@ -205,6 +207,7 @@ export function buildRegistry(
 			scope: def.scope,
 			rule: def.rule ?? { admin: true },
 			label: def.label,
+			uses: def.uses ?? [],
 			impliedBy: direct.get(id)!,
 			sources: closure(id),
 			implies: implies.get(id)!,

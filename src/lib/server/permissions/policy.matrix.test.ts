@@ -46,6 +46,7 @@ const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
 	["core:meeting-type.manage", "type", "manage"],
 	["core:meeting-type.admin", "global", "admin"],
 	["core:audit.read", "global", "admin"],
+	["core:permission.read", "global", "admin"],
 	["core:plugin.manage", "global", "admin"],
 	["core:webhook.manage", "global", "admin"],
 	["core:template.manage", "global", "admin"],

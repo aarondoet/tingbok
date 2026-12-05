@@ -109,6 +109,18 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_audit_read,
+	uses: [
+		"src/lib/remote/audit.remote.ts",
+		"src/routes/(app)/admin/audit/+page.server.ts",
+		"src/routes/(app)/admin/audit/export/+server.ts",
+	],
+});
+registerPermission({
+	id: "core:permission.read",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_permission_read,
+	uses: ["src/routes/(app)/admin/permissions/+page.server.ts"],
 });
 registerPermission({
 	id: "core:plugin.manage",
@@ -154,6 +166,7 @@ registerPermission({
 	scope: "global",
 	rule: { authenticated: true },
 	label: m.permission_session_manage,
+	uses: ["src/lib/remote/session.remote.ts"],
 });
 
 // Everyone, anonymous visitors included.
@@ -162,6 +175,7 @@ registerPermission({
 	scope: "global",
 	rule: { anyone: true },
 	label: m.permission_locale_choose,
+	uses: ["src/lib/remote/locale.remote.ts"],
 });
 
 /** Core's permission declarations. */
