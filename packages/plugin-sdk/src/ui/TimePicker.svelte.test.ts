@@ -40,14 +40,82 @@ describe("TimePicker in English", () => {
 		const screen = await render(Example);
 		const input = screen.getByRole("textbox", { name: "Start" });
 		await expect.element(input).toHaveValue("2:30 AM");
-		const hidden = screen.container.querySelector<HTMLInputElement>(
-			'input[type="hidden"][name="start"]',
+		expect(input.element().getAttribute("name")).toBeNull();
+		// The browser's own time field sends the value; with JavaScript it is hidden.
+		const native = screen.container.querySelector<HTMLInputElement>(
+			'input[type="time"][name="start"]',
 		)!;
-		expect(hidden.value).toBe("02:30");
+		expect(native.value).toBe("02:30");
+		expect(native.step).toBe("1800");
+		expect(getComputedStyle(native).display).toBe("none");
+		expect(native.required).toBe(false);
 		await expectNoAxeViolationsInBothThemes(screen.container);
 		await input.fill("3:15 AM");
 		await userEvent.keyboard("{Tab}");
-		expect(hidden.value).toBe("03:15");
+		expect(native.value).toBe("03:15");
+		const reminder = screen.container.querySelector<HTMLInputElement>(
+			'input[type="time"][name="reminder"]',
+		)!;
+		expect([reminder.min, reminder.max, reminder.step]).toEqual([
+			"08:00",
+			"18:00",
+			"900",
+		]);
+	});
+
+	it("takes a value from the browser's time field", async () => {
+		const { screen, output, input } = await harness();
+		const native =
+			screen.container.querySelector<HTMLInputElement>('input[type="time"]')!;
+		native.value = "07:45";
+		native.dispatchEvent(new Event("input", { bubbles: true }));
+		await expect.poll(output).toBe("07:45:00");
+		await expect.element(input).toHaveValue("7:45 AM");
+		native.value = "";
+		native.dispatchEvent(new Event("input", { bubbles: true }));
+		await expect.poll(output).toBe("none");
+	});
+
+	it("opens on the current time, marks it, and goes back to it with Now", async () => {
+		const { screen } = await harness({ now: t("09:40") });
+		await openList(screen);
+		expect(focusedTime()).toBe("9:30 AM");
+		const list = screen.getByRole("listbox", { name: "Choose time" });
+		await expect
+			.element(list.getByRole("option", { name: "9:30 AM" }))
+			.toHaveAttribute("aria-current", "time");
+		expect(
+			list
+				.getByRole("option", { name: "10:00 AM" })
+				.element()
+				.getAttribute("aria-current"),
+		).toBeNull();
+		await expectNoAxeViolationsInBothThemes(document.body);
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+		expect(focusedTime()).toBe("11:00 AM");
+		await screen.getByRole("button", { name: "Now" }).click();
+		expect(focusedTime()).toBe("9:30 AM");
+		const box = document.activeElement!.getBoundingClientRect();
+		const view = list.element().getBoundingClientRect();
+		expect(box.top).toBeGreaterThanOrEqual(view.top - 1);
+		expect(box.bottom).toBeLessThanOrEqual(view.bottom + 1);
+		await userEvent.keyboard("{Enter}");
+		await screen.unmount();
+		const chosen = await harness({ now: t("09:40"), value: t("14:00") });
+		await openList(chosen.screen);
+		expect(focusedTime()).toBe("2:00 PM");
+	});
+
+	it("takes the current time from the clock in the zone, or the browser's", async () => {
+		for (const props of [{ timeZone: "Pacific/Kiritimati" }, {}]) {
+			const screen = await render(TimePicker, { ...props, step: 60 });
+			await openList(screen);
+			const marked = document.querySelectorAll('[aria-current="time"]');
+			expect(marked).toHaveLength(1);
+			expect(document.activeElement).toBe(marked[0]);
+			await userEvent.keyboard("{Escape}");
+			screen.unmount();
+		}
 	});
 
 	it("explains a time the clocks skip that day", async () => {

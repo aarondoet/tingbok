@@ -23,6 +23,12 @@
 	}
 }
 
+/*
+ * `noscript:` applies when the page runs no scripts; `not-noscript:` when it does (even before
+ * hydration), so a component can swap its enhanced control for a native one without a flash.
+ */
+@custom-variant noscript (@media (scripting: none));
+
 @theme {
 	/* Flowbite's blue and red. */
 	--color-primary-50: #ebf5ff;

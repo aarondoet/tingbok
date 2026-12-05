@@ -40,14 +40,221 @@ describe("DatePicker in English", () => {
 		const input = screen.getByRole("textbox", { name: "Meeting date" });
 		await expect.element(input).toHaveValue("12/24/2026");
 		expect(input.element().getAttribute("name")).toBeNull();
-		const hidden = screen.container.querySelector<HTMLInputElement>(
-			'input[type="hidden"][name="date"]',
+		// The browser's own date field sends the value; with JavaScript it is hidden.
+		const native = screen.container.querySelector<HTMLInputElement>(
+			'input[type="date"][name="date"]',
 		)!;
-		expect(hidden.value).toBe("2026-12-24");
+		expect(native.value).toBe("2026-12-24");
+		expect([native.min, native.max]).toEqual(["2026-12-01", "2026-12-31"]);
+		expect(getComputedStyle(native).display).toBe("none");
+		expect(native.id).toBe("");
 		await expectNoAxeViolationsInBothThemes(screen.container);
 		await input.fill("12/31/2026");
 		await userEvent.keyboard("{Tab}");
-		expect(hidden.value).toBe("2026-12-31");
+		expect(native.value).toBe("2026-12-31");
+	});
+
+	it("takes a value from the browser's date field", async () => {
+		const { screen, output, input } = await harness();
+		const native =
+			screen.container.querySelector<HTMLInputElement>('input[type="date"]')!;
+		native.value = "2026-07-04";
+		native.dispatchEvent(new Event("input", { bubbles: true }));
+		await expect.poll(output).toBe("2026-07-04");
+		await expect.element(input).toHaveValue("07/04/2026");
+		native.value = "";
+		native.dispatchEvent(new Event("input", { bubbles: true }));
+		await expect.poll(output).toBe("none");
+	});
+
+	it("switches to the months of the year and to pages of years through its heading", async () => {
+		const { screen, output } = await harness({
+			value: d("2026-03-29"),
+			today: d("2026-03-02"),
+		});
+		const dialog = await openCalendar(screen);
+		const focused = () => document.activeElement as HTMLElement;
+		await dialog
+			.getByRole("button", { name: "March 2026, choose month" })
+			.click();
+		const months = dialog.getByRole("grid", { name: "2026" });
+		await expect.element(months).toBeVisible();
+		expect(focused().dataset.month).toBe("2026-03");
+		const march = months.getByRole("button", { name: "Mar", exact: true });
+		await expect.element(march).toHaveAttribute("aria-current", "date");
+		expect(march.element().closest("td")?.getAttribute("aria-selected")).toBe(
+			"true",
+		);
+		expect(
+			months
+				.getByRole("button")
+				.all()
+				.map((b) => b.element().textContent?.trim()),
+		).toEqual([
+			"Jan",
+			"Feb",
+			"Mar",
+			"Apr",
+			"May",
+			"Jun",
+			"Jul",
+			"Aug",
+			"Sep",
+			"Oct",
+			"Nov",
+			"Dec",
+		]);
+		await expectNoAxeViolationsInBothThemes(document.body);
+		await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+		expect(focused().dataset.month).toBe("2026-07");
+		await userEvent.keyboard("{ArrowUp}{ArrowLeft}{End}");
+		expect(focused().dataset.month).toBe("2026-12");
+		await userEvent.keyboard("{Home}{PageDown}");
+		expect(focused().dataset.month).toBe("2027-01");
+		await userEvent.keyboard("{PageUp}x");
+		expect(focused().dataset.month).toBe("2026-01");
+		await dialog.getByRole("button", { name: "Next year" }).click();
+		await dialog.getByRole("button", { name: "Previous year" }).click();
+		await dialog.getByRole("button", { name: "Jun", exact: true }).click();
+		await expect
+			.element(dialog.getByRole("grid", { name: "June 2026" }))
+			.toBeVisible();
+		expect(focused().dataset.date).toBe("2026-06-29");
+		await dialog
+			.getByRole("button", { name: "June 2026, choose month" })
+			.click();
+		await dialog.getByRole("button", { name: "2026, choose year" }).click();
+		const years = dialog.getByRole("grid", { name: "2016–2027" });
+		await expect.element(years).toBeVisible();
+		expect(focused().dataset.year).toBe("2026");
+		await expect
+			.element(years.getByRole("button", { name: "2026" }))
+			.toHaveAttribute("aria-current", "date");
+		await expectNoAxeViolationsInBothThemes(document.body);
+		await userEvent.keyboard("{ArrowRight}{PageDown}");
+		expect(focused().dataset.year).toBe("2039");
+		await expect
+			.element(dialog.getByRole("grid", { name: "2028–2039" }))
+			.toBeVisible();
+		await dialog.getByRole("button", { name: "Previous 12 years" }).click();
+		await dialog.getByRole("button", { name: "Next 12 years" }).click();
+		await dialog.getByRole("button", { name: "2030" }).click();
+		await expect
+			.element(dialog.getByRole("grid", { name: "2030" }))
+			.toBeVisible();
+		await userEvent.keyboard("{Enter}");
+		await expect
+			.element(dialog.getByRole("grid", { name: "June 2030" }))
+			.toBeVisible();
+		await userEvent.keyboard("{Enter}");
+		expect(output()).toBe("2030-06-29");
+		// It opens on the days again.
+		await openCalendar(screen);
+		await expect
+			.element(dialog.getByRole("grid", { name: "June 2030" }))
+			.toBeVisible();
+	});
+
+	it("keeps the month and year views within min and max", async () => {
+		const { screen } = await harness({
+			min: d("2026-03-15"),
+			max: d("2027-10-01"),
+			today: d("2026-03-20"),
+		});
+		const dialog = await openCalendar(screen);
+		await dialog
+			.getByRole("button", { name: "March 2026, choose month" })
+			.click();
+		await expect
+			.element(dialog.getByRole("button", { name: "Previous year" }))
+			.toBeDisabled();
+		const february = dialog.getByRole("button", { name: "Feb", exact: true });
+		await expect.element(february).toHaveAttribute("aria-disabled", "true");
+		await february.click({ force: true });
+		await expect
+			.element(dialog.getByRole("grid", { name: "2026" }))
+			.toBeVisible();
+		await dialog.getByRole("button", { name: "Next year" }).click();
+		await expect
+			.element(dialog.getByRole("button", { name: "Next year" }))
+			.toBeDisabled();
+		await dialog.getByRole("button", { name: "2027, choose year" }).click();
+		await expect
+			.element(dialog.getByRole("button", { name: "Previous 12 years" }))
+			.toBeDisabled();
+		await expect
+			.element(dialog.getByRole("button", { name: "Next 12 years" }))
+			.toBeDisabled();
+		const early = dialog.getByRole("button", { name: "2025" });
+		await expect.element(early).toHaveAttribute("aria-disabled", "true");
+		await early.click({ force: true });
+		await expect
+			.element(dialog.getByRole("grid", { name: "2016–2027" }))
+			.toBeVisible();
+	});
+
+	it("goes back to today, which it marks with a ring", async () => {
+		const { screen, output } = await harness({
+			value: d("2026-03-29"),
+			today: d("2026-03-02"),
+		});
+		const dialog = await openCalendar(screen);
+		const today = dialog.getByRole("button", { name: "Monday, March 2, 2026" });
+		expect(today.element().className).toContain("ring-1");
+		expect(
+			dialog.getByRole("button", { name: "Sunday, March 29, 2026" }).element()
+				.className,
+		).not.toContain("ring");
+		await userEvent.keyboard("{Shift>}{PageDown}{/Shift}");
+		await dialog
+			.getByRole("button", { name: "March 2027, choose month" })
+			.click();
+		await dialog.getByRole("button", { name: "Today" }).click();
+		await expect
+			.element(dialog.getByRole("grid", { name: "March 2026" }))
+			.toBeVisible();
+		expect(document.activeElement?.getAttribute("data-date")).toBe(
+			"2026-03-02",
+		);
+		expect(output()).toBe("2026-03-29");
+		await userEvent.keyboard("{Enter}");
+		expect(output()).toBe("2026-03-02");
+		await openCalendar(screen);
+		expect(today.element().className).toContain("ring-2");
+		// From the year view straight back to today's month.
+		await dialog
+			.getByRole("button", { name: "March 2026, choose month" })
+			.click();
+		await dialog.getByRole("button", { name: "2026, choose year" }).click();
+		await dialog.getByRole("button", { name: "Today" }).click();
+		await expect
+			.element(dialog.getByRole("grid", { name: "March 2026" }))
+			.toBeVisible();
+		// Closed in the year or month view, it opens on the days again.
+		for (const steps of [1, 2]) {
+			await dialog
+				.getByRole("button", { name: "March 2026, choose month" })
+				.click();
+			if (steps === 2) {
+				await dialog.getByRole("button", { name: "2026, choose year" }).click();
+			}
+			await userEvent.keyboard("{Escape}");
+			await openCalendar(screen);
+			await expect
+				.element(dialog.getByRole("grid", { name: "March 2026" }))
+				.toBeVisible();
+		}
+	});
+
+	it("cannot go to today when today is out of bounds", async () => {
+		const { screen } = await harness({
+			min: d("2026-12-01"),
+			today: d("2026-11-15"),
+		});
+		const dialog = await openCalendar(screen);
+		await expect
+			.element(dialog.getByRole("button", { name: "Today" }))
+			.toBeDisabled();
 	});
 
 	it("reads typed dates in the locale's order and in ISO", async () => {
@@ -263,7 +470,10 @@ describe("DatePicker in English", () => {
 		expect(input.disabled).toBe(true);
 		expect(input.required).toBe(true);
 		expect(input.getAttribute("aria-describedby")).toBe("note");
-		expect(screen.container.querySelector('input[type="hidden"]')).toBeNull();
+		const native =
+			screen.container.querySelector<HTMLInputElement>('input[type="date"]')!;
+		expect(native.name).toBe("");
+		expect(native.disabled).toBe(false);
 		screen.unmount();
 		const enabled = await harness();
 		const button = enabled.screen
@@ -298,6 +508,14 @@ describe("DatePicker in German", () => {
 		expect(output()).toBe("2026-02-01");
 		await screen.getByRole("button", { name: "Datum auswählen" }).click();
 		const grid = screen.getByRole("grid", { name: "Februar 2026" });
+		await expect
+			.element(
+				screen.getByRole("button", { name: "Februar 2026, Monat auswählen" }),
+			)
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Heute" }))
+			.toBeVisible();
 		expect(
 			grid.getByRole("columnheader").all()[0]!.element().getAttribute("abbr"),
 		).toBe("Montag");

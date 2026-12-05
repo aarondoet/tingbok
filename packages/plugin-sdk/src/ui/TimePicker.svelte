@@ -1,12 +1,15 @@
 <!--
 	A time field: people type the time in the locale's form (`14:30`, `2:30 PM`; also `1430`, `9`)
 	or pick it from a list of times every `step` minutes (default 30). `value` is a
-	`Temporal.PlainTime` (bindable), a wall-clock time; `min` and `max` bound it. With `name`, a
-	hidden input sends `HH:MM` with the form. Rendered on the server and without JavaScript, the
-	field is a plain text field taking `HH:MM` under `name`; the list needs JavaScript.
-	With `date` and `timeZone` (the zone the server resolved), it explains a time that the clocks
-	skip that day (and what it becomes) or that occurs twice (the first counts); the value stays
-	as typed. Inside a `Field` it takes the field's id, description, invalid and required state.
+	`Temporal.PlainTime` (bindable), a wall-clock time; `min` and `max` bound it. With `name`, the
+	form sends `HH:MM`. The list opens on the chosen time, or else on the current one, which it
+	marks; its "Now" button goes back there. The current time is `now`, or else the clock's in
+	`timeZone` (the zone the server resolved), or else the browser's. Without JavaScript the
+	browser's own time field (`<input type="time">`) takes its place: CSS shows one or the other,
+	and the native field, kept in sync, is always the one that sends the value.
+	With `date` and `timeZone`, it explains a time that the clocks skip that day (and what it
+	becomes) or that occurs twice (the first counts); the value stays as typed. Inside a `Field` it
+	takes the field's id, description, invalid and required state.
 -->
 <script lang="ts">
 	import { flushSync, onMount } from "svelte";
@@ -14,6 +17,7 @@
 	import chooseLabel from "virtual:i18n/m/ui_time_picker_choose";
 	import gapMessage from "virtual:i18n/m/ui_time_picker_gap";
 	import invalidMessage from "virtual:i18n/m/ui_time_picker_invalid";
+	import nowLabel from "virtual:i18n/m/ui_time_picker_now";
 	import numeric from "virtual:i18n/m/ui_time_picker_numeric";
 	import tooEarlyMessage from "virtual:i18n/m/ui_time_picker_too_early";
 	import tooLateMessage from "virtual:i18n/m/ui_time_picker_too_late";
@@ -47,6 +51,8 @@
 		/** The day the time is on, to explain clock changes (with `timeZone`). */
 		date?: Temporal.PlainDate;
 		timeZone?: string;
+		/** The current time (for tests, or from the server); else the clock's. */
+		now?: Temporal.PlainTime;
 		id?: string;
 		required?: boolean;
 		disabled?: boolean;
@@ -61,6 +67,7 @@
 		step = 30,
 		date,
 		timeZone,
+		now,
 		id,
 		required,
 		disabled,
@@ -90,7 +97,7 @@
 
 	let typed = $state<string | undefined>();
 	let problem = $state<"invalid" | "early" | "late" | undefined>();
-	const text = $derived(typed ?? (mounted ? format(value) : iso(value)));
+	const text = $derived(typed ?? format(value));
 	const error = $derived(
 		problem === "invalid"
 			? invalidMessage({ example: numeric({ time: SAMPLE }) })
@@ -109,6 +116,15 @@
 			: issue?.kind === "ambiguous"
 				? ambiguousMessage()
 				: undefined,
+	);
+
+	const describedByIds = $derived(
+		joinIds(
+			field?.describedBy,
+			describedBy,
+			error ? `${uid}-error` : undefined,
+			hint ? `${uid}-hint` : undefined,
+		),
 	);
 
 	let input: HTMLInputElement;
@@ -165,9 +181,29 @@
 		return after === -1 ? slots.length - 1 : Math.max(after - 1, 0);
 	}
 
+	/** The listed time at or just before the current time. */
+	const currentSlot = $derived(
+		nearest(
+			now ??
+				(timeZone
+					? Temporal.Now.plainTimeISO(timeZone)
+					: Temporal.Now.plainTimeISO()),
+		),
+	);
+
 	function ontoggle(event: ToggleEvent) {
 		if (event.newState !== "open") return;
-		move(value ? nearest(value) : 0);
+		move(value ? nearest(value) : currentSlot);
+	}
+
+	function goToNow() {
+		move(currentSlot);
+	}
+
+	/** The browser's time field changed (it is hidden with JavaScript, but autofill may reach it). */
+	function onnativeinput(event: Event & { currentTarget: HTMLInputElement }) {
+		const entered = event.currentTarget.value;
+		commit(entered ? Temporal.PlainTime.from(entered) : undefined);
 	}
 
 	function pick(index: number) {
@@ -208,31 +244,23 @@
 	const option = `flex min-h-control cursor-pointer items-center rounded px-2 text-sm pointer-coarse:min-h-touch ${focusRing}`;
 </script>
 
-<div class={cn("flex items-center gap-1", className)}>
+<div class={cn("flex items-center gap-1 noscript:hidden", className)}>
 	<input
 		bind:this={input}
-		id={id ?? field?.id}
+		id={mounted ? (id ?? field?.id) : undefined}
 		type="text"
-		name={mounted ? undefined : name}
 		value={text}
-		pattern={mounted ? undefined : "\\d{2}:\\d{2}"}
 		autocomplete="off"
 		required={required ?? field?.required}
 		{disabled}
 		aria-invalid={field?.invalid || error !== undefined || undefined}
-		aria-describedby={joinIds(
-			field?.describedBy,
-			describedBy,
-			error ? `${uid}-error` : undefined,
-			hint ? `${uid}-hint` : undefined,
-		)}
+		aria-describedby={describedByIds}
 		class={`${controlFrame} min-w-0 flex-1`}
 		{oninput}
 		{onchange}
 	/>
 	<IconButton
 		label={chooseLabel()}
-		hidden={!mounted}
 		{disabled}
 		popovertarget={`${uid}-list`}
 		aria-haspopup="dialog"
@@ -241,12 +269,22 @@
 		{#snippet icon()}<Icon name="clock" />{/snippet}
 	</IconButton>
 </div>
-{#if name}<input
-		type="hidden"
-		{name}
-		value={iso(value)}
-		disabled={!mounted}
-	/>{/if}
+<!-- Without JavaScript: the browser's own time field. With it: hidden, kept in sync, sends the value. -->
+<input
+	type="time"
+	id={mounted ? undefined : (id ?? field?.id)}
+	{name}
+	value={iso(value)}
+	min={iso(min) || undefined}
+	max={iso(max) || undefined}
+	step={step * 60}
+	required={mounted ? undefined : (required ?? field?.required)}
+	disabled={mounted ? undefined : disabled}
+	aria-invalid={field?.invalid || undefined}
+	aria-describedby={describedByIds}
+	class={cn(controlFrame, "not-noscript:hidden", className)}
+	oninput={onnativeinput}
+/>
 <p
 	id={`${uid}-error`}
 	hidden={!error}
@@ -263,7 +301,7 @@
 	popover="auto"
 	role="dialog"
 	aria-label={chooseLabel()}
-	class={`${layerFrame} max-h-64 overflow-y-auto`}
+	class={`${layerFrame} flex-col gap-1.5 [&:popover-open]:flex`}
 	style={anchoredBelow(anchor)}
 	{ontoggle}
 >
@@ -271,21 +309,27 @@
 		bind:this={list}
 		role="listbox"
 		aria-label={chooseLabel()}
-		class="flex flex-col"
+		class="flex max-h-60 flex-col overflow-y-auto"
 		onkeydown={onlistkeydown}
 	>
 		{#each slots as slot, index (slot.toString())}
+			{@const selected = value?.equals(slot) ?? false}
+			{@const isCurrent = index === currentSlot}
 			<!-- svelte-ignore a11y_click_events_have_key_events (the list handles the keys) -->
 			<li
 				role="option"
 				data-index={index}
 				tabindex={index === active ? 0 : -1}
-				aria-selected={value?.equals(slot) ?? false}
+				aria-selected={selected}
+				aria-current={isCurrent ? "time" : undefined}
 				class={cn(
 					option,
-					value?.equals(slot)
+					selected
 						? "bg-primary-700 font-semibold text-white hover:bg-primary-800"
 						: "text-fg hover:bg-fg/10",
+					isCurrent &&
+						!selected &&
+						"font-semibold text-primary-700 ring-1 ring-primary-700 ring-inset dark:text-primary-400 dark:ring-primary-400",
 				)}
 				onclick={onoptionclick}
 			>
@@ -293,4 +337,13 @@
 			</li>
 		{/each}
 	</ul>
+	<div class="flex justify-end border-t border-border pt-1.5">
+		<button
+			type="button"
+			class={`inline-flex min-h-control items-center rounded px-2 text-sm font-medium text-primary-700 hover:bg-fg/10 dark:text-primary-400 pointer-coarse:min-h-touch ${focusRing}`}
+			onclick={goToNow}
+		>
+			{nowLabel()}
+		</button>
+	</div>
 </div>

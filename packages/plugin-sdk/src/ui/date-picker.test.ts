@@ -4,11 +4,16 @@ import {
 	clampDate,
 	dateOrder,
 	isInRange,
+	isMonthInRange,
+	isYearInRange,
 	monthGrid,
 	moveDate,
+	moveInGrid,
 	parseDate,
 	SAMPLE_DATE,
 	weekdays,
+	yearPageStart,
+	YEARS_PER_PAGE,
 } from "./date-picker.ts";
 
 const d = (text: string) => Temporal.PlainDate.from(text);
@@ -174,5 +179,58 @@ describe("parseDate", () => {
 		]) {
 			expect(parseDate(text, dmy), text).toBeUndefined();
 		}
+	});
+});
+
+describe("the month and year views", () => {
+	it("pages years in twelves", () => {
+		expect(YEARS_PER_PAGE).toBe(12);
+		expect(yearPageStart(2026)).toBe(2016);
+		expect(yearPageStart(2028)).toBe(2028);
+		expect(yearPageStart(2027)).toBe(2016);
+	});
+
+	it("moves by month in the month view, keeping the day where it can", () => {
+		const date = d("2026-01-31");
+		const move = (key: string) => iso(moveInGrid("months", date, key));
+		expect(move("ArrowRight")).toBe("2026-02-28");
+		expect(move("ArrowLeft")).toBe("2025-12-31");
+		expect(move("ArrowDown")).toBe("2026-04-30");
+		expect(move("ArrowUp")).toBe("2025-10-31");
+		expect(move("Home")).toBe("2026-01-31");
+		expect(move("End")).toBe("2026-12-31");
+		expect(move("PageDown")).toBe("2027-01-31");
+		expect(move("PageUp")).toBe("2025-01-31");
+		expect(move("x")).toBeUndefined();
+	});
+
+	it("moves by year in the year view, within pages of twelve", () => {
+		const date = d("2024-02-29");
+		const move = (key: string) => iso(moveInGrid("years", date, key));
+		expect(move("ArrowRight")).toBe("2025-02-28");
+		expect(move("ArrowLeft")).toBe("2023-02-28");
+		expect(move("ArrowDown")).toBe("2027-02-28");
+		expect(move("ArrowUp")).toBe("2021-02-28");
+		expect(move("Home")).toBe("2016-02-29");
+		expect(move("End")).toBe("2027-02-28");
+		expect(move("PageDown")).toBe("2036-02-29");
+		expect(move("PageUp")).toBe("2012-02-29");
+		expect(move("Enter")).toBeUndefined();
+	});
+
+	it("knows which months and years touch the bounds", () => {
+		const min = d("2026-03-15");
+		const max = d("2027-10-01");
+		const ym = (text: string) => Temporal.PlainYearMonth.from(text);
+		expect(isMonthInRange(ym("2026-02"), min, max)).toBe(false);
+		expect(isMonthInRange(ym("2026-03"), min, max)).toBe(true);
+		expect(isMonthInRange(ym("2027-10"), min, max)).toBe(true);
+		expect(isMonthInRange(ym("2027-11"), min, max)).toBe(false);
+		expect(isMonthInRange(ym("1990-01"), undefined, undefined)).toBe(true);
+		expect(isYearInRange(2025, min, max)).toBe(false);
+		expect(isYearInRange(2026, min, max)).toBe(true);
+		expect(isYearInRange(2027, min, max)).toBe(true);
+		expect(isYearInRange(2028, min, max)).toBe(false);
+		expect(isYearInRange(1, undefined, undefined)).toBe(true);
 	});
 });

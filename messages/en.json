@@ -858,5 +858,49 @@
 	"audit_date_placeholder": {
 		"message": "YYYY-MM-DD",
 		"description": "The format of a date in the audit filter, as a placeholder"
+	},
+	"ui_date_picker_show_months": {
+		"message": "{$date :date year=numeric month=long}, choose month",
+		"description": "Heading button of the calendar that switches from the days to the months of the year. Starts with the month and year shown. Keep the placeholder as it is"
+	},
+	"ui_date_picker_show_years": {
+		"message": "{$date :date year=numeric}, choose year",
+		"description": "Heading button of the calendar's month view that switches to a page of years. Starts with the year shown. Keep the placeholder as it is"
+	},
+	"ui_date_picker_year": {
+		"message": "{$date :date year=numeric}",
+		"description": "A year in the calendar: the heading of the month view and each cell of the year view. Keep the placeholder as it is"
+	},
+	"ui_date_picker_month_short": {
+		"message": "{$date :date month=short}",
+		"description": "Abbreviated month name in a cell of the calendar's month view. Keep the placeholder as it is"
+	},
+	"ui_date_picker_years": {
+		"message": "{$from :date year=numeric}–{$to :date year=numeric}",
+		"description": "Heading of the calendar's year view: the first and last year on the page. Keep the placeholders as they are"
+	},
+	"ui_date_picker_previous_year": {
+		"message": "Previous year",
+		"description": "Button in the calendar's month view that shows the year before"
+	},
+	"ui_date_picker_next_year": {
+		"message": "Next year",
+		"description": "Button in the calendar's month view that shows the year after"
+	},
+	"ui_date_picker_previous_years": {
+		"message": "Previous 12 years",
+		"description": "Button in the calendar's year view that shows the twelve years before"
+	},
+	"ui_date_picker_next_years": {
+		"message": "Next 12 years",
+		"description": "Button in the calendar's year view that shows the twelve years after"
+	},
+	"ui_date_picker_today": {
+		"message": "Today",
+		"description": "Button in the calendar that goes to today's date (it does not choose it)"
+	},
+	"ui_time_picker_now": {
+		"message": "Now",
+		"description": "Button in the list of times that goes to the time closest before the current time (it does not choose it)"
 	}
 }

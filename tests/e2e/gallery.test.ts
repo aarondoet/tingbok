@@ -36,3 +36,33 @@ for (const { locale, browser } of LOCALES) {
 		}
 	});
 }
+
+test(
+	"the date and time fields are the browser's own without JavaScript",
+	{ tag: ["@no-js"] },
+	async ({ page, javaScriptEnabled }) => {
+		await page.goto("/dev/components");
+		for (const [example, type, name, value] of [
+			["DatePicker", "date", "date", "2026-12-24"],
+			["TimePicker", "time", "start", "02:30"],
+		] as const) {
+			const section = page.locator(`[data-example="${example}"]`);
+			const native = section.locator(`input[type="${type}"][name="${name}"]`);
+			const enhanced = section.locator('input[type="text"]').first();
+			await expect(native).toHaveValue(value);
+			if (javaScriptEnabled) {
+				await expect(enhanced).toBeVisible();
+				await expect(native).toBeHidden();
+			} else {
+				await expect(native).toBeVisible();
+				await expect(enhanced).toBeHidden();
+				// The field's label belongs to the native input.
+				await expect(
+					section.getByLabel(
+						example === "DatePicker" ? "Meeting date" : "Start",
+					),
+				).toHaveAttribute("type", type);
+			}
+		}
+	},
+);
