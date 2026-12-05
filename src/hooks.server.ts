@@ -16,8 +16,9 @@ import { registerLifecycle } from "../server/lifecycle.ts";
 export const init: ServerInit = async () => {
 	const config = startup();
 	await startDatabase(config);
-	await startJobs(config);
+	// Authentication first: the jobs of the background group refresh use it when they run.
 	startAuth(config);
+	await startJobs(config);
 	startPermissions(config);
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);

@@ -486,6 +486,7 @@ describe("OIDC settings", () => {
 			adminGroup: "/tingbok/admins",
 			refreshIntervalSeconds: 300,
 			maxAgeSeconds: 86_400,
+			backgroundRefreshIntervalSeconds: 14_400,
 		});
 		expect(
 			configFrom({
@@ -500,6 +501,7 @@ describe("OIDC settings", () => {
 			source: "userinfo",
 			refreshIntervalSeconds: 60,
 			maxAgeSeconds: 60,
+			backgroundRefreshIntervalSeconds: 14_400,
 		});
 	});
 
@@ -514,6 +516,25 @@ describe("OIDC settings", () => {
 				validateEnv({ ...base, GROUPS_REFRESH_INTERVAL_SECONDS: value }),
 			).toThrow(
 				"GROUPS_REFRESH_INTERVAL_SECONDS must be a whole number of seconds (1 or more)",
+			);
+		}
+	});
+
+	it("reads the background refresh interval and rejects values that are not whole seconds", () => {
+		expect(
+			configFrom({
+				...base,
+				GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: "3600",
+			}).auth.groups.backgroundRefreshIntervalSeconds,
+		).toBe(3600);
+		for (const value of ["0", "2.5", "hourly"]) {
+			expect(() =>
+				validateEnv({
+					...base,
+					GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: value,
+				}),
+			).toThrow(
+				"GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS must be a whole number of seconds (1 or more)",
 			);
 		}
 	});
@@ -586,6 +607,7 @@ describe("describeSources", () => {
 			OIDC_ADMIN_GROUP: "environment",
 			GROUPS_REFRESH_INTERVAL_SECONDS: "default",
 			GROUPS_MAX_AGE_SECONDS: "default",
+			GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: "default",
 			AUDIT_RETENTION_DAYS: "unset",
 			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:

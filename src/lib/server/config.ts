@@ -77,6 +77,8 @@ export type GroupsConfig = {
 	refreshIntervalSeconds: number;
 	/** Seconds after the last successful sync after which the session ends (provider down). */
 	maxAgeSeconds: number;
+	/** Seconds between the background refreshes of every signed-in user's groups. */
+	backgroundRefreshIntervalSeconds: number;
 };
 
 /** Sign-in through the OpenID Connect provider (better-auth). */
@@ -320,6 +322,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 				adminGroup: values.OIDC_ADMIN_GROUP!,
 				refreshIntervalSeconds: values.GROUPS_REFRESH_INTERVAL_SECONDS,
 				maxAgeSeconds: values.GROUPS_MAX_AGE_SECONDS,
+				backgroundRefreshIntervalSeconds:
+					values.GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS,
 			},
 		},
 		audit: { retentionDays: values.AUDIT_RETENTION_DAYS },
@@ -480,6 +484,7 @@ const DEFAULTS = new Set([
 	"OIDC_GROUPS_SOURCE",
 	"GROUPS_REFRESH_INTERVAL_SECONDS",
 	"GROUPS_MAX_AGE_SECONDS",
+	"GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

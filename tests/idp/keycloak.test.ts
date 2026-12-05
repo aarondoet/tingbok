@@ -16,6 +16,7 @@ import { account, session, user } from "#lib/server/db/schema/index.ts";
 import { serverFetch } from "#lib/server/http/fetch.ts";
 import type { GroupsSource } from "#lib/server/config.ts";
 import { createGroups, type TokenCipher } from "#lib/server/auth/groups.ts";
+import { sweep } from "#lib/server/auth/background-refresh.ts";
 import { createProvider } from "#lib/server/auth/provider.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -190,6 +191,7 @@ const CONFIG: GroupsConfig = {
 	adminGroup: "admin",
 	refreshIntervalSeconds: 1,
 	maxAgeSeconds: 3600,
+	backgroundRefreshIntervalSeconds: 14400,
 };
 
 /** The groups service on `connection`; `calls` counts the token requests to Keycloak. */
@@ -283,5 +285,33 @@ describe("the groups from Keycloak", () => {
 		expect(await a.db.query.session.findMany({ where: { userId } })).toEqual(
 			[],
 		);
+	});
+
+	it("refreshes an idle user's groups in a background run, as the sweep and its job do", async () => {
+		const { keycloakId, userId } = await signedIn(["member"]);
+		const groups = groupsOn(a);
+		await groups.syncAtSignIn(userId);
+		await join(keycloakId, "admin");
+		// The sweep's first tick starts the clock; the run comes one interval later, with no request.
+		// The interval is short: the tokens are verified against this fake clock, which must stay
+		// near the real time Keycloak issues them at.
+		const interval = Temporal.Duration.from({ seconds: 2 });
+		const queued: string[] = [];
+		const enqueue = async (_name: string, data: object) => {
+			queued.push((data as { userId: string }).userId);
+			return "job";
+		};
+		const sweepNow = () =>
+			sweep({ db: a.db, interval, enqueue, clock: clock.now });
+		expect(await sweepNow()).toEqual({ started: false });
+		clock.advance({ seconds: 2 });
+		expect(await sweepNow()).toMatchObject({ started: true });
+		expect(queued).toContain(userId);
+
+		await groups.backgroundRefresh(userId);
+		expect([...(await groups.read(userId)).groups].sort()).toEqual([
+			"admin",
+			"member",
+		]);
 	});
 });

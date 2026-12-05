@@ -8,6 +8,9 @@ import type { Config } from "../config.ts";
 import { type Logger, logger } from "../log.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { db } from "../db/index.ts";
+import { auth } from "../auth/index.ts";
+import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import { createJobs } from "./boss.ts";
 import { coreJobs } from "./core.ts";
 import { installJobs } from "./install.ts";
@@ -41,7 +44,19 @@ export async function startJobs(
 	config: Config,
 	{ definitions, exit = process.exit, log = logger }: StartOptions = {},
 ): Promise<void> {
-	const registered = definitions ?? (await coreJobs(config, { log }));
+	// The background refresh of the groups (P2-16) enqueues through this instance's queue and
+	// refreshes through its authentication, both only when a job runs (after startup).
+	const registered = definitions ?? [
+		...(await coreJobs(config, { log })),
+		...(await backgroundRefreshJobs({
+			db,
+			interval: Temporal.Duration.from({
+				seconds: config.auth.groups.backgroundRefreshIntervalSeconds,
+			}),
+			jobs,
+			auth,
+		})),
+	];
 	try {
 		await installJobs(config, registered, log);
 	} catch (error) {
@@ -51,20 +66,20 @@ export async function startJobs(
 		);
 		return exit(1);
 	}
-	const jobs = createJobs({
+	const queue = createJobs({
 		connection: dbConnectionOptions(config.db, "pool"),
 		database: db(),
 		definitions: registered,
 		log,
 	});
-	await jobs.start(config.workers.mode !== "disabled");
+	await queue.start(config.workers.mode !== "disabled");
 	log.info(
 		{ mode: config.workers.mode, jobs: registered.map((job) => job.name) },
 		config.workers.mode === "disabled"
 			? "Job workers are disabled on this instance; it enqueues jobs only"
 			: "Job workers started on this instance",
 	);
-	current = jobs;
+	current = queue;
 }
 
 /** The instance's queue. */

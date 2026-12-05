@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => {
 			purpose,
 		})),
 		db: vi.fn(() => "app-pool"),
+		backgroundRefreshJobs: vi.fn(async () => [{ name: "core:auth/test" }]),
+		auth: vi.fn(() => "authentication"),
 	};
 });
 
@@ -27,6 +29,10 @@ vi.mock("../config.ts", () => ({
 	dbConnectionOptions: mocks.dbConnectionOptions,
 }));
 vi.mock("../db/index.ts", () => ({ db: mocks.db }));
+vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
+vi.mock("../auth/background-refresh.ts", () => ({
+	backgroundRefreshJobs: mocks.backgroundRefreshJobs,
+}));
 
 const { checkJobs, DRAIN_TIMEOUT_MS, jobs, startJobs, stopJobs } =
 	await import("./index.ts");
@@ -35,6 +41,7 @@ function config(mode: "all" | "only" | "disabled"): Config {
 	return {
 		db: { user: "tingbok", migrator: undefined },
 		workers: { mode },
+		auth: { groups: { backgroundRefreshIntervalSeconds: 14400 } },
 	} as unknown as Config;
 }
 
@@ -82,9 +89,20 @@ describe("startJobs", () => {
 		);
 	});
 
-	it("takes the core jobs when none are given", async () => {
+	it("takes the core jobs and the background group refresh when none are given", async () => {
 		await startJobs(config("all"), { log });
 		expect(mocks.coreJobs).toHaveBeenCalledWith(expect.anything(), { log });
+		expect(mocks.backgroundRefreshJobs).toHaveBeenCalledWith({
+			db: mocks.db,
+			interval: expect.objectContaining({ seconds: 14400 }),
+			jobs: expect.any(Function),
+			auth: mocks.auth,
+		});
+		expect(mocks.installJobs).toHaveBeenCalledWith(
+			expect.anything(),
+			[{ name: "core:test/job" }, { name: "core:auth/test" }],
+			log,
+		);
 	});
 
 	it("logs why and exits with code 1 when the queue cannot be installed", async () => {
