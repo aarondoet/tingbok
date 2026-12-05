@@ -5,10 +5,12 @@ import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { appendAudit } from "../audit/log.ts";
 import { startDatabase, stopDatabase, db } from "../db/index.ts";
 import { migrateDatabase } from "../db/migrate.ts";
+import { startStorage, stopStorage } from "../storage/index.ts";
 import { checkJobs, jobs, startJobs, stopJobs } from "./index.ts";
 
 const database = await useTestDatabase();
 afterAll(async () => {
+	stopStorage();
 	await stopJobs();
 	await stopDatabase();
 });
@@ -43,6 +45,7 @@ describe("the instance's job queue", () => {
 			new FakeClock("2026-12-02T00:00:00Z").now,
 		);
 
+		await startStorage(config, { log });
 		await startJobs(config, { log });
 		expect(await checkJobs()).toMatchObject({ status: "ok" });
 		await jobs().enqueue("core:audit/purge", {});
@@ -62,6 +65,7 @@ describe("the instance's job queue", () => {
 
 	it("enqueues without working on an instance whose workers are disabled", async () => {
 		const config = configFor(database, { WORKER_DISABLED: "1" });
+		await startStorage(config, { log });
 		await startJobs(config, { log });
 		expect(log.info).toHaveBeenCalledWith(
 			expect.objectContaining({ mode: "disabled" }),
@@ -76,6 +80,7 @@ describe("the instance's job queue", () => {
 			throw new Error(`exit ${code}`);
 		});
 		const config = configFor(database, { DB_PORT: "1" });
+		await startStorage(config, { log });
 		await expect(startJobs(config, { log, exit })).rejects.toThrow("exit 1");
 		expect(log.fatal).toHaveBeenCalledWith(
 			{ err: expect.any(Error) },

@@ -6,6 +6,7 @@ import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
+import { startStorage } from "#lib/server/storage/index.ts";
 import { startJobs } from "#lib/server/jobs/index.ts";
 import { startPermissions } from "#lib/server/permissions/index.ts";
 import { logger } from "#lib/server/log.ts";
@@ -16,6 +17,7 @@ import { registerLifecycle } from "../server/lifecycle.ts";
 export const init: ServerInit = async () => {
 	const config = startup();
 	await startDatabase(config);
+	await startStorage(config);
 	// Authentication first: the jobs of the background group refresh use it when they run.
 	startAuth(config);
 	await startJobs(config);
