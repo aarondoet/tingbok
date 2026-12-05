@@ -92,7 +92,11 @@ CREATE ROLE tingbok_app LOGIN PASSWORD '…';
 CREATE DATABASE tingbok OWNER tingbok_owner;
 ```
 
-`GET /readyz` answers 200 when the instance can take traffic: the database answers, its schema matches what this version supports, and its job queue answers. Otherwise it answers 503 and names the failing check. The answer also counts the queued, running and dead-lettered jobs. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
+`GET /readyz` answers 200 when the instance can take traffic: the database answers, its schema matches what this version supports, its job queue answers, and its stored files are usable (for the local directory: it exists and this instance may write to it; S3 is not probed). Otherwise it answers 503 and names the failing check. The answer also counts the queued, running and dead-lettered jobs. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
+
+`GET /metrics` gives this instance's metrics in the Prometheus text format: the version, the uptime, the readiness checks, the shared job queue, and the number and duration of requests by route. It is off until you set `METRICS_TOKEN` (a secret, like the others). A scraper then sends `Authorization: Bearer <token>`; without the token the endpoint answers 404, and with a wrong one 401. Each instance reports its own requests, so scrape every instance.
+
+Every log line names its instance (`INSTANCE_ID`, or a new random name at each start, so set it for a stable name) and, inside a request, the request's `requestId`. Each response carries that ID in `X-Request-Id`; a client may send its own ID (letters, digits, `.`, `_` and `-`, at most 64 characters), and any other value is replaced. Credentials never reach the logs.
 
 ### Audit log
 
@@ -200,5 +204,6 @@ Network requirements for printers (IPP) and CalDAV servers, installing third-par
 
 - **The container exits at startup with "Invalid configuration":** the lines after it name every missing or invalid variable. Fix them and start again; `config-check.js` (above) shows the same list without starting the app.
 - **The container exits at startup with "Could not migrate the database":** the entry's `err` says why. Usually the database is not reachable yet or the migrating login (`DB_MIGRATE_USER`, or `DB_USER`) does not own the schema.
+- **`/readyz` answers 503 with `storage` failing:** the local storage directory (`STORAGE_LOCAL_DIR`) is missing or this instance may not write to it. Check that the volume is mounted at that path on every instance, and that the instance's user owns or can write it.
 - **`/readyz` answers 503 with `schema` failing:** `migrations-pending` means this instance's migrations are not applied (it should have applied them itself; check its startup log). `code-too-old` means a newer version removed something this one needs: finish the upgrade.
 - **The startup log says "Instance time zone UTC (system default…)":** set `TZ` if your meetings happen in another zone.
