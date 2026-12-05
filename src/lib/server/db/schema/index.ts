@@ -8,3 +8,4 @@ export * from "./auth.ts";
 export * from "./groups.ts";
 export * from "./meeting-types.ts";
 export * from "./audit.ts";
+export * from "./stored-file.ts";
