@@ -7,6 +7,7 @@
  */
 import type { Handle } from "@sveltejs/kit/hooks";
 import { uuidv7 } from "./db/uuid.ts";
+import { recordRequest } from "./metrics.ts";
 import { logger } from "./log.ts";
 import { runInRequest } from "./request-context.ts";
 
@@ -32,11 +33,13 @@ export const handleRequests: Handle = ({ event, resolve }) => {
 			return response;
 		} finally {
 			const route = event.route.id ?? "unmatched";
+			const seconds = (performance.now() - started) / 1000;
+			recordRequest(route, status, seconds);
 			const line = {
 				method: event.request.method,
 				route,
 				status,
-				durationMs: Math.round(performance.now() - started),
+				durationMs: Math.round(seconds * 1000),
 			};
 			if (PROBE_ROUTES.has(route)) logger.debug(line, "Request");
 			else logger.info(line, "Request");

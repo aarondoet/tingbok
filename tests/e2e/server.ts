@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import postgres from "postgres";
 import { POSTGRES_IMAGE } from "../helpers/postgres-global.ts";
+import { E2E_METRICS_TOKEN } from "./metrics-token.ts";
 import {
 	type PostgresServer,
 	serverFromEnv,
@@ -68,6 +69,7 @@ const app = spawn(process.execPath, ["build/server.js"], {
 		DB_USER: server.user,
 		DB_PASSWORD: server.password,
 		DB_SSL: server.ssl ? "no-verify" : "off",
+		METRICS_TOKEN: E2E_METRICS_TOKEN,
 	},
 });
 
