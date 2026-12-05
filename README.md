@@ -92,7 +92,7 @@ CREATE ROLE tingbok_app LOGIN PASSWORD '…';
 CREATE DATABASE tingbok OWNER tingbok_owner;
 ```
 
-`GET /readyz` answers 200 when the instance can take traffic: the database answers and its schema matches what this version supports. Otherwise it answers 503 and names the failing check. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
+`GET /readyz` answers 200 when the instance can take traffic: the database answers, its schema matches what this version supports, and its job queue answers. Otherwise it answers 503 and names the failing check. The answer also counts the queued, running and dead-lettered jobs. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
 
 ### Audit log
 
@@ -113,6 +113,8 @@ CREATE ROLE tingbok_audit_purge LOGIN PASSWORD '…';
 ```
 
 Each instance grants the purge login what it needs when it migrates.
+
+With `AUDIT_RETENTION_DAYS` set, the purge also runs by itself every day at 03:30 in the instance's time zone (`TZ`). It is a background job, so it runs once for the whole deployment, whichever instance is free.
 
 ### Single sign-on
 
@@ -160,8 +162,21 @@ docker compose -f docker-compose.replicas.yml up -d
 
 - Give every instance **identical configuration**, including `TZ`.
 - Each instance migrates the database at startup (see above); no separate step is needed.
-- Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), plus one short-lived connection while it migrates. Keep instances × `DB_POOL_MAX` below the server's `max_connections`.
+- Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), up to four for the job queue, plus one short-lived connection while it migrates. Keep instances × (`DB_POOL_MAX` + 4) below the server's `max_connections`.
 - Shared storage and the database bus connection *(planned)*: details follow with those features.
+
+### Background jobs
+
+Tingbok keeps its background jobs (such as the daily audit purge) in the database, with pg-boss, so they need no extra service and run once across all instances, even if the instance that scheduled them has stopped. The job queue lives in the `pgboss` schema. The instance installs it at startup as the migrating login (`DB_MIGRATE_USER`, or `DB_USER`); when a separate migrating login is set, `DB_USER` is granted what enqueueing and running jobs need on that schema. Nothing at runtime needs schema rights.
+
+Two settings choose what an instance does with jobs:
+
+- `WORKER_ONLY=1`: the instance runs jobs and the schedule, and serves no web traffic (a dedicated worker).
+- `WORKER_DISABLED=1`: the instance serves web traffic and runs no jobs; the jobs it enqueues are run by the other instances. At least one instance of a deployment must run jobs.
+
+Without either, the instance does both. Setting both is a configuration error.
+
+On `SIGTERM` an instance drains: it stops accepting connections, lets running jobs finish for up to 30 seconds, closes its database connections and exits with code 0. A job still running after that is retried by an instance once its lease runs out (15 minutes by default), so a job can run twice and must be safe to repeat.
 
 ### Backups
 
