@@ -1,17 +1,24 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { type Instance, startInstances } from "./harness.ts";
 
 const database = await useTestDatabase();
 const PUBLIC_URL = "http://localhost:4173";
+const storageDir = mkdtempSync(join(tmpdir(), "tingbok-jobs-storage-"));
+afterAll(() => rmSync(storageDir, { recursive: true, force: true }));
+
 const shared = {
 	PUBLIC_URL,
 	OIDC_ISSUER: "http://127.0.0.1:9",
 	OIDC_CLIENT_ID: "tingbok-dev",
 	OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 	OIDC_ADMIN_GROUP: "admin",
+	STORAGE_LOCAL_DIR: storageDir,
 };
 
 const instances = await startInstances(2, database, shared);
