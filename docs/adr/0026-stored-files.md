@@ -42,9 +42,9 @@ Every caller reaches storage through this interface. One factory chooses the ada
 - `commitStoredFile(tx, id, { size, sha256 })` sets `committed` inside the caller's business transaction (step 3). It fails when the row is no longer `pending`, so the business transaction rolls back instead of linking a removed file.
 
 **Cleanup jobs** (core jobs, registered with the queue of ADR 0025, which fires each schedule once across instances):
-- `storage:cleanup-pending` runs every ten minutes. It moves stale `pending` rows (older than `STORAGE_PENDING_GRACE_SECONDS`, default 3600) to `deleting` by compare-and-set, so a late commit can no longer succeed.
-- `storage:cleanup-deleting` runs every ten minutes. For each `deleting` row it deletes the object, then deletes the row with a conditional delete on `state = 'deleting'`.
-- `storage:cleanup-orphans` runs daily. It lists the storage and deletes each object that matches no row and whose last-modified instant is older than `STORAGE_ORPHAN_GRACE_SECONDS` (default 86400). This also removes temporary files left by a crashed local `put`.
+- `storage:cleanup/pending` runs every ten minutes. It moves stale `pending` rows (older than `STORAGE_PENDING_GRACE_SECONDS`, default 3600) to `deleting` by compare-and-set, so a late commit can no longer succeed.
+- `storage:cleanup/deleting` runs every ten minutes. For each `deleting` row it deletes the object, then deletes the row with a conditional delete on `state = 'deleting'`.
+- `storage:cleanup/orphans` runs daily. It lists the storage and deletes each object that matches no row and whose last-modified instant is older than `STORAGE_ORPHAN_GRACE_SECONDS` (default 86400). This also removes temporary files left by a crashed local `put`.
 
 Each step is idempotent. Two runs at once are harmless, because deletes of objects are idempotent and row deletes are conditional.
 
