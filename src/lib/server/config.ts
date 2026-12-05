@@ -91,6 +91,12 @@ export type AuthConfig = {
 	groups: GroupsConfig;
 };
 
+/**
+ * What the instance runs: HTTP and job workers (`all`), job workers only (`only`) or HTTP only,
+ * still enqueueing jobs (`disabled`). See #lib/server/jobs/.
+ */
+export type WorkerMode = "all" | "only" | "disabled";
+
 /** The audit log (#lib/server/audit/). */
 export type AuditConfig = {
 	/** Entries older than this many days may be purged; undefined keeps them until purged by hand. */
@@ -104,6 +110,7 @@ export type Config = {
 	db: DbConfig;
 	auth: AuthConfig;
 	audit: AuditConfig;
+	workers: { mode: WorkerMode };
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
@@ -159,6 +166,14 @@ const LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|::1|\[::1\])$/i;
 export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 	const problems: string[] = [];
 	const warnings: string[] = [];
+	if (values.WORKER_ONLY && values.WORKER_DISABLED) {
+		problems.push("WORKER_ONLY and WORKER_DISABLED cannot both be set");
+	}
+	const workerMode: WorkerMode = values.WORKER_ONLY
+		? "only"
+		: values.WORKER_DISABLED
+			? "disabled"
+			: "all";
 	const sources = {} as Record<SecretName, string>;
 	const readFile = io.readFile ?? readSecretFile;
 
@@ -308,6 +323,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			},
 		},
 		audit: { retentionDays: values.AUDIT_RETENTION_DAYS },
+		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,

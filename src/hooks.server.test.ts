@@ -2,14 +2,19 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { registeredUpgradeHandler } from "../server/upgrade.ts";
+import { registeredLifecycle } from "../server/lifecycle.ts";
 import { handleError as typedErrors } from "#lib/server/errors.ts";
 import { handle, handleError, init } from "./hooks.server.ts";
 
-const config = { marker: "config" };
+const config = { marker: "config", workers: { mode: "all" } };
 const startup = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/startup.ts", () => ({ startup }));
 const startDatabase = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
+const startJobs = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/jobs/index.ts", () => ({ startJobs }));
+const drain = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/shutdown.ts", () => ({ drain }));
 const startAuth = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/auth/index.ts", () => ({ startAuth }));
 const startPermissions = vi.hoisted(() => vi.fn());
@@ -24,11 +29,15 @@ vi.mock("@sveltejs/kit/hooks", () => ({
 }));
 
 describe("init", () => {
-	it("validates the configuration, migrates and opens the database, starts authentication and the permissions, then registers the upgrade handler, which declines until collaboration exists", async () => {
+	it("validates the configuration, migrates and opens the database, starts the job queue, authentication and the permissions, then registers the upgrade handler, which declines until collaboration exists", async () => {
 		startup.mockReturnValue(config);
 		await init();
 		expect(startup).toHaveBeenCalledOnce();
 		expect(startDatabase).toHaveBeenCalledWith(config);
+		expect(startJobs).toHaveBeenCalledWith(config);
+		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
+			startJobs.mock.invocationCallOrder[0]!,
+		);
 		expect(startAuth).toHaveBeenCalledWith(config);
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startAuth.mock.invocationCallOrder[0]!,
@@ -43,6 +52,18 @@ describe("init", () => {
 		expect(upgrade!({} as IncomingMessage, {} as Duplex, Buffer.alloc(0))).toBe(
 			false,
 		);
+	});
+
+	it("lets the server listen unless the instance only runs jobs, and drains through the shutdown steps", async () => {
+		startup.mockReturnValue({ ...config, workers: { mode: "all" } });
+		await init();
+		expect(registeredLifecycle()!.listen).toBe(true);
+		startup.mockReturnValue({ ...config, workers: { mode: "only" } });
+		await init();
+		expect(registeredLifecycle()!.listen).toBe(false);
+		drain.mockResolvedValueOnce(undefined);
+		await registeredLifecycle()!.shutdown();
+		expect(drain).toHaveBeenCalledOnce();
 	});
 });
 

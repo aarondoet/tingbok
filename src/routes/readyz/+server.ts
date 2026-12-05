@@ -1,5 +1,6 @@
 import { codeVersion, db } from "#lib/server/db/index.ts";
 import { logger } from "#lib/server/log.ts";
+import { checkJobs } from "#lib/server/jobs/index.ts";
 import { checkReadiness } from "#lib/server/readiness.ts";
 import type { RequestHandler } from "./$types";
 
@@ -8,7 +9,12 @@ import type { RequestHandler } from "./$types";
  * or its schema is outside the range this code supports). The body lists each check.
  */
 export const GET: RequestHandler = async () => {
-	const readiness = await checkReadiness(db(), codeVersion(), logger);
+	const readiness = await checkReadiness(
+		db(),
+		codeVersion(),
+		logger,
+		checkJobs,
+	);
 	return Response.json(readiness, {
 		status: readiness.status === "ready" ? 200 : 503,
 		headers: { "cache-control": "no-store" },

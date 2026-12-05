@@ -803,6 +803,20 @@ The owner decided these before implementation started. They are repeated here so
   - The page description is generated from metadata and public agenda titles, never from body text.
   - Private responses are always `noindex, nofollow`.
 
+## Jobs (P2-8)
+
+### The migrating login installs the job queue; the app login works it (2026-12-05)
+
+- **Question:** the job queue (pg-boss) needs a schema and queues, which need DDL. Which login installs them, and which login runs the jobs and enqueues inside request transactions?
+- **Decision:** the migrating login (`DB_MIGRATE_USER`, or `DB_USER` when it is not set) installs the queue at every startup, under an advisory lock, in the same way as the core migrations. When the migrating login is a different one, the app login (`DB_USER`) is granted what enqueueing and working need on the `pgboss` schema: usage, `SELECT, INSERT, UPDATE, DELETE` on its tables, sequence usage and `EXECUTE` on its functions. Nothing at runtime needs DDL.
+- **Consequences:** the app login can enqueue inside its transactions without DDL rights (ADR 0022 is kept). A deployment with a separate migrating login needs that login to create the `pgboss` schema once. Details in ADR 0025.
+
+### The daily audit purge runs at 03:30 in the instance time zone (2026-12-05)
+
+- **Question:** when does the daily job that purges audit entries older than `AUDIT_RETENTION_DAYS` run?
+- **Decision:** every day at 03:30 (cron `30 3 * * *`) in the instance time zone (`TZ`, or the system zone). It is scheduled only while `AUDIT_RETENTION_DAYS` is set; without it, the job does nothing.
+- **Consequences:** the job runs once across all instances, because the queue fires the schedule. Operators who want another time change the job's schedule in the code (the setting is not configurable yet).
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.

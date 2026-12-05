@@ -183,6 +183,25 @@ describe("resolveConfig", () => {
 		}
 	});
 
+	it("chooses the worker mode: all by default, only or disabled by switch, never both", () => {
+		expect(configFrom(base).workers).toEqual({ mode: "all" });
+		expect(configFrom({ ...base, WORKER_ONLY: "1" }).workers).toEqual({
+			mode: "only",
+		});
+		expect(configFrom({ ...base, WORKER_DISABLED: "true" }).workers).toEqual({
+			mode: "disabled",
+		});
+		expect(configFrom({ ...base, WORKER_DISABLED: "0" }).workers).toEqual({
+			mode: "all",
+		});
+		expect(
+			problemsOf({ ...base, WORKER_ONLY: "1", WORKER_DISABLED: "1" }),
+		).toEqual(["WORKER_ONLY and WORKER_DISABLED cannot both be set"]);
+		expect(() => validateEnv({ ...base, WORKER_ONLY: "yes" })).toThrow(
+			"WORKER_ONLY must be 1 or 0",
+		);
+	});
+
 	it("ignores DATABASE_URL entirely", () => {
 		const config = configFrom({
 			...base,
@@ -556,6 +575,8 @@ describe("describeSources", () => {
 			DB_SSL_CA: "unset",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
+			WORKER_ONLY: "unset",
+			WORKER_DISABLED: "unset",
 			OIDC_ISSUER: "environment",
 			OIDC_CLIENT_ID: "environment",
 			OIDC_CLIENT_SECRET: "secret from the variable OIDC_CLIENT_SECRET",

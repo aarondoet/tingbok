@@ -6,16 +6,27 @@ import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
+import { startJobs } from "#lib/server/jobs/index.ts";
 import { startPermissions } from "#lib/server/permissions/index.ts";
+import { logger } from "#lib/server/log.ts";
+import { drain } from "#lib/server/shutdown.ts";
 import { startup } from "#lib/server/startup.ts";
+import { registerLifecycle } from "../server/lifecycle.ts";
 
 export const init: ServerInit = async () => {
 	const config = startup();
 	await startDatabase(config);
+	await startJobs(config);
 	startAuth(config);
 	startPermissions(config);
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);
+	registerLifecycle({
+		// A jobs-only instance (WORKER_ONLY) serves no HTTP or WebSocket traffic.
+		listen: config.workers.mode !== "only",
+		shutdown: () => drain(),
+	});
+	logger.info({ workers: config.workers.mode }, "Instance started");
 };
 
 /** Request handling. The locale strategy runs after the session is loaded (authentication). */
