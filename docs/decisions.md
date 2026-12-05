@@ -867,6 +867,12 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** only the signing and verification in code. The route arrives with the first consumer, attachments (P4-13 and P6-6), which adds the access checks and the confidentiality tests that a file route needs.
 - **Consequences:** P2-9 serves no file to users. The signed links it produces are verified in code and by the contract tests. The ADR's statement about the route is updated accordingly.
 
+### The cleanup's cross-instance test waits for P2-14 (2026-12-05)
+
+- **Question:** the rules require a multi-instance test for shared state, and the stored-file cleanup jobs are shared state. There is no upload route yet, so the test would seed rows directly and wait for the cron schedule. Should P2-9 write that test now, or defer it?
+- **Decision:** defer it to the multi-instance harness (P2-14). P2-9 keeps the two-connection race test in the integration layer, which covers the compare-and-set on `pending` rows and the conditional delete of `deleting` rows. P2-14 adds the cross-instance check of the cleanup jobs, where the cron-once check of P2-8 already lives.
+- **Consequences:** until P2-14 lands, the cleanup is proven across two database connections but not across two running instances. P2-14 must add that test before the storage journey is complete.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
