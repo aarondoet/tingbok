@@ -9,8 +9,7 @@ const MARKER = "tingbok-test-route";
  * Test-only: counts one request for `?key=` against a limit of 4 per hour and answers the decision.
  * The multi-instance test sends requests to two instances and expects the limit to hold across them.
  */
-export const GET: RequestHandler = async ({ url }) => {
-	if (!__TEST_ROUTES__) error(404);
+async function count(url: URL) {
 	const key = url.searchParams.get("key") ?? "";
 	const decision = await rateLimit({
 		key: `test:${key}`,
@@ -22,4 +21,8 @@ export const GET: RequestHandler = async ({ url }) => {
 		count: decision.count,
 		marker: MARKER,
 	});
-};
+}
+
+/** `__TEST_ROUTES__` is the constant `false` in other builds, so the bundler drops `count()` and the marker. */
+export const GET: RequestHandler = ({ url }) =>
+	__TEST_ROUTES__ ? count(url) : error(404);
