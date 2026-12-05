@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Config } from "../config.ts";
+
+const mocks = vi.hoisted(() => {
+	const jobs = {
+		start: vi.fn(async () => {}),
+		enqueue: vi.fn(async () => "id"),
+		health: vi.fn(async () => ({ queued: 2, active: 1, dead: 0 })),
+		stop: vi.fn(async () => {}),
+	};
+	return {
+		jobs,
+		createJobs: vi.fn(() => jobs),
+		installJobs: vi.fn(async () => {}),
+		coreJobs: vi.fn(async () => [{ name: "core:test/job" }]),
+		dbConnectionOptions: vi.fn((_db: unknown, purpose: string) => ({
+			purpose,
+		})),
+		db: vi.fn(() => "app-pool"),
+	};
+});
+
+vi.mock("./boss.ts", () => ({ createJobs: mocks.createJobs }));
+vi.mock("./install.ts", () => ({ installJobs: mocks.installJobs }));
+vi.mock("./core.ts", () => ({ coreJobs: mocks.coreJobs }));
+vi.mock("../config.ts", () => ({
+	dbConnectionOptions: mocks.dbConnectionOptions,
+}));
+vi.mock("../db/index.ts", () => ({ db: mocks.db }));
+
+const { checkJobs, DRAIN_TIMEOUT_MS, jobs, startJobs, stopJobs } =
+	await import("./index.ts");
+
+function config(mode: "all" | "only" | "disabled"): Config {
+	return {
+		db: { user: "tingbok", migrator: undefined },
+		workers: { mode },
+	} as unknown as Config;
+}
+
+const log = { fatal: vi.fn(), info: vi.fn(), error: vi.fn() };
+const definitions = [{ name: "test:queue/job" }] as never;
+
+beforeEach(async () => {
+	vi.clearAllMocks();
+	await stopJobs();
+});
+
+describe("startJobs", () => {
+	it("installs the queue and starts it with workers on a working instance", async () => {
+		await startJobs(config("all"), { definitions, log });
+		expect(mocks.installJobs).toHaveBeenCalledWith(
+			expect.anything(),
+			definitions,
+			log,
+		);
+		expect(mocks.createJobs).toHaveBeenCalledWith({
+			connection: { purpose: "pool" },
+			database: "app-pool",
+			definitions,
+			log,
+		});
+		expect(mocks.jobs.start).toHaveBeenCalledWith(true);
+		expect(log.info).toHaveBeenCalledWith(
+			{ mode: "all", jobs: ["test:queue/job"] },
+			"Job workers started on this instance",
+		);
+		expect(jobs()).toBe(mocks.jobs);
+	});
+
+	it("runs the workers on a jobs-only instance too", async () => {
+		await startJobs(config("only"), { definitions, log });
+		expect(mocks.jobs.start).toHaveBeenCalledWith(true);
+	});
+
+	it("starts without workers when they are disabled, and says so", async () => {
+		await startJobs(config("disabled"), { definitions, log });
+		expect(mocks.jobs.start).toHaveBeenCalledWith(false);
+		expect(log.info).toHaveBeenCalledWith(
+			{ mode: "disabled", jobs: ["test:queue/job"] },
+			"Job workers are disabled on this instance; it enqueues jobs only",
+		);
+	});
+
+	it("takes the core jobs when none are given", async () => {
+		await startJobs(config("all"), { log });
+		expect(mocks.coreJobs).toHaveBeenCalledWith(expect.anything(), { log });
+	});
+
+	it("logs why and exits with code 1 when the queue cannot be installed", async () => {
+		const failure = new Error("permission denied");
+		mocks.installJobs.mockRejectedValueOnce(failure);
+		const exit = vi.fn((code: number) => {
+			throw new Error(`exit ${code}`);
+		});
+		await expect(
+			startJobs(config("all"), { definitions, exit, log }),
+		).rejects.toThrow("exit 1");
+		expect(log.fatal).toHaveBeenCalledWith(
+			{ err: failure },
+			"Could not install the job queue; check that the migrating login can create its schema",
+		);
+		expect(mocks.createJobs).not.toHaveBeenCalled();
+	});
+});
+
+describe("jobs", () => {
+	it("refuses before the queue started", () => {
+		expect(() => jobs()).toThrow("used before startJobs()");
+	});
+});
+
+describe("checkJobs", () => {
+	it("is unknown before the queue started", async () => {
+		expect(await checkJobs()).toEqual({ status: "unknown" });
+	});
+
+	it("reports the queue's counts once it answers", async () => {
+		await startJobs(config("all"), { definitions, log });
+		expect(await checkJobs()).toEqual({
+			status: "ok",
+			queued: 2,
+			active: 1,
+			dead: 0,
+		});
+	});
+
+	it("fails when the queue does not answer", async () => {
+		await startJobs(config("all"), { definitions, log });
+		mocks.jobs.health.mockRejectedValueOnce(new Error("connection lost"));
+		expect(await checkJobs()).toEqual({ status: "fail" });
+	});
+});
+
+describe("stopJobs", () => {
+	it("drains the queue with the drain timeout and forgets it", async () => {
+		await startJobs(config("all"), { definitions, log });
+		await stopJobs();
+		expect(mocks.jobs.stop).toHaveBeenCalledWith(DRAIN_TIMEOUT_MS);
+		expect(await checkJobs()).toEqual({ status: "unknown" });
+	});
+
+	it("does nothing when the queue never started", async () => {
+		await stopJobs();
+		expect(mocks.jobs.stop).not.toHaveBeenCalled();
+	});
+});
