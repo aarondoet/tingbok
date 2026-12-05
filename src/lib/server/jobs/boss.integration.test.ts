@@ -19,9 +19,12 @@ afterAll(async () => {
 });
 
 /** Polls until `check` holds, or fails after the timeout. */
-async function until(check: () => boolean, timeout = 20_000): Promise<void> {
+async function until(
+	check: () => boolean | Promise<boolean>,
+	timeout = 20_000,
+): Promise<void> {
 	const deadline = performance.now() + timeout;
-	while (!check()) {
+	while (!(await check())) {
 		if (performance.now() > deadline)
 			throw new Error("The condition did not hold in time");
 		await new Promise((resolve) => setTimeout(resolve, 50));
@@ -202,6 +205,7 @@ describe("the pg-boss job queue", () => {
 	it("refuses to enqueue before it started, and stops a jobs instance that never started", async () => {
 		const idle = createJobs({
 			connection,
+			database: pool.db,
 			definitions: [definitions.spread],
 			log,
 		});
