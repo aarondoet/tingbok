@@ -365,6 +365,10 @@
 		"message": "Read the audit log",
 		"description": "A permission in the permissions overview"
 	},
+	"permission_permission_read": {
+		"message": "Read the permissions overview",
+		"description": "A permission in the permissions overview"
+	},
 	"permission_plugin_manage": {
 		"message": "Manage plugins",
 		"description": "A permission in the permissions overview"
@@ -480,5 +484,377 @@
 	"sessions_ended": {
 		"message": ".input {$count :integer}\n.match $count\none {{Signed out on {$count} other session.}}\n* {{Signed out on {$count} other sessions.}}",
 		"description": "Status after signing out everywhere else; $count is how many sessions ended"
+	},
+	"permission_fixture_notes_read": {
+		"message": "Read the fixture plugin's notes",
+		"description": "A test-only permission of the fixture plugin in e2e builds"
+	},
+	"permission_fixture_notes_export": {
+		"message": "Export the fixture plugin's notes",
+		"description": "A test-only permission of the fixture plugin in e2e builds"
+	},
+	"permission_rule_admin": {
+		"message": "Admins",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_authenticated": {
+		"message": "Any signed-in user",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_anyone": {
+		"message": "Everyone, anonymous visitors included",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_level": {
+		"message": "{$level} or higher on the meeting type",
+		"description": "The rule of a permission on a meeting type; $level is an access level such as Public"
+	},
+	"permission_rule_any_type": {
+		"message": "{$level} or higher on at least one meeting type",
+		"description": "The rule of a global permission; $level is an access level"
+	},
+	"access_level_public": {
+		"message": "Public",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_internal": {
+		"message": "Internal",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_editorial": {
+		"message": "Editorial",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_manage": {
+		"message": "Manage",
+		"description": "An access level of a meeting type"
+	},
+	"permissions_overview_title": {
+		"message": "Permissions",
+		"description": "The title of the permissions overview"
+	},
+	"permissions_overview_intro": {
+		"message": "Every permission this instance knows, with its rule, the permissions it implies and is implied by, and where it is checked. Read-only: the rules come from the code.",
+		"description": "The introduction of the permissions overview"
+	},
+	"permissions_overview_scope_global": {
+		"message": "Instance-wide",
+		"description": "The scope of a permission that is not tied to a meeting type"
+	},
+	"permissions_overview_scope_type": {
+		"message": "Per meeting type",
+		"description": "The scope of a permission that applies to each meeting type"
+	},
+	"permissions_overview_caption": {
+		"message": "Permissions, their rules and implications",
+		"description": "The caption of the permissions table"
+	},
+	"permissions_overview_column_permission": {
+		"message": "Permission",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_scope": {
+		"message": "Scope",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_rule": {
+		"message": "Rule",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_implied_by": {
+		"message": "Implied by",
+		"description": "A column of the permissions table: the permissions that imply this one"
+	},
+	"permissions_overview_column_implies": {
+		"message": "Implies",
+		"description": "A column of the permissions table: the permissions this one implies"
+	},
+	"permissions_overview_column_uses": {
+		"message": "Checked in",
+		"description": "A column of the permissions table: the files that check the permission"
+	},
+	"permissions_overview_owner": {
+		"message": "Declared by {$owner}",
+		"description": "Who declared a permission in the permissions overview"
+	},
+	"permissions_overview_direct": {
+		"message": "Direct: {$ids}",
+		"description": "The permissions that imply or are implied directly, as a list of ids"
+	},
+	"permissions_overview_effective": {
+		"message": "All, including indirect: {$ids}",
+		"description": "All permissions that imply or are implied, including indirect ones, as a list of ids"
+	},
+	"permissions_overview_none": {
+		"message": "None",
+		"description": "No permission in a list of implications"
+	},
+	"permissions_overview_uses_none": {
+		"message": "Not checked anywhere yet",
+		"description": "A permission that no route or remote function checks yet"
+	},
+	"permissions_overview_warnings_title": {
+		"message": "Implications that grant nothing",
+		"description": "The heading of the warnings about unresolved implications"
+	},
+	"permissions_overview_warning": {
+		"message": "{$owner} implies {$target} from {$source}, which is not registered. This implication grants nothing.",
+		"description": "A warning about an implication whose source is not registered"
+	},
+	"permissions_overview_groups_title": {
+		"message": "Known groups",
+		"description": "The heading of the known groups table"
+	},
+	"permissions_overview_groups_intro": {
+		"message": "The groups that sign-ins sent, the admin group and the groups named in meeting type access lists. Group names are matched exactly.",
+		"description": "The introduction of the known groups table"
+	},
+	"permissions_overview_groups_caption": {
+		"message": "Known groups and where they are used",
+		"description": "The caption of the known groups table"
+	},
+	"permissions_overview_groups_none": {
+		"message": "No groups are known yet.",
+		"description": "Shown when the instance knows no group at all"
+	},
+	"permissions_overview_column_group": {
+		"message": "Group",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_column_last_seen": {
+		"message": "Last sent at sign-in",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_column_used_for": {
+		"message": "Used for",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_last_seen_never": {
+		"message": "Not sent by any sign-in yet",
+		"description": "A group that no sign-in has sent yet"
+	},
+	"permissions_overview_last_seen": {
+		"message": "{$at :datetime}",
+		"description": "When a group was last sent at a sign-in"
+	},
+	"permissions_overview_group_admin": {
+		"message": "Admin group: administration of the instance",
+		"description": "A use of a group in the known groups table"
+	},
+	"permissions_overview_group_list": {
+		"message": "Access list of meeting type {$type}: {$level}",
+		"description": "A use of a group in the known groups table: an access list entry"
+	},
+	"permissions_overview_group_none": {
+		"message": "Not used",
+		"description": "A group that no access list or setting names"
+	},
+	"audit_title": {
+		"message": "Audit log",
+		"description": "The title of the audit log page"
+	},
+	"audit_intro": {
+		"message": "Security-relevant actions, newest first. The application cannot change or delete entries.",
+		"description": "The introduction of the audit log page"
+	},
+	"audit_filters_title": {
+		"message": "Filter the entries",
+		"description": "The heading of the audit filter form"
+	},
+	"audit_filter_actor": {
+		"message": "Actor",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_actor_any": {
+		"message": "Any actor",
+		"description": "The actor filter's empty choice"
+	},
+	"audit_actor_user": {
+		"message": "User",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_token": {
+		"message": "Token",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_system": {
+		"message": "System",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_plugin": {
+		"message": "Plugin",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_anonymous": {
+		"message": "Anonymous",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_filter_action": {
+		"message": "Action",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_action_hint": {
+		"message": "The exact action, for example core:auth.login",
+		"description": "The hint of the action filter"
+	},
+	"audit_filter_target": {
+		"message": "Target ID",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_from": {
+		"message": "From",
+		"description": "The first day of the date range filter"
+	},
+	"audit_filter_to": {
+		"message": "To",
+		"description": "The last day of the date range filter"
+	},
+	"audit_filter_dates_hint": {
+		"message": "Calendar days in the instance's time zone, both included. Dates as YYYY-MM-DD.",
+		"description": "The hint of the date range filter"
+	},
+	"audit_filter_apply": {
+		"message": "Show entries",
+		"description": "The button that applies the audit filters"
+	},
+	"audit_filter_clear": {
+		"message": "Clear filters",
+		"description": "A link that removes the audit filters"
+	},
+	"audit_export": {
+		"message": "Download as CSV",
+		"description": "A link that downloads the entries matching the filters"
+	},
+	"audit_newest": {
+		"message": "Newest entries",
+		"description": "A link back to the first page of the audit log"
+	},
+	"audit_older": {
+		"message": "Older entries",
+		"description": "A link to the next page of the audit log"
+	},
+	"audit_caption": {
+		"message": "Audit entries, newest first",
+		"description": "The caption of the audit table"
+	},
+	"audit_column_when": {
+		"message": "When",
+		"description": "A column of the audit table"
+	},
+	"audit_column_actor": {
+		"message": "Actor",
+		"description": "A column of the audit table"
+	},
+	"audit_column_action": {
+		"message": "Action",
+		"description": "A column of the audit table"
+	},
+	"audit_column_target": {
+		"message": "Target",
+		"description": "A column of the audit table"
+	},
+	"audit_details": {
+		"message": "Details",
+		"description": "A link that opens an audit entry's details"
+	},
+	"audit_details_of": {
+		"message": "Details of entry {$seq :integer}",
+		"description": "The accessible name of a details link"
+	},
+	"audit_empty": {
+		"message": "No entries match these filters.",
+		"description": "Shown when no audit entry matches"
+	},
+	"audit_drawer_title": {
+		"message": "Entry {$seq :integer}",
+		"description": "The title of the audit entry drawer"
+	},
+	"audit_detail_at": {
+		"message": "Time",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_actor": {
+		"message": "Actor",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_action": {
+		"message": "Action",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_target": {
+		"message": "Target",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_metadata": {
+		"message": "Details",
+		"description": "A field of an audit entry: its metadata as JSON"
+	},
+	"audit_detail_ip": {
+		"message": "Address",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_user_agent": {
+		"message": "Browser",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_request": {
+		"message": "Request ID",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_prev_hash": {
+		"message": "Previous hash",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_hash": {
+		"message": "Hash",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_none": {
+		"message": "None",
+		"description": "A field of an audit entry without a value"
+	},
+	"audit_verify_title": {
+		"message": "Verify the hash chain",
+		"description": "The heading of the verification section"
+	},
+	"audit_verify_intro": {
+		"message": "Recomputes every entry's hash and checks that each entry links to the one before it.",
+		"description": "The introduction of the verification section"
+	},
+	"audit_verify_button": {
+		"message": "Verify the chain",
+		"description": "The button that verifies the audit hash chain"
+	},
+	"audit_verify_ok": {
+		"message": "The chain is intact: {$count :integer} entries checked.",
+		"description": "The result of a successful verification"
+	},
+	"audit_verify_broken": {
+		"message": "The chain is broken at entry {$seq :integer}: {$reason}.",
+		"description": "The result of a failed verification; $reason explains it"
+	},
+	"audit_reason_hash": {
+		"message": "the entry was changed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_reason_link": {
+		"message": "an earlier entry was changed or removed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_reason_anchor": {
+		"message": "entries before it were removed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_error_invalid": {
+		"message": "The filter has values that the audit log cannot use.",
+		"description": "The error shown for an invalid filter"
+	},
+	"audit_time": {
+		"message": "{$at :datetime}",
+		"description": "A date and time in the audit log"
+	},
+	"audit_date_placeholder": {
+		"message": "YYYY-MM-DD",
+		"description": "The format of a date in the audit filter, as a placeholder"
 	}
 }

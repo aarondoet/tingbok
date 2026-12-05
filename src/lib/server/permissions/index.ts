@@ -7,8 +7,10 @@ import type { Config } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import { db } from "../db/index.ts";
 import { type Logger, logger } from "../log.ts";
+import { fixturePermissionSets } from "../../../routes/(test)/test/permissions/fixture.ts";
 import { corePermissions } from "./core.ts";
 import { permissionCheck } from "./hook.ts";
+import { buildOverview, type Overview } from "./overview.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import {
 	buildRegistry,
@@ -61,7 +63,10 @@ export function startPermissions(
 		log = logger,
 	} = options;
 	state = {
-		registry: buildRegistry([corePermissions], logWarning(log)),
+		registry: buildRegistry(
+			[corePermissions, ...fixturePermissionSets()],
+			logWarning(log),
+		),
 		typeAccess: createTypeAccessCache({
 			load: () => loadTypeAccess(database),
 			clock,
@@ -91,10 +96,29 @@ export function rebuildPermissionRegistry(
 ): PermissionRegistry {
 	const now = current();
 	now.registry = buildRegistry(
-		[corePermissions, ...plugins],
+		[corePermissions, ...fixturePermissionSets(), ...plugins],
 		logWarning(now.log),
 	);
 	return now.registry;
+}
+
+/**
+ * The permissions overview (SPEC §7.5): the registry, the known groups (the snapshot table, the
+ * admin group and the access lists) and the access lists, read from the database.
+ */
+export async function permissionsOverview(
+	database: Database = db(),
+): Promise<Overview> {
+	const { registry, adminGroup } = current();
+	const [groups, access] = await Promise.all([
+		database.query.group.findMany({
+			columns: { name: true, lastSeenAt: true },
+		}),
+		database.query.meetingTypeAccess.findMany({
+			columns: { typeId: true, level: true, groupName: true },
+		}),
+	]);
+	return buildOverview({ registry, groups, access, adminGroup });
 }
 
 /** Drops the cached access lists: every write to `meeting_type_access` calls it. */

@@ -693,6 +693,42 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** a tested helper, `auditAccessListsChanged()` in `#lib/server/audit/core.ts`, which records the four lists before and after (group names, sorted). The meeting type admin (P6-3) calls it in the transaction that replaces the lists. No write path is added now.
 - **Consequences:** the meeting type admin task must call the helper; `docs/progress.md` notes it.
 
+### Where a permission is used: a declared list, checked by a test (2026-12-05)
+
+- **Question:** the permissions overview shows where each permission is used. How is that known?
+- **Decision:** each permission's definition lists its uses (`uses`: repository paths of the routes and remote functions that check it). A unit test fails when a source file names a core permission that its list does not include, or when a listed file does not exist or does not name the permission.
+- **Consequences:** `PermissionDef` gains the optional field `uses`. Plugins declare theirs the same way. No build step; the overview shows the declared paths.
+
+### The known groups: the snapshot table, the admin group and the access lists (2026-12-05)
+
+- **Question:** which groups does the permissions overview list as known?
+- **Decision:** the union of the groups in the SSO snapshot table (with the time last seen), the admin group and every group named in a meeting type access list. Each group shows where it is used: the admin group, or the type and level of each access list that names it.
+- **Consequences:** a group no user has in the snapshot still appears when an access list names it.
+
+### The permissions overview is gated by `core:permission.read` (2026-12-05)
+
+- **Question:** which permission gates the permissions overview page?
+- **Decision:** a new core permission, `core:permission.read` (global, rule `admin`), with a row in the v1 permission matrix and its own label.
+- **Consequences:** the matrix gains one row. Admins hold the permission through the admin group, as before.
+
+### The audit viewer's access-list rows come from a test-only seed until P6-3 (2026-12-05)
+
+- **Question:** the audit viewer must show access-list changes, but nothing writes access lists until P6-3. How is that acceptance met?
+- **Decision:** an end-to-end test uses a test-only command that writes an access-list change through `auditAccessListsChanged()` in one transaction, and the viewer shows it. The real write path arrives with the meeting type admin (P6-3), which calls the same helper.
+- **Consequences:** the test-only command exists only in e2e builds (the `tingbok-test-route` marker). Component and integration tests cover the viewer's rendering of access-list entries.
+
+### Plugin permissions in the overview: a fixture in e2e builds (2026-12-05)
+
+- **Question:** the overview acceptance requires plugin permissions and their implications, but the plugin runtime arrives in Phase 3. How is it met?
+- **Decision:** e2e builds register a fixture plugin's permissions, with an implication of a core permission and an implication of its own, into the registry. Production builds do not contain them.
+- **Consequences:** the fixture is test-only code behind `__TEST_ROUTES__`. Its labels are messages that the overview's own e2e test uses. The plugin runtime (P3) replaces the fixture with real plugins.
+
+### The CSV export of the audit log is not audited (2026-12-05)
+
+- **Question:** should exporting the audit log as CSV itself be recorded in the audit log?
+- **Decision:** no. The export is a read; `core:audit.exported` is not added, and SPEC §10.6 keeps its list of audited events.
+- **Consequences:** an export leaves no entry. It is still gated by `core:audit.read`.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

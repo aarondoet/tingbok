@@ -64,7 +64,10 @@
 			{#snippet icon()}<Icon name="close" />{/snippet}
 		</IconButton>
 	</header>
-	<div class="min-h-0 flex-1 overflow-y-auto">{@render children()}</div>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard users scroll a long dialog) -->
+	<div class="min-h-0 flex-1 overflow-y-auto" tabindex="0">
+		{@render children()}
+	</div>
 	{#if footer}
 		<footer class="flex flex-wrap justify-end gap-1">{@render footer()}</footer>
 	{/if}
