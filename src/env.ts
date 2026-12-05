@@ -26,6 +26,17 @@ const secret = {
 	),
 };
 
+/** A switch: `1` or `true` is on, `0` or `false` is off, unset is off. */
+const flag = (name: string) =>
+	v.pipe(
+		text,
+		v.union(
+			[v.undefined(), v.picklist(["0", "1", "false", "true"])],
+			`${name} must be 1 or 0`,
+		),
+		v.transform((value) => value === "1" || value === "true"),
+	);
+
 const port = (name: string) =>
 	v.pipe(
 		text,
@@ -256,6 +267,16 @@ export const variables = defineEnvVars({
 			"info",
 		),
 	},
+	/**
+	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
+	 * combined with WORKER_DISABLED.
+	 */
+	WORKER_ONLY: { schema: flag("WORKER_ONLY") },
+	/**
+	 * Serves HTTP and WebSockets but runs no job workers and no schedule; its jobs are still
+	 * enqueued and run by the other instances.
+	 */
+	WORKER_DISABLED: { schema: flag("WORKER_DISABLED") },
 	/** Where Docker and Kubernetes secrets are mounted. */
 	SECRETS_DIR: { schema: withDefault(text, "/run/secrets") },
 });
