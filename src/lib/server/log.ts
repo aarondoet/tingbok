@@ -7,6 +7,7 @@
  */
 import pino, { type DestinationStream, type Logger } from "pino";
 import { Temporal } from "#lib/time/temporal.ts";
+import { currentRequestId } from "./request-context.ts";
 
 export type { Logger };
 
@@ -35,12 +36,51 @@ export function processStreams(
 	};
 }
 
+/** Keys whose values never reach a log line, at any of the first four levels of an object. */
+const SENSITIVE_KEYS = [
+	"authorization",
+	"cookie",
+	"set-cookie",
+	"password",
+	"secret",
+	"token",
+	"accessToken",
+	"refreshToken",
+	"idToken",
+	"clientSecret",
+];
+const REDACT_PATHS = SENSITIVE_KEYS.flatMap((key) => [
+	key,
+	`*.${key}`,
+	`*.*.${key}`,
+	`*.*.*.${key}`,
+]);
+
+/** The name of this process, set once the configuration is resolved (`setLogInstance`). */
+let instance: string | undefined;
+
+/** Names this process in every log line from now on (`undefined` clears the name). */
+export function setLogInstance(name: string | undefined): void {
+	instance = name;
+}
+
+/** What every line carries: the instance name and, inside a request, its request ID. */
+export function logContext(): { instance?: string; requestId?: string } {
+	const requestId = currentRequestId();
+	return {
+		...(instance === undefined ? {} : { instance }),
+		...(requestId === undefined ? {} : { requestId }),
+	};
+}
+
 export function createLogger(streams: LogStreams = processStreams()): Logger {
 	return pino(
 		{
 			level: "info",
 			timestamp: () => `,"time":"${Temporal.Now.instant().toString()}"`,
 			formatters: { level: (label) => ({ level: label }) },
+			mixin: () => logContext(),
+			redact: { paths: REDACT_PATHS, censor: "[redacted]" },
 		},
 		pino.multistream(
 			[

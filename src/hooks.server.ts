@@ -5,6 +5,7 @@ import { handleUpgrade } from "#lib/server/collab/upgrade.ts";
 import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
+import { handleRequests } from "#lib/server/requests.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
 import { startStorage } from "#lib/server/storage/index.ts";
 import { startJobs } from "#lib/server/jobs/index.ts";
@@ -32,8 +33,15 @@ export const init: ServerInit = async () => {
 	logger.info({ workers: config.workers.mode }, "Instance started");
 };
 
-/** Request handling. The locale strategy runs after the session is loaded (authentication). */
-export const handle: Handle = sequence(handleAuth, handleLocale);
+/**
+ * Request handling. The request context comes first, so every line of the request names it; the
+ * locale strategy runs after the session is loaded (authentication).
+ */
+export const handle: Handle = sequence(
+	handleRequests,
+	handleAuth,
+	handleLocale,
+);
 
 /** Typed errors for invalid remote-function input; unexpected errors are logged. */
 export { handleError } from "#lib/server/errors.ts";
