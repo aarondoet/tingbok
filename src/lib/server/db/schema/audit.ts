@@ -10,6 +10,7 @@ import {
 	pgTable,
 	text,
 } from "drizzle-orm/pg-core";
+import { AUDIT_ACTOR_KINDS } from "#lib/audit/actor-kinds.ts";
 import { id } from "../columns.ts";
 import { instantTz } from "../types.ts";
 
@@ -28,15 +29,6 @@ import { instantTz } from "../types.ts";
 
 /** The chain order of audit entries, assigned under the append lock. */
 export const auditLogSeq = pgSequence("audit_log_seq");
-
-/** The kinds of actor an audit entry names. */
-export const AUDIT_ACTOR_KINDS = [
-	"user",
-	"token",
-	"system",
-	"plugin",
-	"anonymous",
-] as const;
 
 // raw-sql: check constraints and placeholder defaults; Drizzle expresses both as SQL.
 export const auditLog = pgTable(
