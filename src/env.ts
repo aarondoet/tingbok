@@ -103,6 +103,7 @@ const seconds = (name: string) =>
 
 export const DB_SSL_MODES = ["verify", "no-verify", "off"] as const;
 export const GROUPS_SOURCES = ["access_token", "id_token", "userinfo"] as const;
+export const STORAGE_BACKENDS = ["local", "s3"] as const;
 export const LOG_LEVELS = [
 	"fatal",
 	"error",
@@ -264,6 +265,63 @@ export const variables = defineEnvVars({
 	 * purges them with an explicit age.
 	 */
 	AUDIT_RETENTION_DAYS: { schema: days("AUDIT_RETENTION_DAYS") },
+	/**
+	 * Where stored files live: `local` (a directory that every instance mounts; see
+	 * STORAGE_LOCAL_DIR) or `s3` (an S3-compatible bucket; see the STORAGE_S3_* variables).
+	 */
+	STORAGE_BACKEND: {
+		schema: withDefault(
+			v.pipe(
+				text,
+				v.union(
+					[v.undefined(), v.picklist(STORAGE_BACKENDS)],
+					`STORAGE_BACKEND must be one of ${STORAGE_BACKENDS.join(", ")}`,
+				),
+			),
+			"local",
+		),
+	},
+	/**
+	 * Required for the `local` backend: the directory that every instance mounts. A relative path is
+	 * resolved from the working directory.
+	 */
+	STORAGE_LOCAL_DIR: { schema: text },
+	/** The endpoint of an S3-compatible server, as an absolute URL. Unset: AWS. */
+	STORAGE_S3_ENDPOINT: {
+		schema: v.pipe(
+			text,
+			v.check((value) => {
+				if (value === undefined) return true;
+				const url = URL.parse(value);
+				return url !== null && /^https?:$/.test(url.protocol);
+			}, "STORAGE_S3_ENDPOINT must be an absolute http:// or https:// URL"),
+		),
+	},
+	/** Required for the `s3` backend. */
+	STORAGE_S3_REGION: { schema: text },
+	/** Required for the `s3` backend. */
+	STORAGE_S3_BUCKET: { schema: text },
+	/** Required for the `s3` backend. The access key id is not a secret. */
+	STORAGE_S3_ACCESS_KEY_ID: { schema: text },
+	/** Required (secret) for the `s3` backend. */
+	STORAGE_S3_SECRET_ACCESS_KEY: secret,
+	STORAGE_S3_SECRET_ACCESS_KEY_FILE: secret,
+	/** Path-style addressing (`endpoint/bucket/key`), which most S3-compatible servers need. */
+	STORAGE_S3_FORCE_PATH_STYLE: { schema: flag("STORAGE_S3_FORCE_PATH_STYLE") },
+	/**
+	 * A pending upload (reserved, its bytes possibly still being written) older than this is
+	 * abandoned: its row and object are removed, and its commit then fails.
+	 */
+	STORAGE_PENDING_GRACE_SECONDS: {
+		schema: withDefault(seconds("STORAGE_PENDING_GRACE_SECONDS"), 3600),
+	},
+	/**
+	 * An object that no row names is removed once it is this old (it may belong to an upload that
+	 * is still running).
+	 */
+	STORAGE_ORPHAN_GRACE_SECONDS: {
+		schema: withDefault(seconds("STORAGE_ORPHAN_GRACE_SECONDS"), 86_400),
+	},
 	/** The lowest level that is logged. */
 	LOG_LEVEL: {
 		schema: withDefault(

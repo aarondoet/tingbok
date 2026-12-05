@@ -36,9 +36,13 @@ x-app: &app
     OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
     OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:?set OIDC_ADMIN_GROUP to the group whose members are admins}
     TZ: ${TZ:-UTC}
+    # Stored files on one volume that every instance mounts.
+    STORAGE_LOCAL_DIR: /var/lib/tingbok/storage
     # The client address comes from Caddy's X-Forwarded-For (one proxy in front).
     ADDRESS_HEADER: X-Forwarded-For
     XFF_DEPTH: "1"
+  volumes:
+    - storage-data:/var/lib/tingbok/storage
   secrets:
     - db_password
     - settings_encryption_key
@@ -121,5 +125,6 @@ secrets:
     file: ./secrets/oidc_client_secret
 
 volumes:
+  storage-data:
   db-data:
   mock-oidc-data:

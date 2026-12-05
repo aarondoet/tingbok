@@ -10,6 +10,8 @@ import { dbConnectionOptions } from "../config.ts";
 import { db } from "../db/index.ts";
 import { auth } from "../auth/index.ts";
 import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
+import { storage } from "../storage/index.ts";
+import { storageJobs } from "../storage/jobs.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createJobs } from "./boss.ts";
 import { coreJobs } from "./core.ts";
@@ -48,6 +50,12 @@ export async function startJobs(
 	// refreshes through its authentication, both only when a job runs (after startup).
 	const registered = definitions ?? [
 		...(await coreJobs(config, { log })),
+		...(await storageJobs({
+			database: db(),
+			storage: storage(),
+			config: config.storage,
+			log,
+		})),
 		...(await backgroundRefreshJobs({
 			db,
 			interval: Temporal.Duration.from({

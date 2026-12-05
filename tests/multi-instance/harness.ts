@@ -6,8 +6,10 @@
  * instance's own port. A round-robin proxy and kill/restart helpers come later.
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll } from "vitest";
 import type { TestDatabase } from "../helpers/postgres.ts";
 
@@ -69,8 +71,11 @@ export async function startInstances(
 		);
 	}
 	const instances: Instance[] = [];
+	// One local storage directory for all instances, as a shared volume would be.
+	const storageDir = mkdtempSync(join(tmpdir(), "tingbok-storage-"));
 	afterAll(async () => {
 		await Promise.all(instances.map(({ process }) => stop(process)));
+		rmSync(storageDir, { recursive: true, force: true });
 	});
 	for (let i = 0; i < count; i++) {
 		const port = await freePort();
@@ -81,6 +86,7 @@ export async function startInstances(
 				NODE_ENV: "production",
 				LOG_LEVEL: "warn",
 				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+				STORAGE_LOCAL_DIR: storageDir,
 				...database.env,
 				...env,
 				PORT: String(port),

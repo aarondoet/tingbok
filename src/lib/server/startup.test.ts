@@ -13,6 +13,7 @@ vi.mock("$app/env/private", async () => {
 		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 		OIDC_ADMIN_GROUP: "admin",
 		SECRETS_DIR: "/nonexistent-secrets",
+		STORAGE_LOCAL_DIR: "/srv/tingbok/storage",
 	};
 });
 
@@ -29,6 +30,7 @@ const valid = (extra: Record<string, string> = {}) =>
 		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 		OIDC_ADMIN_GROUP: "admin",
 		SECRETS_DIR: "/nonexistent-secrets",
+		STORAGE_LOCAL_DIR: "/srv/tingbok/storage",
 		...extra,
 	});
 

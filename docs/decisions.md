@@ -817,6 +817,62 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** every day at 03:30 (cron `30 3 * * *`) in the instance time zone (`TZ`, or the system zone). It is scheduled only while `AUDIT_RETENTION_DAYS` is set; without it, the job does nothing.
 - **Consequences:** the job runs once across all instances, because the queue fires the schedule. Operators who want another time change the job's schedule in the code (the setting is not configurable yet).
 
+## Stored files (P2-9)
+
+### The storage settings use the `STORAGE_` prefix (2026-12-05)
+
+- **Question:** SPEC §13.1 requires "storage settings" without naming them. Which variables configure storage, and how is the backend chosen?
+- **Decision:** `STORAGE_BACKEND` is `local` (default) or `s3`. For `local`: `STORAGE_LOCAL_DIR`, required, with no default (a shared volume in several instances). For `s3`: `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` (a secret: value, `_FILE` or `SECRETS_DIR`) and `STORAGE_S3_FORCE_PATH_STYLE`. Startup fails when a required value is missing.
+- **Consequences:** the secret is listed in `SECRET_NAMES`, declared in `src/env.ts` with its `_FILE` form, marked in `.env.example` and listed in the README. The variables are documented in the README's environment reference.
+
+### The S3 adapter uses the AWS SDK for JavaScript v3 (2026-12-05)
+
+- **Question:** which S3 client goes into the S3 adapter: the official AWS SDK v3 (`@aws-sdk/client-s3` with `@aws-sdk/s3-request-presigner`), or a small SigV4 signer over `fetch`?
+- **Decision:** the official SDK v3. Both packages are devDependencies, because Vite bundles them.
+- **Consequences:** no line in `docs/dependencies.md` is needed. Requests do not go through the SSRF-guarded fetch wrapper, because the endpoint is set by the operator, never by a user. The SDK's own retries and timeouts apply.
+
+### Links to local files are HMAC-signed, keyed from `SETTINGS_ENCRYPTION_KEY` (2026-12-05)
+
+- **Question:** the local-disk adapter has no URLs of its own. How are signed links made? Options: expiring HMAC links served by an app route, keyed from `SETTINGS_ENCRYPTION_KEY`, or a new `STORAGE_SIGNING_KEY` secret.
+- **Decision:** expiring HMAC links, `/storage/<token>`, verified by an app route. The key is derived from `SETTINGS_ENCRYPTION_KEY`, so no new secret exists. This is the same approach as the earlier decision on the better-auth secret.
+- **Consequences:** changing `SETTINGS_ENCRYPTION_KEY` invalidates open links as well as signing everyone out. The S3 adapter uses the SDK's presigned URLs instead.
+
+### Cleanup grace periods are 1 hour for pending uploads and 24 hours for unreferenced objects (2026-12-05)
+
+- **Question:** how long do the cleanup jobs wait before they remove a stale `pending` row with its objects, and an object that matches no row?
+- **Decision:** `STORAGE_PENDING_GRACE_SECONDS` defaults to 3600; `STORAGE_ORPHAN_GRACE_SECONDS` defaults to 86400. Both are environment settings.
+- **Consequences:** an upload that takes longer than the pending grace period loses its reference. An object is never removed inside the orphan grace period, even when no row names it.
+
+### `stored_file` has no owner column (2026-12-05)
+
+- **Question:** SPEC §3.6 A4 lists an owner for `stored_file`, and the §5.1 column list does not. Should the table have an owner?
+- **Decision:** no. The table has the columns of SPEC §5.1 (`id`, `storage_key`, `state`, `size`, `sha256`, `mime`, `kind`, `created_at`, `delete_after`). Ownership is known through the row that references the file.
+- **Consequences:** access checks go through the referencing protocol, template or plugin, never through the file's own record.
+
+### Upload limits are passed in by the caller (2026-12-05)
+
+- **Question:** where do the upload size and MIME limits come from before the admin settings exist (Q7: 25 MB per file; documents, images and archives)?
+- **Decision:** the upload helper receives `{ maxBytes, mimeTypes }` from its caller. P2-9 provides the defaults as constants and the checks. The admin settings arrive with the attachments task (P6-6), which passes its values in.
+- **Consequences:** the helper has no settings of its own, and no admin setting is added by P2-9.
+
+### The S3 contract tests run against adobe/s3mock, not MinIO (2026-12-05)
+
+- **Question:** the plan names MinIO as the S3 server for the tests. Its image cannot be pulled (`minio/minio` on Docker Hub and `quay.io/minio/minio` both answer "access denied"). Which S3 server runs the adapter's contract tests?
+- **Decision:** `adobe/s3mock` (Apache 2.0). It was checked locally: it starts, creates a bucket, accepts an object and serves it back. The alternatives were SeaweedFS and RustFS; both pull, but neither was run.
+- **Consequences:** the mock does not verify request signatures. Presigned-URL tests therefore check the URL the SDK produces (its host, key, expiry and signature parameters) and fetch it from the mock, but they cannot prove that a server would reject a bad signature. The adapter's behaviour otherwise follows the S3 API. A real MinIO or S3 bucket can be used later through the same contract suite with a configuration change. The contract suite is written against the S3 API only.
+
+### The signed-link route comes with its first consumer (2026-12-05)
+
+- **Question:** should P2-9 add the HTTP route `/storage/<token>` that serves a committed file through a signed link, or only the signing and verification in code?
+- **Decision:** only the signing and verification in code. The route arrives with the first consumer, attachments (P4-13 and P6-6), which adds the access checks and the confidentiality tests that a file route needs.
+- **Consequences:** P2-9 serves no file to users. The signed links it produces are verified in code and by the contract tests. The ADR's statement about the route is updated accordingly.
+
+### The cleanup's cross-instance test waits for P2-14 (2026-12-05)
+
+- **Question:** the rules require a multi-instance test for shared state, and the stored-file cleanup jobs are shared state. There is no upload route yet, so the test would seed rows directly and wait for the cron schedule. Should P2-9 write that test now, or defer it?
+- **Decision:** defer it to the multi-instance harness (P2-14). P2-9 keeps the two-connection race test in the integration layer, which covers the compare-and-set on `pending` rows and the conditional delete of `deleting` rows. P2-14 adds the cross-instance check of the cleanup jobs, where the cron-once check of P2-8 already lives.
+- **Consequences:** until P2-14 lands, the cleanup is proven across two database connections but not across two running instances. P2-14 must add that test before the storage journey is complete.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.

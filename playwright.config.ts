@@ -102,6 +102,8 @@ export default defineConfig({
 				OIDC_CLIENT_ID: "tingbok-dev",
 				OIDC_CLIENT_SECRET: "tingbok-dev-secret",
 				OIDC_ADMIN_GROUP: "admin",
+				// Stored files of the e2e instance (git-ignored, under .dev/).
+				STORAGE_LOCAL_DIR: ".dev/e2e-storage",
 				// Short, so the tests see the groups refreshed after a change at the provider.
 				GROUPS_REFRESH_INTERVAL_SECONDS: "2",
 				// Each test sends its own client address (tests/e2e/test.ts), so tests running in

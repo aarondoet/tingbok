@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => {
 		})),
 		db: vi.fn(() => "app-pool"),
 		backgroundRefreshJobs: vi.fn(async () => [{ name: "core:auth/test" }]),
+		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
+		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
 });
@@ -30,6 +32,8 @@ vi.mock("../config.ts", () => ({
 }));
 vi.mock("../db/index.ts", () => ({ db: mocks.db }));
 vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
+vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
+vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
 vi.mock("../auth/background-refresh.ts", () => ({
 	backgroundRefreshJobs: mocks.backgroundRefreshJobs,
 }));
@@ -41,6 +45,7 @@ function config(mode: "all" | "only" | "disabled"): Config {
 	return {
 		db: { user: "tingbok", migrator: undefined },
 		workers: { mode },
+		storage: { marker: "storage" },
 		auth: { groups: { backgroundRefreshIntervalSeconds: 14400 } },
 	} as unknown as Config;
 }
@@ -98,9 +103,19 @@ describe("startJobs", () => {
 			jobs: expect.any(Function),
 			auth: mocks.auth,
 		});
+		expect(mocks.storageJobs).toHaveBeenCalledWith({
+			database: "app-pool",
+			storage: "storage-client",
+			config: { marker: "storage" },
+			log,
+		});
 		expect(mocks.installJobs).toHaveBeenCalledWith(
 			expect.anything(),
-			[{ name: "core:test/job" }, { name: "core:auth/test" }],
+			[
+				{ name: "core:test/job" },
+				{ name: "storage:cleanup/test" },
+				{ name: "core:auth/test" },
+			],
 			log,
 		);
 	});

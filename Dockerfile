@@ -48,6 +48,9 @@ RUN npm ci --omit=dev --ignore-scripts \
 COPY --from=build /app/build ./build
 # The core migrations, applied by every instance at startup (and by `node build/migrate.js`).
 COPY --from=build /app/drizzle ./drizzle
+# The default location of stored files (STORAGE_LOCAL_DIR in the compose files): a named volume
+# copies this directory's owner when it is first mounted, so the app user can write to it.
+RUN mkdir -p /var/lib/tingbok/storage && chown node:node /var/lib/tingbok/storage
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
