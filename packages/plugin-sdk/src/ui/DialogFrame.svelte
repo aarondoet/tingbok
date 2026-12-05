@@ -1,7 +1,8 @@
 <!--
 	The shared frame of `Modal` and `Drawer`: a native `<dialog>` shown as a modal while `open`,
-	titled by its heading, with a close button. Closing it (Escape, the close button or `open =
-	false`) sets `open` to false and calls `onclose`.
+	titled by its heading, with a close button. Closing it (Escape, the close button, a click on the
+	backdrop or `open = false`) sets `open` to false and calls `onclose`. A press that starts inside
+	the dialog and ends on the backdrop (selecting text) does not close it.
 -->
 <script lang="ts">
 	import type { Snippet } from "svelte";
@@ -46,6 +47,29 @@
 	function onCloseClick() {
 		dialog.close();
 	}
+
+	/** Whether a pointer event hit the backdrop: the dialog itself, outside its box. */
+	function onBackdrop(event: MouseEvent): boolean {
+		if (event.target !== dialog) return false;
+		const box = dialog.getBoundingClientRect();
+		return (
+			event.clientX < box.left ||
+			event.clientX > box.right ||
+			event.clientY < box.top ||
+			event.clientY > box.bottom
+		);
+	}
+
+	let pressedOnBackdrop = false;
+
+	function onPointerDown(event: PointerEvent) {
+		pressedOnBackdrop = onBackdrop(event);
+	}
+
+	function onClick(event: MouseEvent) {
+		if (pressedOnBackdrop && onBackdrop(event)) dialog.close();
+		pressedOnBackdrop = false;
+	}
 </script>
 
 <dialog
@@ -57,6 +81,8 @@
 		className,
 	)}
 	onclose={onClose}
+	onpointerdown={onPointerDown}
+	onclick={onClick}
 >
 	<header class="flex items-start justify-between gap-2">
 		<h2 id={`${id}-title`} class="text-base font-semibold">{title}</h2>
