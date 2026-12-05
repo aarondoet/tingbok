@@ -184,12 +184,12 @@ describe("server rendering", () => {
 		[
 			"DatePicker",
 			DatePickerExample,
-			/<input id="[^"]+" type="text" name="date" value="2026-12-24" pattern="\\d\{4\}-\\d\{2\}-\\d\{2\}"[^>]*>\s*<button type="button" aria-label="Choose date"[^>]*hidden=""[\s\S]*popover="auto" role="dialog"[\s\S]*name="due" value="" disabled=""/,
+			/<div class="[^"]*noscript:hidden[^"]*"><input type="text" value="12\/24\/2026"(?![^>]*name=)[^>]*>\s*<button type="button" aria-label="Choose date"[\s\S]*?<input type="date" id="[^"]+" name="date" value="2026-12-24" min="2026-12-01" max="2026-12-31"[^>]*class="[^"]*not-noscript:hidden"[\s\S]*popover="auto" role="dialog"[\s\S]*<input type="date" id="[^"]+" name="due" value=""/,
 		],
 		[
 			"TimePicker",
 			TimePickerExample,
-			/<input id="[^"]+" type="text" name="start" value="02:30" pattern="\\d\{2\}:\\d\{2\}"[\s\S]*aria-label="Choose time"[^>]*hidden=""[\s\S]*name="start" value="02:30" disabled=""[\s\S]*>The clocks go forward that day, so this time does not exist\. It becomes 3:30\sAM\.\s*<\/p>[\s\S]*role="listbox"[\s\S]*>8:00\sAM\s*<\/li>/,
+			/<input type="text" value="2:30 AM"(?![^>]*name=)[\s\S]*aria-label="Choose time"[\s\S]*?<input type="time" id="[^"]+" name="start" value="02:30" step="1800"[^>]*class="[^"]*not-noscript:hidden"[\s\S]*>The clocks go forward that day, so this time does not exist\. It becomes 3:30\sAM\.\s*<\/p>[\s\S]*role="listbox"[\s\S]*>8:00\sAM\s*<\/li>[\s\S]*name="reminder" value="" min="08:00" max="18:00" step="900"/,
 		],
 		[
 			"NoScriptNotice",

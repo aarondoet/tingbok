@@ -10,7 +10,7 @@
 
 <details class={cn("text-sm text-fg", className as string)} {...rest}>
 	<summary
-		class="min-h-control cursor-pointer rounded-sm py-0.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch pointer-coarse:py-3"
+		class="min-h-control rounded-sm py-0.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch pointer-coarse:py-3"
 	>
 		{@render summary()}
 	</summary>

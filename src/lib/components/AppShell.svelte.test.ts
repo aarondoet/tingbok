@@ -85,8 +85,24 @@ describe("AppShell in English", () => {
 		expect(details.open).toBe(false);
 		await userEvent.keyboard("a");
 		await summary.click();
-		await screen.getByRole("main").click();
 		expect(details.open).toBe(true);
+		// A click inside the open menu that is not on a link keeps it open.
+		await page
+			.elementLocator(details.querySelector("div")!)
+			.click({ position: { x: 2, y: 2 } });
+		expect(details.open).toBe(true);
+	});
+
+	it("closes the menu on a click outside it", async () => {
+		await narrow();
+		const screen = await render(Harness);
+		const details = screen.container.querySelector("details")!;
+		await screen.getByText("Menu").click();
+		expect(details.open).toBe(true);
+		await screen.getByRole("main").click();
+		expect(details.open).toBe(false);
+		await screen.getByRole("main").click();
+		expect(details.open).toBe(false);
 	});
 
 	it("starts with a skip link that shows on focus and moves the focus to the main content", async () => {
@@ -109,6 +125,26 @@ describe("AppShell in English", () => {
 		expect(
 			screen.getByRole("main").element().contains(document.activeElement),
 		).toBe(false);
+	});
+
+	it("keeps the content at most 80rem wide and centred, with side margins", async () => {
+		await page.viewport(1800, 900);
+		const screen = await render(Harness, { withExtras: false });
+		const main = screen.getByRole("main").element();
+		const content = main.firstElementChild!.getBoundingClientRect();
+		const box = main.getBoundingClientRect();
+		expect(content.width).toBe(1280);
+		expect(
+			Math.abs(content.left - box.left - (box.right - content.right)),
+		).toBeLessThan(1);
+		await page.viewport(800, 700);
+		const padded = main.firstElementChild!.getBoundingClientRect();
+		expect(
+			padded.left - main.getBoundingClientRect().left,
+		).toBeGreaterThanOrEqual(24);
+		await page.viewport(375, 700);
+		const small = main.firstElementChild!.getBoundingClientRect();
+		expect(small.left - main.getBoundingClientRect().left).toBe(12);
 	});
 
 	it("works without the optional parts", async () => {

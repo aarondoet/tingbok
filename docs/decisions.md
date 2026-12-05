@@ -729,6 +729,20 @@ Questions that are still open are listed at the end with the task they block. Th
 - **Decision:** no. The export is a read; `core:audit.exported` is not added, and SPEC §10.6 keeps its list of audited events.
 - **Consequences:** an export leaves no entry. It is still gated by `core:audit.read`.
 
+### UI polish: outside clicks, pickers, theme toggle, spacing and width (2026-12-05)
+
+- **Question:** the owner asked for several changes to the component behaviour and the styling after Phase 1 (task P1-11). Some of them change earlier decisions: the compact density of SPEC §11 and the no-JavaScript form of the pickers (P1-7).
+- **Decision:**
+  - The small-screen menu of the app shell closes on a click outside it. `Modal` and `Drawer` close on a click on their backdrop, like Escape. The inline `Details` disclosure keeps its behaviour, and `Dropdown` already closed on an outside click (`popover="auto"`).
+  - Without JavaScript, `DatePicker` and `TimePicker` render the browser's native `<input type="date">` and `<input type="time">`. With JavaScript, those stay in the page hidden, are kept in sync with the enhanced field, and are the inputs that send the value under `name`. Which of the two shows is decided by CSS (`scripting` media feature), so there is no flash before hydration.
+  - The date picker's calendar switches from days to months to years (12 a page) through its heading, has a "Today" button, and marks today with a ring as well as bold text. The time picker gets a "Now" button (the slot at or before the current time), scrolls to the selected or current time when it opens, and marks the slot of the current time.
+  - The theme toggle is one icon button that cycles through system, light and dark. Its name says the current choice.
+  - Buttons (and `summary`) get `cursor: pointer` as a base style.
+  - Density is still compact, but slightly less tight: controls are 28 px high (`--spacing-control`, was 24 px), buttons and inputs have a little more horizontal padding, and the shell, cards and dialogs a little more space.
+  - The main content is at most 80rem wide, centred, with side margins from the `sm` breakpoint. The header and footer stay full width.
+  - Trailing commas need no change: Prettier 3 already writes them (`trailingComma: "all"` is its default).
+- **Consequences:** SPEC §11 and `components.md` say "compact, not cramped". The no-JavaScript date and time fields use the browser's own controls and their ISO values. Visual baselines change.
+
 ## Libraries
 
 ### Yjs 14 release candidates, pinned exactly (2026-12-02)

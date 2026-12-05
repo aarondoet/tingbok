@@ -23,6 +23,12 @@
 	}
 }
 
+/*
+ * `noscript:` applies when the page runs no scripts; `not-noscript:` when it does (even before
+ * hydration), so a component can swap its enhanced control for a native one without a flash.
+ */
+@custom-variant noscript (@media (scripting: none));
+
 @theme {
 	/* Flowbite's blue and red. */
 	--color-primary-50: #ebf5ff;
@@ -47,10 +53,10 @@
 	--color-danger-900: #771d1d;
 
 	/*
-	 * Compact density: controls are at least 24 px (`min-h-control`, WCAG 2.2 2.5.8); with a
+	 * Compact, not cramped: controls are 28 px (`min-h-control`, above the 24 px of WCAG 2.2 2.5.8); with a
 	 * coarse pointer they grow to 44 px through `pointer-coarse:min-h-touch`, never globally.
 	 */
-	--spacing-control: 1.5rem;
+	--spacing-control: 1.75rem;
 	--spacing-touch: 2.75rem;
 
 	/* Overlays fade in, only for people who allow motion (`motion-safe:`). */
@@ -104,5 +110,12 @@
 	html {
 		background-color: var(--color-surface);
 		color: var(--color-fg);
+	}
+
+	/* Tailwind 4 leaves buttons with the default cursor; everything clickable shows the pointer. */
+	button:not(:disabled),
+	[role="button"]:not(:disabled, [aria-disabled="true"]),
+	summary {
+		cursor: pointer;
 	}
 }

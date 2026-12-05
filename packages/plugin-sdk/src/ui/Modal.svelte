@@ -1,6 +1,6 @@
 <!--
 	A modal dialog in the middle of the screen (`<dialog>` with `showModal()`): the page behind it is
-	inert, the focus stays inside and returns afterwards, Escape closes it. Bind `open`. The `title`
+	inert, the focus stays inside and returns afterwards, Escape or a click on the backdrop closes it. Bind `open`. The `title`
 	names it; actions go in `footer`. Needs JavaScript.
 -->
 <script lang="ts">

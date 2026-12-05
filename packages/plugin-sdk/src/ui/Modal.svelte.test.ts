@@ -61,6 +61,58 @@ describe("Modal", () => {
 		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
 	});
 
+	it("closes on a click on the backdrop, but not on one that starts inside", async () => {
+		const onclose = vi.fn();
+		const screen = await render(Modal, {
+			open: true,
+			title: "Notice",
+			onclose,
+			children: text("Hello"),
+		});
+		const dialog = screen.getByRole("dialog").element() as HTMLDialogElement;
+		const press = (
+			down: [number, number],
+			up: [number, number],
+			target: Element = dialog,
+		) => {
+			target.dispatchEvent(
+				new PointerEvent("pointerdown", {
+					bubbles: true,
+					clientX: down[0],
+					clientY: down[1],
+				}),
+			);
+			target.dispatchEvent(
+				new MouseEvent("click", {
+					bubbles: true,
+					clientX: up[0],
+					clientY: up[1],
+				}),
+			);
+		};
+		const box = dialog.getBoundingClientRect();
+		const inside: [number, number] = [box.left + 2, box.top + 2];
+		// The dialog's own padding, a press dragged out of it, and the content keep it open.
+		press(inside, inside);
+		press(inside, [0, 0]);
+		press([0, 0], [0, 0], dialog.querySelector("p")!);
+		expect(dialog.open).toBe(true);
+		// A press and release on the backdrop, on any side, closes it.
+		const sides: [number, number][] = [
+			[box.left - 5, box.top + 5],
+			[box.right + 5, box.top + 5],
+			[box.left + 5, box.top - 5],
+			[box.left + 5, box.bottom + 5],
+		];
+		for (const [index, point] of sides.entries()) {
+			await screen.rerender({ open: true });
+			await expect.element(screen.getByRole("dialog")).toBeVisible();
+			press(point, point);
+			await expect.poll(() => onclose.mock.calls.length).toBe(index + 1);
+			expect(dialog.open).toBe(false);
+		}
+	});
+
 	it("calls onclose and leaves out an empty footer", async () => {
 		const onclose = vi.fn();
 		const screen = await render(Modal, {
@@ -98,7 +150,7 @@ describe("Modal", () => {
 		const close = screen.getByRole("button", { name: "Close" }).element();
 		await forEachPointer(async (mode) => {
 			expect(close.getBoundingClientRect().height).toBe(
-				mode === "coarse" ? 44 : 24,
+				mode === "coarse" ? 44 : 28,
 			);
 		});
 	});

@@ -70,11 +70,11 @@ describe("Toast", () => {
 		expect(toasts.map((entry) => entry.text)).toEqual(["Failed."]);
 	});
 
-	it("has a close button of 24 px for the mouse", async () => {
+	it("has a close button of 28 px for the mouse", async () => {
 		const region = await render(ToastRegion);
 		toast("Saved.");
 		await userEvent.tab();
 		const close = region.getByRole("button", { name: "Close" }).element();
-		expect(close.getBoundingClientRect().height).toBe(24);
+		expect(close.getBoundingClientRect().height).toBe(28);
 	});
 });

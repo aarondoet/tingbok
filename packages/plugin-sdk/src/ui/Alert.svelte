@@ -10,7 +10,7 @@
 	import { tv, type VariantProps } from "./utils.ts";
 
 	const alert = tv({
-		base: "flex items-start gap-2 rounded border p-2 text-sm",
+		base: "flex items-start gap-2 rounded border p-3 text-sm",
 		variants: {
 			kind: {
 				info: "border-primary-300 bg-primary-50 text-primary-900 dark:border-primary-700 dark:bg-primary-900/40 dark:text-primary-100",

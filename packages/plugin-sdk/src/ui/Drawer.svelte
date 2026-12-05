@@ -1,6 +1,6 @@
 <!--
 	A panel that slides in from the start or the end of the screen, as a modal dialog (like `Modal`:
-	inert page, focus kept inside and restored, Escape closes). Bind `open`. Needs JavaScript.
+	inert page, focus kept inside and restored, Escape or a click on the backdrop closes). Bind `open`. Needs JavaScript.
 -->
 <script lang="ts">
 	import type { Snippet } from "svelte";

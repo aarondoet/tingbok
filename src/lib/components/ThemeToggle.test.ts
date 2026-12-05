@@ -7,5 +7,5 @@ afterEach(() => setContextProvider(() => undefined));
 
 it("is hidden in the server's output: without JavaScript the page follows the system", () => {
 	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 }));
-	expect(render(ThemeToggle).body).toMatch(/^(<!--.*?-->)*<span [^>]*hidden/);
+	expect(render(ThemeToggle).body).toMatch(/^(<!--.*?-->)*<button [^>]*hidden/);
 });

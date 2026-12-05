@@ -16,6 +16,6 @@
 	const { label, class: className, children }: Props = $props();
 </script>
 
-<aside aria-label={label} class={cn("flex flex-col gap-2 text-sm", className)}>
+<aside aria-label={label} class={cn("flex flex-col gap-3 text-sm", className)}>
 	{@render children()}
 </aside>

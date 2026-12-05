@@ -328,7 +328,7 @@
 <div
 	bind:this={list}
 	popover="manual"
-	class="m-0 max-h-60 overflow-y-auto rounded border border-control bg-surface p-0.5 text-sm text-fg shadow-md"
+	class="m-0 max-h-60 overflow-y-auto rounded border border-control bg-surface p-1 text-sm text-fg shadow-md"
 	style:position-anchor={anchor}
 	style:inset="auto"
 	style:position-area="block-end span-inline-end"
@@ -353,7 +353,7 @@
 				aria-disabled={option.disabled || undefined}
 				data-index={index}
 				class={[
-					"flex min-h-control cursor-pointer items-center gap-1 rounded px-1.5 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 pointer-coarse:min-h-touch",
+					"flex min-h-control cursor-pointer items-center gap-1 rounded px-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 pointer-coarse:min-h-touch",
 					index === active && "bg-primary-700 text-white",
 					index !== active && "hover:bg-fg/5",
 				]}
@@ -374,6 +374,6 @@
 			</li>
 		{/each}
 	</ul>
-	<p class="px-1.5 py-0.5 text-muted" hidden={!note}>{status}</p>
+	<p class="px-2 py-0.5 text-muted" hidden={!note}>{status}</p>
 </div>
 <span role="status" class="sr-only">{status}</span>

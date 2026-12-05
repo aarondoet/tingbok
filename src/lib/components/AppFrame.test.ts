@@ -31,7 +31,7 @@ it("renders the title, the brand, the navigation and the footer", () => {
 	expect(head).toContain("<title>Home · Tingbok</title>");
 	const html = body.replaceAll(/<!--.*?-->/g, "");
 	expect(html).toMatch(
-		/<header [^>]*><div [^>]*><a href="\/" class="[^"]*">\s*Tingbok\s*<\/a><\/div>\s*<nav aria-label="Main"[^>]*>[\s\S]*<a href="\/" aria-current="page"[^>]*>\s*Home\s*<\/a>[\s\S]*<main id="main"[^>]*><h1>Home<\/h1><\/main>[\s\S]*<footer [^>]*>[\s\S]*<span>Tingbok 1\.2\.3<\/span>[\s\S]*<form method="POST" action="\?\/remote=locale">[\s\S]*<\/footer>/,
+		/<header [^>]*><div [^>]*><a href="\/" class="[^"]*">\s*Tingbok\s*<\/a><\/div>\s*<nav aria-label="Main"[^>]*>[\s\S]*<a href="\/" aria-current="page"[^>]*>\s*Home\s*<\/a>[\s\S]*<main id="main"[^>]*><div [^>]*><h1>Home<\/h1><\/div><\/main>[\s\S]*<footer [^>]*>[\s\S]*<span>Tingbok 1\.2\.3<\/span>[\s\S]*<form method="POST" action="\?\/remote=locale">[\s\S]*<\/footer>/,
 	);
 });
 

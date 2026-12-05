@@ -136,3 +136,77 @@ export function parseDate(
 		return undefined;
 	}
 }
+
+/** What the calendar shows: the days of a month, the months of a year, or a page of years. */
+export type CalendarView = "days" | "months" | "years";
+
+/** The years on one page of the year view, in three columns. */
+export const YEARS_PER_PAGE = 12;
+
+/** The first year on the page of the year view that holds `year`. */
+export function yearPageStart(year: number): number {
+	return Math.floor(year / YEARS_PER_PAGE) * YEARS_PER_PAGE;
+}
+
+/**
+ * Where a key moves the focus in the month or the year view, both grids of three columns: left and
+ * right by one, up and down by a row, Home and End to the first and last cell, Page Up and Down
+ * by a page (a year, or twelve years). The day of the month is kept where the month has it.
+ * `undefined` for other keys. Left and right are logical; the component swaps them for RTL.
+ */
+export function moveInGrid(
+	view: "months" | "years",
+	date: Temporal.PlainDate,
+	key: string,
+): Temporal.PlainDate | undefined {
+	const unit = view === "months" ? "months" : "years";
+	const step = (amount: number) => date.add({ [unit]: amount });
+	const first = view === "months" ? 1 : yearPageStart(date.year);
+	switch (key) {
+		case "ArrowRight":
+			return step(1);
+		case "ArrowLeft":
+			return step(-1);
+		case "ArrowDown":
+			return step(3);
+		case "ArrowUp":
+			return step(-3);
+		case "Home":
+			return view === "months"
+				? date.with({ month: first })
+				: date.with({ year: first });
+		case "End":
+			return view === "months"
+				? date.with({ month: 12 })
+				: date.with({ year: first + YEARS_PER_PAGE - 1 });
+		case "PageDown":
+			return date.add({ years: view === "months" ? 1 : YEARS_PER_PAGE });
+		case "PageUp":
+			return date.subtract({ years: view === "months" ? 1 : YEARS_PER_PAGE });
+		default:
+			return undefined;
+	}
+}
+
+/** Whether any day of `month` lies within `min` and `max`. */
+export function isMonthInRange(
+	month: Temporal.PlainYearMonth,
+	min: Temporal.PlainDate | undefined,
+	max: Temporal.PlainDate | undefined,
+): boolean {
+	return (
+		(!min ||
+			Temporal.PlainYearMonth.compare(month, min.toPlainYearMonth()) >= 0) &&
+		(!max ||
+			Temporal.PlainYearMonth.compare(month, max.toPlainYearMonth()) <= 0)
+	);
+}
+
+/** Whether any day of `year` lies within `min` and `max`. */
+export function isYearInRange(
+	year: number,
+	min: Temporal.PlainDate | undefined,
+	max: Temporal.PlainDate | undefined,
+): boolean {
+	return (!min || year >= min.year) && (!max || year <= max.year);
+}

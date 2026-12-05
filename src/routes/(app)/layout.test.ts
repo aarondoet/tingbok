@@ -34,6 +34,8 @@ it("renders the page in the frame, titled", () => {
 	});
 	expect(head).toContain("<title>Home · Tingbok</title>");
 	const html = body.replaceAll(/<!--.*?-->/g, "");
-	expect(html).toMatch(/<main id="main"[^>]*><h1>Home<\/h1><\/main>/);
+	expect(html).toMatch(
+		/<main id="main"[^>]*><div [^>]*><h1>Home<\/h1><\/div><\/main>/,
+	);
 	expect(html).toContain("Tingbok 1.2.3");
 });
