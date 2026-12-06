@@ -43,6 +43,7 @@ vi.mock("#lib/server/readiness.ts", () => ({
 				schema: { status: "ok" },
 				jobs: { status: "unknown" },
 				storage: await storage(),
+				bus: { status: "unknown" },
 			},
 		}),
 	),

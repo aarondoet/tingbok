@@ -906,6 +906,28 @@ The owner decided these before implementation started. They are repeated here so
 - **Consequences:** the helper contract and lookup are usable and tested now without pre-empting plugin-runtime architecture. Until that runtime lands, no `ctx.auth` object is constructed.
 - **ADR:** [ADR 0028](adr/0028-sdk-auth-locale-contract.md).
 
+## Bus (P2-11)
+
+### Cache invalidation names topics as strings (2026-12-06)
+
+- **Question:** what does `invalidatedBy` take in `cached(key, loader, { invalidatedBy })`: topic strings or a predicate over the message?
+- **Decision:** one topic string or an array of them. A writer publishes the topic as the payload of a `cache` message in its transaction; every instance drops the entries that name it.
+- **Consequences:** invalidation is self-describing at the writing side and the payload stays a plain reference. Finer matching (for example per key) is done with more specific topic names.
+- **ADR:** [ADR 0029](adr/0029-bus-over-postgresql-listen-notify.md).
+
+### The first resync reaches handlers added after startup (2026-12-06)
+
+- **Question:** the `Bus` interface has no `start()`, and callers register `onResync` handlers after the bus is up. How does a handler see "after the first connect"?
+- **Decision:** `createBus` is asynchronous and resolves once the instance listens (the instance exits otherwise). A handler added to a bus that is alive also runs once, soon after it is added; after that it runs on every reconnect. The interface stays as specified.
+- **Consequences:** callers need no ordering between registering handlers and starting the bus. A handler must tolerate one extra call at registration, which re-reading versioned state does by definition.
+- **ADR:** [ADR 0029](adr/0029-bus-over-postgresql-listen-notify.md).
+
+### The access-list cache listens to the bus and `invalidateTypeAccess` takes the transaction (2026-12-06)
+
+- **Question:** P2-4 decided that the bus task wires the access-list cache's invalidation to bus messages. What changes for the writers?
+- **Decision:** `startPermissions` subscribes to the `cache` topic `type-access` and to resyncs (the instance's bus by default; tests may pass none). `invalidateTypeAccess(tx)` now takes the writing transaction: it drops the local cache at once and publishes the topic in that transaction, so every instance drops it when the transaction commits. The 30-second time to live stays as the safety net.
+- **Consequences:** no writer exists yet, so nothing else changes. The first one calls `invalidateTypeAccess(tx)` in its transaction.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
