@@ -1,0 +1,326 @@
+/*
+ * The contexts a plugin receives: `ServerContext` in `defineServer`, `ClientContext` in
+ * `defineClient`. They are interfaces; the host implements them. Plugins never import host
+ * internals.
+ */
+import type {
+	GenericSchema,
+	InferInput,
+	InferOutput,
+	ObjectSchema,
+	ObjectEntries,
+} from "valibot";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { Component } from "svelte";
+import type { Auth } from "../auth/index.ts";
+import type { I18nKey } from "../i18n/types.ts";
+import type { Logger } from "../log/index.ts";
+import type { AccessChecker, ProtocolStatus } from "../syntax/types.ts";
+import type { Temporal } from "../time/index.ts";
+import type { Hooks } from "./hooks.ts";
+import type { PluginId } from "./id.ts";
+import type {
+	PluginAccess,
+	PluginClientExports,
+	PluginExports,
+} from "./exports.ts";
+import type { PermissionId } from "./permissions.ts";
+
+/** The Drizzle handle on the plugin's own pool, role and schema. */
+export type PluginDb = PgDatabase<PgQueryResultHKT, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the plugin's own schema
+
+/** The non-secret instance configuration. */
+export interface InstanceConfig {
+	readonly baseUrl: string;
+	readonly timeZone: string;
+	readonly [key: string]: unknown;
+}
+
+// ---- Settings ----------------------------------------------------------------------------
+
+export type SettingsScope = "global" | "user" | "meetingType";
+
+/** The Valibot object schemas of a manifest's `settings`, one per scope. */
+export interface SettingsSchemas {
+	global?: ObjectSchema<ObjectEntries, undefined>;
+	user?: ObjectSchema<ObjectEntries, undefined>;
+	meetingType?: ObjectSchema<ObjectEntries, undefined>;
+}
+
+/** One scope's values: read and write. A write is one transaction (value, audit, outbox event). */
+export interface SettingsHandle<T = Record<string, unknown>> {
+	get(): Promise<T>;
+	set(patch: Partial<T>): Promise<void>;
+}
+
+/** `ctx.settings`: global, per user and per meeting type. */
+export interface Settings<S extends SettingsSchemas = SettingsSchemas> {
+	global: SettingsHandle<ScopeValues<S["global"]>>;
+	user(userId: string): SettingsHandle<ScopeValues<S["user"]>>;
+	type(typeId: string): SettingsHandle<ScopeValues<S["meetingType"]>>;
+}
+
+type ScopeValues<S> = S extends GenericSchema
+	? InferOutput<S>
+	: Record<string, unknown>;
+
+// ---- Actions, routes, jobs, events ----------------------------------------------------------
+
+export interface ActionDef<I extends GenericSchema, O extends GenericSchema> {
+	input: I;
+	output?: O;
+	permission: PermissionId;
+	/** Writes an audit entry for each call. */
+	audit?: boolean;
+	handler(
+		input: InferOutput<I>,
+		ctx: ActionContext,
+	): Promise<InferInput<O>> | InferInput<O>;
+}
+
+export interface ActionContext {
+	/** The transaction on the plugin's connection. */
+	db: PluginDb;
+	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+}
+
+/** `ctx.actions`: RPC actions called through the host's `callPluginAction`. */
+export interface Actions {
+	define<
+		I extends GenericSchema,
+		O extends GenericSchema = GenericSchema<unknown>,
+	>(
+		name: string,
+		action: ActionDef<I, O>,
+	): void;
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export type RouteDef<I extends GenericSchema, O extends GenericSchema> = {
+	input?: I;
+	output?: O;
+	handler(
+		input: InferOutput<I>,
+		ctx: ActionContext,
+	): Promise<InferInput<O>> | InferInput<O>;
+} & (
+	| { permission: PermissionId; auth?: never }
+	| { auth: "public" | "token"; permission?: never }
+);
+
+/** `ctx.routes`: HTTP routes under `/api/v1/plugins/<ns>/<name>/…`. */
+export interface Routes {
+	add<
+		I extends GenericSchema = GenericSchema<undefined>,
+		O extends GenericSchema = GenericSchema<unknown>,
+	>(
+		method: HttpMethod,
+		path: string,
+		route: RouteDef<I, O>,
+	): void;
+}
+
+/** `ctx.jobs`: keyed job handlers and enqueueing. */
+export interface Jobs {
+	define<P>(name: string, handler: (payload: P) => Promise<void>): void;
+	enqueue<P>(
+		name: string,
+		payload: P,
+		options?: { key?: string; startAfter?: Temporal.Instant },
+	): Promise<void>;
+}
+
+/** `ctx.events`: events emitted through the outbox; webhooks subscribe to `<ns>:<name>/<event>`. */
+export interface Events {
+	define<S extends GenericSchema>(
+		name: string,
+		schema: S,
+	): EventHandle<InferOutput<S>>;
+}
+
+export interface EventHandle<P> {
+	/** Emits in the given transaction, so the event exists only if the change commits. */
+	emit(tx: PluginDb, payload: P): Promise<void>;
+}
+
+export interface Audit {
+	write(
+		tx: PluginDb,
+		entry: { action: string; subject?: string; data?: Record<string, unknown> },
+	): Promise<void>;
+}
+
+/** `ctx.storage`: files, key-prefixed to the plugin. File data never goes into the database. */
+export interface Storage {
+	put(
+		key: string,
+		data: Uint8Array,
+		options?: { contentType?: string },
+	): Promise<void>;
+	get(key: string): Promise<Uint8Array | undefined>;
+	delete(key: string): Promise<void>;
+}
+
+/** `ctx.permissions`: checks against the policy. */
+export interface Permissions {
+	can(
+		permission: PermissionId,
+		resource?: { kind: "type" | "protocol"; id: string },
+	): boolean;
+	require(
+		permission: PermissionId,
+		resource?: { kind: "type" | "protocol"; id: string },
+	): void;
+}
+
+// ---- Protocol reader -----------------------------------------------------------------------
+
+export interface ProtocolSummary {
+	id: string;
+	slug: string;
+	typeId: string;
+	title?: string;
+	date: Temporal.PlainDate | Temporal.PlainDateTime;
+	status: ProtocolStatus;
+	hasInternal: boolean;
+	publishedAt?: Temporal.Instant;
+}
+
+/**
+ * The read API for core protocol data, run as the `system` actor. Text read with
+ * `version: "internal"` carries the plugin contract: keep the `access` flag, and filter for
+ * readers without internal read.
+ */
+export interface ProtocolReader {
+	get(protocolId: string): Promise<ProtocolSummary | undefined>;
+	readText(
+		protocolId: string,
+		options: { version: "public" | "internal" },
+	): Promise<string | undefined>;
+	listAttachments(
+		protocolId: string,
+	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;
+	getType(
+		typeId: string,
+	): Promise<
+		| { id: string; name: string; shortName: string; anonymousRead: boolean }
+		| undefined
+	>;
+	/** All protocol ids in id order, for backfills. */
+	listIds(options: { after?: string; limit: number }): Promise<string[]>;
+}
+
+export interface Seo {
+	indexing(page: string, indexed: boolean): void;
+	registerSitemapSource(
+		source: () => AsyncIterable<{
+			path: string;
+			lastModified?: Temporal.Instant;
+		}>,
+	): void;
+}
+
+// ---- The server context ---------------------------------------------------------------------
+
+export interface ServerContext<S extends SettingsSchemas = SettingsSchemas> {
+	id: PluginId;
+	/** This plugin's own SemVer version. */
+	version: string;
+	db: PluginDb;
+	logger: Logger;
+	config: Readonly<InstanceConfig>;
+	settings: Settings<S>;
+	hooks: Hooks;
+	actions: Actions;
+	routes: Routes;
+	jobs: Jobs;
+	events: Events;
+	audit: Audit;
+	storage: Storage;
+	/** Version-aware access to other plugins' exports. */
+	plugins: PluginAccess<PluginExports>;
+	permissions: Permissions;
+	auth: Auth;
+	/** Whether an actor may read the internal parts of a protocol. */
+	access: AccessChecker;
+	protocols: ProtocolReader;
+	time: { getTimezone(context?: unknown): Promise<string> };
+	seo: Seo;
+}
+
+// ---- The client context ---------------------------------------------------------------------
+
+/** A reactive predicate on the context, for `slot(..., { when })`. */
+export type SlotCondition = () => boolean;
+
+export interface SlotOptions {
+	order?: number;
+	when?: SlotCondition;
+}
+
+/** The initial slots; plugins may add their own names. */
+export type SlotName =
+	| "nav.main"
+	| "nav.user"
+	| "dashboard.widget"
+	| "protocol.header"
+	| "protocol.sidebar"
+	| "protocol.toolbar"
+	| "protocol.footer"
+	| "protocol.view.footer"
+	| "editor.toolbar.insert"
+	| "editor.toolbar.extra"
+	| `block.actions:${string}`
+	| "agenda.item.actions"
+	| "type.form.section"
+	| "settings.admin"
+	| "settings.user"
+	| "pdf.section"
+	| "docs.sidebar"
+	| "public.header";
+
+/** Host components that may be replaced by `override`. */
+export type ReplaceableComponent =
+	"ProtocolHeader" | "ProtocolCard" | "TodoRow";
+
+export interface RouteOptions {
+	/** Mounts the page under `/p/x/<ns>/<name>/…` for anonymous readers. */
+	public?: boolean;
+	/** The page title in the head. */
+	title?: I18nKey;
+}
+
+/** `ctx.ui`: UI extension points. */
+export interface UiExtensions {
+	slot(name: SlotName, component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/** Replaces a replaceable host component; the original is passed as `Original`. */
+	override(
+		key: ReplaceableComponent,
+		component: Component<any>, // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	): void;
+	/** Adds a page under `/x/<ns>/<name>/…`. */
+	route(path: string, page: Component<any>, options?: RouteOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	navItem(item: {
+		label: I18nKey;
+		href: string;
+		icon?: string;
+		order?: number;
+		when?: SlotCondition;
+	}): void;
+	settingsPanel(scope: "admin" | "user", component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	dashboardWidget(component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	editor: {
+		/** A Tiptap or CodeMirror extension. */
+		extension(extension: unknown): void;
+	};
+	/** A preview or read-only renderer for a block type. */
+	render(lang: string, component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+}
+
+export interface ClientContext {
+	id: PluginId;
+	version: string;
+	ui: UiExtensions;
+	plugins: PluginAccess<PluginClientExports>;
+}

@@ -1,0 +1,32 @@
+import { expect, it } from "vitest";
+import * as sdk from "./index.ts";
+import * as i18n from "./i18n/index.ts";
+
+it("exports the authoring helpers and runtime values", () => {
+	expect(Object.keys(sdk).sort()).toEqual(
+		[
+			"BUILTIN_NAMESPACE",
+			"HookAbort",
+			"LEVELS",
+			"ManifestValidationError",
+			"PLUGIN_ID_PATTERN",
+			"bumpVersion",
+			"compareVersions",
+			"defineClient",
+			"definePlugin",
+			"defineServer",
+			"isPluginId",
+			"isValidRange",
+			"isValidVersion",
+			"manifestIssues",
+			"parsePluginId",
+			"ruleFitsScope",
+			"satisfiesRange",
+			"validateManifest",
+		].sort(),
+	);
+});
+
+it("exports Message and toTree from /i18n", () => {
+	expect(Object.keys(i18n).sort()).toEqual(["Message", "toTree"]);
+});

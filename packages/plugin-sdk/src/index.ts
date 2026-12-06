@@ -1,0 +1,42 @@
+/**
+ * The Tingbok plugin SDK: the types and helpers a plugin is written against.
+ *
+ * ```ts
+ * // manifest.ts
+ * export default definePlugin({ id: "myorg:budget", version: "1.0.0", apiVersion: "^1.0.0", … });
+ * // server.ts
+ * export default defineServer((ctx) => { ctx.hooks.after("protocol.publish", …); });
+ * // client.ts
+ * export default defineClient((ctx) => { ctx.ui.navItem(…); });
+ * ```
+ */
+export type * from "./plugin/context.ts";
+export { defineClient, defineServer, definePlugin } from "./plugin/define.ts";
+export type { ClientEntry, ServerEntry } from "./plugin/define.ts";
+export { ManifestValidationError } from "./plugin/errors.ts";
+export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
+export type * from "./plugin/exports.ts";
+export { HookAbort } from "./plugin/hooks.ts";
+export type * from "./plugin/hooks.ts";
+export {
+	BUILTIN_NAMESPACE,
+	PLUGIN_ID_PATTERN,
+	isPluginId,
+	parsePluginId,
+} from "./plugin/id.ts";
+export type { PluginId } from "./plugin/id.ts";
+export { manifestIssues, validateManifest } from "./plugin/manifest.ts";
+export type { PluginDependencies, PluginManifest } from "./plugin/manifest.ts";
+export { LEVELS, ruleFitsScope } from "./plugin/permissions.ts";
+export type * from "./plugin/permissions.ts";
+export {
+	bumpVersion,
+	compareVersions,
+	isValidRange,
+	isValidVersion,
+	satisfiesRange,
+} from "./plugin/version.ts";
+export type * from "./syntax/types.ts";
+export type { Auth } from "./auth/index.ts";
+export type { Logger, LogFields, LogFn } from "./log/index.ts";
+export type { I18nKey, Msg } from "./i18n/types.ts";
