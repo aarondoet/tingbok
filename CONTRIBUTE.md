@@ -149,7 +149,7 @@ Tests are deterministic: inject the clock, seed randomness, never use the networ
 
 ## Decisions and ADRs
 
-Every decision of the project owner is recorded in `docs/decisions.md` with its question, decision, consequences and date. Questions that are still open are listed there with the work they block. Architectural decisions also get an ADR in `docs/adr/` (template `docs/adr/0000-template.md`), written so that it can be understood on its own. ADRs are never deleted; a replaced one is marked superseded.
+Every decision of the project owner that others must know is recorded in `docs/decisions.md` as one line: the date, the decision and the facts that constrain other work. Task order and implementation details are not recorded. Open questions, with their options and the work they block, are in `docs/open-questions.md`. Architectural decisions also get a full ADR in `docs/adr/` (template `docs/adr/0000-template.md`), written so that it can be understood on its own. ADRs are never deleted; a replaced one is marked superseded.
 
 ## Releases
 
