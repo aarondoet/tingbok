@@ -2,9 +2,10 @@
  * Metrics for scraping, in the Prometheus text format (0.0.4). Every instance reports its own
  * requests and process. The job counts come from the shared queue, so each instance reports the
  * same numbers there. The counters live in this process only: they describe the instance and
- * change no behaviour, so they are not shared state (SPEC §3.5). The bus series join with the bus.
+ * change no behaviour, so they are not shared state (SPEC §3.5). The bus reports its own health.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { BusMessageCount } from "./bus/stats.ts";
 import type { Readiness } from "./readiness.ts";
 
 type RequestCount = { route: string; status: number; count: number };
@@ -72,6 +73,8 @@ export type MetricsInput = {
 	version: string;
 	uptimeSeconds: number;
 	readiness: Readiness;
+	/** Messages this process sent and received, by channel (`busMessageCounts()`). */
+	busMessages?: readonly BusMessageCount[];
 };
 
 /** The text of `/metrics`: the build, the process, the readiness checks, the queue and the requests. */
@@ -79,9 +82,11 @@ export function renderMetrics({
 	version,
 	uptimeSeconds,
 	readiness,
+	busMessages = [],
 }: MetricsInput): string {
 	const { checks } = readiness;
 	const queue = checks.jobs.status === "ok" ? checks.jobs : undefined;
+	const bus = "reconnects" in checks.bus ? checks.bus : undefined;
 	const requestCounts = [...counts.values()].sort(
 		(a, b) => a.route.localeCompare(b.route) || a.status - b.status,
 	);
@@ -127,6 +132,36 @@ export function renderMetrics({
 						{ labels: { state: "dead" }, value: queue.dead },
 					]
 				: [],
+		},
+		{
+			name: "tingbok_bus_reconnects_total",
+			type: "counter",
+			help: "Times this instance's bus connection was re-established.",
+			samples: bus ? [{ value: bus.reconnects }] : [],
+		},
+		{
+			name: "tingbok_bus_heartbeat_round_trip_seconds",
+			type: "gauge",
+			help: "Round trip of the last bus heartbeat.",
+			samples:
+				bus?.heartbeatRoundTripMs != null
+					? [{ value: bus.heartbeatRoundTripMs / 1000 }]
+					: [],
+		},
+		{
+			name: "tingbok_bus_queue_usage",
+			type: "gauge",
+			help: "Share (0 to 1) of the database's notification queue in use.",
+			samples: bus?.queueUsage != null ? [{ value: bus.queueUsage }] : [],
+		},
+		{
+			name: "tingbok_bus_messages_total",
+			type: "counter",
+			help: "Bus messages this process published and received, by channel.",
+			samples: busMessages.map(({ channel, direction, count }) => ({
+				labels: { channel, direction },
+				value: count,
+			})),
 		},
 		{
 			name: "tingbok_http_requests_total",

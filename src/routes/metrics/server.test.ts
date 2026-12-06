@@ -14,6 +14,10 @@ vi.mock("#lib/server/startup.ts", () => ({
 		storage: "storage-config",
 	}),
 }));
+vi.mock("#lib/server/bus/index.ts", () => ({
+	checkBus: "bus",
+	busMessageCounts: () => [],
+}));
 vi.mock("#lib/server/db/index.ts", () => ({
 	db: () => "db",
 	codeVersion: () => 2,
