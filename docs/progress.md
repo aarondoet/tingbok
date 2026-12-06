@@ -80,7 +80,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P4-1a | Split parsing | ✅ done | Blocks parse with stand-in definitions for the labels they use, so the combined tree equals the full parse (ADR 0034, decided 2026-12-06). The lint path of this task waits for P4-7. |
 | P4-2 | Syntax registry and inline tokens | ✅ done | The registry checks every contribution for conflicts and reports them together. `@name`, `#tag` and plugin triggers are read from text, and `@name` resolves through the `mention.resolve` collect hook by tier, with ambiguity warnings (ADR 0035, decided 2026-12-06). The people registry tier waits for P8-0. |
 | P4-14 | Diagnostic type and core rule catalogue | ✅ done | The core catalogue (`src/lib/syntax/rules.ts`) has the 36 core rules with their levels and scopes, and a message in English and German for each. Rule IDs are read by `parseRuleId`, and `blocksPublishing` and `isSuppressible` read the levels. Done before P4-3 by decision of 2026-12-06. |
-| P4-3 | Fence blocks | open |  |
+| P4-3 | Fence blocks | ✅ done | Top-level fences with a registered type name become `block` nodes (`src/lib/syntax/fences.ts`): strict and short form, the bare modes, unclosed or broken front matter kept as an error on the node, raw bodies for `body: "text"` with `bodyText`, and `lintBody` diagnostics mapped to the document. Fences inside lists and block quotes stay code (decided 2026-12-06). The schema check and the body lint are functions that lint (P4-7) calls; `toNode` and the serialiser come later (P4-5). |
 | P4-4 | Task lines | open |  |
 | P4-5 | Serializer | open |  |
 | P4-6 | Front matter | open |  |
