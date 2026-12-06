@@ -37,4 +37,4 @@ Verified with Drizzle `1.0.0-rc.6` on PostgreSQL 19: Drizzle's migrator applies 
 - A contract migration must be a hand-written migration that also raises `schema_version.compatible_from` to the first code version that no longer needs the old shape. Instances older than that report not ready.
 - Readiness compares counts of migrations, so migrations must never be removed or squashed once released.
 - A core table that the app login must not fully write needs an entry in the privilege map (later, for example, the audit log: `SELECT, INSERT`).
-- Plugin schemas and roles (one login per plugin) are created by the plugin runtime, not by this mechanism.
+- Plugin schemas and roles (one login per plugin) are created by the plugin runtime, not by this mechanism. The migrating login creates them, so it needs `CREATEROLE` once plugins are enabled; see ADR 0036.
