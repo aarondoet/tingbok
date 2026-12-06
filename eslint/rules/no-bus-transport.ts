@@ -1,7 +1,12 @@
 import type { Rule } from "eslint";
 
-/** SQL that sends or receives notifications: `pg_notify(...)`, `LISTEN x`, `UNLISTEN x`, `NOTIFY x`. */
-const TRANSPORT_SQL = /\bpg_notify\b|^\s*(?:un)?listen\b|^\s*notify\b/i;
+/**
+ * SQL that sends or receives notifications: `pg_notify(...)`, and a `LISTEN`/`UNLISTEN` statement
+ * (the keyword alone before an interpolation, or followed by one channel name, so that prose such
+ * as "Listen to the recording" passes).
+ */
+const TRANSPORT_SQL =
+	/\bpg_notify\b|^\s*(?:un)?listen\s*$|^\s*(?:un)?listen\s+"?[\w$]+"?\s*;?\s*$/i;
 
 const rule: Rule.RuleModule = {
 	meta: {

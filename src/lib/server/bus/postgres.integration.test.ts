@@ -149,7 +149,7 @@ describe("messages", () => {
 		const a = await start("instance-g");
 		const messages = collect(a);
 		// raw-sql: a malformed notification (no origin), as only a foreign sender would send.
-		await pool.db.$client.unsafe(
+		await database.sql.unsafe(
 			`select pg_notify('tingbok_bus_cache', 'no origin')`,
 		);
 		await a.publishNow("cache", "ok");
@@ -160,7 +160,7 @@ describe("messages", () => {
 	it("are counted per channel and direction", async () => {
 		resetBusStats();
 		const a = await start("instance-h");
-		const messages = collect(a, "plugin");
+		collect(a, "plugin");
 		await a.publishNow("plugin", "enabled");
 		// Every instance that listens (those of the tests before too) receives it.
 		await until(() => busMessageCounts().some((c) => c.count === buses.length));
