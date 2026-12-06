@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe("setActivePlugins", () => {
 	it("decides which plugins' hooks run", async () => {
-		hookEngine.hooksFor(PLUGIN).resolve("mention.suggest", () => []);
+		hookEngine.hooksFor(PLUGIN).collect("mention.suggest", () => []);
 		expect(hookEngine.denies("permission.check", {})).toBe(false);
 		setActivePlugins([PLUGIN]);
 		hookEngine.hooksFor(PLUGIN).resolve("permission.check", () => false);

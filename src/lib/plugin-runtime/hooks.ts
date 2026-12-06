@@ -10,6 +10,8 @@
  *   outbox handler: delivered after commit, at least once, retried, dead-lettered after the last
  *   attempt. Errors never reach the user action.
  * - `wrap`: around-advice; the first handler in order is the outermost.
+ * - `collect`: every handler's result other than `undefined` is kept, in order (mention providers). A
+ *   handler that throws or times out is logged and skipped, as for `resolve`.
  * - `resolve`: the first handler returning something other than `undefined` wins. A handler that
  *   throws or times out is logged and skipped, so one plugin cannot break a resolution.
  * - `permission.check` (`denies`): deny-only and synchronous. Every handler runs; `false` denies;
@@ -46,7 +48,13 @@ export type Owner = PluginId | "core";
 /** A point's name: a core point (`user.created`) or a plugin's point (`builtin:todos/todo.created`). */
 export type PointKey = string;
 
-const ALL_MODES: readonly HookMode[] = ["before", "after", "wrap", "resolve"];
+const ALL_MODES: readonly HookMode[] = [
+	"before",
+	"after",
+	"wrap",
+	"resolve",
+	"collect",
+];
 
 const POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const HANDLER_ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -80,8 +88,8 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"user.created": ["after"],
 	"user.updated": ["after"],
 	"user.deleted": ["after"],
-	"mention.resolve": ["resolve"],
-	"mention.suggest": ["resolve"],
+	"mention.resolve": ["collect"],
+	"mention.suggest": ["collect"],
 	"seo.indexing": ["resolve"],
 	"seo.head": ["wrap"],
 	"seo.robots-txt": ["wrap"],
@@ -404,6 +412,33 @@ export function createHookEngine(deps: HookEngineDeps) {
 		return undefined;
 	}
 
+	/** Every handler's result that is not `undefined`, in order; a failing handler is logged and skipped. */
+	async function collect(
+		point: PointKey,
+		payload: unknown,
+	): Promise<unknown[]> {
+		const values: unknown[] = [];
+		for (const reg of active(point, "collect")) {
+			try {
+				const value = await guarded(reg, () =>
+					reg.handler(Object.freeze({ ...(payload as object) })),
+				);
+				if (value !== undefined) values.push(value);
+			} catch (error) {
+				log.error(
+					{
+						hook: point,
+						owner: reg.owner,
+						handler: reg.id,
+						error: describe(error),
+					},
+					"A collect hook failed; it is skipped",
+				);
+			}
+		}
+		return values;
+	}
+
 	async function wrap(
 		point: PointKey,
 		payload: unknown,
@@ -439,7 +474,7 @@ export function createHookEngine(deps: HookEngineDeps) {
 			return "resolve";
 		}
 		const own = candidates.find(
-			(mode) => mode === "before" || mode === "resolve",
+			(mode) => mode === "before" || mode === "resolve" || mode === "collect",
 		);
 		if (own) return own;
 		throw new TypeError(
@@ -459,6 +494,8 @@ export function createHookEngine(deps: HookEngineDeps) {
 				return before(point, input as Record<string, unknown>);
 			case "resolve":
 				return resolve(point, input);
+			case "collect":
+				return collect(point, input);
 			case "wrap":
 				return wrap(
 					point,
@@ -558,6 +595,11 @@ export function createHookEngine(deps: HookEngineDeps) {
 				handler: (payload: unknown) => unknown,
 				options?: HookOptions,
 			) => add(owner, keyOf(point), "resolve", handler as never, options),
+			collect: (
+				point: PointArg,
+				handler: (payload: unknown) => unknown,
+				options?: HookOptions,
+			) => add(owner, keyOf(point), "collect", handler as never, options),
 			run: (point: PointArg, payload: unknown, options?: RunOptions) =>
 				run(keyOf(point), payload, options),
 			defineHook: (name: string, schema: v.GenericSchema) =>
