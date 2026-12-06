@@ -152,6 +152,11 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Redelivery is a server function for now** (2026-12-06): `deadDeliveries()` and `redeliver(id)`; the admin page comes later.
 - **Events are removed after seven days** (2026-12-06): a daily job removes events dispatched more than seven days ago with no open delivery; dead ones stay. [ADR 0030](adr/0030-transactional-outbox.md)
 
+- **Plugin settings storage** (2026-12-06): meeting-type settings live in a `plugin_config` jsonb column on `meeting_type` (keyed by plugin id); global and user settings live in the `plugin_setting` table (`plugin_id`, `scope`, `scope_id`, `value`). [ADR 0037](adr/0037-plugin-settings.md)
+- **Settings form kinds are strict** (2026-12-06): the form and manifest validation accept only the Valibot kinds the specification's built-ins need; any other kind fails manifest validation.
+- **Settings form is host-only** (2026-12-06): `src/lib/components/settings/`, not exported from the SDK before P3-8 and P3-10.
+- **Write-only secrets** (2026-12-06): a blank secret keeps the stored value; `null` clears an optional one; the form never receives the stored value.
+
 ## Hooks
 
 - **`permission.check` handlers are synchronous** (2026-12-06): they return `false` to deny or `undefined` to defer to the rule.
