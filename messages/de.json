@@ -250,8 +250,8 @@
 		"description": "The block type is declared without a body, but the block has one."
 	},
 	"diagnostic_lint_crashed": {
-		"message": "Die Prüfregel {$ruleId} ist beim Prüfen dieses Textes fehlgeschlagen, daher fehlen ihre Ergebnisse.",
-		"description": "A lint hook or rule of a plugin threw an error or reported a diagnostic it did not declare. The rule is named by its ID."
+		"message": "Die Prüfung {$check} des Plugins {$plugin} ist beim Prüfen dieses Textes fehlgeschlagen, daher fehlen ihre Ergebnisse.",
+		"description": "Eine Prüfung eines Plugins (sein Hook lintBody oder die Regel mit dieser ID) hat einen Fehler ausgelöst oder eine nicht deklarierte Meldung geliefert. Plugin und Prüfung werden genannt."
 	},
 	"diagnostic_unknown_block": {
 		"message": "Der Blocktyp {$lang} ist nicht bekannt. Sein Inhalt bleibt als Code erhalten und verhindert die Veröffentlichung.",
