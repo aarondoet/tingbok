@@ -54,7 +54,15 @@ describe("the instance's job queue", () => {
 			const rows = await db().query.auditLog.findMany({
 				columns: { action: true },
 			});
-			return !rows.some((row) => row.action === "core:test.old");
+			// The log line follows the commit, so wait for it too.
+			return (
+				!rows.some((row) => row.action === "core:test.old") &&
+				vi
+					.mocked(log.info)
+					.mock.calls.some((call) =>
+						JSON.stringify(call).includes("audit entries"),
+					)
+			);
 		});
 		expect(log.info).toHaveBeenCalledWith(
 			expect.objectContaining({ days: 30 }),
