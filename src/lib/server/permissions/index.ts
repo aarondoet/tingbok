@@ -11,6 +11,7 @@ import { type Logger, logger } from "../log.ts";
 import { fixturePermissionSets } from "../../../routes/(test)/test/permissions/fixture.ts";
 import { corePermissions } from "./core.ts";
 import { permissionCheck } from "./hook.ts";
+import type { PermissionCheck } from "./types.ts";
 import { buildOverview, type Overview } from "./overview.ts";
 import { createPolicy, type Policy } from "./policy.ts";
 import {
@@ -35,6 +36,8 @@ type State = {
 	log: Pick<Logger, "warn">;
 	/** The bus that tells the other instances; undefined where there is none (tests). */
 	bus: Bus | undefined;
+	/** The `permission.check` hook, which may deny after the rule (default: denies nothing). */
+	check: PermissionCheck;
 	/** Ends the subscriptions to the bus. */
 	unsubscribe: () => void;
 };
@@ -65,6 +68,8 @@ export function startPermissions(
 		log?: Pick<Logger, "warn">;
 		/** Default: the instance's bus, when it has started. */
 		bus?: Bus;
+		/** Default: `permissionCheck`, which denies nothing (the instance passes the hook engine's). */
+		check?: PermissionCheck;
 	} = {},
 ): void {
 	const {
@@ -72,6 +77,7 @@ export function startPermissions(
 		clock = () => Temporal.Now.instant(),
 		log = logger,
 		bus = busIfStarted(),
+		check = permissionCheck,
 	} = options;
 	const typeAccess = createTypeAccessCache({
 		load: () => loadTypeAccess(database),
@@ -94,6 +100,7 @@ export function startPermissions(
 		adminGroup: config.auth.groups.adminGroup,
 		log,
 		bus,
+		check,
 		unsubscribe: () => stops?.forEach((stop) => stop()),
 	};
 }
@@ -156,12 +163,12 @@ export async function invalidateTypeAccess(tx: Transaction): Promise<void> {
 
 /** A policy over the current registry and access lists. */
 export async function loadPolicy(): Promise<Policy> {
-	const { registry, typeAccess, adminGroup } = current();
+	const { registry, typeAccess, adminGroup, check } = current();
 	return createPolicy({
 		registry,
 		types: await typeAccess.get(),
 		adminGroup,
-		check: permissionCheck,
+		check,
 	});
 }
 

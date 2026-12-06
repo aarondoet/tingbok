@@ -1,0 +1,610 @@
+/*
+ * The hooks engine (docs/adr/0033-hooks-engine.md). Core and plugins register handlers
+ * for hook points; core fires them through `run` (or the typed entry points the call sites use).
+ *
+ * - Order: core first, then the active plugins in dependency order (`activeOrder`), then `priority`
+ *   (lower first), then registration order. A plugin that is not active has no hooks running.
+ * - `before`: handlers return partial patches, merged in order; `HookAbort` vetoes. A timeout or
+ *   any other error propagates, so the operation fails before it changes anything.
+ * - `after`: the event is recorded in the caller's transaction (outbox `emit`) and each handler is an
+ *   outbox handler: delivered after commit, at least once, retried, dead-lettered after the last
+ *   attempt. Errors never reach the user action.
+ * - `wrap`: around-advice; the first handler in order is the outermost.
+ * - `resolve`: the first handler returning something other than `undefined` wins. A handler that
+ *   throws or times out is logged and skipped, so one plugin cannot break a resolution.
+ * - `permission.check` (`denies`): deny-only and synchronous. Every handler runs; `false` denies;
+ *   a handler that throws, times out or returns a promise denies too (fail closed).
+ *
+ * The registrations are configuration, identical on every instance (set up at startup); what runs is
+ * decided by `activeOrder`, which the plugin registry supplies, so no per-instance state changes what
+ * a request does by itself.
+ */
+import type {
+	CoreHookPoints,
+	HookMode,
+	HookOptions,
+	HookPointRef,
+	Hooks,
+	PluginId,
+	RunOptions,
+} from "@tingbok/plugin-sdk";
+import { HookAbort } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import type { Logger } from "../server/log.ts";
+import { logger } from "../server/log.ts";
+import type { Transaction } from "../server/db/client.ts";
+import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
+import type { HandlerRegistry } from "../server/outbox/registry.ts";
+import type { OutboxEventInput } from "../server/outbox/types.ts";
+
+/** How long a handler may take before it is abandoned (per call; a per-call guard, not business state). */
+export const HOOK_TIMEOUT_MS = 5000;
+
+/** Core's owner in registrations and traces. */
+export type Owner = PluginId | "core";
+
+/** A point's name: a core point (`user.created`) or a plugin's point (`builtin:todos/todo.created`). */
+export type PointKey = string;
+
+const ALL_MODES: readonly HookMode[] = ["before", "after", "wrap", "resolve"];
+
+const POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
+const HANDLER_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The modes of every core point (the SDK types them; this table is what the engine checks at runtime). */
+export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
+	"protocol.create": ["before", "after"],
+	"protocol.update-meta": ["before", "after"],
+	"protocol.before-publish": ["before"],
+	"protocol.publish": ["before", "after"],
+	"protocol.unpublish": ["before", "after"],
+	"protocol.status-change": ["after"],
+	"protocol.delete": ["before", "after"],
+	"document.before-store": ["before"],
+	"group.changed": ["after"],
+	"document.indexed": ["after"],
+	"agenda.lock": ["before"],
+	"type.save": ["before", "after"],
+	"rule.fire": ["before", "after"],
+	"export.pdf.context": ["before"],
+	"export.pdf.block": ["wrap"],
+	"export.publish.extra": ["before"],
+	"time.timezone": ["resolve"],
+	"webhook.dispatch": ["before"],
+	"auth.login": ["before", "after"],
+	"permission.check": ["resolve"],
+	"attachment.upload": ["before", "after"],
+	"attachment.delete": ["after"],
+	"plugin.enable": ["before", "after"],
+	"plugin.disable": ["before", "after"],
+	"user.created": ["after"],
+	"user.updated": ["after"],
+	"user.deleted": ["after"],
+	"mention.resolve": ["resolve"],
+	"mention.suggest": ["resolve"],
+	"seo.indexing": ["resolve"],
+	"seo.head": ["wrap"],
+	"seo.robots-txt": ["wrap"],
+	"seo.indexing-changed": ["after"],
+};
+
+/** A thrown error for a handler that did not finish within the timeout. */
+export class HookTimeoutError extends Error {
+	constructor(
+		readonly point: PointKey,
+		readonly owner: Owner,
+		readonly handlerId: string,
+		readonly timeoutMs: number,
+	) {
+		super(
+			`Hook ${point} handler ${owner}#${handlerId} did not finish within ${timeoutMs} ms`,
+		);
+		this.name = "HookTimeoutError";
+	}
+}
+
+/** The outbox event name of a point: `core:<point>`, or the plugin's point with its `/` as a dot. */
+export function eventName(point: PointKey): string {
+	return point.includes("/") ? point.replace("/", ".") : `core:${point}`;
+}
+
+type Registration = {
+	owner: Owner;
+	point: PointKey;
+	mode: HookMode;
+	id: string;
+	priority: number;
+	seq: number;
+	handler: (...args: unknown[]) => unknown;
+};
+
+export type HookEngineDeps = {
+	/** The plugins that run, dependencies first. A plugin not listed has no active hooks. */
+	activeOrder: () => readonly PluginId[];
+	/** The outbox handler registry: `after` handlers register here. */
+	handlers: HandlerRegistry;
+	/** The outbox's `emit`: records an event in the transaction. */
+	emit: (tx: Transaction, event: OutboxEventInput) => Promise<string>;
+	/** The modes a plugin's point declares in its manifest, or undefined when it declares none. */
+	pluginPointModes?: (point: PointKey) => readonly HookMode[] | undefined;
+	/** The per-call timeout (default `HOOK_TIMEOUT_MS`). */
+	timeoutMs?: number;
+	log?: Pick<Logger, "debug" | "info" | "warn" | "error">;
+	/** Called when an `after` handler fails for the last time; its delivery is dead. */
+	onDeadLetter?: (details: {
+		point: PointKey;
+		owner: Owner;
+		handler: string;
+		error: string;
+	}) => void | Promise<void>;
+};
+
+/** A hook point handle, a core point's name or a plugin's point name. */
+type PointArg = PointKey | HookPointRef<unknown, HookMode, unknown>;
+
+function keyOf(point: PointArg): PointKey {
+	return typeof point === "string" ? point : point.name;
+}
+
+function describe(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+function dotted(value: string): string {
+	return value.replace(/[:/]/g, ".");
+}
+
+/** The outbox handler name of one `after` registration: stable, since it keys the deliveries. */
+function handlerName(owner: Owner, point: PointKey, id: string): string {
+	return `hook:${dotted(owner)}.${dotted(point)}.${id}`;
+}
+
+export function createHookEngine(deps: HookEngineDeps) {
+	const timeoutMs = deps.timeoutMs ?? HOOK_TIMEOUT_MS;
+	const log = deps.log ?? logger;
+	const registrations: Registration[] = [];
+	/** The `after` registrations by outbox handler name; a removed plugin's entries are dropped. */
+	const afterByHandler = new Map<string, Registration>();
+	const definitions = new Map<PointKey, { schema: v.GenericSchema }>();
+	const counters = new Map<Owner, Map<PointKey, number>>();
+	let seq = 0;
+
+	const modesOf = (point: PointKey): readonly HookMode[] | undefined =>
+		point.includes("/")
+			? deps.pluginPointModes?.(point)
+			: CORE_MODES[point as keyof CoreHookPoints];
+
+	/** Owner ranks: core first (-1), then the active plugins by dependency order. */
+	function ranks(): Map<Owner, number> {
+		const ranked = new Map<Owner, number>([["core", -1]]);
+		deps.activeOrder().forEach((id, index) => {
+			ranked.set(id, index);
+		});
+		return ranked;
+	}
+
+	/** The registrations of a point that run now, in the order they run. */
+	function active(point: PointKey, mode: HookMode): Registration[] {
+		const rank = ranks();
+		return registrations
+			.filter((r) => r.point === point && r.mode === mode && rank.has(r.owner))
+			.sort(
+				(a, b) =>
+					rank.get(a.owner)! - rank.get(b.owner)! ||
+					a.priority - b.priority ||
+					a.seq - b.seq,
+			);
+	}
+
+	function isActive(owner: Owner): boolean {
+		return owner === "core" || deps.activeOrder().includes(owner);
+	}
+
+	function defaultId(owner: Owner, point: PointKey): string {
+		const perOwner = counters.get(owner) ?? new Map<PointKey, number>();
+		counters.set(owner, perOwner);
+		const next = (perOwner.get(point) ?? 0) + 1;
+		perOwner.set(point, next);
+		return `h${next}`;
+	}
+
+	function trace(
+		reg: Registration,
+		outcome: "ok" | "aborted" | "timeout" | "error" | "skipped",
+		started: number,
+	): void {
+		log.debug(
+			{
+				hook: reg.point,
+				mode: reg.mode,
+				owner: reg.owner,
+				handler: reg.id,
+				outcome,
+				ms: Math.round(performance.now() - started),
+			},
+			"Hook ran",
+		);
+	}
+
+	/** Runs one handler call with the timeout applied. A sync throw becomes a rejection. */
+	async function guarded<T>(
+		reg: Registration,
+		call: () => T | Promise<T>,
+	): Promise<T> {
+		const started = performance.now();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timedOut = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => {
+				reject(new HookTimeoutError(reg.point, reg.owner, reg.id, timeoutMs));
+			}, timeoutMs);
+		});
+		try {
+			const result = await Promise.race([
+				Promise.resolve().then(call),
+				timedOut,
+			]);
+			trace(reg, "ok", started);
+			return result;
+		} catch (error) {
+			trace(
+				reg,
+				error instanceof HookAbort
+					? "aborted"
+					: error instanceof HookTimeoutError
+						? "timeout"
+						: "error",
+				started,
+			);
+			throw error;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	function add(
+		owner: Owner,
+		point: PointKey,
+		mode: HookMode,
+		handler: (...args: unknown[]) => unknown,
+		options: HookOptions = {},
+	): void {
+		const declared = modesOf(point);
+		if (declared !== undefined && !declared.includes(mode)) {
+			throw new TypeError(`${point} is not a ${mode} hook point`);
+		}
+		if (options.id !== undefined && !HANDLER_ID.test(options.id)) {
+			throw new TypeError(
+				`"${options.id}" is not a hook handler id: lowercase letters, digits and hyphens`,
+			);
+		}
+		const id = options.id ?? defaultId(owner, point);
+		if (
+			registrations.some(
+				(r) => r.owner === owner && r.point === point && r.id === id,
+			)
+		) {
+			throw new Error(`Hook ${point} already has the handler ${owner}#${id}`);
+		}
+		const registration: Registration = {
+			owner,
+			point,
+			mode,
+			id,
+			priority: options.priority ?? 0,
+			seq: (seq += 1),
+			handler,
+		};
+		registrations.push(registration);
+		if (mode === "after") {
+			const name = handlerName(owner, point, id);
+			afterByHandler.set(name, registration);
+			if (!deps.handlers.get(name)) {
+				deps.handlers.register({
+					name,
+					events: [eventName(point)],
+					handle: (event, attempt) =>
+						deliverAfter(name, event.payload, attempt.attempt),
+				});
+			}
+		}
+	}
+
+	/** An `after` handler's delivery: skipped while its plugin is not active, else run and traced. */
+	async function deliverAfter(
+		name: string,
+		payload: unknown,
+		attempt: number,
+	): Promise<void> {
+		const registration = afterByHandler.get(name);
+		if (!registration || !isActive(registration.owner)) return;
+		try {
+			await guarded(registration, () =>
+				registration.handler(Object.freeze({ ...(payload as object) })),
+			);
+		} catch (error) {
+			const message = describe(error);
+			log.warn(
+				{
+					hook: registration.point,
+					owner: registration.owner,
+					handler: registration.id,
+					attempt,
+					error: message,
+				},
+				"A hook handler failed",
+			);
+			if (attempt >= DELIVER_RETRY_LIMIT) {
+				const details = {
+					point: registration.point,
+					owner: registration.owner,
+					handler: name,
+					error: message,
+				};
+				await reportDeadLetter(details);
+			}
+			throw error;
+		}
+	}
+
+	/** Records a dead letter (the audit log, by default the instance's); a failure there is logged only. */
+	async function reportDeadLetter(details: {
+		point: PointKey;
+		owner: Owner;
+		handler: string;
+		error: string;
+	}): Promise<void> {
+		if (!deps.onDeadLetter) {
+			log.warn(details, "A hook handler is dead");
+			return;
+		}
+		try {
+			await deps.onDeadLetter(details);
+		} catch (error) {
+			log.error(
+				{ ...details, auditError: describe(error) },
+				"A dead hook handler could not be recorded",
+			);
+		}
+	}
+
+	async function before(
+		point: PointKey,
+		payload: Record<string, unknown>,
+	): Promise<Record<string, unknown>> {
+		let current = payload;
+		for (const reg of active(point, "before")) {
+			const snapshot = Object.freeze({ ...current });
+			const patch = await guarded(reg, () => reg.handler(snapshot));
+			if (patch !== undefined && patch !== null) {
+				current = { ...current, ...(patch as Record<string, unknown>) };
+			}
+		}
+		return current;
+	}
+
+	async function resolve(point: PointKey, payload: unknown): Promise<unknown> {
+		for (const reg of active(point, "resolve")) {
+			try {
+				const value = await guarded(reg, () =>
+					reg.handler(Object.freeze({ ...(payload as object) })),
+				);
+				if (value !== undefined) return value;
+			} catch (error) {
+				log.error(
+					{
+						hook: point,
+						owner: reg.owner,
+						handler: reg.id,
+						error: describe(error),
+					},
+					"A resolve hook failed; it is skipped",
+				);
+			}
+		}
+		return undefined;
+	}
+
+	async function wrap(
+		point: PointKey,
+		payload: unknown,
+		inner: (payload: unknown) => Promise<unknown>,
+	): Promise<unknown> {
+		const handlers = active(point, "wrap");
+		const call = (index: number, current: unknown): Promise<unknown> => {
+			const reg = handlers[index];
+			if (!reg) return inner(current);
+			return Promise.resolve().then(() =>
+				reg.handler(
+					(next?: unknown) => call(index + 1, next ?? current),
+					Object.freeze({ ...(current as object) }),
+				),
+			);
+		};
+		return call(0, payload);
+	}
+
+	/** The mode a `run` call uses: the point's declared mode, chosen by the options when it has several. */
+	function modeFor(point: PointKey, options: RunOptions): HookMode {
+		const declared = modesOf(point);
+		const candidates = declared ?? ALL_MODES;
+		if (options.tx !== undefined && candidates.includes("after"))
+			return "after";
+		if (options.inner !== undefined && candidates.includes("wrap"))
+			return "wrap";
+		// A point without declared modes is a resolve point when some handler resolves it.
+		if (
+			declared === undefined &&
+			registrations.some((r) => r.point === point && r.mode === "resolve")
+		) {
+			return "resolve";
+		}
+		const own = candidates.find(
+			(mode) => mode === "before" || mode === "resolve",
+		);
+		if (own) return own;
+		throw new TypeError(
+			`${point} is an ${candidates.join(" or ")} point: pass the transaction of an after point or inner of a wrap point`,
+		);
+	}
+
+	async function run(
+		point: PointKey,
+		payload: unknown,
+		options: RunOptions = {},
+	): Promise<unknown> {
+		const schema = definitions.get(point)?.schema;
+		const input = schema ? parsePayload(point, schema, payload) : payload;
+		switch (modeFor(point, options)) {
+			case "before":
+				return before(point, input as Record<string, unknown>);
+			case "resolve":
+				return resolve(point, input);
+			case "wrap":
+				return wrap(
+					point,
+					input,
+					options.inner as (p: unknown) => Promise<unknown>,
+				);
+			case "after":
+				await deps.emit(options.tx as Transaction, {
+					name: eventName(point),
+					payload: input,
+				});
+				return undefined;
+		}
+	}
+
+	/**
+	 * `permission.check`: whether any handler denies. Every handler runs, in order; a handler that
+	 * fails or returns a promise denies (the check is synchronous and fails closed).
+	 */
+	function denies(point: PointKey, payload: Record<string, unknown>): boolean {
+		for (const reg of active(point, "resolve")) {
+			const started = performance.now();
+			let value: unknown;
+			try {
+				value = reg.handler(Object.freeze({ ...payload }));
+			} catch (error) {
+				trace(reg, "error", started);
+				log.error(
+					{
+						hook: point,
+						owner: reg.owner,
+						handler: reg.id,
+						error: describe(error),
+					},
+					"A deny-only hook failed; the action is denied",
+				);
+				return true;
+			}
+			if (value instanceof Promise) {
+				Promise.resolve(value).catch(() => undefined);
+				trace(reg, "error", started);
+				log.error(
+					{ hook: point, owner: reg.owner, handler: reg.id },
+					"A deny-only hook returned a promise; the action is denied",
+				);
+				return true;
+			}
+			trace(reg, "ok", started);
+			if (value === false) return true;
+		}
+		return false;
+	}
+
+	function define(
+		owner: Owner,
+		name: string,
+		schema: v.GenericSchema,
+	): HookPointRef<unknown, HookMode, unknown> {
+		if (owner === "core")
+			throw new TypeError("Only plugins define hook points");
+		if (!POINT_NAME.test(name)) {
+			throw new TypeError(
+				`"${name}" is not a hook point name: lowercase letters, digits, dots and hyphens`,
+			);
+		}
+		const point = `${owner}/${name}`;
+		if (definitions.has(point))
+			throw new Error(`Hook point ${point} is already defined`);
+		definitions.set(point, { schema });
+		return Object.freeze({ name: point, schema }) as HookPointRef<
+			unknown,
+			HookMode,
+			unknown
+		>;
+	}
+
+	/** The `Hooks` a plugin (or core) gets: the SDK's shape, built on this engine. */
+	function hooksFor(owner: Owner): Hooks {
+		const hooks = {
+			before: (
+				point: PointArg,
+				handler: (payload: unknown) => unknown,
+				options?: HookOptions,
+			) => add(owner, keyOf(point), "before", handler as never, options),
+			after: (
+				point: PointArg,
+				handler: (payload: unknown) => unknown,
+				options?: HookOptions,
+			) => add(owner, keyOf(point), "after", handler as never, options),
+			wrap: (
+				point: PointArg,
+				handler: (...args: unknown[]) => unknown,
+				options?: HookOptions,
+			) => add(owner, keyOf(point), "wrap", handler, options),
+			resolve: (
+				point: PointArg,
+				handler: (payload: unknown) => unknown,
+				options?: HookOptions,
+			) => add(owner, keyOf(point), "resolve", handler as never, options),
+			run: (point: PointArg, payload: unknown, options?: RunOptions) =>
+				run(keyOf(point), payload, options),
+			defineHook: (name: string, schema: v.GenericSchema) =>
+				define(owner, name, schema),
+		};
+		return hooks as unknown as Hooks;
+	}
+
+	return {
+		/** The hooks of one plugin: what `ctx.hooks` is. */
+		hooksFor,
+		/** Core's own hooks: the call sites in core register and fire through these. */
+		core: hooksFor("core"),
+		/** Runs a point (core's, a plugin's, or a handle); the same semantics as `Hooks.run`. */
+		run: (point: PointArg, payload: unknown, options?: RunOptions) =>
+			run(keyOf(point), payload, options),
+		/** Whether a `permission.check` handler denies the action. */
+		denies,
+		/** Forgets a plugin's registrations and definitions (before its setup runs again). */
+		removePlugin(owner: PluginId): void {
+			for (let i = registrations.length - 1; i >= 0; i -= 1) {
+				if (registrations[i]!.owner === owner) registrations.splice(i, 1);
+			}
+			for (const [name, reg] of afterByHandler) {
+				if (reg.owner === owner) afterByHandler.delete(name);
+			}
+			for (const point of [...definitions.keys()]) {
+				if (point.startsWith(`${owner}/`)) definitions.delete(point);
+			}
+			counters.delete(owner);
+		},
+	};
+}
+
+export type HookEngine = ReturnType<typeof createHookEngine>;
+
+/** Validates a plugin-defined point's payload; a payload that does not match is a programming error. */
+function parsePayload(
+	point: PointKey,
+	schema: v.GenericSchema,
+	payload: unknown,
+): unknown {
+	const result = v.safeParse(schema, payload);
+	if (!result.success) {
+		throw new TypeError(
+			`The payload of ${point} does not match its schema: ${result.issues.map((issue) => issue.message).join("; ")}`,
+		);
+	}
+	return result.output;
+}
