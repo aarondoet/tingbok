@@ -66,7 +66,11 @@ export interface CoreHookPoints {
 		ProtocolRefPayload & { text: string },
 		"before"
 	>;
-	"group.changed": HookSpec<{ group: string }, "after">;
+	/** A user's group set changed (at a sign-in or a refresh); `added` and `removed` name the groups. */
+	"group.changed": HookSpec<
+		{ userId: string; groups: string[]; added: string[]; removed: string[] },
+		"after"
+	>;
 	"document.indexed": HookSpec<ProtocolRefPayload, "after">;
 	"agenda.lock": HookSpec<ProtocolRefPayload & { itemId: string }, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
@@ -83,7 +87,10 @@ export interface CoreHookPoints {
 	>;
 	"webhook.dispatch": HookSpec<{ event: string; webhookId: string }, "before">;
 	"auth.login": HookSpec<{ userId: string }, "before" | "after">;
-	/** May only deny: the handler returns `false`. */
+	/**
+	 * May only deny: a handler returns `false` to deny, or `undefined` to leave the decision to the
+	 * rule. Synchronous, because the permission policy is (`can`, `filter`, `accessLevel`).
+	 */
 	"permission.check": HookSpec<
 		{
 			actorId?: string;
@@ -201,6 +208,32 @@ type ResultOf<K> = SpecOf<K>["result"];
 export type HookPointFor<M extends HookMode> =
 	HookName<M> | HookPointRef<any, HookMode, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a handle of any payload
 
+/** The points whose handlers must be synchronous (the permission policy calls them without `await`). */
+export type SynchronousResolveName = "permission.check";
+
+/** The handler type of a `resolve` point: synchronous for `permission.check`, else may be async. */
+export type ResolveHandler<K> = K extends SynchronousResolveName
+	? (payload: Readonly<PayloadOf<K>>) => ResultOf<K> | undefined
+	: (
+			payload: Readonly<PayloadOf<K>>,
+		) => ResultOf<K> | undefined | Promise<ResultOf<K> | undefined>;
+
+/** What `run` takes besides the payload: the transaction of an `after` point, the `inner` call of a `wrap` point. */
+export interface RunOptions<K = unknown> {
+	/** The transaction an `after` point's event is recorded in; delivered only if it commits. */
+	tx?: unknown;
+	/** The function a `wrap` point wraps (around-advice); its result is the `run` result. */
+	inner?: (payload: Readonly<PayloadOf<K>>) => Promise<unknown>;
+}
+
+/**
+ * What `run` returns: a `resolve` point gives its first value (or `undefined`); the other points
+ * give the payload after the patches of `before` handlers, `inner`'s result or nothing.
+ */
+export type RunResult<K> = [ResultOf<K>] extends [never]
+	? PayloadOf<K> | void
+	: ResultOf<K> | undefined;
+
 /** What a plugin registers hooks with (`ctx.hooks`). */
 export interface Hooks {
 	/**
@@ -238,11 +271,20 @@ export interface Hooks {
 	 */
 	resolve<K extends HookPointFor<"resolve">>(
 		point: K,
-		handler: (
-			payload: Readonly<PayloadOf<K>>,
-		) => ResultOf<K> | undefined | Promise<ResultOf<K> | undefined>,
+		handler: ResolveHandler<K>,
 		options?: HookOptions,
 	): void;
+	/**
+	 * Fires a point, for a point the plugin defines (`defineHook`) or a core point: a `before`
+	 * point returns the payload after the handlers' patches (a `HookAbort` vetoes), a `resolve`
+	 * point its first value, a `wrap` point `inner`'s result, and an `after` point records its
+	 * event in `options.tx`.
+	 */
+	run<K extends HookPointFor<HookMode>>(
+		point: K,
+		payload: PayloadOf<K>,
+		options?: RunOptions<K>,
+	): Promise<RunResult<K>>;
 	/** Exposes one of the plugin's own hook points; the handle types the payload. */
 	defineHook<S extends GenericSchema>(
 		name: string,

@@ -1029,3 +1029,42 @@ Each open question is written out with its context, options and recommendation i
 - **Question:** P3-2 says the route list of a client entry "comes from the client build (P3-3)". But `ClientContext.route()` registers pages only when `setup` runs, so the build cannot read them without running client code.
 - **Decision:** P3-3 emits no route list. Route conflicts are checked when a plugin's client setup registers its pages (P3-7 and P3-8). This departs from P3-2's note.
 - **Consequences:** the route-conflict check of P3-2 stays inactive until P3-7 and P3-8 connect it.
+
+## Hooks engine (P3-4)
+
+### `permission.check` handlers are synchronous (2026-12-06)
+
+- **Question:** `permission.check` is deny-only, but the permission policy (`can`, `filter`, `accessLevel`) is synchronous. How does a handler run?
+- **Decision:** handlers are synchronous and return `false` to deny or `undefined` to leave the decision to the rule. The SDK types the point's handler without a promise.
+- **Consequences:** a deny hook cannot do I/O; a plugin keeps the data it needs in memory, refreshed over the bus. A handler that throws or returns a promise denies (fails closed).
+- **ADR:** [ADR 0033](adr/0033-hooks-engine.md).
+
+### `group.changed` carries one user's change (2026-12-06)
+
+- **Question:** the SDK declared `{ group: string }`, but the groups snapshot emits one event per user change. Which payload?
+- **Decision:** `{ userId, groups, added, removed }`; the SDK type changes to match.
+- **Consequences:** a plugin that reads one group's membership filters the `added` and `removed` lists.
+
+### `auth.login` is recorded by a database trigger (2026-12-06)
+
+- **Question:** better-auth creates the session after its transaction has committed, so no transaction is open for the outbox event. How is the event recorded?
+- **Decision:** a trigger on the session's insert writes the `core:auth.login` outbox row in the same transaction (migration `auth-login-outbox`), as the sign-in audit entry does.
+- **Consequences:** the event exists exactly when the session does. The per-minute dispatch delivers it, so handlers run within about a minute of the sign-in.
+
+### Plugins can fire their own points through `hooks.run` (2026-12-06)
+
+- **Question:** the SDK's `Hooks` could register handlers for a point a plugin defines, but could not fire it.
+- **Decision:** `run(point, payload, options?)` is added to the SDK's `Hooks`: a before point returns the patched payload, a resolve point its first value, a wrap point the result of `inner`, and an after point records its event in `options.tx`.
+- **Consequences:** this extends the plugin contract; the plugin API snapshot (P3-11) records it.
+
+### Hook failures: before fails the action, resolve skips, deny fails closed (2026-12-06)
+
+- **Question (not asked; implementation detail):** what happens when a hook handler throws or times out?
+- **Decision:** a `before` handler's error or timeout fails the operation, so a check cannot be skipped by accident. A `resolve` handler's error or timeout is logged and skipped, so one plugin cannot break a resolution. A deny-only handler's error denies. Every call has a 5-second timeout.
+- **Consequences:** `docs/adr/0033-hooks-engine.md` records the reasons.
+
+### An after handler's last failure is audited (2026-12-06)
+
+- **Question (not asked; implementation detail):** the spec asks for an audit warning when a dead letter is recorded. Which entry?
+- **Decision:** `core:hook.failed` with the point, the owner, the handler name and the error (500 characters at most), written on the instance's pool as a system entry.
+- **Consequences:** a dead letter is visible in the audit log; a failure to write the entry is logged and does not change the delivery.

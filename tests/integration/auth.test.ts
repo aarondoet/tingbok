@@ -38,6 +38,7 @@ import {
 	CREDENTIAL_PATHS,
 	createAuth,
 } from "../../src/lib/server/auth/auth.ts";
+import type { UserEvents } from "../../src/lib/server/auth/events.ts";
 
 const database = await useTestDatabase();
 const PUBLIC_URL = "http://localhost:4173";
@@ -45,6 +46,12 @@ let mock: RunningMockOidc;
 let connection: Connection;
 let auth: Auth;
 const onLogin = vi.fn();
+const quietUserEvents: UserEvents = {
+	userCreated: async () => {},
+	userUpdated: async () => {},
+	userDeleted: async () => {},
+	groupChanged: async () => {},
+};
 
 beforeAll(async () => {
 	mock = await startMockOidc(
@@ -67,6 +74,8 @@ beforeAll(async () => {
 		onLogin,
 		locales: ["de", "en"],
 		log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+		// The outbox needs the job queue, which these tests do not start.
+		groups: { events: quietUserEvents },
 	});
 });
 
@@ -338,6 +347,7 @@ describe("the groups at sign-in", () => {
 			db: connection.db,
 			log,
 			groups: {
+				events: quietUserEvents,
 				provider: {
 					verify: () => Promise.reject(new Error("keys unreachable")),
 					userinfo: () => Promise.reject(new Error("unused")),

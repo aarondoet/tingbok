@@ -55,7 +55,9 @@ describe("init", () => {
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startAuth.mock.invocationCallOrder[0]!,
 		);
-		expect(startPermissions).toHaveBeenCalledWith(config);
+		expect(startPermissions).toHaveBeenCalledWith(config, {
+			check: expect.any(Function),
+		});
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startPermissions.mock.invocationCallOrder[0]!,
 		);

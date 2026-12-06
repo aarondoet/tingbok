@@ -1,3 +1,4 @@
+import type { Hooks } from "@tingbok/plugin-sdk";
 import { type Logger, logger } from "../log.ts";
 import type { Transaction } from "../db/client.ts";
 
@@ -14,8 +15,8 @@ export type AuthLoginPayload = {
 export type LoginListener = (payload: AuthLoginPayload) => void | Promise<void>;
 
 /**
- * Emits the `auth.login` hook. The hooks engine connects it to the hook system and the outbox;
- * until then, a sign-in is only logged.
+ * Logs the `auth.login` hook. The event itself is recorded by a database trigger on the session's
+ * insert (`outbox_session_login`, ADR 0033), in the same transaction as the session.
  */
 export function emitLogin(
 	payload: AuthLoginPayload,
@@ -75,21 +76,23 @@ export type UserEvents = {
 	): void | Promise<void>;
 };
 
-/** The user events as log entries (until the outbox exists). */
-export function loggedUserEvents(
-	log: Pick<Logger, "info"> = logger,
-): UserEvents {
+/**
+ * The user events as `after` hook points: each is recorded in the transaction that makes
+ * the change, so it is delivered after commit exactly when the change committed.
+ */
+export function hookUserEvents(core: Hooks): UserEvents {
 	return {
-		userCreated: (_tx, { userId }) =>
-			log.info({ hook: "user.created", userId }, "User created"),
-		userUpdated: (_tx, payload) =>
-			log.info({ hook: "user.updated", ...payload }, "User updated"),
-		userDeleted: (_tx, payload) =>
-			log.info({ hook: "user.deleted", ...payload }, "User deleted"),
-		groupChanged: (_tx, { userId, added, removed }) =>
-			log.info(
-				{ hook: "group.changed", userId, added, removed },
-				"User's groups changed",
-			),
+		userCreated: async (tx, payload) => {
+			await core.run("user.created", payload, { tx });
+		},
+		userUpdated: async (tx, payload) => {
+			await core.run("user.updated", payload, { tx });
+		},
+		userDeleted: async (tx, payload) => {
+			await core.run("user.deleted", payload, { tx });
+		},
+		groupChanged: async (tx, payload) => {
+			await core.run("group.changed", payload, { tx });
+		},
 	};
 }

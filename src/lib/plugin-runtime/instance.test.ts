@@ -1,0 +1,118 @@
+import type { PluginId } from "@tingbok/plugin-sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	getTimezone,
+	resolveInstanceZone,
+	setTimezoneResolver,
+} from "#lib/time/timezone.ts";
+import { auditHookFailed } from "../server/audit/core.ts";
+import { logger } from "../server/log.ts";
+import {
+	connectTimezoneHook,
+	hookEngine,
+	recordDeadLetter,
+	setActivePlugins,
+} from "./instance.ts";
+
+vi.mock("../server/audit/core.ts", () => ({
+	auditHookFailed: vi.fn(async () => undefined),
+}));
+vi.mock("../server/db/index.ts", () => ({ db: () => "the-pool" }));
+vi.mock("../server/outbox/index.ts", () => ({
+	emit: vi.fn(async () => "event"),
+	outboxHandlers: {
+		register: vi.fn(),
+		forEvent: () => [],
+		get: () => undefined,
+	},
+}));
+
+const PLUGIN = "test:instance" as PluginId;
+
+afterEach(() => {
+	setActivePlugins([]);
+	setTimezoneResolver(undefined);
+	hookEngine.removePlugin(PLUGIN);
+	vi.restoreAllMocks();
+});
+
+describe("setActivePlugins", () => {
+	it("decides which plugins' hooks run", async () => {
+		hookEngine.hooksFor(PLUGIN).resolve("mention.suggest", () => []);
+		expect(hookEngine.denies("permission.check", {})).toBe(false);
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).resolve("permission.check", () => false);
+		expect(hookEngine.denies("permission.check", {})).toBe(true);
+	});
+});
+
+describe("connectTimezoneHook", () => {
+	it("lets a plugin give one meeting type its own zone", async () => {
+		setActivePlugins([PLUGIN]);
+		hookEngine
+			.hooksFor(PLUGIN)
+			.resolve("time.timezone", ({ typeId }) =>
+				typeId === "berlin" ? "Europe/Berlin" : undefined,
+			);
+		connectTimezoneHook();
+		expect(await getTimezone({ meetingType: { id: "berlin" } })).toBe(
+			"Europe/Berlin",
+		);
+		expect(await getTimezone({ meetingType: { id: "other" } })).toBe(
+			resolveInstanceZone().zone,
+		);
+	});
+
+	it("passes the protocol and the user to the hook", async () => {
+		setActivePlugins([PLUGIN]);
+		const seen = vi.fn(() => undefined);
+		hookEngine.hooksFor(PLUGIN).resolve("time.timezone", seen);
+		connectTimezoneHook();
+		await getTimezone({ protocol: { id: "p1" }, user: { id: "u1" } });
+		expect(seen).toHaveBeenCalledWith(
+			expect.objectContaining({
+				protocolId: "p1",
+				userId: "u1",
+				typeId: undefined,
+			}),
+		);
+	});
+
+	it("logs an invalid zone and uses the instance zone", async () => {
+		const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).resolve("time.timezone", () => "Not/AZone");
+		connectTimezoneHook();
+		expect(await getTimezone({ user: { id: "u1" } })).toBe(
+			resolveInstanceZone().zone,
+		);
+		expect(warn).toHaveBeenCalledWith(
+			{ zone: "Not/AZone" },
+			"A time.timezone hook returned an invalid time zone; the instance zone is used",
+		);
+	});
+
+	it("uses the engine it is given", async () => {
+		const run = vi.fn(async () => "Asia/Tokyo");
+		connectTimezoneHook({ core: { run } } as unknown as typeof hookEngine);
+		expect(await getTimezone({ meetingType: { id: "t" } })).toBe("Asia/Tokyo");
+		expect(run).toHaveBeenCalledWith("time.timezone", {
+			protocolId: undefined,
+			typeId: "t",
+			userId: undefined,
+		});
+	});
+});
+
+describe("recordDeadLetter", () => {
+	it("audits the dead delivery on the instance's pool", async () => {
+		const details = {
+			point: "user.deleted",
+			owner: "core",
+			handler: "h",
+			error: "e",
+		};
+		await recordDeadLetter(details);
+		expect(auditHookFailed).toHaveBeenCalledWith("the-pool", details);
+	});
+});

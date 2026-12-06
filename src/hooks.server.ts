@@ -11,6 +11,11 @@ import { startDatabase } from "#lib/server/db/index.ts";
 import { startStorage } from "#lib/server/storage/index.ts";
 import { startJobs } from "#lib/server/jobs/index.ts";
 import { startPermissions } from "#lib/server/permissions/index.ts";
+import { permissionCheckFrom } from "#lib/server/permissions/hook.ts";
+import {
+	connectTimezoneHook,
+	hookEngine,
+} from "#lib/plugin-runtime/instance.ts";
 import { logger } from "#lib/server/log.ts";
 import { drain } from "#lib/server/shutdown.ts";
 import { startup } from "#lib/server/startup.ts";
@@ -25,7 +30,9 @@ export const init: ServerInit = async () => {
 	// Authentication first: the jobs of the background group refresh use it when they run.
 	startAuth(config);
 	await startJobs(config);
-	startPermissions(config);
+	// The hooks engine: `permission.check` may deny after the rule, and `getTimezone()` asks `time.timezone`.
+	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
+	connectTimezoneHook();
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);
 	registerLifecycle({

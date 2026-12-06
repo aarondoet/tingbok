@@ -156,3 +156,29 @@ export function auditAccessListsChanged(
 		clock,
 	);
 }
+
+/**
+ * `core:hook.failed`: an `after` hook's handler failed for the last time, so its delivery is dead.
+ * The entry is written on its own (by the instance), not in a transaction of the change.
+ */
+export function auditHookFailed(
+	writer: AuditWriter,
+	{
+		point,
+		owner,
+		handler,
+		error,
+	}: { point: string; owner: string; handler: string; error: string },
+	clock?: Clock,
+) {
+	return appendAudit(
+		writer,
+		{
+			action: "core:hook.failed",
+			actor: { kind: "system" },
+			target: { kind: "hook", id: handler },
+			metadata: { point, owner, error: error.slice(0, 500) },
+		},
+		clock,
+	);
+}
