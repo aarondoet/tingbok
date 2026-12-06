@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
 		backgroundRefreshJobs: vi.fn(async () => [{ name: "core:auth/test" }]),
 		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
+		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -36,6 +37,10 @@ vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
 vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
 vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
 vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
+vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
+vi.mock("../outbox/registry.ts", () => ({
+	outboxHandlers: { marker: "handlers" },
+}));
 vi.mock("../auth/background-refresh.ts", () => ({
 	backgroundRefreshJobs: mocks.backgroundRefreshJobs,
 }));
@@ -106,6 +111,12 @@ describe("startJobs", () => {
 			auth: mocks.auth,
 		});
 		expect(mocks.rateLimitJobs).toHaveBeenCalledWith({ database: "app-pool" });
+		expect(mocks.outboxJobs).toHaveBeenCalledWith({
+			database: "app-pool",
+			handlers: { marker: "handlers" },
+			jobs: expect.any(Function),
+			log,
+		});
 		expect(mocks.storageJobs).toHaveBeenCalledWith({
 			database: "app-pool",
 			storage: "storage-client",
@@ -117,6 +128,7 @@ describe("startJobs", () => {
 			[
 				{ name: "core:test/job" },
 				{ name: "core:ratelimit/test" },
+				{ name: "core:outbox/test" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],

@@ -191,6 +191,10 @@ Without either, the instance does both. Setting both is a configuration error.
 
 On `SIGTERM` an instance drains: it stops accepting connections, lets running jobs finish for up to 30 seconds, closes its database connections and exits with code 0. A job still running after that is retried by an instance once its lease runs out (15 minutes by default), so a job can run twice and must be safe to repeat.
 
+### Event delivery
+
+Changes that must trigger something afterwards (hooks, webhooks, mail, calendar sync, printing) are recorded as events in the database in the same transaction as the change, so an event exists exactly when the change was saved, and is never lost when an instance stops. A background job hands each event to its handlers, one delivery per handler, and retries a failing delivery with growing delays (eight retries). A delivery that still fails is marked dead and kept, with its last error, until an administrator redelivers it. Delivery is at least once, so handlers must tolerate a repeat. Events delivered everywhere are removed after seven days; events with a dead delivery are kept. The tables are `event_outbox` and `outbox_delivery`.
+
 ### Stored files
 
 Files (attachments, exports, template assets) are kept outside the database. `STORAGE_BACKEND=local` (the default) keeps them in the directory `STORAGE_LOCAL_DIR`, which must be a volume that every instance mounts; the compose files create one. `STORAGE_BACKEND=s3` keeps them in an S3-compatible bucket: set `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID` and the secret `STORAGE_S3_SECRET_ACCESS_KEY`, and `STORAGE_S3_ENDPOINT` for a server other than AWS (`STORAGE_S3_FORCE_PATH_STYLE=1` for most self-hosted servers). Every instance must use the same backend and location.

@@ -10,6 +10,8 @@ import { dbConnectionOptions } from "../config.ts";
 import { db } from "../db/index.ts";
 import { auth } from "../auth/index.ts";
 import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
+import { outboxJobs } from "../outbox/jobs.ts";
+import { outboxHandlers } from "../outbox/registry.ts";
 import { rateLimitJobs } from "../ratelimit/jobs.ts";
 import { storage } from "../storage/index.ts";
 import { storageJobs } from "../storage/jobs.ts";
@@ -52,6 +54,12 @@ export async function startJobs(
 	const registered = definitions ?? [
 		...(await coreJobs(config, { log })),
 		...(await rateLimitJobs({ database: db() })),
+		...(await outboxJobs({
+			database: db(),
+			handlers: outboxHandlers,
+			jobs,
+			log,
+		})),
 		...(await storageJobs({
 			database: db(),
 			storage: storage(),
