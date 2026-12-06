@@ -54,7 +54,12 @@ export async function startJobs(
 	const registered = definitions ?? [
 		...(await coreJobs(config, { log })),
 		...(await rateLimitJobs({ database: db() })),
-		...(await outboxJobs({ database: db(), handlers: outboxHandlers, jobs })),
+		...(await outboxJobs({
+			database: db(),
+			handlers: outboxHandlers,
+			jobs,
+			log,
+		})),
 		...(await storageJobs({
 			database: db(),
 			storage: storage(),
