@@ -12,7 +12,7 @@
 	generics="I extends Record<string, unknown>, M extends MarkupSchema"
 >
 	import type { Snippet } from "svelte";
-	import type { MarkupSchema, Msg } from "./runtime.ts";
+	import type { MarkupSchema, Msg } from "./types.ts";
 	import { type Node, toTree } from "./tree.ts";
 
 	type TagSnippet<T extends MarkupSchema[string]> = T extends { children: true }

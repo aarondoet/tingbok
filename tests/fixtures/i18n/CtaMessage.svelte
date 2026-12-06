@@ -1,6 +1,6 @@
 <!-- Renders the golden fixture's `cta` message with snippets for each tag (Message tests). -->
 <script lang="ts">
-	import Message from "#lib/i18n/Message.svelte";
+	import Message from "../../../packages/plugin-sdk/src/i18n/Message.svelte";
 	import { m } from "./generated/messages.js";
 
 	const { locale, url = "/docs" }: { locale: string; url?: string } = $props();

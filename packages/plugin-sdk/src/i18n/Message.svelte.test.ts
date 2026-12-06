@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
-import CtaMessage from "../../../tests/fixtures/i18n/CtaMessage.svelte";
-import PartialMessage from "../../../tests/fixtures/i18n/PartialMessage.svelte";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import CtaMessage from "../../../../tests/fixtures/i18n/CtaMessage.svelte";
+import PartialMessage from "../../../../tests/fixtures/i18n/PartialMessage.svelte";
 
 describe("Message", () => {
 	it("renders nested markup through snippets, with options", async () => {

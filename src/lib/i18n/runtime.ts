@@ -11,22 +11,19 @@
 import { functions, type FormatContext } from "./functions.ts";
 import { chain } from "./locales.ts";
 
-export type MarkupPart = {
-	type: "markup";
-	kind: "open" | "close" | "standalone";
-	name: string;
-	options: Record<string, unknown>;
-};
+import type {
+	CallOptions,
+	I18nKey,
+	MarkupPart,
+	MarkupSchema,
+	Msg,
+	Part,
+} from "../../../packages/plugin-sdk/src/i18n/types.ts";
 
-/** A formatted message part: text (placeholders already formatted) or markup. */
-export type Part = string | MarkupPart;
+type Inputs = Record<string, unknown>;
+type NoInputs = Record<never, never>;
 
-export type CallOptions = {
-	/** Formats in this locale instead of the request's. Required outside a request. */
-	locale?: string;
-	/** Shows instants in this zone instead of the request's. */
-	timeZone?: string;
-};
+export type { CallOptions, I18nKey, MarkupPart, MarkupSchema, Msg, Part };
 
 /** What messages are resolved against. */
 export type I18nContext = {
@@ -38,34 +35,6 @@ export type I18nContext = {
 	/** The zone instants are shown in. */
 	timeZone?: string;
 };
-
-/** The shape of a message's markup: per tag, its options and whether it wraps content. */
-export type MarkupSchema = Record<
-	string,
-	{ options: Record<string, unknown>; children?: true }
->;
-
-type Inputs = Record<string, unknown>;
-type NoInputs = Record<never, never>;
-
-type CallArgs<I extends Inputs> = NoInputs extends I
-	? [inputs?: I, options?: CallOptions]
-	: [inputs: I, options?: CallOptions];
-
-/** A message reference: call it for text, or use `.parts()` and the `Message` component. */
-export interface Msg<
-	I extends Inputs = NoInputs,
-	M extends MarkupSchema = NoInputs,
-> {
-	(...args: CallArgs<I>): string;
-	parts(...args: CallArgs<I>): Part[];
-	readonly key: string;
-	/** Type-only: the markup schema, for the `Message` component. */
-	readonly markup?: M;
-}
-
-/** A label without inputs, passed as a message reference (`label: m.insert_todo`). */
-export type I18nKey = Msg;
 
 class Resolved {
 	constructor(

@@ -1,5 +1,5 @@
 /** Turns a message's flat part list into a tree for rendering markup. */
-import type { Part } from "./runtime.ts";
+import type { Part } from "./types.ts";
 
 export type MarkupNode = {
 	name: string;
