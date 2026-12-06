@@ -158,6 +158,32 @@ export function auditAccessListsChanged(
 }
 
 /**
+ * `core:plugin.purged`: a plugin's database schema and login were removed (docs/adr/0036). `relayed`
+ * counts the events it had not yet handed to the core outbox, which were moved there first.
+ */
+export function auditPluginPurged(
+	tx: Transaction,
+	{
+		plugin,
+		schema,
+		relayed,
+	}: { plugin: string; schema: string; relayed: number },
+	actor: AuditActor,
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:plugin.purged",
+			actor,
+			target: { kind: "plugin", id: plugin },
+			metadata: { schema, relayed },
+		},
+		clock,
+	);
+}
+
+/**
  * `core:hook.failed`: an `after` hook's handler failed for the last time, so its delivery is dead.
  * The entry is written on its own (by the instance), not in a transaction of the change.
  */
