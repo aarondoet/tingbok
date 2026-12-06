@@ -143,7 +143,6 @@ export async function createPostgresBus(
 		const next = postgres({
 			...connection,
 			max: 1,
-			onnotice: () => {},
 			connect_timeout: options.heartbeatTimeoutSeconds,
 			connection: { TimeZone: "UTC", application_name: BUS_APPLICATION_NAME },
 		});
@@ -154,7 +153,7 @@ export async function createPostgresBus(
 			// The last LISTEN of a (re)connection: its callback means all channels listen again.
 			await next.listen(heartbeatChannel, receiveHeartbeat, onListening);
 		} catch (error) {
-			await next.end({ timeout: 0 }).catch(() => {});
+			await Promise.allSettled([next.end({ timeout: 0 })]);
 			throw error;
 		}
 		client = next;
@@ -169,7 +168,8 @@ export async function createPostgresBus(
 			{ timeoutSeconds: options.heartbeatTimeoutSeconds },
 			"No bus heartbeat came back in time; the connection is closed and opened again",
 		);
-		await old?.end({ timeout: 0 }).catch(() => {});
+		// A connection that stopped answering may fail to close; either way it is gone.
+		await Promise.allSettled([old?.end({ timeout: 0 })]);
 		try {
 			await open();
 		} catch (error) {
@@ -182,6 +182,11 @@ export async function createPostgresBus(
 
 	function silentForMs(now: Temporal.Instant): number {
 		return now.since(aliveAt).total("milliseconds");
+	}
+
+	/** Whether the connection listens and its last sign of life is within the timeout. */
+	function isAlive(): boolean {
+		return listening && silentForMs(clock()) < timeoutMs;
 	}
 
 	async function sampleQueue(): Promise<void> {
@@ -265,7 +270,7 @@ export async function createPostgresBus(
 		},
 		onResync(handler) {
 			resyncHandlers.add(handler);
-			if (listening) queueMicrotask(() => runResync(handler));
+			if (isAlive()) queueMicrotask(() => runResync(handler));
 			return () => void resyncHandlers.delete(handler);
 		},
 		health(): BusHealth {

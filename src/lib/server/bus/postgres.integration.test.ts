@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import {
@@ -163,8 +164,10 @@ describe("messages", () => {
 		collect(a, "plugin");
 		await a.publishNow("plugin", "enabled");
 		// Every instance that listens (those of the tests before too) receives it.
-		await until(() => busMessageCounts().some((c) => c.count === buses.length));
-		expect(busMessageCounts()).toEqual([
+		const plugin = () =>
+			busMessageCounts().filter(({ channel }) => channel === "plugin");
+		await until(() => plugin().some((c) => c.count === buses.length));
+		expect(plugin()).toEqual([
 			{ channel: "plugin", direction: "published", count: 1 },
 			{ channel: "plugin", direction: "received", count: buses.length },
 		]);
@@ -355,9 +358,15 @@ describe("resync", () => {
 		// No error, no close: only the missing heartbeat shows it, within the timeout.
 		await until(() => a.health().state === "disconnected", 5000);
 		expect(resync).toHaveBeenCalledTimes(1);
+		// A handler added while disconnected waits for the reconnect instead of running at once.
+		const late = vi.fn();
+		a.onResync(late);
+		await pause(50);
+		expect(late).not.toHaveBeenCalled();
 
 		proxy.restore();
 		await until(() => resync.mock.calls.length === 2);
+		await until(() => late.mock.calls.length === 1);
 		await until(() => a.health().state === "connected");
 		expect(a.health().reconnects).toBe(1);
 
@@ -370,24 +379,75 @@ describe("resync", () => {
 		);
 	});
 
+	it("logs an unexpected failure of a heartbeat round and keeps beating", async () => {
+		let broken = false;
+		const bus = await createPostgresBus(options("instance-y"), {
+			database: pool.db,
+			log,
+			clock: () => {
+				if (broken) throw new Error("clock failed");
+				return Temporal.Now.instant();
+			},
+		});
+		buses.push(bus);
+		log.error.mockClear();
+		broken = true;
+		await until(() =>
+			log.error.mock.calls.some(([, m]) => m === "The bus heartbeat failed"),
+		);
+		broken = false;
+		const messages = collect(bus);
+		await bus.publishNow("cache", "still-works");
+		await until(() => messages.length === 1);
+	});
+
+	it("stops beating when closed while a heartbeat is being sent", async () => {
+		const own = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+		let sending = false;
+		const slow = new Proxy(pool.db, {
+			get(target, property, receiver) {
+				if (property !== "execute")
+					return Reflect.get(target, property, receiver);
+				return async (query: unknown) => {
+					sending = true;
+					await pause(300);
+					return target.execute(query as never);
+				};
+			},
+		});
+		const bus = await createPostgresBus(options("instance-z"), {
+			database: slow,
+			log: own,
+		});
+		await until(() => sending);
+		await bus.close();
+		await pause(600);
+		expect(own.warn).not.toHaveBeenCalled();
+		expect(own.error).not.toHaveBeenCalled();
+	});
+
 	it("tries again while the database cannot be reached", async () => {
 		const proxy = await startTcpProxy({
 			host: config.db.host,
 			port: config.db.port,
 		});
 		proxies.push(proxy);
-		const a = await start("instance-v", {
-			connection: {
-				...dbConnectionOptions(config.db, "bus"),
-				host: "127.0.0.1",
-				port: proxy.port,
-			},
-		});
-		log.warn.mockClear();
+		const own = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+		const a = await createPostgresBus(
+			options("instance-v", {
+				connection: {
+					...dbConnectionOptions(config.db, "bus"),
+					host: "127.0.0.1",
+					port: proxy.port,
+				},
+			}),
+			{ database: pool.db, log: own },
+		);
+		buses.push(a);
 		proxy.blackhole();
 		// The first reconnect attempts hang until the connect timeout and fail.
 		await until(() =>
-			log.warn.mock.calls.some(
+			own.warn.mock.calls.some(
 				([, m]) => m === "The bus could not reconnect; it will try again",
 			),
 		);
