@@ -10,5 +10,5 @@ paths:
 - **Fail closed:** an unknown permission or a missing resource denies.
 - **Server-side always.** UI hiding is a convenience; the server checks every read and write. A confirmation dialog never replaces a check.
 - **A new permission** is registered with its rule, label and any implications (in `core.ts` for core; implications are declared on the target, inside the owner's namespace) and adds rows to the policy matrix test (permission × level × expected, for user, token, anonymous, system and admin actors). `can` and `filter` must agree on every row.
-- **Access lists change only with `invalidateTypeAccess()`** in the same code path, so every instance's cache drops them.
+- **Access lists change only with `invalidateTypeAccess(tx)`** in the writing transaction, so every instance's cache drops them when it commits.
 - Security-relevant writes emit audit events.

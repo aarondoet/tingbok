@@ -1,12 +1,13 @@
 /**
  * Readiness: whether this instance should take traffic. The database answers, its schema is in the
  * range this code supports (#lib/server/db/schema-status.ts), its job queue connection answers and
- * its stored-file storage is usable. The bus joins later. The answer names no host, user, path or
- * secret.
+ * its stored-file storage is usable and its bus connection hears its own heartbeat. A bus that is
+ * only degraded keeps the instance ready. The answer names no host, user, path or secret.
  */
 import { sql } from "drizzle-orm";
 import type { Database } from "./db/index.ts";
 import { type SchemaStatus, schemaStatus } from "./db/schema-status.ts";
+import type { BusCheck } from "./bus/index.ts";
 import type { Logger } from "./log.ts";
 import type { JobsCheck } from "./jobs/index.ts";
 import type { StorageCheck } from "./storage/health.ts";
@@ -21,6 +22,7 @@ export type Readiness = {
 		schema: Check<Omit<SchemaStatus, "ok">>;
 		jobs: JobsCheck;
 		storage: StorageCheck;
+		bus: BusCheck;
 	};
 };
 
@@ -30,6 +32,7 @@ export async function checkReadiness(
 	log: Pick<Logger, "warn">,
 	jobs: () => Promise<JobsCheck>,
 	storage: () => Promise<StorageCheck>,
+	bus: () => BusCheck,
 ): Promise<Readiness> {
 	try {
 		// raw-sql: the cheapest round trip that proves the database answers.
@@ -43,15 +46,20 @@ export async function checkReadiness(
 				schema: { status: "unknown" },
 				jobs: { status: "unknown" },
 				storage: { status: "unknown" },
+				bus: { status: "unknown" },
 			},
 		};
 	}
 	const { ok, ...schema } = await schemaStatus(db, code);
 	const queue = await jobs();
 	const files = await storage();
+	const signalling = bus();
 	return {
 		status:
-			ok && queue.status !== "fail" && files.status !== "fail"
+			ok &&
+			queue.status !== "fail" &&
+			files.status !== "fail" &&
+			signalling.status !== "fail"
 				? "ready"
 				: "not-ready",
 		checks: {
@@ -59,6 +67,7 @@ export async function checkReadiness(
 			schema: { status: ok ? "ok" : "fail", ...schema },
 			jobs: queue,
 			storage: files,
+			bus: signalling,
 		},
 	};
 }

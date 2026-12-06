@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GET } from "./+server.ts";
 
 const readiness = vi.hoisted(() => ({ status: "ready" }));
+vi.mock("#lib/server/bus/index.ts", () => ({ checkBus: "bus" }));
 vi.mock("#lib/server/db/index.ts", () => ({
 	db: () => "db",
 	codeVersion: () => 2,

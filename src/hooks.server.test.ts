@@ -12,6 +12,8 @@ const startup = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/startup.ts", () => ({ startup }));
 const startDatabase = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
+const startBus = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/bus/index.ts", () => ({ startBus }));
 const startJobs = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/jobs/index.ts", () => ({ startJobs }));
 const startStorage = vi.hoisted(() => vi.fn());
@@ -37,6 +39,13 @@ describe("init", () => {
 		await init();
 		expect(startup).toHaveBeenCalledOnce();
 		expect(startDatabase).toHaveBeenCalledWith(config);
+		expect(startBus).toHaveBeenCalledWith(config);
+		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
+			startBus.mock.invocationCallOrder[0]!,
+		);
+		expect(startBus.mock.invocationCallOrder[0]).toBeLessThan(
+			startPermissions.mock.invocationCallOrder[0]!,
+		);
 		expect(startStorage).toHaveBeenCalledWith(config);
 		expect(startJobs).toHaveBeenCalledWith(config);
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(

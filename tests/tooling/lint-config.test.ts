@@ -112,6 +112,26 @@ describe("banned APIs", () => {
 		],
 		["src/routes/+page.svelte", "<p>Hello</p>\n", "tingbok/no-svelte-raw-text"],
 		[
+			"src/lib/server/jobs/x.ts",
+			"// raw-sql: test\nexport const q = sql`select pg_notify('c', 'p')`;\n",
+			"tingbok/no-bus-transport",
+		],
+		[
+			"src/lib/server/jobs/x.ts",
+			"export const q = (client: Sql) => client.listen('c', () => {});\n",
+			"tingbok/no-bus-transport",
+		],
+		[
+			"src/lib/server/jobs/x.ts",
+			'import { createPostgresBus } from "#lib/server/bus/postgres.ts";\nexport { createPostgresBus };\n',
+			"no-restricted-imports",
+		],
+		[
+			"src/routes/x/+server.ts",
+			'import { createPostgresBus } from "../../lib/server/bus/postgres.ts";\nexport { createPostgresBus };\n',
+			"no-restricted-imports",
+		],
+		[
 			"src/lib/server/x.ts",
 			'export const ok = user.groups.has("chair");\n',
 			"tingbok/no-group-checks",
@@ -143,6 +163,15 @@ describe("allowed places", () => {
 			'export const r = await fetch("https://example.org");\n',
 		],
 		["src/lib/client/poll.ts", "setInterval(() => {}, 1000);\n"],
+		[
+			"src/lib/server/bus/postgres.ts",
+			"// raw-sql: pg_notify\nexport const q = sql`select pg_notify(${c}, ${p})`;\nexport const l = (client: Sql) => client.listen('c', () => {});\n",
+		],
+		[
+			"src/lib/server/bus/index.ts",
+			'import { createPostgresBus } from "./postgres.ts";\nexport { createPostgresBus };\n',
+		],
+		["src/lib/server/x.test.ts", "server.listen(0, '127.0.0.1');\n"],
 		[
 			"src/lib/server/x.ts",
 			"// raw-sql: advisory lock\nexport const r = sql`select 1`;\n",

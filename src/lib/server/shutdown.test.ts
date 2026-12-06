@@ -39,7 +39,8 @@ describe("drain", () => {
 	});
 
 	it("drains the app's steps when none are given", async () => {
-		// The app's steps stop the queue and close the pool; without a database they succeed.
+		// The app's steps stop the queue and the bus and close the pool; without them they succeed.
 		await expect(drain(undefined, log)).resolves.toBeUndefined();
+		expect(log.info).toHaveBeenCalledWith("Drained the bus");
 	});
 });

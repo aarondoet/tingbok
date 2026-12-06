@@ -23,6 +23,7 @@ afterAll(async () => {
 const code = codeSchemaVersion();
 const log = () => ({ warn: vi.fn() });
 const notStarted = async () => ({ status: "unknown" as const });
+const busUnknown = () => ({ status: "unknown" as const });
 const storageOk = async () => ({
 	status: "ok" as const,
 	backend: "local" as const,
@@ -31,7 +32,14 @@ const storageOk = async () => ({
 describe("checkReadiness", () => {
 	it("is ready when the database answers and the schema is in range", async () => {
 		expect(
-			await checkReadiness(pool.db, code, log(), notStarted, storageOk),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				notStarted,
+				storageOk,
+				busUnknown,
+			),
 		).toEqual({
 			status: "ready",
 			checks: {
@@ -39,13 +47,21 @@ describe("checkReadiness", () => {
 				schema: { status: "ok", version: code, compatibleFrom: 0, code },
 				jobs: { status: "unknown" },
 				storage: { status: "ok", backend: "local" },
+				bus: { status: "unknown" },
 			},
 		});
 	});
 
 	it("is not ready for code whose migrations are not applied", async () => {
 		expect(
-			await checkReadiness(pool.db, code + 1, log(), notStarted, storageOk),
+			await checkReadiness(
+				pool.db,
+				code + 1,
+				log(),
+				notStarted,
+				storageOk,
+				busUnknown,
+			),
 		).toMatchObject({
 			status: "not-ready",
 			checks: {
@@ -59,7 +75,14 @@ describe("checkReadiness", () => {
 		// raw-sql: what a later contract migration does to the compatibility record.
 		await database.sql`UPDATE schema_version SET compatible_from = ${code + 1}`;
 		expect(
-			await checkReadiness(pool.db, code, log(), notStarted, storageOk),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				notStarted,
+				storageOk,
+				busUnknown,
+			),
 		).toMatchObject({
 			status: "not-ready",
 			checks: { schema: { status: "fail", reason: "code-too-old" } },
@@ -76,6 +99,7 @@ describe("checkReadiness", () => {
 				log(),
 				async () => ({ status: "fail" }),
 				storageOk,
+				busUnknown,
 			),
 		).toMatchObject({
 			status: "not-ready",
@@ -88,6 +112,7 @@ describe("checkReadiness", () => {
 				log(),
 				async () => ({ status: "ok", queued: 2, active: 1, dead: 0 }),
 				storageOk,
+				busUnknown,
 			),
 		).toMatchObject({
 			status: "ready",
@@ -97,19 +122,33 @@ describe("checkReadiness", () => {
 
 	it("is not ready when the stored-file storage fails, and says which backend", async () => {
 		expect(
-			await checkReadiness(pool.db, code, log(), notStarted, async () => ({
-				status: "fail",
-				backend: "local",
-			})),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				notStarted,
+				async () => ({
+					status: "fail",
+					backend: "local",
+				}),
+				busUnknown,
+			),
 		).toMatchObject({
 			status: "not-ready",
 			checks: { storage: { status: "fail", backend: "local" } },
 		});
 		expect(
-			await checkReadiness(pool.db, code, log(), notStarted, async () => ({
-				status: "unknown",
-				backend: "s3",
-			})),
+			await checkReadiness(
+				pool.db,
+				code,
+				log(),
+				notStarted,
+				async () => ({
+					status: "unknown",
+					backend: "s3",
+				}),
+				busUnknown,
+			),
 		).toMatchObject({
 			status: "ready",
 			checks: { storage: { status: "unknown", backend: "s3" } },
@@ -124,6 +163,7 @@ describe("checkReadiness", () => {
 			warnings,
 			notStarted,
 			storageOk,
+			busUnknown,
 		);
 		expect(readiness).toEqual({
 			status: "not-ready",
@@ -132,6 +172,7 @@ describe("checkReadiness", () => {
 				schema: { status: "unknown" },
 				jobs: { status: "unknown" },
 				storage: { status: "unknown" },
+				bus: { status: "unknown" },
 			},
 		});
 		expect(warnings.warn).toHaveBeenCalledWith(
@@ -139,5 +180,27 @@ describe("checkReadiness", () => {
 			"Readiness: the database does not answer",
 		);
 		expect(JSON.stringify(readiness)).not.toContain(database.env.DB_PASSWORD);
+	});
+
+	it("is not ready when no bus heartbeat comes back, but stays ready while the bus is only degraded", async () => {
+		const health = { reconnects: 0, queueUsage: 0.9, heartbeatRoundTripMs: 3 };
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted, storageOk, () => ({
+				status: "fail",
+				...health,
+			})),
+		).toMatchObject({
+			status: "not-ready",
+			checks: { bus: { status: "fail", reconnects: 0 } },
+		});
+		expect(
+			await checkReadiness(pool.db, code, log(), notStarted, storageOk, () => ({
+				status: "degraded",
+				...health,
+			})),
+		).toMatchObject({
+			status: "ready",
+			checks: { bus: { status: "degraded", queueUsage: 0.9 } },
+		});
 	});
 });

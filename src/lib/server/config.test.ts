@@ -133,6 +133,59 @@ describe("resolveConfig", () => {
 		}
 	});
 
+	it("reads the bus settings and has defaults for them", () => {
+		expect(configFrom(base).bus).toEqual({
+			heartbeatIntervalSeconds: 5,
+			heartbeatTimeoutSeconds: 15,
+			queueUsageWarn: 0.5,
+		});
+		expect(
+			configFrom({
+				...base,
+				BUS_HEARTBEAT_INTERVAL_SECONDS: "2",
+				BUS_HEARTBEAT_TIMEOUT_SECONDS: "9",
+				BUS_QUEUE_USAGE_WARN: "0.25",
+			}).bus,
+		).toEqual({
+			heartbeatIntervalSeconds: 2,
+			heartbeatTimeoutSeconds: 9,
+			queueUsageWarn: 0.25,
+		});
+	});
+
+	it("rejects bus settings that are out of range", () => {
+		for (const name of [
+			"BUS_HEARTBEAT_INTERVAL_SECONDS",
+			"BUS_HEARTBEAT_TIMEOUT_SECONDS",
+		]) {
+			for (const value of ["0", "1.5", "soon"]) {
+				expect(() => validateEnv({ ...base, [name]: value })).toThrow(
+					`${name} must be a whole number of seconds (1 or more)`,
+				);
+			}
+		}
+		for (const value of ["0", "1.5", "-1", "half"]) {
+			expect(() =>
+				validateEnv({ ...base, BUS_QUEUE_USAGE_WARN: value }),
+			).toThrow("BUS_QUEUE_USAGE_WARN must be a number above 0 and at most 1");
+		}
+		expect(
+			configFrom({ ...base, BUS_QUEUE_USAGE_WARN: "1" }).bus.queueUsageWarn,
+		).toBe(1);
+	});
+
+	it("requires the heartbeat timeout to exceed the interval", () => {
+		expect(
+			problemsOf({
+				...base,
+				BUS_HEARTBEAT_INTERVAL_SECONDS: "10",
+				BUS_HEARTBEAT_TIMEOUT_SECONDS: "10",
+			}),
+		).toEqual([
+			"BUS_HEARTBEAT_TIMEOUT_SECONDS must be greater than BUS_HEARTBEAT_INTERVAL_SECONDS",
+		]);
+	});
+
 	it("requires the migrator user and password together", () => {
 		expect(problemsOf({ ...base, DB_MIGRATE_USER: "owner" })).toEqual([
 			"DB_MIGRATE_PASSWORD is required: set DB_MIGRATE_PASSWORD or DB_MIGRATE_PASSWORD_FILE, or provide /run/secrets/db_migrate_password when DB_MIGRATE_USER is set",
@@ -802,6 +855,9 @@ describe("describeSources", () => {
 			STORAGE_ORPHAN_GRACE_SECONDS: "default",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
+			BUS_HEARTBEAT_INTERVAL_SECONDS: "default",
+			BUS_HEARTBEAT_TIMEOUT_SECONDS: "default",
+			BUS_QUEUE_USAGE_WARN: "default",
 			WORKER_ONLY: "unset",
 			WORKER_DISABLED: "unset",
 			OIDC_ISSUER: "environment",

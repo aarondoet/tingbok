@@ -92,9 +92,9 @@ CREATE ROLE tingbok_app LOGIN PASSWORD '…';
 CREATE DATABASE tingbok OWNER tingbok_owner;
 ```
 
-`GET /readyz` answers 200 when the instance can take traffic: the database answers, its schema matches what this version supports, its job queue answers, and its stored files are usable (for the local directory: it exists and this instance may write to it; S3 is not probed). Otherwise it answers 503 and names the failing check. The answer also counts the queued, running and dead-lettered jobs. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
+`GET /readyz` answers 200 when the instance can take traffic: the database answers, its schema matches what this version supports, its job queue answers, its stored files are usable (for the local directory: it exists and this instance may write to it; S3 is not probed), and the bus hears its own heartbeat (see "The bus"). Otherwise it answers 503 and names the failing check. The answer also counts the queued, running and dead-lettered jobs and shows the bus's state; a bus that is only `degraded` keeps the instance ready. Point your load balancer's readiness check at it (`/healthz` only says that the process is alive).
 
-`GET /metrics` gives this instance's metrics in the Prometheus text format: the version, the uptime, the readiness checks, the shared job queue, and the number and duration of requests by route. It is off until you set `METRICS_TOKEN` (a secret, like the others). A scraper then sends `Authorization: Bearer <token>`; without the token the endpoint answers 404, and with a wrong one 401. Each instance reports its own requests, so scrape every instance.
+`GET /metrics` gives this instance's metrics in the Prometheus text format: the version, the uptime, the readiness checks, the shared job queue, the bus (reconnects, heartbeat round trip, notification queue usage, messages by channel) and the number and duration of requests by route. It is off until you set `METRICS_TOKEN` (a secret, like the others). A scraper then sends `Authorization: Bearer <token>`; without the token the endpoint answers 404, and with a wrong one 401. Each instance reports its own requests, so scrape every instance.
 
 Every log line names its instance (`INSTANCE_ID`, or a new random name at each start, so set it for a stable name) and, inside a request, the request's `requestId`. Each response carries that ID in `X-Request-Id`; a client may send its own ID (letters, digits, `.`, `_` and `-`, at most 64 characters), and any other value is replaced. Credentials never reach the logs.
 
@@ -167,7 +167,16 @@ docker compose -f docker-compose.replicas.yml up -d
 - Give every instance **identical configuration**, including `TZ`.
 - Each instance migrates the database at startup (see above); no separate step is needed.
 - Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), up to four for the job queue, plus one short-lived connection while it migrates. Keep instances × (`DB_POOL_MAX` + 4) below the server's `max_connections`.
-- Shared storage: every instance must use the same backend and location (see "Stored files"). The database bus connection *(planned)*: details follow with that feature.
+- Shared storage: every instance must use the same backend and location (see "Stored files"). Every instance also holds one dedicated database connection for the bus (see "The bus").
+
+### The bus
+
+Instances tell each other about changes (a cache that must be dropped, later a collaboration room that changed) through a bus. It is best effort: a message that is lost is never needed for correctness, because everything it announces is read again from the database, and after a reconnect every instance does so. Today the bus runs over PostgreSQL `LISTEN`/`NOTIFY`, so it needs nothing beyond the database. Each instance keeps one extra connection for it, to `DB_BUS_HOST` and `DB_BUS_PORT` (default: `DB_HOST` and `DB_PORT`; all other `DB_*` values are shared).
+
+- **A transaction pooler breaks it.** `LISTEN` does not work through PgBouncer in transaction mode. If a pooler sits in front of the database, point `DB_BUS_HOST` and `DB_BUS_PORT` at the database itself. An instance that cannot connect the bus at startup logs why and exits.
+- **Heartbeat.** Every `BUS_HEARTBEAT_INTERVAL_SECONDS` (default 5) the instance sends a heartbeat through its own bus connection. If none comes back for `BUS_HEARTBEAT_TIMEOUT_SECONDS` (default 15), the connection counts as dead: `/readyz` fails on that instance, the connection is closed and opened again, and the instance then reads the state it may have missed.
+- **Queue pressure.** `NOTIFY` messages wait in a queue that the whole database shares (8 GB by default). From `BUS_QUEUE_USAGE_WARN` of it in use (default 0.5) the bus reports `degraded` in `/readyz` and `/metrics` and logs a warning; `/readyz` stays ready, because every instance would otherwise leave rotation at once.
+- **Limits.** Every committing transaction that sent a message takes a database-wide lock, so such commits are serialised (fine at the scale Tingbok targets). The queue is emptied only when every listening session has read it: a session that listens and then stays in a long transaction holds it back, and once it is full, every transaction that sends a message fails at commit. Hot standbys cannot `LISTEN`, and messages in flight during a failover are lost (the reconnect covers it).
 
 ### Background jobs
 

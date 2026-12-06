@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { codeVersion, db } from "#lib/server/db/index.ts";
+import { busMessageCounts, checkBus } from "#lib/server/bus/index.ts";
 import { checkJobs } from "#lib/server/jobs/index.ts";
 import { logger } from "#lib/server/log.ts";
 import { bearerMatches, renderMetrics } from "#lib/server/metrics.ts";
@@ -31,12 +32,14 @@ export const GET: RequestHandler = async ({ request }) => {
 		logger,
 		checkJobs,
 		() => checkStorage(config().storage),
+		checkBus,
 	);
 	return new Response(
 		renderMetrics({
 			version: appVersion,
 			uptimeSeconds: process.uptime(),
 			readiness,
+			busMessages: busMessageCounts(),
 		}),
 		{
 			headers: {
