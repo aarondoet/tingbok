@@ -1,7 +1,8 @@
 /*
  * Hooks: the behaviour-extension mechanism. A hook point has a payload type and the modes it
  * supports: `before` (may patch the payload or veto), `after` (delivered through the outbox, at
- * least once), `wrap` (around-advice) and `resolve` (the first handler returning a value wins).
+ * least once), `wrap` (around-advice), `resolve` (the first handler returning a value wins) and
+ * `collect` (every handler's result that is not `undefined` is kept, in order).
  */
 import type { GenericSchema, InferOutput } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
@@ -10,7 +11,27 @@ import type { PluginId } from "./id.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { ProtocolStatus } from "../syntax/types.ts";
 
-export type HookMode = "before" | "after" | "wrap" | "resolve";
+export type HookMode = "before" | "after" | "wrap" | "resolve" | "collect";
+
+/** The priority tiers of mention providers, best first. */
+export type MentionTier = "field" | "protocol" | "registry" | "directory";
+
+/** A provider's answer for a mention: the person or people group it names, and the tier it claims in. */
+export interface MentionClaim {
+	tier: MentionTier;
+	kind: string;
+	id: string;
+	label: string;
+	pluginId: string;
+}
+
+/** The context a mention is resolved or suggested in. */
+export interface MentionContext {
+	/** The field the mention sits in, when a plugin owns that field (for example `assignees`). */
+	field?: string;
+	protocolId: string;
+	typeId: string;
+}
 
 /** A hook point's payload, the modes it supports and, for `resolve`, the type it resolves to. */
 export interface HookSpec<
@@ -131,14 +152,14 @@ export interface CoreHookPoints {
 	>;
 	"user.deleted": HookSpec<{ userId: string }, "after">;
 	"mention.resolve": HookSpec<
-		{ handle: string },
-		"resolve",
-		{ kind: string; id: string; label: string }
+		MentionContext & { name: string },
+		"collect",
+		MentionClaim
 	>;
 	"mention.suggest": HookSpec<
-		{ query: string },
-		"resolve",
-		{ kind: string; id: string; label: string }[]
+		MentionContext & { query: string },
+		"collect",
+		MentionClaim[]
 	>;
 	"seo.indexing": HookSpec<{ page: string }, "resolve", boolean>;
 	"seo.head": HookSpec<{ page: string }, "wrap">;
@@ -227,12 +248,15 @@ export interface RunOptions<K = unknown> {
 }
 
 /**
- * What `run` returns: a `resolve` point gives its first value (or `undefined`); the other points
+ * What `run` returns: a `resolve` point gives its first value (or `undefined`), a `collect` point
+ * the list of results; the other points
  * give the payload after the patches of `before` handlers, `inner`'s result or nothing.
  */
 export type RunResult<K> = [ResultOf<K>] extends [never]
 	? PayloadOf<K> | void
-	: ResultOf<K> | undefined;
+	: SpecOf<K>["modes"] extends "collect"
+		? ResultOf<K>[]
+		: ResultOf<K> | undefined;
 
 /** What a plugin registers hooks with (`ctx.hooks`). */
 export interface Hooks {
@@ -270,6 +294,15 @@ export interface Hooks {
 	 * (dependency order, then priority).
 	 */
 	resolve<K extends HookPointFor<"resolve">>(
+		point: K,
+		handler: ResolveHandler<K>,
+		options?: HookOptions,
+	): void;
+	/**
+	 * Collects a value from every handler: the results that are not `undefined`, in order. A
+	 * handler that fails is logged and skipped, as for `resolve`.
+	 */
+	collect<K extends HookPointFor<"collect">>(
 		point: K,
 		handler: ResolveHandler<K>,
 		options?: HookOptions,

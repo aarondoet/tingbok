@@ -74,11 +74,10 @@ describe("hook payload typing", () => {
 		// @ts-expect-error: unknown points are rejected
 		hooks.after("protocol.nope", () => {});
 		expectTypeOf<HookName<"resolve">>().toEqualTypeOf<
-			| "time.timezone"
-			| "permission.check"
-			| "mention.resolve"
-			| "mention.suggest"
-			| "seo.indexing"
+			"time.timezone" | "permission.check" | "seo.indexing"
+		>();
+		expectTypeOf<HookName<"collect">>().toEqualTypeOf<
+			"mention.resolve" | "mention.suggest"
 		>();
 	});
 

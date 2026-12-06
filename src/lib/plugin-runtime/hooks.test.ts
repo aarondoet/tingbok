@@ -1,5 +1,5 @@
 import type { I18nKey } from "#lib/i18n/runtime.ts";
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { MentionClaim, PluginId } from "@tingbok/plugin-sdk";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
@@ -234,6 +234,87 @@ describe("before hooks", () => {
 			expect.objectContaining({ handler: "veto", outcome: "aborted" }),
 			"Hook ran",
 		);
+	});
+});
+
+function claim(id: string): MentionClaim {
+	return {
+		tier: "directory",
+		kind: "person",
+		id,
+		label: id,
+		pluginId: "core",
+	};
+}
+
+describe("collect hooks", () => {
+	it("keeps every value that is not undefined, in order", async () => {
+		const { engine } = setup();
+		engine.hooksFor(A).collect("mention.resolve", () => undefined);
+		engine.hooksFor(B).collect("mention.resolve", () => claim("B"));
+		engine.core.collect("mention.resolve", () => claim("core"));
+		expect(
+			await engine.run("mention.resolve", {
+				name: "ann",
+				protocolId: "p",
+				typeId: "t",
+			}),
+		).toEqual([claim("core"), claim("B")]);
+	});
+
+	it("returns an empty list when no handler answers", async () => {
+		const { engine } = setup();
+		engine.hooksFor(A).collect("mention.resolve", () => undefined);
+		expect(
+			await engine.run("mention.resolve", {
+				name: "ann",
+				protocolId: "p",
+				typeId: "t",
+			}),
+		).toEqual([]);
+	});
+
+	it("skips a handler that throws, and logs it", async () => {
+		const { engine, log } = setup();
+		engine.hooksFor(A).collect("mention.suggest", () => {
+			throw new Error("broken");
+		});
+		engine.hooksFor(B).collect("mention.suggest", () => [claim("B")]);
+		expect(
+			await engine.run("mention.suggest", {
+				query: "a",
+				protocolId: "p",
+				typeId: "t",
+			}),
+		).toEqual([[claim("B")]]);
+		expect(log.error).toHaveBeenCalledWith(
+			expect.objectContaining({ handler: "h1", error: "broken" }),
+			"A collect hook failed; it is skipped",
+		);
+	});
+
+	it("skips a handler that times out", async () => {
+		const { engine, log } = setup({ timeoutMs: 5 });
+		engine.hooksFor(A).collect("mention.resolve", () => new Promise(() => {}));
+		engine.hooksFor(B).collect("mention.resolve", () => claim("B"));
+		expect(
+			await engine.run("mention.resolve", {
+				name: "ann",
+				protocolId: "p",
+				typeId: "t",
+			}),
+		).toEqual([claim("B")]);
+		expect(log.error).toHaveBeenCalledWith(
+			expect.objectContaining({ handler: "h1" }),
+			"A collect hook failed; it is skipped",
+		);
+	});
+
+	it("refuses a registration in another mode", () => {
+		const { engine } = setup();
+		expect(() =>
+			engine.hooksFor(A).before("mention.resolve" as never, () => undefined),
+		).toThrow("mention.resolve is not a before hook point");
 	});
 });
 
