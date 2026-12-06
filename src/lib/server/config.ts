@@ -136,6 +136,16 @@ export type AuditConfig = {
 	retentionDays: number | undefined;
 };
 
+/** The bus between instances (#lib/server/bus/). */
+export type BusConfig = {
+	/** Seconds between heartbeats through the bus connection. */
+	heartbeatIntervalSeconds: number;
+	/** Seconds without a returning heartbeat after which the connection counts as dead. */
+	heartbeatTimeoutSeconds: number;
+	/** The notification queue's usage (0 to 1) from which the bus is degraded. */
+	queueUsageWarn: number;
+};
+
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
@@ -145,6 +155,7 @@ export type Config = {
 	metricsToken: Secret | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
+	bus: BusConfig;
 	auth: AuthConfig;
 	audit: AuditConfig;
 	storage: StorageConfig;
@@ -325,6 +336,15 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		);
 	}
 
+	if (
+		values.BUS_HEARTBEAT_TIMEOUT_SECONDS <=
+		values.BUS_HEARTBEAT_INTERVAL_SECONDS
+	) {
+		problems.push(
+			"BUS_HEARTBEAT_TIMEOUT_SECONDS must be greater than BUS_HEARTBEAT_INTERVAL_SECONDS",
+		);
+	}
+
 	if (values.DB_SSL === "off" && !LOOPBACK.test(values.DB_HOST)) {
 		warnings.push(
 			`DB_SSL is "off" for the non-local database host ${values.DB_HOST}: the connection is not encrypted`,
@@ -355,6 +375,11 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			poolMax: values.DB_POOL_MAX,
 			migrator,
 			auditPurger,
+		},
+		bus: {
+			heartbeatIntervalSeconds: values.BUS_HEARTBEAT_INTERVAL_SECONDS,
+			heartbeatTimeoutSeconds: values.BUS_HEARTBEAT_TIMEOUT_SECONDS,
+			queueUsageWarn: values.BUS_QUEUE_USAGE_WARN,
 		},
 		auth: {
 			issuer: values.OIDC_ISSUER!,
@@ -596,6 +621,9 @@ const DEFAULTS = new Set([
 	"DB_PORT",
 	"DB_SSL",
 	"DB_POOL_MAX",
+	"BUS_HEARTBEAT_INTERVAL_SECONDS",
+	"BUS_HEARTBEAT_TIMEOUT_SECONDS",
+	"BUS_QUEUE_USAGE_WARN",
 	"OIDC_SCOPES",
 	"OIDC_GROUPS_CLAIM",
 	"OIDC_GROUPS_SOURCE",

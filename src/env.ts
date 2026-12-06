@@ -113,6 +113,22 @@ const seconds = (name: string) =>
 		v.transform((value) => (value === undefined ? undefined : Number(value))),
 	);
 
+/** A number above 0 and at most 1. */
+const fraction = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			const value = Number(dataset.value);
+			if (!/^\d*\.?\d+$/.test(dataset.value) || value <= 0 || value > 1) {
+				addIssue({
+					message: `${name} must be a number above 0 and at most 1`,
+				});
+			}
+		}),
+		v.transform((value) => (value === undefined ? undefined : Number(value))),
+	);
+
 export const DB_SSL_MODES = ["verify", "no-verify", "off"] as const;
 export const GROUPS_SOURCES = ["access_token", "id_token", "userinfo"] as const;
 export const STORAGE_BACKENDS = ["local", "s3"] as const;
@@ -195,6 +211,21 @@ export const variables = defineEnvVars({
 	/** The bus connection's host and port when they differ from DB_HOST and DB_PORT. */
 	DB_BUS_HOST: { schema: text },
 	DB_BUS_PORT: { schema: port("DB_BUS_PORT") },
+	/** How often the bus sends a heartbeat through its own connection. */
+	BUS_HEARTBEAT_INTERVAL_SECONDS: {
+		schema: withDefault(seconds("BUS_HEARTBEAT_INTERVAL_SECONDS"), 5),
+	},
+	/**
+	 * Without a heartbeat coming back for this long, the bus connection counts as dead: it is closed
+	 * and opened again.
+	 */
+	BUS_HEARTBEAT_TIMEOUT_SECONDS: {
+		schema: withDefault(seconds("BUS_HEARTBEAT_TIMEOUT_SECONDS"), 15),
+	},
+	/** The share (0 to 1) of the database's notification queue in use from which the bus is degraded. */
+	BUS_QUEUE_USAGE_WARN: {
+		schema: withDefault(fraction("BUS_QUEUE_USAGE_WARN"), 0.5),
+	},
 	/** Required (secret): the base64 encoding of 32 random bytes. */
 	SETTINGS_ENCRYPTION_KEY: secret,
 	SETTINGS_ENCRYPTION_KEY_FILE: secret,
