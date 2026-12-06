@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
 		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
+		pluginDbJobs: vi.fn(async () => [{ name: "core:plugin-db/test" }]),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -38,6 +39,9 @@ vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
 vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
 vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
+vi.mock("../../plugin-runtime/db.ts", () => ({
+	pluginDbJobs: mocks.pluginDbJobs,
+}));
 vi.mock("../outbox/registry.ts", () => ({
 	outboxHandlers: { marker: "handlers" },
 }));
@@ -129,6 +133,7 @@ describe("startJobs", () => {
 				{ name: "core:test/job" },
 				{ name: "core:ratelimit/test" },
 				{ name: "core:outbox/test" },
+				{ name: "core:plugin-db/test" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],

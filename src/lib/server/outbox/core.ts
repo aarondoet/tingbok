@@ -70,6 +70,29 @@ export async function emitEvent(
 	return row!.id;
 }
 
+/**
+ * Moves an event that a plugin committed in its own schema into the core outbox, under the event's
+ * own id. Relaying an id that is already here does nothing, so a relay that runs twice, or again
+ * after a crash, records the event once. Returns whether the event was new.
+ */
+export async function relayEvent(
+	tx: Transaction,
+	event: OutboxEventInput & { id: string },
+	jobs: EnqueueJobs,
+): Promise<boolean> {
+	if (!OUTBOX_NAME_PATTERN.test(event.name)) {
+		throw new Error(`Invalid outbox event name "${event.name}"`);
+	}
+	const rows = await tx
+		.insert(eventOutbox)
+		.values({ id: event.id, name: event.name, payload: event.payload })
+		.onConflictDoNothing({ target: eventOutbox.id })
+		.returning({ id: eventOutbox.id });
+	if (rows.length === 0) return false;
+	await jobs.enqueue(DISPATCH_JOB, {}, { tx, singletonKey: DISPATCH_KEY });
+	return true;
+}
+
 export type DispatchDeps = {
 	database: Database;
 	handlers: HandlerRegistry;

@@ -146,6 +146,14 @@ export type BusConfig = {
 	queueUsageWarn: number;
 };
 
+/** The connection pools of the plugins (#lib/plugin-runtime/db.ts), one per plugin and instance. */
+export type PluginDbConfig = {
+	/** The most connections a plugin's pool opens. */
+	poolMax: number;
+	/** Seconds an idle connection of a plugin's pool stays open. */
+	idleTimeoutSeconds: number;
+};
+
 export type Config = {
 	publicUrl: string;
 	appVersion: string | undefined;
@@ -155,6 +163,7 @@ export type Config = {
 	metricsToken: Secret | undefined;
 	timezone: InstanceZone;
 	db: DbConfig;
+	pluginDb: PluginDbConfig;
 	bus: BusConfig;
 	auth: AuthConfig;
 	audit: AuditConfig;
@@ -375,6 +384,10 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			poolMax: values.DB_POOL_MAX,
 			migrator,
 			auditPurger,
+		},
+		pluginDb: {
+			poolMax: values.PLUGIN_DB_POOL_MAX,
+			idleTimeoutSeconds: values.PLUGIN_DB_IDLE_TIMEOUT_SECONDS,
 		},
 		bus: {
 			heartbeatIntervalSeconds: values.BUS_HEARTBEAT_INTERVAL_SECONDS,

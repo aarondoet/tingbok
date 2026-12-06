@@ -830,6 +830,8 @@ describe("describeSources", () => {
 			Object.fromEntries(rows.map((row) => [row.name, row.source])),
 		).toEqual({
 			APP_VERSION: "unset",
+			PLUGIN_DB_IDLE_TIMEOUT_SECONDS: "unset",
+			PLUGIN_DB_POOL_MAX: "unset",
 			PUBLIC_URL: "environment",
 			DB_HOST: "default",
 			DB_PORT: "environment",

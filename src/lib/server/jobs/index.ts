@@ -10,6 +10,7 @@ import { dbConnectionOptions } from "../config.ts";
 import { db } from "../db/index.ts";
 import { auth } from "../auth/index.ts";
 import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
+import { pluginDbJobs } from "../../plugin-runtime/db.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
 import { rateLimitJobs } from "../ratelimit/jobs.ts";
@@ -60,6 +61,7 @@ export async function startJobs(
 			jobs,
 			log,
 		})),
+		...(await pluginDbJobs()),
 		...(await storageJobs({
 			database: db(),
 			storage: storage(),

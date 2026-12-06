@@ -14,6 +14,7 @@ import { migrateDatabase } from "../db/migrate.ts";
 import { eventOutbox, outboxDelivery } from "../db/schema/index.ts";
 import {
 	cleanupOutbox,
+	relayEvent,
 	DELIVER_JOB,
 	DISPATCH_BATCH,
 	DISPATCH_JOB,
@@ -482,5 +483,33 @@ describe("cleanupOutbox", () => {
 				where: { eventId: gone },
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe("relayEvent", () => {
+	const ID = "0198f1a0-7000-7000-8000-00000000abcd";
+
+	it("records a relayed event under its own id once, and enqueues the dispatcher only when it is new", async () => {
+		const jobs = recorder();
+		const event = { id: ID, name: "test:relay.once", payload: { n: 1 } };
+		expect(
+			await instanceA.db.transaction((tx) => relayEvent(tx, event, jobs)),
+		).toBe(true);
+		expect(
+			await instanceA.db.transaction((tx) => relayEvent(tx, event, jobs)),
+		).toBe(false);
+		expect(jobs.enqueue).toHaveBeenCalledTimes(1);
+		const row = await instanceA.db.query.eventOutbox.findFirst({
+			where: { id: ID },
+		});
+		expect(row).toMatchObject({ name: "test:relay.once", payload: { n: 1 } });
+	});
+
+	it("refuses a name that is not namespace:name", async () => {
+		await expect(
+			instanceA.db.transaction((tx) =>
+				relayEvent(tx, { id: ID, name: "not a name", payload: {} }, recorder()),
+			),
+		).rejects.toThrow(/Invalid outbox event name/);
 	});
 });

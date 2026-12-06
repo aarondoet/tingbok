@@ -50,17 +50,18 @@ const port = (name: string) =>
 		v.transform((value) => (value === undefined ? undefined : Number(value))),
 	);
 
-const poolSize = v.pipe(
-	text,
-	v.rawCheck(({ dataset, addIssue }) => {
-		if (!dataset.typed || dataset.value === undefined) return;
-		const value = Number(dataset.value);
-		if (!/^\d+$/.test(dataset.value) || value < 1 || value > 100) {
-			addIssue({ message: "DB_POOL_MAX must be a whole number from 1 to 100" });
-		}
-	}),
-	v.transform((value) => (value === undefined ? undefined : Number(value))),
-);
+const poolSize = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			const value = Number(dataset.value);
+			if (!/^\d+$/.test(dataset.value) || value < 1 || value > 100) {
+				addIssue({ message: `${name} must be a whole number from 1 to 100` });
+			}
+		}),
+		v.transform((value) => (value === undefined ? undefined : Number(value))),
+	);
 
 const instanceId = v.pipe(
 	text,
@@ -207,7 +208,15 @@ export const variables = defineEnvVars({
 	DB_AUDIT_PURGE_PASSWORD: secret,
 	DB_AUDIT_PURGE_PASSWORD_FILE: secret,
 	/** The most connections each instance's pool opens. */
-	DB_POOL_MAX: { schema: withDefault(poolSize, 10) },
+	DB_POOL_MAX: { schema: withDefault(poolSize("DB_POOL_MAX"), 10) },
+	/** The most connections each plugin's pool opens, per instance (each plugin has its own login). */
+	PLUGIN_DB_POOL_MAX: {
+		schema: withDefault(poolSize("PLUGIN_DB_POOL_MAX"), 2),
+	},
+	/** How long an idle connection of a plugin's pool stays open. */
+	PLUGIN_DB_IDLE_TIMEOUT_SECONDS: {
+		schema: withDefault(seconds("PLUGIN_DB_IDLE_TIMEOUT_SECONDS"), 60),
+	},
 	/** The bus connection's host and port when they differ from DB_HOST and DB_PORT. */
 	DB_BUS_HOST: { schema: text },
 	DB_BUS_PORT: { schema: port("DB_BUS_PORT") },

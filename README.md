@@ -75,6 +75,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
+- `PLUGIN_DB_POOL_MAX`: the most connections each plugin's pool opens per instance (default 2). `PLUGIN_DB_IDLE_TIMEOUT_SECONDS` (default 60) is how long an idle one stays open.
 
 **Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `STORAGE_S3_SECRET_ACCESS_KEY`, `METRICS_TOKEN`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
@@ -167,6 +168,8 @@ docker compose -f docker-compose.replicas.yml up -d
 - Give every instance **identical configuration**, including `TZ`.
 - Each instance migrates the database at startup (see above); no separate step is needed.
 - Plan connections: every instance opens up to `DB_POOL_MAX` pool connections (default 10), up to four for the job queue, plus one short-lived connection while it migrates. Keep instances × (`DB_POOL_MAX` + 4) below the server's `max_connections`.
+- Plugins: each enabled plugin opens up to `PLUGIN_DB_POOL_MAX` connections per instance, as its own login. Plan instances × enabled plugins × `PLUGIN_DB_POOL_MAX` on top of the figure above. PgBouncer can sit in front of the pools.
+- Plugin schemas: the migrating login creates each enabled plugin's schema and login, which needs `CREATEROLE`. With a separate migrating login (`DB_MIGRATE_USER`), grant `CREATEROLE` to that login only; `DB_USER` never needs it.
 - Shared storage: every instance must use the same backend and location (see "Stored files"). Every instance also holds one dedicated database connection for the bus (see "The bus").
 
 ### The bus

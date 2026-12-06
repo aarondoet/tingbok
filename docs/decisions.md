@@ -1161,3 +1161,29 @@ Each open question is written out with its context, options and recommendation i
 - **Question (not asked; implementation detail):** the P4-1a note asked the registry task to add its contributions to the fingerprint.
 - **Decision:** the fingerprint holds the parser version, the status characters and each inline trigger (string, pattern source and flags). The block langs and aliases do not change the parse, so they are left out. `PARSER_VERSION` moves to `2` because the core tokens change the parse.
 - **Consequences:** a change to a block type's schema does not clear the block cache, and a change to a trigger does. Existing cache entries are cleared by the version change.
+
+## Database isolation (P3-5)
+
+### The migrating login provisions plugins (2026-12-06)
+
+- **Question:** each plugin needs a schema and a login role, which need CREATEROLE. Which login creates them and runs the plugin migrations, given that ADR 0022 grants no login that privilege?
+- **Decision:** the migrating login (`DB_MIGRATE_USER`, or `DB_USER` when it is unset) creates each plugin's schema and login role, owns the schema and runs its migrations. The plugin role gets only `SELECT, INSERT, UPDATE, DELETE` on its own schema, re-granted after every run.
+- **Consequences:** the migrating login needs CREATEROLE. A deployment with a separate migrator grants it to that login only; `DB_USER` never receives it. In a single-login setup `DB_USER` also needs CREATEROLE, so the app login can create and alter roles. The README documents this, and ADR 0022 gets a note.
+
+### Plugin enablement is tested at the runner, not the enablement store (2026-12-06)
+
+- **Question:** the acceptance criteria say a failed migration keeps the plugin disabled, and two instances enabling a plugin migrate it once. The enabled-set store belongs to P3-9. How does P3-5 meet them?
+- **Decision:** P3-5 provides the provisioning and migration functions. A failed migration rolls back and returns a typed error. The two-instance test runs two instances through the migration runner under the advisory lock. The disabled state is asserted in P3-9, when the enabled-set store exists.
+- **Consequences:** P3-5 does not add an enablement table or a bus message. Its acceptance is met in full only after P3-9.
+
+### Plugin pools have their own settings (2026-12-06)
+
+- **Question:** what size and idle timeout does each plugin's connection pool get, and which configuration names does it use?
+- **Decision:** `PLUGIN_DB_POOL_MAX` (default 2 connections per plugin) and `PLUGIN_DB_IDLE_TIMEOUT_SECONDS` (default 60). Both are documented in the README with the connection budget `instances × plugins × PLUGIN_DB_POOL_MAX`, and with PgBouncer.
+- **Consequences:** core's `DB_POOL_MAX` stays as it is. The plugin settings are read only through `src/lib/server/config.ts`.
+
+### Purge relays pending events, then drops the schema (2026-12-06)
+
+- **Question:** what does the purge action do to a plugin's data and to its events not yet relayed?
+- **Decision:** the purge runs only for a disabled plugin. It first relays the plugin's pending `_outbox` rows into `event_outbox`, then drops the plugin schema (CASCADE) and its login role, in one transaction. The purge is audited. P3-9 places the action behind `ConfirmDialog`.
+- **Consequences:** events the plugin committed before the purge are still delivered, and the whole purge rolls back on a failure. PostgreSQL drops a role that still has open sessions; those sessions have no privileges left, and this instance closes its own pool. Pools on other instances end at their idle timeout.

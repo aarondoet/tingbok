@@ -8,7 +8,12 @@ import type { Transaction } from "../db/client.ts";
 import { db } from "../db/index.ts";
 import { jobs } from "../jobs/index.ts";
 import { type DeadDelivery, type OutboxEventInput } from "./types.ts";
-import { emitEvent, listDeadDeliveries, redeliverDead } from "./core.ts";
+import {
+	emitEvent,
+	listDeadDeliveries,
+	redeliverDead,
+	relayEvent as relayCoreEvent,
+} from "./core.ts";
 
 export { outboxJobs } from "./jobs.ts";
 export { createHandlerRegistry, outboxHandlers } from "./registry.ts";
@@ -30,6 +35,17 @@ export function emit(
 	event: OutboxEventInput,
 ): Promise<string> {
 	return emitEvent(tx, event, jobs());
+}
+
+/**
+ * Records an event a plugin committed in its own schema, under the event's id, in the caller's
+ * transaction (plugin relay, docs/adr/0036). Returns whether the event was new.
+ */
+export function relay(
+	tx: Transaction,
+	event: OutboxEventInput & { id: string },
+): Promise<boolean> {
+	return relayCoreEvent(tx, event, jobs());
 }
 
 /** The deliveries that failed after their last retry, newest first. */
