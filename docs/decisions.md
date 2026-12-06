@@ -1095,3 +1095,43 @@ Each open question is written out with its context, options and recommendation i
 - **Question (not asked; implementation detail):** two blocks can have the same text. The requirement reads one entry per agenda block.
 - **Decision:** identical blocks share one entry, because the key is the block's text.
 - **Consequences:** the entry count equals the number of distinct block texts. The test checks that count.
+
+## Syntax registry (P4-2)
+
+### `@name` is resolved in a separate pass, not during the parse (2026-12-06)
+
+- **Question:** `@name` resolves through the asynchronous `mention.resolve` hook, but the parser is synchronous and pure (`src/lib/syntax/`, isomorphic, no I/O). Where does resolution happen?
+- **Options:** (1) the parser emits an unresolved mention node; a separate async pass, run on the server and handed to the browser with the page data, fills in the resolution and reports `core/ambiguous-mention` and unresolved-name warnings; (2) the caller passes a synchronous resolver table into the parse; (3) no resolution in the syntax layer, each consumer resolves on its own.
+- **Decision:** option 1.
+- **Consequences:** the parser stays pure and synchronous, and its output is the same whatever the people registry holds. Resolution results travel with the protocol page data, so the editor and the server agree.
+
+### Mention provider priority has four tiers (2026-12-06)
+
+- **Question:** a first draft of the task listed the priority as field owner, protocol providers, user directory. The mention rules also name the people registry (`builtin:people`) between protocol providers and the user directory. Which order?
+- **Decision:** field owner, then protocol providers, then the people registry, then the core user directory. The people tier stays empty until `builtin:people` ships (P8-0).
+- **Consequences:** nothing changes for users before P8-0. The three-tier list of the first draft was incomplete and is not followed.
+
+### `mention.resolve` and `mention.suggest` collect claims by tier (2026-12-06)
+
+- **Question:** the SDK declares `mention.resolve` as `{ handle }` in first-wins mode with one claim, and `mention.suggest` as `{ query }`. The mention rules need the context `{ name, field?, protocolId, typeId }`, four priority tiers, and an ambiguity warning when two providers of the same tier claim different people. Which contract?
+- **Options:** (1) a new `collect` mode: every handler returns its claims or `undefined`, the host groups them by tier, the best tier with claims wins, and two different persons in that tier are ambiguous; (2) keep first-wins and call the hook once per tier with a `tier` value, so ambiguity inside a tier cannot be seen; (3) defer mention resolution to P8-0.
+- **Decision:** option 1. Both hook points take that context, and each claim names its tier (field owner, protocol, people registry, user directory) and its provider.
+- **Consequences:** the hooks engine gains a `collect` mode (P3-4 contract, recorded in an ADR). A handler that throws or times out is logged and skipped, as for `resolve`. `mention.suggest` also collects. Two providers of the same tier that return the same person are not ambiguous. The people tier stays empty until P8-0.
+
+### The syntax registry checks each contribution as well as the pairs (2026-12-06)
+
+- **Question (not asked; implementation detail):** the registry must reject conflicts; which single-contribution checks belong with them?
+- **Decision:** a block type needs a schema; `bare` and `body` must fit; `lintBody` and `bodyText` need a text body; a lint rule ID and its aliases are `<pluginId>/<kebab-case>`; a field named `lint-ignore` or `reason` is reserved. Abbreviation names (the name, or the lang when none is given) are checked among themselves.
+- **Consequences:** every rule of the registry contract is enforced at registration, and the list grows with the lint engine (P4-7) without changing the registry's shape.
+
+### Escaped text is not read for tokens (2026-12-06)
+
+- **Question (not asked; implementation detail):** remark drops the backslash of `\@name`, so the text node reads as `@name`. Should the token pass read it?
+- **Decision:** no. A text node whose value is not exactly its source stays whole.
+- **Consequences:** `\@name` and `\#tag` stay literal, as written. Tokens in the same text node as an escape are not read either; the rule is conservative and the editor sees the source.
+
+### The parse fingerprint covers the triggers, and the parser version moves to 2 (2026-12-06)
+
+- **Question (not asked; implementation detail):** the P4-1a note asked the registry task to add its contributions to the fingerprint.
+- **Decision:** the fingerprint holds the parser version, the status characters and each inline trigger (string, pattern source and flags). The block langs and aliases do not change the parse, so they are left out. `PARSER_VERSION` moves to `2` because the core tokens change the parse.
+- **Consequences:** a change to a block type's schema does not clear the block cache, and a change to a trigger does. Existing cache entries are cleared by the version change.
