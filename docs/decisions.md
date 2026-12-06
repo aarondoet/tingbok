@@ -1008,9 +1008,9 @@ Each open question is written out with its context, options and recommendation i
 
 ### The diagnostic catalogue (P4-14) comes before fence blocks (P4-3) (2026-12-06)
 
-- **Question:** P4-3 needs the diagnostic types and the core rule catalogue for the `core/lint-crashed` path of a throwing `lintBody` hook. The plan puts P4-14 before P4-3, but P4-14 is still open. Should P4-3 wait for it, or go first with the diagnostic messages added later?
+- **Question:** P4-3 needs the diagnostic types and the core rule catalogue for the `core/lint-crashed` path of a throwing `lintBody` hook. The task order puts P4-14 before P4-3, but P4-14 is still open. Should P4-3 wait for it, or go first with the diagnostic messages added later?
 - **Decision:** P4-14 is implemented and merged first, then P4-3 on top of it.
-- **Consequences:** the plan order holds. P4-3 is tested against the real core catalogue, and no interim diagnostic message is needed.
+- **Consequences:** the task order holds. P4-3 is tested against the real core catalogue, and no interim diagnostic message is needed.
 
 ### A fence with a broken front matter is a block node that carries the error (P4-3) (2026-12-06)
 
