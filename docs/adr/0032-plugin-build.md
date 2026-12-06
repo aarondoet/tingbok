@@ -22,7 +22,7 @@ Plugins are bundled at build time (ADR 0005). The build has to find each plugin,
 
 ## Consequences
 
-- A plugin's `package.json` declares its id, which is one field more than SPEC §8.2 lists. A check at build time keeps it consistent with the manifest.
+- A plugin's `package.json` declares its id, which is one field more than the design lists. A check at build time keeps it consistent with the manifest.
 - Translations can be added or removed without breaking the build: a stale translation produces a warning, not an error.
 - Routes are not part of the build (see `docs/decisions.md`): the client entry registers its pages only when it runs, so route conflicts are checked then.
 - `tingbok-plugin` runs from the repository's TypeScript sources with Node's type stripping. Node does not strip types inside `node_modules`, so the packaged command needs compiled output (SDK packaging, P3-12).

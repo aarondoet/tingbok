@@ -19,7 +19,7 @@ const PREFIX = "virtual:plugins/";
 const RESOLVED = "\0virtual:plugins/";
 
 /**
- * The plugin build (SPEC §8.2): finds the plugins of `plugins.config.ts` (and the sample plugin in
+ * The plugin build: finds the plugins of `plugins.config.ts` (and the sample plugin in
  * test builds), writes each plugin's `i18n.gen.js`, evaluates the manifests through Vite's module
  * runner (so their message references resolve), validates them, and serves `virtual:plugins/*`.
  * In development the plugin folders are watched and a change reloads the modules.

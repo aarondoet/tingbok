@@ -1,5 +1,5 @@
 /*
- * The code of the virtual modules `virtual:plugins/*` (SPEC §8.2), from the loaded plugins. Import
+ * The code of the virtual modules `virtual:plugins/*`, from the loaded plugins. Import
  * specifiers are absolute file paths; the host resolves them.
  */
 import type { LoadedPlugin } from "./validate.ts";

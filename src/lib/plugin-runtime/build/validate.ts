@@ -1,5 +1,5 @@
 /*
- * Build-time checks of the plugin folders (SPEC §8.3): each manifest is valid, its id matches the
+ * Build-time checks of the plugin folders: each manifest is valid, its id matches the
  * package's, the message prefixes do not collide, and a required or optional dependency on a
  * built-in is satisfied by the bundled version.
  */

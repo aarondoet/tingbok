@@ -1014,15 +1014,15 @@ Each open question is written out with its context, options and recommendation i
 
 ### One migration folder per plugin (2026-12-06)
 
-- **Question:** the plan says "merged migration folders", but SPEC §8.6 gives each plugin its own migrations table in its own schema. Which shape does the build emit?
+- **Question:** the task calls for "merged migration folders", but the design gives each plugin its own migrations table in its own schema. Which shape does the build emit?
 - **Decision:** `virtual:plugins/migrations` lists each plugin's own `drizzle/` folder, in `plugins.config.ts` order. Nothing is merged.
-- **Consequences:** P3-5 runs each plugin's migrations under its own table and schema, as §8.6 says.
+- **Consequences:** P3-5 runs each plugin's migrations under its own table and schema, as the design says.
 
 ### The plugin id is declared in `package.json` (2026-12-06)
 
 - **Question:** the manifest imports `./i18n.gen.js`, and the generated message keys carry the `plugin_<ns>_<name>_` prefix. The build must know a plugin's id before it can evaluate the manifest. Where does the id come from?
 - **Decision:** a `tingbokPlugin.id` field in the plugin's `package.json`, next to `manifest`, `server` and `client`. The build reads it statically and checks that the manifest's `id` is the same.
-- **Consequences:** the `tingbokPlugin` object is one field larger than SPEC §8.2 lists. Workspace folders and npm packages use the same shape.
+- **Consequences:** the `tingbokPlugin` object is one field larger than the design lists. Workspace folders and npm packages use the same shape.
 
 ### Route lists are deferred to P3-7 and P3-8 (2026-12-06)
 
