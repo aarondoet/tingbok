@@ -1004,6 +1004,14 @@ Each open question is written out with its context, options and recommendation i
 - **Consequences:** this is an exception to the "no custom tokenizer" rule, and it is recorded here so that the rule is not applied again without thought. The existing packages `micromark-extension-wiki-link` (0.0.4, released 2022) and `mdast-util-wiki-link` (0.1.2, 2023) are not maintained, and their output would have to be checked for round-trip anyway. The extension is small and covered by property tests. No new runtime dependency.
 - **ADR:** [ADR 0031](adr/0031-in-repo-wiki-link-extension.md).
 
+## Task order for fence blocks (P4-3)
+
+### The diagnostic catalogue (P4-14) comes before fence blocks (P4-3) (2026-12-06)
+
+- **Question:** P4-3 needs the diagnostic types and the core rule catalogue for the `core/lint-crashed` path of a throwing `lintBody` hook. The plan puts P4-14 before P4-3, but P4-14 is still open. Should P4-3 wait for it, or go first with the diagnostic messages added later?
+- **Decision:** P4-14 is implemented and merged first, then P4-3 on top of it.
+- **Consequences:** the plan order holds. P4-3 is tested against the real core catalogue, and no interim diagnostic message is needed.
+
 ## Plugin build (P3-3)
 
 ### The sample plugin is test-only (2026-12-06)
