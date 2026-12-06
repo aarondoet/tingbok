@@ -902,5 +902,21 @@
 	"ui_time_picker_now": {
 		"message": "Now",
 		"description": "Button in the list of times that goes to the time closest before the current time (it does not choose it)"
+	},
+	"account_settings_link": {
+		"message": "Settings",
+		"description": "Link to the signed-in user's settings"
+	},
+	"settings_title": {
+		"message": "Settings",
+		"description": "The title of the signed-in user's settings page"
+	},
+	"settings_intro": {
+		"message": "Choose the language used for Tingbok and messages addressed to you.",
+		"description": "The introduction of the signed-in user's settings page"
+	},
+	"language_option_unavailable": {
+		"message": "{$locale} (no longer available)",
+		"description": "The saved language in the language picker when its language pack is disabled"
 	}
 }

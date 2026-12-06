@@ -4,6 +4,20 @@ test.describe("language", () => {
 	test.use({ locale: "de-DE" });
 
 	test(
+		"anonymous visitors fall back to English when their cookie and header are unavailable",
+		{ tag: "@no-js" },
+		async ({ request }) => {
+			const response = await request.get("/", {
+				headers: { cookie: "locale=ja", "accept-language": "ja" },
+			});
+			const html = await response.text();
+			expect(response.status()).toBe(200);
+			expect(html).toContain('<html lang="en"');
+			expect(html).toContain("Home");
+		},
+	);
+
+	test(
 		"the page follows Accept-Language, and the picker switches the server-rendered language",
 		{ tag: ["@smoke", "@no-js"] },
 		async ({ page, context }) => {

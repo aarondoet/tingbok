@@ -46,6 +46,21 @@ describe("LanguagePicker", () => {
 		await expect.element(screen.getByLabelText("Sprache")).toHaveValue("en");
 	});
 
+	it("marks a stored language that is no longer available", async () => {
+		const screen = await render(LanguagePicker, {
+			languages: [
+				{ locale: "ja", label: "ja (no longer available)", disabled: true },
+				...languages,
+			],
+			current: "ja",
+		});
+		const unavailable = screen.getByRole("option", {
+			name: "ja (no longer available)",
+		});
+		await expect.element(unavailable).toHaveAttribute("disabled");
+		await expect.element(screen.getByLabelText("Sprache")).toHaveValue("ja");
+	});
+
 	it("renders an option without a value as an empty value (Svelte's fallback)", async () => {
 		const broken = [{ locale: undefined as unknown as string, label: "?" }];
 		const screen = await render(LanguagePicker, {
