@@ -372,5 +372,18 @@
 	"diagnostic_unused_suppression": {
 		"message": "Diese Unterdrückung trifft auf keine Meldung zu.",
 		"description": "A rule ID in the suppression matches no diagnostic."
-	}
+	},
+	"settings_form_save": "Einstellungen speichern",
+	"settings_form_add_entry": "Eintrag hinzufügen",
+	"settings_form_remove_entry": ".input {$number :integer}\n{{Eintrag {$number} entfernen}}",
+	"settings_form_entry_title": ".input {$number :integer}\n{{Eintrag {$number}}}",
+	"settings_form_secret_stored": "Ein Wert ist gespeichert. Leer lassen, um ihn zu behalten.",
+	"settings_form_secret_empty": "Kein Wert gespeichert.",
+	"settings_form_secret_clearing": "Der gespeicherte Wert wird beim Speichern entfernt.",
+	"settings_form_clear": "Wert entfernen",
+	"settings_form_clear_title": "Gespeicherten Wert von {$label} entfernen?",
+	"settings_form_clear_consequence": "Der Wert wird beim Speichern der Einstellungen entfernt.",
+	"settings_form_clear_confirm": "Wert entfernen",
+	"settings_form_invalid": "Dieser Wert ist ungültig.",
+	"settings_form_choose": "Auswählen …"
 }
