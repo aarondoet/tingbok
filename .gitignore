@@ -2,7 +2,7 @@ node_modules/
 
 # Build and test outputs
 .svelte-kit/
-build/
+/build/
 dist/
 coverage/
 test-results/
@@ -23,3 +23,4 @@ src/lib/i18n/generated/
 
 # Docker secrets for the compose files
 secrets/
+**/i18n.gen.*

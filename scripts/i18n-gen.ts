@@ -1,14 +1,34 @@
 /**
- * Compiles core's message catalogues (`messages/*.json`) into `src/lib/i18n/generated`, so that
- * type checking works without Vite. The dev server and the build do the same on their own.
+ * Compiles core's message catalogues and the plugins' (`plugins.config.ts`) into
+ * `src/lib/i18n/generated`, and writes each plugin's `i18n.gen.js`, so that type checking works
+ * without Vite. The dev server and the build do the same on their own.
  * Usage: node scripts/i18n-gen.ts
  */
+import { plugins as configured } from "../plugins.config.ts";
 import { formatDiagnostic, generateCore } from "../src/lib/i18n/compiler/fs.ts";
+import {
+	loadPluginFolders,
+	messageSources,
+	pluginEntries,
+	SAMPLE_PLUGIN,
+} from "../src/lib/plugin-runtime/build/sources.ts";
+import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
 
 const root = process.cwd();
-const result = generateCore(root);
+const folders = loadPluginFolders(root, pluginEntries(configured, process.env));
+const result = generateCore(root, {
+	extraSources: messageSources(folders, process.env),
+});
 for (const d of result.diagnostics) console.error(formatDiagnostic(d, root));
 if (result.diagnostics.some((d) => d.level === "error")) process.exit(1);
+// The sample plugin's typed module is written too, so that svelte-check sees the fixture in a
+// build without test routes (its messages are compiled only into test builds).
+for (const folder of [
+	...folders,
+	...loadPluginFolders(root, [SAMPLE_PLUGIN]),
+]) {
+	writePluginI18n(folder.dir);
+}
 console.log(
 	`i18n:gen: ${result.files.size} files (${result.written.length} written, ${result.removed.length} removed).`,
 );

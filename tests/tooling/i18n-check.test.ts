@@ -67,6 +67,28 @@ describe("checkCatalogues", () => {
 		]);
 	});
 
+	it("requires built-in plugins to be complete in German, third-party plugins in one locale", () => {
+		const plugin = (id: string) => ({
+			[`plugins/${id.replace(":", "-")}/package.json`]: JSON.stringify({
+				tingbokPlugin: { id, manifest: "./manifest.ts" },
+			}),
+			[`plugins/${id.replace(":", "-")}/manifest.ts`]: "",
+			[`plugins/${id.replace(":", "-")}/messages/en.json`]: '{ "title": "T" }',
+		});
+		const root = project({
+			"messages/en.json": '{ "hello": "Hello" }',
+			"messages/de.json": '{ "hello": "Hallo" }',
+			...plugin("builtin:notes"),
+			...plugin("acme:budget"),
+		});
+		expect(
+			checkCatalogues(root, undefined, [
+				"plugins/builtin-notes",
+				"plugins/acme-budget",
+			]).errors,
+		).toEqual(["error: plugin_builtin_notes_title is missing in de"]);
+	});
+
 	it("passes on this repository", () => {
 		const output = execFileSync("node", ["scripts/i18n-check.ts"], {
 			encoding: "utf8",

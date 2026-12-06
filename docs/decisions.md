@@ -1003,3 +1003,29 @@ Each open question is written out with its context, options and recommendation i
 - **Decision:** an in-repo micromark extension with its mdast handlers, which tokenizes `[[target]]` (a non-empty target without `[`, `]` or line endings). It is not a third-party package.
 - **Consequences:** this is an exception to the "no custom tokenizer" rule, and it is recorded here so that the rule is not applied again without thought. The existing packages `micromark-extension-wiki-link` (0.0.4, released 2022) and `mdast-util-wiki-link` (0.1.2, 2023) are not maintained, and their output would have to be checked for round-trip anyway. The extension is small and covered by property tests. No new runtime dependency.
 - **ADR:** [ADR 0031](adr/0031-in-repo-wiki-link-extension.md).
+
+## Plugin build (P3-3)
+
+### The sample plugin is test-only (2026-12-06)
+
+- **Question:** how does the sample plugin in `tests/fixtures` get into the build? `plugins.config.ts` (the tracked list of built-ins) does not exist yet, and the acceptance criterion says the sample is picked up in dev and build.
+- **Decision:** the sample is compiled in only when `TINGBOK_TEST_ROUTES=1`, like the French message fixture and the e2e permission fixture. Development and production builds stay clean.
+- **Consequences:** the e2e build and the build tests exercise the sample; production and the image never contain it.
+
+### One migration folder per plugin (2026-12-06)
+
+- **Question:** the task calls for "merged migration folders", but the design gives each plugin its own migrations table in its own schema. Which shape does the build emit?
+- **Decision:** `virtual:plugins/migrations` lists each plugin's own `drizzle/` folder, in `plugins.config.ts` order. Nothing is merged.
+- **Consequences:** P3-5 runs each plugin's migrations under its own table and schema, as the design says.
+
+### The plugin id is declared in `package.json` (2026-12-06)
+
+- **Question:** the manifest imports `./i18n.gen.js`, and the generated message keys carry the `plugin_<ns>_<name>_` prefix. The build must know a plugin's id before it can evaluate the manifest. Where does the id come from?
+- **Decision:** a `tingbokPlugin.id` field in the plugin's `package.json`, next to `manifest`, `server` and `client`. The build reads it statically and checks that the manifest's `id` is the same.
+- **Consequences:** the `tingbokPlugin` object is one field larger than the design lists. Workspace folders and npm packages use the same shape.
+
+### Route lists are deferred to P3-7 and P3-8 (2026-12-06)
+
+- **Question:** P3-2 says the route list of a client entry "comes from the client build (P3-3)". But `ClientContext.route()` registers pages only when `setup` runs, so the build cannot read them without running client code.
+- **Decision:** P3-3 emits no route list. Route conflicts are checked when a plugin's client setup registers its pages (P3-7 and P3-8). This departs from P3-2's note.
+- **Consequences:** the route-conflict check of P3-2 stays inactive until P3-7 and P3-8 connect it.

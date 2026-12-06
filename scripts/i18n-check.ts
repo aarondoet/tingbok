@@ -10,11 +10,18 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { compile } from "../src/lib/i18n/compiler/compile.ts";
+import { plugins as configured } from "../plugins.config.ts";
 import {
 	CORE_PATHS,
 	formatDiagnostic,
-	readCatalogues,
+	readSource,
 } from "../src/lib/i18n/compiler/fs.ts";
+import {
+	loadPluginFolders,
+	messageSources,
+	type PluginFolder,
+} from "../src/lib/plugin-runtime/build/sources.ts";
+import { pluginMessagePrefix } from "../packages/plugin-sdk/src/tooling/index.ts";
 
 export const REQUIRED_LOCALES = ["en", "de"] as const;
 
@@ -56,16 +63,36 @@ export function referencedKeys(source: string): Set<string> {
 
 export type CheckResult = { errors: string[]; unused: string[] };
 
+/**
+ * Whether a key must exist in every required locale: core's and the built-in plugins' keys do;
+ * a third-party plugin needs one locale only.
+ */
+function mustBeComplete(
+	key: string,
+	folders: readonly PluginFolder[],
+): boolean {
+	const owner = folders.find((folder) =>
+		key.startsWith(pluginMessagePrefix(folder.id)),
+	);
+	return owner === undefined || owner.id.startsWith("builtin:");
+}
+
 export function checkCatalogues(
 	root: string,
 	codeDirs: string[] = ["src", "packages"],
+	pluginEntries: readonly string[] = [],
 ): CheckResult {
+	const folders = loadPluginFolders(root, pluginEntries);
 	const result = compile(
-		[{ id: 0, files: readCatalogues(join(root, CORE_PATHS.messages)) }],
+		[
+			readSource(root, { id: 0, messages: CORE_PATHS.messages }),
+			...messageSources(folders, {}).map((dirs) => readSource(root, dirs)),
+		],
 		CORE_PATHS,
 	);
 	const errors = result.diagnostics.map((d) => formatDiagnostic(d, root));
 	for (const [key, locales] of result.locales) {
+		if (!mustBeComplete(key, folders)) continue;
 		const missing = REQUIRED_LOCALES.filter((locale) => !locales.has(locale));
 		if (missing.length > 0)
 			errors.push(`error: ${key} is missing in ${missing.join(", ")}`);
@@ -86,7 +113,11 @@ export function checkCatalogues(
 }
 
 if (import.meta.main) {
-	const { errors, unused } = checkCatalogues(process.cwd());
+	const { errors, unused } = checkCatalogues(
+		process.cwd(),
+		undefined,
+		configured,
+	);
 	for (const key of unused) console.log(`note: the message ${key} is not used`);
 	for (const error of errors) console.error(error);
 	if (errors.length > 0) process.exit(1);

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { collabDevServer } from "./server/vite-collab-dev.ts";
 import { i18n } from "./server/vite-i18n.ts";
+import { plugins as tingbokPlugins } from "./server/vite-plugins.ts";
 import { testRoutes } from "./server/vite-test-routes.ts";
 import { mockOidcDev } from "./tools/mock-oidc/src/vite.ts";
 
@@ -19,6 +20,7 @@ export default defineConfig({
 	plugins: [
 		testRoutes(),
 		i18n(),
+		tingbokPlugins(),
 		tailwindcss(),
 		collabDevServer(),
 		mockOidcDev(),

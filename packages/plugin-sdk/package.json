@@ -14,7 +14,8 @@
 		"./log": "./src/log/index.ts",
 		"./time": "./src/time/index.ts",
 		"./ui": "./src/ui/index.ts",
-		"./ui/theme.css": "./src/ui/theme.css"
+		"./ui/theme.css": "./src/ui/theme.css",
+		"./tooling": "./src/tooling/index.ts"
 	},
 	"peerDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
@@ -29,5 +30,8 @@
 		"temporal-polyfill": {
 			"optional": true
 		}
+	},
+	"bin": {
+		"tingbok-plugin": "./bin/tingbok-plugin.ts"
 	}
 }
