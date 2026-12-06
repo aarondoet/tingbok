@@ -1,7 +1,7 @@
 import { Secret } from "../config/secret.ts";
 
-/** What a redacted value is replaced with. */
-export const REDACTED = "[redacted]";
+export { REDACTED } from "#lib/redaction.ts";
+import { REDACTED } from "#lib/redaction.ts";
 
 /** Words that mark a field as confidential wherever they occur in its name. */
 const SECRET_WORDS = new Set([
