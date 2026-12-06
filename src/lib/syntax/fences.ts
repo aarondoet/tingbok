@@ -302,9 +302,11 @@ interface Container {
 }
 
 /**
- * Replaces every fence that names a registered block type with a block node, in the whole tree.
- * The bodies of the blocks are parsed with `parseBody`, which is the same parser, so nested
- * fences are replaced too. Other fences and all other nodes are kept as they are.
+ * Replaces every fence that is a direct child of the document and names a registered block type
+ * with a block node. A fence inside a list item or a block quote is not a block: its content lines
+ * carry the container's prefix, so its offsets could not be exact, and it stays a code node. The
+ * body of a block is parsed with `parseBody`, the same parser, as a document of its own, so blocks
+ * nested in a body are replaced too. Other nodes are kept as they are.
  */
 export function applyFences(
 	tree: Root,
@@ -312,30 +314,20 @@ export function applyFences(
 	table: BlockTable,
 	parseBody: (body: string) => Root,
 ): Root {
-	const replace = (nodes: Container[]): Container[] =>
-		nodes.map((node) => {
-			if (node.type === "code") {
-				const registration = blockRegistrationOf(
+	tree.children = (tree.children as unknown as Container[]).map((node) => {
+		const registration =
+			node.type === "code"
+				? blockRegistrationOf(node as unknown as Code, table)
+				: undefined;
+		return registration === undefined
+			? node
+			: (blockFrom(
 					node as unknown as Code,
-					table,
-				);
-				if (registration !== undefined) {
-					return blockFrom(
-						node as unknown as Code,
-						text,
-						registration,
-						parseBody,
-					) as unknown as Container;
-				}
-			}
-			if (node.children !== undefined) {
-				node.children = replace(node.children);
-			}
-			return node;
-		});
-	tree.children = replace(
-		tree.children as unknown as Container[],
-	) as unknown as Root["children"];
+					text,
+					registration,
+					parseBody,
+				) as unknown as Container);
+	}) as unknown as Root["children"];
 	return tree;
 }
 

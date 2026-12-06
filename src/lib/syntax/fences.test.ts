@@ -172,6 +172,11 @@ describe("unregistered and not-a-block fences", () => {
 		["a fence without an info string", "```\nx\n```\n"],
 		["an info string with more than the type name", "```motion M-4\nx\n```\n"],
 		["an indented code block", "    motion\n"],
+		["a fence inside a block quote", "> ```flowchart\n> a -> b\n> ```\n"],
+		[
+			"a fence inside a list item",
+			"- item\n\n  ```flowchart\n  a -> b\n  ```\n",
+		],
 	])("keeps %s as a code node", (_, text) => {
 		const nodes = nodesOf(text);
 		expect(nodes.every((node) => node.type !== "block")).toBe(true);
@@ -718,5 +723,31 @@ describe("lintBody without declared rules", () => {
 				},
 			),
 		).toEqual([expect.objectContaining({ ruleId: "core/lint-crashed" })]);
+	});
+});
+
+describe("fences inside containers", () => {
+	it("keeps a fence inside a list item as code, with its language", () => {
+		const list = nodesOf(
+			"- item\n\n  ```flowchart\n  a -> b\n  ```\n",
+		)[0] as unknown as {
+			children: { children: { type: string; lang?: string }[] }[];
+		};
+		expect(list.children[0]?.children[1]).toMatchObject({
+			type: "code",
+			lang: "flowchart",
+		});
+	});
+
+	it("keeps a fence inside a block quote as code", () => {
+		const quote = nodesOf(
+			"> ```flowchart\n> a -> b\n> ```\n",
+		)[0] as unknown as {
+			children: { type: string; lang?: string }[];
+		};
+		expect(quote.children[0]).toMatchObject({
+			type: "code",
+			lang: "flowchart",
+		});
 	});
 });
