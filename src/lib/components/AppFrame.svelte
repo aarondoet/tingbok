@@ -64,6 +64,9 @@
 {#snippet userArea()}
 	{#if user}
 		<span class="text-sm">{m.auth_signed_in_as({ name: user.name })}</span>
+		<a href={resolve("/(app)/settings")} class={userLink}>
+			{m.account_settings_link()}
+		</a>
 		<a href={resolve("/(app)/account/sessions")} class={userLink}>
 			{m.account_sessions_link()}
 		</a>

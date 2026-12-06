@@ -149,9 +149,8 @@ export function provideRequestContext(): void {
 }
 
 /**
- * Stores the chosen language in the cookie (and, once accounts exist, in the signed-in user's
- * setting) and serves the rest of this request in it. Returns false for a locale that is not
- * available.
+ * Stores the chosen language in the cookie and serves the rest of this request in it. The remote
+ * form also persists it for a signed-in user. Returns false for a locale that is not available.
  */
 export function chooseLocale(
 	locale: string,
@@ -164,6 +163,7 @@ export function chooseLocale(
 		localeCookieOptions(url.protocol === "https:"),
 	);
 	locals.i18n = { ...locals.i18n, locale };
+	if (locals.user) locals.user.locale = locale;
 	return true;
 }
 
@@ -213,7 +213,11 @@ function readCookie(header: string | null, name: string): string | undefined {
 	return undefined;
 }
 
-export type LanguageOption = { locale: string; label: string };
+export type LanguageOption = {
+	locale: string;
+	label: string;
+	disabled?: boolean;
+};
 
 /**
  * The language picker's options: each available locale labelled with its own name, its name in
@@ -224,7 +228,7 @@ export function languageOptions(
 	available: LocaleCoverage[] = availableLocales(),
 ): LanguageOption[] {
 	const inCurrent = new Intl.DisplayNames([current], { type: "language" });
-	return available
+	const options = available
 		.toSorted(
 			(a, b) =>
 				b.coverage - a.coverage || compareCodePoints(a.locale, b.locale),
@@ -242,4 +246,13 @@ export function languageOptions(
 						: m.language_option({ name, uiName, coverage }),
 			};
 		});
+	if (available.some(({ locale }) => locale === current)) return options;
+	return [
+		...options,
+		{
+			locale: current,
+			label: m.language_option_unavailable({ locale: current }),
+			disabled: true,
+		},
+	];
 }

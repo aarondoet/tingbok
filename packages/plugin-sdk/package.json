@@ -8,6 +8,7 @@
 		"**/*.css"
 	],
 	"exports": {
+		"./auth": "./src/auth/index.ts",
 		"./log": "./src/log/index.ts",
 		"./time": "./src/time/index.ts",
 		"./ui": "./src/ui/index.ts",

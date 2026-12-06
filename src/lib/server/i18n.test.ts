@@ -291,6 +291,25 @@ describe("languageOptions", () => {
 			"日本語 (Japanisch) 19\u00a0%",
 		]);
 	});
+
+	it("keeps and marks a stored locale that is no longer available", () => {
+		provideRequestContext();
+		getRequestEvent.mockReturnValue({
+			locals: {
+				i18n: { locale: "en", sources: [0], epoch: 0 },
+				timeZone: "UTC",
+			},
+		});
+		expect(languageOptions("ja")).toEqual([
+			{ locale: "de", label: "Deutsch (ドイツ語) 100%" },
+			{ locale: "en", label: "English (英語) 100%" },
+			{
+				locale: "ja",
+				label: "ja (no longer available)",
+				disabled: true,
+			},
+		]);
+	});
 });
 
 describe("the locale of the written page", () => {

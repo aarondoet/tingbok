@@ -224,5 +224,9 @@
 	"ui_date_picker_previous_years": "Vorherige 12 Jahre",
 	"ui_date_picker_next_years": "Nächste 12 Jahre",
 	"ui_date_picker_today": "Heute",
-	"ui_time_picker_now": "Jetzt"
+	"ui_time_picker_now": "Jetzt",
+	"account_settings_link": "Einstellungen",
+	"settings_title": "Einstellungen",
+	"settings_intro": "Wähle die Sprache für Tingbok und Nachrichten an dich.",
+	"language_option_unavailable": "{$locale} (nicht mehr verfügbar)"
 }

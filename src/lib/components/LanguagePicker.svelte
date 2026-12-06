@@ -8,7 +8,7 @@
 	import { setLocale } from "#lib/remote/locale.remote.ts";
 
 	type Props = {
-		languages: { locale: string; label: string }[];
+		languages: { locale: string; label: string; disabled?: boolean }[];
 		current: string;
 	};
 	const { languages, current }: Props = $props();
@@ -19,8 +19,10 @@
 <form method={setLocale.method} action={setLocale.action}>
 	<label for="{id}-locale">{m.language_picker_label()}</label>
 	<select id="{id}-locale" {...field.as("select")}>
-		{#each languages as { locale, label } (locale)}
-			<option value={locale} selected={locale === current}>{label}</option>
+		{#each languages as { locale, label, disabled } (locale)}
+			<option value={locale} selected={locale === current} {disabled}>
+				{label}
+			</option>
 		{/each}
 	</select>
 	<button>{m.language_picker_submit()}</button>

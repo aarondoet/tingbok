@@ -899,6 +899,13 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** each process generates a UUIDv7 at startup, which every log line carries as `instance`. `INSTANCE_ID` (optional, letters, digits, `.`, `_` and `-`, at most 64 characters) sets a stable name instead. Each request gets a new UUIDv7 as `requestId`, returned in the `X-Request-Id` response header. An incoming `X-Request-Id` is used only when it passes the same format check; anything else is replaced, so log lines cannot be forged.
 - **Consequences:** the instance ID is for logs and, later, the bus origin field. It is not business state. Restarting an instance without a fixed `INSTANCE_ID` gives it a new name.
 
+### The locale helper is an SDK contract until the plugin context exists (2026-12-06)
+
+- **Question:** user-addressed output needs `ctx.auth.localeOf(userId)`, but the SDK does not yet define a plugin context. Should this task introduce the context, defer the helper, or establish its API now?
+- **Decision:** export the `Auth` interface from `@tingbok/plugin-sdk/auth` with `localeOf(userId): Promise<string>`, and implement the host-side lookup against the user table. A future plugin context will inject that implementation as `ctx.auth`.
+- **Consequences:** the helper contract and lookup are usable and tested now without pre-empting plugin-runtime architecture. Until that runtime lands, no `ctx.auth` object is constructed.
+- **ADR:** [ADR 0028](adr/0028-sdk-auth-locale-contract.md).
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.
