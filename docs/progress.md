@@ -62,7 +62,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P3-1 | SDK package | done |  |
 | P3-2 | Registry and dependency resolution | done | Enabling or disabling a plugin calls `rebuildPermissionRegistry()` with the enabled plugins' permissions; a `PermissionRegistryError` keeps the plugin disabled (from P2-4). |
 | P3-3 | Vite build plugin | done | The plugin id is `tingbokPlugin.id` in the package.json (decided); routes move to P3-7/P3-8 (decided); migrations are listed per plugin (decided); the sample plugin is test-only (decided). See ADR 0032. |
-| P3-4 | Hooks engine | open | Replaces the `permission.check` stub in `src/lib/server/permissions/hook.ts` (from P2-4). |
+| P3-4 | Hooks engine | done | The `permission.check` stub is replaced (synchronous, deny-only); `getTimezone()` asks `time.timezone`; `user.*`, `group.changed` and `auth.login` are outbox events (the sign-in through a trigger). Plugins are not active until P3-9 applies a resolution. See ADR 0033. |
 | P3-5 | Database isolation | open |  |
 | P3-6 | Settings system | open |  |
 | P3-7 | Actions, routes, events and jobs registration | open |  |
