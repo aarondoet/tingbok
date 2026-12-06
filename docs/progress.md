@@ -53,7 +53,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P2-12 | Outbox | open |  |
 | P2-13 | Core rate limiter | ✅ done | `rateLimit(rule)` counts requests in `rate_limit_bucket` (one row per key, fixed windows aligned to the epoch, unlogged table, hourly cleanup job `core:ratelimit/cleanup`). The two-instance check runs through a test-only route in the multi-instance harness; the lint ban on rate-limiter packages was already active (P0-1). No consumer yet: the REST API, tokens, mail, WebSocket budgets and webhooks come later. |
 | P2-14 | Multi-instance test harness | open | Must add the cross-instance test of the stored-file cleanup jobs, deferred from P2-9 (decided 2026-12-05). |
-| P2-15 | User language setting | open | Takes over from P1-2: the language picker writes the signed-in user's setting (decided). |
+| P2-15 | User language setting | ✅ done | Takes over from P1-2: the language picker writes the signed-in user's setting (decided). The settings page is `/settings` in the `(app)` route group, and its form is the `setLocale` remote form with the canonical-tag check. A stored locale that is no longer available is kept and shown disabled in the picker. The two-instance check covers a language change on one instance used by another session. `ctx.auth.localeOf(userId)` is the SDK `Auth` contract with the host lookup; no plugin context is built yet (decided 2026-12-06, ADR 0028). |
 
 ## Phase 3: plugin runtime and SDK
 
