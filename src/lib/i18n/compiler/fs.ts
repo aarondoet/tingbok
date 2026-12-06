@@ -7,8 +7,13 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { compile, type CompileResult, type MessageFile } from "./compile.ts";
+import { dirname, join, relative, resolve } from "node:path";
+import {
+	compile,
+	type CompileResult,
+	type MessageFile,
+	type MessageSource,
+} from "./compile.ts";
 
 /** The `<locale>.json` files of a catalogue directory, sorted; none when it does not exist. */
 export function readCatalogues(dir: string): MessageFile[] {
@@ -63,23 +68,44 @@ export const CORE_PATHS = {
 	localesImport: "../locales.ts",
 } as const;
 
-/** Compiles core's catalogues into `src/lib/i18n/generated` (`npm run i18n:gen`). */
+/** A source's catalogue directories, relative to the repository root. */
+export type SourceDirs = {
+	id: number;
+	/** Prefix of the keys in `messages` (plugins: `plugin_<ns>_<name>_`). */
+	prefix?: string;
+	messages?: string;
+	translations?: string;
+};
+
+/** Reads the catalogues of one source; a missing directory has none. */
+export function readSource(root: string, dirs: SourceDirs): MessageSource {
+	return {
+		id: dirs.id,
+		prefix: dirs.prefix,
+		files: dirs.messages ? readCatalogues(resolve(root, dirs.messages)) : [],
+		translations: dirs.translations
+			? readCatalogues(resolve(root, dirs.translations))
+			: [],
+	};
+}
+
+/**
+ * Compiles core's catalogues and the given further sources (plugins, test fixtures) into
+ * `src/lib/i18n/generated` (`npm run i18n:gen`).
+ */
 export function generateCore(
 	root: string,
 	{
 		extraSources = [],
 	}: {
-		/** Further sources after core (test-only fixtures), as directories of catalogues. */
-		extraSources?: readonly { id: number; dir: string }[];
+		/** Sources after core, with their catalogue directories. */
+		extraSources?: readonly SourceDirs[];
 	} = {},
 ): CompileResult & { written: string[]; removed: string[] } {
 	const result = compile(
 		[
-			{ id: 0, files: readCatalogues(join(root, CORE_PATHS.messages)) },
-			...extraSources.map(({ id, dir }) => ({
-				id,
-				files: readCatalogues(join(root, dir)),
-			})),
+			readSource(root, { id: 0, messages: CORE_PATHS.messages }),
+			...extraSources.map((dirs) => readSource(root, dirs)),
 		],
 		CORE_PATHS,
 	);

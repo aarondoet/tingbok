@@ -93,7 +93,7 @@ describe("generateCore", () => {
 		writeFileSync(join(root, "messages/en.json"), '{ "hello": "Hello" }');
 		writeFileSync(join(root, "extra/fr.json"), '{ "hello": "Bonjour" }');
 		const result = generateCore(root, {
-			extraSources: [{ id: 1, dir: "extra" }],
+			extraSources: [{ id: 1, translations: "extra" }],
 		});
 		expect(result.bodies.get("hello")).toEqual([
 			{ source: 0, locale: "en", code: '"Hello"' },

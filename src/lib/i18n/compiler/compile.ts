@@ -2,6 +2,11 @@
  * Compiles message catalogues into generated modules: one module per key (with its `.d.ts`), the
  * `m` namespace, and server-only metadata (build locales and which source defines which key in
  * which locale). Pure: reading and writing files is done by the caller.
+ *
+ * A source is core or one plugin. Its `files` are its own messages: their keys are prefixed with
+ * the source's `prefix` (plugins: `plugin_<ns>_<name>_`), and the source owns them. Its
+ * `translations` are full keys owned by any source. A translation is dropped with a warning when
+ * its key is not in the build or when it does not fit the owner's signature.
  */
 import {
 	canonicalLocale,
@@ -16,7 +21,15 @@ import { bodyCode } from "./codegen.ts";
 export type MessageFile = { path: string; locale: string; text: string };
 
 /** A source of messages: core (`0`) or a plugin. */
-export type MessageSource = { id: number; files: readonly MessageFile[] };
+export type MessageSource = {
+	id: number;
+	/** Prefixed to the keys of `files`; translations use their full keys. */
+	prefix?: string;
+	/** Own messages: the source owns the keys it defines. */
+	files: readonly MessageFile[];
+	/** Translations of keys that other sources own. */
+	translations?: readonly MessageFile[];
+};
 
 export type Diagnostic = {
 	level: "error" | "warning";
@@ -56,8 +69,10 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 type Definition = {
 	source: number;
+	key: string;
 	locale: string;
 	path: string;
+	line: number | undefined;
 	analysis: Analysis;
 	/** The message source text. */
 	text: string;
@@ -137,176 +152,291 @@ function typeOf(signature: Signature): string {
 	return `Msg<${object(inputs)}, ${object(markup)}>`;
 }
 
+/**
+ * Parses one catalogue file. Keys are checked before the prefix is added; a file that is not
+ * canonical or not a JSON object yields no entries. Errors go to `diagnostics`.
+ */
+function parseCatalogue(
+	file: MessageFile,
+	prefix: string,
+	diagnostics: Diagnostic[],
+): Omit<Definition, "source">[] {
+	const canonical = canonicalLocale(file.locale);
+	if (canonical !== file.locale) {
+		diagnostics.push({
+			level: "error",
+			file: file.path,
+			message: canonical
+				? `the file name must be the canonical locale "${canonical}"`
+				: `"${file.locale}" is not a valid locale`,
+		});
+		return [];
+	}
+	let catalogue: unknown;
+	try {
+		catalogue = JSON.parse(file.text);
+	} catch (error) {
+		diagnostics.push({
+			level: "error",
+			file: file.path,
+			message: `invalid JSON: ${(error as Error).message}`,
+		});
+		return [];
+	}
+	if (
+		typeof catalogue !== "object" ||
+		catalogue === null ||
+		Array.isArray(catalogue)
+	) {
+		diagnostics.push({
+			level: "error",
+			file: file.path,
+			message: "a catalogue must be a JSON object",
+		});
+		return [];
+	}
+	const entries: Omit<Definition, "source">[] = [];
+	for (const [rawKey, value] of Object.entries(catalogue)) {
+		const key = prefix + rawKey;
+		const at = { file: file.path, key, line: lineOf(file.text, rawKey) };
+		if (key === "index") {
+			diagnostics.push({
+				level: "error",
+				...at,
+				message: '"index" is reserved for the generated index module',
+			});
+			continue;
+		}
+		if (!KEY.test(rawKey)) {
+			diagnostics.push({
+				level: "error",
+				...at,
+				message:
+					"a key must be snake case (a-z, 0-9, _), starting with a letter",
+			});
+			continue;
+		}
+		const entry =
+			typeof value === "object" && value !== null
+				? (value as { message?: unknown; description?: unknown })
+				: undefined;
+		const message =
+			typeof value === "string"
+				? value
+				: typeof entry?.message === "string"
+					? entry.message
+					: undefined;
+		if (message === undefined) {
+			diagnostics.push({
+				level: "error",
+				...at,
+				message: 'a value must be a message string or { "message": "…" }',
+			});
+			continue;
+		}
+		const result = analyze(message);
+		if (!result.ok) {
+			for (const error of result.errors) {
+				diagnostics.push({
+					level: "error",
+					...at,
+					message:
+						error.position === undefined
+							? error.message
+							: `${error.message} at position ${error.position} of the message`,
+				});
+			}
+			continue;
+		}
+		entries.push({
+			key,
+			locale: file.locale,
+			path: file.path,
+			line: at.line,
+			analysis: result.analysis,
+			text: message,
+			description:
+				typeof entry?.description === "string" && entry.description.trim()
+					? entry.description.trim()
+					: undefined,
+		});
+	}
+	return entries;
+}
+
+/**
+ * The signature of a key from its owner's definitions: the inputs and their annotations, and the
+ * markup tags. Undefined when two owner locales annotate one input differently (reported).
+ */
+function signatureOf(
+	key: string,
+	defs: readonly Definition[],
+	diagnostics: Diagnostic[],
+): Signature | undefined {
+	const signature: Signature = { inputs: new Map(), markup: new Map() };
+	let conflict = false;
+	for (const { locale, path, analysis } of defs) {
+		for (const [name, info] of analysis.inputs) {
+			const known = signature.inputs.get(name);
+			if (!known) {
+				signature.inputs.set(name, {
+					fn: info.fn,
+					keys: new Set(info.selectKeys),
+					locale,
+				});
+			} else if (
+				known.fn !== undefined &&
+				info.fn !== undefined &&
+				known.fn !== info.fn
+			) {
+				conflict = true;
+				diagnostics.push({
+					level: "error",
+					file: path,
+					key,
+					message: `$${name} is annotated with :${info.fn} in ${locale} but with :${known.fn} in ${known.locale}`,
+				});
+			} else {
+				if (known.fn === undefined && info.fn !== undefined) {
+					known.fn = info.fn;
+					known.locale = locale;
+				}
+				for (const k of info.selectKeys) known.keys.add(k);
+			}
+		}
+		for (const [name, info] of analysis.markup) {
+			const known = signature.markup.get(name) ?? {
+				options: new Map(),
+				children: false,
+			};
+			for (const [option, spec] of info.options)
+				known.options.set(option, spec);
+			known.children ||= info.children;
+			signature.markup.set(name, known);
+		}
+	}
+	return conflict ? undefined : signature;
+}
+
+/**
+ * Why a translation does not fit the owner's signature: it uses an input the message does not
+ * have, annotates an input with another function, or uses an unknown markup tag. A translation
+ * may use fewer inputs and tags than the owner.
+ */
+function incompatibility(
+	analysis: Analysis,
+	signature: Signature,
+): string | undefined {
+	for (const [name, info] of analysis.inputs) {
+		const known = signature.inputs.get(name);
+		if (!known) return `it uses $${name}, which the message does not have`;
+		if (info.fn !== undefined && (known.fn ?? "string") !== info.fn) {
+			return `$${name} is annotated with :${info.fn}, the message uses :${known.fn ?? "string"}`;
+		}
+	}
+	for (const name of analysis.markup.keys()) {
+		if (!signature.markup.has(name)) {
+			return `it uses the markup {#${name}}, which the message does not have`;
+		}
+	}
+	return undefined;
+}
+
 export function compile(
 	sources: readonly MessageSource[],
 	{ runtimeImport, localesImport }: CompileOptions,
 ): CompileResult {
 	const diagnostics: Diagnostic[] = [];
-	const definitions = new Map<string, Definition[]>();
+	const owned = new Map<string, Definition[]>();
 	const owners = new Map<string, number>();
 
+	// Own messages first: every key has exactly one owner.
 	for (const source of sources) {
 		for (const file of source.files) {
-			const canonical = canonicalLocale(file.locale);
-			if (canonical !== file.locale) {
-				diagnostics.push({
-					level: "error",
-					file: file.path,
-					message: canonical
-						? `the file name must be the canonical locale "${canonical}"`
-						: `"${file.locale}" is not a valid locale`,
-				});
-				continue;
-			}
-			let catalogue: unknown;
-			try {
-				catalogue = JSON.parse(file.text);
-			} catch (error) {
-				diagnostics.push({
-					level: "error",
-					file: file.path,
-					message: `invalid JSON: ${(error as Error).message}`,
-				});
-				continue;
-			}
-			if (
-				typeof catalogue !== "object" ||
-				catalogue === null ||
-				Array.isArray(catalogue)
-			) {
-				diagnostics.push({
-					level: "error",
-					file: file.path,
-					message: "a catalogue must be a JSON object",
-				});
-				continue;
-			}
-			for (const [key, value] of Object.entries(catalogue)) {
-				const at = { file: file.path, key, line: lineOf(file.text, key) };
-				if (key === "index") {
+			for (const entry of parseCatalogue(
+				file,
+				source.prefix ?? "",
+				diagnostics,
+			)) {
+				const owner = owners.get(entry.key);
+				if (owner !== undefined && owner !== source.id) {
 					diagnostics.push({
 						level: "error",
-						...at,
-						message: '"index" is reserved for the generated index module',
+						file: entry.path,
+						key: entry.key,
+						line: entry.line,
+						message: `the key is already defined by source ${owner}`,
 					});
 					continue;
 				}
-				if (!KEY.test(key)) {
+				owners.set(entry.key, source.id);
+				owned.set(entry.key, [
+					...(owned.get(entry.key) ?? []),
+					{ ...entry, source: source.id },
+				]);
+			}
+		}
+	}
+
+	const keys = [...owned.keys()].sort();
+	const signatures = new Map<string, Signature>();
+	for (const key of keys) {
+		// An owner has one file per locale, so its locales are distinct.
+		const defs = owned
+			.get(key)!
+			.sort((a, b) => compareCodePoints(a.locale, b.locale));
+		owned.set(key, defs);
+		const signature = signatureOf(key, defs, diagnostics);
+		if (signature) signatures.set(key, signature);
+	}
+
+	// Translations: kept when their key has a signature and they fit it.
+	const translated = new Map<string, Definition[]>();
+	for (const source of sources) {
+		for (const file of source.translations ?? []) {
+			for (const entry of parseCatalogue(file, "", diagnostics)) {
+				const at = { file: entry.path, key: entry.key, line: entry.line };
+				if (!owners.has(entry.key)) {
 					diagnostics.push({
-						level: "error",
+						level: "warning",
 						...at,
 						message:
-							"a key must be snake case (a-z, 0-9, _), starting with a letter",
+							"no source defines this key, so the translation is dropped",
 					});
 					continue;
 				}
-				const entry =
-					typeof value === "object" && value !== null
-						? (value as { message?: unknown; description?: unknown })
-						: undefined;
-				const message =
-					typeof value === "string"
-						? value
-						: typeof entry?.message === "string"
-							? entry.message
-							: undefined;
-				if (message === undefined) {
+				const signature = signatures.get(entry.key);
+				if (!signature) continue; // the owner's conflict is already reported
+				const reason = incompatibility(entry.analysis, signature);
+				if (reason) {
 					diagnostics.push({
-						level: "error",
+						level: "warning",
 						...at,
-						message: 'a value must be a message string or { "message": "…" }',
+						message: `the translation is dropped: ${reason}`,
 					});
 					continue;
 				}
-				const result = analyze(message);
-				if (!result.ok) {
-					for (const error of result.errors) {
-						diagnostics.push({
-							level: "error",
-							...at,
-							message:
-								error.position === undefined
-									? error.message
-									: `${error.message} at position ${error.position} of the message`,
-						});
-					}
-					continue;
-				}
-				// The first source to define a key owns it (core comes first).
-				if (!owners.has(key)) owners.set(key, source.id);
-				const list = definitions.get(key) ?? [];
-				list.push({
-					source: source.id,
-					locale: file.locale,
-					path: file.path,
-					analysis: result.analysis,
-					text: message,
-					description:
-						typeof entry?.description === "string" && entry.description.trim()
-							? entry.description.trim()
-							: undefined,
-				});
-				definitions.set(key, list);
+				translated.set(entry.key, [
+					...(translated.get(entry.key) ?? []),
+					{ ...entry, source: source.id },
+				]);
 			}
 		}
 	}
 
 	const files = new Map<string, string>();
-	const keys = [...definitions.keys()].sort();
 	const locales = new Map<string, Set<string>>();
 	const bodies = new Map<string, CompiledDefinition[]>();
+	const definitions = new Map<string, Definition[]>();
 
 	for (const key of keys) {
-		const defs = definitions
-			.get(key)!
-			.sort(
-				(a, b) => compareCodePoints(a.locale, b.locale) || a.source - b.source,
-			);
+		const signature = signatures.get(key);
+		if (!signature) continue;
+		const defs = [...owned.get(key)!, ...(translated.get(key) ?? [])].sort(
+			(a, b) => compareCodePoints(a.locale, b.locale) || a.source - b.source,
+		);
+		definitions.set(key, defs);
 		locales.set(key, new Set(defs.map((d) => d.locale)));
-		const signature: Signature = { inputs: new Map(), markup: new Map() };
-		let conflict = false;
-		for (const { locale, path, analysis } of defs) {
-			for (const [name, info] of analysis.inputs) {
-				const known = signature.inputs.get(name);
-				if (!known) {
-					signature.inputs.set(name, {
-						fn: info.fn,
-						keys: new Set(info.selectKeys),
-						locale,
-					});
-				} else if (
-					known.fn !== undefined &&
-					info.fn !== undefined &&
-					known.fn !== info.fn
-				) {
-					conflict = true;
-					diagnostics.push({
-						level: "error",
-						file: path,
-						key,
-						message: `$${name} is annotated with :${info.fn} in ${locale} but with :${known.fn} in ${known.locale}`,
-					});
-				} else {
-					if (known.fn === undefined && info.fn !== undefined) {
-						known.fn = info.fn;
-						known.locale = locale;
-					}
-					for (const k of info.selectKeys) known.keys.add(k);
-				}
-			}
-			for (const [name, info] of analysis.markup) {
-				const known = signature.markup.get(name) ?? {
-					options: new Map(),
-					children: false,
-				};
-				for (const [option, spec] of info.options)
-					known.options.set(option, spec);
-				known.children ||= info.children;
-				signature.markup.set(name, known);
-			}
-		}
-		if (conflict) continue;
-
 		const compiled = defs.map(({ source, locale, analysis }) => ({
 			source,
 			locale,

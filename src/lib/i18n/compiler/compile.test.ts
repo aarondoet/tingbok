@@ -211,13 +211,14 @@ describe("compile", () => {
 		expect(files.get("meta.d.ts")).toContain("I18nMeta");
 	});
 
-	it("orders definitions by locale, then source, and keeps the first source as owner", () => {
+	it("orders definitions by locale, then source; the owner stays the first source", () => {
 		const { files } = compile(
 			[
 				{ id: 0, files: [file("en", { a: "Core" })] },
 				{
 					id: 4,
-					files: [file("en", { a: "Plugin" }), file("de", { a: "DE" })],
+					files: [],
+					translations: [file("de", { a: "DE" }), file("en", { a: "Plugin" })],
 				},
 			],
 			OPTIONS,
@@ -350,5 +351,227 @@ describe("compile", () => {
 		expect(files.get("messages.js")).toContain(
 			'export * as m from "./m/index.js";',
 		);
+	});
+});
+
+describe("plugin sources and translations", () => {
+	const plugin = (
+		files: MessageFile[],
+		translations: MessageFile[] = [],
+		id = 1,
+	) => ({ id, prefix: "plugin_x_y_", files, translations });
+
+	it("prefixes the own keys of a source and records the source as owner", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Core" })] },
+				plugin([file("en", { title: "Plugin" })]),
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([]);
+		expect(result.files.has("m/plugin_x_y_title.js")).toBe(true);
+		expect(result.files.get("meta.js")).toContain('"plugin_x_y_title"');
+		expect(result.files.get("meta.js")).toMatch(/"owners": \[\s*0,\s*1\s*\]/);
+	});
+
+	it("rejects a key that two sources define as their own", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Core" })] },
+				{ id: 1, files: [file("en", { a: "Other" })] },
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				level: "error",
+				key: "a",
+				message: "the key is already defined by source 0",
+			}),
+		]);
+	});
+
+	it("rejects a prefixed key that is not snake case or is index", () => {
+		const bad = compile([plugin([file("en", { Bad: "x" })])], OPTIONS);
+		expect(bad.diagnostics[0]!.message).toMatch(/snake case/);
+		const reserved = compile(
+			[{ id: 0, prefix: "", files: [file("en", { index: "x" })] }],
+			OPTIONS,
+		);
+		expect(reserved.diagnostics[0]!.message).toMatch(/reserved/);
+	});
+
+	it("adds a translation of a key another source owns", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Hi {$name}" })] },
+				{
+					id: 2,
+					files: [],
+					translations: [file("fr", { a: "Salut {$name}" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([]);
+		expect(result.bodies.get("a")).toEqual([
+			{ source: 0, locale: "en", code: expect.any(String) },
+			{ source: 2, locale: "fr", code: expect.any(String) },
+		]);
+		expect(result.locales.get("a")).toEqual(new Set(["en", "fr"]));
+		const meta = result.files.get("meta.js")!;
+		expect(meta).toContain('"locales": [\n\t\t"en",\n\t\t"fr"\n\t]');
+	});
+
+	it("accepts a translation that uses fewer inputs and tags than the owner", () => {
+		const result = compile(
+			[
+				{
+					id: 0,
+					files: [
+						file("en", {
+							a: "Read {#link href=$url}the docs{/link} for {$n :integer}",
+						}),
+					],
+				},
+				{
+					id: 2,
+					files: [],
+					translations: [
+						file("de", {
+							a: "Lies {#link href=$url}es{/link} {$n :integer}",
+						}),
+					],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([]);
+		expect(result.locales.get("a")).toEqual(new Set(["en", "de"]));
+	});
+
+	it("drops a translation of a key that no source defines, with a warning", () => {
+		const result = compile(
+			[
+				{
+					id: 2,
+					files: [],
+					translations: [file("fr", { nowhere: "Nulle part" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.locales.has("nowhere")).toBe(false);
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				level: "warning",
+				key: "nowhere",
+				message: "no source defines this key, so the translation is dropped",
+			}),
+		]);
+	});
+
+	it("drops a translation that uses an input the owner does not have", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Plain" })] },
+				{ id: 2, files: [], translations: [file("de", { a: "Mit {$x}" })] },
+			],
+			OPTIONS,
+		);
+		expect(result.locales.get("a")).toEqual(new Set(["en"]));
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				level: "warning",
+				message:
+					"the translation is dropped: it uses $x, which the message does not have",
+			}),
+		]);
+	});
+
+	it("drops a translation that annotates an input with another function", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "{$n :integer}" })] },
+				{ id: 2, files: [], translations: [file("de", { a: "{$n :string}" })] },
+			],
+			OPTIONS,
+		);
+		expect(result.locales.get("a")).toEqual(new Set(["en"]));
+		expect(result.diagnostics[0]!.message).toBe(
+			"the translation is dropped: $n is annotated with :string, the message uses :integer",
+		);
+	});
+
+	it("reads an unannotated owner input as string in the annotation check", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "{$n}" })] },
+				{
+					id: 2,
+					files: [],
+					translations: [file("de", { a: "{$n :integer}" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics[0]!.message).toBe(
+			"the translation is dropped: $n is annotated with :integer, the message uses :string",
+		);
+	});
+
+	it("drops a translation that uses a markup tag the owner does not have", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "Read {#link href=$u}it{/link}" })] },
+				{
+					id: 2,
+					files: [],
+					translations: [file("de", { a: "Lies {#button}es{/button}" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.locales.get("a")).toEqual(new Set(["en"]));
+		expect(result.diagnostics[0]!.message).toBe(
+			"the translation is dropped: it uses the markup {#button}, which the message does not have",
+		);
+	});
+
+	it("keeps translations out of a key whose owner has conflicting annotations", () => {
+		const result = compile(
+			[
+				{
+					id: 0,
+					files: [
+						file("en", { a: "{$n :integer}" }),
+						file("de", { a: "{$n :number}" }),
+					],
+				},
+				{
+					id: 2,
+					files: [],
+					translations: [file("fr", { a: "{$n :integer}" })],
+				},
+			],
+			OPTIONS,
+		);
+		expect(result.locales.has("a")).toBe(false);
+		expect(result.diagnostics.map((d) => d.level)).toEqual(["error"]);
+	});
+
+	it("reports a translation file with a non-canonical locale and skips it", () => {
+		const result = compile(
+			[
+				{ id: 0, files: [file("en", { a: "A" })] },
+				{ id: 2, files: [], translations: [file("EN-us", { a: "B" })] },
+			],
+			OPTIONS,
+		);
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({ level: "error", file: "messages/EN-us.json" }),
+		]);
+		expect(result.bodies.get("a")).toHaveLength(1);
 	});
 });
