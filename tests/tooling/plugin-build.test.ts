@@ -1,0 +1,103 @@
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build, createServer } from "vite";
+import { describe, expect, it } from "vitest";
+import { i18n } from "../../server/vite-i18n.ts";
+import { plugins } from "../../server/vite-plugins.ts";
+
+/** The repository root, where the plugin folders and the message catalogues live. */
+const ROOT = join(import.meta.dirname, "../..");
+
+/** An entry that only imports the virtual plugin modules; it lives outside the repository. */
+function entry(): string {
+	const dir = mkdtempSync(join(tmpdir(), "plugin-build-"));
+	const file = join(dir, "entry.ts");
+	writeFileSync(
+		file,
+		'import { manifests } from "virtual:plugins/manifests";\nexport const ids = manifests.map((m) => m.id);\n',
+	);
+	return file;
+}
+
+const env = (testRoutes: boolean) => ({
+	TINGBOK_TEST_ROUTES: testRoutes ? "1" : "0",
+});
+
+describe("the plugin build in development", () => {
+	it("picks up the sample plugin in a test build and loads its manifest", async () => {
+		const server = await createServer({
+			root: ROOT,
+			configFile: false,
+			logLevel: "silent",
+			appType: "custom",
+			server: { middlewareMode: true, hmr: false },
+			plugins: [i18n(env(true)), plugins(env(true))],
+		});
+		try {
+			const modules = (await server.ssrLoadModule(
+				"virtual:plugins/manifests",
+			)) as {
+				manifests: { id: string; manifest: { title: { key: string } } }[];
+			};
+			expect(
+				modules.manifests.map((m) => [m.id, m.manifest.title.key]),
+			).toEqual([["fixture:sample", "plugin_fixture_sample_title"]]);
+			const migrations = (await server.ssrLoadModule(
+				"virtual:plugins/migrations",
+			)) as {
+				migrations: { id: string }[];
+			};
+			expect(migrations.migrations.map((m) => m.id)).toEqual([
+				"fixture:sample",
+			]);
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("leaves the sample plugin out of other builds", async () => {
+		const server = await createServer({
+			root: ROOT,
+			configFile: false,
+			logLevel: "silent",
+			appType: "custom",
+			server: { middlewareMode: true, hmr: false },
+			plugins: [i18n(env(false)), plugins(env(false))],
+		});
+		try {
+			const modules = (await server.ssrLoadModule(
+				"virtual:plugins/manifests",
+			)) as {
+				manifests: unknown[];
+			};
+			expect(modules.manifests).toEqual([]);
+		} finally {
+			await server.close();
+		}
+	});
+});
+
+describe("the plugin build", () => {
+	it("bundles the sample plugin's manifest, entries and messages into a test build", async () => {
+		const out = mkdtempSync(join(tmpdir(), "plugin-out-"));
+		await build({
+			root: ROOT,
+			configFile: false,
+			logLevel: "silent",
+			plugins: [i18n(env(true)), plugins(env(true))],
+			build: {
+				ssr: entry(),
+				outDir: out,
+				emptyOutDir: true,
+				minify: false,
+				rollupOptions: { external: [/^@tingbok\//, /^valibot/, /^semver/] },
+			},
+		});
+		const bundle = readdirSync(out)
+			.map((name) => readFileSync(join(out, name), "utf8"))
+			.join("\n");
+		expect(bundle).toContain("plugin_fixture_sample_title");
+		expect(bundle).toContain('"fixture:sample"');
+	});
+});

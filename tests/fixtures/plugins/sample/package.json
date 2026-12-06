@@ -1,0 +1,12 @@
+{
+	"name": "tingbok-sample-plugin",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "fixture:sample",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	}
+}
