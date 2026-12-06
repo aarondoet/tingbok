@@ -4,6 +4,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
 import type { ProtocolStatus } from "../syntax/types.ts";
+import type { PermissionId } from "./permissions.ts";
 import {
 	type HookMode,
 	type HookName,
@@ -102,6 +103,38 @@ describe("hook payload typing", () => {
 
 	it("wraps with a next function", () => {
 		hooks.wrap("seo.robots-txt", async (next) => next());
+	});
+
+	it("types the group change as one user's added and removed groups", () => {
+		hooks.after("group.changed", (payload) => {
+			expectTypeOf(payload.added).toEqualTypeOf<string[]>();
+			expectTypeOf(payload.userId).toEqualTypeOf<string>();
+		});
+	});
+
+	it("keeps permission.check handlers synchronous", () => {
+		hooks.resolve("permission.check", (payload) => {
+			expectTypeOf(payload.permission).toEqualTypeOf<PermissionId>();
+			return payload.actorId === undefined ? undefined : false;
+		});
+		// @ts-expect-error: the permission policy cannot await a handler
+		hooks.resolve("permission.check", async () => false);
+	});
+
+	it("runs a point and types what it returns", async () => {
+		const timezone = await hooks.run("time.timezone", { userId: "u" });
+		expectTypeOf(timezone).toEqualTypeOf<string | undefined>();
+		const payload = await hooks.run("protocol.before-publish", {
+			protocolId: "p",
+			typeId: "t",
+		});
+		expectTypeOf(payload).toEqualTypeOf<{
+			protocolId: string;
+			typeId: string;
+		} | void>();
+		const point = hooks.defineHook("budget.exceeded", v.object({}));
+		const result = await hooks.run(point, {}, { inner: async () => 1 });
+		expectTypeOf(result).toEqualTypeOf<unknown>();
 	});
 });
 
