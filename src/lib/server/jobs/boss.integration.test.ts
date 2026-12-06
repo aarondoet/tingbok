@@ -246,6 +246,11 @@ describe("the pg-boss job queue", () => {
 		await app.start(true);
 		await app.enqueue(definitions.transactional.name, { id: "by-app-login" });
 		await until(() => seen.transactional.includes("by-app-login"));
+		// The handler has run, but the job is marked completed a moment later: wait for the drain.
+		await until(async () => {
+			const health = await app.health();
+			return health.queued === 0 && health.active === 0;
+		});
 		expect(await app.health()).toEqual({ queued: 0, active: 0, dead: 0 });
 	});
 });
