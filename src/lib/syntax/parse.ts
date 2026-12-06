@@ -20,6 +20,8 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import type { BlockCache } from "./block-cache.ts";
+import { frontMatterEnd, splitStarts } from "./split.ts";
 import {
 	CORE_STATUS_CHARS,
 	taskStatusFromMarkdown,
@@ -87,7 +89,7 @@ function processorFor(statusChars: readonly string[]) {
 }
 
 /** The end point of a text: its last line and column (1-based) and its length. */
-function endPosition(text: string) {
+export function endPosition(text: string) {
 	const lines = text.split(/\r\n|\r|\n/);
 	const last = lines.at(-1) as string; // split always returns at least one line
 	return {
@@ -126,4 +128,312 @@ export function parseSafely(parser: Parser, text: string): Root {
 export function parse(text: string, options: ParseOptions = {}): Root {
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
 	return parseSafely(processorFor(statusChars), text);
+}
+
+/** The version of the parse rules. Changing it makes every cached block parse stale. */
+export const PARSER_VERSION = "1";
+
+/** The fingerprint of the parse rules for a set of status characters (SPEC §4.11). */
+export function parserFingerprint(
+	statusChars: readonly string[] = CORE_STATUS_CHARS,
+): string {
+	return JSON.stringify({
+		parser: PARSER_VERSION,
+		statusChars: [...statusChars],
+	});
+}
+
+/**
+ * A label normalised the way micromark matches labels: whitespace collapsed and trimmed, then
+ * case folded. Copied here because micromark's own helper is a transitive dependency.
+ */
+export function normalizeLabel(label: string): string {
+	return label
+		.replace(/[\t\n\r ]+/g, " ")
+		.replace(/^ | $/g, "")
+		.toLowerCase()
+		.toUpperCase();
+}
+
+/** A definition of a block: a link reference definition or a footnote definition, at any depth. */
+export interface BlockDefinition {
+	kind: "link" | "footnote";
+	/** The label as written. */
+	label: string;
+	/** The kind and the normalised label: what references are matched by. */
+	key: string;
+}
+
+/**
+ * The syntactic parse of one agenda block (SPEC §4.11). The tree's positions are relative to the
+ * block's own text. The block's definitions are the same whatever definitions it was parsed with.
+ */
+export interface BlockParse {
+	readonly tree: Root;
+	readonly definitions: readonly BlockDefinition[];
+	/** The keys of the stand-in definitions the tree was parsed with, one per line. */
+	readonly standIns: string;
+}
+
+/** One block of a split parse: its start offset in the text, and its parse. */
+export interface ParsedBlock extends BlockParse {
+	readonly start: number;
+}
+
+/** A text parsed block by block (SPEC §4.11). */
+export interface SplitParse {
+	readonly text: string;
+	readonly blocks: readonly ParsedBlock[];
+}
+
+export interface BlockParseOptions extends ParseOptions {
+	/** The session's cache of block parses. Without one, every block is parsed. */
+	cache?: BlockCache<BlockParse>;
+	/** Called with the text of every block the parser runs on, so tests can count the parses. */
+	onParse?: (blockText: string) => void;
+}
+
+/** The longest label the format allows (CommonMark), which bounds the candidate search. */
+const MAX_LABEL_LENGTH = 999;
+
+/**
+ * The keys a block's text could refer to: every bracketed span `[…]` of the text, read as a link
+ * label and, with a leading caret, as a footnote label. Every label that a reference can use lies
+ * in such a span, so the set is a superset of what the parser matches.
+ */
+function referenceKeys(text: string): Set<string> {
+	const keys = new Set<string>();
+	const opens: number[] = [];
+	const closes: number[] = [];
+	for (let index = 0; index < text.length; index++) {
+		const char = text.charAt(index);
+		if (char === "[") {
+			opens.push(index);
+		} else if (char === "]") {
+			closes.push(index);
+		}
+	}
+	for (const open of opens) {
+		for (const close of closes) {
+			if (close <= open) {
+				continue;
+			}
+			if (close - open > MAX_LABEL_LENGTH + 1) {
+				break;
+			}
+			const label = text.slice(open + 1, close);
+			keys.add(`link:${normalizeLabel(label)}`);
+			if (label.startsWith("^")) {
+				keys.add(`footnote:${normalizeLabel(label.slice(1))}`);
+			}
+		}
+	}
+	return keys;
+}
+
+/** A node as the definition walk sees it. */
+interface Visited {
+	type: string;
+	label?: string | null;
+	children?: Visited[];
+}
+
+function visit(node: Visited, each: (node: Visited) => void): void {
+	each(node);
+	for (const child of node.children ?? []) {
+		visit(child, each);
+	}
+}
+
+function definitionOf(
+	kind: BlockDefinition["kind"],
+	label: string,
+): BlockDefinition {
+	return { kind, label, key: `${kind}:${normalizeLabel(label)}` };
+}
+
+/** The definitions of a block's tree, at any depth. */
+function definitionsOf(tree: Root): BlockDefinition[] {
+	const found: BlockDefinition[] = [];
+	visit(tree as unknown as Visited, (node) => {
+		if (node.type === "definition") {
+			found.push(definitionOf("link", node.label as string));
+		} else if (node.type === "footnoteDefinition") {
+			found.push(definitionOf("footnote", node.label as string));
+		}
+	});
+	return found;
+}
+
+/**
+ * The definitions of the other blocks that a block's text could refer to, one per key, in the
+ * order of the blocks. Only these are given to the block's parse, so an edit to a definition
+ * re-parses the blocks that use its label and no others.
+ */
+function standInsFor(
+	text: string,
+	definitions: readonly BlockDefinition[],
+): BlockDefinition[] {
+	const wanted = referenceKeys(text);
+	const found = new Map<string, BlockDefinition>();
+	for (const definition of definitions) {
+		if (wanted.has(definition.key) && !found.has(definition.key)) {
+			found.set(definition.key, definition);
+		}
+	}
+	return [...found.values()];
+}
+
+/** A position as the tree holds it. */
+interface Point {
+	line: number;
+	column: number;
+	offset: number;
+}
+
+/** A node with positions, as the shift walks it. Every node of a parse has a position. */
+interface Positioned {
+	position: { start: Point; end: Point };
+	children?: Positioned[];
+}
+
+/**
+ * Removes the stand-in definitions from a tree parsed with them, and moves the positions after
+ * them back. The stand-ins occupy `length` characters and `lines` line endings starting at `from`.
+ */
+function withoutStandIns(
+	tree: Root,
+	from: number,
+	length: number,
+	lines: number,
+): Root {
+	const end = from + length;
+	const root = tree as unknown as Positioned;
+	root.children = (root.children as Positioned[]).filter(
+		(node) =>
+			!(node.position.start.offset >= from && node.position.end.offset <= end),
+	);
+	const shift = (point: Point) => {
+		if (point.offset >= end) {
+			point.offset -= length;
+			point.line -= lines;
+		}
+	};
+	const walk = (node: Positioned) => {
+		shift(node.position.start);
+		shift(node.position.end);
+		for (const child of node.children ?? []) {
+			walk(child);
+		}
+	};
+	walk(root);
+	return tree;
+}
+
+/** The line that ends the stand-in definitions (see `parseWithStandIns`). */
+const STAND_IN_END = "<!---->";
+
+/**
+ * Parses a block's text with stand-in definitions for the labels of other blocks. The stand-ins
+ * go after the front matter (a block 0 that opens with one), so the front matter stays first; they
+ * are removed from the result and the positions after them are moved back.
+ */
+function parseWithStandIns(
+	text: string,
+	standIns: readonly BlockDefinition[],
+	statusChars: readonly string[],
+): Root {
+	if (standIns.length === 0) {
+		return parse(text, { statusChars });
+	}
+	const at = frontMatterEnd(text);
+	const head = text.slice(0, at);
+	const block = standIns
+		.map(
+			(definition) =>
+				`${definition.kind === "footnote" ? "[^" : "["}${definition.label}]: #\n`,
+		)
+		.join("");
+	// A footnote definition takes indented lines after a blank line too, so the stand-ins end with a
+	// one-line comment at column 0 (a complete HTML block), which closes any of them.
+	const inserted = `${block}\n${STAND_IN_END}\n\n`;
+	const lines = inserted.split("\n").length - 1;
+	const tree = parse(head + inserted + text.slice(at), { statusChars });
+	return withoutStandIns(tree, at, inserted.length, lines);
+}
+
+/**
+ * Parses a text block by block (SPEC §4.11, the split path). The blocks are the splitter's; each
+ * block's parse is kept in the cache, which holds one entry per distinct block text of the text,
+ * and a block is parsed again only when it is not cached or when a definition it refers to
+ * changed. The combined tree (`combine`) equals `parse` of the same text.
+ */
+export function parseBlocks(
+	text: string,
+	options: BlockParseOptions = {},
+): SplitParse {
+	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
+	const cache = options.cache;
+	cache?.setFingerprint(parserFingerprint(statusChars));
+
+	const starts = splitStarts(text);
+	const texts = starts.map((start, index) =>
+		text.slice(start, starts[index + 1] ?? text.length),
+	);
+	const entries: (BlockParse | undefined)[] = texts.map((blockText) =>
+		cache?.get(blockText),
+	);
+
+	/** The definitions of every other block that has a parse. */
+	const othersOf = (index: number): BlockDefinition[] =>
+		entries.flatMap((entry, other) =>
+			other === index || entry === undefined ? [] : [...entry.definitions],
+		);
+
+	const parseBlock = (index: number) => {
+		const blockText = texts[index] as string;
+		const standIns = standInsFor(blockText, othersOf(index));
+		options.onParse?.(blockText);
+		const tree = parseWithStandIns(blockText, standIns, statusChars);
+		entries[index] = {
+			tree,
+			definitions: definitionsOf(tree),
+			standIns: standIns.map((definition) => definition.key).join("\n"),
+		};
+	};
+
+	// Blocks without an entry are parsed first, then every block whose stand-ins no longer match
+	// the definitions of the others (a definition it refers to was added, removed or renamed).
+	texts.forEach((blockText, index) => {
+		if (entries[index] === undefined) {
+			const same = texts.indexOf(blockText);
+			const earlier = entries[same];
+			if (same < index && earlier !== undefined) {
+				entries[index] = earlier;
+			} else {
+				parseBlock(index);
+			}
+		}
+	});
+	texts.forEach((_, index) => {
+		const standIns = standInsFor(texts[index] as string, othersOf(index));
+		const wanted = standIns.map((definition) => definition.key).join("\n");
+		if ((entries[index] as BlockParse).standIns !== wanted) {
+			parseBlock(index);
+		}
+	});
+
+	if (cache !== undefined) {
+		texts.forEach((blockText, index) => {
+			cache.set(blockText, entries[index] as BlockParse);
+		});
+		cache.retain(texts);
+	}
+	return {
+		text,
+		blocks: starts.map((start, index) => ({
+			start,
+			...(entries[index] as BlockParse),
+		})),
+	};
 }
