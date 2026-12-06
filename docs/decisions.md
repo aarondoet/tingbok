@@ -994,3 +994,12 @@ Each open question is written out with its context, options and recommendation i
 - **Decision:** `resolvePlugins` takes each installed plugin's manifest plus an optional list of the full page paths its client entry registers, and blocks the plugin that comes later in startup order when it claims a permission id, block language or alias, abbreviation name, checkbox character, inline trigger, identity namespace (an `attach` is no claim), lint rule id or route path that an earlier running plugin holds. `PluginRegistry.apply(requested)` resolves and calls `rebuildPermissionRegistry`.
 - **Consequences:** routes are namespaced per plugin, so a route conflict can only arise inside one plugin until a route list comes from the client build (P3-3). The enabled-set store and the bus message that makes every instance call `apply` belong to the tasks that add the enable/disable action (P3-9); the multi-instance test for the derived grant follows with them.
 
+
+## Document format (P4-1)
+
+### The wiki-link `[[T-17]]` is an in-repo micromark extension (2026-12-06)
+
+- **Question:** the plan asks for an in-repo wiki-link extension, but the specification also says that the dialect uses one existing wiki-link extension and no custom tokenizer. Which one?
+- **Decision:** an in-repo micromark extension with its mdast handlers, which tokenizes `[[target]]` (a non-empty target without `[`, `]` or line endings). It is not a third-party package.
+- **Consequences:** this is an exception to the "no custom tokenizer" rule, and it is recorded here so that the rule is not applied again without thought. The existing packages `micromark-extension-wiki-link` (0.0.4, released 2022) and `mdast-util-wiki-link` (0.1.2, 2023) are not maintained, and their output would have to be checked for round-trip anyway. The extension is small and covered by property tests. No new runtime dependency.
+- **ADR:** [ADR 0031](adr/0031-in-repo-wiki-link-extension.md).
