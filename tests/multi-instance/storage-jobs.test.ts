@@ -56,49 +56,62 @@ async function seedRow(state: "pending" | "deleting", key: string) {
 		VALUES (${randomUUID()}, ${key}, ${state}, 'text/plain', 'attachment', now() - interval '1 hour')`;
 }
 
-it("runs a cron schedule once across instances and cleans up stored files", async () => {
-	const abandoned = `files/${randomUUID()}`;
-	const deleted = `files/${randomUUID()}`;
-	const orphan = `files/${randomUUID()}`;
-	const files = {
-		abandoned: putObject(abandoned, 2 * DAY),
-		deleted: putObject(deleted, 2 * DAY),
-		orphan: putObject(orphan, 2 * DAY),
-	};
-	await seedRow("pending", abandoned);
-	await seedRow("deleting", deleted);
+/*
+ * The schedules fire on wall-clock minutes, and pg-boss checks its schedules every 30 seconds by
+ * default, so the first fire can take about a minute and a half. The test has a budget of its own
+ * (the project's default of 60 seconds is too short for that) and waits for the complete outcome of
+ * each step. The cleanup budget covers two ways a run can finish late: the next scheduled run (when
+ * the killed instance had claimed a job) and the retry of a job that failed in a race with another
+ * cleanup job (retries wait 60 seconds).
+ */
+const FIRE_TIMEOUT = 120_000;
+const CLEANUP_TIMEOUT = 180_000;
 
-	// The queue reads the schedules from its table on every pass: make them due every minute.
-	await database.sql`
+it(
+	"runs a cron schedule once across instances and cleans up stored files",
+	async () => {
+		const abandoned = `files/${randomUUID()}`;
+		const deleted = `files/${randomUUID()}`;
+		const orphan = `files/${randomUUID()}`;
+		const files = {
+			abandoned: putObject(abandoned, 2 * DAY),
+			deleted: putObject(deleted, 2 * DAY),
+			orphan: putObject(orphan, 2 * DAY),
+		};
+		await seedRow("pending", abandoned);
+		await seedRow("deleting", deleted);
+
+		// The queue reads the schedules from its table on every pass: make them due every minute.
+		await database.sql`
 		UPDATE pgboss.schedule SET cron = '* * * * *' WHERE name IN ${database.sql(QUEUES)}`;
 
-	// The instance that fired first goes down hard; the other one carries on.
-	await until(
-		async () =>
-			(
-				await database.sql`
+		// The instance that fired first goes down hard; the other one carries on.
+		await until(
+			async () =>
+				(
+					await database.sql`
 				SELECT 1 FROM pgboss.job WHERE name IN ${database.sql(QUEUES)}`
-			).length > 0,
-		150_000,
-	);
-	await kill(instances[0]!);
+				).length > 0,
+			FIRE_TIMEOUT,
+		);
+		await kill(instances[0]!);
 
-	await until(
-		async () =>
-			!existsSync(files.abandoned) &&
-			!existsSync(files.deleted) &&
-			!existsSync(files.orphan),
-		150_000,
-	);
-	const rows = await database.sql`
-		SELECT storage_key FROM stored_file WHERE storage_key IN ${database.sql([abandoned, deleted])}`;
-	expect(rows).toHaveLength(0);
+		// The cleanup removes an object before its row, so the outcome is complete only when the
+		// objects and the rows are both gone; checking them separately would race with the cleanup.
+		await until(async () => {
+			if (Object.values(files).some((path) => existsSync(path))) return false;
+			const rows = await database.sql`
+			SELECT storage_key FROM stored_file WHERE storage_key IN ${database.sql([abandoned, deleted])}`;
+			return rows.length === 0;
+		}, CLEANUP_TIMEOUT);
 
-	// Once per due minute and queue, whichever instances were running.
-	const perMinute = await database.sql`
+		// Once per due minute and queue, whichever instances were running.
+		const perMinute = await database.sql`
 		SELECT name, date_trunc('minute', created_on) AS minute, count(*)::int AS n
 		FROM pgboss.job WHERE name IN ${database.sql(QUEUES)}
 		GROUP BY 1, 2`;
-	expect(perMinute.length).toBeGreaterThan(0);
-	expect(perMinute.every((row) => row.n === 1)).toBe(true);
-});
+		expect(perMinute.length).toBeGreaterThan(0);
+		expect(perMinute.every((row) => row.n === 1)).toBe(true);
+	},
+	FIRE_TIMEOUT + CLEANUP_TIMEOUT + 20_000,
+);
