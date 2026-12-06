@@ -1,7 +1,8 @@
+import type { PathLike } from "node:fs";
 import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { storageContract } from "../../../../tests/helpers/storage-contract.ts";
@@ -15,6 +16,22 @@ import { verifyLocalLink } from "./links.ts";
 
 const LINK_KEY = "local-test-link-key";
 const clock = new FakeClock("2026-06-01T12:00:00Z");
+
+/**
+ * Runs before every `stat` of the module, so a test can change the disk between the listing and
+ * the stat of an object (a cleanup job removing it, or a failing disk). Unset, `stat` is unchanged.
+ */
+let beforeStat: ((path: string) => Promise<void>) | undefined;
+vi.mock("node:fs/promises", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("node:fs/promises")>();
+	return {
+		...actual,
+		stat: async (path: PathLike) => {
+			await beforeStat?.(String(path));
+			return actual.stat(path);
+		},
+	};
+});
 
 async function drain(body: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
 	const chunks: Uint8Array[] = [];
@@ -131,6 +148,39 @@ describe("createLocalStorage", () => {
 			clock: clock.now,
 		});
 		await expect(collectKeys(blocked.list())).rejects.toThrow();
+	});
+
+	it("skips an object that is removed between the listing and its stat", async () => {
+		await storage.put("files/gone", new Uint8Array([1]), {
+			mime: "text/plain",
+		});
+		await storage.put("files/kept", new Uint8Array([2]), {
+			mime: "text/plain",
+		});
+		beforeStat = async (path) => {
+			if (path.endsWith(join("files", "gone"))) await rm(path);
+		};
+		try {
+			expect(await collectKeys(storage.list())).toEqual(["files/kept"]);
+		} finally {
+			beforeStat = undefined;
+		}
+	});
+
+	it("reports an error other than a removed object when reading an object's metadata", async () => {
+		await storage.put("files/denied", new Uint8Array([1]), {
+			mime: "text/plain",
+		});
+		beforeStat = async () => {
+			throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+		};
+		try {
+			await expect(collectKeys(storage.list())).rejects.toThrow(
+				"permission denied",
+			);
+		} finally {
+			beforeStat = undefined;
+		}
 	});
 
 	it("reports the size of an object", async () => {

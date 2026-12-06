@@ -116,7 +116,14 @@ async function* walk(
 		if (entry.isDirectory()) {
 			yield* walk(path, `${key}/`);
 		} else {
-			const { mtimeMs } = await stat(path);
+			let mtimeMs: number;
+			try {
+				({ mtimeMs } = await stat(path));
+			} catch (error) {
+				// Removed since the listing (a cleanup job runs beside the sweep): no longer an object.
+				if (isMissing(error)) continue;
+				throw error;
+			}
 			yield {
 				key,
 				lastModified: Temporal.Instant.fromEpochMilliseconds(
