@@ -21,6 +21,7 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import type { BlockCache } from "./block-cache.ts";
+import { type BlockTable, applyFences } from "./fences.ts";
 import { applyInlineTokens, type InlineRule } from "./inline.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import {
@@ -44,6 +45,8 @@ export interface ParseOptions {
 	statusChars?: readonly string[];
 	/** The plugins' inline triggers (the registry supplies them). Core's tokens are always on. */
 	inlineTriggers?: readonly InlineRule[];
+	/** The registered block types. Without them every fence stays a code node. */
+	blocks?: BlockTable;
 }
 
 /** Anything that turns a text into an mdast root. */
@@ -131,7 +134,13 @@ export function parseSafely(parser: Parser, text: string): Root {
 export function parse(text: string, options: ParseOptions = {}): Root {
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
 	const tree = parseSafely(processorFor(statusChars), text);
-	return applyInlineTokens(tree, options.inlineTriggers ?? []);
+	const inline = applyInlineTokens(tree, options.inlineTriggers ?? []);
+	if (options.blocks === undefined) {
+		return inline;
+	}
+	return applyFences(inline, text, options.blocks, (body) =>
+		parse(body, options),
+	);
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
@@ -144,6 +153,7 @@ export const PARSER_VERSION = "2";
 export function parserFingerprint(
 	statusChars: readonly string[] = CORE_STATUS_CHARS,
 	inlineTriggers: readonly InlineRule[] = [],
+	blocks = "",
 ): string {
 	return JSON.stringify({
 		parser: PARSER_VERSION,
@@ -153,6 +163,7 @@ export function parserFingerprint(
 			rule.pattern.source,
 			rule.pattern.flags,
 		]),
+		blocks,
 	});
 }
 
@@ -308,6 +319,8 @@ interface Point {
 interface Positioned {
 	position: { start: Point; end: Point };
 	children?: Positioned[];
+	/** The body offset of a block node (see fences.ts), which moves with the positions. */
+	bodyOffset?: number;
 }
 
 /**
@@ -335,6 +348,9 @@ function withoutStandIns(
 	const walk = (node: Positioned) => {
 		shift(node.position.start);
 		shift(node.position.end);
+		if (typeof node.bodyOffset === "number" && node.bodyOffset >= end) {
+			node.bodyOffset -= length;
+		}
 		for (const child of node.children ?? []) {
 			walk(child);
 		}
@@ -388,7 +404,9 @@ export function parseBlocks(
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
 	const inlineTriggers = options.inlineTriggers ?? [];
 	const cache = options.cache;
-	cache?.setFingerprint(parserFingerprint(statusChars, inlineTriggers));
+	cache?.setFingerprint(
+		parserFingerprint(statusChars, inlineTriggers, options.blocks?.fingerprint),
+	);
 
 	const starts = splitStarts(text);
 	const texts = starts.map((start, index) =>
@@ -411,6 +429,7 @@ export function parseBlocks(
 		const tree = parseWithStandIns(blockText, standIns, {
 			statusChars,
 			inlineTriggers,
+			blocks: options.blocks,
 		});
 		entries[index] = {
 			tree,

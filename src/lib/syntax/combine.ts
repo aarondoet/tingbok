@@ -73,6 +73,9 @@ function copyNode(node: Record<string, unknown>, block: CombinedBlock) {
 			end: locate(block, position.end),
 		},
 	};
+	if (typeof node.bodyOffset === "number") {
+		copy.bodyOffset = node.bodyOffset + block.start;
+	}
 	if (Array.isArray(node.children)) {
 		copy.children = (node.children as Record<string, unknown>[]).map((child) =>
 			copyNode(child, block),
