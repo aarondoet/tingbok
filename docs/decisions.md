@@ -1002,3 +1002,4 @@ Each open question is written out with its context, options and recommendation i
 - **Question:** the plan asks for an in-repo wiki-link extension, but the specification also says that the dialect uses one existing wiki-link extension and no custom tokenizer. Which one?
 - **Decision:** an in-repo micromark extension with its mdast handlers, which tokenizes `[[target]]` (a non-empty target without `[`, `]` or line endings). It is not a third-party package.
 - **Consequences:** this is an exception to the "no custom tokenizer" rule, and it is recorded here so that the rule is not applied again without thought. The existing packages `micromark-extension-wiki-link` (0.0.4, released 2022) and `mdast-util-wiki-link` (0.1.2, 2023) are not maintained, and their output would have to be checked for round-trip anyway. The extension is small and covered by property tests. No new runtime dependency.
+- **ADR:** [ADR 0031](adr/0031-in-repo-wiki-link-extension.md).
