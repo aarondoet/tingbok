@@ -918,5 +918,149 @@
 	"language_option_unavailable": {
 		"message": "{$locale} (no longer available)",
 		"description": "The saved language in the language picker when its language pack is disabled"
+	},
+	"diagnostic_schema_invalid": {
+		"message": "The front matter or the attributes do not match the schema of the block type.",
+		"description": "Front matter or attributes fail the block type's schema, including required fields that are missing."
+	},
+	"diagnostic_date_missing": {
+		"message": "The protocol has no date.",
+		"description": "The protocol's front matter has no date."
+	},
+	"diagnostic_date_ambiguous": {
+		"message": "Another protocol of this type has the same date and time, so their order is unclear.",
+		"description": "Another protocol of the same type has the same date and time, so their order is ambiguous."
+	},
+	"diagnostic_duplicate_id": {
+		"message": "This ID is used more than once in this protocol.",
+		"description": "The same ID is used more than once in this protocol."
+	},
+	"diagnostic_body_not_allowed": {
+		"message": "This block type does not take a body.",
+		"description": "The block type is declared without a body, but the block has one."
+	},
+	"diagnostic_lint_crashed": {
+		"message": "The lint rule {$ruleId} failed while checking this text, so its results are missing.",
+		"description": "A lint hook or rule of a plugin threw an error or reported a diagnostic it did not declare. The rule is named by its ID."
+	},
+	"diagnostic_unknown_block": {
+		"message": "The block type {$lang} is not known. Its content is kept as code and blocks publishing.",
+		"description": "A fenced block names a type that is not registered, or belongs to a disabled plugin."
+	},
+	"diagnostic_nesting": {
+		"message": "This block is not allowed here.",
+		"description": "The nesting rules of the block type do not allow it at this position."
+	},
+	"diagnostic_external_image": {
+		"message": "This image is not an attachment of this protocol. Attach the file to the protocol instead.",
+		"description": "The image source is a URL, a data URL, a path or otherwise not an attachment of the protocol."
+	},
+	"diagnostic_image_attachment": {
+		"message": "This image does not refer to a usable attachment of this protocol.",
+		"description": "The image names an unknown attachment, a file that is not an image, or an internal attachment in public text."
+	},
+	"diagnostic_image_alt": {
+		"message": "This image has no alternative text.",
+		"description": "The image has no alternative text for people who cannot see it."
+	},
+	"diagnostic_unknown_id": {
+		"message": "This ID has no earlier occurrence. It may have been copied from elsewhere.",
+		"description": "The ID is not known from an earlier occurrence."
+	},
+	"diagnostic_unresolved_mention": {
+		"message": "No provider knows this name.",
+		"description": "No provider claims this mention, or the handle in assignees."
+	},
+	"diagnostic_ambiguous_mention": {
+		"message": "Two providers of the same priority claim this name.",
+		"description": "Two providers of the same priority claim the same mention."
+	},
+	"diagnostic_archived_reference": {
+		"message": "This refers to an archived person or people group.",
+		"description": "The reference names a person or people group that has been archived."
+	},
+	"diagnostic_assignees_without_people": {
+		"message": "Assignees need the people plugin, which is disabled. The value is kept.",
+		"description": "Assignees are set, but the people plugin is disabled."
+	},
+	"diagnostic_vote_unknown_name": {
+		"message": "This name is not in the attendee list.",
+		"description": "The vote names someone who is not in the attendee list."
+	},
+	"diagnostic_guest_vote": {
+		"message": "Guests do not vote, so this vote does not count.",
+		"description": "The vote is cast in the name of a guest."
+	},
+	"diagnostic_majority_placeholder_not_allowed": {
+		"message": "The majority placeholder M is not allowed here.",
+		"description": "The majority placeholder is used where the meeting type or the category does not allow it."
+	},
+	"diagnostic_majority_not_evaluable": {
+		"message": "The majority placeholder M cannot be evaluated.",
+		"description": "The majority cannot be worked out, because the data it needs is not available."
+	},
+	"diagnostic_unknown_category": {
+		"message": "This category is not defined.",
+		"description": "The motion names a category that the meeting type does not define."
+	},
+	"diagnostic_unknown_proposer": {
+		"message": "No person matches this proposer, or more than one does.",
+		"description": "The proposer matches no person, or two people of the same priority."
+	},
+	"diagnostic_proposer_absent": {
+		"message": "This proposer is not in the attendee list. The motion may still have been filed in writing.",
+		"description": "The proposer is known but was not present."
+	},
+	"diagnostic_reminder_relative": {
+		"message": "A relative reminder counts from the moment the protocol becomes a draft, not from now.",
+		"description": "A relative reminder is calculated from the draft moment."
+	},
+	"diagnostic_reminder_in_past": {
+		"message": "This reminder lies in the past and will be skipped.",
+		"description": "The reminder time has already passed."
+	},
+	"diagnostic_unknown_key": {
+		"message": "Nothing uses the front matter key {$key}.",
+		"description": "No part of the system claims this front matter key."
+	},
+	"diagnostic_internal_title": {
+		"message": "This internal part has no public title.",
+		"description": "An internal part has no title that readers without internal access can see."
+	},
+	"diagnostic_redundant_internal": {
+		"message": "This internal marker is redundant inside an internal part.",
+		"description": "The internal marker repeats an internal scope that already covers this text."
+	},
+	"diagnostic_unknown_flag": {
+		"message": "The flag {$flag} is not known. It may be a typo for internal.",
+		"description": "An attribute block has a bare word that no part of the system knows."
+	},
+	"diagnostic_unknown_status": {
+		"message": "The checkbox character {$char} is not known. The status attribute is used instead.",
+		"description": "The task line uses a checkbox character that no plugin registers."
+	},
+	"diagnostic_status_reopened": {
+		"message": "This status goes back to an earlier state, so the item is reopened.",
+		"description": "The status changed back to an earlier state."
+	},
+	"diagnostic_id_body_changed": {
+		"message": "This ID is used with a very different text. It may be a copy of another item.",
+		"description": "The same ID now has a body that differs a lot from the earlier one."
+	},
+	"diagnostic_malformed_suppression": {
+		"message": "This suppression cannot be read, so it has no effect.",
+		"description": "The suppression is malformed, names no rule, or has an invalid reason."
+	},
+	"diagnostic_unknown_rule_id": {
+		"message": "The suppression names the rule {$ruleId}, which does not exist.",
+		"description": "The suppression names a rule that no core rule and no bundled plugin registers."
+	},
+	"diagnostic_unsuppressible": {
+		"message": "This suppression names a critical rule, which cannot be ignored.",
+		"description": "The suppression names a critical rule, so it has no effect."
+	},
+	"diagnostic_unused_suppression": {
+		"message": "This suppression matches no diagnostic.",
+		"description": "A rule ID in the suppression matches no diagnostic."
 	}
 }
