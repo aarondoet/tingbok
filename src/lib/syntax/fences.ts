@@ -1,5 +1,5 @@
 /*
- * Fence blocks (SPEC §4.4). A fenced code block whose info string is exactly the name of a
+ * Fence blocks. A fenced code block whose info string is exactly the name of a
  * registered block type (its `lang` or an alias) becomes a `block` node: its front matter is read
  * with the `yaml` Document API, and its body is either parsed as Markdown into children (the
  * default) or kept as one raw string (`body: "text"`), which no other syntax reads.
