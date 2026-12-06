@@ -21,6 +21,7 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import type { BlockCache } from "./block-cache.ts";
+import { applyInlineTokens, type InlineRule } from "./inline.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import {
 	CORE_STATUS_CHARS,
@@ -41,6 +42,8 @@ export interface RawNode extends MdastNode {
 export interface ParseOptions {
 	/** The status characters of the task lines. Defaults to the core registry. */
 	statusChars?: readonly string[];
+	/** The plugins' inline triggers (the registry supplies them). Core's tokens are always on. */
+	inlineTriggers?: readonly InlineRule[];
 }
 
 /** Anything that turns a text into an mdast root. */
@@ -127,19 +130,29 @@ export function parseSafely(parser: Parser, text: string): Root {
  */
 export function parse(text: string, options: ParseOptions = {}): Root {
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
-	return parseSafely(processorFor(statusChars), text);
+	const tree = parseSafely(processorFor(statusChars), text);
+	return applyInlineTokens(tree, options.inlineTriggers ?? []);
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "1";
+export const PARSER_VERSION = "2";
 
-/** The fingerprint of the parse rules for a set of status characters (SPEC §4.11). */
+/**
+ * The fingerprint of the parse rules: the parser version, the status characters and
+ * the inline triggers, each trigger by its string, pattern and flags.
+ */
 export function parserFingerprint(
 	statusChars: readonly string[] = CORE_STATUS_CHARS,
+	inlineTriggers: readonly InlineRule[] = [],
 ): string {
 	return JSON.stringify({
 		parser: PARSER_VERSION,
 		statusChars: [...statusChars],
+		inlineTriggers: inlineTriggers.map((rule) => [
+			rule.trigger,
+			rule.pattern.source,
+			rule.pattern.flags,
+		]),
 	});
 }
 
@@ -341,10 +354,10 @@ const STAND_IN_END = "<!---->";
 function parseWithStandIns(
 	text: string,
 	standIns: readonly BlockDefinition[],
-	statusChars: readonly string[],
+	options: ParseOptions,
 ): Root {
 	if (standIns.length === 0) {
-		return parse(text, { statusChars });
+		return parse(text, options);
 	}
 	const at = frontMatterEnd(text);
 	const head = text.slice(0, at);
@@ -358,7 +371,7 @@ function parseWithStandIns(
 	// one-line comment at column 0 (a complete HTML block), which closes any of them.
 	const inserted = `${block}\n${STAND_IN_END}\n\n`;
 	const lines = inserted.split("\n").length - 1;
-	const tree = parse(head + inserted + text.slice(at), { statusChars });
+	const tree = parse(head + inserted + text.slice(at), options);
 	return withoutStandIns(tree, at, inserted.length, lines);
 }
 
@@ -373,8 +386,9 @@ export function parseBlocks(
 	options: BlockParseOptions = {},
 ): SplitParse {
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
+	const inlineTriggers = options.inlineTriggers ?? [];
 	const cache = options.cache;
-	cache?.setFingerprint(parserFingerprint(statusChars));
+	cache?.setFingerprint(parserFingerprint(statusChars, inlineTriggers));
 
 	const starts = splitStarts(text);
 	const texts = starts.map((start, index) =>
@@ -394,7 +408,10 @@ export function parseBlocks(
 		const blockText = texts[index] as string;
 		const standIns = standInsFor(blockText, othersOf(index));
 		options.onParse?.(blockText);
-		const tree = parseWithStandIns(blockText, standIns, statusChars);
+		const tree = parseWithStandIns(blockText, standIns, {
+			statusChars,
+			inlineTriggers,
+		});
 		entries[index] = {
 			tree,
 			definitions: definitionsOf(tree),
