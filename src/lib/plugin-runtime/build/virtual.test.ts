@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import type { PluginManifest } from "@tingbok/plugin-sdk";
+import type { LoadedPlugin } from "./validate.ts";
+import { virtualPluginModules } from "./virtual.ts";
+
+const plugin = (id: string, extra: Partial<LoadedPlugin> = {}): LoadedPlugin => ({
+	id: id as `${string}:${string}`,
+	dir: `/repo/${id}`,
+	manifest: `/repo/${id}/manifest.ts`,
+	messagesDir: "",
+	translationsDir: "",
+	migrationsDir: undefined,
+	...extra,
+	definition: {} as PluginManifest,
+} as LoadedPlugin);
+
+describe("virtualPluginModules", () => {
+	it("generates the manifests, entries and migrations of the plugins", () => {
+		const modules = virtualPluginModules([
+			plugin("builtin:a", {
+				server: "/repo/a/server.ts",
+				client: "/repo/a/client.ts",
+				migrationsDir: "/repo/a/drizzle",
+			}),
+			plugin("builtin:b"),
+		]);
+		expect(modules.manifests).toBe(
+			'import p0 from "/repo/builtin:a/manifest.ts";\nimport p1 from "/repo/builtin:b/manifest.ts";\n' +
+				'export const manifests = [\n\t{ id: "builtin:a", manifest: p0 },\n\t{ id: "builtin:b", manifest: p1 },\n];\n',
+		);
+		expect(modules.server).toBe(
+			'import p0 from "/repo/a/server.ts";\nexport const servers = {\n\t"builtin:a": p0,\n};\n',
+		);
+		expect(modules.client).toBe(
+			'import p0 from "/repo/a/client.ts";\nexport const clients = {\n\t"builtin:a": p0,\n};\n',
+		);
+		expect(modules.migrations).toBe(
+			'export const migrations = [\n\t{ id: "builtin:a", folder: "/repo/a/drizzle" },\n];\n',
+		);
+	});
+
+	it("generates empty modules without plugins", () => {
+		const modules = virtualPluginModules([]);
+		expect(modules.manifests).toBe("export const manifests = [\n];\n");
+		expect(modules.server).toBe("export const servers = {\n};\n");
+		expect(modules.client).toBe("export const clients = {\n};\n");
+		expect(modules.migrations).toBe("export const migrations = [\n];\n");
+	});
+});

@@ -1,0 +1,85 @@
+/*
+ * Which plugin folders a build includes, and the message sources they add. The tracked
+ * `plugins.config.ts` lists the built-ins; the sample plugin is added only in test builds
+ * (`TINGBOK_TEST_ROUTES=1`), like the other test-only fixtures.
+ */
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import type { SourceDirs } from "#lib/i18n/compiler/fs.ts";
+import {
+	PLUGIN_FOLDERS,
+	type PluginPackage,
+	pluginMessagePrefix,
+	readPluginPackage,
+} from "@tingbok/plugin-sdk/tooling";
+
+/** The sample plugin, a workspace folder compiled into test builds only. */
+export const SAMPLE_PLUGIN = "tests/fixtures/plugins/sample";
+
+/** A French translation of core, compiled into test builds only (the e2e language picker). */
+export const TEST_TRANSLATIONS = "tests/fixtures/i18n/sources/fr";
+
+export type PluginFolder = PluginPackage & {
+	messagesDir: string;
+	translationsDir: string;
+	/** The plugin's Drizzle folder, when it has one. */
+	migrationsDir: string | undefined;
+};
+
+/**
+ * The entries of a build: the configured plugins, plus the sample plugin in test builds. Each
+ * entry is a plugin folder (relative to the repository root) or an npm package name.
+ */
+export function pluginEntries(
+	configured: readonly string[],
+	env: Record<string, string | undefined>,
+): string[] {
+	return env.TINGBOK_TEST_ROUTES === "1"
+		? [...configured, SAMPLE_PLUGIN]
+		: [...configured];
+}
+
+/** Resolves an entry to its plugin folder: a folder with a package.json, or an npm package. */
+function folderOf(root: string, entry: string): string {
+	if (existsSync(join(root, entry, "package.json"))) return resolve(root, entry);
+	const requireFromRoot = createRequire(join(root, "package.json"));
+	return dirname(requireFromRoot.resolve(`${entry}/package.json`));
+}
+
+/** The plugin folders of the entries, in order. Throws for an entry that is not a plugin. */
+export function loadPluginFolders(
+	root: string,
+	entries: readonly string[],
+): PluginFolder[] {
+	return entries.map((entry) => {
+		const pkg = readPluginPackage(folderOf(root, entry));
+		const migrations = join(pkg.dir, PLUGIN_FOLDERS.migrations);
+		return {
+			...pkg,
+			messagesDir: join(pkg.dir, PLUGIN_FOLDERS.messages),
+			translationsDir: join(pkg.dir, PLUGIN_FOLDERS.translations),
+			migrationsDir: existsSync(migrations) ? migrations : undefined,
+		};
+	});
+}
+
+/**
+ * The message sources of the plugins (ids 1 and up, in order) and, in test builds, the French
+ * translation of core after them.
+ */
+export function messageSources(
+	folders: readonly PluginFolder[],
+	env: Record<string, string | undefined>,
+): SourceDirs[] {
+	const sources: SourceDirs[] = folders.map((folder, index) => ({
+		id: index + 1,
+		prefix: pluginMessagePrefix(folder.id),
+		messages: folder.messagesDir,
+		translations: folder.translationsDir,
+	}));
+	if (env.TINGBOK_TEST_ROUTES === "1") {
+		sources.push({ id: folders.length + 1, translations: TEST_TRANSLATIONS });
+	}
+	return sources;
+}
