@@ -8,7 +8,7 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals beyond the memo of compiled processors.
  */
-import type { Root } from "mdast";
+import type { Node as MdastNode, Root } from "mdast";
 import { gfmAutolinkLiteral } from "micromark-extension-gfm-autolink-literal";
 import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
@@ -20,7 +20,6 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import type { Node as MdastNode } from "mdast";
 import {
 	CORE_STATUS_CHARS,
 	taskStatusFromMarkdown,
@@ -121,7 +120,8 @@ export function parseSafely(parser: Parser, text: string): Root {
 
 /**
  * Parses a text into an mdast root with source offsets. The task-status characters default to
- * the core registry; the syntax registry (SPEC §4.10) supplies the full set later.
+ * the core registry; the syntax registry (SPEC §4.10) supplies the full set later. Invalid status
+ * characters are a programming error and throw here, outside the never-throws guarantee.
  */
 export function parse(text: string, options: ParseOptions = {}): Root {
 	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
