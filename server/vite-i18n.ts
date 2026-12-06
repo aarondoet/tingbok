@@ -2,12 +2,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import MagicString from "magic-string";
 import type { Plugin } from "vite";
+import { plugins as configured } from "../plugins.config.ts";
 import type { CompileResult } from "../src/lib/i18n/compiler/compile.ts";
 import {
 	CORE_PATHS,
 	formatDiagnostic,
 	generateCore,
+	type SourceDirs,
 } from "../src/lib/i18n/compiler/fs.ts";
+import {
+	loadPluginFolders,
+	messageSources,
+	pluginEntries,
+} from "../src/lib/plugin-runtime/build/sources.ts";
 import {
 	definitionRefs,
 	loaderCall,
@@ -18,9 +25,6 @@ import {
 	type SidecarManifest,
 	sidecars,
 } from "../src/lib/i18n/compiler/stage2.ts";
-
-/** A French test-only source, compiled only into e2e builds (`TINGBOK_TEST_ROUTES=1`). */
-const TEST_SOURCES = [{ id: 1, dir: "tests/fixtures/i18n/sources/fr" }];
 
 /**
  * Compiles the message catalogues into `src/lib/i18n/generated` when Vite starts (dev, build,
@@ -43,7 +47,10 @@ export function i18n(
 	let command: "serve" | "build" = "serve";
 	let result: CompileResult | undefined;
 	const manifest: SidecarManifest = {};
-	const extraSources = env.TINGBOK_TEST_ROUTES === "1" ? TEST_SOURCES : [];
+	/** Plugin sources and test-only fixtures, after core (set when Vite's config is read). */
+	let extraSources: SourceDirs[] = [];
+	/** Catalogue folders whose changes recompile the messages. */
+	let catalogueDirs: string[] = [];
 
 	const generate = (fail: boolean) => {
 		const generated = generateCore(root, { extraSources });
@@ -69,13 +76,27 @@ export function i18n(
 		config(config, viteEnv) {
 			root = resolve(config.root ?? process.cwd());
 			command = viteEnv.command;
+			extraSources = messageSources(
+				loadPluginFolders(root, pluginEntries(configured, env)),
+				env,
+			);
+			catalogueDirs = [
+				join(root, CORE_PATHS.messages),
+				...extraSources.flatMap((source) =>
+					[source.messages, source.translations].flatMap((dir) =>
+						dir ? [resolve(root, dir)] : [],
+					),
+				),
+			];
 			generate(command === "build");
 		},
 		configureServer(server) {
-			const messages = join(root, CORE_PATHS.messages);
-			server.watcher.add(messages);
+			server.watcher.add(catalogueDirs);
 			server.watcher.on("all", (_event, path) => {
-				if (path.startsWith(messages) && path.endsWith(".json"))
+				if (
+					path.endsWith(".json") &&
+					catalogueDirs.some((dir) => path.startsWith(dir + "/"))
+				)
 					generate(false);
 			});
 		},
