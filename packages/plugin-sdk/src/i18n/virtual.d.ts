@@ -9,6 +9,10 @@ declare module "virtual:i18n/m/*" {
 			inputs?: Record<string, unknown>,
 			options?: { locale?: string; timeZone?: string },
 		): string;
+		parts(
+			inputs?: Record<string, unknown>,
+			options?: { locale?: string; timeZone?: string },
+		): import("./types.ts").Part[];
 		readonly key: string;
 	};
 	export default message;
