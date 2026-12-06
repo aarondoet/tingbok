@@ -985,3 +985,12 @@ Each open question is written out with its context, options and recommendation i
 - **Decision:** a daily job removes events dispatched more than seven days ago that have no open delivery; dead ones stay. The seams stay as they are (logging only) and the hooks engine connects them to `emit`.
 - **Consequences:** the tables stay small. The seams keep their transaction parameter, so the switch is local.
 - **ADR:** [ADR 0030](adr/0030-transactional-outbox.md).
+
+## Plugin registry (P3-2)
+
+### Conflicts, route paths and the enablement wiring (2026-12-06)
+
+- **Question:** the plan asks for conflict detection over permissions, syntax registrations and route paths, and for the permission closure to be rebuilt on every enable/disable on all instances. The manifest declares no routes, and no store for the enabled set exists yet.
+- **Decision:** `resolvePlugins` takes each installed plugin's manifest plus an optional list of the full page paths its client entry registers, and blocks the plugin that comes later in startup order when it claims a permission id, block language or alias, abbreviation name, checkbox character, inline trigger, identity namespace (an `attach` is no claim), lint rule id or route path that an earlier running plugin holds. `PluginRegistry.apply(requested)` resolves and calls `rebuildPermissionRegistry`.
+- **Consequences:** routes are namespaced per plugin, so a route conflict can only arise inside one plugin until a route list comes from the client build (P3-3). The enabled-set store and the bus message that makes every instance call `apply` belong to the tasks that add the enable/disable action (P3-9); the multi-instance test for the derived grant follows with them.
+
