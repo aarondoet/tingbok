@@ -228,5 +228,149 @@
 	"account_settings_link": "Einstellungen",
 	"settings_title": "Einstellungen",
 	"settings_intro": "Wähle die Sprache für Tingbok und Nachrichten an dich.",
-	"language_option_unavailable": "{$locale} (nicht mehr verfügbar)"
+	"language_option_unavailable": "{$locale} (nicht mehr verfügbar)",
+	"diagnostic_schema_invalid": {
+		"message": "Die Kopfdaten oder Attribute entsprechen nicht dem Schema des Blocktyps.",
+		"description": "Front matter or attributes fail the block type's schema, including required fields that are missing."
+	},
+	"diagnostic_date_missing": {
+		"message": "Das Protokoll hat kein Datum.",
+		"description": "The protocol's front matter has no date."
+	},
+	"diagnostic_date_ambiguous": {
+		"message": "Ein anderes Protokoll dieses Typs hat dasselbe Datum und dieselbe Uhrzeit, daher ist die Reihenfolge unklar.",
+		"description": "Another protocol of the same type has the same date and time, so their order is ambiguous."
+	},
+	"diagnostic_duplicate_id": {
+		"message": "Diese ID wird in diesem Protokoll mehr als einmal verwendet.",
+		"description": "The same ID is used more than once in this protocol."
+	},
+	"diagnostic_body_not_allowed": {
+		"message": "Dieser Blocktyp hat keinen Textkörper.",
+		"description": "The block type is declared without a body, but the block has one."
+	},
+	"diagnostic_lint_crashed": {
+		"message": "Die Prüfregel {$ruleId} ist beim Prüfen dieses Textes fehlgeschlagen, daher fehlen ihre Ergebnisse.",
+		"description": "A lint hook or rule of a plugin threw an error or reported a diagnostic it did not declare. The rule is named by its ID."
+	},
+	"diagnostic_unknown_block": {
+		"message": "Der Blocktyp {$lang} ist nicht bekannt. Sein Inhalt bleibt als Code erhalten und verhindert die Veröffentlichung.",
+		"description": "A fenced block names a type that is not registered, or belongs to a disabled plugin."
+	},
+	"diagnostic_nesting": {
+		"message": "Dieser Block ist an dieser Stelle nicht erlaubt.",
+		"description": "The nesting rules of the block type do not allow it at this position."
+	},
+	"diagnostic_external_image": {
+		"message": "Dieses Bild ist kein Anhang dieses Protokolls. Hänge die Datei stattdessen dem Protokoll an.",
+		"description": "The image source is a URL, a data URL, a path or otherwise not an attachment of the protocol."
+	},
+	"diagnostic_image_attachment": {
+		"message": "Dieses Bild verweist nicht auf einen verwendbaren Anhang dieses Protokolls.",
+		"description": "The image names an unknown attachment, a file that is not an image, or an internal attachment in public text."
+	},
+	"diagnostic_image_alt": {
+		"message": "Diesem Bild fehlt der Alternativtext.",
+		"description": "The image has no alternative text for people who cannot see it."
+	},
+	"diagnostic_unknown_id": {
+		"message": "Diese ID kommt vorher nicht vor. Sie wurde vielleicht von woanders kopiert.",
+		"description": "The ID is not known from an earlier occurrence."
+	},
+	"diagnostic_unresolved_mention": {
+		"message": "Kein Anbieter kennt diesen Namen.",
+		"description": "No provider claims this mention, or the handle in assignees."
+	},
+	"diagnostic_ambiguous_mention": {
+		"message": "Zwei Anbieter gleicher Priorität beanspruchen diesen Namen.",
+		"description": "Two providers of the same priority claim the same mention."
+	},
+	"diagnostic_archived_reference": {
+		"message": "Dies verweist auf eine archivierte Person oder Personengruppe.",
+		"description": "The reference names a person or people group that has been archived."
+	},
+	"diagnostic_assignees_without_people": {
+		"message": "Zuständige brauchen das Personen-Plugin, das deaktiviert ist. Der Wert bleibt erhalten.",
+		"description": "Assignees are set, but the people plugin is disabled."
+	},
+	"diagnostic_vote_unknown_name": {
+		"message": "Dieser Name steht nicht auf der Anwesenheitsliste.",
+		"description": "The vote names someone who is not in the attendee list."
+	},
+	"diagnostic_guest_vote": {
+		"message": "Gäste stimmen nicht ab, daher zählt diese Stimme nicht.",
+		"description": "The vote is cast in the name of a guest."
+	},
+	"diagnostic_majority_placeholder_not_allowed": {
+		"message": "Der Mehrheitsplatzhalter M ist hier nicht erlaubt.",
+		"description": "The majority placeholder is used where the meeting type or the category does not allow it."
+	},
+	"diagnostic_majority_not_evaluable": {
+		"message": "Der Mehrheitsplatzhalter M kann nicht ausgewertet werden.",
+		"description": "The majority cannot be worked out, because the data it needs is not available."
+	},
+	"diagnostic_unknown_category": {
+		"message": "Diese Kategorie ist nicht definiert.",
+		"description": "The motion names a category that the meeting type does not define."
+	},
+	"diagnostic_unknown_proposer": {
+		"message": "Keine Person passt zu diesem Antragsteller, oder mehr als eine.",
+		"description": "The proposer matches no person, or two people of the same priority."
+	},
+	"diagnostic_proposer_absent": {
+		"message": "Dieser Antragsteller steht nicht auf der Anwesenheitsliste. Der Antrag kann trotzdem schriftlich eingereicht worden sein.",
+		"description": "The proposer is known but was not present."
+	},
+	"diagnostic_reminder_relative": {
+		"message": "Eine relative Erinnerung zählt ab dem Zeitpunkt, zu dem das Protokoll ein Entwurf wird, nicht ab jetzt.",
+		"description": "A relative reminder is calculated from the draft moment."
+	},
+	"diagnostic_reminder_in_past": {
+		"message": "Diese Erinnerung liegt in der Vergangenheit und wird übersprungen.",
+		"description": "The reminder time has already passed."
+	},
+	"diagnostic_unknown_key": {
+		"message": "Nichts verwendet den Kopfdaten-Schlüssel {$key}.",
+		"description": "No part of the system claims this front matter key."
+	},
+	"diagnostic_internal_title": {
+		"message": "Dieser interne Teil hat keinen öffentlichen Titel.",
+		"description": "An internal part has no title that readers without internal access can see."
+	},
+	"diagnostic_redundant_internal": {
+		"message": "Diese interne Markierung ist innerhalb eines internen Teils überflüssig.",
+		"description": "The internal marker repeats an internal scope that already covers this text."
+	},
+	"diagnostic_unknown_flag": {
+		"message": "Die Markierung {$flag} ist nicht bekannt. Vielleicht ist intern gemeint.",
+		"description": "An attribute block has a bare word that no part of the system knows."
+	},
+	"diagnostic_unknown_status": {
+		"message": "Das Kontrollkästchen-Zeichen {$char} ist nicht bekannt. Stattdessen wird das Attribut status verwendet.",
+		"description": "The task line uses a checkbox character that no plugin registers."
+	},
+	"diagnostic_status_reopened": {
+		"message": "Dieser Status geht auf einen früheren Zustand zurück, der Punkt ist daher wieder offen.",
+		"description": "The status changed back to an earlier state."
+	},
+	"diagnostic_id_body_changed": {
+		"message": "Diese ID steht bei einem sehr anderen Text. Sie ist vielleicht die Kopie eines anderen Punkts.",
+		"description": "The same ID now has a body that differs a lot from the earlier one."
+	},
+	"diagnostic_malformed_suppression": {
+		"message": "Diese Unterdrückung kann nicht gelesen werden und hat daher keine Wirkung.",
+		"description": "The suppression is malformed, names no rule, or has an invalid reason."
+	},
+	"diagnostic_unknown_rule_id": {
+		"message": "Die Unterdrückung nennt die Regel {$ruleId}, die es nicht gibt.",
+		"description": "The suppression names a rule that no core rule and no bundled plugin registers."
+	},
+	"diagnostic_unsuppressible": {
+		"message": "Diese Unterdrückung nennt eine kritische Regel, die sich nicht ignorieren lässt.",
+		"description": "The suppression names a critical rule, so it has no effect."
+	},
+	"diagnostic_unused_suppression": {
+		"message": "Diese Unterdrückung trifft auf keine Meldung zu.",
+		"description": "A rule ID in the suppression matches no diagnostic."
+	}
 }
