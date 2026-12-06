@@ -39,4 +39,14 @@ export const relations = defineRelations(schema, (r) => ({
 			optional: false,
 		}),
 	},
+	eventOutbox: {
+		deliveries: r.many.outboxDelivery(),
+	},
+	outboxDelivery: {
+		event: r.one.eventOutbox({
+			from: r.outboxDelivery.eventId,
+			to: r.eventOutbox.id,
+			optional: false,
+		}),
+	},
 }));
