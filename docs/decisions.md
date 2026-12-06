@@ -1068,3 +1068,30 @@ Each open question is written out with its context, options and recommendation i
 - **Question (not asked; implementation detail):** the spec asks for an audit warning when a dead letter is recorded. Which entry?
 - **Decision:** `core:hook.failed` with the point, the owner, the handler name and the error (500 characters at most), written on the instance's pool as a system entry.
 - **Consequences:** a dead letter is visible in the audit log; a failure to write the entry is logged and does not change the delivery.
+
+## Split parsing (P4-1a)
+
+### Cross-item references: exact blocks with narrow stand-ins (2026-12-06)
+
+- **Question:** the split path must equal the full parse, but a block parsed on its own turns `[foo]` and `[^1]` into plain text when their definition sits in another agenda item (checked with the parser: the block `## A` alone gives text, the whole document gives a link reference). A cache keyed by the block's text and the registry fingerprint cannot capture that. Which approach?
+- **Options:** (1) exact, with every document definition in each block's key; (2) exact, with only the definitions whose labels the block's text could use; (3) approximate, with cross-item references resolved only in the full parse.
+- **Decision:** option 2. Each block is parsed with stand-in definitions for the labels it could use, and its cache entry records which stand-ins it was parsed with.
+- **Consequences:** `combine(parseBlocks(t))` equals `parse(t)` exactly, including positions. An edit to one block re-parses that block only (one parser run), unless it changes a label another block uses. An edit to a definition re-parses the blocks whose text uses its label. The rule that an edit re-parses exactly one block holds for every edit that does not change such a label; a definition edit is the exception. Publishing and the full parse are unaffected. The design is recorded in [ADR 0034](adr/0034-split-parsing-with-stand-in-definitions.md).
+
+### Indented fences stop splitting (2026-12-06)
+
+- **Question (not asked; implementation detail):** a fence indented by one to three spaces may sit in a list item, and then the scanner cannot tell where it ends.
+- **Decision:** after such a fence opens, the splitter makes no further split. The text stays in fewer blocks, and the result is unchanged.
+- **Consequences:** only the editors' granularity suffers, and only in documents with indented fences.
+
+### The interim syntax fingerprint (2026-12-06)
+
+- **Question (not asked; implementation detail):** the cache is keyed by a fingerprint of the syntax registry, which the registry task (P4-2) does not provide yet.
+- **Decision:** the fingerprint is the parser version and the status characters. The registry task replaces the status characters with the full contributions.
+- **Consequences:** a registry change that does not alter the status characters does not yet clear the cache. The registry task must add its contributions to the fingerprint.
+
+### One cache entry per distinct block text (2026-12-06)
+
+- **Question (not asked; implementation detail):** two blocks can have the same text. The requirement reads one entry per agenda block.
+- **Decision:** identical blocks share one entry, because the key is the block's text.
+- **Consequences:** the entry count equals the number of distinct block texts. The test checks that count.

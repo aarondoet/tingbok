@@ -77,6 +77,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P4-1 | Parser pipeline | ✅ done | Status characters default to the core registry until the syntax registry (P4-2) supplies them. The wiki-link is an in-repo extension (ADR 0031, decided 2026-12-06). |
+| P4-1a | Split parsing | ✅ done | Blocks parse with stand-in definitions for the labels they use, so the combined tree equals the full parse (ADR 0034, decided 2026-12-06). The lint path of this task waits for P4-7. |
 | P4-2 | Syntax registry and inline tokens | open |  |
 | P4-3 | Fence blocks | open |  |
 | P4-4 | Task lines | open |  |
