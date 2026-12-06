@@ -41,7 +41,7 @@ test.describe("language", () => {
 			// A new request is rendered in English on the server: no flash of German.
 			const html = await (await page.request.get("/")).text();
 			expect(html).toContain(
-				'<html lang="en" dir="ltr" data-i18n-sources="1,0">',
+				'<html lang="en" dir="ltr" data-i18n-sources="2,1,0">',
 			);
 			expect(html).toContain("Change language");
 		},
