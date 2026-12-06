@@ -928,6 +928,20 @@ The owner decided these before implementation started. They are repeated here so
 - **Decision:** `startPermissions` subscribes to the `cache` topic `type-access` and to resyncs (the instance's bus by default; tests may pass none). `invalidateTypeAccess(tx)` now takes the writing transaction: it drops the local cache at once and publishes the topic in that transaction, so every instance drops it when the transaction commits. The 30-second time to live stays as the safety net.
 - **Consequences:** no writer exists yet, so nothing else changes. The first one calls `invalidateTypeAccess(tx)` in its transaction.
 
+## Plugin SDK (P3-1)
+
+### SemVer helpers use the `semver` package (2026-12-06)
+
+- **Question:** implement SemVer versions and range checks in the SDK, or use a library?
+- **Decision:** the `semver` package (node-semver), a `devDependency` of the app (Vite bundles it) and a peer dependency of the SDK.
+- **Consequences:** exact node-semver range and pre-release behaviour, no in-repo parser to maintain. An external plugin installs `semver` beside the SDK.
+
+### Document-format types are structural stubs in the SDK (2026-12-06)
+
+- **Question:** the syntax contribution refers to the document format's tree, diagnostic and context types, which the format engine defines later. What does the SDK declare now?
+- **Decision:** minimal structural types in the SDK (`SyntaxNode`, `SyntaxRoot`, `Diagnostic`, the contexts, `QuickFix`), with no new type dependency. The format engine refines them in place.
+- **Consequences:** plugins can already be typed against the contribution contract; the stubs may gain fields (not lose them) when the engine lands.
+
 ## Still open
 
 Each open question is written out with its context, options and recommendation in `docs/open-questions.md`.

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { MarkupPart } from "./runtime.ts";
+import type { MarkupPart } from "./types.ts";
 import { toTree } from "./tree.ts";
 
 const open = (name: string, options = {}): MarkupPart => ({

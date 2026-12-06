@@ -1,8 +1,8 @@
 <!-- Renders `cta` with only some snippets: tags without one render their children only. -->
 <script lang="ts">
-	import Message from "#lib/i18n/Message.svelte";
+	import Message from "../../../packages/plugin-sdk/src/i18n/Message.svelte";
 	import { m } from "./generated/messages.js";
-	import type { Msg } from "#lib/i18n/runtime.ts";
+	import type { Msg } from "../../../packages/plugin-sdk/src/i18n/types.ts";
 
 	const { locale }: { locale: string } = $props();
 	// The component's types require every snippet; this fixture deliberately leaves some out.

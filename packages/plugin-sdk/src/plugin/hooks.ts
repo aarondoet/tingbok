@@ -1,0 +1,251 @@
+/*
+ * Hooks: the behaviour-extension mechanism. A hook point has a payload type and the modes it
+ * supports: `before` (may patch the payload or veto), `after` (delivered through the outbox, at
+ * least once), `wrap` (around-advice) and `resolve` (the first handler returning a value wins).
+ */
+import type { GenericSchema, InferOutput } from "valibot";
+import type { I18nKey } from "../i18n/types.ts";
+import type { Temporal } from "../time/index.ts";
+import type { PluginId } from "./id.ts";
+import type { PermissionId } from "./permissions.ts";
+import type { ProtocolStatus } from "../syntax/types.ts";
+
+export type HookMode = "before" | "after" | "wrap" | "resolve";
+
+/** A hook point's payload, the modes it supports and, for `resolve`, the type it resolves to. */
+export interface HookSpec<
+	Payload = unknown,
+	Modes extends HookMode = HookMode,
+	Result = never,
+> {
+	payload: Payload;
+	modes: Modes;
+	result: Result;
+}
+
+/** Thrown from a `before` handler to veto the action; the reason is shown to the user. */
+export class HookAbort extends Error {
+	readonly reason: I18nKey;
+
+	constructor(reason: I18nKey) {
+		super(`Hook aborted: ${reason.key}`);
+		this.name = "HookAbort";
+		this.reason = reason;
+	}
+}
+
+type ProtocolRefPayload = { protocolId: string; typeId: string };
+
+/** The hook points core exposes, with typed payloads. */
+export interface CoreHookPoints {
+	"protocol.create": HookSpec<
+		{
+			typeId: string;
+			title?: string;
+			date: Temporal.PlainDate | Temporal.PlainDateTime;
+		},
+		"before" | "after"
+	>;
+	"protocol.update-meta": HookSpec<
+		ProtocolRefPayload & {
+			title?: string;
+			date?: Temporal.PlainDate | Temporal.PlainDateTime;
+		},
+		"before" | "after"
+	>;
+	/** Plugins may apply system edits before the room is locked. */
+	"protocol.before-publish": HookSpec<ProtocolRefPayload, "before">;
+	"protocol.publish": HookSpec<ProtocolRefPayload, "before" | "after">;
+	"protocol.unpublish": HookSpec<ProtocolRefPayload, "before" | "after">;
+	"protocol.status-change": HookSpec<
+		{ protocolId: string; from: ProtocolStatus; to: ProtocolStatus },
+		"after"
+	>;
+	"protocol.delete": HookSpec<ProtocolRefPayload, "before" | "after">;
+	"document.before-store": HookSpec<
+		ProtocolRefPayload & { text: string },
+		"before"
+	>;
+	"group.changed": HookSpec<{ group: string }, "after">;
+	"document.indexed": HookSpec<ProtocolRefPayload, "after">;
+	"agenda.lock": HookSpec<ProtocolRefPayload & { itemId: string }, "before">;
+	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
+	"rule.fire": HookSpec<{ ruleId: string; typeId: string }, "before" | "after">;
+	"export.pdf.context": HookSpec<ProtocolRefPayload, "before">;
+	"export.pdf.block": HookSpec<ProtocolRefPayload & { block: string }, "wrap">;
+	/** Additional exports stored at publish. */
+	"export.publish.extra": HookSpec<ProtocolRefPayload, "before">;
+	/** Resolves the time zone for a protocol, a type or a user. */
+	"time.timezone": HookSpec<
+		{ protocolId?: string; typeId?: string; userId?: string },
+		"resolve",
+		string
+	>;
+	"webhook.dispatch": HookSpec<{ event: string; webhookId: string }, "before">;
+	"auth.login": HookSpec<{ userId: string }, "before" | "after">;
+	/** May only deny: the handler returns `false`. */
+	"permission.check": HookSpec<
+		{
+			actorId?: string;
+			permission: PermissionId;
+			resourceId?: string;
+		},
+		"resolve",
+		boolean
+	>;
+	"attachment.upload": HookSpec<
+		ProtocolRefPayload & { name: string },
+		"before" | "after"
+	>;
+	"attachment.delete": HookSpec<
+		{ protocolId: string; attachmentId: string },
+		"after"
+	>;
+	"plugin.enable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
+	"plugin.disable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
+	/** Emitted once, when an account is first provisioned (the first login). */
+	"user.created": HookSpec<
+		{
+			userId: string;
+			username?: string;
+			name: string;
+			email: string;
+			locale: string;
+		},
+		"after"
+	>;
+	/** Emitted at login when the OIDC claims changed. */
+	"user.updated": HookSpec<
+		{
+			userId: string;
+			changed: ("name" | "email" | "locale" | "username")[];
+		},
+		"after"
+	>;
+	"user.deleted": HookSpec<{ userId: string }, "after">;
+	"mention.resolve": HookSpec<
+		{ handle: string },
+		"resolve",
+		{ kind: string; id: string; label: string }
+	>;
+	"mention.suggest": HookSpec<
+		{ query: string },
+		"resolve",
+		{ kind: string; id: string; label: string }[]
+	>;
+	"seo.indexing": HookSpec<{ page: string }, "resolve", boolean>;
+	"seo.head": HookSpec<{ page: string }, "wrap">;
+	"seo.robots-txt": HookSpec<Record<never, never>, "wrap">;
+	"seo.indexing-changed": HookSpec<{ page: string; indexed: boolean }, "after">;
+}
+
+/**
+ * The hook points other plugins expose, keyed `<ns>:<name>/<point>`. A plugin augments this
+ * interface to type its own points for the plugins that depend on it:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginHookPoints {
+ *     "builtin:todos/todo.created": HookSpec<{ todoId: string }, "after">;
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginHookPoints {}
+
+export type HookPoints = CoreHookPoints & PluginHookPoints;
+
+/** The names of the hook points that support a mode. */
+export type HookName<M extends HookMode> = {
+	[K in keyof HookPoints]: M extends HookPoints[K]["modes"] ? K : never;
+}[keyof HookPoints];
+
+/** A hook point a plugin defines itself, by `defineHook`. */
+export interface HookPointRef<
+	Payload = unknown,
+	Modes extends HookMode = HookMode,
+	Result = never,
+> {
+	readonly name: string;
+	readonly schema: GenericSchema;
+	/** Type-only. */
+	readonly spec?: HookSpec<Payload, Modes, Result>;
+}
+
+/** What a manifest's `hookPoints` lists: a point the plugin exposes. */
+export interface HookPointDef {
+	/** The point's name inside the plugin; others register against `<ns>:<name>/<point>`. */
+	name: string;
+	modes?: readonly HookMode[];
+	description?: I18nKey;
+}
+
+export interface HookOptions {
+	/** Lower runs first; default 0. */
+	priority?: number;
+	/** Names the handler in traces and in the dead-letter list. */
+	id?: string;
+}
+
+type SpecOf<K> = K extends keyof HookPoints
+	? HookPoints[K]
+	: K extends HookPointRef<infer P, infer M, infer R>
+		? HookSpec<P, M, R>
+		: HookSpec;
+
+type PayloadOf<K> = SpecOf<K>["payload"];
+type ResultOf<K> = SpecOf<K>["result"];
+
+/** A hook point by name (core's, or another plugin's typed through `PluginHookPoints`) or handle. */
+export type HookPointFor<M extends HookMode> =
+	HookName<M> | HookPointRef<any, HookMode, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a handle of any payload
+
+/** What a plugin registers hooks with (`ctx.hooks`). */
+export interface Hooks {
+	/**
+	 * Runs inside the originating transaction's preparation phase. Returns a partial patch (merged
+	 * in order) or throws `HookAbort` to veto. Timeout-guarded.
+	 */
+	before<K extends HookPointFor<"before">>(
+		point: K,
+		handler: (
+			payload: Readonly<PayloadOf<K>>,
+		) => Partial<PayloadOf<K>> | void | Promise<Partial<PayloadOf<K>> | void>,
+		options?: HookOptions,
+	): void;
+	/**
+	 * Delivered through the outbox: runs after commit, on any instance, at least once, so the
+	 * handler must be idempotent. Errors never reach the user action.
+	 */
+	after<K extends HookPointFor<"after">>(
+		point: K,
+		handler: (payload: Readonly<PayloadOf<K>>) => void | Promise<void>,
+		options?: HookOptions,
+	): void;
+	/** Around-advice for functions that declare themselves wrappable. */
+	wrap<K extends HookPointFor<"wrap">, R = unknown>(
+		point: K,
+		handler: (
+			next: (payload?: PayloadOf<K>) => Promise<R>,
+			payload: Readonly<PayloadOf<K>>,
+		) => Promise<R>,
+		options?: HookOptions,
+	): void;
+	/**
+	 * Computes a value: the first handler returning something other than `undefined` wins
+	 * (dependency order, then priority).
+	 */
+	resolve<K extends HookPointFor<"resolve">>(
+		point: K,
+		handler: (
+			payload: Readonly<PayloadOf<K>>,
+		) => ResultOf<K> | undefined | Promise<ResultOf<K> | undefined>,
+		options?: HookOptions,
+	): void;
+	/** Exposes one of the plugin's own hook points; the handle types the payload. */
+	defineHook<S extends GenericSchema>(
+		name: string,
+		schema: S,
+	): HookPointRef<InferOutput<S>, HookMode, unknown>;
+}

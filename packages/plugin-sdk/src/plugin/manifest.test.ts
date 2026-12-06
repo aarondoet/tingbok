@@ -1,0 +1,218 @@
+import * as v from "valibot";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { I18nKey } from "../i18n/types.ts";
+import { ManifestValidationError } from "./errors.ts";
+import {
+	type PluginManifest,
+	manifestIssues,
+	validateManifest,
+} from "./manifest.ts";
+import { definePlugin } from "./define.ts";
+import type { PermissionDef } from "./permissions.ts";
+
+const label = (key: string) =>
+	Object.assign(() => key, { key, parts: () => [key] }) as unknown as I18nKey;
+
+const base = (): PluginManifest => ({
+	id: "myorg:budget",
+	version: "1.4.0",
+	apiVersion: "^1.0.0",
+	title: label("plugin_myorg_budget_title"),
+	description: label("plugin_myorg_budget_description"),
+});
+
+const permission = (patch: Partial<PermissionDef> = {}): PermissionDef => ({
+	id: "myorg:budget.edit",
+	scope: "global",
+	label: label("edit"),
+	...patch,
+});
+
+const codes = (manifest: PluginManifest) =>
+	manifestIssues(manifest).map((issue) => [issue.code, issue.path]);
+
+describe("manifest validation", () => {
+	it("accepts a complete valid manifest", () => {
+		const manifest: PluginManifest = {
+			...base(),
+			version: "1.4.0-rc.1",
+			dependencies: {
+				required: { "builtin:calendar": "^1.3.4 || ^2.0.0" },
+				optional: { "builtin:todos": "*" },
+				recommended: { "myorg:extra": "~1.2" },
+			},
+			permissions: [
+				permission(),
+				permission({
+					id: "myorg:budget.read-all",
+					scope: "type",
+					rule: { level: "internal" },
+					impliedBy: ["core:protocol.read", "myorg:budget.edit"],
+				}),
+			],
+			hookPoints: [{ name: "budget.exceeded", modes: ["after"] }],
+		};
+		expect(manifestIssues(manifest)).toEqual([]);
+		expect(validateManifest(manifest)).toBe(manifest);
+	});
+
+	it("rejects an invalid id", () => {
+		expect(codes({ ...base(), id: "Budget" as never })).toEqual([
+			["invalid-id", "id"],
+		]);
+	});
+
+	it("rejects an invalid version and an invalid apiVersion as typed errors", () => {
+		expect(codes({ ...base(), version: "1.4" })).toEqual([
+			["invalid-version", "version"],
+		]);
+		expect(codes({ ...base(), apiVersion: "latest!" })).toEqual([
+			["invalid-range", "apiVersion"],
+		]);
+		try {
+			validateManifest({ ...base(), version: "v1" });
+			expect.unreachable();
+		} catch (error) {
+			expect(error).toBeInstanceOf(ManifestValidationError);
+			const typed = error as ManifestValidationError;
+			expect(typed.issues[0]?.code).toBe("invalid-version");
+			expect(typed.message).toContain("Invalid manifest of myorg:budget");
+			expect(typed.message).toContain(
+				'version: "v1" is not a SemVer 2.0 version',
+			);
+		}
+	});
+
+	it("rejects titles that are not message references", () => {
+		expect(
+			codes({
+				...base(),
+				title: "Budget" as never,
+				description: undefined as never,
+			}),
+		).toEqual([
+			["invalid-field", "title"],
+			["invalid-field", "description"],
+		]);
+	});
+
+	it("checks dependency ids, ranges, self and duplicates", () => {
+		expect(
+			codes({
+				...base(),
+				dependencies: {
+					required: {
+						nope: "^1",
+						"myorg:budget": "^1",
+						"builtin:a": "bad range",
+					} as never,
+					optional: { "builtin:a": "*" },
+				},
+			}),
+		).toEqual([
+			["invalid-id", "dependencies.required.nope"],
+			["invalid-id", "dependencies.required.myorg:budget"],
+			["invalid-range", "dependencies.required.builtin:a"],
+			["duplicate", "dependencies.optional.builtin:a"],
+		]);
+	});
+
+	it("rejects a permission id outside the plugin's namespace", () => {
+		for (const id of [
+			"core:protocol.read",
+			"myorg:other.edit",
+			"myorg:budget",
+			"myorg:budget.",
+		]) {
+			expect(
+				codes({ ...base(), permissions: [permission({ id: id as never })] }),
+			).toEqual([["invalid-permission", "permissions[0].id"]]);
+		}
+	});
+
+	it("allows impliedBy on its own permission from any source", () => {
+		expect(
+			manifestIssues({
+				...base(),
+				permissions: [
+					permission({ impliedBy: ["core:protocol.edit", "other:x.y"] }),
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it("checks that the rule fits the scope and that ids are unique", () => {
+		expect(
+			codes({
+				...base(),
+				permissions: [
+					permission({ rule: { level: "manage" } }),
+					permission({
+						id: "myorg:budget.b",
+						scope: "type",
+						rule: { anyone: true },
+					}),
+					permission({
+						id: "myorg:budget.c",
+						scope: "type",
+						rule: { anyType: "internal" },
+					}),
+					permission({ id: "myorg:budget.d", rule: { admin: true } }),
+					permission({ id: "myorg:budget.d", rule: { authenticated: true } }),
+				],
+			}),
+		).toEqual([
+			["invalid-permission", "permissions[0].rule"],
+			["invalid-permission", "permissions[1].rule"],
+			["invalid-permission", "permissions[2].rule"],
+			["duplicate", "permissions[4].id"],
+		]);
+	});
+
+	it("checks hook point names and duplicates", () => {
+		expect(
+			codes({
+				...base(),
+				hookPoints: [
+					{ name: "Bad Name" },
+					{ name: "ok.point" },
+					{ name: "ok.point" },
+				],
+			}),
+		).toEqual([
+			["invalid-hook-point", "hookPoints[0].name"],
+			["duplicate", "hookPoints[2].name"],
+		]);
+	});
+});
+
+describe("definePlugin", () => {
+	it("returns a valid manifest and throws for an invalid one", () => {
+		const manifest = base();
+		expect(definePlugin(manifest)).toBe(manifest);
+		expect(() => definePlugin({ ...manifest, version: "x" })).toThrow(
+			ManifestValidationError,
+		);
+	});
+
+	it("types the settings schemas by scope", () => {
+		const manifest = definePlugin({
+			...base(),
+			settings: { global: v.object({ limit: v.number() }) },
+		});
+		expectTypeOf(manifest.settings?.global).not.toBeNever();
+		const neverCalled = () => {
+			definePlugin({
+				...base(),
+				// @ts-expect-error: dependency values are version ranges, not numbers
+				dependencies: { required: { "a:b": 1 } },
+			});
+			definePlugin({
+				...base(),
+				// @ts-expect-error: a plugin id needs a namespace
+				dependencies: { required: { calendar: "*" } },
+			});
+		};
+		expect(neverCalled).toBeTypeOf("function");
+	});
+});

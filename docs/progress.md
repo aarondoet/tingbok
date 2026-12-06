@@ -59,7 +59,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P3-1 | SDK package | open |  |
+| P3-1 | SDK package | done |  |
 | P3-2 | Registry and dependency resolution | open | Enabling or disabling a plugin calls `rebuildPermissionRegistry()` with the enabled plugins' permissions; a `PermissionRegistryError` keeps the plugin disabled (from P2-4). |
 | P3-3 | Vite build plugin | open |  |
 | P3-4 | Hooks engine | open | Replaces the `permission.check` stub in `src/lib/server/permissions/hook.ts` (from P2-4). |

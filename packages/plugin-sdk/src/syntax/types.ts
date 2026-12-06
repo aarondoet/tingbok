@@ -1,0 +1,225 @@
+/*
+ * The syntax contribution contract: what a plugin adds to the document format (block types,
+ * checkbox states, inline triggers, shorthand, identity namespaces, lint rules, transforms), and
+ * the node nesting and access vocabulary around it.
+ *
+ * The tree, context and diagnostic types below are the contract's structural minimum. The
+ * document format engine refines them in place; plugins only read them.
+ */
+import type { GenericSchema } from "valibot";
+import type { I18nKey, Msg } from "../i18n/types.ts";
+import type { Temporal } from "../time/index.ts";
+
+/** Whether a part of a document is for everyone who may read the protocol, or internal only. */
+export type NodeAccess = "public" | "internal";
+
+/** A node of the document tree. Every node handed to a plugin carries its `access`. */
+export interface SyntaxNode {
+	type: string;
+	access: NodeAccess;
+	children?: SyntaxNode[];
+	[key: string]: unknown;
+}
+
+export interface SyntaxRoot extends SyntaxNode {
+	type: "root";
+	children: SyntaxNode[];
+}
+
+/** The parsed protocol the lint passes, quick fixes and transforms work on. */
+export type ProtocolTree = SyntaxRoot;
+
+export type ProtocolStatus =
+	"planned" | "in-progress" | "draft" | "publishing" | "published";
+
+export type DiagnosticLevel = "info" | "warn" | "error" | "critical";
+
+export interface Diagnostic {
+	/** `<pluginId>/<rule>`, optionally with `:<instance>`. */
+	ruleId: string;
+	/** Always the rule's declared level, set by the host. */
+	level: DiagnosticLevel;
+	anchor: {
+		startLine: number;
+		endLine: number;
+		/** UTF-16 offsets into the document text. */
+		offsets: { start: number; end: number };
+	};
+	message: { key: string; inputs: Record<string, unknown> };
+	suppression?: {
+		reason?: string;
+		scope: "instance" | "agenda-item" | "node" | "block";
+	};
+}
+
+/** What a plugin returns: the host sets `level` and runs the suppression pass. */
+export type PluginDiagnostic = Omit<Diagnostic, "level" | "suppression">;
+
+/** What every pure, isomorphic function of a contribution may read. */
+export interface Context {
+	locale: string;
+	timeZone: string;
+}
+
+export type LintContext = Context;
+
+export interface RuleContext extends LintContext {
+	protocol: {
+		id: string;
+		date: Temporal.PlainDate | Temporal.PlainDateTime;
+		status: ProtocolStatus;
+	};
+	type: { id: string; shortName: string };
+	/** A snapshot of the plugin's own global and meeting-type settings, never secret ones. */
+	settings: unknown;
+}
+
+export interface QuickFixContext extends RuleContext {
+	now(): Temporal.Instant;
+}
+
+export interface QuickFix {
+	/** Stable within the rule. */
+	id: string;
+	label: Msg<any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a label takes whatever inputs its message has
+	apply(tree: ProtocolTree, ctx: QuickFixContext): ProtocolTree | void;
+}
+
+export interface IndexContext extends Context {
+	/** `live` on every index run; `compile` when reconciling a draft (the projection must equal the text). */
+	mode: "live" | "compile";
+	protocolId: string;
+}
+
+export type ExpandContext = Context;
+
+export interface SaveContext extends Context {
+	protocolId: string;
+}
+
+/** `<pluginId>/<lang>` for a block type; `core/internal` for internal parts; `*` for any kind. */
+export type NodeKind = string;
+
+/**
+ * Where a node may appear and what it may contain, at any depth. For every registered ancestor
+ * `Y` of a node `X`, `X` inside `Y` is allowed iff neither side denies it and at least one side
+ * allows it. The default is "not allowed".
+ */
+export interface NestingRules {
+	/** Ancestors this node may (not) appear in. */
+	inside?: { allow?: NodeKind[]; deny?: NodeKind[] };
+	/** Descendants that may (not) appear in this node. */
+	contains?: { allow?: NodeKind[]; deny?: NodeKind[] };
+}
+
+export interface LintRuleDef {
+	/** `<pluginId>/<rule>`, in the plugin's own namespace. */
+	id: string;
+	/** Info, warn and error can always be suppressed, critical never. */
+	level: DiagnosticLevel;
+	/** `dynamic`: diagnostics may carry `:<instance>`. Default `static`. */
+	instances?: "static" | "dynamic";
+	/** `block` rules run once per agenda block, `document` rules once on the combined tree. Default `document`. */
+	scope?: "block" | "document";
+	/** Former IDs of this rule that suppressions may still name. */
+	aliases?: string[];
+	/** Pure and isomorphic; omitted for a rule reported only by `lintBody`. */
+	check?(tree: SyntaxRoot, ctx: RuleContext): PluginDiagnostic[];
+	/** Optional fixes for one diagnostic, pure and isomorphic. */
+	quickFixes?(
+		diagnostic: Diagnostic,
+		tree: ProtocolTree,
+		ctx: QuickFixContext,
+	): QuickFix[];
+}
+
+export interface CheckboxState {
+	char: string;
+	status: string;
+	label: I18nKey;
+	icon?: string;
+}
+
+export interface InlineTrigger {
+	trigger: string;
+	pattern: RegExp;
+	toNode: (match: RegExpMatchArray) => SyntaxNode;
+}
+
+export interface Abbreviation {
+	/** Defaults to the block's `lang`. */
+	name?: string;
+	aliases?: string[];
+	positional?: { pattern: RegExp; field: string }[];
+	enums?: Record<string, string>;
+	resolvers?: Record<string, (raw: string, ctx: ExpandContext) => unknown>;
+	form?: "fence" | "taskline" | ((data: unknown) => "fence" | "taskline");
+}
+
+export interface Identity {
+	/** `T`, `M`, … */
+	namespace: string;
+	/** Called for nodes without an id (server). */
+	assign(ctx: SaveContext): Promise<string>;
+	resolve?(id: string, ctx: Context): SyntaxNode | undefined;
+	/** `compile`: items exist only from a compile of their protocol onwards. Default `live`. */
+	activation?: "live" | "compile";
+	/** Binds a namespace owned by a required dependency to this plugin's front-matter entries. */
+	attach?: { namespace: string; at: { frontmatter: string } };
+	/** Binds the namespace to front-matter list entries instead of a block, e.g. `attendees[*]`. */
+	at?: { frontmatter: string };
+}
+
+export interface SyntaxContribution {
+	// Block types: fenced blocks with YAML front matter
+	/** `motion`, `meeting`, … */
+	lang?: string;
+	aliases?: string[];
+	/** The meaning of undelimited content; `text` only with `body: "text"`. */
+	bare?: "yaml" | "markdown" | "text";
+	/** `none` makes a body an error; `text` is raw text in the plugin's own syntax. */
+	body?: "none" | "text" | "markdown";
+	/** Where this node may appear and what it may contain. Default: no nesting at all. */
+	nesting?: NestingRules;
+	/** Validation and generated forms; mandatory for block types. */
+	schema?: GenericSchema;
+	/** `body` is a tree for `body: "markdown"`, the raw string for `body: "text"`. */
+	toNode?(data: unknown, body: SyntaxRoot | string): SyntaxNode;
+	/** `body: "text"` only; positions are relative to the body. */
+	lintBody?(body: string, data: unknown, ctx: LintContext): PluginDiagnostic[];
+	/** `body: "text"` only; plain text for search, default: the body verbatim. */
+	bodyText?(body: string, data: unknown): string;
+	/** Toolbar and slash palette entry. */
+	insert?: {
+		label: I18nKey;
+		icon: string;
+		order: number;
+		defaultData?: unknown;
+	};
+	/** Projection into plugin tables (server). */
+	index?(tree: SyntaxRoot, ctx: IndexContext): Promise<void>;
+
+	// Syntax extensions
+	checkboxStates?: CheckboxState[];
+	inlineTriggers?: InlineTrigger[];
+
+	// Editor shorthand
+	abbreviation?: Abbreviation;
+
+	// Identity across protocols
+	identity?: Identity;
+
+	// Lint rules
+	lintRules?: LintRuleDef[];
+
+	// Post-parse passes: aggregates
+	transforms?: ((tree: SyntaxRoot, ctx: Context) => void)[];
+}
+
+/** Checks whether an actor may read the internal parts of a protocol (`ctx.access`). */
+export interface AccessChecker {
+	canReadInternal(
+		actor: { kind: string; id?: string },
+		protocolId: string,
+	): Promise<boolean>;
+}

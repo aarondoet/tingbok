@@ -2,18 +2,20 @@
  * The vocabulary of the permission policy (SPEC §10.1): actors, resources, levels, rules,
  * permission definitions and the query-side filter.
  */
-import type { I18nKey } from "#lib/i18n/runtime.ts";
+import {
+	LEVELS,
+	type Level,
+	type PermissionDef as PluginPermissionDef,
+	type PermissionId,
+	type PermissionScope,
+	type Rule,
+} from "../../../../packages/plugin-sdk/src/plugin/permissions.ts";
 
-/** The access levels on a meeting type, lowest first. Each includes the ones before it. */
-export const LEVELS = ["public", "internal", "editorial", "manage"] as const;
-
-export type Level = (typeof LEVELS)[number];
+export { LEVELS };
+export type { Level, PermissionId, PermissionScope, Rule };
 
 /** An actor's level on a type or protocol: a level, or no access at all. */
 export type AccessLevel = "none" | Level;
-
-/** A namespaced permission id: `<ns>:<resource>.<action>`, such as `core:protocol.read`. */
-export type PermissionId = `${string}:${string}.${string}`;
 
 /**
  * Who acts.
@@ -47,34 +49,8 @@ export type ProtocolRef = {
 
 export type Resource = TypeRef | ProtocolRef;
 
-/**
- * Who holds a permission:
- * - `{ admin: true }`: admins only (the default);
- * - `{ authenticated: true }`: every signed-in user (and token);
- * - `{ anyone: true }` (global scope): everyone, anonymous visitors included (tokens still need it
- *   in their scopes);
- * - `{ level: L }` (type scope): the actor's level on the resource is at least `L`;
- * - `{ anyType: L }` (global scope): the actor holds at least `L` on some type.
- */
-export type Rule =
-	| { admin: true }
-	| { authenticated: true }
-	| { anyone: true }
-	| { level: Level }
-	| { anyType: Level };
-
-export type PermissionScope = "global" | "type";
-
-/** A permission as core (`registerPermission`) or a plugin manifest (`PermissionDef`) declares it. */
-export interface PermissionDef {
-	id: PermissionId;
-	scope: PermissionScope;
-	/** Defaults to `{ admin: true }`. */
-	rule?: Rule;
-	/** Shown in the permissions overview. */
-	label: I18nKey;
-	/** Permissions whose holders also hold this one (declared on the target). */
-	impliedBy?: readonly PermissionId[];
+/** A permission as core (`registerPermission`) declares it: the manifest's, plus where it is checked. */
+export interface PermissionDef extends PluginPermissionDef {
 	/**
 	 * Where the permission is checked: the repository paths of the routes and remote functions that
 	 * check it. The permissions overview shows them; a unit test keeps them complete for core.

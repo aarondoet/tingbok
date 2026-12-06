@@ -1,8 +1,8 @@
 import type { ComponentProps, Snippet } from "svelte";
 import { render } from "svelte/server";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import CtaMessage from "../../../tests/fixtures/i18n/CtaMessage.svelte";
-import { m } from "../../../tests/fixtures/i18n/generated/messages.js";
+import CtaMessage from "../../../../tests/fixtures/i18n/CtaMessage.svelte";
+import { m } from "../../../../tests/fixtures/i18n/generated/messages.js";
 import type Message from "./Message.svelte";
 
 describe("Message on the server", () => {
