@@ -43,7 +43,9 @@ describe("createSyntaxRegistry", () => {
 		expect(registry.parseOptions).toEqual({
 			statusChars: [...CORE_STATUS_CHARS],
 			inlineTriggers: [],
+			blocks: registry.parseOptions.blocks,
 		});
+		expect(registry.parseOptions.blocks.find("motion")).toBeUndefined();
 	});
 
 	it("finds block types by their lang and their aliases", () => {
@@ -92,11 +94,16 @@ describe("createSyntaxRegistry", () => {
 				],
 			}),
 		]).fingerprint();
-		const renamed = createSyntaxRegistry([
+		// A block type changes how fences are read, so its name and modes are part of the fingerprint.
+		const block = createSyntaxRegistry([
 			plugin("p:two", { lang: "other", schema }),
 		]).fingerprint();
+		const renamed = createSyntaxRegistry([
+			plugin("p:two", { lang: "renamed", schema }),
+		]).fingerprint();
 		expect(withTrigger).not.toBe(base);
-		expect(renamed).toBe(base);
+		expect(block).not.toBe(base);
+		expect(renamed).not.toBe(block);
 	});
 
 	it("keeps core's trigger names reserved", () => {

@@ -1004,13 +1004,31 @@ Each open question is written out with its context, options and recommendation i
 - **Consequences:** this is an exception to the "no custom tokenizer" rule, and it is recorded here so that the rule is not applied again without thought. The existing packages `micromark-extension-wiki-link` (0.0.4, released 2022) and `mdast-util-wiki-link` (0.1.2, 2023) are not maintained, and their output would have to be checked for round-trip anyway. The extension is small and covered by property tests. No new runtime dependency.
 - **ADR:** [ADR 0031](adr/0031-in-repo-wiki-link-extension.md).
 
-## Task order for fence blocks (P4-3)
+## Fence blocks (P4-3)
 
 ### The diagnostic catalogue (P4-14) comes before fence blocks (P4-3) (2026-12-06)
 
-- **Question:** P4-3 needs the diagnostic types and the core rule catalogue for the `core/lint-crashed` path of a throwing `lintBody` hook. The plan puts P4-14 before P4-3, but P4-14 is still open. Should P4-3 wait for it, or go first with the diagnostic messages added later?
+- **Question:** P4-3 needs the diagnostic types and the core rule catalogue for the `core/lint-crashed` path of a throwing `lintBody` hook. The task order puts P4-14 before P4-3, but P4-14 is still open. Should P4-3 wait for it, or go first with the diagnostic messages added later?
 - **Decision:** P4-14 is implemented and merged first, then P4-3 on top of it.
-- **Consequences:** the plan order holds. P4-3 is tested against the real core catalogue, and no interim diagnostic message is needed.
+- **Consequences:** the task order holds. P4-3 is tested against the real core catalogue, and no interim diagnostic message is needed.
+
+### A fence with a broken front matter is a block node that carries the error (P4-3) (2026-12-06)
+
+- **Question:** a registered fence whose YAML front matter does not parse (for example broken indentation): what does the parser produce? Parsing never throws, and schema failures are `core/schema-invalid` lint diagnostics, but a YAML syntax error has no stated representation.
+- **Decision:** the fence becomes a block node of its registered type with no parsed data. The raw front matter and the YAML error are kept on the node. Lint reports `core/schema-invalid` for it.
+- **Consequences:** the content survives serialisation byte for byte, and the diagnostic names the right problem. A plain code node would have reported `core/unknown-block`, which is misleading for a registered type.
+
+### A fence with more than the type name in its info string is plain code (P4-3) (2026-12-06)
+
+- **Question:** a fence whose info string holds more than the type name, such as ```` ```motion M-4 ```` or ```` ```motion extra ````, because IDs live in YAML only. Does it count as a block of that type?
+- **Decision:** no. Only an info string that is exactly a registered type name or alias makes a block. Any other info string stays a code node with the whole info string as its language.
+- **Consequences:** nothing is silently accepted or dropped. The fence stays code, and lint reports it through the unknown-block rule (`core/unknown-block`), so the author sees it and corrects it.
+
+### Fence blocks are recognised only at the top level of a document (2026-12-06)
+
+- **Question:** a fence inside a list item or a block quote has content lines that carry the container's prefix, so the offsets of its body would point at the prefix. Should such fences be blocks at all?
+- **Decision:** no. Only fences that are direct children of the document become blocks. A fence inside a list item or a block quote stays a code node with its language and content.
+- **Consequences:** every block offset is exact. Lint reports a registered type inside a container through the unknown-block rule (critical), so it blocks publishing until it is moved to the top level. Container support can be added later with the nesting rules (P4-12), with per-line offset tables.
 
 ## Plugin build (P3-3)
 

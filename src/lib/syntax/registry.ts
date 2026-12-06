@@ -10,6 +10,7 @@
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import type { BlockTable } from "./fences.ts";
 import { type ParseOptions, parserFingerprint } from "./parse.ts";
 import { CORE_TRIGGERS, type InlineRule } from "./inline.ts";
 import { CORE_STATUS_CHARS } from "./task-status.ts";
@@ -43,6 +44,7 @@ export class SyntaxRegistryError extends Error {
 export interface RegistryParseOptions extends ParseOptions {
 	statusChars: readonly string[];
 	inlineTriggers: readonly InlineRule[];
+	blocks: BlockTable;
 }
 
 /** The registry built from a set of registrations. */
@@ -252,12 +254,31 @@ export function createSyntaxRegistry(
 	const inlineTriggers = all.flatMap(
 		(r) => r.contribution.inlineTriggers ?? [],
 	) as InlineRule[];
-	const parseOptions: RegistryParseOptions = { statusChars, inlineTriggers };
+	// The block types decide how a fence is read, so every name and mode is part of the fingerprint.
+	const blockRules = JSON.stringify(
+		all
+			.filter((r) => r.contribution.lang !== undefined)
+			.map((r) => [
+				r.pluginId,
+				r.contribution.lang,
+				r.contribution.aliases ?? [],
+				r.contribution.bare ?? "markdown",
+				r.contribution.body ?? "markdown",
+			]),
+	);
+	const blockFor = (name: string) => blockByName.get(name);
+	const blocks: BlockTable = { find: blockFor, fingerprint: blockRules };
+	const parseOptions: RegistryParseOptions = {
+		statusChars,
+		inlineTriggers,
+		blocks,
+	};
 	return {
 		statusChars,
 		inlineTriggers,
 		parseOptions,
-		blockFor: (name) => blockByName.get(name),
-		fingerprint: () => parserFingerprint(statusChars, inlineTriggers),
+		blockFor,
+		fingerprint: () =>
+			parserFingerprint(statusChars, inlineTriggers, blockRules),
 	};
 }

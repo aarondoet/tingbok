@@ -940,8 +940,8 @@
 		"description": "The block type is declared without a body, but the block has one."
 	},
 	"diagnostic_lint_crashed": {
-		"message": "The lint rule {$ruleId} failed while checking this text, so its results are missing.",
-		"description": "A lint hook or rule of a plugin threw an error or reported a diagnostic it did not declare. The rule is named by its ID."
+		"message": "The lint check {$check} of the plugin {$plugin} failed while checking this text, so its results are missing.",
+		"description": "A lint check of a plugin (its lintBody hook, or the rule named by its ID) threw an error or reported a diagnostic it did not declare. The plugin and the check are named."
 	},
 	"diagnostic_unknown_block": {
 		"message": "The block type {$lang} is not known. Its content is kept as code and blocks publishing.",
