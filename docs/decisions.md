@@ -949,3 +949,25 @@ Each open question is written out with its context, options and recommendation i
 | Q26 | One-off todo reminder `remind`: relative offsets resolved from the first draft instant; past instants skipped with a warning; opt-outs honoured | P8-5 | as stated |
 | Q27 | Protocol lifecycle: publish only from `draft`; reopening; when `drafted_at` is set; when items follow the text | P6-10, P8-5 | publish only from `draft`; reopening allowed; `drafted_at` set once; items update only at compile or publish |
 | Q28 | People plugin: groups inside `builtin:people` or a separate plugin; dependency kinds; todo targets and attendance guests as people | P8-0, P8-1, P8-5, P8-6 | groups inside `builtin:people`; required for attendance, optional for todos and motions; targets and guests become people and people groups |
+
+## Outbox (P2-12)
+
+### Deliveries are tracked in their own table (2026-12-06)
+
+- **Question:** track a handler's delivery in a table of ours, or rely on the job queue's dead-letter queue alone?
+- **Decision:** a table, `outbox_delivery`, with one row per event and handler (pending, delivered or dead, attempts, last error). The job queue still retries; a delivery becomes dead after its last attempt.
+- **Consequences:** dead letters can be listed with their event and redelivered, and a repeated job skips finished work. Costs one more table and one row per delivery.
+- **ADR:** [ADR 0030](adr/0030-transactional-outbox.md).
+
+### Redelivery is a server function in this task (2026-12-06)
+
+- **Question:** which surface does the administrator's redelivery get in this task?
+- **Decision:** server functions only (`deadDeliveries()`, `redeliver(id)`), tested. The remote function and the page come with the admin area.
+- **Consequences:** nothing is exposed to users yet.
+
+### Events are removed after seven days; the typed seams stay (2026-12-06)
+
+- **Question:** how long are delivered events kept, and are the existing typed seams (`auth.login`, `user.*`, `group.changed`) rewired now?
+- **Decision:** a daily job removes events dispatched more than seven days ago that have no open delivery; dead ones stay. The seams stay as they are (logging only) and the hooks engine connects them to `emit`.
+- **Consequences:** the tables stay small. The seams keep their transaction parameter, so the switch is local.
+- **ADR:** [ADR 0030](adr/0030-transactional-outbox.md).
