@@ -45,7 +45,17 @@ const banRules = (bans: Ban[]): Linter.RulesRecord =>
 				],
 			};
 
-const restrictedImports = (extraPaths: Ban[] = []): Linter.RuleEntry => [
+const BUS_IMPLEMENTATION = {
+	group: ["**/bus/postgres.ts"],
+	message:
+		"Only src/lib/server/bus/ knows the bus transport: import from #lib/server/bus/index.ts.",
+};
+
+const restrictedImports = (
+	extraPaths: Ban[] = [],
+	/** Whether importing the bus's transport implementation is banned (everywhere but the bus). */
+	banBusImplementation = true,
+): Linter.RuleEntry => [
 	"error",
 	{
 		paths: [
@@ -67,6 +77,7 @@ const restrictedImports = (extraPaths: Ban[] = []): Linter.RuleEntry => [
 				group: ["tailwind-merge/**"],
 				message: "Use tailwind-variants' built-in cn/twMerge.",
 			},
+			...(banBusImplementation ? [BUS_IMPLEMENTATION] : []),
 		],
 	},
 ];
@@ -156,6 +167,19 @@ export default defineConfig(
 			...banRules([DATE, SET_INTERVAL, FETCH]),
 			"no-restricted-imports": restrictedImports(SERVER_IMPORT_BANS),
 		},
+	},
+	{
+		// The bus module is the one place that knows the transport.
+		files: ["src/lib/server/bus/**"],
+		rules: {
+			"no-restricted-imports": restrictedImports(SERVER_IMPORT_BANS, false),
+		},
+	},
+	{
+		// Notifications go through the `Bus` interface; tests may use the driver directly.
+		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		ignores: ["src/lib/server/bus/postgres.ts", "**/*.test.ts"],
+		rules: { "tingbok/no-bus-transport": "error" },
 	},
 	{
 		// Only the permission policy looks at groups (tests may build and inspect snapshots).
