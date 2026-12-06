@@ -105,6 +105,48 @@ describe("ending the other sessions on two instances", () => {
 	});
 });
 
+describe("user language settings on two instances", () => {
+	it("a language change on A is used by a separate session on B", async () => {
+		const id = `mi-${randomUUID()}`;
+		mockUser(mock, id, { name: "Mira Locale", email: `${id}@example.org` });
+		const here = await signIn(mock, id, a, a, "198.51.100.10");
+		const there = await signIn(mock, id, b, b, "198.51.100.11");
+		const settings = await send(a, "/settings", {
+			cookies: here,
+			address: "198.51.100.10",
+		});
+		expect(settings.status).toBe(200);
+		const html = await settings.text();
+		const action =
+			/<form[^>]*action="([^"]+)"[^>]*>(?:(?!<\/form>)[\s\S])*Language/.exec(
+				html,
+			)?.[1];
+		expect(action).toBeDefined();
+		// The remote form names its field after the form ID, so read the name from the page.
+		const field = /<select[^>]*\sname="([^"]+)"/.exec(html)?.[1];
+		expect(field).toBeDefined();
+		const changed = await send(
+			a,
+			`/settings${action!.replaceAll("&amp;", "&")}`,
+			{
+				cookies: here,
+				address: "198.51.100.10",
+				form: { [field!]: "de" },
+			},
+		);
+		expect(changed.status).toBeLessThan(400);
+
+		const onB = await (
+			await send(b, "/settings", {
+				cookies: there,
+				address: "198.51.100.11",
+			})
+		).text();
+		expect(onB).toContain('<html lang="de"');
+		expect(onB).toContain("Einstellungen");
+	});
+});
+
 describe("the sign-in rate limit on two instances", () => {
 	it("counts sign-ins from one address on both instances together", async () => {
 		const address = "203.0.113.200";
