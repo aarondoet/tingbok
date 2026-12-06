@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { I18nKey } from "#lib/i18n/runtime.ts";
 import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { typeRef, user } from "../../../../tests/helpers/permissions.ts";
-import type { Database } from "../db/client.ts";
+import type { Bus, BusMessage } from "../bus/index.ts";
+import type { Database, Transaction } from "../db/client.ts";
 import {
 	invalidateTypeAccess,
 	loadPolicy,
+	TYPE_ACCESS_TOPIC,
 	permissionRegistry,
 	rebuildPermissionRegistry,
 	startPermissions,
@@ -67,9 +69,60 @@ describe("the instance's permissions", () => {
 		await loadPolicy();
 		await loadPolicy();
 		expect(findMany).toHaveBeenCalledOnce();
-		invalidateTypeAccess();
+		await invalidateTypeAccess({} as Transaction);
 		await loadPolicy();
 		expect(findMany).toHaveBeenCalledTimes(2);
+	});
+
+	describe("with a bus", () => {
+		function fakeBus() {
+			const subscribers = new Set<(message: BusMessage) => void>();
+			const resyncs = new Set<() => void>();
+			const publish = vi.fn(async () => {});
+			const bus = {
+				publish,
+				subscribe: (_channel: string, handler: (m: BusMessage) => void) => {
+					subscribers.add(handler);
+					return () => void subscribers.delete(handler);
+				},
+				onResync: (handler: () => void) => {
+					resyncs.add(handler);
+					return () => void resyncs.delete(handler);
+				},
+			} as unknown as Bus;
+			const message = (payload: string) =>
+				subscribers.forEach((h) =>
+					h({ channel: "cache", payload, origin: "other", own: false }),
+				);
+			return { bus, publish, message, resyncs, subscribers };
+		}
+
+		it("drops the cached lists on the topic's message and on a resync, but not on other topics", async () => {
+			const { database, findMany } = fakeDatabase();
+			const { bus, message, resyncs } = fakeBus();
+			startPermissions(config, { database, clock: new FakeClock().now, bus });
+			await loadPolicy();
+			message("settings");
+			await loadPolicy();
+			expect(findMany).toHaveBeenCalledOnce();
+			message(TYPE_ACCESS_TOPIC);
+			await loadPolicy();
+			expect(findMany).toHaveBeenCalledTimes(2);
+			resyncs.forEach((resync) => resync());
+			await loadPolicy();
+			expect(findMany).toHaveBeenCalledTimes(3);
+		});
+
+		it("publishes the topic in the writer's transaction, and stops listening when stopped", async () => {
+			const { database } = fakeDatabase();
+			const { bus, publish, subscribers, resyncs } = fakeBus();
+			startPermissions(config, { database, bus });
+			const tx = {} as Transaction;
+			await invalidateTypeAccess(tx);
+			expect(publish).toHaveBeenCalledWith(tx, "cache", TYPE_ACCESS_TOPIC);
+			stopPermissions();
+			expect(subscribers.size + resyncs.size).toBe(0);
+		});
 	});
 
 	it("rebuild with plugins, warning about unknown sources, and keep the registry on an error", async () => {

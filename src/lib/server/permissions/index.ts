@@ -4,7 +4,8 @@
  */
 import { Temporal } from "#lib/time/temporal.ts";
 import type { Config } from "../config.ts";
-import type { Database } from "../db/client.ts";
+import { type Bus, busIfStarted } from "../bus/index.ts";
+import type { Database, Transaction } from "../db/client.ts";
 import { db } from "../db/index.ts";
 import { type Logger, logger } from "../log.ts";
 import { fixturePermissionSets } from "../../../routes/(test)/test/permissions/fixture.ts";
@@ -32,7 +33,14 @@ type State = {
 	typeAccess: TypeAccessCache;
 	adminGroup: string;
 	log: Pick<Logger, "warn">;
+	/** The bus that tells the other instances; undefined where there is none (tests). */
+	bus: Bus | undefined;
+	/** Ends the subscriptions to the bus. */
+	unsubscribe: () => void;
 };
+
+/** The `cache` topic that says the access lists changed. */
+export const TYPE_ACCESS_TOPIC = "type-access";
 
 let state: State | undefined;
 
@@ -55,24 +63,38 @@ export function startPermissions(
 		database?: Database;
 		clock?: () => Temporal.Instant;
 		log?: Pick<Logger, "warn">;
+		/** Default: the instance's bus, when it has started. */
+		bus?: Bus;
 	} = {},
 ): void {
 	const {
 		database = db(),
 		clock = () => Temporal.Now.instant(),
 		log = logger,
+		bus = busIfStarted(),
 	} = options;
+	const typeAccess = createTypeAccessCache({
+		load: () => loadTypeAccess(database),
+		clock,
+	});
+	// A change made on any instance (this one too) drops the cached lists; so does a resync, because
+	// a message may have been lost.
+	const stops = bus && [
+		bus.subscribe("cache", ({ payload }) => {
+			if (payload === TYPE_ACCESS_TOPIC) typeAccess.invalidate();
+		}),
+		bus.onResync(() => typeAccess.invalidate()),
+	];
 	state = {
 		registry: buildRegistry(
 			[corePermissions, ...fixturePermissionSets()],
 			logWarning(log),
 		),
-		typeAccess: createTypeAccessCache({
-			load: () => loadTypeAccess(database),
-			clock,
-		}),
+		typeAccess,
 		adminGroup: config.auth.groups.adminGroup,
 		log,
+		bus,
+		unsubscribe: () => stops?.forEach((stop) => stop()),
 	};
 }
 
@@ -121,9 +143,15 @@ export async function permissionsOverview(
 	return buildOverview({ registry, groups, access, adminGroup });
 }
 
-/** Drops the cached access lists: every write to `meeting_type_access` calls it. */
-export function invalidateTypeAccess(): void {
-	current().typeAccess.invalidate();
+/**
+ * Drops the cached access lists: every write to `meeting_type_access` calls it in the writing
+ * transaction. This instance drops them now; every instance, this one again, drops them when the
+ * transaction commits, through the bus.
+ */
+export async function invalidateTypeAccess(tx: Transaction): Promise<void> {
+	const { typeAccess, bus } = current();
+	typeAccess.invalidate();
+	await bus?.publish(tx, "cache", TYPE_ACCESS_TOPIC);
 }
 
 /** A policy over the current registry and access lists. */
@@ -139,5 +167,6 @@ export async function loadPolicy(): Promise<Policy> {
 
 /** Forgets the state (tests). */
 export function stopPermissions(): void {
+	state?.unsubscribe();
 	state = undefined;
 }
