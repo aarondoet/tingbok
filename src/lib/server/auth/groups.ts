@@ -40,7 +40,8 @@ import {
 	profileFromClaims,
 } from "./claims.ts";
 import { auditGroupsChanged } from "../audit/core.ts";
-import { loggedUserEvents, type UserEvents, type UserField } from "./events.ts";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { hookUserEvents, type UserEvents, type UserField } from "./events.ts";
 import {
 	claimsFrom,
 	type Provider,
@@ -132,7 +133,7 @@ export function createGroups({
 	client,
 	provider,
 	cipher,
-	events = loggedUserEvents(),
+	events = hookUserEvents(hookEngine.core),
 	clock = () => Temporal.Now.instant(),
 	log = logger,
 	fetch = serverFetch,
