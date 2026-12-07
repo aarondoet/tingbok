@@ -1,5 +1,5 @@
 /**
- * Browser helpers for a plugin's Svelte components: `usePlugin` and `usePluginVersion` (SPEC §8.3).
+ * Browser helpers for a plugin's Svelte components: `usePlugin`, `usePluginVersion` and `usePluginAccess` (SPEC §8.3).
  * `RUNTIME_CONTEXT`, `SCOPE_CONTEXT` and `ClientAccess` are the contract the host implements.
  *
  * ```svelte
@@ -10,7 +10,7 @@
  * {#if calendar}<calendar.CalendarPicker />{:else}…{/if}
  * ```
  */
-export { usePlugin, usePluginVersion } from "./use-plugin.ts";
+export { usePlugin, usePluginAccess, usePluginVersion } from "./use-plugin.ts";
 export type { UsePluginOptions } from "./use-plugin.ts";
 export {
 	RUNTIME_CONTEXT,

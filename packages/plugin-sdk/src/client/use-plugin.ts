@@ -1,6 +1,6 @@
 /*
- * `usePlugin` and `usePluginVersion` for a plugin's Svelte components: call them while the component
- * initialises. They read the host's access from the component context; without a host (for
+ * `usePlugin`, `usePluginVersion` and `usePluginAccess` for a plugin's Svelte components: call them while
+ * the component initialises. They read the host's access from the component context; without a host (for
  * example in a component test that renders a component alone) every plugin is absent.
  */
 import { getContext } from "svelte";
@@ -42,4 +42,22 @@ export function usePlugin<Id extends PluginId>(
 /** The installed and enabled version of plugin `id`, whatever the ranges; `undefined` if absent. */
 export function usePluginVersion(id: PluginId): string | undefined {
 	return accessInComponent()?.version(id);
+}
+
+/** Every plugin is absent: the access outside a host. */
+const absentAccess: PluginAccess<PluginClientExports> = {
+	get: () => undefined,
+	version: () => undefined,
+	satisfies: () => false,
+};
+
+/**
+ * The access of the component being initialised, kept for later reads, so a plugin reference can follow
+ * the enablement: `const access = usePluginAccess(); const other = $derived(access.get("x"));`.
+ * `usePlugin` reads the component's context, which exists only while the component initialises, so a
+ * `$derived` that runs later cannot call it. This access does not read the context again. The host's
+ * runtime of a page is fixed, so the value follows the enablement on the next page load.
+ */
+export function usePluginAccess(): PluginAccess<PluginClientExports> {
+	return accessInComponent() ?? absentAccess;
 }
