@@ -38,10 +38,11 @@ test.describe("language", () => {
 			const cookies = await context.cookies();
 			expect(cookies.find((c) => c.name === "locale")?.value).toBe("en");
 
-			// A new request is rendered in English on the server: no flash of German.
+			// A new request is rendered in English on the server: no flash of German. The sources are the
+			// enabled sample plugin (1), then the partial French test source (2), then core (0).
 			const html = await (await page.request.get("/")).text();
 			expect(html).toContain(
-				'<html lang="en" dir="ltr" data-i18n-sources="2,1,0">',
+				'<html lang="en" dir="ltr" data-i18n-sources="1,2,0">',
 			);
 			expect(html).toContain("Change language");
 		},

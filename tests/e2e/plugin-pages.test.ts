@@ -1,15 +1,11 @@
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
 import { expect, test } from "./test.ts";
 
-/** The sample plugin's client entry registers `/hello` (public) and `/private` (signed-in). */
+/**
+ * The sample plugin's client entry registers `/hello` (public) and `/private` (signed-in). It is enabled
+ * for the whole run by the global setup, so no test switches it off for another.
+ */
 test.describe("plugin pages", () => {
-	test.beforeAll(async ({ request }) => {
-		await request.get("/test/plugin-pages?active=fixture:sample");
-	});
-	test.afterAll(async ({ request }) => {
-		await request.get("/test/plugin-pages?active=");
-	});
-
 	test(
 		"a public plugin page renders for an anonymous visitor, with the public frame",
 		{ tag: "@no-js" },

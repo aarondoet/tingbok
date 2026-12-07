@@ -22,6 +22,8 @@ const visualBrowser = process.env.TINGBOK_VISUAL_BROWSER;
 
 export default defineConfig({
 	testDir: "tests/e2e",
+	// Enables the sample plugin once the instance is up (tests/e2e/global-setup.ts).
+	globalSetup: "./tests/e2e/global-setup.ts",
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI
