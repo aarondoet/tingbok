@@ -23,7 +23,7 @@
 		TableRow,
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
-	import { browser } from "$app/env";
+	import { onMount } from "svelte";
 	import SettingsForm from "#lib/components/settings/SettingsForm.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { SettingsIssue } from "#lib/plugin-runtime/settings-schema.ts";
@@ -37,6 +37,12 @@
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	// The settings form needs JavaScript: it is rendered once the page has mounted in the browser.
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 
 	// The settings form's problems and saved state, per plugin, after its last save.
 	let issues: Record<string, SettingsIssue[]> = $state({});
@@ -256,7 +262,7 @@
 			<noscript>
 				<P>{m.admin_plugins_settings_noscript()}</P>
 			</noscript>
-			{#if browser}
+			{#if hydrated}
 				{#each data.plugins as plugin (plugin.id)}
 					{@const settings = data.settings[plugin.id]}
 					{#if settings}
