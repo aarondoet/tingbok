@@ -1,0 +1,312 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ts from "typescript";
+import * as v from "valibot";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { PluginManifest } from "../plugin/manifest.ts";
+import {
+	exportMembers,
+	generateApiSnapshot,
+	SNAPSHOT_COMPILER_OPTIONS,
+	type SetupEntry,
+	setupRegistrations,
+} from "./api-generate.ts";
+
+const message = Object.assign(() => "", { key: "m.title" });
+
+let dir: string;
+
+beforeEach(() => {
+	dir = mkdtempSync(join(tmpdir(), "plugin-api-"));
+});
+
+afterEach(() => {
+	rmSync(dir, { recursive: true, force: true });
+});
+
+/** Writes TypeScript sources and returns a program over them, with their paths. */
+function programOf(files: Record<string, string>) {
+	const paths = Object.entries(files).map(([name, text]) => {
+		const path = join(dir, name);
+		writeFileSync(path, text);
+		return path;
+	});
+	return { paths, program: ts.createProgram(paths, SNAPSHOT_COMPILER_OPTIONS) };
+}
+
+const ID = "builtin:test" as const;
+
+describe("setupRegistrations", () => {
+	it("records the permission of each declared action and the events, and lets setup use the stubs", async () => {
+		const entry: SetupEntry = {
+			actions: { save: { input: v.string() } },
+			setup(ctx) {
+				ctx.logger.info("setting up");
+				ctx.actions.define("save", {
+					input: v.string(),
+					permission: `${ID}.save` as never,
+					handler: () => undefined,
+				});
+				ctx.events.define("saved", v.object({ id: v.string() }));
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: { save: `${ID}.save` },
+			events: ["saved"],
+		});
+	});
+
+	it("accepts a job that setup defines and enqueues (the queue does nothing while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				ctx.jobs.define("sync", async () => undefined);
+				await ctx.jobs.enqueue("sync", { all: true });
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+
+	it("reports a setup that throws, naming the plugin", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			setup() {
+				throw new Error("boom");
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).rejects.toThrow(
+			`${ID}: setup failed while its API was read: boom`,
+		);
+	});
+
+	it("refuses a service that is not available while the API is read (the database)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			setup(ctx) {
+				void ctx.db;
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).rejects.toThrow(
+			"the database is not available while the API is read",
+		);
+	});
+
+	it("reports a declared action that setup does not define", async () => {
+		const entry: SetupEntry = {
+			actions: { save: { input: v.string() }, load: { input: v.string() } },
+			setup(ctx) {
+				ctx.actions.define("save", {
+					input: v.string(),
+					permission: `${ID}.save` as never,
+					handler: () => undefined,
+				});
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).rejects.toThrow(
+			`${ID}: setup does not define the declared action(s) load`,
+		);
+	});
+
+	it("reports a registration that the host refuses (an invalid event name)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			setup(ctx) {
+				ctx.events.define("Bad Name", v.string());
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).rejects.toThrow(
+			/setup failed while its API was read/,
+		);
+	});
+
+	it("gives the plugin stub access and locale and time zone answers", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				expect(ctx.plugins.get("builtin:other")).toBeUndefined();
+				expect(ctx.plugins.version("builtin:other")).toBeUndefined();
+				expect(ctx.plugins.satisfies("builtin:other", "*")).toBe(false);
+				expect(await ctx.auth.localeOf("user")).toBe("en");
+				expect(await ctx.time.getTimezone()).toBe("UTC");
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+});
+
+describe("exportMembers", () => {
+	it("reads each property of the returned exports with its type", async () => {
+		const { paths, program } = programOf({
+			"entry.ts":
+				"export default { setup: () => ({ greet: (name: string): string => name, count: 1 as number }) };",
+		});
+		const members = exportMembers(program, paths[0]!);
+		expect(members).toEqual({
+			count: "number",
+			greet: "(name: string) => string",
+		});
+	});
+
+	it("unwraps a promise and drops void and undefined from a union", async () => {
+		const { paths, program } = programOf({
+			"async.ts":
+				"export default { setup: async () => ({ later: 'x' as string }) };",
+			"union.ts":
+				"export default { setup: (n: number) => (n > 0 ? { pick: 'a' as string } : undefined) };",
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({ later: "string" });
+		expect(exportMembers(program, paths[1]!)).toEqual({ pick: "string" });
+	});
+
+	it("reads a generic return type as a value", () => {
+		const { paths, program } = programOf({
+			"generic.ts": "export default { setup: <T,>(value: T) => value };",
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({
+			"(value)": "Awaited<T>",
+		});
+	});
+
+	it("has no members for a setup that returns nothing", () => {
+		const { paths, program } = programOf({
+			"void.ts": "export default { setup: (): void => {} };",
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({});
+	});
+
+	it("records a value that is not an object as one member", () => {
+		const { paths, program } = programOf({
+			"never.ts":
+				"export default { setup: (): never => { throw new Error('none'); } };",
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({ "(value)": "never" });
+	});
+
+	it("refuses a file without a default export, a default export without setup, and a setup that is not a function", () => {
+		const { paths, program } = programOf({
+			"named.ts": "export const setup = () => undefined;",
+			"nosetup.ts": "export default { other: 1 };",
+			"notfunction.ts": "export default { setup: 1 };",
+		});
+		expect(() => exportMembers(program, paths[0]!)).toThrow(
+			/has no default export/,
+		);
+		expect(() => exportMembers(program, paths[1]!)).toThrow(/has no setup/);
+		expect(() => exportMembers(program, paths[2]!)).toThrow(
+			/has no setup function/,
+		);
+	});
+
+	it("refuses a file that is not part of the program", () => {
+		const { program } = programOf({ "one.ts": "export default {};" });
+		expect(() => exportMembers(program, join(dir, "missing.ts"))).toThrow(
+			/is not part of the program/,
+		);
+	});
+});
+
+describe("generateApiSnapshot", () => {
+	const manifest = {
+		id: ID,
+		version: "1.4.0",
+		apiVersion: "^1.0.0",
+		title: message,
+		description: message,
+		permissions: [
+			{
+				id: `${ID}.save`,
+				scope: "global",
+				label: message,
+				impliedBy: [`core:admin`],
+			},
+		],
+		hookPoints: [{ name: "saved", description: message }],
+		settings: { global: v.object({ limit: v.number() }) },
+	} as unknown as PluginManifest;
+
+	it("describes the exports, actions, events, permissions, hook points and settings", async () => {
+		const { paths, program } = programOf({
+			"server.ts":
+				"export default { setup: () => ({ greet: (n: string) => n }) };",
+			"client.ts": "export default { setup: () => ({ Picker: 1 as number }) };",
+		});
+		const snapshot = await generateApiSnapshot({
+			manifest,
+			server: {
+				file: paths[0]!,
+				entry: {
+					actions: { save: { input: v.string() } },
+					setup(ctx) {
+						ctx.actions.define("save", {
+							input: v.string(),
+							permission: `${ID}.save` as never,
+							handler: () => undefined,
+						});
+						ctx.events.define("saved", v.string());
+					},
+				},
+			},
+			client: { file: paths[1]! },
+			program,
+		});
+		expect(snapshot.id).toBe(ID);
+		expect(snapshot.version).toBe("1.4.0");
+		expect(snapshot.api).toMatchObject({
+			exports: {
+				server: { greet: "(n: string) => string" },
+				client: { Picker: "number" },
+			},
+			actions: { save: `${ID}.save` },
+			events: { saved: "event" },
+			permissions: {
+				[`${ID}.save`]: { scope: "global", impliedBy: ["core:admin"] },
+			},
+			hookPoints: { saved: {} },
+			settings: { global: { schema: "object" } },
+			frontmatter: {},
+			syntax: {},
+		});
+	});
+
+	it("has empty sections for a plugin without server or client entries", async () => {
+		const { program } = programOf({ "none.ts": "export default {};" });
+		const snapshot = await generateApiSnapshot({
+			manifest: { id: ID, version: "0.1.0" } as unknown as PluginManifest,
+			program,
+		});
+		expect(snapshot.api).toEqual({
+			exports: { server: {}, client: {} },
+			actions: {},
+			events: {},
+			permissions: {},
+			frontmatter: {},
+			hookPoints: {},
+			syntax: {},
+			settings: {},
+		});
+	});
+
+	it("records frontmatter and syntax when the manifest declares them", async () => {
+		const { program } = programOf({ "none.ts": "export default {};" });
+		const snapshot = await generateApiSnapshot({
+			manifest: {
+				id: ID,
+				version: "0.1.0",
+				frontmatter: { owner: v.string() },
+				syntax: { blocks: [{ name: "vote" }] },
+			} as unknown as PluginManifest,
+			program,
+		});
+		expect(snapshot.api).toMatchObject({
+			frontmatter: { owner: { schema: "string" } },
+			syntax: { blocks: [{ name: "vote" }] },
+		});
+	});
+});
