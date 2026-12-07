@@ -24,6 +24,12 @@ const startAuth = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/auth/index.ts", () => ({ startAuth }));
 const startPermissions = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/permissions/index.ts", () => ({ startPermissions }));
+const startPluginActivation = vi.hoisted(() => vi.fn());
+const handleActivation = vi.hoisted(() => vi.fn());
+vi.mock("#lib/plugin-runtime/live.ts", () => ({
+	startPluginActivation,
+	handleActivation,
+}));
 const handleAuth = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/auth/handle.ts", () => ({ handleAuth }));
 const provideRequestContext = vi.hoisted(() => vi.fn());
@@ -61,6 +67,10 @@ describe("init", () => {
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startPermissions.mock.invocationCallOrder[0]!,
 		);
+		expect(startPluginActivation).toHaveBeenCalledOnce();
+		expect(startPermissions.mock.invocationCallOrder[0]).toBeLessThan(
+			startPluginActivation.mock.invocationCallOrder[0]!,
+		);
 		expect(provideRequestContext).toHaveBeenCalledOnce();
 		const upgrade = registeredUpgradeHandler();
 		expect(upgrade).toBeTypeOf("function");
@@ -84,7 +94,12 @@ describe("init", () => {
 
 describe("handle", () => {
 	it("loads the session before the locale strategy reads the user's language", () => {
-		expect(handle).toEqual([handleRequests, handleAuth, handleLocale]);
+		expect(handle).toEqual([
+			handleRequests,
+			handleActivation,
+			handleAuth,
+			handleLocale,
+		]);
 	});
 });
 

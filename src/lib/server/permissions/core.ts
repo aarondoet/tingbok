@@ -127,6 +127,10 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_plugin_manage,
+	uses: [
+		"src/lib/remote/plugins.remote.ts",
+		"src/routes/(app)/admin/plugins/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:webhook.manage",
