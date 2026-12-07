@@ -39,6 +39,16 @@ describe("virtualPluginModules", () => {
 		);
 	});
 
+	it("names the copies in the build output for a build, relative to the application's root", () => {
+		const modules = virtualPluginModules(
+			[plugin("builtin:a", { migrationsDir: "/repo/a/drizzle" }), plugin("builtin:b")],
+			{ buildMigrations: true },
+		);
+		expect(modules.migrations).toBe(
+			'export const migrations = [\n\t{ id: "builtin:a", folder: "build/plugin-migrations/builtin/a" },\n];\n',
+		);
+	});
+
 	it("generates empty modules without plugins", () => {
 		const modules = virtualPluginModules([]);
 		expect(modules.manifests).toBe("export const manifests = [\n];\n");

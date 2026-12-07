@@ -2,6 +2,7 @@
  * The code of the virtual modules `virtual:plugins/*`, from the loaded plugins. Import
  * specifiers are absolute file paths; the host resolves them.
  */
+import { migrationFolderOf } from "./migrations.ts";
 import { pluginSourceId } from "./sources.ts";
 import type { LoadedPlugin } from "./validate.ts";
 
@@ -29,9 +30,13 @@ function entryMap(
 		.join("")}};\n`;
 }
 
-/** The contents of each `virtual:plugins/<name>` module. */
+/**
+ * The contents of each `virtual:plugins/<name>` module. In a build, the migrations are the copies in
+ * the build output (see `copyMigrations`); otherwise the plugins' own folders.
+ */
 export function virtualPluginModules(
 	loaded: readonly LoadedPlugin[],
+	{ buildMigrations = false }: { buildMigrations?: boolean } = {},
 ): Record<VirtualPluginModule, string> {
 	const manifests = loaded.map((plugin) => ({ id: plugin.id, file: plugin.manifest }));
 	return {
@@ -52,7 +57,9 @@ export function virtualPluginModules(
 		migrations: `export const migrations = [\n${loaded
 			.flatMap((p) =>
 				p.migrationsDir
-					? [`\t{ id: ${str(p.id)}, folder: ${str(p.migrationsDir)} },\n`]
+					? [
+							`\t{ id: ${str(p.id)}, folder: ${str(buildMigrations ? migrationFolderOf(p.id) : p.migrationsDir)} },\n`,
+						]
 					: [],
 			)
 			.join("")}];\n`,

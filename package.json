@@ -28,7 +28,7 @@
 		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run test:tooling && npm test && npm run test:e2e && node scripts/test-visual.ts",
 		"dev": "vite dev",
 		"mock-oidc": "node tools/mock-oidc/src/cli.ts",
-		"build": "vite build && vite build -c vite.server.config.ts",
+		"build": "vite build && node scripts/plugin-migrations.ts && vite build -c vite.server.config.ts",
 		"start": "node build/server.js",
 		"config:check": "node build/config-check.js",
 		"migrate": "node build/migrate.js",
