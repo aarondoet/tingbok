@@ -349,6 +349,10 @@
 		"message": "Das Kontrollkästchen-Zeichen {$char} ist nicht bekannt. Stattdessen wird das Attribut status verwendet.",
 		"description": "The task line uses a checkbox character that no plugin registers."
 	},
+	"diagnostic_malformed_attributes": {
+		"message": "Dieser Attributblock ist fehlerhaft, daher bleibt der Text der Zeile unverändert.",
+		"description": "Ein Attributblock am Ende einer Aufgabenzeile lässt sich nicht lesen; er bleibt als Text erhalten."
+	},
 	"diagnostic_status_reopened": {
 		"message": "Dieser Status geht auf einen früheren Zustand zurück, der Punkt ist daher wieder offen.",
 		"description": "The status changed back to an earlier state."

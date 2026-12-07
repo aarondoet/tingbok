@@ -24,14 +24,9 @@ import type { BlockCache } from "./block-cache.ts";
 import { type BlockTable, applyFences } from "./fences.ts";
 import { applyInlineTokens, type InlineRule } from "./inline.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
-import {
-	CORE_STATUS_CHARS,
-	taskStatusFromMarkdown,
-	taskStatusSyntax,
-} from "./task-status.ts";
+import { applyTaskLines, CORE_STATUSES, type StatusEntry } from "./taskline.ts";
+import { taskStatusFromMarkdown, taskStatusSyntax } from "./task-status.ts";
 import { wikiLinkFromMarkdown, wikiLinkSyntax } from "./wiki-link.ts";
-
-export { CORE_STATUS_CHARS };
 
 /** A node the parser could not parse: the whole text, with the error that stopped it. */
 export interface RawNode extends MdastNode {
@@ -41,8 +36,8 @@ export interface RawNode extends MdastNode {
 }
 
 export interface ParseOptions {
-	/** The status characters of the task lines. Defaults to the core registry. */
-	statusChars?: readonly string[];
+	/** The statuses of the task lines: their characters and identifiers. Defaults to the core registry. */
+	statuses?: readonly StatusEntry[];
 	/** The plugins' inline triggers (the registry supplies them). Core's tokens are always on. */
 	inlineTriggers?: readonly InlineRule[];
 	/** The registered block types. Without them every fence stays a code node. */
@@ -126,14 +121,21 @@ export function parseSafely(parser: Parser, text: string): Root {
 	}
 }
 
+/** The checkbox characters of a status list, in order. */
+const charsOf = (statuses: readonly StatusEntry[]): string[] =>
+	statuses.map((entry) => entry.char);
+
 /**
- * Parses a text into an mdast root with source offsets. The task-status characters default to
- * the core registry; the syntax registry (SPEC §4.10) supplies the full set later. Invalid status
- * characters are a programming error and throw here, outside the never-throws guarantee.
+ * Parses a text into an mdast root with source offsets. The statuses default to the core registry;
+ * the syntax registry supplies the full set. Invalid status characters are a programming error and
+ * throw here, outside the never-throws guarantee.
  */
 export function parse(text: string, options: ParseOptions = {}): Root {
-	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
-	const tree = parseSafely(processorFor(statusChars), text);
+	const statuses = options.statuses ?? CORE_STATUSES;
+	const tree = applyTaskLines(
+		parseSafely(processorFor(charsOf(statuses)), text),
+		statuses,
+	);
 	const inline = applyInlineTokens(tree, options.inlineTriggers ?? []);
 	if (options.blocks === undefined) {
 		return inline;
@@ -144,20 +146,20 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "2";
+export const PARSER_VERSION = "3";
 
 /**
- * The fingerprint of the parse rules: the parser version, the status characters and
- * the inline triggers, each trigger by its string, pattern and flags.
+ * The fingerprint of the parse rules: the parser version, the statuses (characters and
+ * identifiers), the inline triggers, each trigger by its string, pattern and flags, and the blocks.
  */
 export function parserFingerprint(
-	statusChars: readonly string[] = CORE_STATUS_CHARS,
+	statuses: readonly StatusEntry[] = CORE_STATUSES,
 	inlineTriggers: readonly InlineRule[] = [],
 	blocks = "",
 ): string {
 	return JSON.stringify({
 		parser: PARSER_VERSION,
-		statusChars: [...statusChars],
+		statuses: statuses.map((entry) => [entry.char, entry.status]),
 		inlineTriggers: inlineTriggers.map((rule) => [
 			rule.trigger,
 			rule.pattern.source,
@@ -401,11 +403,11 @@ export function parseBlocks(
 	text: string,
 	options: BlockParseOptions = {},
 ): SplitParse {
-	const statusChars = options.statusChars ?? CORE_STATUS_CHARS;
+	const statuses = options.statuses ?? CORE_STATUSES;
 	const inlineTriggers = options.inlineTriggers ?? [];
 	const cache = options.cache;
 	cache?.setFingerprint(
-		parserFingerprint(statusChars, inlineTriggers, options.blocks?.fingerprint),
+		parserFingerprint(statuses, inlineTriggers, options.blocks?.fingerprint),
 	);
 
 	const starts = splitStarts(text);
@@ -427,7 +429,7 @@ export function parseBlocks(
 		const standIns = standInsFor(blockText, othersOf(index));
 		options.onParse?.(blockText);
 		const tree = parseWithStandIns(blockText, standIns, {
-			statusChars,
+			statuses,
 			inlineTriggers,
 			blocks: options.blocks,
 		});

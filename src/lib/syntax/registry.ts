@@ -13,7 +13,7 @@ import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import type { BlockTable } from "./fences.ts";
 import { type ParseOptions, parserFingerprint } from "./parse.ts";
 import { CORE_TRIGGERS, type InlineRule } from "./inline.ts";
-import { CORE_STATUS_CHARS } from "./task-status.ts";
+import { CORE_STATUSES, type StatusEntry, STATUS_NAME } from "./taskline.ts";
 
 /** A contribution with the id of the plugin that made it (`core` for core's own). */
 export interface Registration {
@@ -42,15 +42,15 @@ export class SyntaxRegistryError extends Error {
 
 /** What the parser takes from the registry. */
 export interface RegistryParseOptions extends ParseOptions {
-	statusChars: readonly string[];
+	statuses: readonly StatusEntry[];
 	inlineTriggers: readonly InlineRule[];
 	blocks: BlockTable;
 }
 
 /** The registry built from a set of registrations. */
 export interface SyntaxRegistry {
-	/** The task-line status characters: core's and the plugins'. */
-	readonly statusChars: readonly string[];
+	/** The task-line statuses (character and identifier): core's and the plugins'. */
+	readonly statuses: readonly StatusEntry[];
 	/** The plugins' inline triggers, in registration order. */
 	readonly inlineTriggers: readonly InlineRule[];
 	/** What `parse` and `parseBlocks` take. */
@@ -156,6 +156,11 @@ function checkOwn(
 				`${who}: checkbox state ${JSON.stringify(state.char)} is not one character`,
 			);
 		}
+		if (!STATUS_NAME.test(state.status)) {
+			problems.push(
+				`${who}: status ${JSON.stringify(state.status)} is not kebab-case`,
+			);
+		}
 	}
 	for (const rule of c.lintRules ?? []) {
 		for (const id of [rule.id, ...(rule.aliases ?? [])]) {
@@ -177,6 +182,7 @@ export function createSyntaxRegistry(
 	const blockNames = new Map<string, string>();
 	const abbreviationNames = new Map<string, string>();
 	const checkboxChars = new Map<string, string>();
+	const statusNames = new Map<string, string>();
 	const triggers = new Map<string, string>();
 	const namespaces = new Map<string, string>();
 	const frontMatterKeys = new Map<string, string>();
@@ -184,8 +190,9 @@ export function createSyntaxRegistry(
 	const blockByName = new Map<string, Registration>();
 
 	// Core owns its status characters and its triggers; a plugin that claims one clashes with core.
-	for (const char of CORE_STATUS_CHARS) {
-		checkboxChars.set(char, "core");
+	for (const entry of CORE_STATUSES) {
+		checkboxChars.set(entry.char, "core");
+		statusNames.set(entry.status, "core");
 	}
 	for (const trigger of CORE_TRIGGERS) {
 		triggers.set(trigger, "core");
@@ -202,6 +209,7 @@ export function createSyntaxRegistry(
 		}
 		for (const state of c.checkboxStates ?? []) {
 			claim(checkboxChars, problems, "checkbox state", state.char, pluginId);
+			claim(statusNames, problems, "status", state.status, pluginId);
 		}
 		for (const trigger of c.inlineTriggers ?? []) {
 			claim(triggers, problems, "inline trigger", trigger.trigger, pluginId);
@@ -243,13 +251,14 @@ export function createSyntaxRegistry(
 		throw new SyntaxRegistryError(problems);
 	}
 
-	const statusChars = [
-		...new Set([
-			...CORE_STATUS_CHARS,
-			...all.flatMap((r) =>
-				(r.contribution.checkboxStates ?? []).map((s) => s.char),
-			),
-		]),
+	const statuses: StatusEntry[] = [
+		...CORE_STATUSES,
+		...all.flatMap((r) =>
+			(r.contribution.checkboxStates ?? []).map((s) => ({
+				char: s.char,
+				status: s.status,
+			})),
+		),
 	];
 	const inlineTriggers = all.flatMap(
 		(r) => r.contribution.inlineTriggers ?? [],
@@ -269,16 +278,15 @@ export function createSyntaxRegistry(
 	const blockFor = (name: string) => blockByName.get(name);
 	const blocks: BlockTable = { find: blockFor, fingerprint: blockRules };
 	const parseOptions: RegistryParseOptions = {
-		statusChars,
+		statuses,
 		inlineTriggers,
 		blocks,
 	};
 	return {
-		statusChars,
+		statuses,
 		inlineTriggers,
 		parseOptions,
 		blockFor,
-		fingerprint: () =>
-			parserFingerprint(statusChars, inlineTriggers, blockRules),
+		fingerprint: () => parserFingerprint(statuses, inlineTriggers, blockRules),
 	};
 }

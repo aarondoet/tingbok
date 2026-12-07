@@ -203,7 +203,11 @@ describe("parseBlocks: the cache", () => {
 		const ran: string[] = [];
 		parseBlocks(DOC, {
 			cache,
-			statusChars: [" ", "x", "a"],
+			statuses: [
+				{ char: " ", status: "open" },
+				{ char: "x", status: "resolved" },
+				{ char: "a", status: "custom" },
+			],
 			onParse: (blockText) => ran.push(blockText),
 		});
 		expect(ran).toHaveLength(3);

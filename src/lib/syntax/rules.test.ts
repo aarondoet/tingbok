@@ -38,6 +38,7 @@ const TABLE: readonly (readonly [string, string, string])[] = [
 	["core/redundant-internal", "info", "block"],
 	["core/unknown-flag", "warn", "block"],
 	["core/unknown-status", "warn", "block"],
+	["core/malformed-attributes", "warn", "block"],
 	["core/status-reopened", "info", "document"],
 	["core/id-body-changed", "info", "document"],
 	["core/malformed-suppression", "warn", "document"],

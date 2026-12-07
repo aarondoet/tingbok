@@ -201,6 +201,14 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Actions are declared in `defineServer`** (2026-12-07): `defineServer({ actions, setup })` declares each action's name and schemas, and setup defines them (a name outside the declaration is refused). The host generates the typed `pluginActions(id)` client from the declarations. This changes the plugin contract. [ADR 0038](adr/0038-plugin-actions-routes-events-jobs.md)
 - **`audit: true` on an action is refused** (2026-12-07): an action cannot write the core audit log in its plugin transaction, so registering such an action fails until its audit design is decided.
 - **The parse fingerprint covers the inline triggers, and the parser version is 2** (2026-12-06). Block langs and aliases are not part of it. [ADR 0035](adr/0035-syntax-registry-and-mention-claims.md)
+- **A task's status is its registry identifier** (2026-12-07): the node carries `resolved`, not `x`. The checkbox character is input sugar that the serializer emits when a registered character exists; an unregistered status is kept as `{status=…}`.
+- **A line with both a checkbox character and `{status=…}`:** the attribute wins (2026-12-07), and the disagreement is not an error.
+- **A malformed trailing `{…}` stays text and reports `core/malformed-attributes`** (2026-12-07), a new core rule (warn, block scope) with messages in both locales. A malformed group that contains the bare word `internal` is still internal (fail closed).
+- **An unregistered checkbox character** (2026-12-07) keeps the line as text and reports `core/unknown-status` from the parser; the status attribute is the fallback.
+- **Task-line handlers and the line-vs-fence predicate come with the task-line parser** (2026-12-07). The serializer (P4-5) calls the predicate. Trailing `{…}` on headings (for `{internal}`) waits for P4-11.
+- **A task without text or block is written with its status attribute** (2026-12-07): `- {status=resolved}`, because a checkbox needs text after it (P4-1). A task with a block or text keeps its character.
+- **Attribute values take no escapes and hold only letters, digits, spaces and `,:+%#-`** (2026-12-07). Markdown reads escapes, emphasis and autolinks (`@`, `.`, `/`) in the text before the grammar sees it; a value that needs them is not writable, and the line-vs-fence predicate keeps it out of a line. IDs hold letters, digits and `-`. The parser version is 3 (2026-12-07), since the statuses are identifiers now.
+- **The serializer for task lines is `remark-stringify`** (2026-12-07), the stack pin of the syntax engine, as a development dependency. Its `handlers` option takes the task handlers; its `extensions` option is not offered there.
 
 ## Previously resolved
 
