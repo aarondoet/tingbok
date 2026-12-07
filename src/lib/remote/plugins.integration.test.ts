@@ -1,0 +1,157 @@
+/*
+ * The plugin admin's remote functions: who may call them, and the typed refusals of an unknown
+ * plugin. Enabling a bundled plugin needs bundled plugins, which this build does not contain; the
+ * end-to-end journey covers that path with the sample fixture.
+ */
+import { isHttpError } from "@sveltejs/kit";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { configFor } from "../../../tests/helpers/db.ts";
+import { useLocale } from "../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
+import { submitForm } from "../../../tests/helpers/remote-functions.ts";
+import { migrateDatabase } from "../server/db/migrate.ts";
+import { startBus, stopBus } from "../server/bus/index.ts";
+import { startDatabase, stopDatabase } from "../server/db/index.ts";
+import { startJobs, stopJobs } from "../server/jobs/index.ts";
+import {
+	startPermissions,
+	stopPermissions,
+} from "../server/permissions/index.ts";
+import { startStorage } from "../server/storage/index.ts";
+import { closePluginPools } from "#lib/plugin-runtime/db.ts";
+import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
+import { enable, disable, purge } from "./plugins.remote.ts";
+
+const { current } = vi.hoisted(() => ({
+	current: { config: undefined as unknown },
+}));
+vi.mock("#lib/server/startup.ts", () => ({ config: () => current.config }));
+vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
+
+useLocale("en");
+
+const database = await useTestDatabase();
+const config = configFor(database);
+current.config = config;
+const silent = {
+	info: () => {},
+	warn: () => {},
+	error: () => {},
+	fatal: () => {},
+};
+
+beforeAll(async () => {
+	await migrateDatabase(config.db);
+	await startDatabase(config, { log: silent as never });
+	await startBus(config, { log: silent as never });
+	startPermissions(config);
+	await startStorage(config, { log: silent as never });
+	await startJobs(config, { log: silent as never });
+	await startPluginActivation();
+});
+
+afterAll(async () => {
+	await stopJobs();
+	stopPermissions();
+	await closePluginPools();
+	await stopBus();
+	await stopDatabase();
+});
+
+const admin = {
+	user: {
+		id: "00000000-0000-4000-8000-0000000000a1",
+		name: "Ada",
+		email: "ada@example.org",
+		locale: "en",
+		groups: new Set([config.auth.groups.adminGroup]),
+	},
+	session: { id: "00000000-0000-4000-8000-0000000000a2" },
+};
+const member = {
+	user: {
+		id: "00000000-0000-4000-8000-0000000000b1",
+		name: "Max",
+		email: "max@example.org",
+		locale: "en",
+		groups: new Set(["member"]),
+	},
+	session: { id: "00000000-0000-4000-8000-0000000000b2" },
+};
+
+/** The typed error a call throws (its `code`), or undefined when it does not throw. */
+async function codeOf(promise: Promise<unknown>): Promise<unknown> {
+	try {
+		await promise;
+	} catch (error) {
+		if (isHttpError(error)) return (error.body as { code?: string }).code;
+		throw error;
+	}
+	return undefined;
+}
+
+describe("plugin admin remote functions", () => {
+	it("refuses an anonymous visitor before anything is read or changed", async () => {
+		expect(
+			await codeOf(
+				submitForm(enable, { id: "fixture:alpha" }).then(() => undefined),
+			),
+		).toBe("unauthenticated");
+		expect(
+			await codeOf(
+				submitForm(disable, { id: "fixture:alpha" }).then(() => undefined),
+			),
+		).toBe("unauthenticated");
+		expect(
+			await codeOf(
+				submitForm(purge, { id: "fixture:alpha" }).then(() => undefined),
+			),
+		).toBe("unauthenticated");
+	});
+
+	it("refuses a signed-in member who is not an admin", async () => {
+		const options = { locals: member };
+		expect(
+			await codeOf(
+				submitForm(enable, { id: "fixture:alpha" }, options).then(
+					() => undefined,
+				),
+			),
+		).toBe("forbidden");
+	});
+
+	it("names an unknown plugin as not found, for every change", async () => {
+		const options = { locals: admin };
+		expect(
+			await codeOf(
+				submitForm(enable, { id: "fixture:unknown" }, options).then(
+					() => undefined,
+				),
+			),
+		).toBe("plugin-not-found");
+		expect(
+			await codeOf(
+				submitForm(disable, { id: "fixture:unknown" }, options).then(
+					() => undefined,
+				),
+			),
+		).toBe("plugin-not-found");
+		expect(
+			await codeOf(
+				submitForm(purge, { id: "fixture:unknown" }, options).then(
+					() => undefined,
+				),
+			),
+		).toBe("plugin-not-found");
+	});
+
+	it("refuses a malformed id as not found, not as a crash", async () => {
+		expect(
+			await codeOf(
+				submitForm(enable, { id: "not an id" }, { locals: admin }).then(
+					() => undefined,
+				),
+			),
+		).toBe("plugin-not-found");
+	});
+});
