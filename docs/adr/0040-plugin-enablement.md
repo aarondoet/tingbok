@@ -25,6 +25,10 @@ Three constraints shaped the design:
 
 **Browsers.** The root layout builds the client runtime from the enabled plugins and carries the epoch. A page reloads on its next navigation when the epoch differs from the one it loaded. `usePluginAccess()` returns the component's access once, at initialisation, for reads in `$derived` values. Its methods read the page's runtime when they are called, so a derived value re-evaluates correctly after initialisation, where `usePlugin` would throw.
 
+**First start.** On a database whose enablement was never stored (no `plugin_state` row and the epoch at 0), the built-in plugins are enabled in build order (the `plugins.config.ts` order), through the same enable command an administrator uses. The check and the enabling run under a session advisory lock on a connection of its own, so instances starting together enable them once; the second finds the enablement stored. A later start never runs it again, so a built-in added by an upgrade stays disabled until an administrator enables it.
+
+**Settings.** The admin page shows the global settings of each bundled plugin that declares them, through the host-only settings form. The titles and descriptions of its fields are resolved on the server from the plugin's own messages (`virtual:plugins/messages`, server only). Saving validates the patch against the schema in the store's transaction and returns the schema's issues to the form.
+
 **Removing data.** Purge drops the plugin's schema and its login role, deletes its stored settings and copies its pending outbox events to the core outbox, all in one transaction with the audit entry. The page offers it only for a disabled plugin, and the administrator types the plugin's id to confirm.
 
 ## Consequences
