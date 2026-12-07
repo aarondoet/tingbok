@@ -42,6 +42,11 @@
 	let issues: Record<string, SettingsIssue[]> = $state({});
 	let saved: Record<string, boolean> = $state({});
 
+	/** The settings form's text for a key: the server resolved every key of the plugin's fields. */
+	function textOf(texts: Record<string, string>): (key: string) => string {
+		return (key) => texts[key]!;
+	}
+
 	async function save(id: string, patch: Record<string, unknown>) {
 		const result = await saveGlobalSettings({ id, patch });
 		issues = { ...issues, [id]: result.issues };
@@ -254,7 +259,7 @@
 								fields={settings.fields}
 								values={settings.values}
 								secrets={settings.secrets}
-								text={(key) => settings.texts[key]!}
+								text={textOf(settings.texts)}
 								issues={issues[plugin.id] ?? []}
 								onsave={(patch) => save(plugin.id, patch)}
 							/>
