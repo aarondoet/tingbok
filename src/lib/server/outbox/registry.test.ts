@@ -35,6 +35,27 @@ describe("handler registry", () => {
 		).toThrow('"core:ok" is already registered');
 	});
 
+	it("subscribes a registered handler to more events, once", () => {
+		const registry = createHandlerRegistry();
+		const webhooks = { name: "core:webhooks", events: [], handle };
+		registry.register(webhooks);
+		registry.subscribe("core:webhooks", "builtin:todos/task-done");
+		registry.subscribe("core:webhooks", "builtin:todos/task-done");
+		expect(registry.forEvent("builtin:todos/task-done")).toEqual([webhooks]);
+		expect(registry.forEvent("builtin:todos/other")).toEqual([]);
+	});
+
+	it("refuses a subscription to an unknown handler or a malformed event", () => {
+		const registry = createHandlerRegistry();
+		expect(() =>
+			registry.subscribe("core:missing", "builtin:todos/task-done"),
+		).toThrow('"core:missing" is not registered');
+		registry.register({ name: "core:webhooks", events: [], handle });
+		expect(() => registry.subscribe("core:webhooks", "Bad Event")).toThrow(
+			'lists the invalid event name "Bad Event"',
+		);
+	});
+
 	it("has an instance registry that starts empty", () => {
 		expect(outboxHandlers.forEvent("core:user.created")).toEqual([]);
 	});
