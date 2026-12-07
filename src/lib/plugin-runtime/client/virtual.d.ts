@@ -34,7 +34,10 @@ declare module "virtual:plugins/messages" {
 		string,
 		{
 			prefix: string;
-			messages: Record<string, (inputs?: never, options?: never) => string>;
+			messages: Record<
+				string,
+				(inputs?: unknown, options?: { locale?: string }) => string
+			>;
 		}
 	>;
 }

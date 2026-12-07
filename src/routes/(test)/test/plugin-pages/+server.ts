@@ -1,7 +1,10 @@
 import { error, json } from "@sveltejs/kit";
+import { m } from "#lib/i18n/generated/messages.js";
 import { disablePlugin, enablePlugin } from "#lib/plugin-runtime/admin.ts";
 import { activePluginIds } from "#lib/plugin-runtime/instance.ts";
+import { messages as pluginMessageModules } from "virtual:plugins/messages";
 import { commandDeps } from "#lib/plugin-runtime/live.ts";
+import { availableLocales } from "#lib/server/i18n.ts";
 import { config } from "#lib/server/startup.ts";
 import type { RequestHandler } from "./$types";
 
@@ -32,7 +35,35 @@ async function handle(url: URL) {
 			if (!enabled.has(id)) await enablePlugin(deps, { id, actor });
 		}
 	}
-	return json({ active: activePluginIds(), marker: MARKER });
+	const text = url.searchParams.get("text");
+	if (text !== null) {
+		return json({ text: messageText(text, url.searchParams.get("locale")) });
+	}
+	return json({
+		active: activePluginIds(),
+		marker: MARKER,
+		locales: availableLocales().map(({ locale, coverage }) => ({
+			locale,
+			coverage,
+		})),
+	});
+}
+
+/**
+ * The text of a message key in a locale, from core or from a bundled plugin, as the request would
+ * resolve it (the locale's chain, then the active sources). Test-only.
+ */
+function messageText(key: string, locale: string | null): string {
+	const options = { locale: locale ?? "en" };
+	const core = (m as unknown as Record<string, unknown>)[key];
+	if (typeof core === "function")
+		return (core as (i: unknown, o: unknown) => string)({}, options);
+	for (const owned of Object.values(pluginMessageModules)) {
+		if (!key.startsWith(owned.prefix)) continue;
+		const message = owned.messages[key.slice(owned.prefix.length)];
+		if (message) return message({}, options) as unknown as string;
+	}
+	return key;
 }
 
 export const GET: RequestHandler = ({ url }) =>

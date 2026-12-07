@@ -7,6 +7,7 @@ import {
 	messageSources,
 	pluginEntries,
 	SAMPLE_PLUGIN,
+	TEST_PACKS,
 	TEST_TRANSLATIONS,
 } from "./sources.ts";
 
@@ -29,10 +30,11 @@ describe("pluginEntries", () => {
 		expect(pluginEntries(["a", "b"], {})).toEqual(["a", "b"]);
 	});
 
-	it("adds the sample plugin in test builds only", () => {
+	it("adds the sample plugin and the language packs in test builds only", () => {
 		expect(pluginEntries(["a"], { TINGBOK_TEST_ROUTES: "1" })).toEqual([
 			"a",
 			SAMPLE_PLUGIN,
+			...TEST_PACKS,
 		]);
 		expect(pluginEntries(["a"], { TINGBOK_TEST_ROUTES: "0" })).toEqual(["a"]);
 	});

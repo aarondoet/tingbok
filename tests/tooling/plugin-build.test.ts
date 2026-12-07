@@ -25,7 +25,7 @@ const env = (testRoutes: boolean) => ({
 });
 
 describe("the plugin build in development", () => {
-	it("picks up the sample plugin in a test build and loads its manifest", async () => {
+	it("picks up the sample plugin and the language packs in a test build and loads their manifests", async () => {
 		const server = await createServer({
 			root: ROOT,
 			configFile: false,
@@ -42,7 +42,11 @@ describe("the plugin build in development", () => {
 			};
 			expect(
 				modules.manifests.map((m) => [m.id, m.manifest.title.key]),
-			).toEqual([["fixture:sample", "plugin_fixture_sample_title"]]);
+			).toEqual([
+				["fixture:sample", "plugin_fixture_sample_title"],
+				["fixture:pack-a", "plugin_fixture_pack_a_title"],
+				["fixture:pack-b", "plugin_fixture_pack_b_title"],
+			]);
 			const migrations = (await server.ssrLoadModule(
 				"virtual:plugins/migrations",
 			)) as {
