@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
@@ -14,11 +15,16 @@ import { id } from "../columns.ts";
  * policy reads; the meeting type's other columns come with the protocol tables.
  */
 
+// raw-sql: the empty object as the default of plugin_config, which Drizzle's jsonb default does not write as SQL.
 /** A meeting type. */
 export const meetingType = pgTable("meeting_type", {
 	id: id(),
 	/** Published protocols of this type may be read without signing in (public version only). */
 	anonymousRead: boolean("anonymous_read").notNull().default(false),
+	/** The settings of each plugin for this type, keyed by plugin id (ADR 0037). */
+	pluginConfig: jsonb("plugin_config")
+		.notNull()
+		.default(sql`'{}'::jsonb`),
 });
 
 /**

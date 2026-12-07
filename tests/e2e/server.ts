@@ -10,7 +10,10 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import postgres from "postgres";
-import { POSTGRES_IMAGE } from "../helpers/postgres-global.ts";
+import {
+	POSTGRES_COMMAND,
+	POSTGRES_IMAGE,
+} from "../helpers/postgres-global.ts";
 import { E2E_METRICS_TOKEN } from "./metrics-token.ts";
 import {
 	type PostgresServer,
@@ -36,6 +39,7 @@ async function scratchDatabase(server: PostgresServer): Promise<Database> {
 
 async function containerDatabase(): Promise<Database> {
 	const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
+		.withCommand(POSTGRES_COMMAND)
 		.withDatabase("tingbok_e2e")
 		.start();
 	return {

@@ -1,0 +1,360 @@
+<!--
+	The form of one settings scope, rendered from the field tree of its Valibot schema (ADR 0037).
+	Secret fields start empty: a blank one keeps the stored value, Clear removes it after a
+	confirmation. `onsave` receives a patch for `applyPatch`: `undefined` leaves a field alone, `null`
+	clears it.
+-->
+<script lang="ts">
+	import { untrack } from "svelte";
+	import {
+		Button,
+		Checkbox,
+		ConfirmDialog,
+		Field,
+		Input,
+		Radio,
+		Select,
+		Textarea,
+		Toggle,
+	} from "@tingbok/plugin-sdk/ui";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import type {
+		Field as FieldDef,
+		SettingsIssue,
+		Values,
+	} from "#lib/plugin-runtime/settings-schema.ts";
+
+	type Props = {
+		fields: readonly FieldDef[];
+		/** The values a browser may see (`view().values`). */
+		values: Values;
+		/** The secret fields that hold a value (`view().secrets`). */
+		secrets: readonly string[];
+		/** Resolves the i18n keys of titles and descriptions to text, from the plugin's messages. */
+		text?: (key: string) => string;
+		/** Problems the server reported for the last save. */
+		issues?: readonly SettingsIssue[];
+		onsave: (patch: Values) => void | Promise<void>;
+	};
+	const {
+		fields,
+		values,
+		secrets,
+		text = (key: string) => key,
+		issues = [],
+		onsave,
+	}: Props = $props();
+
+	type Container = Values;
+	type Pending = { field: FieldDef; container: Container };
+
+	// The form starts from the values it was given; later changes come in through the caller's props.
+	const draft: Container = $state(
+		untrack(() => {
+			const copy = structuredClone(values);
+			ensure(fields, copy);
+			return copy;
+		}),
+	);
+	let cleared = $state<string[]>([]);
+	let pending = $state<Pending | undefined>(undefined);
+
+	function ensure(defs: readonly FieldDef[], target: Container): void {
+		for (const field of defs) {
+			if (field.kind === "group") {
+				if (!isObject(target[field.key])) target[field.key] = {};
+				ensure(field.fields, target[field.key] as Container);
+			} else if (field.kind === "list") {
+				if (!Array.isArray(target[field.key])) target[field.key] = [];
+			} else if (field.kind === "rows") {
+				if (!Array.isArray(target[field.key])) target[field.key] = [];
+				for (const row of target[field.key] as Container[])
+					ensure(field.fields, row);
+			}
+		}
+	}
+
+	function emptyOf(defs: readonly FieldDef[]): Container {
+		const out: Container = {};
+		ensure(defs, out);
+		return out;
+	}
+
+	function isObject(value: unknown): value is Container {
+		return value !== null && typeof value === "object" && !Array.isArray(value);
+	}
+
+	const blank = (value: unknown) =>
+		value === undefined || value === null || value === "";
+
+	/** The patch for `applyPatch`, read from the draft. */
+	function patchOf(defs: readonly FieldDef[], source: Container): Container {
+		const patch: Container = {};
+		for (const field of defs) {
+			const value = source[field.key];
+			if (field.secret) {
+				if (cleared.includes(field.path)) patch[field.key] = null;
+				else if (typeof value === "string" && value !== "")
+					patch[field.key] = value;
+				continue;
+			}
+			switch (field.kind) {
+				// Groups, lists and rows exist in the draft: `ensure` created them.
+				case "group":
+					patch[field.key] = patchOf(field.fields, value as Container);
+					break;
+				case "rows":
+					patch[field.key] = (value as Container[]).map((row) =>
+						patchOf(field.fields, row),
+					);
+					break;
+				case "list":
+					patch[field.key] = (value as unknown[]).filter(
+						(item) => !blank(item),
+					);
+					break;
+				case "boolean":
+					patch[field.key] = value === true;
+					break;
+				case "text":
+					patch[field.key] = blank(value)
+						? field.optional
+							? null
+							: ""
+						: String(value);
+					break;
+				case "number":
+					patch[field.key] = blank(value) ? null : Number(value);
+					break;
+				case "choice":
+					patch[field.key] = blank(value) ? null : String(value);
+					break;
+			}
+		}
+		return patch;
+	}
+
+	function labelOf(field: FieldDef): string {
+		return field.title === undefined ? field.key : text(field.title);
+	}
+
+	function hintOf(field: FieldDef): string | undefined {
+		return field.description === undefined
+			? undefined
+			: text(field.description);
+	}
+
+	function errorOf(field: FieldDef): string | undefined {
+		return issues.some((issue) => issue.path === field.path)
+			? m.settings_form_invalid()
+			: undefined;
+	}
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		await onsave(patchOf(fields, draft));
+	}
+
+	function confirmClear(target: Pending) {
+		cleared = [...cleared, target.field.path];
+		target.container[target.field.key] = undefined;
+		pending = undefined;
+	}
+</script>
+
+{#snippet control(field: FieldDef, container: Container)}
+	{#if field.kind === "text" && field.secret}
+		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
+			<Input
+				type="password"
+				autocomplete="new-password"
+				bind:value={container[field.key]}
+				oninput={() =>
+					(cleared = cleared.filter((path) => path !== field.path))}
+			/>
+		</Field>
+		<p class="text-sm">
+			{cleared.includes(field.path)
+				? m.settings_form_secret_clearing()
+				: secrets.includes(field.path)
+					? m.settings_form_secret_stored()
+					: m.settings_form_secret_empty()}
+		</p>
+		{#if field.optional && secrets.includes(field.path) && !cleared.includes(field.path)}
+			<Button type="button" onclick={() => (pending = { field, container })}>
+				{m.settings_form_clear()}
+			</Button>
+		{/if}
+	{:else if field.kind === "text"}
+		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
+			{#if field.widget === "textarea"}
+				<Textarea
+					value={typeof container[field.key] === "string"
+						? (container[field.key] as string)
+						: ""}
+					oninput={(event) =>
+						(container[field.key] = event.currentTarget.value)}
+				/>
+			{:else}
+				<Input
+					type={field.format}
+					minlength={field.minLength}
+					maxlength={field.maxLength}
+					bind:value={container[field.key]}
+				/>
+			{/if}
+		</Field>
+	{:else if field.kind === "number"}
+		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
+			<Input
+				type="number"
+				step={field.integer ? 1 : "any"}
+				min={field.min}
+				max={field.max}
+				bind:value={container[field.key]}
+			/>
+		</Field>
+	{:else if field.kind === "boolean"}
+		{#if field.widget === "checkbox"}
+			<Checkbox
+				checked={container[field.key] === true}
+				onchange={(event) =>
+					(container[field.key] = event.currentTarget.checked)}
+			>
+				{labelOf(field)}
+			</Checkbox>
+		{:else}
+			<Toggle
+				checked={container[field.key] === true}
+				onchange={(event) =>
+					(container[field.key] = event.currentTarget.checked)}
+			>
+				{labelOf(field)}
+			</Toggle>
+		{/if}
+	{:else if field.kind === "choice"}
+		{#if field.widget === "radio"}
+			<Field
+				label={labelOf(field)}
+				hint={hintOf(field)}
+				error={errorOf(field)}
+				group
+			>
+				{#each field.options as option (option)}
+					<Radio
+						name={field.path}
+						value={option}
+						group={container[field.key] as string | undefined}
+						onchange={() => (container[field.key] = option)}
+					>
+						{option}
+					</Radio>
+				{/each}
+			</Field>
+		{:else}
+			<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
+				<Select
+					value={(container[field.key] as string | undefined) ?? ""}
+					onchange={(event) =>
+						(container[field.key] = event.currentTarget.value)}
+				>
+					<option value="">{m.settings_form_choose()}</option>
+					{#each field.options as option (option)}
+						<option>{String(option)}</option>
+					{/each}
+				</Select>
+			</Field>
+		{/if}
+	{:else if field.kind === "group"}
+		<fieldset class="grid gap-2">
+			<legend class="text-sm font-medium">{labelOf(field)}</legend>
+			{#each field.fields as child (child.key)}
+				{@render control(child, container[field.key] as Container)}
+			{/each}
+		</fieldset>
+	{:else if field.kind === "list"}
+		<fieldset class="grid gap-2">
+			<legend class="text-sm font-medium">{labelOf(field)}</legend>
+			{#each Array.from((container[field.key] as unknown[]).keys()) as index (index)}
+				<div class="flex items-end gap-2">
+					<Field label={labelOf(field)}>
+						<Input
+							type={field.item === "number" ? "number" : "text"}
+							bind:value={(container[field.key] as unknown[])[index]}
+						/>
+					</Field>
+					<Button
+						type="button"
+						onclick={() => (container[field.key] as unknown[]).splice(index, 1)}
+					>
+						{m.settings_form_remove_entry({ number: index + 1 })}
+					</Button>
+				</div>
+			{/each}
+			<div>
+				<Button
+					type="button"
+					onclick={() =>
+						(container[field.key] as unknown[]).push(
+							field.item === "number" ? null : "",
+						)}
+				>
+					{m.settings_form_add_entry()}
+				</Button>
+			</div>
+		</fieldset>
+	{:else}
+		<div class="grid gap-3">
+			{#each container[field.key] as Container[] as row, index (index)}
+				<fieldset class="grid gap-2 rounded border p-2">
+					<legend class="text-sm font-medium">
+						{m.settings_form_entry_title({ number: index + 1 })}
+					</legend>
+					{#each field.fields as child (child.key)}
+						{@render control(child, row)}
+					{/each}
+					<div>
+						<Button
+							type="button"
+							onclick={() =>
+								(container[field.key] as Container[]).splice(index, 1)}
+						>
+							{m.settings_form_remove_entry({ number: index + 1 })}
+						</Button>
+					</div>
+				</fieldset>
+			{/each}
+			<div>
+				<Button
+					type="button"
+					onclick={() =>
+						(container[field.key] as Container[]).push(emptyOf(field.fields))}
+				>
+					{m.settings_form_add_entry()}
+				</Button>
+			</div>
+		</div>
+	{/if}
+{/snippet}
+
+<form class="grid max-w-prose gap-3" onsubmit={submit}>
+	{#each fields as field (field.key)}
+		{@render control(field, draft)}
+	{/each}
+	<div>
+		<Button type="submit">{m.settings_form_save()}</Button>
+	</div>
+</form>
+
+{#if pending}
+	{@const dialog = pending}
+	<ConfirmDialog
+		title={m.settings_form_clear_title({ label: labelOf(dialog.field) })}
+		confirmLabel={m.settings_form_clear_confirm()}
+		danger
+		onconfirm={() => confirmClear(dialog)}
+		onabort={() => (pending = undefined)}
+	>
+		{m.settings_form_clear_consequence()}
+	</ConfirmDialog>
+{/if}

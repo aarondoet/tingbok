@@ -5,6 +5,8 @@ name: tingbok-dev
 services:
   db:
     image: postgres:19
+    # 300 connections: the dev app and the test runs share this server (the default is 100).
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_DB: tingbok
       POSTGRES_USER: tingbok

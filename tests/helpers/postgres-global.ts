@@ -15,6 +15,20 @@ declare module "vitest" {
 export const POSTGRES_IMAGE = "postgres:19";
 
 /**
+ * The connection limit of the test servers. PostgreSQL's default of 100 is too few for the
+ * multi-instance layer, where several files run at once and each starts app instances with their
+ * own pools and job-queue connections.
+ */
+export const POSTGRES_MAX_CONNECTIONS = 300;
+
+/** The server command that applies `POSTGRES_MAX_CONNECTIONS` to a Testcontainers `postgres:19`. */
+export const POSTGRES_COMMAND = [
+	"postgres",
+	"-c",
+	`max_connections=${POSTGRES_MAX_CONNECTIONS}`,
+];
+
+/**
  * Integration tests run against a real PostgreSQL 19. With `DB_NAME` set, they use that server
  * through the same `DB_*` variables the app reads (the CI service container, or a local server);
  * the user needs `CREATEDB`, because every test file gets its own scratch database.
@@ -31,6 +45,7 @@ export default async function setup(
 	const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(
 		POSTGRES_IMAGE,
 	)
+		.withCommand(POSTGRES_COMMAND)
 		.withDatabase("postgres")
 		.start();
 	project.provide("postgres", {
