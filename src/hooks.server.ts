@@ -10,6 +10,7 @@ import { startBus } from "#lib/server/bus/index.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
 import { startStorage } from "#lib/server/storage/index.ts";
 import { startJobs } from "#lib/server/jobs/index.ts";
+import { lateBoundJobs } from "#lib/plugin-runtime/queue.ts";
 import { startPermissions } from "#lib/server/permissions/index.ts";
 import { permissionCheckFrom } from "#lib/server/permissions/hook.ts";
 import {
@@ -38,7 +39,9 @@ export const init: ServerInit = async () => {
 	startAuth(config);
 	// The bundled plugins' server setups define their jobs, so they run before the queue starts.
 	await startPluginServers();
-	await startJobs(config, { pluginJobs: registrations.jobDefinitions() });
+	await startJobs(config, {
+		pluginJobs: lateBoundJobs(() => registrations.jobDefinitions()),
+	});
 	// The hooks engine: `permission.check` may deny after the rule, and `getTimezone()` asks `time.timezone`.
 	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
 	// The plugins that run: the stored enablement, read now and again on every change.
@@ -46,6 +49,11 @@ export const init: ServerInit = async () => {
 	// On a database that never stored the enablement, the built-in plugins are enabled now (once).
 	await startFirstBoot(config);
 	connectTimezoneHook();
+	if (import.meta.env.DEV) {
+		// Development only: a server entry change runs its setup again (server/vite-plugins.ts).
+		const { installDevReload } = await import("#lib/plugin-runtime/dev.ts");
+		installDevReload();
+	}
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);
 	registerLifecycle({

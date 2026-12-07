@@ -328,6 +328,31 @@ function contextFor(
 	});
 }
 
+/**
+ * Development only (called from `dev.ts`): runs one plugin's server setup again in this process. Its hooks
+ * and registrations (actions, routes, jobs, events) are dropped first and defined again by the new setup,
+ * and the activation is refreshed. Returns the reason when the setup failed; the plugin then stays out of
+ * the activation until a later reload succeeds.
+ */
+export async function reloadServerEntry(
+	entry: SetupEntry,
+): Promise<string | undefined> {
+	const plugins = pluginServers();
+	hookEngine.removePlugin(entry.id);
+	registrations.forget(entry.id);
+	plugins.reset(entry.id);
+	await setUpServers({
+		entries: [entry],
+		registrations,
+		plugins,
+		context: (setupEntry, registered, access) =>
+			contextFor(setupEntry, registered, access),
+		log: logger,
+	});
+	await refreshPluginActivation();
+	return plugins.failures().get(entry.id);
+}
+
 /** The server setups of this instance, once they have run. */
 export function pluginServers(): ServerPlugins {
 	if (!serverPlugins) {

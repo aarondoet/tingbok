@@ -16,6 +16,7 @@ import {
 	messageSources,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
+import { localPluginFolders } from "./plugin-local.ts";
 import {
 	definitionRefs,
 	loaderCall,
@@ -74,11 +75,12 @@ export function i18n(
 	const main: Plugin = {
 		name: "tingbok:i18n",
 		enforce: "pre",
-		config(config, viteEnv) {
+		async config(config, viteEnv) {
 			root = resolve(config.root ?? process.cwd());
 			command = viteEnv.command;
+			const local = await localPluginFolders(root, command);
 			extraSources = messageSources(
-				loadPluginFolders(root, pluginEntries(configured, env)),
+				loadPluginFolders(root, pluginEntries([...configured, ...local], env)),
 				env,
 			);
 			catalogueDirs = [

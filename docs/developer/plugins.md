@@ -149,3 +149,23 @@ The SDK is not on a package registry. Every GitHub Release attaches the packed S
 6. **Test:** a `vitest.config.ts` with the Svelte plugin and the testkit preset, `pluginTesting({})`, which resolves the components' texts to the catalogue shipped with the SDK. Render components on the server with `svelte/server`, and call `setContextProvider` from `@tingbok/plugin-sdk/i18n` first, because the host sets the locale in its layout and a test has to set it itself. Run the conformance checks with `conformanceChecks` and `databaseFromEnv(process.env)`. The database is a PostgreSQL 19 server; the `DB_*` variables name it, and its login must be allowed to create roles and schemas, as the app's migrating login is.
 
 The repository checks this flow on every pull request (`sdk:pack-smoke`, run locally with `node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>` and the `DB_*` variables set): it packs the SDK, installs it into a copy of the fixture outside the workspace, and runs steps 4 to 6 there, then resolves every export.
+
+### Running a plugin in the host while you develop it
+
+Keep the host (a clone of this repository) and the plugin side by side, and list the plugin's folder in the host's git-ignored `plugins.local.ts`:
+
+```ts
+// plugins.local.ts, in the host
+export default [{ path: "../budget" }];
+```
+
+`npm run dev` in the host then loads the plugin from its folder, with its own `node_modules` (the SDK comes from the plugin's install, as in step 3). The plugin repository never holds a host file. Only `path:` entries load in development; a git reference or an npm package is installed by the image builder instead. The list is read when the development server starts, so restart it after adding or removing an entry.
+
+While the server runs, a change to the plugin takes effect without a restart:
+
+- a manifest or a message: the page reloads with the new texts;
+- a client entry or component: the open page updates in place, and its state stays where Svelte keeps it;
+- a server entry, or a server module it imports: its `setup` runs again. Its routes, actions, hooks and jobs are replaced, and a request in flight finishes on the old code. Timers and other in-process state that `setup` created are not cleaned up, so keep scheduled work in the job queue; a fresh `npm run dev` is the check that matters;
+- a new migration file: applied when the plugin is next enabled or the host restarts.
+
+A `setup` that throws keeps the plugin disabled until the file is fixed, and the error appears in the development overlay. The production build contains none of this.
