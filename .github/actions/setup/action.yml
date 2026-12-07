@@ -13,3 +13,7 @@ runs:
         fail-on-cache-miss: true
     - run: npx svelte-kit sync
       shell: bash
+    # The plugins' typed message modules (i18n.gen.js) are git-ignored; tests that import a plugin's real
+    # code need them, and the typecheck writes them too.
+    - run: npm run i18n:gen
+      shell: bash
