@@ -154,8 +154,12 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 
 - **Plugin settings storage** (2026-12-06): meeting-type settings live in a `plugin_config` jsonb column on `meeting_type` (keyed by plugin id); global and user settings live in the `plugin_setting` table (`plugin_id`, `scope`, `scope_id`, `value`). [ADR 0037](adr/0037-plugin-settings.md)
 - **Settings form kinds are strict** (2026-12-06): the form and manifest validation accept only the Valibot kinds the specification's built-ins need; any other kind fails manifest validation.
-- **Settings form is host-only** (2026-12-06): `src/lib/components/settings/`, not exported from the SDK before P3-8 and P3-10.
+- **Settings form is host-only** (2026-12-06): `src/lib/components/settings/`, not exported from the SDK before P3-10.
 - **Write-only secrets** (2026-12-06): a blank secret keeps the stored value; `null` clears an optional one; the form never receives the stored value.
+- **`usePlugin` and `usePluginVersion` come from `@tingbok/plugin-sdk/client`** (2026-12-07): a separate subpath, so components import them without the server entry. [ADR 0039](adr/0039-client-runtime.md)
+- **Public plugin pages use a minimal layout** (2026-12-07): `/p/x/<namespace>/<name>/...` has a skip link, the `public.header` slot, a sign-in link and a main landmark, and no app navigation.
+- **E2E journeys activate the sample plugin in a test route** (2026-12-07): `/test/plugin-pages` sets the active plugins for the tests; enablement itself arrives with P3-9.
+- **A client entry registers synchronously** (2026-12-07): a Promise returned by `defineClient` is refused, and a plugin whose client setup fails contributes nothing. [ADR 0039](adr/0039-client-runtime.md)
 
 ## Hooks
 
