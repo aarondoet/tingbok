@@ -47,6 +47,18 @@
 		return (key) => texts[key]!;
 	}
 
+	/** The problems the settings form shows for a plugin after its last save. */
+	function issuesOf(id: string): SettingsIssue[] {
+		return issues[id] ?? [];
+	}
+
+	/** The save handler of a plugin's settings form. */
+	function saveFor(
+		id: string,
+	): (patch: Record<string, unknown>) => Promise<void> {
+		return (patch) => save(id, patch);
+	}
+
 	async function save(id: string, patch: Record<string, unknown>) {
 		const result = await saveGlobalSettings({ id, patch });
 		issues = { ...issues, [id]: result.issues };
@@ -260,8 +272,8 @@
 								values={settings.values}
 								secrets={settings.secrets}
 								text={textOf(settings.texts)}
-								issues={issues[plugin.id] ?? []}
-								onsave={(patch) => save(plugin.id, patch)}
+								issues={issuesOf(plugin.id)}
+								onsave={saveFor(plugin.id)}
 							/>
 							{#if saved[plugin.id]}
 								<P role="status">{m.admin_plugins_settings_saved()}</P>
