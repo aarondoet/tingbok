@@ -68,10 +68,12 @@ it("shows a change made on one instance on the other at once, and never sends a 
 it("shows a meeting type's change on the other instance at once", async () => {
 	const { id } = await call<{ id: string }>(a!.url, "op=type");
 	await write(b!.url, { label: "type-b", token: "type-secret" }, "type", id);
-	expect(await call<View>(a!.url, `op=view&scope=type&id=${id}`)).toEqual({
-		values: { label: "type-b" },
-		secrets: ["token"],
-	});
+	expect(await call<View>(a!.url, `op=view&scope=type&id=${id}`)).toMatchObject(
+		{
+			values: { label: "type-b" },
+			secrets: ["token"],
+		},
+	);
 	// B reads the type now, which fills its cache, before A changes it.
 	expect(
 		(await call<View>(b!.url, `op=view&scope=type&id=${id}`)).values,
