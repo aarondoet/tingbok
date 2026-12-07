@@ -218,6 +218,9 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Person fields take handles as text** (2026-12-07): `person` and `persons` check the handle form only. Whether the person exists waits for the people registry (P8-0, open question Q20).
 - **A declared field's `default` is a form value only** (2026-12-07): reading never fills a missing key, so the stored text and its parse stay the same.
 - **A declared field that clashes with a core key, a plugin claim or another declared field rejects the type** (2026-12-07): compiling its schema fails with one named error that lists every clash.
+- **The lint engine registers every core rule but detects only the rules whose input exists** (2026-12-07, owner): the catalogue checks all 36 rules, and the rules that need data from later tasks are emitted by those tasks.
+- **The lint pipeline ends with a suppression stage that is the identity until P4-16** (2026-12-07, owner), so the pipeline shape is fixed in P4-7 and nothing is suppressed before P4-16.
+- **`LintContext` declares directory, attendees and earlier occurrences with empty defaults** (2026-12-07, owner). The data tasks (P8-0, P6-3) fill them in without changing the type's shape.
 
 ## Previously resolved
 

@@ -85,15 +85,21 @@ function copyNode(node: Record<string, unknown>, block: CombinedBlock) {
 }
 
 /**
+ * The top-level nodes of a block, with positions moved to the whole text. Copies the nodes, not
+ * the block, so the block's own tree is never changed.
+ */
+export function blockNodes(block: CombinedBlock): Record<string, unknown>[] {
+	return (block.tree.children as unknown as Record<string, unknown>[]).map(
+		(child) => copyNode(child, block),
+	);
+}
+
+/**
  * Materialises the combined view as one mdast tree whose positions are those of the whole text.
  * Equal to `parse` of the same text.
  */
 export function toRoot(combined: CombinedTree): Root {
-	const children = combined.blocks.flatMap((block) =>
-		(block.tree.children as unknown as Record<string, unknown>[]).map((child) =>
-			copyNode(child, block),
-		),
-	);
+	const children = combined.blocks.flatMap((block) => blockNodes(block));
 	return {
 		type: "root",
 		children,

@@ -1,0 +1,405 @@
+/*
+ * The lint engine (SPEC §4.11 step 3, §4.12): each detected core rule reports its ID, its catalogue
+ * level, and runs at its catalogue scope (block rules once per agenda block, document rules once on
+ * the combined tree). Both tree kinds give the same diagnostics, in a stable order.
+ */
+import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import fc from "fast-check";
+import type { Root } from "mdast";
+import * as v from "valibot";
+import { describe, expect, it } from "vitest";
+import { combine } from "./combine.ts";
+import {
+	applySuppressions,
+	DETECTED_CORE_RULES,
+	type LintContext,
+	type LintOptions,
+	lintCombined,
+	lintRoot,
+} from "./lint.ts";
+import { parse, parseBlocks } from "./parse.ts";
+import { createSyntaxRegistry, type Registration } from "./registry.ts";
+import { CORE_RULES, coreRule } from "./rules.ts";
+
+const task = {
+	lang: "task",
+	bare: "yaml",
+	body: "markdown",
+	schema: v.object({ title: v.string() }),
+} satisfies SyntaxContribution;
+
+const note = {
+	lang: "note",
+	bare: "yaml",
+	body: "none",
+	schema: v.looseObject({}),
+} satisfies SyntaxContribution;
+
+const raw = {
+	lang: "raw",
+	bare: "text",
+	body: "text",
+	schema: v.object({}),
+	lintBody: () => {
+		throw new Error("boom");
+	},
+} satisfies SyntaxContribution;
+
+const registrations: Registration[] = [
+	{ pluginId: "core", contribution: task },
+	{ pluginId: "core", contribution: note },
+	{ pluginId: "core", contribution: raw },
+];
+
+const registry = createSyntaxRegistry(registrations);
+
+const context: LintContext = {
+	locale: "en",
+	timeZone: "UTC",
+	directory: [],
+	attendees: [],
+	earlierOccurrences: [],
+};
+
+const options: LintOptions = { registry, context };
+
+/** Lints a text through the full parse. */
+function lintWhole(text: string, extra: Partial<LintOptions> = {}) {
+	return lintRoot(parse(text, registry.parseOptions) as Root, text, {
+		...options,
+		...extra,
+	});
+}
+
+/** Lints a text through the split path: block by block, then combined. */
+function lintSplit(text: string, extra: Partial<LintOptions> = {}) {
+	return lintCombined(combine(parseBlocks(text, registry.parseOptions)), {
+		...options,
+		...extra,
+	});
+}
+
+/** The paths the engine must agree on. */
+const PATHS = [
+	["full parse", lintWhole],
+	["split parse", lintSplit],
+] as const;
+
+/** Two agenda blocks, each holding `block`. */
+const TWO = (block: string) => `## One\n\n${block}\n\n## Two\n\n${block}\n`;
+
+/** The 1-based line of the nth (1-based) line that equals `line`. */
+function lineOf(text: string, line: string, nth = 1): number {
+	const index = text
+		.split("\n")
+		.reduce<number[]>(
+			(found, current, at) => (current === line ? [...found, at + 1] : found),
+			[],
+		);
+	return index[nth - 1] as number;
+}
+
+/**
+ * Each detected rule, with a text that triggers it once per agenda block (or once in total for a
+ * document rule) and the number of diagnostics that the catalogue scope predicts.
+ */
+const FIXTURES: readonly {
+	ruleId: string;
+	text: string;
+	expected: number;
+	extra?: Partial<LintOptions>;
+}[] = [
+	{
+		ruleId: "core/schema-invalid",
+		text: TWO("```task\n---\n---\n```"),
+		expected: 2,
+	},
+	{
+		ruleId: "core/body-not-allowed",
+		text: TWO("```note\n---\nk: 1\n---\nhello\n```"),
+		expected: 2,
+	},
+	{ ruleId: "core/lint-crashed", text: TWO("```raw\nx\n```"), expected: 2 },
+	{
+		ruleId: "core/unknown-block",
+		text: TWO("```mystery\nx\n```"),
+		expected: 2,
+	},
+	{ ruleId: "core/image-alt", text: TWO("![](pic.png)"), expected: 2 },
+	{
+		ruleId: "core/unknown-flag",
+		text: "## One\n\n- [ ] Item {#A-1 wibble}\n\n## Two\n\n- [ ] Item {#A-2 wibble}\n",
+		expected: 2,
+	},
+	{
+		ruleId: "core/unknown-status",
+		text: "## One\n\n- [~] Item\n\n## Two\n\n- [~] Item\n",
+		expected: 2,
+	},
+	{
+		ruleId: "core/malformed-attributes",
+		text: "## One\n\n- [ ] Item {#A-1 !}\n\n## Two\n\n- [ ] Item {#A-2 !}\n",
+		expected: 2,
+	},
+	{
+		ruleId: "core/duplicate-id",
+		text: "## One\n\n- [ ] Item {#A-1}\n\n## Two\n\n- [ ] Item {#A-1}\n",
+		expected: 1,
+	},
+	{
+		ruleId: "core/date-missing",
+		text: TWO("text"),
+		expected: 1,
+	},
+	{
+		ruleId: "core/unknown-key",
+		text: "---\ndate: 2026-01-01\nfoo: 1\n---\n\n## One\n\ntext\n",
+		expected: 1,
+		extra: { meetingType: { short: "meet", fields: [] } },
+	},
+];
+
+describe("detected core rules", () => {
+	it.each(FIXTURES)(
+		"$ruleId reports its catalogue level, once per block or once per document",
+		({ ruleId, text, expected, extra }) => {
+			const rule = coreRule(ruleId);
+			expect(rule).toBeDefined();
+			for (const [, lint] of PATHS) {
+				const found = lint(text, extra).filter((d) => d.ruleId === ruleId);
+				expect(found).toHaveLength(expected);
+				for (const diagnostic of found) {
+					expect(diagnostic.level).toBe(rule?.level);
+					expect(diagnostic.message.key).toBe(rule?.message);
+				}
+			}
+		},
+	);
+
+	it("lists exactly the rules of the catalogue", () => {
+		const catalogue = new Set(CORE_RULES.map((rule) => rule.id));
+		for (const id of DETECTED_CORE_RULES) {
+			expect(catalogue.has(id)).toBe(true);
+		}
+		expect(new Set(FIXTURES.map((fixture) => fixture.ruleId))).toEqual(
+			new Set(DETECTED_CORE_RULES),
+		);
+	});
+});
+
+describe("catalogue-only core rules", () => {
+	it.each(CORE_RULES.filter((rule) => !DETECTED_CORE_RULES.includes(rule.id)))(
+		"$id is in the catalogue with its level and scope and waits for its task",
+		(rule) => {
+			expect(coreRule(rule.id)).toBe(rule);
+			expect(["info", "warn", "error", "critical"]).toContain(rule.level);
+			expect(["block", "document"]).toContain(rule.scope);
+		},
+	);
+});
+
+describe("block and document scope", () => {
+	it("reports the date of block 0 alone, however many blocks there are", () => {
+		const found = lintWhole(TWO("text")).filter(
+			(d) => d.ruleId === "core/date-missing",
+		);
+		expect(found).toHaveLength(1);
+		expect(found[0]?.anchor.startLine).toBe(1);
+	});
+
+	it("anchors a block diagnostic in the second block at its absolute line", () => {
+		const text = "## One\n\n- [ ] Item\n\n## Two\n\n- [~] Item\n";
+		const line = lineOf(text, "- [~] Item");
+		for (const [, lint] of PATHS) {
+			const found = lint(text).filter(
+				(d) => d.ruleId === "core/unknown-status",
+			);
+			expect(found).toHaveLength(1);
+			expect(found[0]?.anchor.startLine).toBe(line);
+			expect(found[0]?.anchor.endLine).toBe(line);
+			const start = found[0]?.anchor.offsets.start as number;
+			expect(text.slice(start, start + 6)).toBe("- [~] ");
+		}
+	});
+
+	it("keeps the duplicate-id diagnostic on the second occurrence", () => {
+		const text = "## One\n\n- [ ] Item {#A-1}\n\n## Two\n\n- [ ] Item {#A-1}\n";
+		for (const [, lint] of PATHS) {
+			const found = lint(text).filter((d) => d.ruleId === "core/duplicate-id");
+			expect(found).toHaveLength(1);
+			expect(found[0]?.anchor.startLine).toBe(
+				lineOf(text, "- [ ] Item {#A-1}", 2),
+			);
+		}
+	});
+});
+
+describe("ordering and equivalence", () => {
+	it("sorts diagnostics by position, then rule ID, then message key", () => {
+		const text = TWO("![](a.png)\n\n```mystery\nx\n```");
+		const found = lintWhole(text);
+		const keys = found.map((d) => [
+			d.anchor.offsets.start,
+			d.ruleId,
+			d.message.key,
+		]);
+		const sorted = [...keys].sort((a, b) => {
+			const [startA, ruleA, keyA] = a;
+			const [startB, ruleB, keyB] = b;
+			if (startA !== startB) return (startA as number) - (startB as number);
+			if (ruleA !== ruleB) return ruleA! < ruleB! ? -1 : 1;
+			return keyA! < keyB! ? -1 : keyA === keyB ? 0 : 1;
+		});
+		expect(keys).toEqual(sorted);
+	});
+
+	it("gives the same diagnostics for the full parse and the split parse of the same text", () => {
+		const lines = [
+			"## Heading",
+			"",
+			"```task",
+			"---",
+			"---",
+			"```",
+			"```mystery",
+			"x",
+			"```",
+			"![](a.png)",
+			"- [ ] Item {#A-1 wibble}",
+			"- [~] Item",
+			"- [ ] Item {#A-1}",
+			"- [ ] Item {#A-2 !}",
+			"```raw",
+			"y",
+			"```",
+			"text",
+		];
+		fc.assert(
+			fc.property(
+				fc.array(fc.constantFrom(...lines), { maxLength: 14 }),
+				(picked) => {
+					const text = picked.join("\n");
+					expect(lintSplit(text)).toEqual(lintWhole(text));
+				},
+			),
+			{ numRuns: 150 },
+		);
+	});
+
+	it("gives the same result when linted twice", () => {
+		const text = TWO("```mystery\nx\n```");
+		expect(lintWhole(text)).toEqual(lintWhole(text));
+	});
+});
+
+describe("suppression stage", () => {
+	it("is the identity until suppressions exist", () => {
+		const found = lintWhole(TWO("```mystery\nx\n```"));
+		expect(applySuppressions(found)).toBe(found);
+	});
+});
+
+describe("front matter, blocks and attributes", () => {
+	const ruleIds = (text: string, extra: Partial<LintOptions> = {}) =>
+		lintWhole(text, extra).map((d) => d.ruleId);
+	const meeting = { short: "meet", fields: [] };
+
+	it("reports a block whose front matter cannot be read as schema-invalid", () => {
+		expect(
+			lintWhole(TWO("```task\n---\ntitle: [\n---\n```")).filter(
+				(d) => d.ruleId === "core/schema-invalid",
+			),
+		).toHaveLength(2);
+	});
+
+	it("reports an unreadable protocol front matter once, without a date check", () => {
+		const ids = ruleIds("---\ntitle: [\n---\n\n## One\n\ntext\n", {
+			meetingType: meeting,
+		});
+		expect(ids).toContain("core/schema-invalid");
+		expect(ids).not.toContain("core/date-missing");
+		expect(ids).not.toContain("core/unknown-key");
+	});
+
+	it("treats an empty date as missing", () => {
+		expect(ruleIds("---\ndate:\n---\n\n## One\n\ntext\n")).toContain(
+			"core/date-missing",
+		);
+	});
+
+	it("checks the protocol front matter against the type's keys and the plugin claims", () => {
+		const text = "---\ndate: 2026-01-01\nfoo: 1\n---\n\n## One\n\ntext\n";
+		const claimed = ruleIds(text, {
+			meetingType: meeting,
+			claims: [{ pluginId: "acme:x", keys: { foo: v.string() } }],
+		});
+		expect(claimed).toContain("core/schema-invalid");
+		expect(claimed).not.toContain("core/unknown-key");
+		const unclaimed = ruleIds(text, { meetingType: meeting });
+		expect(unclaimed).toContain("core/unknown-key");
+		expect(unclaimed).not.toContain("core/schema-invalid");
+	});
+
+	it("does not check the protocol front matter's keys without a meeting type", () => {
+		expect(
+			ruleIds("---\ndate: 2026-01-01\nfoo: 1\n---\n\n## One\n"),
+		).not.toContain("core/unknown-key");
+	});
+
+	it("takes a body-less none block as valid and a block with a body as an error", () => {
+		expect(ruleIds("```note\n---\nk: 1\n---\n```\n")).not.toContain(
+			"core/body-not-allowed",
+		);
+		expect(ruleIds("```note\n---\nk: 1\n---\nhello\n```\n")).toContain(
+			"core/body-not-allowed",
+		);
+	});
+
+	it("ignores a fence without an info string and an image with alternative text", () => {
+		const ids = ruleIds("```\nx\n```\n\n![Alt text](pic.png)\n");
+		expect(ids).not.toContain("core/unknown-block");
+		expect(ids).not.toContain("core/image-alt");
+	});
+
+	it("reports a duplicate block ID in the front matter", () => {
+		const text =
+			"## One\n\n```task\n---\nid: M-1\ntitle: a\n---\n```\n\n## Two\n\n```task\n---\nid: M-1\ntitle: b\n---\n```\n";
+		expect(
+			lintWhole(text).filter((d) => d.ruleId === "core/duplicate-id"),
+		).toHaveLength(1);
+	});
+
+	it("orders diagnostics of one line by rule ID, and keeps the order of equal ones", () => {
+		// All three are reported at the front matter: the missing date (also a schema error, since the
+		// core schema requires it) and the unclaimed key foo.
+		const found = lintWhole("---\nfoo: 1\n---\n\n## One\n", {
+			meetingType: { short: "meet", fields: [] },
+		});
+		expect(found.map((d) => d.ruleId)).toEqual([
+			"core/date-missing",
+			"core/schema-invalid",
+			"core/unknown-key",
+		]);
+		const flags = lintWhole("- [ ] Item {#A-1 wibble zing}\n").filter(
+			(d) => d.ruleId === "core/unknown-flag",
+		);
+		expect(flags.map((d) => d.message.inputs.flag)).toEqual(["wibble", "zing"]);
+	});
+
+	it("reports an unknown flag and keeps the known one", () => {
+		const found = lintWhole("- [ ] Item {#A-1 internal wibble}\n").filter(
+			(d) => d.ruleId === "core/unknown-flag",
+		);
+		expect(found).toHaveLength(1);
+		expect(found[0]?.message.inputs).toEqual({ flag: "wibble" });
+	});
+});
+
+describe("empty context data", () => {
+	it("reports nothing from data that no task has supplied", () => {
+		const text = "---\ndate: 2026-01-01\n---\n\n## One\n\n- [ ] Item {#A-1}\n";
+		const ids = lintWhole(text).map((d) => d.ruleId);
+		expect(ids).not.toContain("core/unknown-id");
+		expect(ids).not.toContain("core/unresolved-mention");
+	});
+});
