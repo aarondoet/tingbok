@@ -1067,55 +1067,55 @@
 		"message": "This suppression matches no diagnostic.",
 		"description": "A rule ID in the suppression matches no diagnostic."
 	},
-	"settings_form_save": {
+	"ui_settings_form_save": {
 		"message": "Save settings",
 		"description": "Button that saves a settings form"
 	},
-	"settings_form_add_entry": {
+	"ui_settings_form_add_entry": {
 		"message": "Add entry",
 		"description": "Button that adds an entry to a list of settings"
 	},
-	"settings_form_remove_entry": {
+	"ui_settings_form_remove_entry": {
 		"message": ".input {$number :integer}\n{{Remove entry {$number}}}",
 		"description": "Button that removes one entry of a list of settings; the number is the entry's position"
 	},
-	"settings_form_entry_title": {
+	"ui_settings_form_entry_title": {
 		"message": ".input {$number :integer}\n{{Entry {$number}}}",
 		"description": "Heading of one entry of a list of settings"
 	},
-	"settings_form_secret_stored": {
+	"ui_settings_form_secret_stored": {
 		"message": "A value is stored. Leave the field empty to keep it.",
 		"description": "Help text of a secret setting that has a stored value"
 	},
-	"settings_form_secret_empty": {
+	"ui_settings_form_secret_empty": {
 		"message": "No value is stored.",
 		"description": "Help text of a secret setting without a stored value"
 	},
-	"settings_form_secret_clearing": {
+	"ui_settings_form_secret_clearing": {
 		"message": "The stored value is removed when you save.",
 		"description": "Help text of a secret setting that is cleared on save"
 	},
-	"settings_form_clear": {
+	"ui_settings_form_clear": {
 		"message": "Clear value",
 		"description": "Button that clears a stored secret setting, after confirmation"
 	},
-	"settings_form_clear_title": {
+	"ui_settings_form_clear_title": {
 		"message": "Clear the stored value of {$label}?",
 		"description": "Title of the confirmation dialog for clearing a secret setting"
 	},
-	"settings_form_clear_consequence": {
+	"ui_settings_form_clear_consequence": {
 		"message": "The value is removed when you save the settings.",
 		"description": "Consequence shown in the confirmation dialog for clearing a secret setting"
 	},
-	"settings_form_clear_confirm": {
+	"ui_settings_form_clear_confirm": {
 		"message": "Clear value",
 		"description": "Confirm button of the dialog for clearing a secret setting"
 	},
-	"settings_form_invalid": {
+	"ui_settings_form_invalid": {
 		"message": "This value is not valid.",
 		"description": "Error under a settings field whose value the server rejected"
 	},
-	"settings_form_choose": {
+	"ui_settings_form_choose": {
 		"message": "Choose…",
 		"description": "The empty first option of a settings select"
 	},

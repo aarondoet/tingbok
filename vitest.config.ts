@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
 import viteConfig from "./vite.config.ts";
@@ -62,6 +63,20 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "unit",
+						// The unit tests of the app's pages load the UI index. The settings form is left out of
+						// that module here: rendered on the server, it has branches that no server test can reach
+						// (its confirmation dialog opens in the browser), and its component tests cover it.
+						alias: [
+							{
+								find: /^@tingbok\/plugin-sdk\/ui$/,
+								replacement: fileURLToPath(
+									new URL(
+										"./packages/plugin-sdk/src/ui/components.ts",
+										import.meta.url,
+									),
+								),
+							},
+						],
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: UNIT,

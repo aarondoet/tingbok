@@ -6,23 +6,33 @@
 -->
 <script lang="ts">
 	import { untrack } from "svelte";
-	import {
-		Button,
-		Checkbox,
-		ConfirmDialog,
-		Field,
-		Input,
-		Radio,
-		Select,
-		Textarea,
-		Toggle,
-	} from "@tingbok/plugin-sdk/ui";
-	import { m } from "#lib/i18n/generated/messages.js";
+	import formAddEntry from "virtual:i18n/m/ui_settings_form_add_entry";
+	import formChoose from "virtual:i18n/m/ui_settings_form_choose";
+	import formClear from "virtual:i18n/m/ui_settings_form_clear";
+	import formClearConfirm from "virtual:i18n/m/ui_settings_form_clear_confirm";
+	import formClearConsequence from "virtual:i18n/m/ui_settings_form_clear_consequence";
+	import formClearTitle from "virtual:i18n/m/ui_settings_form_clear_title";
+	import formEntryTitle from "virtual:i18n/m/ui_settings_form_entry_title";
+	import formInvalid from "virtual:i18n/m/ui_settings_form_invalid";
+	import formRemoveEntry from "virtual:i18n/m/ui_settings_form_remove_entry";
+	import formSave from "virtual:i18n/m/ui_settings_form_save";
+	import formSecretClearing from "virtual:i18n/m/ui_settings_form_secret_clearing";
+	import formSecretEmpty from "virtual:i18n/m/ui_settings_form_secret_empty";
+	import formSecretStored from "virtual:i18n/m/ui_settings_form_secret_stored";
+	import Button from "./Button.svelte";
+	import Checkbox from "./Checkbox.svelte";
+	import ConfirmDialog from "./ConfirmDialog.svelte";
+	import Field from "./Field.svelte";
+	import Input from "./Input.svelte";
+	import Radio from "./Radio.svelte";
+	import Select from "./Select.svelte";
+	import Textarea from "./Textarea.svelte";
+	import Toggle from "./Toggle.svelte";
 	import type {
 		Field as FieldDef,
 		SettingsIssue,
 		Values,
-	} from "@tingbok/plugin-sdk/runtime";
+	} from "../runtime/settings-schema.ts";
 
 	type Props = {
 		fields: readonly FieldDef[];
@@ -146,7 +156,7 @@
 
 	function errorOf(field: FieldDef): string | undefined {
 		return issues.some((issue) => issue.path === field.path)
-			? m.settings_form_invalid()
+			? formInvalid()
 			: undefined;
 	}
 
@@ -175,14 +185,14 @@
 		</Field>
 		<p class="text-sm">
 			{cleared.includes(field.path)
-				? m.settings_form_secret_clearing()
+				? formSecretClearing()
 				: secrets.includes(field.path)
-					? m.settings_form_secret_stored()
-					: m.settings_form_secret_empty()}
+					? formSecretStored()
+					: formSecretEmpty()}
 		</p>
 		{#if field.optional && secrets.includes(field.path) && !cleared.includes(field.path)}
 			<Button type="button" onclick={() => (pending = { field, container })}>
-				{m.settings_form_clear()}
+				{formClear()}
 			</Button>
 		{/if}
 	{:else if field.kind === "text"}
@@ -258,7 +268,7 @@
 					onchange={(event) =>
 						(container[field.key] = event.currentTarget.value)}
 				>
-					<option value="">{m.settings_form_choose()}</option>
+					<option value="">{formChoose()}</option>
 					{#each field.options as option (option)}
 						<option>{String(option)}</option>
 					{/each}
@@ -287,7 +297,7 @@
 						type="button"
 						onclick={() => (container[field.key] as unknown[]).splice(index, 1)}
 					>
-						{m.settings_form_remove_entry({ number: index + 1 })}
+						{formRemoveEntry({ number: index + 1 })}
 					</Button>
 				</div>
 			{/each}
@@ -299,7 +309,7 @@
 							field.item === "number" ? null : "",
 						)}
 				>
-					{m.settings_form_add_entry()}
+					{formAddEntry()}
 				</Button>
 			</div>
 		</fieldset>
@@ -308,7 +318,7 @@
 			{#each container[field.key] as Container[] as row, index (index)}
 				<fieldset class="grid gap-2 rounded border p-2">
 					<legend class="text-sm font-medium">
-						{m.settings_form_entry_title({ number: index + 1 })}
+						{formEntryTitle({ number: index + 1 })}
 					</legend>
 					{#each field.fields as child (child.key)}
 						{@render control(child, row)}
@@ -319,7 +329,7 @@
 							onclick={() =>
 								(container[field.key] as Container[]).splice(index, 1)}
 						>
-							{m.settings_form_remove_entry({ number: index + 1 })}
+							{formRemoveEntry({ number: index + 1 })}
 						</Button>
 					</div>
 				</fieldset>
@@ -330,7 +340,7 @@
 					onclick={() =>
 						(container[field.key] as Container[]).push(emptyOf(field.fields))}
 				>
-					{m.settings_form_add_entry()}
+					{formAddEntry()}
 				</Button>
 			</div>
 		</div>
@@ -342,19 +352,19 @@
 		{@render control(field, draft)}
 	{/each}
 	<div>
-		<Button type="submit">{m.settings_form_save()}</Button>
+		<Button type="submit">{formSave()}</Button>
 	</div>
 </form>
 
 {#if pending}
 	{@const dialog = pending}
 	<ConfirmDialog
-		title={m.settings_form_clear_title({ label: labelOf(dialog.field) })}
-		confirmLabel={m.settings_form_clear_confirm()}
+		title={formClearTitle({ label: labelOf(dialog.field) })}
+		confirmLabel={formClearConfirm()}
 		danger
 		onconfirm={() => confirmClear(dialog)}
 		onabort={() => (pending = undefined)}
 	>
-		{m.settings_form_clear_consequence()}
+		{formClearConsequence()}
 	</ConfirmDialog>
 {/if}

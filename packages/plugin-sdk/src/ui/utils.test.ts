@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cn, tv } from "./index.ts";
+import { cn, tv } from "./utils.ts";
 
 it("merges conflicting classes, the later one winning", () => {
 	expect(cn("px-2 py-1 text-sm", "px-4", undefined, false)).toBe(
