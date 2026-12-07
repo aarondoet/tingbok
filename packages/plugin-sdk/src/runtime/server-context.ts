@@ -1,0 +1,153 @@
+/*
+ * The server context a plugin's `setup` receives. Each service is the host's own
+ * where this release has it: the database of the plugin's schema, the logger, the instance's
+ * configuration, the settings store, the hooks, the registrations (actions, routes, jobs, events),
+ * the active plugins' exports, the user's language and the instance time zone. A service that this
+ * release does not have yet throws `PluginServiceUnavailable` when it is used, and permissions answer
+ * "no" (fail closed), so a plugin never gets more than the host gives it.
+ */
+import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import type { PluginId } from "../plugin/id.ts";
+import type {
+	InstanceConfig,
+	PluginDb,
+	ServerContext,
+} from "../plugin/context.ts";
+import type { Temporal } from "../time/index.ts";
+
+/**
+ * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
+ * which have more methods.
+ */
+export interface SettingsScope {
+	get(): Promise<Record<string, unknown>>;
+	set(
+		patch: Record<string, unknown>,
+		options: { actor: { kind: "plugin"; id: PluginId } },
+	): Promise<void>;
+}
+
+/** A plugin's settings store: the global scope, one per user and one per meeting type. */
+export interface SettingsStore {
+	global: SettingsScope;
+	user(userId: string): SettingsScope;
+	type(typeId: string): SettingsScope;
+}
+
+/** The host's registrations of a plugin, as its context uses them. */
+export type ContextRegistrations = Pick<
+	ServerContext,
+	"actions" | "routes" | "events"
+> & {
+	jobs: {
+		define(name: string, handler: (payload: never) => Promise<void>): void;
+		enqueue(
+			name: string,
+			payload: object,
+			options?: { key?: string; startAfter?: Temporal.Instant },
+		): Promise<void>;
+	};
+};
+
+/** A service this release does not provide, used by a plugin. */
+export class PluginServiceUnavailable extends Error {
+	override name = "PluginServiceUnavailable";
+
+	constructor(readonly service: string) {
+		super(`The host service ${service} is not part of this release`);
+	}
+}
+
+/** Throws `PluginServiceUnavailable` for each named method, so using the service says what is missing. */
+function unavailable(
+	service: string,
+	methods: readonly string[],
+): Record<string, () => never> {
+	return Object.fromEntries(
+		methods.map((method) => [
+			method,
+			() => {
+				throw new PluginServiceUnavailable(`${service}.${method}`);
+			},
+		]),
+	);
+}
+
+/** The host's services for one plugin, as the context needs them. */
+export type ContextServices = {
+	id: PluginId;
+	version: string;
+	/** The plugin's own database handle; created when first used. */
+	db(): PluginDb;
+	logger: ServerContext["logger"];
+	config: InstanceConfig;
+	settings: ServerContext["settings"];
+	hooks: ServerContext["hooks"];
+	registrations: ContextRegistrations;
+	plugins: PluginAccess<PluginExports>;
+	/** The user's saved language. */
+	localeOf(userId: string): Promise<string>;
+	/** The instance's time zone, or the one a `time.timezone` hook gives. */
+	timeZone(context?: unknown): Promise<string>;
+};
+
+/** The server context of one plugin, from the host's services. */
+export function buildServerContext(services: ContextServices): ServerContext {
+	const { registrations } = services;
+	return {
+		id: services.id,
+		version: services.version,
+		get db() {
+			return services.db();
+		},
+		logger: services.logger,
+		config: services.config,
+		settings: services.settings,
+		hooks: services.hooks,
+		actions: registrations.actions,
+		routes: registrations.routes,
+		jobs: registrations.jobs,
+		events: registrations.events,
+		plugins: services.plugins,
+		auth: { localeOf: services.localeOf },
+		time: { getTimezone: services.timeZone },
+		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
+		permissions: {
+			can: () => false,
+			require: () => {
+				throw new PluginServiceUnavailable("permissions.require");
+			},
+		},
+		audit: unavailable("audit", ["write"]),
+		storage: unavailable("storage", ["put", "get", "delete"]),
+		access: unavailable("access", ["canReadInternal"]),
+		protocols: unavailable("protocols", [
+			"get",
+			"readText",
+			"listAttachments",
+			"getType",
+			"listIds",
+		]),
+		seo: unavailable("seo", ["indexing", "registerSitemapSource"]),
+	} as unknown as ServerContext;
+}
+
+/**
+ * The plugin's settings as its context has them: a write is made by the plugin (its audit entries name
+ * the plugin as the actor), and the handle takes the values the plugin declared.
+ */
+export function pluginSettings(
+	id: PluginId,
+	store: SettingsStore,
+): ServerContext["settings"] {
+	const handle = (scope: SettingsScope) => ({
+		get: () => scope.get(),
+		set: (patch: Record<string, unknown>) =>
+			scope.set(patch, { actor: { kind: "plugin", id } }),
+	});
+	return {
+		global: handle(store.global),
+		user: (userId: string) => handle(store.user(userId)),
+		type: (typeId: string) => handle(store.type(typeId)),
+	} as unknown as ServerContext["settings"];
+}

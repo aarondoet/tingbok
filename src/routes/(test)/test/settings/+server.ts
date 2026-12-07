@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import * as v from "valibot";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
-import type { Values } from "#lib/plugin-runtime/settings-schema.ts";
+import type { Values } from "@tingbok/plugin-sdk/runtime";
 import { db } from "#lib/server/db/index.ts";
 import { meetingType } from "#lib/server/db/schema/meeting-types.ts";
 import type { RequestHandler } from "./$types";

@@ -28,7 +28,7 @@ import {
 	type PluginRow,
 	refreshInBackground,
 	unownedSourcesOf,
-} from "./activation.ts";
+} from "@tingbok/plugin-sdk/runtime";
 import {
 	type BundledManifest,
 	bundled,
@@ -48,14 +48,17 @@ import {
 	registrations,
 	setActivePlugins,
 } from "./instance.ts";
-import { buildServerContext, pluginSettings } from "./server-context.ts";
+import {
+	buildServerContext,
+	pluginSettings,
+} from "@tingbok/plugin-sdk/runtime";
 import {
 	ServerPlugins,
 	type SetupEntry,
 	setUpServers,
-} from "./server-setup.ts";
+} from "@tingbok/plugin-sdk/runtime";
 import { settingsStore } from "./settings-instance.ts";
-import { PluginRegistry, registryWarnings } from "./registry.ts";
+import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
 	type CommandDeps,
 	enableBuiltInsOnFirstBoot,
@@ -272,6 +275,11 @@ export async function startPluginServers(
 		isActive: (id) => activePluginIds().includes(id),
 		versionOf: bundledVersion,
 		declaredRange: declaredRangeOf,
+		undeclared: (consumer, plugin) =>
+			logger.warn(
+				{ consumer, plugin },
+				"A plugin reads another plugin it does not declare as a dependency",
+			),
 	});
 	await setUpServers({
 		entries,

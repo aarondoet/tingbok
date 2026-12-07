@@ -9,7 +9,7 @@ import * as v from "valibot";
 import { raise } from "../server/errors.ts";
 import type { Policy } from "../server/permissions/policy.ts";
 import type { Actor } from "../server/permissions/types.ts";
-import type { Registrations } from "./registrations.ts";
+import type { Registrations } from "@tingbok/plugin-sdk/runtime/server";
 
 /** Runs `fn` in one transaction on the plugin's connection. */
 export type PluginTransaction = <T>(

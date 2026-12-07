@@ -9,7 +9,7 @@ import {
 	callAction,
 	type PluginTransaction,
 } from "./actions.ts";
-import { createRegistrations } from "./registrations.ts";
+import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
 
 useLocale("en");
 

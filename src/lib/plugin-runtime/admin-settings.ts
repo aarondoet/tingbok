@@ -8,11 +8,15 @@ import type { PluginId } from "@tingbok/plugin-sdk";
 import type { BundledManifest } from "./bundled.ts";
 import { textInSources } from "#lib/i18n/runtime.ts";
 import type { messages as pluginMessageModules } from "virtual:plugins/messages";
-import { CORE_SOURCE } from "./activation.ts";
+import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { pluginMessageOf } from "./bundled.ts";
 import { type PluginSettings, type SettingsSchemaSet } from "./settings.ts";
 import { settingsStore } from "./settings-instance.ts";
-import { type Field, settingsFields, type Values } from "./settings-schema.ts";
+import {
+	type Field,
+	settingsFields,
+	type Values,
+} from "@tingbok/plugin-sdk/runtime";
 
 /** A plugin's global settings, as the admin page shows them. */
 export type AdminSettings = {

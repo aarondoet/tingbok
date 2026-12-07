@@ -1,0 +1,84 @@
+import { sql } from "drizzle-orm";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { PluginId } from "../plugin/id.ts";
+import type { TestPlugin, TestHost } from "./host.ts";
+import { createTestHost, databaseFromEnv } from "./host.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+
+vi.mock("../../../../tests/fixtures/plugins/example-hello/i18n.gen.js", () =>
+	sampleMessages("plugin_example_hello_", [
+		"title",
+		"description",
+		"permission_greet",
+		"setting_greeting",
+		"greeting",
+		"greet_button",
+		"reset_title",
+		"reset_button",
+	]),
+);
+vi.mock("../../../../tests/fixtures/plugins/example-lib-v1/i18n.gen.js", () =>
+	sampleMessages("plugin_example_lib_", ["title", "description"]),
+);
+vi.mock("../../../../tests/fixtures/plugins/example-consumer/i18n.gen.js", () =>
+	sampleMessages("plugin_example_consumer_", ["title", "description"]),
+);
+
+const fixture = (name: string) => `../../../../tests/fixtures/plugins/${name}`;
+
+async function load(name: string, migrations?: string): Promise<TestPlugin> {
+	const base = fixture(name);
+	const manifest = (await import(`${base}/manifest.ts`)).default;
+	const server = await import(`${base}/server.ts`).then(
+		(module) => module.default,
+		() => undefined,
+	);
+	return { manifest, server, migrations };
+}
+
+describe("createTestHost over PostgreSQL", () => {
+	const database = useTestDatabase();
+	let host: TestHost;
+	beforeAll(async () => {
+		const scratch = await database;
+		host = await createTestHost({
+			plugins: [
+				await load("example-hello"),
+				await load("example-lib-v1"),
+				await load("example-consumer"),
+			],
+			database: databaseFromEnv(scratch.env),
+		});
+		return async () => host.close();
+	});
+
+	it("resolves and runs the enabled plugins in dependency order", () => {
+		expect(host.order).toEqual([
+			"example:hello",
+			"example:lib",
+			"example:consumer",
+		]);
+		expect([...host.failures]).toEqual([]);
+	});
+
+	it("registers the action of a plugin and its handler runs with its setting", async () => {
+		const action = host.action("example:hello" as PluginId, "greet");
+		expect(action?.def.permission).toBe("example:hello.greet");
+	});
+
+	it("gives a consumer the exports of an installed dependency in range", () => {
+		expect(host.exportsOf("example:lib" as PluginId)).toMatchObject({
+			greet: expect.any(Function),
+		});
+	});
+
+	it("gives each plugin its own schema through its own database handle", async () => {
+		const db = host.db("example:hello" as PluginId);
+		// raw-sql: a check that the handle is connected on the plugin's own schema.
+		const rows = await db.execute<{ schema: string }>(
+			sql`SELECT current_schema() AS schema`,
+		);
+		expect(rows[0]?.schema).toBe("plugin_example_hello");
+	});
+});

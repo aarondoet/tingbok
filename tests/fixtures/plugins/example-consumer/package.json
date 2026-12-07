@@ -1,0 +1,11 @@
+{
+	"name": "tingbok-example-consumer",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "example:consumer",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts"
+	}
+}

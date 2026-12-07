@@ -10,7 +10,7 @@ import { logger } from "#lib/server/log.ts";
 import {
 	type PermissionSet,
 	permissionRegistrar,
-} from "#lib/server/permissions/registry.ts";
+} from "@tingbok/plugin-sdk/runtime";
 
 const MARKER = "tingbok-test-route";
 

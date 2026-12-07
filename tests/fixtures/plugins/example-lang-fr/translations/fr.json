@@ -1,0 +1,5 @@
+{
+	"plugin_example_hello_title": "Bonjour",
+	"plugin_example_hello_greeting": "{$greeting",
+	"ui_cancel": "Annuler"
+}

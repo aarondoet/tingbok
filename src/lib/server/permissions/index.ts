@@ -19,7 +19,7 @@ import {
 	type PermissionRegistry,
 	type PermissionSet,
 	type RegistryWarning,
-} from "./registry.ts";
+} from "@tingbok/plugin-sdk/runtime";
 import {
 	createTypeAccessCache,
 	loadTypeAccess,

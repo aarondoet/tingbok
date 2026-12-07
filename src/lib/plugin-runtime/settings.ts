@@ -30,7 +30,7 @@ import {
 	type Values,
 	withoutSecrets,
 	mapSecrets,
-} from "./settings-schema.ts";
+} from "@tingbok/plugin-sdk/runtime";
 
 /** The settings objects a plugin declares, one per scope. */
 export type SettingsSchemaSet = {

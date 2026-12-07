@@ -1,0 +1,10 @@
+{
+	"title": "Hello",
+	"description": "A sample plugin with a page, an action, a route and a setting.",
+	"permission_greet": "Greet people",
+	"setting_greeting": "Greeting word",
+	"greeting": "{$greeting}, {$name}!",
+	"greet_button": "Greet",
+	"reset_title": "Reset the greeting word?",
+	"reset_button": "Reset"
+}

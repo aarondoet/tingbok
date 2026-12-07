@@ -1,0 +1,361 @@
+import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { render } from "vitest-browser-svelte";
+import * as v from "valibot";
+import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { settingsFields } from "../runtime/settings-schema.ts";
+import SettingsForm from "./SettingsForm.svelte";
+
+useLocale("en");
+
+const labels: Record<string, string> = {
+	host: "Host",
+	"host.help": "The SMTP host.",
+	note: "Note",
+	port: "Port",
+	secure: "Secure",
+	legacy: "Legacy",
+	mode: "Mode",
+	scope: "Scope",
+	recipients: "Recipients",
+	offsets: "Offsets",
+	smtp: "SMTP",
+	user: "User",
+	password: "Password",
+	rows: "Rows",
+	label: "Label",
+	token: "Token",
+};
+
+const schema = v.object({
+	host: v.pipe(
+		v.string(),
+		v.minLength(1),
+		v.title("host"),
+		v.description("host.help"),
+	),
+	note: v.optional(
+		v.pipe(v.string(), v.metadata({ widget: "textarea" }), v.title("note")),
+	),
+	port: v.optional(
+		v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(1),
+			v.maxValue(65535),
+			v.title("port"),
+		),
+	),
+	secure: v.pipe(
+		v.boolean(),
+		v.metadata({ widget: "switch" }),
+		v.title("secure"),
+	),
+	legacy: v.pipe(
+		v.boolean(),
+		v.metadata({ widget: "checkbox" }),
+		v.title("legacy"),
+	),
+	mode: v.pipe(v.picklist(["plain", "tls"]), v.title("mode")),
+	scope: v.pipe(
+		v.picklist(["a", "b"]),
+		v.metadata({ widget: "radio" }),
+		v.title("scope"),
+	),
+	recipients: v.pipe(v.array(v.string()), v.title("recipients")),
+	offsets: v.pipe(v.array(v.number()), v.title("offsets")),
+	smtp: v.pipe(
+		v.object({
+			user: v.pipe(v.string(), v.title("user")),
+			password: v.optional(
+				v.pipe(v.string(), v.metadata({ secret: true }), v.title("password")),
+			),
+		}),
+		v.title("smtp"),
+	),
+	rows: v.pipe(
+		v.array(v.object({ label: v.pipe(v.string(), v.title("label")) })),
+		v.title("rows"),
+	),
+	token: v.optional(
+		v.pipe(v.string(), v.metadata({ secret: true }), v.title("token")),
+	),
+});
+const fields = settingsFields(schema);
+const text = (key: string) => labels[key] ?? key;
+
+const values = {
+	host: "smtp.example",
+	note: "Hello",
+	secure: false,
+	legacy: true,
+	mode: "plain",
+	scope: "a",
+	recipients: ["a@example"],
+	offsets: [1],
+	smtp: { user: "ann" },
+	rows: [{ label: "first" }],
+};
+
+async function form(props: Record<string, unknown> = {}) {
+	const onsave = vi.fn();
+	const screen = await render(SettingsForm, {
+		fields,
+		values,
+		secrets: ["smtp.password"],
+		text,
+		onsave,
+		...props,
+	});
+	return { screen, onsave };
+}
+
+const patchOf = (onsave: ReturnType<typeof vi.fn>) =>
+	onsave.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+
+describe("SettingsForm", () => {
+	it("renders every kind with its label and help text, accessible in both themes", async () => {
+		const { screen } = await form();
+		await expect
+			.element(screen.getByLabelText("Host"))
+			.toHaveValue("smtp.example");
+		await expect.element(screen.getByText("The SMTP host.")).toBeVisible();
+		await expect.element(screen.getByLabelText("Note")).toHaveValue("Hello");
+		await expect
+			.element(screen.getByLabelText("Port"))
+			.toHaveAttribute("type", "number");
+		await expect
+			.element(screen.getByRole("switch", { name: "Secure" }))
+			.not.toBeChecked();
+		const legacy = screen
+			.getByRole("checkbox", { name: "Legacy" })
+			.element() as HTMLInputElement;
+		expect(legacy.checked, legacy.outerHTML).toBe(true);
+		await expect.element(screen.getByLabelText("Mode")).toHaveValue("plain");
+		await expect
+			.element(screen.getByRole("radio", { name: "a" }))
+			.toBeChecked();
+		await expect
+			.element(screen.getByRole("group", { name: "SMTP" }))
+			.toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					"A value is stored. Leave the field empty to keep it.",
+				),
+			)
+			.toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("sends the changed values as a patch", async () => {
+		const { screen, onsave } = await form();
+		await screen.getByLabelText("Host").fill("mail.example");
+		await screen.getByLabelText("Port").fill("2525");
+		await screen.getByRole("switch", { name: "Secure" }).click();
+		await screen.getByLabelText("Mode").selectOptions("tls");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(onsave).toHaveBeenCalledTimes(1);
+		expect(patchOf(onsave)).toEqual({
+			host: "mail.example",
+			note: "Hello",
+			port: 2525,
+			secure: true,
+			legacy: true,
+			mode: "tls",
+			scope: "a",
+			recipients: ["a@example"],
+			offsets: [1],
+			smtp: { user: "ann" },
+			rows: [{ label: "first" }],
+		});
+	});
+
+	it("sends an emptied optional value as null and a required text as an empty string", async () => {
+		const { screen, onsave } = await form();
+		await screen.getByLabelText("Note").fill("");
+		await screen.getByLabelText("Host").fill("");
+		await screen.getByLabelText("Mode").selectOptions("");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toMatchObject({ note: null, host: "", mode: null });
+	});
+
+	it("keeps a blank secret out of the patch", async () => {
+		const { screen, onsave } = await form();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave).smtp).toEqual({ user: "ann" });
+	});
+
+	it("sends a typed secret", async () => {
+		const { screen, onsave } = await form();
+		await screen.getByLabelText("Password").fill("new-secret");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave).smtp).toEqual({
+			user: "ann",
+			password: "new-secret",
+		});
+	});
+
+	it("keeps a stored optional secret when its clear is cancelled", async () => {
+		const { screen, onsave } = await form({
+			secrets: ["token", "smtp.password"],
+			values: { ...values, token: undefined },
+		});
+		await screen.getByRole("button", { name: "Clear value" }).last().click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Clear the stored value of Token?",
+		});
+		await expect.element(dialog).toBeVisible();
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).not.toHaveProperty("token");
+	});
+
+	it("clears a stored optional secret after the confirmation, sending null", async () => {
+		const { screen, onsave } = await form({ secrets: ["token"] });
+		await screen.getByRole("button", { name: "Clear value" }).click();
+		await screen
+			.getByRole("dialog", { name: "Clear the stored value of Token?" })
+			.getByRole("button", { name: "Clear value" })
+			.click();
+		await expect
+			.element(screen.getByText("The stored value is removed when you save."))
+			.toBeVisible();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toMatchObject({ token: null });
+	});
+
+	it("adds and removes list entries and rows", async () => {
+		const { screen, onsave } = await form();
+		const recipients = screen.getByRole("group", { name: "Recipients" });
+		await recipients.getByRole("button", { name: "Add entry" }).click();
+		await recipients.getByRole("textbox").last().fill("b@example");
+		await recipients.getByRole("button", { name: "Remove entry 1" }).click();
+		await screen.getByRole("button", { name: "Add entry" }).last().click();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toMatchObject({
+			recipients: ["b@example"],
+			rows: [{ label: "first" }, { label: "" }],
+		});
+	});
+
+	it("changes a checkbox and a radio group, and sends a number list entry", async () => {
+		const { screen, onsave } = await form();
+		await screen.getByRole("checkbox", { name: "Legacy" }).click();
+		await screen.getByRole("radio", { name: "b" }).click();
+		const offsets = screen.getByRole("group", { name: "Offsets" });
+		await offsets.getByRole("button", { name: "Add entry" }).click();
+		await offsets.getByRole("spinbutton").last().fill("5");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toMatchObject({
+			legacy: false,
+			scope: "b",
+			offsets: [1, 5],
+		});
+	});
+
+	it("removes a row", async () => {
+		const { screen, onsave } = await form();
+		await screen
+			.getByRole("group", { name: "Entry 1" })
+			.getByRole("button", { name: "Remove entry 1" })
+			.click();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave).rows).toEqual([]);
+	});
+
+	it("sends a typed value for a secret that was cleared", async () => {
+		const { screen, onsave } = await form({ secrets: ["token"] });
+		await screen.getByRole("button", { name: "Clear value" }).click();
+		await screen
+			.getByRole("dialog", { name: "Clear the stored value of Token?" })
+			.getByRole("button", { name: "Clear value" })
+			.click();
+		await screen.getByLabelText("Token").fill("fresh");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toMatchObject({ token: "fresh" });
+	});
+
+	it("starts blank when nothing is stored, and shows keys when no text resolver is given", async () => {
+		const plain = settingsFields(
+			v.object({
+				plain: v.optional(v.string()),
+				titled: v.pipe(
+					v.string(),
+					v.title("titled.label"),
+					v.description("titled.help"),
+				),
+				ratio: v.pipe(v.number(), v.minValue(0)),
+				note: v.optional(
+					v.pipe(v.string(), v.metadata({ widget: "textarea" })),
+				),
+				offsets: v.array(v.number()),
+				group: v.object({ inner: v.optional(v.string()) }),
+				rows: v.array(v.object({ label: v.optional(v.string()) })),
+				empty: v.picklist([] as string[]),
+				blank: v.object({}),
+				noChoice: v.pipe(
+					v.picklist([] as string[]),
+					v.metadata({ widget: "radio" }),
+				),
+			}),
+		);
+		const onsave = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields: plain,
+			values: {},
+			secrets: [],
+			onsave,
+		});
+		await expect.element(screen.getByLabelText("plain")).toHaveValue("");
+		await expect.element(screen.getByText("titled.help")).toBeVisible();
+		await expect
+			.element(screen.getByLabelText("ratio"))
+			.toHaveAttribute("step", "any");
+		await expect.element(screen.getByLabelText("note")).toHaveValue("");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toEqual({
+			plain: null,
+			titled: "",
+			ratio: null,
+			note: null,
+			offsets: [],
+			group: { inner: null },
+			rows: [],
+			empty: null,
+			blank: {},
+			noChoice: null,
+		});
+	});
+
+	it("keeps the choices of a select when the form is rendered again", async () => {
+		const { screen } = await form();
+		await screen.rerender({ fields: settingsFields(schema) });
+		await expect.element(screen.getByLabelText("Mode")).toHaveValue("plain");
+		const options = screen
+			.getByLabelText("Mode")
+			.element()
+			.querySelectorAll("option");
+		expect(options).toHaveLength(3);
+	});
+
+	it("shows that the server rejected a value, without the server's English text", async () => {
+		const { screen } = await form({
+			issues: [{ path: "host", message: "Invalid email" }],
+		});
+		await expect
+			.element(screen.getByText("This value is not valid."))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("Invalid email"))
+			.not.toBeInTheDocument();
+	});
+
+	it("closes the clear dialog with the keyboard", async () => {
+		const { screen } = await form({ secrets: ["token"] });
+		await screen.getByRole("button", { name: "Clear value" }).click();
+		await userEvent.keyboard("{Escape}");
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+	});
+});

@@ -14,6 +14,7 @@
 		Heading,
 		Li,
 		P,
+		SettingsForm,
 		Table,
 		TableBody,
 		TableCaption,
@@ -24,9 +25,8 @@
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
-	import SettingsForm from "#lib/components/settings/SettingsForm.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
-	import type { SettingsIssue } from "#lib/plugin-runtime/settings-schema.ts";
+	import type { SettingsIssue } from "@tingbok/plugin-sdk/runtime";
 	import {
 		disable,
 		enable,

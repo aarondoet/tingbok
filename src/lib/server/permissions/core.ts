@@ -3,7 +3,7 @@
  * rows to the matrix test in `policy.matrix.test.ts`.
  */
 import { m } from "#lib/i18n/generated/messages.js";
-import { permissionRegistrar } from "./registry.ts";
+import { permissionRegistrar } from "@tingbok/plugin-sdk/runtime";
 
 const core = permissionRegistrar("core");
 const { registerPermission } = core;

@@ -1,4 +1,4 @@
-import type { HookEngine } from "../../plugin-runtime/hooks.ts";
+import type { HookEngine } from "@tingbok/plugin-sdk/runtime";
 import type { Actor, Resource } from "./types.ts";
 import type { PermissionCheck } from "./types.ts";
 
@@ -20,7 +20,7 @@ function actorId(actor: Actor): string | undefined {
  * and the hook may still deny it. Synchronous, as the policy is.
  */
 export function permissionCheckFrom(
-	denies: HookEngine["denies"],
+	denies: HookEngine<unknown>["denies"],
 ): PermissionCheck {
 	return (actor, permission, resource: Resource | undefined) =>
 		!denies("permission.check", {

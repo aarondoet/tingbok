@@ -13,6 +13,15 @@ CI proves the rule. It builds the app, installs it with `npm ci --omit=dev` into
 
 (Both are in `package.json`. `@opentelemetry/api` was added with the job queue, P2-8; `pg-boss` is bundled, so it is a `devDependency`, pinned by ADR 0001 and ADR 0025.)
 
+## Peer dependencies of the plugin SDK
+
+The SDK (`packages/plugin-sdk`) declares its peers for the application and for plugin authors; a host installs them, the SDK does not bundle them.
+
+| Peer | Why |
+| --- | --- |
+| `postgres` | The testkit's connections (`@tingbok/plugin-sdk/testing`), which open the scratch databases and the plugin roles. Only the testkit imports it at run time. |
+| `vite` (optional) | Types of the testing preset (`@tingbok/plugin-sdk/testing/vite`). The preset itself imports nothing at run time from Vite. |
+
 ## In-repo replacements and extensions
 
 Small pieces written in this repository instead of using, patching or fighting a library:

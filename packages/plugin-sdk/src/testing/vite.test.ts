@@ -1,0 +1,70 @@
+import { join } from "node:path";
+import type { Plugin, UserConfig } from "vite";
+import { describe, expect, it } from "vitest";
+import {
+	messageModule,
+	pluginTesting,
+	testingConfig,
+	THEME_STYLESHEET,
+} from "./vite.ts";
+
+const generated = "/repo/src/lib/i18n/generated";
+
+/** The hooks of the plugin, called as Vite calls them (a plain function here). */
+function hooksOf(plugin: Plugin) {
+	return {
+		config: plugin.config as unknown as () => UserConfig,
+		resolveId: plugin.resolveId as unknown as (
+			id: string,
+		) => string | undefined,
+	};
+}
+
+describe("messageModule", () => {
+	it("maps a message import to its module in the compiled catalogue", () => {
+		expect(messageModule(generated, "virtual:i18n/m/ui_close")).toBe(
+			join(generated, "m", "ui_close.js"),
+		);
+	});
+
+	it("resolves a relative catalogue folder against the working directory", () => {
+		expect(messageModule("generated", "virtual:i18n/m/ui_close")).toBe(
+			join(process.cwd(), "generated", "m", "ui_close.js"),
+		);
+	});
+
+	it("leaves every other import to Vite", () => {
+		expect(messageModule(generated, "vitest")).toBeUndefined();
+		expect(messageModule(generated, "./Button.svelte")).toBeUndefined();
+	});
+});
+
+describe("testingConfig", () => {
+	it("processes the theme stylesheet and no other", () => {
+		const include = (
+			testingConfig() as { test: { css: { include: RegExp[] } } }
+		).test.css.include;
+		const processed = (path: string) => include.some((rule) => rule.test(path));
+		expect(
+			processed("/node_modules/@tingbok/plugin-sdk/src/ui/theme.css"),
+		).toBe(true);
+		expect(processed("/src/ui/Button.css")).toBe(false);
+		expect(THEME_STYLESHEET.test("theme.css")).toBe(true);
+	});
+});
+
+describe("pluginTesting", () => {
+	it("names itself and adds the testing configuration", () => {
+		const plugin = pluginTesting({ generatedDir: generated });
+		expect(plugin.name).toBe("tingbok:plugin-testing");
+		expect(hooksOf(plugin).config()).toEqual(testingConfig());
+	});
+
+	it("resolves message imports through the catalogue", () => {
+		const { resolveId } = hooksOf(pluginTesting({ generatedDir: generated }));
+		expect(resolveId("virtual:i18n/m/ui_close")).toBe(
+			join(generated, "m", "ui_close.js"),
+		);
+		expect(resolveId("vitest")).toBeUndefined();
+	});
+});

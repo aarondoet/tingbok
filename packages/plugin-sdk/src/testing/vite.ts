@@ -1,0 +1,59 @@
+/*
+ * The Vite and Vitest preset for plugin tests (`@tingbok/plugin-sdk/testing/vite`). The SDK's UI
+ * components import their own messages as `virtual:i18n/m/<key>` and their styles from
+ * `ui/theme.css`; outside the host, neither resolves on its own. The preset maps the message imports
+ * onto a compiled core catalogue the caller supplies, and makes Vitest process the theme, so the
+ * components render with the design tokens in component tests.
+ *
+ * ```ts
+ * // vitest.config.ts of a plugin
+ * import { pluginTesting } from "@tingbok/plugin-sdk/testing/vite";
+ * export default defineConfig({ plugins: [pluginTesting({ generatedDir: "../../src/lib/i18n/generated" })] });
+ * ```
+ *
+ * Only the type of Vite's `Plugin` is imported, so the preset needs no runtime dependency on Vite.
+ */
+import { join, resolve } from "node:path";
+import type { Plugin, UserConfig } from "vite";
+
+export interface PluginTestingOptions {
+	/** The folder of the compiled core messages, which holds `m/<key>.js` for each message. */
+	generatedDir: string;
+}
+
+/** The import prefix the SDK's components use for their messages. */
+export const MESSAGE_PREFIX = "virtual:i18n/m/";
+
+/** The theme's stylesheet, processed by Vitest so the components get its tokens. */
+export const THEME_STYLESHEET = /theme\.css$/;
+
+/**
+ * The message module of an import (`virtual:i18n/m/<key>`) in the compiled catalogue, or `undefined`
+ * for any other import.
+ */
+export function messageModule(
+	generatedDir: string,
+	id: string,
+): string | undefined {
+	if (!id.startsWith(MESSAGE_PREFIX)) return undefined;
+	return join(
+		resolve(generatedDir),
+		"m",
+		`${id.slice(MESSAGE_PREFIX.length)}.js`,
+	);
+}
+
+/** The Vitest configuration the preset adds: the theme stylesheet is processed, not stubbed. */
+export function testingConfig(): UserConfig {
+	// Vitest's `test` block is not part of Vite's `UserConfig` type unless Vitest is loaded.
+	return { test: { css: { include: [THEME_STYLESHEET] } } } as UserConfig;
+}
+
+/** The Vite plugin: message imports resolve to the catalogue, and the theme is processed in tests. */
+export function pluginTesting(options: PluginTestingOptions): Plugin {
+	return {
+		name: "tingbok:plugin-testing",
+		config: () => testingConfig(),
+		resolveId: (id) => messageModule(options.generatedDir, id),
+	};
+}

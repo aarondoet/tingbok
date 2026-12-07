@@ -1,0 +1,10 @@
+{
+	"title": "Hallo",
+	"description": "Ein Beispielplugin mit einer Seite, einer Aktion, einer Route und einer Einstellung.",
+	"permission_greet": "Menschen begrüßen",
+	"setting_greeting": "Grußwort",
+	"greeting": "{$greeting}, {$name}!",
+	"greet_button": "Begrüßen",
+	"reset_title": "Grußwort zurücksetzen?",
+	"reset_button": "Zurücksetzen"
+}
