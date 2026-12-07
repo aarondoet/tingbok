@@ -154,9 +154,14 @@ export async function provisionPluginSchema(
 	return { applied: version - before, version };
 }
 
-/** PostgreSQL's SQLSTATE for a unique violation, and for a role that already exists. */
-const UNIQUE_VIOLATION = "23505";
-const DUPLICATE_OBJECT = "42710";
+/**
+ * PostgreSQL's SQLSTATEs of a role that another database of the same cluster changed at the same
+ * moment: a unique violation or a duplicate object when it is created, and an internal error when
+ * two updates of its catalogue row cross ("tuple concurrently updated").
+ */
+const ROLE_RACE = new Set(["23505", "42710", "XX000"]);
+/** The attempts of one role step. A race is over after the other database's statement commits. */
+const ROLE_ATTEMPTS = 5;
 
 /**
  * The SQLSTATE of a database error. Drizzle wraps the driver's error in its own, which keeps the
@@ -172,27 +177,38 @@ export function sqlstateOf(error: unknown): string | undefined {
 	return undefined;
 }
 
+/**
+ * Creates the plugin's login role if it is missing and sets its password. Roles belong to the whole
+ * cluster, but the provisioning lock serialises one database only: two databases of one server (the
+ * testkit's scratch databases, run in parallel) may change the same role at once, and PostgreSQL
+ * then fails one statement with a `ROLE_RACE` state. The step runs again, and it reads the role
+ * again, so the role is created once. The app has one database and never retries; any other error
+ * is real and is thrown at once.
+ */
 async function ensureRole(db: PluginDb, role: string, password: string) {
+	for (let attempt = 1; ; attempt += 1) {
+		try {
+			await setRole(db, role, password);
+			return;
+		} catch (error) {
+			const raced = ROLE_RACE.has(sqlstateOf(error) ?? "");
+			if (!raced || attempt >= ROLE_ATTEMPTS) throw error;
+		}
+	}
+}
+
+async function setRole(db: PluginDb, role: string, password: string) {
 	// raw-sql: the role is checked in the catalogue and then created with DDL; the provisioning lock
 	// serialises it, the name is validated by pluginSchemaName, and the password is URL-safe base64
 	// (pluginPassword), so it needs no bind parameter in DDL.
 	const existing = await db.execute(
 		sql`SELECT 1 FROM pg_roles WHERE rolname = ${role}`,
 	);
-	// raw-sql: CREATE ROLE is DDL, see above.
 	if (existing.length === 0) {
-		try {
-			// raw-sql: runs the DDL statement built above.
-			await db.execute(
-				sql`CREATE ROLE ${ident(role)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
-			);
-		} catch (error) {
-			// Roles belong to the whole cluster, but the provisioning lock only serialises one database:
-			// two databases of one server (the testkit's scratch databases) may create the same role at
-			// once, and the loser finds it there. Any other failure is real.
-			const code = sqlstateOf(error);
-			if (code !== UNIQUE_VIOLATION && code !== DUPLICATE_OBJECT) throw error;
-		}
+		// raw-sql: CREATE ROLE is DDL, see above.
+		await db.execute(
+			sql`CREATE ROLE ${ident(role)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
+		);
 	}
 	// raw-sql: ALTER ROLE is DDL, see above.
 	await db.execute(
