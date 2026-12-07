@@ -2,6 +2,7 @@
  * The code of the virtual modules `virtual:plugins/*`, from the loaded plugins. Import
  * specifiers are absolute file paths; the host resolves them.
  */
+import { pluginMessagePrefix } from "@tingbok/plugin-sdk/tooling";
 import { migrationFolderOf } from "./migrations.ts";
 import { pluginSourceId } from "./sources.ts";
 import type { LoadedPlugin } from "./validate.ts";
@@ -11,6 +12,7 @@ export const VIRTUAL_PLUGIN_MODULES = [
 	"server",
 	"client",
 	"migrations",
+	"messages",
 ] as const;
 export type VirtualPluginModule = (typeof VIRTUAL_PLUGIN_MODULES)[number];
 
@@ -40,6 +42,7 @@ export function virtualPluginModules(
 ): Record<VirtualPluginModule, string> {
 	const manifests = loaded.map((plugin) => ({ id: plugin.id, file: plugin.manifest }));
 	return {
+		messages: messagesModule(loaded),
 		manifests: `${imports(manifests.map((m) => m.file))}export const manifests = [\n${manifests
 			.map(
 				(m, index) =>
@@ -64,4 +67,21 @@ export function virtualPluginModules(
 			)
 			.join("")}];\n`,
 	};
+}
+
+/**
+ * `virtual:plugins/messages`: each plugin's own message functions with the prefix of its keys, for the
+ * server only (a dynamic lookup of a key, e.g. a settings title). The client never imports it, so the
+ * messages stay out of the browser bundle.
+ */
+function messagesModule(loaded: readonly LoadedPlugin[]): string {
+	const files = loaded.map((plugin) => `${plugin.dir}/i18n.gen.js`);
+	return `${files
+		.map((file, index) => `import { m as q${index} } from ${str(file)};\n`)
+		.join("")}export const messages = {\n${loaded
+		.map(
+			(plugin, index) =>
+				`\t${str(plugin.id)}: { prefix: ${str(pluginMessagePrefix(plugin.id))}, messages: q${index} },\n`,
+		)
+		.join("")}};\n`;
 }

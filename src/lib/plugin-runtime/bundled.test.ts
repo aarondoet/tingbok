@@ -7,6 +7,7 @@ import {
 	declaredRangeOf,
 	installedOf,
 	ownedSourceIds,
+	pluginMessageOf,
 	serverEntries,
 	sourceOf,
 } from "./bundled.ts";
@@ -152,6 +153,44 @@ describe("the ranges a plugin declares", () => {
 				"fixture:one" as PluginId,
 				"fixture:one" as PluginId,
 				entries,
+			),
+		).toBeUndefined();
+	});
+});
+
+describe("pluginMessageOf", () => {
+	const modules = {
+		"fixture:one": {
+			prefix: "plugin_fixture_one_",
+			messages: { title: () => "One" },
+		},
+	};
+
+	it("finds a plugin's own key by its prefix and short name", () => {
+		const message = pluginMessageOf(
+			"fixture:one" as PluginId,
+			"plugin_fixture_one_title",
+			modules,
+		);
+		expect(message?.()).toBe("One");
+	});
+
+	it("answers undefined for a key outside the plugin's prefix, an unknown short name, or an unknown plugin", () => {
+		expect(
+			pluginMessageOf("fixture:one" as PluginId, "nav_home", modules),
+		).toBeUndefined();
+		expect(
+			pluginMessageOf(
+				"fixture:one" as PluginId,
+				"plugin_fixture_one_missing",
+				modules,
+			),
+		).toBeUndefined();
+		expect(
+			pluginMessageOf(
+				"fixture:two" as PluginId,
+				"plugin_fixture_two_title",
+				modules,
 			),
 		).toBeUndefined();
 	});

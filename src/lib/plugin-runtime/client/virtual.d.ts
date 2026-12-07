@@ -24,3 +24,17 @@ declare module "virtual:plugins/migrations" {
 	/** The Drizzle folder of each bundled plugin that has migrations. */
 	export const migrations: { id: string; folder: string }[];
 }
+
+declare module "virtual:plugins/messages" {
+	/**
+	 * Each bundled plugin's own messages (server only): the prefix of its keys and its message functions
+	 * by their short names.
+	 */
+	export const messages: Record<
+		string,
+		{
+			prefix: string;
+			messages: Record<string, (inputs?: never, options?: never) => string>;
+		}
+	>;
+}

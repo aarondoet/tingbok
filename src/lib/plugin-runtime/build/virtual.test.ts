@@ -37,6 +37,13 @@ describe("virtualPluginModules", () => {
 		expect(modules.migrations).toBe(
 			'export const migrations = [\n\t{ id: "builtin:a", folder: "/repo/a/drizzle" },\n];\n',
 		);
+		expect(modules.messages).toBe(
+			'import { m as q0 } from "/repo/builtin:a/i18n.gen.js";\n' +
+				'import { m as q1 } from "/repo/builtin:b/i18n.gen.js";\n' +
+				'export const messages = {\n' +
+				'\t"builtin:a": { prefix: "plugin_builtin_a_", messages: q0 },\n' +
+				'\t"builtin:b": { prefix: "plugin_builtin_b_", messages: q1 },\n};\n',
+		);
 	});
 
 	it("names the copies in the build output for a build, relative to the application's root", () => {

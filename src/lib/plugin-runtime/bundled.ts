@@ -4,6 +4,7 @@
  * the modules; nothing here reads the file system. The lookups take their entries as arguments, so
  * they are testable without a build; the defaults are this build's.
  */
+import { messages as pluginMessageModules } from "virtual:plugins/messages";
 import { manifests } from "virtual:plugins/manifests";
 import { migrations } from "virtual:plugins/migrations";
 import { servers } from "virtual:plugins/server";
@@ -102,4 +103,20 @@ export function bundledInfo(
 		version: entry.manifest.version,
 		folder: folders.find((candidate) => candidate.id === id)?.folder,
 	};
+}
+
+/**
+ * The message function of a plugin's own key (`plugin_<ns>_<name>_<short>`), looked up by its key: the
+ * prefix of the plugin's keys names the plugin's messages. Undefined when the plugin does not own the key.
+ * Server only; the browser never receives the message functions.
+ */
+export function pluginMessageOf(
+	id: PluginId,
+	key: string,
+	modules: typeof pluginMessageModules = pluginMessageModules,
+): (() => string) | undefined {
+	const owned = modules[id];
+	if (!owned || !key.startsWith(owned.prefix)) return undefined;
+	const message = owned.messages[key.slice(owned.prefix.length)];
+	return message ? () => message() : undefined;
 }
