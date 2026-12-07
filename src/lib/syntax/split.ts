@@ -154,6 +154,11 @@ export function splitStarts(text: string): number[] {
 	// (those blocks cannot interrupt one). Until a blank line, the scanner does not know which, so
 	// it splits nothing there, but it still looks for fences and raw HTML starts.
 	let uncertain = false;
+	// Set once a fence or raw block opens while the scanner is uncertain. The parser may read such a
+	// line as text of an HTML block, so the fence or raw block the scanner tracks may not exist, and a
+	// fence the parser opens later can run past a heading the scanner would split at. Like an
+	// indented fence, it splits nothing from then on.
+	let ambiguous = false;
 	for (let index = first; index < lines.length; index++) {
 		const line = lines[index] as Line;
 		if (fence !== undefined) {
@@ -180,20 +185,25 @@ export function splitStarts(text: string): number[] {
 		) {
 			fence = { char: open[1][0] as string, length: open[1].length };
 			indentedFence ||= line.text.startsWith(" ");
+			ambiguous ||= uncertain;
 			continue;
 		}
 		const start = htmlStart(line.text);
 		if (start !== undefined) {
 			if (start.kind === "blank") {
 				uncertain = true;
-			} else if (!start.end(line.text)) {
-				raw = start.end;
+			} else {
+				ambiguous ||= uncertain;
+				if (!start.end(line.text)) {
+					raw = start.end;
+				}
 			}
 			continue;
 		}
 		if (
 			!uncertain &&
 			!indentedFence &&
+			!ambiguous &&
 			line.start > 0 &&
 			HEADING_2.test(line.text)
 		) {

@@ -151,6 +151,20 @@ describe("splitStarts: HTML blocks", () => {
 	});
 });
 
+describe("splitStarts: fences and raw blocks in uncertain HTML", () => {
+	it("splits nothing after a fence that opens in an HTML block of the blank-line kind", () => {
+		// The parser reads `</pre>` and the fence line as one HTML block that ends at the blank line,
+		// so the fence opened later runs to the end and the heading is not one.
+		const text = "</pre>\n```\n\n````\n\n## Heading\n";
+		expect(splitStarts(text)).toEqual([0]);
+	});
+
+	it("splits nothing after a raw block that opens in such an HTML block", () => {
+		const text = "<b>\n<pre>\n\n## x\n</pre>\n\n## real\n";
+		expect(splitStarts(text)).toEqual([0]);
+	});
+});
+
 describe("splitStarts: indented fences", () => {
 	it("splits nothing after a fence opened with indentation", () => {
 		// The fence may sit inside a list item that the column-0 heading ends, after which the
