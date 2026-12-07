@@ -11,6 +11,13 @@ import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
 import { createHookEngine, type HookEngine } from "./hooks.ts";
+import { config } from "../server/startup.ts";
+import type { Actor } from "../server/permissions/types.ts";
+import { subscribeWebhooks } from "../server/webhooks/index.ts";
+import type { PluginTransaction } from "./actions.ts";
+import { pluginDb } from "./db.ts";
+import { enqueuePluginJob } from "./queue.ts";
+import { createRegistrations, type Registrations } from "./registrations.ts";
 
 let activeOrder: readonly PluginId[] = [];
 
@@ -54,3 +61,24 @@ export function connectTimezoneHook(engine: HookEngine = hookEngine): void {
 		},
 	});
 }
+
+/**
+ * The instance's server registrations of plugins (actions, routes, jobs, events). Only the active
+ * plugins' registrations run; enqueueing and the webhook subscription go through this instance's queue
+ * and the outbox handler registry.
+ */
+export const registrations: Registrations = createRegistrations({
+	isActive: (plugin) => activeOrder.includes(plugin),
+	subscribeEvent: subscribeWebhooks,
+	enqueue: enqueuePluginJob,
+});
+
+/** Runs a transaction on a plugin's own connection. */
+export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
+	pluginDb(config(), plugin).transaction(fn);
+
+/**
+ * Resolves a bearer token for plugin routes. API tokens arrive with P9-5; until then no token is valid,
+ * so every token route answers 401.
+ */
+export const verifyApiToken = async (): Promise<Actor | undefined> => undefined;
