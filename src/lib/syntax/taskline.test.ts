@@ -124,14 +124,11 @@ describe("task lines: the trailing block", () => {
 		expect(item?.diagnostics).toBeUndefined();
 	});
 
-	it("keeps a braced group that is part of a quoted value, and reads the group after it", () => {
+	it("reports a brace inside a quoted value as a malformed block, and keeps the text", () => {
 		const [item] = itemsOf(parse('- [x] text {note="a {b} c" #T-1}\n'));
-		expect(leadText(item as ListItem)).toBe("text");
-		expect(item?.attributes).toEqual({
-			id: "T-1",
-			values: { note: "a {b} c" },
-			flags: [],
-		});
+		expect(item?.attributes).toBeUndefined();
+		expect(item?.malformed).toEqual({ group: '{b} c" #T-1}', internal: false });
+		expect(leadText(item as ListItem)).toBe('text {note="a {b} c" #T-1}');
 	});
 
 	it("keeps an earlier brace in the text when the block is at the end", () => {

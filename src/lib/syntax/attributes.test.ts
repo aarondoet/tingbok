@@ -3,6 +3,7 @@ import {
 	findTrailingBlock,
 	formatAttributes,
 	formatValue,
+	isWritableValue,
 	mentionsInternal,
 	parseAttributeContent,
 	parseAttributes,
@@ -26,9 +27,9 @@ describe("parseAttributes", () => {
 		});
 	});
 
-	it("reads quoted values with spaces, commas and the two escapes", () => {
-		expect(read('{waiting="vendor reply" note="a, \\"b\\" \\\\"}')).toEqual({
-			values: { waiting: "vendor reply", note: 'a, "b" \\' },
+	it("reads quoted values with spaces and commas, and bare values with unicode letters", () => {
+		expect(read('{waiting="vendor reply, urgent" name=Müller}')).toEqual({
+			values: { waiting: "vendor reply, urgent", name: "Müller" },
 			flags: [],
 		});
 	});
@@ -68,6 +69,10 @@ describe("parseAttributes", () => {
 			['{a="unclosed}', "tokens need a space between them"],
 			['{a="bad \\n"}', "tokens need a space between them"],
 			['{a="x\\q"}', "tokens need a space between them"],
+			['{a="x\\"y"}', "tokens need a space between them"],
+			['{a="x!"}', "tokens need a space between them"],
+			["{#a*}", "an invalid ID"],
+			["{a=x*}", "tokens need a space between them"],
 			["{Upper}", "an unknown token"],
 			["{a=}", "tokens need a space between them"],
 			["{!}", "an unknown token"],
@@ -100,12 +105,11 @@ describe("findTrailingBlock", () => {
 		});
 	});
 
-	it("takes the leftmost group that parses, so a braced quoted value is read whole", () => {
+	it("reads a brace inside a value as a malformed group, since values hold no braces", () => {
 		expect(findTrailingBlock('a {note="x {y} z"}')).toEqual({
-			start: 2,
-			group: '{note="x {y} z"}',
-			malformed: false,
-			attributes: { values: { note: "x {y} z" }, flags: [] },
+			start: 11,
+			group: '{y} z"}',
+			malformed: true,
 		});
 	});
 
@@ -163,18 +167,22 @@ describe("formatAttributes and formatValue", () => {
 		expect(formatAttributes({ values: {}, flags: [] })).toBe("");
 	});
 
-	it("quotes and escapes only the values that need it", () => {
-		expect(formatValue("plain-value_1.2")).toBe("plain-value_1.2");
+	it("quotes only the values that need it, and writes them as they are", () => {
+		expect(formatValue("plain-value-12")).toBe("plain-value-12");
 		expect(formatValue("two words")).toBe('"two words"');
-		expect(formatValue('say "hi" \\')).toBe('"say \\"hi\\" \\\\"');
-		expect(formatValue("a=b")).toBe('"a=b"');
+		expect(formatValue("")).toBe('""');
+		expect(isWritableValue("two words, a:b+c%d#e-f")).toBe(true);
+		expect(isWritableValue("a_b")).toBe(false);
+		expect(isWritableValue("a@b.c")).toBe(false);
+		expect(isWritableValue("a*b")).toBe(false);
+		expect(isWritableValue('a"b')).toBe(false);
 	});
 
 	it("round-trips: formatting a parsed group gives the canonical group", () => {
 		const cases = [
 			"{#T-17 assignees=anna,ben due=2026-12-05}",
 			'{#T-18 waiting="vendor reply" since=2026-11-20}',
-			'{note="a \\"b\\" \\\\ c" internal}',
+			'{note="a b c" internal}',
 			"{internal}",
 		];
 		for (const group of cases) {

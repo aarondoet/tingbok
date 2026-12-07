@@ -12,12 +12,21 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
-import type { ListItem, Nodes, Paragraph, Root, RootContent } from "mdast";
+import type {
+	ListItem,
+	Node as MdastNode,
+	Nodes,
+	Paragraph,
+	Root,
+	RootContent,
+} from "mdast";
 import { coreRule } from "./rules.ts";
 import type { BodyDiagnostic } from "./fences.ts";
 import {
 	type Attributes,
 	findTrailingBlock,
+	formatAttributes,
+	isWritableValue,
 	mentionsInternal,
 } from "./attributes.ts";
 
@@ -185,4 +194,131 @@ export function applyTaskLines(
 	const byChar = new Map(statuses.map((entry) => [entry.char, entry.status]));
 	visit(tree, byChar);
 	return tree;
+}
+
+/** A piece of a task line's paragraph that the serializer writes: its checkbox marker or its block. */
+interface TaskText extends MdastNode {
+	value: string;
+}
+
+declare module "mdast" {
+	interface PhrasingContentMap {
+		taskMarker: TaskText & { type: "taskMarker" };
+		taskAttributes: TaskText & { type: "taskAttributes" };
+	}
+	// Listed as root content too, so that `Nodes` (what the handlers take) includes them.
+	interface RootContentMap {
+		taskMarker: TaskText & { type: "taskMarker" };
+		taskAttributes: TaskText & { type: "taskAttributes" };
+	}
+}
+
+/**
+ * The serializer's view of a task line: the paragraph gets a marker node (`[c] `) and a block node
+ * (` {…}`) so that the default list and paragraph handlers write the line. A status without a
+ * registered character is written as a `status` attribute, so the line stays readable.
+ * `withTaskMarkers` returns a copy; the tree is not changed.
+ */
+export function withTaskMarkers(
+	tree: Root,
+	statuses: readonly StatusEntry[],
+): Root {
+	const charOf = new Map(statuses.map((entry) => [entry.status, entry.char]));
+	const copy = structuredClone(tree);
+	markTasks(copy, charOf);
+	return copy;
+}
+
+/** Adds the marker and the block to every task list item below a node. */
+function markTasks(node: Nodes, charOf: ReadonlyMap<string, string>): void {
+	if (node.type === "listItem" && node.status !== undefined) {
+		markItem(node, charOf);
+	}
+	if ("children" in node) {
+		for (const child of node.children as Nodes[]) {
+			markTasks(child, charOf);
+		}
+	}
+}
+
+/**
+ * Writes one task item's marker and block into its paragraph. A task with neither text nor a
+ * block is written with its status attribute, because a checkbox needs text after it.
+ */
+function markItem(item: ListItem, charOf: ReadonlyMap<string, string>): void {
+	if (item.children[0]?.type !== "paragraph") {
+		item.children.unshift({ type: "paragraph", children: [] });
+	}
+	const paragraph = item.children[0] as Paragraph;
+	const hasContent = paragraph.children.length > 0;
+	const plain: Attributes = {
+		id: item.attributes?.id,
+		values: { ...item.attributes?.values },
+		flags: [...(item.attributes?.flags ?? [])],
+	};
+	const hasBlock = formatAttributes(plain) !== "";
+	const status = item.status as string;
+	const char = hasContent || hasBlock ? charOf.get(status) : undefined;
+	const values =
+		char === undefined ? { status, ...plain.values } : plain.values;
+	const block = formatAttributes({ ...plain, values });
+	const marker =
+		char === undefined ? undefined : `[${char}]${hasContent ? " " : ""}`;
+	if (marker !== undefined) {
+		paragraph.children.unshift({ type: "taskMarker", value: marker });
+	}
+	if (block !== "") {
+		const space = marker !== undefined || hasContent ? " " : "";
+		paragraph.children.push({
+			type: "taskAttributes",
+			value: `${space}${block}`,
+		});
+	}
+}
+
+/** A task piece is written as its value. */
+function valueOf(node: unknown): string {
+	return (node as TaskText).value;
+}
+
+/**
+ * The `toMarkdown` handlers of the task pieces (`remark-stringify`'s `handlers` option). Use them
+ * with `withTaskMarkers`: they write the marker and the block, and the default handlers write
+ * everything else.
+ */
+export const taskLineHandlers = {
+	taskMarker: valueOf,
+	taskAttributes: valueOf,
+};
+
+/**
+ * Whether a task item fits on one line (the serializer's choice between a line and the `todo`
+ * fence): its only child is a paragraph with no line break, and the paragraph does not end in a
+ * closing brace, which the line would read as a block.
+ */
+export function fitsOnLine(item: ListItem): boolean {
+	const [paragraph, ...rest] = item.children;
+	if (rest.length > 0 || paragraph?.type !== "paragraph") {
+		return false;
+	}
+	const values = Object.values(item.attributes?.values ?? {});
+	if (!values.every(isWritableValue)) {
+		return false;
+	}
+	if (hasLineBreak(paragraph)) {
+		return false;
+	}
+	const last = paragraph.children.at(-1);
+	return !(last?.type === "text" && last.value.trimEnd().endsWith("}"));
+}
+
+/** Whether a node holds a line break, a hard one or a newline in its text. */
+function hasLineBreak(node: Nodes): boolean {
+	if (node.type === "break") {
+		return true;
+	}
+	if (node.type === "text") {
+		return node.value.includes("\n");
+	}
+	return "children" in node && (node.children as Nodes[]).some(hasLineBreak);
 }

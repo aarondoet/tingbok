@@ -1,7 +1,11 @@
 /**
- * The trailing attribute block `{…}` of the document format: `#id`, `key=value` with
- * bare or quoted values, and bare flags, separated by whitespace. A list value is a comma-separated
- * bare value (`assignees=anna,ben`); the schema of a field types it, not this grammar.
+ * The trailing attribute block `{…}` of the document format: `#id`, `key=value` with bare or quoted
+ * values, and bare flags, separated by whitespace. A list value is a comma-separated bare value
+ * (`assignees=anna,ben`); the schema of a field types it, not this grammar.
+ *
+ * Values take no escapes: a backslash or a quote cannot appear in one, and a value holds only
+ * letters, digits, spaces and `,:+%#-`. Markdown would read escapes, emphasis and autolinks (`@`,
+ * `.`, `/`) in the text before this grammar sees it, so such a value cannot be written as an attribute.
  *
  * The block is read in two steps. `findTrailingBlock` finds the group at the end of a text, and
  * `parseAttributes` reads its content. Both are pure. A group that does not parse is reported as
@@ -22,29 +26,28 @@ export type AttributeResult =
 	| { readonly ok: true; readonly attributes: Attributes }
 	| { readonly ok: false; readonly reason: string };
 
-/** An ID: letters, digits, `_`, `.` and `-`, starting with a letter or digit. */
-const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+/** An ID: letters, digits and `-`, starting with a letter or digit. */
+const ID = /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u;
 
-/** A value that needs no quotes: no whitespace, no quotes, no braces, no equals sign. */
-const BARE_VALUE = /^[^\s"{}=]+$/;
+/** The characters of a value: letters, digits, spaces and `,:+%#-`. */
+const VALUE_TEXT = /^[\p{L}\p{N} ,:+%#-]*$/u;
+
+/** A bare value: a non-empty value without spaces. */
+const BARE_VALUE = /^[\p{L}\p{N},:+%#-]+$/u;
 
 /**
  * One token of the content, read at a position: `#id`, `key=value` (bare or quoted), or a flag.
- * The sticky flag makes `exec` start exactly at `lastIndex`.
+ * The sticky flag makes `exec` start exactly at `lastIndex`. An ID token is read loosely and
+ * checked against `ID` afterwards, so that `#a#b` is one invalid ID rather than two tokens.
  */
 const TOKEN =
-	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("(?:[^"\\\n]|\\["\\])*"|[^\s"{}=]+)|([a-z][a-z0-9-]*)/y;
+	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("[\p{L}\p{N} ,:+%#-]*"|[\p{L}\p{N},:+%#-]+)|([a-z][a-z0-9-]*)/uy;
 
 /** The spaces and tabs that separate the tokens. */
 const SPACE = /[ \t]/;
 
 /** The bare word that marks an internal part, searched in a group that is malformed. */
 const INTERNAL_WORD = /(^|[^A-Za-z0-9_-])internal([^A-Za-z0-9_-]|$)/;
-
-/** Unescapes a quoted value: `\"` and `\\` are the only escapes. */
-function unquote(quoted: string): string {
-	return quoted.slice(1, -1).replace(/\\(["\\])/g, "$1");
-}
 
 /**
  * Reads the content of a group (the text between the braces). Fails on an unknown token, a
@@ -85,7 +88,7 @@ export function parseAttributeContent(content: string): AttributeResult {
 			}
 			seen.add(key);
 			const raw = value as string;
-			attributes.values[key] = raw.startsWith('"') ? unquote(raw) : raw;
+			attributes.values[key] = raw.startsWith('"') ? raw.slice(1, -1) : raw;
 		} else {
 			const name = flag as string;
 			if (seen.has(name)) {
@@ -148,12 +151,14 @@ export function mentionsInternal(group: string): boolean {
 	return INTERNAL_WORD.test(group);
 }
 
-/** A value, quoted when it needs quotes, with `"` and `\` escaped. */
+/** Whether a value can be written as an attribute: only the characters the grammar reads. */
+export function isWritableValue(value: string): boolean {
+	return VALUE_TEXT.test(value);
+}
+
+/** A value, bare when it can be and quoted otherwise. The caller checks `isWritableValue` first. */
 export function formatValue(value: string): string {
-	if (BARE_VALUE.test(value)) {
-		return value;
-	}
-	return `"${value.replace(/["\\]/g, "\\$&")}"`;
+	return BARE_VALUE.test(value) ? value : `"${value}"`;
 }
 
 /**
