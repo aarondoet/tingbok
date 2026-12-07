@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "../time/index.ts";
 import {
 	type Ctx,
 	type Definition,

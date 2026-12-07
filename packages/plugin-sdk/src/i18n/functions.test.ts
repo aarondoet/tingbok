@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "../time/index.ts";
 import { type FormatContext, functions } from "./functions.ts";
 
 const en = { locale: "en", timeZone: "Europe/Berlin" };
