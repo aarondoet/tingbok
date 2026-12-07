@@ -2,7 +2,10 @@ import { createRawSnippet } from "svelte";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { defineClient } from "@tingbok/plugin-sdk";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import Provide from "../../../tests/helpers/plugin-client/Provide.svelte";
+import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Layout from "./+layout.svelte";
 
 const state = vi.hoisted(() => ({
@@ -43,4 +46,45 @@ it("titles the document with the page's title", async () => {
 	state.page.data = { title: () => "Home" };
 	await renderLayout();
 	expect(document.title).toBe("Home · Tingbok");
+});
+
+it("lists the navigation entries of enabled plugins whose condition holds", async () => {
+	const label = (() => "Todos") as unknown as never;
+	const runtime = new ClientRuntime([
+		{
+			id: "builtin:todos",
+			version: "1.0.0",
+			manifest: { id: "builtin:todos", version: "1.0.0" } as never,
+			entry: defineClient((ctx) => {
+				ctx.ui.navItem({ label, href: "/x/builtin/todos" });
+				ctx.ui.navItem({
+					label: (() => "Hidden") as unknown as never,
+					href: "/x/builtin/hidden",
+					when: () => false,
+				});
+			}),
+		},
+	]);
+	const screen = await render(Provide, {
+		props: {
+			runtime,
+			target: Layout,
+			props: {
+				data: {
+					i18n: { locale: "en", sources: [0], epoch: 0 },
+					timeZone: "UTC",
+					languages: [{ locale: "en", label: "English 100 %" }],
+					version: "1.2.3",
+					user: null,
+				},
+				children: createRawSnippet(() => ({ render: () => "<h1>Home</h1>" })),
+			},
+		},
+	});
+	await expect
+		.element(screen.getByRole("link", { name: "Todos" }))
+		.toHaveAttribute("href", "/x/builtin/todos");
+	await expect
+		.element(screen.getByRole("link", { name: "Hidden" }))
+		.not.toBeInTheDocument();
 });

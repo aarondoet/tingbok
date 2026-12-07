@@ -17,6 +17,7 @@ it("leaves the server's request-based locale provider in place", () => {
 				timeZone: "UTC",
 				languages: [],
 				version: "1.0.0",
+				plugins: [],
 			},
 			children,
 		} as never,

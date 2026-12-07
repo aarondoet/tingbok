@@ -16,6 +16,7 @@ const data = (locale: string) => ({
 	timeZone: "Europe/Berlin",
 	languages: [{ locale, label: locale }],
 	version: "1.0.0",
+	plugins: [],
 });
 const children = createRawSnippet(() => ({ render: () => "<main></main>" }));
 

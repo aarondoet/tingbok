@@ -29,6 +29,8 @@
 		version: string;
 		languages: { locale: string; label: string }[];
 		locale: string;
+		/** The navigation entries of enabled plugins, shown after the core entries. */
+		pluginNav?: { label: string; href: string }[];
 		children: Snippet;
 	};
 	const {
@@ -39,6 +41,7 @@
 		version,
 		languages,
 		locale,
+		pluginNav = [],
 		children,
 	}: Props = $props();
 
@@ -86,6 +89,6 @@
 	</div>
 {/snippet}
 
-<AppShell {brand} nav={mainNav(pathname)} user={userArea} {footer}>
+<AppShell {brand} nav={mainNav(pathname, pluginNav)} user={userArea} {footer}>
 	{@render children()}
 </AppShell>

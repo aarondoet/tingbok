@@ -1,0 +1,409 @@
+import {
+	defineClient,
+	type I18nKey,
+	type PluginManifest,
+} from "@tingbok/plugin-sdk";
+import { describe, expect, it } from "vitest";
+import {
+	type AnyComponent,
+	type LoadedClientPlugin,
+	ClientRuntime,
+} from "./runtime.ts";
+
+/** A component stand-in: the runtime only stores components, it never renders them here. */
+const page = (name: string) => ({ name }) as unknown as AnyComponent;
+const label = (text: string) => (() => text) as unknown as I18nKey;
+
+function manifest(
+	id: string,
+	version: string,
+	dependencies?: PluginManifest["dependencies"],
+): PluginManifest {
+	return { id, version, dependencies } as unknown as PluginManifest;
+}
+
+function plugin(
+	id: string,
+	version: string,
+	setup?: Parameters<typeof defineClient>[0],
+	dependencies?: PluginManifest["dependencies"],
+): LoadedClientPlugin {
+	return {
+		id: id as LoadedClientPlugin["id"],
+		version,
+		manifest: manifest(id, version, dependencies),
+		entry: setup ? defineClient(setup) : undefined,
+	};
+}
+
+describe("slots", () => {
+	it("orders entries by their order and keeps the registration order for ties", () => {
+		const a = page("a");
+		const b = page("b");
+		const c = page("c");
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.slot("nav.main", a, { order: 5 });
+				ctx.ui.slot("nav.main", b);
+			}),
+			plugin("builtin:two", "1.0.0", (ctx) => {
+				ctx.ui.slot("nav.main", c);
+			}),
+		]);
+		expect(runtime.slots("nav.main").map((entry) => entry.component)).toEqual([
+			b,
+			c,
+			a,
+		]);
+		expect(runtime.slots("nav.main")[0]!.plugin).toBe("builtin:one");
+	});
+
+	it("keeps the when predicate of each entry for the caller to evaluate", () => {
+		const when = () => false;
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.slot("public.header", page("a"), { when });
+			}),
+		]);
+		expect(runtime.slots("public.header")[0]!.when).toBe(when);
+		expect(runtime.slots("dashboard.widget")).toEqual([]);
+	});
+
+	it("maps settings panels and dashboard widgets to their slots", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.settingsPanel("admin", page("admin"));
+				ctx.ui.settingsPanel("user", page("user"));
+				ctx.ui.dashboardWidget(page("widget"), { order: 2 });
+				ctx.ui.dashboardWidget(page("plain"));
+			}),
+		]);
+		expect(runtime.slots("settings.admin")).toHaveLength(1);
+		expect(runtime.slots("settings.user")).toHaveLength(1);
+		expect(
+			runtime.slots("dashboard.widget").map((entry) => entry.order),
+		).toEqual([0, 2]);
+	});
+});
+
+describe("plugins that contribute nothing", () => {
+	it("contributes nothing when it is not among the enabled plugins", () => {
+		const runtime = new ClientRuntime([]);
+		expect(runtime.slots("nav.main")).toEqual([]);
+		expect(runtime.access(undefined).version("builtin:one")).toBeUndefined();
+	});
+
+	it("runs a plugin without a client entry, which contributes nothing but its version", () => {
+		const runtime = new ClientRuntime([plugin("builtin:bare", "1.2.0")]);
+		expect(runtime.access(undefined).version("builtin:bare")).toBe("1.2.0");
+		expect(runtime.access(undefined).get("builtin:bare")).toBeUndefined();
+		expect(runtime.failures).toEqual([]);
+	});
+
+	it("drops everything a plugin staged when its entry throws", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:broken", "1.0.0", (ctx) => {
+				ctx.ui.slot("nav.main", page("a"));
+				ctx.ui.route("/page", page("p"));
+				throw new Error("boom");
+			}),
+		]);
+		expect(runtime.slots("nav.main")).toEqual([]);
+		expect(runtime.match(["builtin", "broken", "page"])).toBeUndefined();
+		expect(runtime.access(undefined).version("builtin:broken")).toBeUndefined();
+		expect(runtime.failures).toEqual([
+			{ plugin: "builtin:broken", reason: "boom" },
+		]);
+	});
+
+	it("reports an entry that throws a non-error value", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:odd", "1.0.0", () => {
+				throw "plain";
+			}),
+		]);
+		expect(runtime.failures).toEqual([
+			{ plugin: "builtin:odd", reason: "plain" },
+		]);
+	});
+
+	it("refuses an asynchronous entry", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:async", "1.0.0", async () => undefined),
+		]);
+		expect(runtime.failures).toEqual([
+			{
+				plugin: "builtin:async",
+				reason: "A client entry must register synchronously",
+			},
+		]);
+		expect(runtime.access(undefined).version("builtin:async")).toBeUndefined();
+	});
+
+	it("refuses a page path that another page of the plugin already claims", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.route("/tasks/:id", page("a"));
+				ctx.ui.route("/tasks/:other", page("b"));
+			}),
+		]);
+		expect(runtime.failures).toEqual([
+			{
+				plugin: "builtin:one",
+				reason: 'The page path "/tasks/:other" is already claimed',
+			},
+		]);
+		expect(runtime.match(["builtin", "one", "tasks", "3"])).toBeUndefined();
+	});
+
+	it("refuses a page path that is malformed", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.route("tasks", page("a"));
+			}),
+		]);
+		expect(runtime.failures[0]!.reason).toBe(
+			'A page path starts with "/": "tasks"',
+		);
+	});
+});
+
+describe("pages", () => {
+	it("matches the plugin's own path and passes its parameters", () => {
+		const home = page("home");
+		const task = page("task");
+		const runtime = new ClientRuntime([
+			plugin("builtin:todos", "1.0.0", (ctx) => {
+				ctx.ui.route("/", home, { public: true, title: label("Todos") });
+				ctx.ui.route("/tasks/:id", task);
+			}),
+		]);
+		expect(runtime.match(["builtin", "todos"])).toEqual({
+			plugin: "builtin:todos",
+			page: home,
+			params: {},
+			public: true,
+			title: expect.any(Function),
+		});
+		expect(runtime.match(["builtin", "todos", "tasks", "7"])).toEqual({
+			plugin: "builtin:todos",
+			page: task,
+			params: { id: "7" },
+			public: false,
+			title: undefined,
+		});
+		expect(runtime.match(["builtin", "other"])).toBeUndefined();
+		expect(runtime.match(["builtin", "todos", "tasks"])).toBeUndefined();
+	});
+
+	it("prefers the match with more literal segments", () => {
+		const param = page("param");
+		const literal = page("literal");
+		const runtime = new ClientRuntime([
+			plugin("builtin:todos", "1.0.0", (ctx) => {
+				ctx.ui.route("/tasks/:id", param);
+				ctx.ui.route("/tasks/new", literal);
+			}),
+		]);
+		expect(runtime.match(["builtin", "todos", "tasks", "new"])!.page).toBe(
+			literal,
+		);
+		expect(runtime.match(["builtin", "todos", "tasks", "4"])!.page).toBe(param);
+	});
+
+	it("keeps the more specific match when a less specific one is registered later", () => {
+		const specific = page("specific");
+		const runtime = new ClientRuntime([
+			plugin("builtin:todos", "1.0.0", (ctx) => {
+				ctx.ui.route("/tasks/:id", specific);
+				ctx.ui.route("/:kind/:id", page("general"));
+			}),
+		]);
+		expect(runtime.match(["builtin", "todos", "tasks", "4"])!.page).toBe(
+			specific,
+		);
+	});
+
+	it("keeps the first of two equally specific matches", () => {
+		const first = page("first");
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.route("/a", first);
+			}),
+			plugin("builtin:two", "1.0.0", (ctx) => {
+				ctx.ui.route("/a", page("second"));
+			}),
+		]);
+		expect(runtime.match(["builtin", "one", "a"])!.page).toBe(first);
+	});
+});
+
+describe("overrides, navigation, renderers and editor extensions", () => {
+	it("lists the overrides of a key in plugin order", () => {
+		const a = page("a");
+		const b = page("b");
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => ctx.ui.override("TodoRow", a)),
+			plugin("builtin:two", "1.0.0", (ctx) => ctx.ui.override("TodoRow", b)),
+		]);
+		expect(runtime.overrides("TodoRow")).toEqual([
+			{ plugin: "builtin:one", component: a },
+			{ plugin: "builtin:two", component: b },
+		]);
+		expect(runtime.overrides("ProtocolCard")).toEqual([]);
+	});
+
+	it("orders navigation entries and keeps their conditions", () => {
+		const when = () => true;
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.navItem({
+					label: label("Late"),
+					href: "/x/builtin/one/late",
+					order: 9,
+				});
+				ctx.ui.navItem({
+					label: label("Early"),
+					href: "/x/builtin/one/early",
+					icon: "star",
+					when,
+				});
+			}),
+		]);
+		const [first, second] = runtime.navigation();
+		expect(first!.href).toBe("/x/builtin/one/early");
+		expect(first!.icon).toBe("star");
+		expect(first!.when).toBe(when);
+		expect(second!.href).toBe("/x/builtin/one/late");
+	});
+
+	it("uses the last renderer registered for a language", () => {
+		const first = page("first");
+		const second = page("second");
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => ctx.ui.render("de", first)),
+			plugin("builtin:two", "1.0.0", (ctx) => ctx.ui.render("de", second)),
+		]);
+		expect(runtime.renderer("de")).toBe(second);
+		expect(runtime.renderer("en")).toBeUndefined();
+	});
+
+	it("collects editor extensions with their plugin", () => {
+		const extension = { name: "highlight" };
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) =>
+				ctx.ui.editor.extension(extension),
+			),
+		]);
+		expect(runtime.editorExtensions()).toEqual([
+			{ plugin: "builtin:one", extension },
+		]);
+	});
+});
+
+describe("exports and versions", () => {
+	// The export is a string here, not a component: the runtime does not look inside it. The cast
+	// keeps the test independent of the typed client exports the SDK tests augment.
+	const exporter = plugin(
+		"builtin:calendar",
+		"1.3.4",
+		() => ({ CalendarPicker: "picker" }) as never,
+	);
+
+	it("returns a plugin's exports and reports its version", () => {
+		const runtime = new ClientRuntime([exporter]);
+		const access = runtime.access(undefined);
+		expect(access.get("builtin:calendar")).toEqual({
+			CalendarPicker: "picker",
+		});
+		expect(access.version("builtin:calendar")).toBe("1.3.4");
+		expect(access.satisfies("builtin:calendar", "^1.0.0")).toBe(true);
+		expect(access.satisfies("builtin:calendar", "^2.0.0")).toBe(false);
+		expect(access.satisfies("builtin:absent", "*")).toBe(false);
+	});
+
+	it("returns undefined for an absent plugin", () => {
+		const runtime = new ClientRuntime([exporter]);
+		expect(runtime.access(undefined).get("builtin:other")).toBeUndefined();
+		expect(runtime.access(undefined).version("builtin:other")).toBeUndefined();
+	});
+
+	it("returns undefined for a plugin whose entry returns nothing", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:quiet", "1.0.0", () => undefined),
+		]);
+		expect(runtime.access(undefined).get("builtin:quiet")).toBeUndefined();
+	});
+
+	it("applies an explicit range", () => {
+		const runtime = new ClientRuntime([exporter]);
+		const access = runtime.access(undefined);
+		expect(
+			access.get("builtin:calendar", { version: "^1.3.4 || ^2.0.0" }),
+		).toBeDefined();
+		expect(
+			access.get("builtin:calendar", { version: "^2.0.0" }),
+		).toBeUndefined();
+	});
+
+	it("accepts any version with true, null or *", () => {
+		const runtime = new ClientRuntime([
+			exporter,
+			plugin("builtin:consumer", "1.0.0", undefined, {
+				required: { "builtin:calendar": "^9.0.0" },
+			}),
+		]);
+		const access = runtime.access("builtin:consumer");
+		expect(access.get("builtin:calendar", { version: true })).toBeDefined();
+		expect(access.get("builtin:calendar", { version: null })).toBeDefined();
+		expect(access.get("builtin:calendar", { version: "*" })).toBeDefined();
+	});
+
+	it("uses the range the consumer declares when none is given", () => {
+		const runtime = new ClientRuntime([
+			exporter,
+			plugin("builtin:strict", "1.0.0", undefined, {
+				required: { "builtin:calendar": "^2.0.0" },
+			}),
+			plugin("builtin:lenient", "1.0.0", undefined, {
+				optional: { "builtin:calendar": "^1.0.0" },
+			}),
+			plugin("builtin:hinted", "1.0.0", undefined, {
+				recommended: { "builtin:calendar": "^1.3.0" },
+			}),
+		]);
+		expect(
+			runtime.access("builtin:strict").get("builtin:calendar"),
+		).toBeUndefined();
+		expect(
+			runtime.access("builtin:lenient").get("builtin:calendar"),
+		).toBeDefined();
+		expect(
+			runtime.access("builtin:hinted").get("builtin:calendar"),
+		).toBeDefined();
+	});
+
+	it("accepts any version for a consumer that declares nothing about the plugin", () => {
+		const runtime = new ClientRuntime([
+			exporter,
+			plugin("builtin:consumer", "1.0.0", undefined, {}),
+			plugin("builtin:bare-consumer", "1.0.0"),
+		]);
+		expect(
+			runtime.access("builtin:consumer").get("builtin:calendar"),
+		).toBeDefined();
+		expect(
+			runtime.access("builtin:bare-consumer").get("builtin:calendar"),
+		).toBeDefined();
+	});
+
+	it("gives a component of a plugin the exports of a plugin it consumes", () => {
+		const consumer = plugin("builtin:todos", "1.0.0", (ctx) => {
+			ctx.ui.navItem({ label: label("Todos"), href: "/x/builtin/todos" });
+		});
+		const runtime = new ClientRuntime([exporter, consumer]);
+		expect(runtime.access("builtin:todos").version("builtin:calendar")).toBe(
+			"1.3.4",
+		);
+	});
+});

@@ -8,6 +8,7 @@ import {
 import { auditHookFailed } from "../server/audit/core.ts";
 import { logger } from "../server/log.ts";
 import {
+	activePluginIds,
 	connectTimezoneHook,
 	hookEngine,
 	recordDeadLetter,
@@ -114,5 +115,13 @@ describe("recordDeadLetter", () => {
 		};
 		await recordDeadLetter(details);
 		expect(auditHookFailed).toHaveBeenCalledWith("the-pool", details);
+	});
+});
+
+describe("activePluginIds", () => {
+	it("reports the plugins that run, in the order they were set", () => {
+		setActivePlugins([PLUGIN]);
+		expect(activePluginIds()).toEqual([PLUGIN]);
+		setActivePlugins([]);
 	});
 });
