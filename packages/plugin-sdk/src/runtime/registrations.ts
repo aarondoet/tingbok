@@ -12,20 +12,19 @@ import type {
 	PluginDb,
 	PluginId,
 	RouteDef,
-} from "@tingbok/plugin-sdk";
+} from "../index.ts";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
-import type {
-	EnqueueOptions,
-	JobDefinition,
-	JobName,
-	Jobs,
-} from "../server/jobs/types.ts";
-import { JOB_NAME_PATTERN } from "../server/jobs/types.ts";
-import { OUTBOX_NAME_PATTERN } from "../server/outbox/types.ts";
-import { Temporal } from "#lib/time/temporal.ts";
-import { OUTBOX_TABLE, pluginSchemaName } from "./db.ts";
+import { Temporal } from "../time/index.ts";
+import {
+	type EnqueueOptions,
+	JOB_NAME_PATTERN,
+	type JobDefinition,
+	type JobName,
+} from "./jobs.ts";
+import { OUTBOX_NAME_PATTERN } from "./outbox.ts";
+import { OUTBOX_TABLE, pluginSchemaName } from "./database.ts";
 
 export class RegistrationError extends Error {}
 
@@ -85,8 +84,12 @@ export type RegistrationDeps = {
 	isActive(plugin: PluginId): boolean;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
-	/** The queue's enqueue (`jobs().enqueue`). */
-	enqueue: Jobs["enqueue"];
+	/** The queue's enqueue (`jobs().enqueue`): the job's name, payload and options. */
+	enqueue(
+		name: JobName,
+		payload: object,
+		options: EnqueueOptions<never>,
+	): Promise<unknown>;
 };
 
 /** The server registrations of one plugin: the parts of its server context that register things. */
@@ -284,7 +287,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							`Job "${name}" is not defined by ${plugin}`,
 						);
 					}
-					const queueOptions: EnqueueOptions = {
+					const queueOptions: EnqueueOptions<never> = {
 						...(options.key !== undefined ? { singletonKey: options.key } : {}),
 						...(options.startAfter !== undefined
 							? { delay: Temporal.Now.instant().until(options.startAfter) }

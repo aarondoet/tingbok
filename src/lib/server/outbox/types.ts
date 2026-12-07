@@ -3,20 +3,13 @@
  * idempotent, or deduplicates on `event.id`.
  */
 import type { Temporal } from "#lib/time/temporal.ts";
+import {
+	type OutboxEventInput,
+	OUTBOX_NAME_PATTERN,
+} from "@tingbok/plugin-sdk/runtime";
 
-/**
- * The shape of an event or handler name: `<namespace>:<name>`, e.g. `core:user.created`, optionally
- * followed by `/<event>` for a plugin's event, e.g. `builtin:todos/task-done` (webhooks subscribe to
- * that form).
- */
-export const OUTBOX_NAME_PATTERN =
-	/^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*(\/[a-z][a-z0-9.-]*)?$/;
-
-/** What `emit` takes: an event name and its JSON payload. */
-export type OutboxEventInput = {
-	name: string;
-	payload: unknown;
-};
+export { OUTBOX_NAME_PATTERN };
+export type { OutboxEventInput };
 
 /** What a handler receives. */
 export type OutboxEvent = {

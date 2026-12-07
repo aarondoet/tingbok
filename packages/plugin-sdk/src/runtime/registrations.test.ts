@@ -1,4 +1,4 @@
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { PluginId } from "../plugin/id.ts";
 import { describe, expect, it, vi } from "vitest";
 import * as v from "valibot";
 import {
@@ -8,7 +8,7 @@ import {
 	RegistrationError,
 	type RegistrationDeps,
 } from "./registrations.ts";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "../time/index.ts";
 
 const TODOS = "builtin:todos" as PluginId;
 const OTHER = "builtin:other" as PluginId;

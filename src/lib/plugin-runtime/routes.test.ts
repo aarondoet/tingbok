@@ -2,7 +2,7 @@ import type { PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "../server/permissions/types.ts";
-import { createRegistrations } from "./registrations.ts";
+import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
 import { handleRoute, type RouteDeps } from "./routes.ts";
 
 vi.mock("../server/permissions/request.ts", () => ({

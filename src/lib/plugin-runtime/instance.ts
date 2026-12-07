@@ -19,7 +19,7 @@ import { subscribeWebhooks } from "../server/webhooks/index.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
 import { enqueuePluginJob } from "./queue.ts";
-import { createRegistrations, type Registrations } from "./registrations.ts";
+import { createRegistrations, type Registrations } from "@tingbok/plugin-sdk/runtime/server";
 
 let activeOrder: readonly PluginId[] = [];
 

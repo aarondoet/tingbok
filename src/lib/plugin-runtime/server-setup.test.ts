@@ -8,7 +8,7 @@ import {
 	createRegistrations,
 	type PluginRegistrations,
 	type Registrations,
-} from "./registrations.ts";
+} from "@tingbok/plugin-sdk/runtime/server";
 import {
 	type ServerPluginsDeps,
 	ServerPlugins,
