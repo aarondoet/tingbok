@@ -4,7 +4,7 @@ import { render } from "vitest-browser-svelte";
 import * as v from "valibot";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
-import { settingsFields } from "#lib/plugin-runtime/settings-schema.ts";
+import { settingsFields } from "@tingbok/plugin-sdk/runtime";
 import SettingsForm from "./SettingsForm.svelte";
 
 useLocale("en");

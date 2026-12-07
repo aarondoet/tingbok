@@ -22,7 +22,7 @@
 		Field as FieldDef,
 		SettingsIssue,
 		Values,
-	} from "#lib/plugin-runtime/settings-schema.ts";
+	} from "@tingbok/plugin-sdk/runtime";
 
 	type Props = {
 		fields: readonly FieldDef[];

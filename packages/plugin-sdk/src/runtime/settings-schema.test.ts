@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { REDACTED } from "../server/audit/redact.ts";
+import { REDACTED } from "./redaction.ts";
 import {
 	applyPatch,
 	changedKeys,

@@ -5,7 +5,7 @@
  * is an error when the manifest is validated, so a form never silently drops a field.
  */
 import * as v from "valibot";
-import { REDACTED } from "#lib/redaction.ts";
+import { REDACTED } from "./redaction.ts";
 
 export type SettingsIssue = { path: string; message: string };
 

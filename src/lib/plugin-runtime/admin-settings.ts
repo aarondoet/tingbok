@@ -12,7 +12,7 @@ import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { pluginMessageOf } from "./bundled.ts";
 import { type PluginSettings, type SettingsSchemaSet } from "./settings.ts";
 import { settingsStore } from "./settings-instance.ts";
-import { type Field, settingsFields, type Values } from "./settings-schema.ts";
+import { type Field, settingsFields, type Values } from "@tingbok/plugin-sdk/runtime";
 
 /** A plugin's global settings, as the admin page shows them. */
 export type AdminSettings = {

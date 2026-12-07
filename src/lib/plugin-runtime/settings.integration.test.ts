@@ -17,7 +17,7 @@ import {
 	SettingsTypeNotFoundError,
 	SettingsValidationError,
 } from "./settings.ts";
-import { SettingsSchemaError } from "./settings-schema.ts";
+import { SettingsSchemaError } from "@tingbok/plugin-sdk/runtime";
 import { REDACTED } from "../server/audit/redact.ts";
 
 const database = await useTestDatabase();

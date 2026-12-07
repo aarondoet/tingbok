@@ -20,3 +20,5 @@ export type {
 	Owner as HookOwner,
 	PointKey,
 } from "./hooks.ts";
+export * from "./settings-schema.ts";
+export { REDACTED } from "./redaction.ts";
