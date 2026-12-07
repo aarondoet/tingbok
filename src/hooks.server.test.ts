@@ -25,9 +25,11 @@ vi.mock("#lib/server/auth/index.ts", () => ({ startAuth }));
 const startPermissions = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/permissions/index.ts", () => ({ startPermissions }));
 const startPluginActivation = vi.hoisted(() => vi.fn());
+const startPluginServers = vi.hoisted(() => vi.fn());
 const handleActivation = vi.hoisted(() => vi.fn());
 vi.mock("#lib/plugin-runtime/live.ts", () => ({
 	startPluginActivation,
+	startPluginServers,
 	handleActivation,
 }));
 const handleAuth = vi.hoisted(() => vi.fn());
@@ -53,7 +55,13 @@ describe("init", () => {
 			startPermissions.mock.invocationCallOrder[0]!,
 		);
 		expect(startStorage).toHaveBeenCalledWith(config);
-		expect(startJobs).toHaveBeenCalledWith(config);
+		expect(startJobs).toHaveBeenCalledWith(config, {
+			pluginJobs: expect.any(Array),
+		});
+		expect(startPluginServers).toHaveBeenCalledOnce();
+		expect(startPluginServers.mock.invocationCallOrder[0]!).toBeLessThan(
+			startJobs.mock.invocationCallOrder[0]!,
+		);
 		expect(startDatabase.mock.invocationCallOrder[0]).toBeLessThan(
 			startJobs.mock.invocationCallOrder[0]!,
 		);

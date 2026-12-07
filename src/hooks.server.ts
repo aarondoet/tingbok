@@ -15,10 +15,12 @@ import { permissionCheckFrom } from "#lib/server/permissions/hook.ts";
 import {
 	connectTimezoneHook,
 	hookEngine,
+	registrations,
 } from "#lib/plugin-runtime/instance.ts";
 import {
 	handleActivation,
 	startPluginActivation,
+	startPluginServers,
 } from "#lib/plugin-runtime/live.ts";
 import { logger } from "#lib/server/log.ts";
 import { drain } from "#lib/server/shutdown.ts";
@@ -33,7 +35,9 @@ export const init: ServerInit = async () => {
 	await startStorage(config);
 	// Authentication first: the jobs of the background group refresh use it when they run.
 	startAuth(config);
-	await startJobs(config);
+	// The bundled plugins' server setups define their jobs, so they run before the queue starts.
+	await startPluginServers();
+	await startJobs(config, { pluginJobs: registrations.jobDefinitions() });
 	// The hooks engine: `permission.check` may deny after the rule, and `getTimezone()` asks `time.timezone`.
 	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
 	// The plugins that run: the stored enablement, read now and again on every change.

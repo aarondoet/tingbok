@@ -14,6 +14,12 @@ declare module "virtual:plugins/client" {
 	export const clients: Record<string, ClientEntry<unknown>>;
 }
 
+declare module "virtual:plugins/server" {
+	import type { ServerEntry } from "@tingbok/plugin-sdk";
+	/** The server entries of the bundled plugins that have one, by id. */
+	export const servers: Record<string, ServerEntry<never, unknown>>;
+}
+
 declare module "virtual:plugins/migrations" {
 	/** The Drizzle folder of each bundled plugin that has migrations. */
 	export const migrations: { id: string; folder: string }[];

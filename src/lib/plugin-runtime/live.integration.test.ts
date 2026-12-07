@@ -2,7 +2,11 @@
  * The instance's plugin activation against PostgreSQL and the bus: it starts from the stored enablement,
  * follows the database when a `plugin` bus message arrives, and gives the commands their dependencies.
  */
-import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
+import type {
+	PluginId,
+	PluginManifest,
+	ServerContext,
+} from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
@@ -10,7 +14,11 @@ import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { bus, startBus, stopBus } from "../server/bus/index.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
-import { pluginActivation, pluginState } from "../server/db/schema/index.ts";
+import {
+	pluginActivation,
+	pluginState,
+	user,
+} from "../server/db/schema/index.ts";
 import { startJobs, stopJobs } from "../server/jobs/index.ts";
 import {
 	startPermissions,
@@ -19,6 +27,8 @@ import {
 import { startStorage } from "../server/storage/index.ts";
 import { CORE_SOURCE } from "./activation.ts";
 import { closePluginPools } from "./db.ts";
+import { registrations } from "./instance.ts";
+import { getTimezone } from "../../lib/time/timezone.ts";
 import {
 	commandDeps,
 	currentActivation,
@@ -26,9 +36,12 @@ import {
 	handleActivation,
 	pluginCatalogue,
 	pluginRegistry,
+	pluginServers,
 	refreshPluginActivation,
 	startPluginActivation,
+	startPluginServers,
 } from "./live.ts";
+import type { SetupEntry } from "./server-setup.ts";
 
 const { current } = vi.hoisted(() => ({
 	current: { config: undefined as unknown },
@@ -202,5 +215,113 @@ describe("the admin's catalogue on this instance", () => {
 				hasMigrations: false,
 			}),
 		]);
+	});
+});
+
+describe("the plugin servers of this instance", () => {
+	const ok = "fixture:servers-ok" as PluginId;
+	const broken = "fixture:servers-broken" as PluginId;
+	const captured: { ctx?: ServerContext } = {};
+	const manifestOf = (id: PluginId) =>
+		({ id, version: "1.0.0" }) as unknown as PluginManifest;
+	const entries: SetupEntry[] = [
+		{
+			id: ok,
+			version: "1.0.0",
+			manifest: manifestOf(ok),
+			entry: {
+				actions: { ping: {} as never },
+				setup: (ctx) => {
+					captured.ctx = ctx;
+					ctx.actions.define("ping", {
+						input: {} as never,
+						permission: "core:plugin.manage",
+						handler: () => ({ pong: true }),
+					} as never);
+					return { answer: 42 };
+				},
+			},
+		},
+		{
+			id: broken,
+			version: "1.0.0",
+			manifest: manifestOf(broken),
+			entry: {
+				actions: {},
+				setup: () => {
+					throw new Error("cannot start");
+				},
+			},
+		},
+	];
+
+	async function addUser(email: string, locale: string): Promise<string> {
+		const [created] = await db()
+			.insert(user)
+			.values({ name: "Ida", email, locale })
+			.returning({ id: user.id });
+		return created!.id;
+	}
+
+	it("refuses to be used before the servers start", () => {
+		expect(() => pluginServers()).toThrow(/before startPluginServers/);
+	});
+
+	it("runs each setup, defines its actions and records a failed setup", async () => {
+		const plugins = await startPluginServers(entries);
+		expect(pluginServers()).toBe(plugins);
+		expect(plugins.isFailed(broken)).toBe(true);
+		expect(plugins.failures().get(broken)).toBe("cannot start");
+		expect(plugins.isFailed(ok)).toBe(false);
+		expect(registrations.missingActions(ok, ["ping"])).toEqual([]);
+	});
+
+	it("gives a setup the context of this instance: its identity, database, time zone and users' languages", async () => {
+		const ctx = captured.ctx!;
+		expect(ctx.id).toBe(ok);
+		expect(ctx.version).toBe("1.0.0");
+		expect(ctx.db).toBeDefined();
+		await expect(ctx.time.getTimezone()).resolves.toBe(await getTimezone());
+		const userId = await addUser("servers-locale@example.org", "de");
+		await expect(ctx.auth.localeOf(userId)).resolves.toBe("de");
+		await expect(
+			ctx.auth.localeOf("00000000-0000-7000-8000-000000000002"),
+		).rejects.toThrow(/has a saved language/);
+		await db().delete(user);
+	});
+
+	it("lets a plugin reach another plugin's exports only while that plugin runs", () => {
+		const ctx = captured.ctx!;
+		expect(ctx.plugins.get(ok)).toBeUndefined();
+		expect(ctx.plugins.version(ok)).toBeUndefined();
+	});
+
+	it("does not request a failed plugin from the activation", async () => {
+		const spy = vi.spyOn(pluginRegistry(), "apply");
+		await db()
+			.insert(pluginState)
+			.values([
+				{
+					pluginId: broken,
+					enabled: true,
+					installedVersion: "1.0.0",
+					enableSeq: 1,
+				},
+				{
+					pluginId: ok,
+					enabled: true,
+					installedVersion: "1.0.0",
+					enableSeq: 2,
+				},
+			]);
+		try {
+			await refreshPluginActivation();
+			const requested = spy.mock.lastCall![0];
+			expect(requested.has(broken)).toBe(false);
+			expect(requested.has(ok)).toBe(true);
+		} finally {
+			spy.mockRestore();
+			await db().delete(pluginState);
+		}
 	});
 });

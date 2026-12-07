@@ -5,15 +5,17 @@
  * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
  * message cannot leave the instance behind for long.
  */
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
 import { meta } from "#lib/i18n/generated/meta.js";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { Temporal } from "#lib/time/temporal.ts";
+import { getTimezone, type TimezoneContext } from "#lib/time/timezone.ts";
 import { bus } from "../server/bus/index.ts";
 import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
+import { config as startupConfig } from "../server/startup.ts";
 import { corePermissions } from "../server/permissions/core.ts";
 import { rebuildPermissionRegistry } from "../server/permissions/index.ts";
 import { setActiveSources } from "../server/i18n.ts";
@@ -28,15 +30,35 @@ import {
 	type BundledManifest,
 	bundled,
 	bundledInfo,
+	bundledVersion,
+	declaredRangeOf,
 	installedOf,
 	ownedSourceIds,
+	serverEntries,
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
-import { hookEngine, setActivePlugins } from "./instance.ts";
+import {
+	activePluginIds,
+	hookEngine,
+	registrations,
+	setActivePlugins,
+} from "./instance.ts";
+import { buildServerContext, pluginSettings } from "./server-context.ts";
+import {
+	ServerPlugins,
+	type SetupEntry,
+	setUpServers,
+} from "./server-setup.ts";
+import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "./registry.ts";
 import type { CommandDeps } from "./admin.ts";
-import { closePluginPool, provisionPlugin, purgePlugin } from "./db.ts";
+import {
+	closePluginPool,
+	pluginDb,
+	provisionPlugin,
+	purgePlugin,
+} from "./db.ts";
 
 /** How long a request trusts the activation it last read (the safety net behind the bus). */
 export const ACTIVATION_TTL = Temporal.Duration.from({ seconds: 30 });
@@ -109,7 +131,16 @@ export async function startPluginActivation(): Promise<Activation> {
 	const activation = new PluginActivation({
 		sourceOf,
 		unowned: unownedSources(),
-		read: () => readEnablement(),
+		read: async () => {
+			const { epoch, rows } = await readEnablement();
+			// A plugin whose setup failed on this instance does not run.
+			return {
+				epoch,
+				rows: rows.filter(
+					(row) => serverPlugins?.isFailed(row.pluginId) !== true,
+				),
+			};
+		},
 		registry,
 		apply: applyActivation,
 		clock: () => Temporal.Now.instant(),
@@ -186,4 +217,73 @@ export async function pluginCatalogue(
 			resolution: activation.resolution,
 		}),
 	};
+}
+
+let serverPlugins: ServerPlugins | undefined;
+
+/**
+ * Runs the bundled plugins' server setups, once, before the job queue starts (their jobs are defined
+ * by then). A failed setup leaves its plugin out of the activation (`readEnablement` drops it).
+ */
+export async function startPluginServers(
+	entries: readonly SetupEntry[] = serverEntries(),
+): Promise<ServerPlugins> {
+	const plugins = new ServerPlugins({
+		isActive: (id) => activePluginIds().includes(id),
+		versionOf: bundledVersion,
+		declaredRange: declaredRangeOf,
+	});
+	await setUpServers({
+		entries,
+		registrations,
+		plugins,
+		context: (entry, registered, access) =>
+			contextFor(entry, registered, access),
+		log: logger,
+	});
+	serverPlugins = plugins;
+	return plugins;
+}
+
+/** The server context of one plugin, from this instance's services. */
+function contextFor(
+	entry: SetupEntry,
+	registered: Parameters<typeof buildServerContext>[0]["registrations"],
+	access: Parameters<typeof buildServerContext>[0]["plugins"],
+): ServerContext {
+	const id = entry.id;
+	return buildServerContext({
+		id,
+		version: entry.version,
+		db: () => pluginDb(startupConfig(), id),
+		logger: logger.child({ plugin: id }) as ServerContext["logger"],
+		config: {
+			baseUrl: startupConfig().publicUrl,
+			timeZone: startupConfig().timezone.zone,
+		},
+		settings: pluginSettings(
+			id,
+			settingsStore().forPlugin(id, entry.manifest.settings ?? {}),
+		),
+		hooks: hookEngine.hooksFor(id),
+		registrations: registered,
+		plugins: access,
+		localeOf: async (userId) => {
+			const row = await db().query.user.findFirst({
+				where: { id: userId },
+				columns: { locale: true },
+			});
+			if (!row) throw new Error(`No user ${userId} has a saved language`);
+			return row.locale;
+		},
+		timeZone: (context) => getTimezone(context as TimezoneContext),
+	});
+}
+
+/** The server setups of this instance, once they have run. */
+export function pluginServers(): ServerPlugins {
+	if (!serverPlugins) {
+		throw new Error("The plugin servers were used before startPluginServers()");
+	}
+	return serverPlugins;
 }

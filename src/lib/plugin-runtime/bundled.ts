@@ -6,8 +6,10 @@
  */
 import { manifests } from "virtual:plugins/manifests";
 import { migrations } from "virtual:plugins/migrations";
+import { servers } from "virtual:plugins/server";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import type { InstalledPlugin } from "./registry.ts";
+import type { SetupEntry } from "./server-setup.ts";
 
 export type BundledManifest = {
 	id: string;
@@ -17,6 +19,43 @@ export type BundledManifest = {
 
 /** Every bundled plugin, in build order. */
 export const bundled: readonly BundledManifest[] = manifests;
+
+/**
+ * The server entries of the bundled plugins that have one, for the setup to run. `modules` maps an id
+ * to its entry; the defaults are this build's.
+ */
+export function serverEntries(
+	entries: readonly BundledManifest[] = bundled,
+	modules: Record<string, unknown> = servers,
+): SetupEntry[] {
+	return entries.flatMap((entry) => {
+		const module = modules[entry.id];
+		if (!module) return [];
+		return [
+			{
+				id: entry.id as PluginId,
+				version: entry.manifest.version,
+				manifest: entry.manifest,
+				entry: module as SetupEntry["entry"],
+			},
+		];
+	});
+}
+
+/** The range a plugin declares for one of its dependencies (required, optional or recommended). */
+export function declaredRangeOf(
+	consumer: PluginId,
+	id: PluginId,
+	entries: readonly BundledManifest[] = bundled,
+): string | undefined {
+	const dependencies = entries.find((entry) => entry.id === consumer)?.manifest
+		.dependencies;
+	return (
+		dependencies?.required?.[id] ??
+		dependencies?.optional?.[id] ??
+		dependencies?.recommended?.[id]
+	);
+}
 
 /** The message source ids of the bundled plugins (the sources no plugin of this build owns are the rest). */
 export function ownedSourceIds(
@@ -38,6 +77,14 @@ export function sourceOf(
 	entries: readonly BundledManifest[] = bundled,
 ): number | undefined {
 	return entries.find((entry) => entry.id === id)?.sourceId;
+}
+
+/** The bundled version of a plugin, or undefined when the build does not include it. */
+export function bundledVersion(
+	id: PluginId,
+	entries: readonly BundledManifest[] = bundled,
+): string | undefined {
+	return bundledInfo(id, entries)?.version;
 }
 
 /**

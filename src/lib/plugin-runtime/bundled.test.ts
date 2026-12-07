@@ -3,8 +3,11 @@ import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import {
 	type BundledManifest,
 	bundledInfo,
+	bundledVersion,
+	declaredRangeOf,
 	installedOf,
 	ownedSourceIds,
+	serverEntries,
 	sourceOf,
 } from "./bundled.ts";
 
@@ -56,8 +59,100 @@ describe("bundled plugins", () => {
 	});
 });
 
+describe("the bundled version", () => {
+	it("gives the version of a bundled plugin, and none for one the build does not include", () => {
+		expect(bundledVersion("fixture:two" as PluginId, entries)).toBe("2.1.0");
+		expect(bundledVersion("fixture:none" as PluginId, entries)).toBeUndefined();
+	});
+});
+
 describe("the owned message sources", () => {
 	it("lists the source of every bundled plugin", () => {
 		expect(ownedSourceIds(entries)).toEqual([1, 2]);
+	});
+});
+
+describe("the server entries of the bundled plugins", () => {
+	it("gives the entries of the plugins that have one, with their manifest and version", () => {
+		const entry = { actions: {}, setup: () => undefined };
+		const modules = { "fixture:two": entry };
+		const [found] = serverEntries(entries, modules);
+		expect(serverEntries(entries, modules)).toHaveLength(1);
+		expect(found?.id).toBe("fixture:two");
+		expect(found?.version).toBe("2.1.0");
+		expect(found?.manifest).toBe(entries[1]?.manifest);
+		expect(found?.entry).toBe(entry);
+	});
+
+	it("gives nothing when no plugin has a server entry", () => {
+		expect(serverEntries(entries, {})).toEqual([]);
+	});
+});
+
+describe("the ranges a plugin declares", () => {
+	const consumer: BundledManifest = {
+		id: "fixture:consumer",
+		sourceId: 3,
+		manifest: {
+			id: "fixture:consumer",
+			version: "1.0.0",
+			dependencies: {
+				required: { "fixture:one": "^1.0.0" },
+				optional: { "fixture:two": "~2.1.0" },
+				recommended: { "fixture:three": ">=1.0.0" },
+			},
+		} as unknown as PluginManifest,
+	};
+	const all = [...entries, consumer];
+
+	it("gives the range of a required, optional or recommended dependency", () => {
+		expect(
+			declaredRangeOf(
+				"fixture:consumer" as PluginId,
+				"fixture:one" as PluginId,
+				all,
+			),
+		).toBe("^1.0.0");
+		expect(
+			declaredRangeOf(
+				"fixture:consumer" as PluginId,
+				"fixture:two" as PluginId,
+				all,
+			),
+		).toBe("~2.1.0");
+		expect(
+			declaredRangeOf(
+				"fixture:consumer" as PluginId,
+				"fixture:three" as PluginId,
+				all,
+			),
+		).toBe(">=1.0.0");
+	});
+
+	it("gives nothing for a plugin that declares no such dependency, or is not bundled", () => {
+		expect(
+			declaredRangeOf(
+				"fixture:one" as PluginId,
+				"fixture:two" as PluginId,
+				all,
+			),
+		).toBeUndefined();
+		expect(
+			declaredRangeOf(
+				"fixture:none" as PluginId,
+				"fixture:two" as PluginId,
+				all,
+			),
+		).toBeUndefined();
+	});
+
+	it("gives nothing for a plugin without any dependencies", () => {
+		expect(
+			declaredRangeOf(
+				"fixture:one" as PluginId,
+				"fixture:one" as PluginId,
+				entries,
+			),
+		).toBeUndefined();
 	});
 });
