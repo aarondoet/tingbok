@@ -15,3 +15,12 @@ it("marks a section as current on its own pages and below", () => {
 	expect(isCurrent("/protocols", "/protocols-archive")).toBe(false);
 	expect(isCurrent("/", "/protocols")).toBe(false);
 });
+
+it("appends the navigation entries of plugins after the core entries", () => {
+	expect(
+		mainNav("/x/builtin/todos", [{ label: "Todos", href: "/x/builtin/todos" }]),
+	).toEqual([
+		{ label: "Home", href: "/", current: false },
+		{ label: "Todos", href: "/x/builtin/todos", current: true },
+	]);
+});

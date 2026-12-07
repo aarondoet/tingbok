@@ -1,12 +1,18 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, setContext } from "svelte";
 	import { browser } from "$app/env";
+	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import { Confirmations, ToastRegion } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
+	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
 	import type { LayoutProps } from "./$types";
 
 	const { data, children }: LayoutProps = $props();
+
+	// The client runtime of the enabled plugins: one per render (per request on the server), so no
+	// registration is shared between requests.
+	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins));
 
 	// In the browser, messages take the locale from the page data. The server takes it from the
 	// request, so the provider must not be replaced there.

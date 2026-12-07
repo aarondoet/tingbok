@@ -2,6 +2,9 @@ import { expect, it, vi } from "vitest";
 import { load } from "./+layout.server.ts";
 
 vi.mock("#lib/server/version.ts", () => ({ appVersion: "1.2.3" }));
+vi.mock("#lib/plugin-runtime/instance.ts", () => ({
+	activePluginIds: () => ["builtin:todos"],
+}));
 vi.mock("#lib/server/i18n.ts", () => ({
 	languageOptions: (current: string) => [{ locale: current, label: "x" }],
 }));
@@ -15,6 +18,7 @@ it("passes the locale, sources, zone, language options, version and no user to t
 		languages: [{ locale: "de", label: "x" }],
 		version: "1.2.3",
 		user: null,
+		plugins: ["builtin:todos"],
 	});
 });
 
