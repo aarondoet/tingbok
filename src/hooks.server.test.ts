@@ -26,8 +26,10 @@ const startPermissions = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/permissions/index.ts", () => ({ startPermissions }));
 const startPluginActivation = vi.hoisted(() => vi.fn());
 const startPluginServers = vi.hoisted(() => vi.fn());
+const startFirstBoot = vi.hoisted(() => vi.fn());
 const handleActivation = vi.hoisted(() => vi.fn());
 vi.mock("#lib/plugin-runtime/live.ts", () => ({
+	startFirstBoot,
 	startPluginActivation,
 	startPluginServers,
 	handleActivation,
@@ -78,6 +80,11 @@ describe("init", () => {
 		expect(startPluginActivation).toHaveBeenCalledOnce();
 		expect(startPermissions.mock.invocationCallOrder[0]).toBeLessThan(
 			startPluginActivation.mock.invocationCallOrder[0]!,
+		);
+		// The first boot enables plugins through the activation, so it runs after it.
+		expect(startFirstBoot).toHaveBeenCalledOnce();
+		expect(startPluginActivation.mock.invocationCallOrder[0]).toBeLessThan(
+			startFirstBoot.mock.invocationCallOrder[0]!,
 		);
 		expect(provideRequestContext).toHaveBeenCalledOnce();
 		const upgrade = registeredUpgradeHandler();
