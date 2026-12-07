@@ -42,6 +42,11 @@ export type ServerPluginsDeps = {
 	versionOf(id: PluginId): string | undefined;
 	/** The range a consumer declares for a dependency, if it declares one. */
 	declaredRange(consumer: PluginId, id: PluginId): string | undefined;
+	/**
+	 * Called when a consumer reads another plugin's exports without declaring it in its dependencies: a
+	 * development-time warning (the read still works, as the host allows it).
+	 */
+	undeclared?(consumer: PluginId, id: PluginId): void;
 };
 
 /** The exports of the plugins whose setup ran, and the plugins whose setup failed. */
@@ -82,6 +87,12 @@ export class ServerPlugins {
 			usable(id) ? this.deps.versionOf(id) : undefined;
 		return {
 			get: (id, options) => {
+				if (
+					id !== consumer &&
+					this.deps.declaredRange(consumer, id) === undefined
+				) {
+					this.deps.undeclared?.(consumer, id);
+				}
 				const current = version(id);
 				if (current === undefined) return undefined;
 				// An explicit `version` (null and true included) replaces the declared range.

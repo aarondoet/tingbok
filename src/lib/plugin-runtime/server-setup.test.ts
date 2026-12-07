@@ -65,6 +65,17 @@ describe("the exports of the running plugins", () => {
 		expect(access.get(alpha, { version: "^1.0.0" })).toBeUndefined();
 	});
 
+	it("reports a read of a plugin the consumer does not declare, and not its own exports", () => {
+		const undeclared = vi.fn();
+		const plugins = new ServerPlugins(deps({ undeclared }));
+		plugins.setExports(alpha, { ok: true });
+		expect(plugins.access(consumer).get(alpha)).toEqual({ ok: true });
+		expect(undeclared).not.toHaveBeenCalled();
+		expect(plugins.access(consumer).get(beta)).toBeUndefined();
+		expect(undeclared).toHaveBeenCalledWith(consumer, beta);
+		expect(undeclared).toHaveBeenCalledTimes(1);
+	});
+
 	it("takes the range of no consumer as any version", () => {
 		const plugins = new ServerPlugins(deps({ declaredRange: () => undefined }));
 		plugins.setExports(alpha, { ok: true });
