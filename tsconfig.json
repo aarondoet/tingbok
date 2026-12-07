@@ -15,5 +15,11 @@
 		".claude/hooks",
 		"*.ts"
 	],
-	"exclude": ["build", "coverage", "node_modules", ".svelte-kit/output"]
+	"exclude": [
+		"build",
+		"coverage",
+		"node_modules",
+		".svelte-kit/output",
+		"tests/fixtures/external-plugin"
+	]
 }

@@ -1,0 +1,17 @@
+{
+	"name": "tingbok-external-plugin-fixture",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "external:sample",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"scripts": {
+		"i18n": "tingbok-plugin i18n",
+		"typecheck": "svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest run"
+	}
+}

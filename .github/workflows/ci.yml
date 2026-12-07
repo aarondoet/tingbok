@@ -440,11 +440,48 @@ jobs:
           path: sbom.cdx.json
           retention-days: 90
 
+  # ── sdk:pack-smoke: the packed plugin SDK works for a plugin outside the workspace (SPEC §13.7) ─
+  sdk-pack-smoke:
+    name: sdk:pack-smoke
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_SSL: "off"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Packs the SDK, installs the tarball into a scratch copy of the fixture outside the workspace,
+      # then typechecks it, runs its conformance and render tests, and resolves every export.
+      - run: node scripts/sdk-pack-smoke.ts "$RUNNER_TEMP/plugin" "$RUNNER_TEMP/tarballs"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-sdk
+          path: ${{ runner.temp }}/tarballs/*.tgz
+          retention-days: 90
+
   # ── release: on a v* tag, publish the scanned image and the GitHub Release ─
   release-publish:
     name: release:publish
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
+      - install
       - lint
       - typecheck
       - i18n-check
@@ -457,6 +494,7 @@ jobs:
       - build-image
       - scan-image
       - sbom
+      - sdk-pack-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -472,9 +510,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
+      - uses: ./.github/actions/setup
       - name: Check that the tag matches package.json
         run: |
           version="$(node -p 'require("./package.json").version')"
@@ -514,4 +550,28 @@ jobs:
           # An SBOM that is already attached is kept, so a rerun changes nothing.
           if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx sbom.cdx.json; then
             gh release upload "$TAG" "$RUNNER_TEMP/sbom/sbom.cdx.json"
+          fi
+      # The packed plugin SDK is attached too. An asset with the same name and checksum is kept, so a rerun
+      # changes nothing; a different checksum fails the job, because a published release never changes.
+      - name: Pack the plugin SDK and attach it with its checksum
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sdk_version="$(node -p 'require("./packages/plugin-sdk/package.json").version')"
+          (cd packages/plugin-sdk && npm run build && npm pack ./dist --pack-destination "$RUNNER_TEMP/sdk")
+          asset="plugin-sdk-$sdk_version.tgz"
+          mv "$RUNNER_TEMP/sdk/tingbok-plugin-sdk-$sdk_version.tgz" "$RUNNER_TEMP/sdk/$asset"
+          (cd "$RUNNER_TEMP/sdk" && sha256sum "$asset" > "$asset.sha256")
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$asset"; then
+            mkdir -p "$RUNNER_TEMP/sdk-published"
+            gh release download "$TAG" --pattern "$asset.sha256" --dir "$RUNNER_TEMP/sdk-published" --clobber
+            published="$(cut -d' ' -f1 "$RUNNER_TEMP/sdk-published/$asset.sha256")"
+            built="$(cut -d' ' -f1 "$RUNNER_TEMP/sdk/$asset.sha256")"
+            if [ "$published" != "$built" ]; then
+              echo "::error::$asset is published with checksum $published, the build has $built"
+              exit 1
+            fi
+          else
+            gh release upload "$TAG" "$RUNNER_TEMP/sdk/$asset" "$RUNNER_TEMP/sdk/$asset.sha256"
           fi
