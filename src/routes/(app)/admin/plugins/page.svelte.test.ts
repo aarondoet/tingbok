@@ -10,6 +10,8 @@ import Page from "./+page.svelte";
 const outcomes = vi.hoisted(() => ({
 	enable: {} as Record<string, { epoch: number; cascade: string[] }>,
 	disable: {} as Record<string, { epoch: number; cascade: string[] }>,
+	// The plugin ids whose removal was submitted, in order.
+	removed: [] as string[],
 }));
 
 // The remote functions as the page calls them: each keyed form has its result and its enhancer.
@@ -27,8 +29,12 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 					event.preventDefault();
 					void callback({
 						element: event.currentTarget,
-						submit: () =>
-							Object.assign(Promise.resolve(true), { updates: () => {} }),
+						submit: () => {
+							outcomes.removed.push(String(event.currentTarget));
+							return Object.assign(Promise.resolve(true), {
+								updates: () => {},
+							});
+						},
 					});
 				},
 			}),
@@ -222,6 +228,23 @@ describe("the plugin admin page", () => {
 			.toBeDisabled();
 		await dialog.getByRole("button", { name: "Cancel" }).click();
 		await expect.element(dialog).not.toBeInTheDocument();
+	});
+
+	it("removes the data once the plugin's id is typed and confirmed", async () => {
+		const [alpha] = plugins;
+		const screen = await render(WithConfirmations, {
+			component: Page,
+			data: { epoch: 3, plugins: [{ ...alpha, installedVersion: "1.0.0" }] },
+		});
+		await screen.getByRole("button", { name: "Remove data" }).click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Remove the data of Alpha notes?",
+		});
+		await dialog
+			.getByLabelText("To confirm, type “fixture:alpha”.")
+			.fill("fixture:alpha");
+		await dialog.getByRole("button", { name: "Remove data" }).click();
+		await expect.poll(() => outcomes.removed.length).toBe(1);
 	});
 
 	it("has no accessibility violations in either theme", async () => {

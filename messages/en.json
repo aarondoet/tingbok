@@ -1338,9 +1338,5 @@
 	"admin_plugins_purged": {
 		"message": "The data of {$title} was removed.",
 		"description": "Confirmation after purging a plugin's data"
-	},
-	"admin_plugins_name_label": {
-		"message": "Type {$id} to confirm",
-		"description": "Label of the field that confirms a purge by typing the plugin id"
 	}
 }
