@@ -206,6 +206,9 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **A malformed trailing `{…}` stays text and reports `core/malformed-attributes`** (2026-12-07), a new core rule (warn, block scope) with messages in both locales. A malformed group that contains the bare word `internal` is still internal (fail closed).
 - **An unregistered checkbox character** (2026-12-07) keeps the line as text and reports `core/unknown-status` from the parser; the status attribute is the fallback.
 - **Task-line handlers and the line-vs-fence predicate come with the task-line parser** (2026-12-07). The serializer (P4-5) calls the predicate. Trailing `{…}` on headings (for `{internal}`) waits for P4-11.
+- **A task without text or block is written with its status attribute** (2026-12-07): `- {status=resolved}`, because a checkbox needs text after it (P4-1). A task with a block or text keeps its character.
+- **Attribute values take no escapes and hold only letters, digits, spaces and `,:+%#-`** (2026-12-07). Markdown reads escapes, emphasis and autolinks (`@`, `.`, `/`) in the text before the grammar sees it; a value that needs them is not writable, and the line-vs-fence predicate keeps it out of a line. IDs hold letters, digits and `-`. The parser version is 3 (2026-12-07), since the statuses are identifiers now.
+- **The serializer for task lines is `remark-stringify`** (2026-12-07), the stack pin of the syntax engine, as a development dependency. Its `handlers` option takes the task handlers; its `extensions` option is not offered there.
 
 ## Previously resolved
 
