@@ -1,0 +1,475 @@
+/*
+ * `createTestHost`: runs a set of plugins in process, over a real PostgreSQL, with the same runtime as
+ * the app. Resolution, the schemas and their grants, the server setup, the hooks, the settings and the
+ * registrations are the shared code of `@tingbok/plugin-sdk/runtime` and `/runtime/server`; only the
+ * host's services that this testkit does not model (the audit log, storage, protocols, the queue and
+ * the bus) are absent, and a plugin using them gets the same "unavailable" error as in the app.
+ */
+import postgres, { type Sql } from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
+import type { ActionDeclarations, SettingsSchemas } from "../plugin/context.ts";
+import type { PluginId } from "../plugin/id.ts";
+import type { PluginManifest } from "../plugin/manifest.ts";
+import type { Logger, LogFields } from "../log/index.ts";
+import { createHookEngine, type HookEngine } from "../runtime/hooks.ts";
+import { PluginRegistry, type Resolution } from "../runtime/registry.ts";
+import {
+	type Field,
+	SettingsSchemaError,
+	type SettingsIssue,
+	settingsFields,
+	type Values,
+	applyPatch,
+} from "../runtime/settings-schema.ts";
+import {
+	buildServerContext,
+	type SettingsScope,
+	type SettingsStore,
+	pluginSettings,
+} from "../runtime/server-context.ts";
+import { ServerPlugins, setUpServers } from "../runtime/server-setup.ts";
+import {
+	pluginPassword,
+	pluginSchemaName,
+	PluginDatabaseError,
+	provisionPluginSchema,
+	type PluginDb,
+} from "../runtime/database.ts";
+import {
+	createRegistrations,
+	type RegisteredAction,
+	type Registrations,
+} from "../runtime/registrations.ts";
+import { FakeClock } from "./clock.ts";
+import * as v from "valibot";
+
+/** A plugin as the testkit installs it: its manifest, its server and client entries, its migrations. */
+export interface TestPlugin {
+	manifest: PluginManifest;
+	/** The default export of the plugin's `server.ts`, when it has one. */
+	server?: ServerEntry<SettingsSchemas, unknown, ActionDeclarations>;
+	/** The default export of the plugin's `client.ts`, when it has one. */
+	client?: ClientEntry<unknown>;
+	/** The absolute path of the plugin's Drizzle migrations folder, when it has one. */
+	migrations?: string;
+}
+
+/** The connection of a scratch database: the caller creates it (see `databaseFromEnv`). */
+export interface TestDatabaseConfig {
+	host: string;
+	port: number;
+	database: string;
+	/** A login that may create roles and schemas (the migrating login of the app). */
+	user: string;
+	password: string;
+	ssl: postgres.Options<Record<string, never>>["ssl"];
+}
+
+export interface TestHostOptions {
+	plugins: readonly TestPlugin[];
+	/** The plugins the admin has enabled. Default: every plugin. */
+	enabled?: readonly PluginId[];
+	/** Global settings values per plugin, validated by the plugin's global schema. */
+	settings?: Readonly<Partial<Record<PluginId, Values>>>;
+	database: TestDatabaseConfig;
+	/** The 32-byte key the plugin role passwords are derived from. Default: a fixed test key. */
+	settingsKey?: Uint8Array;
+	clock?: FakeClock;
+	/** The instance time zone. Default: UTC. */
+	timeZone?: string;
+	/** The instance base URL. Default: `http://localhost`. */
+	baseUrl?: string;
+}
+
+/** A recorded `after` event: what the engine emitted in a transaction. */
+export interface RecordedEvent {
+	id: string;
+	name: string;
+	payload: unknown;
+}
+
+/** A line the testkit's logger recorded. */
+export interface LogEntry {
+	level: "debug" | "info" | "warn" | "error";
+	details: unknown;
+	message: string;
+}
+
+export interface TestHost {
+	readonly resolution: Resolution;
+	/** The plugins that run, dependencies first. */
+	readonly order: readonly PluginId[];
+	/** Plugins that are enabled but could not start, with the reason (provisioning or setup). */
+	readonly failures: ReadonlyMap<PluginId, string>;
+	readonly hooks: HookEngine<unknown>;
+	readonly events: readonly RecordedEvent[];
+	readonly logs: readonly LogEntry[];
+	readonly clock: FakeClock;
+	/** Exports of a plugin whose setup ran (undefined when it is not running). */
+	exportsOf(id: PluginId): unknown;
+	/** A registered action of a running plugin. */
+	action(id: PluginId, name: string): RegisteredAction | undefined;
+	/** The access a consumer gets to other plugins' exports (the consumer's declared range applies). */
+	access(consumer: PluginId): ReturnType<ServerPlugins["access"]>;
+	/** A plugin's own database handle, connected as its role on its schema. */
+	db(id: PluginId): PluginDb;
+	/** A connection as the migrating login to the scratch database (for isolation checks). */
+	readonly admin: Sql;
+	/** Runs every `after` handler once for each recorded event whose name it listens to. */
+	deliverEvents(): Promise<void>;
+	close(): Promise<void>;
+}
+
+/** The fixed key of the testkit's plugin role passwords (tests only). */
+const TEST_SETTINGS_KEY = new Uint8Array(32).fill(7);
+
+/** The consumer the testkit uses for its own access checks: it declares no dependency. */
+const HOST_CONSUMER = "testkit:host" as PluginId;
+
+function connectionOptions(
+	config: TestDatabaseConfig,
+	user: string,
+	password: string,
+	searchPath?: string,
+): postgres.Options<Record<string, never>> {
+	return {
+		host: config.host,
+		port: config.port,
+		database: config.database,
+		username: user,
+		password,
+		ssl: config.ssl,
+		max: 2,
+		onnotice: () => {},
+		connection: {
+			TimeZone: "UTC",
+			...(searchPath !== undefined ? { search_path: searchPath } : {}),
+		},
+	};
+}
+
+function recordingLogger(entries: LogEntry[]): Logger {
+	const write =
+		(level: LogEntry["level"]) =>
+		(details: LogFields | string, message?: string) => {
+			if (typeof details === "string") {
+				entries.push({ level, details: undefined, message: details });
+			} else {
+				entries.push({ level, details, message: message ?? "" });
+			}
+		};
+	const logger: Logger = {
+		fatal: write("error"),
+		error: write("error"),
+		warn: write("warn"),
+		info: write("info"),
+		debug: write("debug"),
+		trace: write("debug"),
+		child: () => logger,
+	} as unknown as Logger;
+	return logger;
+}
+
+/** The plugin's settings store in memory: values validated by the plugin's schemas. */
+function memorySettings(
+	id: PluginId,
+	manifest: PluginManifest,
+	initial: Values,
+): SettingsStore {
+	const schemaOf = (scope: "global" | "user" | "meetingType") =>
+		(manifest.settings as Record<string, unknown> | undefined)?.[scope] as
+			(v.GenericSchema & { entries?: v.ObjectEntries }) | undefined;
+	const fieldsOf = (scope: "global" | "user" | "meetingType"): Field[] => {
+		const schema = schemaOf(scope);
+		return schema ? settingsFields(schema) : [];
+	};
+	const scope = (
+		name: "global" | "user" | "meetingType",
+		start: Values,
+	): SettingsScope => {
+		let values: Values = start;
+		return {
+			async get() {
+				const schema = schemaOf(name);
+				if (!schema) return { ...values };
+				const parsed = v.safeParse(schema as v.GenericSchema, values);
+				if (!parsed.success) {
+					const issues: SettingsIssue[] = parsed.issues.map((issue) => ({
+						path: issue.path?.map((p) => String(p.key)).join(".") ?? "",
+						message: issue.message,
+					}));
+					throw new SettingsSchemaError(issues);
+				}
+				return parsed.output as Values;
+			},
+			async set(patch, options) {
+				values = applyPatch(fieldsOf(name), values, patch);
+				void options;
+			},
+		};
+	};
+	const users = new Map<string, SettingsScope>();
+	const types = new Map<string, SettingsScope>();
+	const global = scope("global", initial);
+	return {
+		global,
+		user(userId) {
+			let found = users.get(userId);
+			if (!found) {
+				found = scope("user", {});
+				users.set(userId, found);
+			}
+			return found;
+		},
+		type(typeId) {
+			let found = types.get(typeId);
+			if (!found) {
+				found = scope("meetingType", {});
+				types.set(typeId, found);
+			}
+			return found;
+		},
+	};
+}
+
+/** Creates the in-process host. The caller closes it with `close()`. */
+export async function createTestHost(
+	options: TestHostOptions,
+): Promise<TestHost> {
+	const clock = options.clock ?? new FakeClock();
+	const settingsKey = options.settingsKey ?? TEST_SETTINGS_KEY;
+	const timeZone = options.timeZone ?? "UTC";
+	const baseUrl = options.baseUrl ?? "http://localhost";
+	const byId = new Map(
+		options.plugins.map((plugin) => [plugin.manifest.id, plugin]),
+	);
+	const logs: LogEntry[] = [];
+	const logger = recordingLogger(logs);
+	const events: RecordedEvent[] = [];
+	const failures = new Map<PluginId, string>();
+	const clients: Sql[] = [];
+	const pluginClients = new Map<PluginId, { db: PluginDb }>();
+	const admin = postgres(
+		connectionOptions(
+			options.database,
+			options.database.user,
+			options.database.password,
+		),
+	);
+	clients.push(admin);
+
+	// Resolution: the same code the app runs, with the enabled set.
+	const installed = options.plugins.map((plugin) => ({
+		manifest: plugin.manifest,
+	}));
+	const requested = new Set<PluginId>(
+		options.enabled ?? options.plugins.map((plugin) => plugin.manifest.id),
+	);
+	const registry = new PluginRegistry(installed, {
+		base: [],
+		rebuildPermissions: () => {},
+	});
+	const resolution = registry.apply(requested);
+	const running = new Set<PluginId>(resolution.order);
+
+	// Provisioning: each running plugin gets its schema, role, outbox and migrations, on a connection of its own.
+	const provisioned: PluginId[] = [];
+	for (const id of resolution.order) {
+		const plugin = byId.get(id)!;
+		const client = postgres(
+			connectionOptions(
+				options.database,
+				options.database.user,
+				options.database.password,
+			),
+		);
+		try {
+			await provisionPluginSchema(drizzle({ client }), {
+				id,
+				password: pluginPassword(settingsKey, id),
+				folder: plugin.migrations,
+				migratorUser: options.database.user,
+				appUser: options.database.user,
+			});
+			provisioned.push(id);
+		} catch (error) {
+			const reason =
+				error instanceof PluginDatabaseError ? error.message : String(error);
+			failures.set(id, reason);
+			running.delete(id);
+		} finally {
+			await client.end();
+		}
+	}
+	const order = resolution.order.filter((id) => running.has(id));
+
+	// Hooks: `after` events are recorded, and their handlers run on demand (`deliverEvents`).
+	const afterHandlers = new Map<
+		string,
+		{
+			event: string;
+			deliver: (payload: unknown, attempt: number) => Promise<void>;
+		}
+	>();
+	let eventSeq = 0;
+	const hooks = createHookEngine<unknown>({
+		activeOrder: () => order,
+		afterHandler: (name, event, deliver) => {
+			if (!afterHandlers.has(name)) afterHandlers.set(name, { event, deliver });
+		},
+		emit: async (_tx, event) => {
+			eventSeq += 1;
+			const id = `event-${eventSeq}`;
+			events.push({ id, name: event.name, payload: event.payload });
+			return id;
+		},
+		log: logger,
+		retryLimit: 8,
+	});
+
+	// The plugin databases and settings are made once per plugin and shared by its context.
+	const pluginDatabase = (id: PluginId): PluginDb => {
+		const known = pluginClients.get(id);
+		if (known) return known.db;
+		const client = postgres(
+			connectionOptions(
+				options.database,
+				pluginSchemaName(id),
+				pluginPassword(settingsKey, id),
+				pluginSchemaName(id),
+			),
+		);
+		clients.push(client);
+		const db = drizzle({ client }) as PluginDb;
+		pluginClients.set(id, { db });
+		return db;
+	};
+	const settingsOf = new Map<PluginId, SettingsStore>();
+	const settingsFor = (id: PluginId): SettingsStore => {
+		const known = settingsOf.get(id);
+		if (known) return known;
+		const plugin = byId.get(id)!;
+		const store = memorySettings(
+			id,
+			plugin.manifest,
+			options.settings?.[id] ?? {},
+		);
+		settingsOf.set(id, store);
+		return store;
+	};
+
+	// Server setup: registrations, then each running plugin's setup, in dependency order.
+	const serverPlugins = new ServerPlugins({
+		isActive: (id) => running.has(id),
+		versionOf: (id) => byId.get(id)?.manifest.version,
+		declaredRange: (consumer, id) => {
+			const manifest = byId.get(consumer)?.manifest;
+			const declared = [
+				...Object.entries(manifest?.dependencies?.required ?? {}),
+				...Object.entries(manifest?.dependencies?.optional ?? {}),
+				...Object.entries(manifest?.dependencies?.recommended ?? {}),
+			] as [string, string][];
+			return declared.find(([dep]) => dep === id)?.[1];
+		},
+	});
+	const registrations: Registrations = createRegistrations({
+		isActive: (id) => running.has(id),
+		subscribeEvent: () => {},
+		enqueue: async () => null,
+	});
+	const entries = order.flatMap((id) => {
+		const plugin = byId.get(id)!;
+		return plugin.server
+			? [
+					{
+						id,
+						version: plugin.manifest.version,
+						manifest: plugin.manifest,
+						entry: plugin.server,
+					},
+				]
+			: [];
+	});
+	await setUpServers({
+		entries,
+		registrations,
+		plugins: serverPlugins,
+		context: (entry, registered, access) =>
+			buildServerContext({
+				id: entry.id,
+				version: entry.version,
+				db: () => pluginDatabase(entry.id),
+				logger,
+				config: { baseUrl, timeZone },
+				settings: pluginSettings(entry.id, settingsFor(entry.id)) as never,
+				hooks: hooks.hooksFor(entry.id),
+				registrations: registered,
+				plugins: access,
+				localeOf: async () => "en",
+				timeZone: async () => timeZone,
+			}),
+		log: logger,
+	});
+	for (const [id, reason] of serverPlugins.failures()) {
+		failures.set(id, reason);
+		running.delete(id);
+	}
+
+	return {
+		resolution,
+		order,
+		failures,
+		hooks,
+		events,
+		logs,
+		clock,
+		exportsOf: (id) => serverPlugins.access(HOST_CONSUMER).get(id),
+		action: (id, name) => registrations.action(id, name),
+		access: (consumer) => serverPlugins.access(consumer),
+		db: pluginDatabase,
+		admin,
+		async deliverEvents() {
+			for (const event of [...events]) {
+				for (const [, handler] of afterHandlers) {
+					if (handler.event === event.name) {
+						await handler.deliver(event.payload, 0);
+					}
+				}
+			}
+		},
+		async close() {
+			await Promise.all(clients.map((client) => client.end({ timeout: 5 })));
+		},
+	};
+}
+
+/**
+ * The connection of a scratch database from the app's `DB_*` variables (the names the repository's
+ * test database uses): `DB_SSL` is `off`, `no-verify` or `verify`, as in the app.
+ */
+export function databaseFromEnv(
+	env: Readonly<Record<string, string | undefined>>,
+): TestDatabaseConfig {
+	const need = (name: string): string => {
+		const value = env[name];
+		if (value === undefined || value === "") {
+			throw new Error(`databaseFromEnv: ${name} is not set`);
+		}
+		return value;
+	};
+	const ssl = env.DB_SSL ?? "off";
+	return {
+		host: need("DB_HOST"),
+		port: Number(need("DB_PORT")),
+		database: need("DB_NAME"),
+		user: need("DB_USER"),
+		password: need("DB_PASSWORD"),
+		ssl:
+			ssl === "off"
+				? false
+				: ssl === "no-verify"
+					? { rejectUnauthorized: false }
+					: true,
+	};
+}

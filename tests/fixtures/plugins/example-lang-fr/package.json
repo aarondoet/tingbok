@@ -1,0 +1,10 @@
+{
+	"name": "tingbok-example-lang-fr",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "example:lang-fr",
+		"manifest": "./manifest.ts"
+	}
+}

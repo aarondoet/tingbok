@@ -1,0 +1,11 @@
+{
+	"name": "tingbok-example-lib-v2",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "example:lib",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts"
+	}
+}
