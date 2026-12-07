@@ -84,14 +84,39 @@ export interface ActionContext {
 	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 }
 
-/** `ctx.actions`: RPC actions called through the host's `callPluginAction`. */
-export interface Actions {
-	define<
-		I extends GenericSchema,
-		O extends GenericSchema = GenericSchema<unknown>,
-	>(
-		name: string,
-		action: ActionDef<I, O>,
+/** A declared action's schemas: its input, and its output when it has one. */
+export type ActionSchemas = { input: GenericSchema; output?: GenericSchema };
+
+/**
+ * A plugin's declared actions, by name (`defineServer({ actions })`). The host's typed client and
+ * the setup's `ctx.actions.define` both take their names and schemas from here.
+ */
+export type ActionDeclarations = Record<string, ActionSchemas>;
+
+type MaybePromise<T> = T | Promise<T>;
+
+/** The definition of a declared action: its permission, its handler and the schemas' types. */
+export type ActionDefinition<D extends ActionSchemas> = {
+	input: D["input"];
+	output?: D["output"];
+	permission: PermissionId;
+	/** Writes an audit entry for each call. */
+	audit?: boolean;
+	handler(
+		input: InferOutput<D["input"]>,
+		ctx: ActionContext,
+	): MaybePromise<
+		D extends { output: infer O extends GenericSchema }
+			? InferInput<O>
+			: unknown
+	>;
+};
+
+/** `ctx.actions`: defines the actions the server entry declares; the host calls them through `callPluginAction`. */
+export interface Actions<A extends ActionDeclarations = ActionDeclarations> {
+	define<N extends keyof A & string>(
+		name: N,
+		action: ActionDefinition<A[N]>,
 	): void;
 }
 
@@ -223,7 +248,10 @@ export interface Seo {
 
 // ---- The server context ---------------------------------------------------------------------
 
-export interface ServerContext<S extends SettingsSchemas = SettingsSchemas> {
+export interface ServerContext<
+	S extends SettingsSchemas = SettingsSchemas,
+	A extends ActionDeclarations = ActionDeclarations,
+> {
 	id: PluginId;
 	/** This plugin's own SemVer version. */
 	version: string;
@@ -232,7 +260,7 @@ export interface ServerContext<S extends SettingsSchemas = SettingsSchemas> {
 	config: Readonly<InstanceConfig>;
 	settings: Settings<S>;
 	hooks: Hooks;
-	actions: Actions;
+	actions: Actions<A>;
 	routes: Routes;
 	jobs: Jobs;
 	events: Events;

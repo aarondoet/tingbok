@@ -1,0 +1,182 @@
+import type { PluginId } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import { describe, expect, it, vi } from "vitest";
+import type { Actor } from "../server/permissions/types.ts";
+import { createRegistrations } from "./registrations.ts";
+import { handleRoute, type RouteDeps } from "./routes.ts";
+
+vi.mock("../server/permissions/request.ts", () => ({
+	actorOf: (locals: { user?: { id: string; groups: Set<string> } }) =>
+		locals.user
+			? { kind: "user", id: locals.user.id, groups: locals.user.groups }
+			: { kind: "anonymous" },
+	requirePermission: vi.fn(
+		async (
+			permission: string,
+			_resource: unknown,
+			locals: { user?: unknown },
+		) => {
+			if (!locals.user) throw Object.assign(new Error("401"), { status: 401 });
+			return {
+				actor: { kind: "user", id: "u1", groups: new Set() },
+				policy: {},
+			};
+		},
+	),
+}));
+
+const TODOS = "builtin:todos" as PluginId;
+const SIGNED_IN = {
+	user: { id: "u1", groups: new Set<string>() },
+} as unknown as App.Locals;
+const ANON = {} as App.Locals;
+
+function fixture(verified?: Actor) {
+	const registrations = createRegistrations({
+		isActive: (plugin) => plugin === TODOS,
+		subscribeEvent: vi.fn(),
+		enqueue: vi.fn(async () => null),
+	});
+	const plugin = registrations.registrar(TODOS);
+	const seen: { input?: unknown; actor?: unknown } = {};
+	const handler = vi.fn(async (input: unknown, ctx: { actor: unknown }) => {
+		seen.input = input;
+		seen.actor = ctx.actor;
+		return { ok: true };
+	});
+	plugin.routes.add("GET", "/public/:id", {
+		auth: "public",
+		input: v.object({ q: v.optional(v.string()) }),
+		handler,
+	} as never);
+	plugin.routes.add("POST", "/write", {
+		auth: "public",
+		input: v.object({ n: v.number() }),
+		output: v.object({ ok: v.boolean() }),
+		handler,
+	} as never);
+	plugin.routes.add("DELETE", "/gone", {
+		auth: "public",
+		handler: async () => undefined,
+	} as never);
+	plugin.routes.add("GET", "/secret", {
+		permission: "builtin:todos.read",
+		handler,
+	} as never);
+	plugin.routes.add("GET", "/token", { auth: "token", handler } as never);
+	const deps: RouteDeps = {
+		registrations,
+		transact: vi.fn(async (_plugin, fn) => fn("TX" as never)),
+		verifyToken: vi.fn(async () => verified),
+	};
+	const call = (
+		method: "GET" | "POST" | "DELETE",
+		path: string,
+		options: { body?: string; locals?: App.Locals; token?: string } = {},
+	) => {
+		const url = new URL(`http://localhost/api/v1/plugins/builtin/todos${path}`);
+		const headers: Record<string, string> = options.token
+			? { authorization: `Bearer ${options.token}` }
+			: {};
+		const request = new Request(url, {
+			method,
+			headers,
+			body: method === "GET" || method === "DELETE" ? undefined : options.body,
+		});
+		return handleRoute(
+			{
+				plugin: TODOS,
+				method,
+				segments: path
+					.split("/")
+					.filter((part, i) => i > 0 || part !== "")
+					.slice(0),
+				request,
+				url,
+				locals: options.locals ?? ANON,
+			},
+			deps,
+		);
+	};
+	return { call, deps, handler, seen };
+}
+
+describe("plugin routes", () => {
+	it("answers nothing for a path no active route matches", async () => {
+		const { call } = fixture();
+		expect(await call("GET", "/nothing")).toBeUndefined();
+		expect(await call("GET", "/public/1/extra")).toBeUndefined();
+	});
+
+	it("runs a public route with its query input and answers its JSON", async () => {
+		const { call, handler, seen, deps } = fixture();
+		const response = await call("GET", "/public/42?q=hello");
+		expect(response!.status).toBe(200);
+		expect(await response!.json()).toEqual({ ok: true });
+		expect(seen.input).toEqual({ q: "hello" });
+		expect(seen.actor).toEqual({ kind: "anonymous" });
+		expect(deps.transact).toHaveBeenCalledWith(TODOS, expect.any(Function));
+		expect(handler).toHaveBeenCalledTimes(1);
+	});
+
+	it("reads a JSON body and checks it against the input and output schemas", async () => {
+		const { call, seen } = fixture();
+		const ok = await call("POST", "/write", { body: '{"n":3}' });
+		expect(ok!.status).toBe(200);
+		expect(seen.input).toEqual({ n: 3 });
+		expect((await call("POST", "/write", { body: '{"n":"x"}' }))!.status).toBe(
+			400,
+		);
+		expect((await call("POST", "/write", { body: "{not json" }))!.status).toBe(
+			400,
+		);
+	});
+
+	it("answers 204 when the handler returns nothing", async () => {
+		const { call } = fixture();
+		const response = await call("DELETE", "/gone");
+		expect(response!.status).toBe(204);
+	});
+
+	it("takes the signed-in user as the actor on a public route", async () => {
+		const { call, seen } = fixture();
+		await call("GET", "/public/1", { locals: SIGNED_IN });
+		expect(seen.actor).toEqual({ kind: "user", id: "u1" });
+	});
+
+	it("checks the route's permission against the signed-in user", async () => {
+		const { call, seen } = fixture();
+		const response = await call("GET", "/secret", { locals: SIGNED_IN });
+		expect(response!.status).toBe(200);
+		expect(seen.actor).toEqual({ kind: "user", id: "u1" });
+		await expect(
+			call("GET", "/secret", { locals: ANON }),
+		).rejects.toMatchObject({
+			status: 401,
+		});
+	});
+
+	it("requires a token that verifies on a token route, and answers 401 otherwise", async () => {
+		const verified: Actor = {
+			kind: "token",
+			id: "t1",
+			ownerId: "u1",
+			ownerGroups: new Set(),
+			scopes: new Set(),
+		};
+		const good = fixture(verified);
+		const ok = await good.call("GET", "/token", { token: "abc" });
+		expect(ok!.status).toBe(200);
+		expect(good.seen.actor).toEqual({ kind: "token", id: "t1" });
+		expect(good.deps.verifyToken).toHaveBeenCalledWith("abc");
+
+		const none = await good.call("GET", "/token");
+		expect(none!.status).toBe(401);
+		expect(none!.headers.get("www-authenticate")).toBe('Bearer realm="api"');
+
+		const unknown = fixture(undefined);
+		const rejected = await unknown.call("GET", "/token", { token: "abc" });
+		expect(rejected!.status).toBe(401);
+		expect(unknown.handler).not.toHaveBeenCalled();
+	});
+});

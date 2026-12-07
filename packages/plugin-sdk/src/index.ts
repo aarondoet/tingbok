@@ -12,10 +12,12 @@
  */
 export type * from "./plugin/context.ts";
 export { defineClient, defineServer, definePlugin } from "./plugin/define.ts";
-export type { ClientEntry, ServerEntry } from "./plugin/define.ts";
+export type { ClientEntry, NoActions, ServerEntry } from "./plugin/define.ts";
 export { ManifestValidationError } from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";
+export type * from "./plugin/actions-client.ts";
+export { createActionsClient } from "./plugin/actions-client.ts";
 export { HookAbort } from "./plugin/hooks.ts";
 export type * from "./plugin/hooks.ts";
 export {

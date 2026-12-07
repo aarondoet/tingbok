@@ -175,6 +175,11 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Mention providers have four tiers**: field owner, protocol providers, people registry, core user directory (2026-12-06). The people tier stays empty until `builtin:people` (P8-0). [ADR 0035](adr/0035-syntax-registry-and-mention-claims.md)
 - **`mention.resolve` and `mention.suggest` collect claims by tier**, each naming its tier and provider (2026-12-06). [ADR 0035](adr/0035-syntax-registry-and-mention-claims.md)
 - **The syntax registry checks each contribution as well as the pairs** (2026-12-06): a block type needs a schema; `bare` and `body` must fit; lint rule IDs follow `<pluginId>/<kebab-case>`. [ADR 0035](adr/0035-syntax-registry-and-mention-claims.md)
+- **Plugin events are `<plugin>/<event>`** (2026-12-07): the outbox accepts `/<event>` after `<namespace>:<name>`, so webhooks subscribe to names such as `builtin:todos/task-done`. Plugin outboxes get the same check, and provisioning replaces the check of an outbox created before. The settings event is `<plugin>/settings.changed`. [ADR 0038](adr/0038-plugin-actions-routes-events-jobs.md)
+- **Token routes wait for API tokens** (2026-12-07): a route with `auth: 'token'` admits a bearer token only once the API token subsystem (P9-5) verifies one; until then it answers 401.
+- **The webhook subsystem is a stub until P9-6** (2026-12-07): `core:webhooks` acknowledges every plugin event it is subscribed to; the webhook delivery of P9-6 replaces its body and keeps its name.
+- **Actions are declared in `defineServer`** (2026-12-07): `defineServer({ actions, setup })` declares each action's name and schemas, and setup defines them (a name outside the declaration is refused). The host generates the typed `pluginActions(id)` client from the declarations. This changes the plugin contract. [ADR 0038](adr/0038-plugin-actions-routes-events-jobs.md)
+- **`audit: true` on an action is refused** (2026-12-07): an action cannot write the core audit log in its plugin transaction, so registering such an action fails until its audit design is decided.
 - **The parse fingerprint covers the inline triggers, and the parser version is 2** (2026-12-06). Block langs and aliases are not part of it. [ADR 0035](adr/0035-syntax-registry-and-mention-claims.md)
 
 ## Previously resolved

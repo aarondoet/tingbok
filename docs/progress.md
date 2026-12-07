@@ -65,7 +65,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P3-4 | Hooks engine | done | The `permission.check` stub is replaced (synchronous, deny-only); `getTimezone()` asks `time.timezone`; `user.*`, `group.changed` and `auth.login` are outbox events (the sign-in through a trigger). Plugins are not active until P3-9 applies a resolution. See ADR 0033. |
 | P3-5 | Database isolation | done | Each plugin gets its schema, its login role (password derived from the settings key), a host-managed `_outbox` and per-plugin migrations under an advisory lock; a failing migration rolls back. The outbox relay runs every minute and is exactly-once across instances; purge relays pending events, then drops the schema and role. Enablement tests wait for P3-9, as decided. See ADR 0036. |
 | P3-6 | Settings system | done | Global and user values in `plugin_setting`, meeting-type values in `meeting_type.plugin_config` (decided). Secrets are sealed per place and never reach the browser. The form is host-only; the remote functions and admin screens come with P3-9. See ADR 0037. |
-| P3-7 | Actions, routes, events and jobs registration | open |  |
+| P3-7 | Actions, routes, events and jobs registration | done | Actions are declared in `defineServer` and typed through generated declarations (decided). Token routes answer 401 until API tokens (P9-5), and the webhook stub only acknowledges events until P9-6 (decided). `audit: true` is refused until designed (decided). Plugin events are `<plugin>/<event>` (decided), and P3-6's settings event is renamed to match. See ADR 0038. |
 | P3-8 | Client runtime | open |  |
 | P3-9 | Plugin admin UI | open |  |
 | P3-10 | Testkit | open |  |

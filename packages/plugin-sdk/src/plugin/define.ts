@@ -3,6 +3,7 @@
  * the result of one of them.
  */
 import type {
+	ActionDeclarations,
 	ClientContext,
 	ServerContext,
 	SettingsSchemas,
@@ -22,23 +23,53 @@ type Setup<Ctx, Exports> = (
 	ctx: Ctx,
 ) => Exports | void | Promise<Exports | void>;
 
-/** A plugin's server entry: `setup` registers hooks, actions and routes, and may return exports. */
-export interface ServerEntry<S extends SettingsSchemas, E> {
+/** The actions of a server entry that declares none. */
+export type NoActions = Record<never, never>;
+
+/**
+ * A plugin's server entry: `actions` declares the actions the host calls (their names and schemas,
+ * typed for the client); `setup` defines them, registers hooks and routes, and may return exports.
+ */
+export interface ServerEntry<
+	S extends SettingsSchemas,
+	E,
+	A extends ActionDeclarations = ActionDeclarations,
+> {
 	readonly kind: "server";
-	readonly setup: Setup<ServerContext<S>, E>;
+	readonly actions: A;
+	readonly setup: Setup<ServerContext<S, A>, E>;
+}
+
+/** The server entry of a plugin that declares no actions. */
+export function defineServer<
+	S extends SettingsSchemas = SettingsSchemas,
+	E extends PluginExports[keyof PluginExports] | undefined = undefined,
+>(setup: Setup<ServerContext<S, NoActions>, E>): ServerEntry<S, E, NoActions>;
+export function defineServer<
+	S extends SettingsSchemas = SettingsSchemas,
+	E extends PluginExports[keyof PluginExports] | undefined = undefined,
+	A extends ActionDeclarations = ActionDeclarations,
+>(options: {
+	actions: A;
+	setup: Setup<ServerContext<S, A>, E>;
+}): ServerEntry<S, E, A>;
+export function defineServer(
+	options: unknown,
+): ServerEntry<SettingsSchemas, unknown> {
+	if (typeof options === "function") {
+		return { kind: "server", actions: {}, setup: options as never };
+	}
+	const { actions, setup } = options as {
+		actions: ActionDeclarations;
+		setup: never;
+	};
+	return { kind: "server", actions, setup };
 }
 
 /** A plugin's client entry: `setup` registers UI and may return exports (functions, components). */
 export interface ClientEntry<E> {
 	readonly kind: "client";
 	readonly setup: Setup<ClientContext, E>;
-}
-
-export function defineServer<
-	S extends SettingsSchemas = SettingsSchemas,
-	E extends PluginExports[keyof PluginExports] | undefined = undefined,
->(setup: Setup<ServerContext<S>, E>): ServerEntry<S, E> {
-	return { kind: "server", setup };
 }
 
 export function defineClient<

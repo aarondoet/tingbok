@@ -130,6 +130,7 @@ export default defineConfig(
 		".vitest/",
 		".vitest-reports/",
 		"src/lib/i18n/generated/",
+		"src/lib/plugin-runtime/generated/",
 		"tests/fixtures/i18n/generated/",
 		"**/i18n.gen.*",
 	]),
