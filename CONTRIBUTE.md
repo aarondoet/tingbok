@@ -107,7 +107,8 @@ Helpers in `tests/helpers/`:
 
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
 - `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
-- `FakeClock` for deterministic time.
+- `FakeClock` for deterministic time (from `@tingbok/plugin-sdk/testing`, re-exported here).
+- The plugin testkit (`@tingbok/plugin-sdk/testing`): `createTestHost` runs plugins with the app's own runtime over a real database, and `conformanceChecks` gives a plugin the checks every plugin passes. For plugin authors, see [`docs/developer/plugins.md`](docs/developer/plugins.md). Its test-only sample plugins are in `tests/fixtures/plugins/`.
 - `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.
 - `callRemote` and `submitForm` (`tests/helpers/remote-functions.ts`) call a remote function as SvelteKit would (validation, permission, transaction, typed errors) with the request's locals and an optional test database; mock `$app/server` with `tests/helpers/app-server.ts`.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
