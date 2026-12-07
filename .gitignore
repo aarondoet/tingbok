@@ -12,6 +12,7 @@ playwright-report/
 
 # Generated
 src/lib/i18n/generated/
+src/lib/plugin-runtime/generated/
 
 # Local development data (keys, state)
 .dev/

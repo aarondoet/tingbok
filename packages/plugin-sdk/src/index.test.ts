@@ -12,6 +12,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"PLUGIN_ID_PATTERN",
 			"bumpVersion",
 			"compareVersions",
+			"createActionsClient",
 			"defineClient",
 			"definePlugin",
 			"defineServer",
