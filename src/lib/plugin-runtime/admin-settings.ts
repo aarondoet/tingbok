@@ -37,7 +37,7 @@ function textKeysOf(fields: readonly Field[]): string[] {
 	});
 }
 
-/** The texts of the keys a plugin owns; a key it does not own is left out (the form shows the key). */
+/** The text of each key: the plugin's message, or the key itself when the plugin does not own it. */
 export function textsOf(
 	id: PluginId,
 	fields: readonly Field[],
@@ -46,7 +46,7 @@ export function textsOf(
 	const texts: Record<string, string> = {};
 	for (const key of textKeysOf(fields)) {
 		const message = pluginMessageOf(id, key, modules);
-		if (message) texts[key] = message();
+		texts[key] = message ? message() : key;
 	}
 	return texts;
 }
@@ -63,11 +63,12 @@ export async function adminSettingsOf(
 	) => settingsStore().forPlugin(id, schemas),
 	modules?: typeof pluginMessageModules,
 ): Promise<AdminSettings | undefined> {
-	const schema = entry.manifest.settings?.global;
-	if (!schema) return undefined;
+	const declared = entry.manifest.settings;
+	const schema = declared?.global;
+	if (!declared || !schema) return undefined;
 	const id = entry.id as PluginId;
 	const fields = settingsFields(schema);
-	const view = await settings(id, entry.manifest.settings ?? {}).global.view();
+	const view = await settings(id, declared).global.view();
 	return {
 		fields,
 		values: view.values,

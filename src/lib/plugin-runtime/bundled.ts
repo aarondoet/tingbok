@@ -21,6 +21,13 @@ export type BundledManifest = {
 /** Every bundled plugin, in build order. */
 export const bundled: readonly BundledManifest[] = manifests;
 
+/** The ids of the bundled plugins, in build order. */
+export function bundledIds(
+	entries: readonly BundledManifest[] = bundled,
+): PluginId[] {
+	return entries.map((entry) => entry.id as PluginId);
+}
+
 /**
  * The server entries of the bundled plugins that have one, for the setup to run. `modules` maps an id
  * to its entry; the defaults are this build's.

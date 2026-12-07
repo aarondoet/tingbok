@@ -254,7 +254,7 @@
 								fields={settings.fields}
 								values={settings.values}
 								secrets={settings.secrets}
-								text={(key) => settings.texts[key] ?? key}
+								text={(key) => settings.texts[key]!}
 								issues={issues[plugin.id] ?? []}
 								onsave={(patch) => save(plugin.id, patch)}
 							/>

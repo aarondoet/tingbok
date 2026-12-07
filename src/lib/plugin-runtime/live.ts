@@ -29,6 +29,7 @@ import {
 import {
 	type BundledManifest,
 	bundled,
+	bundledIds,
 	bundledInfo,
 	bundledVersion,
 	declaredRangeOf,
@@ -165,16 +166,13 @@ export async function startPluginActivation(): Promise<Activation> {
  */
 export async function startFirstBoot(config: Config): Promise<FirstBootResult> {
 	const result = await enableBuiltInsOnFirstBoot(commandDeps(config), {
-		ids: bundled.map((entry) => entry.id as PluginId),
+		ids: bundledIds(),
 		actor: { kind: "system" },
 		lock: (run) => withFirstBootLock(config, run),
 	});
 	if (result.ran) {
 		logger.info(
-			{
-				enabled: result.enabled,
-				skipped: result.skipped.map(({ id, code }) => ({ id, code })),
-			},
+			{ enabled: result.enabled, skipped: result.skipped },
 			"First start: the built-in plugins were enabled",
 		);
 	}

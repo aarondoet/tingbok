@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import {
 	type BundledManifest,
+	bundledIds,
 	bundledInfo,
 	bundledVersion,
 	declaredRangeOf,
@@ -155,6 +156,12 @@ describe("the ranges a plugin declares", () => {
 				entries,
 			),
 		).toBeUndefined();
+	});
+});
+
+describe("bundledIds", () => {
+	it("lists the ids in build order", () => {
+		expect(bundledIds(entries)).toEqual(["fixture:one", "fixture:two"]);
 	});
 });
 

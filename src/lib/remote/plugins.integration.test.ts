@@ -23,6 +23,8 @@ import { closePluginPools, provisionPlugin } from "#lib/plugin-runtime/db.ts";
 import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
 import { enablePlugin } from "#lib/plugin-runtime/admin.ts";
 import { callRemote } from "../../../tests/helpers/remote-functions.ts";
+import { allAdminSettings } from "#lib/plugin-runtime/admin-settings.ts";
+import { bundled } from "#lib/plugin-runtime/bundled.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
 import { db } from "#lib/server/db/index.ts";
 import { pluginState } from "#lib/server/db/schema/index.ts";
@@ -65,6 +67,12 @@ vi.mock("#lib/plugin-runtime/bundled.ts", async (importOriginal) => {
 						}),
 					},
 				},
+			},
+			// A bundled plugin without settings: its settings command has no schema, so any key is refused.
+			{
+				id: "fixture:plain",
+				sourceId: 2,
+				manifest: { id: "fixture:plain", version: "1.0.0" },
 			},
 		],
 	};
@@ -225,6 +233,40 @@ describe("plugin admin remote functions", () => {
 		);
 		expect(refused.issues.map((issue) => issue.path)).toEqual(["greeting"]);
 		expect(await store.global.get()).toEqual({ greeting: "Hello" });
+	});
+
+	it("lists a plugin's stored settings for the admin page, and refuses a setting a plugin without settings does not have", async () => {
+		const shown = await allAdminSettings(bundled);
+		expect(Object.keys(shown)).toEqual(["fixture:settings"]);
+		expect(shown["fixture:settings"]!.values).toEqual({ greeting: "Hello" });
+		expect(shown["fixture:settings"]!.fields.map((field) => field.key)).toEqual(
+			["greeting"],
+		);
+
+		const plain = await callRemote<{ issues: { path: string }[] }>(
+			saveGlobalSettings,
+			{ id: "fixture:plain", patch: { anything: "x" } },
+			{ locals: admin },
+		);
+		expect(plain.issues.map((issue) => issue.path)).toEqual(["anything"]);
+	});
+
+	it("lets a failure that is not a refused value propagate, unchanged", async () => {
+		const store = settingsStore();
+		const spy = vi.spyOn(store, "forPlugin").mockImplementationOnce(() => {
+			throw new Error("the settings store is down");
+		});
+		try {
+			await expect(
+				callRemote(
+					saveGlobalSettings,
+					{ id: "fixture:settings", patch: { greeting: "x" } },
+					{ locals: admin },
+				),
+			).rejects.toThrow("the settings store is down");
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it("names a plugin that is not bundled as not found, and refuses a member", async () => {

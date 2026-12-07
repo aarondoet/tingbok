@@ -113,6 +113,7 @@ describe("textsOf", () => {
 			plugin_fixture_one_host_title: "Host",
 			plugin_fixture_one_host_help: "The mail host.",
 			plugin_fixture_one_group_title: "Group",
+			nav_home: "nav_home",
 		});
 	});
 });

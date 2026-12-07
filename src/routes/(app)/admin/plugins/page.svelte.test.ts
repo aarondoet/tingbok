@@ -10,6 +10,7 @@ import Page from "./+page.svelte";
 const outcomes = vi.hoisted(() => ({
 	enable: {} as Record<string, { epoch: number; cascade: string[] }>,
 	disable: {} as Record<string, { epoch: number; cascade: string[] }>,
+	purge: {} as Record<string, { purged: true }>,
 	// The plugin ids whose removal was submitted, in order.
 	removed: [] as string[],
 	// The settings saved, in order, and the issues the next save answers with.
@@ -21,7 +22,7 @@ const outcomes = vi.hoisted(() => ({
 vi.mock("#lib/remote/plugins.remote.ts", () => {
 	const keyed = (kind: "enable" | "disable" | "purge") => ({
 		for: (key: string) => ({
-			result: kind === "purge" ? undefined : outcomes[kind][key],
+			result: outcomes[kind][key],
 			pending: 0,
 			fields: { allIssues: () => [] },
 			// As SvelteKit's: the submit event goes to the callback instead of the server.
@@ -245,6 +246,25 @@ describe("the plugin admin page", () => {
 		await expect.element(dialog).not.toBeInTheDocument();
 	});
 
+	it("reports a removal of data once it is done", async () => {
+		const [alpha] = plugins;
+		outcomes.purge["fixture:alpha"] = { purged: true };
+		try {
+			render(Page, {
+				data: {
+					epoch: 3,
+					plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+					settings: {},
+				},
+			} as never);
+			await expect
+				.element(page.getByText("The data of Alpha notes was removed."))
+				.toBeVisible();
+		} finally {
+			delete outcomes.purge["fixture:alpha"];
+		}
+	});
+
 	it("removes the data once the plugin's id is typed and confirmed", async () => {
 		const [alpha] = plugins;
 		const screen = await render(WithConfirmations, {
@@ -294,6 +314,41 @@ describe("the plugin admin page", () => {
 		await expect
 			.element(page.getByRole("textbox", { name: "Greeting" }))
 			.toHaveValue("Hallo");
+	});
+
+	it("names a settings field by its key when the plugin has no text for it, and confirms a save", async () => {
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "other",
+						path: "other",
+						optional: false,
+						secret: false,
+						kind: "text",
+						format: "text",
+						title: "plugin_fixture_gamma_other_title",
+					},
+				],
+				values: { other: "Hallo" },
+				secrets: [],
+				texts: {
+					plugin_fixture_gamma_other_title: "plugin_fixture_gamma_other_title",
+				},
+			},
+		};
+		outcomes.saves.length = 0;
+		outcomes.saveIssues = [];
+		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		await expect
+			.element(
+				page.getByRole("textbox", { name: "plugin_fixture_gamma_other_title" }),
+			)
+			.toHaveValue("Hallo");
+		await page.getByRole("button", { name: "Save settings" }).click();
+		await expect
+			.element(page.getByText("The settings were saved."))
+			.toBeVisible();
 	});
 
 	it("saves the settings of a plugin through the command, and shows what the schema refuses", async () => {
