@@ -1,0 +1,271 @@
+import type { PluginId } from "@tingbok/plugin-sdk";
+import { describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
+import {
+	createRegistrations,
+	parseRoutePath,
+	PLUGIN_JOB_RETRY,
+	RegistrationError,
+	type RegistrationDeps,
+} from "./registrations.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+
+const TODOS = "builtin:todos" as PluginId;
+const OTHER = "builtin:other" as PluginId;
+
+function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
+	const deps = {
+		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
+		subscribeEvent: vi.fn(),
+		enqueue: vi.fn(async () => "job-id"),
+	};
+	const registrations = createRegistrations(deps as RegistrationDeps);
+	return { deps, registrations, todos: registrations.registrar(TODOS) };
+}
+
+const action = (overrides = {}) => ({
+	input: v.object({ id: v.string() }),
+	permission: "builtin:todos.read" as never,
+	handler: async () => ({ ok: true }),
+	...overrides,
+});
+
+const route = (overrides = {}) => ({
+	auth: "public" as const,
+	handler: async () => undefined,
+	...overrides,
+});
+
+describe("parsing route paths", () => {
+	it("reads literals and parameters, and refuses malformed paths", () => {
+		expect(parseRoutePath("/")).toEqual([]);
+		expect(parseRoutePath("/items/:id")).toEqual([
+			{ literal: "items" },
+			{ param: "id" },
+		]);
+		expect(() => parseRoutePath("items")).toThrow('starts with "/"');
+		expect(() => parseRoutePath("/a//b")).toThrow("neither a name");
+		expect(() => parseRoutePath("/a/")).toThrow("neither a name");
+		expect(() => parseRoutePath("/Bad")).toThrow("neither a name");
+		expect(() => parseRoutePath("/:")).toThrow("neither a name");
+	});
+});
+
+describe("actions", () => {
+	it("registers an action that is found while its plugin is active", () => {
+		const { registrations, todos } = setup();
+		const def = action();
+		todos.actions.define("listMine", def as never);
+		expect(registrations.action(TODOS, "listMine")).toEqual({
+			plugin: TODOS,
+			name: "listMine",
+			def,
+		});
+		expect(registrations.action(TODOS, "missing")).toBeUndefined();
+		expect(registrations.action(OTHER, "listMine")).toBeUndefined();
+	});
+
+	it("hides every action of a plugin that is not active", () => {
+		const { registrations, todos } = setup([OTHER]);
+		todos.actions.define("listMine", action() as never);
+		expect(registrations.action(TODOS, "listMine")).toBeUndefined();
+	});
+
+	it("refuses an invalid name, a duplicate and audit entries", () => {
+		const { todos } = setup();
+		expect(() => todos.actions.define("1bad", action() as never)).toThrow(
+			RegistrationError,
+		);
+		todos.actions.define("ok", action() as never);
+		expect(() => todos.actions.define("ok", action() as never)).toThrow(
+			"already registered",
+		);
+		expect(() =>
+			todos.actions.define("audited", action({ audit: true }) as never),
+		).toThrow("asks for audit entries");
+	});
+});
+
+describe("routes", () => {
+	it("matches a route of an active plugin by method and path", () => {
+		const { registrations, todos } = setup();
+		const handler = vi.fn();
+		todos.routes.add("GET", "/items/:id", route({ handler }) as never);
+		const found = registrations.match(TODOS, "GET", ["items", "7"]);
+		expect(found?.params).toEqual({ id: "7" });
+		expect(found?.route.plugin).toBe(TODOS);
+		expect(registrations.match(TODOS, "POST", ["items", "7"])).toBeUndefined();
+		expect(registrations.match(TODOS, "GET", ["items"])).toBeUndefined();
+		expect(registrations.match(TODOS, "GET", ["items", ""])).toBeUndefined();
+		expect(registrations.match(OTHER, "GET", ["items", "7"])).toBeUndefined();
+	});
+
+	it("prefers the route with more literal segments", () => {
+		const { registrations, todos } = setup();
+		todos.routes.add("GET", "/items/:id", route({ auth: "public" }) as never);
+		todos.routes.add(
+			"GET",
+			"/items/export",
+			route({ auth: "public" }) as never,
+		);
+		expect(
+			registrations.match(TODOS, "GET", ["items", "export"])?.route.path,
+		).toBe("/items/export");
+		expect(registrations.match(TODOS, "GET", ["items", "9"])?.route.path).toBe(
+			"/items/:id",
+		);
+	});
+
+	it("refuses an unknown method, a conflicting shape and a malformed path", () => {
+		const { todos } = setup();
+		todos.routes.add("GET", "/items/:id", route() as never);
+		expect(() =>
+			todos.routes.add("GET", "/items/:key", route() as never),
+		).toThrow("conflicts with /items/:id");
+		expect(() =>
+			todos.routes.add("TRACE" as never, "/items", route() as never),
+		).toThrow('Unknown HTTP method "TRACE"');
+		expect(() => todos.routes.add("GET", "items", route() as never)).toThrow(
+			RegistrationError,
+		);
+	});
+});
+
+describe("declared actions", () => {
+	it("refuses an action its server entry does not declare, and names the ones setup left out", () => {
+		const registrations = createRegistrations({
+			isActive: () => true,
+			subscribeEvent: vi.fn(),
+			enqueue: vi.fn(async () => null),
+		});
+		const todos = registrations.registrar(TODOS, ["listMine", "add"]);
+		todos.actions.define("listMine", action() as never);
+		expect(() => todos.actions.define("delete", action() as never)).toThrow(
+			'"delete" of builtin:todos is not declared',
+		);
+		expect(registrations.missingActions(TODOS, ["listMine", "add"])).toEqual([
+			"add",
+		]);
+		todos.actions.define("add", action() as never);
+		expect(registrations.missingActions(TODOS, ["listMine", "add"])).toEqual(
+			[],
+		);
+	});
+});
+
+describe("events", () => {
+	it("names an event <plugin>/<event>, subscribes webhooks to it, and emits it in the given transaction", async () => {
+		const { deps, todos } = setup();
+		const schema = v.object({ id: v.string() });
+		const handle = todos.events.define("task-done", schema);
+		expect(deps.subscribeEvent).toHaveBeenCalledWith("builtin:todos/task-done");
+		const execute = vi.fn(async () => []);
+		await handle.emit({ execute } as never, { id: "t1" });
+		expect(execute).toHaveBeenCalledTimes(1);
+		await expect(
+			handle.emit({ execute } as never, { id: 1 } as never),
+		).rejects.toThrow();
+		expect(execute).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses an invalid name and a second definition of the same event", () => {
+		const { todos } = setup();
+		const schema = v.object({});
+		expect(() => todos.events.define("Task Done", schema)).toThrow(
+			RegistrationError,
+		);
+		todos.events.define("task-done", schema);
+		expect(() => todos.events.define("task-done", schema)).toThrow(
+			"already defined",
+		);
+	});
+});
+
+describe("jobs", () => {
+	it("defines a keyed job named <plugin>/<job> with the default retry policy", async () => {
+		const { registrations, todos } = setup();
+		const handler = vi.fn(async () => undefined);
+		todos.jobs.define("rebuild", handler as never);
+		const [definition] = registrations.jobDefinitions();
+		expect(definition).toMatchObject({
+			name: "builtin:todos/rebuild",
+			keyed: true,
+			retry: PLUGIN_JOB_RETRY,
+		});
+		await definition!.handler({ n: 1 }, { id: "x", attempt: 0 });
+		expect(handler).toHaveBeenCalledWith({ n: 1 });
+	});
+
+	it("skips a job whose plugin is not active", async () => {
+		const { registrations, todos, deps } = setup();
+		const handler = vi.fn(async () => undefined);
+		todos.jobs.define("rebuild", handler as never);
+		deps.isActive.mockReturnValue(false);
+		await registrations
+			.jobDefinitions()[0]!
+			.handler({}, { id: "x", attempt: 0 });
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("enqueues its own jobs with the key and the start time, and refuses others", async () => {
+		const { deps, todos } = setup();
+		todos.jobs.define("rebuild", vi.fn() as never);
+		const later = Temporal.Now.instant().add({ seconds: 90 });
+		await todos.jobs.enqueue(
+			"rebuild",
+			{ n: 1 },
+			{ key: "k", startAfter: later },
+		);
+		expect(deps.enqueue).toHaveBeenCalledWith(
+			"builtin:todos/rebuild",
+			{ n: 1 },
+			{ singletonKey: "k", delay: expect.anything() },
+		);
+		await todos.jobs.enqueue("rebuild", {});
+		expect(deps.enqueue).toHaveBeenLastCalledWith(
+			"builtin:todos/rebuild",
+			{},
+			{},
+		);
+		await expect(todos.jobs.enqueue("other", {})).rejects.toThrow(
+			'Job "other" is not defined by builtin:todos',
+		);
+	});
+
+	it("refuses an invalid or duplicate job name", () => {
+		const { todos } = setup();
+		expect(() => todos.jobs.define("Rebuild", vi.fn() as never)).toThrow(
+			RegistrationError,
+		);
+		todos.jobs.define("rebuild", vi.fn() as never);
+		expect(() => todos.jobs.define("rebuild", vi.fn() as never)).toThrow(
+			"invalid or already registered",
+		);
+	});
+});
+
+describe("forgetting a plugin", () => {
+	it("drops its actions, routes, jobs and events, and keeps the others", () => {
+		const { registrations, todos, deps } = setup();
+		const other = registrations.registrar(OTHER);
+		todos.actions.define("listMine", action() as never);
+		todos.routes.add("GET", "/items", route() as never);
+		todos.jobs.define("rebuild", vi.fn() as never);
+		todos.events.define("task-done", v.object({}));
+		other.routes.add("GET", "/items", route() as never);
+		other.actions.define("listMine", action() as never);
+		other.jobs.define("rebuild", vi.fn() as never);
+		other.events.define("task-done", v.object({}));
+		registrations.forget(TODOS);
+		expect(registrations.action(OTHER, "listMine")).toBeDefined();
+		expect(registrations.jobDefinitions().map((job) => job.name)).toEqual([
+			"builtin:other/rebuild",
+		]);
+		expect(registrations.action(TODOS, "listMine")).toBeUndefined();
+		expect(registrations.match(TODOS, "GET", ["items"])).toBeUndefined();
+		expect(registrations.match(OTHER, "GET", ["items"])).toBeDefined();
+		// The same names may be registered again after a forget.
+		todos.events.define("task-done", v.object({}));
+		expect(deps.subscribeEvent).toHaveBeenCalledTimes(3);
+	});
+});
