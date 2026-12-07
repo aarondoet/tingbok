@@ -75,6 +75,21 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE: ${{ github.event.pull_request.base.sha }}
 
+  plugin-versions:
+    name: plugin-versions
+    if: github.event_name == 'pull_request'
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: node scripts/plugin-versions.ts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+
   i18n-check:
     name: i18n-check
     needs: install
