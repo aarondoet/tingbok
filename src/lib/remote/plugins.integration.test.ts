@@ -5,6 +5,7 @@
  */
 import { isHttpError } from "@sveltejs/kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
 import { configFor } from "../../../tests/helpers/db.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
@@ -18,10 +19,19 @@ import {
 	stopPermissions,
 } from "../server/permissions/index.ts";
 import { startStorage } from "../server/storage/index.ts";
-import { closePluginPools } from "#lib/plugin-runtime/db.ts";
+import { closePluginPools, provisionPlugin } from "#lib/plugin-runtime/db.ts";
 import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
 import { enablePlugin } from "#lib/plugin-runtime/admin.ts";
-import { enable, disable, purge } from "./plugins.remote.ts";
+import { callRemote } from "../../../tests/helpers/remote-functions.ts";
+import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
+import { db } from "#lib/server/db/index.ts";
+import { pluginState } from "#lib/server/db/schema/index.ts";
+import {
+	enable,
+	disable,
+	purge,
+	saveGlobalSettings,
+} from "./plugins.remote.ts";
 
 const { current } = vi.hoisted(() => ({
 	current: { config: undefined as unknown },
@@ -33,6 +43,31 @@ vi.mock("#lib/plugin-runtime/admin.ts", async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import("#lib/plugin-runtime/admin.ts")>();
 	return { ...actual, enablePlugin: vi.fn(actual.enablePlugin) };
+});
+
+// A bundled plugin that declares global settings, so the settings command has a schema to validate with.
+vi.mock("#lib/plugin-runtime/bundled.ts", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("#lib/plugin-runtime/bundled.ts")>();
+	const v = await import("valibot");
+	return {
+		...actual,
+		bundled: [
+			{
+				id: "fixture:settings",
+				sourceId: 1,
+				manifest: {
+					id: "fixture:settings",
+					version: "1.0.0",
+					settings: {
+						global: v.object({
+							greeting: v.pipe(v.string(), v.minLength(1)),
+						}),
+					},
+				},
+			},
+		],
+	};
 });
 
 useLocale("en");
@@ -167,5 +202,70 @@ describe("plugin admin remote functions", () => {
 		await expect(
 			submitForm(enable, { id: "fixture:alpha" }, { locals: admin }),
 		).rejects.toThrow("database gone");
+	});
+
+	it("saves a valid patch of a plugin's global settings, and refuses what the schema refuses", async () => {
+		const ok = await callRemote<{ issues: unknown[] }>(
+			saveGlobalSettings,
+			{ id: "fixture:settings", patch: { greeting: "Hello" } },
+			{ locals: admin },
+		);
+		expect(ok).toEqual({ issues: [] });
+		const store = settingsStore().forPlugin("fixture:settings" as never, {
+			global: v.object({ greeting: v.pipe(v.string(), v.minLength(1)) }),
+		});
+		expect(await store.global.get()).toEqual({ greeting: "Hello" });
+
+		const refused = await callRemote<{
+			issues: { path: string }[];
+		}>(
+			saveGlobalSettings,
+			{ id: "fixture:settings", patch: { greeting: "" } },
+			{ locals: admin },
+		);
+		expect(refused.issues.map((issue) => issue.path)).toEqual(["greeting"]);
+		expect(await store.global.get()).toEqual({ greeting: "Hello" });
+	});
+
+	it("names a plugin that is not bundled as not found, and refuses a member", async () => {
+		expect(
+			await codeOf(
+				callRemote(
+					saveGlobalSettings,
+					{ id: "fixture:unknown", patch: {} },
+					{ locals: admin },
+				),
+			),
+		).toBe("plugin-not-found");
+		expect(
+			await codeOf(
+				callRemote(
+					saveGlobalSettings,
+					{ id: "fixture:settings", patch: {} },
+					{ locals: member },
+				),
+			),
+		).toBe("forbidden");
+	});
+
+	it("purges a disabled plugin's data and answers that it did", async () => {
+		// A plugin that was enabled once and is disabled now: its row keeps its data (the bundled lookup
+		// of this build does not know the fixture, so the row is what makes the purge possible).
+		await db()
+			.insert(pluginState)
+			.values({
+				pluginId: "fixture:settings",
+				enabled: false,
+				installedVersion: "1.0.0",
+				enableSeq: 1,
+			})
+			.onConflictDoNothing();
+		await provisionPlugin(config, "fixture:settings" as never, undefined);
+		const result = await submitForm<{ purged: true }>(
+			purge,
+			{ id: "fixture:settings" },
+			{ locals: admin },
+		);
+		expect(result.result).toEqual({ purged: true });
 	});
 });

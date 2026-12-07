@@ -12,6 +12,9 @@ const outcomes = vi.hoisted(() => ({
 	disable: {} as Record<string, { epoch: number; cascade: string[] }>,
 	// The plugin ids whose removal was submitted, in order.
 	removed: [] as string[],
+	// The settings saved, in order, and the issues the next save answers with.
+	saves: [] as { id: string; patch: Record<string, unknown> }[],
+	saveIssues: [] as { path: string; message: string }[],
 }));
 
 // The remote functions as the page calls them: each keyed form has its result and its enhancer.
@@ -47,6 +50,13 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 		enable: keyed("enable"),
 		disable: keyed("disable"),
 		purge: keyed("purge"),
+		saveGlobalSettings: async (input: {
+			id: string;
+			patch: Record<string, unknown>;
+		}) => {
+			outcomes.saves.push(input);
+			return { issues: outcomes.saveIssues };
+		},
 	};
 });
 
@@ -109,7 +119,7 @@ const plugins = [
 
 describe("the plugin admin page", () => {
 	it("lists every plugin with its status as text, and its actions", async () => {
-		render(Page, { data: { epoch: 3, plugins } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings: {} } } as never);
 		await expect
 			.element(page.getByRole("heading", { level: 1, name: "Plugins" }))
 			.toBeVisible();
@@ -132,7 +142,7 @@ describe("the plugin admin page", () => {
 	});
 
 	it("shows the warnings, the suggestions and the plugins that use a plugin", async () => {
-		render(Page, { data: { epoch: 3, plugins } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings: {} } } as never);
 		await expect
 			.element(page.getByText("Recommended: enable fixture:gamma."))
 			.toBeVisible();
@@ -152,6 +162,7 @@ describe("the plugin admin page", () => {
 			data: {
 				epoch: 3,
 				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				settings: {},
 			},
 		} as never);
 		await expect
@@ -162,7 +173,7 @@ describe("the plugin admin page", () => {
 	it("reports the outcome of an enable with the plugins it starts", async () => {
 		outcomes.enable["fixture:alpha"] = { epoch: 4, cascade: ["fixture:gamma"] };
 		try {
-			render(Page, { data: { epoch: 4, plugins } } as never);
+			render(Page, { data: { epoch: 4, plugins, settings: {} } } as never);
 			await expect
 				.element(page.getByText("Alpha notes is enabled."))
 				.toBeVisible();
@@ -177,7 +188,7 @@ describe("the plugin admin page", () => {
 	it("reports the outcome of a disable with the plugins it stops", async () => {
 		outcomes.disable["fixture:gamma"] = { epoch: 5, cascade: ["fixture:beta"] };
 		try {
-			render(Page, { data: { epoch: 5, plugins } } as never);
+			render(Page, { data: { epoch: 5, plugins, settings: {} } } as never);
 			await expect
 				.element(page.getByText("Gamma reports is disabled."))
 				.toBeVisible();
@@ -193,7 +204,7 @@ describe("the plugin admin page", () => {
 		outcomes.enable["fixture:alpha"] = { epoch: 4, cascade: [] };
 		outcomes.disable["fixture:gamma"] = { epoch: 5, cascade: [] };
 		try {
-			render(Page, { data: { epoch: 5, plugins } } as never);
+			render(Page, { data: { epoch: 5, plugins, settings: {} } } as never);
 			await expect
 				.element(page.getByText("Alpha notes is enabled."))
 				.toBeVisible();
@@ -216,7 +227,11 @@ describe("the plugin admin page", () => {
 		const [alpha] = plugins;
 		const screen = await render(WithConfirmations, {
 			component: Page,
-			data: { epoch: 3, plugins: [{ ...alpha, installedVersion: "1.0.0" }] },
+			data: {
+				epoch: 3,
+				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				settings: {},
+			},
 		});
 		await screen.getByRole("button", { name: "Remove data" }).click();
 		const dialog = screen.getByRole("dialog", {
@@ -234,7 +249,11 @@ describe("the plugin admin page", () => {
 		const [alpha] = plugins;
 		const screen = await render(WithConfirmations, {
 			component: Page,
-			data: { epoch: 3, plugins: [{ ...alpha, installedVersion: "1.0.0" }] },
+			data: {
+				epoch: 3,
+				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				settings: {},
+			},
 		});
 		await screen.getByRole("button", { name: "Remove data" }).click();
 		const dialog = screen.getByRole("dialog", {
@@ -248,12 +267,74 @@ describe("the plugin admin page", () => {
 	});
 
 	it("has no accessibility violations in either theme", async () => {
-		render(Page, { data: { epoch: 3, plugins } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings: {} } } as never);
 		await expectNoAxeViolationsInBothThemes();
 	});
 
+	it("shows the global settings of a plugin with the texts of its fields", async () => {
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "greeting",
+						path: "greeting",
+						optional: false,
+						secret: false,
+						kind: "text",
+						format: "text",
+						title: "plugin_fixture_gamma_greeting_title",
+					},
+				],
+				values: { greeting: "Hallo" },
+				secrets: [],
+				texts: { plugin_fixture_gamma_greeting_title: "Greeting" },
+			},
+		};
+		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		await expect
+			.element(page.getByRole("textbox", { name: "Greeting" }))
+			.toHaveValue("Hallo");
+	});
+
+	it("saves the settings of a plugin through the command, and shows what the schema refuses", async () => {
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "greeting",
+						path: "greeting",
+						optional: false,
+						secret: false,
+						kind: "text",
+						format: "text",
+						title: "plugin_fixture_gamma_greeting_title",
+					},
+				],
+				values: { greeting: "Hallo" },
+				secrets: [],
+				texts: { plugin_fixture_gamma_greeting_title: "Greeting" },
+			},
+		};
+		outcomes.saves.length = 0;
+		outcomes.saveIssues = [{ path: "greeting", message: "Too short." }];
+		try {
+			render(Page, { data: { epoch: 3, plugins, settings } } as never);
+			await page.getByRole("button", { name: "Save settings" }).click();
+			await expect.poll(() => outcomes.saves.length).toBe(1);
+			expect(outcomes.saves[0]).toEqual({
+				id: "fixture:gamma",
+				patch: { greeting: "Hallo" },
+			});
+			await expect
+				.element(page.getByText("This value is not valid."))
+				.toBeVisible();
+		} finally {
+			outcomes.saveIssues = [];
+		}
+	});
+
 	it("shows the empty state when no plugin is part of the build", async () => {
-		render(Page, { data: { epoch: 0, plugins: [] } } as never);
+		render(Page, { data: { epoch: 0, plugins: [], settings: {} } } as never);
 		await expect
 			.element(page.getByText("No plugin is part of this build."))
 			.toBeVisible();

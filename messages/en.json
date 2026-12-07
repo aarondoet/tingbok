@@ -1311,6 +1311,10 @@
 		"message": "The settings were saved.",
 		"description": "Confirmation after saving a plugin's settings"
 	},
+	"admin_plugins_settings_noscript": {
+		"message": "The settings form needs JavaScript. Without it, the settings of the plugins cannot be changed here.",
+		"description": "Shown without JavaScript in place of a plugin's settings form"
+	},
 	"admin_plugins_purge_heading": {
 		"message": "Data",
 		"description": "Heading of the data section of a plugin"

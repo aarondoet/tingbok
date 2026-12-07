@@ -582,6 +582,10 @@
 		"message": "Die Einstellungen wurden gespeichert.",
 		"description": "Confirmation after saving a plugin's settings"
 	},
+	"admin_plugins_settings_noscript": {
+		"message": "Das Einstellungsformular braucht JavaScript. Ohne JavaScript lassen sich die Einstellungen der Plugins hier nicht ändern.",
+		"description": "Shown without JavaScript in place of a plugin's settings form"
+	},
 	"admin_plugins_purge_heading": {
 		"message": "Daten",
 		"description": "Heading of the data section of a plugin"

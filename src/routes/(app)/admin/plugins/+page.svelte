@@ -23,12 +23,30 @@
 		TableRow,
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
+	import { browser } from "$app/env";
+	import SettingsForm from "#lib/components/settings/SettingsForm.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
-	import { disable, enable, purge } from "#lib/remote/plugins.remote.ts";
+	import type { SettingsIssue } from "#lib/plugin-runtime/settings-schema.ts";
+	import {
+		disable,
+		enable,
+		purge,
+		saveGlobalSettings,
+	} from "#lib/remote/plugins.remote.ts";
 	import { PluginRef } from "#lib/remote/plugins.schema.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	// The settings form's problems and saved state, per plugin, after its last save.
+	let issues: Record<string, SettingsIssue[]> = $state({});
+	let saved: Record<string, boolean> = $state({});
+
+	async function save(id: string, patch: Record<string, unknown>) {
+		const result = await saveGlobalSettings({ id, patch });
+		issues = { ...issues, [id]: result.issues };
+		saved = { ...saved, [id]: result.issues.length === 0 };
+	}
 
 	const statusText = {
 		running: () => m.admin_plugins_status_running(),
@@ -172,6 +190,8 @@
 									{/if}
 								{/if}
 								{#if plugin.installedVersion !== undefined}
+									{@const purged = purge.for(plugin.id).result}
+									<P>{m.admin_plugins_purge_hint()}</P>
 									<Form form={purge.for(plugin.id).preflight(PluginRef)}>
 										{#snippet confirmation({ confirm, abort })}
 											<ConfirmDialog
@@ -192,6 +212,11 @@
 											{m.admin_plugins_purge()}
 										</Button>
 									</Form>
+									{#if purged}
+										<P role="status">
+											{m.admin_plugins_purged({ title: plugin.title })}
+										</P>
+									{/if}
 								{/if}
 							{/if}
 						</TableCell>
@@ -200,4 +225,46 @@
 			</TableBody>
 		</Table>
 	{/if}
+
+	<section
+		aria-labelledby="plugin-settings-heading"
+		class="flex flex-col gap-2"
+	>
+		<Heading level={2} id="plugin-settings-heading">
+			{m.admin_plugins_settings()}
+		</Heading>
+		{#if Object.keys(data.settings).length === 0}
+			<P>{m.admin_plugins_settings_none()}</P>
+		{:else}
+			<noscript>
+				<P>{m.admin_plugins_settings_noscript()}</P>
+			</noscript>
+			{#if browser}
+				{#each data.plugins as plugin (plugin.id)}
+					{@const settings = data.settings[plugin.id]}
+					{#if settings}
+						<section
+							aria-labelledby="settings-{plugin.id}"
+							class="flex flex-col gap-2"
+						>
+							<Heading level={3} id="settings-{plugin.id}">
+								{plugin.title}
+							</Heading>
+							<SettingsForm
+								fields={settings.fields}
+								values={settings.values}
+								secrets={settings.secrets}
+								text={(key) => settings.texts[key] ?? key}
+								issues={issues[plugin.id] ?? []}
+								onsave={(patch) => save(plugin.id, patch)}
+							/>
+							{#if saved[plugin.id]}
+								<P role="status">{m.admin_plugins_settings_saved()}</P>
+							{/if}
+						</section>
+					{/if}
+				{/each}
+			{/if}
+		{/if}
+	</section>
 </div>
