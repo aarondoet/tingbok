@@ -10,6 +10,7 @@ import {
 	loadPluginFolders,
 	messageSources,
 	pluginEntries,
+	EXAMPLE_PLUGINS,
 	SAMPLE_PLUGIN,
 	TEST_PACKS,
 } from "../src/lib/plugin-runtime/build/sources.ts";
@@ -26,7 +27,11 @@ if (result.diagnostics.some((d) => d.level === "error")) process.exit(1);
 // fixtures in a build without test routes (their messages are compiled only into test builds).
 for (const folder of [
 	...folders,
-	...loadPluginFolders(root, [SAMPLE_PLUGIN, ...TEST_PACKS]),
+	...loadPluginFolders(root, [
+		SAMPLE_PLUGIN,
+		...TEST_PACKS,
+		...EXAMPLE_PLUGINS,
+	]),
 ]) {
 	writePluginI18n(folder.dir);
 }

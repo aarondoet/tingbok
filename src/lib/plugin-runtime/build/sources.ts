@@ -32,6 +32,19 @@ export const TEST_PACKS = [
 	"tests/fixtures/plugins/pack-b",
 ] as const;
 
+/**
+ * The testkit's example plugins, fixtures of the repository's tests only. Their typed message modules
+ * are written for type checking, as the sample's are, so the typecheck needs no build.
+ */
+export const EXAMPLE_PLUGINS = [
+	"tests/fixtures/plugins/example-hello",
+	"tests/fixtures/plugins/example-consumer",
+	"tests/fixtures/plugins/example-lib-v1",
+	"tests/fixtures/plugins/example-lib-v2",
+	"tests/fixtures/plugins/example-lang-fr",
+	"tests/fixtures/plugins/example-ja-only",
+] as const;
+
 /** A French translation of core, compiled into test builds only (the e2e language picker). */
 export const TEST_TRANSLATIONS = "tests/fixtures/i18n/sources/fr";
 
