@@ -1,0 +1,138 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PluginId } from "@tingbok/plugin-sdk";
+import {
+	buildServerContext,
+	type ContextServices,
+	PluginServiceUnavailable,
+	pluginSettings,
+} from "./server-context.ts";
+import type { PluginSettings } from "./settings.ts";
+
+const id = "fixture:ctx" as PluginId;
+
+function services(overrides: Partial<ContextServices> = {}): ContextServices {
+	const registrations = {
+		actions: { define: vi.fn() },
+		routes: { add: vi.fn() },
+		jobs: { define: vi.fn(), enqueue: vi.fn() },
+		events: { define: vi.fn() },
+	};
+	return {
+		id,
+		version: "1.2.3",
+		db: vi.fn(() => ({ marker: "db" }) as never),
+		logger: { info: vi.fn() } as never,
+		config: { baseUrl: "https://example.org", timeZone: "Europe/Berlin" },
+		settings: { global: { get: vi.fn() } } as never,
+		hooks: { before: vi.fn() } as never,
+		registrations: registrations as never,
+		plugins: { get: vi.fn(), version: vi.fn(), satisfies: vi.fn() } as never,
+		localeOf: vi.fn(async () => "de"),
+		timeZone: vi.fn(async () => "Europe/Berlin"),
+		...overrides,
+	};
+}
+
+describe("the server context", () => {
+	it("gives the plugin its identity, configuration and the host's services", async () => {
+		const s = services();
+		const ctx = buildServerContext(s);
+		expect(ctx.id).toBe(id);
+		expect(ctx.version).toBe("1.2.3");
+		expect(ctx.config).toBe(s.config);
+		expect(ctx.logger).toBe(s.logger);
+		expect(ctx.settings).toBe(s.settings);
+		expect(ctx.hooks).toBe(s.hooks);
+		expect(ctx.actions).toBe(s.registrations.actions);
+		expect(ctx.routes).toBe(s.registrations.routes);
+		expect(ctx.jobs).toBe(s.registrations.jobs);
+		expect(ctx.events).toBe(s.registrations.events);
+		expect(ctx.plugins).toBe(s.plugins);
+		expect(await ctx.auth.localeOf("user-1")).toBe("de");
+		expect(s.localeOf).toHaveBeenCalledWith("user-1");
+		expect(await ctx.time.getTimezone({ user: "u" })).toBe("Europe/Berlin");
+		expect(s.timeZone).toHaveBeenCalledWith({ user: "u" });
+	});
+
+	it("opens the plugin's own database when it is first used", () => {
+		const s = services();
+		const ctx = buildServerContext(s);
+		expect(s.db).not.toHaveBeenCalled();
+		expect(ctx.db).toEqual({ marker: "db" });
+		expect(s.db).toHaveBeenCalledOnce();
+	});
+
+	it("denies every permission the plugin asks about, and says why it cannot ask", () => {
+		const ctx = buildServerContext(services());
+		expect(ctx.permissions.can("core:protocol.read" as never)).toBe(false);
+		expect(() =>
+			ctx.permissions.require("core:protocol.read" as never),
+		).toThrow(PluginServiceUnavailable);
+	});
+
+	it("reports every service this release lacks as unavailable, naming the method", () => {
+		const ctx = buildServerContext(services()) as unknown as Record<
+			string,
+			Record<string, () => unknown>
+		>;
+		const missing = {
+			audit: ["write"],
+			storage: ["put", "get", "delete"],
+			access: ["canReadInternal"],
+			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
+			seo: ["indexing", "registerSitemapSource"],
+		};
+		for (const [service, methods] of Object.entries(missing)) {
+			for (const method of methods) {
+				expect(() => ctx[service]![method]!()).toThrow(
+					new PluginServiceUnavailable(`${service}.${method}`),
+				);
+			}
+		}
+	});
+
+	it("names the unavailable service in its message", () => {
+		const error = new PluginServiceUnavailable("audit.write");
+		expect(error.name).toBe("PluginServiceUnavailable");
+		expect(error.service).toBe("audit.write");
+		expect(error.message).toBe(
+			"The host service audit.write is not part of this release",
+		);
+	});
+});
+
+describe("the plugin's settings", () => {
+	function store() {
+		const handle = {
+			get: vi.fn(async () => ({ color: "red" })),
+			set: vi.fn(async () => undefined),
+		};
+		return {
+			handle,
+			store: {
+				global: handle,
+				user: vi.fn(() => handle),
+				type: vi.fn(() => handle),
+			} as unknown as PluginSettings,
+		};
+	}
+
+	it("reads each scope and writes as the plugin, so the audit names it", async () => {
+		const { handle, store: settings } = store();
+		const ctx = pluginSettings(id, settings) as unknown as {
+			global: { get(): Promise<unknown>; set(p: object): Promise<void> };
+			user(u: string): { get(): Promise<unknown> };
+			type(t: string): { set(p: object): Promise<void> };
+		};
+		expect(await ctx.global.get()).toEqual({ color: "red" });
+		await ctx.global.set({ color: "blue" });
+		expect(handle.set).toHaveBeenCalledWith(
+			{ color: "blue" },
+			{ actor: { kind: "plugin", id } },
+		);
+		expect(await ctx.user("u-1").get()).toEqual({ color: "red" });
+		expect(settings.user).toHaveBeenCalledWith("u-1");
+		await ctx.type("t-1").set({ color: "green" });
+		expect(settings.type).toHaveBeenCalledWith("t-1");
+	});
+});
