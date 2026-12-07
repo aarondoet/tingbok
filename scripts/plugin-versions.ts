@@ -1,0 +1,200 @@
+/*
+ * The public-API snapshots of the plugins (SPEC §8.3) and the `plugin-versions` CI job.
+ *
+ * For each plugin folder it evaluates the manifest and the server entry through Vite's module runner
+ * (as the build does), generates `api.snapshot.json` (`packages/plugin-sdk/src/tooling/api-generate.ts`)
+ * and checks two things:
+ *   1. the committed snapshot equals the generated one, so an API change is always written down;
+ *   2. the version follows the snapshot of the base commit: a removal or change needs a major bump,
+ *      an addition a minor bump, and the version never goes down (`checkApiVersion`).
+ *
+ * Usage: `node scripts/plugin-versions.ts` checks the built-ins of `plugins.config.ts` against `BASE`
+ * (default `origin/master`); `node scripts/plugin-versions.ts --write` writes their snapshots (`npm run plugin:api`).
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { runnerImport } from "vite";
+import { plugins } from "../plugins.config.ts";
+import {
+	type ApiSnapshot,
+	checkApiVersion,
+	formatSnapshot,
+	parseSnapshot,
+} from "../packages/plugin-sdk/src/tooling/api-snapshot.ts";
+import {
+	generateApiSnapshot,
+	SNAPSHOT_COMPILER_OPTIONS,
+	type SetupEntry,
+} from "../packages/plugin-sdk/src/tooling/api-generate.ts";
+import type { PluginManifest } from "../packages/plugin-sdk/src/plugin/manifest.ts";
+import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
+import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
+import {
+	loadPluginFolders,
+	pluginEntries,
+} from "../src/lib/plugin-runtime/build/sources.ts";
+
+/** The options of the module runner the build uses. */
+type RunnerOptions = NonNullable<Parameters<typeof runnerImport>[1]>;
+
+/** The default export of a module, evaluated through the module runner. */
+async function defaultExport<T>(
+	file: string,
+	runner: RunnerOptions,
+): Promise<T> {
+	const { module } = await runnerImport<{ default: T }>(file, runner);
+	return module.default;
+}
+
+/** The snapshot's file name, in each plugin's folder. */
+export const SNAPSHOT_FILE = "api.snapshot.json";
+
+export type PluginCheck = {
+	/** The plugin's id, or its folder when the manifest could not be read. */
+	id: string;
+	ok: boolean;
+	/** Why the plugin fails, one line each; the verdict line is first when it passes. */
+	messages: string[];
+};
+
+export type PluginChecksOptions = {
+	root: string;
+	/** The plugin entries, relative to `root` (folders or npm package names). */
+	entries: readonly string[];
+	/** The base commit whose snapshots the versions are compared with. */
+	base: string;
+	/** Writes the snapshots instead of checking them. */
+	write: boolean;
+};
+
+/** The snapshot of the base commit, or `undefined` when the file did not exist there (a new plugin). */
+function snapshotAtBase(
+	root: string,
+	base: string,
+	path: string,
+): ApiSnapshot | undefined {
+	let text: string;
+	try {
+		text = execFileSync("git", ["show", `${base}:${path}`], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		});
+	} catch {
+		return undefined;
+	}
+	return parseSnapshot(text);
+}
+
+/** Checks (or with `write`, writes) the snapshot of every plugin entry; the base commit must exist. */
+export async function runPluginChecks({
+	root,
+	entries,
+	base,
+	write,
+}: PluginChecksOptions): Promise<PluginCheck[]> {
+	const folders = loadPluginFolders(root, entries);
+	if (folders.length === 0) return [];
+	if (!write) {
+		try {
+			execFileSync(
+				"git",
+				["rev-parse", "--verify", "--quiet", `${base}^{commit}`],
+				{
+					cwd: root,
+					stdio: "ignore",
+				},
+			);
+		} catch {
+			throw new Error(
+				`the base commit ${base} is not available: check out with the full history (fetch-depth 0) or set BASE`,
+			);
+		}
+	}
+	for (const folder of folders) writePluginI18n(folder.dir);
+
+	const runner: RunnerOptions = {
+		root,
+		configFile: false as const,
+		logLevel: "silent" as const,
+		plugins: [messageResolver(() => root)],
+	};
+	const sources = folders.flatMap((folder) =>
+		[folder.server, folder.client].filter(
+			(file): file is string => file !== undefined,
+		),
+	);
+	const program = ts.createProgram(sources, SNAPSHOT_COMPILER_OPTIONS);
+	const results: PluginCheck[] = [];
+	for (const folder of folders) {
+		const manifest = await defaultExport<PluginManifest>(
+			folder.manifest,
+			runner,
+		);
+		const server = folder.server
+			? {
+					file: folder.server,
+					entry: await defaultExport<SetupEntry>(folder.server, runner),
+				}
+			: undefined;
+		const snapshot = await generateApiSnapshot({
+			manifest,
+			server,
+			client: folder.client ? { file: folder.client } : undefined,
+			program,
+		});
+		const text = formatSnapshot(snapshot);
+		const file = join(folder.dir, SNAPSHOT_FILE);
+		const shown = relative(root, file);
+		if (write) {
+			writeFileSync(file, text);
+			results.push({ id: snapshot.id, ok: true, messages: [`wrote ${shown}`] });
+			continue;
+		}
+		const messages: string[] = [];
+		let ok = true;
+		const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+		if (committed !== text) {
+			messages.push(
+				`${shown} is missing or out of date: run npm run plugin:api and commit it`,
+			);
+			ok = false;
+		}
+		const check = checkApiVersion(snapshotAtBase(root, base, shown), snapshot);
+		messages.push(check.message);
+		if (!check.ok) ok = false;
+		results.push({ id: snapshot.id, ok, messages });
+	}
+	return results;
+}
+
+if (import.meta.main) {
+	const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+	const write = process.argv.includes("--write");
+	const base = process.env.BASE ?? "origin/master";
+	try {
+		const results = await runPluginChecks({
+			root,
+			entries: pluginEntries(plugins, {}),
+			base,
+			write,
+		});
+		if (results.length === 0) {
+			console.log("plugin-versions: no built-in plugins to check");
+		}
+		for (const result of results) {
+			for (const message of result.messages) {
+				(result.ok ? console.log : console.error)(
+					`plugin-versions: ${result.ok ? "ok" : "FAIL"} ${message}`,
+				);
+			}
+		}
+		if (results.some((result) => !result.ok)) process.exit(1);
+	} catch (error) {
+		console.error(`plugin-versions: ${(error as Error).message}`);
+		process.exit(1);
+	}
+}
