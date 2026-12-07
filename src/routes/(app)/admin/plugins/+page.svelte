@@ -38,7 +38,8 @@
 
 	let { data }: PageProps = $props();
 
-	// The settings form needs JavaScript: it is rendered once the page has mounted in the browser.
+	// The settings form needs JavaScript: it stays hidden until the page has mounted in the browser, so
+	// without JavaScript only the notice is shown.
 	let hydrated = $state(false);
 	onMount(() => {
 		hydrated = true;
@@ -262,7 +263,7 @@
 			<noscript>
 				<P>{m.admin_plugins_settings_noscript()}</P>
 			</noscript>
-			{#if hydrated}
+			<div hidden={!hydrated}>
 				{#each data.plugins as plugin (plugin.id)}
 					{@const settings = data.settings[plugin.id]}
 					{#if settings}
@@ -287,7 +288,7 @@
 						</section>
 					{/if}
 				{/each}
-			{/if}
+			</div>
 		{/if}
 	</section>
 </div>
