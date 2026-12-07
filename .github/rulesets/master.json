@@ -88,6 +88,10 @@
 						"integration_id": 15368
 					},
 					{
+						"context": "plugin-versions",
+						"integration_id": 15368
+					},
+					{
 						"context": "build:image",
 						"integration_id": 15368
 					},

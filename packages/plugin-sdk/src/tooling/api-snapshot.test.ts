@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import * as v from "valibot";
+import {
+	type ApiSnapshot,
+	apiChanges,
+	checkApiVersion,
+	formatSnapshot,
+	type Json,
+	leaves,
+	parseSnapshot,
+	requiredBump,
+	serialize,
+} from "./api-snapshot.ts";
+
+function snapshot(version: string, api: Record<string, Json>): ApiSnapshot {
+	return { id: "builtin:test", version, api };
+}
+
+const base = snapshot("1.2.0", {
+	exports: { server: { greet: "(name: string) => string" }, client: {} },
+	actions: { save: "test.save" },
+	events: { saved: "event" },
+	settings: {
+		global: { schema: "object", entries: { limit: { schema: "number" } } },
+	},
+});
+
+describe("serialize", () => {
+	it("keeps primitives, arrays and nulls and drops undefined", () => {
+		expect(serialize(null)).toBeNull();
+		expect(serialize("a")).toBe("a");
+		expect(serialize(3)).toBe(3);
+		expect(serialize(true)).toBe(true);
+		expect(serialize(undefined)).toBeUndefined();
+		expect(serialize([1, undefined, "x"])).toEqual([1, null, "x"]);
+	});
+
+	it("writes bigints and symbols as text", () => {
+		expect(serialize(10n)).toBe("10");
+		expect(serialize(Symbol.for("s"))).toBe("Symbol(s)");
+	});
+
+	it("records a function as a marker and a message reference as its key", () => {
+		const message = Object.assign(() => "", { key: "m.title" });
+		expect(serialize(() => 1)).toBe("function");
+		expect(serialize(message)).toEqual({ message: "m.title" });
+	});
+
+	it("sorts object keys and skips undefined members", () => {
+		expect(serialize({ b: 1, a: undefined, c: { y: 2, x: 1 } })).toEqual({
+			b: 1,
+			c: { y: 2, x: 1 },
+		});
+		expect(Object.keys(serialize({ b: 1, a: 2 }) as object)).toEqual([
+			"a",
+			"b",
+		]);
+	});
+
+	it("describes a valibot schema by its type and its nested entries", () => {
+		const settings = v.object({
+			limit: v.number(),
+			label: v.optional(v.string()),
+		});
+		expect(serialize(settings)).toEqual({
+			schema: "object",
+			entries: {
+				label: { schema: "optional", wrapped: { schema: "string" } },
+				limit: { schema: "number" },
+			},
+		});
+		expect(serialize(v.array(v.string()))).toEqual({
+			schema: "array",
+			item: { schema: "string" },
+		});
+		expect(serialize(v.union([v.string(), v.number()]))).toEqual({
+			schema: "union",
+			options: [{ schema: "string" }, { schema: "number" }],
+		});
+	});
+
+	it("marks a shared object twice as data, and a cycle as a cycle", () => {
+		const shared = { x: 1 };
+		expect(serialize({ a: shared, b: shared })).toEqual({
+			a: { x: 1 },
+			b: { x: 1 },
+		});
+		const cyclic: Record<string, unknown> = { name: "loop" };
+		cyclic.self = cyclic;
+		expect(serialize(cyclic)).toEqual({ name: "loop", self: "cycle" });
+	});
+});
+
+describe("leaves", () => {
+	it("flattens nested objects and arrays into dotted paths", () => {
+		expect(leaves({ a: { b: 1, c: ["x", null] } })).toEqual(
+			new Map([
+				["a.b", "1"],
+				["a.c[0]", '"x"'],
+				["a.c[1]", "null"],
+			]),
+		);
+	});
+
+	it("has no leaves for empty containers", () => {
+		expect(leaves({ a: {}, b: [] })).toEqual(new Map());
+	});
+});
+
+describe("apiChanges and requiredBump", () => {
+	it("reports nothing for an identical API", () => {
+		expect(apiChanges(base.api, base.api)).toEqual([]);
+		expect(requiredBump([])).toBe("none");
+	});
+
+	it("treats a removed or changed leaf as a major change", () => {
+		const removed = apiChanges(base.api, {
+			...base.api,
+			actions: {},
+		});
+		expect(removed).toEqual([{ path: "actions.save", kind: "removed" }]);
+		expect(requiredBump(removed)).toBe("major");
+
+		const changed = apiChanges(base.api, {
+			...base.api,
+			exports: { server: { greet: "(name: number) => string" }, client: {} },
+		});
+		expect(changed).toEqual([
+			{ path: "exports.server.greet", kind: "changed" },
+		]);
+		expect(requiredBump(changed)).toBe("major");
+	});
+
+	it("treats an added leaf as a minor change", () => {
+		const added = apiChanges(base.api, {
+			...base.api,
+			events: { saved: "event", deleted: "event" },
+		});
+		expect(added).toEqual([{ path: "events.deleted", kind: "added" }]);
+		expect(requiredBump(added)).toBe("minor");
+	});
+
+	it("gives a major change precedence over an addition", () => {
+		const both = apiChanges(base.api, {
+			...base.api,
+			actions: { renamed: "test.save" },
+			events: { saved: "event", deleted: "event" },
+		});
+		expect(requiredBump(both)).toBe("major");
+	});
+});
+
+describe("checkApiVersion", () => {
+	it("accepts a new plugin with any version", () => {
+		const result = checkApiVersion(undefined, snapshot("0.1.0", base.api));
+		expect(result).toEqual({
+			ok: true,
+			required: "none",
+			changes: [],
+			message: "builtin:test: new plugin, version 0.1.0",
+		});
+	});
+
+	it("accepts an unchanged API at the same or a higher version", () => {
+		expect(checkApiVersion(base, snapshot("1.2.0", base.api)).ok).toBe(true);
+		expect(checkApiVersion(base, snapshot("1.2.1", base.api)).ok).toBe(true);
+	});
+
+	it("refuses a version that went down without an API change", () => {
+		const result = checkApiVersion(base, snapshot("1.1.9", base.api));
+		expect(result.ok).toBe(false);
+		expect(result.message).toBe(
+			"builtin:test: version 1.1.9 is lower than 1.2.0",
+		);
+	});
+
+	it("needs a minor bump for an addition", () => {
+		const head = snapshot("1.2.1", {
+			...base.api,
+			events: { saved: "event", deleted: "event" },
+		});
+		const result = checkApiVersion(base, head);
+		expect(result.ok).toBe(false);
+		expect(result.required).toBe("minor");
+		expect(result.message).toBe(
+			"builtin:test: the public API changed (events.deleted added) and needs at least 1.3.0; found 1.2.1",
+		);
+		expect(checkApiVersion(base, { ...head, version: "1.3.0" }).ok).toBe(true);
+	});
+
+	it("needs a major bump for a removal, and any higher version satisfies it", () => {
+		const head = snapshot("1.3.0", { ...base.api, actions: {} });
+		const result = checkApiVersion(base, head);
+		expect(result.ok).toBe(false);
+		expect(result.required).toBe("major");
+		expect(result.message).toContain("needs at least 2.0.0");
+		expect(checkApiVersion(base, { ...head, version: "2.0.0" }).ok).toBe(true);
+	});
+
+	it("summarises long change lists", () => {
+		const many = Object.fromEntries(
+			Array.from({ length: 7 }, (_, i) => [`e${i}`, "event"]),
+		);
+		const head = snapshot("1.2.0", {
+			...base.api,
+			events: { saved: "event", ...many },
+		});
+		const result = checkApiVersion(base, head);
+		expect(result.message).toContain(
+			"(7 changes: events.e0 added, events.e1 added, events.e2 added, events.e3 added, events.e4 added, and 2 more)",
+		);
+	});
+});
+
+describe("formatSnapshot and parseSnapshot", () => {
+	it("writes sorted keys with tabs and a final newline, and reads them back", () => {
+		const text = formatSnapshot(snapshot("1.0.0", { z: 1, a: { d: 1, c: 2 } }));
+		expect(text).toBe(
+			'{\n\t"api": {\n\t\t"a": {\n\t\t\t"c": 2,\n\t\t\t"d": 1\n\t\t},\n\t\t"z": 1\n\t},\n\t"id": "builtin:test",\n\t"version": "1.0.0"\n}\n',
+		);
+		expect(parseSnapshot(text)).toEqual(
+			snapshot("1.0.0", { a: { c: 2, d: 1 }, z: 1 }),
+		);
+	});
+
+	it("refuses a file that is not a snapshot", () => {
+		expect(() => parseSnapshot("[]")).toThrow(/not a plugin API snapshot/);
+		expect(() => parseSnapshot('{"id":"x","version":"1.0.0"}')).toThrow(
+			/not a plugin API snapshot/,
+		);
+	});
+});
+
+describe("snapshot text and version messages, further cases", () => {
+	it("sorts keys inside arrays and keeps null members", () => {
+		const text = formatSnapshot(
+			snapshot("1.0.0", { list: [{ b: 1, a: null }], text: "x" }),
+		);
+		expect(text).toContain(
+			'"list": [\n\t\t\t{\n\t\t\t\t"a": null,\n\t\t\t\t"b": 1',
+		);
+		expect(parseSnapshot(text).api).toEqual({
+			list: [{ a: null, b: 1 }],
+			text: "x",
+		});
+	});
+
+	it("refuses each malformed shape of a snapshot", () => {
+		for (const text of [
+			"1",
+			"null",
+			"[]",
+			'{"version":"1.0.0","api":{}}',
+			'{"id":"x","api":{}}',
+			'{"id":"x","version":"1.0.0"}',
+			'{"id":"x","version":"1.0.0","api":null}',
+		]) {
+			expect(() => parseSnapshot(text), text).toThrow(
+				/not a plugin API snapshot/,
+			);
+		}
+	});
+
+	it("lists two to five changes without a summary", () => {
+		const head = snapshot("1.2.0", {
+			...base.api,
+			events: { saved: "event", a: "event", b: "event" },
+		});
+		expect(checkApiVersion(base, head).message).toBe(
+			"builtin:test: the public API changed (2 changes: events.a added, events.b added) and needs at least 1.3.0; found 1.2.0",
+		);
+	});
+});

@@ -39,7 +39,9 @@
 		"release:version": "node scripts/release/version.ts",
 		"check": "svelte-kit sync && npm run i18n:gen && npm run plugin:actions && svelte-check --tsconfig ./tsconfig.json",
 		"prepare": "svelte-kit sync || echo ''",
-		"plugin:actions": "node scripts/plugin-actions.ts"
+		"plugin:actions": "node scripts/plugin-actions.ts",
+		"plugin:api": "node scripts/plugin-versions.ts --write",
+		"plugin:versions": "node scripts/plugin-versions.ts"
 	},
 	"devDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",

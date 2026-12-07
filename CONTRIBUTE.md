@@ -28,6 +28,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run config:check` | After a build: validate the configuration, print where each value comes from |
 | `npx drizzle-kit generate --name <name>` | Generate a migration from the schema (see `.claude/skills/add-migration`) |
 | `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
+| `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
+| `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
 | `npm run changeset` | Add a changeset (a changelog entry) |
 | `npm run release:preview` | Show the next version, its notes and its image tags (changes nothing) |
 
@@ -236,6 +238,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, the no-JavaScript journeys and the visual check of the component gallery. |
 | test | `coverage:gate` | Runs the unit, component and integration layers in one Vitest run (like `npm test`) and fails below 100% of their combined coverage. Merging the layer jobs' reports would miscount Svelte components, whose server and browser builds map some statements differently. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
 | check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |
+| check | `plugin-versions` | Pull requests only: the public-API snapshots of the built-in plugins match their code, and their versions follow the base commit (`npm run plugin:api` writes the snapshots). |
 | build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
 | build | `build:image` | The Docker image (Buildx, default target). Pull requests: build only, handed on as an artifact. Pushes: pushed to GHCR as `sha-<short>`, plus `edge` from `master`. Needs `packages: write`. |
 | verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix. |
