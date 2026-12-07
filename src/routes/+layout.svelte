@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { onMount, setContext } from "svelte";
+	import { onMount, setContext, untrack } from "svelte";
 	import { browser } from "$app/env";
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import { Confirmations, ToastRegion } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
+	import { reloadIfStale } from "#lib/plugin-runtime/client/epoch.ts";
 	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
 	import type { LayoutProps } from "./$types";
 
@@ -13,6 +14,14 @@
 	// The client runtime of the enabled plugins: one per render (per request on the server), so no
 	// registration is shared between requests.
 	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins));
+
+	// The epoch the runtime was built for. An enable, disable or purge on any instance raises it; the
+	// next navigation that finds a newer one reloads the page, so the plugins that run match the
+	// enablement (SPEC §8.2). Nothing else reloads the page.
+	const loadedEpoch = untrack(() => data.epoch);
+	$effect(() => {
+		if (browser) reloadIfStale(loadedEpoch, data.epoch, window.location);
+	});
 
 	// In the browser, messages take the locale from the page data. The server takes it from the
 	// request, so the provider must not be replaced there.
