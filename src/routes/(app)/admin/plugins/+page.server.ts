@@ -1,10 +1,5 @@
 import { redirect } from "@sveltejs/kit";
-import {
-	dependencyText,
-	hintText,
-	reasonText,
-	warningText,
-} from "#lib/plugin-runtime/admin-text.ts";
+import { adminView } from "#lib/plugin-runtime/admin-text.ts";
 import { pluginCatalogue } from "#lib/plugin-runtime/live.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { requirePermission } from "#lib/server/permissions/request.ts";
@@ -21,20 +16,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { epoch, plugins } = await pluginCatalogue();
 	return {
 		epoch,
-		plugins: plugins.map((plugin) => ({
-			id: plugin.id,
-			title: plugin.title,
-			description: plugin.description,
-			version: plugin.version,
-			installedVersion: plugin.installedVersion,
-			enabled: plugin.enabled,
-			running: plugin.running,
-			status: plugin.status,
-			reasons: plugin.reasons.map(reasonText),
-			warnings: plugin.warnings.map(warningText),
-			hints: plugin.hints.map(hintText),
-			dependencies: plugin.dependencies.map(dependencyText),
-			dependents: plugin.dependents,
-		})),
+		plugins: plugins.map(adminView),
 	};
 };

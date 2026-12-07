@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import {
+	adminView,
 	dependencyText,
 	hintText,
 	reasonText,
@@ -143,6 +144,61 @@ describe("the plugin admin's texts", () => {
 		).toEqual({
 			relation: "Requires fixture:a ^1.0.0",
 			state: "fixture:a 2.0.0 is installed and does not match.",
+		});
+	});
+});
+
+describe("the admin page's view of a plugin", () => {
+	it("keeps the facts of the plugin and turns its reasons, warnings, suggestions and dependencies into sentences", () => {
+		const view = adminView({
+			id: id("fixture:beta"),
+			title: "Beta",
+			description: "The beta plugin",
+			version: "2.0.0",
+			installedVersion: "1.0.0",
+			enabled: true,
+			running: false,
+			status: "blocked",
+			reasons: [{ code: "permissions", message: "clash" }],
+			warnings: [],
+			hints: [
+				{
+					code: "recommended-not-enabled",
+					dependency: id("fixture:a"),
+					range: "^1.0.0",
+				},
+			],
+			dependencies: [
+				{
+					kind: "required",
+					dependency: id("fixture:a"),
+					range: "^1.0.0",
+					satisfied: false,
+					running: false,
+				},
+			],
+			dependents: [id("fixture:c")],
+			hasMigrations: false,
+		});
+		expect(view).toEqual({
+			id: "fixture:beta",
+			title: "Beta",
+			description: "The beta plugin",
+			version: "2.0.0",
+			installedVersion: "1.0.0",
+			enabled: true,
+			running: false,
+			status: "blocked",
+			reasons: ["Its permissions do not fit with those of the other plugins."],
+			warnings: [],
+			hints: ["Recommended: enable fixture:a."],
+			dependencies: [
+				{
+					relation: "Requires fixture:a ^1.0.0",
+					state: "fixture:a is not installed.",
+				},
+			],
+			dependents: ["fixture:c"],
 		});
 	});
 });

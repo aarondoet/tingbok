@@ -73,21 +73,19 @@
 									})}
 								</div>
 							{/if}
-							{#if plugin.dependencies.length === 0}
+							{#if plugin.dependencies.length > 0}
+								<div class="font-medium">{m.admin_plugins_dependencies()}</div>
+							{/if}
+							{#each plugin.dependencies as dependency (dependency.relation)}
+								<div>
+									<span>{dependency.relation}</span>
+									<span class="text-muted">{dependency.state}</span>
+								</div>
+							{:else}
 								<div class="text-muted">
 									{m.admin_plugins_dependencies_none()}
 								</div>
-							{:else}
-								<div class="font-medium">{m.admin_plugins_dependencies()}</div>
-								<Ul>
-									{#each plugin.dependencies as dependency, index (index)}
-										<Li>
-											{dependency.relation}
-											<span class="text-muted">{dependency.state}</span>
-										</Li>
-									{/each}
-								</Ul>
-							{/if}
+							{/each}
 							{#if plugin.dependents.length > 0}
 								<div class="text-muted">
 									{m.admin_plugins_dependents({

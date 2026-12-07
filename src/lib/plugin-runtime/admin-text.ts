@@ -4,7 +4,8 @@
  * assembled from fragments.
  */
 import { m } from "#lib/i18n/generated/messages.js";
-import type { DependencyView } from "./catalogue.ts";
+import type { PluginId } from "@tingbok/plugin-sdk";
+import type { DependencyView, PluginView } from "./catalogue.ts";
 import type { BlockReason, PluginHint, PluginWarning } from "./registry.ts";
 
 /** Why a plugin cannot run. */
@@ -105,3 +106,39 @@ export function dependencyText(dependency: DependencyView): {
 					});
 	return { relation, state };
 }
+
+/** A plugin of the catalogue as the admin page shows it: its facts, and every text as a sentence. */
+export function adminView(plugin: PluginView): AdminPluginView {
+	return {
+		id: plugin.id,
+		title: plugin.title,
+		description: plugin.description,
+		version: plugin.version,
+		installedVersion: plugin.installedVersion,
+		enabled: plugin.enabled,
+		running: plugin.running,
+		status: plugin.status,
+		reasons: plugin.reasons.map(reasonText),
+		warnings: plugin.warnings.map(warningText),
+		hints: plugin.hints.map(hintText),
+		dependencies: plugin.dependencies.map(dependencyText),
+		dependents: plugin.dependents,
+	};
+}
+
+/** What the admin page renders for one plugin. */
+export type AdminPluginView = {
+	id: PluginId;
+	title: string;
+	description: string;
+	version: string;
+	installedVersion: string | undefined;
+	enabled: boolean;
+	running: boolean;
+	status: PluginView["status"];
+	reasons: string[];
+	warnings: string[];
+	hints: string[];
+	dependencies: { relation: string; state: string }[];
+	dependents: PluginId[];
+};
