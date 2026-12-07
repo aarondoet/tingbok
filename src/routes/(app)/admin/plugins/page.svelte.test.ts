@@ -388,6 +388,33 @@ describe("the plugin admin page", () => {
 		}
 	});
 
+	it("tells an admin that a secret setting already has a stored value", async () => {
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "token",
+						path: "token",
+						optional: false,
+						secret: true,
+						kind: "text",
+						format: "text",
+						title: "plugin_fixture_gamma_token_title",
+					},
+				],
+				values: {},
+				secrets: ["token"],
+				texts: { plugin_fixture_gamma_token_title: "Token" },
+			},
+		};
+		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		await expect
+			.element(
+				page.getByText("A value is stored. Leave the field empty to keep it."),
+			)
+			.toBeVisible();
+	});
+
 	it("shows the empty state when no plugin is part of the build", async () => {
 		render(Page, { data: { epoch: 0, plugins: [], settings: {} } } as never);
 		await expect
