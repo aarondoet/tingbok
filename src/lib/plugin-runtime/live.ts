@@ -6,7 +6,6 @@
  * message cannot leave the instance behind for long.
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
-import type { GenericSchema } from "valibot";
 import { meta } from "#lib/i18n/generated/meta.js";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -23,7 +22,13 @@ import {
 	PluginActivation,
 	type PluginRow,
 } from "./activation.ts";
-import { bundled, bundledInfo, installedOf, sourceOf } from "./bundled.ts";
+import {
+	type BundledManifest,
+	bundled,
+	bundledInfo,
+	installedOf,
+	sourceOf,
+} from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { hookEngine, setActivePlugins } from "./instance.ts";
 import { PluginRegistry } from "./registry.ts";
@@ -160,28 +165,26 @@ export const handleActivation: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-/** The admin's view of every bundled plugin, with the enablement as stored now. */
-export async function pluginCatalogue(): Promise<{
-	epoch: number;
-	plugins: PluginView[];
-}> {
+/**
+ * The admin's view of every bundled plugin, with the enablement as stored now. `entries` replaces the
+ * bundled plugins (tests); the folders of their migrations come from the build as well.
+ */
+export async function pluginCatalogue(
+	entries: readonly BundledManifest[] = bundled,
+): Promise<{ epoch: number; plugins: PluginView[] }> {
 	const [{ rows }, activation] = [await readEnablement(), currentActivation()];
 	return {
 		epoch: activation.epoch,
 		plugins: catalogue({
-			plugins: bundled.map((entry) => ({
+			plugins: entries.map((entry) => ({
 				manifest: entry.manifest,
 				title: entry.manifest.title(),
 				description: entry.manifest.description(),
-				hasMigrations: bundledInfo(entry.id as PluginId)?.folder !== undefined,
+				hasMigrations:
+					bundledInfo(entry.id as PluginId, entries)?.folder !== undefined,
 			})),
 			rows,
 			resolution: activation.resolution,
 		}),
 	};
-}
-
-/** The Valibot schema of a bundled plugin's global settings, if it declares any. */
-export function globalSettingsSchema(id: PluginId): GenericSchema | undefined {
-	return bundled.find((entry) => entry.id === id)?.manifest.settings?.global;
 }

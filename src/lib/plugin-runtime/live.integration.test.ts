@@ -2,7 +2,7 @@
  * The instance's plugin activation against PostgreSQL and the bus: it starts from the stored enablement,
  * follows the database when a `plugin` bus message arrives, and gives the commands their dependencies.
  */
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
@@ -24,6 +24,7 @@ import {
 	currentActivation,
 	ensurePluginActivation,
 	handleActivation,
+	pluginCatalogue,
 	pluginRegistry,
 	refreshPluginActivation,
 	startPluginActivation,
@@ -150,5 +151,36 @@ describe("the commands' dependencies on this instance", () => {
 		await expect(
 			deps.purge("fixture:live" as PluginId, actor),
 		).rejects.toThrow();
+	});
+});
+
+describe("the admin's catalogue on this instance", () => {
+	it("lists the given plugins with the stored enablement and the epoch", async () => {
+		const entries = [
+			{
+				id: "fixture:one",
+				sourceId: 1,
+				manifest: {
+					id: "fixture:one",
+					version: "1.0.0",
+					apiVersion: "^1.0.0",
+					title: () => "One",
+					description: () => "The first fixture",
+				} as unknown as PluginManifest,
+			},
+		];
+		const { epoch, plugins } = await pluginCatalogue(entries);
+		expect(epoch).toBe(9);
+		expect(plugins).toEqual([
+			expect.objectContaining({
+				id: "fixture:one",
+				title: "One",
+				description: "The first fixture",
+				version: "1.0.0",
+				enabled: false,
+				status: "disabled",
+				hasMigrations: false,
+			}),
+		]);
 	});
 });
