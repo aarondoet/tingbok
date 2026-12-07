@@ -529,6 +529,12 @@ describe("first boot", () => {
 			"first",
 			"second",
 		]);
-		expect(order).toEqual(["first in", "first out", "second in", "second out"]);
+		// Whichever run reaches the database first takes the lock; the other waits, so the two never overlap.
+		const [firstName, , secondName] = order.map((step) => step.split(" ")[0]);
+		expect(order.slice(0, 2)).toEqual([`${firstName} in`, `${firstName} out`]);
+		expect(order.slice(2)).toEqual([`${secondName} in`, `${secondName} out`]);
+		expect(new Set([firstName, secondName])).toEqual(
+			new Set(["first", "second"]),
+		);
 	});
 });
