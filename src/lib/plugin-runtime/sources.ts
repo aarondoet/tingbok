@@ -96,32 +96,54 @@ function parseGithub(text: string): PluginSpec {
 	if (!owner || !repo) {
 		fail(text, "expected github.com/<owner>/<repo>[/<subdir>][@<ref>]");
 	}
-	if (rest.some((part) => part === "" || part === "." || part === "..")) {
-		fail(text, "the subdirectory must be a plain relative path");
-	}
 	return {
 		kind: "git",
 		text,
 		url: `https://github.com/${owner}/${repo}.git`,
-		subdir: rest.length === 0 ? undefined : rest.join("/"),
+		subdir: plainSubdir(text, rest),
 		ref,
 	};
 }
 
+/**
+ * A generic HTTPS URL names its repository in full, so a group path (`org/group/repo`) needs no
+ * syntax of its own. A subdirectory follows a colon after the repository: `…/repo:printer/ipp`.
+ */
 function parseUrl(text: string): PluginSpec {
 	const rest = text.slice(HTTPS_PREFIX.length);
 	const [host] = rest.split("/");
 	if (host?.includes("@"))
 		fail(text, "credentials in the URL are not accepted");
-	const [path, ref] = splitRef(text, rest);
-	if (!path.includes("/")) fail(text, "the URL has no repository path");
+	const [location, ref] = splitRef(text, rest);
+	const slash = location.indexOf("/");
+	if (slash === -1) fail(text, "the URL has no repository path");
+	const colon = location.indexOf(":", slash);
+	const repo = colon === -1 ? location : location.slice(0, colon);
+	if (repo.length === slash + 1) fail(text, "the URL has no repository path");
+	if (colon !== -1 && colon === location.length - 1)
+		fail(text, "the subdirectory after : is empty");
 	return {
 		kind: "git",
 		text,
-		url: `${HTTPS_PREFIX}${path}`,
-		subdir: undefined,
+		url: `${HTTPS_PREFIX}${repo}`,
+		subdir: plainSubdir(
+			text,
+			colon === -1 ? [] : location.slice(colon + 1).split("/"),
+		),
 		ref,
 	};
+}
+
+/** The subdirectory from its path parts, or undefined; `.`, `..` and empty parts are refused. */
+function plainSubdir(
+	text: string,
+	parts: readonly string[],
+): string | undefined {
+	if (parts.length === 0) return undefined;
+	if (parts.some((part) => part === "" || part === "." || part === "..")) {
+		fail(text, "the subdirectory must be a plain relative path");
+	}
+	return parts.join("/");
 }
 
 /** Splits `<path>@<ref>` at the first "@"; a ref is never empty. */

@@ -114,6 +114,54 @@ describe("parseSpecifier", () => {
 		);
 	});
 
+	it("takes a subdirectory after a colon in a generic URL, so a group path needs no syntax", () => {
+		expect(
+			parseSpecifier("https://gitlab.com/org/group/project:printer/ipp@v0.3.1"),
+		).toEqual({
+			kind: "git",
+			text: "https://gitlab.com/org/group/project:printer/ipp@v0.3.1",
+			url: "https://gitlab.com/org/group/project",
+			subdir: "printer/ipp",
+			ref: "v0.3.1",
+		});
+		expect(
+			parseSpecifier("https://gitlab.com/org/group/project"),
+		).toMatchObject({
+			url: "https://gitlab.com/org/group/project",
+			subdir: undefined,
+		});
+	});
+
+	it("keeps a port in the host and reads the colon after the repository path only", () => {
+		expect(
+			parseSpecifier("https://git.example.org:8443/team/plugin:sub"),
+		).toMatchObject({
+			url: "https://git.example.org:8443/team/plugin",
+			subdir: "sub",
+		});
+	});
+
+	it("rejects an empty subdirectory, an unsafe one and a URL without a repository path", () => {
+		expect(() =>
+			parseSpecifier("https://gitlab.com/org/group/project:"),
+		).toThrow(/subdirectory after : is empty/);
+		expect(() =>
+			parseSpecifier("https://gitlab.com/org/group/project:a/../b"),
+		).toThrow(/plain relative path/);
+		expect(() =>
+			parseSpecifier("https://gitlab.com/org/group/project:a//b"),
+		).toThrow(/plain relative path/);
+		expect(() => parseSpecifier("https://git.example.org/")).toThrow(
+			/no repository path/,
+		);
+		expect(() => parseSpecifier("https://git.example.org:8443/")).toThrow(
+			/no repository path/,
+		);
+		expect(() => parseSpecifier("https://git.example.org:8443")).toThrow(
+			/no repository path/,
+		);
+	});
+
 	it("rejects URLs with credentials, without a repository path, or with an empty ref", () => {
 		expect(() => parseSpecifier("https://user:pw@git.example.org/a/b")).toThrow(
 			/credentials/,
