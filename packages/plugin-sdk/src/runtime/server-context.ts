@@ -8,7 +8,11 @@
  */
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
-import type { InstanceConfig, PluginDb, ServerContext } from "../plugin/context.ts";
+import type {
+	InstanceConfig,
+	PluginDb,
+	ServerContext,
+} from "../plugin/context.ts";
 import type { Temporal } from "../time/index.ts";
 
 /**
@@ -31,7 +35,10 @@ export interface SettingsStore {
 }
 
 /** The host's registrations of a plugin, as its context uses them. */
-export type ContextRegistrations = Pick<ServerContext, "actions" | "routes" | "events"> & {
+export type ContextRegistrations = Pick<
+	ServerContext,
+	"actions" | "routes" | "events"
+> & {
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(

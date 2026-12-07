@@ -28,7 +28,14 @@ function createHandlerRegistry() {
 	>();
 	return {
 		get: (name: string) => byName.get(name),
-		register(handler: { name: string; events: string[]; handle: (event: OutboxEvent, attempt: { attempt: number }) => Promise<void> }) {
+		register(handler: {
+			name: string;
+			events: string[];
+			handle: (
+				event: OutboxEvent,
+				attempt: { attempt: number },
+			) => Promise<void>;
+		}) {
 			byName.set(handler.name, handler);
 		},
 		forEvent: (event: string) =>
@@ -42,7 +49,8 @@ function createHandlerRegistry() {
 				byName.set(name, {
 					name,
 					events: [event],
-					handle: (received, attempt) => deliver(received.payload, attempt.attempt),
+					handle: (received, attempt) =>
+						deliver(received.payload, attempt.attempt),
 				});
 			}
 		},
