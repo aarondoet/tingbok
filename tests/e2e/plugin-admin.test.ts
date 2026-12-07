@@ -55,6 +55,8 @@ for (const { locale, browser, disable, settings, none } of [
 					page.getByRole("heading", { level: 2, name: settings }),
 				).toBeVisible();
 				await expect(page.getByText(none, { exact: true })).toBeVisible();
+				// The disabled test packs are named by their own texts, not by their message keys.
+				await expect(page.locator("body")).not.toContainText("plugin_fixture_");
 				await expectAccessible();
 			});
 		}
