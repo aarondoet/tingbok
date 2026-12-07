@@ -170,6 +170,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **`usePluginAccess()` keeps a component's access for derived values** (2026-12-07): `const access = usePluginAccess(); const other = $derived(access.get("x"));` reads after the component has initialised, where `usePlugin` cannot. The host's runtime is fixed per page, so the value follows a change on the next page load. [ADR 0040](adr/0040-plugin-enablement.md)
 - **Server context services that this release does not have fail closed** (2026-12-07): `audit.write`, the storage, `access`, `protocols` and `seo` throw `PluginServiceUnavailable` when used, and `permissions.can` answers no. A plugin gets only what the host gives it.
 - **Removing a plugin's data drops its schema and role and deletes its stored settings** (2026-12-07): the outbox events still pending are copied to the core outbox first, and the purge is audited (`core:plugin.purged`).
+- **A plugin's migrations are copied into the build output** (2026-12-07): `build/plugin-migrations/<namespace>/<name>`, named relative to the application's root, so the image and any other checkout that runs the build find them. The build copies them after `vite build`; development and tests read the plugin's own folder.
 
 ## Hooks
 
