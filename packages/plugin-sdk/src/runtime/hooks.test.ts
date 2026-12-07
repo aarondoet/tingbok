@@ -1,12 +1,53 @@
-import type { I18nKey } from "#lib/i18n/runtime.ts";
-import type { MentionClaim, PluginId } from "@tingbok/plugin-sdk";
-import { HookAbort } from "@tingbok/plugin-sdk";
+import type { I18nKey } from "../i18n/types.ts";
+import type { PluginId } from "../plugin/id.ts";
+import { HookAbort, type MentionClaim } from "../plugin/hooks.ts";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
-import type { Logger } from "../server/log.ts";
-import { createHandlerRegistry } from "../server/outbox/registry.ts";
-import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
-import type { OutboxEvent } from "../server/outbox/types.ts";
+import type { Logger } from "../log/index.ts";
+
+/** The outbox's retry limit as the host sets it (the attempt that is dead). */
+const DELIVER_RETRY_LIMIT = 8;
+
+/** An event as the outbox delivers it to a handler. */
+type OutboxEvent = {
+	id: string;
+	name: string;
+	payload: unknown;
+	createdAt: never;
+};
+
+/** The outbox handler registry, reduced to what the engine uses: one handler per `after` point. */
+function createHandlerRegistry() {
+	const byName = new Map<
+		string,
+		{
+			name: string;
+			events: string[];
+			handle(event: OutboxEvent, attempt: { attempt: number }): Promise<void>;
+		}
+	>();
+	return {
+		get: (name: string) => byName.get(name),
+		register(handler: { name: string; events: string[]; handle: (event: OutboxEvent, attempt: { attempt: number }) => Promise<void> }) {
+			byName.set(handler.name, handler);
+		},
+		forEvent: (event: string) =>
+			[...byName.values()].filter((handler) => handler.events.includes(event)),
+		afterHandler(
+			name: string,
+			event: string,
+			deliver: (payload: unknown, attempt: number) => Promise<void>,
+		) {
+			if (!byName.has(name)) {
+				byName.set(name, {
+					name,
+					events: [event],
+					handle: (received, attempt) => deliver(received.payload, attempt.attempt),
+				});
+			}
+		},
+	};
+}
 import {
 	CORE_MODES,
 	createHookEngine,
@@ -47,9 +88,10 @@ function setup(
 	let active: PluginId[] = options.active ?? [A, B];
 	const engine = createHookEngine({
 		activeOrder: () => active,
-		handlers,
+		afterHandler: handlers.afterHandler,
 		emit: emit as never,
 		log,
+		retryLimit: DELIVER_RETRY_LIMIT,
 		timeoutMs: options.timeoutMs,
 		pluginPointModes: options.pluginPointModes as never,
 		onDeadLetter: options.onDeadLetter,
@@ -733,20 +775,6 @@ describe("run", () => {
 		const point = engine.hooksFor(A).defineHook("tick", v.object({}));
 		engine.hooksFor(B).resolve(point, () => 1);
 		expect(await engine.run(point, {})).toBe(1);
-	});
-});
-
-describe("the engine without a logger", () => {
-	it("uses the server logger by default", async () => {
-		const engine = createHookEngine({
-			activeOrder: () => [],
-			handlers: createHandlerRegistry(),
-			emit: async () => "id",
-		});
-		engine.core.before("protocol.delete", () => {});
-		expect(await engine.run("protocol.delete", { protocolId: "p" })).toEqual({
-			protocolId: "p",
-		});
 	});
 });
 

@@ -7,3 +7,16 @@ export * from "./permissions.ts";
 export * from "./registry.ts";
 export * from "./activation.ts";
 export * from "./server-setup.ts";
+export {
+	CORE_MODES,
+	createHookEngine,
+	eventName,
+	HOOK_TIMEOUT_MS,
+	HookTimeoutError,
+} from "./hooks.ts";
+export type {
+	HookEngine,
+	HookEngineDeps,
+	Owner as HookOwner,
+	PointKey,
+} from "./hooks.ts";

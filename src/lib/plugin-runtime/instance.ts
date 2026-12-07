@@ -10,7 +10,9 @@ import { auditHookFailed } from "../server/audit/core.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
-import { createHookEngine, type HookEngine } from "./hooks.ts";
+import { createHookEngine, type HookEngine } from "@tingbok/plugin-sdk/runtime";
+import type { Transaction } from "../server/db/client.ts";
+import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
 import { config } from "../server/startup.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { subscribeWebhooks } from "../server/webhooks/index.ts";
@@ -39,10 +41,21 @@ export async function recordDeadLetter(
 }
 
 /** The instance's engine. Its `after` handlers are outbox handlers; a dead one is audited. */
-export const hookEngine: HookEngine = createHookEngine({
+export const hookEngine: HookEngine<Transaction> = createHookEngine<Transaction>({
 	activeOrder: () => activeOrder,
-	handlers: outboxHandlers,
+	afterHandler: (name, event, deliver) => {
+		if (!outboxHandlers.get(name)) {
+			outboxHandlers.register({
+				name,
+				events: [event],
+				handle: (received, attempt) =>
+					deliver(received.payload, attempt.attempt),
+			});
+		}
+	},
 	emit,
+	log: logger,
+	retryLimit: DELIVER_RETRY_LIMIT,
 	onDeadLetter: recordDeadLetter,
 });
 
@@ -50,7 +63,7 @@ export const hookEngine: HookEngine = createHookEngine({
  * Connects `getTimezone()` to the `time.timezone` resolve hook: a protocol, a meeting type or a user
  * may get its own zone from a plugin. The result is validated by `getTimezone`.
  */
-export function connectTimezoneHook(engine: HookEngine = hookEngine): void {
+export function connectTimezoneHook(engine: HookEngine<Transaction> = hookEngine): void {
 	setTimezoneResolver({
 		resolve: (ctx) =>
 			engine.core.run("time.timezone", {

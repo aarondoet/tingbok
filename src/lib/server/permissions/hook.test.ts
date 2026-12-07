@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { HookEngine } from "../../plugin-runtime/hooks.ts";
+import type { HookEngine } from "@tingbok/plugin-sdk/runtime";
 import { permissionCheck, permissionCheckFrom } from "./hook.ts";
 
 describe("permissionCheck", () => {
@@ -15,7 +15,7 @@ describe("permissionCheckFrom", () => {
 		const denies = vi.fn<(point: string, payload: unknown) => boolean>(
 			() => false,
 		);
-		const check = permissionCheckFrom(denies as HookEngine["denies"]);
+		const check = permissionCheckFrom(denies as HookEngine<unknown>["denies"]);
 		const actor = {
 			kind: "user" as const,
 			id: "u1",
@@ -31,7 +31,7 @@ describe("permissionCheckFrom", () => {
 	});
 
 	it("denies when the hook denies", () => {
-		const check = permissionCheckFrom((() => true) as HookEngine["denies"]);
+		const check = permissionCheckFrom((() => true) as HookEngine<unknown>["denies"]);
 		expect(
 			check({ kind: "anonymous" }, "core:protocol.read" as never, undefined),
 		).toBe(false);
@@ -41,7 +41,7 @@ describe("permissionCheckFrom", () => {
 		const denies = vi.fn<(point: string, payload: unknown) => boolean>(
 			() => false,
 		);
-		const check = permissionCheckFrom(denies as HookEngine["denies"]);
+		const check = permissionCheckFrom(denies as HookEngine<unknown>["denies"]);
 		check({ kind: "system" }, "p" as never, undefined);
 		check({ kind: "anonymous" }, "p" as never, undefined);
 		expect(
@@ -55,7 +55,7 @@ describe("permissionCheckFrom", () => {
 		const denies = vi.fn<(point: string, payload: unknown) => boolean>(
 			() => false,
 		);
-		const check = permissionCheckFrom(denies as HookEngine["denies"]);
+		const check = permissionCheckFrom(denies as HookEngine<unknown>["denies"]);
 		check(
 			{
 				kind: "token",

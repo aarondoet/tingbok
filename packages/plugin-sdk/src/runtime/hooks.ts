@@ -21,23 +21,18 @@
  * decided by `activeOrder`, which the plugin registry supplies, so no per-instance state changes what
  * a request does by itself.
  */
-import type {
-	CoreHookPoints,
-	HookMode,
-	HookOptions,
-	HookPointRef,
-	Hooks,
-	PluginId,
-	RunOptions,
-} from "@tingbok/plugin-sdk";
-import { HookAbort } from "@tingbok/plugin-sdk";
+import type { Logger } from "../log/index.ts";
+import type { PluginId } from "../plugin/id.ts";
+import {
+	type CoreHookPoints,
+	type HookMode,
+	type HookOptions,
+	type HookPointRef,
+	type Hooks,
+	type RunOptions,
+	HookAbort,
+} from "../plugin/hooks.ts";
 import * as v from "valibot";
-import type { Logger } from "../server/log.ts";
-import { logger } from "../server/log.ts";
-import type { Transaction } from "../server/db/client.ts";
-import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
-import type { HandlerRegistry } from "../server/outbox/registry.ts";
-import type { OutboxEventInput } from "../server/outbox/types.ts";
 
 /** How long a handler may take before it is abandoned (per call; a per-call guard, not business state). */
 export const HOOK_TIMEOUT_MS = 5000;
@@ -126,18 +121,27 @@ type Registration = {
 	handler: (...args: unknown[]) => unknown;
 };
 
-export type HookEngineDeps = {
+export type HookEngineDeps<Tx> = {
 	/** The plugins that run, dependencies first. A plugin not listed has no active hooks. */
 	activeOrder: () => readonly PluginId[];
-	/** The outbox handler registry: `after` handlers register here. */
-	handlers: HandlerRegistry;
-	/** The outbox's `emit`: records an event in the transaction. */
-	emit: (tx: Transaction, event: OutboxEventInput) => Promise<string>;
+	/**
+	 * Registers an `after` handler with the outbox under its name, once: `deliver` runs for each
+	 * event of `event` (the outbox calls it with the payload and the attempt number).
+	 */
+	afterHandler(
+		name: string,
+		event: string,
+		deliver: (payload: unknown, attempt: number) => Promise<void>,
+	): void;
+	/** Records an event in the caller's transaction. */
+	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<string>;
 	/** The modes a plugin's point declares in its manifest, or undefined when it declares none. */
 	pluginPointModes?: (point: PointKey) => readonly HookMode[] | undefined;
 	/** The per-call timeout (default `HOOK_TIMEOUT_MS`). */
 	timeoutMs?: number;
-	log?: Pick<Logger, "debug" | "info" | "warn" | "error">;
+	log: Pick<Logger, "debug" | "info" | "warn" | "error">;
+	/** The attempts after which an `after` handler is dead (the outbox's retry limit). */
+	retryLimit: number;
 	/** Called when an `after` handler fails for the last time; its delivery is dead. */
 	onDeadLetter?: (details: {
 		point: PointKey;
@@ -167,9 +171,9 @@ function handlerName(owner: Owner, point: PointKey, id: string): string {
 	return `hook:${dotted(owner)}.${dotted(point)}.${id}`;
 }
 
-export function createHookEngine(deps: HookEngineDeps) {
+export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	const timeoutMs = deps.timeoutMs ?? HOOK_TIMEOUT_MS;
-	const log = deps.log ?? logger;
+	const log = deps.log;
 	const registrations: Registration[] = [];
 	/** The `after` registrations by outbox handler name; a removed plugin's entries are dropped. */
 	const afterByHandler = new Map<string, Registration>();
@@ -306,14 +310,9 @@ export function createHookEngine(deps: HookEngineDeps) {
 		if (mode === "after") {
 			const name = handlerName(owner, point, id);
 			afterByHandler.set(name, registration);
-			if (!deps.handlers.get(name)) {
-				deps.handlers.register({
-					name,
-					events: [eventName(point)],
-					handle: (event, attempt) =>
-						deliverAfter(name, event.payload, attempt.attempt),
-				});
-			}
+			deps.afterHandler(name, eventName(point), (payload, attempt) =>
+				deliverAfter(name, payload, attempt),
+			);
 		}
 	}
 
@@ -341,7 +340,7 @@ export function createHookEngine(deps: HookEngineDeps) {
 				},
 				"A hook handler failed",
 			);
-			if (attempt >= DELIVER_RETRY_LIMIT) {
+			if (attempt >= deps.retryLimit) {
 				const details = {
 					point: registration.point,
 					owner: registration.owner,
@@ -503,7 +502,7 @@ export function createHookEngine(deps: HookEngineDeps) {
 					options.inner as (p: unknown) => Promise<unknown>,
 				);
 			case "after":
-				await deps.emit(options.tx as Transaction, {
+				await deps.emit(options.tx as Tx, {
 					name: eventName(point),
 					payload: input,
 				});
@@ -634,7 +633,7 @@ export function createHookEngine(deps: HookEngineDeps) {
 	};
 }
 
-export type HookEngine = ReturnType<typeof createHookEngine>;
+export type HookEngine<Tx> = ReturnType<typeof createHookEngine<Tx>>;
 
 /** Validates a plugin-defined point's payload; a payload that does not match is a programming error. */
 function parsePayload(
