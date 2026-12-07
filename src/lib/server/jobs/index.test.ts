@@ -105,6 +105,24 @@ describe("startJobs", () => {
 		);
 	});
 
+	it("adds the jobs of the plugins that run, ahead of the core's, when none are given", async () => {
+		const pluginJobs = [{ name: "fixture:one/job" }] as never;
+		await startJobs(config("all"), { pluginJobs, log });
+		expect(mocks.installJobs).toHaveBeenCalledWith(
+			expect.anything(),
+			[
+				{ name: "fixture:one/job" },
+				{ name: "core:test/job" },
+				{ name: "core:ratelimit/test" },
+				{ name: "core:outbox/test" },
+				{ name: "core:plugin-db/test" },
+				{ name: "storage:cleanup/test" },
+				{ name: "core:auth/test" },
+			],
+			log,
+		);
+	});
+
 	it("takes the core jobs and the background group refresh when none are given", async () => {
 		await startJobs(config("all"), { log });
 		expect(mocks.coreJobs).toHaveBeenCalledWith(expect.anything(), { log });
