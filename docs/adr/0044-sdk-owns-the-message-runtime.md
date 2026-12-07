@@ -18,3 +18,4 @@ The SDK's components (`@tingbok/plugin-sdk/ui`) take their texts from messages s
 - Message keys of core and of the SDK share one namespace. A key defined in both is a build error.
 - The SDK build depends on the host compiler at build time (not at run time), and the packed catalogue is checked by the pack-smoke job.
 - Changing the runtime is an SDK change under its SemVer: the runtime's behaviour is public once a plugin relies on it.
+- `@tingbok/plugin-sdk/i18n` exports `setContextProvider` and `I18nContext`. The host sets the locale through them, and a plugin's tests do the same.
