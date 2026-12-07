@@ -20,7 +20,7 @@
 	// enablement (SPEC §8.2). Nothing else reloads the page.
 	const loadedEpoch = untrack(() => data.epoch);
 	$effect(() => {
-		if (browser) reloadIfStale(loadedEpoch, data.epoch, window.location);
+		reloadIfStale(loadedEpoch, data.epoch, window.location);
 	});
 
 	// In the browser, messages take the locale from the page data. The server takes it from the
