@@ -33,6 +33,15 @@ export const SHIPPED_CATALOGUE = fileURLToPath(
 /** The import prefix the SDK's components use for their messages. */
 export const MESSAGE_PREFIX = "virtual:i18n/m/";
 
+/** The packages whose `.svelte` files Vitest compiles (the SDK and the form its settings use). */
+export const SVELTE_PACKAGES =
+	/@tingbok\/plugin-sdk|@aarondoet\/svelte-enhanced-form/;
+
+/** SvelteKit's navigation, as no-ops (`$app/navigation`), for the form's unsaved-changes guard. */
+export const NAVIGATION_STUB = fileURLToPath(
+	new URL("./app-navigation.js", import.meta.url),
+);
+
 /** The theme's stylesheet, processed by Vitest so the components get its tokens. */
 export const THEME_STYLESHEET = /theme\.css$/;
 
@@ -54,8 +63,17 @@ export function messageModule(
 
 /** The Vitest configuration the preset adds: the theme stylesheet is processed, not stubbed. */
 export function testingConfig(): UserConfig {
-	// Vitest's `test` block is not part of Vite's `UserConfig` type unless Vitest is loaded.
-	return { test: { css: { include: [THEME_STYLESHEET] } } } as UserConfig;
+	// Vitest's `test` block is not part of Vite's `UserConfig` type unless Vitest is loaded. The SDK's
+	// components and the form they use ship `.svelte` files, which Node cannot load: Vite compiles them.
+	return {
+		resolve: {
+			alias: [{ find: /^\$app\/navigation$/, replacement: NAVIGATION_STUB }],
+		},
+		test: {
+			css: { include: [THEME_STYLESHEET] },
+			server: { deps: { inline: [SVELTE_PACKAGES] } },
+		},
+	} as UserConfig;
 }
 
 /** The Vite plugin: message imports resolve to the catalogue, and the theme is processed in tests. */

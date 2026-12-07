@@ -5,6 +5,7 @@ import {
 	messageModule,
 	pluginTesting,
 	SHIPPED_CATALOGUE,
+	NAVIGATION_STUB,
 	testingConfig,
 	THEME_STYLESHEET,
 } from "./vite.ts";
@@ -41,6 +42,32 @@ describe("messageModule", () => {
 });
 
 describe("testingConfig", () => {
+	it("aliases SvelteKit's navigation to the shipped no-op stubs", () => {
+		const config = testingConfig() as {
+			resolve: { alias: { find: RegExp; replacement: string }[] };
+		};
+		const [alias] = config.resolve.alias;
+		expect(alias?.find.test("$app/navigation")).toBe(true);
+		expect(alias?.find.test("$app/state")).toBe(false);
+		expect(alias?.replacement).toBe(NAVIGATION_STUB);
+	});
+
+	it("compiles the SDK's Svelte files instead of loading them in Node", () => {
+		const config = testingConfig() as {
+			test: { server: { deps: { inline: RegExp[] } } };
+		};
+		const [inline] = config.test.server.deps.inline;
+		expect(
+			inline?.test("/node_modules/@tingbok/plugin-sdk/dist/ui/Button.svelte"),
+		).toBe(true);
+		expect(
+			inline?.test(
+				"/node_modules/@aarondoet/svelte-enhanced-form/dist/Form.svelte",
+			),
+		).toBe(true);
+		expect(inline?.test("/node_modules/valibot/dist/index.js")).toBe(false);
+	});
+
 	it("processes the theme stylesheet and no other", () => {
 		const include = (
 			testingConfig() as { test: { css: { include: RegExp[] } } }
