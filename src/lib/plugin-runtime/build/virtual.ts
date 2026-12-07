@@ -2,6 +2,7 @@
  * The code of the virtual modules `virtual:plugins/*`, from the loaded plugins. Import
  * specifiers are absolute file paths; the host resolves them.
  */
+import { pluginSourceId } from "./sources.ts";
 import type { LoadedPlugin } from "./validate.ts";
 
 export const VIRTUAL_PLUGIN_MODULES = [
@@ -35,7 +36,10 @@ export function virtualPluginModules(
 	const manifests = loaded.map((plugin) => ({ id: plugin.id, file: plugin.manifest }));
 	return {
 		manifests: `${imports(manifests.map((m) => m.file))}export const manifests = [\n${manifests
-			.map((m, index) => `\t{ id: ${str(m.id)}, manifest: p${index} },\n`)
+			.map(
+				(m, index) =>
+					`\t{ id: ${str(m.id)}, sourceId: ${pluginSourceId(index)}, manifest: p${index} },\n`,
+			)
 			.join("")}];\n`,
 		server: entryMap(
 			"servers",

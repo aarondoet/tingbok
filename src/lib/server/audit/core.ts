@@ -208,3 +208,42 @@ export function auditHookFailed(
 		clock,
 	);
 }
+
+/**
+ * `core:plugin.enabled` and `core:plugin.disabled`: an admin changed what runs on every instance
+ * (SPEC §8.2, P3-9). `version` is the installed version, `epoch` the activation epoch the change
+ * made, and `cascade` the plugins that stopped running (or, for an enable, the ones that started)
+ * with it. Written in the transaction of the change.
+ */
+export function auditPluginEnablement(
+	tx: Transaction,
+	{
+		plugin,
+		enabled,
+		version,
+		epoch,
+		cascade,
+		request,
+	}: {
+		plugin: string;
+		enabled: boolean;
+		version: string;
+		epoch: number;
+		cascade: readonly string[];
+		request?: AuditRequest;
+	},
+	actor: AuditActor,
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: enabled ? "core:plugin.enabled" : "core:plugin.disabled",
+			actor,
+			target: { kind: "plugin", id: plugin },
+			metadata: { version, epoch, cascade: [...cascade] },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}

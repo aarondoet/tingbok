@@ -13,7 +13,7 @@
  * a crash between the two repeats nothing and loses nothing.
  */
 import { createHash, hkdfSync } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { PLUGIN_ID_PATTERN, type PluginId } from "@tingbok/plugin-sdk";
@@ -30,6 +30,7 @@ import {
 import { db as appDb } from "../server/db/index.ts";
 import type { JobDefinition } from "../server/jobs/types.ts";
 import { relay as relayEvent } from "../server/outbox/index.ts";
+import { pluginSetting } from "../server/db/schema/index.ts";
 
 /** The name prefix of a plugin's schema and login role. */
 const SCHEMA_PREFIX = "plugin_";
@@ -137,7 +138,7 @@ export type ProvisionResult = {
 export async function provisionPlugin(
 	config: Config,
 	id: PluginId,
-	folder: string,
+	folder: string | undefined,
 ): Promise<ProvisionResult> {
 	const schema = pluginSchemaName(id);
 	const password = pluginPassword(config.settingsEncryptionKey.reveal(), id);
@@ -176,13 +177,20 @@ export async function provisionPlugin(
 		`);
 		const before = await appliedMigrations(db, schema);
 		try {
-			// raw-sql: the plugin's migrations write unqualified names, so they run in its schema.
-			await db.execute(sql`SET search_path TO ${ident(schema)}`);
-			await migrate(db, {
-				migrationsFolder: folder,
-				migrationsSchema: schema,
-				migrationsTable: MIGRATIONS_TABLE,
-			});
+			if (folder !== undefined) {
+				// raw-sql: the plugin's migrations write unqualified names, so they run in its schema.
+				await db.execute(sql`SET search_path TO ${ident(schema)}`);
+				await migrate(db, {
+					migrationsFolder: folder,
+					migrationsSchema: schema,
+					migrationsTable: MIGRATIONS_TABLE,
+				});
+			} else {
+				// raw-sql: a plugin without migrations still gets the migrations table Drizzle would create, so its grants and later runs find it.
+				await db.execute(
+					sql`CREATE TABLE IF NOT EXISTS ${ident(schema)}.${ident(MIGRATIONS_TABLE)} (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)`,
+				);
+			}
 		} catch (error) {
 			throw new PluginDatabaseError(
 				`The migrations of plugin ${id} failed; the plugin stays disabled`,
@@ -408,6 +416,8 @@ export async function purgePlugin(
 			await tx.execute(sql`DROP SCHEMA ${ident(schema)} CASCADE`);
 			// raw-sql: DDL; the login has no privileges left once its schema is gone.
 			await tx.execute(sql`DROP ROLE ${ident(schema)}`);
+			// The settings the admin stored for the plugin go with its data.
+			await tx.delete(pluginSetting).where(eq(pluginSetting.pluginId, id));
 			await auditPluginPurged(
 				tx,
 				{ plugin: id, schema, relayed: copied.length },

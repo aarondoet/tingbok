@@ -26,7 +26,7 @@ describe("virtualPluginModules", () => {
 		]);
 		expect(modules.manifests).toBe(
 			'import p0 from "/repo/builtin:a/manifest.ts";\nimport p1 from "/repo/builtin:b/manifest.ts";\n' +
-				'export const manifests = [\n\t{ id: "builtin:a", manifest: p0 },\n\t{ id: "builtin:b", manifest: p1 },\n];\n',
+				'export const manifests = [\n\t{ id: "builtin:a", sourceId: 1, manifest: p0 },\n\t{ id: "builtin:b", sourceId: 2, manifest: p1 },\n];\n',
 		);
 		expect(modules.server).toBe(
 			'import p0 from "/repo/a/server.ts";\nexport const servers = {\n\t"builtin:a": p0,\n};\n',

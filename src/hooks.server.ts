@@ -16,6 +16,10 @@ import {
 	connectTimezoneHook,
 	hookEngine,
 } from "#lib/plugin-runtime/instance.ts";
+import {
+	handleActivation,
+	startPluginActivation,
+} from "#lib/plugin-runtime/live.ts";
 import { logger } from "#lib/server/log.ts";
 import { drain } from "#lib/server/shutdown.ts";
 import { startup } from "#lib/server/startup.ts";
@@ -32,6 +36,8 @@ export const init: ServerInit = async () => {
 	await startJobs(config);
 	// The hooks engine: `permission.check` may deny after the rule, and `getTimezone()` asks `time.timezone`.
 	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
+	// The plugins that run: the stored enablement, read now and again on every change.
+	await startPluginActivation();
 	connectTimezoneHook();
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);
@@ -49,6 +55,7 @@ export const init: ServerInit = async () => {
  */
 export const handle: Handle = sequence(
 	handleRequests,
+	handleActivation,
 	handleAuth,
 	handleLocale,
 );

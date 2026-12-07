@@ -19,6 +19,8 @@ import {
 	LOCALE_COOKIE,
 	languageOptions,
 	provideRequestContext,
+	resetActiveSources,
+	setActiveSources,
 } from "./i18n.ts";
 
 const getRequestEvent = vi.hoisted(() => vi.fn());
@@ -344,6 +346,10 @@ describe("per-locale message files on the server", () => {
 			owners: [],
 			defined: { 0: {}, 1: {}, 4: {} },
 		};
+		expect(activeSources(meta)).toEqual({ sources: [4, 1, 0], epoch: 0 });
+		setActiveSources([2, 0], 7);
+		expect(activeSources(meta)).toEqual({ sources: [2, 0], epoch: 7 });
+		resetActiveSources();
 		expect(activeSources(meta)).toEqual({ sources: [4, 1, 0], epoch: 0 });
 	});
 

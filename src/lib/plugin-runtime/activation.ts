@@ -33,19 +33,21 @@ export const CORE_SOURCE = 0;
 /**
  * The message sources in priority order (SPEC §3.7): the running plugins by `enable_seq`, most
  * recently enabled first, then core. A running plugin without a source (no bundled messages) is not in
- * the list. Ties cannot happen in the database (a sequence), but the order is still total.
+ * the list. Message sources that no plugin owns (a test-only translation of core) come after the
+ * plugins and before core. Ties cannot happen in the database (a sequence), but the order is still total.
  */
 export function sourcePriority(
 	rows: readonly PluginRow[],
 	running: readonly PluginId[],
 	sourceOf: (id: PluginId) => number | undefined,
+	unowned: readonly number[] = [],
 ): number[] {
 	const seq = new Map(rows.map((row) => [row.pluginId, row.enableSeq]));
 	const rank = (id: PluginId) => seq.get(id) ?? 0;
 	const ordered = running
 		.filter((id) => sourceOf(id) !== undefined)
 		.toSorted((a, b) => rank(b) - rank(a) || (a < b ? -1 : a > b ? 1 : 0));
-	return [...ordered.map((id) => sourceOf(id)!), CORE_SOURCE];
+	return [...ordered.map((id) => sourceOf(id)!), ...unowned, CORE_SOURCE];
 }
 
 /** The plugins the admin has enabled (before the registry decides which of them can run). */
@@ -56,6 +58,8 @@ export function requestedPlugins(rows: readonly PluginRow[]): Set<PluginId> {
 export type ActivationDeps = {
 	/** The message source of a bundled plugin; undefined when it has none. */
 	sourceOf(id: PluginId): number | undefined;
+	/** Message sources that no plugin owns, which stay active (SPEC §3.7 test fixtures). */
+	unowned: readonly number[];
 	/** The stored enablement and the epoch. */
 	read(): Promise<{ epoch: number; rows: readonly PluginRow[] }>;
 	/** The registry that applies the enablement to the permission registry. */
@@ -116,7 +120,12 @@ export class PluginActivation {
 		const activation: Activation = {
 			epoch,
 			order: resolution.order,
-			sources: sourcePriority(rows, resolution.order, this.deps.sourceOf),
+			sources: sourcePriority(
+				rows,
+				resolution.order,
+				this.deps.sourceOf,
+				this.deps.unowned,
+			),
 			resolution,
 		};
 		this.deps.apply(activation);

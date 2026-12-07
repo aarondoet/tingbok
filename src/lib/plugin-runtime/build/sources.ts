@@ -14,6 +14,12 @@ import {
 	readPluginPackage,
 } from "@tingbok/plugin-sdk/tooling";
 
+/**
+ * The message source id of a plugin, from its place among the plugin folders (core is 0). The
+ * build and the runtime both use it, so the source of a plugin is known without a lookup table.
+ */
+export const pluginSourceId = (folderIndex: number): number => folderIndex + 1;
+
 /** The sample plugin, a workspace folder compiled into test builds only. */
 export const SAMPLE_PLUGIN = "tests/fixtures/plugins/sample";
 
@@ -73,13 +79,16 @@ export function messageSources(
 	env: Record<string, string | undefined>,
 ): SourceDirs[] {
 	const sources: SourceDirs[] = folders.map((folder, index) => ({
-		id: index + 1,
+		id: pluginSourceId(index),
 		prefix: pluginMessagePrefix(folder.id),
 		messages: folder.messagesDir,
 		translations: folder.translationsDir,
 	}));
 	if (env.TINGBOK_TEST_ROUTES === "1") {
-		sources.push({ id: folders.length + 1, translations: TEST_TRANSLATIONS });
+		sources.push({
+			id: pluginSourceId(folders.length),
+			translations: TEST_TRANSLATIONS,
+		});
 	}
 	return sources;
 }

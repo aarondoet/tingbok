@@ -53,6 +53,16 @@ describe("sourcePriority", () => {
 		expect(order).toEqual([1, CORE_SOURCE]);
 	});
 
+	it("keeps message sources no plugin owns after the plugins and before core", () => {
+		const order = sourcePriority(
+			[row("a:one", 1)],
+			["a:one"] as PluginId[],
+			() => 1,
+			[9],
+		);
+		expect(order).toEqual([1, 9, CORE_SOURCE]);
+	});
+
 	it("is just core when nothing runs", () => {
 		expect(sourcePriority([], [], () => 1)).toEqual([CORE_SOURCE]);
 	});
@@ -96,6 +106,7 @@ describe("PluginActivation", () => {
 		};
 		const activation = new PluginActivation({
 			sourceOf: () => 1,
+			unowned: [],
 			read,
 			registry,
 			apply,

@@ -2,9 +2,8 @@
  * Internationalisation on the server: the locale strategy (`handleLocale`), where messages find
  * the request's locale, and the locales offered in the language picker.
  *
- * The active sources are every compiled source (core, and a test-only fixture in e2e builds) and
- * never change (epoch 0). The plugin runtime replaces both with the cached plugin-enablement
- * state.
+ * The active sources are the plugin runtime's activation (`setActiveSources`): the enabled plugins by
+ * priority, then core. Before the runtime sets them, every compiled source is active.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -37,10 +36,32 @@ import { getTimezone } from "#lib/time/timezone.ts";
 export const LOCALE_COOKIE = "locale";
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-/** The active message sources, highest priority first (core last), and their epoch. */
+let plugins: { sources: readonly number[]; epoch: number } | undefined;
+
+/**
+ * Sets the active message sources and their activation epoch: the plugin runtime calls it on every
+ * activation, so the language picker, the coverage and every request follow the enabled plugins.
+ */
+export function setActiveSources(
+	sources: readonly number[],
+	epoch: number,
+): void {
+	plugins = { sources: [...sources], epoch };
+}
+
+/** Forgets the activation: every compiled source is active again (tests). */
+export function resetActiveSources(): void {
+	plugins = undefined;
+}
+
+/**
+ * The active message sources, highest priority first (core last), and their epoch. Before the plugin
+ * runtime has set them, every compiled source is active, at epoch 0.
+ */
 export function activeSources(
 	buildMeta: I18nMeta = meta,
 ): Pick<I18nContext, "sources" | "epoch"> {
+	if (plugins) return { sources: [...plugins.sources], epoch: plugins.epoch };
 	const sources = Object.keys(buildMeta.defined)
 		.map(Number)
 		.sort((a, b) => b - a);

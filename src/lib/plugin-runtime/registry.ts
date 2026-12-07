@@ -471,10 +471,13 @@ export class PluginRegistry {
 		return this.#resolution;
 	}
 
+	/** The resolution of `requested`, without applying it (an admin's preview of a change). */
+	resolve(requested: ReadonlySet<PluginId>): Resolution {
+		return resolvePlugins(this.installed, requested, { base: this.deps.base });
+	}
+
 	apply(requested: ReadonlySet<PluginId>): Resolution {
-		const resolution = resolvePlugins(this.installed, requested, {
-			base: this.deps.base,
-		});
+		const resolution = this.resolve(requested);
 		const byId = new Map(this.installed.map((p) => [p.manifest.id, p]));
 		this.deps.rebuildPermissions(
 			resolution.order.map((id) => ({
