@@ -1,0 +1,31 @@
+# Traefik dynamic configuration: round robin over the app instances of docker-compose.replicas.yml.
+# Mount it as /etc/traefik/dynamic.yml (see deploy/README.md).
+#
+# Traefik forwards WebSocket upgrades (live collaboration) without extra configuration.
+# Traefik does not trust a client's X-Forwarded-For: it sets the client's address itself, so the app
+# reads it with ADDRESS_HEADER=X-Forwarded-For and XFF_DEPTH=1, as in docker-compose.replicas.yml.
+
+http:
+  routers:
+    tingbok:
+      # Matches every request. To serve a single host instead, use:
+      #   rule: "Host(`tingbok.example.org`)"
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - web
+      service: tingbok
+
+  services:
+    tingbok:
+      loadBalancer:
+        # Round robin is the default. No instance is sticky (README, "Running several instances").
+        servers:
+          - url: "http://app-1:3000"
+          - url: "http://app-2:3000"
+        # /readyz answers 503 when an instance cannot take traffic (README, "Reverse proxy").
+        healthCheck:
+          path: /readyz
+          interval: "5s"
+          timeout: "3s"
+        # Send the public host name to the app, as the client asked for it.
+        passHostHeader: true
