@@ -11,7 +11,7 @@ import { servers } from "virtual:plugins/server";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import type { Msg } from "#lib/i18n/runtime.ts";
 import type { InstalledPlugin } from "@tingbok/plugin-sdk/runtime";
-import type { SetupEntry } from "./server-setup.ts";
+import type { SetupEntry } from "@tingbok/plugin-sdk/runtime";
 
 export type BundledManifest = {
 	id: string;

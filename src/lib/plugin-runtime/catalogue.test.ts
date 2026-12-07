@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
-import type { PluginRow } from "./activation.ts";
+import type { PluginRow } from "@tingbok/plugin-sdk/runtime";
 import { catalogue } from "./catalogue.ts";
 import type { InstalledPlugin, PluginState, Resolution } from "@tingbok/plugin-sdk/runtime";
 

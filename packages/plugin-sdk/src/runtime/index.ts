@@ -5,3 +5,5 @@
  */
 export * from "./permissions.ts";
 export * from "./registry.ts";
+export * from "./activation.ts";
+export * from "./server-setup.ts";

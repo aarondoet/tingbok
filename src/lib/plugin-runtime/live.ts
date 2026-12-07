@@ -28,7 +28,7 @@ import {
 	type PluginRow,
 	refreshInBackground,
 	unownedSourcesOf,
-} from "./activation.ts";
+} from "@tingbok/plugin-sdk/runtime";
 import {
 	type BundledManifest,
 	bundled,
@@ -53,7 +53,7 @@ import {
 	ServerPlugins,
 	type SetupEntry,
 	setUpServers,
-} from "./server-setup.ts";
+} from "@tingbok/plugin-sdk/runtime";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {

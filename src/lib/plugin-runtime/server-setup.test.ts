@@ -14,7 +14,7 @@ import {
 	ServerPlugins,
 	type SetupEntry,
 	setUpServers,
-} from "./server-setup.ts";
+} from "@tingbok/plugin-sdk/runtime";
 
 const alpha = "fixture:alpha" as PluginId;
 const beta = "fixture:beta" as PluginId;

@@ -12,7 +12,7 @@ import { auditPluginEnablement } from "../server/audit/core.ts";
 import type { AuditActor, AuditRequest } from "../server/audit/log.ts";
 import type { Database, Transaction } from "../server/db/client.ts";
 import { pluginActivation, pluginState } from "../server/db/schema/index.ts";
-import type { PluginRow } from "./activation.ts";
+import type { PluginRow } from "@tingbok/plugin-sdk/runtime";
 import type { BlockReason, PluginRegistry, Resolution } from "@tingbok/plugin-sdk/runtime";
 
 /** A change the admin asked for could not be made. The `code` maps to a typed error. */

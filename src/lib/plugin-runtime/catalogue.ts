@@ -5,7 +5,7 @@
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { satisfiesRange } from "@tingbok/plugin-sdk";
-import type { PluginRow } from "./activation.ts";
+import type { PluginRow } from "@tingbok/plugin-sdk/runtime";
 import type {
 	BlockReason,
 	DependencyKind,

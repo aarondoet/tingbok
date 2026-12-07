@@ -26,7 +26,7 @@ import {
 } from "../server/permissions/index.ts";
 import { startStorage } from "../server/storage/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
-import { CORE_SOURCE } from "./activation.ts";
+import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { closePluginPools } from "./db.ts";
 import { registrations } from "./instance.ts";
 import { getTimezone } from "../../lib/time/timezone.ts";
@@ -43,7 +43,7 @@ import {
 	startPluginActivation,
 	startPluginServers,
 } from "./live.ts";
-import type { SetupEntry } from "./server-setup.ts";
+import type { SetupEntry } from "@tingbok/plugin-sdk/runtime";
 import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
 
 const { current } = vi.hoisted(() => ({

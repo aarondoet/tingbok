@@ -5,17 +5,22 @@
  * leaves a declared action undefined, does not run on this instance. Its exports are what `setup`
  * returned, and other plugins reach them through `plugins` only while the plugin runs.
  */
-import {
-	type ActionDeclarations,
-	type PluginAccess,
-	type PluginExports,
-	type PluginId,
-	type PluginManifest,
-	type ServerContext,
-	satisfiesRange,
-} from "@tingbok/plugin-sdk";
-import type { Logger } from "../server/log.ts";
-import type { PluginRegistrations, Registrations } from "./registrations.ts";
+import type { Logger } from "../log/index.ts";
+import type { PluginId } from "../plugin/id.ts";
+import type { PluginManifest } from "../plugin/manifest.ts";
+import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
+import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import { satisfiesRange } from "../plugin/version.ts";
+
+/**
+ * The parts of the host's registrations that setup uses. The host passes its own registrations, so
+ * the setup needs no host import; `R` is what a plugin's registrar returns.
+ */
+export interface SetupRegistrations<R> {
+	registrar(plugin: PluginId, declared: readonly string[]): R;
+	/** The declared actions that the plugin's setup did not define. */
+	missingActions(plugin: PluginId, declared: readonly string[]): string[];
+}
 
 /** A bundled plugin's server entry, as the setup runs it. */
 export type SetupEntry = {
@@ -103,27 +108,27 @@ export class ServerPlugins {
 	}
 }
 
-export type SetUpServersDeps = {
+export type SetUpServersDeps<R> = {
 	entries: readonly SetupEntry[];
-	registrations: Registrations;
+	registrations: SetupRegistrations<R>;
 	plugins: ServerPlugins;
 	/** The server context of one plugin, from its registrations and the plugin access. */
 	context(
 		entry: SetupEntry,
-		registrations: PluginRegistrations,
+		registrations: R,
 		plugins: PluginAccess<PluginExports>,
 	): ServerContext;
 	log: Pick<Logger, "error">;
 };
 
 /** Runs every entry's setup, in build order. A failed setup is recorded and logged, and the others go on. */
-export async function setUpServers({
+export async function setUpServers<R>({
 	entries,
 	registrations,
 	plugins,
 	context,
 	log,
-}: SetUpServersDeps): Promise<void> {
+}: SetUpServersDeps<R>): Promise<void> {
 	for (const entry of entries) {
 		const declared = Object.keys(entry.entry.actions);
 		const registered = registrations.registrar(entry.id, declared);

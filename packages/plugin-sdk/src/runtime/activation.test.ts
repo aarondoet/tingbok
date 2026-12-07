@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PluginId } from "@tingbok/plugin-sdk";
-import { FakeClock } from "../../../tests/helpers/clock.ts";
+import type { PluginId } from "../plugin/id.ts";
+import { FakeClock } from "../testing/clock.ts";
 import {
 	type Activation,
 	CORE_SOURCE,
@@ -11,7 +11,7 @@ import {
 	sourcePriority,
 	unownedSourcesOf,
 } from "./activation.ts";
-import type { Resolution } from "@tingbok/plugin-sdk/runtime";
+import type { Resolution } from "./registry.ts";
 
 const row = (
 	pluginId: string,

@@ -4,9 +4,9 @@
  * holds the result for one instance: it re-reads the enablement when the bus says it changed, when the
  * bus resyncs, and at the latest after a safety-net time to live.
  */
-import type { PluginId } from "@tingbok/plugin-sdk";
-import { Temporal } from "#lib/time/temporal.ts";
-import type { PluginRegistry, Resolution } from "@tingbok/plugin-sdk/runtime";
+import type { PluginId } from "../plugin/id.ts";
+import { Temporal } from "../time/index.ts";
+import type { PluginRegistry, Resolution } from "./registry.ts";
 
 /** One stored enablement row (`plugin_state`). */
 export type PluginRow = {

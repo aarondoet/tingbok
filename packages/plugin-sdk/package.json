@@ -14,6 +14,7 @@
 		"./i18n": "./src/i18n/index.ts",
 		"./log": "./src/log/index.ts",
 		"./runtime": "./src/runtime/index.ts",
+		"./testing": "./src/testing/index.ts",
 		"./time": "./src/time/index.ts",
 		"./ui": "./src/ui/index.ts",
 		"./ui/theme.css": "./src/ui/theme.css",
