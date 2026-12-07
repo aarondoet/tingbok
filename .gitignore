@@ -17,6 +17,9 @@ src/lib/plugin-runtime/generated/
 # Local development data (keys, state)
 .dev/
 
+# Local plugin entries (plugins.local.ts, git-ignored)
+plugins.local.ts
+
 # Local environment
 .env
 .env.local
