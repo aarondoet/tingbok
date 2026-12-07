@@ -209,6 +209,12 @@ export const CORE_RULES: readonly CoreRule[] = [
 		message: "diagnostic_unknown_status",
 	},
 	{
+		id: "core/malformed-attributes",
+		level: "warn",
+		scope: "block",
+		message: "diagnostic_malformed_attributes",
+	},
+	{
 		id: "core/status-reopened",
 		level: "info",
 		scope: "document",

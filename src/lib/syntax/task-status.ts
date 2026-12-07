@@ -1,5 +1,5 @@
 /**
- * The task-status extension (SPEC §4.5). GFM's task list only knows `[ ]` and `[x]`, so the
+ * The task-status extension. GFM's task list only knows `[ ]` and `[x]`, so the
  * syntax package leaves it out and adds this one: the first content of a list item may start
  * with `[c]`, where `c` is any registered status character, followed by whitespace and content.
  * The list item gets its character as `status`; the rest of the paragraph is unchanged. The
@@ -16,9 +16,6 @@ import type {
 import { markdownLineEnding, markdownSpace } from "micromark-util-character";
 import { codes } from "micromark-util-symbol";
 
-/** The status characters of the core registry (SPEC §4.5): open, in progress, waiting, done, closed. */
-export const CORE_STATUS_CHARS: readonly string[] = [" ", "/", "?", "x", "-"];
-
 declare module "micromark-util-types" {
 	interface TokenTypeMap {
 		taskStatus: "taskStatus";
@@ -30,7 +27,7 @@ declare module "micromark-util-types" {
 
 declare module "mdast" {
 	interface ListItem {
-		/** The registered status character of a task line (SPEC §4.5). */
+		/** The status of a task line: its character until the task-line pass, then its identifier. */
 		status?: string;
 	}
 }
@@ -133,7 +130,10 @@ export function taskStatusSyntax(statusChars: readonly string[]): Extension {
 	return { text: { [codes.leftSquareBracket]: construct } };
 }
 
-/** The mdast side: the list item of a task status gets its character as `status`. */
+/**
+ * The mdast side: the list item of a task status gets its character as `status`. The task-line
+ * pass (`applyTaskLines`) turns the character into the status identifier.
+ */
 export const taskStatusFromMarkdown: FromMarkdownExtension = {
 	exit: {
 		taskStatusValue(token) {

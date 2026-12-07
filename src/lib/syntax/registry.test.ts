@@ -12,7 +12,7 @@ import {
 	SyntaxRegistryError,
 	type Registration,
 } from "./registry.ts";
-import { CORE_STATUS_CHARS } from "./task-status.ts";
+import { CORE_STATUSES } from "./taskline.ts";
 
 const schema = v.object({ owner: v.optional(v.string()) });
 
@@ -37,11 +37,11 @@ function problemsOf(...registrations: Registration[]): string[] {
 describe("createSyntaxRegistry", () => {
 	it("starts with core's status characters and triggers and no block types", () => {
 		const registry = createSyntaxRegistry([]);
-		expect(registry.statusChars).toEqual([...CORE_STATUS_CHARS]);
+		expect(registry.statuses).toEqual([...CORE_STATUSES]);
 		expect(registry.inlineTriggers).toEqual([]);
 		expect(registry.blockFor("motion")).toBeUndefined();
 		expect(registry.parseOptions).toEqual({
-			statusChars: [...CORE_STATUS_CHARS],
+			statuses: [...CORE_STATUSES],
 			inlineTriggers: [],
 			blocks: registry.parseOptions.blocks,
 		});
@@ -74,7 +74,8 @@ describe("createSyntaxRegistry", () => {
 				inlineTriggers: [trigger],
 			}),
 		]);
-		expect(registry.statusChars).toEqual([...CORE_STATUS_CHARS, "!"]);
+		expect(registry.statuses.at(-1)).toEqual({ char: "!", status: "urgent" });
+		expect(registry.statuses).toHaveLength(CORE_STATUSES.length + 1);
 		expect(registry.inlineTriggers.map((t) => t.trigger)).toEqual(["!"]);
 		expect(registry.parseOptions.inlineTriggers).toEqual(
 			registry.inlineTriggers,
@@ -121,6 +122,31 @@ describe("createSyntaxRegistry", () => {
 			expect(problems).toEqual([
 				'block type "motion" is claimed by p:a and p:b',
 				'block alias "motion" is claimed by p:a and p:c',
+			]);
+		});
+
+		it("rejects a status identifier that core or another plugin already holds, and one that is not kebab-case", () => {
+			const state = (char: string, status: string) => ({
+				char,
+				status,
+				label: { key: status } as never,
+			});
+			expect(
+				problemsOf(
+					plugin("builtin:todos", {
+						checkboxStates: [state("!", "resolved"), state(">", "Deferred")],
+					}),
+					plugin("builtin:motions", {
+						checkboxStates: [state("~", "urgent")],
+					}),
+					plugin("builtin:mail", {
+						checkboxStates: [state("^", "urgent")],
+					}),
+				),
+			).toEqual([
+				'plugin builtin:todos: status "Deferred" is not kebab-case',
+				'status "resolved" is claimed by core and builtin:todos',
+				'status "urgent" is claimed by builtin:motions and builtin:mail',
 			]);
 		});
 

@@ -79,7 +79,7 @@ describe("parse: GFM without task lists", () => {
 		const tree = parse("- [ ] plain");
 		const [item] = listItems(tree);
 		expect(item).toHaveProperty("checked", null);
-		expect(item).toHaveProperty("status", " ");
+		expect(item).toHaveProperty("status", "open");
 	});
 });
 
@@ -125,16 +125,16 @@ describe("parse: wiki links", () => {
 });
 
 describe("parse: task status", () => {
-	it("gives a list item the character of each core status", () => {
+	it("gives a list item the identifier of each core status", () => {
 		const tree = parse(
 			"- [ ] open\n- [/] doing\n- [?] waiting\n- [x] done\n- [-] closed\n",
 		);
 		expect(listItems(tree).map((item) => item.status)).toEqual([
-			" ",
-			"/",
-			"?",
-			"x",
-			"-",
+			"open",
+			"in-progress",
+			"waiting",
+			"resolved",
+			"cancelled",
 		]);
 	});
 
@@ -150,7 +150,7 @@ describe("parse: task status", () => {
 
 	it("accepts a status followed by a line ending and more content", () => {
 		const tree = parse("- [x]\n  continued\n");
-		expect(listItems(tree)[0]).toHaveProperty("status", "x");
+		expect(listItems(tree)[0]).toHaveProperty("status", "resolved");
 	});
 
 	it("does not make a task of text that is not a status, not in a list or not followed by content", () => {
@@ -169,25 +169,34 @@ describe("parse: task status", () => {
 		}
 	});
 
-	it("takes the status characters from the options", () => {
+	it("takes the statuses from the options", () => {
 		const tree = parse("- [a] custom\n- [x] not registered\n", {
-			statusChars: ["a"],
+			statuses: [{ char: "a", status: "custom" }],
 		});
 		const [first, second] = listItems(tree);
-		expect(first).toHaveProperty("status", "a");
+		expect(first).toHaveProperty("status", "custom");
 		expect(second).not.toHaveProperty("status");
 	});
 
 	it("rejects a status that is not exactly one character", () => {
-		expect(() => parse("- [x] a", { statusChars: ["ab"] })).toThrow(RangeError);
-		expect(() => parse("- [x] a", { statusChars: [""] })).toThrow(RangeError);
+		const statuses = (char: string) => [{ char, status: "x" }];
+		expect(() => parse("- [x] a", { statuses: statuses("ab") })).toThrow(
+			RangeError,
+		);
+		expect(() => parse("- [x] a", { statuses: statuses("") })).toThrow(
+			RangeError,
+		);
 	});
 
 	it("reuses the compiled processor for the same statuses", () => {
-		const first = parse("- [x] a", { statusChars: [" ", "x"] });
-		const second = parse("- [x] a", { statusChars: [" ", "x"] });
-		expect(listItems(first)[0]).toHaveProperty("status", "x");
-		expect(listItems(second)[0]).toHaveProperty("status", "x");
+		const statuses = [
+			{ char: " ", status: "open" },
+			{ char: "x", status: "resolved" },
+		];
+		const first = parse("- [x] a", { statuses });
+		const second = parse("- [x] a", { statuses });
+		expect(listItems(first)[0]).toHaveProperty("status", "resolved");
+		expect(listItems(second)[0]).toHaveProperty("status", "resolved");
 	});
 });
 

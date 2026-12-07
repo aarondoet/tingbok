@@ -1039,6 +1039,10 @@
 		"message": "The checkbox character {$char} is not known. The status attribute is used instead.",
 		"description": "The task line uses a checkbox character that no plugin registers."
 	},
+	"diagnostic_malformed_attributes": {
+		"message": "This attribute block is malformed, so the line keeps its text as it is.",
+		"description": "A trailing attribute block of a task line does not parse; the block is kept as text."
+	},
 	"diagnostic_status_reopened": {
 		"message": "This status goes back to an earlier state, so the item is reopened.",
 		"description": "The status changed back to an earlier state."

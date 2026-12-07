@@ -22,9 +22,6 @@ export type AttributeResult =
 	| { readonly ok: true; readonly attributes: Attributes }
 	| { readonly ok: false; readonly reason: string };
 
-/** A key: lowercase, kebab-case. */
-const KEY = /^[a-z][a-z0-9-]*$/;
-
 /** An ID: letters, digits, `_`, `.` and `-`, starting with a letter or digit. */
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
@@ -82,18 +79,20 @@ export function parseAttributeContent(content: string): AttributeResult {
 				return { ok: false, reason: "a second ID" };
 			}
 			attributes.id = id;
-		} else if (key !== undefined && value !== undefined) {
+		} else if (key !== undefined) {
 			if (seen.has(key)) {
 				return { ok: false, reason: `the key ${key} twice` };
 			}
 			seen.add(key);
-			attributes.values[key] = value.startsWith('"') ? unquote(value) : value;
-		} else if (flag !== undefined) {
-			if (seen.has(flag)) {
-				return { ok: false, reason: `the flag ${flag} twice` };
+			const raw = value as string;
+			attributes.values[key] = raw.startsWith('"') ? unquote(raw) : raw;
+		} else {
+			const name = flag as string;
+			if (seen.has(name)) {
+				return { ok: false, reason: `the flag ${name} twice` };
 			}
-			seen.add(flag);
-			attributes.flags.push(flag);
+			seen.add(name);
+			attributes.flags.push(name);
 		}
 	}
 }
@@ -103,7 +102,7 @@ export function parseAttributeContent(content: string): AttributeResult {
  * content does not parse, is not ok.
  */
 export function parseAttributes(group: string): AttributeResult {
-	if (!group.startsWith("{") || !group.endsWith("}") || group.length < 2) {
+	if (!group.startsWith("{") || !group.endsWith("}")) {
 		return { ok: false, reason: "not a closed group" };
 	}
 	if (group.includes("\n")) {
@@ -112,27 +111,36 @@ export function parseAttributes(group: string): AttributeResult {
 	return parseAttributeContent(group.slice(1, -1));
 }
 
+/** The group at the end of a text: a closed one with its attributes, or a malformed one. */
+export type TrailingBlock =
+	| { start: number; group: string; malformed: false; attributes: Attributes }
+	| { start: number; group: string; malformed: true };
+
 /**
  * Finds the attribute group that ends a text: the leftmost `{` whose group parses and reaches the
  * end of the text. A group whose quoted value contains a brace is therefore read whole. When
- * no group parses, the result is the last `{` that starts a group reaching the end (malformed),
- * or `undefined` when the text does not end with a closed group.
+ * no group parses, the result is the last `{` that starts a group reaching the end (malformed):
+ * a closed group, or an unclosed one that mentions internal. Otherwise there is none.
  */
-export function findTrailingBlock(
-	text: string,
-): { start: number; group: string; malformed: boolean } | undefined {
+export function findTrailingBlock(text: string): TrailingBlock | undefined {
 	const opens = [...text.matchAll(/\{/g)].map((m) => m.index);
 	for (const start of opens) {
 		const group = text.slice(start);
-		if (parseAttributes(group).ok) {
-			return { start, group, malformed: false };
+		const parsed = parseAttributes(group);
+		if (parsed.ok) {
+			return { start, group, malformed: false, attributes: parsed.attributes };
 		}
 	}
 	const last = opens.at(-1);
-	if (last === undefined || !text.endsWith("}")) {
+	if (last === undefined) {
 		return undefined;
 	}
-	return { start: last, group: text.slice(last), malformed: true };
+	const tail = text.slice(last);
+	// An unclosed group is malformed only when it mentions internal: fail closed, but no warning for a stray brace.
+	if (!text.endsWith("}") && !mentionsInternal(tail)) {
+		return undefined;
+	}
+	return { start: last, group: tail, malformed: true };
 }
 
 /** Whether a malformed group holds the bare word `internal` (fail closed). */
@@ -162,9 +170,4 @@ export function formatAttributes(attributes: Attributes): string {
 	}
 	parts.push(...attributes.flags);
 	return parts.length === 0 ? "" : `{${parts.join(" ")}}`;
-}
-
-/** Whether a key may be written in an attribute block. */
-export function isAttributeKey(key: string): boolean {
-	return KEY.test(key);
 }

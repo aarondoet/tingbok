@@ -3,7 +3,6 @@ import {
 	findTrailingBlock,
 	formatAttributes,
 	formatValue,
-	isAttributeKey,
 	mentionsInternal,
 	parseAttributeContent,
 	parseAttributes,
@@ -97,6 +96,7 @@ describe("findTrailingBlock", () => {
 			start: 13,
 			group: "{#T-17 due=2026-12-05}",
 			malformed: false,
+			attributes: { id: "T-17", values: { due: "2026-12-05" }, flags: [] },
 		});
 	});
 
@@ -105,6 +105,7 @@ describe("findTrailingBlock", () => {
 			start: 2,
 			group: '{note="x {y} z"}',
 			malformed: false,
+			attributes: { values: { note: "x {y} z" }, flags: [] },
 		});
 	});
 
@@ -113,6 +114,7 @@ describe("findTrailingBlock", () => {
 			start: 13,
 			group: "{#T-1}",
 			malformed: false,
+			attributes: { id: "T-1", values: {}, flags: [] },
 		});
 	});
 
@@ -127,7 +129,15 @@ describe("findTrailingBlock", () => {
 	it("finds nothing when the text does not end with a closing brace", () => {
 		expect(findTrailingBlock("no braces here")).toBeUndefined();
 		expect(findTrailingBlock("{#T-1} and more")).toBeUndefined();
-		expect(findTrailingBlock("open {internal")).toBeUndefined();
+		expect(findTrailingBlock("stray { brace")).toBeUndefined();
+	});
+
+	it("reports an unclosed group that mentions internal as malformed, fail closed", () => {
+		expect(findTrailingBlock("open {internal")).toEqual({
+			start: 5,
+			group: "{internal",
+			malformed: true,
+		});
 	});
 });
 
@@ -170,15 +180,5 @@ describe("formatAttributes and formatValue", () => {
 		for (const group of cases) {
 			expect(formatAttributes(read(group))).toBe(group);
 		}
-	});
-});
-
-describe("isAttributeKey", () => {
-	it("accepts lowercase kebab-case keys only", () => {
-		expect(isAttributeKey("due")).toBe(true);
-		expect(isAttributeKey("since-date")).toBe(true);
-		expect(isAttributeKey("Due")).toBe(false);
-		expect(isAttributeKey("9lives")).toBe(false);
-		expect(isAttributeKey("")).toBe(false);
 	});
 });
