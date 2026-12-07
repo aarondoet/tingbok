@@ -1,5 +1,10 @@
 import { resolve } from "node:path";
-import { type Plugin, runnerImport } from "vite";
+import {
+	type EnvironmentModuleNode,
+	type Plugin,
+	runnerImport,
+	type ViteDevServer,
+} from "vite";
 import { plugins as configured } from "../plugins.config.ts";
 import {
 	loadPluginFolders,
@@ -7,22 +12,55 @@ import {
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { loadManifests } from "../src/lib/plugin-runtime/build/load.ts";
+import { classifyChange } from "../src/lib/plugin-runtime/build/development.ts";
 import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
 import {
 	VIRTUAL_PLUGIN_MODULES,
 	virtualPluginModules,
 } from "../src/lib/plugin-runtime/build/virtual.ts";
 import type { LoadedPlugin } from "../src/lib/plugin-runtime/build/validate.ts";
+import { localPluginFolders } from "./plugin-local.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
 
 const PREFIX = "virtual:plugins/";
 const RESOLVED = "\0virtual:plugins/";
+/** The development hook the app installs (src/lib/plugin-runtime/dev.ts). */
+const DEV_RELOAD_KEY = Symbol.for("tingbok.dev.reload");
 
 /**
- * The plugin build: finds the plugins of `plugins.config.ts` (and the sample plugin in
- * test builds), writes each plugin's `i18n.gen.js`, evaluates the manifests through Vite's module
- * runner (so their message references resolve), validates them, and serves `virtual:plugins/*`.
- * In development the plugin folders are watched and a change reloads the modules.
+ * The changed module and every module between it and the server entry, when the server entry imports
+ * the file (through its importers). Undefined when no server module imports it.
+ */
+function importersOf(
+	server: ViteDevServer,
+	file: string,
+	serverFile: string,
+): EnvironmentModuleNode[] | undefined {
+	const graph = server.environments.ssr.moduleGraph;
+	const seen = new Set<EnvironmentModuleNode>();
+	const queue = [...(graph.getModulesByFile(file) ?? [])];
+	let reached = false;
+	while (queue.length > 0) {
+		const node = queue.shift()!;
+		if (seen.has(node)) continue;
+		seen.add(node);
+		if (node.file === serverFile) reached = true;
+		queue.push(...node.importers);
+	}
+	return reached ? [...seen] : undefined;
+}
+
+/**
+ * The plugin build: finds the plugins of `plugins.config.ts` (and the sample plugin in test builds), writes
+ * each plugin's `i18n.gen.js`, evaluates the manifests through Vite's module runner (so their message
+ * references resolve), validates them, and serves `virtual:plugins/*`.
+ *
+ * In development (`npm run dev`) the `path:` plugins of `plugins.local.ts` join, from folders outside the
+ * host, and the plugin folders are watched:
+ * - a manifest or a message: the virtual modules are rebuilt and the page reloads;
+ * - a server entry, or a server module that imports the changed file: the plugin's setup runs again in the
+ *   app (`dev.ts`), and a failure is shown in the overlay;
+ * - anything else (client code, components): Vite's hot update.
  */
 export function plugins(
 	env: Record<string, string | undefined> = process.env,
@@ -48,14 +86,69 @@ export function plugins(
 		});
 	};
 
+	/** Shows an error in the development overlay and in the log; the page keeps its state. */
+	const overlay = (server: ViteDevServer, error: Error) => {
+		server.config.logger.error(`[plugins] ${error.message}`);
+		server.ws.send({
+			type: "error",
+			err: { message: error.message, stack: error.stack ?? "" },
+		});
+	};
+
+	let reloads = 0;
+	/** Runs a plugin's server setup again in the app, when the app has started and a change reaches it. */
+	const reloadServer = async (server: ViteDevServer, folder: PluginFolder) => {
+		const hook = (
+			globalThis as Record<
+				symbol,
+				| { reloadServer: (entry: unknown) => Promise<string | undefined> }
+				| undefined
+			>
+		)[DEV_RELOAD_KEY];
+		const serverFile = folder.server!;
+		// The app has not started yet: its first start loads the changed modules anyway.
+		if (!hook) return;
+		const module = (await server.ssrLoadModule(
+			`${serverFile}?reload=${++reloads}`,
+		)) as {
+			default: unknown;
+		};
+		// A file saved half-way can load without its export: say so, rather than fail inside the setup.
+		if (typeof module.default !== "object" || module.default === null) {
+			throw new Error(
+				`${folder.id}: the server entry must default-export defineServer(...)`,
+			);
+		}
+		const manifest = loaded.find(
+			(plugin) => plugin.id === folder.id,
+		)?.definition;
+		if (!manifest) return;
+		const failure = await hook.reloadServer({
+			id: folder.id,
+			version: manifest.version,
+			manifest,
+			entry: module.default,
+		});
+		if (failure !== undefined)
+			overlay(server, new Error(`${folder.id}: ${failure}`));
+	};
+
 	return {
 		name: "tingbok:plugins",
 		enforce: "pre",
-		config(config, { command }) {
+		async config(config, { command }) {
 			root = resolve(config.root ?? process.cwd());
 			buildMigrations = command === "build";
-			folders = loadPluginFolders(root, pluginEntries(configured, env));
+			const local = await localPluginFolders(root, command);
+			folders = loadPluginFolders(
+				root,
+				pluginEntries([...configured, ...local], env),
+			);
 			for (const folder of folders) writePluginI18n(folder.dir);
+			// The development plugins live outside the host, so Vite must be allowed to serve them.
+			return local.length > 0
+				? { server: { fs: { allow: local } } }
+				: undefined;
 		},
 		async buildStart() {
 			await load();
@@ -78,23 +171,52 @@ export function plugins(
 			server.watcher.add(dirs);
 			let queue = Promise.resolve();
 			server.watcher.on("all", (_event, path) => {
-				if (!dirs.some((dir) => path.startsWith(dir + "/"))) return;
+				const folder = folders.find((candidate) =>
+					path.startsWith(candidate.dir + "/"),
+				);
+				if (!folder) return;
 				if (path.includes("/node_modules/")) return;
 				queue = queue.then(async () => {
 					try {
-						for (const folder of folders) writePluginI18n(folder.dir);
-						await load();
+						const kind = classifyChange(path, folder);
+						if (kind === "regenerate") {
+							for (const other of folders) writePluginI18n(other.dir);
+							await load();
+							for (const name of VIRTUAL_PLUGIN_MODULES) {
+								const module = server.moduleGraph.getModuleById(
+									RESOLVED + name,
+								);
+								if (module) server.moduleGraph.invalidateModule(module);
+							}
+							server.ws.send({ type: "full-reload" });
+							return;
+						}
+						const serverFile = folder.server;
+						if (serverFile === undefined) return;
+						if (kind === "server") {
+							invalidate(server, serverFile);
+						} else {
+							// A server module imports the changed file: every module between them is re-read.
+							const chain = importersOf(server, path, serverFile);
+							if (chain === undefined) return;
+							for (const node of chain) {
+								server.environments.ssr.moduleGraph.invalidateModule(node);
+							}
+						}
+						await reloadServer(server, folder);
 					} catch (error) {
-						server.config.logger.error(`[plugins] ${(error as Error).message}`);
-						return;
+						overlay(server, error as Error);
 					}
-					for (const name of VIRTUAL_PLUGIN_MODULES) {
-						const module = server.moduleGraph.getModuleById(RESOLVED + name);
-						if (module) server.moduleGraph.invalidateModule(module);
-					}
-					server.ws.send({ type: "full-reload" });
 				});
 			});
 		},
 	};
+}
+
+/** Drops a module of the server's graph, so the next load reads it from disk. */
+function invalidate(server: ViteDevServer, file: string): void {
+	const graph = server.environments.ssr.moduleGraph;
+	for (const node of graph.getModulesByFile(file) ?? []) {
+		graph.invalidateModule(node);
+	}
 }

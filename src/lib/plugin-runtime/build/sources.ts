@@ -68,9 +68,14 @@ export function pluginEntries(
 		: [...configured];
 }
 
-/** Resolves an entry to its plugin folder: a folder with a package.json, or an npm package. */
+/**
+ * Resolves an entry to its plugin folder: a folder with a package.json (relative to the root, or
+ * absolute, as the development `path:` entries are), or an npm package.
+ */
 function folderOf(root: string, entry: string): string {
-	if (existsSync(join(root, entry, "package.json"))) return resolve(root, entry);
+	if (existsSync(resolve(root, entry, "package.json"))) {
+		return resolve(root, entry);
+	}
 	const requireFromRoot = createRequire(join(root, "package.json"));
 	return dirname(requireFromRoot.resolve(`${entry}/package.json`));
 }
