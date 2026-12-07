@@ -11,12 +11,18 @@ const entries: BundledManifest[] = [
 	{
 		id: "fixture:one",
 		sourceId: 1,
-		manifest: { id: "fixture:one", version: "1.0.0" } as PluginManifest,
+		manifest: {
+			id: "fixture:one",
+			version: "1.0.0",
+		} as unknown as PluginManifest,
 	},
 	{
 		id: "fixture:two",
 		sourceId: 2,
-		manifest: { id: "fixture:two", version: "2.1.0" } as PluginManifest,
+		manifest: {
+			id: "fixture:two",
+			version: "2.1.0",
+		} as unknown as PluginManifest,
 	},
 ];
 
