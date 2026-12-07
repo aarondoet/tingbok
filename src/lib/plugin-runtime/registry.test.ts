@@ -711,7 +711,9 @@ describe("internals", () => {
 describe("registryWarnings", () => {
 	it("writes a warning with its message first and its details second", () => {
 		const log = { warn: vi.fn() };
-		registryWarnings(log)("Plugin fixture:a cannot run", { plugin: "fixture:a" });
+		registryWarnings(log)("Plugin fixture:a cannot run", {
+			plugin: "fixture:a",
+		});
 		expect(log.warn).toHaveBeenCalledWith(
 			{ plugin: "fixture:a" },
 			"Plugin fixture:a cannot run",
