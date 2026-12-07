@@ -13,7 +13,7 @@ The owner answered the open questions on plugin distribution on 2026-12-07.
 
 - **Specifiers.** A plugin is named by one of three specifiers:
   - `github.com/<owner>/<repo>[/<subdir>][@<ref>]`, the GitHub shorthand. A subdirectory lets one repository hold several plugins.
-  - `https://<host>/<path>[@<ref>]`, any HTTPS git URL. It takes a ref but no subdirectory, and it refuses credentials in the URL.
+  - `https://<host>/<path>[:<subdir>][@<ref>]`, any HTTPS git URL. A colon after the repository path names a subdirectory, so a group path such as `org/group/repo` needs no syntax of its own. It takes a ref, and it refuses credentials in the URL.
   - `npm:<package>[@<range>]`, a package from a registry.
   - `path:<folder>`, a local folder. It takes no version and is accepted both in `plugins.local.ts` and by the image builder. The builder reports a folder as not reproducible.
 - **Refs.** An omitted ref or `latest` is the newest release tag `vX.Y.Z`. Pre-release tags are skipped. A full commit SHA is immutable and taken as it is. Any other name is a tag, or failing that a branch. A branch is reported as not reproducible.

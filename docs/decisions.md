@@ -40,7 +40,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 
 ## Plugin sources
 
-- **Q36, plugin distribution** (2026-12-07, owner): third-party plugins come from git references (`github.com/<owner>/<repo>[/<subdir>][@<ref>]`, and any HTTPS git URL with `@<ref>`, without a subdirectory) in addition to npm packages. Local folders use `path:<folder>` in both `plugins.local.ts` and the image builder, with no version; the builder reports them as not reproducible. There is no `file:` specifier, and the earlier development-only limit on `path:` is dropped. [ADR 0045](adr/0045-plugin-distribution.md)
+- **Q36, plugin distribution** (2026-12-07, owner): third-party plugins come from git references (`github.com/<owner>/<repo>[/<subdir>][@<ref>]`, and any HTTPS git URL as `https://<host>/<path>[:<subdir>][@<ref>]`, where a colon after the repository path names a subdirectory, as in `https://gitlab.com/org/group/project:printer/ipp@v0.3.1`) in addition to npm packages. Local folders use `path:<folder>` in both `plugins.local.ts` and the image builder, with no version; the builder reports them as not reproducible. There is no `file:` specifier, and the earlier development-only limit on `path:` is dropped. [ADR 0045](adr/0045-plugin-distribution.md)
 - **Q37, omitted ref** (2026-12-07, owner): an omitted ref or `latest` means the newest release tag `vX.Y.Z`; pre-releases are skipped, and a repository without one needs an explicit ref. A branch is used only when named and is reported as not reproducible. [ADR 0045](adr/0045-plugin-distribution.md)
 
 ## Plugin SDK and UI
