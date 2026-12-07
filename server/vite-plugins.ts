@@ -30,6 +30,8 @@ export function plugins(
 	let root = process.cwd();
 	let folders: PluginFolder[] = [];
 	let loaded: LoadedPlugin[] = [];
+	// A build names the migrations' copies in its output; development and tests use the plugins' folders.
+	let buildMigrations = false;
 
 	/** Imports `virtual:i18n/m/<key>` from the generated core modules (the message compiler's output). */
 	const messageResolver: Plugin = {
@@ -60,8 +62,9 @@ export function plugins(
 	return {
 		name: "tingbok:plugins",
 		enforce: "pre",
-		config(config) {
+		config(config, { command }) {
 			root = resolve(config.root ?? process.cwd());
+			buildMigrations = command === "build";
 			folders = loadPluginFolders(root, pluginEntries(configured, env));
 			for (const folder of folders) writePluginI18n(folder.dir);
 		},
@@ -76,7 +79,7 @@ export function plugins(
 		load(id) {
 			if (!id.startsWith(RESOLVED)) return undefined;
 			const name = id.slice(RESOLVED.length);
-			const modules = virtualPluginModules(loaded);
+			const modules = virtualPluginModules(loaded, { buildMigrations });
 			return (VIRTUAL_PLUGIN_MODULES as readonly string[]).includes(name)
 				? modules[name as keyof typeof modules]
 				: undefined;

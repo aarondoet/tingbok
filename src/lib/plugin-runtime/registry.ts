@@ -1,5 +1,5 @@
 /*
- * The plugin registry (SPEC §8): from the installed manifests and the set the admin wants enabled,
+ * The plugin registry: from the installed manifests and the set the admin wants enabled,
  * it works out which plugins can run, in which order, and why the others cannot. `resolvePlugins`
  * is pure; `PluginRegistry` applies a resolution to the instance's permission registry.
  *
@@ -13,7 +13,7 @@
  * - Two plugins claiming the same permission, syntax registration or route path: the one later in
  *   the order is blocked and names the claim and the other plugin.
  * - Permission implications are validated by building the permission registry with the plugin
- *   (SPEC §10.1): a cycle or a `type ⇒ global` implication blocks the plugin. An unknown source
+ *: a cycle or a `type ⇒ global` implication blocks the plugin. An unknown source
  *   never blocks; one that an enabled owner does not register is a warning.
  */
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
@@ -447,6 +447,13 @@ export function resolvePlugins(
  * `rebuildPermissionRegistry`), so `can` sees the new closure. Every instance calls it with the
  * same set whenever a plugin is enabled or disabled.
  */
+/** The registry's warnings as the log writes them: the message first, then the details. */
+export function registryWarnings(log: {
+	warn(details: object, message: string): void;
+}): (message: string, details: object) => void {
+	return (message, details) => log.warn(details, message);
+}
+
 export class PluginRegistry {
 	#resolution: Resolution | undefined;
 
@@ -471,10 +478,13 @@ export class PluginRegistry {
 		return this.#resolution;
 	}
 
+	/** The resolution of `requested`, without applying it (an admin's preview of a change). */
+	resolve(requested: ReadonlySet<PluginId>): Resolution {
+		return resolvePlugins(this.installed, requested, { base: this.deps.base });
+	}
+
 	apply(requested: ReadonlySet<PluginId>): Resolution {
-		const resolution = resolvePlugins(this.installed, requested, {
-			base: this.deps.base,
-		});
+		const resolution = this.resolve(requested);
 		const byId = new Map(this.installed.map((p) => [p.manifest.id, p]));
 		this.deps.rebuildPermissions(
 			resolution.order.map((id) => ({

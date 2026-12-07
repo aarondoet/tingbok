@@ -1,0 +1,324 @@
+/*
+ * The plugins this instance runs, kept in step with the stored enablement.
+ * `startPluginActivation` builds the registry and the activation once the permissions and the bus are
+ * up; every enable, disable or purge on any instance publishes a `plugin` message, and this instance
+ * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
+ * message cannot leave the instance behind for long.
+ */
+import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
+import { meta } from "#lib/i18n/generated/meta.js";
+import { textInSources } from "#lib/i18n/runtime.ts";
+import type { Handle } from "@sveltejs/kit/hooks";
+import { Temporal } from "#lib/time/temporal.ts";
+import { getTimezone, type TimezoneContext } from "#lib/time/timezone.ts";
+import { bus } from "../server/bus/index.ts";
+import type { Config } from "../server/config.ts";
+import type { Database } from "../server/db/client.ts";
+import { db } from "../server/db/index.ts";
+import { logger } from "../server/log.ts";
+import { config as startupConfig } from "../server/startup.ts";
+import { corePermissions } from "../server/permissions/core.ts";
+import { rebuildPermissionRegistry } from "../server/permissions/index.ts";
+import { setActiveSources } from "../server/i18n.ts";
+import {
+	type Activation,
+	CORE_SOURCE,
+	PluginActivation,
+	type PluginRow,
+	refreshInBackground,
+	unownedSourcesOf,
+} from "./activation.ts";
+import {
+	type BundledManifest,
+	bundled,
+	bundledIds,
+	bundledInfo,
+	bundledVersion,
+	declaredRangeOf,
+	installedOf,
+	ownedSourceIds,
+	serverEntries,
+	sourceOf,
+} from "./bundled.ts";
+import { catalogue, type PluginView } from "./catalogue.ts";
+import {
+	activePluginIds,
+	hookEngine,
+	registrations,
+	setActivePlugins,
+} from "./instance.ts";
+import { buildServerContext, pluginSettings } from "./server-context.ts";
+import {
+	ServerPlugins,
+	type SetupEntry,
+	setUpServers,
+} from "./server-setup.ts";
+import { settingsStore } from "./settings-instance.ts";
+import { PluginRegistry, registryWarnings } from "./registry.ts";
+import {
+	type CommandDeps,
+	enableBuiltInsOnFirstBoot,
+	type FirstBootResult,
+} from "./admin.ts";
+import {
+	closePluginPool,
+	pluginDb,
+	provisionPlugin,
+	purgePlugin,
+	withFirstBootLock,
+} from "./db.ts";
+
+/** How long a request trusts the activation it last read (the safety net behind the bus). */
+export const ACTIVATION_TTL = Temporal.Duration.from({ seconds: 30 });
+
+type Live = { activation: PluginActivation; registry: PluginRegistry };
+let live: Live | undefined;
+
+function current(): Live {
+	if (!live)
+		throw new Error(
+			"The plugin activation was used before startPluginActivation()",
+		);
+	return live;
+}
+
+/** Message sources that no bundled plugin owns (a test-only translation of core), kept active. */
+function unownedSources(): number[] {
+	return unownedSourcesOf(
+		Object.keys(meta.defined).map(Number),
+		ownedSourceIds(),
+	);
+}
+
+/** The enablement rows and the epoch, read from the database. */
+async function readEnablement(
+	database: Database = db(),
+): Promise<{ epoch: number; rows: PluginRow[] }> {
+	const [states, activationRow] = await Promise.all([
+		database.query.pluginState.findMany({
+			columns: {
+				pluginId: true,
+				enabled: true,
+				installedVersion: true,
+				enableSeq: true,
+			},
+		}),
+		database.query.pluginActivation.findFirst({
+			where: { id: true },
+			columns: { epoch: true },
+		}),
+	]);
+	return {
+		epoch: activationRow!.epoch,
+		rows: states.map((row) => ({
+			pluginId: row.pluginId as PluginId,
+			enabled: row.enabled,
+			installedVersion: row.installedVersion,
+			enableSeq: row.enableSeq,
+		})),
+	};
+}
+
+/** Makes an activation the one this instance runs: plugin order, message sources, and routes. */
+function applyActivation(activation: Activation): void {
+	setActivePlugins(activation.order);
+	setActiveSources(activation.sources, activation.epoch);
+}
+
+/**
+ * Builds the instance's registry and activation and loads the enablement. Call it once, after the
+ * permissions and the bus have started; it subscribes to the `plugin` channel and resyncs with the
+ * bus, so every instance follows every change.
+ */
+export async function startPluginActivation(): Promise<Activation> {
+	const registry = new PluginRegistry(installedOf(), {
+		base: [corePermissions],
+		rebuildPermissions: (plugins) => rebuildPermissionRegistry(plugins),
+		warn: registryWarnings(logger),
+	});
+	const activation = new PluginActivation({
+		sourceOf,
+		unowned: unownedSources(),
+		read: async () => {
+			const { epoch, rows } = await readEnablement();
+			// A plugin whose setup failed on this instance does not run.
+			return {
+				epoch,
+				rows: rows.filter(
+					(row) => serverPlugins?.isFailed(row.pluginId) !== true,
+				),
+			};
+		},
+		registry,
+		apply: applyActivation,
+		clock: () => Temporal.Now.instant(),
+		ttl: ACTIVATION_TTL,
+	});
+	live = { activation, registry };
+	const refresh = () => refreshInBackground(activation, logger);
+	bus().subscribe("plugin", refresh);
+	bus().onResync(refresh);
+	return activation.refresh();
+}
+
+/**
+ * First boot: enables the bundled plugins in build order (`plugins.config.ts`) on a database whose
+ * enablement was never stored, once across the instances. Call it after
+ * `startPluginActivation`, so each enable applies to this instance at once.
+ */
+export async function startFirstBoot(config: Config): Promise<FirstBootResult> {
+	const result = await enableBuiltInsOnFirstBoot(commandDeps(config), {
+		ids: bundledIds(),
+		actor: { kind: "system" },
+		lock: (run) => withFirstBootLock(config, run),
+	});
+	if (result.ran) {
+		logger.info(
+			{ enabled: result.enabled, skipped: result.skipped },
+			"First start: the built-in plugins were enabled",
+		);
+	}
+	return result;
+}
+
+/** The activation this instance runs, after a fresh read when the last one is old. */
+export function ensurePluginActivation(): Promise<Activation> {
+	return current().activation.ensure();
+}
+
+/** Re-reads the enablement now (after a change on this instance). */
+export function refreshPluginActivation(): Promise<Activation> {
+	return current().activation.refresh();
+}
+
+/** The activation as last read (no database access). */
+export function currentActivation(): Activation {
+	return current().activation.current;
+}
+
+/** The registry of the installed plugins, with the resolution of the last read. */
+export function pluginRegistry(): PluginRegistry {
+	return current().registry;
+}
+
+/** The commands' dependencies on this instance (enablement, purge, bus and hooks). */
+export function commandDeps(config: Config): CommandDeps {
+	return {
+		database: db(),
+		registry: pluginRegistry(),
+		bundled: (id: PluginId) => bundledInfo(id),
+		provision: (id, folder) => provisionPlugin(config, id, folder),
+		hook: (name, pluginId, tx) => hookEngine.run(name, { pluginId }, { tx }),
+		publish: (tx, epoch) => bus().publish(tx, "plugin", String(epoch)),
+		refresh: () => refreshPluginActivation(),
+		closePool: (id) => closePluginPool(id),
+		purge: (id, actor) => purgePlugin(config, id, actor),
+		rows: async () => (await readEnablement()).rows,
+	};
+}
+
+/** The request hook: a request runs with the activation as current as the safety net allows. */
+export const handleActivation: Handle = async ({ event, resolve }) => {
+	await ensurePluginActivation();
+	return resolve(event);
+};
+
+/**
+ * The admin's view of every bundled plugin, with the enablement as stored now. `entries` replaces the
+ * bundled plugins (tests); the folders of their migrations come from the build as well.
+ */
+export async function pluginCatalogue(
+	entries: readonly BundledManifest[] = bundled,
+): Promise<{ epoch: number; plugins: PluginView[] }> {
+	const [{ rows }, activation] = [await readEnablement(), currentActivation()];
+	return {
+		epoch: activation.epoch,
+		plugins: catalogue({
+			plugins: entries.map((entry) => ({
+				manifest: entry.manifest,
+				// The plugin's own texts, whether or not it runs: a disabled plugin is still named.
+				title: textInSources(entry.manifest.title, [
+					entry.sourceId,
+					CORE_SOURCE,
+				]),
+				description: textInSources(entry.manifest.description, [
+					entry.sourceId,
+					CORE_SOURCE,
+				]),
+				hasMigrations:
+					bundledInfo(entry.id as PluginId, entries)?.folder !== undefined,
+			})),
+			rows,
+			resolution: activation.resolution,
+		}),
+	};
+}
+
+let serverPlugins: ServerPlugins | undefined;
+
+/**
+ * Runs the bundled plugins' server setups, once, before the job queue starts (their jobs are defined
+ * by then). A failed setup leaves its plugin out of the activation (`readEnablement` drops it).
+ */
+export async function startPluginServers(
+	entries: readonly SetupEntry[] = serverEntries(),
+): Promise<ServerPlugins> {
+	const plugins = new ServerPlugins({
+		isActive: (id) => activePluginIds().includes(id),
+		versionOf: bundledVersion,
+		declaredRange: declaredRangeOf,
+	});
+	await setUpServers({
+		entries,
+		registrations,
+		plugins,
+		context: (entry, registered, access) =>
+			contextFor(entry, registered, access),
+		log: logger,
+	});
+	serverPlugins = plugins;
+	return plugins;
+}
+
+/** The server context of one plugin, from this instance's services. */
+function contextFor(
+	entry: SetupEntry,
+	registered: Parameters<typeof buildServerContext>[0]["registrations"],
+	access: Parameters<typeof buildServerContext>[0]["plugins"],
+): ServerContext {
+	const id = entry.id;
+	return buildServerContext({
+		id,
+		version: entry.version,
+		db: () => pluginDb(startupConfig(), id),
+		logger: logger.child({ plugin: id }) as ServerContext["logger"],
+		config: {
+			baseUrl: startupConfig().publicUrl,
+			timeZone: startupConfig().timezone.zone,
+		},
+		settings: pluginSettings(
+			id,
+			settingsStore().forPlugin(id, entry.manifest.settings ?? {}),
+		),
+		hooks: hookEngine.hooksFor(id),
+		registrations: registered,
+		plugins: access,
+		localeOf: async (userId) => {
+			const row = await db().query.user.findFirst({
+				where: { id: userId },
+				columns: { locale: true },
+			});
+			if (!row) throw new Error(`No user ${userId} has a saved language`);
+			return row.locale;
+		},
+		timeZone: (context) => getTimezone(context as TimezoneContext),
+	});
+}
+
+/** The server setups of this instance, once they have run. */
+export function pluginServers(): ServerPlugins {
+	if (!serverPlugins) {
+		throw new Error("The plugin servers were used before startPluginServers()");
+	}
+	return serverPlugins;
+}

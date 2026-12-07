@@ -6,6 +6,7 @@ import {
 	describeBlockReason,
 	type InstalledPlugin,
 	PluginRegistry,
+	registryWarnings,
 	resolvePlugins,
 	topologicalOrder,
 } from "./registry.ts";
@@ -704,5 +705,18 @@ describe("internals", () => {
 			permissions: [{ ...perm("x:a.use"), impliedBy: 5 as never }],
 		});
 		expect(() => resolvePlugins([broken], ids("x:a"))).toThrow(TypeError);
+	});
+});
+
+describe("registryWarnings", () => {
+	it("writes a warning with its message first and its details second", () => {
+		const log = { warn: vi.fn() };
+		registryWarnings(log)("Plugin fixture:a cannot run", {
+			plugin: "fixture:a",
+		});
+		expect(log.warn).toHaveBeenCalledWith(
+			{ plugin: "fixture:a" },
+			"Plugin fixture:a cannot run",
+		);
 	});
 });

@@ -12,3 +12,4 @@ export * from "./stored-file.ts";
 export * from "./rate-limit.ts";
 export * from "./outbox.ts";
 export * from "./plugin-setting.ts";
+export * from "./plugin-state.ts";

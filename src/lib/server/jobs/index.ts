@@ -37,6 +37,8 @@ let current: Jobs | undefined;
 
 type StartOptions = {
 	definitions?: readonly JobDefinition[];
+	/** The jobs of the plugins that run on this instance, added to the core's. */
+	pluginJobs?: readonly JobDefinition[];
 	exit?: (code: number) => never;
 	log?: Pick<Logger, "fatal" | "info" | "error">;
 };
@@ -48,11 +50,17 @@ type StartOptions = {
  */
 export async function startJobs(
 	config: Config,
-	{ definitions, exit = process.exit, log = logger }: StartOptions = {},
+	{
+		definitions,
+		pluginJobs = [],
+		exit = process.exit,
+		log = logger,
+	}: StartOptions = {},
 ): Promise<void> {
 	// The background refresh of the groups (P2-16) enqueues through this instance's queue and
 	// refreshes through its authentication, both only when a job runs (after startup).
 	const registered = definitions ?? [
+		...pluginJobs,
 		...(await coreJobs(config, { log })),
 		...(await rateLimitJobs({ database: db() })),
 		...(await outboxJobs({

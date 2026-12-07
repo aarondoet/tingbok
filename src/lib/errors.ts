@@ -26,6 +26,10 @@ export const ERROR_STATUS = {
 	"invalid-input": 400,
 	unauthenticated: 401,
 	forbidden: 403,
+	"plugin-not-found": 404,
+	"plugin-blocked": 409,
+	"plugin-still-enabled": 409,
+	"plugin-migration-failed": 500,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -35,4 +39,8 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"invalid-input": m.error_code_invalid_input,
 	unauthenticated: m.error_code_unauthenticated,
 	forbidden: m.error_code_forbidden,
+	"plugin-not-found": m.error_code_plugin_not_found,
+	"plugin-blocked": m.error_code_plugin_blocked,
+	"plugin-still-enabled": m.error_code_plugin_still_enabled,
+	"plugin-migration-failed": m.error_code_plugin_migration_failed,
 };

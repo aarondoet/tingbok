@@ -1114,5 +1114,233 @@
 	"settings_form_choose": {
 		"message": "Choose…",
 		"description": "The empty first option of a settings select"
+	},
+	"error_code_plugin_not_found": {
+		"message": "The plugin is not part of this build.",
+		"description": "A typed error: the plugin is not bundled into this build"
+	},
+	"error_code_plugin_blocked": {
+		"message": "The plugin cannot run with the plugins that are enabled.",
+		"description": "A typed error: enabling the plugin would leave it unable to run"
+	},
+	"error_code_plugin_migration_failed": {
+		"message": "The plugin's database could not be set up, so it stays disabled.",
+		"description": "A typed error: the plugin's migrations failed"
+	},
+	"error_code_plugin_still_enabled": {
+		"message": "Disable the plugin before removing its data.",
+		"description": "A typed error: a plugin that runs cannot be purged"
+	},
+	"admin_plugins_title": {
+		"message": "Plugins",
+		"description": "Title of the plugin administration page"
+	},
+	"admin_plugins_intro": {
+		"message": "Plugins add features to Tingbok. A change applies on every instance; open pages pick it up on their next navigation.",
+		"description": "Introduction of the plugin administration page"
+	},
+	"admin_plugins_none": {
+		"message": "No plugin is part of this build.",
+		"description": "Shown when the build has no plugins"
+	},
+	"admin_plugins_caption": {
+		"message": "Plugins with their status, dependencies and actions",
+		"description": "Table caption, read by screen readers"
+	},
+	"admin_plugins_column_plugin": {
+		"message": "Plugin",
+		"description": "Column heading: the plugin"
+	},
+	"admin_plugins_column_status": {
+		"message": "Status",
+		"description": "Column heading: whether the plugin runs"
+	},
+	"admin_plugins_column_actions": {
+		"message": "Actions",
+		"description": "Column heading: the buttons of a plugin"
+	},
+	"admin_plugins_version": {
+		"message": "Version {$version}",
+		"description": "The installed version of a plugin"
+	},
+	"admin_plugins_enabled_version": {
+		"message": "Last enabled as {$version}",
+		"description": "The version a plugin was enabled with last, when it differs from the installed one"
+	},
+	"admin_plugins_status_running": {
+		"message": "Running",
+		"description": "Plugin status: it runs"
+	},
+	"admin_plugins_status_disabled": {
+		"message": "Disabled",
+		"description": "Plugin status: the admin disabled it"
+	},
+	"admin_plugins_status_blocked": {
+		"message": "Cannot run",
+		"description": "Plugin status: enabled but blocked by its dependencies"
+	},
+	"admin_plugins_enable": {
+		"message": "Enable",
+		"description": "Button: enable the plugin"
+	},
+	"admin_plugins_disable": {
+		"message": "Disable",
+		"description": "Button: disable the plugin"
+	},
+	"admin_plugins_enable_label": {
+		"message": "Enable {$title}",
+		"description": "Accessible name of the enable button"
+	},
+	"admin_plugins_disable_label": {
+		"message": "Disable {$title}",
+		"description": "Accessible name of the disable button"
+	},
+	"admin_plugins_enabled": {
+		"message": "{$title} is enabled.",
+		"description": "Confirmation after enabling a plugin"
+	},
+	"admin_plugins_disabled": {
+		"message": "{$title} is disabled.",
+		"description": "Confirmation after disabling a plugin"
+	},
+	"admin_plugins_cascade_start": {
+		"message": "Enabling it also starts {$names}.",
+		"description": "Shown after enabling: the plugins that start with it"
+	},
+	"admin_plugins_cascade_stop": {
+		"message": "Disabling it also stops {$names}.",
+		"description": "Shown after disabling: the plugins that stop with it"
+	},
+	"admin_plugins_dependencies": {
+		"message": "Dependencies",
+		"description": "Heading of a plugin's dependencies"
+	},
+	"admin_plugins_dependencies_none": {
+		"message": "This plugin has no dependencies.",
+		"description": "Shown when a plugin declares no dependencies"
+	},
+	"admin_plugins_dependents": {
+		"message": "Used by {$names}.",
+		"description": "The plugins that depend on this one"
+	},
+	"admin_plugins_dependency_required": {
+		"message": "Requires {$dependency} {$range}",
+		"description": "A required dependency with its range"
+	},
+	"admin_plugins_dependency_optional": {
+		"message": "Uses {$dependency} {$range} if it is present",
+		"description": "An optional dependency with its range"
+	},
+	"admin_plugins_dependency_recommended": {
+		"message": "Recommends {$dependency} {$range}",
+		"description": "A recommended dependency with its range"
+	},
+	"admin_plugins_dependency_running": {
+		"message": "{$dependency} runs.",
+		"description": "State of a dependency: it runs"
+	},
+	"admin_plugins_dependency_stopped": {
+		"message": "{$dependency} is not running.",
+		"description": "State of a dependency: it is not running"
+	},
+	"admin_plugins_dependency_missing": {
+		"message": "{$dependency} is not installed.",
+		"description": "State of a dependency: it is not bundled"
+	},
+	"admin_plugins_dependency_mismatch": {
+		"message": "{$dependency} {$found} is installed and does not match.",
+		"description": "State of a dependency: the installed version is outside its range"
+	},
+	"admin_plugins_reason_missing": {
+		"message": "It requires {$dependency} {$range}, which is not installed.",
+		"description": "Why a plugin cannot run: a required dependency is missing"
+	},
+	"admin_plugins_reason_version": {
+		"message": "It requires {$dependency} {$range}, but {$found} is installed.",
+		"description": "Why a plugin cannot run: a required dependency has the wrong version"
+	},
+	"admin_plugins_reason_disabled": {
+		"message": "It requires {$dependency}, which is disabled.",
+		"description": "Why a plugin cannot run: a required dependency is disabled"
+	},
+	"admin_plugins_reason_blocked": {
+		"message": "It requires {$dependency}, which cannot run.",
+		"description": "Why a plugin cannot run: a required dependency is itself blocked"
+	},
+	"admin_plugins_reason_cycle": {
+		"message": "It is part of a dependency cycle: {$cycle}.",
+		"description": "Why a plugin cannot run: it is in a dependency cycle"
+	},
+	"admin_plugins_reason_conflict": {
+		"message": "It conflicts with {$other} over the {$kind} {$claim}.",
+		"description": "Why a plugin cannot run: another plugin claims the same thing"
+	},
+	"admin_plugins_reason_permissions": {
+		"message": "Its permissions do not fit with those of the other plugins.",
+		"description": "Why a plugin cannot run: its permission declarations clash"
+	},
+	"admin_plugins_warning_optional": {
+		"message": "{$dependency} {$found} is installed, but this plugin needs {$range}; it runs without {$dependency}.",
+		"description": "Warning: an optional dependency is installed with a version outside its range"
+	},
+	"admin_plugins_warning_implication": {
+		"message": "The permission {$target} implies {$source}, which no enabled plugin registers.",
+		"description": "Warning: a permission implies a permission that no enabled plugin registers"
+	},
+	"admin_plugins_hint_enable": {
+		"message": "Recommended: enable {$dependency}.",
+		"description": "Suggestion: a recommended plugin is installed but not enabled"
+	},
+	"admin_plugins_hint_install": {
+		"message": "Recommended: {$dependency} {$range} is not installed.",
+		"description": "Suggestion: a recommended plugin is not bundled"
+	},
+	"admin_plugins_hint_update": {
+		"message": "Recommended: update {$dependency} to {$range}; {$found} is installed.",
+		"description": "Suggestion: a recommended plugin is installed with a version outside its range"
+	},
+	"admin_plugins_settings": {
+		"message": "Settings",
+		"description": "Heading of a plugin's settings"
+	},
+	"admin_plugins_settings_none": {
+		"message": "This plugin has no settings.",
+		"description": "Shown when a plugin declares no settings"
+	},
+	"admin_plugins_settings_saved": {
+		"message": "The settings were saved.",
+		"description": "Confirmation after saving a plugin's settings"
+	},
+	"admin_plugins_settings_noscript": {
+		"message": "The settings form needs JavaScript. Without it, the settings of the plugins cannot be changed here.",
+		"description": "Shown without JavaScript in place of a plugin's settings form"
+	},
+	"admin_plugins_purge_heading": {
+		"message": "Data",
+		"description": "Heading of the data section of a plugin"
+	},
+	"admin_plugins_purge_hint": {
+		"message": "A disabled plugin keeps its data. Removing it deletes the plugin's database tables and its settings.",
+		"description": "Explains what purging a plugin's data does"
+	},
+	"admin_plugins_purge": {
+		"message": "Remove data",
+		"description": "Button: open the confirmation to purge a plugin's data"
+	},
+	"admin_plugins_purge_title": {
+		"message": "Remove the data of {$title}?",
+		"description": "Title of the confirmation to purge a plugin's data"
+	},
+	"admin_plugins_purge_consequence": {
+		"message": "The plugin's database schema, its login, its pending events and its settings are deleted. This cannot be undone.",
+		"description": "Consequence of purging a plugin's data, in the confirmation"
+	},
+	"admin_plugins_purge_confirm": {
+		"message": "Remove data",
+		"description": "Confirm button of the purge confirmation"
+	},
+	"admin_plugins_purged": {
+		"message": "The data of {$title} was removed.",
+		"description": "Confirmation after purging a plugin's data"
 	}
 }

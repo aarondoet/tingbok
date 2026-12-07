@@ -1,5 +1,5 @@
 /*
- * Core's permissions and implications: the v1 matrix of SPEC §10.1. Adding one also adds its
+ * Core's permissions and implications: the v1 matrix. Adding one also adds its
  * rows to the matrix test in `policy.matrix.test.ts`.
  */
 import { m } from "#lib/i18n/generated/messages.js";
@@ -127,6 +127,10 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_plugin_manage,
+	uses: [
+		"src/lib/remote/plugins.remote.ts",
+		"src/routes/(app)/admin/plugins/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:webhook.manage",

@@ -2,6 +2,7 @@ import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import Access from "../../../../tests/helpers/plugin-client/Access.svelte";
 import Consumer from "../../../../tests/helpers/plugin-client/Consumer.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../tests/helpers/plugin-client/Text.svelte";
@@ -271,5 +272,42 @@ describe("usePlugin and usePluginVersion", () => {
 				.querySelector("[data-version]")
 				?.getAttribute("data-version"),
 		).toBe("none");
+	});
+});
+
+describe("usePluginAccess", () => {
+	const runtime = () =>
+		new ClientRuntime([
+			plugin("builtin:calendar", "1.3.4", () => ({ Picker: Text }) as never),
+			plugin("builtin:todos", "1.0.0", () => undefined, {
+				required: { "builtin:calendar": "^1.0.0" },
+			}),
+		]);
+
+	it("reads the exports and the version later, from derived values, after the component has initialised", async () => {
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtime(),
+				target: Access,
+				scope: "builtin:todos",
+				props: { id: "builtin:calendar", text: "later" },
+			},
+		});
+		expect(screen.container.querySelector("[data-text]")?.textContent).toBe(
+			"later",
+		);
+		const paragraph = screen.container.querySelector("p");
+		expect(paragraph?.getAttribute("data-version")).toBe("1.3.4");
+		expect(paragraph?.getAttribute("data-compatible")).toBe("true");
+	});
+
+	it("is absent outside a host: no exports, no version, no range", async () => {
+		const screen = await render(Provide, {
+			props: { target: Access, props: { id: "builtin:calendar" } },
+		});
+		expect(screen.container.querySelector("[data-fallback]")).not.toBeNull();
+		const paragraph = screen.container.querySelector("p");
+		expect(paragraph?.getAttribute("data-version")).toBe("none");
+		expect(paragraph?.getAttribute("data-compatible")).toBe("false");
 	});
 });

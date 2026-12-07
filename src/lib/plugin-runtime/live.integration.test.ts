@@ -1,0 +1,364 @@
+/*
+ * The instance's plugin activation against PostgreSQL and the bus: it starts from the stored enablement,
+ * follows the database when a `plugin` bus message arrives, and gives the commands their dependencies.
+ */
+import type {
+	PluginId,
+	PluginManifest,
+	ServerContext,
+} from "@tingbok/plugin-sdk";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { configFor } from "../../../tests/helpers/db.ts";
+import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
+import { bus, startBus, stopBus } from "../server/bus/index.ts";
+import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
+import { migrateDatabase } from "../server/db/migrate.ts";
+import {
+	pluginActivation,
+	pluginState,
+	user,
+} from "../server/db/schema/index.ts";
+import { startJobs, stopJobs } from "../server/jobs/index.ts";
+import {
+	startPermissions,
+	stopPermissions,
+} from "../server/permissions/index.ts";
+import { startStorage } from "../server/storage/index.ts";
+import { CORE_SOURCE } from "./activation.ts";
+import { closePluginPools } from "./db.ts";
+import { registrations } from "./instance.ts";
+import { getTimezone } from "../../lib/time/timezone.ts";
+import {
+	commandDeps,
+	currentActivation,
+	ensurePluginActivation,
+	handleActivation,
+	pluginCatalogue,
+	pluginRegistry,
+	pluginServers,
+	refreshPluginActivation,
+	startFirstBoot,
+	startPluginActivation,
+	startPluginServers,
+} from "./live.ts";
+import type { SetupEntry } from "./server-setup.ts";
+import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
+
+const { current } = vi.hoisted(() => ({
+	current: { config: undefined as unknown },
+}));
+vi.mock("#lib/server/startup.ts", () => ({ config: () => current.config }));
+vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
+
+const database = await useTestDatabase();
+const config = configFor(database);
+current.config = config;
+const silent = {
+	info: () => {},
+	warn: () => {},
+	error: () => {},
+	fatal: () => {},
+};
+await migrateDatabase(config.db);
+await startDatabase(config, { log: silent as never });
+await startBus(config, { log: silent as never });
+startPermissions(config);
+await startStorage(config, { log: silent as never });
+await startJobs(config, { log: silent as never });
+
+const actor = { kind: "system" as const };
+
+async function setEpoch(epoch: number): Promise<void> {
+	await db()
+		.update(pluginActivation)
+		.set({ epoch })
+		.where(eq(pluginActivation.id, true));
+}
+
+beforeAll(async () => {
+	await setEpoch(0);
+});
+
+afterAll(async () => {
+	await stopJobs();
+	stopPermissions();
+	await closePluginPools();
+	await stopBus();
+	await stopDatabase();
+});
+
+describe("the instance's plugin activation", () => {
+	it("refuses to be used before it starts", () => {
+		expect(() => currentActivation()).toThrow(/before startPluginActivation/);
+		expect(() => pluginRegistry()).toThrow(/before startPluginActivation/);
+	});
+
+	it("starts from the stored enablement: the epoch, the core source and the registry", async () => {
+		const activation = await startPluginActivation();
+		expect(activation.epoch).toBe(0);
+		expect(activation.order).toEqual([]);
+		expect(activation.sources).toEqual([CORE_SOURCE]);
+		expect(currentActivation()).toBe(activation);
+		expect(pluginRegistry().resolve(new Set()).order).toEqual([]);
+	});
+
+	it("serves requests with the activation as it is, without a database read while it is fresh", async () => {
+		const response = new Response("served");
+		const result = await handleActivation({
+			event: {} as never,
+			resolve: async () => response,
+		});
+		expect(result).toBe(response);
+		expect((await ensurePluginActivation()).epoch).toBe(0);
+	});
+
+	it("follows the database when it is asked to refresh", async () => {
+		await setEpoch(5);
+		expect((await refreshPluginActivation()).epoch).toBe(5);
+		expect(currentActivation().epoch).toBe(5);
+	});
+
+	it("follows the database when a plugin message arrives on the bus", async () => {
+		await setEpoch(9);
+		await bus().publishNow("plugin", "9");
+		const deadline = performance.now() + 10_000;
+		while (currentActivation().epoch !== 9) {
+			if (performance.now() > deadline)
+				throw new Error("No refresh after the message");
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+		expect(currentActivation().epoch).toBe(9);
+	});
+});
+
+describe("the commands' dependencies on this instance", () => {
+	it("knows which plugins are bundled: none in this build for an unknown id", () => {
+		expect(
+			commandDeps(config).bundled("fixture:none" as PluginId),
+		).toBeUndefined();
+	});
+
+	it("reads the stored enablement rows", async () => {
+		expect(await commandDeps(config).rows()).toEqual([]);
+		await db().insert(pluginState).values({
+			pluginId: "fixture:stored",
+			enabled: true,
+			installedVersion: "1.0.0",
+			enableSeq: 3,
+		});
+		expect(await commandDeps(config).rows()).toEqual([
+			{
+				pluginId: "fixture:stored",
+				enabled: true,
+				installedVersion: "1.0.0",
+				enableSeq: 3,
+			},
+		]);
+		await db().delete(pluginState);
+	});
+
+	it("provisions a plugin's schema, publishes the epoch in the transaction and refreshes", async () => {
+		const deps = commandDeps(config);
+		const id = "fixture:live" as PluginId;
+		await deps.provision(id, undefined);
+		await db().transaction(async (tx) => {
+			await deps.publish(tx, 12);
+		});
+		await expect(deps.refresh()).resolves.toMatchObject({ epoch: 9 });
+		await deps.closePool(id);
+	});
+
+	it("records a plugin's after-hook event in the transaction (the outbox)", async () => {
+		const deps = commandDeps(config);
+		await db().transaction(async (tx) => {
+			await deps.hook("plugin.enable", "fixture:live" as PluginId, tx);
+		});
+		const events = await db().query.eventOutbox.findMany({
+			columns: { name: true },
+		});
+		expect(events.map((event) => event.name)).toContain("core:plugin.enable");
+	});
+
+	it("purges a plugin's data through the purge of this instance", async () => {
+		const deps = commandDeps(config);
+		await deps.purge("fixture:live" as PluginId, actor);
+		await expect(
+			deps.purge("fixture:live" as PluginId, actor),
+		).rejects.toThrow();
+	});
+});
+
+describe("the admin's catalogue on this instance", () => {
+	it("lists the given plugins with the stored enablement and the epoch, and names a disabled plugin in the request's language", async () => {
+		const entries = [
+			{
+				id: "fixture:one",
+				sourceId: 1,
+				manifest: {
+					id: "fixture:one",
+					version: "1.0.0",
+					apiVersion: "^1.0.0",
+					title: msg("plugin_fixture_one_title", [
+						[1, "en", "One"],
+						[1, "de", "Eins"],
+					]),
+					description: msg("plugin_fixture_one_description", [
+						[1, "en", "The first fixture"],
+						[1, "de", "Das erste Testbeispiel"],
+					]),
+				} as unknown as PluginManifest,
+			},
+		];
+		// The request is in German and the plugin is disabled, so only core's sources are active.
+		setContextProvider(() => ({ locale: "de", sources: [0], epoch: 9 }));
+		const { epoch, plugins } = await pluginCatalogue(entries).finally(() =>
+			setContextProvider(() => undefined),
+		);
+		expect(epoch).toBe(9);
+		expect(plugins).toEqual([
+			expect.objectContaining({
+				id: "fixture:one",
+				title: "Eins",
+				description: "Das erste Testbeispiel",
+				version: "1.0.0",
+				enabled: false,
+				status: "disabled",
+				hasMigrations: false,
+			}),
+		]);
+	});
+});
+
+describe("the plugin servers of this instance", () => {
+	const ok = "fixture:servers-ok" as PluginId;
+	const broken = "fixture:servers-broken" as PluginId;
+	const captured: { ctx?: ServerContext } = {};
+	const manifestOf = (id: PluginId) =>
+		({ id, version: "1.0.0" }) as unknown as PluginManifest;
+	const entries: SetupEntry[] = [
+		{
+			id: ok,
+			version: "1.0.0",
+			manifest: manifestOf(ok),
+			entry: {
+				actions: { ping: {} as never },
+				setup: (ctx) => {
+					captured.ctx = ctx;
+					ctx.actions.define("ping", {
+						input: {} as never,
+						permission: "core:plugin.manage",
+						handler: () => ({ pong: true }),
+					} as never);
+					return { answer: 42 };
+				},
+			},
+		},
+		{
+			id: broken,
+			version: "1.0.0",
+			manifest: manifestOf(broken),
+			entry: {
+				actions: {},
+				setup: () => {
+					throw new Error("cannot start");
+				},
+			},
+		},
+	];
+
+	async function addUser(email: string, locale: string): Promise<string> {
+		const [created] = await db()
+			.insert(user)
+			.values({ name: "Ida", email, locale })
+			.returning({ id: user.id });
+		return created!.id;
+	}
+
+	it("refuses to be used before the servers start", () => {
+		expect(() => pluginServers()).toThrow(/before startPluginServers/);
+	});
+
+	it("runs each setup, defines its actions and records a failed setup", async () => {
+		const plugins = await startPluginServers(entries);
+		expect(pluginServers()).toBe(plugins);
+		expect(plugins.isFailed(broken)).toBe(true);
+		expect(plugins.failures().get(broken)).toBe("cannot start");
+		expect(plugins.isFailed(ok)).toBe(false);
+		expect(registrations.missingActions(ok, ["ping"])).toEqual([]);
+	});
+
+	it("gives a setup the context of this instance: its identity, database, time zone and users' languages", async () => {
+		const ctx = captured.ctx!;
+		expect(ctx.id).toBe(ok);
+		expect(ctx.version).toBe("1.0.0");
+		expect(ctx.db).toBeDefined();
+		await expect(ctx.time.getTimezone()).resolves.toBe(await getTimezone());
+		const userId = await addUser("servers-locale@example.org", "de");
+		await expect(ctx.auth.localeOf(userId)).resolves.toBe("de");
+		await expect(
+			ctx.auth.localeOf("00000000-0000-7000-8000-000000000002"),
+		).rejects.toThrow(/has a saved language/);
+		await db().delete(user);
+	});
+
+	it("lets a plugin reach another plugin's exports only while that plugin runs", () => {
+		const ctx = captured.ctx!;
+		expect(ctx.plugins.get(ok)).toBeUndefined();
+		expect(ctx.plugins.version(ok)).toBeUndefined();
+	});
+
+	it("does not request a failed plugin from the activation", async () => {
+		const spy = vi.spyOn(pluginRegistry(), "apply");
+		await db()
+			.insert(pluginState)
+			.values([
+				{
+					pluginId: broken,
+					enabled: true,
+					installedVersion: "1.0.0",
+					enableSeq: 1,
+				},
+				{
+					pluginId: ok,
+					enabled: true,
+					installedVersion: "1.0.0",
+					enableSeq: 2,
+				},
+			]);
+		try {
+			await refreshPluginActivation();
+			const requested = spy.mock.lastCall![0];
+			expect(requested.has(broken)).toBe(false);
+			expect(requested.has(ok)).toBe(true);
+		} finally {
+			spy.mockRestore();
+			await db().delete(pluginState);
+		}
+	});
+});
+
+describe("the first boot on this instance", () => {
+	it("runs on a database that never stored the enablement, and not again once it has", async () => {
+		await db().delete(pluginState);
+		await setEpoch(0);
+		// This build bundles no plugins, so the run enables none; it still runs, under the lock.
+		expect(await startFirstBoot(config)).toEqual({
+			ran: true,
+			enabled: [],
+			skipped: [],
+		});
+		await db().insert(pluginState).values({
+			pluginId: "fixture:stored",
+			enabled: false,
+			installedVersion: "1.0.0",
+			enableSeq: 1,
+		});
+		expect(await startFirstBoot(config)).toEqual({
+			ran: false,
+			enabled: [],
+			skipped: [],
+		});
+		await db().delete(pluginState);
+	});
+});

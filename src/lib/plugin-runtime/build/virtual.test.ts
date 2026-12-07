@@ -26,7 +26,7 @@ describe("virtualPluginModules", () => {
 		]);
 		expect(modules.manifests).toBe(
 			'import p0 from "/repo/builtin:a/manifest.ts";\nimport p1 from "/repo/builtin:b/manifest.ts";\n' +
-				'export const manifests = [\n\t{ id: "builtin:a", manifest: p0 },\n\t{ id: "builtin:b", manifest: p1 },\n];\n',
+				'export const manifests = [\n\t{ id: "builtin:a", sourceId: 1, manifest: p0 },\n\t{ id: "builtin:b", sourceId: 2, manifest: p1 },\n];\n',
 		);
 		expect(modules.server).toBe(
 			'import p0 from "/repo/a/server.ts";\nexport const servers = {\n\t"builtin:a": p0,\n};\n',
@@ -36,6 +36,23 @@ describe("virtualPluginModules", () => {
 		);
 		expect(modules.migrations).toBe(
 			'export const migrations = [\n\t{ id: "builtin:a", folder: "/repo/a/drizzle" },\n];\n',
+		);
+		expect(modules.messages).toBe(
+			'import { m as q0 } from "/repo/builtin:a/i18n.gen.js";\n' +
+				'import { m as q1 } from "/repo/builtin:b/i18n.gen.js";\n' +
+				'export const messages = {\n' +
+				'\t"builtin:a": { prefix: "plugin_builtin_a_", messages: q0 },\n' +
+				'\t"builtin:b": { prefix: "plugin_builtin_b_", messages: q1 },\n};\n',
+		);
+	});
+
+	it("names the copies in the build output for a build, relative to the application's root", () => {
+		const modules = virtualPluginModules(
+			[plugin("builtin:a", { migrationsDir: "/repo/a/drizzle" }), plugin("builtin:b")],
+			{ buildMigrations: true },
+		);
+		expect(modules.migrations).toBe(
+			'export const migrations = [\n\t{ id: "builtin:a", folder: "build/plugin-migrations/builtin/a" },\n];\n',
 		);
 	});
 

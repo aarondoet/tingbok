@@ -14,8 +14,23 @@ import {
 	readPluginPackage,
 } from "@tingbok/plugin-sdk/tooling";
 
+/**
+ * The message source id of a plugin, from its place among the plugin folders (core is 0). The
+ * build and the runtime both use it, so the source of a plugin is known without a lookup table.
+ */
+export const pluginSourceId = (folderIndex: number): number => folderIndex + 1;
+
 /** The sample plugin, a workspace folder compiled into test builds only. */
 export const SAMPLE_PLUGIN = "tests/fixtures/plugins/sample";
+
+/**
+ * Two language packs (only `translations/sv.json`, which adds the Swedish locale), compiled into test
+ * builds only: their enablement, priority and availability are tested through two instances.
+ */
+export const TEST_PACKS = [
+	"tests/fixtures/plugins/pack-a",
+	"tests/fixtures/plugins/pack-b",
+] as const;
 
 /** A French translation of core, compiled into test builds only (the e2e language picker). */
 export const TEST_TRANSLATIONS = "tests/fixtures/i18n/sources/fr";
@@ -36,7 +51,7 @@ export function pluginEntries(
 	env: Record<string, string | undefined>,
 ): string[] {
 	return env.TINGBOK_TEST_ROUTES === "1"
-		? [...configured, SAMPLE_PLUGIN]
+		? [...configured, SAMPLE_PLUGIN, ...TEST_PACKS]
 		: [...configured];
 }
 
@@ -73,13 +88,16 @@ export function messageSources(
 	env: Record<string, string | undefined>,
 ): SourceDirs[] {
 	const sources: SourceDirs[] = folders.map((folder, index) => ({
-		id: index + 1,
+		id: pluginSourceId(index),
 		prefix: pluginMessagePrefix(folder.id),
 		messages: folder.messagesDir,
 		translations: folder.translationsDir,
 	}));
 	if (env.TINGBOK_TEST_ROUTES === "1") {
-		sources.push({ id: folders.length + 1, translations: TEST_TRANSLATIONS });
+		sources.push({
+			id: pluginSourceId(folders.length),
+			translations: TEST_TRANSLATIONS,
+		});
 	}
 	return sources;
 }

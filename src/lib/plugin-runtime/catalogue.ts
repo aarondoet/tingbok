@@ -1,0 +1,129 @@
+/*
+ * The admin's view of the installed plugins: status, the reasons a plugin
+ * cannot run, its warnings and suggestions, its dependencies and dependants. Pure: it takes the
+ * resolution and the stored enablement, and returns plain data the admin screen renders with messages.
+ */
+import type { PluginId } from "@tingbok/plugin-sdk";
+import { satisfiesRange } from "@tingbok/plugin-sdk";
+import type { PluginRow } from "./activation.ts";
+import type {
+	BlockReason,
+	DependencyKind,
+	InstalledPlugin,
+	PluginHint,
+	PluginWarning,
+	Resolution,
+} from "./registry.ts";
+
+/** One declared dependency of a plugin, with what the instance found for it. */
+export type DependencyView = {
+	kind: DependencyKind;
+	dependency: PluginId;
+	/** The declared range. */
+	range: string;
+	/** The installed version of the dependency, if it is bundled. */
+	found?: string;
+	/** Whether the installed version satisfies the range. */
+	satisfied: boolean;
+	/** Whether the dependency runs now. */
+	running: boolean;
+};
+
+export type PluginView = {
+	id: PluginId;
+	title: string;
+	description: string;
+	/** The bundled version. */
+	version: string;
+	/** The version that was enabled last, if it was ever enabled. */
+	installedVersion?: string;
+	/** Whether the admin has enabled it (the stored flag, not whether it runs). */
+	enabled: boolean;
+	/** Whether it runs on this instance. */
+	running: boolean;
+	status: "running" | "disabled" | "blocked";
+	reasons: BlockReason[];
+	warnings: PluginWarning[];
+	hints: PluginHint[];
+	dependencies: DependencyView[];
+	/** Installed plugins that declare this one as a required or optional dependency. */
+	dependents: PluginId[];
+	hasMigrations: boolean;
+};
+
+export type CatalogueInput = {
+	plugins: readonly (InstalledPlugin & {
+		title: string;
+		description: string;
+		hasMigrations: boolean;
+	})[];
+	rows: readonly PluginRow[];
+	resolution: Resolution;
+};
+
+/** The admin's view of every bundled plugin, by id. */
+export function catalogue({
+	plugins,
+	rows,
+	resolution,
+}: CatalogueInput): PluginView[] {
+	const stored = new Map(rows.map((row) => [row.pluginId, row]));
+	const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin]));
+	const running = new Set(resolution.order);
+	const dependentsOf = new Map<PluginId, PluginId[]>();
+	for (const plugin of plugins) {
+		for (const kind of ["required", "optional"] as const) {
+			for (const dependency of Object.keys(
+				plugin.manifest.dependencies?.[kind] ?? {},
+			)) {
+				const list = dependentsOf.get(dependency as PluginId) ?? [];
+				list.push(plugin.manifest.id);
+				dependentsOf.set(dependency as PluginId, list);
+			}
+		}
+	}
+	return plugins.map((plugin): PluginView => {
+		const id = plugin.manifest.id;
+		const state = resolution.states.get(id);
+		const row = stored.get(id);
+		const dependencies = (
+			["required", "optional", "recommended"] as const
+		).flatMap((kind) =>
+			Object.entries(plugin.manifest.dependencies?.[kind] ?? {}).map(
+				([dependency, range]): DependencyView => {
+					const found = byId.get(dependency as PluginId)?.manifest.version;
+					return {
+						kind,
+						dependency: dependency as PluginId,
+						range,
+						found,
+						satisfied: found !== undefined && satisfiesRange(found, range),
+						running: running.has(dependency as PluginId),
+					};
+				},
+			),
+		);
+		const status: PluginView["status"] =
+			state?.status === "enabled"
+				? "running"
+				: state?.status === "blocked"
+					? "blocked"
+					: "disabled";
+		return {
+			id,
+			title: plugin.title,
+			description: plugin.description,
+			version: plugin.manifest.version,
+			installedVersion: row?.installedVersion,
+			enabled: row?.enabled ?? false,
+			running: running.has(id),
+			status,
+			reasons: state?.status === "blocked" ? state.reasons : [],
+			warnings: state?.status === "enabled" ? state.warnings : [],
+			hints: state?.status === "enabled" ? state.hints : [],
+			dependencies,
+			dependents: dependentsOf.get(id) ?? [],
+			hasMigrations: plugin.hasMigrations,
+		};
+	});
+}

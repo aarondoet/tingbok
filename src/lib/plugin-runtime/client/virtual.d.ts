@@ -1,10 +1,40 @@
 // The modules the plugin build generates (src/lib/plugin-runtime/build/virtual.ts).
 declare module "virtual:plugins/manifests" {
 	import type { PluginManifest } from "@tingbok/plugin-sdk";
-	export const manifests: { id: string; manifest: PluginManifest }[];
+	/** Every bundled plugin, in build order; `sourceId` is its message source (core is 0). */
+	export const manifests: {
+		id: string;
+		sourceId: number;
+		manifest: PluginManifest;
+	}[];
 }
 
 declare module "virtual:plugins/client" {
 	import type { ClientEntry } from "@tingbok/plugin-sdk";
 	export const clients: Record<string, ClientEntry<unknown>>;
+}
+
+declare module "virtual:plugins/server" {
+	import type { ServerEntry } from "@tingbok/plugin-sdk";
+	/** The server entries of the bundled plugins that have one, by id. */
+	export const servers: Record<string, ServerEntry<never, unknown>>;
+}
+
+declare module "virtual:plugins/migrations" {
+	/** The Drizzle folder of each bundled plugin that has migrations. */
+	export const migrations: { id: string; folder: string }[];
+}
+
+declare module "virtual:plugins/messages" {
+	/**
+	 * Each bundled plugin's own messages (server only): the prefix of its keys and its message functions
+	 * by their short names.
+	 */
+	export const messages: Record<
+		string,
+		{
+			prefix: string;
+			messages: Record<string, import("#lib/i18n/runtime.ts").Msg>;
+		}
+	>;
 }

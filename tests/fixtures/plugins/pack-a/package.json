@@ -1,0 +1,10 @@
+{
+	"name": "tingbok-pack-a-fixture",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "fixture:pack-a",
+		"manifest": "./manifest.ts"
+	}
+}
