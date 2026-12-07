@@ -133,6 +133,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const workspace = JSON.parse(
 		readFileSync(join(PACKAGE_DIR, "package.json"), "utf8"),
 	) as Manifest;
+	rmSync(join(PACKAGE_DIR, ".svelte-kit", "__package__"), {
+		recursive: true,
+		force: true,
+	});
 	const removed = pruneNotShipped(DIST);
 	const rewritten = rewriteDeclarationSpecifiers(DIST);
 	mkdirSync(join(DIST, "bin"), { recursive: true });

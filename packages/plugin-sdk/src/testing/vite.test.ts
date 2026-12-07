@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
 	messageModule,
 	pluginTesting,
+	SHIPPED_CATALOGUE,
 	testingConfig,
 	THEME_STYLESHEET,
 } from "./vite.ts";
@@ -54,6 +55,13 @@ describe("testingConfig", () => {
 });
 
 describe("pluginTesting", () => {
+	it("resolves the components' messages to the shipped catalogue by default", () => {
+		const { resolveId } = hooksOf(pluginTesting({}));
+		expect(resolveId("virtual:i18n/m/ui_close")).toBe(
+			join(SHIPPED_CATALOGUE, "m", "ui_close.js"),
+		);
+	});
+
 	it("names itself and adds the testing configuration", () => {
 		const plugin = pluginTesting({ generatedDir: generated });
 		expect(plugin.name).toBe("tingbok:plugin-testing");
