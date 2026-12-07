@@ -154,6 +154,24 @@ export async function provisionPluginSchema(
 	return { applied: version - before, version };
 }
 
+/** PostgreSQL's SQLSTATE for a unique violation, and for a role that already exists. */
+const UNIQUE_VIOLATION = "23505";
+const DUPLICATE_OBJECT = "42710";
+
+/**
+ * The SQLSTATE of a database error. Drizzle wraps the driver's error in its own, which keeps the
+ * driver's error as `cause`, so the chain is searched.
+ */
+export function sqlstateOf(error: unknown): string | undefined {
+	let current: unknown = error;
+	while (typeof current === "object" && current !== null) {
+		const code = (current as { code?: unknown }).code;
+		if (typeof code === "string") return code;
+		current = (current as { cause?: unknown }).cause;
+	}
+	return undefined;
+}
+
 async function ensureRole(db: PluginDb, role: string, password: string) {
 	// raw-sql: the role is checked in the catalogue and then created with DDL; the provisioning lock
 	// serialises it, the name is validated by pluginSchemaName, and the password is URL-safe base64
@@ -163,10 +181,18 @@ async function ensureRole(db: PluginDb, role: string, password: string) {
 	);
 	// raw-sql: CREATE ROLE is DDL, see above.
 	if (existing.length === 0) {
-		// raw-sql: runs the DDL statement built above.
-		await db.execute(
-			sql`CREATE ROLE ${ident(role)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
-		);
+		try {
+			// raw-sql: runs the DDL statement built above.
+			await db.execute(
+				sql`CREATE ROLE ${ident(role)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS`,
+			);
+		} catch (error) {
+			// Roles belong to the whole cluster, but the provisioning lock only serialises one database:
+			// two databases of one server (the testkit's scratch databases) may create the same role at
+			// once, and the loser finds it there. Any other failure is real.
+			const code = sqlstateOf(error);
+			if (code !== UNIQUE_VIOLATION && code !== DUPLICATE_OBJECT) throw error;
+		}
 	}
 	// raw-sql: ALTER ROLE is DDL, see above.
 	await db.execute(
