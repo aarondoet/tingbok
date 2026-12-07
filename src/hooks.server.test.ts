@@ -123,3 +123,28 @@ describe("handleError", () => {
 		expect(handleError).toBe(typedErrors);
 	});
 });
+
+describe("the development reload hook", () => {
+	const key = Symbol.for("tingbok.dev.reload");
+	const published = () =>
+		(globalThis as Record<symbol, unknown>)[key] !== undefined;
+
+	it("is installed when the app runs in development", async () => {
+		delete (globalThis as Record<symbol, unknown>)[key];
+		startup.mockReturnValue(config);
+		await init();
+		expect(published()).toBe(true);
+	});
+
+	it("is not installed outside development", async () => {
+		delete (globalThis as Record<symbol, unknown>)[key];
+		vi.stubEnv("DEV", false);
+		try {
+			startup.mockReturnValue(config);
+			await init();
+			expect(published()).toBe(false);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+});
