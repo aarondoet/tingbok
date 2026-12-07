@@ -10,7 +10,7 @@ import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { bus, startBus, stopBus } from "../server/bus/index.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
-import { pluginActivation } from "../server/db/schema/index.ts";
+import { pluginActivation, pluginState } from "../server/db/schema/index.ts";
 import { startJobs, stopJobs } from "../server/jobs/index.ts";
 import {
 	startPermissions,
@@ -74,6 +74,11 @@ afterAll(async () => {
 });
 
 describe("the instance's plugin activation", () => {
+	it("refuses to be used before it starts", () => {
+		expect(() => currentActivation()).toThrow(/before startPluginActivation/);
+		expect(() => pluginRegistry()).toThrow(/before startPluginActivation/);
+	});
+
 	it("starts from the stored enablement: the epoch, the core source and the registry", async () => {
 		const activation = await startPluginActivation();
 		expect(activation.epoch).toBe(0);
@@ -121,6 +126,21 @@ describe("the commands' dependencies on this instance", () => {
 
 	it("reads the stored enablement rows", async () => {
 		expect(await commandDeps(config).rows()).toEqual([]);
+		await db().insert(pluginState).values({
+			pluginId: "fixture:stored",
+			enabled: true,
+			installedVersion: "1.0.0",
+			enableSeq: 3,
+		});
+		expect(await commandDeps(config).rows()).toEqual([
+			{
+				pluginId: "fixture:stored",
+				enabled: true,
+				installedVersion: "1.0.0",
+				enableSeq: 3,
+			},
+		]);
+		await db().delete(pluginState);
 	});
 
 	it("provisions a plugin's schema, publishes the epoch in the transaction and refreshes", async () => {

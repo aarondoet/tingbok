@@ -20,6 +20,7 @@ import {
 import { startStorage } from "../server/storage/index.ts";
 import { closePluginPools } from "#lib/plugin-runtime/db.ts";
 import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
+import { enablePlugin } from "#lib/plugin-runtime/admin.ts";
 import { enable, disable, purge } from "./plugins.remote.ts";
 
 const { current } = vi.hoisted(() => ({
@@ -27,6 +28,12 @@ const { current } = vi.hoisted(() => ({
 }));
 vi.mock("#lib/server/startup.ts", () => ({ config: () => current.config }));
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
+// The real commands, with one that can be made to fail: a failure other than a refusal propagates.
+vi.mock("#lib/plugin-runtime/admin.ts", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("#lib/plugin-runtime/admin.ts")>();
+	return { ...actual, enablePlugin: vi.fn(actual.enablePlugin) };
+});
 
 useLocale("en");
 
@@ -153,5 +160,12 @@ describe("plugin admin remote functions", () => {
 				),
 			),
 		).toBe("plugin-not-found");
+	});
+
+	it("lets an unexpected failure of a command through, unchanged", async () => {
+		vi.mocked(enablePlugin).mockRejectedValueOnce(new Error("database gone"));
+		await expect(
+			submitForm(enable, { id: "fixture:alpha" }, { locals: admin }),
+		).rejects.toThrow("database gone");
 	});
 });

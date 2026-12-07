@@ -18,6 +18,13 @@ export type BundledManifest = {
 /** Every bundled plugin, in build order. */
 export const bundled: readonly BundledManifest[] = manifests;
 
+/** The message source ids of the bundled plugins (the sources no plugin of this build owns are the rest). */
+export function ownedSourceIds(
+	entries: readonly BundledManifest[] = bundled,
+): number[] {
+	return entries.map((entry) => entry.sourceId);
+}
+
 /** The registry's view of the bundled plugins. */
 export function installedOf(
 	entries: readonly BundledManifest[] = bundled,

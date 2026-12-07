@@ -7,7 +7,9 @@ import {
 	PluginActivation,
 	type PluginRow,
 	requestedPlugins,
+	refreshInBackground,
 	sourcePriority,
+	unownedSourcesOf,
 } from "./activation.ts";
 import type { Resolution } from "./registry.ts";
 
@@ -82,6 +84,16 @@ describe("sourcePriority", () => {
 			id === "a:a" ? 10 : 20,
 		);
 		expect(order).toEqual([10, 20, CORE_SOURCE]);
+	});
+
+	it("orders tied plugins by id whichever order they are compared in", () => {
+		const rows = [row("a:c", 4), row("a:a", 4), row("a:b", 4)];
+		const order = sourcePriority(
+			rows,
+			["a:c", "a:a", "a:b"] as PluginId[],
+			(id) => (id === "a:a" ? 1 : id === "a:b" ? 2 : 3),
+		);
+		expect(order).toEqual([1, 2, 3, CORE_SOURCE]);
 	});
 });
 
@@ -188,5 +200,33 @@ describe("PluginActivation", () => {
 		read.mockRejectedValueOnce(new Error("database down"));
 		await expect(activation.refresh()).rejects.toThrow("database down");
 		expect(activation.current.epoch).toBe(1);
+	});
+});
+
+describe("unownedSourcesOf", () => {
+	it("keeps the defined sources no plugin owns, most recent first, without core", () => {
+		expect(unownedSourcesOf([0, 1, 2, 3, 4], [2])).toEqual([4, 3, 1]);
+		expect(unownedSourcesOf([0], [])).toEqual([]);
+	});
+});
+
+describe("refreshInBackground", () => {
+	it("refreshes and logs nothing when the read succeeds", async () => {
+		const refresh = vi.fn(async () => undefined);
+		const log = { error: vi.fn() };
+		refreshInBackground({ refresh }, log);
+		await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+		expect(log.error).not.toHaveBeenCalled();
+	});
+
+	it("logs a failed read instead of throwing it into the bus handler", async () => {
+		const failure = new Error("database gone");
+		const log = { error: vi.fn() };
+		refreshInBackground({ refresh: () => Promise.reject(failure) }, log);
+		await vi.waitFor(() => expect(log.error).toHaveBeenCalledOnce());
+		expect(log.error).toHaveBeenCalledWith(
+			{ err: failure },
+			"The plugin enablement could not be read",
+		);
 	});
 });

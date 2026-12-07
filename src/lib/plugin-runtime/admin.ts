@@ -259,5 +259,5 @@ async function currentEpoch(database: Database): Promise<number> {
 		where: { id: true },
 		columns: { epoch: true },
 	});
-	return row?.epoch ?? 0;
+	return row!.epoch;
 }

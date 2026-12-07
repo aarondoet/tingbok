@@ -21,17 +21,20 @@ import {
 	type Activation,
 	PluginActivation,
 	type PluginRow,
+	refreshInBackground,
+	unownedSourcesOf,
 } from "./activation.ts";
 import {
 	type BundledManifest,
 	bundled,
 	bundledInfo,
 	installedOf,
+	ownedSourceIds,
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { hookEngine, setActivePlugins } from "./instance.ts";
-import { PluginRegistry } from "./registry.ts";
+import { PluginRegistry, registryWarnings } from "./registry.ts";
 import type { CommandDeps } from "./admin.ts";
 import { closePluginPool, provisionPlugin, purgePlugin } from "./db.ts";
 
@@ -51,11 +54,10 @@ function current(): Live {
 
 /** Message sources that no bundled plugin owns (a test-only translation of core), kept active. */
 function unownedSources(): number[] {
-	const owned = new Set(bundled.map((entry) => entry.sourceId));
-	return Object.keys(meta.defined)
-		.map(Number)
-		.filter((id) => id !== 0 && !owned.has(id))
-		.sort((a, b) => b - a);
+	return unownedSourcesOf(
+		Object.keys(meta.defined).map(Number),
+		ownedSourceIds(),
+	);
 }
 
 /** The enablement rows and the epoch, read from the database. */
@@ -77,7 +79,7 @@ async function readEnablement(
 		}),
 	]);
 	return {
-		epoch: activationRow?.epoch ?? 0,
+		epoch: activationRow!.epoch,
 		rows: states.map((row) => ({
 			pluginId: row.pluginId as PluginId,
 			enabled: row.enabled,
@@ -102,7 +104,7 @@ export async function startPluginActivation(): Promise<Activation> {
 	const registry = new PluginRegistry(installedOf(), {
 		base: [corePermissions],
 		rebuildPermissions: (plugins) => rebuildPermissionRegistry(plugins),
-		warn: (message, details) => logger.warn(details, message),
+		warn: registryWarnings(logger),
 	});
 	const activation = new PluginActivation({
 		sourceOf,
@@ -114,10 +116,7 @@ export async function startPluginActivation(): Promise<Activation> {
 		ttl: ACTIVATION_TTL,
 	});
 	live = { activation, registry };
-	const refresh = () =>
-		void activation.refresh().catch((error: unknown) => {
-			logger.error({ err: error }, "The plugin enablement could not be read");
-		});
+	const refresh = () => refreshInBackground(activation, logger);
 	bus().subscribe("plugin", refresh);
 	bus().onResync(refresh);
 	return activation.refresh();

@@ -4,6 +4,7 @@ import {
 	type BundledManifest,
 	bundledInfo,
 	installedOf,
+	ownedSourceIds,
 	sourceOf,
 } from "./bundled.ts";
 
@@ -52,5 +53,11 @@ describe("bundled plugins", () => {
 		expect(
 			bundledInfo("fixture:none" as PluginId, entries, folders),
 		).toBeUndefined();
+	});
+});
+
+describe("the owned message sources", () => {
+	it("lists the source of every bundled plugin", () => {
+		expect(ownedSourceIds(entries)).toEqual([1, 2]);
 	});
 });

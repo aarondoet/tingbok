@@ -19,9 +19,9 @@ function refused(error: unknown): never {
 	throw error;
 }
 
-/** The audit actor of a signed-in admin, as the audit log records users. */
-function actorOf(user: { id: string } | null | undefined): AuditActor {
-	return user ? { kind: "user", id: user.id } : { kind: "anonymous" };
+/** The audit actor of the admin who calls: the permission check has signed them in. */
+function adminOf(user: { id: string } | undefined): AuditActor {
+	return { kind: "user", id: user!.id };
 }
 
 /**
@@ -36,7 +36,7 @@ export const enable = remoteForm(
 		try {
 			return await enablePlugin(commandDeps(config()), {
 				id,
-				actor: actorOf(event.locals.user),
+				actor: adminOf(event.locals.user),
 				request: auditRequestOf(event),
 			});
 		} catch (error) {
@@ -56,7 +56,7 @@ export const disable = remoteForm(
 		try {
 			return await disablePlugin(commandDeps(config()), {
 				id,
-				actor: actorOf(event.locals.user),
+				actor: adminOf(event.locals.user),
 				request: auditRequestOf(event),
 			});
 		} catch (error) {
@@ -75,7 +75,7 @@ export const purge = remoteForm(
 		try {
 			await purgePluginData(commandDeps(config()), {
 				id,
-				actor: actorOf(event.locals.user),
+				actor: adminOf(event.locals.user),
 			});
 		} catch (error) {
 			refused(error);

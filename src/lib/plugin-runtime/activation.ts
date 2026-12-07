@@ -46,7 +46,7 @@ export function sourcePriority(
 	const rank = (id: PluginId) => seq.get(id) ?? 0;
 	const ordered = running
 		.filter((id) => sourceOf(id) !== undefined)
-		.toSorted((a, b) => rank(b) - rank(a) || (a < b ? -1 : a > b ? 1 : 0));
+		.toSorted((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
 	return [...ordered.map((id) => sourceOf(id)!), ...unowned, CORE_SOURCE];
 }
 
@@ -72,6 +72,30 @@ export type ActivationDeps = {
 };
 
 /** The activation of this instance, kept up to date by `refresh` and `ensure`. */
+/**
+ * The message sources no bundled plugin owns (a test-only translation of core), kept active: every
+ * defined source but core's, minus the owned ones, the most recent first.
+ */
+export function unownedSourcesOf(
+	defined: readonly number[],
+	owned: readonly number[],
+): number[] {
+	const taken = new Set(owned);
+	return defined
+		.filter((id) => id !== CORE_SOURCE && !taken.has(id))
+		.toSorted((a, b) => b - a);
+}
+
+/** Refreshes in the background: a failed read is logged, not thrown into a bus handler. */
+export function refreshInBackground(
+	activation: { refresh(): Promise<unknown> },
+	log: { error(details: object, message: string): void },
+): void {
+	void activation.refresh().catch((error: unknown) => {
+		log.error({ err: error }, "The plugin enablement could not be read");
+	});
+}
+
 export class PluginActivation {
 	#current: Activation | undefined;
 	#loadedAt: Temporal.Instant | undefined;

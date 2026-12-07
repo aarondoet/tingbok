@@ -172,6 +172,7 @@ describe("plugin enablement commands", () => {
 			const result = await enablePlugin(h.deps, {
 				id: "fixture:alpha",
 				actor: admin,
+				request: { ip: "192.0.2.7", userAgent: "Vitest" },
 			});
 			expect(result).toEqual({ epoch: 1, cascade: [] });
 			expect(h.published).toEqual([1]);
@@ -200,6 +201,27 @@ describe("plugin enablement commands", () => {
 			});
 			expect(result).toEqual({ epoch: before, cascade: [] });
 			expect(h.published).toEqual([before]);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("refuses a plugin the registry does not state, with no reasons", async () => {
+		const h = harness();
+		try {
+			const deps = {
+				...h.deps,
+				registry: {
+					resolve: () => ({
+						order: [],
+						states: new Map(),
+						permissions: {} as never,
+					}),
+				},
+			};
+			await expect(
+				enablePlugin(deps, { id: "fixture:alpha", actor: admin }),
+			).rejects.toMatchObject({ code: "plugin-blocked", reasons: [] });
 		} finally {
 			await h.close();
 		}

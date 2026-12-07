@@ -447,6 +447,13 @@ export function resolvePlugins(
  * `rebuildPermissionRegistry`), so `can` sees the new closure. Every instance calls it with the
  * same set whenever a plugin is enabled or disabled.
  */
+/** The registry's warnings as the log writes them: the message first, then the details. */
+export function registryWarnings(log: {
+	warn(details: object, message: string): void;
+}): (message: string, details: object) => void {
+	return (message, details) => log.warn(details, message);
+}
+
 export class PluginRegistry {
 	#resolution: Resolution | undefined;
 
