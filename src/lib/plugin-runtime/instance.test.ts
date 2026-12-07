@@ -7,6 +7,7 @@ import {
 } from "#lib/time/timezone.ts";
 import { auditHookFailed } from "../server/audit/core.ts";
 import { logger } from "../server/log.ts";
+import { outboxHandlers } from "../server/outbox/index.ts";
 import {
 	activePluginIds,
 	connectTimezoneHook,
@@ -123,5 +124,37 @@ describe("activePluginIds", () => {
 		setActivePlugins([PLUGIN]);
 		expect(activePluginIds()).toEqual([PLUGIN]);
 		setActivePlugins([]);
+	});
+});
+
+describe("after hooks", () => {
+	type Registered = {
+		handle: (
+			received: { payload: unknown },
+			attempt: { attempt: number },
+		) => Promise<void>;
+	};
+
+	it("registers an after hook with the outbox, and delivers its events to the plugin", async () => {
+		vi.mocked(outboxHandlers.register).mockClear();
+		setActivePlugins([PLUGIN]);
+		const handler = vi.fn(async () => undefined);
+		hookEngine.hooksFor(PLUGIN).after("protocol.create", handler);
+		const registered = vi.mocked(outboxHandlers.register).mock.calls.at(-1)![0];
+		expect(registered).toEqual(
+			expect.objectContaining({ events: [expect.any(String)] }),
+		);
+		await (registered as unknown as Registered).handle(
+			{ payload: { id: "p1" } },
+			{ attempt: 1 },
+		);
+		expect(handler).toHaveBeenCalledWith({ id: "p1" });
+	});
+
+	it("does not register a handler the outbox already has", () => {
+		vi.mocked(outboxHandlers.register).mockClear();
+		vi.spyOn(outboxHandlers, "get").mockReturnValueOnce({} as never);
+		hookEngine.hooksFor(PLUGIN).after("protocol.create", () => undefined);
+		expect(outboxHandlers.register).not.toHaveBeenCalled();
 	});
 });

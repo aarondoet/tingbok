@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { bus, startBus, stopBus } from "../server/bus/index.ts";
+import { logger } from "../server/log.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
 import {
@@ -340,6 +341,39 @@ describe("the plugin servers of this instance", () => {
 		} finally {
 			spy.mockRestore();
 			await db().delete(pluginState);
+		}
+	});
+});
+
+describe("the undeclared reads of this instance", () => {
+	const reader = "fixture:undeclared-reader" as PluginId;
+	const read = "fixture:undeclared-read" as PluginId;
+
+	it("warns, in the log, when a plugin reads a plugin it does not declare", async () => {
+		const warn = vi.spyOn(logger, "warn");
+		try {
+			await startPluginServers([
+				{
+					id: reader,
+					version: "1.0.0",
+					manifest: {
+						id: reader,
+						version: "1.0.0",
+					} as unknown as PluginManifest,
+					entry: {
+						actions: {},
+						setup: (ctx) => {
+							ctx.plugins.get(read);
+						},
+					},
+				},
+			]);
+			expect(warn).toHaveBeenCalledWith(
+				{ consumer: reader, plugin: read },
+				"A plugin reads another plugin it does not declare as a dependency",
+			);
+		} finally {
+			warn.mockRestore();
 		}
 	});
 });
