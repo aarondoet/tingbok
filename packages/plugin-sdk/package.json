@@ -7,21 +7,65 @@
 	"sideEffects": [
 		"**/*.css"
 	],
+	"scripts": {
+		"build": "svelte-package --input src --output dist && node scripts/build-catalogue.ts && node scripts/finish-dist.ts",
+		"pack": "npm run build && npm pack ./dist --pack-destination ../../build/sdk",
+		"prepack": "node -e \"console.error('Pack dist/ instead: npm run pack'); process.exit(1)\""
+	},
 	"exports": {
-		".": "./src/index.ts",
-		"./auth": "./src/auth/index.ts",
-		"./client": "./src/client/index.ts",
-		"./i18n": "./src/i18n/index.ts",
-		"./log": "./src/log/index.ts",
-		"./runtime": "./src/runtime/index.ts",
-		"./runtime/database": "./src/runtime/database.ts",
-		"./runtime/server": "./src/runtime/server.ts",
-		"./testing": "./src/testing/index.ts",
-		"./testing/vite": "./src/testing/vite.ts",
-		"./time": "./src/time/index.ts",
-		"./ui": "./src/ui/index.ts",
+		".": {
+			"svelte": "./src/index.ts",
+			"default": "./src/index.ts"
+		},
+		"./auth": {
+			"svelte": "./src/auth/index.ts",
+			"default": "./src/auth/index.ts"
+		},
+		"./client": {
+			"svelte": "./src/client/index.ts",
+			"default": "./src/client/index.ts"
+		},
+		"./i18n": {
+			"svelte": "./src/i18n/index.ts",
+			"default": "./src/i18n/index.ts"
+		},
+		"./log": {
+			"svelte": "./src/log/index.ts",
+			"default": "./src/log/index.ts"
+		},
+		"./runtime": {
+			"svelte": "./src/runtime/index.ts",
+			"default": "./src/runtime/index.ts"
+		},
+		"./runtime/database": {
+			"svelte": "./src/runtime/database.ts",
+			"default": "./src/runtime/database.ts"
+		},
+		"./runtime/server": {
+			"svelte": "./src/runtime/server.ts",
+			"default": "./src/runtime/server.ts"
+		},
+		"./testing": {
+			"svelte": "./src/testing/index.ts",
+			"default": "./src/testing/index.ts"
+		},
+		"./testing/vite": {
+			"svelte": "./src/testing/vite.ts",
+			"default": "./src/testing/vite.ts"
+		},
+		"./time": {
+			"svelte": "./src/time/index.ts",
+			"default": "./src/time/index.ts"
+		},
+		"./ui": {
+			"svelte": "./src/ui/index.ts",
+			"default": "./src/ui/index.ts"
+		},
 		"./ui/theme.css": "./src/ui/theme.css",
-		"./tooling": "./src/tooling/index.ts"
+		"./tooling": {
+			"svelte": "./src/tooling/index.ts",
+			"default": "./src/tooling/index.ts"
+		}
 	},
 	"peerDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
@@ -31,6 +75,7 @@
 		"svelte": "^5.0.0",
 		"tailwind-variants": "^4.1.0",
 		"temporal-polyfill": "^1.0.9",
+		"typescript": "^6.0.0",
 		"valibot": "^1.0.0",
 		"vite": "^8.4.0"
 	},
@@ -39,6 +84,9 @@
 			"optional": true
 		},
 		"vite": {
+			"optional": true
+		},
+		"typescript": {
 			"optional": true
 		}
 	},

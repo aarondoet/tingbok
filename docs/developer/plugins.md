@@ -136,3 +136,16 @@ The repository's sample plugins are in `tests/fixtures/plugins/`:
 - `example-lang-fr` and `example-ja-only`: translations of another plugin's messages, and a plugin with a single language.
 
 They exist for the repository's tests and are not part of the SDK. Read them as examples of the manifest, server, client and message files.
+
+## Developing a plugin outside this repository
+
+The SDK is not on a package registry. Every GitHub Release attaches the packed SDK, `plugin-sdk-<version>.tgz`, with `plugin-sdk-<version>.tgz.sha256`. Use the SDK of the release your instance runs.
+
+1. **Verify the download:** `sha256sum -c plugin-sdk-<version>.tgz.sha256`.
+2. **Lay out the project** like `tests/fixtures/external-plugin` in the repository: a `package.json` with the `tingbokPlugin` block (the plugin ID and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`.
+3. **Install the SDK and its peers.** The tarball's `package.json` lists the peer dependencies with their ranges; install them next to it, for example `npm install ./plugin-sdk-<version>.tgz valibot svelte drizzle-orm postgres tailwind-variants temporal-polyfill semver @aarondoet/svelte-enhanced-form`. npm installs the required peers itself, so list the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
+4. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from your `messages/` folder. Run it after every change to the messages and do not edit the file. The host compiles plugin messages when it installs the plugin; in tests, replace `i18n.gen.js` with message references, as the fixture does with `vi.mock`.
+5. **Typecheck:** `npx svelte-check --tsconfig ./tsconfig.json`.
+6. **Test:** a `vitest.config.ts` with the Svelte plugin and the testkit preset, `pluginTesting({})`, which resolves the components' texts to the catalogue shipped with the SDK. Render components on the server with `svelte/server`, and call `setContextProvider` from `@tingbok/plugin-sdk/i18n` first, because the host sets the locale in its layout and a test has to set it itself. Run the conformance checks with `conformanceChecks` and `databaseFromEnv(process.env)`. The database is a PostgreSQL 19 server; the `DB_*` variables name it, and its login must be allowed to create roles and schemas, as the app's migrating login is.
+
+The repository checks this flow on every pull request (`sdk:pack-smoke`, run locally with `node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>` and the `DB_*` variables set): it packs the SDK, installs it into a copy of the fixture outside the workspace, and runs steps 4 to 6 there, then resolves every export.

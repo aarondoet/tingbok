@@ -102,6 +102,10 @@
 					{
 						"context": "sbom",
 						"integration_id": 15368
+					},
+					{
+						"context": "sdk:pack-smoke",
+						"integration_id": 15368
 					}
 				]
 			}

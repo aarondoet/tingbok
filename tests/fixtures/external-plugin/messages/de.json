@@ -1,0 +1,6 @@
+{
+	"title": "Beispiel",
+	"description": "Ein Beispielplugin, außerhalb des Repositorys gebaut.",
+	"permission_greet": "Begrüßen",
+	"greet_button": "Hallo sagen"
+}

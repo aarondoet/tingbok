@@ -16,5 +16,7 @@ export type {
 	Msg,
 	Part,
 } from "./types.ts";
+export { setContextProvider } from "./runtime.ts";
+export type { I18nContext } from "./runtime.ts";
 export { toTree } from "./tree.ts";
 export type { MarkupNode, Node } from "./tree.ts";

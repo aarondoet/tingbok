@@ -40,6 +40,8 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 
 ## Plugin SDK and UI
 
+- **SDK packaging** (2026-12-07): the SDK is built with `@sveltejs/package` into `dist/`, and `npm run pack` packs `dist/` with a generated manifest whose exports point into `dist/`. The workspace manifest keeps its exports pointing at `src/`, so nothing needs a build inside the workspace. `typescript` is an optional peer, for the `./tooling` entry only. [ADR 0043](adr/0043-sdk-packaging.md)
+- **The SDK owns the message runtime and its component texts** (2026-12-07): the runtime (`runtime`, `functions`, `locales`) and the 62 `ui_*` messages move into the SDK, and the SDK build ships a compiled catalogue. The host keeps re-export modules at the old paths. [ADR 0044](adr/0044-sdk-owns-the-message-runtime.md)
 - **The plugin SDK is `@tingbok/plugin-sdk`** (2026-12-02): not published to a registry in v1; marked `private`. Import paths such as `…/time` and `…/ui` are public plugin API.
 - **Q15, plugin SDK distribution** (2026-12-02): packable (`sdk:pack-smoke`), and its tarball is attached to every GitHub Release.
 - **Test-only routes exist only in development and e2e builds** (2026-12-02): builds with `TINGBOK_TEST_ROUTES=1` include `src/routes/(test)/` and the test fixtures (the French message source, the sample plugin, the permission fixture). Every other build, the image included, has none of their code. `scripts/check-no-test-routes.ts` checks the image.

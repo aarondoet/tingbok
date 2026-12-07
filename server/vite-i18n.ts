@@ -5,6 +5,7 @@ import type { Plugin } from "vite";
 import { plugins as configured } from "../plugins.config.ts";
 import type { CompileResult } from "../src/lib/i18n/compiler/compile.ts";
 import {
+	CORE_MESSAGE_DIRS,
 	CORE_PATHS,
 	formatDiagnostic,
 	generateCore,
@@ -81,7 +82,7 @@ export function i18n(
 				env,
 			);
 			catalogueDirs = [
-				join(root, CORE_PATHS.messages),
+				...CORE_MESSAGE_DIRS.map((dir) => join(root, dir)),
 				...extraSources.flatMap((source) =>
 					[source.messages, source.translations].flatMap((dir) =>
 						dir ? [resolve(root, dir)] : [],

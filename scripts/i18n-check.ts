@@ -14,6 +14,7 @@ import { plugins as configured } from "../plugins.config.ts";
 import {
 	CORE_PATHS,
 	formatDiagnostic,
+	readCoreSource,
 	readSource,
 } from "../src/lib/i18n/compiler/fs.ts";
 import {
@@ -27,7 +28,7 @@ export const REQUIRED_LOCALES = ["en", "de"] as const;
 
 const CODE = /\.(ts|js|svelte)$/;
 const SKIP =
-	/(^|\/)(node_modules|generated|i18n\.gen\.[a-z]+$)|\.test\.ts$|\.d\.ts$/;
+	/(^|\/)(node_modules|generated|dist|\.svelte-kit|i18n\.gen\.[a-z]+$)|\.test\.(ts|js)$|\.d\.ts$/;
 
 function codeFiles(root: string, dirs: string[]): string[] {
 	return dirs.flatMap((dir) => {
@@ -85,7 +86,7 @@ export function checkCatalogues(
 	const folders = loadPluginFolders(root, pluginEntries);
 	const result = compile(
 		[
-			readSource(root, { id: 0, messages: CORE_PATHS.messages }),
+			readCoreSource(root),
 			...messageSources(folders, {}).map((dirs) => readSource(root, dirs)),
 		],
 		CORE_PATHS,

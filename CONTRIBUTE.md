@@ -19,6 +19,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
 | `npm run test:idp-keycloak` | The groups snapshot against a real Keycloak container (not part of `verify`) |
+| `npm run pack -w @tingbok/plugin-sdk` | Builds the plugin SDK and packs it into `build/sdk/` (the release attaches the same tarball) |
 | `npm run test:visual` | Screenshots of the component gallery, with the browser of CI's Playwright image (Docker); `-- --update-snapshots` refreshes the baselines |
 | `npm run check` | Type check (`svelte-check`; generates the message modules first) |
 | `npm run i18n:gen` / `i18n:check` | Compile the message catalogues / check that they are valid and complete in English and German |

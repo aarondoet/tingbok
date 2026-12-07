@@ -21,6 +21,13 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | --- | --- |
 | `postgres` | The testkit's connections (`@tingbok/plugin-sdk/testing`), which open the scratch databases and the plugin roles. Only the testkit imports it at run time. |
 | `vite` (optional) | Types of the testing preset (`@tingbok/plugin-sdk/testing/vite`). The preset itself imports nothing at run time from Vite. |
+| `typescript` (optional) | The `./tooling` entry generates the plugin API snapshots with the TypeScript compiler API (ADR 0042). The other entries do not import it. |
+
+## Build-only tools
+
+| Package | Why |
+| --- | --- |
+| `@sveltejs/package` (development) | Builds the SDK's `dist/` with JavaScript, declarations and `.svelte` sources (ADR 0043). Not in the image. |
 
 ## In-repo replacements and extensions
 

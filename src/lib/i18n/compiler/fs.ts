@@ -63,6 +63,11 @@ export function writeGenerated(
 /** Where core's catalogues are and where their generated modules go. */
 export const CORE_PATHS = {
 	messages: "messages",
+	/**
+	 * The component texts of the plugin SDK (ADR 0044). They are core messages (source 0), so the
+	 * host reads them beside its own; the SDK build compiles them into its own catalogue.
+	 */
+	sdkMessages: "packages/plugin-sdk/messages",
 	out: "src/lib/i18n/generated",
 	runtimeImport: "../../runtime.ts",
 	localesImport: "../locales.ts",
@@ -89,6 +94,23 @@ export function readSource(root: string, dirs: SourceDirs): MessageSource {
 	};
 }
 
+/** The catalogue directories of core, relative to the repository root (core is source 0). */
+export const CORE_MESSAGE_DIRS = [
+	CORE_PATHS.messages,
+	CORE_PATHS.sdkMessages,
+] as const;
+
+/** Reads core's catalogues: the host's and the SDK's component texts. */
+export function readCoreSource(root: string): MessageSource {
+	return {
+		id: 0,
+		files: CORE_MESSAGE_DIRS.flatMap((dir) =>
+			readCatalogues(resolve(root, dir)),
+		),
+		translations: [],
+	};
+}
+
 /**
  * Compiles core's catalogues and the given further sources (plugins, test fixtures) into
  * `src/lib/i18n/generated` (`npm run i18n:gen`).
@@ -104,7 +126,7 @@ export function generateCore(
 ): CompileResult & { written: string[]; removed: string[] } {
 	const result = compile(
 		[
-			readSource(root, { id: 0, messages: CORE_PATHS.messages }),
+			readCoreSource(root),
 			...extraSources.map((dirs) => readSource(root, dirs)),
 		],
 		CORE_PATHS,

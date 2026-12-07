@@ -1,0 +1,250 @@
+{
+	"ui_field_required": {
+		"message": "(required)",
+		"description": "Shown after the label of a field that must be filled in"
+	},
+	"ui_combobox_loading": {
+		"message": "Loading…",
+		"description": "Shown in a searchable choice list while options are being loaded"
+	},
+	"ui_combobox_no_results": {
+		"message": "No results",
+		"description": "Shown in a searchable choice list when no option matches the typed text"
+	},
+	"ui_combobox_failed": {
+		"message": "The options could not be loaded.",
+		"description": "Shown in a searchable choice list when loading the options failed"
+	},
+	"ui_combobox_results": {
+		"message": ".input {$count :integer}\n.match $count\none {{{$count} result}}\n* {{{$count} results}}",
+		"description": "Announced to screen readers: how many options match the typed text"
+	},
+	"ui_combobox_remove": {
+		"message": "Remove {$label}",
+		"description": "Button on a chosen option in a multiple-choice list; removes that choice"
+	},
+	"ui_close": {
+		"message": "Close",
+		"description": "Button that closes a dialog, drawer or notification"
+	},
+	"ui_cancel": {
+		"message": "Cancel",
+		"description": "Button that closes a confirmation without doing anything"
+	},
+	"ui_confirm_type_name": {
+		"message": "To confirm, type “{$name}”.",
+		"description": "Label of the field in which one types the name of the thing to delete, to confirm the action"
+	},
+	"ui_notifications": {
+		"message": "Notifications",
+		"description": "Name of the area where short notifications appear (for screen readers)"
+	},
+	"ui_breadcrumb": {
+		"message": "Breadcrumb",
+		"description": "Name of the navigation that shows where the current page sits (for screen readers)"
+	},
+	"ui_pagination": {
+		"message": "Pagination",
+		"description": "Name of the navigation between the pages of a long list (for screen readers)"
+	},
+	"ui_pagination_previous": {
+		"message": "Previous",
+		"description": "Link to the previous page of a long list"
+	},
+	"ui_pagination_next": {
+		"message": "Next",
+		"description": "Link to the next page of a long list"
+	},
+	"ui_pagination_page": {
+		"message": "Page {$page :integer}",
+		"description": "Accessible name of the link to a numbered page of a long list"
+	},
+	"ui_data_table_select_all": {
+		"message": "Select all rows",
+		"description": "Checkbox in the header of a table that selects or clears every row"
+	},
+	"ui_date_picker_first_day": {
+		"message": "7",
+		"description": "The first day of the week in the calendar, as an ISO weekday number: 1 for Monday, 7 for Sunday. Not shown; write only the digit"
+	},
+	"ui_date_picker_numeric": {
+		"message": "{$date :date year=numeric month=2-digit day=2-digit}",
+		"description": "A date in the short numeric form people type into a date field. Keep the placeholder as it is"
+	},
+	"ui_date_picker_month": {
+		"message": "{$date :date year=numeric month=long}",
+		"description": "Heading of the calendar: the month shown and its year. Keep the placeholder as it is"
+	},
+	"ui_date_picker_weekday_short": {
+		"message": "{$date :date weekday=short}",
+		"description": "Abbreviated weekday name in the calendar's column headers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_weekday_long": {
+		"message": "{$date :date weekday=long}",
+		"description": "Full weekday name of a calendar column, for screen readers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_day": {
+		"message": "{$date :date style=full}",
+		"description": "A day in the calendar, read out in full by screen readers. Keep the placeholder as it is"
+	},
+	"ui_date_picker_choose": {
+		"message": "Choose date",
+		"description": "Button next to a date field that opens a calendar, and the calendar's name"
+	},
+	"ui_date_picker_previous_month": {
+		"message": "Previous month",
+		"description": "Button in the calendar that shows the month before"
+	},
+	"ui_date_picker_next_month": {
+		"message": "Next month",
+		"description": "Button in the calendar that shows the month after"
+	},
+	"ui_date_picker_invalid": {
+		"message": "Enter a date like {$example}.",
+		"description": "Shown under a date field when its text is no valid date; $example is a date in the expected form"
+	},
+	"ui_date_picker_too_early": {
+		"message": ".input {$min :date}\n{{Choose {$min} or later.}}",
+		"description": "Shown under a date field when the date is before the earliest allowed one"
+	},
+	"ui_date_picker_too_late": {
+		"message": ".input {$max :date}\n{{Choose {$max} or earlier.}}",
+		"description": "Shown under a date field when the date is after the latest allowed one"
+	},
+	"ui_time_picker_numeric": {
+		"message": "{$time :time}",
+		"description": "A time of day in the short form people type into a time field. Keep the placeholder as it is"
+	},
+	"ui_time_picker_choose": {
+		"message": "Choose time",
+		"description": "Button next to a time field that opens a list of times, and the list's name"
+	},
+	"ui_time_picker_invalid": {
+		"message": "Enter a time like {$example}.",
+		"description": "Shown under a time field when its text is no valid time; $example is a time in the expected form"
+	},
+	"ui_time_picker_too_early": {
+		"message": ".input {$min :time}\n{{Choose {$min} or later.}}",
+		"description": "Shown under a time field when the time is before the earliest allowed one"
+	},
+	"ui_time_picker_too_late": {
+		"message": ".input {$max :time}\n{{Choose {$max} or earlier.}}",
+		"description": "Shown under a time field when the time is after the latest allowed one"
+	},
+	"ui_time_picker_gap": {
+		"message": ".input {$time :time}\n{{The clocks go forward that day, so this time does not exist. It becomes {$time}.}}",
+		"description": "Hint under a time field: on the chosen day the clocks skip the entered time (daylight saving time starts); $time is the time it becomes"
+	},
+	"ui_time_picker_ambiguous": {
+		"message": "The clocks go back that day, so this time occurs twice. The first one counts.",
+		"description": "Hint under a time field: on the chosen day the clocks are set back, so the entered time happens twice"
+	},
+	"ui_noscript_title": {
+		"message": "This page needs JavaScript",
+		"description": "Title of the notice shown on pages that do not work without JavaScript, when it is turned off"
+	},
+	"ui_noscript_text": {
+		"message": "Turn on JavaScript in your browser to use it.",
+		"description": "Text of the notice shown on pages that do not work without JavaScript"
+	},
+	"ui_noscript_read_only": {
+		"message": "Open the read-only view",
+		"description": "Link in the JavaScript notice to a version of the page that only shows the content and works without JavaScript"
+	},
+	"ui_date_picker_show_months": {
+		"message": "{$date :date year=numeric month=long}, choose month",
+		"description": "Heading button of the calendar that switches from the days to the months of the year. Starts with the month and year shown. Keep the placeholder as it is"
+	},
+	"ui_date_picker_show_years": {
+		"message": "{$date :date year=numeric}, choose year",
+		"description": "Heading button of the calendar's month view that switches to a page of years. Starts with the year shown. Keep the placeholder as it is"
+	},
+	"ui_date_picker_year": {
+		"message": "{$date :date year=numeric}",
+		"description": "A year in the calendar: the heading of the month view and each cell of the year view. Keep the placeholder as it is"
+	},
+	"ui_date_picker_month_short": {
+		"message": "{$date :date month=short}",
+		"description": "Abbreviated month name in a cell of the calendar's month view. Keep the placeholder as it is"
+	},
+	"ui_date_picker_years": {
+		"message": "{$from :date year=numeric}–{$to :date year=numeric}",
+		"description": "Heading of the calendar's year view: the first and last year on the page. Keep the placeholders as they are"
+	},
+	"ui_date_picker_previous_year": {
+		"message": "Previous year",
+		"description": "Button in the calendar's month view that shows the year before"
+	},
+	"ui_date_picker_next_year": {
+		"message": "Next year",
+		"description": "Button in the calendar's month view that shows the year after"
+	},
+	"ui_date_picker_previous_years": {
+		"message": "Previous 12 years",
+		"description": "Button in the calendar's year view that shows the twelve years before"
+	},
+	"ui_date_picker_next_years": {
+		"message": "Next 12 years",
+		"description": "Button in the calendar's year view that shows the twelve years after"
+	},
+	"ui_date_picker_today": {
+		"message": "Today",
+		"description": "Button in the calendar that goes to today's date (it does not choose it)"
+	},
+	"ui_time_picker_now": {
+		"message": "Now",
+		"description": "Button in the list of times that goes to the time closest before the current time (it does not choose it)"
+	},
+	"ui_settings_form_save": {
+		"message": "Save settings",
+		"description": "Button that saves a settings form"
+	},
+	"ui_settings_form_add_entry": {
+		"message": "Add entry",
+		"description": "Button that adds an entry to a list of settings"
+	},
+	"ui_settings_form_remove_entry": {
+		"message": ".input {$number :integer}\n{{Remove entry {$number}}}",
+		"description": "Button that removes one entry of a list of settings; the number is the entry's position"
+	},
+	"ui_settings_form_entry_title": {
+		"message": ".input {$number :integer}\n{{Entry {$number}}}",
+		"description": "Heading of one entry of a list of settings"
+	},
+	"ui_settings_form_secret_stored": {
+		"message": "A value is stored. Leave the field empty to keep it.",
+		"description": "Help text of a secret setting that has a stored value"
+	},
+	"ui_settings_form_secret_empty": {
+		"message": "No value is stored.",
+		"description": "Help text of a secret setting without a stored value"
+	},
+	"ui_settings_form_secret_clearing": {
+		"message": "The stored value is removed when you save.",
+		"description": "Help text of a secret setting that is cleared on save"
+	},
+	"ui_settings_form_clear": {
+		"message": "Clear value",
+		"description": "Button that clears a stored secret setting, after confirmation"
+	},
+	"ui_settings_form_clear_title": {
+		"message": "Clear the stored value of {$label}?",
+		"description": "Title of the confirmation dialog for clearing a secret setting"
+	},
+	"ui_settings_form_clear_consequence": {
+		"message": "The value is removed when you save the settings.",
+		"description": "Consequence shown in the confirmation dialog for clearing a secret setting"
+	},
+	"ui_settings_form_clear_confirm": {
+		"message": "Clear value",
+		"description": "Confirm button of the dialog for clearing a secret setting"
+	},
+	"ui_settings_form_invalid": {
+		"message": "This value is not valid.",
+		"description": "Error under a settings field whose value the server rejected"
+	},
+	"ui_settings_form_choose": {
+		"message": "Choose…",
+		"description": "The empty first option of a settings select"
+	}
+}

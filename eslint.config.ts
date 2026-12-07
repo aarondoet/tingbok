@@ -123,7 +123,9 @@ export default defineConfig(
 		"build/",
 		// Local development outputs (the bundled seed command, mock OIDC keys).
 		".dev/",
-		"dist/",
+		"**/dist/",
+		// A plugin packed outside the repository: its generated files and its own install are not here.
+		"tests/fixtures/external-plugin/",
 		"coverage/",
 		"test-results/",
 		"playwright-report/",

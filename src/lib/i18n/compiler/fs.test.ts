@@ -14,6 +14,8 @@ import {
 	generateCore,
 	readCatalogues,
 	writeGenerated,
+	readCoreSource,
+	readSource,
 } from "./fs.ts";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "i18n-fs-"));
@@ -32,6 +34,45 @@ describe("readCatalogues", () => {
 
 	it("returns nothing for a missing directory", () => {
 		expect(readCatalogues(join(scratch(), "missing"))).toEqual([]);
+	});
+});
+
+describe("readSource", () => {
+	it("reads messages and translations, and nothing for a source without them", () => {
+		const root = scratch();
+		mkdirSync(join(root, "messages"));
+		mkdirSync(join(root, "tr"));
+		writeFileSync(join(root, "messages", "en.json"), "{}");
+		writeFileSync(join(root, "tr", "de.json"), "{}");
+		expect(
+			readSource(root, { id: 3, messages: "messages", translations: "tr" }),
+		).toMatchObject({
+			id: 3,
+			files: [{ locale: "en" }],
+			translations: [{ locale: "de" }],
+		});
+		expect(readSource(root, { id: 0 })).toEqual({
+			id: 0,
+			prefix: undefined,
+			files: [],
+			translations: [],
+		});
+	});
+});
+
+describe("readCoreSource", () => {
+	it("reads the host's messages and the SDK's component texts as core", () => {
+		const root = scratch();
+		mkdirSync(join(root, "messages"));
+		mkdirSync(join(root, "packages/plugin-sdk/messages"), { recursive: true });
+		writeFileSync(join(root, "messages", "en.json"), "{}");
+		writeFileSync(join(root, "packages/plugin-sdk/messages", "en.json"), "{}");
+		const core = readCoreSource(root);
+		expect(core.id).toBe(0);
+		expect(core.files.map((file) => file.path)).toEqual([
+			join(root, "messages", "en.json"),
+			join(root, "packages/plugin-sdk/messages", "en.json"),
+		]);
 	});
 });
 
