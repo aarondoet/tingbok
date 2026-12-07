@@ -13,7 +13,7 @@ import type {
 	PluginHint,
 	PluginWarning,
 	Resolution,
-} from "./registry.ts";
+} from "@tingbok/plugin-sdk/runtime";
 
 /** One declared dependency of a plugin, with what the instance found for it. */
 export type DependencyView = {

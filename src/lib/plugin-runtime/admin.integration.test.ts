@@ -23,7 +23,7 @@ import {
 	purgePluginData,
 } from "./admin.ts";
 import { provisionPlugin, purgePlugin, withFirstBootLock } from "./db.ts";
-import { PluginRegistry, type InstalledPlugin } from "./registry.ts";
+import { PluginRegistry, type InstalledPlugin } from "@tingbok/plugin-sdk/runtime";
 import type { PluginRow } from "./activation.ts";
 
 const database = await useTestDatabase();

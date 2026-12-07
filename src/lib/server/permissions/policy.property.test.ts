@@ -18,7 +18,7 @@ import {
 } from "../../../../tests/helpers/permissions.ts";
 import { filterAllows } from "./filter.ts";
 import { createPolicy } from "./policy.ts";
-import { buildRegistry, type PermissionSet } from "./registry.ts";
+import { buildRegistry, type PermissionSet } from "@tingbok/plugin-sdk/runtime";
 import {
 	type Actor,
 	LEVELS,

@@ -55,7 +55,7 @@ import {
 	setUpServers,
 } from "./server-setup.ts";
 import { settingsStore } from "./settings-instance.ts";
-import { PluginRegistry, registryWarnings } from "./registry.ts";
+import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
 	type CommandDeps,
 	enableBuiltInsOnFirstBoot,

@@ -5,7 +5,6 @@
 import {
 	LEVELS,
 	type Level,
-	type PermissionDef as PluginPermissionDef,
 	type PermissionId,
 	type PermissionScope,
 	type Rule,
@@ -49,14 +48,7 @@ export type ProtocolRef = {
 
 export type Resource = TypeRef | ProtocolRef;
 
-/** A permission as core (`registerPermission`) declares it: the manifest's, plus where it is checked. */
-export interface PermissionDef extends PluginPermissionDef {
-	/**
-	 * Where the permission is checked: the repository paths of the routes and remote functions that
-	 * check it. The permissions overview shows them; a unit test keeps them complete for core.
-	 */
-	uses?: readonly string[];
-}
+export type { PermissionDef } from "@tingbok/plugin-sdk/runtime";
 
 /**
  * Which meeting types a permission covers, for list queries (`filter`): every type, the listed

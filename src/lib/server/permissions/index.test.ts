@@ -14,7 +14,7 @@ import {
 	stopPermissions,
 } from "./index.ts";
 import { permissionCheck } from "./hook.ts";
-import { PermissionRegistryError } from "./registry.ts";
+import { PermissionRegistryError } from "@tingbok/plugin-sdk/runtime";
 
 const db = vi.hoisted(() => vi.fn());
 vi.mock("../db/index.ts", () => ({ db }));

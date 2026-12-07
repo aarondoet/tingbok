@@ -11,7 +11,7 @@ import {
 	sourcePriority,
 	unownedSourcesOf,
 } from "./activation.ts";
-import type { Resolution } from "./registry.ts";
+import type { Resolution } from "@tingbok/plugin-sdk/runtime";
 
 const row = (
 	pluginId: string,

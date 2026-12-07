@@ -8,7 +8,7 @@ import {
 	type Overview,
 	ruleText,
 } from "./overview.ts";
-import { buildRegistry, permissionRegistrar } from "./registry.ts";
+import { buildRegistry, permissionRegistrar } from "@tingbok/plugin-sdk/runtime";
 
 useLocale("en");
 

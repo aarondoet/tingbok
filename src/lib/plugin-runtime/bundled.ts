@@ -10,7 +10,7 @@ import { migrations } from "virtual:plugins/migrations";
 import { servers } from "virtual:plugins/server";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
 import type { Msg } from "#lib/i18n/runtime.ts";
-import type { InstalledPlugin } from "./registry.ts";
+import type { InstalledPlugin } from "@tingbok/plugin-sdk/runtime";
 import type { SetupEntry } from "./server-setup.ts";
 
 export type BundledManifest = {

@@ -16,14 +16,15 @@
  *: a cycle or a `type ⇒ global` implication blocks the plugin. An unknown source
  *   never blocks; one that an enabled owner does not register is a warning.
  */
-import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
-import { isValidVersion, satisfiesRange } from "@tingbok/plugin-sdk";
+import type { PluginId } from "../plugin/id.ts";
+import type { PluginManifest } from "../plugin/manifest.ts";
+import { isValidVersion, satisfiesRange } from "../plugin/version.ts";
 import {
 	buildRegistry,
 	type PermissionRegistry,
 	PermissionRegistryError,
 	type PermissionSet,
-} from "../server/permissions/registry.ts";
+} from "./permissions.ts";
 
 /** An installed plugin: its manifest, and the page paths its client entry registers (`ctx.ui.route`). */
 export interface InstalledPlugin {

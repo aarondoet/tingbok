@@ -3,7 +3,7 @@
  * `can` (one resource) or `filter` (list queries), evaluated synchronously over the actor and the
  * data loaded for the request: the permission registry and the types' access lists.
  */
-import type { PermissionRegistry, RegisteredPermission } from "./registry.ts";
+import type { PermissionRegistry, RegisteredPermission } from "@tingbok/plugin-sdk/runtime";
 import {
 	type AccessLevel,
 	type Actor,

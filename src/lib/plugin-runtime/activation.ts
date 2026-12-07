@@ -6,7 +6,7 @@
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
-import type { PluginRegistry, Resolution } from "./registry.ts";
+import type { PluginRegistry, Resolution } from "@tingbok/plugin-sdk/runtime";
 
 /** One stored enablement row (`plugin_state`). */
 export type PluginRow = {

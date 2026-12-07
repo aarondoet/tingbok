@@ -17,7 +17,7 @@ import {
 import { corePermissions } from "./core.ts";
 import { filterAllows } from "./filter.ts";
 import { createPolicy } from "./policy.ts";
-import { buildRegistry } from "./registry.ts";
+import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
 import type {
 	Actor,
 	Level,

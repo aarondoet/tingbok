@@ -5,11 +5,20 @@
  * is enabled or disabled (`rebuildPermissionRegistry` in `./index.ts`).
  */
 import type {
-	PermissionDef,
+	PermissionDef as PluginPermissionDef,
 	PermissionId,
 	PermissionScope,
 	Rule,
-} from "./types.ts";
+} from "../plugin/permissions.ts";
+
+/**
+ * A permission as core declares it: the manifest's definition, plus where it is checked (the
+ * repository paths of the routes and remote functions that check it). The permissions overview shows
+ * them; a unit test keeps them complete for core.
+ */
+export interface PermissionDef extends PluginPermissionDef {
+	uses?: readonly string[];
+}
 
 /** Who declared a permission: `core`, or a plugin id (`<ns>:<name>`). */
 export type Owner = string;

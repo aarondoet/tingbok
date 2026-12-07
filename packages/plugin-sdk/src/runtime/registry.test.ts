@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
-import type { I18nKey } from "#lib/i18n/runtime.ts";
-import type { PermissionSet } from "../server/permissions/registry.ts";
+import type { PluginId } from "../plugin/id.ts";
+import type { PluginManifest } from "../plugin/manifest.ts";
+import type { I18nKey } from "../i18n/types.ts";
+import type { PermissionSet } from "./permissions.ts";
 import {
 	describeBlockReason,
 	type InstalledPlugin,

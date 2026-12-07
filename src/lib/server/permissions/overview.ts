@@ -6,7 +6,7 @@
  */
 import { m } from "#lib/i18n/generated/messages.js";
 import type { Temporal } from "#lib/time/temporal.ts";
-import type { PermissionRegistry, RegisteredPermission } from "./registry.ts";
+import type { PermissionRegistry, RegisteredPermission } from "@tingbok/plugin-sdk/runtime";
 import type { Level, Rule } from "./types.ts";
 
 /** A permission, as the overview shows it. */

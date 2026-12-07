@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { I18nKey } from "#lib/i18n/runtime.ts";
+import type { I18nKey } from "../i18n/types.ts";
 import {
 	assertOwned,
 	buildRegistry,
@@ -7,8 +7,8 @@ import {
 	PermissionRegistryError,
 	permissionRegistrar,
 	type PermissionSet,
-} from "./registry.ts";
-import type { PermissionDef, PermissionId } from "./types.ts";
+} from "./permissions.ts";
+import type { PermissionDef, PermissionId } from "../plugin/permissions.ts";
 
 const label = (() => "label") as unknown as I18nKey;
 

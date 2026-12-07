@@ -8,7 +8,7 @@ import {
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { corePermissions } from "./core.ts";
 import { createPolicy } from "./policy.ts";
-import { buildRegistry } from "./registry.ts";
+import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
 import { actorOf, requestPolicy, requirePermission } from "./request.ts";
 
 useLocale("en");
