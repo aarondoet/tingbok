@@ -52,9 +52,12 @@ export type ContextRegistrations = Pick<
 /** A service this release does not provide, used by a plugin. */
 export class PluginServiceUnavailable extends Error {
 	override name = "PluginServiceUnavailable";
+	/** The service and method the plugin used, for example `audit.write`. */
+	readonly service: string;
 
-	constructor(readonly service: string) {
+	constructor(service: string) {
 		super(`The host service ${service} is not part of this release`);
+		this.service = service;
 	}
 }
 
