@@ -28,6 +28,10 @@ it("exports the authoring helpers and runtime values", () => {
 	);
 });
 
-it("exports Message and toTree from /i18n", () => {
-	expect(Object.keys(i18n).sort()).toEqual(["Message", "toTree"]);
+it("exports Message, setContextProvider and toTree from /i18n", () => {
+	expect(Object.keys(i18n).sort()).toEqual([
+		"Message",
+		"setContextProvider",
+		"toTree",
+	]);
 });
