@@ -10,6 +10,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
+	mkdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -118,6 +119,7 @@ export function main(scratchArg: string, tarballArg: string): void {
 		throw new Error("DB_HOST and the other DB_* variables are required");
 
 	run("npm", ["run", "build"], SDK);
+	mkdirSync(tarballDir, { recursive: true });
 	const [packed] = JSON.parse(
 		execFileSync(
 			"npm",
