@@ -1,0 +1,18 @@
+# Traefik static configuration for the round-robin example in deploy/traefik/dynamic.yml, which
+# docker-compose.replicas.yml can run (see deploy/README.md). Mount it as /etc/traefik/traefik.yml
+# in the traefik:v3.6 image.
+#
+# Plain HTTP on port 80, as the Caddy example. Behind a TLS-terminating load balancer, keep it so.
+# To terminate TLS here, add a websecure entry point and a TLS certificate (see the Traefik docs).
+
+entryPoints:
+  web:
+    address: ":80"
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+log:
+  level: INFO

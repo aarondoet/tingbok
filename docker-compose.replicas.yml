@@ -63,7 +63,7 @@ services:
     ports:
       - "3000:80"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
       app-1:
         condition: service_healthy

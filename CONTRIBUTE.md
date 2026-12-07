@@ -56,7 +56,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
 | `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress |
-| `deploy/` | Deployment examples (the Caddy proxy) |
+| `deploy/` | Deployment examples: reverse proxies for Caddy, nginx, Traefik, Apache httpd and HAProxy (see `deploy/README.md`) |
 | `.claude/` | Agent instructions: rules, skills, reviewer agents, settings and hooks |
 
 ## Conventions

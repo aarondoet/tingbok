@@ -30,7 +30,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Configuration** (2026-12-02): variables are declared with formats in `src/env.ts`, none required. `src/lib/server/config.ts` checks the required ones, resolves secrets and logs warnings, and is the only reader of `process.env`. An invalid configuration ends the process with every problem listed.
 - **`SETTINGS_ENCRYPTION_KEY`** (2026-12-02): base64 of exactly 32 random bytes (`openssl rand -base64 32`), the AES-256-GCM key. Other keys, such as plugin role passwords, are derived from it with HKDF. The app refuses any other length or encoding.
 - **Empty or unusable system time zone counts as UTC** (2026-12-02): an empty `TZ` counts as unset; a system zone that is not a usable IANA zone counts as UTC.
-- **Caddy is the round-robin proxy of the multi-instance example** (2026-12-02): `caddy:2.11`, `deploy/Caddyfile`, `lb_policy round_robin`, health checks on `/healthz`.
+- **Caddy is the round-robin proxy of the multi-instance example** (2026-12-02): `caddy:2.11`, `deploy/caddy/Caddyfile` (moved from `deploy/Caddyfile` on 2026-12-07), `lb_policy round_robin`, health checks on `/readyz` (changed from `/healthz` on 2026-12-07).
 - **The coverage gate runs all test layers in one Vitest run** (2026-12-02): `coverage:gate` runs `npm test` with PostgreSQL and Chromium, so it agrees with `npm run verify`. The required check names are unchanged.
 - **Secrets can always be given as a variable, a file or a mounted secret** (2026-12-03): enforced by `tests/tooling/secrets.test.ts`; the rule is in `.claude/rules/code-style.md`.
 
