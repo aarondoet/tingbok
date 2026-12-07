@@ -12,6 +12,7 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone, type TimezoneContext } from "#lib/time/timezone.ts";
 import { bus } from "../server/bus/index.ts";
+import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
@@ -209,7 +210,11 @@ export function commandDeps(config: Config): CommandDeps {
 		bundled: (id: PluginId) => bundledInfo(id),
 		provision: (id, folder) => provisionPlugin(config, id, folder),
 		hook: (name, pluginId, tx) => hookEngine.run(name, { pluginId }, { tx }),
-		publish: (tx, epoch) => bus().publish(tx, "plugin", String(epoch)),
+		publish: async (tx, epoch) => {
+			await bus().publish(tx, "plugin", String(epoch));
+			// The enabled plugins' claims are part of every compiled front-matter schema.
+			await bus().publish(tx, "cache", FRONT_MATTER_TOPIC);
+		},
 		refresh: () => refreshPluginActivation(),
 		closePool: (id) => closePluginPool(id),
 		purge: (id, actor) => purgePlugin(config, id, actor),
