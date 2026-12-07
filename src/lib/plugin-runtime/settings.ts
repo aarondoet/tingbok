@@ -3,7 +3,7 @@
  * Values are validated with the plugin's Valibot schema on every read and write. Secret fields are
  * encrypted at rest and never leave the server: `view()` returns the other values and the names of
  * the secrets that are set. A write is one transaction: the values, the audit entry, the outbox
- * event `<plugin>.settings.changed` and a `cache` bus message that drops the cached values on every
+ * event `<plugin>/settings.changed` and a `cache` bus message that drops the cached values on every
  * instance. Reads are cached (the stored form, encrypted) with that invalidation and a short TTL.
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
@@ -221,7 +221,7 @@ function scopeHandle(
 					now,
 				);
 				await deps.emit(tx, {
-					name: `${ref.pluginId}.settings.changed`,
+					name: `${ref.pluginId}/settings.changed`,
 					payload: { scope: ref.scope, ...scopeDetails, changed },
 				});
 				await deps.publish(tx, topic);

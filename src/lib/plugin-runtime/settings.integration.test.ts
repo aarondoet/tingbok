@@ -201,7 +201,7 @@ describe("global scope", () => {
 		});
 		expect(events).toEqual([
 			{
-				name: `${PLUGIN}.settings.changed`,
+				name: `${PLUGIN}/settings.changed`,
 				payload: { scope: "global", changed: ["host", "smtp"] },
 			},
 		]);
@@ -256,7 +256,7 @@ describe("user scope", () => {
 			secrets: [],
 		});
 		expect(events.at(-1)).toEqual({
-			name: `${PLUGIN}.settings.changed`,
+			name: `${PLUGIN}/settings.changed`,
 			payload: { scope: "user", scopeId: "u2", changed: ["notify"] },
 		});
 	});
@@ -305,7 +305,7 @@ describe("meeting-type scope", () => {
 		expect(stored.password).not.toBe("tp");
 		expect(stored.password.startsWith("v1:")).toBe(true);
 		expect(events.at(-1)).toEqual({
-			name: `${PLUGIN}.settings.changed`,
+			name: `${PLUGIN}/settings.changed`,
 			payload: {
 				scope: "meetingType",
 				scopeId: typeId,

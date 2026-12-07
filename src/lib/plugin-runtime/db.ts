@@ -40,7 +40,8 @@ export const OUTBOX_TABLE = "_outbox";
 /** The per-plugin migrations table, in the plugin's schema. */
 export const MIGRATIONS_TABLE = "_migrations";
 /** A plugin's event names: the core outbox's name format, checked by the table itself. */
-const OUTBOX_NAME_CHECK = "^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*$";
+const OUTBOX_NAME_CHECK =
+	"^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*(/[a-z][a-z0-9.-]*)?$";
 /** The most events one relay transaction moves. */
 const RELAY_BATCH = 100;
 /** The relay runs every minute, like the outbox's own safety-net dispatch. */
@@ -166,6 +167,12 @@ export async function provisionPlugin(
 				created_at timestamp with time zone NOT NULL DEFAULT now(),
 				CONSTRAINT ${ident(`${OUTBOX_TABLE}_name`)} CHECK (name ~ '${sql.raw(OUTBOX_NAME_CHECK)}')
 			)
+		`);
+		// raw-sql: an outbox created before the name check allowed `/<event>` gets the current check; idempotent.
+		await db.execute(sql`
+			ALTER TABLE ${ident(schema)}.${ident(OUTBOX_TABLE)}
+				DROP CONSTRAINT IF EXISTS ${ident(`${OUTBOX_TABLE}_name`)},
+				ADD CONSTRAINT ${ident(`${OUTBOX_TABLE}_name`)} CHECK (name ~ '${sql.raw(OUTBOX_NAME_CHECK)}')
 		`);
 		const before = await appliedMigrations(db, schema);
 		try {

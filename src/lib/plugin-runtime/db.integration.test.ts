@@ -180,6 +180,25 @@ describe("provisioning", () => {
 		).rejects.toBeInstanceOf(PluginDatabaseError);
 	});
 
+	it("upgrades an outbox whose name check predates the '/<event>' names", async () => {
+		await provisionPlugin(config, "fixture:old", items);
+		// The check as P3-5 created it: no `/<event>` part.
+		await database.sql.unsafe(
+			`ALTER TABLE plugin_fixture_old."_outbox" DROP CONSTRAINT "_outbox_name", ADD CONSTRAINT "_outbox_name" CHECK (name ~ '^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*$')`,
+		);
+		await expect(
+			emitAs(config, "fixture:old", ["fixture:old/task-done"]),
+		).rejects.toThrow();
+		await provisionPlugin(config, "fixture:old", items);
+		await emitAs(config, "fixture:old", ["fixture:old/task-done"]);
+		expect(
+			await pendingId("plugin_fixture_old", "fixture:old/task-done"),
+		).toBeTruthy();
+		await expect(
+			emitAs(config, "fixture:old", ["fixture:old/"]),
+		).rejects.toThrow();
+	});
+
 	it("rejects an invalid plugin id before touching the database", async () => {
 		await expect(
 			provisionPlugin(config, "bad" as PluginId, items),
