@@ -109,6 +109,23 @@ The testkit has no other fake services yet. Mail, printer, calendar and the othe
 - Each test file gets its own scratch database from the repository's test helper; your own tests create their databases the same way.
 - The tests need no network: the testkit does not call out.
 
+## Public API and versions
+
+A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. Each built-in plugin keeps an `api.snapshot.json` next to its `package.json`, generated from its code:
+
+- `npm run plugin:api` writes the snapshots. Commit the changed file with the change that caused it.
+- `npm run plugin:versions` checks them. The `plugin-versions` job in CI runs the same check on every pull request, against the base branch (or the commit in `BASE`).
+
+The bump rules:
+
+- removing or changing any part of the API is a **major** bump;
+- adding a part is a **minor** bump;
+- a fix that changes no part of the API is a **patch** bump, which the check does not require.
+
+The check fails when the snapshot is out of date, when the version does not reach the bump the change needs, and when the version goes down.
+
+What the snapshot cannot see: routes and jobs are not part of it yet. A type in an export is compared as TypeScript prints it, so a rename of a type alias counts as a change. To read the API, the check runs `setup` once with stub services: use the database or another host service only in the actions and handlers, never while `setup` runs.
+
 ## Sample plugins
 
 The repository's sample plugins are in `tests/fixtures/plugins/`:

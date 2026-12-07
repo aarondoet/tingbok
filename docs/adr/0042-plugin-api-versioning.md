@@ -1,0 +1,35 @@
+# ADR 0042: Plugin API snapshots and the version check
+
+- Status: accepted
+- Date: 2026-12-07
+
+## Context
+
+A plugin's `version` describes its public API. Removing or changing any part of that API is a major bump, adding is a minor bump, and a fix is a patch. Other plugins depend on these versions through npm-style ranges, so a change that is not reflected in the version breaks dependents silently. The check must be automatic, and it must not be defeated by the author regenerating a snapshot.
+
+The public API of a plugin is spread over different places:
+
+- the manifest holds the hook points, the syntax contribution and the settings schemas (their keys);
+- the server entry's `defineServer({ actions })` declares the actions, but the permission of each action is given when `setup` defines it;
+- events are defined at runtime (`ctx.events.define`) and exports are the value `setup` returns, so neither is visible without running `setup`;
+- the types of the exports are only visible to the TypeScript checker.
+
+The project already evaluates plugin manifests through Vite's module runner at build time, because they import generated message modules. The runtime registrations (`createRegistrations`) and the server context builder (`buildServerContext`) are plain code that needs no database until a service is used.
+
+## Decision
+
+1. **The snapshot** is `api.snapshot.json` in the plugin's folder, next to its `package.json`. It contains the plugin id and version and the API: the exported members of the server and client entries (with their types), the actions with their permissions, the events, the permissions (their scope and implications), the hook points, the frontmatter keys, the syntax contribution and the settings of each scope. The file is written with sorted keys and tabs, and it is committed.
+2. **Generation** runs each server entry's `setup` once against the real registrations and a server context whose services are stubs (no database, no network). Events and the permissions of actions are read from the registrations. Hook registrations are ignored. The exported types come from the TypeScript checker, which reads the return type of `setup` and of the client entry's `setup`; each property of an exports object is one member of the API. A `setup` that throws, or a declared action it does not define, fails the generation.
+3. **Comparison** flattens the snapshot into leaves (a path and a value) and compares the new snapshot with the snapshot of the pull request's base commit, read through git. A leaf that is removed or whose value changes requires a major bump; a leaf that is added requires a minor bump; a change of the version alone requires nothing. The head version must be at least the base version bumped by the required level, and it must never decrease. The committed snapshot must equal the generated one, so an author who changes the API must regenerate the file.
+4. **Scope:** the `plugin-versions` job checks the built-in plugins listed in `plugins.config.ts`. The test fixtures are exercised by the unit tests of the check, not snapshotted.
+5. **Settings and other schemas** are recorded by their type and their nested entries (a settings key with its schema type), so a change of a key's type is a change of the API. A permission's label and description are translatable text and are not recorded.
+6. **Routes and jobs** are not part of the snapshot. Routes are an internal contract with external callers that the snapshot does not yet cover; jobs are background work. Both can be added later as leaves without a format change.
+
+## Consequences
+
+- A pull request that changes a built-in's API fails until its version is bumped and its snapshot regenerated. A fix that does not change the API needs no snapshot change.
+- The comparison needs the base commit in the job (full history), and the snapshot records the type text of TypeScript 6. Upgrading TypeScript can change type text and therefore needs a regenerated snapshot and a bump of every affected plugin, as the check will report.
+- Export type changes that are only textual, for example a changed alias name, count as changes. The check is deliberately strict rather than trying to decide type compatibility.
+- Routes are not covered yet. A change to an external route is not detected by this check and must be handled by review until it is added.
+- The SDK's `PluginServiceUnavailable` declares its field explicitly instead of as a constructor parameter property, so Node's type stripping can load the runtime that the script uses. The class's public shape is unchanged.
+- The generator runs `setup` with stub services. A `setup` that uses a service at definition time, instead of registering something, fails with the stub's error and must be fixed in the plugin, since the host runs the same `setup` at startup.
