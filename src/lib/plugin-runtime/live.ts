@@ -48,7 +48,7 @@ import {
 	registrations,
 	setActivePlugins,
 } from "./instance.ts";
-import { buildServerContext, pluginSettings } from "./server-context.ts";
+import { buildServerContext, pluginSettings } from "@tingbok/plugin-sdk/runtime";
 import {
 	ServerPlugins,
 	type SetupEntry,

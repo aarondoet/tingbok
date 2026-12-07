@@ -5,8 +5,8 @@ import {
 	type ContextServices,
 	PluginServiceUnavailable,
 	pluginSettings,
+	type SettingsStore,
 } from "./server-context.ts";
-import type { PluginSettings } from "./settings.ts";
 
 const id = "fixture:ctx" as PluginId;
 
@@ -113,7 +113,7 @@ describe("the plugin's settings", () => {
 				global: handle,
 				user: vi.fn(() => handle),
 				type: vi.fn(() => handle),
-			} as unknown as PluginSettings,
+			} as unknown as SettingsStore,
 		};
 	}
 

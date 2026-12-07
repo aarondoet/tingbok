@@ -6,16 +6,41 @@
  * release does not have yet throws `PluginServiceUnavailable` when it is used, and permissions answer
  * "no" (fail closed), so a plugin never gets more than the host gives it.
  */
-import type {
-	InstanceConfig,
-	PluginAccess,
-	PluginDb,
-	PluginExports,
-	PluginId,
-	ServerContext,
-} from "@tingbok/plugin-sdk";
-import type { PluginSettings, ScopeSettings } from "./settings.ts";
-import type { PluginRegistrations } from "./registrations.ts";
+import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import type { PluginId } from "../plugin/id.ts";
+import type { InstanceConfig, PluginDb, ServerContext } from "../plugin/context.ts";
+import type { Temporal } from "../time/index.ts";
+
+/**
+ * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
+ * which have more methods.
+ */
+export interface SettingsScope {
+	get(): Promise<Record<string, unknown>>;
+	set(
+		patch: Record<string, unknown>,
+		options: { actor: { kind: "plugin"; id: PluginId } },
+	): Promise<void>;
+}
+
+/** A plugin's settings store: the global scope, one per user and one per meeting type. */
+export interface SettingsStore {
+	global: SettingsScope;
+	user(userId: string): SettingsScope;
+	type(typeId: string): SettingsScope;
+}
+
+/** The host's registrations of a plugin, as its context uses them. */
+export type ContextRegistrations = Pick<ServerContext, "actions" | "routes" | "events"> & {
+	jobs: {
+		define(name: string, handler: (payload: never) => Promise<void>): void;
+		enqueue(
+			name: string,
+			payload: object,
+			options?: { key?: string; startAfter?: Temporal.Instant },
+		): Promise<void>;
+	};
+};
 
 /** A service this release does not provide, used by a plugin. */
 export class PluginServiceUnavailable extends Error {
@@ -51,7 +76,7 @@ export type ContextServices = {
 	config: InstanceConfig;
 	settings: ServerContext["settings"];
 	hooks: ServerContext["hooks"];
-	registrations: PluginRegistrations;
+	registrations: ContextRegistrations;
 	plugins: PluginAccess<PluginExports>;
 	/** The user's saved language. */
 	localeOf(userId: string): Promise<string>;
@@ -106,9 +131,9 @@ export function buildServerContext(services: ContextServices): ServerContext {
  */
 export function pluginSettings(
 	id: PluginId,
-	store: PluginSettings,
+	store: SettingsStore,
 ): ServerContext["settings"] {
-	const handle = (scope: ScopeSettings) => ({
+	const handle = (scope: SettingsScope) => ({
 		get: () => scope.get(),
 		set: (patch: Record<string, unknown>) =>
 			scope.set(patch, { actor: { kind: "plugin", id } }),
