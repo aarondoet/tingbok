@@ -90,6 +90,12 @@ export interface RecordedEvent {
 	payload: unknown;
 }
 
+/** A job a plugin enqueued: its registered name (`<plugin>/<job>`) and its payload. */
+export interface RecordedJob {
+	name: string;
+	payload: unknown;
+}
+
 /** A line the testkit's logger recorded. */
 export interface LogEntry {
 	level: "debug" | "info" | "warn" | "error";
@@ -105,6 +111,8 @@ export interface TestHost {
 	readonly failures: ReadonlyMap<PluginId, string>;
 	readonly hooks: HookEngine<unknown>;
 	readonly events: readonly RecordedEvent[];
+	/** The jobs the plugins enqueued. The queue does not run them: a test asserts on what was queued. */
+	readonly enqueued: readonly RecordedJob[];
 	readonly logs: readonly LogEntry[];
 	readonly clock: FakeClock;
 	/** Exports of a plugin whose setup ran (undefined when it is not running). */
@@ -149,7 +157,8 @@ function connectionOptions(
 	};
 }
 
-function recordingLogger(entries: LogEntry[]): Logger {
+/** A logger that records its lines, for the host's logs (exported for its tests). */
+export function recordingLogger(entries: LogEntry[]): Logger {
 	const write =
 		(level: LogEntry["level"]) =>
 		(details: LogFields | string, message?: string) => {
@@ -172,7 +181,7 @@ function recordingLogger(entries: LogEntry[]): Logger {
 }
 
 /** The plugin's settings store in memory: values validated by the plugin's schemas. */
-function memorySettings(
+export function memorySettings(
 	id: PluginId,
 	manifest: PluginManifest,
 	initial: Values,
@@ -304,7 +313,9 @@ export async function createTestHost(
 			running.delete(id);
 		}
 	}
-	const order = resolution.order.filter((id) => running.has(id));
+	// The plugins that run, in dependency order. A plugin whose setup fails leaves it below.
+	const runningOrder = () => resolution.order.filter((id) => running.has(id));
+	const order = runningOrder();
 
 	// Hooks: `after` events are recorded, and their handlers run on demand (`deliverEvents`).
 	const afterHandlers = new Map<
@@ -316,9 +327,9 @@ export async function createTestHost(
 	>();
 	let eventSeq = 0;
 	const hooks = createHookEngine<unknown>({
-		activeOrder: () => order,
+		activeOrder: () => runningOrder(),
 		afterHandler: (name, event, deliver) => {
-			if (!afterHandlers.has(name)) afterHandlers.set(name, { event, deliver });
+			afterHandlers.set(name, { event, deliver });
 		},
 		emit: async (_tx, event) => {
 			eventSeq += 1;
@@ -347,19 +358,8 @@ export async function createTestHost(
 		pluginClients.set(id, { db });
 		return db;
 	};
-	const settingsOf = new Map<PluginId, SettingsStore>();
-	const settingsFor = (id: PluginId): SettingsStore => {
-		const known = settingsOf.get(id);
-		if (known) return known;
-		const plugin = byId.get(id)!;
-		const store = memorySettings(
-			id,
-			plugin.manifest,
-			options.settings?.[id] ?? {},
-		);
-		settingsOf.set(id, store);
-		return store;
-	};
+	const settingsFor = (id: PluginId): SettingsStore =>
+		memorySettings(id, byId.get(id)!.manifest, options.settings?.[id] ?? {});
 
 	// Server setup: registrations, then each running plugin's setup, in dependency order.
 	const serverPlugins = new ServerPlugins({
@@ -382,10 +382,14 @@ export async function createTestHost(
 					"A plugin reads another plugin it does not declare as a dependency",
 			}),
 	});
+	const enqueued: RecordedJob[] = [];
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		subscribeEvent: () => {},
-		enqueue: async () => null,
+		enqueue: async (name, payload) => {
+			enqueued.push({ name, payload });
+			return null;
+		},
 	});
 	const entries = order.flatMap((id) => {
 		const plugin = byId.get(id)!;
@@ -427,10 +431,11 @@ export async function createTestHost(
 
 	return {
 		resolution,
-		order,
+		order: runningOrder(),
 		failures,
 		hooks,
 		events,
+		enqueued,
 		logs,
 		clock,
 		// A plugin reads its own exports, which is never an undeclared read.

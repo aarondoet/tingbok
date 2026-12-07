@@ -14,6 +14,7 @@ export {
 	databaseFromEnv,
 	type LogEntry,
 	type RecordedEvent,
+	type RecordedJob,
 	type TestDatabaseConfig,
 	type TestHost,
 	type TestHostOptions,
