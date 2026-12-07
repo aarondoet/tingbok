@@ -40,6 +40,7 @@ import {
 	pluginRegistry,
 	pluginServers,
 	refreshPluginActivation,
+	reloadServerEntry,
 	startFirstBoot,
 	startPluginActivation,
 	startPluginServers,
@@ -342,6 +343,36 @@ describe("the plugin servers of this instance", () => {
 			spy.mockRestore();
 			await db().delete(pluginState);
 		}
+	});
+
+	it("runs a plugin's setup again on reload: a fixed setup revives it, a failing one keeps it out", async () => {
+		const plugins = pluginServers();
+		const revived: SetupEntry = {
+			id: broken,
+			version: "1.0.0",
+			manifest: manifestOf(broken),
+			entry: { actions: {}, setup: () => ({ revived: true }) },
+		};
+		await expect(reloadServerEntry(revived)).resolves.toBeUndefined();
+		expect(plugins.isFailed(broken)).toBe(false);
+
+		const failing: SetupEntry = {
+			id: ok,
+			version: "1.0.0",
+			manifest: manifestOf(ok),
+			entry: {
+				actions: { ping: {} as never },
+				setup: () => {
+					throw new Error("boom");
+				},
+			},
+		};
+		await expect(reloadServerEntry(failing)).resolves.toBe("boom");
+		expect(plugins.isFailed(ok)).toBe(true);
+
+		await expect(reloadServerEntry(entries[0]!)).resolves.toBeUndefined();
+		expect(plugins.isFailed(ok)).toBe(false);
+		expect(registrations.missingActions(ok, ["ping"])).toEqual([]);
 	});
 });
 
