@@ -6,7 +6,11 @@
 import { m } from "#lib/i18n/generated/messages.js";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import type { DependencyView, PluginView } from "./catalogue.ts";
-import type { BlockReason, PluginHint, PluginWarning } from "@tingbok/plugin-sdk/runtime";
+import type {
+	BlockReason,
+	PluginHint,
+	PluginWarning,
+} from "@tingbok/plugin-sdk/runtime";
 
 /** Why a plugin cannot run. */
 export function reasonText(reason: BlockReason): string {

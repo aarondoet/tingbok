@@ -31,7 +31,9 @@ describe("permissionCheckFrom", () => {
 	});
 
 	it("denies when the hook denies", () => {
-		const check = permissionCheckFrom((() => true) as HookEngine<unknown>["denies"]);
+		const check = permissionCheckFrom(
+			(() => true) as HookEngine<unknown>["denies"],
+		);
 		expect(
 			check({ kind: "anonymous" }, "core:protocol.read" as never, undefined),
 		).toBe(false);

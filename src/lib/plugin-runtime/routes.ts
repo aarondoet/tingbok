@@ -10,7 +10,10 @@ import * as v from "valibot";
 import { actorOf, requirePermission } from "../server/permissions/request.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { actionActorOf, type PluginTransaction } from "./actions.ts";
-import type { RegisteredRoute, Registrations } from "@tingbok/plugin-sdk/runtime/server";
+import type {
+	RegisteredRoute,
+	Registrations,
+} from "@tingbok/plugin-sdk/runtime/server";
 
 export type RouteDeps = {
 	registrations: Registrations;

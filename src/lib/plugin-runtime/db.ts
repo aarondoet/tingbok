@@ -26,7 +26,7 @@ import {
 	type ProvisionResult,
 	SCHEMA_PREFIX,
 } from "@tingbok/plugin-sdk/runtime/database";
-import { PLUGIN_ID_PATTERN, type PluginId } from "@tingbok/plugin-sdk";
+import type { PluginId } from "@tingbok/plugin-sdk";
 import postgres, { type Sql } from "postgres";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { auditPluginPurged } from "../server/audit/core.ts";
@@ -102,7 +102,14 @@ function connectAs(
 	});
 }
 
-export { MIGRATIONS_TABLE, OUTBOX_TABLE, PluginDatabaseError, pluginLockKey, pluginPassword, pluginSchemaName };
+export {
+	MIGRATIONS_TABLE,
+	OUTBOX_TABLE,
+	PluginDatabaseError,
+	pluginLockKey,
+	pluginPassword,
+	pluginSchemaName,
+};
 export type { ProvisionResult };
 
 /**
