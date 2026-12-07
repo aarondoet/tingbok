@@ -33,7 +33,7 @@ for (const { locale, browser, disable, settings, none } of [
 	{
 		locale: "de",
 		browser: "de-DE",
-		disable: "Sample plugin deaktivieren",
+		disable: "Beispiel-Plugin deaktivieren",
 		settings: "Einstellungen",
 		none: "Dieses Plugin hat keine Einstellungen.",
 	},
