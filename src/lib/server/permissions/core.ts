@@ -1,5 +1,5 @@
 /*
- * Core's permissions and implications: the v1 matrix of SPEC §10.1. Adding one also adds its
+ * Core's permissions and implications: the v1 matrix. Adding one also adds its
  * rows to the matrix test in `policy.matrix.test.ts`.
  */
 import { m } from "#lib/i18n/generated/messages.js";

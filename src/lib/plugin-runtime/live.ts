@@ -1,5 +1,5 @@
 /*
- * The plugins this instance runs, kept in step with the stored enablement (SPEC §8.2, §3.5 S3; P3-9).
+ * The plugins this instance runs, kept in step with the stored enablement.
  * `startPluginActivation` builds the registry and the activation once the permissions and the bus are
  * up; every enable, disable or purge on any instance publishes a `plugin` message, and this instance
  * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
@@ -160,7 +160,7 @@ export async function startPluginActivation(): Promise<Activation> {
 
 /**
  * First boot: enables the bundled plugins in build order (`plugins.config.ts`) on a database whose
- * enablement was never stored, once across the instances (SPEC §3.7). Call it after
+ * enablement was never stored, once across the instances. Call it after
  * `startPluginActivation`, so each enable applies to this instance at once.
  */
 export async function startFirstBoot(config: Config): Promise<FirstBootResult> {

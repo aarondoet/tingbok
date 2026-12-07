@@ -1,5 +1,5 @@
 /*
- * Runs the server entries of the bundled plugins once, at startup (SPEC §8.2, §8.3; P3-9). Their
+ * Runs the server entries of the bundled plugins once, at startup. Their
  * registrations (actions, routes, jobs, events) and hooks are configuration, the same on every
  * instance; what runs is decided later by the activation. A plugin whose `setup` throws, or that
  * leaves a declared action undefined, does not run on this instance. Its exports are what `setup`

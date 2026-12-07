@@ -17,7 +17,7 @@
 
 	// The epoch the runtime was built for. An enable, disable or purge on any instance raises it; the
 	// next navigation that finds a newer one reloads the page, so the plugins that run match the
-	// enablement (SPEC §8.2). Nothing else reloads the page.
+	// enablement. Nothing else reloads the page.
 	const loadedEpoch = untrack(() => data.epoch);
 	$effect(() => {
 		reloadIfStale(loadedEpoch, data.epoch, window.location);

@@ -1,5 +1,5 @@
 /*
- * The server context a plugin's `setup` receives (SPEC §8.3; P3-9). Each service is the host's own
+ * The server context a plugin's `setup` receives. Each service is the host's own
  * where this release has it: the database of the plugin's schema, the logger, the instance's
  * configuration, the settings store, the hooks, the registrations (actions, routes, jobs, events),
  * the active plugins' exports, the user's language and the instance time zone. A service that this

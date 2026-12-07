@@ -1,5 +1,5 @@
 /*
- * The plugin admin's settings (SPEC §8.5; P3-9): for each bundled plugin that declares global settings,
+ * The plugin admin's settings: for each bundled plugin that declares global settings,
  * its field tree, the values a browser may see (no secret value), and the text of the field titles and
  * descriptions, which are message keys of the plugin. Server only: the texts are resolved here, so the
  * browser receives strings and never the plugin's message functions.

@@ -1,5 +1,5 @@
 /*
- * The admin's view of the installed plugins (SPEC §8.2, §8.3; P3-9): status, the reasons a plugin
+ * The admin's view of the installed plugins: status, the reasons a plugin
  * cannot run, its warnings and suggestions, its dependencies and dependants. Pure: it takes the
  * resolution and the stored enablement, and returns plain data the admin screen renders with messages.
  */

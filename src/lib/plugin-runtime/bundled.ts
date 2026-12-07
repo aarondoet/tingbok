@@ -1,6 +1,6 @@
 /*
  * The plugins bundled into this build, as the server sees them: their manifests (versions and
- * dependencies), their message source and their Drizzle migrations (SPEC §8.2). The build generates
+ * dependencies), their message source and their Drizzle migrations. The build generates
  * the modules; nothing here reads the file system. The lookups take their entries as arguments, so
  * they are testable without a build; the defaults are this build's.
  */

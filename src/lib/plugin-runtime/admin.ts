@@ -1,5 +1,5 @@
 /*
- * Enabling, disabling and purging plugins (SPEC §8.2, §8.6; P3-9). Each change is one transaction
+ * Enabling, disabling and purging plugins. Each change is one transaction
  * that bumps the activation epoch (the row lock serialises concurrent changes), writes the enablement,
  * the audit entry and the `plugin.enable` / `plugin.disable` hook event, and publishes a `plugin` bus
  * message; every instance (this one included) then re-reads the enablement. The plugin's migrations
@@ -253,7 +253,7 @@ export type FirstBootResult = {
 };
 
 /**
- * First boot (SPEC §3.7, P3-9). On a database whose enablement was never stored (no `plugin_state` row
+ * First boot. On a database whose enablement was never stored (no `plugin_state` row
  * and the activation epoch at 0), enables the built-in plugins `ids`, in that order, through `enablePlugin`:
  * each is audited under `actor`, runs its `plugin.enable` hook and bumps the epoch, so the first one
  * enabled has the lowest `enable_seq`. `lock` runs the check and the enabling one at a time across the

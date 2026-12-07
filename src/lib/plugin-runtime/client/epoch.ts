@@ -1,5 +1,5 @@
 /*
- * The page's reload when the plugins changed under it (SPEC §8.2; P3-9). The runtime of a page is
+ * The page's reload when the plugins changed under it. The runtime of a page is
  * built from the plugins enabled when the page was loaded; a later navigation that carries another
  * activation epoch reloads the page, so the runtime matches the enablement.
  */

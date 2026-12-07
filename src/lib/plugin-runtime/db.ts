@@ -1,5 +1,5 @@
 /*
- * Database isolation for plugins (docs/adr/0036-plugin-database-isolation.md, SPEC §8.6).
+ * Database isolation for plugins (docs/adr/0036-plugin-database-isolation.md).
  *
  * A plugin owns the schema `plugin_<ns>_<name>` and a login role of the same name. The role reads
  * and writes its own tables, may only insert into the host-managed `_outbox`, and has no grant on

@@ -1,8 +1,8 @@
 /*
- * Plugin activation (SPEC §8.2, §3.7; P3-9): which plugins run on this instance, in which order and
+ * Plugin activation: which plugins run on this instance, in which order and
  * with which message sources, from the stored enablement. The functions here are pure. `PluginActivation`
  * holds the result for one instance: it re-reads the enablement when the bus says it changed, when the
- * bus resyncs, and at the latest after a safety-net time to live (SPEC §3.5 S3).
+ * bus resyncs, and at the latest after a safety-net time to live.
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -31,7 +31,7 @@ export type Activation = {
 export const CORE_SOURCE = 0;
 
 /**
- * The message sources in priority order (SPEC §3.7): the running plugins by `enable_seq`, most
+ * The message sources in priority order: the running plugins by `enable_seq`, most
  * recently enabled first, then core. A running plugin without a source (no bundled messages) is not in
  * the list. Message sources that no plugin owns (a test-only translation of core) come after the
  * plugins and before core. Ties cannot happen in the database (a sequence), but the order is still total.
@@ -58,7 +58,7 @@ export function requestedPlugins(rows: readonly PluginRow[]): Set<PluginId> {
 export type ActivationDeps = {
 	/** The message source of a bundled plugin; undefined when it has none. */
 	sourceOf(id: PluginId): number | undefined;
-	/** Message sources that no plugin owns, which stay active (SPEC §3.7 test fixtures). */
+	/** Message sources that no plugin owns, which stay active. */
 	unowned: readonly number[];
 	/** The stored enablement and the epoch. */
 	read(): Promise<{ epoch: number; rows: readonly PluginRow[] }>;

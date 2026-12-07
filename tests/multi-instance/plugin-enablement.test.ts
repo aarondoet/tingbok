@@ -4,7 +4,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * The plugin enablement on two instances (SPEC §8.2, §3.7; P3-9): a change made on one instance is
+ * The plugin enablement on two instances: a change made on one instance is
  * served by the other without a restart, a language pack enabled on one changes the texts and the
  * picker on the other, an older pack enabled again wins over a newer one, and disabling a pack keeps
  * a visitor's stored language and falls back to English. The first start of a fresh database enables

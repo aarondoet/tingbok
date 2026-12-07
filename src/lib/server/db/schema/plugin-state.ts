@@ -11,12 +11,12 @@ import { instantTz } from "../types.ts";
 
 /**
  * The sequence that orders the enablement of plugins: every enable takes the next value, so the
- * plugin enabled last has the highest `enable_seq` and comes first in translation priority (SPEC §3.7).
+ * plugin enabled last has the highest `enable_seq` and comes first in translation priority.
  */
 export const pluginEnableSeq = pgSequence("plugin_enable_seq");
 
 /**
- * Whether a plugin is enabled (SPEC §8.2, P3-9). One row per plugin the admin has ever enabled:
+ * Whether a plugin is enabled. One row per plugin the admin has ever enabled:
  * a disabled plugin keeps its row, its last `enable_seq` and its data. `installed_version` is the
  * version that was enabled last. A plugin without a row has never been enabled.
  */

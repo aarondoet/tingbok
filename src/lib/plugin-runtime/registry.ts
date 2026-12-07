@@ -1,5 +1,5 @@
 /*
- * The plugin registry (SPEC §8): from the installed manifests and the set the admin wants enabled,
+ * The plugin registry: from the installed manifests and the set the admin wants enabled,
  * it works out which plugins can run, in which order, and why the others cannot. `resolvePlugins`
  * is pure; `PluginRegistry` applies a resolution to the instance's permission registry.
  *
@@ -13,7 +13,7 @@
  * - Two plugins claiming the same permission, syntax registration or route path: the one later in
  *   the order is blocked and names the claim and the other plugin.
  * - Permission implications are validated by building the permission registry with the plugin
- *   (SPEC §10.1): a cycle or a `type ⇒ global` implication blocks the plugin. An unknown source
+ *: a cycle or a `type ⇒ global` implication blocks the plugin. An unknown source
  *   never blocks; one that an enabled owner does not register is a warning.
  */
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";

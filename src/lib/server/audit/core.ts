@@ -1,5 +1,5 @@
 /**
- * Core's audit entries (SPEC §10.6), one function per action, so every caller writes the same
+ * Core's audit entries, one function per action, so every caller writes the same
  * shape. The sign-in entry (`core:auth.login`) is written by the database itself, with the session
  * (`audit_session_login` trigger); see ADR 0024.
  */
@@ -118,7 +118,7 @@ export type AccessLists = Record<
 >;
 
 /**
- * `core:meeting-type.access-changed`: an admin changed a type's access lists (SPEC §10.1). Write it
+ * `core:meeting-type.access-changed`: an admin changed a type's access lists. Write it
  * in the transaction that replaces the lists, with the lists before and after.
  */
 export function auditAccessListsChanged(
@@ -211,7 +211,7 @@ export function auditHookFailed(
 
 /**
  * `core:plugin.enabled` and `core:plugin.disabled`: an admin changed what runs on every instance
- * (SPEC §8.2, P3-9). `version` is the installed version, `epoch` the activation epoch the change
+ *. `version` is the installed version, `epoch` the activation epoch the change
  * made, and `cascade` the plugins that stopped running (or, for an enable, the ones that started)
  * with it. Written in the transaction of the change.
  */
