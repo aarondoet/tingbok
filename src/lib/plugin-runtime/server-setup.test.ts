@@ -82,6 +82,18 @@ describe("the exports of the running plugins", () => {
 		expect(plugins.access(consumer).get(alpha)).toEqual({ ok: true });
 	});
 
+	it("forgets a plugin's exports and failure on reset, so a fixed setup runs again", () => {
+		const plugins = new ServerPlugins(deps());
+		plugins.setExports(alpha, { ok: true });
+		plugins.fail(beta, "broken");
+		plugins.reset(alpha);
+		plugins.reset(beta);
+		expect(plugins.access(consumer).get(alpha)).toBeUndefined();
+		expect(plugins.isFailed(beta)).toBe(false);
+		plugins.setExports(beta, { fixed: true });
+		expect(plugins.access(consumer).get(beta)).toEqual({ fixed: true });
+	});
+
 	it("reports the version and whether it satisfies a range, only while the plugin runs", () => {
 		const plugins = new ServerPlugins(deps());
 		const access = plugins.access(consumer);

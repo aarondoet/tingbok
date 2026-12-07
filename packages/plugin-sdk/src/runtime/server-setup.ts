@@ -77,6 +77,15 @@ export class ServerPlugins {
 	}
 
 	/**
+	 * Forgets a plugin's exports and failure before its setup runs again (development reload): a plugin
+	 * whose last setup failed runs again once the new setup succeeds.
+	 */
+	reset(id: PluginId): void {
+		this.#failed.delete(id);
+		this.#exports.delete(id);
+	}
+
+	/**
 	 * Version-aware access to the exports of the running plugins, for a plugin (`consumer`). The
 	 * consumer's declared range is the default, as on the client.
 	 */
