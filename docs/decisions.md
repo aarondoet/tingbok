@@ -209,6 +209,9 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **A task without text or block is written with its status attribute** (2026-12-07): `- {status=resolved}`, because a checkbox needs text after it (P4-1). A task with a block or text keeps its character.
 - **Attribute values take no escapes and hold only letters, digits, spaces and `,:+%#-`** (2026-12-07). Markdown reads escapes, emphasis and autolinks (`@`, `.`, `/`) in the text before the grammar sees it; a value that needs them is not writable, and the line-vs-fence predicate keeps it out of a line. IDs hold letters, digits and `-`. The parser version is 3 (2026-12-07), since the statuses are identifiers now.
 - **The serializer for task lines is `remark-stringify`** (2026-12-07), the stack pin of the syntax engine, as a development dependency. Its `handlers` option takes the task handlers; its `extensions` option is not offered there.
+- **The serializer writes the short block form whenever it is unambiguous, and strict otherwise** (2026-12-07). Short is unambiguous for a body-less `bare: 'yaml'` block, or a `bare: 'markdown'` block with no front matter; strict is the fallback.
+- **The strict/short choice is a `serialize` call option only, with no instance setting** (2026-12-07), so every instance writes the same canonical text for the same document.
+- **A task that does not fit on one line stays a list item until the `todo` fence exists** (2026-12-07): its attribute block stays on the first line and its children follow, so it parses back unchanged. The serializer switches such tasks to the `todo` fence when builtin:todos (P8-5) registers that type; documents written before then are rewritten on their next edit.
 
 ## Previously resolved
 
