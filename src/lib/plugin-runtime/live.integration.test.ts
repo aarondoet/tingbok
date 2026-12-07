@@ -25,6 +25,7 @@ import {
 	stopPermissions,
 } from "../server/permissions/index.ts";
 import { startStorage } from "../server/storage/index.ts";
+import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import { CORE_SOURCE } from "./activation.ts";
 import { closePluginPools } from "./db.ts";
 import { registrations } from "./instance.ts";
@@ -162,9 +163,14 @@ describe("the commands' dependencies on this instance", () => {
 		const deps = commandDeps(config);
 		const id = "fixture:live" as PluginId;
 		await deps.provision(id, undefined);
+		const publish = vi.spyOn(bus(), "publish");
 		await db().transaction(async (tx) => {
 			await deps.publish(tx, 12);
+			// The claims of the enabled plugins are part of the compiled front-matter schemas.
+			expect(publish).toHaveBeenCalledWith(tx, "plugin", "12");
+			expect(publish).toHaveBeenCalledWith(tx, "cache", FRONT_MATTER_TOPIC);
 		});
+		publish.mockRestore();
 		await expect(deps.refresh()).resolves.toMatchObject({ epoch: 9 });
 		await deps.closePool(id);
 	});
