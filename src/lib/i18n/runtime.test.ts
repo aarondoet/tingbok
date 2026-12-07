@@ -11,6 +11,7 @@ import {
 	resolveDefinition,
 	setContextProvider,
 	textDirection,
+	textInSources,
 	toText,
 } from "./runtime.ts";
 
@@ -192,6 +193,20 @@ describe("msg", () => {
 		expect(isRtl("he")).toBe(true);
 		expect(textDirection({ textInfo: { direction: "rtl" } })).toBe("rtl");
 		expect(textDirection({})).toBeUndefined();
+	});
+});
+
+describe("textInSources", () => {
+	const title = msg("plugin_hidden_title", [
+		[7, "en", "Hidden"],
+		[7, "de", "Versteckt"],
+	]);
+
+	it("resolves a source that is not active, in the locale the request asks for", () => {
+		setContextProvider(() => ({ locale: "de", sources: [0], epoch: 1 }));
+		expect(title()).toBe("plugin_hidden_title");
+		expect(textInSources(title, [7, 0])).toBe("Versteckt");
+		expect(textInSources(title, [7, 0], { locale: "en" })).toBe("Hidden");
 	});
 });
 

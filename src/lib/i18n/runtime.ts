@@ -318,7 +318,11 @@ export function msg<
 		return memo.get(id);
 	};
 
-	const parts = (inputs: Inputs = {}, options: CallOptions = {}): Part[] => {
+	const parts = (
+		inputs: Inputs = {},
+		options: CallOptions = {},
+		sources?: readonly number[],
+	): Part[] => {
 		const context = provider();
 		const locale = options.locale ?? context?.locale;
 		if (!locale) {
@@ -328,7 +332,7 @@ export function msg<
 		}
 		const definition = resolve(
 			locale,
-			context?.sources ?? [0],
+			sources ?? context?.sources ?? [0],
 			context?.epoch ?? 0,
 		);
 		if (!definition) return [key];
@@ -344,5 +348,34 @@ export function msg<
 
 	const message = (inputs?: Inputs, options?: CallOptions) =>
 		toText(parts(inputs, options));
-	return Object.assign(message, { key, parts }) as unknown as Msg<I, M>;
+	const inSources = (
+		sources: readonly number[],
+		inputs?: Inputs,
+		options?: CallOptions,
+	) => toText(parts(inputs, options, sources));
+	return Object.assign(message, { key, parts, inSources }) as unknown as Msg<
+		I,
+		M
+	>;
+}
+
+/**
+ * The text of a message resolved against the given sources only, whether or not they are active: the
+ * plugin admin names the plugins that do not run. The locale comes from the options or the request, as for
+ * any call.
+ */
+export function textInSources(
+	message: Msg,
+	sources: readonly number[],
+	options?: CallOptions,
+): string {
+	return (
+		message as unknown as {
+			inSources(
+				sources: readonly number[],
+				inputs?: Inputs,
+				options?: CallOptions,
+			): string;
+		}
+	).inSources(sources, undefined, options);
 }
