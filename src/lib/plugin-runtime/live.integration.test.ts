@@ -38,6 +38,7 @@ import {
 	pluginRegistry,
 	pluginServers,
 	refreshPluginActivation,
+	startFirstBoot,
 	startPluginActivation,
 	startPluginServers,
 } from "./live.ts";
@@ -323,5 +324,30 @@ describe("the plugin servers of this instance", () => {
 			spy.mockRestore();
 			await db().delete(pluginState);
 		}
+	});
+});
+
+describe("the first boot on this instance", () => {
+	it("runs on a database that never stored the enablement, and not again once it has", async () => {
+		await db().delete(pluginState);
+		await setEpoch(0);
+		// This build bundles no plugins, so the run enables none; it still runs, under the lock.
+		expect(await startFirstBoot(config)).toEqual({
+			ran: true,
+			enabled: [],
+			skipped: [],
+		});
+		await db().insert(pluginState).values({
+			pluginId: "fixture:stored",
+			enabled: false,
+			installedVersion: "1.0.0",
+			enableSeq: 1,
+		});
+		expect(await startFirstBoot(config)).toEqual({
+			ran: false,
+			enabled: [],
+			skipped: [],
+		});
+		await db().delete(pluginState);
 	});
 });

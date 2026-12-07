@@ -56,7 +56,8 @@ function entry(
 
 /** A settings binder that answers with fixed stored values; the store itself is not under test here. */
 function stored(values: Record<string, unknown>, secrets: string[]) {
-	return (_id: PluginId, _schemas: SettingsSchemaSet): PluginSettings =>
+	// The binder ignores its arguments: the test fixes what the stored values are.
+	return (): PluginSettings =>
 		({
 			global: {
 				get: async () => values,
@@ -148,7 +149,7 @@ describe("adminSettingsOf", () => {
 		const seen: unknown[] = [];
 		const binder = (id: PluginId, schemas: SettingsSchemaSet) => {
 			seen.push([id, Object.keys(schemas)]);
-			return stored({}, [])(id, schemas);
+			return stored({}, [])();
 		};
 		await adminSettingsOf(
 			entry("fixture:one", { global: schema }),
