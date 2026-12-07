@@ -289,14 +289,22 @@ export function msg<
 	I extends Inputs = NoInputs,
 	M extends MarkupSchema = NoInputs,
 >(key: string, definitions: readonly Definition[]): Msg<I, M> {
+	// The resolutions of one activation epoch (and one loaded-messages version): an epoch change
+	// drops the earlier ones, so the memo does not grow with every change of the enablement.
 	const memo = new Map<string, Definition | undefined>();
+	let memoStamp = "";
 
 	const resolve = (
 		locale: string,
 		sources: readonly number[],
 		epoch: number,
 	) => {
-		const id = `${epoch}\u0000${loadedVersion}\u0000${sources.join(",")}\u0000${locale}`;
+		const stamp = `${epoch}\u0000${loadedVersion}`;
+		if (stamp !== memoStamp) {
+			memo.clear();
+			memoStamp = stamp;
+		}
+		const id = `${sources.join(",")}\u0000${locale}`;
 		if (!memo.has(id)) {
 			const bodies = loaded.get(key);
 			const available = definitions.flatMap(
