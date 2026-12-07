@@ -54,6 +54,11 @@
 		return (key) => texts[key]!;
 	}
 
+	/** The id of a plugin's settings section heading, which its section is labelled by. */
+	function settingsIdOf(id: string): string {
+		return `settings-${id}`;
+	}
+
 	/** The problems the settings form shows for a plugin after its last save. */
 	function issuesOf(id: string): SettingsIssue[] {
 		return issues[id] ?? [];
@@ -268,10 +273,10 @@
 					{@const settings = data.settings[plugin.id]}
 					{#if settings}
 						<section
-							aria-labelledby="settings-{plugin.id}"
+							aria-labelledby={settingsIdOf(plugin.id)}
 							class="flex flex-col gap-2"
 						>
-							<Heading level={3} id="settings-{plugin.id}">
+							<Heading level={3} id={settingsIdOf(plugin.id)}>
 								{plugin.title}
 							</Heading>
 							<SettingsForm
