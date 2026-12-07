@@ -35,6 +35,7 @@ import {
 	PluginDatabaseError,
 	provisionPluginSchema,
 	type PluginDb,
+	type ProvisionResult,
 } from "../runtime/database.ts";
 import {
 	createRegistrations,
@@ -116,6 +117,8 @@ export interface TestHost {
 	db(id: PluginId): PluginDb;
 	/** A connection as the migrating login to the scratch database (for isolation checks). */
 	readonly admin: Sql;
+	/** Runs the plugin's provisioning again, as the app does on every start: a second run applies nothing. */
+	reprovision(id: PluginId): Promise<ProvisionResult>;
 	/** Runs every `after` handler once for each recorded event whose name it listens to. */
 	deliverEvents(): Promise<void>;
 	close(): Promise<void>;
@@ -123,9 +126,6 @@ export interface TestHost {
 
 /** The fixed key of the testkit's plugin role passwords (tests only). */
 const TEST_SETTINGS_KEY = new Uint8Array(32).fill(7);
-
-/** The consumer the testkit uses for its own access checks: it declares no dependency. */
-const HOST_CONSUMER = "testkit:host" as PluginId;
 
 function connectionOptions(
 	config: TestDatabaseConfig,
@@ -273,10 +273,8 @@ export async function createTestHost(
 	const resolution = registry.apply(requested);
 	const running = new Set<PluginId>(resolution.order);
 
-	// Provisioning: each running plugin gets its schema, role, outbox and migrations, on a connection of its own.
-	const provisioned: PluginId[] = [];
-	for (const id of resolution.order) {
-		const plugin = byId.get(id)!;
+	// Provisioning: each plugin gets its schema, role, outbox and migrations, on a connection of its own.
+	const provision = async (id: PluginId): Promise<ProvisionResult> => {
 		const client = postgres(
 			connectionOptions(
 				options.database,
@@ -285,21 +283,25 @@ export async function createTestHost(
 			),
 		);
 		try {
-			await provisionPluginSchema(drizzle({ client }), {
+			return await provisionPluginSchema(drizzle({ client }), {
 				id,
 				password: pluginPassword(settingsKey, id),
-				folder: plugin.migrations,
+				folder: byId.get(id)?.migrations,
 				migratorUser: options.database.user,
 				appUser: options.database.user,
 			});
-			provisioned.push(id);
+		} finally {
+			await client.end();
+		}
+	};
+	for (const id of resolution.order) {
+		try {
+			await provision(id);
 		} catch (error) {
 			const reason =
 				error instanceof PluginDatabaseError ? error.message : String(error);
 			failures.set(id, reason);
 			running.delete(id);
-		} finally {
-			await client.end();
 		}
 	}
 	const order = resolution.order.filter((id) => running.has(id));
@@ -372,6 +374,13 @@ export async function createTestHost(
 			] as [string, string][];
 			return declared.find(([dep]) => dep === id)?.[1];
 		},
+		undeclared: (consumer, id) =>
+			logs.push({
+				level: "warn",
+				details: { consumer, plugin: id },
+				message:
+					"A plugin reads another plugin it does not declare as a dependency",
+			}),
 	});
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
@@ -424,11 +433,13 @@ export async function createTestHost(
 		events,
 		logs,
 		clock,
-		exportsOf: (id) => serverPlugins.access(HOST_CONSUMER).get(id),
+		// A plugin reads its own exports, which is never an undeclared read.
+		exportsOf: (id) => serverPlugins.access(id).get(id),
 		action: (id, name) => registrations.action(id, name),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,
 		admin,
+		reprovision: provision,
 		async deliverEvents() {
 			for (const event of [...events]) {
 				for (const [, handler] of afterHandlers) {
