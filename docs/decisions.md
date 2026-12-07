@@ -213,6 +213,12 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **The strict/short choice is a `serialize` call option only, with no instance setting** (2026-12-07), so every instance writes the same canonical text for the same document.
 - **A task that does not fit on one line stays a list item until the `todo` fence exists** (2026-12-07): its attribute block stays on the first line and its children follow, so it parses back unchanged. The serializer switches such tasks to the `todo` fence when builtin:todos (P8-5) registers that type; documents written before then are rewritten on their next edit.
 
+- **The meeting type is not stored in the Markdown** (2026-12-07, owner): a protocol's type is a property of the protocol and cannot change, so `type` is no longer a front-matter core key. The front-matter schema is compiled for the type the caller passes. A `type:` line in an existing text is an unknown-key warning and is preserved, and a declared field may not be named `type`.
+- **Declared fields come from injected type definitions** (2026-12-07): the front-matter module takes each meeting type's short name and declared fields from its caller. The `meeting_type` table gets no short name or field columns before the protocol tables (P6-3).
+- **Person fields take handles as text** (2026-12-07): `person` and `persons` check the handle form only. Whether the person exists waits for the people registry (P8-0, open question Q20).
+- **A declared field's `default` is a form value only** (2026-12-07): reading never fills a missing key, so the stored text and its parse stay the same.
+- **A declared field that clashes with a core key, a plugin claim or another declared field rejects the type** (2026-12-07): compiling its schema fails with one named error that lists every clash.
+
 ## Previously resolved
 
 The owner decided these before implementation started. They are repeated here so that this file is the complete record.
