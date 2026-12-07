@@ -6,9 +6,8 @@
 </script>
 
 <Heading level={1}>{m.title()}</Heading>
-<P>{m.description()}</P>
+<P>{m.description()} <A href="/hello">{m.title()}</A></P>
 <Button onclick={() => (confirming = true)}>{m.reset_button()}</Button>
-<A href="/hello">{m.title()}</A>
 {#if confirming}
 	<ConfirmDialog
 		title={m.reset_title()}
