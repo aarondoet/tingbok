@@ -1,0 +1,422 @@
+/*
+ * The browser runtime of the enabled plugins: each plugin's client entry runs once, in dependency
+ * order, and its registrations (slots, overrides, pages, navigation, renderers, editor extensions)
+ * and exports are kept here. Built from the enabled plugins only, so a disabled plugin contributes
+ * nothing. The runtime is a plain value: the host builds one per request (on the server) or per
+ * page (in the browser), so no state is shared between requests or instances.
+ */
+import {
+	type ClientContext,
+	type ClientEntry,
+	type ExportsOf,
+	type I18nKey,
+	type PluginAccess,
+	type PluginClientExports,
+	type PluginId,
+	type PluginManifest,
+	parsePluginId,
+	type ReplaceableComponent,
+	satisfiesRange,
+	type SlotCondition,
+	type UiExtensions,
+	type VersionOption,
+} from "@tingbok/plugin-sdk";
+import type { ClientAccess } from "@tingbok/plugin-sdk/client";
+import type { Component } from "svelte";
+import {
+	literalCount,
+	matchSegments,
+	parseRoutePath,
+	type Segment,
+	sameShape,
+} from "./routes.ts";
+
+// Pages, components and slot content take the props their host passes, so their props are untyped here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props
+export type AnyComponent = Component<any>;
+
+/** An enabled plugin as the runtime needs it: in dependency order, with its client entry if it has one. */
+export interface LoadedClientPlugin {
+	id: PluginId;
+	version: string;
+	manifest: PluginManifest;
+	entry?: ClientEntry<unknown>;
+}
+
+export interface SlotEntry {
+	plugin: PluginId;
+	order: number;
+	component: AnyComponent;
+	when?: SlotCondition;
+}
+
+export interface NavEntry {
+	plugin: PluginId;
+	order: number;
+	label: I18nKey;
+	href: string;
+	icon?: string;
+	when?: SlotCondition;
+}
+
+/** One replacement of a replaceable component; the last one of the plugin order wins. */
+export interface OverrideLayer {
+	plugin: PluginId;
+	component: AnyComponent;
+}
+
+export interface EditorExtensionEntry {
+	plugin: PluginId;
+	extension: unknown;
+}
+
+export interface PluginMatch {
+	plugin: PluginId;
+	page: AnyComponent;
+	params: Record<string, string>;
+	/** Mounted under `/p/x/…` as well: reachable without signing in. */
+	public: boolean;
+	title?: I18nKey;
+}
+
+/** A plugin whose client entry failed; it contributes nothing. */
+export interface PluginFailure {
+	plugin: PluginId;
+	reason: string;
+}
+
+interface RouteEntry {
+	plugin: PluginId;
+	segments: Segment[];
+	page: AnyComponent;
+	public: boolean;
+	title?: I18nKey;
+}
+
+/** A registration staged while a plugin's entry runs; committed only when the entry succeeds. */
+type Registration =
+	| {
+			kind: "slot";
+			name: string;
+			component: AnyComponent;
+			order: number;
+			when?: SlotCondition;
+	  }
+	| {
+			kind: "nav";
+			label: I18nKey;
+			href: string;
+			icon?: string;
+			order: number;
+			when?: SlotCondition;
+	  }
+	| { kind: "override"; key: ReplaceableComponent; component: AnyComponent }
+	| {
+			kind: "route";
+			path: string;
+			segments: Segment[];
+			page: AnyComponent;
+			public: boolean;
+			title?: I18nKey;
+	  }
+	| { kind: "renderer"; lang: string; component: AnyComponent }
+	| { kind: "editor"; extension: unknown };
+
+const byOrder = (a: { order: number }, b: { order: number }) =>
+	a.order - b.order;
+
+function addTo<T>(map: Map<string, T[]>, key: string, value: T): void {
+	map.set(key, [...(map.get(key) ?? []), value]);
+}
+
+const reasonOf = (error: unknown): string =>
+	error instanceof Error ? error.message : String(error);
+
+export class ClientRuntime implements ClientAccess {
+	readonly #manifests = new Map<PluginId, PluginManifest>();
+	readonly #versions = new Map<PluginId, string>();
+	readonly #exports = new Map<PluginId, unknown>();
+	readonly #slots = new Map<string, SlotEntry[]>();
+	readonly #overrides = new Map<string, OverrideLayer[]>();
+	readonly #nav: NavEntry[] = [];
+	readonly #routes: RouteEntry[] = [];
+	readonly #renderers = new Map<string, AnyComponent[]>();
+	readonly #editors: EditorExtensionEntry[] = [];
+	readonly #failures: PluginFailure[] = [];
+
+	constructor(plugins: readonly LoadedClientPlugin[]) {
+		for (const plugin of plugins) this.#enable(plugin);
+	}
+
+	/** The plugins whose client entries failed, with the reason. */
+	get failures(): readonly PluginFailure[] {
+		return this.#failures;
+	}
+
+	/** The slot's entries in order (`when` is evaluated by the caller, where it is reactive). */
+	slots(name: string): readonly SlotEntry[] {
+		return this.#slots.get(name) ?? [];
+	}
+
+	/** The overrides of a replaceable component, in plugin order: the last one is the outermost. */
+	overrides(key: string): readonly OverrideLayer[] {
+		return this.#overrides.get(key) ?? [];
+	}
+
+	/** The navigation entries in order (`when` is evaluated by the caller). */
+	navigation(): readonly NavEntry[] {
+		return this.#nav;
+	}
+
+	/** The renderer of a block type for a language: the last registered wins. */
+	renderer(lang: string): AnyComponent | undefined {
+		return this.#renderers.get(lang)?.at(-1);
+	}
+
+	editorExtensions(): readonly EditorExtensionEntry[] {
+		return this.#editors;
+	}
+
+	/**
+	 * The page for a path below `/x/` (`[namespace, name, ...path]`), or `undefined`. The most
+	 * literal match wins. Public pages are reached under `/p/x/` as well; the caller decides.
+	 */
+	match(segments: readonly string[]): PluginMatch | undefined {
+		let best:
+			| { route: RouteEntry; params: Record<string, string>; literals: number }
+			| undefined;
+		for (const route of this.#routes) {
+			const params = matchSegments(route.segments, segments);
+			if (!params) continue;
+			const literals = literalCount(route.segments);
+			if (!best || literals > best.literals) best = { route, params, literals };
+		}
+		if (!best) return undefined;
+		const { route, params } = best;
+		return {
+			plugin: route.plugin,
+			page: route.page,
+			params,
+			public: route.public,
+			title: route.title,
+		};
+	}
+
+	/** Version-aware access for a component of `consumer` (`undefined` for a host component). */
+	access(consumer: PluginId | undefined): PluginAccess<PluginClientExports> {
+		return {
+			get: <Id extends PluginId>(
+				id: Id,
+				options?: { version?: VersionOption },
+			): ExportsOf<PluginClientExports, Id> | undefined =>
+				this.#accepts(consumer, id, options?.version)
+					? (this.#exports.get(id) as
+							ExportsOf<PluginClientExports, Id> | undefined)
+					: undefined,
+			version: (id) => this.#versions.get(id),
+			satisfies: (id, range) => {
+				const version = this.#versions.get(id);
+				return version !== undefined && satisfiesRange(version, range);
+			},
+		};
+	}
+
+	#accepts(
+		consumer: PluginId | undefined,
+		id: PluginId,
+		explicit: VersionOption | undefined,
+	): boolean {
+		const version = this.#versions.get(id);
+		if (version === undefined) return false;
+		// `null` and `true` are explicit "any version", so the declared range applies only when omitted.
+		const range =
+			explicit !== undefined ? explicit : this.#declared(consumer, id);
+		return (
+			range === undefined ||
+			range === true ||
+			range === null ||
+			range === "*" ||
+			satisfiesRange(version, range)
+		);
+	}
+
+	#declared(consumer: PluginId | undefined, id: PluginId): string | undefined {
+		if (!consumer) return undefined;
+		const dependencies = this.#manifests.get(consumer)?.dependencies;
+		return (
+			dependencies?.required?.[id] ??
+			dependencies?.optional?.[id] ??
+			dependencies?.recommended?.[id]
+		);
+	}
+
+	#enable(plugin: LoadedClientPlugin): void {
+		const staged: Registration[] = [];
+		const ctx: ClientContext = {
+			id: plugin.id,
+			version: plugin.version,
+			ui: this.#ui(plugin.id, staged),
+			plugins: this.access(plugin.id),
+		};
+		let exported: unknown;
+		try {
+			exported = plugin.entry?.setup(ctx);
+		} catch (error) {
+			this.#failures.push({ plugin: plugin.id, reason: reasonOf(error) });
+			return;
+		}
+		if (exported instanceof Promise) {
+			this.#failures.push({
+				plugin: plugin.id,
+				reason: "A client entry must register synchronously",
+			});
+			return;
+		}
+		const clash = this.#routeClash(staged);
+		if (clash) {
+			this.#failures.push({ plugin: plugin.id, reason: clash });
+			return;
+		}
+		this.#commit(plugin, staged, exported);
+	}
+
+	/** The first page path of `staged` that another page already claims, as a message. */
+	#routeClash(staged: readonly Registration[]): string | undefined {
+		const claimed = this.#routes.map((route) => route.segments);
+		for (const registration of staged) {
+			if (registration.kind !== "route") continue;
+			if (
+				claimed.some((segments) => sameShape(segments, registration.segments))
+			) {
+				return `The page path "${registration.path}" is already claimed`;
+			}
+			claimed.push(registration.segments);
+		}
+		return undefined;
+	}
+
+	#commit(
+		plugin: LoadedClientPlugin,
+		staged: readonly Registration[],
+		exported: unknown,
+	): void {
+		for (const registration of staged) {
+			switch (registration.kind) {
+				case "slot":
+					addTo(this.#slots, registration.name, {
+						plugin: plugin.id,
+						order: registration.order,
+						component: registration.component,
+						when: registration.when,
+					});
+					this.#slots.get(registration.name)!.sort(byOrder);
+					break;
+				case "nav":
+					this.#nav.push({
+						plugin: plugin.id,
+						order: registration.order,
+						label: registration.label,
+						href: registration.href,
+						icon: registration.icon,
+						when: registration.when,
+					});
+					this.#nav.sort(byOrder);
+					break;
+				case "override":
+					addTo(this.#overrides, registration.key, {
+						plugin: plugin.id,
+						component: registration.component,
+					});
+					break;
+				case "route":
+					this.#routes.push({
+						plugin: plugin.id,
+						segments: registration.segments,
+						page: registration.page,
+						public: registration.public,
+						title: registration.title,
+					});
+					break;
+				case "renderer":
+					addTo(this.#renderers, registration.lang, registration.component);
+					break;
+				case "editor":
+					this.#editors.push({
+						plugin: plugin.id,
+						extension: registration.extension,
+					});
+					break;
+			}
+		}
+		this.#manifests.set(plugin.id, plugin.manifest);
+		this.#versions.set(plugin.id, plugin.version);
+		if (exported !== undefined) this.#exports.set(plugin.id, exported);
+	}
+
+	#ui(id: PluginId, staged: Registration[]): UiExtensions {
+		const { namespace, name } = parsePluginId(id);
+		return {
+			slot: (name, component, options) => {
+				staged.push({
+					kind: "slot",
+					name,
+					component,
+					order: options?.order ?? 0,
+					when: options?.when,
+				});
+			},
+			override: (key, component) => {
+				staged.push({ kind: "override", key, component });
+			},
+			route: (path, page, options) => {
+				staged.push({
+					kind: "route",
+					path,
+					segments: [
+						{ literal: namespace },
+						{ literal: name },
+						...parseRoutePath(path),
+					],
+					page,
+					public: options?.public === true,
+					title: options?.title,
+				});
+			},
+			navItem: (item) => {
+				staged.push({
+					kind: "nav",
+					label: item.label,
+					href: item.href,
+					icon: item.icon,
+					order: item.order ?? 0,
+					when: item.when,
+				});
+			},
+			settingsPanel: (scope, component) => {
+				staged.push({
+					kind: "slot",
+					name: scope === "admin" ? "settings.admin" : "settings.user",
+					component,
+					order: 0,
+				});
+			},
+			dashboardWidget: (component, options) => {
+				staged.push({
+					kind: "slot",
+					name: "dashboard.widget",
+					component,
+					order: options?.order ?? 0,
+					when: options?.when,
+				});
+			},
+			editor: {
+				extension: (extension) => {
+					staged.push({ kind: "editor", extension });
+				},
+			},
+			render: (lang, component) => {
+				staged.push({ kind: "renderer", lang, component });
+			},
+		};
+	}
+}

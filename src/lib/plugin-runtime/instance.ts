@@ -26,6 +26,11 @@ export function setActivePlugins(order: readonly PluginId[]): void {
 	activeOrder = order;
 }
 
+/** The plugins that run, dependencies first: the browser runtime is built from them. */
+export function activePluginIds(): readonly PluginId[] {
+	return activeOrder;
+}
+
 /** Audits an `after` hook whose delivery is dead (its last attempt failed), on the instance's pool. */
 export async function recordDeadLetter(
 	details: Parameters<typeof auditHookFailed>[1],
