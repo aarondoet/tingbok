@@ -19,6 +19,7 @@ import {
 } from "#lib/plugin-runtime/instance.ts";
 import {
 	handleActivation,
+	startFirstBoot,
 	startPluginActivation,
 	startPluginServers,
 } from "#lib/plugin-runtime/live.ts";
@@ -42,6 +43,8 @@ export const init: ServerInit = async () => {
 	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
 	// The plugins that run: the stored enablement, read now and again on every change.
 	await startPluginActivation();
+	// On a database that never stored the enablement, the built-in plugins are enabled now (once).
+	await startFirstBoot(config);
 	connectTimezoneHook();
 	provideRequestContext();
 	registerUpgradeHandler(handleUpgrade);

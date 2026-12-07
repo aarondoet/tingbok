@@ -17,11 +17,12 @@ import {
 import {
 	type CommandDeps,
 	disablePlugin,
+	enableBuiltInsOnFirstBoot,
 	enablePlugin,
 	PluginCommandError,
 	purgePluginData,
 } from "./admin.ts";
-import { provisionPlugin, purgePlugin } from "./db.ts";
+import { provisionPlugin, purgePlugin, withFirstBootLock } from "./db.ts";
 import { PluginRegistry, type InstalledPlugin } from "./registry.ts";
 import type { PluginRow } from "./activation.ts";
 
@@ -380,5 +381,154 @@ describe("plugin enablement commands", () => {
 		} finally {
 			await h.close();
 		}
+	});
+});
+
+describe("first boot", () => {
+	const system = { kind: "system" as const };
+	const noLock = <T>(run: () => Promise<T>) => run();
+
+	beforeEach(async () => {
+		const { db, close } = connect(dbConnectionOptions(config.db), 1);
+		try {
+			await db.delete(pluginSetting);
+			await db.delete(pluginState);
+			await db
+				.update(pluginActivation)
+				.set({ epoch: 0 })
+				.where(eq(pluginActivation.id, true));
+		} finally {
+			await close();
+		}
+	});
+
+	it("enables the built-ins in the given order, so the first one has the lowest enable sequence", async () => {
+		const h = harness();
+		try {
+			const result = await enableBuiltInsOnFirstBoot(h.deps, {
+				ids: ["fixture:alpha", "fixture:gamma"],
+				actor: system,
+				lock: noLock,
+			});
+			expect(result).toEqual({
+				ran: true,
+				enabled: ["fixture:alpha", "fixture:gamma"],
+				skipped: [],
+			});
+			expect(await epoch(h.db)).toBe(2);
+			const rows = await h.db.query.pluginState.findMany({
+				orderBy: (table) => [asc(table.enableSeq)],
+			});
+			expect(rows.map((row) => row.pluginId)).toEqual([
+				"fixture:alpha",
+				"fixture:gamma",
+			]);
+			expect(h.hooks).toEqual([
+				"plugin.enable fixture:alpha",
+				"plugin.enable fixture:gamma",
+			]);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("reports a built-in that cannot run with its reasons and enables the others", async () => {
+		const h = harness();
+		try {
+			const result = await enableBuiltInsOnFirstBoot(h.deps, {
+				// beta needs alpha, which is installed but not enabled yet.
+				ids: ["fixture:beta", "fixture:gamma", "fixture:failing"],
+				actor: system,
+				lock: noLock,
+			});
+			expect(result.enabled).toEqual(["fixture:gamma"]);
+			expect(result.skipped.map(({ id, code }) => [id, code])).toEqual([
+				["fixture:beta", "plugin-blocked"],
+				["fixture:failing", "plugin-migration-failed"],
+			]);
+			expect(result.skipped[0]!.reasons).toEqual([
+				{
+					code: "dependency-unavailable",
+					dependency: "fixture:alpha",
+					because: "disabled",
+				},
+			]);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("does nothing when the enablement was stored before, even if every plugin is disabled", async () => {
+		const h = harness();
+		try {
+			await h.db.insert(pluginState).values({
+				pluginId: "fixture:gamma",
+				enabled: false,
+				installedVersion: "1.0.0",
+				enableSeq: 1,
+			});
+			const result = await enableBuiltInsOnFirstBoot(h.deps, {
+				ids: ["fixture:alpha"],
+				actor: system,
+				lock: noLock,
+			});
+			expect(result).toEqual({ ran: false, enabled: [], skipped: [] });
+			expect(h.provisioned).toEqual([]);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("does nothing when the activation epoch has moved, even without any stored row", async () => {
+		const h = harness();
+		try {
+			await h.db
+				.update(pluginActivation)
+				.set({ epoch: 3 })
+				.where(eq(pluginActivation.id, true));
+			const result = await enableBuiltInsOnFirstBoot(h.deps, {
+				ids: ["fixture:alpha"],
+				actor: system,
+				lock: noLock,
+			});
+			expect(result.ran).toBe(false);
+			expect(await epoch(h.db)).toBe(3);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("propagates an error that is not a refused command", async () => {
+		const h = harness();
+		try {
+			h.deps.hook = async () => {
+				throw new Error("the hook engine is down");
+			};
+			await expect(
+				enableBuiltInsOnFirstBoot(h.deps, {
+					ids: ["fixture:alpha"],
+					actor: system,
+					lock: noLock,
+				}),
+			).rejects.toThrow("the hook engine is down");
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("runs one first boot at a time: a second run waits for the first to finish", async () => {
+		const order: string[] = [];
+		const run = (name: string) =>
+			withFirstBootLock(config, async () => {
+				order.push(`${name} in`);
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				order.push(`${name} out`);
+				return name;
+			});
+		await expect(Promise.all([run("first"), run("second")])).resolves.toEqual([
+			"first",
+			"second",
+		]);
+		expect(order).toEqual(["first in", "first out", "second in", "second out"]);
 	});
 });

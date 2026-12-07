@@ -52,12 +52,17 @@ import {
 } from "./server-setup.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "./registry.ts";
-import type { CommandDeps } from "./admin.ts";
+import {
+	type CommandDeps,
+	enableBuiltInsOnFirstBoot,
+	type FirstBootResult,
+} from "./admin.ts";
 import {
 	closePluginPool,
 	pluginDb,
 	provisionPlugin,
 	purgePlugin,
+	withFirstBootLock,
 } from "./db.ts";
 
 /** How long a request trusts the activation it last read (the safety net behind the bus). */
@@ -151,6 +156,29 @@ export async function startPluginActivation(): Promise<Activation> {
 	bus().subscribe("plugin", refresh);
 	bus().onResync(refresh);
 	return activation.refresh();
+}
+
+/**
+ * First boot: enables the bundled plugins in build order (`plugins.config.ts`) on a database whose
+ * enablement was never stored, once across the instances (SPEC §3.7). Call it after
+ * `startPluginActivation`, so each enable applies to this instance at once.
+ */
+export async function startFirstBoot(config: Config): Promise<FirstBootResult> {
+	const result = await enableBuiltInsOnFirstBoot(commandDeps(config), {
+		ids: bundled.map((entry) => entry.id as PluginId),
+		actor: { kind: "system" },
+		lock: (run) => withFirstBootLock(config, run),
+	});
+	if (result.ran) {
+		logger.info(
+			{
+				enabled: result.enabled,
+				skipped: result.skipped.map(({ id, code }) => ({ id, code })),
+			},
+			"First start: the built-in plugins were enabled",
+		);
+	}
+	return result;
 }
 
 /** The activation this instance runs, after a fresh read when the last one is old. */

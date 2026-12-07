@@ -241,6 +241,61 @@ export async function purgePluginData(
 	await deps.purge(pluginId, actor);
 }
 
+/** What the first boot did: whether it ran, the built-ins it enabled, and those it could not enable. */
+export type FirstBootResult = {
+	ran: boolean;
+	enabled: PluginId[];
+	skipped: {
+		id: PluginId;
+		code: PluginCommandError["code"];
+		reasons: readonly BlockReason[];
+	}[];
+};
+
+/**
+ * First boot (SPEC §3.7, P3-9). On a database whose enablement was never stored (no `plugin_state` row
+ * and the activation epoch at 0), enables the built-in plugins `ids`, in that order, through `enablePlugin`:
+ * each is audited under `actor`, runs its `plugin.enable` hook and bumps the epoch, so the first one
+ * enabled has the lowest `enable_seq`. `lock` runs the check and the enabling one at a time across the
+ * instances, so the second instance finds the enablement stored and does nothing. A built-in that cannot
+ * run (blocked by its dependencies, or its migration fails) stays disabled and is reported; the others go
+ * on. A later start never runs it again, whatever the enablement is then.
+ */
+export async function enableBuiltInsOnFirstBoot(
+	deps: CommandDeps,
+	{
+		ids,
+		actor,
+		lock,
+	}: {
+		ids: readonly PluginId[];
+		actor: AuditActor;
+		lock: <T>(run: () => Promise<T>) => Promise<T>;
+	},
+): Promise<FirstBootResult> {
+	return lock(async () => {
+		const rows = await deps.rows();
+		if (rows.length > 0 || (await currentEpoch(deps.database)) !== 0) {
+			return { ran: false, enabled: [], skipped: [] };
+		}
+		const result: FirstBootResult = { ran: true, enabled: [], skipped: [] };
+		for (const id of ids) {
+			try {
+				await enablePlugin(deps, { id, actor });
+				result.enabled.push(id);
+			} catch (error) {
+				if (!(error instanceof PluginCommandError)) throw error;
+				result.skipped.push({
+					id,
+					code: error.code,
+					reasons: error.reasons,
+				});
+			}
+		}
+		return result;
+	});
+}
+
 /** Increments the activation epoch under the row lock and returns the new value. */
 async function bumpEpoch(tx: Transaction): Promise<number> {
 	// raw-sql: the increment refers to the column itself; the update takes the row lock that serialises changes.

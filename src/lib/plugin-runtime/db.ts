@@ -95,6 +95,32 @@ export function pluginLockKey(id: PluginId): string {
 	return digest.readBigInt64BE(0).toString();
 }
 
+/** The advisory lock of the first boot (the enabling of the built-in plugins), a 64-bit key. */
+const FIRST_BOOT_LOCK = createHash("sha256")
+	.update("tingbok:first-boot")
+	.digest()
+	.readBigInt64BE(0)
+	.toString();
+
+/**
+ * Runs `run` while holding the first-boot lock, so the instances starting on one database take turns:
+ * the second finds the enablement already stored. The lock is a session lock on a connection of its own,
+ * held while `run` works (which uses the pool), and released when that connection closes.
+ */
+export async function withFirstBootLock<T>(
+	config: Config,
+	run: () => Promise<T>,
+): Promise<T> {
+	const { db, close } = connect(dbConnectionOptions(config.db), 1);
+	try {
+		// raw-sql: a session-level advisory lock on a connection of its own; it is released when the connection closes.
+		await db.execute(sql`SELECT pg_advisory_lock(${FIRST_BOOT_LOCK}::bigint)`);
+		return await run();
+	} finally {
+		await close();
+	}
+}
+
 function ident(name: string) {
 	return sql.identifier(name);
 }
