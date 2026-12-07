@@ -34,10 +34,7 @@ declare module "virtual:plugins/messages" {
 		string,
 		{
 			prefix: string;
-			messages: Record<
-				string,
-				(inputs?: unknown, options?: { locale?: string }) => string
-			>;
+			messages: Record<string, import("#lib/i18n/runtime.ts").Msg>;
 		}
 	>;
 }

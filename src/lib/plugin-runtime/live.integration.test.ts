@@ -43,6 +43,7 @@ import {
 	startPluginServers,
 } from "./live.ts";
 import type { SetupEntry } from "./server-setup.ts";
+import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
 
 const { current } = vi.hoisted(() => ({
 	current: { config: undefined as unknown },
@@ -189,7 +190,7 @@ describe("the commands' dependencies on this instance", () => {
 });
 
 describe("the admin's catalogue on this instance", () => {
-	it("lists the given plugins with the stored enablement and the epoch", async () => {
+	it("lists the given plugins with the stored enablement and the epoch, and names a disabled plugin in the request's language", async () => {
 		const entries = [
 			{
 				id: "fixture:one",
@@ -198,18 +199,28 @@ describe("the admin's catalogue on this instance", () => {
 					id: "fixture:one",
 					version: "1.0.0",
 					apiVersion: "^1.0.0",
-					title: () => "One",
-					description: () => "The first fixture",
+					title: msg("plugin_fixture_one_title", [
+						[1, "en", "One"],
+						[1, "de", "Eins"],
+					]),
+					description: msg("plugin_fixture_one_description", [
+						[1, "en", "The first fixture"],
+						[1, "de", "Das erste Testbeispiel"],
+					]),
 				} as unknown as PluginManifest,
 			},
 		];
-		const { epoch, plugins } = await pluginCatalogue(entries);
+		// The request is in German and the plugin is disabled, so only core's sources are active.
+		setContextProvider(() => ({ locale: "de", sources: [0], epoch: 9 }));
+		const { epoch, plugins } = await pluginCatalogue(entries).finally(() =>
+			setContextProvider(() => undefined),
+		);
 		expect(epoch).toBe(9);
 		expect(plugins).toEqual([
 			expect.objectContaining({
 				id: "fixture:one",
-				title: "One",
-				description: "The first fixture",
+				title: "Eins",
+				description: "Das erste Testbeispiel",
 				version: "1.0.0",
 				enabled: false,
 				status: "disabled",

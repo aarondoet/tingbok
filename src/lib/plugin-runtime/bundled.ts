@@ -9,6 +9,7 @@ import { manifests } from "virtual:plugins/manifests";
 import { migrations } from "virtual:plugins/migrations";
 import { servers } from "virtual:plugins/server";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
+import type { Msg } from "#lib/i18n/runtime.ts";
 import type { InstalledPlugin } from "./registry.ts";
 import type { SetupEntry } from "./server-setup.ts";
 
@@ -113,17 +114,16 @@ export function bundledInfo(
 }
 
 /**
- * The message function of a plugin's own key (`plugin_<ns>_<name>_<short>`), looked up by its key: the
- * prefix of the plugin's keys names the plugin's messages. Undefined when the plugin does not own the key.
- * Server only; the browser never receives the message functions.
+ * The message of a plugin's own key (`plugin_<ns>_<name>_<short>`), looked up by its key: the prefix of
+ * the plugin's keys names the plugin's messages. Undefined when the plugin does not own the key. Resolve
+ * it with `textInSources` against the plugin's source. Server only; the browser never receives the messages.
  */
 export function pluginMessageOf(
 	id: PluginId,
 	key: string,
 	modules: typeof pluginMessageModules = pluginMessageModules,
-): (() => string) | undefined {
+): Msg | undefined {
 	const owned = modules[id];
 	if (!owned || !key.startsWith(owned.prefix)) return undefined;
-	const message = owned.messages[key.slice(owned.prefix.length)];
-	return message ? () => message() : undefined;
+	return owned.messages[key.slice(owned.prefix.length)];
 }

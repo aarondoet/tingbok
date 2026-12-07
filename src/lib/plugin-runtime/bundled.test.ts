@@ -12,6 +12,7 @@ import {
 	serverEntries,
 	sourceOf,
 } from "./bundled.ts";
+import { msg, textInSources } from "../i18n/runtime.ts";
 
 const entries: BundledManifest[] = [
 	{
@@ -169,7 +170,7 @@ describe("pluginMessageOf", () => {
 	const modules = {
 		"fixture:one": {
 			prefix: "plugin_fixture_one_",
-			messages: { title: () => "One" },
+			messages: { title: msg("plugin_fixture_one_title", [[1, "en", "One"]]) },
 		},
 	};
 
@@ -179,7 +180,7 @@ describe("pluginMessageOf", () => {
 			"plugin_fixture_one_title",
 			modules,
 		);
-		expect(message?.()).toBe("One");
+		expect(textInSources(message!, [1, 0], { locale: "en" })).toBe("One");
 	});
 
 	it("answers undefined for a key outside the plugin's prefix, an unknown short name, or an unknown plugin", () => {

@@ -6,8 +6,10 @@
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import type { BundledManifest } from "./bundled.ts";
-import { pluginMessageOf } from "./bundled.ts";
+import { textInSources } from "#lib/i18n/runtime.ts";
 import type { messages as pluginMessageModules } from "virtual:plugins/messages";
+import { CORE_SOURCE } from "./activation.ts";
+import { pluginMessageOf } from "./bundled.ts";
 import { type PluginSettings, type SettingsSchemaSet } from "./settings.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { type Field, settingsFields, type Values } from "./settings-schema.ts";
@@ -37,16 +39,22 @@ function textKeysOf(fields: readonly Field[]): string[] {
 	});
 }
 
-/** The text of each key: the plugin's message, or the key itself when the plugin does not own it. */
+/**
+ * The text of each key: the plugin's message, resolved from its source whether or not the plugin runs,
+ * or the key itself when the plugin does not own it.
+ */
 export function textsOf(
 	id: PluginId,
+	sourceId: number,
 	fields: readonly Field[],
 	modules?: typeof pluginMessageModules,
 ): Record<string, string> {
 	const texts: Record<string, string> = {};
 	for (const key of textKeysOf(fields)) {
 		const message = pluginMessageOf(id, key, modules);
-		texts[key] = message ? message() : key;
+		texts[key] = message
+			? textInSources(message, [sourceId, CORE_SOURCE])
+			: key;
 	}
 	return texts;
 }
@@ -73,7 +81,7 @@ export async function adminSettingsOf(
 		fields,
 		values: view.values,
 		secrets: view.secrets,
-		texts: textsOf(id, fields, modules),
+		texts: textsOf(id, entry.sourceId, fields, modules),
 	};
 }
 

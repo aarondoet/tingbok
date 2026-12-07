@@ -7,6 +7,7 @@
  */
 import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
 import { meta } from "#lib/i18n/generated/meta.js";
+import { textInSources } from "#lib/i18n/runtime.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone, type TimezoneContext } from "#lib/time/timezone.ts";
@@ -21,6 +22,7 @@ import { rebuildPermissionRegistry } from "../server/permissions/index.ts";
 import { setActiveSources } from "../server/i18n.ts";
 import {
 	type Activation,
+	CORE_SOURCE,
 	PluginActivation,
 	type PluginRow,
 	refreshInBackground,
@@ -234,8 +236,15 @@ export async function pluginCatalogue(
 		plugins: catalogue({
 			plugins: entries.map((entry) => ({
 				manifest: entry.manifest,
-				title: entry.manifest.title(),
-				description: entry.manifest.description(),
+				// The plugin's own texts, whether or not it runs: a disabled plugin is still named.
+				title: textInSources(entry.manifest.title, [
+					entry.sourceId,
+					CORE_SOURCE,
+				]),
+				description: textInSources(entry.manifest.description, [
+					entry.sourceId,
+					CORE_SOURCE,
+				]),
 				hasMigrations:
 					bundledInfo(entry.id as PluginId, entries)?.folder !== undefined,
 			})),

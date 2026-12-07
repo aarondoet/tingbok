@@ -1,6 +1,7 @@
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
+import { msg, setContextProvider } from "../i18n/runtime.ts";
 import type { BundledManifest } from "./bundled.ts";
 import {
 	adminSettingsOf,
@@ -9,14 +10,23 @@ import {
 } from "./admin-settings.ts";
 import type { PluginSettings, SettingsSchemaSet } from "./settings.ts";
 
+// The plugin's source is 1; the request is in English and its sources are core only, so the plugin is not
+// running: its texts still resolve from its own source.
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
 const modules = {
 	"fixture:one": {
 		prefix: "plugin_fixture_one_",
 		messages: {
-			host_title: () => "Host",
-			host_help: () => "The mail host.",
-			group_title: () => "Group",
-			rows_title: () => "Rows",
+			host_title: msg("plugin_fixture_one_host_title", [[1, "en", "Host"]]),
+			host_help: msg("plugin_fixture_one_host_help", [
+				[1, "en", "The mail host."],
+			]),
+			group_title: msg("plugin_fixture_one_group_title", [[1, "en", "Group"]]),
+			rows_title: msg("plugin_fixture_one_rows_title", [[1, "en", "Rows"]]),
 		},
 	},
 };
@@ -71,6 +81,7 @@ describe("textsOf", () => {
 	it("resolves the titles and descriptions a plugin owns, nested fields included, and leaves the others out", () => {
 		const texts = textsOf(
 			"fixture:one" as PluginId,
+			1,
 			[
 				{
 					key: "host",
