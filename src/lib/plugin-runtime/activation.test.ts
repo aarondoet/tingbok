@@ -132,10 +132,34 @@ describe("PluginActivation", () => {
 		expect(activation.current).toBe(result);
 	});
 
-	it("shares one read between concurrent refreshes", async () => {
+	it("shares one read between concurrent refreshes, and reads once more for those during it", async () => {
 		const { activation, read } = setup([{ epoch: 1, rows: [] }]);
-		await Promise.all([activation.refresh(), activation.refresh()]);
-		expect(read).toHaveBeenCalledTimes(1);
+		await Promise.all([
+			activation.refresh(),
+			activation.refresh(),
+			activation.refresh(),
+		]);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not lose a change that arrives while a read is running", async () => {
+		const { activation, read } = setup([
+			{ epoch: 1, rows: [] },
+			{ epoch: 2, rows: [row("a:one", 1)] },
+		]);
+		const first = activation.refresh();
+		const second = activation.refresh();
+		expect((await second).epoch).toBe(2);
+		expect(await first).toBe(activation.current);
+		expect(activation.current.epoch).toBe(2);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it("starts a new read after the running one ends, when nothing was requested during it", async () => {
+		const { activation, read } = setup([{ epoch: 1, rows: [] }]);
+		await activation.refresh();
+		await activation.refresh();
+		expect(read).toHaveBeenCalledTimes(2);
 	});
 
 	it("reads again once the time to live has passed, and not before", async () => {

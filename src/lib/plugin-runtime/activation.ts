@@ -76,6 +76,7 @@ export class PluginActivation {
 	#current: Activation | undefined;
 	#loadedAt: Temporal.Instant | undefined;
 	#pending: Promise<Activation> | undefined;
+	#again = false;
 
 	constructor(private readonly deps: ActivationDeps) {}
 
@@ -94,12 +95,28 @@ export class PluginActivation {
 	 * messages costs one query.
 	 */
 	refresh(): Promise<Activation> {
-		if (!this.#pending) {
-			this.#pending = this.#load().finally(() => {
-				this.#pending = undefined;
-			});
+		if (this.#pending) {
+			// A change that arrived during the read may not be in it: the read runs again.
+			this.#again = true;
+			return this.#pending;
 		}
+		this.#pending = this.#run();
 		return this.#pending;
+	}
+
+	/** Reads until no refresh was requested during a read; the promise resolves with the last read. */
+	async #run(): Promise<Activation> {
+		try {
+			let activation = await this.#load();
+			while (this.#again) {
+				this.#again = false;
+				activation = await this.#load();
+			}
+			return activation;
+		} finally {
+			this.#again = false;
+			this.#pending = undefined;
+		}
 	}
 
 	/** The current activation, read again first when the last read is older than the time to live. */
