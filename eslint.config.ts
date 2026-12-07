@@ -123,7 +123,7 @@ export default defineConfig(
 		"build/",
 		// Local development outputs (the bundled seed command, mock OIDC keys).
 		".dev/",
-		"dist/",
+		"**/dist/",
 		"coverage/",
 		"test-results/",
 		"playwright-report/",
