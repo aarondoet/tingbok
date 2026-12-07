@@ -1,13 +1,13 @@
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { type Plugin, runnerImport } from "vite";
 import { plugins as configured } from "../plugins.config.ts";
-import { CORE_PATHS } from "../src/lib/i18n/compiler/fs.ts";
 import {
 	loadPluginFolders,
 	type PluginFolder,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { loadManifests } from "../src/lib/plugin-runtime/build/load.ts";
+import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
 import {
 	VIRTUAL_PLUGIN_MODULES,
 	virtualPluginModules,
@@ -34,18 +34,7 @@ export function plugins(
 	let buildMigrations = false;
 
 	/** Imports `virtual:i18n/m/<key>` from the generated core modules (the message compiler's output). */
-	const messageResolver: Plugin = {
-		name: "tingbok:plugins-messages",
-		enforce: "pre",
-		resolveId(id) {
-			if (!id.startsWith("virtual:i18n/m/")) return undefined;
-			return join(
-				root,
-				CORE_PATHS.out,
-				`m/${id.slice("virtual:i18n/m/".length)}.js`,
-			);
-		},
-	};
+	const resolver = messageResolver(() => root);
 
 	const load = async () => {
 		loaded = await loadManifests(folders, async (file) => {
@@ -53,7 +42,7 @@ export function plugins(
 				root,
 				configFile: false,
 				logLevel: "silent",
-				plugins: [messageResolver],
+				plugins: [resolver],
 			});
 			return result.module;
 		});
