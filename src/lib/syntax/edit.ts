@@ -119,7 +119,7 @@ export function markRewritten(nodes: readonly object[]): void {
 	}
 }
 
-/** How the pass asks for an ID: `live` runs on every index, `compile` only on a compile (§5.1). */
+/** How the pass asks for an ID: `live` runs on every index, `compile` only on a compile. */
 export type IdMode = "live" | "compile";
 
 /** What the pass gives `identity.assign` on top of the save context: the node it is asked for. */

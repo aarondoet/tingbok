@@ -11,7 +11,7 @@ Three things needed decisions beyond the patch itself:
 
 - `applyStructuredEdit` must parse and serialise the text, so it needs the syntax registry. The API listed in the spec has no registry parameter.
 - The ID pass is asynchronous, because `identity.assign()` runs on the server and may use the database, while the patch must apply to the text as it is at the moment of the write.
-- The front-matter binding `attendees[*]` matches every object entry, but only guest entries (`{ guest: … }`) take an ID. Person entries (`{ person: … }`) must not get one (§9.3). Task lines (`- [ ] …`) have status characters that core owns, so the pass cannot find their namespace from the status.
+- The front-matter binding `attendees[*]` matches every object entry, but only guest entries (`{ guest: … }`) take an ID. Person entries (`{ person: … }`) must not get one. Task lines (`- [ ] …`) have status characters that core owns, so the pass cannot find their namespace from the status.
 
 ## Decision
 
@@ -19,12 +19,12 @@ Three things needed decisions beyond the patch itself:
 
 **Positions.** An edit that changes a node marks that node and its ancestors as rewritten (`markRewritten`). The serialiser never copies a rewritten node, but it keeps the blank text between a rewritten node and its neighbours from the source, using the node's position, so an edit to the front matter does not add a blank line after it.
 
-**The ID pass.** `assignIds(ytext, registry, options, origin)` is asynchronous. It works in rounds. Each round parses the current text, collects the nodes that need an ID (in document order), asks the owner for an ID for each one through `identity.assign()`, and then applies the IDs in one synchronous patch against the text at that moment. The patch assigns the IDs to the nodes that still lack one, in order; surplus IDs are dropped, which leaves a gap in that namespace's sequence. A round that writes nothing ends the pass. Namespaces with `identity.activation: 'compile'` are skipped unless the pass runs in `compile` mode (§5.1).
+**The ID pass.** `assignIds(ytext, registry, options, origin)` is asynchronous. It works in rounds. Each round parses the current text, collects the nodes that need an ID (in document order), asks the owner for an ID for each one through `identity.assign()`, and then applies the IDs in one synchronous patch against the text at that moment. The patch assigns the IDs to the nodes that still lack one, in order; surplus IDs are dropped, which leaves a gap in that namespace's sequence. A round that writes nothing ends the pass. Namespaces with `identity.activation: 'compile'` are skipped unless the pass runs in `compile` mode.
 
 Where an ID lives:
 
-- a block whose namespace is its own (no `at`): the `id` key of the block's front matter (§4.4);
-- a task line: its `{#id}` attribute (§4.5), for the namespace whose contribution sets `identity.taskLines`;
+- a block whose namespace is its own (no `at`): the `id` key of the block's front matter;
+- a task line: its `{#id}` attribute, for the namespace whose contribution sets `identity.taskLines`;
 - an entry of a front-matter list (`identity.at.frontmatter` or `identity.attach.at.frontmatter`, for example `attendees[*]`): the `id` key of the object entry.
 
 **Decision for entries (owner's `assign` decides).** The binding stays `attendees[*]`. The pass offers every object entry without an `id` to the owning namespace's `assign()`, and the owner returns `undefined` for an entry that is not its kind. The people plugin returns `undefined` for a person entry and creates a guest for a guest entry. No spec text changes.
