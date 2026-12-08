@@ -75,6 +75,7 @@ Every variable is described in [`.env.example`](.env.example). The essentials:
 - Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
 - `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
 - `DB_POOL_MAX`: the most database connections each instance opens (default 10).
+- `PLUGIN_UPDATE_CHECK`: `1` checks the pinned third-party plugins against their repositories once a day and shows the results on the plugin administration page (default off). Nothing is installed by the check.
 - `PLUGIN_DB_POOL_MAX`: the most connections each plugin's pool opens per instance (default 2). `PLUGIN_DB_IDLE_TIMEOUT_SECONDS` (default 60) is how long an idle one stays open.
 
 **Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `STORAGE_S3_SECRET_ACCESS_KEY`, `METRICS_TOKEN`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
@@ -220,6 +221,7 @@ Third-party plugins are compiled into your own image; nothing is installed while
 - Pin each plugin to a release tag (recommended) or a full commit SHA. Without a ref the newest release tag is used. A branch is accepted, but the build log reports it as not reproducible.
 - Before anything is built, each plugin is checked: its manifest is valid, its namespace is not `builtin`, a tag equals its manifest `version`, the app's SDK satisfies its `apiVersion`, it has a committed `package-lock.json`, and it declares no runtime dependency that cannot be bundled. A failed check stops the build and names the plugin and the reason. The build log prints the tag and the commit each plugin resolved to.
 - A private GitHub repository needs a token as a BuildKit secret named `github_token`: the example's `RUN` line gets `--mount=type=secret,id=github_token`. The token is never written to an image layer or to the build log.
+- To see whether a pinned plugin has a newer release, run `docker run --rm ghcr.io/aarondoet/tingbok:<version>-builder tingbok-build outdated --plugin <spec>…` with the same specifiers as your build. It prints each pin with the newest release and its date, and exits with 1 when a newer release exists. Nothing is cloned or built. Upgrading is always an edit of the Dockerfile and a rebuild.
 
 **Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges; the database role of a plugin limits what its data access can reach, not what its code can do. Install only plugins you trust, and pin them so that the code you reviewed is the code that runs. Plugins are installed with `npm ci --ignore-scripts`, which does not run their install scripts.
 
