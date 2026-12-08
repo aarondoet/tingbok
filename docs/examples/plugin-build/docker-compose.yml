@@ -1,0 +1,59 @@
+# The app with the plugins of the Dockerfile next to this file, and PostgreSQL 19. Set the variables
+# the main docker-compose.yml describes (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_ADMIN_GROUP) and create the
+# secrets as described there, then: docker compose build && docker compose up -d
+name: tingbok-plugins
+
+services:
+  app:
+    build: .
+    image: tingbok-with-plugins:local
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      DB_HOST: db
+      DB_NAME: tingbok
+      DB_USER: tingbok
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER to your identity provider's issuer URL}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID to the client id at your identity provider}
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:?set OIDC_ADMIN_GROUP to the group whose members are admins}
+      STORAGE_LOCAL_DIR: /var/lib/tingbok/storage
+    volumes:
+      - storage-data:/var/lib/tingbok/storage
+    secrets:
+      - db_password
+      - settings_encryption_key
+      - oidc_client_secret
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tingbok
+      POSTGRES_USER: tingbok
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tingbok -d tingbok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  settings_encryption_key:
+    file: ./secrets/settings_encryption_key
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret
+
+volumes:
+  storage-data:
+  db-data:
