@@ -479,6 +479,7 @@ jobs:
   # ── plugin install: the example Dockerfile of the docs builds plugins with the builder image ─
   plugin-install-smoke:
     name: plugin:install-smoke
+    needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
