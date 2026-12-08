@@ -3,7 +3,7 @@ import { check, pgTable, text } from "drizzle-orm/pg-core";
 import { instantTz, plainDate } from "../types.ts";
 
 /**
- * The result of the daily update check of one pinned plugin (SPEC §8.11), keyed by the specifier as
+ * The result of the daily update check of one pinned plugin, keyed by the specifier as
  * written. `status` is `current`, `newer`, `not-checked` or `error`; `pinned` and `newest` name the
  * pinned version (or commit) and the newest release tag; `released` is the newest release's date. Rows
  * are upserted by every instance that runs the check, so a repeated run only refreshes them.

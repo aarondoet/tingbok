@@ -1,5 +1,5 @@
 /**
- * Appending to the audit log (SPEC §10.6, ADR 0024). An entry is written with the transaction that
+ * Appending to the audit log (ADR 0024). An entry is written with the transaction that
  * makes the change it describes, so both commit or neither does. The database links it into the
  * hash chain (`audit_log_append` trigger); this module only says what happened.
  */

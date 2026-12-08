@@ -1,5 +1,5 @@
 /**
- * The background refresh of the groups (SPEC §10.1, P2-16): every user with an unexpired session
+ * The background refresh of the groups: every user with an unexpired session
  * has their groups refreshed at the provider once per `GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS`,
  * even while idle, so a short provider outage ends no session.
  *

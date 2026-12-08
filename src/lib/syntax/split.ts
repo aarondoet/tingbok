@@ -1,5 +1,5 @@
 /**
- * The splitter of the document format (SPEC §4.11, "Splitting"): it finds where the agenda blocks
+ * The splitter of the document format: it finds where the agenda blocks
  * of a text start. Block 0 (front matter and any text before the first agenda heading) always
  * starts at offset 0; every other block starts at an agenda heading, an ATX heading of level 2 at
  * column 0 that is not inside a fenced code block, an HTML block or the front matter.

@@ -1,5 +1,5 @@
 /*
- * `tingbok-build`: the image builder (SPEC §8.11, the builder stage of the Dockerfile). It takes the
+ * `tingbok-build`: the image builder (the builder stage of the Dockerfile). It takes the
  * plugins as `--plugin <spec>` (repeatable), fetches each one into a scratch area outside the release
  * sources, installs its dependencies without scripts, checks it, writes the scratch copy's
  * `plugins.local.ts`, runs `npm run build` there and leaves the result as this folder's `build/`.
@@ -152,7 +152,7 @@ function runtimeDependencies(folder: string): Record<string, string> {
 
 /**
  * `tingbok-build outdated --plugin <spec>…`: compares each pinned git ref with the newest release of its
- * repository (SPEC §8.11). Nothing is cloned or installed. Exit code 0: every checked plugin is current;
+ * repository. Nothing is cloned or installed. Exit code 0: every checked plugin is current;
  * 1: a newer release exists; 2: an error, such as an unreachable repository (it wins over 1).
  */
 async function outdated(

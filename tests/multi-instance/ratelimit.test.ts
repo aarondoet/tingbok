@@ -5,7 +5,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * The core rate limiter on two instances (SPEC §10.2, S2): every request counts against one
+ * The core rate limiter on two instances: every request counts against one
  * PostgreSQL row, whichever instance serves it, so the limit of 4 holds across both.
  */
 const database = await useTestDatabase();

@@ -1,5 +1,5 @@
 /**
- * The job queue's public types (SPEC §8, A6). Jobs are stored in PostgreSQL by pg-boss; every
+ * The job queue's public types. Jobs are stored in PostgreSQL by pg-boss; every
  * instance may enqueue, and workers on any instance run them. Delivery is at least once.
  */
 import type { Transaction } from "../db/index.ts";

@@ -1,5 +1,5 @@
 /*
- * The public-API snapshot of a plugin (SPEC §8.3): what a plugin exposes to others, as plain JSON,
+ * The public-API snapshot of a plugin: what a plugin exposes to others, as plain JSON,
  * and the rule that relates two snapshots to the version. Pure: it reads no files and runs no code.
  * `api-generate.ts` builds a snapshot from a plugin; the `plugin-versions` check compares it with
  * the snapshot of the base commit.

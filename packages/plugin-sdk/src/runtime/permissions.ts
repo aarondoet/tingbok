@@ -1,5 +1,5 @@
 /*
- * The permission registry (SPEC §10.1): every permission core and the enabled plugins register,
+ * The permission registry: every permission core and the enabled plugins register,
  * with its rule and its implications. Built once from the definitions; the transitive closure
  * of the implications is computed here, so that `can` stays synchronous. Rebuilt when a plugin
  * is enabled or disabled (`rebuildPermissionRegistry` in `./index.ts`).

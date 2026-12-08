@@ -1,5 +1,5 @@
 /*
- * Calls a plugin action (`callPluginAction`, SPEC §8.9): the input is validated with the action's schema,
+ * Calls a plugin action (`callPluginAction`): the input is validated with the action's schema,
  * the action's permission is checked, and then the handler runs in one transaction on the plugin's own
  * connection. Unknown or inactive actions are invalid input, so a caller learns nothing about what a
  * disabled plugin registered.

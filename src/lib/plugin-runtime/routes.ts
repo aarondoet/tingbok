@@ -1,5 +1,5 @@
 /*
- * Plugin HTTP routes (`ctx.routes`, SPEC §8.9), mounted by the host's catch-all route under
+ * Plugin HTTP routes (`ctx.routes`), mounted by the host's catch-all route under
  * `/api/v1/plugins/<namespace>/<name>/…`. A route authenticates by its declaration: `public` (anyone),
  * `token` (a bearer token, verified by the API token subsystem; until it exists no token is accepted) or
  * a permission (the signed-in user must hold it). Its input is validated with its schema, and its handler

@@ -440,7 +440,7 @@ jobs:
           path: sbom.cdx.json
           retention-days: 90
 
-  # ── sdk:pack-smoke: the packed plugin SDK works for a plugin outside the workspace (SPEC §13.7) ─
+  # ── sdk:pack-smoke: the packed plugin SDK works for a plugin outside the workspace ─
   sdk-pack-smoke:
     name: sdk:pack-smoke
     needs: install
@@ -505,7 +505,7 @@ jobs:
           cache-from: type=gha,scope=slim
           cache-to: type=gha,mode=max,scope=slim
       # Builds the example against a fixture repository served by git daemon, tagged and without a ref, and
-      # an invalid plugin; starts the image and sees the plugin enabled (SPEC §8.11).
+      # an invalid plugin; starts the image and sees the plugin enabled.
       - run: node scripts/plugin-install-smoke.ts
 
   # ── builder image: on a v* tag, the builder stage is published as <version>-builder ─

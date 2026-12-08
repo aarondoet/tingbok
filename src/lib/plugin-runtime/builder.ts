@@ -1,5 +1,5 @@
 /*
- * The pure parts of the image builder (`tingbok-build`, SPEC §8.11): which specifiers it accepts, how
+ * The pure parts of the image builder (`tingbok-build`): which specifiers it accepts, how
  * the GitHub token reaches git without appearing on a command line or in a log, what it writes into
  * the scratch copy's `plugins.local.ts`, which files the scratch copy takes, and how a resolved plugin
  * is reported. The command (scripts/tingbok-build.ts) does the input and output; nothing here does.

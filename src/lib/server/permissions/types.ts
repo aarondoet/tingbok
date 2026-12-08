@@ -1,5 +1,5 @@
 /*
- * The vocabulary of the permission policy (SPEC §10.1): actors, resources, levels, rules,
+ * The vocabulary of the permission policy: actors, resources, levels, rules,
  * permission definitions and the query-side filter.
  */
 import {

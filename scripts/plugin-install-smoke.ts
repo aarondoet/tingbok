@@ -1,5 +1,5 @@
 /*
- * The `plugin:install-smoke` CI job (SPEC §8.11, §13.7): builds the example Dockerfile of the docs
+ * The `plugin:install-smoke` CI job: builds the example Dockerfile of the docs
  * against a fixture plugin repository that this script serves itself, then starts the image and sees
  * the plugin enabled. Builds: pinned to a release tag, without a ref (the newest tag), the same plugin
  * as an npm package with its shrinkwrap, and with an invalid plugin (its manifest version does not equal

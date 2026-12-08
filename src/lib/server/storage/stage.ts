@@ -1,5 +1,5 @@
 /**
- * The upload helper (SPEC §4.16, §10.3): checks an upload against the caller's policy, reserves
+ * The upload helper: checks an upload against the caller's policy, reserves
  * its row and writes the bytes. The caller then commits the staged file in its business
  * transaction with `commitStoredFile`. Nothing is reserved for an upload that breaks the policy.
  */
@@ -25,7 +25,7 @@ export const DOCUMENT_TYPES = [
 	"application/vnd.oasis.opendocument.presentation",
 ] as const;
 
-/** Raster images: the types the document can embed (SPEC §4.16). */
+/** Raster images: the types the document can embed. */
 export const IMAGE_TYPES = [
 	"image/png",
 	"image/jpeg",

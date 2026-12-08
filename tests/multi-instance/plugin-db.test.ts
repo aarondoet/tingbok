@@ -7,7 +7,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * A plugin's database on two instances (SPEC §8.6, docs/adr/0036): the plugin is provisioned once
+ * A plugin's database on two instances (docs/adr/0036): the plugin is provisioned once
  * when both instances ask for it at the same time, and its events are relayed to the core outbox
  * exactly once across both, even when both relay at the same moment.
  */

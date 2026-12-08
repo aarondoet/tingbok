@@ -1,5 +1,5 @@
 /*
- * Recognising a host checkout and the files a plugin folder must never hold (SPEC §8.12). Node only.
+ * Recognising a host checkout and the files a plugin folder must never hold. Node only.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

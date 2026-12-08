@@ -1,5 +1,5 @@
 /**
- * The core rate limiter against PostgreSQL (SPEC §10.2). Two connection pools stand for two
+ * The core rate limiter against PostgreSQL. Two connection pools stand for two
  * instances: they share nothing but the database, so the count must hold across them.
  */
 import { afterAll, describe, expect, it } from "vitest";

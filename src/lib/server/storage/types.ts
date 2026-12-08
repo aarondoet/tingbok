@@ -1,5 +1,5 @@
 /**
- * The storage interface (SPEC §10.3). Both adapters, the local directory and S3, implement it and
+ * The storage interface. Both adapters, the local directory and S3, implement it and
  * pass the same contract tests. Callers use it through `stored_file` (ADR 0026), never directly.
  */
 import type { Readable } from "node:stream";

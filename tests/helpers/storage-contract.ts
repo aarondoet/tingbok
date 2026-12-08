@@ -1,5 +1,5 @@
 /**
- * The adapter contract of stored files (SPEC §10.3, ADR 0026). Every adapter runs this suite:
+ * The adapter contract of stored files (ADR 0026). Every adapter runs this suite:
  * the local directory in the unit layer, S3 in the integration layer. Adapters differ in how a
  * signed link is opened, so each one brings its own `openLink`.
  */

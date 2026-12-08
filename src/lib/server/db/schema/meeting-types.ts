@@ -11,7 +11,7 @@ import {
 import { id } from "../columns.ts";
 
 /*
- * Meeting types and who may access them (SPEC §5.1, §10.1). For now only what the permission
+ * Meeting types and who may access them. For now only what the permission
  * policy reads; the meeting type's other columns come with the protocol tables.
  */
 

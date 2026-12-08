@@ -1,5 +1,5 @@
 /*
- * The parser pipeline (SPEC §4.11, step 1): GFM without task lists, frontmatter, the wiki-link
+ * The parser pipeline: GFM without task lists, frontmatter, the wiki-link
  * and the task-status extensions. Properties: the parser never throws, and every node's source
  * offsets lie inside the text, in document order.
  */

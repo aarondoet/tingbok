@@ -1,5 +1,5 @@
 /**
- * The local-disk adapter (SPEC §10.3, ADR 0026): objects are files under one directory that every
+ * The local-disk adapter (ADR 0026): objects are files under one directory that every
  * instance mounts. `put` writes a temporary file under `<root>/.tmp/`, syncs it, and renames it to
  * the final path, so a reader sees the old object or the whole new one. Keys are validated before
  * they touch the disk (keys.ts), which keeps every path inside the root.

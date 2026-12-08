@@ -1,5 +1,5 @@
 /**
- * The cleanup routines of stored files (SPEC §10.3, ADR 0026). Each one is idempotent and runs in
+ * The cleanup routines of stored files (ADR 0026). Each one is idempotent and runs in
  * batches, so an interrupted or repeated run finishes the work:
  *
  * - `cleanupPending` marks reservations whose grace period has ended as `deleting` (a compare-and-set

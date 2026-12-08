@@ -2,7 +2,7 @@
  * Metrics for scraping, in the Prometheus text format (0.0.4). Every instance reports its own
  * requests and process. The job counts come from the shared queue, so each instance reports the
  * same numbers there. The counters live in this process only: they describe the instance and
- * change no behaviour, so they are not shared state (SPEC §3.5). The bus reports its own health.
+ * change no behaviour, so they are not shared state. The bus reports its own health.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { BusMessageCount } from "./bus/stats.ts";

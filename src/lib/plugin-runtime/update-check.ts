@@ -1,5 +1,5 @@
 /*
- * The daily update check of the pinned plugins (SPEC §8.11, §3.5): the running instance reads the
+ * The daily update check of the pinned plugins: the running instance reads the
  * sources record the builder left in `build/`, asks each git repository for its newest release and stores
  * the result per specifier. Nothing is installed or downloaded beyond the refs and one commit's date, and
  * every instance that runs the check writes the same rows, so a repeated run only refreshes them.

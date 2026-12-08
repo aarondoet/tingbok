@@ -21,7 +21,7 @@ const TEMPLATE_URL =
 	/https:\/\/github\.com\/aarondoet\/tingbok\/releases\/download\/v[^/"]+\/plugin-sdk-[^"]+\.tgz/g;
 const TEMPLATE_API_VERSION = /(apiVersion: ")\^[^"]*"/g;
 
-/** The GitHub release tarball of the SDK for an app version, the URL a plugin depends on (SPEC §8.12). */
+/** The GitHub release tarball of the SDK for an app version, the URL a plugin depends on. */
 export function sdkTarballUrl(app: string, sdk: string): string {
 	return `https://github.com/aarondoet/tingbok/releases/download/v${app}/plugin-sdk-${sdk}.tgz`;
 }

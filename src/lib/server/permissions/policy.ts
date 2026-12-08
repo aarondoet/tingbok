@@ -1,5 +1,5 @@
 /*
- * The `Policy` (SPEC §10.1): the only code that looks at groups. Every permission decision is
+ * The `Policy`: the only code that looks at groups. Every permission decision is
  * `can` (one resource) or `filter` (list queries), evaluated synchronously over the actor and the
  * data loaded for the request: the permission registry and the types' access lists.
  */

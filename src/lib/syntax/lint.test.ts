@@ -1,5 +1,5 @@
 /*
- * The lint engine (SPEC §4.11 step 3, §4.12): each detected core rule reports its ID, its catalogue
+ * The lint engine: each detected core rule reports its ID, its catalogue
  * level, and runs at its catalogue scope (block rules once per agenda block, document rules once on
  * the combined tree). Both tree kinds give the same diagnostics, in a stable order.
  */

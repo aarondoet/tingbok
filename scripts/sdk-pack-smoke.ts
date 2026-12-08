@@ -1,5 +1,5 @@
 /*
- * The `sdk:pack-smoke` job (SPEC §13.7): packs the plugin SDK, checks the tarball's file list and
+ * The `sdk:pack-smoke` job: packs the plugin SDK, checks the tarball's file list and
  * exports, and installs the tarball into a scratch copy of `tests/fixtures/external-plugin` outside
  * the workspace. There the copy is generated (`tingbok-plugin i18n`), type checked, and its tests run
  * against PostgreSQL (the `DB_*` variables), and every export is resolved as a plugin would. A plugin

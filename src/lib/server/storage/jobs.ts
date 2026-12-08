@@ -1,5 +1,5 @@
 /**
- * The stored-file jobs (SPEC §10.3, ADR 0026), registered with the queue (ADR 0025). The queue fires
+ * The stored-file jobs (ADR 0026), registered with the queue (ADR 0025). The queue fires
  * each schedule once across all instances; the routines are idempotent, so a repeated run is safe.
  */
 import { getTimezone } from "#lib/time/timezone.ts";

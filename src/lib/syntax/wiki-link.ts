@@ -1,6 +1,6 @@
 /**
- * The wiki-link `[[target]]`: a reference to another item by its ID, without changing it
- * (SPEC §4.6). An in-repo micromark extension with its mdast handlers (ADR 0031). It takes
+ * The wiki-link `[[target]]`: a reference to another item by its ID, without changing it.
+ * An in-repo micromark extension with its mdast handlers (ADR 0031). It takes
  * precedence over the label start, so `[[x]]` is never a link reference; anything that is not
  * a complete `[[…]]` falls back to ordinary text.
  */

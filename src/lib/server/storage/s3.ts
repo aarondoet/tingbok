@@ -1,5 +1,5 @@
 /**
- * The S3 adapter (SPEC §10.3, ADR 0026): objects in one bucket of an S3 or S3-compatible server,
+ * The S3 adapter (ADR 0026): objects in one bucket of an S3 or S3-compatible server,
  * through the AWS SDK for JavaScript v3. A PUT is atomic on the server, so `put` writes the final
  * key directly. Signed links are presigned GET URLs.
  */

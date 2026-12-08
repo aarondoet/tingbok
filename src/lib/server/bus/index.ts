@@ -1,5 +1,5 @@
 /**
- * The instance's bus (SPEC §10.2). `createBus` is the only place that picks the transport; all
+ * The instance's bus. `createBus` is the only place that picks the transport; all
  * other code uses the `Bus` interface from here and never imports `postgres.ts` (lint rule). At
  * startup the instance connects the bus on its own dedicated connection and fails fast when it
  * cannot.

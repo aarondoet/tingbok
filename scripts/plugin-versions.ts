@@ -1,5 +1,5 @@
 /*
- * The public-API snapshots of the plugins (SPEC §8.3) and the `plugin-versions` CI job.
+ * The public-API snapshots of the plugins and the `plugin-versions` CI job.
  *
  * For each plugin folder it evaluates the manifest and the server entry through Vite's module runner
  * (as the build does), generates `api.snapshot.json` (`packages/plugin-sdk/src/tooling/api-generate.ts`)

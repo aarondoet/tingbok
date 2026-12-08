@@ -1,5 +1,5 @@
 /*
- * The settings walker (SPEC §8.7, ADR 0037): reads a plugin's Valibot settings objects into a field
+ * The settings walker (ADR 0037): reads a plugin's Valibot settings objects into a field
  * tree for the form, and applies the value rules that depend on it (secrets, partial patches,
  * masking). Only the kinds the specification's built-in plugins need are accepted; any other kind
  * is an error when the manifest is validated, so a form never silently drops a field.

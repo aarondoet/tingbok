@@ -15,7 +15,7 @@ import { id } from "../columns.ts";
 import { instantTz } from "../types.ts";
 
 /*
- * The audit log (SPEC §10.6, ADR 0024): an append-only, hash-chained record of security-relevant
+ * The audit log (ADR 0024): an append-only, hash-chained record of security-relevant
  * actions. Triggers in the database do the bookkeeping, so no writer can get it wrong:
  *
  * - `audit_log_append` (before insert) takes the append lock (`AUDIT_LOCK`), assigns `seq` from

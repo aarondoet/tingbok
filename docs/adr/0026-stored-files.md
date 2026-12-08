@@ -13,7 +13,7 @@ Storage I/O cannot be part of a database transaction. A crash between a database
 2. write the bytes under the final storage key (the local adapter through a temporary file and an atomic `rename`, S3 through a single PUT, which is atomic);
 3. in the business transaction, record the size and digest, and set `committed`.
 
-Deletion marks the row `deleting` in its transaction; a cleanup job removes the object and then the row. Cleanup jobs run on a schedule (SPEC §10.3). The orphan sweep removes objects that match no row only after a grace period, because an upload may still be in progress.
+Deletion marks the row `deleting` in its transaction; a cleanup job removes the object and then the row. Cleanup jobs run on a schedule. The orphan sweep removes objects that match no row only after a grace period, because an upload may still be in progress.
 
 Two facts shaped the design. The local-disk adapter has no URLs of its own, while the S3 adapter has presigned ones. And the grace periods must cover slow uploads.
 
@@ -34,7 +34,7 @@ Every caller reaches storage through this interface. One factory chooses the ada
 
 **Keys.** The server generates every key: `files/<uuidv7>` for committed files and `.tmp/<uuidv7>` for local temporary files. A client never chooses a key.
 
-**The `stored_file` table** has the columns of SPEC §5.1: `id`, `storage_key` (unique), `state` (`pending`, `committed`, `deleting`), `size`, `sha256`, `mime`, `kind`, `created_at` and `delete_after`. `size` and `sha256` are null while a row is `pending`; a check constraint requires them for `committed`. There is no owner column: ownership is known through the referencing row. Every state change is a compare-and-set update on the expected state.
+**The `stored_file` table** has the columns `id`, `storage_key` (unique), `state` (`pending`, `committed`, `deleting`), `size`, `sha256`, `mime`, `kind`, `created_at` and `delete_after`. `size` and `sha256` are null while a row is `pending`; a check constraint requires them for `committed`. There is no owner column: ownership is known through the referencing row. Every state change is a compare-and-set update on the expected state.
 
 **Helpers.**
 - `beginStoredFile(…)` inserts the `pending` row and commits (step 1).

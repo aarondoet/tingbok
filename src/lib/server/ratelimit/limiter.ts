@@ -1,5 +1,5 @@
 /**
- * The core rate limiter (SPEC §10.2, P2-13): fixed windows counted in PostgreSQL, so a limit holds
+ * The core rate limiter: fixed windows counted in PostgreSQL, so a limit holds
  * across every instance. Each check is one atomic upsert on the key's row in `rate_limit_bucket`;
  * no process keeps a count. Every request counts, including the rejected ones.
  *

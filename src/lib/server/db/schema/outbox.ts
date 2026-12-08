@@ -14,7 +14,7 @@ import { id } from "../columns.ts";
 import { instantTz } from "../types.ts";
 
 /*
- * The transactional outbox (SPEC §3.6 A3, ADR 0030). A state change inserts its events here, in
+ * The transactional outbox (ADR 0030). A state change inserts its events here, in
  * the same transaction, so an event exists exactly when the change committed. The dispatcher job
  * then fans each event out to its handlers: one `outbox_delivery` row per event and handler, each
  * delivered by its own keyed job. `dispatched_at` is null until that fan-out is done.
