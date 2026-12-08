@@ -20,6 +20,8 @@
 		"coverage",
 		"node_modules",
 		".svelte-kit/output",
-		"tests/fixtures/external-plugin"
+		"tests/fixtures/external-plugin",
+		"packages/plugin-sdk/dist",
+		"packages/plugin-sdk/template"
 	]
 }
