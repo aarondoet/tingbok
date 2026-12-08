@@ -30,10 +30,13 @@ import {
 	type SetupEntry,
 } from "../packages/plugin-sdk/src/tooling/api-generate.ts";
 import type { PluginManifest } from "../packages/plugin-sdk/src/plugin/manifest.ts";
+import { satisfiesRange } from "../packages/plugin-sdk/src/plugin/version.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
+import { formatDiagnostic, generateCore } from "../src/lib/i18n/compiler/fs.ts";
 import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
 import {
 	loadPluginFolders,
+	messageSources,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 
@@ -68,6 +71,12 @@ export type PluginChecksOptions = {
 	base: string;
 	/** Writes the snapshots instead of checking them. */
 	write: boolean;
+	/**
+	 * Checks plugin folders outside the built-ins (`check --host`): their messages are compiled into
+	 * the host's generated catalogue first, because the host has no other place for them, and their
+	 * `apiVersion` must admit `sdkVersion`, the host's SDK version.
+	 */
+	external?: { sdkVersion: string };
 };
 
 /** The snapshot of the base commit, or `undefined` when the file did not exist there (a new plugin). */
@@ -95,6 +104,7 @@ export async function runPluginChecks({
 	entries,
 	base,
 	write,
+	external,
 }: PluginChecksOptions): Promise<PluginCheck[]> {
 	const folders = loadPluginFolders(root, entries);
 	if (folders.length === 0) return [];
@@ -115,6 +125,15 @@ export async function runPluginChecks({
 		}
 	}
 	for (const folder of folders) writePluginI18n(folder.dir);
+	if (external) {
+		const compiled = generateCore(root, {
+			extraSources: messageSources(folders, {}),
+		});
+		const errors = compiled.diagnostics.filter((d) => d.level === "error");
+		if (errors.length > 0) {
+			throw new Error(errors.map((d) => formatDiagnostic(d, root)).join("\n"));
+		}
+	}
 
 	const runner: RunnerOptions = {
 		root,
@@ -166,6 +185,16 @@ export async function runPluginChecks({
 		const check = checkApiVersion(snapshotAtBase(root, base, shown), snapshot);
 		messages.push(check.message);
 		if (!check.ok) ok = false;
+		if (external) {
+			const { sdkVersion } = external;
+			const admitted = satisfiesRange(sdkVersion, manifest.apiVersion);
+			messages.push(
+				admitted
+					? `apiVersion ${manifest.apiVersion} admits the host SDK ${sdkVersion}`
+					: `apiVersion ${manifest.apiVersion} does not admit the host SDK ${sdkVersion}`,
+			);
+			if (!admitted) ok = false;
+		}
 		results.push({ id: snapshot.id, ok, messages });
 	}
 	return results;
@@ -173,14 +202,34 @@ export async function runPluginChecks({
 
 if (import.meta.main) {
 	const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-	const write = process.argv.includes("--write");
+	const argv = process.argv.slice(2);
+	const write = argv.includes("--write");
 	const base = process.env.BASE ?? "origin/master";
+	// `--plugin <folder>` (repeatable) checks plugin folders outside the built-ins, as `tingbok-plugin check --host` does.
+	const folders = argv.flatMap((arg, i) =>
+		arg === "--plugin" && argv[i + 1] !== undefined
+			? [resolve(argv[i + 1]!)]
+			: [],
+	);
+	const external = folders.length > 0;
 	try {
 		const results = await runPluginChecks({
 			root,
-			entries: pluginEntries(plugins, {}),
+			entries: external ? folders : pluginEntries(plugins, {}),
 			base,
 			write,
+			external: external
+				? {
+						sdkVersion: (
+							JSON.parse(
+								readFileSync(
+									join(root, "packages/plugin-sdk/package.json"),
+									"utf8",
+								),
+							) as { version: string }
+						).version,
+					}
+				: undefined,
 		});
 		if (results.length === 0) {
 			console.log("plugin-versions: no built-in plugins to check");

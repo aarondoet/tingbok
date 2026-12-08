@@ -30,6 +30,15 @@ function fixture(changesets: Record<string, string>): string {
 		join(root, "packages/sdk/package.json"),
 		JSON.stringify({ name: "sdk", version: "1.0.0", private: true }),
 	);
+	mkdirSync(join(root, "packages/plugin-sdk"), { recursive: true });
+	writeFileSync(
+		join(root, "packages/plugin-sdk/package.json"),
+		JSON.stringify({
+			name: "@tingbok/plugin-sdk",
+			version: "0.3.1",
+			private: true,
+		}),
+	);
 	for (const [name, content] of Object.entries(changesets)) {
 		writeFileSync(join(root, ".changeset", `${name}.md`), content);
 	}

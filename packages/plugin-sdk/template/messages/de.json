@@ -1,0 +1,5 @@
+{
+	"title": "Beispielplugin",
+	"description": "Ein Plugin, das Menschen begrüßt. Ersetze diesen Text durch deinen eigenen.",
+	"permission_greet": "Begrüßen"
+}

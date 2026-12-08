@@ -53,6 +53,8 @@ export function tarballProblems(
 		"i18n/runtime.js",
 		"catalogue/m/ui_close.js",
 		"testing/vite.js",
+		"template/package.json",
+		"template/manifest.ts",
 	];
 	for (const path of required) {
 		if (!paths.includes(path)) problems.push(`missing ${path}`);
@@ -66,7 +68,9 @@ export function tarballProblems(
 		) {
 			problems.push(`source file ${path} is in the tarball`);
 		}
-		if (/\.ts$/.test(path) && !path.endsWith(".d.ts")) {
+		// The plugin template ships its TypeScript sources for the plugin author to build.
+		const template = path.startsWith("template/");
+		if (/\.ts$/.test(path) && !path.endsWith(".d.ts") && !template) {
 			problems.push(`TypeScript source ${path} is in the tarball`);
 		}
 	}

@@ -37,6 +37,8 @@ const SHIPPED = [
 	"i18n/runtime.js",
 	"catalogue/m/ui_close.js",
 	"testing/vite.js",
+	"template/package.json",
+	"template/manifest.ts",
 ];
 
 const EXPORTS = {
@@ -53,6 +55,20 @@ describe("tarballProblems", () => {
 		expect(tarballProblems(["index.js"], { exports: {} })).toContain(
 			"missing ui/theme.css",
 		);
+	});
+
+	it("allows the plugin template's TypeScript sources but not other source files", () => {
+		expect(
+			tarballProblems([...SHIPPED, "template/server.ts"], { exports: {} }),
+		).toEqual([]);
+		expect(
+			tarballProblems([...SHIPPED, "template/messages/en.json"], {
+				exports: {},
+			}),
+		).toEqual([]);
+		expect(
+			tarballProblems([...SHIPPED, "template/a.test.ts"], { exports: {} }),
+		).toEqual(["test or example file template/a.test.ts"]);
 	});
 
 	it("rejects tests, examples and source files", () => {
@@ -127,7 +143,7 @@ describe("distExports and distManifest", () => {
 			version: "0.0.0",
 			private: true,
 			bin: { "tingbok-plugin": "./bin/tingbok-plugin.js" },
-			files: ["**/*.js", "**/*.d.ts", "**/*.css", "**/*.svelte"],
+			files: ["**/*.js", "**/*.d.ts", "**/*.css", "**/*.svelte", "template/**"],
 			peerDependencies: { svelte: "^5.0.0" },
 			peerDependenciesMeta: { vite: { optional: true } },
 		});

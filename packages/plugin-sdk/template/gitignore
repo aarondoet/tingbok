@@ -1,0 +1,5 @@
+node_modules/
+i18n.gen.*
+dist/
+coverage/
+.svelte-kit/
