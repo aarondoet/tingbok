@@ -1,0 +1,22 @@
+{
+	"pathological/empty-file.md": ["core/date-missing"],
+	"pathological/front-matter-only.md": ["core/schema-invalid"],
+	"pathological/no-front-matter.md": ["core/date-missing"],
+	"pathological/date-missing-with-body.md": [
+		"core/date-missing",
+		"core/schema-invalid"
+	],
+	"pathological/broken-front-matter.md": ["core/schema-invalid"],
+	"pathological/schema-invalid-motion.md": ["core/schema-invalid"],
+	"pathological/missing-chair.md": ["core/schema-invalid"],
+	"pathological/unknown-keys.md": ["core/unknown-key", "core/unknown-key"],
+	"pathological/unknown-block.md": ["core/unknown-block"],
+	"pathological/body-on-result.md": ["core/body-not-allowed"],
+	"pathological/lint-crash.md": ["core/lint-crashed"],
+	"pathological/duplicate-ids.md": ["core/duplicate-id"],
+	"pathological/image-without-alt.md": ["core/image-alt"],
+	"pathological/flags-and-status.md": ["core/unknown-flag"],
+	"pathological/malformed-attributes.md": ["core/malformed-attributes"],
+	"pathological/front-matter-edge-values.md": ["core/schema-invalid"],
+	"variants/unknown-status-character.md": ["core/unknown-status"]
+}
