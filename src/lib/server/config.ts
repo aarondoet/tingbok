@@ -130,6 +130,12 @@ export type StorageConfig = {
 	orphanGraceSeconds: number;
 };
 
+/** The update check of pinned plugins (#lib/plugin-runtime/update-check.ts). */
+export type PluginUpdatesConfig = {
+	/** Whether the daily check runs and the admin overview shows its results. Off by default. */
+	enabled: boolean;
+};
+
 /** The audit log (#lib/server/audit/). */
 export type AuditConfig = {
 	/** Entries older than this many days may be purged; undefined keeps them until purged by hand. */
@@ -167,6 +173,7 @@ export type Config = {
 	bus: BusConfig;
 	auth: AuthConfig;
 	audit: AuditConfig;
+	pluginUpdates: PluginUpdatesConfig;
 	storage: StorageConfig;
 	workers: { mode: WorkerMode };
 	/** The lowest level that is logged. */
@@ -411,6 +418,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			},
 		},
 		audit: { retentionDays: values.AUDIT_RETENTION_DAYS },
+		pluginUpdates: { enabled: values.PLUGIN_UPDATE_CHECK },
 		storage: {
 			backend: backend!,
 			linkKey: new Secret(deriveKeyText(key!, "tingbok/storage-links")),

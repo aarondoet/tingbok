@@ -35,14 +35,18 @@ import {
 	type PluginSpec,
 	type ResolvedSource,
 	listRemoteRefs,
+	parseSpecifier,
 	resolveRef,
 } from "../src/lib/plugin-runtime/sources.ts";
+import { checkUpdate, commitDate } from "../src/lib/plugin-runtime/updates.ts";
 import {
 	GITHUB_TOKEN_SECRET,
 	copiedIntoScratch,
 	describeResolved,
 	gitEnvironment,
 	parseBuildSpecs,
+	PLUGIN_SOURCES_FILE,
+	pluginSourcesJson,
 	pluginsLocalSource,
 	tokenFromSecret,
 } from "../src/lib/plugin-runtime/builder.ts";
@@ -55,9 +59,14 @@ const execFileAsync = promisify(execFile);
 /** The environment of a git or npm command: the build's environment plus the token's git settings. */
 type CommandEnv = NodeJS.ProcessEnv;
 
-async function git(args: readonly string[], env: CommandEnv): Promise<string> {
+async function git(
+	args: readonly string[],
+	env: CommandEnv,
+	cwd?: string,
+): Promise<string> {
 	const { stdout } = await execFileAsync("git", [...args], {
 		env,
+		cwd,
 		maxBuffer: 1 << 24,
 	});
 	return stdout;
@@ -133,18 +142,93 @@ function runtimeDependencies(folder: string): Record<string, string> {
 	return json.dependencies ?? {};
 }
 
+/**
+ * `tingbok-build outdated --plugin <spec>…`: compares each pinned git ref with the newest release of its
+ * repository (SPEC §8.11). Nothing is cloned or installed. Exit code 0: every checked plugin is current;
+ * 1: a newer release exists; 2: an error, such as an unreachable repository (it wins over 1).
+ */
+async function outdated(
+	texts: readonly string[],
+	gitEnv: CommandEnv,
+): Promise<number> {
+	if (texts.length === 0) {
+		console.error("tingbok-build outdated: name at least one --plugin");
+		return 2;
+	}
+	const scratch = mkdtempSync(join(tmpdir(), "tingbok-outdated-"));
+	let code = 0;
+	try {
+		for (const [index, text] of texts.entries()) {
+			try {
+				const spec = parseSpecifier(text);
+				if (spec.kind === "path") {
+					console.log(`${text}: not checked (a folder on disk is not pinned)`);
+					continue;
+				}
+				if (spec.kind === "npm") {
+					console.log(
+						`${text}: not checked (npm packages are not compared with git releases)`,
+					);
+					continue;
+				}
+				const refs = await listRemoteRefs(spec.url, (args) =>
+					git(args, gitEnv),
+				);
+				const result = await checkUpdate(spec.ref, refs, (commit) =>
+					commitDate(
+						(args, cwd) => git(args, gitEnv, cwd),
+						spec.url,
+						commit,
+						join(scratch, String(index)),
+					),
+				);
+				if (result.status === "not-checked") {
+					console.log(`${text}: not checked (${result.reason})`);
+					continue;
+				}
+				const released =
+					result.released === undefined ? "" : ` (released ${result.released})`;
+				if (result.status === "current") {
+					console.log(
+						`${text}: pinned ${result.pinned}, newest ${result.newest}${released}, up to date`,
+					);
+				} else {
+					console.log(
+						`${text}: pinned ${result.pinned}, newest ${result.newest}${released}, a newer release exists`,
+					);
+					code = Math.max(code, 1);
+				}
+			} catch (error) {
+				console.error(`tingbok-build outdated: ${(error as Error).message}`);
+				code = 2;
+			}
+		}
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+	return code;
+}
+
 async function main(): Promise<void> {
-	const { values } = parseArgs({
+	const { values, positionals } = parseArgs({
 		options: { plugin: { type: "string", multiple: true, default: [] } },
+		allowPositionals: true,
 		strict: true,
 	});
-	const specs = parseBuildSpecs(values.plugin ?? []);
 	const root = process.cwd();
 	const secretFile = process.env.GITHUB_TOKEN_FILE ?? GITHUB_TOKEN_SECRET;
 	const token = tokenFromSecret(
 		existsSync(secretFile) ? readFileSync(secretFile, "utf8") : undefined,
 	);
 	const gitEnv: CommandEnv = { ...process.env, ...gitEnvironment(token) };
+	if (positionals.length === 1 && positionals[0] === "outdated") {
+		process.exitCode = await outdated(values.plugin ?? [], gitEnv);
+		return;
+	}
+	if (positionals.length > 0) {
+		throw new Error(`unknown command ${positionals[0]}`);
+	}
+	const specs = parseBuildSpecs(values.plugin ?? []);
 
 	const scratch = mkdtempSync(join(tmpdir(), "tingbok-build-"));
 	try {
@@ -246,6 +330,12 @@ async function main(): Promise<void> {
 			pluginsLocalSource(built.map((item) => relative(host, item.folder.dir))),
 		);
 		run("npm", ["run", "build"], host, process.env);
+		writeFileSync(
+			join(host, "build", PLUGIN_SOURCES_FILE),
+			pluginSourcesJson(
+				built.map(({ spec, resolved }) => ({ spec, resolved })),
+			),
+		);
 
 		rmSync(join(root, "build"), { recursive: true, force: true });
 		cpSync(join(host, "build"), join(root, "build"), { recursive: true });

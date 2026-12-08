@@ -87,6 +87,22 @@
 		disabled: "neutral",
 		blocked: "danger",
 	} as const;
+
+	// The update check's results: the text names the status, the colour only emphasises it.
+	const updateText = {
+		current: () => m.admin_plugin_updates_status_current(),
+		newer: () => m.admin_plugin_updates_status_newer(),
+		"not-checked": () => m.admin_plugin_updates_status_not_checked(),
+		error: () => m.admin_plugin_updates_status_error(),
+		unchecked: () => m.admin_plugin_updates_status_unchecked(),
+	} as const;
+	const updateColor = {
+		current: "success",
+		newer: "warning",
+		"not-checked": "neutral",
+		error: "danger",
+		unchecked: "neutral",
+	} as const;
 </script>
 
 <div class="flex flex-col gap-2">
@@ -253,6 +269,71 @@
 				{/each}
 			</TableBody>
 		</Table>
+	{/if}
+
+	{#if data.updates !== undefined}
+		<section
+			aria-labelledby="plugin-updates-heading"
+			class="flex flex-col gap-2"
+		>
+			<Heading level={2} id="plugin-updates-heading">
+				{m.admin_plugin_updates_title()}
+			</Heading>
+			<P class="max-w-prose">{m.admin_plugin_updates_intro()}</P>
+			{#if data.updates.length === 0}
+				<P>{m.admin_plugin_updates_none()}</P>
+			{:else}
+				<Table>
+					<TableCaption class="sr-only">
+						{m.admin_plugin_updates_caption()}
+					</TableCaption>
+					<TableHead>
+						<TableRow>
+							<TableHeaderCell>
+								{m.admin_plugin_updates_column_plugin()}
+							</TableHeaderCell>
+							<TableHeaderCell>
+								{m.admin_plugin_updates_column_result()}
+							</TableHeaderCell>
+						</TableRow>
+					</TableHead>
+					<TableBody>
+						{#each data.updates as update (update.specifier)}
+							<TableRow>
+								<TableCell>
+									<Code class="break-all">{update.specifier}</Code>
+								</TableCell>
+								<TableCell>
+									<div>
+										<Badge color={updateColor[update.status]}>
+											{updateText[update.status]()}
+										</Badge>
+									</div>
+									{#if update.pinned !== undefined && update.newest !== undefined}
+										<div>
+											{m.admin_plugin_updates_versions({
+												pinned: update.pinned,
+												newest: update.newest,
+											})}
+										</div>
+									{/if}
+									{#if update.released !== undefined}
+										<div class="text-muted">
+											{m.admin_plugin_updates_released({
+												date: update.released,
+											})}
+										</div>
+									{/if}
+									{#if update.detail !== undefined}
+										<div class="text-muted">{update.detail}</div>
+									{/if}
+								</TableCell>
+							</TableRow>
+						{/each}
+					</TableBody>
+				</Table>
+			{/if}
+		</section>
 	{/if}
 
 	<section

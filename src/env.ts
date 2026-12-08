@@ -317,6 +317,7 @@ export const variables = defineEnvVars({
 	 * purges them with an explicit age.
 	 */
 	AUDIT_RETENTION_DAYS: { schema: days("AUDIT_RETENTION_DAYS") },
+	PLUGIN_UPDATE_CHECK: { schema: flag("PLUGIN_UPDATE_CHECK") },
 	/**
 	 * Where stored files live: `local` (a directory that every instance mounts; see
 	 * STORAGE_LOCAL_DIR) or `s3` (an S3-compatible bucket; see the STORAGE_S3_* variables).

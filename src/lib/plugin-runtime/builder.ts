@@ -90,3 +90,61 @@ export function describeResolved(
 			return `${spec.text}: branch ${resolved.branch} at commit ${resolved.commit} (not reproducible)`;
 	}
 }
+
+/** The file the builder leaves in `build/` beside the plugins: what each plugin was pinned to. */
+export const PLUGIN_SOURCES_FILE = "plugin-sources.json";
+
+/** One plugin's pin as the running app reads it for the update check. */
+export type PluginSourceRecord =
+	| {
+			source: "git";
+			specifier: string;
+			url: string;
+			subdir: string | undefined;
+			ref: string | undefined;
+			tag: string | undefined;
+			commit: string;
+			reproducible: boolean;
+	  }
+	| {
+			source: "npm";
+			specifier: string;
+			name: string;
+			range: string | undefined;
+	  };
+
+/**
+ * The content of `build/plugin-sources.json`: one record per plugin in the order of the `--plugin` flags.
+ * A git plugin records the commit its ref resolved to; a branch is recorded as not reproducible.
+ */
+export function pluginSourcesJson(
+	entries: readonly {
+		spec: PluginSpec;
+		resolved: ResolvedSource | undefined;
+	}[],
+): string {
+	const plugins = entries.map(({ spec, resolved }): PluginSourceRecord => {
+		if (spec.kind === "git" && resolved !== undefined) {
+			return {
+				source: "git",
+				specifier: spec.text,
+				url: spec.url,
+				subdir: spec.subdir,
+				ref: spec.ref,
+				tag: resolved.kind === "tag" ? resolved.tag : undefined,
+				commit: resolved.commit,
+				reproducible: resolved.reproducible,
+			};
+		}
+		if (spec.kind === "npm") {
+			return {
+				source: "npm",
+				specifier: spec.text,
+				name: spec.name,
+				range: spec.range,
+			};
+		}
+		throw new Error(`plugin ${spec.text}: no source record for ${spec.kind}`);
+	});
+	return `${JSON.stringify({ version: 1, plugins }, null, "\t")}\n`;
+}

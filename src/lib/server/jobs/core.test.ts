@@ -9,16 +9,31 @@ const purge = vi.hoisted(() => ({
 	})),
 }));
 vi.mock("../audit/purge-command.ts", () => purge);
+const updates = vi.hoisted(() => ({
+	runUpdateCheck: vi.fn(async () => [
+		{ specifier: "github.com/acme/x@v1.0.0", status: "newer" },
+		{ specifier: "npm:tingbok-budget", status: "not-checked" },
+	]),
+}));
+vi.mock("../../plugin-runtime/update-check.ts", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../../plugin-runtime/update-check.ts")
+	>()),
+	runUpdateCheck: updates.runUpdateCheck,
+}));
 vi.mock("#lib/time/timezone.ts", () => ({
 	getTimezone: vi.fn(async () => "Europe/Berlin"),
 }));
 
 const { AUDIT_PURGE_CRON, coreJobs } = await import("./core.ts");
+const { PLUGIN_UPDATE_CRON } =
+	await import("../../plugin-runtime/update-check.ts");
 
-function config(retentionDays: number | undefined): Config {
+function config(retentionDays: number | undefined, enabled = false): Config {
 	return {
 		db: {},
 		audit: { retentionDays },
+		pluginUpdates: { enabled },
 	} as unknown as Config;
 }
 
@@ -61,5 +76,38 @@ describe("coreJobs", () => {
 		const [job] = await coreJobs(config(undefined));
 		await job!.handler({}, run);
 		expect(purge.purgeAuditDays).not.toHaveBeenCalled();
+	});
+
+	it("schedules the update check daily while PLUGIN_UPDATE_CHECK is on, and not otherwise", async () => {
+		const [, check] = await coreJobs(config(undefined, true), {
+			clock: clock.now,
+		});
+		expect(check!.name).toBe("core:plugin-updates/check");
+		expect(check!.schedule).toEqual({
+			cron: PLUGIN_UPDATE_CRON,
+			tz: "Europe/Berlin",
+		});
+		expect(PLUGIN_UPDATE_CRON).toBe("0 4 * * *");
+		const [, off] = await coreJobs(config(undefined, false));
+		expect(off!.schedule).toBeUndefined();
+	});
+
+	it("runs the update check and logs its outcome only while it is on", async () => {
+		const log = { info: vi.fn() };
+		updates.runUpdateCheck.mockClear();
+		const [, off] = await coreJobs(config(undefined, false), { log });
+		await off!.handler({}, run);
+		expect(updates.runUpdateCheck).not.toHaveBeenCalled();
+
+		const [, on] = await coreJobs(config(undefined, true), {
+			clock: clock.now,
+			log,
+		});
+		await on!.handler({}, run);
+		expect(updates.runUpdateCheck).toHaveBeenCalledWith({ now: clock.now() });
+		expect(log.info).toHaveBeenCalledWith(
+			{ plugins: 2, newer: 1 },
+			"Checked 2 pinned plugins for updates",
+		);
 	});
 });

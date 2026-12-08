@@ -7,6 +7,10 @@ import type { Config } from "../config.ts";
 import { purgeAuditDays } from "../audit/purge-command.ts";
 import { type Logger, logger } from "../log.ts";
 import type { JobDefinition } from "./types.ts";
+import {
+	PLUGIN_UPDATE_CRON,
+	runUpdateCheck,
+} from "../../plugin-runtime/update-check.ts";
 
 /** Runs every day at 03:30 in the instance time zone. */
 export const AUDIT_PURGE_CRON = "30 3 * * *";
@@ -49,5 +53,33 @@ export async function coreJobs(
 						tz: await getTimezone(),
 					},
 	};
-	return [purge];
+	const updates = config.pluginUpdates.enabled;
+	/**
+	 * `core:plugin-updates/check` compares each pinned plugin with its repository's newest release. It is
+	 * scheduled daily only while `PLUGIN_UPDATE_CHECK` is on; the handler does nothing otherwise.
+	 */
+	const updateCheck: JobDefinition = {
+		name: "core:plugin-updates/check",
+		retry: {
+			limit: 2,
+			delaySeconds: 300,
+			backoff: true,
+			maxDelaySeconds: 3600,
+		},
+		handler: async () => {
+			if (!updates) return;
+			const rows = await runUpdateCheck({ now: clock() });
+			log.info(
+				{
+					plugins: rows.length,
+					newer: rows.filter((r) => r.status === "newer").length,
+				},
+				`Checked ${rows.length} pinned plugins for updates`,
+			);
+		},
+		schedule: updates
+			? { cron: PLUGIN_UPDATE_CRON, tz: await getTimezone() }
+			: undefined,
+	};
+	return [purge, updateCheck];
 }

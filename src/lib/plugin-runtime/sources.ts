@@ -226,7 +226,8 @@ export function resolveRef(
 	);
 }
 
-function newestReleaseTag(
+/** The newest release tag `vX.Y.Z` of a remote (pre-releases are skipped), or undefined. */
+export function newestReleaseTag(
 	refs: readonly RemoteRef[],
 ): ResolvedSource | undefined {
 	const releases = refs

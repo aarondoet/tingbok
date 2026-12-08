@@ -237,6 +237,16 @@ describe("resolveConfig", () => {
 		}
 	});
 
+	it("switches the plugin update check on with 1, off by default", () => {
+		expect(configFrom(base).pluginUpdates).toEqual({ enabled: false });
+		expect(
+			configFrom({ ...base, PLUGIN_UPDATE_CHECK: "1" }).pluginUpdates,
+		).toEqual({ enabled: true });
+		expect(() => validateEnv({ ...base, PLUGIN_UPDATE_CHECK: "yes" })).toThrow(
+			"PLUGIN_UPDATE_CHECK must be 1 or 0",
+		);
+	});
+
 	it("chooses the worker mode: all by default, only or disabled by switch, never both", () => {
 		expect(configFrom(base).workers).toEqual({ mode: "all" });
 		expect(configFrom({ ...base, WORKER_ONLY: "1" }).workers).toEqual({
@@ -875,6 +885,7 @@ describe("describeSources", () => {
 			GROUPS_MAX_AGE_SECONDS: "default",
 			GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: "default",
 			AUDIT_RETENTION_DAYS: "unset",
+			PLUGIN_UPDATE_CHECK: "unset",
 			LOG_LEVEL: "default",
 			SETTINGS_ENCRYPTION_KEY:
 				"secret from the variable SETTINGS_ENCRYPTION_KEY",
