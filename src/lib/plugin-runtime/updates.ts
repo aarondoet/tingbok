@@ -110,10 +110,9 @@ export async function commitDate(
 			["fetch", "-q", "--depth", "1", "--filter=blob:none", url, commit],
 			scratch,
 		);
-		const date = (
+		return (
 			await git(["show", "-s", "--format=%cs", "FETCH_HEAD"], scratch)
 		).trim();
-		return date === "" ? undefined : date;
 	} catch {
 		return undefined;
 	}
