@@ -2,6 +2,10 @@
  * The changes an admin makes on `/admin/plugins`: enable, disable and remove data, through the page's
  * own forms, with and without JavaScript. They change which plugins run, so each worker starts an
  * instance of its own with a database of its own and never touches the one the other tests share.
+ *
+ * The databases may share one PostgreSQL server (CI), where a plugin's login role belongs to the
+ * server: it cannot be dropped while another database grants it something. So the run with JavaScript
+ * and the one without each take a plugin that no other instance enables.
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -54,6 +58,9 @@ test(
 	"an admin enables a plugin, disables it and removes its data",
 	{ tag: "@no-js" },
 	async ({ page, javaScriptEnabled, gotoHydrated, expectAccessible }) => {
+		const { id, title } = javaScriptEnabled
+			? { id: "fixture:pack-a", title: "Language pack a" }
+			: { id: "fixture:pack-b", title: "Language pack b" };
 		const suffix = randomUUID().slice(0, 8);
 		const email = `plugin-changes-${suffix}@example.org`;
 		await upsertMockUser({
@@ -65,37 +72,37 @@ test(
 		if (javaScriptEnabled) await gotoHydrated("/admin/plugins");
 		else await page.goto("/admin/plugins");
 
-		const enable = page.getByRole("button", { name: "Enable Sample plugin" });
-		const disable = page.getByRole("button", { name: "Disable Sample plugin" });
+		const enable = page.getByRole("button", { name: `Enable ${title}` });
+		const disable = page.getByRole("button", { name: `Disable ${title}` });
 		const remove = page.getByRole("button", { name: "Remove data" });
 		const status = page.getByRole("status");
 
 		await enable.click();
 		await expect(disable).toBeVisible();
-		await expect(status.getByText("Sample plugin is enabled.")).toBeVisible();
+		await expect(status.getByText(`${title} is enabled.`)).toBeVisible();
 
 		await disable.click();
 		// Without JavaScript the forms are sent unconfirmed.
 		if (javaScriptEnabled) {
 			const dialog = page.getByRole("dialog", {
-				name: "Disable Sample plugin?",
+				name: `Disable ${title}?`,
 			});
 			await expectAccessible();
 			await dialog.getByRole("button", { name: "Disable plugin" }).click();
 		}
 		await expect(enable).toBeVisible();
-		await expect(status.getByText("Sample plugin is disabled.")).toBeVisible();
+		await expect(status.getByText(`${title} is disabled.`)).toBeVisible();
 
 		await remove.click();
 		if (javaScriptEnabled) {
 			const dialog = page.getByRole("dialog", {
-				name: "Remove the data of Sample plugin?",
+				name: `Remove the data of ${title}?`,
 			});
-			await dialog.getByRole("textbox").fill("fixture:sample");
+			await dialog.getByRole("textbox").fill(id);
 			await dialog.getByRole("button", { name: "Remove data" }).click();
 		}
 		await expect(
-			status.getByText("The data of Sample plugin was removed."),
+			status.getByText(`The data of ${title} was removed.`),
 		).toBeVisible();
 		await expect(remove).toHaveCount(0);
 		await expectAccessible();
