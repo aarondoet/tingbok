@@ -282,3 +282,9 @@ The owner decided these before implementation started. They are repeated here so
 ## Still open
 
 The open questions, with their options and recommendations, are in [`docs/open-questions.md`](open-questions.md).
+
+## Plugin CLI (P3-15)
+
+- 2026-12-08: The SDK's version is kept in lockstep with the app version: the release step writes the app version into `packages/plugin-sdk/package.json`, so `<app>` and `<sdk>` in the tarball URL are the same and `check --host` compares a plugin's `apiVersion` with the host's SDK version.
+- 2026-12-08: A folder is inside a host checkout when it or one of its ancestors contains `plugins.config.ts`. `tingbok-plugin new` refuses such a folder; `check --host` takes the host from that marker.
+- 2026-12-08: `tingbok-plugin new <namespace>:<name>` takes the full plugin id and writes the folder `<name>`; `builtin` is refused.

@@ -44,6 +44,20 @@ function readVersion(cwd: string): string {
 	).version;
 }
 
+/**
+ * The plugin SDK is released with the app (its tarball is `plugin-sdk-<version>.tgz` under the app's
+ * release), so its package.json carries the app version. Changesets does not bump it: it is private.
+ */
+export function syncSdkVersion(cwd: string, appVersion: string): void {
+	const file = join(cwd, "packages", "plugin-sdk", "package.json");
+	const manifest = JSON.parse(readFileSync(file, "utf8")) as {
+		version: string;
+	};
+	if (manifest.version === appVersion) return;
+	manifest.version = appVersion;
+	writeFileSync(file, `${JSON.stringify(manifest, null, "\t")}\n`);
+}
+
 export function version(
 	cwd: string,
 	options: { bump?: Bump; lock: boolean },
@@ -68,6 +82,7 @@ export function version(
 	);
 	const after = readVersion(cwd);
 	if (after === before) return undefined;
+	syncSdkVersion(cwd, after);
 	const changelog = join(cwd, "CHANGELOG.md");
 	if (existsSync(changelog)) {
 		writeFileSync(changelog, moveUpgradeNotes(readFileSync(changelog, "utf8")));
