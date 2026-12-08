@@ -19,7 +19,7 @@ Clone this plugin next to the Tingbok host and add it to the host's git-ignored 
 export default [{ path: "../example-plugin" }];
 ```
 
-Then run `npm run dev` in the host and open <http://localhost:5173/x/example/plugin/hello>.
+Then run `npm run dev` in the host. A new plugin starts disabled: enable it at <http://localhost:5173/admin/plugins> (sign in as the mock provider's user `admin`), then open <http://localhost:5173/x/example/plugin/hello>.
 
 ## Check it
 
