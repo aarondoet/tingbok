@@ -610,5 +610,37 @@
 	"admin_plugins_purged": {
 		"message": "Die Daten von {$title} wurden entfernt.",
 		"description": "Confirmation after purging a plugin's data"
+	},
+	"expand_unknown_type": {
+		"message": "Es gibt keine Abkürzung „{$name}“.",
+		"description": "The first word of a shorthand line names no block type; the line stays as typed"
+	},
+	"expand_no_field": {
+		"message": "„{$field}“ ist kein Feld dieses Typs, daher lässt die Abkürzung es weg.",
+		"description": "A token of a shorthand line names a field, or a mention or tag, that the block type does not have"
+	},
+	"expand_unknown_field": {
+		"message": "Der Schlüssel „{$field}“ ist kein Feld dieses Typs, daher lässt die Abkürzung ihn weg.",
+		"description": "A key:value token of a shorthand line names no field of the block type"
+	},
+	"expand_invalid_value": {
+		"message": "Der Wert für „{$field}“ ist nicht gültig.",
+		"description": "A shorthand value could not be converted or does not fit the field's schema"
+	},
+	"expand_taskline_lines": {
+		"message": "Dieser Typ wird als Aufgabenzeile geschrieben, die nur eine Textzeile fasst.",
+		"description": "A shorthand line for a task line has more than one line of body text"
+	},
+	"expand_body_not_allowed": {
+		"message": "„{$name}“ hat keinen Textkörper.",
+		"description": "A shorthand line gives body text to a block type that declares no body"
+	},
+	"expand_repeated": {
+		"message": "„{$field}“ ist mehrfach angegeben; es gilt der letzte Wert.",
+		"description": "A shorthand line sets the same field twice"
+	},
+	"expand_time_without_date": {
+		"message": "Die Uhrzeit hat in „{$field}“ kein Datum, an das sie angehängt wird.",
+		"description": "A shorthand line gives a time of day, but no date for its datetime field"
 	}
 }
