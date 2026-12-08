@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkPluginFolder, hostSdkVersion } from "./check.ts";
+import { checkPluginFolder, hostSdkVersion, runHostChecks } from "./check.ts";
 import { fileDependencies, hostFilesIn, hostOf } from "./host.ts";
 import { main, sdkRoot } from "./index.ts";
 import { newPlugin, sdkTarballUrl } from "./new.ts";
@@ -36,7 +36,12 @@ function plugin(dir: string, extra: Record<string, string> = {}): string {
 	return dir;
 }
 
-function run(argv: string[], cwd: string, sdk?: () => string) {
+function run(
+	argv: string[],
+	cwd: string,
+	sdk?: () => string,
+	runHost?: typeof runHostChecks,
+) {
 	const out: string[] = [];
 	const err: string[] = [];
 	const code = main(argv, {
@@ -44,6 +49,7 @@ function run(argv: string[], cwd: string, sdk?: () => string) {
 		out: (l) => out.push(l),
 		err: (l) => err.push(l),
 		sdk,
+		runHost,
 	});
 	return { code, out, err };
 }
@@ -228,7 +234,8 @@ describe("tingbok-plugin check", () => {
 			JSON.stringify({ version: "1.4.0" }),
 		);
 		expect(hostSdkVersion(host)).toBe("1.4.0");
-		expect(run(["check", TEMPLATE, "--host", host], "/").code).toBe(0);
+		// The fake host has no plugin checks, so the host's verdict fails the check.
+		expect(run(["check", TEMPLATE, "--host", host], "/").code).toBe(1);
 
 		writeFileSync(
 			join(host, "packages/plugin-sdk/package.json"),
@@ -239,6 +246,72 @@ describe("tingbok-plugin check", () => {
 		expect(run(["check", TEMPLATE, "--host", scratch()], "/").err[0]).toMatch(
 			/is not a host checkout/,
 		);
+	});
+
+	it("runs the host's plugin checks on the folder and reports their lines", () => {
+		const host = scratch();
+		const calls: unknown[][] = [];
+		const passing = runHostChecks(host, TEMPLATE, ((...args: unknown[]) => {
+			calls.push(args);
+			return { status: 0, stdout: "ok one\n\nok two\n", stderr: "" };
+		}) as never);
+		expect(passing).toEqual({ ok: true, lines: ["ok one", "ok two"] });
+		expect(calls[0]).toEqual([
+			process.execPath,
+			[join(host, "scripts/plugin-versions.ts"), "--plugin", TEMPLATE],
+			expect.objectContaining({ cwd: host }),
+		]);
+		const failing = runHostChecks(host, TEMPLATE, (() => ({
+			status: 1,
+			stdout: null,
+			stderr: "FAIL snapshot\n",
+		})) as never);
+		expect(failing).toEqual({ ok: false, lines: ["FAIL snapshot"] });
+		const missing = runHostChecks(host, TEMPLATE, (() => ({
+			status: null,
+			stdout: "",
+			stderr: "",
+			error: new Error("spawn failed"),
+		})) as never);
+		expect(missing).toEqual({ ok: false, lines: ["spawn failed"] });
+	});
+
+	it("fails check --host when the host's plugin checks fail", () => {
+		const host = scratch();
+		writeFileSync(join(host, "plugins.config.ts"), "");
+		mkdirSync(join(host, "packages/plugin-sdk"), { recursive: true });
+		writeFileSync(
+			join(host, "packages/plugin-sdk/package.json"),
+			JSON.stringify({ version: "0.0.0" }),
+		);
+		// The host has no scripts folder, so its check cannot run: the failure is reported, not thrown.
+		const result = run(["check", TEMPLATE, "--host", host], "/");
+		expect(result.code).toBe(1);
+		expect(result.err.length).toBeGreaterThan(0);
+	});
+
+	it("prints the host's passing lines and succeeds when the host passes", () => {
+		const host = scratch();
+		writeFileSync(join(host, "plugins.config.ts"), "");
+		mkdirSync(join(host, "packages/plugin-sdk"), { recursive: true });
+		writeFileSync(
+			join(host, "packages/plugin-sdk/package.json"),
+			JSON.stringify({ version: "0.0.0" }),
+		);
+		const result = run(
+			["check", TEMPLATE, "--host", host],
+			"/",
+			undefined,
+			() => ({ ok: true, lines: ["ok: snapshot"] }),
+		);
+		expect(result).toEqual({
+			code: 0,
+			out: [
+				"tingbok-plugin check: ok: snapshot",
+				`tingbok-plugin check: ${TEMPLATE} passes`,
+			],
+			err: [],
+		});
 	});
 
 	it("prints usage for a missing --host value or extra folders", () => {

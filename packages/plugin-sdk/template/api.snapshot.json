@@ -1,0 +1,23 @@
+{
+	"api": {
+		"actions": {
+			"greet": "example:plugin.greet"
+		},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"example:plugin.greet": {
+				"scope": "global"
+			}
+		},
+		"settings": {},
+		"syntax": {}
+	},
+	"id": "example:plugin",
+	"version": "0.1.0"
+}

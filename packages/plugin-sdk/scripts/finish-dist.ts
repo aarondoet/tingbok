@@ -146,6 +146,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	// `tingbok-plugin new` writes this folder, so the package carries it as it is.
 	cpSync(join(PACKAGE_DIR, "template"), join(DIST, "template"), {
 		recursive: true,
+		// `tingbok-plugin i18n` may have generated the template's message module in this checkout.
+		filter: (source) => !/i18n\.gen\./.test(source),
 	});
 	writeFileSync(
 		join(DIST, "package.json"),

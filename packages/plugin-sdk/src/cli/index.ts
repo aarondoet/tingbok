@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writePluginI18n } from "../tooling/i18n.ts";
-import { checkPluginFolder, hostSdkVersion } from "./check.ts";
+import { checkPluginFolder, hostSdkVersion, runHostChecks } from "./check.ts";
 import { newPlugin } from "./new.ts";
 
 const USAGE = [
@@ -46,11 +46,13 @@ export function main(
 		out = console.log,
 		err = console.error,
 		sdk = sdkRoot,
+		runHost = runHostChecks,
 	}: {
 		cwd?: string;
 		out?: Output;
 		err?: Output;
 		sdk?: () => string;
+		runHost?: typeof runHostChecks;
 	} = {},
 ): number {
 	const [command, ...args] = argv;
@@ -88,11 +90,20 @@ export function main(
 			}
 			const dir = resolve(cwd, positional[0] ?? ".");
 			const problems = checkPluginFolder(dir);
+			let hostLines: string[] = [];
+			let hostOk = true;
 			if (host !== undefined) {
-				hostSdkVersion(resolve(cwd, host));
+				const hostDir = resolve(cwd, host);
+				hostSdkVersion(hostDir);
+				({ ok: hostOk, lines: hostLines } = runHost(hostDir, dir));
 			}
-			for (const problem of problems) err(`tingbok-plugin check: ${problem}`);
-			if (problems.length > 0) return 1;
+			if (problems.length > 0 || !hostOk) {
+				for (const line of [...problems, ...hostLines]) {
+					err(`tingbok-plugin check: ${line}`);
+				}
+				return 1;
+			}
+			for (const line of hostLines) out(`tingbok-plugin check: ${line}`);
 			out(`tingbok-plugin check: ${dir} passes`);
 			return 0;
 		}

@@ -3,6 +3,7 @@
  * need no evaluation of the plugin. Node only.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { isValidVersion } from "../plugin/version.ts";
 import { ownMessageKeys, readPluginPackage } from "../tooling/index.ts";
@@ -47,4 +48,26 @@ export function hostSdkVersion(host: string): string {
 		throw new Error(`${host}: the SDK version is not a SemVer version`);
 	}
 	return manifest.version;
+}
+
+/** The lines of a host's plugin checks for one plugin folder, and whether they pass. */
+export type HostVerdict = { ok: boolean; lines: string[] };
+
+/** Runs the host's `plugin-versions` check on the plugin folder `dir` (the host has the message compiler). */
+export function runHostChecks(
+	host: string,
+	dir: string,
+	run: typeof spawnSync = spawnSync,
+): HostVerdict {
+	const result = run(
+		process.execPath,
+		[join(host, "scripts/plugin-versions.ts"), "--plugin", dir],
+		{ cwd: host, encoding: "utf8", env: process.env },
+	);
+	const lines = [result.stdout, result.stderr]
+		.join("")
+		.split("\n")
+		.filter((line) => line !== "");
+	if (result.error) lines.push(result.error.message);
+	return { ok: result.status === 0 && !result.error, lines };
 }
