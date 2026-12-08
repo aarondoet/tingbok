@@ -57,6 +57,8 @@ export interface SyntaxRegistry {
 	readonly parseOptions: RegistryParseOptions;
 	/** The registration of the block type a `lang` or an alias names. */
 	blockFor(name: string): Registration | undefined;
+	/** The registration whose shorthand answers to a name (case-insensitive), if it declares one. */
+	abbreviationFor(name: string): Registration | undefined;
 	/** The fingerprint of the parse rules: the block cache is cleared when it changes. */
 	fingerprint(): string;
 }
@@ -276,6 +278,22 @@ export function createSyntaxRegistry(
 			]),
 	);
 	const blockFor = (name: string) => blockByName.get(name);
+	const abbreviationByName = new Map<string, Registration>();
+	for (const registration of all) {
+		const abbreviation = registration.contribution.abbreviation;
+		if (abbreviation !== undefined) {
+			// checkOwn rejected an abbreviation without a name, so the name here is a string.
+			const names = [
+				abbreviation.name ?? (registration.contribution.lang as string),
+				...(abbreviation.aliases ?? []),
+			];
+			for (const name of names) {
+				abbreviationByName.set(name.toLowerCase(), registration);
+			}
+		}
+	}
+	const abbreviationFor = (name: string) =>
+		abbreviationByName.get(name.toLowerCase());
 	const blocks: BlockTable = { find: blockFor, fingerprint: blockRules };
 	const parseOptions: RegistryParseOptions = {
 		statuses,
@@ -287,6 +305,7 @@ export function createSyntaxRegistry(
 		inlineTriggers,
 		parseOptions,
 		blockFor,
+		abbreviationFor,
 		fingerprint: () => parserFingerprint(statuses, inlineTriggers, blockRules),
 	};
 }

@@ -91,7 +91,10 @@ export interface IndexContext extends Context {
 	protocolId: string;
 }
 
-export type ExpandContext = Context;
+/** The context of the shorthand expander: the locale and zone, and the clock's instant that "today" is taken from. */
+export interface ExpandContext extends Context {
+	now: Temporal.Instant;
+}
 
 export interface SaveContext extends Context {
 	protocolId: string;
@@ -151,8 +154,14 @@ export interface Abbreviation {
 	name?: string;
 	aliases?: string[];
 	positional?: { pattern: RegExp; field: string }[];
+	/** An enum word sets the named field to the word. */
 	enums?: Record<string, string>;
+	/** A value converter per field, run before the schema; a date field without one uses the core resolver. */
 	resolvers?: Record<string, (raw: string, ctx: ExpandContext) => unknown>;
+	/** The field that `@name` writes: a list takes several, a text field the handle as typed. */
+	mention?: string;
+	/** A datetime field that a time of day (`18:00`) completes, after the date it holds. */
+	timeField?: string;
 	form?: "fence" | "taskline" | ((data: unknown) => "fence" | "taskline");
 }
 
