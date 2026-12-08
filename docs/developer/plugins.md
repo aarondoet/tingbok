@@ -154,7 +154,7 @@ The repository checks this flow on every pull request (`sdk:pack-smoke`, run loc
 
 `tingbok-plugin new <namespace>:<name>` writes the template into a new folder `<name>` in the current directory. The namespace is yours (`builtin` is reserved), and the id is `<namespace>:<name>`. The command refuses a folder inside a Tingbok checkout (a folder or an ancestor that holds `plugins.config.ts`) and a folder that already holds files. The template's `package.json` depends on the SDK tarball of the same version, `https://github.com/aarondoet/tingbok/releases/download/v<version>/plugin-sdk-<version>.tgz`, and its manifest's `apiVersion` is `^<version>`.
 
-`tingbok-plugin check` run in a plugin folder fails when the folder holds a host file (`plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` or `build/`), when a dependency is a `file:` path, when its `package.json` lacks the `tingbokPlugin` field, or when its messages are not valid JSON objects. Run it before you push the plugin's repository.
+`tingbok-plugin check` run in a plugin folder fails when the folder holds a host file (`plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` or `build/`), when a dependency is a `file:` path, when its `package.json` lacks the `tingbokPlugin` field, or when its messages are not valid JSON objects. With `--host <path>` (a clone of this repository) it also runs the host's checks on the folder: the manifest, whether its `apiVersion` admits the host's SDK, and whether its public-API snapshot (`api.snapshot.json`) is up to date and versioned against the base commit (`BASE`, default `origin/master`). Run it before you push the plugin's repository.
 
 ### Running a plugin in the host while you develop it
 
