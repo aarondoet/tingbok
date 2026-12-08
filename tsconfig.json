@@ -21,6 +21,7 @@
 		"node_modules",
 		".svelte-kit/output",
 		"tests/fixtures/external-plugin",
+		"tests/fixtures/builder",
 		"packages/plugin-sdk/dist",
 		"packages/plugin-sdk/template"
 	]

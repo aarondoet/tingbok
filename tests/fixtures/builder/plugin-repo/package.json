@@ -1,0 +1,10 @@
+{
+	"name": "fixture-budget",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "fixture:budget",
+		"manifest": "./manifest.ts"
+	}
+}
