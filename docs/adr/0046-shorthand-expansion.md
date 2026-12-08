@@ -54,3 +54,4 @@ The locale's weekday names and day order come from `Temporal` formatting in the 
 - Weekday names and the day order follow the locale through `Temporal`. A locale whose formatter gives an unusual order is handled by the same rule, but its results must be checked by golden tests when such a locale is added.
 - The core date resolver does not know a plugin's own date words. A plugin that needs more declares its own resolver for the field.
 - Changing the expander's token grammar, or adding a resolver rule, changes what the editors produce. The golden tests pin the current output and must change with it.
+- The datetime codec `vPlainDateTime` accepts the document's `YYYY-MM-DD HH:mm` form as well as the ISO `T` form. Its earlier test that rejected the space form was changed with it, because the expander validates the text the front matter holds.
