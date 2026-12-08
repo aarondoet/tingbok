@@ -6,7 +6,7 @@
  * meeting type is optional: without `--meeting-type` the front matter is not checked against a
  * schema, as the lint engine does for a protocol without a meeting type.
  *
- * Exit codes follow the severity of the diagnostics (§4.12): 0 when no unsuppressed `error` or
+ * Exit codes follow the severity of the diagnostics: 0 when no unsuppressed `error` or
  * `critical` diagnostic is reported (`info` and `warn` never block publishing), 1 when one is, and
  * 2 for a usage or read error.
  *

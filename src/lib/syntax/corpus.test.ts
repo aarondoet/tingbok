@@ -8,7 +8,7 @@
  *   the lint diagnostics do not change;
  * - every file lints to exactly the rules listed for it in `expected.json` (none when unlisted);
  * - the split path (`parseBlocks`, `combine`) gives the same diagnostics and the same text as the
- *   full parse (§4.11).
+ *   full parse.
  *
  * The contributions below are test-only, like the golden tests of the shorthand expander: the
  * built-in todo, motion and meeting plugins come in later phases.

@@ -1,6 +1,6 @@
 /*
  * The lint command line: its arguments, its exit codes (which follow the severity of the
- * diagnostics, §4.12), its two output forms and the meeting type file it may read.
+ * diagnostics), its two output forms and the meeting type file it may read.
  */
 import { describe, expect, it } from "vitest";
 import {
