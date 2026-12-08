@@ -267,6 +267,25 @@ export const UNBUNDLEABLE_DEPENDENCIES: ReadonlySet<string> = new Set([
 	"sharp",
 ]);
 
+/**
+ * The lockfile a plugin must carry, and the reason given when it is missing. npm never publishes a
+ * `package-lock.json`, so a registry package locks its dependencies with `npm-shrinkwrap.json`.
+ */
+export function lockfileOf(kind: PluginSpec["kind"]): {
+	file: string;
+	missing: string;
+} {
+	return kind === "npm"
+		? {
+				file: "npm-shrinkwrap.json",
+				missing: "it does not publish an npm-shrinkwrap.json",
+			}
+		: {
+				file: "package-lock.json",
+				missing: "it has no committed package-lock.json",
+			};
+}
+
 /** The facts about a plugin that its build checks read. */
 export type PluginFacts = {
 	/** The specifier as written, for the message. */
@@ -281,7 +300,7 @@ export type PluginFacts = {
 	tag: string | undefined;
 	/** The release SDK's version. */
 	sdkVersion: string;
-	/** Whether the plugin folder holds a committed `package-lock.json`. */
+	/** Whether the plugin folder holds the lockfile of its kind (`lockfileOf`). */
 	hasLockfile: boolean;
 	/** The plugin's runtime dependencies (name to range). */
 	dependencies: Readonly<Record<string, string>>;
@@ -311,7 +330,9 @@ export function checkPlugin(facts: PluginFacts): string[] {
 			`the release SDK ${facts.sdkVersion} does not satisfy its apiVersion ${facts.apiVersion}`,
 		);
 	}
-	if (!facts.hasLockfile) reasons.push("it has no committed package-lock.json");
+	if (!facts.hasLockfile) {
+		reasons.push(lockfileOf(parseSpecifier(facts.spec).kind).missing);
+	}
 	for (const name of Object.keys(facts.dependencies)) {
 		if (UNBUNDLEABLE_DEPENDENCIES.has(name)) {
 			reasons.push(`its runtime dependency ${name} cannot be bundled`);

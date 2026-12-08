@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
 	checkPlugin,
 	listRemoteRefs,
+	lockfileOf,
 	parseLsRemote,
 	parseSpecifier,
 	type PluginFacts,
@@ -406,6 +407,17 @@ describe("checkPlugin", () => {
 			"plugin builtin:budget (github.com/acme/budget@v1.2.0): it has no committed package-lock.json",
 			"plugin builtin:budget (github.com/acme/budget@v1.2.0): its runtime dependency better-sqlite3 cannot be bundled",
 		]);
+	});
+
+	it("asks an npm package for the shrinkwrap npm publishes, and a git plugin for its package lock", () => {
+		const spec = "npm:acme-budget@1.2.0";
+		expect(
+			checkPlugin({ ...facts, spec, tag: undefined, hasLockfile: false }),
+		).toEqual([
+			`plugin ${facts.id} (${spec}): it does not publish an npm-shrinkwrap.json`,
+		]);
+		expect(lockfileOf("npm").file).toBe("npm-shrinkwrap.json");
+		expect(lockfileOf("git").file).toBe("package-lock.json");
 	});
 
 	it("rejects an apiVersion that is not a semver range", () => {

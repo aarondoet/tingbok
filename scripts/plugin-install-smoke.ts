@@ -1,22 +1,25 @@
 /*
  * The `plugin:install-smoke` CI job (SPEC §8.11, §13.7): builds the example Dockerfile of the docs
  * against a fixture plugin repository that this script serves itself, then starts the image and sees
- * the plugin enabled. Three builds: pinned to a release tag, without a ref (the newest tag), and with
- * an invalid plugin (its manifest version does not equal its tag), which must fail with the plugin's
- * name and the reason. The runtime image must contain neither git nor the sources.
+ * the plugin enabled. Builds: pinned to a release tag, without a ref (the newest tag), the same plugin
+ * as an npm package with its shrinkwrap, and with an invalid plugin (its manifest version does not equal
+ * its tag), which must fail with the plugin's name and the reason. The runtime image must contain
+ * neither git nor the sources.
  *
  * The fixture is served by `git daemon`. Its https:// address is rewritten to git:// inside the build
- * with a git URL rewrite (`insteadOf`), so the specifiers stay as the docs write them.
+ * with a git URL rewrite (`insteadOf`), so the specifiers stay as the docs write them. The npm package
+ * comes from a registry of one package that this script runs, set as the build's npm registry.
  *
- * Usage: node scripts/plugin-install-smoke.ts (needs docker, git and a free port 9418).
+ * Usage: node scripts/plugin-install-smoke.ts (needs docker, git, npm and the free ports 9418 and 4873).
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
 	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -28,6 +31,7 @@ const FIXTURE = join(root, "tests/fixtures/builder/plugin-repo");
 const EXAMPLE = join(root, "docs/examples/plugin-build/Dockerfile");
 const FIXTURE_HOST = "https://fixture.test/";
 const DAEMON_PORT = 9418;
+const REGISTRY_PORT = 4873;
 const DB = "tingbok-plugin-smoke-db";
 /** The published port of the database: the runner may run its own PostgreSQL on 5432. */
 const DB_PORT = 55432;
@@ -90,6 +94,56 @@ function makeRepository(repos: string): string {
 	return dir;
 }
 
+/**
+ * Packs the fixture as an npm package that publishes a shrinkwrap, and writes a registry that serves
+ * this one package. Returns the registry's script, which runs in its own process: the Docker builds
+ * block this one.
+ */
+function makeRegistry(scratch: string): string {
+	const dir = join(scratch, "npm-package");
+	cpSync(FIXTURE, dir, { recursive: true });
+	renameSync(join(dir, "package-lock.json"), join(dir, "npm-shrinkwrap.json"));
+	const [packed] = JSON.parse(
+		execFileSync("npm", ["pack", "--json", "--pack-destination", scratch], {
+			cwd: dir,
+			encoding: "utf8",
+		}),
+	) as [{ filename: string; name: string; version: string }];
+	const tarball = join(scratch, packed.filename);
+	const manifest = JSON.parse(
+		readFileSync(join(dir, "package.json"), "utf8"),
+	) as Record<string, unknown>;
+	const packument = {
+		name: packed.name,
+		"dist-tags": { latest: packed.version },
+		versions: {
+			[packed.version]: {
+				...manifest,
+				dist: {
+					tarball: `http://127.0.0.1:${REGISTRY_PORT}/package.tgz`,
+					integrity: `sha512-${createHash("sha512").update(readFileSync(tarball)).digest("base64")}`,
+				},
+			},
+		},
+	};
+	const script = join(scratch, "registry.mjs");
+	writeFileSync(
+		script,
+		`import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+createServer((request, response) => {
+	if (request.url === "/package.tgz") response.end(readFileSync(${JSON.stringify(tarball)}));
+	else if (request.url === ${JSON.stringify(`/${packed.name}`)}) {
+		response.setHeader("content-type", "application/json");
+		response.end(${JSON.stringify(JSON.stringify(packument))});
+	} else response.writeHead(404).end();
+}).listen(${REGISTRY_PORT}, "127.0.0.1");
+`,
+	);
+	return script;
+}
+
 /** Waits until the daemon serves the fixture. */
 async function waitForDaemon(): Promise<void> {
 	for (let attempt = 0; attempt < 50; attempt++) {
@@ -125,7 +179,7 @@ function variantDockerfile(plugin: string): string {
 		throw new Error("the example Dockerfile has no tingbok-build line");
 	return example.replace(
 		build,
-		`RUN git config --system url."git://127.0.0.1:${DAEMON_PORT}/".insteadOf "${FIXTURE_HOST}"\nRUN tingbok-build --plugin ${plugin}`,
+		`RUN git config --system url."git://127.0.0.1:${DAEMON_PORT}/".insteadOf "${FIXTURE_HOST}"\nENV npm_config_registry=http://127.0.0.1:${REGISTRY_PORT}/\nRUN tingbok-build --plugin ${plugin}`,
 	);
 }
 
@@ -273,6 +327,7 @@ async function main(): Promise<void> {
 	const scratch = mkdtempSync(join(tmpdir(), "tingbok-plugin-smoke-"));
 	const repos = join(scratch, "repos");
 	let daemon: ChildProcess | undefined;
+	let registry: ChildProcess | undefined;
 	try {
 		const repository = makeRepository(repos);
 		git(["tag", "v0.1.0"], repository);
@@ -291,6 +346,9 @@ async function main(): Promise<void> {
 			{ stdio: "ignore" },
 		);
 		await waitForDaemon();
+		registry = spawn(process.execPath, [makeRegistry(scratch)], {
+			stdio: "inherit",
+		});
 
 		// 1. Pinned to a release tag.
 		const tagged = buildVariant(
@@ -312,7 +370,15 @@ async function main(): Promise<void> {
 			throw new Error(`the build without a ref failed:\n${untagged.output}`);
 		await checkEnabled("untagged");
 
-		// 3. The runtime image has neither git nor the sources.
+		// 3. The same plugin as an npm package, locked by the shrinkwrap it publishes.
+		const packaged = buildVariant("npm", "npm:fixture-budget@0.1.0", scratch);
+		if (!packaged.ok)
+			throw new Error(
+				`the build of an npm package failed:\n${packaged.output}`,
+			);
+		await checkEnabled("npm");
+
+		// 4. The runtime image has neither git nor the sources.
 		const files = sh("docker", [
 			"run",
 			"--rm",
@@ -336,7 +402,7 @@ async function main(): Promise<void> {
 		}
 		console.log("runtime image: no git, no sources");
 
-		// 4. An invalid plugin fails the build with its name and the reason.
+		// 5. An invalid plugin fails the build with its name and the reason.
 		git(["tag", "v0.2.0"], repository);
 		const invalid = buildVariant(
 			"invalid",
@@ -358,6 +424,7 @@ async function main(): Promise<void> {
 	} finally {
 		removeContainers();
 		daemon?.kill();
+		registry?.kill();
 		rmSync(scratch, { recursive: true, force: true });
 	}
 }
