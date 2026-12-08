@@ -10,6 +10,8 @@
  *
  * Usage: `node scripts/plugin-versions.ts` checks the built-ins of `plugins.config.ts` against `BASE`
  * (default `origin/master`); `node scripts/plugin-versions.ts --write` writes their snapshots (`npm run plugin:api`).
+ * With `--plugin <folder>` (a plugin outside this repository) the base is a commit of the plugin's own
+ * repository: `BASE`, by default its newest release tag `vX.Y.Z`.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,6 +41,10 @@ import {
 	messageSources,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
+import {
+	newestReleaseTag,
+	parseLsRemote,
+} from "../src/lib/plugin-runtime/sources.ts";
 
 /** The options of the module runner the build uses. */
 type RunnerOptions = NonNullable<Parameters<typeof runnerImport>[1]>;
@@ -67,8 +73,11 @@ export type PluginChecksOptions = {
 	root: string;
 	/** The plugin entries, relative to `root` (folders or npm package names). */
 	entries: readonly string[];
-	/** The base commit whose snapshots the versions are compared with. */
-	base: string;
+	/**
+	 * The base commit whose snapshots the versions are compared with: of `root` for the built-ins, of
+	 * the plugin's own repository with `external`, where it defaults to the newest release tag.
+	 */
+	base: string | undefined;
 	/** Writes the snapshots instead of checking them. */
 	write: boolean;
 	/**
@@ -79,23 +88,47 @@ export type PluginChecksOptions = {
 	external?: { sdkVersion: string };
 };
 
-/** The snapshot of the base commit, or `undefined` when the file did not exist there (a new plugin). */
-function snapshotAtBase(
-	root: string,
-	base: string,
-	path: string,
-): ApiSnapshot | undefined {
-	let text: string;
+/** The output of a git command run in `cwd`, or `undefined` when it fails. */
+function tryGit(cwd: string, args: readonly string[]): string | undefined {
 	try {
-		text = execFileSync("git", ["show", `${base}:${path}`], {
-			cwd: root,
+		return execFileSync("git", [...args], {
+			cwd,
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],
 		});
 	} catch {
 		return undefined;
 	}
-	return parseSnapshot(text);
+}
+
+/** Throws unless `base` names a commit of the repository at `cwd`. */
+function requireCommit(cwd: string, base: string): void {
+	const args = ["rev-parse", "--verify", "--quiet", `${base}^{commit}`];
+	if (tryGit(cwd, args) === undefined) {
+		throw new Error(
+			`the base commit ${base} is not available: check out with the full history (fetch-depth 0) or set BASE`,
+		);
+	}
+}
+
+/** The newest release tag of the repository that holds `dir`, or `undefined` (also without a repository). */
+function releaseTagOf(dir: string): string | undefined {
+	const refs = tryGit(dir, ["show-ref", "--tags", "--dereference"]);
+	const newest = newestReleaseTag(parseLsRemote(refs ?? ""));
+	return newest?.kind === "tag" ? newest.tag : undefined;
+}
+
+/**
+ * The snapshot at the base commit, or `undefined` when the file did not exist there (a new plugin).
+ * `path` is relative to `cwd`.
+ */
+function snapshotAtBase(
+	cwd: string,
+	base: string,
+	path: string,
+): ApiSnapshot | undefined {
+	const text = tryGit(cwd, ["show", `${base}:./${path}`]);
+	return text === undefined ? undefined : parseSnapshot(text);
 }
 
 /** Checks (or with `write`, writes) the snapshot of every plugin entry; the base commit must exist. */
@@ -109,19 +142,9 @@ export async function runPluginChecks({
 	const folders = loadPluginFolders(root, entries);
 	if (folders.length === 0) return [];
 	if (!write) {
-		try {
-			execFileSync(
-				"git",
-				["rev-parse", "--verify", "--quiet", `${base}^{commit}`],
-				{
-					cwd: root,
-					stdio: "ignore",
-				},
-			);
-		} catch {
-			throw new Error(
-				`the base commit ${base} is not available: check out with the full history (fetch-depth 0) or set BASE`,
-			);
+		if (!external) requireCommit(root, base!);
+		else if (base !== undefined) {
+			for (const folder of folders) requireCommit(folder.dir, base);
 		}
 	}
 	for (const folder of folders) writePluginI18n(folder.dir);
@@ -176,13 +199,31 @@ export async function runPluginChecks({
 		const messages: string[] = [];
 		let ok = true;
 		const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;
-		if (committed !== text) {
+		// A plugin outside the host is compared with its own repository, and says with what.
+		const from = external ? (base ?? releaseTagOf(folder.dir)) : base;
+		if (external) {
 			messages.push(
-				`${shown} is missing or out of date: run npm run plugin:api and commit it`,
+				from === undefined
+					? "no release tag vX.Y.Z to compare the version with"
+					: `compared with ${from}`,
+			);
+		}
+		if (committed !== text) {
+			const command = external
+				? `node scripts/plugin-versions.ts --plugin ${folder.dir} --write in the host`
+				: "npm run plugin:api";
+			messages.push(
+				`${shown} is missing or out of date: run ${command} and commit it`,
 			);
 			ok = false;
 		}
-		const check = checkApiVersion(snapshotAtBase(root, base, shown), snapshot);
+		const previous =
+			from === undefined
+				? undefined
+				: external
+					? snapshotAtBase(folder.dir, from, SNAPSHOT_FILE)
+					: snapshotAtBase(root, from, shown);
+		const check = checkApiVersion(previous, snapshot);
 		messages.push(check.message);
 		if (!check.ok) ok = false;
 		if (external) {
@@ -204,7 +245,6 @@ if (import.meta.main) {
 	const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 	const argv = process.argv.slice(2);
 	const write = argv.includes("--write");
-	const base = process.env.BASE ?? "origin/master";
 	// `--plugin <folder>` (repeatable) checks plugin folders outside the built-ins, as `tingbok-plugin check --host` does.
 	const folders = argv.flatMap((arg, i) =>
 		arg === "--plugin" && argv[i + 1] !== undefined
@@ -212,6 +252,7 @@ if (import.meta.main) {
 			: [],
 	);
 	const external = folders.length > 0;
+	const base = process.env.BASE ?? (external ? undefined : "origin/master");
 	try {
 		const results = await runPluginChecks({
 			root,
