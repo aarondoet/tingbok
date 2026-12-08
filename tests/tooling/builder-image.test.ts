@@ -39,3 +39,10 @@ describe("the example Dockerfile of the docs", () => {
 		expect(example).toContain("COPY --from=builder /app/build /app/build");
 	});
 });
+
+describe("the build context", () => {
+	it("leaves out a developer's plugins.local.ts, which names folders the image does not have", () => {
+		const ignored = readFileSync(".dockerignore", "utf8").split("\n");
+		expect(ignored).toContain("plugins.local.ts");
+	});
+});
