@@ -6,8 +6,8 @@ import { test } from "./test.ts";
 /*
  * The plugin admin (`/admin/plugins`): the bundled plugins with their status, and the settings of the
  * plugins that declare them. The sample plugin runs in the end-to-end build (`global-setup.ts`) and has
- * no settings. Read-only here: the changes are covered by the admin commands' tests and by the two-instance
- * journeys, and this file must not switch plugins off for the others.
+ * no settings. Read-only here, because this file must not switch plugins off for the others: the changes
+ * are in `plugin-admin-changes.test.ts`, on an instance of its own.
  */
 
 /** Signs `page` in as a new admin, so the page's permission check passes. */

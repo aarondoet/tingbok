@@ -1,8 +1,9 @@
 <!--
 	The plugin admin: every bundled plugin with its status (text and colour), the reasons it cannot
 	run, its warnings, suggestions and dependencies, and the changes an admin makes: enable, disable
-	and, for a disabled plugin, remove its data (confirmed by typing its id). Each change applies on
-	every instance; open pages pick it up on their next navigation.
+	(confirmed) and, for a disabled plugin with data, remove its data (confirmed by typing its id).
+	Each change applies on every instance; open pages pick it up on their next navigation. An enable or
+	disable reloads this page, so it is reported from the URL (`data.change`).
 -->
 <script lang="ts">
 	import {
@@ -185,9 +186,25 @@
 						</TableCell>
 						<TableCell>
 							{#if plugin.enabled}
-								{@const outcome = disable.for(plugin.id).result}
-								<Form form={disable.for(plugin.id)}>
-									<input type="hidden" name="id" value={plugin.id} />
+								<Form form={disable.for(plugin.id).preflight(PluginRef)}>
+									{#snippet confirmation({ confirm, abort })}
+										<ConfirmDialog
+											title={m.admin_plugins_disable_title({
+												title: plugin.title,
+											})}
+											confirmLabel={m.admin_plugins_disable_confirm()}
+											danger
+											onconfirm={confirm}
+											onabort={abort}
+										>
+											{m.admin_plugins_disable_consequence()}
+										</ConfirmDialog>
+									{/snippet}
+									<input
+										{...disable
+											.for(plugin.id)
+											.fields.id.as("hidden", plugin.id)}
+									/>
 									<Button
 										type="submit"
 										aria-label={m.admin_plugins_disable_label({
@@ -197,22 +214,12 @@
 										{m.admin_plugins_disable()}
 									</Button>
 								</Form>
-								{#if outcome}
-									<P role="status">
-										{m.admin_plugins_disabled({ title: plugin.title })}
-									</P>
-									{#if outcome.cascade.length > 0}
-										<P>
-											{m.admin_plugins_cascade_stop({
-												names: outcome.cascade.join(", "),
-											})}
-										</P>
-									{/if}
-								{/if}
 							{:else}
-								{@const outcome = enable.for(plugin.id).result}
+								{@const purged = purge.for(plugin.id).result}
 								<Form form={enable.for(plugin.id)}>
-									<input type="hidden" name="id" value={plugin.id} />
+									<input
+										{...enable.for(plugin.id).fields.id.as("hidden", plugin.id)}
+									/>
 									<Button
 										type="submit"
 										aria-label={m.admin_plugins_enable_label({
@@ -222,20 +229,7 @@
 										{m.admin_plugins_enable()}
 									</Button>
 								</Form>
-								{#if outcome}
-									<P role="status">
-										{m.admin_plugins_enabled({ title: plugin.title })}
-									</P>
-									{#if outcome.cascade.length > 0}
-										<P>
-											{m.admin_plugins_cascade_start({
-												names: outcome.cascade.join(", "),
-											})}
-										</P>
-									{/if}
-								{/if}
-								{#if plugin.installedVersion !== undefined}
-									{@const purged = purge.for(plugin.id).result}
+								{#if plugin.hasData}
 									<P>{m.admin_plugins_purge_hint()}</P>
 									<Form form={purge.for(plugin.id).preflight(PluginRef)}>
 										{#snippet confirmation({ confirm, abort })}
@@ -252,16 +246,38 @@
 												{m.admin_plugins_purge_consequence()}
 											</ConfirmDialog>
 										{/snippet}
-										<input type="hidden" name="id" value={plugin.id} />
+										<input
+											{...purge
+												.for(plugin.id)
+												.fields.id.as("hidden", plugin.id)}
+										/>
 										<Button type="submit" color="danger">
 											{m.admin_plugins_purge()}
 										</Button>
 									</Form>
-									{#if purged}
-										<P role="status">
-											{m.admin_plugins_purged({ title: plugin.title })}
-										</P>
-									{/if}
+								{/if}
+								{#if purged}
+									<P role="status">
+										{m.admin_plugins_purged({ title: plugin.title })}
+									</P>
+								{/if}
+							{/if}
+							{#if data.change?.id === plugin.id && data.change.enabled === plugin.enabled}
+								<P role="status">
+									{plugin.enabled
+										? m.admin_plugins_enabled({ title: plugin.title })
+										: m.admin_plugins_disabled({ title: plugin.title })}
+								</P>
+								{#if data.change.also.length > 0}
+									<P>
+										{plugin.enabled
+											? m.admin_plugins_cascade_start({
+													names: data.change.also.join(", "),
+												})
+											: m.admin_plugins_cascade_stop({
+													names: data.change.also.join(", "),
+												})}
+									</P>
 								{/if}
 							{/if}
 						</TableCell>

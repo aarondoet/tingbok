@@ -29,7 +29,9 @@ Three constraints shaped the design:
 
 **Settings.** The admin page shows the global settings of each bundled plugin that declares them, through the host-only settings form. The titles and descriptions of its fields are resolved on the server from the plugin's own messages (`virtual:plugins/messages`, server only). Saving validates the patch against the schema in the store's transaction and returns the schema's issues to the form.
 
-**Removing data.** Purge drops the plugin's schema and its login role, deletes its stored settings and copies its pending outbox events to the core outbox, all in one transaction with the audit entry. The page offers it only for a disabled plugin, and the administrator types the plugin's id to confirm.
+**Removing data.** Purge drops the plugin's schema and its login role, deletes its stored settings and copies its pending outbox events to the core outbox, all in one transaction with the audit entry. The page offers it only for a disabled plugin whose schema exists, and the administrator types the plugin's id to confirm. A purge of a plugin without a schema does nothing.
+
+**Reporting a change.** Disabling asks for confirmation on the page. An enable or disable raises the epoch, so the administrator's own page reloads at once, which a form's result would not survive. Both therefore redirect to the page with the change in its URL (`?enabled=` or `?disabled=`, and `also=` for each plugin that started or stopped with it), and the server renders the message from it, with and without JavaScript. Only ids of bundled plugins are named, and the message shows only while the plugin is in the state the URL says.
 
 ## Consequences
 

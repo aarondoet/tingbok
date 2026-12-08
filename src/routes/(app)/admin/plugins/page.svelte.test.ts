@@ -6,13 +6,11 @@ import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
 import Page from "./+page.svelte";
 
-// The results of the last change per plugin (what the remote forms answer after a submit).
 const outcomes = vi.hoisted(() => ({
-	enable: {} as Record<string, { epoch: number; cascade: string[] }>,
-	disable: {} as Record<string, { epoch: number; cascade: string[] }>,
+	// The results of the last removal per plugin (what the remote form answers after a submit).
 	purge: {} as Record<string, { purged: true }>,
-	// The plugin ids whose removal was submitted, in order.
-	removed: [] as string[],
+	// The plugin ids whose forms were submitted, in order.
+	submitted: [] as string[],
 	// The settings saved, in order, and the issues the next save answers with.
 	saves: [] as { id: string; patch: Record<string, unknown> }[],
 	saveIssues: [] as { path: string; message: string }[],
@@ -20,21 +18,27 @@ const outcomes = vi.hoisted(() => ({
 
 // The remote functions as the page calls them: each keyed form has its result and its enhancer.
 vi.mock("#lib/remote/plugins.remote.ts", () => {
-	const keyed = (kind: "enable" | "disable" | "purge") => ({
+	const keyed = (results: Record<string, unknown>) => ({
 		for: (key: string) => ({
-			result: outcomes[kind][key],
+			result: results[key],
 			pending: 0,
-			fields: { allIssues: () => [] },
+			fields: {
+				allIssues: () => [],
+				id: {
+					as: (type: string, value: string) => ({ type, name: "id", value }),
+				},
+			},
 			// As SvelteKit's: the submit event goes to the callback instead of the server.
 			enhance: (callback: (instance: unknown) => unknown) => ({
 				method: "POST",
 				action: "?/remote=plugin",
 				onsubmit: (event: SubmitEvent) => {
 					event.preventDefault();
+					const form = event.currentTarget as HTMLFormElement;
 					void callback({
-						element: event.currentTarget,
+						element: form,
 						submit: () => {
-							outcomes.removed.push(String(event.currentTarget));
+							outcomes.submitted.push(String(new FormData(form).get("id")));
 							return Object.assign(Promise.resolve(true), {
 								updates: () => {},
 							});
@@ -48,9 +52,9 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 		}),
 	});
 	return {
-		enable: keyed("enable"),
-		disable: keyed("disable"),
-		purge: keyed("purge"),
+		enable: keyed({}),
+		disable: keyed({}),
+		purge: keyed(outcomes.purge),
 		saveGlobalSettings: async (input: {
 			id: string;
 			patch: Record<string, unknown>;
@@ -78,6 +82,7 @@ const plugins = [
 		hints: [],
 		dependencies: [],
 		dependents: [],
+		hasData: false,
 	},
 	{
 		id: "fixture:beta",
@@ -98,6 +103,7 @@ const plugins = [
 			},
 		],
 		dependents: [],
+		hasData: true,
 	},
 	{
 		id: "fixture:gamma",
@@ -115,6 +121,7 @@ const plugins = [
 		hints: [],
 		dependencies: [],
 		dependents: ["fixture:beta"],
+		hasData: true,
 	},
 ];
 
@@ -157,71 +164,89 @@ describe("the plugin admin page", () => {
 			.toBeVisible();
 	});
 
-	it("offers the removal of data only for a disabled plugin that was enabled before", async () => {
+	it("offers the removal of data only for a disabled plugin that has data", async () => {
 		const [alpha] = plugins;
-		render(Page, {
+		const screen = await render(Page, {
 			data: {
 				epoch: 3,
-				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				plugins: [{ ...alpha, hasData: true }],
 				settings: {},
 			},
 		} as never);
+		const remove = page.getByRole("button", { name: "Remove data" });
+		await expect.element(remove).toBeVisible();
+		// Enabled plugins keep their data, and a plugin without data has nothing to remove.
+		await screen.rerender({
+			data: { epoch: 3, plugins, settings: {} },
+		} as never);
+		await expect.element(remove).not.toBeInTheDocument();
+	});
+
+	for (const { title, change, report, also } of [
+		{
+			title: "an enable with the plugins it starts",
+			change: { id: "fixture:gamma", enabled: true, also: ["fixture:beta"] },
+			report: "Gamma reports is enabled.",
+			also: "Enabling it also starts fixture:beta.",
+		},
+		{
+			title: "a disable with the plugins it stops",
+			change: { id: "fixture:alpha", enabled: false, also: ["fixture:beta"] },
+			report: "Alpha notes is disabled.",
+			also: "Disabling it also stops fixture:beta.",
+		},
+		{
+			title: "an enable that starts no other plugin",
+			change: { id: "fixture:gamma", enabled: true, also: [] },
+			report: "Gamma reports is enabled.",
+			also: undefined,
+		},
+	]) {
+		it(`reports ${title}`, async () => {
+			render(Page, {
+				data: { epoch: 4, plugins, settings: {}, change },
+			} as never);
+			await expect.element(page.getByRole("status")).toHaveTextContent(report);
+			if (also) await expect.element(page.getByText(also)).toBeVisible();
+			else {
+				await expect
+					.element(page.getByText(/also (starts|stops)/))
+					.not.toBeInTheDocument();
+			}
+		});
+	}
+
+	it("reports no change that no longer holds", async () => {
+		const change = { id: "fixture:alpha", enabled: true, also: [] };
+		render(Page, {
+			data: { epoch: 4, plugins, settings: {}, change },
+		} as never);
 		await expect
-			.element(page.getByRole("button", { name: "Remove data" }))
+			.element(page.getByRole("button", { name: "Enable Alpha notes" }))
 			.toBeVisible();
+		await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 	});
 
-	it("reports the outcome of an enable with the plugins it starts", async () => {
-		outcomes.enable["fixture:alpha"] = { epoch: 4, cascade: ["fixture:gamma"] };
-		try {
-			render(Page, { data: { epoch: 4, plugins, settings: {} } } as never);
-			await expect
-				.element(page.getByText("Alpha notes is enabled."))
-				.toBeVisible();
-			await expect
-				.element(page.getByText("Enabling it also starts fixture:gamma."))
-				.toBeVisible();
-		} finally {
-			delete outcomes.enable["fixture:alpha"];
-		}
-	});
-
-	it("reports the outcome of a disable with the plugins it stops", async () => {
-		outcomes.disable["fixture:gamma"] = { epoch: 5, cascade: ["fixture:beta"] };
-		try {
-			render(Page, { data: { epoch: 5, plugins, settings: {} } } as never);
-			await expect
-				.element(page.getByText("Gamma reports is disabled."))
-				.toBeVisible();
-			await expect
-				.element(page.getByText("Disabling it also stops fixture:beta."))
-				.toBeVisible();
-		} finally {
-			delete outcomes.disable["fixture:gamma"];
-		}
-	});
-
-	it("reports a change that starts or stops no other plugin", async () => {
-		outcomes.enable["fixture:alpha"] = { epoch: 4, cascade: [] };
-		outcomes.disable["fixture:gamma"] = { epoch: 5, cascade: [] };
-		try {
-			render(Page, { data: { epoch: 5, plugins, settings: {} } } as never);
-			await expect
-				.element(page.getByText("Alpha notes is enabled."))
-				.toBeVisible();
-			await expect
-				.element(page.getByText("Gamma reports is disabled."))
-				.toBeVisible();
-			await expect
-				.element(page.getByText(/Enabling it also starts/))
-				.not.toBeInTheDocument();
-			await expect
-				.element(page.getByText(/Disabling it also stops/))
-				.not.toBeInTheDocument();
-		} finally {
-			delete outcomes.enable["fixture:alpha"];
-			delete outcomes.disable["fixture:gamma"];
-		}
+	it("asks before disabling a plugin, and disables it once confirmed", async () => {
+		const screen = await render(WithConfirmations, {
+			component: Page,
+			data: { epoch: 3, plugins, settings: {} },
+		});
+		const button = screen.getByRole("button", {
+			name: "Disable Gamma reports",
+		});
+		const dialog = screen.getByRole("dialog", {
+			name: "Disable Gamma reports?",
+		});
+		outcomes.submitted.length = 0;
+		await button.click();
+		await expectNoAxeViolationsInBothThemes();
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(outcomes.submitted).toEqual([]);
+		await button.click();
+		await dialog.getByRole("button", { name: "Disable plugin" }).click();
+		await expect.poll(() => outcomes.submitted).toEqual(["fixture:gamma"]);
 	});
 
 	it("asks for the plugin's id before removing its data, and Cancel keeps it", async () => {
@@ -230,7 +255,7 @@ describe("the plugin admin page", () => {
 			component: Page,
 			data: {
 				epoch: 3,
-				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				plugins: [{ ...alpha, hasData: true }],
 				settings: {},
 			},
 		});
@@ -253,7 +278,7 @@ describe("the plugin admin page", () => {
 			render(Page, {
 				data: {
 					epoch: 3,
-					plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+					plugins: [{ ...alpha, hasData: true }],
 					settings: {},
 				},
 			} as never);
@@ -267,11 +292,12 @@ describe("the plugin admin page", () => {
 
 	it("removes the data once the plugin's id is typed and confirmed", async () => {
 		const [alpha] = plugins;
+		outcomes.submitted.length = 0;
 		const screen = await render(WithConfirmations, {
 			component: Page,
 			data: {
 				epoch: 3,
-				plugins: [{ ...alpha, installedVersion: "1.0.0" }],
+				plugins: [{ ...alpha, hasData: true }],
 				settings: {},
 			},
 		});
@@ -283,7 +309,7 @@ describe("the plugin admin page", () => {
 			.getByLabelText("To confirm, type “fixture:alpha”.")
 			.fill("fixture:alpha");
 		await dialog.getByRole("button", { name: "Remove data" }).click();
-		await expect.poll(() => outcomes.removed.length).toBe(1);
+		await expect.poll(() => outcomes.submitted).toEqual(["fixture:alpha"]);
 	});
 
 	it("has no accessibility violations in either theme", async () => {

@@ -959,6 +959,18 @@
 		"message": "{$title} is disabled.",
 		"description": "Confirmation after disabling a plugin"
 	},
+	"admin_plugins_disable_title": {
+		"message": "Disable {$title}?",
+		"description": "Title of the confirmation to disable a plugin"
+	},
+	"admin_plugins_disable_consequence": {
+		"message": "The plugin stops on every instance, and so do the plugins that need it. Its data is kept.",
+		"description": "Consequence of disabling a plugin, in the confirmation"
+	},
+	"admin_plugins_disable_confirm": {
+		"message": "Disable plugin",
+		"description": "Confirm button of the disable confirmation"
+	},
 	"admin_plugins_cascade_start": {
 		"message": "Enabling it also starts {$names}.",
 		"description": "Shown after enabling: the plugins that start with it"
