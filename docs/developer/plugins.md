@@ -1,18 +1,156 @@
-# Testing a plugin
+# Developing plugins
 
-Written for: plugin authors who test a plugin built on `@tingbok/plugin-sdk`.
+A plugin lives in a repository of its own. You develop it next to a clone of Tingbok (the *host*), test it without the host, and release it as a git tag that operators compile into their image ([Installing plugins](../hosting/plugins.md)).
 
-The SDK's testkit runs your plugins with the same runtime the application uses: the same dependency resolution, the same schema provisioning and grants, the same hook engine and server setup. A plugin that passes its tests and the conformance checks behaves the same in the application. The testkit needs a PostgreSQL database; the examples below use the database variables the repository's own tests use (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`). Without `DB_NAME`, the repository's test helper starts a PostgreSQL container with Testcontainers instead.
+- [Set up a workspace](#set-up-a-workspace)
+- [Before the first release](#before-the-first-release)
+- [Keep git clean](#keep-git-clean)
+- [Hot reload](#hot-reload)
+- [Several plugins in one host](#several-plugins-in-one-host)
+- [Developing a plugin outside this repository](#developing-a-plugin-outside-this-repository)
+- [Tests without the host](#tests-without-the-host)
+- [Public API and versions](#public-api-and-versions)
+- [Releasing a plugin](#releasing-a-plugin)
 
-## The three entry points
+## Set up a workspace
+
+You need Git, **Node.js 26** (the host's `.node-version` names the exact version) and Docker. `<version>` is the Tingbok release your instance runs; the plugin SDK has the same version number.
+
+> No release is published yet. Until the first one, follow [Before the first release](#before-the-first-release) for steps 1 and 2.
+
+1. **Clone the host** and install it:
+
+   ```sh
+   git clone --branch v<version> https://github.com/aarondoet/tingbok.git
+   cd tingbok
+   npm ci
+   docker compose -f docker-compose.dev.yml up -d
+   cd ..
+   ```
+
+2. **Write a plugin** next to it, from the SDK's template:
+
+   ```sh
+   npx -p https://github.com/aarondoet/tingbok/releases/download/v<version>/plugin-sdk-<version>.tgz tingbok-plugin new acme:budget
+   cd budget
+   npm install
+   npm run i18n
+   npm run typecheck
+   npm test
+   git init
+   ```
+
+   The id is `<namespace>:<name>`; the namespace is yours (`builtin` is reserved), and the folder is named after `<name>`. The command refuses a folder inside a Tingbok checkout and a folder that already holds files. The template has a manifest, a server entry with one action, a client entry with one page, messages in English and German, and a test.
+
+3. **List the plugin in the host**, in the git-ignored file `tingbok/plugins.local.ts`:
+
+   ```ts
+   export default [{ path: "../budget" }];
+   ```
+
+4. **Start the host** and open the plugin's page:
+
+   ```sh
+   cd ../tingbok
+   npm run dev
+   ```
+
+   Open <http://localhost:5173/x/acme/budget/hello> and sign in as the user `admin` of the mock sign-in provider, which `npm run dev` starts.
+
+On a new development database every plugin of the host is enabled at the first start. If the database existed before you added the plugin, enable it at <http://localhost:5173/admin/plugins>.
+
+## Before the first release
+
+The SDK tarball comes from a GitHub Release. Without one (or to try SDK changes that are not released), pack it from the host. In step 1, clone without `--branch v<version>`. Then, from the folder that holds `tingbok/`:
+
+```sh
+(cd tingbok && npm run pack -w @tingbok/plugin-sdk)
+npx -p ./tingbok/build/sdk/tingbok-plugin-sdk-0.0.0.tgz tingbok-plugin new acme:budget
+cd budget
+npm install ../tingbok/build/sdk/tingbok-plugin-sdk-0.0.0.tgz
+npm run i18n
+npm run typecheck
+npm test
+git init
+```
+
+Use the file name that `build/sdk/` holds. Continue with step 3 above.
+
+This leaves a `file:` dependency in the plugin's `package.json`, which `tingbok-plugin check` reports and an image build cannot install. Replace it with the release's URL before you commit.
+
+## Keep git clean
+
+The plugin repository holds plugin files only: sources, tests, `package.json`, `package-lock.json`, the README, `api.snapshot.json` and `.gitignore`. It never holds a host file, an environment file, `.dev/` or build output.
+
+- Commit `package-lock.json`. The image builder installs the plugin from it and refuses a plugin without one.
+- Depend on the SDK by the release tarball URL, never by a `file:` path into a host checkout, which would commit one machine's path.
+- Do not commit `i18n.gen.*`; it is generated from `messages/` (the template ignores it).
+- What a development run needs is git-ignored in the host (`plugins.local.ts`, `.env.development.local`, `.dev/`, `build/`, `node_modules/`), so updating the host never conflicts with a plugin.
+
+`npx tingbok-plugin check`, run in the plugin folder, fails when the folder holds `plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` or `build/`, when a dependency is a `file:` path, when `package.json` lacks the `tingbokPlugin` field, or when a message file is not a JSON object.
+
+## Hot reload
+
+`npm run dev` in the host needs no build step. When you save a file of a plugin:
+
+| Changed | What happens |
+| --- | --- |
+| The manifest or a message | The page reloads with the new texts. |
+| The client entry or a component | The open page updates in place, and its state stays where Svelte keeps it. |
+| The server entry, or a server module it imports | Its `setup` runs again, and its routes, actions, hooks and jobs are replaced. A request in flight finishes on the old code. |
+| A new migration file | It is applied when the plugin is next enabled or the host restarts. |
+
+A `setup` that throws keeps the plugin disabled until the file is fixed; the error appears in the development overlay.
+
+A reload does not clean up timers or other in-process state that `setup` created, so keep scheduled work in the job queue, and check with a fresh `npm run dev`. Only the development server reloads; the production build contains none of this.
+
+## Several plugins in one host
+
+Keep one host and list every plugin folder:
+
+```ts
+// plugins.local.ts, in the host
+export default [{ path: "../budget" }, { path: "../printer/ipp" }];
+```
+
+Plugins may depend on each other and on the built-ins, as they do in production. One repository may hold several plugins in subfolders; one plugin per repository is the simpler layout. Only `path:` entries load in development: git references and npm packages are installed by the image builder. The list is read when the development server starts, so restart it after you add or remove an entry.
+
+## Developing a plugin outside this repository
+
+The SDK is not on a package registry. Every GitHub Release attaches the packed SDK, `plugin-sdk-<version>.tgz`, with `plugin-sdk-<version>.tgz.sha256`. To verify a download:
+
+```sh
+sha256sum -c plugin-sdk-<version>.tgz.sha256
+```
+
+The template (`tingbok-plugin new`) is the normal start. To set up a project by hand instead:
+
+1. **Lay it out:** a `package.json` with the `tingbokPlugin` block (the plugin id and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`.
+2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
+3. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from `messages/`. Run it after every change to the messages, and do not edit the files.
+4. **Type check:** `npx svelte-check --tsconfig ./tsconfig.json`.
+5. **Test:** see below.
+
+The SDK of the release your plugin targets must satisfy the manifest's `apiVersion`.
+
+## Tests without the host
+
+`npm test` needs neither a host checkout nor a build. The template's test (`tests/plugin.test.ts`) runs the conformance checks against a real PostgreSQL 19 and renders the page.
+
+- Without `DB_NAME`, a PostgreSQL container is started for the run (Docker).
+- Otherwise the `DB_*` variables (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`) name a throwaway database. Its user must be allowed to create roles and schemas.
+
+The testkit runs your plugins with the same runtime the application uses: the same dependency resolution, schema provisioning, grants, hooks and server setup.
 
 | Import | What it gives you |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost` (runs plugins in one process over a real database), `conformanceChecks` (the checks every plugin passes), `databaseFromEnv` (the database from the `DB_*` variables) and `FakeClock` (a clock you set). |
-| `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({ generatedDir })`, a Vite plugin for Vitest. It maps the SDK components' message imports to a compiled core catalogue and processes the theme stylesheet, so components render in component tests. |
-| `@tingbok/plugin-sdk/runtime` and `/runtime/server` | The runtime itself, for tests of its pieces. `@tingbok/plugin-sdk/runtime/database` is Node only. |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` and `FakeClock`. |
+| `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, a Vite plugin for Vitest that gives the SDK's components their texts and processes the theme stylesheet. |
+| `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | The runtime itself, for tests of its pieces (`/runtime/database` is Node only). |
 
-## Run your plugins in a test host
+**Messages in tests.** The host compiles your messages. In a test, mock `i18n.gen.js` with references built from `messages/en.json`, as the template does. To render a component on the server, call `setContextProvider` from `@tingbok/plugin-sdk/i18n` first, because the host sets the locale in its layout.
+
+**A test host** for tests of your own behaviour:
 
 ```ts
 import { createTestHost, databaseFromEnv, type TestPlugin } from "@tingbok/plugin-sdk/testing";
@@ -39,60 +177,9 @@ try {
 }
 ```
 
-`createTestHost` takes the same plugins, enablement and global settings the application would get. `plugins` lists every installed plugin; `enabled` lists the ones the administrator enabled (default: all of them). A plugin whose migrations fail, or whose `setup` throws, is listed in `host.failures` and does not run, as in the application.
+`plugins` lists every installed plugin; `enabled` lists the ones an administrator enabled (default: all). A plugin whose migrations fail or whose `setup` throws is listed in `host.failures`, as in the application. A plugin's `migrations` is the absolute path of its Drizzle migrations folder.
 
-A plugin's `migrations` is the absolute path of its Drizzle migrations folder, when it has one.
-
-## Run the conformance checks
-
-Every plugin passes the same checks. Register them in one of your test files:
-
-```ts
-import { conformanceChecks, databaseFromEnv } from "@tingbok/plugin-sdk/testing";
-import { it } from "vitest";
-
-const plugins = [plugin /* and the plugins it depends on */];
-
-for (const check of conformanceChecks({
-	plugins,
-	id: "acme:notes",
-	database: () => databaseFromEnv(process.env),
-})) {
-	it(check.name, check.run);
-}
-```
-
-The checks are:
-
-- the manifest is valid and names the plugin's own id;
-- the plugin resolves its dependencies and runs;
-- every permission it declares is registered, without conflicts;
-- for each declared dependency, the plugin behaves correctly with the dependency below, inside and above its range: a required dependency outside its range blocks the plugin; an optional one leaves it running with a warning; a recommended one leaves it running with a hint;
-- a second provisioning applies no migration;
-- the plugin's role reaches its own schema and its own outbox, and nothing else: no core table, no other plugin's table, and its outbox cannot be read back;
-- its events can be redelivered without failing;
-- a read of a plugin it does not declare as a dependency is reported.
-
-The checks cover the features this release implements. Each feature that a plugin can use gets its check when it ships; a plugin that passes today may still need a check for a later feature.
-
-## Component tests
-
-Import the message modules of your plugin in component tests by mocking its generated `i18n.gen.js`, as the repository's sample does (`tests/helpers/plugin-samples.ts`). In your Vitest configuration, add the preset:
-
-```ts
-// vitest.config.ts
-import { pluginTesting } from "@tingbok/plugin-sdk/testing/vite";
-
-export default {
-	plugins: [pluginTesting({ generatedDir: "../tingbok/src/lib/i18n/generated" })],
-};
-```
-
-`generatedDir` is the compiled core catalogue of the application (`src/lib/i18n/generated`), which holds the core messages the SDK's components use.
-
-## Clocks
-
-Inject the clock instead of reading the system time. `FakeClock` is the testkit's clock; pass it as `clock` to `createTestHost`:
+**Clocks.** Inject the clock instead of reading the system time:
 
 ```ts
 import { FakeClock } from "@tingbok/plugin-sdk/testing";
@@ -101,77 +188,85 @@ const clock = new FakeClock();
 const host = await createTestHost({ plugins, database, clock, timeZone: "Europe/Berlin" });
 ```
 
-The testkit has no other fake services yet. Mail, printer, calendar and the other host services are not modelled: a plugin that uses one of them gets the same unavailable error as in the application.
+There are no other fake services yet: a plugin that uses a host service the release does not have (mail, printer, calendar) gets the same error as in the application.
 
-## Running the tests
+**Conformance checks.** Every plugin passes them; the template registers them:
 
-- Start a database with `docker compose -f docker-compose.dev.yml up -d` in the repository, or point the `DB_*` variables at a server where the user may create databases.
-- Each test file gets its own scratch database from the repository's test helper; your own tests create their databases the same way.
-- The tests need no network: the testkit does not call out.
+```ts
+for (const check of conformanceChecks({
+	plugins: [plugin /* and the plugins it depends on */],
+	id: "acme:budget",
+	database: () => databaseFromEnv(process.env),
+})) {
+	it(check.name, check.run);
+}
+```
+
+They check that:
+
+- the manifest is valid and names the plugin's own id;
+- the plugin resolves its dependencies and runs;
+- every permission it declares is registered, without conflicts;
+- it behaves correctly with each dependency below, inside and above its range;
+- a second provisioning applies no migration;
+- its database role reaches its own schema and outbox and nothing else;
+- its events can be redelivered without failing;
+- it does not read a plugin it has not declared as a dependency.
+
+The checks cover what this release implements; a later release may add checks.
 
 ## Public API and versions
 
-A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. Each built-in plugin keeps an `api.snapshot.json` next to its `package.json`, generated from its code:
+A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.
 
-- `npm run plugin:api` writes the snapshots. Commit the changed file with the change that caused it.
-- `npm run plugin:versions` checks them. The `plugin-versions` job in CI runs the same check on every pull request, against the base branch (or the commit in `BASE`).
+- Removing or changing a part of the API is a **major** bump.
+- Adding a part is a **minor** bump.
+- A fix that changes no part of the API is a **patch** bump, which the check does not require.
 
-The bump rules:
+From the host checkout, write the snapshot after a change, and commit it in the plugin repository:
 
-- removing or changing any part of the API is a **major** bump;
-- adding a part is a **minor** bump;
-- a fix that changes no part of the API is a **patch** bump, which the check does not require.
+```sh
+node scripts/plugin-versions.ts --plugin ../budget --write
+```
 
-The check fails when the snapshot is out of date, when the version does not reach the bump the change needs, and when the version goes down.
+Then check the plugin, from its folder:
 
-What the snapshot cannot see: routes and jobs are not part of it yet. A type in an export is compared as TypeScript prints it, so a rename of a type alias counts as a change. To read the API, the check runs `setup` once with stub services: use the database or another host service only in the actions and handlers, never while `setup` runs.
+```sh
+npx tingbok-plugin check --host ../tingbok
+```
+
+Besides the folder checks, this verifies that the manifest's `apiVersion` admits the host's SDK, that the snapshot is up to date, and that the version follows the plugin's newest release tag `vX.Y.Z`. `BASE=<commit or tag>` compares with another commit, for example on a maintenance branch. Without a release tag the plugin counts as new, so CI must fetch the tags.
+
+Routes and jobs are not part of the snapshot. A type is compared as TypeScript prints it, so renaming a type alias counts as a change. The snapshot generator runs `setup` once with stub services: use the database and other host services in actions and handlers, never while `setup` runs.
+
+The built-in plugins of this repository follow the same rules, with `npm run plugin:api` and `npm run plugin:versions` (the `plugin-versions` job in CI).
+
+## Releasing a plugin
+
+A release is a git tag `vX.Y.Z` whose manifest `version` is `X.Y.Z`.
+
+1. Set the version in `manifest.ts`, following the rules above, and write the snapshot.
+2. Run `npm test` and `npx tingbok-plugin check --host ../tingbok`.
+3. Commit, tag `vX.Y.Z` and push both.
+4. Describe the changes in the notes of a GitHub Release for the tag; that is the plugin's changelog.
+
+Operators pin the tag.
+
+**Publishing to npm** as well is optional. npm never publishes `package-lock.json`, so the package needs a copy of it as `npm-shrinkwrap.json`; remove `"private": true` from `package.json` first. Do not commit the copy.
+
+```sh
+cp package-lock.json npm-shrinkwrap.json
+npm publish
+rm npm-shrinkwrap.json
+```
+
+An image build checks the plugin first: a valid manifest, a namespace other than `builtin`, a `version` equal to the tag, an `apiVersion` that admits the image's SDK, a committed `package-lock.json` (a published `npm-shrinkwrap.json` for an npm package) and no runtime dependency that cannot be bundled (such as a native addon).
 
 ## Sample plugins
 
-The repository's sample plugins are in `tests/fixtures/plugins/`:
+The host's `tests/fixtures/plugins/` holds sample plugins used by its tests. They are not part of the SDK; read them as examples of manifest, server, client and message files:
 
-- `example-hello` (`example:hello`): an action with a permission, a route, a setting, a page and a confirmation dialog;
-- `example-lib-v1` and `example-lib-v2` (`example:lib`): one plugin in two versions, with different exports;
-- `example-consumer` (`example:consumer`): reads `example:lib` through its exports, with an optional dependency on it;
+- `example-hello`: an action with a permission, a route, a setting, a page and a confirmation dialog;
+- `example-lib-v1` and `example-lib-v2`: one plugin in two versions, with different exports;
+- `example-consumer`: reads another plugin through its exports, with an optional dependency;
 - `example-lang-fr` and `example-ja-only`: translations of another plugin's messages, and a plugin with a single language.
-
-They exist for the repository's tests and are not part of the SDK. Read them as examples of the manifest, server, client and message files.
-
-## Developing a plugin outside this repository
-
-The SDK is not on a package registry. Every GitHub Release attaches the packed SDK, `plugin-sdk-<version>.tgz`, with `plugin-sdk-<version>.tgz.sha256`. Use the SDK of the release your instance runs.
-
-1. **Verify the download:** `sha256sum -c plugin-sdk-<version>.tgz.sha256`.
-2. **Lay out the project** like `tests/fixtures/external-plugin` in the repository: a `package.json` with the `tingbokPlugin` block (the plugin ID and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`.
-3. **Install the SDK and its peers.** The tarball's `package.json` lists the peer dependencies with their ranges; install them next to it, for example `npm install ./plugin-sdk-<version>.tgz valibot svelte drizzle-orm postgres tailwind-variants temporal-polyfill semver @aarondoet/svelte-enhanced-form`. npm installs the required peers itself, so list the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
-4. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from your `messages/` folder. Run it after every change to the messages and do not edit the file. The host compiles plugin messages when it installs the plugin; in tests, replace `i18n.gen.js` with message references, as the fixture does with `vi.mock`.
-5. **Typecheck:** `npx svelte-check --tsconfig ./tsconfig.json`.
-6. **Test:** a `vitest.config.ts` with the Svelte plugin and the testkit preset, `pluginTesting({})`, which resolves the components' texts to the catalogue shipped with the SDK. Render components on the server with `svelte/server`, and call `setContextProvider` from `@tingbok/plugin-sdk/i18n` first, because the host sets the locale in its layout and a test has to set it itself. Run the conformance checks with `conformanceChecks` and `databaseFromEnv(process.env)`. The database is a PostgreSQL 19 server; the `DB_*` variables name it, and its login must be allowed to create roles and schemas, as the app's migrating login is.
-
-The repository checks this flow on every pull request (`sdk:pack-smoke`, run locally with `node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>` and the `DB_*` variables set): it packs the SDK, installs it into a copy of the fixture outside the workspace, and runs steps 4 to 6 there, then resolves every export.
-
-### Starting from the template and checking the folder
-
-`tingbok-plugin new <namespace>:<name>` writes the template into a new folder `<name>` in the current directory. The namespace is yours (`builtin` is reserved), and the id is `<namespace>:<name>`. The command refuses a folder inside a Tingbok checkout (a folder or an ancestor that holds `plugins.config.ts`) and a folder that already holds files. The template's `package.json` depends on the SDK tarball of the same version, `https://github.com/aarondoet/tingbok/releases/download/v<version>/plugin-sdk-<version>.tgz`, and its manifest's `apiVersion` is `^<version>`.
-
-`tingbok-plugin check` run in a plugin folder fails when the folder holds a host file (`plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` or `build/`), when a dependency is a `file:` path, when its `package.json` lacks the `tingbokPlugin` field, or when its messages are not valid JSON objects. With `--host <path>` (a clone of this repository) it also runs the host's checks on the folder: the manifest, whether its `apiVersion` admits the host's SDK, and whether its public-API snapshot (`api.snapshot.json`) is up to date and versioned against the base commit (`BASE`, default `origin/master`). Run it before you push the plugin's repository.
-
-### Running a plugin in the host while you develop it
-
-Keep the host (a clone of this repository) and the plugin side by side, and list the plugin's folder in the host's git-ignored `plugins.local.ts`:
-
-```ts
-// plugins.local.ts, in the host
-export default [{ path: "../budget" }];
-```
-
-`npm run dev` in the host then loads the plugin from its folder, with its own `node_modules` (the SDK comes from the plugin's install, as in step 3). The plugin repository never holds a host file. Only `path:` entries load in development; a git reference or an npm package is installed by the image builder instead. The list is read when the development server starts, so restart it after adding or removing an entry.
-
-While the server runs, a change to the plugin takes effect without a restart:
-
-- a manifest or a message: the page reloads with the new texts;
-- a client entry or component: the open page updates in place, and its state stays where Svelte keeps it;
-- a server entry, or a server module it imports: its `setup` runs again. Its routes, actions, hooks and jobs are replaced, and a request in flight finishes on the old code. Timers and other in-process state that `setup` created are not cleaned up, so keep scheduled work in the job queue; a fresh `npm run dev` is the check that matters;
-- a new migration file: applied when the plugin is next enabled or the host restarts.
-
-A `setup` that throws keeps the plugin disabled until the file is fixed, and the error appears in the development overlay. The production build contains none of this.

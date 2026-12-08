@@ -40,6 +40,19 @@ describe("the example Dockerfile of the docs", () => {
 	});
 });
 
+describe("the operator's guide", () => {
+	it("shows the example Dockerfile as it is, without its comments", () => {
+		const page = readFileSync("docs/hosting/plugins.md", "utf8");
+		const [, shown] = /```Dockerfile\n([\s\S]*?)```/.exec(page)!;
+		const lines = (text: string) =>
+			text
+				.split("\n")
+				.map((line) => line.trim())
+				.filter((line) => line !== "" && !line.startsWith("#"));
+		expect(lines(shown!)).toEqual(lines(example));
+	});
+});
+
 describe("the build context", () => {
 	it("leaves out a developer's plugins.local.ts, which names folders the image does not have", () => {
 		const ignored = readFileSync(".dockerignore", "utf8").split("\n");

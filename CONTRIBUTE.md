@@ -59,7 +59,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`, and `seed`, which is built into `.dev/` only) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
-| `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress |
+| `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress, the plugin guides (`developer/`, `hosting/`) and examples (`examples/`) |
 | `deploy/` | Deployment examples: reverse proxies for Caddy, nginx, Traefik, Apache httpd and HAProxy (see `deploy/README.md`) |
 | `.claude/` | Agent instructions: rules, skills, reviewer agents, settings and hooks |
 
@@ -92,6 +92,8 @@ The details live in `.claude/rules/`; the essentials:
 | Tests | `.claude/skills/write-tests`, `.claude/skills/multi-instance-test` |
 | An architectural decision | `.claude/skills/write-adr` |
 
+A plugin outside this repository has its own guide, [`docs/developer/plugins.md`](docs/developer/plugins.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/hosting/plugins.md`](docs/hosting/plugins.md) describes.
+
 ## Testing
 
 Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, branches, functions, lines), merged over the unit, component and integration layers. Exclusions and inline ignore hints need an entry with a reason in `COVERAGE_EXCEPTIONS.md`.
@@ -112,7 +114,7 @@ Helpers in `tests/helpers/`:
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
 - `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
 - `FakeClock` for deterministic time (from `@tingbok/plugin-sdk/testing`, re-exported here).
-- The plugin testkit (`@tingbok/plugin-sdk/testing`): `createTestHost` runs plugins with the app's own runtime over a real database, and `conformanceChecks` gives a plugin the checks every plugin passes. For plugin authors, see [`docs/developer/plugins.md`](docs/developer/plugins.md). Its test-only sample plugins are in `tests/fixtures/plugins/`.
+- The plugin testkit (`@tingbok/plugin-sdk/testing`): `createTestHost` runs plugins with the app's own runtime over a real database, and `conformanceChecks` gives a plugin the checks every plugin passes. Its test-only sample plugins are in `tests/fixtures/plugins/`.
 - `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.
 - `callRemote` and `submitForm` (`tests/helpers/remote-functions.ts`) call a remote function as SvelteKit would (validation, permission, transaction, typed errors) with the request's locals and an optional test database; mock `$app/server` with `tests/helpers/app-server.ts`.
 - `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
