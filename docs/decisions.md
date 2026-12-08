@@ -312,3 +312,12 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 
 - **Entries of a front-matter list: the owner's `assign` decides** (2026-12-08, owner): the binding stays `attendees[*]`; the ID pass offers each object entry without an `id` to the owning namespace, and the owner returns no ID for an entry that is not its kind (a person entry gets none). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
 - **Task lines have an owner through `identity.taskLines`** (2026-12-08, owner): a namespace that sets the flag owns every task line without an `{#id}`, since core owns the status characters. The todo plugin sets it (P8-5). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
+
+## Fixtures corpus and lint command (P4-10)
+
+- **The corpus uses test-only types until the built-in plugins exist** (2026-12-08, owner): the protocols in `tests/fixtures/protocols/` use test-only meeting, motion and raw block types (as the golden tests of P4-8 do). The corpus is revisited when the built-in todo, motion and meeting plugins land (P6, P8).
+- **Canonical fixtures round-trip byte for byte** (2026-12-08, owner): the `realistic/` and `pathological/` folders must serialise back to the same text. `variants/` holds non-canonical spellings (CRLF, `*` bullets, tilde fences, explicit empty front matter, a status attribute, an unknown checkbox character): one serialisation must reach a fixed point, and the diagnostics must not change.
+- **Lint exit codes follow the severity** (2026-12-08, owner): 0 when no unsuppressed `error` or `critical` diagnostic is reported (`info` and `warn` do not block publishing), 1 when one is, 2 for a usage or read error.
+- **The lint command knows the core syntax only** (2026-12-08, owner): a plugin's fence is reported as `core/unknown-block`. `--meeting-type <file.json>` gives the meeting type for the front-matter check; without it the check is skipped. Output: one line per diagnostic, or one JSON object with `--json`.
+- **The command renders messages in English through the generated modules** (2026-12-08): `npm run cli` runs `i18n:gen` first, and `scripts/cli.ts` loads the command through Vite's module runner, because Node's type stripping rejects the message runtime's parameter properties (as the other build scripts do).
+- **An unknown checkbox character is not canonical** (2026-12-08): the serialiser escapes `- [*]` as `- \[\*]`, so the form is kept in `variants/`; the `core/unknown-status` diagnostic survives the round-trip.

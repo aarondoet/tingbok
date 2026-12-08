@@ -31,6 +31,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
 | `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
 | `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
+| `npm run cli -- lint <file>` | Lint one protocol with the core rules and print its diagnostics (`--json`, `--meeting-type <file.json>`); exit 1 on an error or critical diagnostic, 2 on a usage or read error. Generates the message modules first |
 | `npm run changeset` | Add a changeset (a changelog entry) |
 | `npm run release:preview` | Show the next version, its notes and its image tags (changes nothing) |
 
