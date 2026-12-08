@@ -413,7 +413,7 @@ describe("the first boot on this instance", () => {
 	it("runs on a database that never stored the enablement, and not again once it has", async () => {
 		await db().delete(pluginState);
 		await setEpoch(0);
-		// This build bundles no plugins, so the run enables none; it still runs, under the lock.
+		// This build bundles no built-in plugin, so the run enables none; it still runs, under the lock.
 		expect(await startFirstBoot(config)).toEqual({
 			ran: true,
 			enabled: [],
@@ -431,5 +431,15 @@ describe("the first boot on this instance", () => {
 			skipped: [],
 		});
 		await db().delete(pluginState);
+	});
+
+	it("reports a built-in it was given and could not enable", async () => {
+		await db().delete(pluginState);
+		await setEpoch(0);
+		expect(await startFirstBoot(config, ["builtin:missing"])).toMatchObject({
+			ran: true,
+			enabled: [],
+			skipped: [{ id: "builtin:missing", code: "plugin-not-found" }],
+		});
 	});
 });

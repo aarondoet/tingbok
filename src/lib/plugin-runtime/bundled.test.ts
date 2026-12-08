@@ -5,6 +5,7 @@ import {
 	bundledIds,
 	bundledInfo,
 	bundledVersion,
+	builtInIds,
 	declaredRangeOf,
 	installedOf,
 	ownedSourceIds,
@@ -34,6 +35,18 @@ const entries: BundledManifest[] = [
 ];
 
 describe("bundled plugins", () => {
+	it("counts only the builtin namespace as built-in, in build order", () => {
+		const builtIn = (name: string): BundledManifest => ({
+			id: `builtin:${name}`,
+			sourceId: 3,
+			manifest: {} as PluginManifest,
+		});
+		expect(
+			builtInIds([builtIn("todos"), ...entries, builtIn("people")]),
+		).toEqual(["builtin:todos", "builtin:people"]);
+		expect(builtInIds(entries)).toEqual([]);
+	});
+
 	it("lists the bundled manifests for the registry", () => {
 		expect(installedOf(entries).map((p) => p.manifest.id)).toEqual([
 			"fixture:one",

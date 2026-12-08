@@ -30,6 +30,16 @@ export function bundledIds(
 }
 
 /**
+ * The ids of the built-in plugins among them, in build order. The `builtin` namespace is theirs alone:
+ * the image builder and `tingbok-plugin new` refuse it for a third-party plugin.
+ */
+export function builtInIds(
+	entries: readonly BundledManifest[] = bundled,
+): PluginId[] {
+	return bundledIds(entries).filter((id) => id.startsWith("builtin:"));
+}
+
+/**
  * The server entries of the bundled plugins that have one, for the setup to run. `modules` maps an id
  * to its entry; the defaults are this build's.
  */
