@@ -219,6 +219,39 @@ describe("createSyntaxRegistry", () => {
 			]);
 		});
 
+		it("rejects two owners of the task lines", () => {
+			const problems = problemsOf(
+				plugin("p:a", {
+					identity: {
+						namespace: "T",
+						taskLines: true,
+						assign: async () => "1",
+					},
+				}),
+				plugin("p:b", {
+					identity: {
+						namespace: "U",
+						taskLines: true,
+						assign: async () => "2",
+					},
+				}),
+			);
+			expect(problems).toEqual([
+				'task-line owner "task lines" is claimed by p:a and p:b',
+			]);
+		});
+
+		it("exposes the registrations in registration order", () => {
+			const first = plugin("p:a", {
+				identity: { namespace: "T", assign: async () => "1" },
+			});
+			const second = plugin("p:b", { lang: "motion", schema: v.object({}) });
+			expect(createSyntaxRegistry([first, second]).registrations).toEqual([
+				first,
+				second,
+			]);
+		});
+
 		it("rejects an attach to a namespace that is not registered", () => {
 			const problems = problemsOf(
 				plugin("p:a", {
