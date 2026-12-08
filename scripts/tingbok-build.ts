@@ -45,6 +45,8 @@ import {
 	describeResolved,
 	gitEnvironment,
 	parseBuildSpecs,
+	PLUGIN_SOURCES_FILE,
+	pluginSourcesJson,
 	pluginsLocalSource,
 	tokenFromSecret,
 } from "../src/lib/plugin-runtime/builder.ts";
@@ -328,6 +330,12 @@ async function main(): Promise<void> {
 			pluginsLocalSource(built.map((item) => relative(host, item.folder.dir))),
 		);
 		run("npm", ["run", "build"], host, process.env);
+		writeFileSync(
+			join(host, "build", PLUGIN_SOURCES_FILE),
+			pluginSourcesJson(
+				built.map(({ spec, resolved }) => ({ spec, resolved })),
+			),
+		);
 
 		rmSync(join(root, "build"), { recursive: true, force: true });
 		cpSync(join(host, "build"), join(root, "build"), { recursive: true });

@@ -4,6 +4,7 @@ import {
 	describeResolved,
 	gitEnvironment,
 	parseBuildSpecs,
+	pluginSourcesJson,
 	pluginsLocalSource,
 	tokenFromSecret,
 } from "./builder.ts";
@@ -128,5 +129,71 @@ describe("the resolved plugin in the build log", () => {
 		).toBe(
 			`${spec.text}: branch main at commit ${"c".repeat(40)} (not reproducible)`,
 		);
+	});
+});
+
+describe("pluginSourcesJson", () => {
+	it("records each git plugin's pin, resolved tag and commit, and each npm package", () => {
+		const git = parseSpecifier("github.com/acme/tingbok-printer/ipp@v0.3.1");
+		const npm = parseSpecifier("npm:tingbok-budget@^1.2.0");
+		const json = JSON.parse(
+			pluginSourcesJson([
+				{
+					spec: git,
+					resolved: {
+						kind: "tag",
+						tag: "v0.3.1",
+						version: "0.3.1",
+						commit: "a".repeat(40),
+						reproducible: true,
+					},
+				},
+				{ spec: npm, resolved: undefined },
+			]),
+		);
+		expect(json).toEqual({
+			version: 1,
+			plugins: [
+				{
+					source: "git",
+					specifier: "github.com/acme/tingbok-printer/ipp@v0.3.1",
+					url: "https://github.com/acme/tingbok-printer.git",
+					subdir: "ipp",
+					ref: "v0.3.1",
+					tag: "v0.3.1",
+					commit: "a".repeat(40),
+					reproducible: true,
+				},
+				{
+					source: "npm",
+					specifier: "npm:tingbok-budget@^1.2.0",
+					name: "tingbok-budget",
+					range: "^1.2.0",
+				},
+			],
+		});
+	});
+
+	it("marks a branch as not reproducible and refuses a folder", () => {
+		const json = JSON.parse(
+			pluginSourcesJson([
+				{
+					spec: parseSpecifier("github.com/acme/x@feature"),
+					resolved: {
+						kind: "branch",
+						branch: "feature",
+						commit: "b".repeat(40),
+						reproducible: false,
+					},
+				},
+			]),
+		);
+		expect(json.plugins[0].tag).toBeUndefined();
+		expect(json.plugins[0].reproducible).toBe(false);
+		expect(() =>
+			pluginSourcesJson([
+				{ spec: parseSpecifier("path:./x"), resolved: undefined },
+			]),
+		).toThrow(/no source record for path/);
 	});
 });
