@@ -39,6 +39,8 @@ const SHIPPED = [
 	"testing/vite.js",
 	"template/package.json",
 	"template/manifest.ts",
+	"template/client.ts",
+	"template/tests/plugin.test.ts",
 ];
 
 const EXPORTS = {
@@ -67,8 +69,10 @@ describe("tarballProblems", () => {
 			}),
 		).toEqual([]);
 		expect(
-			tarballProblems([...SHIPPED, "template/a.test.ts"], { exports: {} }),
-		).toEqual(["test or example file template/a.test.ts"]);
+			tarballProblems([...SHIPPED, "template/tests/a.test.ts"], {
+				exports: {},
+			}),
+		).toEqual([]);
 	});
 
 	it("rejects tests, examples and source files", () => {

@@ -81,8 +81,35 @@ describe("tingbok-plugin new", () => {
 		);
 		expect(existsSync(join(folder, "gitignore"))).toBe(false);
 		expect(readFileSync(join(folder, "README.md"), "utf8")).toContain(
-			"../acme-budget",
+			"../budget",
 		);
+		expect(readFileSync(join(folder, "README.md"), "utf8")).toContain(
+			"/x/acme/budget/hello",
+		);
+	});
+
+	it("writes server and client entries, a page and its test", () => {
+		const cwd = scratch();
+		run(["new", "acme:budget"], cwd);
+		const folder = join(cwd, "budget");
+		const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+		expect(pkg.tingbokPlugin).toMatchObject({
+			server: "./server.ts",
+			client: "./client.ts",
+		});
+		expect(pkg.scripts.test).toBe("vitest run");
+		for (const file of [
+			"client.ts",
+			"Hello.svelte",
+			"vitest.config.ts",
+			"tests/database.ts",
+			"tests/plugin.test.ts",
+		]) {
+			expect(existsSync(join(folder, file))).toBe(true);
+		}
+		const test = readFileSync(join(folder, "tests/plugin.test.ts"), "utf8");
+		expect(test).toContain('id: "acme:budget"');
+		expect(test).not.toContain("example:plugin");
 	});
 
 	it("refuses an invalid id, the builtin namespace and a missing id", () => {

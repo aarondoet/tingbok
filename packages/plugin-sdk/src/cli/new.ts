@@ -63,8 +63,11 @@ export function newPlugin({
 	mkdirSync(folder, { recursive: true });
 	cpSync(templateDir, folder, { recursive: true });
 	const url = sdkTarballUrl(version, version);
+	// The path in the README names the folder, the package name the whole id: the path goes first.
 	const replacements: [RegExp | string, string][] = [
 		["example:plugin", id],
+		["../example-plugin", `../${name}`],
+		["x/example/plugin", `x/${namespace}/${name}`],
 		["example-plugin", `${namespace}-${name}`],
 		[TEMPLATE_URL, url],
 		[TEMPLATE_API_VERSION, `$1^${version}"`],
