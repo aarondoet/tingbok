@@ -139,7 +139,7 @@ export function plugins(
 		async config(config, { command }) {
 			root = resolve(config.root ?? process.cwd());
 			buildMigrations = command === "build";
-			const local = await localPluginFolders(root, command);
+			const local = await localPluginFolders(root);
 			folders = loadPluginFolders(
 				root,
 				pluginEntries([...configured, ...local], env),

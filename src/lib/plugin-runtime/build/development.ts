@@ -1,5 +1,5 @@
 /*
- * Development only (`npm run dev`): the plugins of the host's git-ignored `plugins.local.ts`, and what a
+ * The plugins of the host's git-ignored `plugins.local.ts` (development and the build), and what a
  * changed file of a plugin folder means for the running server. Pure: the Vite plugin reads the file and
  * acts on the answer.
  */
@@ -12,8 +12,9 @@ import type { PluginFolder } from "./sources.ts";
 
 /**
  * The folders of the `plugins.local.ts` entries, relative paths resolved against the host root. Only
- * `path:` entries load in development: a git reference or an npm package is installed and pinned by the
- * image builder, not by a development run. Throws with the entry's specifier for anything else.
+ * `path:` entries load: a git reference or an npm package is fetched and pinned by the image builder
+ * (`tingbok-build`), which writes `path:` entries for what it fetched. Throws with the entry's specifier
+ * for anything else.
  */
 export function developmentFolders(
 	root: string,
@@ -23,7 +24,7 @@ export function developmentFolders(
 		const spec = specFromLocalEntry(entry);
 		if (spec.kind !== "path") {
 			throw new Error(
-				`plugins.local.ts: ${spec.text}: development loads only path: entries (a git reference or an npm package is loaded by the image builder)`,
+				`plugins.local.ts: ${spec.text}: plugins.local.ts loads only path: entries (a git reference or an npm package is given to tingbok-build)`,
 			);
 		}
 		return resolve(root, spec.folder);
