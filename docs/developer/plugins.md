@@ -150,6 +150,12 @@ The SDK is not on a package registry. Every GitHub Release attaches the packed S
 
 The repository checks this flow on every pull request (`sdk:pack-smoke`, run locally with `node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>` and the `DB_*` variables set): it packs the SDK, installs it into a copy of the fixture outside the workspace, and runs steps 4 to 6 there, then resolves every export.
 
+### Starting from the template and checking the folder
+
+`tingbok-plugin new <namespace>:<name>` writes the template into a new folder `<name>` in the current directory. The namespace is yours (`builtin` is reserved), and the id is `<namespace>:<name>`. The command refuses a folder inside a Tingbok checkout (a folder or an ancestor that holds `plugins.config.ts`) and a folder that already holds files. The template's `package.json` depends on the SDK tarball of the same version, `https://github.com/aarondoet/tingbok/releases/download/v<version>/plugin-sdk-<version>.tgz`, and its manifest's `apiVersion` is `^<version>`.
+
+`tingbok-plugin check` run in a plugin folder fails when the folder holds a host file (`plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` or `build/`), when a dependency is a `file:` path, when its `package.json` lacks the `tingbokPlugin` field, or when its messages are not valid JSON objects. Run it before you push the plugin's repository.
+
 ### Running a plugin in the host while you develop it
 
 Keep the host (a clone of this repository) and the plugin side by side, and list the plugin's folder in the host's git-ignored `plugins.local.ts`:
