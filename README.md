@@ -218,6 +218,7 @@ Upgrades between released versions are rolling: replace instances one at a time.
 Third-party plugins are compiled into your own image; nothing is installed while the app runs. [Installing plugins](docs/hosting/plugins.md) describes the whole path:
 
 - **Build:** copy the [example `Dockerfile` and compose file](docs/examples/plugin-build/), set `TINGBOK_VERSION`, name your plugins (git repositories or npm packages) in the `RUN tingbok-build` line, and run `docker compose build && docker compose up -d`.
+- **Enable** each plugin on the plugin administration page: a plugin you add starts disabled.
 - **Pin** each plugin to a release tag or a commit SHA. The build checks every plugin and stops with the reason when one fails.
 - **Update** by editing the `Dockerfile` and rebuilding. `tingbok-build outdated` and `PLUGIN_UPDATE_CHECK` tell you when a newer release exists.
 

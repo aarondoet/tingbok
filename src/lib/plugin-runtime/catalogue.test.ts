@@ -16,6 +16,7 @@ function plugin(
 	title: string;
 	description: string;
 	hasMigrations: boolean;
+	hasData: boolean;
 } {
 	return {
 		manifest: {
@@ -27,6 +28,7 @@ function plugin(
 		title: `${id} title`,
 		description: `${id} description`,
 		hasMigrations: false,
+		hasData: false,
 	};
 }
 
@@ -180,7 +182,7 @@ describe("catalogue", () => {
 
 	it("treats a plugin without a resolved state as disabled", () => {
 		const [view] = catalogue({
-			plugins: [{ ...alpha, hasMigrations: true }],
+			plugins: [{ ...alpha, hasMigrations: true, hasData: true }],
 			rows: [],
 			resolution: {
 				order: [],
@@ -192,6 +194,7 @@ describe("catalogue", () => {
 			status: "disabled",
 			enabled: false,
 			hasMigrations: true,
+			hasData: true,
 			dependents: [],
 		});
 	});

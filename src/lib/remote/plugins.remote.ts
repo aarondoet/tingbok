@@ -1,3 +1,5 @@
+import { redirect } from "@sveltejs/kit";
+import { changePath } from "#lib/plugin-runtime/admin-change.ts";
 import {
 	disablePlugin,
 	enablePlugin,
@@ -31,41 +33,35 @@ function adminOf(user: { id: string } | undefined): AuditActor {
 /**
  * Enables a bundled plugin on every instance (`core:plugin.manage`). The change runs its own
  * transaction (the epoch, the state, the hook and the audit entry), so the handler opens none.
- * Works as a plain form post without JavaScript.
+ * Works as a plain form post without JavaScript. The outcome is the page it redirects to.
  */
 export const enable = remoteForm(
 	PluginRef,
 	{ permission: "core:plugin.manage", write: false },
 	async ({ id }, { event }) => {
-		try {
-			return await enablePlugin(commandDeps(config()), {
-				id,
-				actor: adminOf(event.locals.user),
-				request: auditRequestOf(event),
-			});
-		} catch (error) {
-			return refused(error);
-		}
+		const { cascade } = await enablePlugin(commandDeps(config()), {
+			id,
+			actor: adminOf(event.locals.user),
+			request: auditRequestOf(event),
+		}).catch(refused);
+		redirect(303, changePath({ id, enabled: true, also: cascade }));
 	},
 );
 
 /**
  * Disables a plugin on every instance (`core:plugin.manage`); its data is kept. Plugins that depend
- * on it stop with it, and the result names them.
+ * on it stop with it, and the page it redirects to names them.
  */
 export const disable = remoteForm(
 	PluginRef,
 	{ permission: "core:plugin.manage", write: false },
 	async ({ id }, { event }) => {
-		try {
-			return await disablePlugin(commandDeps(config()), {
-				id,
-				actor: adminOf(event.locals.user),
-				request: auditRequestOf(event),
-			});
-		} catch (error) {
-			return refused(error);
-		}
+		const { cascade } = await disablePlugin(commandDeps(config()), {
+			id,
+			actor: adminOf(event.locals.user),
+			request: auditRequestOf(event),
+		}).catch(refused);
+		redirect(303, changePath({ id, enabled: false, also: cascade }));
 	},
 );
 

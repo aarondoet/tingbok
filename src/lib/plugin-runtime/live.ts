@@ -32,7 +32,7 @@ import {
 import {
 	type BundledManifest,
 	bundled,
-	bundledIds,
+	builtInIds,
 	bundledInfo,
 	bundledVersion,
 	declaredRangeOf,
@@ -67,6 +67,8 @@ import {
 import {
 	closePluginPool,
 	pluginDb,
+	pluginSchemaName,
+	pluginSchemas,
 	provisionPlugin,
 	purgePlugin,
 	withFirstBootLock,
@@ -166,17 +168,22 @@ export async function startPluginActivation(): Promise<Activation> {
 }
 
 /**
- * First boot: enables the bundled plugins in build order (`plugins.config.ts`) on a database whose
- * enablement was never stored, once across the instances. Call it after
- * `startPluginActivation`, so each enable applies to this instance at once.
+ * First boot: enables the built-in plugins in build order (`plugins.config.ts`) on a database whose
+ * enablement was never stored, once across the instances. Third-party plugins are never enabled here:
+ * they stay disabled until an administrator enables them. Call it after `startPluginActivation`, so
+ * each enable applies to this instance at once.
  */
-export async function startFirstBoot(config: Config): Promise<FirstBootResult> {
+export async function startFirstBoot(
+	config: Config,
+	ids: readonly PluginId[] = builtInIds(),
+): Promise<FirstBootResult> {
 	const result = await enableBuiltInsOnFirstBoot(commandDeps(config), {
-		ids: bundledIds(),
+		ids,
 		actor: { kind: "system" },
 		lock: (run) => withFirstBootLock(config, run),
 	});
-	if (result.ran) {
+	// Without a built-in nothing is stored, so every start runs again and has nothing to say.
+	if (result.enabled.length > 0 || result.skipped.length > 0) {
 		logger.info(
 			{ enabled: result.enabled, skipped: result.skipped },
 			"First start: the built-in plugins were enabled",
@@ -239,6 +246,7 @@ export async function pluginCatalogue(
 	entries: readonly BundledManifest[] = bundled,
 ): Promise<{ epoch: number; plugins: PluginView[] }> {
 	const [{ rows }, activation] = [await readEnablement(), currentActivation()];
+	const schemas = await pluginSchemas();
 	return {
 		epoch: activation.epoch,
 		plugins: catalogue({
@@ -255,6 +263,7 @@ export async function pluginCatalogue(
 				]),
 				hasMigrations:
 					bundledInfo(entry.id as PluginId, entries)?.folder !== undefined,
+				hasData: schemas.has(pluginSchemaName(entry.id as PluginId)),
 			})),
 			rows,
 			resolution: activation.resolution,

@@ -21,7 +21,7 @@ import {
 import { startStorage } from "../server/storage/index.ts";
 import { closePluginPools, provisionPlugin } from "#lib/plugin-runtime/db.ts";
 import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
-import { enablePlugin } from "#lib/plugin-runtime/admin.ts";
+import { disablePlugin, enablePlugin } from "#lib/plugin-runtime/admin.ts";
 import { callRemote } from "../../../tests/helpers/remote-functions.ts";
 import { allAdminSettings } from "#lib/plugin-runtime/admin-settings.ts";
 import { bundled } from "#lib/plugin-runtime/bundled.ts";
@@ -40,11 +40,16 @@ const { current } = vi.hoisted(() => ({
 }));
 vi.mock("#lib/server/startup.ts", () => ({ config: () => current.config }));
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
-// The real commands, with one that can be made to fail: a failure other than a refusal propagates.
+// The real commands, which a test can answer for: a failure, or the success of a plugin this build
+// does not contain.
 vi.mock("#lib/plugin-runtime/admin.ts", async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import("#lib/plugin-runtime/admin.ts")>();
-	return { ...actual, enablePlugin: vi.fn(actual.enablePlugin) };
+	return {
+		...actual,
+		enablePlugin: vi.fn(actual.enablePlugin),
+		disablePlugin: vi.fn(actual.disablePlugin),
+	};
 });
 
 // A bundled plugin that declares global settings, so the settings command has a schema to validate with.
@@ -210,6 +215,27 @@ describe("plugin admin remote functions", () => {
 		await expect(
 			submitForm(enable, { id: "fixture:alpha" }, { locals: admin }),
 		).rejects.toThrow("database gone");
+	});
+
+	it("redirects an enable and a disable to the page that reports the change", async () => {
+		vi.mocked(enablePlugin).mockResolvedValueOnce({
+			epoch: 1,
+			cascade: ["fixture:plain"],
+		});
+		await expect(
+			submitForm(enable, { id: "fixture:settings" }, { locals: admin }),
+		).rejects.toMatchObject({
+			status: 303,
+			location:
+				"/admin/plugins?enabled=fixture%3Asettings&also=fixture%3Aplain",
+		});
+		vi.mocked(disablePlugin).mockResolvedValueOnce({ epoch: 2, cascade: [] });
+		await expect(
+			submitForm(disable, { id: "fixture:settings" }, { locals: admin }),
+		).rejects.toMatchObject({
+			status: 303,
+			location: "/admin/plugins?disabled=fixture%3Asettings",
+		});
 	});
 
 	it("saves a valid patch of a plugin's global settings, and refuses what the schema refuses", async () => {

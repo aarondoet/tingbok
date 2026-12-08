@@ -20,6 +20,28 @@ const visual = !!process.env.CI || process.env.TINGBOK_VISUAL === "1";
 /** The browser server in CI's Playwright image, started by scripts/test-visual.ts. */
 const visualBrowser = process.env.TINGBOK_VISUAL_BROWSER;
 
+/** The environment of an app instance that `tests/e2e/server.ts` starts on `port`. */
+export function appEnv(port: number): Record<string, string> {
+	return {
+		PORT: String(port),
+		HOST: "127.0.0.1",
+		PUBLIC_URL: `http://127.0.0.1:${port}`,
+		SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+		// The mock OIDC provider below, with its default client.
+		OIDC_ISSUER: MOCK_OIDC_URL,
+		OIDC_CLIENT_ID: "tingbok-dev",
+		OIDC_CLIENT_SECRET: "tingbok-dev-secret",
+		OIDC_ADMIN_GROUP: "admin",
+		// Stored files of the e2e instances (git-ignored, under .dev/).
+		STORAGE_LOCAL_DIR: ".dev/e2e-storage",
+		// Short, so the tests see the groups refreshed after a change at the provider.
+		GROUPS_REFRESH_INTERVAL_SECONDS: "2",
+		// Each test sends its own client address (tests/e2e/test.ts), so tests running in
+		// parallel never share the sign-in rate limit.
+		ADDRESS_HEADER: "X-Forwarded-For",
+	};
+}
+
 export default defineConfig({
 	testDir: "tests/e2e",
 	// Enables the sample plugin once the instance is up (tests/e2e/global-setup.ts).
@@ -94,24 +116,7 @@ export default defineConfig({
 			// The build with a database of its own (DB_* select a server, otherwise a container).
 			command: "node tests/e2e/server.ts",
 			url: `${BASE_URL}/readyz`,
-			env: {
-				PORT: String(PORT),
-				HOST: "127.0.0.1",
-				PUBLIC_URL: BASE_URL,
-				SETTINGS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-				// The mock OIDC provider above, with its default client.
-				OIDC_ISSUER: MOCK_OIDC_URL,
-				OIDC_CLIENT_ID: "tingbok-dev",
-				OIDC_CLIENT_SECRET: "tingbok-dev-secret",
-				OIDC_ADMIN_GROUP: "admin",
-				// Stored files of the e2e instance (git-ignored, under .dev/).
-				STORAGE_LOCAL_DIR: ".dev/e2e-storage",
-				// Short, so the tests see the groups refreshed after a change at the provider.
-				GROUPS_REFRESH_INTERVAL_SECONDS: "2",
-				// Each test sends its own client address (tests/e2e/test.ts), so tests running in
-				// parallel never share the sign-in rate limit.
-				ADDRESS_HEADER: "X-Forwarded-For",
-			},
+			env: appEnv(PORT),
 			reuseExistingServer: !process.env.CI,
 			stdout: "pipe",
 			// Starting a container can take a while on a cold Docker cache.

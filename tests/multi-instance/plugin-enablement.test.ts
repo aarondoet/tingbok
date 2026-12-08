@@ -8,7 +8,7 @@ import { PUBLIC_URL } from "./session.ts";
  * served by the other without a restart, a language pack enabled on one changes the texts and the
  * picker on the other, an older pack enabled again wins over a newer one, and disabling a pack keeps
  * a visitor's stored language and falls back to English. The first start of a fresh database enables
- * the built-ins once, though both instances start at the same time.
+ * no third-party plugin: each stays disabled until an administrator enables it.
  *
  * The test route sets the active plugins through the admin's own commands (`?active=`), answers
  * the active plugins and the available locales, and resolves a message key in a locale (`?text=`).
@@ -70,17 +70,15 @@ const PACK_B = "fixture:pack-b";
 const LOGIN_BUTTON = "login_button";
 
 describe("plugin enablement across two instances", () => {
-	it("enables the built-ins once on a fresh database, though both instances start at the same time", async () => {
+	it("leaves every third-party plugin of a fresh database disabled, on both instances", async () => {
 		const [epoch] = await database.sql<{ epoch: string }[]>`
 			SELECT epoch FROM plugin_activation`;
-		expect(Number(epoch!.epoch)).toBe(3);
+		expect(Number(epoch!.epoch)).toBe(0);
 		const [enabled] = await database.sql<{ n: number }[]>`
 			SELECT count(*)::int AS n FROM audit_log WHERE action = 'core:plugin.enabled'`;
-		expect(enabled!.n).toBe(3);
+		expect(enabled!.n).toBe(0);
 		for (const instance of [a!, b!]) {
-			expect((await state(instance.url)).active.sort()).toEqual(
-				[SAMPLE, PACK_A, PACK_B].sort(),
-			);
+			expect((await state(instance.url)).active).toEqual([]);
 		}
 	});
 

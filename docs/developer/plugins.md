@@ -48,16 +48,16 @@ You need Git, **Node.js 26** (the host's `.node-version` names the exact version
    export default [{ path: "../budget" }];
    ```
 
-4. **Start the host** and open the plugin's page:
+4. **Start the host:**
 
    ```sh
    cd ../tingbok
    npm run dev
    ```
 
-   Open <http://localhost:5173/x/acme/budget/hello> and sign in as the user `admin` of the mock sign-in provider, which `npm run dev` starts.
+5. **Enable the plugin.** A new plugin starts disabled. Open <http://localhost:5173/admin/plugins>, sign in as the user `admin` of the mock sign-in provider (which `npm run dev` starts) and enable it. Then open its page, <http://localhost:5173/x/acme/budget/hello>.
 
-On a new development database every plugin of the host is enabled at the first start. If the database existed before you added the plugin, enable it at <http://localhost:5173/admin/plugins>.
+The development database remembers the choice, so you do this once per plugin.
 
 ## Before the first release
 

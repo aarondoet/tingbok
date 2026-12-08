@@ -19,6 +19,7 @@ import {
 	pluginPassword,
 	pluginSchemaName,
 	provisionPlugin,
+	pluginSchemas,
 	purgePlugin,
 	type RecordEvent,
 	relayPluginEvents,
@@ -386,6 +387,19 @@ describe("purging", () => {
 			schema: "plugin_fixture_gone",
 			relayed: 2,
 		});
+	});
+
+	it("does nothing when there is no data left to remove", async () => {
+		await provisionPlugin(config, "fixture:twice", items);
+		expect(await pluginSchemas(core.db)).toContain("plugin_fixture_twice");
+		await purgePlugin(config, "fixture:twice", { kind: "system" });
+		expect(await pluginSchemas(core.db)).not.toContain("plugin_fixture_twice");
+		const before = await database.sql`SELECT count(*)::int AS n FROM audit_log`;
+		expect(
+			await purgePlugin(config, "fixture:twice", { kind: "system" }),
+		).toEqual({ relayed: 0 });
+		const after = await database.sql`SELECT count(*)::int AS n FROM audit_log`;
+		expect(after[0]!.n).toBe(before[0]!.n);
 	});
 
 	it("removes the login even while one of its sessions is open", async () => {

@@ -1,7 +1,7 @@
 /*
  * The `plugin:install-smoke` CI job: builds the example Dockerfile of the docs
  * against a fixture plugin repository that this script serves itself, then starts the image and sees
- * the plugin enabled. Builds: pinned to a release tag, without a ref (the newest tag), the same plugin
+ * the plugin built in and, being third-party, not enabled. Builds: pinned to a release tag, without a ref (the newest tag), the same plugin
  * as an npm package with its shrinkwrap, and with an invalid plugin (its manifest version does not equal
  * its tag), which must fail with the plugin's name and the reason. The runtime image must contain
  * neither git nor the sources.
@@ -307,17 +307,34 @@ function removeContainers(): void {
 	for (const name of [APP, DB]) attempt("docker", ["rm", "-f", name]);
 }
 
-/** Starts an image, checks that the fixture is enabled, and stops it again. */
-async function checkEnabled(name: string): Promise<void> {
+/**
+ * Starts an image, checks that its build holds the fixture and that the first start left it disabled,
+ * and stops it again.
+ */
+async function checkInstalled(name: string): Promise<void> {
 	try {
 		await startApp(`tingbok-plugin-smoke:${name}`);
+		if (
+			!attempt("docker", [
+				"exec",
+				APP,
+				"grep",
+				"-rq",
+				"fixture:budget",
+				"/app/build",
+			]).ok
+		) {
+			throw new Error(`the ${name} image does not contain fixture:budget`);
+		}
 		const states = pluginStates();
-		if (!states.split("\n").includes("fixture:budget=on")) {
+		if (states.split("\n").includes("fixture:budget=on")) {
 			throw new Error(
-				`the ${name} image does not enable fixture:budget (plugin_state: ${states || "empty"})`,
+				`the ${name} image enabled fixture:budget by itself (plugin_state: ${states})`,
 			);
 		}
-		console.log(`${name}: built, started, fixture:budget enabled`);
+		console.log(
+			`${name}: built, started, fixture:budget installed and disabled`,
+		);
 	} finally {
 		removeContainers();
 	}
@@ -358,7 +375,7 @@ async function main(): Promise<void> {
 		);
 		if (!tagged.ok)
 			throw new Error(`the tagged build failed:\n${tagged.output}`);
-		await checkEnabled("tagged");
+		await checkInstalled("tagged");
 
 		// 2. Without a ref: the newest release tag (v0.1.0 is the only one so far).
 		const untagged = buildVariant(
@@ -368,7 +385,7 @@ async function main(): Promise<void> {
 		);
 		if (!untagged.ok)
 			throw new Error(`the build without a ref failed:\n${untagged.output}`);
-		await checkEnabled("untagged");
+		await checkInstalled("untagged");
 
 		// 3. The same plugin as an npm package, locked by the shrinkwrap it publishes.
 		const packaged = buildVariant("npm", "npm:fixture-budget@0.1.0", scratch);
@@ -376,7 +393,7 @@ async function main(): Promise<void> {
 			throw new Error(
 				`the build of an npm package failed:\n${packaged.output}`,
 			);
-		await checkEnabled("npm");
+		await checkInstalled("npm");
 
 		// 4. The runtime image has neither git nor the sources.
 		const files = sh("docker", [

@@ -416,6 +416,9 @@
 		"message": "{$title} ist deaktiviert.",
 		"description": "Confirmation after disabling a plugin"
 	},
+	"admin_plugins_disable_title": "{$title} deaktivieren?",
+	"admin_plugins_disable_consequence": "Das Plugin wird auf jeder Instanz beendet, ebenso die Plugins, die es benötigen. Seine Daten bleiben erhalten.",
+	"admin_plugins_disable_confirm": "Plugin deaktivieren",
 	"admin_plugins_cascade_start": {
 		"message": "Damit starten außerdem {$names}.",
 		"description": "Shown after enabling: the plugins that start with it"

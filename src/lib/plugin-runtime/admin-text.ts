@@ -127,6 +127,7 @@ export function adminView(plugin: PluginView): AdminPluginView {
 		hints: plugin.hints.map(hintText),
 		dependencies: plugin.dependencies.map(dependencyText),
 		dependents: plugin.dependents,
+		hasData: plugin.hasData,
 	};
 }
 
@@ -145,4 +146,5 @@ export type AdminPluginView = {
 	hints: string[];
 	dependencies: { relation: string; state: string }[];
 	dependents: PluginId[];
+	hasData: boolean;
 };
