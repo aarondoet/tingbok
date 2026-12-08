@@ -243,6 +243,12 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **The lint engine registers every core rule but detects only the rules whose input exists** (2026-12-07, owner): the catalogue checks all 36 rules, and the rules that need data from later tasks are emitted by those tasks.
 - **The lint pipeline ends with a suppression stage that is the identity until P4-16** (2026-12-07, owner), so the pipeline shape is fixed in P4-7 and nothing is suppressed before P4-16.
 - **`LintContext` declares directory, attendees and earlier occurrences with empty defaults** (2026-12-07, owner). The data tasks (P8-0, P6-3) fill them in without changing the type's shape.
+- **The shorthand expander takes the clock through `ExpandContext.now`** (2026-12-08, owner): `expand()` stays pure, and `fri`, `today` and `+1w` resolve from `now` in the context's time zone. [ADR 0046](adr/0046-shorthand-expansion.md)
+- **A weekday word means the next such day strictly after today** (2026-12-08, owner): on a Friday, `due:fri` is the Friday a week later.
+- **Relative dates use `d`, `w` and `m`** (2026-12-08, owner): `+<n>m` is calendar months, clamped to the end of the month, on date fields only.
+- **`12.12.` reads in the locale's day and month order** (2026-12-08, owner): day first in `de`, month first in `en`. The year is the next such date on or after today.
+- **A plugin names the field of `@name` and the datetime field a time token completes** (2026-12-08, owner): the abbreviation declares `mention` and `timeField`. [ADR 0046](adr/0046-shorthand-expansion.md)
+- **The golden tests of the four examples use test-only types** (2026-12-08, owner) until the built-in todos, motions and meetings exist (P6, P8).
 
 ## Previously resolved
 
