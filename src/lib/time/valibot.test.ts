@@ -25,6 +25,7 @@ describe("vPlainDateTime", () => {
 		["2026-03-29T02:30", "2026-03-29T02:30:00"],
 		["2026-10-25T02:30:15", "2026-10-25T02:30:15"],
 		["2026-10-25T02:30:15.123456", "2026-10-25T02:30:15.123456"],
+		["2026-03-29 02:30", "2026-03-29T02:30:00"],
 	])(
 		"parses %s (wall-clock, even when the time does not exist or repeats in a zone)",
 		(input, expected) => {
@@ -32,14 +33,12 @@ describe("vPlainDateTime", () => {
 		},
 	);
 
-	it.each([
-		"2026-03-29",
-		"2026-03-29T25:00",
-		"2026-03-29 02:30",
-		"2026-03-29T02:30Z",
-	])("rejects %j", (input) => {
-		expect(v.safeParse(vPlainDateTime(), input).success).toBe(false);
-	});
+	it.each(["2026-03-29", "2026-03-29T25:00", "2026-03-29T02:30Z"])(
+		"rejects %j",
+		(input) => {
+			expect(v.safeParse(vPlainDateTime(), input).success).toBe(false);
+		},
+	);
 
 	it("passes an instance through", () => {
 		const value = Temporal.PlainDateTime.from("2026-12-24T18:30");

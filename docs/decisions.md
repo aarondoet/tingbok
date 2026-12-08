@@ -249,6 +249,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **`12.12.` reads in the locale's day and month order** (2026-12-08, owner): day first in `de`, month first in `en`. The year is the next such date on or after today.
 - **A plugin names the field of `@name` and the datetime field a time token completes** (2026-12-08, owner): the abbreviation declares `mention` and `timeField`. [ADR 0046](adr/0046-shorthand-expansion.md)
 - **The golden tests of the four examples use test-only types** (2026-12-08, owner) until the built-in todos, motions and meetings exist (P6, P8).
+- **The datetime codec accepts the document's form** (2026-12-08, owner): `vPlainDateTime` reads `2026-12-12T18:00` and `2026-12-12 18:00` alike, so a plugin's datetime field validates the text the front matter holds. The codec's test that rejected the space form now accepts it. [ADR 0046](adr/0046-shorthand-expansion.md)
 
 ## Previously resolved
 

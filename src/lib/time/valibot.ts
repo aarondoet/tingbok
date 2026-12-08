@@ -11,7 +11,8 @@ import * as v from "valibot";
 import { Temporal } from "#lib/time/temporal.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/;
+// The ISO form with a T and the document's form with a space (YYYY-MM-DD HH:mm) are both wall-clock values.
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/;
 
 /** A string that `parse` accepts, piped into the parsed value. */
 function fromString<T>(pattern: RegExp | undefined, parse: (s: string) => T) {
@@ -41,7 +42,7 @@ export const vPlainDate = () =>
 
 export const vPlainDateTime = () =>
 	codec(Temporal.PlainDateTime, DATE_TIME, (s) =>
-		Temporal.PlainDateTime.from(s),
+		Temporal.PlainDateTime.from(s.replace(" ", "T")),
 	);
 
 export const vInstant = () =>
