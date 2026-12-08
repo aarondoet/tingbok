@@ -17,7 +17,7 @@ Three things needed decisions beyond the patch itself:
 
 **The patch.** `applyStructuredEdit(ytext, edit, origin, registry)` in `src/lib/syntax/edit.ts` parses the current text of `ytext`, runs the edit on the tree (it may mutate the tree, or return a new one), serialises the result with the source text (so regions the edit did not touch are copied verbatim) and writes the difference into `ytext` in one transaction with `origin`. The difference is one contiguous replacement between the common prefix and the common suffix, so it is minimal for a single change, and nothing is written when the text is unchanged. The registry is the fourth parameter: the parse and the serialiser need it, and it follows the registry-first order of the spec's other functions.
 
-**Positions.** An edit that changes a node drops the source position of that node and of every ancestor, as the serialiser requires. The ID pass does this for the nodes it changes.
+**Positions.** An edit that changes a node marks that node and its ancestors as rewritten (`markRewritten`). The serialiser never copies a rewritten node, but it keeps the blank text between a rewritten node and its neighbours from the source, using the node's position, so an edit to the front matter does not add a blank line after it.
 
 **The ID pass.** `assignIds(ytext, registry, options, origin)` is asynchronous. It works in rounds. Each round parses the current text, collects the nodes that need an ID (in document order), asks the owner for an ID for each one through `identity.assign()`, and then applies the IDs in one synchronous patch against the text at that moment. The patch assigns the IDs to the nodes that still lack one, in order; surplus IDs are dropped, which leaves a gap in that namespace's sequence. A round that writes nothing ends the pass. Namespaces with `identity.activation: 'compile'` are skipped unless the pass runs in `compile` mode (§5.1).
 
@@ -37,7 +37,7 @@ Where an ID lives:
 - `Identity.taskLines?: boolean`, as above.
 - `SaveContext` carries the namespace, the kind of node (`block`, `taskline` or `entry`), and for a block its `lang`, for an entry the list key and the entry's data.
 
-The SDK's public-API snapshot (ADR 0042) is updated with these changes.
+No snapshot of the SDK is stored in the repository. The plugin API snapshots (ADR 0042) are generated from each plugin, so none needs an update here.
 
 ## Consequences
 
@@ -46,3 +46,4 @@ The SDK's public-API snapshot (ADR 0042) is updated with these changes.
 - A declined entry is offered again in each round that writes something. This costs an extra `assign()` call per round for person entries, and the people plugin's `assign()` does nothing for them.
 - The ID pass writes only the nodes it names. Other text is untouched, and the edit is attributed to the origin it is given (the `system` origin for ID assignment).
 - The task-line rule needs the todo plugin to set `taskLines`. Until P8-5, task lines get no IDs from the pass.
+- The pinned Yjs release candidate (`@y/y` 14.0.0-rc.30) has no `Y.Text` class: the shared text type is its `Node` export (`YNode`), with the `insert`, `delete` and `toString` methods the patch uses, and `doc.transact(fn, origin)` for the transaction. `applyStructuredEdit` takes that type, which is the `Y.Text` of the spec under this release.
