@@ -67,6 +67,8 @@ import {
 import {
 	closePluginPool,
 	pluginDb,
+	pluginSchemaName,
+	pluginSchemas,
 	provisionPlugin,
 	purgePlugin,
 	withFirstBootLock,
@@ -244,6 +246,7 @@ export async function pluginCatalogue(
 	entries: readonly BundledManifest[] = bundled,
 ): Promise<{ epoch: number; plugins: PluginView[] }> {
 	const [{ rows }, activation] = [await readEnablement(), currentActivation()];
+	const schemas = await pluginSchemas();
 	return {
 		epoch: activation.epoch,
 		plugins: catalogue({
@@ -260,6 +263,7 @@ export async function pluginCatalogue(
 				]),
 				hasMigrations:
 					bundledInfo(entry.id as PluginId, entries)?.folder !== undefined,
+				hasData: schemas.has(pluginSchemaName(entry.id as PluginId)),
 			})),
 			rows,
 			resolution: activation.resolution,

@@ -28,7 +28,7 @@ import {
 import { startStorage } from "../server/storage/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
-import { closePluginPools } from "./db.ts";
+import { closePluginPools, pluginSchemas } from "./db.ts";
 import { registrations } from "./instance.ts";
 import { getTimezone } from "../../lib/time/timezone.ts";
 import {
@@ -190,10 +190,9 @@ describe("the commands' dependencies on this instance", () => {
 
 	it("purges a plugin's data through the purge of this instance", async () => {
 		const deps = commandDeps(config);
+		expect(await pluginSchemas()).toContain("plugin_fixture_live");
 		await deps.purge("fixture:live" as PluginId, actor);
-		await expect(
-			deps.purge("fixture:live" as PluginId, actor),
-		).rejects.toThrow();
+		expect(await pluginSchemas()).not.toContain("plugin_fixture_live");
 	});
 });
 
@@ -233,6 +232,7 @@ describe("the admin's catalogue on this instance", () => {
 				enabled: false,
 				status: "disabled",
 				hasMigrations: false,
+				hasData: false,
 			}),
 		]);
 	});

@@ -179,6 +179,7 @@ describe("the admin page's view of a plugin", () => {
 			],
 			dependents: [id("fixture:c")],
 			hasMigrations: false,
+			hasData: true,
 		});
 		expect(view).toEqual({
 			id: "fixture:beta",
@@ -199,6 +200,7 @@ describe("the admin page's view of a plugin", () => {
 				},
 			],
 			dependents: ["fixture:c"],
+			hasData: true,
 		});
 	});
 });

@@ -247,6 +247,17 @@ export async function pluginDbJobs(): Promise<JobDefinition[]> {
 	];
 }
 
+/** The names of the plugin schemas that exist: the plugins that have data in the database. */
+export async function pluginSchemas(
+	database: Database | Transaction = appDb(),
+): Promise<Set<string>> {
+	// raw-sql: pg_namespace is a system catalogue, which the schema does not describe.
+	const found = await database.execute<{ nspname: string }>(
+		sql`SELECT nspname FROM pg_namespace WHERE left(nspname, ${SCHEMA_PREFIX.length}) = ${SCHEMA_PREFIX}`,
+	);
+	return new Set(found.map(({ nspname }) => nspname));
+}
+
 export type PurgeResult = {
 	/** Events moved from the plugin's outbox to the core outbox. */
 	relayed: number;
@@ -256,6 +267,7 @@ export type PurgeResult = {
  * Removes a plugin's database: its pending events go to the core outbox, then its schema and its
  * login role are dropped, in one transaction with the audit entry. The caller disables the plugin
  * first, on every instance. A failure rolls everything back, so the purge can simply be run again.
+ * Without a schema there is nothing left to remove, and nothing happens.
  */
 export async function purgePlugin(
 	config: Config,
@@ -271,6 +283,7 @@ export async function purgePlugin(
 			sql`SELECT pg_advisory_lock(${pluginLockKey(id)}::bigint)`,
 		);
 		const relayed = await db.transaction(async (tx) => {
+			if (!(await pluginSchemas(tx)).has(schema)) return 0;
 			// raw-sql: an exclusive lock waits for every plugin write in flight and blocks new ones,
 			// so the copy below sees all committed events, and none can slip past it.
 			await tx.execute(

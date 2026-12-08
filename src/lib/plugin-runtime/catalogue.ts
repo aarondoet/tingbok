@@ -49,6 +49,8 @@ export type PluginView = {
 	/** Installed plugins that declare this one as a required or optional dependency. */
 	dependents: PluginId[];
 	hasMigrations: boolean;
+	/** Whether its database schema exists: it has data that can be removed. */
+	hasData: boolean;
 };
 
 export type CatalogueInput = {
@@ -56,6 +58,7 @@ export type CatalogueInput = {
 		title: string;
 		description: string;
 		hasMigrations: boolean;
+		hasData: boolean;
 	})[];
 	rows: readonly PluginRow[];
 	resolution: Resolution;
@@ -124,6 +127,7 @@ export function catalogue({
 			dependencies,
 			dependents: dependentsOf.get(id) ?? [],
 			hasMigrations: plugin.hasMigrations,
+			hasData: plugin.hasData,
 		};
 	});
 }
