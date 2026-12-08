@@ -494,7 +494,10 @@ describe("serializing a rewritten node", () => {
 	it("writes a rewritten node canonically, and keeps the blank text around it from the source", () => {
 		const text = "---\ntitle: a\n---\n## Budget\n\nText.\n";
 		const tree = parse(text, createSyntaxRegistry([]).parseOptions);
-		const front = tree.children[0] as unknown as { value: string; rewritten?: boolean };
+		const front = tree.children[0] as unknown as {
+			value: string;
+			rewritten?: boolean;
+		};
 		front.value = "title: b\n";
 		front.rewritten = true;
 
