@@ -64,6 +64,7 @@
 		"@vitest/browser": "^5.1.2",
 		"@vitest/browser-playwright": "^5.1.2",
 		"@vitest/coverage-v8": "^5.1.2",
+		"@y/y": "14.0.0-rc.30",
 		"axe-core": "^4.14.1",
 		"better-auth": "^1.7.29",
 		"devalue": "^6.0.4",

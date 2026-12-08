@@ -49,6 +49,8 @@ export interface RegistryParseOptions extends ParseOptions {
 
 /** The registry built from a set of registrations. */
 export interface SyntaxRegistry {
+	/** Every registration, in registration order (the ID assignment pass reads the identities). */
+	readonly registrations: readonly Registration[];
 	/** The task-line statuses (character and identifier): core's and the plugins'. */
 	readonly statuses: readonly StatusEntry[];
 	/** The plugins' inline triggers, in registration order. */
@@ -188,6 +190,7 @@ export function createSyntaxRegistry(
 	const triggers = new Map<string, string>();
 	const namespaces = new Map<string, string>();
 	const frontMatterKeys = new Map<string, string>();
+	const taskLineOwners = new Map<string, string>();
 	const lintRules = new Map<string, string>();
 	const blockByName = new Map<string, Registration>();
 
@@ -215,6 +218,15 @@ export function createSyntaxRegistry(
 		}
 		for (const trigger of c.inlineTriggers ?? []) {
 			claim(triggers, problems, "inline trigger", trigger.trigger, pluginId);
+		}
+		if (c.identity?.taskLines === true) {
+			claim(
+				taskLineOwners,
+				problems,
+				"task-line owner",
+				"task lines",
+				pluginId,
+			);
 		}
 		if (c.identity !== undefined && c.identity.attach === undefined) {
 			claim(
@@ -301,6 +313,7 @@ export function createSyntaxRegistry(
 		blocks,
 	};
 	return {
+		registrations: all,
 		statuses,
 		inlineTriggers,
 		parseOptions,

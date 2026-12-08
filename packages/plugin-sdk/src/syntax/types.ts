@@ -168,8 +168,13 @@ export interface Abbreviation {
 export interface Identity {
 	/** `T`, `M`, … */
 	namespace: string;
-	/** Called for nodes without an id (server). */
-	assign(ctx: SaveContext): Promise<string>;
+	/**
+	 * Called for nodes without an id (server). Returns the id, or `undefined` when the node or
+	 * front-matter entry is not of this namespace's kind and gets none.
+	 */
+	assign(ctx: SaveContext): Promise<string | undefined>;
+	/** This namespace owns every task line without an `{#id}` (core owns the status characters). */
+	taskLines?: boolean;
 	resolve?(id: string, ctx: Context): SyntaxNode | undefined;
 	/** `compile`: items exist only from a compile of their protocol onwards. Default `live`. */
 	activation?: "live" | "compile";

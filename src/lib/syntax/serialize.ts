@@ -52,10 +52,15 @@ interface Span {
 	readonly end: number;
 }
 
-/** A written piece of a sequence: its text, and the source range it was copied from, if any. */
+/**
+ * A written piece of a sequence: its text, the source range it was copied from (if copied), and the
+ * source range it occupies (if it has one, copied or rewritten), which decides the blank text
+ * between it and its neighbours.
+ */
 interface Piece {
 	readonly text: string;
 	readonly span?: Span;
+	readonly located?: Span;
 }
 
 interface Context {
@@ -109,8 +114,18 @@ function withNewline(text: string): string {
 	return text === "" || text.endsWith("\n") ? text : `${text}\n`;
 }
 
-/** The source range of a node, when it can be copied: its position is inside the source. */
+/** The source range of a node, when it can be copied: its position is inside the source and it is not rewritten. */
 function verbatimSpan(node: Node, ctx: Context): Span | undefined {
+	return isRewritten(node) ? undefined : locatedSpan(node, ctx);
+}
+
+/** Whether an edit rewrote the node: it is written canonically, but its position still locates it. */
+function isRewritten(node: Node): boolean {
+	return (node as { rewritten?: boolean }).rewritten === true;
+}
+
+/** The source range of a node: its position is inside the source, whether or not it is copied. */
+function locatedSpan(node: Node, ctx: Context): Span | undefined {
 	const source = ctx.source;
 	const start = node.position?.start.offset;
 	const end = node.position?.end.offset;
@@ -134,7 +149,7 @@ function isBlank(text: string): boolean {
 
 /** The text before the first node: copied from the source when it is blank and the node is copied. */
 function leadingGap(first: Node, ctx: Context): string {
-	const span = verbatimSpan(first, ctx);
+	const span = locatedSpan(first, ctx);
 	if (span === undefined || ctx.source === undefined) {
 		return "";
 	}
@@ -144,7 +159,7 @@ function leadingGap(first: Node, ctx: Context): string {
 
 /** The text after the last node: copied from the source when it is blank and the node is copied. */
 function trailingGap(last: Node, ctx: Context): string {
-	const span = verbatimSpan(last, ctx);
+	const span = locatedSpan(last, ctx);
 	if (span === undefined || ctx.source === undefined) {
 		return "";
 	}
@@ -173,13 +188,20 @@ function renderSequence(nodes: readonly Node[], ctx: Context): string {
 			pieces.push({
 				text: (ctx.source as string).slice(span.start, span.end),
 				span,
+				located: span,
 			});
 		} else if (node.type === "block") {
 			flush();
-			pieces.push({ text: renderBlock(node as unknown as BlockNode, ctx) });
+			pieces.push({
+				text: renderBlock(node as unknown as BlockNode, ctx),
+				located: locatedSpan(node, ctx),
+			});
 		} else if (node.type === "yaml") {
 			flush();
-			pieces.push({ text: frontMatterFence(node.value as string) });
+			pieces.push({
+				text: frontMatterFence(node.value as string),
+				located: locatedSpan(node, ctx),
+			});
 		} else if (node.type === "raw") {
 			flush();
 			pieces.push({ text: node.value as string });
@@ -200,8 +222,8 @@ function renderSequence(nodes: readonly Node[], ctx: Context): string {
 
 /** The separator between two written pieces: the source's blank text, or a blank line. */
 function gapBetween(prev: Piece, next: Piece, ctx: Context): string {
-	if (prev.span !== undefined && next.span !== undefined && ctx.source) {
-		const gap = ctx.source.slice(prev.span.end, next.span.start);
+	if (prev.located !== undefined && next.located !== undefined && ctx.source) {
+		const gap = ctx.source.slice(prev.located.end, next.located.start);
 		if (isBlank(gap)) {
 			return gap;
 		}
