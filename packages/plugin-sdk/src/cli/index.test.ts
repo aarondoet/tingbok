@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { main } from "./cli.ts";
+import { main } from "./index.ts";
 
 function run(argv: string[], cwd: string) {
 	const out: string[] = [];
@@ -53,7 +53,13 @@ describe("tingbok-plugin", () => {
 		expect(run([], "/")).toEqual({
 			code: 2,
 			out: [],
-			err: ["usage: tingbok-plugin i18n [dir]"],
+			err: [
+				[
+					"usage: tingbok-plugin i18n [dir]",
+					"       tingbok-plugin new <namespace>:<name>",
+					"       tingbok-plugin check [dir] [--host <path>]",
+				].join("\n"),
+			],
 		});
 		expect(run(["i18n", "a", "b"], "/").code).toBe(2);
 	});

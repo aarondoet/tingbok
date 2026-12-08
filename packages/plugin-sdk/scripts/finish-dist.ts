@@ -6,12 +6,14 @@
  *   for the JavaScript only);
  * - writes `dist/package.json`: the exports map points into `dist/`, the peers and the `files`
  *   whitelist come from the workspace manifest, and the `bin` entry is the generated wrapper below;
- * - writes the `bin` wrapper, `dist/bin/tingbok-plugin.js`.
+ * - writes the `bin` wrapper, `dist/bin/tingbok-plugin.js`;
+ * - copies the plugin template to `dist/template`, which `tingbok-plugin new` writes out.
  *
  * The workspace manifest keeps its exports pointing at `src/`, so tests and tooling never need a
  * build; `npm run pack` packs `dist/`, not the workspace.
  */
 import {
+	cpSync,
 	readFileSync,
 	readdirSync,
 	rmSync,
@@ -117,14 +119,14 @@ export function distManifest(workspace: Manifest): Manifest {
 		private: workspace.private,
 		exports: distExports(workspace.exports as Record<string, unknown>),
 		bin: { "tingbok-plugin": "./bin/tingbok-plugin.js" },
-		files: ["**/*.js", "**/*.d.ts", "**/*.css", "**/*.svelte"],
+		files: ["**/*.js", "**/*.d.ts", "**/*.css", "**/*.svelte", "template/**"],
 		peerDependencies,
 		peerDependenciesMeta,
 	};
 }
 
 const BIN = `#!/usr/bin/env node
-import { main } from "../cli.js";
+import { main } from "../cli/index.js";
 
 process.exitCode = main(process.argv.slice(2));
 `;
@@ -141,6 +143,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const rewritten = rewriteDeclarationSpecifiers(DIST);
 	mkdirSync(join(DIST, "bin"), { recursive: true });
 	writeFileSync(join(DIST, "bin", "tingbok-plugin.js"), BIN);
+	// `tingbok-plugin new` writes this folder, so the package carries it as it is.
+	cpSync(join(PACKAGE_DIR, "template"), join(DIST, "template"), {
+		recursive: true,
+	});
 	writeFileSync(
 		join(DIST, "package.json"),
 		`${JSON.stringify(distManifest(workspace), null, "\t")}\n`,
