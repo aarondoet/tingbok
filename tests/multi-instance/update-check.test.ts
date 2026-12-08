@@ -1,5 +1,5 @@
 /*
- * The plugin update check keeps its results in PostgreSQL only (SPEC §3.5). Two connections stand for two
+ * The plugin update check keeps its results in PostgreSQL only. Two connections stand for two
  * instances on one database: both run the check at the same time, and the stored rows and the admin view
  * agree on both. The check's outcome is one row per plugin, however many instances write it.
  */

@@ -4,7 +4,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * The outbox on two instances (SPEC §3.6 A3, S-tests): events emitted through one instance are
+ * The outbox on two instances: events emitted through one instance are
  * delivered to the handlers exactly once across both, an event of a rolled-back transaction never,
  * and every delivery ends up recorded as delivered in the shared database.
  */

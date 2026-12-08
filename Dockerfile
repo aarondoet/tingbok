@@ -16,7 +16,7 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
-# ── builder: the build stage plus git and tingbok-build (plugins from git or npm, SPEC §8.11) ──
+# ── builder: the build stage plus git and tingbok-build (plugins from git or npm) ──
 # Published with every release as <version>-builder. Its /app/build replaces the release's build in
 # the operator's runtime image. Git is needed here only; the runtime stages do not contain it.
 FROM build AS builder

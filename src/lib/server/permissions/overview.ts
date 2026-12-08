@@ -1,5 +1,5 @@
 /*
- * The permissions overview (SPEC §7.5, §10.1): every registered permission with its rule, its
+ * The permissions overview: every registered permission with its rule, its
  * direct and effective implications and where it is checked, the implications that could not be
  * resolved, and the known groups with where each one is used. Read-only; built from the registry
  * and the groups, so it is the same on every instance.

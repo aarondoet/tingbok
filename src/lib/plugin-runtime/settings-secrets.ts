@@ -1,5 +1,5 @@
 /*
- * Encryption of secret settings at rest (SPEC §8.7, ADR 0037): AES-256-GCM with the key from
+ * Encryption of secret settings at rest (ADR 0037): AES-256-GCM with the key from
  * `SETTINGS_ENCRYPTION_KEY`. A sealed value is text: `v1:<iv>:<tag>:<ciphertext>`, each part
  * base64url. The associated data binds it to its place (plugin, scope, scope id and field path), so a
  * value copied to another setting does not open.

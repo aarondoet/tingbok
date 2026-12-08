@@ -1,5 +1,5 @@
 /*
- * The block cache (SPEC §4.11, "Per block"): one entry per distinct agenda block text of the
+ * The block cache: one entry per distinct agenda block text of the
  * current document, entries dropped once the text no longer contains them, and a registry change
  * clears everything.
  */

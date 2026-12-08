@@ -1,7 +1,7 @@
 /**
  * A cache for data that other instances may change: entries are dropped when a `cache` message
  * names one of their topics, all of them are dropped on every resync (messages may have been
- * lost), and each has a time to live as a safety net (SPEC §3.5). A writer publishes the topic in
+ * lost), and each has a time to live as a safety net. A writer publishes the topic in
  * its transaction with `bus.publish(tx, "cache", topic)`; every instance, the writer's too,
  * receives it after the commit.
  */

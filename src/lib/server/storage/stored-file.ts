@@ -1,5 +1,5 @@
 /**
- * The `stored_file` protocol (SPEC §3.6 A5, ADR 0026): reserve, write, commit; and delete. Each
+ * The `stored_file` protocol (ADR 0026): reserve, write, commit; and delete. Each
  * step is its own small function, so a test can stop the flow at any point, which is how a crash
  * between two steps is simulated. The database steps use `db.query` or the typed builders; the
  * storage write goes through the `Storage` interface.

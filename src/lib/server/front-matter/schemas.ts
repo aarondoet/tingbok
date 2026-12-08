@@ -3,7 +3,7 @@
  * depends on the meeting type's declared fields and on the plugins that are enabled, so every write
  * that changes either publishes `FRONT_MATTER_TOPIC` in its transaction (the `cache` channel), and
  * every instance drops the entries when it arrives. The cache's time to live is the safety net
- * (SPEC §3.5: no process-local state that another instance could change).
+ * (no process-local state that another instance could change).
  */
 import type { GenericSchema } from "valibot";
 import {

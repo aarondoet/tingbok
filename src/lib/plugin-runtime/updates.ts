@@ -1,5 +1,5 @@
 /*
- * The update check of a pinned plugin (SPEC §8.11): whether a newer release exists than the one a
+ * The update check of a pinned plugin: whether a newer release exists than the one a
  * specifier pins. The check reads the remote's refs and one commit's date; nothing is cloned and nothing
  * is installed. Git is injected, so tests run against a local repository.
  */

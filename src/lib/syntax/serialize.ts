@@ -1,5 +1,5 @@
 /*
- * The serializer of the document format (SPEC §4.11, step 5): the canonical Markdown text of a tree.
+ * The serializer of the document format: the canonical Markdown text of a tree.
  *
  * Two rules make it lossless for editing:
  *

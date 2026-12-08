@@ -5,7 +5,7 @@ import { id } from "../columns.ts";
 import { instantTz } from "../types.ts";
 
 /*
- * A reference to a file in storage (SPEC §5.1, §3.6 A4 and A5, ADR 0026). The bytes never enter
+ * A reference to a file in storage (ADR 0026). The bytes never enter
  * the database. `pending` rows are reserved before their bytes are written; `committed` rows are
  * linked by a business row in the same transaction that sets them; `deleting` rows wait for the
  * cleanup job, which removes the object and then the row.

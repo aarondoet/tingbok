@@ -1,5 +1,5 @@
 /**
- * The combined view of a split parse (SPEC §4.11, "Combine"). The blocks stay as the parser made
+ * The combined view of a split parse. The blocks stay as the parser made
  * them: the view adds each block's start offset and line offset when a position is read, so no
  * node is copied and a cached block is never changed. `toRoot` materialises the view as one mdast
  * tree (with copied nodes), for the places that need a plain tree, such as the equivalence tests.

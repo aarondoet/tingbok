@@ -4,7 +4,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * Plugin settings across instances (SPEC §8.7, ADR 0037): a change made on one instance is read on
+ * Plugin settings across instances (ADR 0037): a change made on one instance is read on
  * the other at once, through the bus's cache invalidation, long before the cache's time to live.
  * The secrets never reach a browser from either instance.
  */

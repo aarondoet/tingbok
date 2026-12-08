@@ -1,6 +1,6 @@
 /**
  * The core rate limiter for the instance: `rateLimit(rule)` counts a request against the shared
- * PostgreSQL counters (SPEC §10.2). Use `consumeRateLimit` in tests, with an injected database and
+ * PostgreSQL counters. Use `consumeRateLimit` in tests, with an injected database and
  * clock.
  */
 import { db } from "../db/index.ts";

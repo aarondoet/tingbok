@@ -1,7 +1,7 @@
 /*
  * The meeting types' access lists for the policy: loaded from `meeting_type_access` and kept in a
  * per-instance cache. Every write path invalidates it (`invalidate()`; across instances through
- * the bus once it exists), and a short time to live bounds staleness as a safety net (SPEC §3.5).
+ * the bus once it exists), and a short time to live bounds staleness as a safety net.
  */
 import type { Temporal } from "#lib/time/temporal.ts";
 import type { Database } from "../db/client.ts";

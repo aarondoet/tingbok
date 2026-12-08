@@ -1,5 +1,5 @@
 /*
- * `tingbok-build`: the image builder (SPEC §8.11, the builder stage of the Dockerfile). It takes the
+ * `tingbok-build`: the image builder (the builder stage of the Dockerfile). It takes the
  * plugins as `--plugin <spec>` (repeatable), fetches each one into a scratch area outside the release
  * sources, installs its dependencies without scripts, checks it, writes the scratch copy's
  * `plugins.local.ts`, runs `npm run build` there and leaves the result as this folder's `build/`.
@@ -35,6 +35,7 @@ import {
 	type PluginSpec,
 	type ResolvedSource,
 	listRemoteRefs,
+	lockfileOf,
 	parseSpecifier,
 	resolveRef,
 } from "../src/lib/plugin-runtime/sources.ts";
@@ -94,30 +95,37 @@ async function fetchGit(
 	return spec.subdir === undefined ? dir : join(dir, spec.subdir);
 }
 
-/** Installs an npm plugin into `dir` and returns its package folder. */
-function installNpm(
+/**
+ * Downloads an npm plugin's published package into `dir` and returns its folder. The package is
+ * unpacked outside any `node_modules`, so that its sources are built like those of a git plugin.
+ */
+async function fetchNpm(
 	spec: Extract<PluginSpec, { kind: "npm" }>,
 	dir: string,
 	env: CommandEnv,
-): string {
-	mkdirSync(dir, { recursive: true });
-	writeFileSync(join(dir, "package.json"), '{ "private": true }\n');
+): Promise<string> {
+	const folder = join(dir, "package");
+	mkdirSync(folder, { recursive: true });
 	const target =
 		spec.range === undefined ? spec.name : `${spec.name}@${spec.range}`;
-	run(
+	const { stdout } = await execFileAsync(
 		"npm",
-		[
-			"install",
-			"--ignore-scripts",
-			"--omit=dev",
-			"--no-audit",
-			"--no-fund",
-			target,
-		],
+		["pack", target, "--ignore-scripts", "--json", "--pack-destination", dir],
+		{ cwd: dir, env, maxBuffer: 1 << 24 },
+	);
+	const [packed] = JSON.parse(stdout) as [
+		{ filename: string; version: string },
+	];
+	run(
+		"tar",
+		["-xzf", join(dir, packed.filename), "-C", folder, "--strip-components=1"],
 		dir,
 		env,
 	);
-	return join(dir, "node_modules", spec.name);
+	console.log(
+		`${spec.text}: npm package ${spec.name} ${packed.version}, not reproducible unless the version is exact`,
+	);
+	return folder;
 }
 
 /** Runs a command and fails the build when it does not succeed. Output goes to the log. */
@@ -144,7 +152,7 @@ function runtimeDependencies(folder: string): Record<string, string> {
 
 /**
  * `tingbok-build outdated --plugin <spec>…`: compares each pinned git ref with the newest release of its
- * repository (SPEC §8.11). Nothing is cloned or installed. Exit code 0: every checked plugin is current;
+ * repository. Nothing is cloned or installed. Exit code 0: every checked plugin is current;
  * 1: a newer release exists; 2: an error, such as an unreachable repository (it wins over 1).
  */
 async function outdated(
@@ -258,16 +266,12 @@ async function main(): Promise<void> {
 				pluginDir = await fetchGit(spec, resolved, dir, gitEnv);
 				console.log(describeResolved(spec, resolved));
 			} else if (spec.kind === "npm") {
-				pluginDir = installNpm(spec, dir, gitEnv);
-				console.log(
-					`${spec.text}: npm package, not reproducible unless the version is exact`,
-				);
+				pluginDir = await fetchNpm(spec, dir, gitEnv);
 			} else fail(`plugin ${spec.text}: ${spec.kind} specifiers are not built`);
 			const pkg = readPluginPackage(pluginDir);
-			if (!existsSync(join(pluginDir, "package-lock.json"))) {
-				fail(
-					`plugin ${pkg.id} (${spec.text}): it has no committed package-lock.json`,
-				);
+			const lockfile = lockfileOf(spec.kind);
+			if (!existsSync(join(pluginDir, lockfile.file))) {
+				fail(`plugin ${pkg.id} (${spec.text}): ${lockfile.missing}`);
 			}
 			run(
 				"npm",
@@ -317,7 +321,9 @@ async function main(): Promise<void> {
 						apiVersion: module.default.apiVersion,
 						tag: resolved?.kind === "tag" ? resolved.tag : undefined,
 						sdkVersion,
-						hasLockfile: existsSync(join(folder.dir, "package-lock.json")),
+						hasLockfile: existsSync(
+							join(folder.dir, lockfileOf(spec.kind).file),
+						),
 						dependencies: runtimeDependencies(folder.dir),
 					}),
 				);

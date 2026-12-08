@@ -1,5 +1,5 @@
 /*
- * The lint engine (SPEC §4.11 step 3, §4.12): runs the core rules over a parsed protocol and returns
+ * The lint engine: runs the core rules over a parsed protocol and returns
  * its diagnostics, sorted by position. A rule reports with its catalogue ID, level and message; the
  * engine takes the level from the catalogue, so a rule can never report another one.
  *
@@ -329,7 +329,7 @@ function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
 }
 
 /**
- * The suppression pass (SPEC §4.17). It is the last step of lint and changes nothing until the
+ * The suppression pass. It is the last step of lint and changes nothing until the
  * suppression parser and the pass exist (P4-15, P4-16).
  */
 export function applySuppressions(diagnostics: Diagnostic[]): Diagnostic[] {

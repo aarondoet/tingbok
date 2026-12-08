@@ -1,5 +1,5 @@
 /**
- * Stored files (SPEC §10.3, ADR 0026). `createStorage` picks the adapter from the configuration;
+ * Stored files (ADR 0026). `createStorage` picks the adapter from the configuration;
  * `startStorage` creates the instance's client at startup (the local directory must exist and be
  * writable); `storage()` returns it. Callers reach files through `stored_file`: see `stage.ts`
  * for the upload protocol and `cleanup.ts` for the jobs that finish abandoned or deleted files.

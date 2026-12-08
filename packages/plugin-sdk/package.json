@@ -9,8 +9,8 @@
 	],
 	"scripts": {
 		"build": "svelte-package --input src --output dist && node scripts/build-catalogue.ts && node scripts/finish-dist.ts",
-		"pack": "npm run build && npm pack ./dist --pack-destination ../../build/sdk",
-		"prepack": "node -e \"console.error('Pack dist/ instead: npm run pack'); process.exit(1)\""
+		"pack": "npm run build && mkdir -p ../../build/sdk && npm pack ./dist --pack-destination ../../build/sdk",
+		"prepack": "node -e \"if (process.env.npm_command === 'pack') { console.error('Pack dist/ instead: npm run pack'); process.exit(1) }\""
 	},
 	"exports": {
 		".": {

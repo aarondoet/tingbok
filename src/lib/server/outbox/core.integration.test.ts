@@ -1,5 +1,5 @@
 /**
- * The outbox's logic against PostgreSQL (SPEC §3.6 A3). The queue is a recorder here: what it was
+ * The outbox's logic against PostgreSQL. The queue is a recorder here: what it was
  * asked to enqueue, and inside which transaction, is what the tests check. The real queue runs in
  * `jobs.integration.test.ts`.
  */

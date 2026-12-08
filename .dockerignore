@@ -5,6 +5,8 @@
 .dev/
 .env
 .env.*.local
+# A developer's plugin folders live outside the build context; tingbok-build writes its own list.
+plugins.local.ts
 node_modules/
 .svelte-kit/
 build/

@@ -1,5 +1,5 @@
 /*
- * The conformance checks every plugin passes (SPEC §8.10): its manifest, the resolution of its
+ * The conformance checks every plugin passes: its manifest, the resolution of its
  * dependencies and their version behaviour, the isolation of its database, the idempotence of its
  * migrations, its permission declarations, the redelivery of its events, and the reads of plugins it
  * does not declare. `conformanceChecks` returns named checks; a plugin's test file runs each one:

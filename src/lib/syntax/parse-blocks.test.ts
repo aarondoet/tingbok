@@ -1,5 +1,5 @@
 /*
- * The split path (SPEC §4.11): `parseBlocks` with `combine` equals `parse` of the same text, the
+ * The split path: `parseBlocks` with `combine` equals `parse` of the same text, the
  * cache holds one entry per current block, and a definition re-parses only the blocks that refer to
  * its label. The assertions count parser runs, never time, so they are deterministic.
  */

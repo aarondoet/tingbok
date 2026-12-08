@@ -1,5 +1,5 @@
 /**
- * The outbox's public types (SPEC §3.6 A3, ADR 0030). Delivery is at least once: a handler is
+ * The outbox's public types (ADR 0030). Delivery is at least once: a handler is
  * idempotent, or deduplicates on `event.id`.
  */
 import type { Temporal } from "#lib/time/temporal.ts";

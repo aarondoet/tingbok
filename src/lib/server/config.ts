@@ -119,7 +119,7 @@ export type S3StorageConfig = {
 export type StorageBackendConfig =
 	{ kind: "local"; dir: string } | S3StorageConfig;
 
-/** Stored files (SPEC §3.6 A5, §10.3; ADR 0026). */
+/** Stored files (ADR 0026). */
 export type StorageConfig = {
 	backend: StorageBackendConfig;
 	/** Signs the links to local files, derived from the settings key. */

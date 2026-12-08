@@ -5,7 +5,7 @@ import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * The bus on two instances (SPEC §10.2): a cache entry on one instance is dropped by a write on the
+ * The bus on two instances: a cache entry on one instance is dropped by a write on the
  * other, a message of a rolled-back transaction reaches nobody, and `/readyz` reports the bus.
  */
 const database = await useTestDatabase();

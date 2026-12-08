@@ -1,9 +1,9 @@
 /**
- * The parser pipeline of the document format (SPEC §4.11, step 1): unified with remark-parse,
+ * The parser pipeline of the document format: unified with remark-parse,
  * the GFM parts other than task lists, frontmatter, and the in-repo wiki-link and task-status
  * extensions. The result is an mdast tree whose nodes carry source offsets.
  *
- * The parser never throws (SPEC §4.1, principle 8): an input it cannot parse yields a root
+ * The parser never throws: an input it cannot parse yields a root
  * holding one raw node with the whole text and the error message.
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals beyond the memo of compiled processors.
@@ -191,7 +191,7 @@ export interface BlockDefinition {
 }
 
 /**
- * The syntactic parse of one agenda block (SPEC §4.11). The tree's positions are relative to the
+ * The syntactic parse of one agenda block. The tree's positions are relative to the
  * block's own text. The block's definitions are the same whatever definitions it was parsed with.
  */
 export interface BlockParse {
@@ -206,7 +206,7 @@ export interface ParsedBlock extends BlockParse {
 	readonly start: number;
 }
 
-/** A text parsed block by block (SPEC §4.11). */
+/** A text parsed block by block. */
 export interface SplitParse {
 	readonly text: string;
 	readonly blocks: readonly ParsedBlock[];
@@ -394,7 +394,7 @@ function parseWithStandIns(
 }
 
 /**
- * Parses a text block by block (SPEC §4.11, the split path). The blocks are the splitter's; each
+ * Parses a text block by block (the split path). The blocks are the splitter's; each
  * block's parse is kept in the cache, which holds one entry per distinct block text of the text,
  * and a block is parsed again only when it is not cached or when a definition it refers to
  * changed. The combined tree (`combine`) equals `parse` of the same text.

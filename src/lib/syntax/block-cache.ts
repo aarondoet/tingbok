@@ -1,5 +1,5 @@
 /**
- * The block cache of a document session (SPEC §4.11, "Per block"). It holds the syntactic parse of
+ * The block cache of a document session. It holds the syntactic parse of
  * each agenda block of the session's current text, and nothing else: after every split, entries
  * whose key no longer occurs in the text are dropped, so memory follows the current document, not
  * its history. An entry is keyed by a 128-bit hash of the block's text together with the
@@ -7,7 +7,7 @@
  *
  * The hash is synchronous and non-cryptographic (cyrb128): a collision could only show a wrong
  * parse in the session whose text caused it, and publishing never reads the cache. Sessions never
- * share a cache, so it needs no invalidation on the bus (SPEC §3.5). Pure: no I/O, no globals.
+ * share a cache, so it needs no invalidation on the bus. Pure: no I/O, no globals.
  */
 
 /**

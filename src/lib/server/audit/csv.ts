@@ -1,5 +1,5 @@
 /*
- * The audit log's CSV export (SPEC §10.6): every entry that matches the viewer's filter, oldest
+ * The audit log's CSV export: every entry that matches the viewer's filter, oldest
  * last, streamed in batches so that a large log never sits in memory. Fields that a spreadsheet
  * would run as formulas are prefixed with an apostrophe.
  */

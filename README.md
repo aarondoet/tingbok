@@ -215,15 +215,15 @@ Upgrades between released versions are rolling: replace instances one at a time.
 
 ### Installing third-party plugins
 
-Third-party plugins are compiled into your own image; nothing is installed while the app runs. Copy the [example `Dockerfile` and compose file](docs/examples/plugin-build/) next to your compose setup, list your plugins in the `RUN tingbok-build` line, set `TINGBOK_VERSION` to the version of your app, and run `docker compose build && docker compose up -d`.
+Third-party plugins are compiled into your own image; nothing is installed while the app runs. [Installing plugins](docs/hosting/plugins.md) describes the whole path:
 
-- A plugin is named by `github.com/<owner>/<repo>[/<subdir>][@<ref>]`, by any HTTPS git URL (`https://<host>/<path>[:<subdir>][@<ref>]`) or by `npm:<package>[@<range>]`. A subdirectory lets one repository hold several plugins.
-- Pin each plugin to a release tag (recommended) or a full commit SHA. Without a ref the newest release tag is used. A branch is accepted, but the build log reports it as not reproducible.
-- Before anything is built, each plugin is checked: its manifest is valid, its namespace is not `builtin`, a tag equals its manifest `version`, the app's SDK satisfies its `apiVersion`, it has a committed `package-lock.json`, and it declares no runtime dependency that cannot be bundled. A failed check stops the build and names the plugin and the reason. The build log prints the tag and the commit each plugin resolved to.
-- A private GitHub repository needs a token as a BuildKit secret named `github_token`: the example's `RUN` line gets `--mount=type=secret,id=github_token`. The token is never written to an image layer or to the build log.
-- To see whether a pinned plugin has a newer release, run `docker run --rm ghcr.io/aarondoet/tingbok:<version>-builder tingbok-build outdated --plugin <spec>…` with the same specifiers as your build. It prints each pin with the newest release and its date, and exits with 1 when a newer release exists. Nothing is cloned or built. Upgrading is always an edit of the Dockerfile and a rebuild.
+- **Build:** copy the [example `Dockerfile` and compose file](docs/examples/plugin-build/), set `TINGBOK_VERSION`, name your plugins (git repositories or npm packages) in the `RUN tingbok-build` line, and run `docker compose build && docker compose up -d`.
+- **Pin** each plugin to a release tag or a commit SHA. The build checks every plugin and stops with the reason when one fails.
+- **Update** by editing the `Dockerfile` and rebuilding. `tingbok-build outdated` and `PLUGIN_UPDATE_CHECK` tell you when a newer release exists.
 
-**Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges; the database role of a plugin limits what its data access can reach, not what its code can do. Install only plugins you trust, and pin them so that the code you reviewed is the code that runs. Plugins are installed with `npm ci --ignore-scripts`, which does not run their install scripts.
+**Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges; the database role of a plugin limits what its data access can reach, not what its code can do. Install only plugins you trust.
+
+To write a plugin, see [Developing plugins](docs/developer/plugins.md).
 
 ### Printers, calendars, search engines *(planned)*
 

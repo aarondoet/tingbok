@@ -1,5 +1,5 @@
 /**
- * The outbox's logic (SPEC §3.6 A3, ADR 0030), with its dependencies injected:
+ * The outbox's logic (ADR 0030), with its dependencies injected:
  *
  * - `emitEvent` inserts the event and enqueues the dispatcher job in the caller's transaction, so
  *   both exist exactly when the change committed;

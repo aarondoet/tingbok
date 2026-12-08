@@ -1,5 +1,5 @@
 /*
- * The splitter (SPEC §4.11, "Splitting"). Property: every split point is a top-level level-2
+ * The splitter. Property: every split point is a top-level level-2
  * heading of the full parse, so the scanner never splits inside a fence, an HTML block, the front
  * matter or a container. Examples pin the rules one by one.
  */

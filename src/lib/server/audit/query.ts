@@ -1,5 +1,5 @@
 /*
- * The audit viewer's queries (SPEC §10.6): the filter of the viewer and of its CSV export, the
+ * The audit viewer's queries: the filter of the viewer and of its CSV export, the
  * page of entries, and the entry shown in the drawer. Dates are calendar days in the instance's
  * time zone (`getTimezone()`), both included.
  */

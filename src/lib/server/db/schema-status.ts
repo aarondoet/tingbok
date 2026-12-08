@@ -1,5 +1,5 @@
 /**
- * The schema version and the range of code versions it supports (SPEC §13.5, expand/contract).
+ * The schema version and the range of code versions it supports (expand/contract).
  *
  * - The **schema version** of a database is the number of core migrations applied to it, counted
  *   in Drizzle's migrations table (written in the same transaction as the migrations).

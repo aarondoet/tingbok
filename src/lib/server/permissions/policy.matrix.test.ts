@@ -1,5 +1,5 @@
 /*
- * The v1 permission matrix (SPEC §10.1) for every actor kind: each core permission, at each level
+ * The v1 permission matrix for every actor kind: each core permission, at each level
  * on a type, for users, tokens, admins, the system and anonymous visitors. `can` and `filter` must
  * agree on every row. A new core permission adds its row here.
  */
@@ -28,7 +28,7 @@ import type {
 
 type Requirement = Level | "admin" | "authenticated" | "anyone";
 
-/** permission × scope × who holds it (the matrix of SPEC §10.1). */
+/** permission × scope × who holds it. */
 const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
 	["core:protocol.read", "type", "public"],
 	["core:meeting-type.read", "type", "public"],

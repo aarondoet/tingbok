@@ -21,7 +21,7 @@ const TEMPLATE_URL =
 	/https:\/\/github\.com\/aarondoet\/tingbok\/releases\/download\/v[^/"]+\/plugin-sdk-[^"]+\.tgz/g;
 const TEMPLATE_API_VERSION = /(apiVersion: ")\^[^"]*"/g;
 
-/** The GitHub release tarball of the SDK for an app version, the URL a plugin depends on (SPEC §8.12). */
+/** The GitHub release tarball of the SDK for an app version, the URL a plugin depends on. */
 export function sdkTarballUrl(app: string, sdk: string): string {
 	return `https://github.com/aarondoet/tingbok/releases/download/v${app}/plugin-sdk-${sdk}.tgz`;
 }
@@ -63,8 +63,11 @@ export function newPlugin({
 	mkdirSync(folder, { recursive: true });
 	cpSync(templateDir, folder, { recursive: true });
 	const url = sdkTarballUrl(version, version);
+	// The path in the README names the folder, the package name the whole id: the path goes first.
 	const replacements: [RegExp | string, string][] = [
 		["example:plugin", id],
+		["../example-plugin", `../${name}`],
+		["x/example/plugin", `x/${namespace}/${name}`],
 		["example-plugin", `${namespace}-${name}`],
 		[TEMPLATE_URL, url],
 		[TEMPLATE_API_VERSION, `$1^${version}"`],

@@ -1,8 +1,9 @@
 /*
- * The `sdk:pack-smoke` job (SPEC §13.7): packs the plugin SDK, checks the tarball's file list and
+ * The `sdk:pack-smoke` job: packs the plugin SDK, checks the tarball's file list and
  * exports, and installs the tarball into a scratch copy of `tests/fixtures/external-plugin` outside
  * the workspace. There the copy is generated (`tingbok-plugin i18n`), type checked, and its tests run
- * against PostgreSQL (the `DB_*` variables), and every export is resolved as a plugin would.
+ * against PostgreSQL (the `DB_*` variables), and every export is resolved as a plugin would. A plugin
+ * written by the tarball's `tingbok-plugin new` is then installed, type checked and tested the same way.
  *
  *   node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>
  */
@@ -55,12 +56,15 @@ export function tarballProblems(
 		"testing/vite.js",
 		"template/package.json",
 		"template/manifest.ts",
+		"template/client.ts",
+		"template/tests/plugin.test.ts",
 	];
 	for (const path of required) {
 		if (!paths.includes(path)) problems.push(`missing ${path}`);
 	}
 	for (const path of paths) {
-		if (/\.(test|example)\./.test(path))
+		// The plugin template's own test is part of what `tingbok-plugin new` writes.
+		if (/\.(test|example)\./.test(path) && !path.startsWith("template/"))
 			problems.push(`test or example file ${path}`);
 		if (
 			/^(src|scripts|tests|messages)\//.test(path) ||
@@ -175,7 +179,35 @@ export function main(scratchArg: string, tarballArg: string): void {
 	run("npx", ["svelte-check", "--tsconfig", "./tsconfig.json"], scratch);
 	run("npx", ["vitest", "run"], scratch);
 	resolveExports(scratch, manifest);
+	checkTemplate(scratch, tarball);
 	console.log("sdk:pack-smoke: passed");
+}
+
+/**
+ * The template as a plugin author gets it, written by the installed command next to the scratch plugin.
+ * Its dependency on the release tarball, which does not exist for an unreleased version, is replaced by
+ * the packed one.
+ */
+function checkTemplate(scratch: string, tarball: string): void {
+	const parent = `${scratch}-template`;
+	rmSync(parent, { recursive: true, force: true });
+	mkdirSync(parent, { recursive: true });
+	run(
+		join(scratch, "node_modules/.bin/tingbok-plugin"),
+		["new", "smoke:template"],
+		parent,
+	);
+	const folder = join(parent, "template");
+	const pkgPath = join(folder, "package.json");
+	const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+		dependencies: Record<string, string>;
+	};
+	pkg.dependencies["@tingbok/plugin-sdk"] = `file:${tarball}`;
+	writeFileSync(pkgPath, `${JSON.stringify(pkg, null, "\t")}\n`);
+	run("npm", ["install", "--no-audit", "--no-fund"], folder);
+	run("npm", ["run", "i18n"], folder);
+	run("npm", ["run", "typecheck"], folder);
+	run("npm", ["test"], folder);
 }
 
 /** Every export resolves to an existing file, and each one Node can load is imported. */

@@ -1,5 +1,5 @@
 /*
- * Plugin settings in three scopes (SPEC §8.7, ADR 0037): global (admins), user and meeting type.
+ * Plugin settings in three scopes (ADR 0037): global (admins), user and meeting type.
  * Values are validated with the plugin's Valibot schema on every read and write. Secret fields are
  * encrypted at rest and never leave the server: `view()` returns the other values and the names of
  * the secrets that are set. A write is one transaction: the values, the audit entry, the outbox

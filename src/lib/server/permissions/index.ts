@@ -132,7 +132,7 @@ export function rebuildPermissionRegistry(
 }
 
 /**
- * The permissions overview (SPEC §7.5): the registry, the known groups (the snapshot table, the
+ * The permissions overview: the registry, the known groups (the snapshot table, the
  * admin group and the access lists) and the access lists, read from the database.
  */
 export async function permissionsOverview(

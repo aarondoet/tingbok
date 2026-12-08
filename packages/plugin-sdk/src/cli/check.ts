@@ -1,5 +1,5 @@
 /*
- * `tingbok-plugin check [dir] [--host <path>]`: the plugin-folder rules of SPEC §8.12 and §8.13 that
+ * `tingbok-plugin check [dir] [--host <path>]`: the plugin-folder rules that
  * need no evaluation of the plugin. Node only.
  */
 import { existsSync, readFileSync } from "node:fs";
