@@ -307,3 +307,8 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **Third-party plugins start disabled** (2026-12-08): the first start of a new database enables the `builtin:` plugins only; every other plugin waits for an administrator, in production and in development.
 - **The plugin admin reports an enable or disable through its URL** (2026-12-08): the change reloads the page, so both forms redirect to `/admin/plugins?enabled=<id>` or `?disabled=<id>` (with `also=` per plugin that followed), and the server renders the message. [ADR 0040](adr/0040-plugin-enablement.md)
 - **Remove data is offered only while the plugin's schema exists** (2026-12-08): a purge without a schema does nothing. The enablement row is kept. [ADR 0040](adr/0040-plugin-enablement.md)
+
+## Structured edits and ID assignment (P4-9)
+
+- **Entries of a front-matter list: the owner's `assign` decides** (2026-12-08, owner): the binding stays `attendees[*]`; the ID pass offers each object entry without an `id` to the owning namespace, and the owner returns no ID for an entry that is not its kind (a person entry gets none). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
+- **Task lines have an owner through `identity.taskLines`** (2026-12-08, owner): a namespace that sets the flag owns every task line without an `{#id}`, since core owns the status characters. The todo plugin sets it (P8-5). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
