@@ -19,7 +19,7 @@ const folder = (
 	...overrides,
 });
 
-describe("the plugins of plugins.local.ts in development", () => {
+describe("the plugins of plugins.local.ts", () => {
 	it("resolves path: entries against the host root, relative or absolute", () => {
 		expect(
 			developmentFolders(root, [
@@ -29,14 +29,14 @@ describe("the plugins of plugins.local.ts in development", () => {
 		).toEqual([resolve("/repo/budget"), "/opt/printer/ipp"]);
 	});
 
-	it("names a git reference or an npm package as not loaded in development", () => {
+	it("names a git reference or an npm package as not loaded from plugins.local.ts", () => {
 		expect(() =>
 			developmentFolders(root, [{ git: "github.com/org/budget", ref: "v1.0.0" }]),
 		).toThrow(
-			"plugins.local.ts: github.com/org/budget@v1.0.0: development loads only path: entries",
+			"plugins.local.ts: github.com/org/budget@v1.0.0: plugins.local.ts loads only path: entries",
 		);
 		expect(() => developmentFolders(root, [{ npm: "tingbok-budget" }])).toThrow(
-			"development loads only path: entries",
+			"plugins.local.ts loads only path: entries",
 		);
 	});
 

@@ -78,7 +78,7 @@ export function i18n(
 		async config(config, viteEnv) {
 			root = resolve(config.root ?? process.cwd());
 			command = viteEnv.command;
-			const local = await localPluginFolders(root, command);
+			const local = await localPluginFolders(root);
 			extraSources = messageSources(
 				loadPluginFolders(root, pluginEntries([...configured, ...local], env)),
 				env,

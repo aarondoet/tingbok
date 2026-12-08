@@ -15,10 +15,12 @@ describe("ci.yml", () => {
 		expect(new Set(tags)).toEqual(new Set([version]));
 	});
 
-	it("requires exactly its jobs in the master ruleset (except the tag-only release:publish)", () => {
+	it("requires exactly its jobs in the master ruleset (except the tag-only jobs release:publish and build:builder-image)", () => {
 		const names = [...workflow.matchAll(/^ {4}name: (\S+)$/gm)]
 			.map((match) => match[1])
-			.filter((name) => name !== "release:publish");
+			.filter(
+				(name) => name !== "release:publish" && name !== "build:builder-image",
+			);
 		const ruleset = JSON.parse(
 			readFileSync(".github/rulesets/master.json", "utf8"),
 		) as {

@@ -16,6 +16,16 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
+# ── builder: the build stage plus git and tingbok-build (plugins from git or npm, SPEC §8.11) ──
+# Published with every release as <version>-builder. Its /app/build replaces the release's build in
+# the operator's runtime image. Git is needed here only; the runtime stages do not contain it.
+FROM build AS builder
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends git ca-certificates \
+	&& rm -rf /var/lib/apt/lists/*
+RUN printf '#!/bin/sh\nexec node /app/scripts/tingbok-build.ts "$@"\n' > /usr/local/bin/tingbok-build \
+	&& chmod 0755 /usr/local/bin/tingbok-build
+
 # ── slim: the runtime without PDF support (no Chromium) ───────────────────
 FROM ${NODE_IMAGE} AS slim
 ARG APP_VERSION=""

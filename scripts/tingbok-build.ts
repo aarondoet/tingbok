@@ -1,0 +1,263 @@
+/*
+ * `tingbok-build`: the image builder (SPEC §8.11, the builder stage of the Dockerfile). It takes the
+ * plugins as `--plugin <spec>` (repeatable), fetches each one into a scratch area outside the release
+ * sources, installs its dependencies without scripts, checks it, writes the scratch copy's
+ * `plugins.local.ts`, runs `npm run build` there and leaves the result as this folder's `build/`.
+ *
+ * Usage (in the image, from /app): tingbok-build --plugin github.com/acme/tingbok-budget@v1.2.0
+ * The GitHub token is read from the BuildKit secret github_token (or GITHUB_TOKEN_FILE); it reaches git
+ * only, never a command line or the log.
+ */
+import { execFile, spawnSync } from "node:child_process";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { parseArgs, promisify } from "node:util";
+import { runnerImport } from "vite";
+import { generateCore, formatDiagnostic } from "../src/lib/i18n/compiler/fs.ts";
+import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
+import {
+	messageSources,
+	loadPluginFolders,
+	type PluginFolder,
+} from "../src/lib/plugin-runtime/build/sources.ts";
+import {
+	checkPlugin,
+	type PluginSpec,
+	type ResolvedSource,
+	listRemoteRefs,
+	resolveRef,
+} from "../src/lib/plugin-runtime/sources.ts";
+import {
+	GITHUB_TOKEN_SECRET,
+	copiedIntoScratch,
+	describeResolved,
+	gitEnvironment,
+	parseBuildSpecs,
+	pluginsLocalSource,
+	tokenFromSecret,
+} from "../src/lib/plugin-runtime/builder.ts";
+import { readPluginPackage } from "../packages/plugin-sdk/src/tooling/package.ts";
+import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
+import type { PluginManifest } from "../packages/plugin-sdk/src/plugin/manifest.ts";
+
+const execFileAsync = promisify(execFile);
+
+/** The environment of a git or npm command: the build's environment plus the token's git settings. */
+type CommandEnv = NodeJS.ProcessEnv;
+
+async function git(args: readonly string[], env: CommandEnv): Promise<string> {
+	const { stdout } = await execFileAsync("git", [...args], {
+		env,
+		maxBuffer: 1 << 24,
+	});
+	return stdout;
+}
+
+/** Fails the build with one message per problem, each naming the plugin and the reason. */
+function fail(message: string): never {
+	throw new Error(message);
+}
+
+/** Fetches a git plugin at the commit its ref resolved to, into `dir`, and returns the plugin folder. */
+async function fetchGit(
+	spec: Extract<PluginSpec, { kind: "git" }>,
+	resolved: ResolvedSource,
+	dir: string,
+	env: CommandEnv,
+): Promise<string> {
+	mkdirSync(dir, { recursive: true });
+	await git(["-C", dir, "init", "-q"], env);
+	await git(
+		["-C", dir, "fetch", "-q", "--depth", "1", spec.url, resolved.commit],
+		env,
+	);
+	await git(["-C", dir, "checkout", "-q", "--detach", "FETCH_HEAD"], env);
+	return spec.subdir === undefined ? dir : join(dir, spec.subdir);
+}
+
+/** Installs an npm plugin into `dir` and returns its package folder. */
+function installNpm(
+	spec: Extract<PluginSpec, { kind: "npm" }>,
+	dir: string,
+	env: CommandEnv,
+): string {
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, "package.json"), '{ "private": true }\n');
+	const target =
+		spec.range === undefined ? spec.name : `${spec.name}@${spec.range}`;
+	run(
+		"npm",
+		[
+			"install",
+			"--ignore-scripts",
+			"--omit=dev",
+			"--no-audit",
+			"--no-fund",
+			target,
+		],
+		dir,
+		env,
+	);
+	return join(dir, "node_modules", spec.name);
+}
+
+/** Runs a command and fails the build when it does not succeed. Output goes to the log. */
+function run(
+	command: string,
+	args: readonly string[],
+	cwd: string,
+	env: CommandEnv,
+): void {
+	const result = spawnSync(command, [...args], { cwd, env, stdio: "inherit" });
+	if (result.status !== 0)
+		fail(`${command} ${args.join(" ")} failed in ${cwd}`);
+}
+
+/** Reads the dependencies a plugin declares in its package.json. */
+function runtimeDependencies(folder: string): Record<string, string> {
+	const json = JSON.parse(
+		readFileSync(join(folder, "package.json"), "utf8"),
+	) as {
+		dependencies?: Record<string, string>;
+	};
+	return json.dependencies ?? {};
+}
+
+async function main(): Promise<void> {
+	const { values } = parseArgs({
+		options: { plugin: { type: "string", multiple: true, default: [] } },
+		strict: true,
+	});
+	const specs = parseBuildSpecs(values.plugin ?? []);
+	const root = process.cwd();
+	const secretFile = process.env.GITHUB_TOKEN_FILE ?? GITHUB_TOKEN_SECRET;
+	const token = tokenFromSecret(
+		existsSync(secretFile) ? readFileSync(secretFile, "utf8") : undefined,
+	);
+	const gitEnv: CommandEnv = { ...process.env, ...gitEnvironment(token) };
+
+	const scratch = mkdtempSync(join(tmpdir(), "tingbok-build-"));
+	try {
+		const host = join(scratch, "host");
+		cpSync(root, host, {
+			recursive: true,
+			filter: (path) => copiedIntoScratch(root, path),
+		});
+		symlinkSync(join(root, "node_modules"), join(host, "node_modules"), "dir");
+
+		// Fetch, install and read each plugin. They live in a hidden folder of the scratch host, so that
+		// their imports of the SDK resolve through the host's node_modules.
+		const built: {
+			spec: PluginSpec;
+			folder: PluginFolder;
+			resolved: ResolvedSource | undefined;
+		}[] = [];
+		for (const [index, spec] of specs.entries()) {
+			const dir = join(host, ".plugins", String(index));
+			let pluginDir: string;
+			let resolved: ResolvedSource | undefined;
+			if (spec.kind === "git") {
+				const refs = await listRemoteRefs(spec.url, (args) =>
+					git(args, gitEnv),
+				);
+				resolved = resolveRef(refs, spec.ref);
+				pluginDir = await fetchGit(spec, resolved, dir, gitEnv);
+				console.log(describeResolved(spec, resolved));
+			} else if (spec.kind === "npm") {
+				pluginDir = installNpm(spec, dir, gitEnv);
+				console.log(
+					`${spec.text}: npm package, not reproducible unless the version is exact`,
+				);
+			} else fail(`plugin ${spec.text}: ${spec.kind} specifiers are not built`);
+			const pkg = readPluginPackage(pluginDir);
+			if (!existsSync(join(pluginDir, "package-lock.json"))) {
+				fail(
+					`plugin ${pkg.id} (${spec.text}): it has no committed package-lock.json`,
+				);
+			}
+			run(
+				"npm",
+				["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+				pluginDir,
+				gitEnv,
+			);
+			built.push({
+				spec,
+				folder: loadPluginFolders(host, [relative(host, pluginDir)])[0]!,
+				resolved,
+			});
+		}
+
+		// The manifests are evaluated the way the build evaluates them; the checks name each plugin.
+		if (built.length > 0) {
+			const sdkVersion = (
+				JSON.parse(
+					readFileSync(join(host, "packages/plugin-sdk/package.json"), "utf8"),
+				) as { version: string }
+			).version;
+			const folders = built.map((item) => item.folder);
+			const compiled = generateCore(host, {
+				extraSources: messageSources(folders, process.env),
+			});
+			const errors = compiled.diagnostics.filter((d) => d.level === "error");
+			if (errors.length > 0)
+				fail(errors.map((d) => formatDiagnostic(d, host)).join("\n"));
+			const runner = {
+				root: host,
+				configFile: false as const,
+				logLevel: "silent" as const,
+				plugins: [messageResolver(() => host)],
+			};
+			const problems: string[] = [];
+			for (const { spec, folder, resolved } of built) {
+				writePluginI18n(folder.dir);
+				const { module } = await runnerImport<{ default: PluginManifest }>(
+					folder.manifest,
+					runner,
+				);
+				problems.push(
+					...checkPlugin({
+						spec: spec.text,
+						id: folder.id,
+						version: module.default.version,
+						apiVersion: module.default.apiVersion,
+						tag: resolved?.kind === "tag" ? resolved.tag : undefined,
+						sdkVersion,
+						hasLockfile: existsSync(join(folder.dir, "package-lock.json")),
+						dependencies: runtimeDependencies(folder.dir),
+					}),
+				);
+			}
+			if (problems.length > 0) fail(problems.join("\n"));
+		}
+
+		writeFileSync(
+			join(host, "plugins.local.ts"),
+			pluginsLocalSource(built.map((item) => relative(host, item.folder.dir))),
+		);
+		run("npm", ["run", "build"], host, process.env);
+
+		rmSync(join(root, "build"), { recursive: true, force: true });
+		cpSync(join(host, "build"), join(root, "build"), { recursive: true });
+		console.log(
+			`tingbok-build: ${specs.length} plugin(s) built into ${resolve(root, "build")}`,
+		);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+main().catch((error: unknown) => {
+	console.error(`tingbok-build: ${(error as Error).message}`);
+	process.exitCode = 1;
+});

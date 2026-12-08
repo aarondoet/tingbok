@@ -212,9 +212,20 @@ Back up the database with `pg_dump` and copy the stored files: the directory of 
 
 Upgrades between released versions are rolling: replace instances one at a time. The first new instance migrates the database; the old ones keep working, because a release only adds to the database schema. An old instance whose version the database no longer supports reports not ready on `/readyz` and should be replaced; anything that needs an admin's action is described in the release notes under *Upgrade*.
 
-### Printers, calendars, plugins, search engines *(planned)*
+### Installing third-party plugins
 
-Network requirements for printers (IPP) and CalDAV servers, installing third-party plugins, and search-engine settings (`SEO_NOINDEX`, `robots.txt`, `sitemap.xml`) will be documented with those features.
+Third-party plugins are compiled into your own image; nothing is installed while the app runs. Copy the [example `Dockerfile` and compose file](docs/examples/plugin-build/) next to your compose setup, list your plugins in the `RUN tingbok-build` line, set `TINGBOK_VERSION` to the version of your app, and run `docker compose build && docker compose up -d`.
+
+- A plugin is named by `github.com/<owner>/<repo>[/<subdir>][@<ref>]`, by any HTTPS git URL (`https://<host>/<path>[:<subdir>][@<ref>]`) or by `npm:<package>[@<range>]`. A subdirectory lets one repository hold several plugins.
+- Pin each plugin to a release tag (recommended) or a full commit SHA. Without a ref the newest release tag is used. A branch is accepted, but the build log reports it as not reproducible.
+- Before anything is built, each plugin is checked: its manifest is valid, its namespace is not `builtin`, a tag equals its manifest `version`, the app's SDK satisfies its `apiVersion`, it has a committed `package-lock.json`, and it declares no runtime dependency that cannot be bundled. A failed check stops the build and names the plugin and the reason. The build log prints the tag and the commit each plugin resolved to.
+- A private GitHub repository needs a token as a BuildKit secret named `github_token`: the example's `RUN` line gets `--mount=type=secret,id=github_token`. The token is never written to an image layer or to the build log.
+
+**Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges; the database role of a plugin limits what its data access can reach, not what its code can do. Install only plugins you trust, and pin them so that the code you reviewed is the code that runs. Plugins are installed with `npm ci --ignore-scripts`, which does not run their install scripts.
+
+### Printers, calendars, search engines *(planned)*
+
+Network requirements for printers (IPP) and CalDAV servers, and search-engine settings (`SEO_NOINDEX`, `robots.txt`, `sitemap.xml`) will be documented with those features.
 
 ### Troubleshooting
 
