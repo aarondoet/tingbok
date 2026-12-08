@@ -1047,6 +1047,58 @@
 		"message": "Recommended: enable {$dependency}.",
 		"description": "Suggestion: a recommended plugin is installed but not enabled"
 	},
+	"admin_plugin_updates_title": {
+		"message": "Plugin updates",
+		"description": "Heading of the update check section on the plugin administration page"
+	},
+	"admin_plugin_updates_intro": {
+		"message": "Each pinned plugin is compared once a day with the newest release of its repository. Nothing is installed here: to upgrade, change the pinned version in the image build and rebuild.",
+		"description": "Introduction of the update check section"
+	},
+	"admin_plugin_updates_none": {
+		"message": "No plugin is pinned to a git repository.",
+		"description": "Shown when no pinned plugin comes from a git repository"
+	},
+	"admin_plugin_updates_caption": {
+		"message": "Pinned plugins with the result of the last update check",
+		"description": "Table caption, read by screen readers"
+	},
+	"admin_plugin_updates_column_plugin": {
+		"message": "Pinned plugin",
+		"description": "Column heading: the specifier as written in the build"
+	},
+	"admin_plugin_updates_column_result": {
+		"message": "Update check",
+		"description": "Column heading: the result of the check"
+	},
+	"admin_plugin_updates_status_current": {
+		"message": "Up to date",
+		"description": "Update check result: the pinned release is the newest"
+	},
+	"admin_plugin_updates_status_newer": {
+		"message": "A newer release is available",
+		"description": "Update check result: a newer release exists"
+	},
+	"admin_plugin_updates_status_not_checked": {
+		"message": "Not checked",
+		"description": "Update check result: the pin cannot be compared, for example a branch"
+	},
+	"admin_plugin_updates_status_error": {
+		"message": "Check failed",
+		"description": "Update check result: the repository could not be read"
+	},
+	"admin_plugin_updates_status_unchecked": {
+		"message": "Not checked yet",
+		"description": "Update check result: the daily check has not run for this plugin"
+	},
+	"admin_plugin_updates_versions": {
+		"message": "Pinned {$pinned}, newest {$newest}",
+		"description": "The pinned version and the newest release tag"
+	},
+	"admin_plugin_updates_released": {
+		"message": "Newest release from {$date}",
+		"description": "The date of the newest release, ISO 8601"
+	},
 	"admin_plugins_hint_install": {
 		"message": "Recommended: {$dependency} {$range} is not installed.",
 		"description": "Suggestion: a recommended plugin is not bundled"

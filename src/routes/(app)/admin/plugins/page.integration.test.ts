@@ -115,4 +115,30 @@ describe("the plugin admin page's load", () => {
 		expect(data.epoch).toBe(0);
 		expect(data.plugins).toEqual([]);
 	});
+
+	it("leaves the update check out while PLUGIN_UPDATE_CHECK is off, and shows its results when on", async () => {
+		const locals = {
+			user: {
+				id: "00000000-0000-4000-8000-0000000000a1",
+				name: "Ada",
+				email: "ada@example.org",
+				locale: "en",
+				groups: new Set([config.auth.groups.adminGroup]),
+			},
+			session: { id: "00000000-0000-4000-8000-0000000000a2" },
+		} as unknown as App.Locals;
+		const off = (await load({ locals, url } as never)) as { updates?: unknown };
+		expect(off.updates).toBeUndefined();
+
+		current.config = configFor(database, { PLUGIN_UPDATE_CHECK: "1" });
+		try {
+			const on = (await load({ locals, url } as never)) as {
+				updates?: unknown;
+			};
+			// No build record in the test folder: the check has nothing to show, but the section is on.
+			expect(on.updates).toEqual([]);
+		} finally {
+			current.config = config;
+		}
+	});
 });

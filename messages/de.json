@@ -504,6 +504,58 @@
 		"message": "Empfohlen: {$dependency} aktivieren.",
 		"description": "Suggestion: a recommended plugin is installed but not enabled"
 	},
+	"admin_plugin_updates_title": {
+		"message": "Plugin-Updates",
+		"description": "Heading of the update check section on the plugin administration page"
+	},
+	"admin_plugin_updates_intro": {
+		"message": "Jedes angeheftete Plugin wird einmal täglich mit dem neuesten Release seines Repositorys verglichen. Hier wird nichts installiert: Zum Aktualisieren die angeheftete Version im Image-Build ändern und neu bauen.",
+		"description": "Introduction of the update check section"
+	},
+	"admin_plugin_updates_none": {
+		"message": "Kein Plugin ist an ein Git-Repository angeheftet.",
+		"description": "Shown when no pinned plugin comes from a git repository"
+	},
+	"admin_plugin_updates_caption": {
+		"message": "Angeheftete Plugins mit dem Ergebnis der letzten Update-Prüfung",
+		"description": "Table caption, read by screen readers"
+	},
+	"admin_plugin_updates_column_plugin": {
+		"message": "Angeheftetes Plugin",
+		"description": "Column heading: the specifier as written in the build"
+	},
+	"admin_plugin_updates_column_result": {
+		"message": "Update-Prüfung",
+		"description": "Column heading: the result of the check"
+	},
+	"admin_plugin_updates_status_current": {
+		"message": "Aktuell",
+		"description": "Update check result: the pinned release is the newest"
+	},
+	"admin_plugin_updates_status_newer": {
+		"message": "Ein neueres Release ist verfügbar",
+		"description": "Update check result: a newer release exists"
+	},
+	"admin_plugin_updates_status_not_checked": {
+		"message": "Nicht geprüft",
+		"description": "Update check result: the pin cannot be compared, for example a branch"
+	},
+	"admin_plugin_updates_status_error": {
+		"message": "Prüfung fehlgeschlagen",
+		"description": "Update check result: the repository could not be read"
+	},
+	"admin_plugin_updates_status_unchecked": {
+		"message": "Noch nicht geprüft",
+		"description": "Update check result: the daily check has not run for this plugin"
+	},
+	"admin_plugin_updates_versions": {
+		"message": "Angeheftet {$pinned}, neuestes {$newest}",
+		"description": "The pinned version and the newest release tag"
+	},
+	"admin_plugin_updates_released": {
+		"message": "Neuestes Release vom {$date}",
+		"description": "The date of the newest release, ISO 8601"
+	},
 	"admin_plugins_hint_install": {
 		"message": "Empfohlen: {$dependency} {$range} ist nicht installiert.",
 		"description": "Suggestion: a recommended plugin is not bundled"

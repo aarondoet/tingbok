@@ -422,3 +422,115 @@ describe("the plugin admin page", () => {
 			.toBeVisible();
 	});
 });
+
+describe("the update check section of the plugin admin", () => {
+	const updates = [
+		{
+			specifier: "github.com/acme/tingbok-budget@v1.0.0",
+			status: "newer" as const,
+			pinned: "v1.0.0",
+			newest: "v1.1.0",
+			released: "2026-03-04",
+			detail: undefined,
+		},
+		{
+			specifier: "github.com/acme/tingbok-printer@v0.3.1",
+			status: "current" as const,
+			pinned: "v0.3.1",
+			newest: "v0.3.1",
+			released: "2026-02-01",
+			detail: undefined,
+		},
+		{
+			specifier: "https://git.example.org/team/tingbok-minutes.git@v2.0.0",
+			status: "error" as const,
+			pinned: undefined,
+			newest: undefined,
+			released: undefined,
+			detail: "fatal: unable to access the repository",
+		},
+		{
+			specifier: "github.com/acme/tingbok-maps@feature",
+			status: "unchecked" as const,
+			pinned: undefined,
+			newest: undefined,
+			released: undefined,
+			detail: undefined,
+		},
+	];
+
+	it("shows each pinned plugin with its result, naming the status in text", async () => {
+		render(Page, {
+			data: { epoch: 3, plugins, settings: {}, updates },
+		} as never);
+		await expect
+			.element(page.getByRole("heading", { level: 2, name: "Plugin updates" }))
+			.toBeVisible();
+		await expect
+			.element(page.getByText("A newer release is available"))
+			.toBeVisible();
+		await expect.element(page.getByText("Up to date")).toBeVisible();
+		await expect.element(page.getByText("Check failed")).toBeVisible();
+		await expect.element(page.getByText("Not checked yet")).toBeVisible();
+		await expect
+			.element(page.getByText("Pinned v1.0.0, newest v1.1.0"))
+			.toBeVisible();
+		await expect
+			.element(page.getByText("Newest release from 2026-03-04"))
+			.toBeVisible();
+		await expect
+			.element(page.getByText("fatal: unable to access the repository"))
+			.toBeVisible();
+	});
+
+	it("shows a pinned plugin that is not compared, such as a branch, with its reason", async () => {
+		render(Page, {
+			data: {
+				epoch: 3,
+				plugins,
+				settings: {},
+				updates: [
+					{
+						specifier: "github.com/acme/tingbok-maps@feature",
+						status: "not-checked" as const,
+						pinned: undefined,
+						newest: undefined,
+						released: undefined,
+						detail: "branch feature is not a release",
+					},
+				],
+			},
+		} as never);
+		await expect
+			.element(page.getByText("Not checked", { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByText("branch feature is not a release"))
+			.toBeVisible();
+	});
+
+	it("says so when no pinned plugin comes from a git repository", async () => {
+		render(Page, {
+			data: { epoch: 3, plugins, settings: {}, updates: [] },
+		} as never);
+		await expect
+			.element(page.getByText("No plugin is pinned to a git repository."))
+			.toBeVisible();
+	});
+
+	it("is hidden while the update check is off", async () => {
+		render(Page, {
+			data: { epoch: 3, plugins, settings: {}, updates: undefined },
+		} as never);
+		await expect
+			.element(page.getByRole("heading", { name: "Plugin updates" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("has no accessibility violations in either theme", async () => {
+		render(Page, {
+			data: { epoch: 3, plugins, settings: {}, updates },
+		} as never);
+		await expectNoAxeViolationsInBothThemes();
+	});
+});
