@@ -557,7 +557,7 @@ describe("providerFor", () => {
 							quickFixes: () => [
 								{
 									id: "one",
-									label: {} as QuickFix["label"],
+									label: { key: "test", inputs: {} },
 									apply: () => undefined,
 								},
 							],
@@ -821,5 +821,58 @@ describe("every offered core fix, over the corpus", () => {
 		);
 		// The property is about the fixes that exist: the corpus must offer a good number of them.
 		expect(applied).toBeGreaterThan(20);
+	});
+});
+
+describe("fix labels", () => {
+	it("are message references, with the key and the inputs the reader's locale renders", () => {
+		const text = "## One {intrnal}\n";
+		const [diagnostic] = ofRule(text, "core/unknown-flag");
+		expect(fixesOf(text, diagnostic as Diagnostic)[0]?.label).toEqual({
+			key: "quick_fix_replace_with",
+			inputs: { value: "internal" },
+		});
+	});
+});
+
+describe("core/nesting: the scope of an H3 or H4 heading", () => {
+	const nested = (text: string) =>
+		byHand(text, "- [ ] item", "core/nesting", {
+			inner: "test:todos/todo",
+			outer: "core/internal",
+		});
+
+	it("moves a task list out of an internal H3 scope, to just above the heading", () => {
+		const text = "### One {internal}\n\n- [ ] item\n\n## Two\n";
+		expect(applyDirect(text, nested(text), "move-after-container")).toBe(
+			"- [ ] item\n\n### One {internal}\n\n## Two\n",
+		);
+	});
+
+	it("moves it below the block before the heading, when there is one", () => {
+		const text = "Intro text\n\n### One {internal}\n\n- [ ] item\n";
+		expect(applyDirect(text, nested(text), "move-after-container")).toBe(
+			"Intro text\n\n- [ ] item\n\n### One {internal}\n",
+		);
+	});
+
+	it("moves it below an earlier heading that is not internal", () => {
+		const text = "### Plain\n\n### One {internal}\n\n- [ ] item\n";
+		expect(applyDirect(text, nested(text), "move-after-container")).toBe(
+			"### Plain\n\n- [ ] item\n\n### One {internal}\n",
+		);
+	});
+
+	it("offers the move with the label of the section", () => {
+		const text = "### One {internal}\n\n- [ ] item\n";
+		expect(fixesOf(text, nested(text))[0]?.label).toEqual({
+			key: "quick_fix_move_before_section",
+			inputs: {},
+		});
+	});
+
+	it("offers nothing when a later heading of the same level has closed the scope", () => {
+		const text = "### One {internal}\n\n### Two\n\n- [ ] item\n";
+		expect(fixesOf(text, nested(text))).toEqual([]);
 	});
 });

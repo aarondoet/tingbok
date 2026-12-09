@@ -77,10 +77,7 @@ function flagFixes(diagnostic: Diagnostic, tree: ProtocolTree): QuickFix[] {
 	return suggestReplacements(flag, ["internal"], { max: 5 }).map(
 		(candidate) => ({
 			id: `replace:${candidate}`,
-			label: {
-				key: "diagnostic_unknown_flag",
-				inputs: {},
-			} as unknown as QuickFix["label"],
+			label: { key: "diagnostic_unknown_flag", inputs: {} },
 			apply(current: ProtocolTree) {
 				const path = pathTo(
 					current.children as unknown as Located[],
@@ -231,7 +228,7 @@ describe("applyQuickFix", () => {
 		const throwing: QuickFixProvider = (diagnostic) => [
 			{
 				id: "boom",
-				label: {} as QuickFix["label"],
+				label: { key: "test", inputs: {} },
 				apply() {
 					throw new Error(`cannot apply ${diagnostic.ruleId}`);
 				},
@@ -276,7 +273,7 @@ describe("applyQuickFix", () => {
 		const returning: QuickFixProvider = () => [
 			{
 				id: "returns",
-				label: {} as QuickFix["label"],
+				label: { key: "test", inputs: {} },
 				apply(current: ProtocolTree) {
 					const line = (current.children as unknown as Line[])[0] as Line;
 					line.attributes.flags = ["internal"];

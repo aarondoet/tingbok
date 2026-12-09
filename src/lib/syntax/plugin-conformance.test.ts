@@ -157,7 +157,7 @@ describe("lint conformance through the document engine", () => {
 							quickFixes: () => [
 								{
 									id: "nothing",
-									label: undefined as never,
+									label: { key: "test", inputs: {} },
 									apply: () => undefined,
 								},
 							],

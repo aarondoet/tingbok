@@ -7,7 +7,7 @@
  * document format engine refines them in place; plugins only read them.
  */
 import type { GenericSchema } from "valibot";
-import type { I18nKey, Msg } from "../i18n/types.ts";
+import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
 
 /** Whether a part of a document is for everyone who may read the protocol, or internal only. */
@@ -148,10 +148,19 @@ export interface QuickFixContext extends RuleContext {
 	readonly vocabulary: QuickFixVocabulary;
 }
 
+/**
+ * A fix's label as a message reference: the message's key and its inputs. The host renders it in the
+ * reader's locale, the same way it renders a diagnostic's message, so a fix stays pure and locale-free.
+ */
+export interface QuickFixLabel {
+	readonly key: string;
+	readonly inputs: Readonly<Record<string, unknown>>;
+}
+
 export interface QuickFix {
 	/** Stable within the rule. */
 	id: string;
-	label: Msg<any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a label takes whatever inputs its message has
+	label: QuickFixLabel;
 	apply(tree: ProtocolTree, ctx: QuickFixContext): ProtocolTree | void;
 }
 

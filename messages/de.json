@@ -666,5 +666,9 @@
 	"quick_fix_move_after_list": {
 		"message": "Nach der Liste verschieben",
 		"description": "Schnellkorrektur, die einen Listenpunkt nach der ganzen Liste aus ihr herausverschiebt."
+	},
+	"quick_fix_move_before_section": {
+		"message": "Vor den Abschnitt verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus dem Abschnitt einer internen Überschrift direkt vor die Überschrift verschiebt."
 	}
 }

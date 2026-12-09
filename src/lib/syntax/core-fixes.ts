@@ -13,6 +13,7 @@ import type {
 	ProtocolTree,
 	QuickFix,
 	QuickFixContext,
+	QuickFixLabel,
 	QuickFixVocabulary,
 } from "@tingbok/plugin-sdk";
 import { type Document, type Scalar, type YAMLMap } from "yaml";
@@ -44,20 +45,17 @@ interface Node {
 const MAX_CANDIDATES = 5;
 
 /** A message reference: the key and its inputs, rendered by the reader's locale. */
-function message(
-	key: string,
-	inputs: Record<string, unknown>,
-): QuickFix["label"] {
-	return { key, inputs } as unknown as QuickFix["label"];
+function message(key: string, inputs: Record<string, unknown>): QuickFixLabel {
+	return { key, inputs };
 }
 
 /** "Replace with <value>". */
-function replaceWith(value: string): QuickFix["label"] {
+function replaceWith(value: string): QuickFixLabel {
 	return message("quick_fix_replace_with", { value });
 }
 
 /** "Rename to <value>". */
-function renameTo(value: string): QuickFix["label"] {
+function renameTo(value: string): QuickFixLabel {
 	return message("quick_fix_rename_to", { value });
 }
 
@@ -458,25 +456,84 @@ function reminderRelative(
 	];
 }
 
-/** Where a node moves: after `anchor`, among the children of `parent` (the root when none). */
+/**
+ * Where a node moves: its unit (the node, or for a heading scope the root child that holds it) goes
+ * after `anchor` among `parent`'s children; first in `parent` when there is no anchor, and in the root
+ * when there is no parent.
+ */
 interface Placement {
-	readonly anchor: Node;
+	readonly unit: Node;
+	readonly anchor?: Node;
 	readonly parent: Node | undefined;
 	readonly label: string;
 }
 
 /**
- * The placement of a nesting fix, or `undefined` when no ancestor forbids the node's kind. The container
- * is the outermost ancestor that forbids it. A block is left after its end; a list item (a task line or
- * a flagged item) is left after the whole list, so that no list is split. Headings are never ancestors:
- * their scope is made of siblings, so a node inside one has no placement here.
+ * The outermost internal heading above a root child whose scope holds it, as an index of the root's
+ * children. A scope runs up to the next heading of the same or a higher level. Undefined when none.
+ */
+function forbiddingHeadingOf(
+	root: readonly Node[],
+	unitIndex: number,
+	forbidden: ReadonlySet<string>,
+	vocabulary: QuickFixVocabulary,
+): number | undefined {
+	for (let index = 0; index < unitIndex; index += 1) {
+		const heading = root[index] as Node;
+		if (
+			heading.type !== "heading" ||
+			!kindsOf(heading, vocabulary).some((kind) => forbidden.has(kind))
+		) {
+			continue;
+		}
+		const depth = Number(heading.depth);
+		const closed = root
+			.slice(index + 1, unitIndex)
+			.some((node) => node.type === "heading" && Number(node.depth) <= depth);
+		if (!closed) {
+			return index;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The placement of a nesting fix, or `undefined` when no ancestor forbids the node's kind.
+ *
+ * An internal H3 or H4 heading whose scope holds the node is the outermost forbidden ancestor: the
+ * root child that holds the node moves to just above that heading, so that it leaves the scope. An H2
+ * scope is a whole agenda item, and a node moved out of it would enter the next item, so no fix is
+ * offered there, since the move would enter the next agenda item.
+ *
+ * Otherwise the container is the outermost ancestor in the tree that forbids the node. A block is
+ * left after its end; a list item (a task line or a flagged item) is left after the whole list, so
+ * that no list is split.
  */
 function placementOf(
 	path: readonly Node[],
 	inner: string,
 	vocabulary: QuickFixVocabulary,
+	root: readonly Node[],
 ): Placement | undefined {
 	const forbidden = new Set(vocabulary.forbiddenAncestors[inner] ?? []);
+	const unit = path[0] as Node;
+	const headingIndex = forbiddingHeadingOf(
+		root,
+		root.indexOf(unit),
+		forbidden,
+		vocabulary,
+	);
+	if (headingIndex !== undefined) {
+		if (Number((root[headingIndex] as Node).depth) <= 2) {
+			return undefined;
+		}
+		return {
+			unit,
+			anchor: root[headingIndex - 1],
+			parent: undefined,
+			label: "quick_fix_move_before_section",
+		};
+	}
 	const ancestors = path.slice(0, -1);
 	const containerIndex = ancestors.findIndex((node) =>
 		kindsOf(node, vocabulary).some((kind) => forbidden.has(kind)),
@@ -485,15 +542,18 @@ function placementOf(
 		return undefined;
 	}
 	const container = ancestors[containerIndex] as Node;
+	const node = last(path);
 	if (container.type === "listItem") {
-		const listIndex = ancestors.findIndex((node) => node.type === "list");
+		const listIndex = ancestors.findIndex((item) => item.type === "list");
 		return {
+			unit: node,
 			anchor: ancestors[listIndex] as Node,
 			parent: ancestors[listIndex - 1],
 			label: "quick_fix_move_after_list",
 		};
 	}
 	return {
+		unit: node,
 		anchor: container,
 		parent: ancestors[containerIndex - 1],
 		label:
@@ -504,9 +564,9 @@ function placementOf(
 }
 
 /**
- * Moves the node of a diagnostic to its placement. It leaves its parent (a list that is left empty
+ * Moves the unit of a diagnostic to its placement. It leaves its parent (a list that is left empty
  * goes too) and is inserted after the placement's anchor. Each node whose children change is
- * rewritten; the moved node keeps its position, so its text is copied as it was.
+ * rewritten; the moved unit keeps its position, so its text is copied as it was.
  */
 function moveNode(
 	tree: ProtocolTree,
@@ -514,19 +574,20 @@ function moveNode(
 	ctx: QuickFixContext,
 ): void {
 	const path = targetOf(tree, diagnostic);
-	const node = last(path);
 	const placement = placementOf(
 		path,
 		String(diagnostic.message.inputs.inner),
 		ctx.vocabulary,
+		rootOf(tree).children as Node[],
 	);
 	if (placement === undefined) {
 		throw new Error("the node has no place to move to");
 	}
-	const holders = path.slice(0, -1);
-	const parent = last(holders);
+	const { unit } = placement;
+	const holders = path.slice(0, path.indexOf(unit));
+	const parent = holders.length === 0 ? rootOf(tree) : last(holders);
 	const remaining = (parent.children as Node[]).filter(
-		(child) => child !== node,
+		(child) => child !== unit,
 	);
 	parent.children = remaining;
 	if (parent.type === "list" && remaining.length === 0) {
@@ -539,12 +600,14 @@ function moveNode(
 	markRewritten(holders);
 	const target = placement.parent ?? rootOf(tree);
 	const siblings = target.children as Node[];
-	siblings.splice(siblings.indexOf(placement.anchor) + 1, 0, node);
+	const at =
+		placement.anchor === undefined ? 0 : siblings.indexOf(placement.anchor) + 1;
+	siblings.splice(at, 0, unit);
 	target.children = siblings;
 	markRewritten([target]);
 }
 
-/** `core/nesting`: "Move after <container>", the node out of its outermost forbidden ancestor. */
+/** `core/nesting`: "Move after <container>" or "Move before the section", the node out of its outermost forbidden ancestor. */
 function nestingMove(
 	diagnostic: Diagnostic,
 	tree: ProtocolTree,
@@ -554,6 +617,7 @@ function nestingMove(
 		targetOf(tree, diagnostic),
 		String(diagnostic.message.inputs.inner),
 		ctx.vocabulary,
+		rootOf(tree).children as Node[],
 	);
 	if (placement === undefined) {
 		return [];

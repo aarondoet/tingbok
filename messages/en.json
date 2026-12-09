@@ -1218,5 +1218,9 @@
 	"quick_fix_move_after_list": {
 		"message": "Move after the list",
 		"description": "A quick fix that moves a list item out of a list, after the whole list."
+	},
+	"quick_fix_move_before_section": {
+		"message": "Move before the section",
+		"description": "A quick fix that moves a node out of an internal heading's section, to just above the heading."
 	}
 }
