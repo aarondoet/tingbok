@@ -23,6 +23,9 @@ test(
 	"the mock identity provider's login page is accessible",
 	{ tag: ["@no-js"] },
 	async ({ page, expectAccessible }) => {
+		// The first chromium test of a run starts the browser cold; under the full parallel run it can
+		// take longer than the default 30 s, so this test gets more time.
+		test.setTimeout(60_000);
 		await page.goto(authorizeUrl());
 		await expect(
 			page.getByText("Mock identity provider, development only"),
