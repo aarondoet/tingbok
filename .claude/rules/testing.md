@@ -6,6 +6,7 @@
   | Layer | Files | Runs in |
   | --- | --- | --- |
   | unit | `*.test.ts` next to the code | Node |
+  | fuzz | `tests/collab/` (unit project) | Node: seeded convergence runs of the visual↔source bridge, 500 in `npm test`, 10 000 nightly (`npm run test:fuzz`) |
   | component | `*.svelte.test.ts` | Chromium (Vitest browser mode) |
   | integration | `*.integration.test.ts`, `tests/integration/` | Node + PostgreSQL 19 |
   | multi-instance | `tests/multi-instance/` | several app instances on one database |
