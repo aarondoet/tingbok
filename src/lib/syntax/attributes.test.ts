@@ -57,6 +57,26 @@ describe("parseAttributes", () => {
 		});
 	});
 
+	it("reads a quoted value with punctuation, and rejects the markers it may not hold", () => {
+		expect(
+			parseAttributes('{title="Budget 2026. Really (yes)? It\'s!"}'),
+		).toEqual({
+			ok: true,
+			attributes: {
+				values: { title: "Budget 2026. Really (yes)? It's!" },
+				flags: [],
+			},
+		});
+		for (const group of [
+			'{a="x@y"}',
+			'{a="x*y"}',
+			'{a="x_y"}',
+			'{a="x&amp;"}',
+		]) {
+			expect(parseAttributes(group).ok).toBe(false);
+		}
+	});
+
 	it("rejects every malformed content with a reason", () => {
 		const cases: [string, string][] = [
 			["{#a#b}", "an invalid ID"],
@@ -70,7 +90,6 @@ describe("parseAttributes", () => {
 			['{a="bad \\n"}', "tokens need a space between them"],
 			['{a="x\\q"}', "tokens need a space between them"],
 			['{a="x\\"y"}', "tokens need a space between them"],
-			['{a="x!"}', "tokens need a space between them"],
 			["{#a*}", "an invalid ID"],
 			["{a=x*}", "tokens need a space between them"],
 			["{Upper}", "an unknown token"],
@@ -172,6 +191,9 @@ describe("formatAttributes and formatValue", () => {
 		expect(formatValue("two words")).toBe('"two words"');
 		expect(formatValue("")).toBe('""');
 		expect(isWritableValue("two words, a:b+c%d#e-f")).toBe(true);
+		expect(isWritableValue("Budget 2026. Really (yes)? It's 'fine'!")).toBe(
+			true,
+		);
 		expect(isWritableValue("a_b")).toBe(false);
 		expect(isWritableValue("a@b.c")).toBe(false);
 		expect(isWritableValue("a*b")).toBe(false);

@@ -17,6 +17,7 @@
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
 import type { Context, Diagnostic } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
 import type { GenericSchema } from "valibot";
 import type { Node as MdastNode, Root } from "mdast";
 import { type CombinedTree, blockNodes, toRoot } from "./combine.ts";
@@ -32,6 +33,13 @@ import {
 	type PluginClaim,
 	unclaimedKeys,
 } from "./frontmatter.ts";
+import {
+	type Marked,
+	publicTitleOf,
+	redundantMarkers,
+	startsScope,
+	titleSchema,
+} from "./internal.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
 import { type CoreRule, coreRule } from "./rules.ts";
@@ -79,6 +87,8 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/unknown-status",
 	"core/malformed-attributes",
 	"core/unknown-key",
+	"core/internal-title",
+	"core/redundant-internal",
 ];
 
 /** The bare flags that core knows. Any other flag in an attribute block is a possible typo. */
@@ -214,6 +224,12 @@ function checkBlockNode(
 			});
 		}
 	}
+	if (
+		startsScope(block as unknown as Marked) &&
+		publicTitleOf(block as unknown as Marked) === undefined
+	) {
+		emit(run, "core/internal-title", position);
+	}
 	// A block with a Markdown body always has children, empty or not (`blockFrom`).
 	if (
 		contribution.body === "none" &&
@@ -256,20 +272,27 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 	}
 }
 
-/** The checks of one node that needs no other node: parser diagnostics, flags and alternatives. */
+/**
+ * The checks of one line or node that needs no other node: parser diagnostics, flags, titles and
+ * alternatives. A list item, a heading or a nested `internal` fence is checked for its trailing block.
+ */
 function checkInline(run: Run, node: Located): void {
-	if (node.type === "listItem") {
-		const item = node as unknown as {
-			diagnostics?: Diagnostic[];
-			attributes?: { flags: string[] };
-		};
-		for (const diagnostic of item.diagnostics ?? []) {
+	if (node.type === "listItem" || node.type === "heading") {
+		const line = node as unknown as Marked;
+		for (const diagnostic of line.diagnostics ?? []) {
 			emit(run, diagnostic.ruleId, positionOf(node), diagnostic.message.inputs);
 		}
-		for (const flag of item.attributes?.flags ?? []) {
+		for (const flag of line.attributes?.flags ?? []) {
 			if (!KNOWN_FLAGS.includes(flag)) {
 				emit(run, "core/unknown-flag", positionOf(node), { flag });
 			}
+		}
+		checkTitleAttribute(run, line, positionOf(node));
+	}
+	if (node.type === "code" || node.type === "listItem") {
+		const scoped = node as unknown as Marked;
+		if (startsScope(scoped) && publicTitleOf(scoped) === undefined) {
+			emit(run, "core/internal-title", positionOf(node));
 		}
 	}
 	if (node.type === "image" && !node.alt) {
@@ -277,8 +300,29 @@ function checkInline(run: Run, node: Located): void {
 	}
 }
 
-/** The checks on the combined tree: a duplicate ID is reported at each use after the first. */
+/** A `title` attribute of a line must be a public title (plain text, at most 200 characters, one line). */
+function checkTitleAttribute(run: Run, line: Marked, position: Position): void {
+	const title = line.attributes?.values.title;
+	if (title === undefined) {
+		return;
+	}
+	const result = v.safeParse(titleSchema, title);
+	if (!result.success) {
+		emit(run, "core/schema-invalid", position, {
+			issues: result.issues.map((issue) => issue.message).join("; "),
+		});
+	}
+}
+
+/** The checks on the combined tree: a duplicate ID is reported at each use after the first, and a redundant internal marker. */
 function checkDocument(run: Run, document: Root): void {
+	for (const node of redundantMarkers(document)) {
+		emit(
+			run,
+			"core/redundant-internal",
+			positionOf(node as unknown as Located),
+		);
+	}
 	const seen = new Set<string>();
 	const use = (id: string, node: Located) => {
 		if (seen.has(id)) {

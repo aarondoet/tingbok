@@ -57,7 +57,8 @@ export interface FrontMatter {
 /** A block node of the document tree. Positions are those of the text it was parsed from. */
 export interface BlockNode {
 	readonly type: "block";
-	readonly access: "public";
+	/** `internal` for a block inside an internal part (see internal.ts); set by `markAccess`. */
+	access: "public" | "internal";
 	/** The type's name as the fence writes it: its `lang` or one of its aliases. */
 	readonly lang: string;
 	/** The plugin that registered the block type (`core` for core's own). */

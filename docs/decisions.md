@@ -313,6 +313,14 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **Entries of a front-matter list: the owner's `assign` decides** (2026-12-08, owner): the binding stays `attendees[*]`; the ID pass offers each object entry without an `id` to the owning namespace, and the owner returns no ID for an entry that is not its kind (a person entry gets none). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
 - **Task lines have an owner through `identity.taskLines`** (2026-12-08, owner): a namespace that sets the flag owns every task line without an `{#id}`, since core owns the status characters. The todo plugin sets it (P8-5). [ADR 0047](adr/0047-structured-edits-and-id-assignment.md)
 
+## Internal parts (P4-11)
+
+- **Quoted attribute values may hold punctuation** (2026-12-09, owner): a quoted value may hold any character except `"`, `{`, `}`, `\`, `&`, `<`, `>`, `*`, `_`, a backtick, `[`, `]`, `~`, `|`, `@` and line breaks, so a title can be plain text such as `title="Budget 2026. Really?"`. Bare values keep the P4-4 grammar.
+- **Every list item and heading reads its trailing block** (2026-12-09, owner): `{…}` at the end of any list item's first line and of any heading is read as attributes, also without a status. `\{` keeps the braces as literal text (`- Use \{placeholder}`). A list item with a `status` attribute stays a task line (P4-4). Only the first paragraph of a list item carries its block.
+- **A title over 200 characters is an error** (2026-12-09, owner): `core/schema-invalid` (error, blocks publishing) for a `title` attribute or an `internal` fence title that is longer than 200 characters or spans lines. The title is never cut.
+- **Facts the later tasks rely on** (2026-12-09): a bodyless `internal` fence whose only key is a valid `title` is a public placeholder, so redaction is idempotent; a list-item scope is replaced from the start of its line, so the list ends at the placeholder; the canonical attribute order is ID, values, then flags (P4-4), so a rewritten `{internal title="x"}` is written `{title="x" internal}`; the spec's written forms parse as they are; a malformed group that names `internal` keeps its text and gets no public title and no escape; an `internal` fence nested in a list stays code but is an internal part; `core/redundant-internal` is a document rule; `markAccess` runs on every parse and on the combined tree.
+- **Not yet in this task:** the placeholder's rendering (the preview and PDF blocks), `readProtocolText` and the `has_internal` and agenda columns of the protocol tables (P6-3), and the nesting rules (P4-12).
+
 ## Fixtures corpus and lint command (P4-10)
 
 - **The corpus uses test-only types until the built-in plugins exist** (2026-12-08, owner): the protocols in `tests/fixtures/protocols/` use test-only meeting, motion and raw block types (as the golden tests of P4-8 do). The corpus is revisited when the built-in todo, motion and meeting plugins land (P6, P8).

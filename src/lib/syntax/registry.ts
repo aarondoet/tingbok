@@ -13,6 +13,7 @@ import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import type { BlockTable } from "./fences.ts";
 import { type ParseOptions, parserFingerprint } from "./parse.ts";
 import { CORE_TRIGGERS, type InlineRule } from "./inline.ts";
+import { CORE_INTERNAL_BLOCK, INTERNAL_LANG } from "./internal.ts";
 import { CORE_STATUSES, type StatusEntry, STATUS_NAME } from "./taskline.ts";
 
 /** A contribution with the id of the plugin that made it (`core` for core's own). */
@@ -194,7 +195,8 @@ export function createSyntaxRegistry(
 	const lintRules = new Map<string, string>();
 	const blockByName = new Map<string, Registration>();
 
-	// Core owns its status characters and its triggers; a plugin that claims one clashes with core.
+	// Core owns its status characters, its triggers and the reserved `internal` fence; a plugin that
+	// claims one clashes with core.
 	for (const entry of CORE_STATUSES) {
 		checkboxChars.set(entry.char, "core");
 		statusNames.set(entry.status, "core");
@@ -202,6 +204,8 @@ export function createSyntaxRegistry(
 	for (const trigger of CORE_TRIGGERS) {
 		triggers.set(trigger, "core");
 	}
+	blockNames.set(INTERNAL_LANG, "core");
+	blockByName.set(INTERNAL_LANG, CORE_INTERNAL_BLOCK);
 	for (const registration of all) {
 		checkOwn(registration, problems, blockNames, abbreviationNames);
 	}
@@ -279,7 +283,7 @@ export function createSyntaxRegistry(
 	) as InlineRule[];
 	// The block types decide how a fence is read, so every name and mode is part of the fingerprint.
 	const blockRules = JSON.stringify(
-		all
+		[CORE_INTERNAL_BLOCK, ...all]
 			.filter((r) => r.contribution.lang !== undefined)
 			.map((r) => [
 				r.pluginId,

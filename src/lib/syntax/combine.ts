@@ -7,6 +7,7 @@
  * Pure and isomorphic.
  */
 import type { Root } from "mdast";
+import { markAccess } from "./internal.ts";
 import { type BlockDefinition, type SplitParse, endPosition } from "./parse.ts";
 
 /** A position as mdast states it. */
@@ -96,16 +97,17 @@ export function blockNodes(block: CombinedBlock): Record<string, unknown>[] {
 
 /**
  * Materialises the combined view as one mdast tree whose positions are those of the whole text.
- * Equal to `parse` of the same text.
+ * Equal to `parse` of the same text, access marks included.
  */
 export function toRoot(combined: CombinedTree): Root {
 	const children = combined.blocks.flatMap((block) => blockNodes(block));
-	return {
+	// The access marks are those of the whole text: a scope may start in one block and run into the next.
+	return markAccess({
 		type: "root",
 		children,
 		position: {
 			start: { line: 1, column: 1, offset: 0 },
 			end: endPosition(combined.text),
 		},
-	} as unknown as Root;
+	} as unknown as Root);
 }

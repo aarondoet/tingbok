@@ -3,9 +3,11 @@
  * values, and bare flags, separated by whitespace. A list value is a comma-separated bare value
  * (`assignees=anna,ben`); the schema of a field types it, not this grammar.
  *
- * Values take no escapes: a backslash or a quote cannot appear in one, and a value holds only
- * letters, digits, spaces and `,:+%#-`. Markdown would read escapes, emphasis and autolinks (`@`,
- * `.`, `/`) in the text before this grammar sees it, so such a value cannot be written as an attribute.
+ * Values take no escapes. A bare value holds letters, digits and `,:+%#-`. A quoted value may also
+ * hold spaces and punctuation such as `.!?'()/`, so a title can be plain text. Markdown would read
+ * escapes, emphasis, entities, links and autolinks in the text before this grammar sees it, so a
+ * quoted value never holds a quote, a brace, a backslash, `&`, `<`, `>`, `*`, `_`, a backtick, brackets,
+ * `~`, `|`, `@` or a line break: such a value cannot be written as an attribute.
  *
  * The block is read in two steps. `findTrailingBlock` finds the group at the end of a text, and
  * `parseAttributes` reads its content. Both are pure. A group that does not parse is reported as
@@ -29,8 +31,11 @@ export type AttributeResult =
 /** An ID: letters, digits and `-`, starting with a letter or digit. */
 const ID = /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u;
 
-/** The characters of a value: letters, digits, spaces and `,:+%#-`. */
-const VALUE_TEXT = /^[\p{L}\p{N} ,:+%#-]*$/u;
+/**
+ * The characters of a quoted value: anything that Markdown leaves as plain text in a line. A quote,
+ * a brace, a backslash and the Markdown markers are excluded (see the header).
+ */
+const QUOTED_TEXT = /^[^"{}\\&<>*_`[\]~|@\r\n]*$/u;
 
 /** A bare value: a non-empty value without spaces. */
 const BARE_VALUE = /^[\p{L}\p{N},:+%#-]+$/u;
@@ -41,7 +46,7 @@ const BARE_VALUE = /^[\p{L}\p{N},:+%#-]+$/u;
  * checked against `ID` afterwards, so that `#a#b` is one invalid ID rather than two tokens.
  */
 const TOKEN =
-	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("[\p{L}\p{N} ,:+%#-]*"|[\p{L}\p{N},:+%#-]+)|([a-z][a-z0-9-]*)/uy;
+	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("[^"{}\\&<>*_`[\]~|@\r\n]*"|[\p{L}\p{N},:+%#-]+)|([a-z][a-z0-9-]*)/uy;
 
 /** The spaces and tabs that separate the tokens. */
 const SPACE = /[ \t]/;
@@ -153,7 +158,7 @@ export function mentionsInternal(group: string): boolean {
 
 /** Whether a value can be written as an attribute: only the characters the grammar reads. */
 export function isWritableValue(value: string): boolean {
-	return VALUE_TEXT.test(value);
+	return QUOTED_TEXT.test(value);
 }
 
 /** A value, bare when it can be and quoted otherwise. The caller checks `isWritableValue` first. */

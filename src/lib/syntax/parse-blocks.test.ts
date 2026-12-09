@@ -98,7 +98,8 @@ describe("parseBlocks and combine equal parse", () => {
 			),
 			{ numRuns: 1500 },
 		);
-	});
+		// The 1500 runs took 5.1 s under the concurrent coverage run, over the default 5 s timeout.
+	}, 30_000);
 
 	it("gives the same tree when the blocks come from the cache", () => {
 		const cache = newCache();

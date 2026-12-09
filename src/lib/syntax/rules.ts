@@ -193,7 +193,7 @@ export const CORE_RULES: readonly CoreRule[] = [
 	{
 		id: "core/redundant-internal",
 		level: "info",
-		scope: "block",
+		scope: "document",
 		message: "diagnostic_redundant_internal",
 	},
 	{
