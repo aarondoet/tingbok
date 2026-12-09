@@ -276,3 +276,23 @@ describe("the audit log's logins", async () => {
 		);
 	});
 });
+
+describe("meeting types from before their columns", async () => {
+	const database = await useTestDatabase();
+
+	it("stop the upgrade until the type is given a name", async () => {
+		const config = configFor(database).db;
+		const before = migrations.findIndex((name) =>
+			name.endsWith("_meeting-type-columns"),
+		);
+		expect(await migrateDatabase(config, firstMigrations(before))).toEqual({
+			applied: before,
+			version: before,
+		});
+		// raw-sql: a meeting type as the schema before the name and short name existed wrote it.
+		await database.sql`INSERT INTO meeting_type (anonymous_read) VALUES (false)`;
+		await expect(migrateDatabase(config)).rejects.toThrow(
+			/ADD COLUMN "name" text NOT NULL/,
+		);
+	});
+});
