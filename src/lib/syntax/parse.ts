@@ -135,6 +135,7 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 	const tree = applyTaskLines(
 		parseSafely(processorFor(charsOf(statuses)), text),
 		statuses,
+		text,
 	);
 	const inline = applyInlineTokens(tree, options.inlineTriggers ?? []);
 	if (options.blocks === undefined) {
@@ -146,7 +147,7 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "3";
+export const PARSER_VERSION = "4";
 
 /**
  * The fingerprint of the parse rules: the parser version, the statuses (characters and

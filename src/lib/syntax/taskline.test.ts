@@ -63,11 +63,21 @@ describe("task lines: the checkbox character", () => {
 		expect(item?.diagnostics).toBeUndefined();
 	});
 
-	it("leaves a list item with no status alone", () => {
+	it("reads the block of a list item with no status, and keeps its text", () => {
 		const [item] = itemsOf(parse("- Plain item {#a due=2026-12-05}\n"));
 		expect(item).not.toHaveProperty("status");
+		expect(item?.attributes).toEqual({
+			id: "a",
+			values: { due: "2026-12-05" },
+			flags: [],
+		});
+		expect(leadText(item as ListItem)).toBe("Plain item");
+	});
+
+	it("keeps the braces of an escaped group as text, and the escape is not in the value", () => {
+		const [item] = itemsOf(parse("- Use \\{placeholder}\n"));
 		expect(item).not.toHaveProperty("attributes");
-		expect(leadText(item as ListItem)).toBe("Plain item {#a due=2026-12-05}");
+		expect(leadText(item as ListItem)).toBe("Use {placeholder}");
 	});
 
 	it("reads task lines in nested lists as well", () => {
@@ -242,10 +252,12 @@ describe("task lines: unknown characters and malformed blocks", () => {
 		expect(item?.diagnostics).toBeUndefined();
 	});
 
-	it("does not read a malformed block of a list item that is not a task line", () => {
+	it("records a malformed block of a list item that is not a task line, and keeps its text", () => {
 		const [item] = itemsOf(parse('- Plain {a="x}\n'));
-		expect(item?.malformed).toBeUndefined();
-		expect(item?.diagnostics).toBeUndefined();
+		expect(item?.malformed).toEqual({ group: '{a="x}', internal: false });
+		expect(item?.diagnostics?.map((d) => d.ruleId)).toEqual([
+			"core/malformed-attributes",
+		]);
 		expect(leadText(item as ListItem)).toBe('Plain {a="x}');
 	});
 });
@@ -288,16 +300,17 @@ describe("task lines: edge cases", () => {
 				},
 			],
 		} as unknown as Root;
-		applyTaskLines(tree, []);
+		applyTaskLines(tree, [], "");
 		expect(itemsOf(tree)[0]?.status).toBe("x");
 	});
 });
 
 describe("applyTaskLines", () => {
 	it("is idempotent: a second pass over the same tree changes nothing", () => {
-		const tree = parse("- [ ] Send minutes {#T-17 due=2026-12-05}\n- [>] x\n");
+		const text = "- [ ] Send minutes {#T-17 due=2026-12-05}\n- [>] x\n";
+		const tree = parse(text);
 		const once = structuredClone(tree);
-		applyTaskLines(tree, CORE_STATUSES);
+		applyTaskLines(tree, CORE_STATUSES, text);
 		expect(tree).toEqual(once);
 	});
 

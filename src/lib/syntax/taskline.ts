@@ -13,6 +13,7 @@
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
 import type {
+	Heading,
 	ListItem,
 	Node as MdastNode,
 	Nodes,
@@ -29,6 +30,7 @@ import {
 	isWritableValue,
 	mentionsInternal,
 } from "./attributes.ts";
+import { type Line, readTrailingBlock } from "./trailing.ts";
 
 /** One status of the registry: the checkbox character and the identifier it stands for. */
 export interface StatusEntry {
@@ -50,11 +52,19 @@ export const STATUS_NAME = /^[a-z][a-z0-9-]*$/;
 
 declare module "mdast" {
 	interface ListItem {
-		/** The attributes of the trailing block of a task line, without its `status`. */
+		/** The attributes of the trailing block of a line, without its `status`. */
 		attributes?: Attributes;
 		/** A trailing block that does not parse: its text and whether it marks an internal part. */
 		malformed?: { group: string; internal: boolean };
 		/** The diagnostics the parser found on this line (before lint). */
+		diagnostics?: BodyDiagnostic[];
+	}
+	interface Heading {
+		/** The attributes of the trailing block of the heading (`{internal title="…"}`). */
+		attributes?: Attributes;
+		/** A trailing block of the heading that does not parse (see `ListItem.malformed`). */
+		malformed?: { group: string; internal: boolean };
+		/** The diagnostics the parser found on the heading (before lint). */
 		diagnostics?: BodyDiagnostic[];
 	}
 }
@@ -65,14 +75,14 @@ const SYMBOL = /^[\p{P}\p{S}]$/u;
 /** A status-like marker at the start of a line: `[c]` and then a space or the end. */
 const MARKER = /^\[(.)\](?=[ \t]|$)/u;
 
-/** The diagnostic of a rule on a list item, with the rule's level and message key. */
+/** The diagnostic of a rule on a line (a list item or a heading), with the rule's level and message key. */
 function diagnostic(
-	item: ListItem,
+	item: ListItem | Heading,
 	ruleId: string,
 	inputs: Record<string, unknown>,
 ): BodyDiagnostic {
 	const rule = coreRule(ruleId) as NonNullable<ReturnType<typeof coreRule>>;
-	// The parser gives every node its source position; a list item is always parsed, never built.
+	// The parser gives every node its source position; a line is always parsed, never built.
 	const { start, end } = item.position as NonNullable<ListItem["position"]>;
 	return {
 		ruleId,
@@ -103,52 +113,44 @@ function unknownCharacter(paragraph: Paragraph): string | undefined {
 }
 
 /**
- * Reads the trailing block of a task line into the item and removes it from the text. Returns
- * whether the block is malformed (then it stays as text). Only a line with a status takes a block,
- * and a line without a status takes one only when the block gives it one.
+ * Reads the trailing block of a line (a list item's first paragraph or a heading) into the node and
+ * removes it from the text when it parses. A malformed block stays as text and is recorded, with
+ * the malformed-attributes diagnostic. A status attribute gives a list item its status, which makes
+ * it a task line; a checkbox character keeps the status it gives unless the attribute overrides it.
  */
-function readBlock(item: ListItem, paragraph: Paragraph): boolean {
-	const last = paragraph.children.at(-1);
-	if (last?.type !== "text") {
-		return false;
-	}
-	const found = findTrailingBlock(last.value);
+function readLine(
+	node: ListItem | Heading,
+	line: Line,
+	source: string,
+): BodyDiagnostic[] {
+	const found = readTrailingBlock(line, source);
 	if (found === undefined) {
-		return false;
+		return [];
 	}
-	if (found.malformed) {
-		if (item.status === undefined) {
-			return false;
-		}
-		item.malformed = {
-			group: found.group,
-			internal: mentionsInternal(found.group),
-		};
-		return true;
+	if (found.malformed !== undefined) {
+		node.malformed = found.malformed;
+		return [diagnostic(node, "core/malformed-attributes", {})];
 	}
 	const { status, ...values } = found.attributes.values;
-	if (item.status === undefined && status === undefined) {
-		return false;
-	}
-	if (status !== undefined) {
-		item.status = status;
-	}
-	item.attributes = { ...found.attributes, values };
-	const rest = last.value.slice(0, found.start).trimEnd();
-	if (rest === "") {
-		paragraph.children.pop();
+	if (node.type === "listItem" && status !== undefined) {
+		node.status = status;
+		node.attributes = { ...found.attributes, values };
 	} else {
-		last.value = rest;
+		node.attributes = found.attributes;
 	}
-	return false;
+	return [];
 }
 
 /**
  * Reads the task line of one list item in place. The character becomes the identifier; a line
  * without a status keeps its text unless its block gives it a status. Each pass sets the
- * diagnostics it finds and never adds to earlier ones, so a second pass changes nothing.
+ * diagnostics it finds, so a second pass changes nothing.
  */
-function readItem(item: ListItem, byChar: ReadonlyMap<string, string>): void {
+function readItem(
+	item: ListItem,
+	byChar: ReadonlyMap<string, string>,
+	source: string,
+): void {
 	const paragraph = leadParagraph(item);
 	if (paragraph === undefined) {
 		return;
@@ -162,37 +164,47 @@ function readItem(item: ListItem, byChar: ReadonlyMap<string, string>): void {
 			diagnostics.push(diagnostic(item, "core/unknown-status", { char }));
 		}
 	}
-	if (readBlock(item, paragraph)) {
-		diagnostics.push(diagnostic(item, "core/malformed-attributes", {}));
-	}
+	diagnostics.push(...readLine(item, paragraph, source));
 	if (diagnostics.length > 0) {
 		item.diagnostics = diagnostics;
 	}
 }
 
-/** Visits the list items of a tree, nested ones included. */
-function visit(node: Nodes | RootContent, byChar: ReadonlyMap<string, string>) {
+/** Visits the lines of a tree that carry a trailing block: list items and headings, nested ones included. */
+function visit(
+	node: Nodes | RootContent,
+	byChar: ReadonlyMap<string, string>,
+	source: string,
+) {
 	if (node.type === "listItem") {
-		readItem(node, byChar);
+		readItem(node, byChar, source);
+	}
+	if (node.type === "heading") {
+		const diagnostics = readLine(node, node, source);
+		if (diagnostics.length > 0) {
+			node.diagnostics = diagnostics;
+		}
 	}
 	if ("children" in node) {
 		for (const child of node.children as Nodes[]) {
-			visit(child, byChar);
+			visit(child, byChar, source);
 		}
 	}
 }
 
 /**
- * Reads the task lines of a parsed tree in place: maps the characters to their identifiers, reads
- * the trailing blocks and attaches the diagnostics. Run it before the inline tokens, which would
- * otherwise split the `#id` of a block.
+ * Reads the trailing blocks of a parsed tree in place: maps the task characters to their
+ * identifiers, reads the blocks of list items and headings and attaches the diagnostics. `source` is
+ * the text the tree was parsed from (an escaped brace is read from it). Run it before the inline
+ * tokens, which would otherwise split the `#id` of a block.
  */
 export function applyTaskLines(
 	tree: Root,
 	statuses: readonly StatusEntry[],
+	source: string,
 ): Root {
 	const byChar = new Map(statuses.map((entry) => [entry.char, entry.status]));
-	visit(tree, byChar);
+	visit(tree, byChar, source);
 	return tree;
 }
 
@@ -205,11 +217,13 @@ declare module "mdast" {
 	interface PhrasingContentMap {
 		taskMarker: TaskText & { type: "taskMarker" };
 		taskAttributes: TaskText & { type: "taskAttributes" };
+		taskEscape: TaskText & { type: "taskEscape" };
 	}
 	// Listed as root content too, so that `Nodes` (what the handlers take) includes them.
 	interface RootContentMap {
 		taskMarker: TaskText & { type: "taskMarker" };
 		taskAttributes: TaskText & { type: "taskAttributes" };
+		taskEscape: TaskText & { type: "taskEscape" };
 	}
 }
 
@@ -229,10 +243,15 @@ export function withTaskMarkers(
 	return copy;
 }
 
-/** Adds the marker and the block to every task list item below a node. */
+/**
+ * Adds the marker and the block to every task list item below a node, and the block to every other
+ * list item and heading that has one (see `markPlain`).
+ */
 function markTasks(node: Nodes, charOf: ReadonlyMap<string, string>): void {
 	if (node.type === "listItem" && node.status !== undefined) {
 		markItem(node, charOf);
+	} else if (node.type === "listItem" || node.type === "heading") {
+		markPlain(node);
 	}
 	if ("children" in node) {
 		for (const child of node.children as Nodes[]) {
@@ -276,6 +295,57 @@ function markItem(item: ListItem, charOf: ReadonlyMap<string, string>): void {
 	}
 }
 
+/**
+ * Writes a list item that is not a task, or a heading, with its trailing block. Without a block, a
+ * text that would read as one (a brace group at its end) gets an escape before the brace, so that it
+ * stays literal text. An escaped group is not escaped twice, and a malformed group that holds the
+ * word `internal` is never escaped: an edit must not make an internal part readable.
+ */
+function markPlain(node: ListItem | Heading): void {
+	const line: Line | undefined =
+		node.type === "heading"
+			? node
+			: node.children[0]?.type === "paragraph"
+				? node.children[0]
+				: undefined;
+	if (line === undefined) {
+		return;
+	}
+	const block = formatAttributes({
+		id: node.attributes?.id,
+		values: { ...node.attributes?.values },
+		flags: [...(node.attributes?.flags ?? [])],
+	});
+	if (block !== "") {
+		const space = line.children.length > 0 ? " " : "";
+		line.children.push({ type: "taskAttributes", value: `${space}${block}` });
+		return;
+	}
+	escapeTrailingGroup(line);
+}
+
+/** Puts an escape before a brace group at the end of a line's text, when the group would read as a block. */
+function escapeTrailingGroup(line: Line): void {
+	const last = line.children.at(-1);
+	if (last?.type !== "text") {
+		return;
+	}
+	const found = findTrailingBlock(last.value);
+	if (
+		found === undefined ||
+		(found.malformed && mentionsInternal(found.group))
+	) {
+		return;
+	}
+	line.children.splice(
+		line.children.length - 1,
+		1,
+		{ type: "text", value: last.value.slice(0, found.start) },
+		{ type: "taskEscape", value: "\\" },
+		{ type: "text", value: last.value.slice(found.start) },
+	);
+}
+
 /** A task piece is written as its value. */
 function valueOf(node: unknown): string {
 	return (node as TaskText).value;
@@ -283,12 +353,13 @@ function valueOf(node: unknown): string {
 
 /**
  * The `toMarkdown` handlers of the task pieces (`remark-stringify`'s `handlers` option). Use them
- * with `withTaskMarkers`: they write the marker and the block, and the default handlers write
- * everything else.
+ * with `withTaskMarkers`: they write the marker, the block and the escapes, and the default handlers
+ * write everything else.
  */
 export const taskLineHandlers = {
 	taskMarker: valueOf,
 	taskAttributes: valueOf,
+	taskEscape: valueOf,
 };
 
 /**
