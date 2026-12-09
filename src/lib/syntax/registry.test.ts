@@ -416,6 +416,7 @@ describe("createSyntaxRegistry", () => {
 				id,
 				level: "warn" as const,
 				aliases,
+				check: () => [],
 			});
 			expect(
 				problemsOf(
@@ -440,12 +441,61 @@ describe("createSyntaxRegistry", () => {
 				problemsOf(
 					plugin("p:a", {
 						lintRules: [
-							{ id: "p:a/one", level: "warn", aliases: ["p:a/two"] },
-							{ id: "p:a/two", level: "info" },
+							{
+								id: "p:a/one",
+								level: "warn",
+								aliases: ["p:a/two"],
+								check: () => [],
+							},
+							{ id: "p:a/two", level: "info", check: () => [] },
 						],
 					}),
 				),
 			).toEqual(['lint rule "p:a/two" is claimed by p:a and p:a']);
+		});
+
+		it("rejects a lint rule without a valid level, scope or instances, or without a check or a lintBody", () => {
+			expect(
+				problemsOf(
+					plugin("p:a", {
+						lintRules: [
+							{ id: "p:a/level", level: "fatal", check: () => [] } as never,
+							{
+								id: "p:a/scope",
+								level: "warn",
+								scope: "file",
+								check: () => [],
+							} as never,
+							{
+								id: "p:a/instances",
+								level: "warn",
+								instances: "many",
+								check: () => [],
+							} as never,
+							{ id: "p:a/unchecked", level: "warn" },
+						],
+					}),
+				),
+			).toEqual([
+				'plugin p:a: lint rule "p:a/level" has no level of info, warn, error or critical',
+				'plugin p:a: lint rule "p:a/scope" has no scope of block or document',
+				'plugin p:a: lint rule "p:a/instances" has no instances of static or dynamic',
+				'plugin p:a: lint rule "p:a/unchecked" has no check, and its block type has no lintBody to report it',
+			]);
+		});
+
+		it("accepts a rule without a check when its block type's lintBody reports it", () => {
+			const reported = {
+				lang: "a",
+				bare: "text",
+				body: "text",
+				schema,
+				lintBody: () => [],
+				lintRules: [{ id: "p:a/reported", level: "warn" }],
+			} as unknown as SyntaxContribution;
+			expect(() =>
+				createSyntaxRegistry([{ pluginId: "p:a", contribution: reported }]),
+			).not.toThrow();
 		});
 
 		it("reports every conflict in one error", () => {

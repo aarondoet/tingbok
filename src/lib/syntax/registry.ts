@@ -9,7 +9,8 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
-import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import type { LintRuleDef, SyntaxContribution } from "@tingbok/plugin-sdk";
+import { DIAGNOSTIC_LEVELS } from "./diagnostics.ts";
 import type { BlockTable } from "./fences.ts";
 import { type ParseOptions, parserFingerprint } from "./parse.ts";
 import { CORE_TRIGGERS, type InlineRule } from "./inline.ts";
@@ -185,6 +186,39 @@ function checkOwn(
 				);
 			}
 		}
+		checkRuleShape(rule, c, who, problems);
+	}
+}
+
+/** A lint rule's level, scope and instances take the declared values, and a rule has a check or a `lintBody`. */
+function checkRuleShape(
+	rule: LintRuleDef,
+	c: SyntaxContribution,
+	who: string,
+	problems: string[],
+): void {
+	if (!(DIAGNOSTIC_LEVELS as readonly string[]).includes(rule.level)) {
+		problems.push(
+			`${who}: lint rule "${rule.id}" has no level of info, warn, error or critical`,
+		);
+	}
+	if (rule.scope !== undefined && !["block", "document"].includes(rule.scope)) {
+		problems.push(
+			`${who}: lint rule "${rule.id}" has no scope of block or document`,
+		);
+	}
+	if (
+		rule.instances !== undefined &&
+		!["static", "dynamic"].includes(rule.instances)
+	) {
+		problems.push(
+			`${who}: lint rule "${rule.id}" has no instances of static or dynamic`,
+		);
+	}
+	if (rule.check === undefined && c.lintBody === undefined) {
+		problems.push(
+			`${who}: lint rule "${rule.id}" has no check, and its block type has no lintBody to report it`,
+		);
 	}
 }
 

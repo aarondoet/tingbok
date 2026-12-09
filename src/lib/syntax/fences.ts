@@ -206,7 +206,7 @@ function contentStartOf(text: string, fenceStart: number): number {
 }
 
 /** The number of line endings before an offset, plus one: the line number. */
-function lineAt(text: string, offset: number): number {
+export function lineAt(text: string, offset: number): number {
 	return text.slice(0, offset).split("\n").length;
 }
 
