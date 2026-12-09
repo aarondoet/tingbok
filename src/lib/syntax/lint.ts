@@ -128,7 +128,7 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 ];
 
 /** The bare flags that core knows. Any other flag in an attribute block is a possible typo. */
-const KNOWN_FLAGS: readonly string[] = ["internal"];
+export const KNOWN_FLAGS: readonly string[] = ["internal"];
 
 /** A position of a node of the tree. */
 type Position = NonNullable<MdastNode["position"]>;
@@ -229,6 +229,7 @@ function checkProtocolFrontMatter(run: Run, nodes: readonly Located[]): void {
 	if (!check.ok) {
 		emit(run, "core/schema-invalid", position, {
 			issues: check.issues.join("; "),
+			fields: check.fields,
 		});
 	}
 	for (const key of unclaimedKeys(front.data, meetingType, claims)) {
@@ -257,6 +258,7 @@ function checkBlockNode(
 		if (!check.ok) {
 			emit(run, "core/schema-invalid", position, {
 				issues: check.issues.join("; "),
+				fields: check.fields,
 			});
 		}
 	}

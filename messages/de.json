@@ -646,5 +646,29 @@
 	"expand_time_without_date": {
 		"message": "Die Uhrzeit hat in „{$field}“ kein Datum, an das sie angehängt wird.",
 		"description": "A shorthand line gives a time of day, but no date for its datetime field"
+	},
+	"quick_fix_replace_with": {
+		"message": "Ersetzen durch {$value}",
+		"description": "Schnellkorrektur, die den Wert im Text durch den angezeigten Wert ersetzt (Datum, Name, Markierung, Status, Anhang oder Blocktyp)."
+	},
+	"quick_fix_rename_to": {
+		"message": "Umbenennen in {$value}",
+		"description": "Schnellkorrektur, die einen Schlüssel des Vorspanns in den angezeigten Schlüssel umbenennt."
+	},
+	"quick_fix_move_after_block": {
+		"message": "Nach dem Block verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus einem Block nach dessen Ende verschiebt."
+	},
+	"quick_fix_move_after_internal": {
+		"message": "Nach dem internen Teil verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus einem internen Teil nach dessen Ende verschiebt."
+	},
+	"quick_fix_move_after_list": {
+		"message": "Nach der Liste verschieben",
+		"description": "Schnellkorrektur, die einen Listenpunkt nach der ganzen Liste aus ihr herausverschiebt."
+	},
+	"quick_fix_move_before_section": {
+		"message": "Vor den Abschnitt verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus dem Abschnitt einer internen Überschrift direkt vor die Überschrift verschiebt."
 	}
 }

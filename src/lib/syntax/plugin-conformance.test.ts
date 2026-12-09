@@ -43,6 +43,20 @@ const context: QuickFixContext = {
 	type: { id: "board", shortName: "Board" },
 	settings: { phrases: ["asap"] },
 	now: () => Temporal.Instant.from("2026-12-09T10:00:00Z"),
+	directory: [],
+	attendees: [],
+	earlierOccurrences: [],
+	attachments: [],
+	vocabulary: {
+		keys: { protocol: [], blocks: {} },
+		dateFields: { protocol: {}, blocks: {} },
+		statuses: [],
+		flags: [],
+		blockNames: [],
+		kindOfLang: {},
+		forbiddenAncestors: {},
+		categories: [],
+	},
 };
 
 /** The fixture's rules, run through the real engine of this repository. */
@@ -143,7 +157,7 @@ describe("lint conformance through the document engine", () => {
 							quickFixes: () => [
 								{
 									id: "nothing",
-									label: undefined as never,
+									label: { key: "test", inputs: {} },
 									apply: () => undefined,
 								},
 							],

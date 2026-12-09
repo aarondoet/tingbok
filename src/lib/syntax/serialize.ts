@@ -224,9 +224,12 @@ function renderSequence(nodes: readonly Node[], ctx: Context): string {
 /** The separator between two written pieces: the source's blank text, or a blank line. */
 function gapBetween(prev: Piece, next: Piece, ctx: Context): string {
 	if (prev.located !== undefined && next.located !== undefined && ctx.source) {
-		const gap = ctx.source.slice(prev.located.end, next.located.start);
-		if (isBlank(gap)) {
-			return gap;
+		// A piece moved before its predecessor in the source has no gap to copy, so it gets a blank line.
+		if (next.located.start >= prev.located.end) {
+			const gap = ctx.source.slice(prev.located.end, next.located.start);
+			if (isBlank(gap)) {
+				return gap;
+			}
 		}
 	}
 	return "\n\n";
