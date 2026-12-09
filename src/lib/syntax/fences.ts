@@ -21,6 +21,7 @@ import * as v from "valibot";
 import type { GenericSchema } from "valibot";
 import { type Document, parseDocument } from "yaml";
 import { parseRuleId } from "./diagnostics.ts";
+import { withoutSuppressionKey } from "./suppression.ts";
 
 /** A registered block type, as the registry holds it. */
 export interface BlockRegistration {
@@ -52,6 +53,8 @@ export interface FrontMatter {
 	readonly document?: Document;
 	/** Why the front matter cannot be read. A block with an error still exists. */
 	readonly error?: string;
+	/** The lines between the block's opening fence and the first line of the front matter (0 or 1). */
+	readonly line: number;
 }
 
 /** A block node of the document tree. Positions are those of the text it was parsed from. */
@@ -81,7 +84,12 @@ type Bare = "yaml" | "markdown" | "text";
 
 /** The result of splitting a fence's content into its front matter and its body. */
 export interface BlockContent {
-	readonly frontMatter: { readonly source: string; readonly error?: string };
+	readonly frontMatter: {
+		readonly source: string;
+		readonly error?: string;
+		/** The lines before the front matter's first line, counted from the content's first line. */
+		readonly line: number;
+	};
 	/** The body, as written. */
 	readonly body: string;
 	/** The offset of the body's first character in the content. */
@@ -131,6 +139,7 @@ export function splitBlockContent(content: string, bare: Bare): BlockContent {
 				frontMatter: {
 					source: content.slice(first.next),
 					error: UNCLOSED_FRONT_MATTER,
+					line: 1,
 				},
 				body: "",
 				bodyStart: content.length,
@@ -138,19 +147,22 @@ export function splitBlockContent(content: string, bare: Bare): BlockContent {
 		}
 		const closing = lines[close] as Line;
 		return {
-			frontMatter: { source: content.slice(first.next, closing.start) },
+			frontMatter: {
+				source: content.slice(first.next, closing.start),
+				line: 1,
+			},
 			body: content.slice(closing.next),
 			bodyStart: closing.next,
 		};
 	}
 	if (bare === "yaml") {
 		return {
-			frontMatter: { source: content },
+			frontMatter: { source: content, line: 0 },
 			body: "",
 			bodyStart: content.length,
 		};
 	}
-	return { frontMatter: { source: "" }, body: content, bodyStart: 0 };
+	return { frontMatter: { source: "", line: 0 }, body: content, bodyStart: 0 };
 }
 
 /** The value of a front matter: its data and the YAML Document, or why it cannot be read. */
@@ -175,6 +187,16 @@ export function readFrontMatter(source: string): FrontMatterValue {
 		return { data: {}, document, error: NOT_A_MAPPING };
 	}
 	return { data, document };
+}
+
+/**
+ * A block's front matter read from its YAML. The `lint-ignore` key is taken out of the data, so
+ * the schema and everything built from the data never see it (suppression.ts); the YAML Document
+ * keeps it, so the serializer writes it back.
+ */
+function frontMatterOf(source: string, line: number): FrontMatter {
+	const value = readFrontMatter(source);
+	return { source, line, ...value, data: withoutSuppressionKey(value.data) };
 }
 
 /** The offset where the content of a fence starts: the line after its opening line. */
@@ -255,12 +277,10 @@ function blockFrom(
 	const bodyAt = contentStart + split.bodyStart;
 	const frontMatter: FrontMatter =
 		split.frontMatter.error === undefined
-			? {
-					source: split.frontMatter.source,
-					...readFrontMatter(split.frontMatter.source),
-				}
+			? frontMatterOf(split.frontMatter.source, split.frontMatter.line)
 			: {
 					source: split.frontMatter.source,
+					line: split.frontMatter.line,
 					data: {},
 					error: split.frontMatter.error,
 				};

@@ -26,6 +26,7 @@ import {
 	splitBlockContent,
 } from "./fences.ts";
 import type { Registration } from "./registry.ts";
+import { isSuppressionNode, type Loose } from "./suppression.ts";
 
 /** The access of a node: public, or internal (readable only with internal access). */
 export type Access = "public" | "internal";
@@ -271,6 +272,9 @@ export function hasInternal(tree: Root): boolean {
 
 /** The plain text of a node: its text values, in order. */
 export function plainTextOf(node: Marked): string {
+	if (isSuppressionNode(node as unknown as Loose)) {
+		return "";
+	}
 	return node.value ?? (node.children ?? []).map(plainTextOf).join("");
 }
 

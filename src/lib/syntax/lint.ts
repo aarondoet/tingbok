@@ -49,6 +49,7 @@ import {
 import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
+import { isSuppressionNode, type Loose } from "./suppression.ts";
 import { type CoreRule, coreRule } from "./rules.ts";
 
 /** A person of the people directory (the people registry, P8-0). Empty until that task. */
@@ -324,7 +325,7 @@ function checkInline(run: Run, node: Located): void {
 			emit(run, "core/image-alt", positionOf(node));
 		}
 	}
-	if (node.type === "html") {
+	if (node.type === "html" && !isSuppressionNode(node as unknown as Loose)) {
 		for (const image of rawImages(node.value as string)) {
 			if (missingAlt(image.alt)) {
 				emit(run, "core/image-alt", positionOf(node));
