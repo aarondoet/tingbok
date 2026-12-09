@@ -132,6 +132,16 @@ const FIXTURES: readonly {
 		expected: 2,
 	},
 	{
+		ruleId: "core/internal-title",
+		text: '## One\n\n- [ ] Item {#A-1 internal}\n\n## Two\n\n- [ ] Item {#A-2 internal title="Public"}\n',
+		expected: 1,
+	},
+	{
+		ruleId: "core/redundant-internal",
+		text: '## One {internal title="Part"}\n\n- Item {internal}\n\n## Two\n\n- Item\n',
+		expected: 1,
+	},
+	{
 		ruleId: "core/unknown-status",
 		text: "## One\n\n- [~] Item\n\n## Two\n\n- [~] Item\n",
 		expected: 2,
@@ -296,6 +306,57 @@ describe("suppression stage", () => {
 	it("is the identity until suppressions exist", () => {
 		const found = lintWhole(TWO("```mystery\nx\n```"));
 		expect(applySuppressions(found)).toBe(found);
+	});
+});
+
+describe("internal parts", () => {
+	const ruleIds = (text: string) => lintWhole(text).map((d) => d.ruleId);
+
+	it("reports a title attribute that is too long or spans lines as schema-invalid", () => {
+		const long = "x".repeat(201);
+		expect(ruleIds(`## One {internal title="${long}"}\n`)).toContain(
+			"core/schema-invalid",
+		);
+		expect(ruleIds('- Item {internal title="fine"}\n')).not.toContain(
+			"core/schema-invalid",
+		);
+	});
+
+	it("reports an unknown flag on a heading, as it does on a list item", () => {
+		const found = lintWhole("## One {wibble}\n");
+		expect(found.map((d) => d.ruleId)).toContain("core/unknown-flag");
+	});
+
+	it("reports the malformed block of a heading", () => {
+		const found = lintWhole("## One {#X-1 bad=}\n");
+		expect(found.map((d) => d.ruleId)).toContain("core/malformed-attributes");
+	});
+
+	it("reports an internal fence without a public title, and a nested one too", () => {
+		expect(ruleIds("```internal\nsecret\n```\n")).toContain(
+			"core/internal-title",
+		);
+		expect(ruleIds("- item\n\n  ```internal\n  secret\n  ```\n")).toContain(
+			"core/internal-title",
+		);
+	});
+
+	it("reports no internal title for a heading scope, whose text is its title", () => {
+		expect(ruleIds("## One {internal}\n\n- secret\n")).not.toContain(
+			"core/internal-title",
+		);
+	});
+
+	it("reports a redundant marker in the combined tree, on the split path too", () => {
+		const text = '## A {internal title="x"}\n\n- b {internal title="y"}\n';
+		const whole = lintWhole(text).filter(
+			(d) => d.ruleId === "core/redundant-internal",
+		);
+		const split = lintSplit(text).filter(
+			(d) => d.ruleId === "core/redundant-internal",
+		);
+		expect(whole).toHaveLength(1);
+		expect(split).toEqual(whole);
 	});
 });
 

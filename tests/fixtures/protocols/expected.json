@@ -17,6 +17,11 @@
 	"pathological/image-without-alt.md": ["core/image-alt"],
 	"pathological/flags-and-status.md": ["core/unknown-flag"],
 	"pathological/malformed-attributes.md": ["core/malformed-attributes"],
+	"pathological/internal-parts.md": [
+		"core/internal-title",
+		"core/internal-title",
+		"core/redundant-internal"
+	],
 	"pathological/front-matter-edge-values.md": ["core/schema-invalid"],
 	"variants/unknown-status-character.md": ["core/unknown-status"]
 }

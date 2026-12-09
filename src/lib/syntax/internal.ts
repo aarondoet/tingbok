@@ -79,6 +79,10 @@ export const CORE_BLOCK_TABLE: BlockTable = {
  */
 export interface Marked {
 	readonly type: string;
+	readonly position?: {
+		readonly start: { readonly offset?: number };
+		readonly end: { readonly offset?: number };
+	};
 	access?: Access;
 	depth?: number;
 	children?: Marked[];
@@ -112,10 +116,7 @@ function isPlaceholderContent(
 	if (error !== undefined || !bodyEmpty) {
 		return false;
 	}
-	if (typeof data !== "object" || data === null || Array.isArray(data)) {
-		return false;
-	}
-	return Object.entries(data).every(
+	return Object.entries(data as Record<string, unknown>).every(
 		([key, value]) =>
 			key === "title" && v.safeParse(titleSchema, value).success,
 	);
@@ -123,8 +124,8 @@ function isPlaceholderContent(
 
 /** Whether a block is a placeholder (see `isPlaceholderContent`). */
 export function isPlaceholder(block: Marked): boolean {
-	const bodyEmpty =
-		(block.children ?? []).length === 0 && (block.body ?? "").trim() === "";
+	// A markdown body (the core type's) always has its children; the body is kept only for raw types.
+	const bodyEmpty = (block.children as Marked[]).length === 0;
 	return isPlaceholderContent(
 		block.frontMatter?.data,
 		block.frontMatter?.error,
@@ -153,7 +154,7 @@ function codeFrontMatter(value: string): {
 
 /** Whether a nested `internal` fence (code, not a block) is a placeholder. */
 function isPlaceholderCode(node: Marked): boolean {
-	const front = codeFrontMatter(node.value ?? "");
+	const front = codeFrontMatter(node.value as string);
 	return isPlaceholderContent(front.data, front.error, front.bodyEmpty);
 }
 
@@ -188,10 +189,10 @@ export function headingScopeEnd(
 	siblings: readonly Marked[],
 	index: number,
 ): number {
-	const depth = siblings[index]?.depth ?? 0;
+	const depth = (siblings[index] as Marked).depth as number;
 	for (let next = index + 1; next < siblings.length; next++) {
 		const node = siblings[next] as Marked;
-		if (node.type === "heading" && (node.depth ?? 0) <= depth) {
+		if (node.type === "heading" && (node.depth as number) <= depth) {
 			return next;
 		}
 	}
@@ -228,7 +229,7 @@ function markSiblings(siblings: readonly Marked[], inherited: Access): void {
  * nothing. Returns the same tree.
  */
 export function markAccess(tree: Root): Root {
-	markSiblings((tree.children ?? []) as unknown as Marked[], "public");
+	markSiblings(tree.children as unknown as Marked[], "public");
 	return tree;
 }
 
@@ -259,7 +260,7 @@ function collectSpans(siblings: readonly Marked[], out: ScopeSpan[]): void {
 /** The outermost internal spans of a marked tree, in document order. */
 export function outermostScopes(tree: Root): ScopeSpan[] {
 	const out: ScopeSpan[] = [];
-	collectSpans((tree.children ?? []) as unknown as Marked[], out);
+	collectSpans(tree.children as unknown as Marked[], out);
 	return out;
 }
 
@@ -282,7 +283,7 @@ export function publicTitleOf(node: Marked): string | undefined {
 		const data =
 			node.type === "block"
 				? node.frontMatter?.data
-				: codeFrontMatter(node.value ?? "").data;
+				: codeFrontMatter(node.value as string).data;
 		const title = (data as Record<string, unknown> | undefined)?.title;
 		return typeof title === "string" && title !== "" ? title : undefined;
 	}
@@ -306,7 +307,7 @@ export interface AgendaFlags {
 
 /** The agenda of a marked tree: its level-2 headings, with the public title that is safe to show. */
 export function agendaFlags(tree: Root): AgendaFlags[] {
-	return ((tree.children ?? []) as unknown as Marked[])
+	return (tree.children as unknown as Marked[])
 		.filter((node) => node.type === "heading" && node.depth === 2)
 		.map((node) => ({
 			title: publicTitleOf(node) ?? "",
@@ -320,7 +321,7 @@ export function agendaFlags(tree: Root): AgendaFlags[] {
  */
 export function redundantMarkers(tree: Root): Marked[] {
 	const out: Marked[] = [];
-	collectRedundant((tree.children ?? []) as unknown as Marked[], false, out);
+	collectRedundant(tree.children as unknown as Marked[], false, out);
 	return out;
 }
 
