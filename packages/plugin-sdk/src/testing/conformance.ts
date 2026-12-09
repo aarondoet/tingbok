@@ -8,9 +8,10 @@
  * for (const check of conformanceChecks({ plugins, id, database })) it(check.name, check.run);
  * ```
  *
- * Checks for features this release does not have (lint suppression, quick fixes, SEO head data, the
- * confidentiality reader, client exports) join this list with their features. The message catalogues
- * are checked by the build (`npm run i18n:check`).
+ * The lint checks read the plugin's rules from its manifest; the checks that run a document through the
+ * engine (suppression, quick fixes, purity) need the host's engine, passed as `syntax`. Checks for
+ * features this release does not have (SEO head data, the confidentiality reader, client exports) join
+ * this list with their features. The message catalogues are checked by the build (`npm run i18n:check`).
  */
 import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
@@ -29,6 +30,12 @@ import {
 	type TestHost,
 	type TestPlugin,
 } from "./host.ts";
+import type {
+	Diagnostic,
+	LintRuleDef,
+	ProtocolTree,
+	QuickFixContext,
+} from "../syntax/types.ts";
 
 /** One named check; a test file registers it with `it(name, run)`. */
 export interface ConformanceCheck {
@@ -46,6 +53,25 @@ export interface ConformanceOptions {
 	 * `databaseFromEnv`), so the checks can be registered before it exists.
 	 */
 	database: () => TestDatabaseConfig | Promise<TestDatabaseConfig>;
+	/** The host's document engine, for the checks that run a text through it (lint suppression, quick fixes, purity). */
+	syntax?: SyntaxHarness;
+}
+
+/**
+ * The document engine as the lint checks drive it. The engine lives in the application, not in this
+ * package, so the host that runs the checks supplies it.
+ */
+export interface SyntaxHarness {
+	/** Texts whose diagnostics the plugin's rules report: the plugin's own fixtures. */
+	readonly samples: readonly string[];
+	/** The context the rules and quick fixes run with: the protocol, its type, the plugin's settings and the clock. */
+	readonly context: QuickFixContext;
+	/** Lints a text with the registered syntax, the suppression pass included. */
+	lint(text: string): Diagnostic[];
+	/** Parses a text into the tree the rules read. */
+	parse(text: string): ProtocolTree;
+	/** Writes a tree back to its text. */
+	serialize(tree: ProtocolTree): string;
 }
 
 /** Versions tried for a dependency's range: one inside it, and the nearest ones below and above it. */
@@ -252,6 +278,239 @@ async function assertDenied(
 	assert.fail(`${what} should be refused by its privileges`);
 }
 
+const LINT_LEVELS = ["info", "warn", "error", "critical"];
+const LINT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The rule ID without its instance part: `acme:style/phrase:asap` is `acme:style/phrase`. */
+function baseOf(ruleId: string): string {
+	const colon = ruleId.indexOf(":", ruleId.indexOf("/") + 1);
+	return colon === -1 ? ruleId : ruleId.slice(0, colon);
+}
+
+/** The text with the instance comment of a diagnostic added at the end of its line. */
+function withLineComment(text: string, d: Diagnostic): string {
+	const lines = text.split("\n");
+	const index = d.anchor.startLine - 1;
+	lines[index] =
+		`${lines[index]} <!-- lint-ignore ${d.ruleId} reason="conformance check" -->`;
+	return lines.join("\n");
+}
+
+/** The text with a scope attribute added to a heading or list item line, or undefined for another line. */
+function withScopeAttribute(text: string, d: Diagnostic): string | undefined {
+	const lines = text.split("\n");
+	const index = d.anchor.startLine - 1;
+	const line = lines[index] as string;
+	if (!/^(?:#{1,6}\s|\s*(?:[-*+]|\d+\.)\s)/.test(line) || line.endsWith("}")) {
+		return undefined;
+	}
+	lines[index] = `${line} {lint-ignore=${d.ruleId} reason="conformance check"}`;
+	return lines.join("\n");
+}
+
+/**
+ * The text with the front-matter key of the top-level block that holds a diagnostic, or undefined when
+ * no block holds it. The key is written into the block's front matter, which every block type accepts.
+ */
+function withBlockKey(
+	text: string,
+	d: Diagnostic,
+	tree: ProtocolTree,
+): string | undefined {
+	const offset = d.anchor.offsets.start;
+	const block = tree.children.find((node) => {
+		const at = node.position as {
+			start: { offset: number };
+			end: { offset: number };
+		};
+		return (
+			node.type === "block" &&
+			at.start.offset <= offset &&
+			offset < at.end.offset
+		);
+	});
+	if (block === undefined) {
+		return undefined;
+	}
+	const opener = (block.position as { start: { line: number } }).start.line - 1;
+	const lines = text.split("\n");
+	const key = [
+		"lint-ignore:",
+		`  - rule: ${d.ruleId}`,
+		"    reason: conformance check",
+	];
+	if (lines[opener + 1] === "---") {
+		lines.splice(opener + 2, 0, ...key);
+	} else {
+		lines.splice(opener + 1, 0, "---", ...key, "---");
+	}
+	return lines.join("\n");
+}
+
+/** The lint checks: the rules' declarations from the manifest, and their behaviour through the engine. */
+function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
+	const rules = (): readonly LintRuleDef[] =>
+		pluginOf(options).manifest.syntax?.lintRules ?? [];
+	const checks: ConformanceCheck[] = [
+		{
+			name: "names its lint rules in its own namespace, in kebab case",
+			run() {
+				for (const rule of rules()) {
+					for (const id of [rule.id, ...(rule.aliases ?? [])]) {
+						const name = id.slice(`${options.id}/`.length);
+						assert.ok(
+							id.startsWith(`${options.id}/`) && LINT_NAME.test(name),
+							`lint rule ${id} is not ${options.id}/<kebab-case>`,
+						);
+					}
+				}
+				return Promise.resolve();
+			},
+		},
+		{
+			name: "declares a level, a scope and instances that the host accepts, and a check or a lintBody",
+			run() {
+				const syntax = pluginOf(options).manifest.syntax;
+				for (const rule of rules()) {
+					assert.ok(LINT_LEVELS.includes(rule.level), `${rule.id} level`);
+					assert.ok(
+						rule.scope === undefined ||
+							rule.scope === "block" ||
+							rule.scope === "document",
+						`${rule.id} scope`,
+					);
+					assert.ok(
+						rule.instances === undefined ||
+							rule.instances === "static" ||
+							rule.instances === "dynamic",
+						`${rule.id} instances`,
+					);
+					assert.ok(
+						rule.check !== undefined || syntax?.lintBody !== undefined,
+						`${rule.id} needs a check, or a lintBody to report it`,
+					);
+				}
+				return Promise.resolve();
+			},
+		},
+	];
+	if (options.syntax === undefined) {
+		return checks;
+	}
+	const harness = options.syntax;
+	const ownRules = (text: string) =>
+		harness
+			.lint(text)
+			.filter((d) => rules().some((rule) => rule.id === baseOf(d.ruleId)));
+	checks.push(
+		{
+			name: "runs its lint checks as pure functions of the tree",
+			run() {
+				const { context } = harness;
+				for (const sample of harness.samples) {
+					const tree = harness.parse(sample);
+					const before = harness.serialize(tree);
+					for (const rule of rules()) {
+						if (rule.check === undefined) continue;
+						const first = rule.check(tree, context);
+						const second = rule.check(tree, context);
+						assert.deepEqual(second, first, `${rule.id} repeats its result`);
+					}
+					assert.equal(
+						harness.serialize(tree),
+						before,
+						"a check leaves the tree unchanged",
+					);
+				}
+				return Promise.resolve();
+			},
+		},
+		{
+			name: "suppresses each of its diagnostics end to end, and never a critical one",
+			run() {
+				for (const sample of harness.samples) {
+					const tree = harness.parse(sample);
+					for (const d of ownRules(sample)) {
+						const unsuppressed = (diagnostics: Diagnostic[]) =>
+							diagnostics.filter(
+								(x) => x.ruleId === d.ruleId && x.suppression === undefined,
+							).length;
+						const before = unsuppressed(harness.lint(sample));
+						if (d.level === "critical") {
+							const after = harness.lint(withLineComment(sample, d));
+							assert.equal(
+								unsuppressed(after),
+								before,
+								`${d.ruleId} is critical and not suppressed`,
+							);
+							assert.ok(
+								after.some((x) => x.ruleId === "core/unsuppressible"),
+								`${d.ruleId} reports core/unsuppressible`,
+							);
+							continue;
+						}
+						const attempts = [
+							withLineComment(sample, d),
+							withScopeAttribute(sample, d),
+							withBlockKey(sample, d, tree),
+						];
+						const suppressed = attempts.map((text) => {
+							if (text === undefined) return undefined;
+							return unsuppressed(harness.lint(text)) < before;
+						});
+						assert.ok(
+							suppressed[0] === true || suppressed[2] === true,
+							`${d.ruleId} is suppressed by its instance comment, or by its block key`,
+						);
+						assert.ok(
+							suppressed[1] !== false,
+							`${d.ruleId} is not suppressed by its scope attribute`,
+						);
+					}
+				}
+				return Promise.resolve();
+			},
+		},
+		{
+			name: "offers quick fixes that remove the diagnostic they are offered for",
+			run() {
+				const { context } = harness;
+				for (const sample of harness.samples) {
+					const tree = harness.parse(sample);
+					for (const d of ownRules(sample)) {
+						const rule = rules().find(
+							(r) => r.id === baseOf(d.ruleId),
+						) as LintRuleDef;
+						if (rule.quickFixes === undefined) continue;
+						const fixes = rule.quickFixes(d, tree, context);
+						const again = rule.quickFixes(d, tree, context);
+						assert.deepEqual(
+							again.map((fix) => fix.id),
+							fixes.map((fix) => fix.id),
+							`${d.ruleId} offers the same fixes twice`,
+						);
+						const count = (diagnostics: Diagnostic[]) =>
+							diagnostics.filter((x) => x.ruleId === d.ruleId).length;
+						const before = count(harness.lint(sample));
+						for (const fix of fixes) {
+							// Each fix works on a fresh tree: a tree cannot be copied, and a fix may change it.
+							const copy = harness.parse(sample);
+							const next = fix.apply(copy, context) ?? copy;
+							const after = count(harness.lint(harness.serialize(next)));
+							assert.ok(
+								after < before,
+								`fix ${fix.id} of ${d.ruleId} removes it`,
+							);
+						}
+					}
+				}
+				return Promise.resolve();
+			},
+		},
+	);
+	return checks;
+}
+
 /** The conformance checks of one plugin, in the order they run. */
 export function conformanceChecks(
 	options: ConformanceOptions,
@@ -377,6 +636,8 @@ export function conformanceChecks(
 			},
 		},
 	);
+
+	checks.push(...lintChecks(options));
 
 	checks.push({
 		name: "reports a read of a plugin it does not declare",

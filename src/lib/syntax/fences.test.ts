@@ -42,6 +42,7 @@ const flowchart = {
 		{
 			id: "acme:flow/unreachable",
 			level: "warn",
+			check: () => [],
 		},
 	],
 } satisfies SyntaxContribution;

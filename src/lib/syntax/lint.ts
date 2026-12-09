@@ -16,7 +16,7 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
-import type { Context, Diagnostic } from "@tingbok/plugin-sdk";
+import type { Context, Diagnostic, ProtocolTree } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
 import type { Node as MdastNode, Root } from "mdast";
@@ -56,6 +56,11 @@ import {
 	type RuleDeclaration,
 } from "./suppression-pass.ts";
 import { CORE_RULES, type CoreRule, coreRule } from "./rules.ts";
+import {
+	type PluginRuleContext,
+	type RuleScope,
+	runPluginRules,
+} from "./plugin-rules.ts";
 
 /** A person of the people directory (the people registry, P8-0). Empty until that task. */
 export interface DirectoryEntry {
@@ -95,6 +100,11 @@ export interface LintOptions {
 	 * a rule of a disabled plugin is unused rather than unknown.
 	 */
 	readonly bundledRules?: readonly RuleDeclaration[];
+	/**
+	 * The protocol, its type and the settings snapshot that the plugins' lint rules read. Without it a
+	 * lint run takes no plugin rule (the lint command, which knows the core syntax only, has none).
+	 */
+	readonly rules?: PluginRuleContext;
 }
 
 /** The core rules this engine detects. Every other core rule waits for the task that owns its input. */
@@ -305,6 +315,45 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 			{ inner: violation.inner, outer: violation.outer },
 		);
 	}
+	const span =
+		nodes.length === 0
+			? { start: 0, end: 0 }
+			: {
+					start: positionOf(nodes[0] as Located).start.offset as number,
+					end: positionOf(nodes[nodes.length - 1] as Located).end
+						.offset as number,
+				};
+	pluginRules(
+		run,
+		{ type: "root", children: nodes } as unknown as ProtocolTree,
+		"block",
+		span,
+	);
+}
+
+/** The plugins' lint rules of one scope, when the run has the protocol context they read (§4.9). */
+function pluginRules(
+	run: Run,
+	tree: ProtocolTree,
+	scope: RuleScope,
+	span: { start: number; end: number },
+): void {
+	const { rules, registry, context } = run.options;
+	if (rules === undefined) {
+		return;
+	}
+	run.out.push(
+		...runPluginRules({
+			registrations: registry.registrations,
+			scope,
+			tree,
+			text: run.text,
+			span,
+			locale: context.locale,
+			timeZone: context.timeZone,
+			rules,
+		}),
+	);
 }
 
 /**
@@ -360,6 +409,10 @@ function checkTitleAttribute(run: Run, line: Marked, position: Position): void {
 
 /** The checks on the combined tree: a duplicate ID is reported at each use after the first, and a redundant internal marker. */
 function checkDocument(run: Run, document: Root): void {
+	pluginRules(run, document as unknown as ProtocolTree, "document", {
+		start: 0,
+		end: run.text.length,
+	});
 	for (const finding of imageFindings(
 		document,
 		run.options.context.attachments,
