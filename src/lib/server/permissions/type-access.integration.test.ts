@@ -18,7 +18,7 @@ afterAll(close);
 
 // raw-sql: two types with access lists, written as an admin would.
 const [board, open] = await database.sql`
-	INSERT INTO meeting_type (anonymous_read) VALUES (true), (false) RETURNING id`;
+	INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Board', 'BM', true), ('Open', 'OP', false) RETURNING id`;
 await database.sql`
 	INSERT INTO meeting_type_access (type_id, level, group_name) VALUES
 		(${board!.id}, 'public', 'member'),
@@ -44,7 +44,7 @@ describe("the meeting type access tables", () => {
 	it("drop a deleted type's lists with it", async () => {
 		// raw-sql: a type with one list entry, then deleted.
 		const [gone] =
-			await database.sql`INSERT INTO meeting_type DEFAULT VALUES RETURNING id, anonymous_read`;
+			await database.sql`INSERT INTO meeting_type (name, short_name) VALUES ('Gone', 'GN') RETURNING id, anonymous_read`;
 		expect(gone!.anonymous_read).toBe(false);
 		await database.sql`INSERT INTO meeting_type_access (type_id, level, group_name) VALUES (${gone!.id}, 'internal', 'x')`;
 		await database.sql`DELETE FROM meeting_type WHERE id = ${gone!.id}`;

@@ -38,7 +38,7 @@ afterAll(async () => {
 
 // raw-sql: one meeting type whose managers are the group "chair".
 const [type] = await database.sql`
-	INSERT INTO meeting_type DEFAULT VALUES RETURNING id`;
+	INSERT INTO meeting_type (name, short_name) VALUES ('Board', 'BM') RETURNING id`;
 await database.sql`
 	INSERT INTO meeting_type_access (type_id, level, group_name)
 	VALUES (${type!.id}, 'manage', 'chair')`;

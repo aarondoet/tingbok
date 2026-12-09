@@ -14,3 +14,4 @@ export * from "./outbox.ts";
 export * from "./plugin-setting.ts";
 export * from "./plugin-state.ts";
 export * from "./plugin-update-check.ts";
+export * from "./protocol.ts";

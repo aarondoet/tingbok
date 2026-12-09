@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import * as v from "valibot";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -263,9 +263,10 @@ describe("user scope", () => {
 });
 
 async function newType(): Promise<string> {
+	const suffix = randomUUID().slice(0, 8);
 	const [row] = await db
 		.insert(meetingType)
-		.values({})
+		.values({ name: `Type ${suffix}`, shortName: `t${suffix}` })
 		.returning({ id: meetingType.id });
 	return row!.id;
 }
