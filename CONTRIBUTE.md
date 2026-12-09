@@ -19,6 +19,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
 | `npm run test:idp-keycloak` | The groups snapshot against a real Keycloak container (not part of `verify`) |
+| `npm run test:fuzz` | The bridge's convergence fuzz test with 10 000 seeded runs (`tests/collab/`); the nightly job runs it, `npm test` runs 500 of them |
 | `npm run pack -w @tingbok/plugin-sdk` | Builds the plugin SDK and packs it into `build/sdk/` (the release attaches the same tarball) |
 | `npm run test:visual` | Screenshots of the component gallery, with the browser of CI's Playwright image (Docker); `-- --update-snapshots` refreshes the baselines |
 | `npm run check` | Type check (`svelte-check`; generates the message modules first) |
@@ -108,6 +109,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 | End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
 | Visual | `tests/e2e/visual.test.ts` | Screenshots of every gallery example, compared with the baselines in `tests/e2e/__screenshots__/`; catches styling regressions, not a coverage metric |
 | Identity provider | `tests/idp/` | The groups snapshot against a real identity provider in a container (Keycloak: group mapper, signatures, refresh-token rotation, revocation). Run on request and nightly; not in `verify` or the coverage |
+| Fuzz (unit project) | `tests/collab/` | The visual↔source bridge converges under random visual and source edits, undo and redo, with delayed, duplicated and reordered delivery: 500 seeds in `npm test`, 10 000 nightly (`npm run test:fuzz`). A failing seed is replayed with `FUZZ_SEED=<seed>`. |
 | Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
 
 Helpers in `tests/helpers/`:
@@ -251,6 +253,8 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | release | `release:publish` | Tags `v*` only: see "Releases". Not a required check. |
 
 The workflow `idp-keycloak.yml` runs `test:idp-keycloak` nightly and on demand ("Run workflow"). It is not a required check: a new Keycloak release must not block pull requests, so a failure there is fixed in its own pull request.
+
+The workflow `fuzz-nightly.yml` runs `test:fuzz` (10 000 seeded runs of the bridge) nightly and on demand. It is not a required check: a seed that fails is fixed in its own pull request.
 
 ### Branch ruleset
 

@@ -1,0 +1,190 @@
+import * as Y from "@y/y";
+import { describe, expect, it } from "vitest";
+import { VisualBridge } from "./bridge.ts";
+import { projectDocument } from "./projection.ts";
+
+const NAME = "protocol";
+
+/** A client with its own document holding `text`. */
+function client(text: string, clientID = 1) {
+	const doc = new Y.Doc();
+	doc.clientID = clientID;
+	const origin = { clientID };
+	doc.transact(() => {
+		doc.get(NAME).insert(0, text);
+	}, "initial");
+	const bridge = new VisualBridge(doc, NAME, origin);
+	return { doc, bridge, origin };
+}
+
+/** The visual view must equal the projection of the text. */
+function expectInSync(bridge: VisualBridge) {
+	expect(bridge.view.toJSON()).toEqual(projectDocument(bridge.source).toJSON());
+}
+
+describe("VisualBridge", () => {
+	it("starts with the projection of the text", () => {
+		const { bridge } = client("# Title\n\nBody");
+		expect(bridge.source).toBe("# Title\n\nBody");
+		expectInSync(bridge);
+	});
+
+	it("re-projects the view when the text changes from elsewhere", () => {
+		const { doc, bridge } = client("Body");
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "# ");
+		}, "remote");
+		expect(bridge.source).toBe("# Body");
+		expect(bridge.view.child(0).type.name).toBe("heading");
+		expectInSync(bridge);
+	});
+
+	it("leaves the view alone when a change does not alter it", () => {
+		const { doc, bridge } = client("A\n\nB");
+		const before = bridge.view;
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "");
+		}, "remote");
+		expect(bridge.view).toBe(before);
+	});
+
+	it("types into a paragraph and writes only that text", () => {
+		const { bridge } = client("First\n\nSecond");
+		bridge.applyVisual({ kind: "insert", block: 1, offset: 6, text: "!" });
+		expect(bridge.source).toBe("First\n\nSecond!");
+		expectInSync(bridge);
+	});
+
+	it("deletes text inside a block", () => {
+		const { bridge } = client("First\n\nSecond");
+		bridge.applyVisual({ kind: "delete", block: 0, offset: 0, length: 1 });
+		expect(bridge.source).toBe("irst\n\nSecond");
+		expectInSync(bridge);
+	});
+
+	it("turns a paragraph into a heading and back through the level", () => {
+		const { bridge } = client("Plain\n\nNext");
+		bridge.applyVisual({ kind: "level", block: 0, level: 2 });
+		expect(bridge.source).toBe("## Plain\n\nNext");
+		bridge.applyVisual({ kind: "level", block: 0, level: 4 });
+		expect(bridge.source).toBe("#### Plain\n\nNext");
+		expectInSync(bridge);
+	});
+
+	it("does nothing for a level that is already set", () => {
+		const { bridge, doc } = client("## Same");
+		const before = doc.get(NAME).toString();
+		bridge.applyVisual({ kind: "level", block: 0, level: 2 });
+		expect(bridge.source).toBe(before);
+	});
+
+	it("splits a block in two paragraphs", () => {
+		const { bridge } = client("Alpha Beta");
+		bridge.applyVisual({ kind: "split", block: 0, offset: 5 });
+		expect(bridge.source).toBe("Alpha\n\n Beta");
+		expect(bridge.view.childCount).toBe(2);
+		expectInSync(bridge);
+	});
+
+	it("splits at the very end, which appends a block", () => {
+		const { bridge } = client("Only");
+		bridge.applyVisual({ kind: "split", block: 0, offset: 4 });
+		expect(bridge.source).toBe("Only\n\n");
+		expectInSync(bridge);
+	});
+
+	it("splits at the very start, which inserts a block in front", () => {
+		const { bridge } = client("First\n\nSecond");
+		bridge.applyVisual({ kind: "split", block: 0, offset: 0 });
+		expect(bridge.source).toBe("\n\nFirst\n\nSecond");
+		expectInSync(bridge);
+	});
+
+	it("writes a block in front of the others when the text there is split", () => {
+		const { bridge } = client("A\n\nB\n\nC");
+		bridge.applyVisual({ kind: "split", block: 1, offset: 0 });
+		expect(bridge.source).toBe("A\n\n\n\nB\n\nC");
+		expectInSync(bridge);
+	});
+
+	it("types into a raw block as text", () => {
+		const { bridge } = client("```\ncode\n```");
+		expect(bridge.view.child(0).type.name).toBe("rawBlock");
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 0, text: "x" });
+		expectInSync(bridge);
+	});
+
+	it("inserts and deletes source text, which the view follows", () => {
+		const { bridge } = client("Body");
+		bridge.insertSource(0, "## ");
+		expect(bridge.view.child(0).type.name).toBe("heading");
+		bridge.deleteSource(0, 3);
+		expect(bridge.source).toBe("Body");
+		expectInSync(bridge);
+	});
+
+	it("undoes and redoes this client's edits", () => {
+		const { bridge } = client("One\n\nTwo");
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 3, text: "!" });
+		expect(bridge.source).toBe("One!\n\nTwo");
+		bridge.undo();
+		expect(bridge.source).toBe("One\n\nTwo");
+		expectInSync(bridge);
+		bridge.redo();
+		expect(bridge.source).toBe("One!\n\nTwo");
+		expectInSync(bridge);
+	});
+
+	it("keeps another client's edit when this client undoes", () => {
+		const first = client("Alpha", 1);
+		const second = new Y.Doc();
+		second.clientID = 2;
+		Y.applyUpdate(second, Y.encodeStateAsUpdate(first.doc), "network");
+		const other = new VisualBridge(second, NAME, { clientID: 2 });
+		first.doc.on("update", (update: Uint8Array, origin: unknown) => {
+			if (origin !== "network") {
+				Y.applyUpdate(second, update, "network");
+			}
+		});
+		second.on("update", (update: Uint8Array, origin: unknown) => {
+			if (origin !== "network") {
+				Y.applyUpdate(first.doc, update, "network");
+			}
+		});
+		other.applyVisual({ kind: "insert", block: 0, offset: 5, text: "!" });
+		first.bridge.applyVisual({
+			kind: "insert",
+			block: 0,
+			offset: 0,
+			text: "> ",
+		});
+		first.bridge.undo();
+		expect(first.bridge.source).toBe("Alpha!");
+		expect(other.source).toBe("Alpha!");
+		expectInSync(first.bridge);
+		expectInSync(other);
+	});
+
+	it("writes nothing for a space that the heading marker absorbs", () => {
+		const { bridge, doc } = client("##  Title");
+		expect(bridge.view.child(0).textContent).toBe("Title");
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 0, text: " " });
+		expect(doc.get(NAME).toString()).toBe("##  Title");
+		expectInSync(bridge);
+	});
+
+	it("refreshes an unchanged view as a no-op", () => {
+		const { bridge } = client("Text");
+		const before = bridge.view;
+		bridge.refresh();
+		expect(bridge.view).toBe(before);
+	});
+
+	it("keeps a text that the edit made into another block shape", () => {
+		const { bridge } = client("Paragraph");
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 0, text: "# " });
+		expect(bridge.source).toBe("# Paragraph");
+		expect(bridge.view.child(0).type.name).toBe("heading");
+		expectInSync(bridge);
+	});
+});

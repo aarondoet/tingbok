@@ -104,7 +104,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P5-1 | Bridge spike and fuzz harness | open |  |
+| P5-1 | Bridge spike and fuzz harness | ✅ done | Tiptap headless schema and state (decided 2026-12-09). The fuzz runs 500 seeds in `npm test` and 10 000 nightly (`npm run test:fuzz`). The Yjs 14 RC loses out-of-order updates, so the convergence check follows a state-vector exchange (decided 2026-12-09, ADR 0048). Per-block re-parsing and the cursor mapping wait for P5-7. |
 | P5-2 | Collaboration server | open |  |
 | P5-3 | Persistence | open |  |
 | P5-4 | Attribution store | open |  |
