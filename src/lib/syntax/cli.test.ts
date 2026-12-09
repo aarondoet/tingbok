@@ -121,6 +121,16 @@ describe("the lint command: exit codes follow the severity", () => {
 		]);
 	});
 
+	it("exits 0 for an error that a suppression with a reason ignores, and still prints it", async () => {
+		const long = "x".repeat(201);
+		const suppressed = `---\ndate: 2026-11-14 18:00\n---\n\n## Plans {title="${long}"} <!-- lint-ignore core/schema-invalid reason="long on purpose" -->\n`;
+		const { io, out } = fakeIo({ "a.md": suppressed });
+		expect(await runCli(["lint", "a.md"], io)).toBe(EXIT_OK);
+		expect(out).toEqual([
+			expect.stringMatching(/^a\.md:5: error: .+ \[core\/schema-invalid\]$/),
+		]);
+	});
+
 	it("exits 1 for a critical diagnostic", async () => {
 		const { io, out } = fakeIo({ "a.md": CRITICAL });
 		expect(await runCli(["lint", "a.md"], io)).toBe(EXIT_BLOCKED);

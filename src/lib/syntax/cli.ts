@@ -18,6 +18,7 @@ import type { Diagnostic } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import * as messages from "#lib/i18n/generated/m/index.js";
 import { getTimezone } from "#lib/time/timezone.ts";
+import { blocksPublish } from "./diagnostics.ts";
 import { FIELD_KINDS, type MeetingTypeDefinition } from "./frontmatter.ts";
 import { type LintOptions, lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
@@ -200,8 +201,6 @@ export async function runCli(
 		}
 	}
 
-	const blocking = diagnostics.some(
-		(d) => d.level === "error" || d.level === "critical",
-	);
+	const blocking = diagnostics.some(blocksPublish);
 	return blocking ? EXIT_BLOCKED : EXIT_OK;
 }

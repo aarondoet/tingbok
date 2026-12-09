@@ -9,7 +9,7 @@
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
 import { PLUGIN_ID_PATTERN } from "@tingbok/plugin-sdk";
-import type { DiagnosticLevel } from "@tingbok/plugin-sdk";
+import type { Diagnostic, DiagnosticLevel } from "@tingbok/plugin-sdk";
 
 export type {
 	Diagnostic,
@@ -72,6 +72,19 @@ export function parseRuleId(text: string): RuleId | undefined {
 		instance.length <= INSTANCE_MAX_LENGTH &&
 		INSTANCE.test(instance);
 	return valid ? { namespace, name, instance, base } : undefined;
+}
+
+/**
+ * Whether a diagnostic blocks publishing (§4.17): every `critical` one, and every `error` that no
+ * suppression takes effect on. `info` and `warn` never block. The level alone is `blocksPublishing`.
+ */
+export function blocksPublish(
+	diagnostic: Pick<Diagnostic, "level" | "suppression">,
+): boolean {
+	return (
+		diagnostic.level === "critical" ||
+		(diagnostic.level === "error" && diagnostic.suppression === undefined)
+	);
 }
 
 /** Whether a diagnostic of this level blocks publishing, unless it is suppressed (`error` only). */

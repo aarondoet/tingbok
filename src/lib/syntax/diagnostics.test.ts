@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	blocksPublish,
 	blocksPublishing,
 	DIAGNOSTIC_LEVELS,
 	isSuppressible,
@@ -82,6 +83,30 @@ describe("levels", () => {
 		["critical", true],
 	] as const)("blocksPublishing(%s) is %s", (level, expected) => {
 		expect(blocksPublishing(level)).toBe(expected);
+	});
+
+	it.each([
+		["info", undefined, false],
+		["warn", undefined, false],
+		["error", undefined, true],
+		["error", { scope: "node" as const }, false],
+		["error", { reason: "ok", scope: "node" as const }, false],
+		["critical", undefined, true],
+	] as const)(
+		"blocksPublish(%s, suppression %j) is %s",
+		(level, suppression, expected) => {
+			expect(
+				blocksPublish(
+					suppression === undefined ? { level } : { level, suppression },
+				),
+			).toBe(expected);
+		},
+	);
+
+	it("never lets a suppression stop a critical diagnostic from blocking", () => {
+		expect(
+			blocksPublish({ level: "critical", suppression: { scope: "node" } }),
+		).toBe(true);
 	});
 
 	it.each([
