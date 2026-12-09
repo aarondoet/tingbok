@@ -8,6 +8,7 @@ export {
 	type ConformanceCheck,
 	type ConformanceOptions,
 	conformanceChecks,
+	type SyntaxHarness,
 } from "./conformance.ts";
 export {
 	createTestHost,
