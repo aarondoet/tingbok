@@ -5,6 +5,8 @@ import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../../config.ts";
 import { connect } from "../client.ts";
 import { migrateDatabase } from "../migrate.ts";
+import { user } from "./auth.ts";
+import { meetingType } from "./meeting-types.ts";
 import {
 	agendaItem,
 	protocol,
@@ -281,6 +283,19 @@ describe("the relations", () => {
 });
 
 describe("the protocol schema", () => {
+	it("links a protocol to its type and to the users who created and published it", () => {
+		expect(
+			getTableConfig(protocol).foreignKeys.map((key) => [
+				key.reference().foreignTable,
+				key.onDelete,
+			]),
+		).toEqual([
+			[meetingType, "no action"],
+			[user, "set null"],
+			[user, "set null"],
+		]);
+	});
+
 	it("cascades from a protocol to its parts", () => {
 		for (const table of [
 			agendaItem,
