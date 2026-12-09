@@ -1,9 +1,18 @@
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../../config.ts";
 import { connect } from "../client.ts";
 import { migrateDatabase } from "../migrate.ts";
+import {
+	agendaItem,
+	protocol,
+	protocolAttachment,
+	protocolExport,
+	ruleRun,
+} from "./protocol.ts";
+import { storedFile } from "./stored-file.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -268,5 +277,48 @@ describe("the relations", () => {
 			with: { protocols: { columns: { slug: true } } },
 		});
 		expect(found?.protocols.length).toBeGreaterThan(0);
+	});
+});
+
+describe("the protocol schema", () => {
+	it("cascades from a protocol to its parts", () => {
+		for (const table of [
+			agendaItem,
+			protocolAttachment,
+			protocolExport,
+			ruleRun,
+		]) {
+			const toProtocol = getTableConfig(table).foreignKeys.filter(
+				(key) => key.reference().foreignTable === protocol,
+			);
+			expect(toProtocol.map((key) => key.onDelete)).toEqual(["cascade"]);
+		}
+	});
+
+	it("keeps the stored files that attachments and exports name", () => {
+		for (const table of [protocolAttachment, protocolExport]) {
+			const toFile = getTableConfig(table).foreignKeys.filter(
+				(key) => key.reference().foreignTable === storedFile,
+			);
+			// The default ("no action"): a stored file in use cannot be deleted by its row alone.
+			expect(toFile.map((key) => key.onDelete)).toEqual(["no action"]);
+		}
+	});
+
+	it("declares the indexes of the protocol tables", () => {
+		expect(
+			[protocol, agendaItem, protocolAttachment, protocolExport, ruleRun].map(
+				(table) =>
+					getTableConfig(table)
+						.indexes.map((index) => index.config.name)
+						.sort(),
+			),
+		).toEqual([
+			["protocol_type_starts_idx"],
+			["agenda_item_anchor"],
+			["protocol_attachment_name_lower"],
+			["protocol_export_unique"],
+			["rule_run_rule_protocol"],
+		]);
 	});
 });
