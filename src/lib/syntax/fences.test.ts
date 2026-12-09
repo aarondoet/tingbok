@@ -269,6 +269,20 @@ describe("schema validation", () => {
 		expect(result.ok).toBe(false);
 		expect(result.ok ? [] : result.issues.length).toBe(1);
 	});
+
+	it("names the top-level fields whose values failed, once each, and none for an issue without a key", () => {
+		const fields = v.object({
+			status: v.picklist(["open", "closed"]),
+			title: v.string(),
+		});
+		expect(
+			validateFrontMatter(fields, { status: "maybe", title: 1 }),
+		).toMatchObject({ ok: false, fields: ["status", "title"] });
+		expect(validateFrontMatter(v.string(), 1)).toMatchObject({
+			ok: false,
+			fields: [],
+		});
+	});
 });
 
 describe("raw-text bodies", () => {

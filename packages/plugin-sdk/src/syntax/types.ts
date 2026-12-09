@@ -74,8 +74,78 @@ export interface RuleContext extends LintContext {
 	settings: unknown;
 }
 
+/** A person of the people directory, as the lint rules and the quick fixes see it. */
+export interface DirectoryEntry {
+	readonly name: string;
+	readonly archived?: boolean;
+}
+
+/** An ID that an earlier protocol used. */
+export interface EarlierOccurrence {
+	readonly id: string;
+	readonly protocolId: string;
+}
+
+/** An attachment of the protocol: its name, who may read it, and its media type. */
+export interface AttachmentEntry {
+	readonly name: string;
+	readonly access: NodeAccess;
+	readonly mime: string;
+}
+
+/** A calendar date, a date with its time, or a field that takes either (the core `date` and `end`). */
+export type DateFieldKind = "date" | "datetime" | "either";
+
+/**
+ * The vocabulary that the core quick fixes choose their candidates from. Plain data, so the browser
+ * and the server hold the same values.
+ */
+export interface QuickFixVocabulary {
+	/** The front-matter keys of the protocol, and of each enabled block type by its `lang`. */
+	readonly keys: {
+		readonly protocol: readonly string[];
+		readonly blocks: Readonly<Record<string, readonly string[]>>;
+	};
+	/** The date and date-time fields of the protocol, and of each block type, by key. */
+	readonly dateFields: {
+		readonly protocol: Readonly<Record<string, DateFieldKind>>;
+		readonly blocks: Readonly<
+			Record<string, Readonly<Record<string, DateFieldKind>>>
+		>;
+	};
+	/** The registered task statuses: the checkbox character and the status identifier. */
+	readonly statuses: readonly {
+		readonly char: string;
+		readonly status: string;
+	}[];
+	/** The bare flags that core knows. */
+	readonly flags: readonly string[];
+	/** The `lang`s and aliases of the enabled block types. */
+	readonly blockNames: readonly string[];
+	/** The node kind of each enabled block type, by `lang`. */
+	readonly kindOfLang: Readonly<Record<string, string>>;
+	/** The node kind of task lines, when a plugin owns them. */
+	readonly taskLineKind?: string;
+	/** For each registered node kind, the kinds of the ancestors that forbid it to stand inside them. */
+	readonly forbiddenAncestors: Readonly<Record<string, readonly string[]>>;
+	/** The defined motion categories. */
+	readonly categories: readonly string[];
+}
+
 export interface QuickFixContext extends RuleContext {
 	now(): Temporal.Instant;
+	/** When the protocol first became a draft (`drafted_at`); absent until then. */
+	readonly draftedAt?: Temporal.Instant;
+	/** The people directory: handles and names, with the archived ones marked. */
+	readonly directory: readonly DirectoryEntry[];
+	/** The attendees of the protocol, by name. */
+	readonly attendees: readonly string[];
+	/** The IDs that earlier protocols used. */
+	readonly earlierOccurrences: readonly EarlierOccurrence[];
+	/** The attachments of the protocol. */
+	readonly attachments: readonly AttachmentEntry[];
+	/** The vocabulary the candidates of the fixes come from. */
+	readonly vocabulary: QuickFixVocabulary;
 }
 
 export interface QuickFix {

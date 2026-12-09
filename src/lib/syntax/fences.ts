@@ -354,7 +354,13 @@ export function applyFences(
 
 /** The outcome of checking a front matter against its type's schema. */
 export type FrontMatterCheck =
-	{ readonly ok: true } | { readonly ok: false; readonly issues: string[] };
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly issues: string[];
+			/** The top-level keys whose values failed, once each. */
+			readonly fields: string[];
+	  };
 
 /** Validates the front matter's data with the type's Valibot schema. */
 export function validateFrontMatter(
@@ -362,9 +368,21 @@ export function validateFrontMatter(
 	data: unknown,
 ): FrontMatterCheck {
 	const result = v.safeParse(schema, data);
-	return result.success
-		? { ok: true }
-		: { ok: false, issues: result.issues.map((issue) => issue.message) };
+	if (result.success) {
+		return { ok: true };
+	}
+	const fields = new Set<string>();
+	for (const issue of result.issues) {
+		const key = issue.path?.[0]?.key;
+		if (typeof key === "string") {
+			fields.add(key);
+		}
+	}
+	return {
+		ok: false,
+		issues: result.issues.map((issue) => issue.message),
+		fields: [...fields],
+	};
 }
 
 /** A diagnostic as the host reports it, with its level set and before the suppression pass. */
