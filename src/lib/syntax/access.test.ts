@@ -49,6 +49,12 @@ describe("the public version", () => {
 		);
 	});
 
+	it("adds no trailing newline when the text has none", () => {
+		expect(redactInternal("- a\n- secret {internal}")).toBe(
+			"- a\n\n```internal\n```",
+		);
+	});
+
 	it("replaces an internal fence, and a nested one from the start of its line", () => {
 		const fence = "```internal\n---\ntitle: Contract\n---\nSECRET body\n```";
 		expect(redactInternal(`${fence}\n`)).toBe(
