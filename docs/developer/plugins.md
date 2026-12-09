@@ -262,6 +262,28 @@ rm npm-shrinkwrap.json
 
 An image build checks the plugin first: a valid manifest, a namespace other than `builtin`, a `version` equal to the tag, an `apiVersion` that admits the image's SDK, a committed `package-lock.json` (a published `npm-shrinkwrap.json` for an npm package) and no runtime dependency that cannot be bundled (such as a native addon).
 
+## Lint rules
+
+A block type's `syntax` may declare lint rules in `lintRules`. Editors show their diagnostics next to the core ones, and the publish gate blocks on them by level. A rule has:
+
+- `id`: `<pluginId>/<rule>` in your own namespace, with the rule name in kebab case (`acme:style/phrase`). The host rejects a rule outside the namespace, a conflicting ID or alias, and a level, scope or instances value it does not know.
+- `level`: `info`, `warn`, `error` or `critical`. The level alone decides whether editors may suppress a diagnostic: `critical` never, the others always (an `error` only with a reason). The host sets the level from the declaration.
+- `scope`: `block` runs once per agenda block on that block's nodes; `document` (the default) runs once on the whole tree.
+- `instances`: `static` (the default) or `dynamic`. A dynamic rule may name an instance in each diagnostic (`acme:style/phrase:asap`), for example one configured phrase; the instance is lowercase, at most 64 characters, and matches `[a-z0-9][a-z0-9-]*`. A static rule may not name one.
+- `aliases`: former IDs that suppressions may still name. A diagnostic never names an alias.
+- `check(tree, ctx)`: returns diagnostics, each with `ruleId`, `anchor.offsets` and a `message` (a message key and its inputs). Give the offsets; the host derives the lines from them. The message inputs may only be the diagnostic's own text, registry constants and public metadata, never other text of the document.
+- `quickFixes(diagnostic, tree, ctx)`: optional fixes for one diagnostic, each with a stable `id`, a `label` and an `apply(tree, ctx)`. The editor calls it when the user opens the diagnostic's menu.
+
+A rule with no `check` is reported by its block type's `lintBody` (see the block type's `body: "text"`), which names the rule in its diagnostics.
+
+`check`, `quickFixes` and `apply` must be **pure**: the same input gives the same output, they read nothing but their arguments, and they keep no state between calls. They run in the browser and on the server alike, so they must not import server code, do I/O or read the clock. `ctx` gives the protocol (`id`, `date`, `status`), its meeting type (`id`, `shortName`), the locale and time zone, and a snapshot of **your own settings** (global and meeting-type values). Secret settings are never in the snapshot.
+
+When a rule is at fault, the host drops its diagnostics for that run and reports `core/lint-crashed` naming your plugin and the rule. That happens when the rule throws, returns something that is not a list, names a rule or instance it did not declare, or gives offsets outside the text. A quick fix that throws counts as offering no fix.
+
+Users suppress your diagnostics like core ones, with the forms of the syntax reference: a comment at the end of the line (`<!-- lint-ignore acme:style/phrase:asap reason="…" -->`), a scope attribute on a heading or list item, or the `lint-ignore` key of the block's front matter. Raw-text bodies can only be reached through the block's key.
+
+The testkit checks these rules through the host's document engine: `conformanceChecks({ …, syntax })` takes a `SyntaxHarness` (lint, parse, serialize, the samples and the context), which the host supplies. It fails a rule outside the namespace, a rule without a check or `lintBody`, a rule whose check is not pure, a diagnostic that no suppression form reaches, a critical diagnostic that a suppression takes effect on, and a quick fix that does not remove its diagnostic.
+
 ## Sample plugins
 
 The host's `tests/fixtures/plugins/` holds sample plugins used by its tests. They are not part of the SDK; read them as examples of manifest, server, client and message files:

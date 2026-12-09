@@ -10,10 +10,10 @@ Read `.claude/rules/document-format.md` first. Block types are contributions; co
 1. **Write the tests first** in the contributing module (`src/lib/syntax/...` for core, the plugin's `syntax/` folder for a plugin):
    - golden files: input Markdown → parsed tree → canonical Markdown, including whitespace, YAML comments and key order;
    - the reference examples for the user docs and the cheat sheet;
-   - lint cases (every rule's positive and negative example);
+   - lint cases (every rule's positive and negative example), including a dynamic rule's instance and each suppression form (instance comment, scope attribute, block key) and the quick fixes of each rule;
    - nesting: where it may appear (`inside.allow`), including `core/internal` only if it may appear inside internal parts;
    - a fast-check property: `serialise(parse(x))` is stable and canonicalisation is idempotent.
-2. **Contribute it:** id, grammar (fence info string, attributes or inline token), attribute schema (Valibot), nesting rules, canonical serialisation, preview and PDF rendering, lint rules, and the visual editor's node view if it has one.
+2. **Contribute it:** id, grammar (fence info string, attributes or inline token), attribute schema (Valibot), nesting rules, canonical serialisation, preview and PDF rendering, lint rules, and the visual editor's node view if it has one. Lint rules declare their `id` in the plugin's namespace, `level`, `scope` and `instances`, a pure `check` and optional pure `quickFixes`; the rules of a plugin are described in the "Lint rules" section of `docs/developer/plugins.md`. A rule without a `check` is reported by the block type's `lintBody`.
 3. **Structured edits** to it go through `applyStructuredEdit()` as text patches, never by editing a parallel structure.
 4. **Docs:** add it to the syntax reference and the cheat sheet in `en` and `de` (CI checks that the cheat sheet covers every registered block type).
 5. Run `npm run verify`; the bridge fuzz harness must stay green (`bridge-fuzz-debug`).
