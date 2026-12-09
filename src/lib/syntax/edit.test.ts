@@ -18,6 +18,7 @@ import {
 	minimalPatch,
 	type IdentityContext,
 } from "./edit.ts";
+import { NestingRefusedError } from "./nesting.ts";
 import { parse } from "./parse.ts";
 import { createSyntaxRegistry, type SyntaxRegistry } from "./registry.ts";
 import { serialize } from "./serialize.ts";
@@ -650,5 +651,53 @@ describe("task lines with a hard line break", () => {
 
 		expect(written).toBe(1);
 		expect(ytext.toString()).toContain("{#T-1}");
+	});
+});
+
+describe("the nesting refusal of a structured edit", () => {
+	const motionText = "```motion\n---\ntitle: Budget\n---\nText\n```\n";
+
+	it("refuses an edit that nests a task line in a motion, and writes nothing", () => {
+		const { ytext, origins } = documentWith(motionText);
+		const addTask = (tree: { children: unknown[] }) => {
+			const motion = tree.children.find(
+				(node) => (node as { lang?: string }).lang === "motion",
+			) as { children: unknown[] };
+			motion.children.push({
+				type: "list",
+				ordered: false,
+				spread: false,
+				children: [
+					{
+						type: "listItem",
+						spread: false,
+						checked: null,
+						status: "open",
+						children: [
+							{
+								type: "paragraph",
+								children: [{ type: "text", value: "Send minutes" }],
+							},
+						],
+					},
+				],
+			});
+		};
+
+		expect(() =>
+			applyStructuredEdit(ytext, addTask, "local", registry),
+		).toThrow(NestingRefusedError);
+		expect(ytext.toString()).toBe(motionText);
+		expect(origins).toEqual([]);
+	});
+
+	it("does not refuse an edit that leaves a violation the text already had as it is", () => {
+		const { ytext } = documentWith(
+			"```motion\n---\ntitle: Budget\n---\n- [ ] Send minutes\n```\n",
+		);
+
+		applyStructuredEdit(ytext, appendParagraph("Added."), "local", registry);
+
+		expect(ytext.toString()).toContain("Added.");
 	});
 });

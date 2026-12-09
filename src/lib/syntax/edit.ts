@@ -17,6 +17,12 @@ import type { Doc, Node as SharedText } from "@y/y";
 import type { Root } from "mdast";
 import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import type { FrontMatter } from "./fences.ts";
+import {
+	type NestingNode,
+	newViolation,
+	NestingRefusedError,
+	nestingViolations,
+} from "./nesting.ts";
 import { parse } from "./parse.ts";
 import type { SyntaxRegistry } from "./registry.ts";
 import { serialize } from "./serialize.ts";
@@ -78,7 +84,8 @@ export function minimalPatch(before: string, after: string): Patch | undefined {
 /**
  * Applies a structured edit to a Yjs text: the text is parsed, the edit runs on the tree, the tree
  * is serialised (regions the edit did not touch are copied), and the minimal difference is written
- * in one transaction with `origin`. Nothing is written when the text does not change.
+ * in one transaction with `origin`. Nothing is written when the text does not change. An edit that
+ * would create a nesting violation throws `NestingRefusedError` before anything is written.
  *
  * The edit marks every node it changes, and their ancestors, with `markRewritten`: they are written
  * canonically, and their position still locates the untouched text around them.
@@ -91,7 +98,19 @@ export function applyStructuredEdit(
 ): void {
 	const before = ytext.toString();
 	const tree = parse(before, registry.parseOptions);
+	const violationsBefore = nestingViolations(
+		tree.children as unknown as NestingNode[],
+		registry,
+	);
 	const result = edit(tree) ?? tree;
+	// An edit may not create a nesting violation; one the text already had is not its doing.
+	const refused = newViolation(
+		violationsBefore,
+		nestingViolations(result.children as unknown as NestingNode[], registry),
+	);
+	if (refused !== undefined) {
+		throw new NestingRefusedError(refused.inner, refused.outer);
+	}
 	const after = serialize(result, registry, { source: before });
 	const patch = minimalPatch(before, after);
 	if (patch === undefined) {
