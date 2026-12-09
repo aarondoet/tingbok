@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 		db: vi.fn(() => "app-pool"),
 		backgroundRefreshJobs: vi.fn(async () => [{ name: "core:auth/test" }]),
 		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
+		collabJobs: vi.fn(() => [{ name: "core:collab/compact" }]),
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
 		pluginDbJobs: vi.fn(async () => [{ name: "core:plugin-db/test" }]),
@@ -37,6 +38,7 @@ vi.mock("../db/index.ts", () => ({ db: mocks.db }));
 vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
 vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
 vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
+vi.mock("../collab/compaction.ts", () => ({ collabJobs: mocks.collabJobs }));
 vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
 vi.mock("../../plugin-runtime/db.ts", () => ({
@@ -116,6 +118,7 @@ describe("startJobs", () => {
 				{ name: "core:ratelimit/test" },
 				{ name: "core:outbox/test" },
 				{ name: "core:plugin-db/test" },
+				{ name: "core:collab/compact" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],
@@ -152,6 +155,7 @@ describe("startJobs", () => {
 				{ name: "core:ratelimit/test" },
 				{ name: "core:outbox/test" },
 				{ name: "core:plugin-db/test" },
+				{ name: "core:collab/compact" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],
