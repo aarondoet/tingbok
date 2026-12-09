@@ -15,6 +15,12 @@ import { type ParseOptions, parserFingerprint } from "./parse.ts";
 import { CORE_TRIGGERS, type InlineRule } from "./inline.ts";
 import { CORE_INTERNAL_BLOCK, INTERNAL_LANG } from "./internal.ts";
 import { CORE_STATUSES, type StatusEntry, STATUS_NAME } from "./taskline.ts";
+import {
+	buildNestingMatrix,
+	kindOf,
+	type NestingEntry,
+	type NestingMatrix,
+} from "./nesting.ts";
 
 /** A contribution with the id of the plugin that made it (`core` for core's own). */
 export interface Registration {
@@ -64,6 +70,10 @@ export interface SyntaxRegistry {
 	abbreviationFor(name: string): Registration | undefined;
 	/** The fingerprint of the parse rules: the block cache is cleared when it changes. */
 	fingerprint(): string;
+	/** The effective nesting matrix ; its conflicts are the pairs that deny wins over an allow. */
+	readonly nesting: NestingMatrix;
+	/** The plugin that owns task lines, if one does: its task lines have its kind. */
+	readonly taskLineOwner?: Registration;
 }
 
 /** The code point count of a text: a status character is exactly one. */
@@ -231,6 +241,11 @@ export function createSyntaxRegistry(
 				"task lines",
 				pluginId,
 			);
+			if (c.lang === undefined) {
+				problems.push(
+					`plugin ${pluginId}: the task-line owner needs a block type (its task lines take its kind)`,
+				);
+			}
 		}
 		if (c.identity !== undefined && c.identity.attach === undefined) {
 			claim(
@@ -268,6 +283,21 @@ export function createSyntaxRegistry(
 	if (problems.length > 0) {
 		throw new SyntaxRegistryError(problems);
 	}
+
+	// The nesting matrix covers core's internal scope and every contribution with a kind; a rule
+	// naming a kind that is not registered matches nothing (a disabled plugin).
+	const nestingEntries: NestingEntry[] = [CORE_INTERNAL_BLOCK, ...all].flatMap(
+		(registration) => {
+			const kind = kindOf(registration);
+			return kind === undefined
+				? []
+				: [{ kind, rules: registration.contribution.nesting ?? {} }];
+		},
+	);
+	const nesting = buildNestingMatrix(nestingEntries);
+	const taskLineOwner = all.find(
+		(r) => r.contribution.identity?.taskLines === true,
+	);
 
 	const statuses: StatusEntry[] = [
 		...CORE_STATUSES,
@@ -324,5 +354,7 @@ export function createSyntaxRegistry(
 		blockFor,
 		abbreviationFor,
 		fingerprint: () => parserFingerprint(statuses, inlineTriggers, blockRules),
+		nesting,
+		taskLineOwner,
 	};
 }

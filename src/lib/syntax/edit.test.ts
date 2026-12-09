@@ -70,6 +70,8 @@ const registry: SyntaxRegistry = createSyntaxRegistry([
 	{
 		pluginId: "test:tasks",
 		contribution: {
+			lang: "task",
+			schema: v.looseObject({}),
 			identity: {
 				namespace: "T",
 				taskLines: true,
@@ -349,6 +351,8 @@ describe("assignIds", () => {
 			{
 				pluginId: "test:tasks",
 				contribution: {
+					lang: "task",
+					schema: v.looseObject({}),
 					identity: {
 						namespace: "T",
 						taskLines: true,
@@ -574,6 +578,8 @@ describe("the nodes the pass leaves alone", () => {
 			{
 				pluginId: "test:tasks",
 				contribution: {
+					lang: "task",
+					schema: v.looseObject({}),
 					identity: {
 						namespace: "T",
 						taskLines: true,
