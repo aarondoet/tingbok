@@ -222,6 +222,8 @@ describe("createSyntaxRegistry", () => {
 		it("rejects two owners of the task lines", () => {
 			const problems = problemsOf(
 				plugin("p:a", {
+					lang: "a",
+					schema: v.looseObject({}),
 					identity: {
 						namespace: "T",
 						taskLines: true,
@@ -229,6 +231,8 @@ describe("createSyntaxRegistry", () => {
 					},
 				}),
 				plugin("p:b", {
+					lang: "b",
+					schema: v.looseObject({}),
 					identity: {
 						namespace: "U",
 						taskLines: true,
@@ -460,5 +464,74 @@ describe("createSyntaxRegistry", () => {
 			);
 			expect((caught as Error).message).toContain("has no schema");
 		});
+	});
+});
+
+describe("nesting in the registry", () => {
+	it("computes the matrix over core's internal scope and the contributions with a kind", () => {
+		const built = createSyntaxRegistry([
+			plugin("p:a", {
+				lang: "decision",
+				schema: v.looseObject({}),
+			}),
+			plugin("p:b", {
+				lang: "todo",
+				schema: v.looseObject({}),
+				nesting: { inside: { allow: ["core/internal"] } },
+			}),
+		]);
+		expect(built.nesting.allows("p:b/todo", "core/internal")).toBe(true);
+		expect(built.nesting.allows("p:a/decision", "p:b/todo")).toBe(false);
+		expect(built.nesting.conflicts).toEqual([]);
+		expect(built.taskLineOwner).toBeUndefined();
+	});
+
+	it("resolves a conflict between two plugins to deny and reports it", () => {
+		const built = createSyntaxRegistry([
+			plugin("p:a", {
+				lang: "decision",
+				schema: v.looseObject({}),
+				nesting: { contains: { deny: ["p:b/todo"] } },
+			}),
+			plugin("p:b", {
+				lang: "todo",
+				schema: v.looseObject({}),
+				nesting: { inside: { allow: ["p:a/decision"] } },
+			}),
+		]);
+		expect(built.nesting.allows("p:b/todo", "p:a/decision")).toBe(false);
+		expect(built.nesting.conflicts).toEqual([
+			"p:b/todo inside p:a/decision: allowed and denied; deny wins",
+		]);
+	});
+
+	it("exposes the registration that owns the task lines, whose task lines take its kind", () => {
+		const owner = plugin("p:t", {
+			lang: "todo",
+			schema: v.looseObject({}),
+			identity: {
+				namespace: "T",
+				taskLines: true,
+				assign: async () => "1",
+			},
+		});
+		const built = createSyntaxRegistry([owner]);
+		expect(built.taskLineOwner).toBe(owner);
+	});
+
+	it("rejects a task-line owner without a block type, since its task lines need a kind", () => {
+		expect(
+			problemsOf(
+				plugin("p:a", {
+					identity: {
+						namespace: "T",
+						taskLines: true,
+						assign: async () => "1",
+					},
+				}),
+			),
+		).toEqual([
+			"plugin p:a: the task-line owner needs a block type (its task lines take its kind)",
+		]);
 	});
 });

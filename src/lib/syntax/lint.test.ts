@@ -125,6 +125,13 @@ const FIXTURES: readonly {
 		text: TWO("```mystery\nx\n```"),
 		expected: 2,
 	},
+	{
+		ruleId: "core/nesting",
+		text: TWO(
+			"````task\n---\ntitle: a\n---\n```task\n---\ntitle: b\n---\n```\n````",
+		),
+		expected: 2,
+	},
 	{ ruleId: "core/image-alt", text: TWO("![](pic.png)"), expected: 2 },
 	{
 		ruleId: "core/unknown-flag",

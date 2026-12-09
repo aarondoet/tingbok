@@ -12,6 +12,7 @@
 	"pathological/unknown-keys.md": ["core/unknown-key", "core/unknown-key"],
 	"pathological/unknown-block.md": ["core/unknown-block"],
 	"pathological/body-on-result.md": ["core/body-not-allowed"],
+	"pathological/nested-result-in-motion.md": ["core/nesting"],
 	"pathological/lint-crash.md": ["core/lint-crashed"],
 	"pathological/duplicate-ids.md": ["core/duplicate-id"],
 	"pathological/image-without-alt.md": ["core/image-alt"],

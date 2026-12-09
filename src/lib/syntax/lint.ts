@@ -40,6 +40,7 @@ import {
 	startsScope,
 	titleSchema,
 } from "./internal.ts";
+import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
 import { type CoreRule, coreRule } from "./rules.ts";
@@ -65,8 +66,11 @@ export interface LintContext extends Context {
 
 /** What a lint run takes besides the tree. */
 export interface LintOptions {
-	/** The registry, for the block types a fence names. */
-	readonly registry: Pick<SyntaxRegistry, "blockFor">;
+	/** The registry, for the block types a fence names and the nesting matrix. */
+	readonly registry: Pick<
+		SyntaxRegistry,
+		"blockFor" | "nesting" | "taskLineOwner"
+	>;
 	readonly context: LintContext;
 	/** The protocol's meeting type. Without it, the protocol's front matter is not checked against a schema. */
 	readonly meetingType?: MeetingTypeDefinition;
@@ -81,6 +85,7 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/body-not-allowed",
 	"core/lint-crashed",
 	"core/unknown-block",
+	"core/nesting",
 	"core/duplicate-id",
 	"core/image-alt",
 	"core/unknown-flag",
@@ -245,7 +250,7 @@ function checkBlockNode(
 /**
  * One agenda block's checks: block 0 reads the protocol's front matter, and each top-level node is
  * checked for its block type. Every node below is checked for the diagnostics the parser attached,
- * unknown flags and missing image alternatives.
+ * unknown flags and missing image alternatives, and the nesting rules are checked over the block.
  */
 function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 	if (first) {
@@ -269,6 +274,15 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 	}
 	for (const node of nodes) {
 		walk(node, (current) => checkInline(run, current));
+	}
+	// Agenda blocks never nest into each other, so the walk over one block's nodes sees every ancestor.
+	for (const violation of nestingViolations(nodes, run.options.registry)) {
+		emit(
+			run,
+			"core/nesting",
+			positionOf(violation.node as unknown as Located),
+			{ inner: violation.inner, outer: violation.outer },
+		);
 	}
 }
 
