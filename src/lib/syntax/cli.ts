@@ -165,6 +165,7 @@ export async function runCli(
 			directory: [],
 			attendees: [],
 			earlierOccurrences: [],
+			attachments: [],
 		},
 		...(meetingType === undefined ? {} : { meetingType }),
 	};

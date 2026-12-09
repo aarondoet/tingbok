@@ -5,7 +5,7 @@
  *
  * Every core rule has its catalogue entry (`rules.ts`), but only the rules listed in
  * `DETECTED_CORE_RULES` are detected here. The others report through the tasks that own their
- * input (internal parts, nesting, images, people, meeting types). Block-scope rules run once per
+ * input (internal parts, nesting, people, meeting types). Block-scope rules run once per
  * agenda block and see that block with absolute positions; document-scope rules run once on the
  * combined tree. Rules that read the front matter run on block 0 alone.
  *
@@ -33,6 +33,12 @@ import {
 	type PluginClaim,
 	unclaimedKeys,
 } from "./frontmatter.ts";
+import {
+	type AttachmentEntry,
+	imageFindings,
+	missingAlt,
+	rawImages,
+} from "./images.ts";
 import {
 	type Marked,
 	publicTitleOf,
@@ -62,6 +68,8 @@ export interface LintContext extends Context {
 	readonly directory: readonly DirectoryEntry[];
 	readonly attendees: readonly string[];
 	readonly earlierOccurrences: readonly EarlierOccurrence[];
+	/** The protocol's attachments, which images may embed by name. Empty when the caller has none. */
+	readonly attachments: readonly AttachmentEntry[];
 }
 
 /** What a lint run takes besides the tree. */
@@ -87,6 +95,8 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/unknown-block",
 	"core/nesting",
 	"core/duplicate-id",
+	"core/external-image",
+	"core/image-attachment",
 	"core/image-alt",
 	"core/unknown-flag",
 	"core/unknown-status",
@@ -309,8 +319,17 @@ function checkInline(run: Run, node: Located): void {
 			emit(run, "core/internal-title", positionOf(node));
 		}
 	}
-	if (node.type === "image" && !node.alt) {
-		emit(run, "core/image-alt", positionOf(node));
+	if (node.type === "image" || node.type === "imageReference") {
+		if (missingAlt(node.alt as string | null | undefined)) {
+			emit(run, "core/image-alt", positionOf(node));
+		}
+	}
+	if (node.type === "html") {
+		for (const image of rawImages(node.value as string)) {
+			if (missingAlt(image.alt)) {
+				emit(run, "core/image-alt", positionOf(node));
+			}
+		}
 	}
 }
 
@@ -330,6 +349,12 @@ function checkTitleAttribute(run: Run, line: Marked, position: Position): void {
 
 /** The checks on the combined tree: a duplicate ID is reported at each use after the first, and a redundant internal marker. */
 function checkDocument(run: Run, document: Root): void {
+	for (const finding of imageFindings(
+		document,
+		run.options.context.attachments,
+	)) {
+		emit(run, finding.ruleId, positionOf(finding.node as unknown as Located));
+	}
 	for (const node of redundantMarkers(document)) {
 		emit(
 			run,
