@@ -64,6 +64,10 @@ describe("trailing blocks of list items without a status", () => {
 		);
 	});
 
+	it("writes an empty item, which has no line to hold a block, as it is", () => {
+		expect(canonical("-\n")).toBe("-\n");
+	});
+
 	it("keeps the text of an item with only a block", () => {
 		const [item] = (parse("- {#N-2}\n").children[0] as { children: ListItem[] })
 			.children;
