@@ -12,7 +12,7 @@
  * The full parse (`parse`) and the split parse (`parseBlocks` with `combine`) of the same text give
  * the same diagnostics: `lintRoot` groups a full tree's top-level nodes by the splitter's block
  * starts, and `lintCombined` reads the blocks of a split parse. The suppression pass runs last,
- * through `applySuppressions`; until P4-16 it changes nothing.
+ * through `applySuppressions` (suppression-pass.ts).
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
@@ -50,7 +50,12 @@ import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
 import { isSuppressionNode, type Loose } from "./suppression.ts";
-import { type CoreRule, coreRule } from "./rules.ts";
+import {
+	applySuppressions,
+	buildRuleIndex,
+	type RuleDeclaration,
+} from "./suppression-pass.ts";
+import { CORE_RULES, type CoreRule, coreRule } from "./rules.ts";
 
 /** A person of the people directory (the people registry, P8-0). Empty until that task. */
 export interface DirectoryEntry {
@@ -78,13 +83,18 @@ export interface LintOptions {
 	/** The registry, for the block types a fence names and the nesting matrix. */
 	readonly registry: Pick<
 		SyntaxRegistry,
-		"blockFor" | "nesting" | "taskLineOwner"
+		"blockFor" | "nesting" | "taskLineOwner" | "registrations" | "parseOptions"
 	>;
 	readonly context: LintContext;
 	/** The protocol's meeting type. Without it, the protocol's front matter is not checked against a schema. */
 	readonly meetingType?: MeetingTypeDefinition;
 	/** The front-matter keys of the enabled plugins. */
 	readonly claims?: readonly PluginClaim[];
+	/**
+	 * The lint rules of the bundled plugins, enabled or not, from their manifests. A suppression naming
+	 * a rule of a disabled plugin is unused rather than unknown.
+	 */
+	readonly bundledRules?: readonly RuleDeclaration[];
 }
 
 /** The core rules this engine detects. Every other core rule waits for the task that owns its input. */
@@ -413,11 +423,17 @@ function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
 }
 
 /**
- * The suppression pass. It is the last step of lint and changes nothing until the
- * suppression parser and the pass exist (P4-15, P4-16).
+ * The rules that suppressions may name: core's catalogue, the rules of the enabled plugins (from the
+ * registry) and the bundled ones (`bundledRules`, which include disabled plugins).
  */
-export function applySuppressions(diagnostics: Diagnostic[]): Diagnostic[] {
-	return diagnostics;
+function ruleIndexOf(options: LintOptions) {
+	return buildRuleIndex([
+		...CORE_RULES,
+		...options.registry.registrations.flatMap(
+			(registration) => registration.contribution.lintRules ?? [],
+		),
+		...(options.bundledRules ?? []),
+	]);
 }
 
 /** Runs the block checks on each block, the document checks on the combined tree, then the suppression pass. */
@@ -430,7 +446,13 @@ function lintBlocks(
 	const run: Run = { text, options, out: [] };
 	blocks.forEach((nodes, index) => checkBlock(run, nodes, index === 0));
 	checkDocument(run, document);
-	return sortDiagnostics(applySuppressions(run.out));
+	return sortDiagnostics(
+		applySuppressions(run.out, {
+			document,
+			text,
+			rules: ruleIndexOf(options),
+		}),
+	);
 }
 
 /**
