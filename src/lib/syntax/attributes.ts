@@ -3,7 +3,8 @@
  * values, and bare flags, separated by whitespace. A list value is a comma-separated bare value
  * (`assignees=anna,ben`); the schema of a field types it, not this grammar.
  *
- * Values take no escapes. A bare value holds letters, digits and `,:+%#-`. A quoted value may also
+ * Values take no escapes. A bare value holds letters, digits and `,:+%#-/` (the `/` makes rule IDs
+ * such as `core/image-alt` writable bare). A quoted value may also
  * hold spaces and punctuation such as `.!?'()/`, so a title can be plain text. Markdown would read
  * escapes, emphasis, entities, links and autolinks in the text before this grammar sees it, so a
  * quoted value never holds a quote, a brace, a backslash, `&`, `<`, `>`, `*`, `_`, a backtick, brackets,
@@ -38,7 +39,7 @@ const ID = /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u;
 const QUOTED_TEXT = /^[^"{}\\&<>*_`[\]~|@\r\n]*$/u;
 
 /** A bare value: a non-empty value without spaces. */
-const BARE_VALUE = /^[\p{L}\p{N},:+%#-]+$/u;
+const BARE_VALUE = /^[\p{L}\p{N},:+%#/-]+$/u;
 
 /**
  * One token of the content, read at a position: `#id`, `key=value` (bare or quoted), or a flag.
@@ -46,7 +47,7 @@ const BARE_VALUE = /^[\p{L}\p{N},:+%#-]+$/u;
  * checked against `ID` afterwards, so that `#a#b` is one invalid ID rather than two tokens.
  */
 const TOKEN =
-	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("[^"{}\\&<>*_`[\]~|@\r\n]*"|[\p{L}\p{N},:+%#-]+)|([a-z][a-z0-9-]*)/uy;
+	/#([^\s"{}=]+)|([a-z][a-z0-9-]*)=("[^"{}\\&<>*_`[\]~|@\r\n]*"|[\p{L}\p{N},:+%#/-]+)|([a-z][a-z0-9-]*)/uy;
 
 /** The spaces and tabs that separate the tokens. */
 const SPACE = /[ \t]/;
