@@ -23,6 +23,7 @@ import type { BlockNode } from "./fences.ts";
 import { UNCLOSED_FRONT_MATTER } from "./fences.ts";
 import type { SyntaxRegistry } from "./registry.ts";
 import { documentExtensions, documentHandlers } from "./to-markdown.ts";
+import { spaceSuppressionComments } from "./suppression.ts";
 import { taskLineHandlers, withTaskMarkers } from "./taskline.ts";
 
 /** The block form: `short` where it is unambiguous (the default), or `strict` always. */
@@ -234,7 +235,9 @@ function gapBetween(prev: Piece, next: Piece, ctx: Context): string {
 /** Writes a run of Markdown nodes with `remark-stringify`, without its trailing line break. */
 function renderRun(nodes: readonly Node[], ctx: Context): string {
 	const root = { type: "root", children: nodes } as unknown as Root;
-	const text = markdown.stringify(withTaskMarkers(root, ctx.registry.statuses));
+	const text = markdown.stringify(
+		spaceSuppressionComments(withTaskMarkers(root, ctx.registry.statuses)),
+	);
 	return String(text).replace(/\n+$/, "");
 }
 

@@ -19,6 +19,7 @@ import {
 	findTrailingBlock,
 	mentionsInternal,
 } from "./attributes.ts";
+import { commentRunStart, type Loose } from "./suppression.ts";
 
 /** A phrasing parent whose last text node may end in a block: a list item's paragraph or a heading. */
 export type Line = Paragraph | Heading;
@@ -74,12 +75,17 @@ export function readTrailingBlock(
 	line: Line,
 	source: string,
 ): TrailingBlock | undefined {
-	const last = line.children.at(-1);
+	// The block sits before the line's trailing suppression comments (suppression.ts).
+	const children = line.children as unknown as Loose[];
+	const at = commentRunStart(children);
+	const last = children[at - 1];
 	if (last?.type !== "text") {
 		return undefined;
 	}
-	const found = findTrailingBlock(last.value);
-	if (found === undefined || isEscapedBrace(last, found.start, source)) {
+	const text = last as unknown as Text;
+	const value = at < children.length ? text.value.trimEnd() : text.value;
+	const found = findTrailingBlock(value);
+	if (found === undefined || isEscapedBrace(text, found.start, source)) {
 		return undefined;
 	}
 	if (found.malformed) {
@@ -90,11 +96,11 @@ export function readTrailingBlock(
 			},
 		};
 	}
-	const rest = last.value.slice(0, found.start).trimEnd();
+	const rest = value.slice(0, found.start).trimEnd();
 	if (rest === "") {
-		line.children.pop();
+		children.splice(at - 1, 1);
 	} else {
-		last.value = rest;
+		text.value = rest;
 	}
 	return { attributes: found.attributes };
 }

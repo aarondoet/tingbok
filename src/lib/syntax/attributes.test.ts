@@ -212,3 +212,28 @@ describe("formatAttributes and formatValue", () => {
 		}
 	});
 });
+
+describe("rule IDs as bare values", () => {
+	it("reads a rule ID with a slash bare, and a list of them", () => {
+		expect(
+			parseAttributeContent("lint-ignore=core/image-alt,core/unknown-id"),
+		).toEqual({
+			ok: true,
+			attributes: {
+				values: { "lint-ignore": "core/image-alt,core/unknown-id" },
+				flags: [],
+			},
+		});
+	});
+
+	it("writes a value with a slash bare, as the canonical form", () => {
+		expect(formatValue("core/image-alt")).toBe("core/image-alt");
+		expect(formatAttributes(read('{lint-ignore="core/image-alt"}'))).toBe(
+			"{lint-ignore=core/image-alt}",
+		);
+	});
+
+	it("still needs quotes for a value with a space", () => {
+		expect(formatValue("a b")).toBe('"a b"');
+	});
+});

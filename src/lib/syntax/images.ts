@@ -13,6 +13,7 @@
  */
 import type { Root } from "mdast";
 import type { Access } from "./internal.ts";
+import { isSuppressionNode, type Loose } from "./suppression.ts";
 
 /** The raster image types an image may embed. SVG is not embeddable in v1. */
 export const EMBEDDABLE_IMAGE_TYPES: readonly string[] = [
@@ -180,7 +181,7 @@ export function imageFindings(
 		if (node.type === "imageReference") {
 			references.push(node);
 		}
-		if (node.type === "html") {
+		if (node.type === "html" && !isSuppressionNode(node as unknown as Loose)) {
 			for (const image of rawImages(node.value)) {
 				if (image.src !== undefined) {
 					sources.push({ node, src: image.src });

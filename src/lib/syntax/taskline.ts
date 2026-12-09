@@ -20,6 +20,7 @@ import type {
 	Paragraph,
 	Root,
 	RootContent,
+	Text,
 } from "mdast";
 import { coreRule } from "./rules.ts";
 import type { BodyDiagnostic } from "./fences.ts";
@@ -31,6 +32,12 @@ import {
 	mentionsInternal,
 } from "./attributes.ts";
 import { type Line, isEscapedBrace, readTrailingBlock } from "./trailing.ts";
+import {
+	commentRunStart,
+	insertBeforeComments,
+	lastContent,
+	type Loose,
+} from "./suppression.ts";
 
 /** One status of the registry: the checkbox character and the identifier it stands for. */
 export interface StatusEntry {
@@ -182,15 +189,19 @@ function readLaterParagraphs(item: ListItem, source: string): BodyDiagnostic[] {
 		return [];
 	}
 	for (const child of item.children.slice(1)) {
-		const last = child.type === "paragraph" ? child.children.at(-1) : undefined;
+		const children =
+			child.type === "paragraph" ? (child.children as unknown as Loose[]) : [];
+		const last = lastContent(children);
 		if (child.type !== "paragraph" || last?.type !== "text") {
 			continue;
 		}
-		const found = findTrailingBlock(last.value);
+		const text = last as unknown as Text;
+		const value = text.value.trimEnd();
+		const found = findTrailingBlock(value);
 		if (
 			found === undefined ||
 			!mentionsInternal(found.group) ||
-			isEscapedBrace(last, found.start, source)
+			isEscapedBrace(text, found.start, source)
 		) {
 			continue;
 		}
@@ -300,7 +311,8 @@ function markItem(item: ListItem, charOf: ReadonlyMap<string, string>): void {
 		item.children.unshift({ type: "paragraph", children: [] });
 	}
 	const paragraph = item.children[0] as Paragraph;
-	const hasContent = paragraph.children.length > 0;
+	const children = paragraph.children as unknown as Loose[];
+	const hasContent = children.length > 0;
 	const plain: Attributes = {
 		id: item.attributes?.id,
 		values: { ...item.attributes?.values },
@@ -319,7 +331,7 @@ function markItem(item: ListItem, charOf: ReadonlyMap<string, string>): void {
 	}
 	if (block !== "") {
 		const space = marker !== undefined || hasContent ? " " : "";
-		paragraph.children.push({
+		insertBeforeComments(children, {
 			type: "taskAttributes",
 			value: `${space}${block}`,
 		});
@@ -348,8 +360,12 @@ function markPlain(node: ListItem | Heading): void {
 		flags: [...(node.attributes?.flags ?? [])],
 	});
 	if (block !== "") {
-		const space = line.children.length > 0 ? " " : "";
-		line.children.push({ type: "taskAttributes", value: `${space}${block}` });
+		const children = line.children as unknown as Loose[];
+		const space = commentRunStart(children) > 0 ? " " : "";
+		insertBeforeComments(children, {
+			type: "taskAttributes",
+			value: `${space}${block}`,
+		});
 		return;
 	}
 	escapeTrailingGroup(line);
@@ -357,23 +373,26 @@ function markPlain(node: ListItem | Heading): void {
 
 /** Puts an escape before a brace group at the end of a line's text, when the group would read as a block. */
 function escapeTrailingGroup(line: Line): void {
-	const last = line.children.at(-1);
+	const children = line.children as unknown as Loose[];
+	const at = commentRunStart(children);
+	const last = children[at - 1];
 	if (last?.type !== "text") {
 		return;
 	}
-	const found = findTrailingBlock(last.value);
+	const value = (last.value as string).trimEnd();
+	const found = findTrailingBlock(value);
 	if (
 		found === undefined ||
 		(found.malformed && mentionsInternal(found.group))
 	) {
 		return;
 	}
-	line.children.splice(
-		line.children.length - 1,
+	children.splice(
+		at - 1,
 		1,
-		{ type: "text", value: last.value.slice(0, found.start) },
+		{ type: "text", value: value.slice(0, found.start) },
 		{ type: "taskEscape", value: "\\" },
-		{ type: "text", value: last.value.slice(found.start) },
+		{ type: "text", value: value.slice(found.start) },
 	);
 }
 
@@ -410,8 +429,10 @@ export function fitsOnLine(item: ListItem): boolean {
 	if (hasLineBreak(paragraph)) {
 		return false;
 	}
-	const last = paragraph.children.at(-1);
-	return !(last?.type === "text" && last.value.trimEnd().endsWith("}"));
+	const last = lastContent(paragraph.children as unknown as Loose[]);
+	return !(
+		last?.type === "text" && (last.value as string).trimEnd().endsWith("}")
+	);
 }
 
 /** Whether a node holds a line break, a hard one or a newline in its text. */
