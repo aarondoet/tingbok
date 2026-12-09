@@ -1,0 +1,111 @@
+import { sql } from "drizzle-orm";
+import {
+	bigserial,
+	bigint,
+	check,
+	customType,
+	index,
+	pgTable,
+	text,
+	uuid,
+} from "drizzle-orm/pg-core";
+import { id } from "../columns.ts";
+import { instantTz } from "../types.ts";
+import { user } from "./auth.ts";
+import { protocol } from "./protocol.ts";
+
+/*
+ * The collaboration log (SPEC §6.4, ADR 0007): the Yjs updates of a protocol, its compacted state
+ * and its saved versions. The binary columns hold Yjs's encoding, which is not file data (§3.6
+ * A4), so `bytea` is the right type here.
+ */
+
+/** A Yjs binary encoding. Read as a `Uint8Array`; postgres.js returns a `Buffer`, a subclass. */
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+	dataType: () => "bytea",
+	toDriver: (value) => Buffer.from(value),
+	fromDriver: (value) =>
+		new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
+});
+
+/** Who produced an update: an authenticated user, or the server itself (a system edit). */
+export const DOCUMENT_UPDATE_ACTORS = ["user", "system"] as const;
+
+/** `auto`: written by the server; `named`: saved by a person; `publish`: written at publishing. */
+export const DOCUMENT_VERSION_KINDS = ["auto", "named", "publish"] as const;
+
+/**
+ * One accepted Yjs update, appended in its own transaction. `id` is a bigserial: its order is the
+ * order of the watermarks that catch-up reads from, so ids can commit out of order (§6.4). Compaction
+ * deletes the rows it has merged, so the rows of a protocol are the updates since its last compaction.
+ */
+// raw-sql: check constraints express the actor values, which Drizzle has no helper for.
+export const documentUpdate = pgTable(
+	"document_update",
+	{
+		id: bigserial("id", { mode: "number" }).primaryKey(),
+		protocolId: uuid("protocol_id")
+			.notNull()
+			.references(() => protocol.id, { onDelete: "cascade" }),
+		update: bytea("update").notNull(),
+		/** The authenticated user of the connection; null for system edits and once the user is deleted. */
+		userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+		actorKind: text("actor_kind", { enum: DOCUMENT_UPDATE_ACTORS }).notNull(),
+		createdAt: instantTz("created_at")
+			.notNull()
+			.default(sql`now()`),
+	},
+	(table) => [
+		index("document_update_protocol_idx").on(table.protocolId, table.id),
+		check(
+			"document_update_actor",
+			sql`${table.actorKind} IN ('user', 'system')`,
+		),
+	],
+);
+
+/**
+ * The compacted Yjs state of a protocol: every update up to `up_to_id` merged. A room is rebuilt
+ * from this row plus the newer updates. Compaction replaces the row and deletes the merged updates.
+ */
+export const documentState = pgTable("document_state", {
+	protocolId: uuid("protocol_id")
+		.primaryKey()
+		.references(() => protocol.id, { onDelete: "cascade" }),
+	/** The last `document_update` id merged into `state`; a plain number, because compaction deletes the row. */
+	upToId: bigint("up_to_id", { mode: "number" }).notNull(),
+	state: bytea("state").notNull(),
+});
+
+/** A saved version of the text: plain Markdown, for history, diffs and restore (§6.4). */
+// raw-sql: check constraints express the kinds, which Drizzle has no helper for.
+export const documentVersion = pgTable(
+	"document_version",
+	{
+		id: id(),
+		protocolId: uuid("protocol_id")
+			.notNull()
+			.references(() => protocol.id, { onDelete: "cascade" }),
+		/** The last `document_update` id the version reflects. */
+		upToId: bigint("up_to_id", { mode: "number" }).notNull(),
+		kind: text("kind", { enum: DOCUMENT_VERSION_KINDS }).notNull(),
+		label: text("label"),
+		markdown: text("markdown").notNull(),
+		createdBy: uuid("created_by").references(() => user.id, {
+			onDelete: "set null",
+		}),
+		createdAt: instantTz("created_at")
+			.notNull()
+			.default(sql`now()`),
+	},
+	(table) => [
+		index("document_version_protocol_idx").on(
+			table.protocolId,
+			table.createdAt,
+		),
+		check(
+			"document_version_kind",
+			sql`${table.kind} IN ('auto', 'named', 'publish')`,
+		),
+	],
+);

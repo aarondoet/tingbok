@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+	bigint,
 	boolean,
 	check,
 	index,
@@ -60,8 +61,8 @@ export const protocol = pgTable(
 		draftedAt: instantTz("drafted_at"),
 		/** The time of the last compile, and the last document update it covered. */
 		compiledAt: instantTz("compiled_at"),
-		/** A `document_update` id: no foreign key yet, because the document tables come with P5-3. */
-		compiledUpToId: uuid("compiled_up_to_id"),
+		/** A `document_update` id. No foreign key: compaction deletes the merged updates, so the watermark that survives is `document_state.up_to_id` (decided in P5-3). */
+		compiledUpToId: bigint("compiled_up_to_id", { mode: "number" }),
 		/** Frozen copies written at publishing, in the same transaction as the status (§10.5). */
 		publishedAt: instantTz("published_at"),
 		publishedBy: uuid("published_by").references(() => user.id, {
