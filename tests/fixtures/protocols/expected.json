@@ -15,7 +15,15 @@
 	"pathological/nested-result-in-motion.md": ["core/nesting"],
 	"pathological/lint-crash.md": ["core/lint-crashed"],
 	"pathological/duplicate-ids.md": ["core/duplicate-id"],
-	"pathological/image-without-alt.md": ["core/image-alt"],
+	"pathological/image-without-alt.md": [
+		"core/image-alt",
+		"core/image-attachment"
+	],
+	"pathological/external-images.md": [
+		"core/external-image",
+		"core/external-image",
+		"core/external-image"
+	],
 	"pathological/flags-and-status.md": ["core/unknown-flag"],
 	"pathological/malformed-attributes.md": ["core/malformed-attributes"],
 	"pathological/internal-parts.md": [

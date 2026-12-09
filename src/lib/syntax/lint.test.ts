@@ -17,6 +17,7 @@ import {
 	lintCombined,
 	lintRoot,
 } from "./lint.ts";
+import type { AttachmentEntry } from "./images.ts";
 import { parse, parseBlocks } from "./parse.ts";
 import { createSyntaxRegistry, type Registration } from "./registry.ts";
 import { CORE_RULES, coreRule } from "./rules.ts";
@@ -59,6 +60,7 @@ const context: LintContext = {
 	directory: [],
 	attendees: [],
 	earlierOccurrences: [],
+	attachments: [],
 };
 
 const options: LintOptions = { registry, context };
@@ -133,6 +135,26 @@ const FIXTURES: readonly {
 		expected: 2,
 	},
 	{ ruleId: "core/image-alt", text: TWO("![](pic.png)"), expected: 2 },
+	{
+		ruleId: "core/external-image",
+		text: TWO("![x](https://example.org/a.png)"),
+		expected: 2,
+	},
+	{
+		ruleId: "core/image-attachment",
+		text: TWO("![x](missing.png)"),
+		expected: 2,
+	},
+	{
+		ruleId: "core/image-alt",
+		text: TWO('<img src="image.jpg" alt=" ">'),
+		expected: 2,
+	},
+	{
+		ruleId: "core/image-alt",
+		text: TWO("![][pic]\n\n[pic]: image.jpg"),
+		expected: 2,
+	},
 	{
 		ruleId: "core/unknown-flag",
 		text: "## One\n\n- [ ] Item {#A-1 wibble}\n\n## Two\n\n- [ ] Item {#A-2 wibble}\n",
@@ -470,4 +492,69 @@ describe("empty context data", () => {
 		expect(ids).not.toContain("core/unknown-id");
 		expect(ids).not.toContain("core/unresolved-mention");
 	});
+});
+
+describe("images and attachments", () => {
+	const attachments: AttachmentEntry[] = [
+		{ name: "image.jpg", access: "public", mime: "image/jpeg" },
+		{ name: "secret.png", access: "internal", mime: "image/png" },
+	];
+	const IMAGE_RULES = [
+		"core/external-image",
+		"core/image-attachment",
+		"core/image-alt",
+	];
+	const withAttachments: Partial<LintOptions> = {
+		context: { ...context, attachments },
+	};
+
+	for (const [name, lint] of PATHS) {
+		it(`${name}: an attachment of the protocol is a usable image`, () => {
+			const text = "## One\n\n![a](image.jpg)\n\n## Two\n\n![b](./Image.JPG)\n";
+			const image = lint(text, withAttachments).filter((d) =>
+				IMAGE_RULES.includes(d.ruleId),
+			);
+			expect(image).toEqual([]);
+		});
+
+		it(`${name}: an internal attachment is reported in public text only`, () => {
+			const text =
+				"## One\n\n![a](secret.png)\n\n## Private {internal}\n\n![b](secret.png)\n";
+			const found = lint(text, withAttachments).filter(
+				(d) => d.ruleId === "core/image-attachment",
+			);
+			expect(found).toHaveLength(1);
+			expect(found[0]?.anchor.startLine).toBe(3);
+		});
+
+		it(`${name}: an external image is reported at its line`, () => {
+			const text = "## One\n\n![a](https://example.org/a.png)\n";
+			const found = lint(text, withAttachments).filter((d) =>
+				IMAGE_RULES.includes(d.ruleId),
+			);
+			expect(found.map((d) => d.ruleId)).toEqual(["core/external-image"]);
+			expect(found[0]?.anchor.startLine).toBe(3);
+			expect(found[0]?.level).toBe("critical");
+		});
+
+		it(`${name}: a raw HTML image needs alternative text`, () => {
+			const alt = lint(
+				'## One\n\n<img src="image.jpg" alt="A">\n',
+				withAttachments,
+			).filter((d) => d.ruleId === "core/image-alt");
+			expect(alt).toEqual([]);
+			const bare = lint(
+				'## One\n\n<img src="image.jpg" alt="">\n',
+				withAttachments,
+			).filter((d) => d.ruleId === "core/image-alt");
+			expect(bare).toHaveLength(1);
+		});
+
+		it(`${name}: whitespace is no alternative text`, () => {
+			const found = lint("## One\n\n![ ](image.jpg)\n", withAttachments).filter(
+				(d) => d.ruleId === "core/image-alt",
+			);
+			expect(found).toHaveLength(1);
+		});
+	}
 });

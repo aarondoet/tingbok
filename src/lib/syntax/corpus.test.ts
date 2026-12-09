@@ -96,6 +96,11 @@ const context: LintContext = {
 	directory: [],
 	attendees: [],
 	earlierOccurrences: [],
+	// The protocols of the realistic folder embed these two pictures; `plan.png` is deliberately not one.
+	attachments: [
+		{ name: "heating-plan.png", access: "public", mime: "image/png" },
+		{ name: "routes.png", access: "public", mime: "image/png" },
+	],
 };
 
 const options: LintOptions = { registry, context, meetingType, claims };

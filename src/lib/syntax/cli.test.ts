@@ -12,7 +12,8 @@ import {
 } from "./cli.ts";
 
 const CLEAN = "---\ndate: 2026-11-14 18:00\n---\n\n## Opening\n\nWe met.\n";
-const WARN = "---\ndate: 2026-11-14 18:00\n---\n\n![](plan.png)\n";
+const WARN =
+	"---\ndate: 2026-11-14 18:00\n---\n\n## Plans\n\n- [ ] Item {#A-1 wibble}\n";
 const ERROR = "---\ndate: [2026-11-14\n---\n\nThe front matter is broken.\n";
 const CRITICAL =
 	"---\ndate: 2026-11-14 18:00\n---\n\n```todo\nNo such block.\n```\n";
@@ -108,7 +109,7 @@ describe("the lint command: exit codes follow the severity", () => {
 		const { io, out } = fakeIo({ "a.md": WARN });
 		expect(await runCli(["lint", "a.md"], io)).toBe(EXIT_OK);
 		expect(out).toEqual([
-			expect.stringMatching(/^a\.md:5: warn: .+ \[core\/image-alt\]$/),
+			expect.stringMatching(/^a\.md:7: warn: .+ \[core\/unknown-flag\]$/),
 		]);
 	});
 
@@ -131,7 +132,7 @@ describe("the lint command: exit codes follow the severity", () => {
 	it("exits 1 when a blocking diagnostic comes with warnings", async () => {
 		const { io, out } = fakeIo({
 			"a.md":
-				"---\ndate: 2026-11-14 18:00\n---\n\n![](plan.png)\n\n```todo\nNo such block.\n```\n",
+				"---\ndate: 2026-11-14 18:00\n---\n\n## Plans\n\n- [ ] Item {#A-1 wibble}\n\n```todo\nNo such block.\n```\n",
 		});
 		expect(await runCli(["lint", "a.md"], io)).toBe(EXIT_BLOCKED);
 		expect(out.map((line) => line.split(": ")[1])).toEqual([
