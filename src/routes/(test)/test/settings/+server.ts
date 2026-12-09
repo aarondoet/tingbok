@@ -32,9 +32,10 @@ const schemas = {
  */
 async function handle(url: URL) {
 	if (url.searchParams.get("op") === "type") {
+		const suffix = crypto.randomUUID().slice(0, 8);
 		const [row] = await db()
 			.insert(meetingType)
-			.values({})
+			.values({ name: `Type ${suffix}`, shortName: `t${suffix}` })
 			.returning({ id: meetingType.id });
 		return json({ id: row!.id, marker: MARKER });
 	}

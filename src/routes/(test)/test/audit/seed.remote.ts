@@ -23,9 +23,10 @@ export const seedAccessListChange = __TEST_ROUTES__
 			{ permission: "core:meeting-type.admin", write: true },
 			async (_input, { event, tx }) => {
 				const { user } = event.locals;
+				const suffix = crypto.randomUUID().slice(0, 8);
 				const [type] = await tx
 					.insert(meetingType)
-					.values({})
+					.values({ name: `Type ${suffix}`, shortName: `t${suffix}` })
 					.returning({ id: meetingType.id });
 				const before: AccessLists = {
 					public: [],

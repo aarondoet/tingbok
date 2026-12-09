@@ -1,0 +1,578 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c2410f14-2537-4b57-a2e2-2e3a61a04f5f",
+  "prevIds": [
+    "92eb3708-935d-4870-a34c-89c49d532006"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.name",
+        "n|col|public.meeting_type.name",
+        "e|col|public.meeting_type.name"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "short_name"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.short_name",
+        "n|col|public.meeting_type.short_name",
+        "e|col|public.meeting_type.short_name"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "indexing"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.indexing",
+        "n|col|public.meeting_type.indexing",
+        "e|col|public.meeting_type.indexing"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "recurrence"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.recurrence",
+        "n|col|public.meeting_type.recurrence",
+        "e|col|public.meeting_type.recurrence"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "default_start_time"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.default_start_time",
+        "n|col|public.meeting_type.default_start_time",
+        "e|col|public.meeting_type.default_start_time"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "default_duration"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.default_duration",
+        "n|col|public.meeting_type.default_duration",
+        "e|col|public.meeting_type.default_duration"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "agenda_start"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.agenda_start",
+        "n|col|public.meeting_type.agenda_start",
+        "e|col|public.meeting_type.agenda_start"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "agenda_end"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.agenda_end",
+        "n|col|public.meeting_type.agenda_end",
+        "e|col|public.meeting_type.agenda_end"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "fields"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.fields",
+        "n|col|public.meeting_type.fields",
+        "e|col|public.meeting_type.fields"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "rules"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.rules",
+        "n|col|public.meeting_type.rules",
+        "e|col|public.meeting_type.rules"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|uq|public.meeting_type.meeting_type_name_key",
+        "n|uq|public.meeting_type.meeting_type_name_key",
+        "e|uq|public.meeting_type.meeting_type_name_key",
+        "n|con|public.meeting_type.meeting_type_name_key",
+        "n|rel|public.meeting_type_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meeting_type",
+        "meeting_type_short_name_lower"
+      ],
+      "writes": [
+        "s|idx|public.meeting_type_short_name_lower",
+        "n|idx|public.meeting_type_short_name_lower",
+        "e|idx|public.meeting_type_short_name_lower",
+        "n|rel|public.meeting_type_short_name_lower"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|ck|public.meeting_type.meeting_type_name",
+        "n|ck|public.meeting_type.meeting_type_name",
+        "e|ck|public.meeting_type.meeting_type_name",
+        "n|con|public.meeting_type.meeting_type_name"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.name"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|ck|public.meeting_type.meeting_type_short_name",
+        "n|ck|public.meeting_type.meeting_type_short_name",
+        "e|ck|public.meeting_type.meeting_type_short_name",
+        "n|con|public.meeting_type.meeting_type_short_name"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.short_name"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|ck|public.meeting_type.meeting_type_indexing",
+        "n|ck|public.meeting_type.meeting_type_indexing",
+        "e|ck|public.meeting_type.meeting_type_indexing",
+        "n|con|public.meeting_type.meeting_type_indexing"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.indexing"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|ck|public.meeting_type.meeting_type_default_duration",
+        "n|ck|public.meeting_type.meeting_type_default_duration",
+        "e|ck|public.meeting_type.meeting_type_default_duration",
+        "n|con|public.meeting_type.meeting_type_default_duration"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.default_duration"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|ck|public.meeting_type.meeting_type_json_shapes",
+        "n|ck|public.meeting_type.meeting_type_json_shapes",
+        "e|ck|public.meeting_type.meeting_type_json_shapes",
+        "n|con|public.meeting_type.meeting_type_json_shapes"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|col|public.meeting_type.recurrence",
+        "n|col|public.meeting_type.agenda_start",
+        "n|col|public.meeting_type.agenda_end",
+        "n|col|public.meeting_type.fields",
+        "n|col|public.meeting_type.rules"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "short_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "indexing",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'inherit'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "recurrence",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "default_start_time",
+        "type": "time without time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "default_duration",
+        "type": "interval",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "agenda_start",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "agenda_end",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "fields",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "rules",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_short_name_lower",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"short_name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_name",
+        "value": "length(\"name\") BETWEEN 1 AND 80",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_short_name",
+        "value": "\"short_name\" ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,15}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_indexing",
+        "value": "\"indexing\" IN ('inherit', 'index', 'noindex')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_default_duration",
+        "value": "\"default_duration\" IS NULL OR \"default_duration\" > interval '0'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_json_shapes",
+        "value": "(\"recurrence\" IS NULL OR jsonb_typeof(\"recurrence\") = 'object') AND jsonb_typeof(\"agenda_start\") = 'array' AND jsonb_typeof(\"agenda_end\") = 'array' AND jsonb_typeof(\"fields\") = 'array' AND jsonb_typeof(\"rules\") = 'array'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -45,7 +45,7 @@ describe("the permissions overview's data", () => {
 	it("knows the groups of the snapshot, the admin group and the access lists", async () => {
 		const [type] = await db()
 			.insert(meetingType)
-			.values({})
+			.values({ name: "Board", shortName: "BM" })
 			.returning({ id: meetingType.id });
 		await db()
 			.insert(meetingTypeAccess)
