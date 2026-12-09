@@ -31,6 +31,56 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	meetingType: {
 		access: r.many.meetingTypeAccess(),
+		protocols: r.many.protocol(),
+	},
+	protocol: {
+		type: r.one.meetingType({
+			from: r.protocol.typeId,
+			to: r.meetingType.id,
+			optional: false,
+		}),
+		agenda: r.many.agendaItem(),
+		attachments: r.many.protocolAttachment(),
+		exports: r.many.protocolExport(),
+		ruleRuns: r.many.ruleRun(),
+	},
+	agendaItem: {
+		protocol: r.one.protocol({
+			from: r.agendaItem.protocolId,
+			to: r.protocol.id,
+			optional: false,
+		}),
+	},
+	protocolAttachment: {
+		protocol: r.one.protocol({
+			from: r.protocolAttachment.protocolId,
+			to: r.protocol.id,
+			optional: false,
+		}),
+		file: r.one.storedFile({
+			from: r.protocolAttachment.fileId,
+			to: r.storedFile.id,
+			optional: false,
+		}),
+	},
+	protocolExport: {
+		protocol: r.one.protocol({
+			from: r.protocolExport.protocolId,
+			to: r.protocol.id,
+			optional: false,
+		}),
+		file: r.one.storedFile({
+			from: r.protocolExport.fileId,
+			to: r.storedFile.id,
+			optional: false,
+		}),
+	},
+	ruleRun: {
+		protocol: r.one.protocol({
+			from: r.ruleRun.protocolId,
+			to: r.protocol.id,
+			optional: false,
+		}),
 	},
 	meetingTypeAccess: {
 		type: r.one.meetingType({
