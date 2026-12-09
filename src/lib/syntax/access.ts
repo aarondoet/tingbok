@@ -1,0 +1,116 @@
+/*
+ * The public version of a protocol text. `redactInternal` replaces each outermost internal scope
+ * with one placeholder at its position: a fence `internal` whose only key is the public title. The
+ * result is valid protocol syntax, so the public version parses, previews and exports like any other
+ * text, and it holds no internal text. Redaction is pure and idempotent, and the size of a scope does
+ * not show in its placeholder.
+ *
+ * A list item (or a nested fence) is replaced from the start of its line, so the placeholder is
+ * written at column 0 as a block of its own. That ends the list around it, which is the only way to
+ * keep the placeholder a block. A heading scope runs over the siblings up to the next heading of the
+ * same or a higher level, as in the source.
+ *
+ * Anchors of the placeholders are `internal-<n>`, where `n` is the scope's ordinal in the protocol.
+ * They never come from internal text.
+ *
+ * Pure and isomorphic: no I/O, no `Date`, no globals.
+ */
+import type { Root } from "mdast";
+import { stringify } from "yaml";
+import {
+	INTERNAL_LANG,
+	outermostScopes,
+	publicTitleOf,
+	type ScopeSpan,
+} from "./internal.ts";
+import { parse } from "./parse.ts";
+
+/** A node with a source position, as the redaction reads it. */
+interface Located {
+	readonly type: string;
+	readonly position?: {
+		readonly start: { readonly offset?: number };
+		readonly end: { readonly offset?: number };
+	};
+}
+
+/** The anchor of the scope with the given ordinal (1-based). */
+export function internalAnchor(ordinal: number): string {
+	return `internal-${ordinal}`;
+}
+
+/**
+ * The placeholder of a scope: an `internal` fence with its public title as front matter, or no front
+ * matter when the scope has no title. It never depends on the scope's text.
+ */
+export function placeholderText(title: string | undefined): string {
+	const frontMatter =
+		title === undefined
+			? ""
+			: `---\n${stringify({ title }, { lineWidth: 0 })}---\n`;
+	return `\`\`\`${INTERNAL_LANG}\n${frontMatter}\`\`\``;
+}
+
+/** The offset of a node's first character in the text. */
+function startOf(node: Located): number {
+	return node.position?.start.offset ?? 0;
+}
+
+/** The offset just after a node's last character in the text. */
+function endOf(node: Located): number {
+	return node.position?.end.offset ?? 0;
+}
+
+/**
+ * Where a scope's replacement starts: a list item or a nested fence starts its line, when only
+ * indentation stands before it; anything else starts where the node starts.
+ */
+function replacementStart(span: ScopeSpan, text: string): number {
+	const first = span.first as unknown as Located;
+	const offset = startOf(first);
+	if (first.type !== "listItem" && first.type !== "code") {
+		return offset;
+	}
+	const lineStart = offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
+	return /^[ \t]*$/.test(text.slice(lineStart, offset)) ? lineStart : offset;
+}
+
+/**
+ * The public version of a text: every outermost internal scope replaced by its placeholder. `tree` is
+ * the parse of `text` (it is parsed when omitted); it must come from the same text.
+ */
+export function redactInternal(text: string, tree: Root = parse(text)): string {
+	const scopes = outermostScopes(tree);
+	if (scopes.length === 0) {
+		return text;
+	}
+	// The public pieces and the placeholders, separated by blank lines as the canonical form has them.
+	const pieces: string[] = [];
+	let at = 0;
+	for (const span of scopes) {
+		pushPublic(pieces, text.slice(at, replacementStart(span, text)));
+		pieces.push(placeholderText(publicTitleOf(span.first)));
+		at = endOf(span.last as unknown as Located);
+	}
+	pushPublic(pieces, text.slice(at));
+	const trailing = text.endsWith("\n") ? "\n" : "";
+	return `${pieces.join("\n\n")}${trailing}`;
+}
+
+/** Adds the public text between two placeholders, without the blank lines around it. */
+function pushPublic(pieces: string[], chunk: string): void {
+	const trimmed = chunk.replace(/^\n+/, "").replace(/\n+$/, "");
+	if (trimmed !== "") {
+		pieces.push(trimmed);
+	}
+}
+
+/** The anchor and public title of every scope of a protocol, in document order. */
+export function scopeAnchors(
+	tree: Root,
+): { readonly anchor: string; readonly title: string | undefined }[] {
+	return outermostScopes(tree).map((span, index) => ({
+		anchor: internalAnchor(index + 1),
+		title: publicTitleOf(span.first),
+	}));
+}

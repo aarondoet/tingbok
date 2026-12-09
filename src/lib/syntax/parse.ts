@@ -23,6 +23,7 @@ import { unified } from "unified";
 import type { BlockCache } from "./block-cache.ts";
 import { type BlockTable, applyFences } from "./fences.ts";
 import { applyInlineTokens, type InlineRule } from "./inline.ts";
+import { CORE_BLOCK_TABLE, markAccess } from "./internal.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import { applyTaskLines, CORE_STATUSES, type StatusEntry } from "./taskline.ts";
 import { taskStatusFromMarkdown, taskStatusSyntax } from "./task-status.ts";
@@ -132,18 +133,17 @@ const charsOf = (statuses: readonly StatusEntry[]): string[] =>
  */
 export function parse(text: string, options: ParseOptions = {}): Root {
 	const statuses = options.statuses ?? CORE_STATUSES;
+	const blocks = options.blocks ?? CORE_BLOCK_TABLE;
 	const tree = applyTaskLines(
 		parseSafely(processorFor(charsOf(statuses)), text),
 		statuses,
 		text,
 	);
 	const inline = applyInlineTokens(tree, options.inlineTriggers ?? []);
-	if (options.blocks === undefined) {
-		return inline;
-	}
-	return applyFences(inline, text, options.blocks, (body) =>
-		parse(body, options),
+	const fenced = applyFences(inline, text, blocks, (body) =>
+		parse(body, { ...options, blocks }),
 	);
+	return markAccess(fenced);
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
@@ -156,7 +156,7 @@ export const PARSER_VERSION = "4";
 export function parserFingerprint(
 	statuses: readonly StatusEntry[] = CORE_STATUSES,
 	inlineTriggers: readonly InlineRule[] = [],
-	blocks = "",
+	blocks = CORE_BLOCK_TABLE.fingerprint,
 ): string {
 	return JSON.stringify({
 		parser: PARSER_VERSION,
