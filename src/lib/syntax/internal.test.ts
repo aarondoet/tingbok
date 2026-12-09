@@ -145,6 +145,30 @@ describe("list items and task lines", () => {
 			{ anchor: "internal-1", title: undefined },
 		]);
 	});
+
+	it("fails closed: a group naming internal at the end of a later paragraph marks the item", () => {
+		const text = "- Budget\n\n  Figures {internal}\n\n- Closing\n";
+		expect(topLevel(text)).toEqual(["list:public"]);
+		expect(scopesOf(text)).toEqual(["- Budget\n\n  Figures {internal}"]);
+	});
+
+	it("keeps the item public when the later group is escaped or does not name internal", () => {
+		expect(hasInternal(parse("- Budget\n\n  Use \\{internal}\n"))).toBe(false);
+		expect(hasInternal(parse("- Budget\n\n  Figures {#F-1}\n"))).toBe(false);
+	});
+
+	it("marks the item internal even when its first line holds a malformed block, and reports once", () => {
+		const text = "- Note {#A bad=}\n\n  Figures {internal}\n";
+		const tree = parse(text);
+		const item = (tree.children[0] as unknown as { children: unknown[] })
+			.children[0] as {
+			malformed?: { group: string; internal: boolean };
+			diagnostics?: unknown[];
+		};
+		expect(item.malformed).toEqual({ group: "{internal}", internal: true });
+		expect(item.diagnostics).toHaveLength(1);
+		expect(hasInternal(tree)).toBe(true);
+	});
 });
 
 describe("internal fences", () => {

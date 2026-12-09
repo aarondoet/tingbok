@@ -30,7 +30,7 @@ import {
 	isWritableValue,
 	mentionsInternal,
 } from "./attributes.ts";
-import { type Line, readTrailingBlock } from "./trailing.ts";
+import { type Line, isEscapedBrace, readTrailingBlock } from "./trailing.ts";
 
 /** One status of the registry: the checkbox character and the identifier it stands for. */
 export interface StatusEntry {
@@ -165,9 +165,40 @@ function readItem(
 		}
 	}
 	diagnostics.push(...readLine(item, paragraph, source));
+	diagnostics.push(...readLaterParagraphs(item, source));
 	if (diagnostics.length > 0) {
 		item.diagnostics = diagnostics;
 	}
+}
+
+/**
+ * A trailing group of a later paragraph of a list item is not the item's block, so it stays text.
+ * When it names `internal` (unescaped), the item is internal too: the item is marked malformed and
+ * reported, unless its first line already is. Fail closed, so the content of a later paragraph is
+ * never public because its marker sits in the wrong place.
+ */
+function readLaterParagraphs(item: ListItem, source: string): BodyDiagnostic[] {
+	if (item.malformed?.internal === true) {
+		return [];
+	}
+	for (const child of item.children.slice(1)) {
+		const last = child.type === "paragraph" ? child.children.at(-1) : undefined;
+		if (child.type !== "paragraph" || last?.type !== "text") {
+			continue;
+		}
+		const found = findTrailingBlock(last.value);
+		if (
+			found === undefined ||
+			!mentionsInternal(found.group) ||
+			isEscapedBrace(last, found.start, source)
+		) {
+			continue;
+		}
+		const reported = item.malformed !== undefined;
+		item.malformed = { group: found.group, internal: true };
+		return reported ? [] : [diagnostic(item, "core/malformed-attributes", {})];
+	}
+	return [];
 }
 
 /** Visits the lines of a tree that carry a trailing block: list items and headings, nested ones included. */
