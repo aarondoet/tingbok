@@ -100,6 +100,14 @@ describe("escaped braces", () => {
 		);
 	});
 
+	it("writes an item that is only a block without a space before it", () => {
+		expect(canonical("- {#N-2}\n")).toBe("- {#N-2}\n");
+	});
+
+	it("writes an item whose text ends in emphasis without an escape", () => {
+		expect(canonical("- *emphasis*\n")).toBe("- *emphasis*\n");
+	});
+
 	it("never escapes a malformed group that names internal, so an edit cannot make it public", () => {
 		const text = "- Plan {internal\n";
 		const tree = parse(text);

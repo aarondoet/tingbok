@@ -80,9 +80,13 @@ describe("heading scopes", () => {
 
 	it("keeps the heading text internal when a title is given, and shows only the title", () => {
 		const tree = parse('## Salary {internal title="Personnel"}\n');
-		expect(publicTitleOf(outermostScopes(tree)[0]?.first as NonNullable<ReturnType<typeof outermostScopes>[number]>["first"])).toBe(
-			"Personnel",
-		);
+		expect(
+			publicTitleOf(
+				outermostScopes(tree)[0]?.first as NonNullable<
+					ReturnType<typeof outermostScopes>[number]
+				>["first"],
+			),
+		).toBe("Personnel");
 	});
 
 	it("gives a malformed internal heading no public title (its text may be secret)", () => {
@@ -112,6 +116,13 @@ describe("list items and task lines", () => {
 		const text = '- parent\n  - child {internal title="Child"}\n  - sibling\n';
 		expect(topLevel(text)).toEqual(["list:public"]);
 		expect(scopesOf(text)).toEqual(['- child {internal title="Child"}']);
+	});
+
+	it("finds a nested heading marker inside a covering heading scope as redundant", () => {
+		const tree = parse(
+			'## A {internal title="x"}\n\n### B {internal}\n\n- c\n',
+		);
+		expect(redundantMarkers(tree)).toHaveLength(1);
 	});
 
 	it("reads the flag on a task line", () => {
@@ -219,6 +230,15 @@ describe("marks and queries", () => {
 			{ title: "Public", internal: false },
 			{ title: "S", internal: true },
 		]);
+	});
+
+	it("gives a heading with no text no public title, and a heading's image no text", () => {
+		expect(agendaFlags(parse("## {internal}\n\n- x\n"))).toEqual([
+			{ title: "", internal: true },
+		]);
+		expect(
+			agendaFlags(parse("## Map ![pic](p.png) {internal}\n\n- x\n")),
+		).toEqual([{ title: "Map", internal: true }]);
 	});
 
 	it("reports no internal part in a protocol without one", () => {

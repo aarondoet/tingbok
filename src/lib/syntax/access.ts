@@ -51,14 +51,16 @@ export function placeholderText(title: string | undefined): string {
 	return `\`\`\`${INTERNAL_LANG}\n${frontMatter}\`\`\``;
 }
 
-/** The offset of a node's first character in the text. */
+/** The offset of a node's first character in the text. Every node of a parse has a position. */
 function startOf(node: Located): number {
-	return node.position?.start.offset ?? 0;
+	return (node.position as NonNullable<Located["position"]>).start
+		.offset as number;
 }
 
 /** The offset just after a node's last character in the text. */
 function endOf(node: Located): number {
-	return node.position?.end.offset ?? 0;
+	return (node.position as NonNullable<Located["position"]>).end
+		.offset as number;
 }
 
 /**

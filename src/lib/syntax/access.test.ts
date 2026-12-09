@@ -67,6 +67,13 @@ describe("the public version", () => {
 		expect(hasInternal(parse(once))).toBe(false);
 	});
 
+	it("starts a placeholder at the start of the text, and inside a block quote in place", () => {
+		expect(redactInternal('- secret {internal title="S"}\n- b\n')).toBe(
+			"```internal\n---\ntitle: S\n---\n```\n\n- b\n",
+		);
+		expect(redactInternal("> - SECRET {internal}\n")).not.toContain("SECRET");
+	});
+
 	it("keeps an escaped brace group as text", () => {
 		const text = "- Use \\{internal}\n";
 		expect(redactInternal(text)).toBe(text);
