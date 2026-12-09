@@ -302,8 +302,8 @@ describe("applyQuickFix", () => {
 
 	it("looks past a diagnostic that offers no fix to the next one with the same anchor", () => {
 		const ytext = protocol("- Item {intrnal}\n- Item {intrnal}\n");
-		const secondOnly: QuickFixProvider = (diagnostic, tree, ctx) =>
-			diagnostic.anchor.startLine === 2 ? flagFixes(diagnostic, tree, ctx) : [];
+		const secondOnly: QuickFixProvider = (diagnostic, tree) =>
+			diagnostic.anchor.startLine === 2 ? flagFixes(diagnostic, tree) : [];
 		const outcome = applyQuickFix({
 			ytext,
 			origin: "user",

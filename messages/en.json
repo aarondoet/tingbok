@@ -1198,5 +1198,25 @@
 	"expand_time_without_date": {
 		"message": "The time has no date to attach to in “{$field}”.",
 		"description": "A shorthand line gives a time of day, but no date for its datetime field"
+	},
+	"quick_fix_replace_with": {
+		"message": "Replace with {$value}",
+		"description": "A quick fix that replaces the value in the text with the value shown (a date, a name, a flag, a status, an attachment or a block name)."
+	},
+	"quick_fix_rename_to": {
+		"message": "Rename to {$value}",
+		"description": "A quick fix that renames a front-matter key to the key shown."
+	},
+	"quick_fix_move_after_block": {
+		"message": "Move after the block",
+		"description": "A quick fix that moves a node out of a block after the block ends."
+	},
+	"quick_fix_move_after_internal": {
+		"message": "Move after the internal part",
+		"description": "A quick fix that moves a node out of an internal part, after the part ends."
+	},
+	"quick_fix_move_after_list": {
+		"message": "Move after the list",
+		"description": "A quick fix that moves a list item out of a list, after the whole list."
 	}
 }

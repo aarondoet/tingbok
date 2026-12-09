@@ -14,12 +14,81 @@ import type {
 	ProtocolTree,
 	QuickFix,
 	QuickFixContext,
+	QuickFixVocabulary,
 } from "@tingbok/plugin-sdk";
 import type { Root } from "mdast";
-import { type LintOptions, lintRoot } from "./lint.ts";
-import { parse } from "./parse.ts";
+import type { Temporal } from "#lib/time/temporal.ts";
 import { applyStructuredEdit } from "./edit.ts";
+import { parseRuleId } from "./diagnostics.ts";
+import { CORE_QUICK_FIXES } from "./core-fixes.ts";
+import type { LintContext, LintOptions } from "./lint.ts";
+import { lintRoot } from "./lint.ts";
+import { parse } from "./parse.ts";
+import type { PluginRuleContext } from "./plugin-rules.ts";
 import type { SyntaxRegistry } from "./registry.ts";
+
+/** What the quick-fix context is made of: the protocol's rule context, the lint data and the vocabulary. */
+export interface QuickFixContextInput {
+	readonly rules: PluginRuleContext;
+	readonly locale: string;
+	readonly timeZone: string;
+	/** The clock: a fix that depends on the time reads it at the click. */
+	readonly now: () => Temporal.Instant;
+	/** When the protocol first became a draft, once it has. */
+	readonly draftedAt?: Temporal.Instant;
+	readonly lint: LintContext;
+	readonly vocabulary: QuickFixVocabulary;
+}
+
+/** The context of the quick fixes: the rule context, the clock, and the lint data and vocabulary the candidates come from. */
+export function quickFixContextOf(
+	input: QuickFixContextInput,
+): QuickFixContext {
+	return {
+		locale: input.locale,
+		timeZone: input.timeZone,
+		protocol: input.rules.protocol,
+		type: input.rules.type,
+		settings: input.rules.settings,
+		now: input.now,
+		draftedAt: input.draftedAt,
+		directory: input.lint.directory,
+		attendees: input.lint.attendees,
+		earlierOccurrences: input.lint.earlierOccurrences,
+		attachments: input.lint.attachments,
+		vocabulary: input.vocabulary,
+	};
+}
+
+/**
+ * The provider of a rule: a core rule's from the core catalogue, a plugin rule's `quickFixes` from
+ * its registration. Rules with no fixes have none.
+ */
+export function providerFor(
+	registry: Pick<SyntaxRegistry, "registrations">,
+): (ruleId: string) => QuickFixProvider | undefined {
+	return (ruleId) => {
+		const parsed = parseRuleId(ruleId);
+		if (parsed === undefined) {
+			return undefined;
+		}
+		if (parsed.namespace === "core") {
+			return CORE_QUICK_FIXES[parsed.base];
+		}
+		for (const { contribution } of registry.registrations) {
+			for (const rule of contribution.lintRules ?? []) {
+				if (rule.id === parsed.base) {
+					const { quickFixes } = rule;
+					return quickFixes === undefined
+						? undefined
+						: (diagnostic, tree, ctx) =>
+								quickFixes.call(rule, diagnostic, tree, ctx);
+				}
+			}
+		}
+		return undefined;
+	};
+}
 
 /** A rule's `quickFixes`, as the host calls it. */
 export type QuickFixProvider = (
