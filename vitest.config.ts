@@ -25,6 +25,7 @@ const UNIT = [
 	"src/**/*.test.ts",
 	"packages/*/src/**/*.test.ts",
 	"tests/helpers/**/*.test.ts",
+	"tests/collab/**/*.test.ts",
 ];
 const COMPONENT = [
 	"src/**/*.svelte.test.ts",
