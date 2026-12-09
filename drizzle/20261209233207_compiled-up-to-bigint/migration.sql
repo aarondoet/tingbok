@@ -1,0 +1,1 @@
+ALTER TABLE "protocol" ALTER COLUMN "compiled_up_to_id" SET DATA TYPE bigint USING "compiled_up_to_id"::bigint;

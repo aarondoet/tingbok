@@ -108,7 +108,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | --- | --- | --- | --- |
 | P5-1 | Bridge spike and fuzz harness | ✅ done | Tiptap headless schema and state (decided 2026-12-09). The fuzz runs 500 seeds in `npm test` and 10 000 nightly (`npm run test:fuzz`). The Yjs 14 RC loses out-of-order updates, so the convergence check follows a state-vector exchange (decided 2026-12-09, ADR 0048). Per-block re-parsing and the cursor mapping wait for P5-7. |
 | P5-2 | Collaboration server | open |  |
-| P5-3 | Persistence | open |  |
+| P5-3 | Persistence | ✅ done | Decided 2026-12-09 in `docs/decisions.md`: `compiled_up_to_id` is a bigint with no foreign key (compaction deletes merged updates); attribution is recorded through a seam that P5-4 implements (no `document_attribution` table yet); compaction is queued at 500 updates, with no automatic versions. Appends share a per-protocol advisory lock that compaction takes exclusively. |
 | P5-4 | Attribution store | open |  |
 | P5-5 | Source editor | open |  |
 | P5-6 | Undo and redo | open |  |

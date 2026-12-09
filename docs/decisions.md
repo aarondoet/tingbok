@@ -381,3 +381,9 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **No template column until P7** (2026-12-09, owner): PDF templates are stored in the database (§10.5), and no table for them exists before P7, so P6-1 adds no `template_id`.
 - **`compiled_up_to_id` is a plain uuid** (2026-12-09, owner): it has no foreign key until `document_update` exists (P5-3), which adds it.
 - **Facts the later tasks rely on** (2026-12-09): a meeting type with protocols cannot be deleted (the foreign key restricts it); deleting a protocol removes its agenda items, attachments, exports and rule runs, but leaves the stored files for the cleanup job; `meeting_type.default_start_time` and `default_duration` are read as `Temporal.PlainTime` and `Temporal.Duration` through the new column types in `src/lib/server/db/types.ts`.
+
+## Persistence (P5-3)
+
+- **`compiled_up_to_id` becomes a bigint with no foreign key** (2026-12-09, owner): it refers to a `document_update` id, which is a bigserial. A foreign key would block compaction, which deletes the updates up to N, so the column has none; the watermark that survives compaction is `document_state.up_to_id`. This replaces the 2026-12-09 line that the column is a uuid with a foreign key from P5-3, and the column is changed by the P5-3 migration.
+- **Attribution is recorded through a seam until P5-4** (2026-12-09, owner): P5-3 writes the update and its bus message in one transaction and calls a recording function that P5-4 implements. The `document_attribution` table, `blame()` and the blame checks of P5-3's row move to P5-4.
+- **Compaction runs by size, and no automatic versions exist yet** (2026-12-09, owner): once a protocol's update log holds 500 or more updates, a keyed compaction job for that protocol is queued (no timer). `auto` versions are not written in P5-3; publishing and named saves write versions in later tasks.

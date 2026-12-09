@@ -1,0 +1,771 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "caf58fc9-85a1-4d87-9f46-b44a741f0300",
+  "prevIds": [
+    "18de26a6-7cfa-4951-ac68-3f55cd614d60"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_state"
+      ],
+      "writes": [
+        "s|tbl|public.document_state",
+        "n|tbl|public.document_state",
+        "e|tbl|public.document_state",
+        "n|rel|public.document_state",
+        "n|type|public.document_state",
+        "n|rel|public.document_state_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|tbl|public.document_update",
+        "n|tbl|public.document_update",
+        "e|tbl|public.document_update",
+        "n|rel|public.document_update",
+        "n|type|public.document_update",
+        "n|rel|public.document_update_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_version"
+      ],
+      "writes": [
+        "s|tbl|public.document_version",
+        "n|tbl|public.document_version",
+        "e|tbl|public.document_version",
+        "n|rel|public.document_version",
+        "n|type|public.document_version",
+        "n|rel|public.document_version_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "protocol",
+        "compiled_up_to_id"
+      ],
+      "writes": [
+        "s|colprop|public.protocol.compiled_up_to_id.type",
+        "s|colprop|public.protocol.compiled_up_to_id.default"
+      ],
+      "reads": [
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.protocol.compiled_up_to_id"
+      ],
+      "sqlHash": "b0fc262547a39f4a"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "document_update",
+        "document_update_protocol_idx"
+      ],
+      "writes": [
+        "s|idx|public.document_update_protocol_idx",
+        "n|idx|public.document_update_protocol_idx",
+        "e|idx|public.document_update_protocol_idx",
+        "n|rel|public.document_update_protocol_idx"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|col|public.document_update.protocol_id",
+        "n|col|public.document_update.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "document_version",
+        "document_version_protocol_idx"
+      ],
+      "writes": [
+        "s|idx|public.document_version_protocol_idx",
+        "n|idx|public.document_version_protocol_idx",
+        "e|idx|public.document_version_protocol_idx",
+        "n|rel|public.document_version_protocol_idx"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public",
+        "n|col|public.document_version.protocol_id",
+        "n|col|public.document_version.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_state"
+      ],
+      "writes": [
+        "s|fk|public.document_state.document_state_protocol_id_protocol_id_fkey",
+        "n|fk|public.document_state.document_state_protocol_id_protocol_id_fkey",
+        "e|fk|public.document_state.document_state_protocol_id_protocol_id_fkey",
+        "n|con|public.document_state.document_state_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_state",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.document_state.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|fk|public.document_update.document_update_protocol_id_protocol_id_fkey",
+        "n|fk|public.document_update.document_update_protocol_id_protocol_id_fkey",
+        "e|fk|public.document_update.document_update_protocol_id_protocol_id_fkey",
+        "n|con|public.document_update.document_update_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.document_update.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|fk|public.document_update.document_update_user_id_user_id_fkey",
+        "n|fk|public.document_update.document_update_user_id_user_id_fkey",
+        "e|fk|public.document_update.document_update_user_id_user_id_fkey",
+        "n|con|public.document_update.document_update_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.document_update.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_version"
+      ],
+      "writes": [
+        "s|fk|public.document_version.document_version_protocol_id_protocol_id_fkey",
+        "n|fk|public.document_version.document_version_protocol_id_protocol_id_fkey",
+        "e|fk|public.document_version.document_version_protocol_id_protocol_id_fkey",
+        "n|con|public.document_version.document_version_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.document_version.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_version"
+      ],
+      "writes": [
+        "s|fk|public.document_version.document_version_created_by_user_id_fkey",
+        "n|fk|public.document_version.document_version_created_by_user_id_fkey",
+        "e|fk|public.document_version.document_version_created_by_user_id_fkey",
+        "n|con|public.document_version.document_version_created_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.document_version.created_by",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "document_state",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "document_update",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "document_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_state",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_state",
+        "name": "up_to_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_state",
+        "name": "state",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "id",
+        "type": "bigserial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "update",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "actor_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "up_to_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "markdown",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_protocol_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "protocol_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_protocol_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "protocol_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_state",
+        "name": "document_state_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_created_by_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_state",
+        "name": "document_state_pkey",
+        "columns": [
+          "protocol_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_actor",
+        "value": "\"actor_kind\" IN ('user', 'system')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_kind",
+        "value": "\"kind\" IN ('auto', 'named', 'publish')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"protocol\",\"compiled_up_to_id\"]",
+      "set": {
+        "type": "text"
+      }
+    }
+  ]
+}
