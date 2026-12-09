@@ -66,21 +66,84 @@ The image contains Chromium and fonts for PDF export. A smaller image without PD
 
 ### Configuration
 
-Every variable is described in [`.env.example`](.env.example). The essentials:
+The app reads its configuration from environment variables. [`.env.example`](.env.example) lists the same variables with comments and is a good starting point for an env file. Values are validated at startup, and every problem is reported together.
 
-- `PUBLIC_URL`: the address users open, without a path, for example `https://tingbok.example.org`.
-- The database in parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL` (`verify`, `no-verify` or `off`). A `DATABASE_URL` is not supported.
-- `SETTINGS_ENCRYPTION_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it safe; changing it makes stored secrets unreadable and signs every user out.
-- Sign-in through your OpenID Connect provider (there are no passwords): `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. `OIDC_SCOPES` defaults to `openid profile email offline_access`. `OIDC_ADMIN_GROUP` is required: members of this group at the provider are admins. The groups come from the claim `OIDC_GROUPS_CLAIM` (default `groups`) in the token named by `OIDC_GROUPS_SOURCE` (default `access_token`) and are refreshed every `GROUPS_REFRESH_INTERVAL_SECONDS` (default 300); see "Single sign-on" below. Signing out of Tingbok ends the Tingbok session only; the session at the provider stays, so the next sign-in may not ask for a password again. Users see every browser they are signed in on (browser, network address, sign-in and expiry) on their Sessions page, and can sign out everywhere else from there.
-- Behind a reverse proxy, set `ADDRESS_HEADER` (and `XFF_DEPTH`) so that sign-in limits count per client, not per proxy; see `.env.example`.
-- `TZ`: the time zone for meetings and reminders, for example `Europe/Berlin`. Without it, the container's zone (UTC) is used.
-- `DB_POOL_MAX`: the most database connections each instance opens (default 10).
-- `PLUGIN_UPDATE_CHECK`: `1` checks the pinned third-party plugins against their repositories once a day and shows the results on the plugin administration page (default off). Nothing is installed by the check.
-- `PLUGIN_DB_POOL_MAX`: the most connections each plugin's pool opens per instance (default 2). `PLUGIN_DB_IDLE_TIMEOUT_SECONDS` (default 60) is how long an idle one stays open.
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PUBLIC_URL` | required | The public origin users open, without a path, for example `https://tingbok.example.org`. Used for links, the CSRF origin check and the origin the adapter serves. |
+| `TZ` | the system zone (UTC in the image) | The instance time zone (an IANA id, for example `Europe/Berlin`) for meetings and reminders. Give every instance the same value. |
+| `APP_VERSION` | the version in `package.json` | Overrides the version that `/healthz` reports. The image build sets it. |
+| `NODE_ENV` | unset (`production` in the image) | With `production`, development-only commands such as `npm run seed` refuse to run. |
+| `LOG_LEVEL` | `info` | The lowest level logged: `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Logs are JSON lines on stdout (error and fatal on stderr). |
+| `INSTANCE_ID` | a new random name at each start | The name this instance uses in its log lines: letters, digits, `.`, `_` and `-`, at most 64 characters. Give every instance its own. |
+| `SECRETS_DIR` | `/run/secrets` | Where Docker and Kubernetes secrets are mounted. |
+| `WORKER_ONLY` | `0` | `1`: this instance runs the jobs and the schedule and serves no web traffic. Cannot be combined with `WORKER_DISABLED`. |
+| `WORKER_DISABLED` | `0` | `1`: this instance serves web traffic and runs no jobs; the other instances run them. |
+| `METRICS_TOKEN`, `METRICS_TOKEN_FILE` | unset: `/metrics` answers 404 | Secret. The bearer token that `GET /metrics` requires (`Authorization: Bearer <token>`). |
+| `DB_HOST` | `localhost` | The database host. |
+| `DB_PORT` | `5432` | The database port (1 to 65535). |
+| `DB_NAME` | required | The database name. |
+| `DB_USER` | required | The login that serves requests. It also migrates the schema unless `DB_MIGRATE_USER` is set. |
+| `DB_PASSWORD`, `DB_PASSWORD_FILE` | required | Secret. The password of `DB_USER`. |
+| `DB_SSL` | `off` | `verify`: TLS, with the certificate and host name checked. `no-verify`: TLS without checking the certificate (for example a self-signed server certificate). `off`: no TLS (a warning is logged when the host is not local). |
+| `DB_SSL_CA`, `DB_SSL_CA_FILE` | unset | Secret. A PEM with the CA that signs the database server certificate, for `DB_SSL=verify`. |
+| `DB_MIGRATE_USER` | unset: `DB_USER` migrates | A login that owns the schema and runs the migrations at startup. The instance then grants `DB_USER` only what it needs. |
+| `DB_MIGRATE_PASSWORD`, `DB_MIGRATE_PASSWORD_FILE` | required with `DB_MIGRATE_USER` | Secret. The password of `DB_MIGRATE_USER`. |
+| `DB_AUDIT_PURGE_USER` | unset: the migrating login purges | The only login allowed to delete audit log entries (used by `node build/audit-purge.js`). With it set, `DB_USER` can only add and read audit entries. |
+| `DB_AUDIT_PURGE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD_FILE` | required with `DB_AUDIT_PURGE_USER` | Secret. The password of `DB_AUDIT_PURGE_USER`. |
+| `DB_POOL_MAX` | `10` | The most database connections each instance's pool opens (1 to 100). Plan for instances × `DB_POOL_MAX`, plus one bus connection and a short-lived migration connection per instance, within the server's `max_connections`. |
+| `PLUGIN_DB_POOL_MAX` | `2` | The most connections each plugin's pool opens per instance (1 to 100). The budget is instances × enabled plugins × this value. |
+| `PLUGIN_DB_IDLE_TIMEOUT_SECONDS` | `60` (1min) | How long an idle connection of a plugin's pool stays open. |
+| `DB_BUS_HOST` | unset: `DB_HOST` | The host of the bus connection, when it differs. The bus needs a direct connection: with a transaction pooler (PgBouncer) in front of the database, point it at the database itself. |
+| `DB_BUS_PORT` | unset: `DB_PORT` | The port of the bus connection, when it differs. |
+| `BUS_HEARTBEAT_INTERVAL_SECONDS` | `5` (5s) | Seconds between the bus's heartbeats, which travel through the bus connection itself to show that it still works. |
+| `BUS_HEARTBEAT_TIMEOUT_SECONDS` | `15` (15s) | Without a returning heartbeat for this many seconds, the bus connection counts as dead and `/readyz` fails until it is reopened. Must be greater than the interval. |
+| `BUS_QUEUE_USAGE_WARN` | `0.5` | From this share of the database's notification queue in use (above 0, at most 1), the bus reports `degraded` and logs a warning. |
+| `STORAGE_BACKEND` | `local` | Where stored files live: `local` (a directory that every instance mounts) or `s3` (an S3-compatible bucket). Every instance must use the same backend and location. |
+| `STORAGE_LOCAL_DIR` | required with `local` | The directory that every instance mounts. A relative path is taken from the working directory. |
+| `STORAGE_S3_REGION` | required with `s3` | The bucket's region, for example `eu-central-1`. |
+| `STORAGE_S3_BUCKET` | required with `s3` | The bucket that holds the files. Create it beforehand. |
+| `STORAGE_S3_ACCESS_KEY_ID` | required with `s3` | The access key id. It is not secret. |
+| `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_SECRET_ACCESS_KEY_FILE` | required with `s3` | Secret. The secret access key. |
+| `STORAGE_S3_ENDPOINT` | unset: AWS | The endpoint of an S3-compatible server, as an absolute `http` or `https` URL. |
+| `STORAGE_S3_FORCE_PATH_STYLE` | `0` | `1`: path-style addressing (`endpoint/bucket/key`), which most S3-compatible servers need. |
+| `STORAGE_PENDING_GRACE_SECONDS` | `3600` (1h) | An upload that never completed is abandoned after this many seconds, and its object is removed. |
+| `STORAGE_ORPHAN_GRACE_SECONDS` | `86400` (24h) | An object that no file record names is removed once it is this old (it may belong to an upload that is still running). |
+| `SETTINGS_ENCRYPTION_KEY`, `SETTINGS_ENCRYPTION_KEY_FILE` | required | Secret. The key that encrypts secrets stored in settings: the base64 encoding of 32 random bytes (`openssl rand -base64 32`). Changing it makes stored secrets unreadable and signs every user out. |
+| `OIDC_ISSUER` | required | The OpenID Connect provider's issuer URL. Its discovery document is at `<OIDC_ISSUER>/.well-known/openid-configuration`. |
+| `OIDC_CLIENT_ID` | required | The client id of Tingbok at the provider. |
+| `OIDC_CLIENT_SECRET`, `OIDC_CLIENT_SECRET_FILE` | required | Secret. The client secret. Register Tingbok at the provider as a confidential client with the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. |
+| `OIDC_SCOPES` | `openid profile email offline_access` | The scopes requested at sign-in, separated by spaces. Must include `openid`. `offline_access` yields the refresh token that group refreshes need. |
+| `OIDC_ADMIN_GROUP` | required | The group whose members are admins, exactly as the provider sends it (case-sensitive; with Keycloak's full group paths, for example `/tingbok/admins`). |
+| `OIDC_GROUPS_CLAIM` | `groups` | The claim that holds the user's groups, or a dotted path into nested claims (Keycloak: `realm_access.roles`, or `resource_access.<client>.roles`). |
+| `OIDC_GROUPS_SOURCE` | `access_token` | Where the groups claim is read: `access_token` or `id_token` (JWTs, whose signature is checked against the provider's keys), or `userinfo`. |
+| `GROUPS_REFRESH_INTERVAL_SECONDS` | `300` (5min) | A user's groups older than this many seconds are refreshed at the provider at their next request. |
+| `GROUPS_MAX_AGE_SECONDS` | `86400` (24h) | While the provider cannot be reached, the last groups stay in use until they are this many seconds old. Then the user must sign in again. |
+| `GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS` | `14400` (4h) | Every user with an unexpired session has their groups refreshed at the provider this often, even while idle. |
+| `AUDIT_RETENTION_DAYS` | unset: entries are kept | Audit entries older than this many days may be purged. The purge command uses it when no age is given. |
+| `PLUGIN_UPDATE_CHECK` | `0` | `1`: checks each pinned third-party plugin against its repository once a day (`git ls-remote`: nothing is downloaded or installed) and shows the results on the plugin administration page. |
+
+Signing out of Tingbok ends the Tingbok session only; the session at the provider stays, so the next sign-in may not ask for a password again. Users see every browser they are signed in on (browser, network address, sign-in and expiry) on their Sessions page, and can sign out everywhere else from there.
 
 **Secrets** (`DB_PASSWORD`, `DB_MIGRATE_PASSWORD`, `DB_AUDIT_PURGE_PASSWORD`, `DB_SSL_CA`, `SETTINGS_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `STORAGE_S3_SECRET_ACCESS_KEY`, `METRICS_TOKEN`) can be given as the variable itself, as a file named in `NAME_FILE`, or as a Docker or Kubernetes secret mounted at `/run/secrets/<name>` (for example `/run/secrets/db_password`). The compose files use Docker secrets.
 
 To check a configuration without starting the app, run `docker compose run --rm app node build/config-check.js`. It lists where each value comes from (never the value) and reports every problem.
+
+#### Node adapter variables
+
+The app runs on `@sveltejs/adapter-node`. These variables are read by the adapter, or by the entry point `build/server.js` that the image starts.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | The port the HTTP server listens on. Read by the entry point. |
+| `HOST` | `0.0.0.0` | The address the HTTP server listens on. Read by the entry point. |
+| `ORIGIN` | set from `PUBLIC_URL` | Do not set it. The app copies the origin of `PUBLIC_URL` into it at startup, and the adapter uses that origin. |
+| `ADDRESS_HEADER` | unset: the address of the connection | The header that carries the client's address, for example `X-Forwarded-For`. Sign-in limits count per this address. Set it only behind a proxy that sets the header itself, so that a client cannot choose its address. A request without the header fails. |
+| `XFF_DEPTH` | `1` | Used with `ADDRESS_HEADER=X-Forwarded-For`: how many proxies sit in front of the app. The client address is the entry this many places from the end of the header, because each proxy appends the address it saw. At least 1, and not more than the entries present. |
+| `BODY_SIZE_LIMIT` | `512K` | The largest request body accepted: a number with an optional `K`, `M` or `G` suffix (multiples of 1024), for example `2M`. Larger bodies get `413 Payload Too Large`. |
+| `PROTOCOL_HEADER`, `HOST_HEADER`, `PORT_HEADER` | unset | The adapter reads them to build a request's origin only when no origin is configured. Here the origin always comes from `PUBLIC_URL`, so they have no effect. |
+
+The adapter's other variables (`SOCKET_PATH`, `KEEP_ALIVE_TIMEOUT`, `HEADERS_TIMEOUT`, `IDLE_TIMEOUT` and `SHUTDOWN_TIMEOUT`) have no effect: the entry point creates its own HTTP server and drains it on `SIGTERM` itself.
 
 ### Database and migrations
 
