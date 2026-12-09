@@ -23,6 +23,8 @@ import {
 	publicTitleOf,
 	type ScopeSpan,
 } from "./internal.ts";
+import type { Diagnostic } from "./diagnostics.ts";
+import { type LintOptions, lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
 
 /** A node with a source position, as the redaction reads it. */
@@ -115,4 +117,18 @@ export function scopeAnchors(
 		anchor: internalAnchor(index + 1),
 		title: publicTitleOf(span.first),
 	}));
+}
+
+/**
+ * The diagnostics a reader of the public version gets: the lint of `redactInternal`'s output (§4.17),
+ * so anchors and line numbers refer to the public text, and no suppression inside an internal scope
+ * is read. The result is computed from the text each time.
+ */
+export function lintPublicVersion(
+	text: string,
+	options: LintOptions,
+): Diagnostic[] {
+	const parseOptions = options.registry.parseOptions;
+	const publicText = redactInternal(text, parse(text, parseOptions));
+	return lintRoot(parse(publicText, parseOptions), publicText, options);
 }

@@ -867,6 +867,10 @@
 		"message": "This suppression names a critical rule, which cannot be ignored.",
 		"description": "The suppression names a critical rule, so it has no effect."
 	},
+	"diagnostic_suppression_needs_reason": {
+		"message": "Ignoring this error needs a reason, so the suppression has no effect.",
+		"description": "The suppression names an error without a reason. The error stays, and its own message is shown."
+	},
 	"diagnostic_unused_suppression": {
 		"message": "This suppression matches no diagnostic.",
 		"description": "A rule ID in the suppression matches no diagnostic."

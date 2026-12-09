@@ -10,7 +10,6 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { combine } from "./combine.ts";
 import {
-	applySuppressions,
 	DETECTED_CORE_RULES,
 	type LintContext,
 	type LintOptions,
@@ -19,6 +18,7 @@ import {
 } from "./lint.ts";
 import type { AttachmentEntry } from "./images.ts";
 import { parse, parseBlocks } from "./parse.ts";
+import { applySuppressions, buildRuleIndex } from "./suppression-pass.ts";
 import { createSyntaxRegistry, type Registration } from "./registry.ts";
 import { CORE_RULES, coreRule } from "./rules.ts";
 
@@ -332,9 +332,13 @@ describe("ordering and equivalence", () => {
 });
 
 describe("suppression stage", () => {
-	it("is the identity until suppressions exist", () => {
-		const found = lintWhole(TWO("```mystery\nx\n```"));
-		expect(applySuppressions(found)).toBe(found);
+	it("is the identity when the text holds no suppression", () => {
+		const text = TWO("```mystery\nx\n```");
+		const found = lintWhole(text);
+		const document = parse(text, registry.parseOptions) as Root;
+		expect(
+			applySuppressions(found, { document, text, rules: buildRuleIndex([]) }),
+		).toBe(found);
 	});
 });
 

@@ -324,6 +324,10 @@
 		"message": "Diese Unterdrückung nennt eine kritische Regel, die sich nicht ignorieren lässt.",
 		"description": "The suppression names a critical rule, so it has no effect."
 	},
+	"diagnostic_suppression_needs_reason": {
+		"message": "Um diesen Fehler zu ignorieren, braucht es eine Begründung. Ohne sie hat die Unterdrückung keine Wirkung.",
+		"description": "The suppression names an error without a reason. The error stays, and its own message is shown."
+	},
 	"diagnostic_unused_suppression": {
 		"message": "Diese Unterdrückung trifft auf keine Meldung zu.",
 		"description": "A rule ID in the suppression matches no diagnostic."

@@ -75,6 +75,33 @@ describe("core rule catalogue", () => {
 		}
 	});
 
+	it("uses only the inputs a diagnostic may show: anchor text or registry constants", () => {
+		// The message inputs of §4.17: text inside the diagnostic's own anchor (a key, a flag, a
+		// language, a status character, an ID, a rule ID named by a suppression), or a registry
+		// constant (a node kind, a plugin, a check). A new input is added here only after review.
+		const ALLOWED = new Set([
+			"char",
+			"check",
+			"flag",
+			"inner",
+			"key",
+			"lang",
+			"outer",
+			"plugin",
+			"ruleId",
+		]);
+		for (const locale of ["en", "de"] as const) {
+			const messages = messagesOf(locale);
+			for (const [key, value] of Object.entries(messages)) {
+				if (!key.startsWith("diagnostic_")) continue;
+				const text = (value as { message: string }).message;
+				for (const [, name] of text.matchAll(/\{\$([a-zA-Z_]+)/g)) {
+					expect(ALLOWED, `${locale} ${key} uses ${name}`).toContain(name);
+				}
+			}
+		}
+	});
+
 	it("gives every rule a message key of its own", () => {
 		const keys = CORE_RULES.map((rule) => rule.message);
 		expect(new Set(keys).size).toBe(keys.length);
