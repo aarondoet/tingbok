@@ -209,7 +209,7 @@
 		"description": "A fenced block names a type that is not registered, or belongs to a disabled plugin."
 	},
 	"diagnostic_nesting": {
-		"message": "Dieser Block ist an dieser Stelle nicht erlaubt.",
+		"message": "{$inner} darf nicht in {$outer} stehen.",
 		"description": "The nesting rules of the block type do not allow it at this position."
 	},
 	"diagnostic_external_image": {
