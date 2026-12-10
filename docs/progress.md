@@ -124,7 +124,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P6-1 | Schema and migrations for meeting types and protocols | ✅ done | Decided 2026-12-09 in `docs/decisions.md`: all `meeting_type` columns now; name and short name NOT NULL from the start, so a database with a meeting type cannot upgrade until it is named; no `template_id` before P7; `compiled_up_to_id` a plain uuid until P5-3. The empty changeset is the schema-only change. |
-| P6-2 | Recurrence | open |  |
+| P6-2 | Recurrence | ✅ done | Expansion by `rrule-temporal` (ADR 0049) behind the validating wrapper in `src/lib/time/recurrence.ts`, with the form model in `recurrence-form.ts`; the builder `src/lib/components/RecurrenceBuilder.svelte` shows the first five occurrences. Decisions of 2026-12-10 in `docs/decisions.md`. The builder is mounted by the meeting type admin (P6-3). |
 | P6-3 | Meeting type admin | open | Records access-list changes with `auditAccessListsChanged()` in the transaction that replaces the lists (decided in P2-6). |
 | P6-4 | Protocol create, list and view | open |  |
 | P6-5 | Indexer | open |  |
