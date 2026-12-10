@@ -14,6 +14,11 @@ const startDatabase = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
 const startBus = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/bus/index.ts", () => ({ startBus }));
+const startCollab = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/collab/index.ts", () => ({
+	startCollab,
+	handleCollabUpgrade: () => false,
+}));
 const startJobs = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/jobs/index.ts", () => ({ startJobs }));
 const startStorage = vi.hoisted(() => vi.fn());
@@ -44,7 +49,7 @@ vi.mock("@sveltejs/kit/hooks", () => ({
 }));
 
 describe("init", () => {
-	it("validates the configuration, migrates and opens the database, starts the job queue, authentication and the permissions, then registers the upgrade handler, which declines until collaboration exists", async () => {
+	it("validates the configuration, migrates and opens the database, starts the job queue, authentication and the permissions, then registers the upgrade handler, which declines when no collaboration server runs", async () => {
 		startup.mockReturnValue(config);
 		await init();
 		expect(startup).toHaveBeenCalledOnce();
@@ -78,6 +83,13 @@ describe("init", () => {
 			startPermissions.mock.invocationCallOrder[0]!,
 		);
 		expect(startPluginActivation).toHaveBeenCalledOnce();
+		expect(startCollab).toHaveBeenCalledWith(config);
+		expect(startPermissions.mock.invocationCallOrder[0]).toBeLessThan(
+			startCollab.mock.invocationCallOrder[0]!,
+		);
+		expect(startCollab.mock.invocationCallOrder[0]).toBeLessThan(
+			startPluginActivation.mock.invocationCallOrder[0]!,
+		);
 		expect(startPermissions.mock.invocationCallOrder[0]).toBeLessThan(
 			startPluginActivation.mock.invocationCallOrder[0]!,
 		);

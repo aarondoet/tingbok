@@ -701,13 +701,18 @@ export function createGroups({
 
 	/**
 	 * The user's current groups for a request: the snapshot, refreshed first when it is older than
-	 * the refresh interval and this request wins the claim. A request that loses it decides on
-	 * what the winner left: a refresh in flight, a fresh snapshot or a retry pause.
+	 * `within` (default: the refresh interval) and this request wins the claim. A request that loses
+	 * it decides on what the winner left: a refresh in flight, a fresh snapshot or a retry pause.
+	 * A collaboration connection's heartbeat passes a shorter age, so that a removed group is seen
+	 * within one refresh interval (SPEC §6.6).
 	 */
-	async function current(userId: string): Promise<CurrentGroups> {
+	async function current(
+		userId: string,
+		within: Temporal.Duration = interval,
+	): Promise<CurrentGroups> {
 		const snapshot = await read(userId);
 		const now = clock();
-		if (!olderThan(snapshot.refreshedAt, interval, now)) {
+		if (!olderThan(snapshot.refreshedAt, within, now)) {
 			return { kind: "groups", groups: snapshot.groups };
 		}
 		const until = await claimRefresh(userId, snapshot.refreshedAt, now);

@@ -2,6 +2,7 @@ import type { Handle, ServerInit } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { registerUpgradeHandler } from "../server/upgrade.ts";
 import { handleUpgrade } from "#lib/server/collab/upgrade.ts";
+import { startCollab } from "#lib/server/collab/index.ts";
 import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
@@ -44,6 +45,9 @@ export const init: ServerInit = async () => {
 	});
 	// The hooks engine: `permission.check` may deny after the rule, and `getTimezone()` asks `time.timezone`.
 	startPermissions(config, { check: permissionCheckFrom(hookEngine.denies) });
+	// The collaboration server: its bus subscriptions come after the permission cache's, so the cache is
+	// already dropped when a change of the access lists reaches it.
+	startCollab(config);
 	// The plugins that run: the stored enablement, read now and again on every change.
 	await startPluginActivation();
 	// On a database that never stored the enablement, the built-in plugins are enabled now (once).
