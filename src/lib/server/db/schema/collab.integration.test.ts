@@ -1,7 +1,12 @@
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { user } from "./auth.ts";
-import { documentState, documentUpdate, documentVersion } from "./collab.ts";
+import {
+	documentAttribution,
+	documentState,
+	documentUpdate,
+	documentVersion,
+} from "./collab.ts";
 import { protocol } from "./protocol.ts";
 
 describe("the collaboration log's schema", () => {
@@ -44,6 +49,25 @@ describe("the collaboration log's schema", () => {
 		expect(
 			getTableConfig(documentVersion).checks.map((check) => check.name),
 		).toEqual(["document_version_kind"]);
+	});
+
+	it("keeps an attribution's author without the user, and names its actor check", () => {
+		const attribution = getTableConfig(documentAttribution);
+		expect(
+			attribution.foreignKeys.map((key) => [
+				key.reference().foreignTable,
+				key.onDelete,
+			]),
+		).toEqual([
+			[protocol, "cascade"],
+			[user, "set null"],
+		]);
+		expect(attribution.checks.map((check) => check.name)).toEqual([
+			"document_attribution_actor",
+		]);
+		expect(
+			attribution.primaryKeys[0]?.columns.map((column) => column.name),
+		).toEqual(["protocol_id", "update_id"]);
 	});
 
 	it("keys the state by protocol and refers to the protocol only", () => {
