@@ -37,6 +37,11 @@
 	};
 	let { form = $bindable(), name = "recurrence", today }: Props = $props();
 
+	type Preview = {
+		status: "invalid" | "none" | "items";
+		items: Temporal.PlainDateTime[];
+	};
+
 	const weekdays: readonly Weekday[] = [
 		"MO",
 		"TU",
@@ -56,13 +61,16 @@
 		SU: m.recurrence_weekday_su,
 	};
 
-	/** The first five occurrences, or `valid: false` when the fields do not form a rule. */
-	const preview = $derived.by(() => {
+	/** The first five occurrences, or `invalid` when the fields do not form a rule. */
+	const preview = $derived.by((): Preview => {
 		try {
-			const recurrence = parseRecurrence(recurrenceFromForm(form));
-			return { valid: true, items: firstOccurrences(recurrence, 5) };
+			const items = firstOccurrences(
+				parseRecurrence(recurrenceFromForm(form)),
+				5,
+			);
+			return { status: items.length === 0 ? "none" : "items", items };
 		} catch {
-			return { valid: false, items: [] };
+			return { status: "invalid", items: [] };
 		}
 	});
 
@@ -308,16 +316,17 @@
 		<p id={`${name}-preview`} class="text-sm font-medium">
 			{m.recurrence_preview()}
 		</p>
-		{#if !preview.valid}
-			<p>{m.recurrence_invalid()}</p>
-		{:else if preview.items.length === 0}
-			<p>{m.recurrence_none()}</p>
-		{:else}
-			<ol aria-labelledby={`${name}-preview`} class="list-decimal pl-6">
-				{#each preview.items as item (item.toString())}
-					<li>{m.recurrence_preview_item({ when: item })}</li>
-				{/each}
-			</ol>
-		{/if}
+		<!-- Every outcome is in the markup; `hidden` shows the one that applies. -->
+		<p hidden={preview.status !== "invalid"}>{m.recurrence_invalid()}</p>
+		<p hidden={preview.status !== "none"}>{m.recurrence_none()}</p>
+		<ol
+			aria-labelledby={`${name}-preview`}
+			class="list-decimal pl-6"
+			hidden={preview.status !== "items"}
+		>
+			{#each preview.items as item (item.toString())}
+				<li>{m.recurrence_preview_item({ when: item })}</li>
+			{/each}
+		</ol>
 	</div>
 </div>
