@@ -130,6 +130,20 @@ describe("RecurrenceBuilder", () => {
 			.toBeVisible();
 	});
 
+	it("is not valid with an end date that is cleared", async () => {
+		const screen = await render(Example);
+		await screen.getByRole("radio", { name: "On a date" }).click();
+		const until = screen.getByRole("textbox", { name: "Until" });
+		await userEvent.fill(until.element(), "2027-02-01");
+		await userEvent.tab();
+		expect(previewItems(screen.container)).toHaveLength(5);
+		await userEvent.fill(until.element(), "");
+		await userEvent.tab();
+		await expect
+			.element(screen.getByText(/This repeat is not valid/))
+			.toBeVisible();
+	});
+
 	it("needs a weekday for a weekly repeat, and follows the checkboxes", async () => {
 		const screen = await render(Example);
 		await screen.getByRole("checkbox", { name: "Monday" }).click();

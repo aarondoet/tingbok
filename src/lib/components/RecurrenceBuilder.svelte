@@ -22,6 +22,7 @@
 	} from "#lib/time/recurrence-form.ts";
 	import {
 		firstOccurrences,
+		type Frequency,
 		parseRecurrence,
 		type Weekday,
 	} from "#lib/time/recurrence.ts";
@@ -53,15 +54,6 @@
 		FR: m.recurrence_weekday_fr,
 		SA: m.recurrence_weekday_sa,
 		SU: m.recurrence_weekday_su,
-	};
-	const ordinals = ["1", "2", "3", "4", "5", "-1"] as const;
-	const ordinalName: Record<(typeof ordinals)[number], () => string> = {
-		"1": m.recurrence_ordinal_1,
-		"2": m.recurrence_ordinal_2,
-		"3": m.recurrence_ordinal_3,
-		"4": m.recurrence_ordinal_4,
-		"5": m.recurrence_ordinal_5,
-		"-1": m.recurrence_ordinal_last,
 	};
 
 	/** The first five occurrences, or `valid: false` when the fields do not form a rule. */
@@ -95,6 +87,60 @@
 		}
 	}
 
+	/** The value of the control that fired the event. */
+	function valueOf(event: Event): string {
+		return (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
+	}
+
+	function setFreq(event: Event) {
+		form.freq = valueOf(event) as Frequency;
+	}
+
+	function setEnd(event: Event) {
+		form.end = valueOf(event) as RecurrenceForm["end"];
+	}
+
+	function setEvery(event: Event) {
+		form.interval = valueOf(event);
+	}
+
+	function setCount(event: Event) {
+		form.count = valueOf(event);
+	}
+
+	function setOrdinal(event: Event) {
+		form.ordinal = valueOf(event);
+	}
+
+	function setMonthWeekday(event: Event) {
+		form.weekday = valueOf(event) as Weekday;
+	}
+
+	// The date and time pickers bind to the form's strings through these named functions.
+	function startDateValue() {
+		return startDate;
+	}
+
+	function setStartDate(date: Temporal.PlainDate | undefined) {
+		form.date = date?.toString() ?? "";
+	}
+
+	function startTimeValue() {
+		return startTime;
+	}
+
+	function setStartTime(time: Temporal.PlainTime | undefined) {
+		form.time = time?.toString({ smallestUnit: "minute" }) ?? "";
+	}
+
+	function untilValue() {
+		return untilDate;
+	}
+
+	function setUntil(date: Temporal.PlainDate | undefined) {
+		form.until = date?.toString() ?? "";
+	}
+
 	/** A weekday checkbox changed: its value is the weekday's code. */
 	function setWeekday(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
@@ -107,10 +153,20 @@
 
 <div class="grid gap-3">
 	<Field label={m.recurrence_repeats()} group>
-		<Radio name={`${name}.freq`} value="WEEKLY" bind:group={form.freq}>
+		<Radio
+			name={`${name}.freq`}
+			value="WEEKLY"
+			group={form.freq}
+			onchange={setFreq}
+		>
 			{m.recurrence_weekly()}
 		</Radio>
-		<Radio name={`${name}.freq`} value="MONTHLY" bind:group={form.freq}>
+		<Radio
+			name={`${name}.freq`}
+			value="MONTHLY"
+			group={form.freq}
+			onchange={setFreq}
+		>
 			{m.recurrence_monthly()}
 		</Radio>
 	</Field>
@@ -122,7 +178,8 @@
 				min="1"
 				name={`${name}.interval`}
 				class="w-20"
-				bind:value={form.interval}
+				value={form.interval}
+				oninput={setEvery}
 			/>
 			<span>
 				{form.freq === "WEEKLY"
@@ -155,20 +212,29 @@
 				<Select
 					name={`${name}.ordinal`}
 					aria-label={m.recurrence_week_of_month()}
-					bind:value={form.ordinal}
+					value={form.ordinal}
+					onchange={setOrdinal}
 				>
-					{#each ordinals as code (code)}
-						<option value={code}>{ordinalName[code]()}</option>
-					{/each}
+					<option value="1">{m.recurrence_ordinal_1()}</option>
+					<option value="2">{m.recurrence_ordinal_2()}</option>
+					<option value="3">{m.recurrence_ordinal_3()}</option>
+					<option value="4">{m.recurrence_ordinal_4()}</option>
+					<option value="5">{m.recurrence_ordinal_5()}</option>
+					<option value="-1">{m.recurrence_ordinal_last()}</option>
 				</Select>
 				<Select
 					name={`${name}.weekday`}
 					aria-label={m.recurrence_weekday_label()}
-					bind:value={form.weekday}
+					value={form.weekday}
+					onchange={setMonthWeekday}
 				>
-					{#each weekdays as day (day)}
-						<option value={day}>{weekdayName[day]()}</option>
-					{/each}
+					<option value="MO">{m.recurrence_weekday_mo()}</option>
+					<option value="TU">{m.recurrence_weekday_tu()}</option>
+					<option value="WE">{m.recurrence_weekday_we()}</option>
+					<option value="TH">{m.recurrence_weekday_th()}</option>
+					<option value="FR">{m.recurrence_weekday_fr()}</option>
+					<option value="SA">{m.recurrence_weekday_sa()}</option>
+					<option value="SU">{m.recurrence_weekday_su()}</option>
 				</Select>
 			</div>
 		</Field>
@@ -179,28 +245,32 @@
 			<DatePicker
 				name={`${name}.date`}
 				{today}
-				bind:value={
-					() => startDate, (date) => (form.date = date?.toString() ?? "")
-				}
+				bind:value={startDateValue, setStartDate}
 			/>
 		</Field>
 		<Field label={m.recurrence_time()}>
 			<TimePicker
 				name={`${name}.time`}
-				bind:value={
-					() => startTime,
-					(time) =>
-						(form.time = time?.toString({ smallestUnit: "minute" }) ?? "")
-				}
+				bind:value={startTimeValue, setStartTime}
 			/>
 		</Field>
 	</div>
 
 	<Field label={m.recurrence_ends()} group>
-		<Radio name={`${name}.end`} value="never" bind:group={form.end}>
+		<Radio
+			name={`${name}.end`}
+			value="never"
+			group={form.end}
+			onchange={setEnd}
+		>
 			{m.recurrence_end_never()}
 		</Radio>
-		<Radio name={`${name}.end`} value="until" bind:group={form.end}>
+		<Radio
+			name={`${name}.end`}
+			value="until"
+			group={form.end}
+			onchange={setEnd}
+		>
 			{m.recurrence_end_until()}
 		</Radio>
 		<div class="grid gap-2 pl-6" hidden={form.end !== "until"}>
@@ -208,13 +278,16 @@
 				<DatePicker
 					name={`${name}.until`}
 					{today}
-					bind:value={
-						() => untilDate, (date) => (form.until = date?.toString() ?? "")
-					}
+					bind:value={untilValue, setUntil}
 				/>
 			</Field>
 		</div>
-		<Radio name={`${name}.end`} value="count" bind:group={form.end}>
+		<Radio
+			name={`${name}.end`}
+			value="count"
+			group={form.end}
+			onchange={setEnd}
+		>
 			{m.recurrence_end_count()}
 		</Radio>
 		<div class="grid gap-2 pl-6" hidden={form.end !== "count"}>
@@ -224,7 +297,8 @@
 					min="1"
 					name={`${name}.count`}
 					class="w-24"
-					bind:value={form.count}
+					value={form.count}
+					oninput={setCount}
 				/>
 			</Field>
 		</div>
