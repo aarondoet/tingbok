@@ -1358,5 +1358,22 @@
 	"recurrence_weekday_label": {
 		"message": "Weekday",
 		"description": "Accessible name of the weekday select of a monthly repeat"
-	}
+	},
+	"meeting_type_error_name_required": "Enter a name.",
+	"meeting_type_error_name_length": "The name has at most 80 characters.",
+	"meeting_type_error_name_taken": "Another meeting type already has this name.",
+	"meeting_type_error_short_name": "Use 1 to 16 letters, digits or hyphens, starting with a letter or a digit.",
+	"meeting_type_error_short_name_taken": "Another meeting type already has this short name (letter case does not matter).",
+	"meeting_type_error_group_length": "A group name has at most 200 characters.",
+	"meeting_type_error_agenda_title": "Every agenda item needs a title.",
+	"meeting_type_error_field": "Every field needs a key of lowercase letters, digits, hyphens or underscores (starting with a letter), a kind and a label.",
+	"meeting_type_error_field_duplicate": "Two fields have the same key.",
+	"meeting_type_error_recurrence": "The repeat is not valid. Check the weekdays, the interval, the end and the start.",
+	"meeting_type_error_default_start": "Enter the usual start as hours and minutes, for example 19:30.",
+	"meeting_type_error_default_duration": "Enter the usual length in whole minutes, for example 90.",
+	"meeting_type_error_indexing": "Choose a search-engine setting.",
+	"meeting_type_seed_location": "Location",
+	"meeting_type_seed_author": "Author",
+	"error_code_meeting_type_not_found": "The meeting type does not exist (any more).",
+	"error_code_meeting_type_has_protocols": "The meeting type has protocols and cannot be deleted."
 }

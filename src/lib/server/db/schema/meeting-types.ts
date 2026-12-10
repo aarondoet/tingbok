@@ -9,6 +9,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import { INDEXING_VALUES } from "#lib/meeting-types/values.ts";
 import { id } from "../columns.ts";
 import { duration, plainTime } from "../types.ts";
 
@@ -17,11 +18,7 @@ import { duration, plainTime } from "../types.ts";
  * are in protocol.ts.
  */
 
-/**
- * Whether search engines may index a page: the setting of a meeting type or of a protocol. `inherit`
- * takes the value one level up (the protocol's the type's, the type's the instance's).
- */
-export const INDEXING_VALUES = ["inherit", "index", "noindex"] as const;
+export { INDEXING_VALUES };
 
 // raw-sql: the empty arrays and the empty object as defaults of jsonb columns, which Drizzle's jsonb default does not write as SQL.
 // raw-sql: check constraints on the name, the short name (case-insensitive unique index), the indexing value, the duration and the JSON shapes, which Drizzle expresses as SQL.

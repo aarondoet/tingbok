@@ -704,5 +704,22 @@
 	"recurrence_preview_item": "{$when :datetime dateStyle=full timeStyle=short}",
 	"recurrence_none": "Diese Wiederholung hat keine Termine.",
 	"recurrence_invalid": "Diese Wiederholung ist nicht gültig. Prüfen Sie Abstand, Wochentage, Beginn und Ende.",
-	"recurrence_weekday_label": "Wochentag"
+	"recurrence_weekday_label": "Wochentag",
+	"meeting_type_error_name_required": "Gib einen Namen ein.",
+	"meeting_type_error_name_length": "Der Name darf höchstens 80 Zeichen haben.",
+	"meeting_type_error_name_taken": "Eine andere Sitzungsart hat bereits diesen Namen.",
+	"meeting_type_error_short_name": "Verwende 1 bis 16 Buchstaben, Ziffern oder Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+	"meeting_type_error_short_name_taken": "Eine andere Sitzungsart hat bereits dieses Kürzel (Groß- und Kleinschreibung spielt keine Rolle).",
+	"meeting_type_error_group_length": "Ein Gruppenname darf höchstens 200 Zeichen haben.",
+	"meeting_type_error_agenda_title": "Jeder Tagesordnungspunkt braucht einen Titel.",
+	"meeting_type_error_field": "Jedes Feld braucht einen Schlüssel aus Kleinbuchstaben, Ziffern, Bindestrichen oder Unterstrichen (beginnend mit einem Buchstaben), eine Art und eine Bezeichnung.",
+	"meeting_type_error_field_duplicate": "Zwei Felder haben denselben Schlüssel.",
+	"meeting_type_error_recurrence": "Die Wiederholung ist nicht gültig. Prüfe die Wochentage, den Abstand, das Ende und den Beginn.",
+	"meeting_type_error_default_start": "Gib den üblichen Beginn als Stunden und Minuten ein, zum Beispiel 19:30.",
+	"meeting_type_error_default_duration": "Gib die übliche Dauer in ganzen Minuten ein, zum Beispiel 90.",
+	"meeting_type_error_indexing": "Wähle eine Einstellung für Suchmaschinen.",
+	"meeting_type_seed_location": "Ort",
+	"meeting_type_seed_author": "Autorin oder Autor",
+	"error_code_meeting_type_not_found": "Die Sitzungsart existiert nicht (mehr).",
+	"error_code_meeting_type_has_protocols": "Die Sitzungsart hat Protokolle und kann nicht gelöscht werden."
 }

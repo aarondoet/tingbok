@@ -247,3 +247,41 @@ export function auditPluginEnablement(
 		clock,
 	);
 }
+
+/**
+ * `core:meeting-type.created`, `core:meeting-type.updated` and `core:meeting-type.deleted`: a meeting
+ * type's settings (name, short name, the defaults, agenda, fields, recurrence, search-engine setting)
+ * before and after the change, written in the transaction that makes it. Access lists are audited
+ * by `auditAccessListsChanged`.
+ */
+export function auditMeetingTypeChanged(
+	tx: Transaction,
+	{
+		action,
+		actor,
+		typeId,
+		before,
+		after,
+		request,
+	}: {
+		action: "created" | "updated" | "deleted";
+		actor: AuditActor;
+		typeId: string;
+		before?: Record<string, unknown>;
+		after?: Record<string, unknown>;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: `core:meeting-type.${action}`,
+			actor,
+			target: { kind: "meeting-type", id: typeId },
+			metadata: { before: before ?? null, after: after ?? null },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
