@@ -2,7 +2,7 @@
  * The persistence of a protocol's collaboration log (SPEC §6.4, ADR 0007). It holds no state of its
  * own: every answer comes from PostgreSQL, so any instance can serve any protocol (§3.5).
  *
- * - `append` writes one update, its attribution (through `recordAttribution`, which P5-4 implements)
+ * - `append` writes one update, its attribution (through `recordAttribution`, see `attribution.ts`)
  *   and the bus message in one transaction. It resolves only after the commit, so the caller
  *   acknowledges the client after it.
  * - `load` rebuilds a document from the compacted state and the newer updates in one REPEATABLE READ
@@ -44,8 +44,8 @@ export type AttributionRecord = {
 };
 
 /**
- * Records the attribution of an update in the transaction that appends it. P5-4 implements it; until
- * then the caller must supply one, so no update is stored without an answer about its author.
+ * Records the attribution of an update in the transaction that appends it. The caller supplies it
+ * (`attribution.ts` implements it), so no update is stored without an answer about its author.
  */
 export type RecordAttribution = (
 	tx: Transaction,

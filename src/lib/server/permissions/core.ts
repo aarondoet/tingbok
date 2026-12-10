@@ -28,7 +28,11 @@ registerPermission({
 	rule: { level: "internal" },
 	label: m.permission_protocol_read_internal,
 	impliedBy: ["core:protocol.edit"],
-	uses: ["src/lib/server/collab/access.ts", "src/lib/server/collab/server.ts"],
+	uses: [
+		"src/lib/server/collab/access.ts",
+		"src/lib/server/collab/attribution.ts",
+		"src/lib/server/collab/server.ts",
+	],
 });
 registerPermission({
 	id: "core:history.read",

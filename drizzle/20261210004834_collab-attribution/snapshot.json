@@ -1,0 +1,263 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3586b746-58c0-46e7-a15b-b01807321d4f",
+  "prevIds": [
+    "994e9000-0d36-420b-a91c-88437978832f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|tbl|public.document_attribution",
+        "n|tbl|public.document_attribution",
+        "e|tbl|public.document_attribution",
+        "n|rel|public.document_attribution",
+        "n|type|public.document_attribution",
+        "n|rel|public.document_attribution_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|fk|public.document_attribution.document_attribution_protocol_id_protocol_id_fkey",
+        "n|fk|public.document_attribution.document_attribution_protocol_id_protocol_id_fkey",
+        "e|fk|public.document_attribution.document_attribution_protocol_id_protocol_id_fkey",
+        "n|con|public.document_attribution.document_attribution_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.document_attribution.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|fk|public.document_attribution.document_attribution_user_id_user_id_fkey",
+        "n|fk|public.document_attribution.document_attribution_user_id_user_id_fkey",
+        "e|fk|public.document_attribution.document_attribution_user_id_user_id_fkey",
+        "n|con|public.document_attribution.document_attribution_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.document_attribution.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "document_attribution",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "update_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "actor_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "inserts",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "deletes",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_pkey",
+        "columns": [
+          "protocol_id",
+          "update_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_actor",
+        "value": "\"actor_kind\" IN ('user', 'system')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

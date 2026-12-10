@@ -6,6 +6,7 @@ import {
 	customType,
 	index,
 	pgTable,
+	primaryKey,
 	text,
 	uuid,
 } from "drizzle-orm/pg-core";
@@ -109,3 +110,40 @@ export const documentVersion = pgTable(
 		),
 	],
 );
+
+/**
+ * Who inserted and who deleted the content of one `document_update`, as Yjs id sets (ADR 0008). One
+ * row per update, written in the transaction that appends the update. It has no foreign key to
+ * `document_update`: compaction deletes the log rows, and attribution must outlive them. `user_id` is
+ * the connection's user, never the client ID, and is null once the user is deleted.
+ */
+// raw-sql: check constraints express the actor values, which Drizzle has no helper for.
+export const documentAttribution = pgTable(
+	"document_attribution",
+	{
+		protocolId: uuid("protocol_id")
+			.notNull()
+			.references(() => protocol.id, { onDelete: "cascade" }),
+		/** The `document_update` id this row describes; a plain number, since the log rows get deleted. */
+		updateId: bigint("update_id", { mode: "number" }).notNull(),
+		userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+		actorKind: text("actor_kind", { enum: DOCUMENT_UPDATE_ACTORS }).notNull(),
+		/** The Yjs id set of the content the update inserted. */
+		inserts: bytea("inserts").notNull(),
+		/** The Yjs id set of the content the update deleted. */
+		deletes: bytea("deletes").notNull(),
+		createdAt: instantTz("created_at")
+			.notNull()
+			.default(sql`now()`),
+	},
+	(table) => [
+		primaryKey({ columns: [table.protocolId, table.updateId] }),
+		check(
+			"document_attribution_actor",
+			sql`${table.actorKind} IN ('user', 'system')`,
+		),
+	],
+);
+
+/** A row of `document_attribution`. */
+export type DocumentAttributionRow = typeof documentAttribution.$inferSelect;

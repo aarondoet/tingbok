@@ -16,3 +16,7 @@ Authorship is recorded by the server: for every update accepted on an authentica
 - Attribution cannot be forged by a modified client.
 - Blame works for the current text and for any earlier version, and survives log compaction.
 - Updates that do not come through an authenticated connection (system edits) are attributed to the system actor.
+
+## Amendment (2026-12-10)
+
+Blame at an earlier version is deferred to the history task. The attribution store answers for the current text, which survives compaction. An earlier version needs the deleted text it contained, and compaction and Yjs garbage collection remove that text. See the attribution store entry in `docs/decisions.md`.
