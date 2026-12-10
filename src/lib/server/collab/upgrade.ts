@@ -1,4 +1,6 @@
 import type { UpgradeHandler } from "../../../../server/upgrade.ts";
+import { handleCollabUpgrade } from "./index.ts";
 
-/** Placeholder until the collaboration server exists: declines every upgrade. */
-export const handleUpgrade: UpgradeHandler = () => false;
+/** The WebSocket upgrades of the collaboration server (`/collab/<protocolId>`), registered in `init()`. */
+export const handleUpgrade: UpgradeHandler = (req, socket, head) =>
+	handleCollabUpgrade(req, socket, head);

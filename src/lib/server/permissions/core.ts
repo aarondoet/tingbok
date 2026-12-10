@@ -28,6 +28,7 @@ registerPermission({
 	rule: { level: "internal" },
 	label: m.permission_protocol_read_internal,
 	impliedBy: ["core:protocol.edit"],
+	uses: ["src/lib/server/collab/access.ts", "src/lib/server/collab/server.ts"],
 });
 registerPermission({
 	id: "core:history.read",
@@ -46,6 +47,7 @@ registerPermission({
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_protocol_edit,
+	uses: ["src/lib/server/collab/access.ts"],
 });
 registerPermission({
 	id: "core:protocol.publish",

@@ -1,0 +1,87 @@
+/**
+ * The collaboration server of this instance, started by `init()` after the bus, the jobs, the
+ * authentication and the permissions (its bus subscriptions rely on the permission cache, which
+ * subscribes first and so drops its entries before the collaboration server re-checks).
+ */
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import { auth } from "../auth/index.ts";
+import type { Config } from "../config.ts";
+import { bus } from "../bus/index.ts";
+import { db } from "../db/index.ts";
+import { jobs } from "../jobs/index.ts";
+import { logger } from "../log.ts";
+import { loadPolicy, TYPE_ACCESS_TOPIC } from "../permissions/index.ts";
+import { rateLimit } from "../ratelimit/index.ts";
+import { createCollabServer, type CollabServer } from "./server.ts";
+import { COLLAB_LIMITS } from "./limits.ts";
+import { createCollabStore } from "./store.ts";
+
+export { COLLAB_LIMITS } from "./limits.ts";
+
+let current: CollabServer | undefined;
+
+/**
+ * The attribution recorder. P5-4 implements it (decided 2026-12-10): until then an update is stored
+ * with its author (`document_update.user_id`) and no attribution row is written.
+ */
+export const noAttribution = async () => undefined;
+
+/** Starts the instance's collaboration server. */
+export function startCollab(config: Config): void {
+	const database = db();
+	const messages = bus();
+	const store = createCollabStore({
+		database,
+		bus: messages,
+		jobs: jobs(),
+		recordAttribution: noAttribution,
+	});
+	current = createCollabServer({
+		bus: messages,
+		store,
+		access: {
+			groups: auth().groups,
+			loadProtocol: (protocolId) =>
+				database.query.protocol.findFirst({
+					columns: { id: true, typeId: true, status: true },
+					where: { id: protocolId },
+				}),
+			loadPolicy,
+		},
+		consumeBudget: async (userId) =>
+			(
+				await rateLimit({
+					key: `collab-budget:${userId}`,
+					...COLLAB_LIMITS.userBudget,
+				})
+			).allowed,
+		session: async (headers) =>
+			(await auth().api.getSession({ headers }))?.user.id,
+		origin: new URL(config.publicUrl).origin,
+		groupsRefreshSeconds: config.auth.groups.refreshIntervalSeconds,
+		accessTopic: TYPE_ACCESS_TOPIC,
+		log: logger,
+	});
+}
+
+/** Closes the instance's collaboration connections (the drain: clients reconnect elsewhere). */
+export async function stopCollab(): Promise<void> {
+	const server = current;
+	current = undefined;
+	await server?.drain();
+}
+
+/** Serves a WebSocket upgrade for `/collab/<protocolId>`; false when it is not for the collaboration server. */
+export function handleCollabUpgrade(
+	req: IncomingMessage,
+	socket: Duplex,
+	head: Buffer,
+): boolean {
+	return current?.handleUpgrade(req, socket, head) ?? false;
+}
+
+/** The number of open collaboration connections of this instance (metrics and tests). */
+export function collabConnections(): number {
+	return current?.count() ?? 0;
+}

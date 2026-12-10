@@ -3,6 +3,7 @@
  * each one runs even when an earlier one failed, so the database pool is closed either way.
  */
 import { stopBus } from "./bus/index.ts";
+import { stopCollab } from "./collab/index.ts";
 import { stopDatabase } from "./db/index.ts";
 import { stopJobs } from "./jobs/index.ts";
 import { type Logger, logger } from "./log.ts";
@@ -10,6 +11,7 @@ import { type Logger, logger } from "./log.ts";
 export type DrainStep = { name: string; run: () => Promise<void> };
 
 export const DRAIN_STEPS: readonly DrainStep[] = [
+	{ name: "the collaboration connections", run: stopCollab },
 	{ name: "the job queue", run: stopJobs },
 	{ name: "the bus", run: stopBus },
 	{ name: "the database pool", run: stopDatabase },
