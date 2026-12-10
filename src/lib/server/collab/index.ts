@@ -15,17 +15,12 @@ import { loadPolicy, TYPE_ACCESS_TOPIC } from "../permissions/index.ts";
 import { rateLimit } from "../ratelimit/index.ts";
 import { createCollabServer, type CollabServer } from "./server.ts";
 import { COLLAB_LIMITS } from "./limits.ts";
+import { recordAttribution } from "./attribution.ts";
 import { createCollabStore } from "./store.ts";
 
 export { COLLAB_LIMITS } from "./limits.ts";
 
 let current: CollabServer | undefined;
-
-/**
- * The attribution recorder. P5-4 implements it (decided 2026-12-10): until then an update is stored
- * with its author (`document_update.user_id`) and no attribution row is written.
- */
-export const noAttribution = async () => undefined;
 
 /** Starts the instance's collaboration server. */
 export function startCollab(config: Config): void {
@@ -35,7 +30,7 @@ export function startCollab(config: Config): void {
 		database,
 		bus: messages,
 		jobs: jobs(),
-		recordAttribution: noAttribution,
+		recordAttribution,
 	});
 	current = createCollabServer({
 		bus: messages,

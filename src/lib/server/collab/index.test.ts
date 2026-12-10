@@ -32,13 +32,8 @@ vi.mock("../permissions/index.ts", () => ({
 }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit: mocks.rateLimit }));
 
-const {
-	collabConnections,
-	handleCollabUpgrade,
-	noAttribution,
-	startCollab,
-	stopCollab,
-} = await import("./index.ts");
+const { collabConnections, handleCollabUpgrade, startCollab, stopCollab } =
+	await import("./index.ts");
 
 const config = {
 	publicUrl: "https://tingbok.example/some/path",
@@ -112,10 +107,6 @@ describe("the collaboration server of the instance", () => {
 			expect.any(Buffer),
 		);
 		expect(collabConnections()).toBe(3);
-	});
-
-	it("records no attribution until P5-4 implements it", async () => {
-		await expect(noAttribution()).resolves.toBeUndefined();
 	});
 
 	it("drains the server once, when the instance stops", async () => {
