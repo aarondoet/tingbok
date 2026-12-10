@@ -411,3 +411,4 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **Negative ordinals are allowed** (2026-12-10, owner): `-1FR` (last Friday) and `-5` to `-1` are valid; the builder offers "last" as well as first to fifth.
 - **BYDAY is optional** (2026-12-10, owner): a weekly rule without BYDAY uses dtstart's weekday; a monthly rule without BYDAY uses dtstart's day of the month, skipping months that lack it. The builder always writes BYDAY.
 - **The builder's preview shows the first five occurrences from dtstart** (2026-12-10, owner).
+- **UNTIL is a date** (2026-12-10, owner): the stored rule takes `UNTIL=YYYYMMDD`, inclusive of the whole day. rrule-temporal rejects a floating date-time UNTIL for a UTC start, so the validator rejects date-time UNTIL values; the builder offers a date only.
