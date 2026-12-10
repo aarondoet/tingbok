@@ -64,7 +64,9 @@ export type RecurrenceErrorCode =
 	| "invalid-count"
 	| "invalid-dtstart"
 	| "invalid-exdate"
-	| "exdate-time";
+	| "exdate-time"
+	| "no-weekday"
+	| "not-editable";
 
 /** A rule or a stored recurrence that is outside the subset, or is not valid. */
 export class RecurrenceError extends Error {
