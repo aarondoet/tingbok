@@ -1222,5 +1222,141 @@
 	"quick_fix_move_before_section": {
 		"message": "Move before the section",
 		"description": "A quick fix that moves a node out of an internal heading's section, to just above the heading."
+	},
+	"recurrence_repeats": {
+		"message": "Repeats",
+		"description": "Label of the group of repeat options: weekly or monthly"
+	},
+	"recurrence_weekly": {
+		"message": "Weekly",
+		"description": "Repeat option: every week (or every few weeks) on chosen weekdays"
+	},
+	"recurrence_monthly": {
+		"message": "Monthly",
+		"description": "Repeat option: every month (or every few months) on one weekday"
+	},
+	"recurrence_every": {
+		"message": "Every",
+		"description": "Label of the number of weeks or months between occurrences"
+	},
+	"recurrence_unit_week": {
+		"message": ".input {$count :integer}\n.match $count\none {{week}}\n* {{weeks}}",
+		"description": "The unit after the interval number, in weeks"
+	},
+	"recurrence_unit_month": {
+		"message": ".input {$count :integer}\n.match $count\none {{month}}\n* {{months}}",
+		"description": "The unit after the interval number, in months"
+	},
+	"recurrence_on": {
+		"message": "On",
+		"description": "Label of the weekday checkboxes of a weekly repeat"
+	},
+	"recurrence_week_of_month": {
+		"message": "Occurrence in the month",
+		"description": "Label of the ordinal and weekday of a monthly repeat, for example second Tuesday"
+	},
+	"recurrence_ordinal_1": {
+		"message": "First",
+		"description": "Option: the first weekday of the month"
+	},
+	"recurrence_ordinal_2": {
+		"message": "Second",
+		"description": "Option: the second weekday of the month"
+	},
+	"recurrence_ordinal_3": {
+		"message": "Third",
+		"description": "Option: the third weekday of the month"
+	},
+	"recurrence_ordinal_4": {
+		"message": "Fourth",
+		"description": "Option: the fourth weekday of the month"
+	},
+	"recurrence_ordinal_5": {
+		"message": "Fifth",
+		"description": "Option: the fifth weekday of the month"
+	},
+	"recurrence_ordinal_last": {
+		"message": "Last",
+		"description": "Option: the last weekday of the month"
+	},
+	"recurrence_weekday_mo": {
+		"message": "Monday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_tu": {
+		"message": "Tuesday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_we": {
+		"message": "Wednesday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_th": {
+		"message": "Thursday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_fr": {
+		"message": "Friday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_sa": {
+		"message": "Saturday",
+		"description": "Weekday name"
+	},
+	"recurrence_weekday_su": {
+		"message": "Sunday",
+		"description": "Weekday name"
+	},
+	"recurrence_starts": {
+		"message": "Start date",
+		"description": "Label of the date of the first occurrence"
+	},
+	"recurrence_time": {
+		"message": "Time",
+		"description": "Label of the time of day of every occurrence"
+	},
+	"recurrence_ends": {
+		"message": "Ends",
+		"description": "Label of the group of end options"
+	},
+	"recurrence_end_never": {
+		"message": "Never",
+		"description": "End option: the repeat has no end"
+	},
+	"recurrence_end_until": {
+		"message": "On a date",
+		"description": "End option: the repeat ends after a chosen date"
+	},
+	"recurrence_end_count": {
+		"message": "After a number of occurrences",
+		"description": "End option: the repeat ends after a number of occurrences"
+	},
+	"recurrence_until": {
+		"message": "Until",
+		"description": "Label of the date the repeat ends on (inclusive)"
+	},
+	"recurrence_count": {
+		"message": "Occurrences",
+		"description": "Label of the number of occurrences the repeat has"
+	},
+	"recurrence_preview": {
+		"message": "First occurrences",
+		"description": "Heading of the list of the first occurrences of a repeat"
+	},
+	"recurrence_preview_item": {
+		"message": "{$when :datetime dateStyle=full timeStyle=short}",
+		"description": "One occurrence in the preview list"
+	},
+	"recurrence_none": {
+		"message": "This repeat has no occurrences.",
+		"description": "Shown when a repeat has no occurrence"
+	},
+	"recurrence_invalid": {
+		"message": "This repeat is not valid. Check the interval, the weekdays, the start and the end.",
+		"description": "Shown when the repeat fields do not form a valid rule"
+	},
+	"recurrence_weekday_label": {
+		"message": "Weekday",
+		"description": "Accessible name of the weekday select of a monthly repeat"
 	}
 }

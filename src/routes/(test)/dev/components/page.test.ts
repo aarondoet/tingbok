@@ -20,6 +20,7 @@ describe("the gallery's load", () => {
 		expect(data.shell.map((e) => e.name)).toEqual([
 			"LanguagePicker",
 			"Navbar",
+			"RecurrenceBuilder",
 			"Sidebar",
 			"ThemeToggle",
 		]);
