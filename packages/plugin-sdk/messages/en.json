@@ -246,5 +246,9 @@
 	"ui_settings_form_choose": {
 		"message": "Choose…",
 		"description": "The empty first option of a settings select"
+	},
+	"ui_combobox_add": {
+		"message": "Add “{$text}”",
+		"description": "Option in a combobox that adds the typed text as a new choice (free text)"
 	}
 }
