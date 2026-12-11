@@ -36,8 +36,14 @@ export type ListedProtocol = {
 	date: string;
 };
 
-/** The date of a protocol as the database sorts it: its start, else the date in its slug. */
-const DATE_SQL = sql<string>`COALESCE(${protocol.startsAtLocal}::date, substring(${protocol.slug} from '[0-9]{4}-[0-9]{2}-[0-9]{2}')::date)`; // raw-sql: the date of a protocol is its start, or the date in its slug while it is planned; Drizzle has no expression for it.
+/**
+ * The date of a protocol as the database sorts it: its start, else the date in its slug. It takes the
+ * table as an argument, because the relational query aliases it.
+ */
+function dateSqlOf(table: typeof protocol) {
+	// raw-sql: the date of a protocol is its start, or the date in its slug while it is planned; Drizzle has no expression for it.
+	return sql<string>`COALESCE(${table.startsAtLocal}::date, substring(${table.slug} from '[0-9]{4}-[0-9]{2}-[0-9]{2}')::date)`;
+}
 
 /** The date text of a row: the start when the indexer has written it, else the date in its slug. */
 export function dateTextOf(row: {
@@ -55,6 +61,25 @@ export function dateTextOf(row: {
 	return /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/.exec(row.slug)![1]!;
 }
 
+/** The conditions of a list: the filter of the reader and the query's filters, for the given table. */
+function conditionsOf(
+	table: typeof protocol,
+	filter: TypeFilter,
+	filters: Omit<ListFilters, "page">,
+) {
+	// The filter always gives a condition, so the `and` of the conditions is defined.
+	return and(
+		filterCondition(filter, {
+			typeId: table.typeId,
+			published: eq(table.status, "published"),
+		}),
+		filters.typeId ? eq(table.typeId, filters.typeId) : undefined,
+		filters.status ? eq(table.status, filters.status) : undefined,
+		filters.from ? gte(dateSqlOf(table), filters.from.toString()) : undefined,
+		filters.to ? lte(dateSqlOf(table), filters.to.toString()) : undefined,
+	)!;
+}
+
 /**
  * One page of the protocols the filter admits (`core:protocol.read`), with the total number of
  * matching rows so the page can link to the others.
@@ -64,20 +89,10 @@ export async function listProtocols(
 	filter: TypeFilter,
 	filters: ListFilters,
 ): Promise<{ rows: ListedProtocol[]; total: number; pages: number }> {
-	const where = and(
-		filterCondition(filter, {
-			typeId: protocol.typeId,
-			published: eq(protocol.status, "published"),
-		}),
-		filters.typeId ? eq(protocol.typeId, filters.typeId) : undefined,
-		filters.status ? eq(protocol.status, filters.status) : undefined,
-		filters.from ? gte(DATE_SQL, filters.from.toString()) : undefined,
-		filters.to ? lte(DATE_SQL, filters.to.toString()) : undefined,
-	);
 	const [{ total }] = await database
 		.select({ total: count() })
 		.from(protocol)
-		.where(where);
+		.where(conditionsOf(protocol, filter, filters));
 	const rows = await database.query.protocol.findMany({
 		columns: {
 			id: true,
@@ -88,9 +103,9 @@ export async function listProtocols(
 			hasInternal: true,
 		},
 		with: { type: { columns: { name: true, shortName: true } } },
-		where: { RAW: () => where },
-		orderBy: (table, { asc }) => [
-			desc(DATE_SQL),
+		where: { RAW: (table) => conditionsOf(table, filter, filters) },
+		orderBy: (table, { asc, desc }) => [
+			desc(dateSqlOf(table)),
 			desc(table.slug),
 			asc(table.id),
 		],

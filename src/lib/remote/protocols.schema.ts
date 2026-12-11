@@ -32,7 +32,7 @@ export const CreateProtocol = v.object({
 	date: v.pipe(
 		v.string(),
 		v.trim(),
-		v.check(isCalendarDate, () => m.protocol_error_date()),
+		v.check(isCalendarDate, () => m.protocols_error_date()),
 		v.transform((text) => Temporal.PlainDate.from(text)),
 	),
 	startNow: checkbox,
