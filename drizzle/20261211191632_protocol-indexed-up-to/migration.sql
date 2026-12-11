@@ -1,0 +1,1 @@
+ALTER TABLE "protocol" ADD COLUMN "indexed_up_to_id" bigint;
