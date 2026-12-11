@@ -131,6 +131,18 @@ describe("the history page", () => {
 		).toBe("Compare");
 	});
 
+	it("starts the comparison on the newest version and the current text, and keeps a changed choice", async () => {
+		const screen = await render(Page, { data: base } as never);
+		const older = screen.getByLabelText("Older version");
+		const newer = screen.getByLabelText("Newer version");
+		await expect.element(older).toHaveValue("v2");
+		await expect.element(newer).toHaveValue("current");
+		await older.selectOptions("v1");
+		await newer.selectOptions("v2");
+		await expect.element(older).toHaveValue("v1");
+		await expect.element(newer).toHaveValue("v2");
+	});
+
 	it("shows the problems of the name field", async () => {
 		issues.label = [{ message: "Enter a name." }];
 		const screen = await render(Page, { data: base } as never);

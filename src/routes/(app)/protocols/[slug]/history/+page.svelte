@@ -50,8 +50,12 @@
 					at: version.createdAt,
 				});
 	}
-	/** An option's attributes; a spread, so the value is set as given. */
-	const optionOf = (value: string, selected: boolean) => ({ value, selected });
+	// The comparison's two selects start on the newest version and the current text, and keep the
+	// person's choice; the defaults follow the data, which changes when a version is saved.
+	let fromChoice = $state<string>();
+	let toChoice = $state<string>();
+	const from = $derived(fromChoice ?? data.versions[0]?.id);
+	const to = $derived(toChoice ?? data.current);
 	const base = $derived(`/protocols/${data.slug}/history`);
 </script>
 
@@ -170,21 +174,24 @@
 		<Heading level={2} id="compare-heading">{m.history_compare()}</Heading>
 		<form method="GET" action={base} class="flex flex-wrap items-end gap-2">
 			<Field label={m.history_compare_from()}>
-				<Select name="from">
-					{#each data.versions as version, index (version.id)}
-						<option {...optionOf(version.id, index === 0)}>
+				<Select
+					name="from"
+					bind:value={() => from, (value) => (fromChoice = value)}
+				>
+					{#each data.versions as version (version.id)}
+						<option value={version.id + ""}>
 							{optionText(version)}
 						</option>
 					{/each}
 				</Select>
 			</Field>
 			<Field label={m.history_compare_to()}>
-				<Select name="to">
-					<option {...optionOf(data.current, true)}>
+				<Select name="to" bind:value={() => to, (value) => (toChoice = value)}>
+					<option value={data.current + ""}>
 						{m.history_current()}
 					</option>
 					{#each data.versions as version (version.id)}
-						<option {...optionOf(version.id, false)}>
+						<option value={version.id + ""}>
 							{optionText(version)}
 						</option>
 					{/each}
