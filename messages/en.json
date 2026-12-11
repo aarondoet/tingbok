@@ -1540,5 +1540,19 @@
 	"fold_summary_empty": "Empty section",
 	"fold_summary_subheadings": ".input {$count :integer}\n.match $count\none {{1 subheading hidden}}\n* {{{$count} subheadings hidden}}",
 	"fold_summary_lines": ".input {$count :integer}\n.match $count\none {{1 line hidden}}\n* {{{$count} lines hidden}}",
-	"fold_summary_type": "{$count :integer} {$label}"
+	"fold_summary_type": "{$count :integer} {$label}",
+	"preview_label": "Preview",
+	"preview_label_public": "Preview of the public version",
+	"preview_toolbar": "Panes and layout",
+	"preview_empty": "The preview is empty: the protocol has no text yet.",
+	"preview_block": "{$lang} block",
+	"layout_label": "Layout",
+	"layout_visual": "Visual editor only",
+	"layout_source": "Source editor only",
+	"layout_source_preview": "Source editor and preview",
+	"layout_visual_source": "Visual and source editors",
+	"layout_all": "All three panes",
+	"layout_save_failed": "The layout could not be saved.",
+	"view_as_public": "View as public",
+	"view_as_public_hint": "Shows the text as a reader without internal access sees it"
 }

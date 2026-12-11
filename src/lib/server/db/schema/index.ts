@@ -16,3 +16,4 @@ export * from "./plugin-state.ts";
 export * from "./plugin-update-check.ts";
 export * from "./protocol.ts";
 export * from "./collab.ts";
+export * from "./user-setting.ts";
