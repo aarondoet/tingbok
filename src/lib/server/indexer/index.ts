@@ -11,18 +11,19 @@ import * as Y from "@y/y";
 import { eq, sql } from "drizzle-orm";
 import type { Context } from "@tingbok/plugin-sdk";
 import { getTimezone } from "#lib/time/timezone.ts";
+import type { Temporal } from "#lib/time/temporal.ts";
 import { assignIds } from "#lib/syntax/edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import {
 	createSyntaxRegistry,
 	type SyntaxRegistry,
 } from "#lib/syntax/registry.ts";
-import type { Database, Transaction } from "../db/client.ts";
+import type { Database } from "../db/client.ts";
 import { agendaItem, protocol } from "../db/schema/index.ts";
 import { INDEX_JOB, REINDEX_JOB } from "../collab/keys.ts";
 import type { Jobs, JobDefinition } from "../jobs/types.ts";
-import { emit as emitOutbox } from "../outbox/index.ts";
-import type { OutboxEventInput } from "../outbox/types.ts";
+import type { CoreHooks } from "../hook-points.ts";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
 import {
 	lockProtocolShared,
 	readDocument,
@@ -36,9 +37,6 @@ export { INDEX_JOB, REINDEX_JOB };
 export { staleProtocols };
 export type { Projection } from "./project.ts";
 
-/** The outbox event written when a protocol's projection was updated. */
-export const INDEXED_EVENT = "core:document.indexed";
-
 /** The reindex job runs every ten minutes; it queues at most this many protocols per run. */
 export const REINDEX_CRON = "*/10 * * * *";
 export const REINDEX_BATCH = 200;
@@ -49,8 +47,8 @@ export type IndexerDeps = {
 	registry: () => SyntaxRegistry | Promise<SyntaxRegistry>;
 	/** Appends an update in the caller's transaction, as the collaboration store does. */
 	appendIn: AppendIn;
-	/** Records an event in the caller's transaction (the outbox). */
-	emit: (tx: Transaction, event: OutboxEventInput) => Promise<unknown>;
+	/** Fires `document.indexed` and `protocol.update-meta` (after) in the indexing transaction. */
+	hooks: CoreHooks;
 	/** The locale and time zone the plugins' handlers run with. */
 	context: () => Promise<Context>;
 };
@@ -58,6 +56,41 @@ export type IndexerDeps = {
 export type IndexResult =
 	| { status: "missing" }
 	| { status: "indexed"; upToId: number; idsAssigned: number };
+
+type StoredSchedule = {
+	startsAtLocal: Temporal.PlainDateTime | null;
+	endsAtLocal: Temporal.PlainDateTime | null;
+	dateOnly: boolean;
+};
+
+/** The schedule columns a status stores: a planned protocol has none. */
+function scheduleOf(
+	status: string,
+	projection: StoredSchedule,
+): StoredSchedule {
+	return status === "planned"
+		? { startsAtLocal: null, endsAtLocal: null, dateOnly: false }
+		: {
+				startsAtLocal: projection.startsAtLocal,
+				endsAtLocal: projection.endsAtLocal,
+				dateOnly: projection.dateOnly,
+			};
+}
+
+function sameTime(
+	a: Temporal.PlainDateTime | null,
+	b: Temporal.PlainDateTime | null,
+): boolean {
+	return a === null || b === null ? a === b : a.equals(b);
+}
+
+function scheduleChanged(a: StoredSchedule, b: StoredSchedule): boolean {
+	return (
+		!sameTime(a.startsAtLocal, b.startsAtLocal) ||
+		!sameTime(a.endsAtLocal, b.endsAtLocal) ||
+		a.dateOnly !== b.dateOnly
+	);
+}
 
 /** The advisory lock key of a protocol's indexing; the lock is held until the transaction ends. */
 export function indexLockKey(protocolId: string): string {
@@ -78,7 +111,14 @@ export function indexProtocol(
 			sql`SELECT pg_advisory_xact_lock(hashtextextended(${indexLockKey(protocolId)}, 0))`,
 		);
 		const row = await tx.query.protocol.findFirst({
-			columns: { id: true, typeId: true, status: true },
+			columns: {
+				id: true,
+				typeId: true,
+				status: true,
+				startsAtLocal: true,
+				endsAtLocal: true,
+				dateOnly: true,
+			},
 			where: { id: protocolId },
 		});
 		if (!row) return { status: "missing" };
@@ -107,14 +147,12 @@ export function indexProtocol(
 
 		const tree = parse(source.toString(), registry.parseOptions);
 		const projection = projectTree(tree);
+		// A planned protocol has no times yet (its date is in the slug).
+		const schedule = scheduleOf(row.status, projection);
 		await tx
 			.update(protocol)
 			.set({
-				// A planned protocol has no times yet (its date is in the slug).
-				startsAtLocal:
-					row.status === "planned" ? null : projection.startsAtLocal,
-				endsAtLocal: row.status === "planned" ? null : projection.endsAtLocal,
-				dateOnly: row.status === "planned" ? false : projection.dateOnly,
+				...schedule,
 				hasInternal: projection.hasInternal,
 				indexedUpToId: upToId,
 			})
@@ -142,10 +180,30 @@ export function indexProtocol(
 			});
 		}
 
-		await deps.emit(tx, {
-			name: INDEXED_EVENT,
-			payload: { protocolId, typeId: row.typeId, upToId },
-		});
+		// A changed schedule is a change of the protocol's metadata. There is no `before` step: the text
+		// is already stored, and a veto would only make the job retry.
+		if (scheduleChanged(row, schedule)) {
+			await deps.hooks.run(
+				"protocol.update-meta",
+				{
+					protocolId,
+					typeId: row.typeId,
+					...(schedule.startsAtLocal
+						? {
+								date: schedule.dateOnly
+									? schedule.startsAtLocal.toPlainDate()
+									: schedule.startsAtLocal,
+							}
+						: {}),
+				},
+				{ tx },
+			);
+		}
+		await deps.hooks.run(
+			"document.indexed",
+			{ protocolId, typeId: row.typeId, upToId },
+			{ tx },
+		);
 		return { status: "indexed", upToId, idsAssigned };
 	});
 }
@@ -207,7 +265,7 @@ export async function instanceIndexerDeps(): Promise<IndexerDeps> {
 		database: db(),
 		registry: () => registry,
 		appendIn: appendUpdateIn,
-		emit: emitOutbox,
+		hooks: hookEngine.core,
 		context: async () => ({ locale: "en", timeZone: await getTimezone() }),
 	};
 }

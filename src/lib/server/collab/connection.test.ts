@@ -5,6 +5,8 @@ import * as Y from "@y/y";
 import { Awareness, encodeAwarenessUpdate } from "@y/protocols/awareness";
 import { describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
+import { HookAbort } from "@tingbok/plugin-sdk";
+import { m } from "#lib/i18n/generated/messages.js";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { Policy } from "../permissions/policy.ts";
@@ -257,6 +259,16 @@ describe("a collaboration connection", () => {
 		await settle();
 		expect(w.store.append).not.toHaveBeenCalled();
 		expect(socket.sent).toContainEqual(errorFrame("read-only"));
+	});
+
+	it("refuses an update that a document.before-store handler vetoed, and keeps the connection", async () => {
+		const w = world({ appendError: new HookAbort(m.error_code_hook_aborted) });
+		const { socket } = await w.attach();
+		socket.emit("message", clientSync(2, textUpdate("x")), true);
+		await settle();
+		expect(socket.sent).toContainEqual(errorFrame("vetoed"));
+		expect(socket.sent).not.toContainEqual(ackFrame(7));
+		expect(socket.closes).toEqual([]);
 	});
 
 	it("refuses an update larger than the limit", async () => {

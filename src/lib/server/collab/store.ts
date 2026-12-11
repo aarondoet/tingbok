@@ -19,6 +19,7 @@ import {
 	loadDocument,
 	lockProtocolShared,
 	mergedUpTo,
+	readDocument,
 	SOURCE_TEXT,
 	saveVersion as saveVersionRow,
 	type LoadedDocument,
@@ -68,11 +69,27 @@ export type CatchUp =
 	/** Compaction has merged updates above the watermark: the caller reloads the document. */
 	| { kind: "reload" };
 
+/**
+ * The `document.before-store` hook, as the store uses it: `active` says whether any handler runs
+ * (so a store without handlers loads nothing), `run` takes the text the update would produce and
+ * returns the text to store (a handler's patch), or throws `HookAbort` to veto the update.
+ */
+export type BeforeStore = {
+	active(): boolean;
+	run(payload: {
+		protocolId: string;
+		typeId: string;
+		text: string;
+	}): Promise<string>;
+};
+
 export type CollabStoreDeps = {
 	database: Database;
 	bus: Pick<Bus, "publish">;
 	jobs: Pick<Jobs, "enqueue">;
 	recordAttribution: RecordAttribution;
+	/** `document.before-store`: checked for each update a person sends (not for the server's own edits). */
+	beforeStore?: BeforeStore;
 	/** The update count at which a compaction job is queued (default `COMPACT_AFTER_UPDATES`). */
 	compactAfter?: number;
 };
@@ -104,8 +121,58 @@ export function createCollabStore({
 	bus,
 	jobs,
 	recordAttribution,
+	beforeStore,
 	compactAfter = COMPACT_AFTER_UPDATES,
 }: CollabStoreDeps): CollabStore {
+	/**
+	 * The update that turns the text `update` produces into the text a `document.before-store`
+	 * handler wants, or nothing when the handlers leave it as it is. A veto throws.
+	 */
+	async function patchFor(
+		tx: Transaction,
+		protocolId: string,
+		update: Uint8Array,
+	): Promise<Uint8Array | undefined> {
+		const row = await tx.query.protocol.findFirst({
+			columns: { typeId: true },
+			where: { id: protocolId },
+		});
+		// A protocol that is gone fails at the insert below, with its foreign key.
+		if (!row) return undefined;
+		const { doc } = await readDocument(tx, protocolId);
+		Y.applyUpdate(doc, update);
+		const source = doc.get(SOURCE_TEXT) as Y.Node;
+		const text = source.toString();
+		const patched = await beforeStore!.run({
+			protocolId,
+			typeId: row.typeId,
+			text,
+		});
+		if (patched === text) return undefined;
+		const before = Y.encodeStateVector(doc);
+		let start = 0;
+		while (
+			start < text.length &&
+			start < patched.length &&
+			text[start] === patched[start]
+		) {
+			start += 1;
+		}
+		let end = 0;
+		while (
+			end < text.length - start &&
+			end < patched.length - start &&
+			text[text.length - 1 - end] === patched[patched.length - 1 - end]
+		) {
+			end += 1;
+		}
+		doc.transact(() => {
+			source.delete(start, text.length - start - end);
+			source.insert(start, patched.slice(start, patched.length - end));
+		});
+		return Y.encodeStateAsUpdate(doc, before);
+	}
+
 	async function appendIn(
 		tx: Transaction,
 		protocolId: string,
@@ -113,6 +180,21 @@ export function createCollabStore({
 		author: UpdateAuthor,
 	): Promise<number> {
 		await lockProtocolShared(tx, protocolId);
+		const patch =
+			beforeStore?.active() && author.kind === "user"
+				? await patchFor(tx, protocolId, update)
+				: undefined;
+		const id = await insertUpdate(tx, protocolId, update, author);
+		// A handler's change is stored as the server's own edit after the person's update.
+		return patch ? insertUpdate(tx, protocolId, patch, { kind: "system" }) : id;
+	}
+
+	async function insertUpdate(
+		tx: Transaction,
+		protocolId: string,
+		update: Uint8Array,
+		author: UpdateAuthor,
+	): Promise<number> {
 		const [row] = await tx
 			.insert(documentUpdate)
 			.values({

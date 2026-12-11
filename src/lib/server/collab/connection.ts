@@ -13,6 +13,7 @@ import {
 	readSyncStep1,
 } from "@y/protocols/sync";
 import { encodeAwarenessUpdate } from "@y/protocols/awareness";
+import { HookAbort } from "@tingbok/plugin-sdk";
 import type { Temporal } from "#lib/time/temporal.ts";
 import type { Logger } from "../log.ts";
 import type { CollabStore } from "./store.ts";
@@ -238,10 +239,16 @@ export class Connection implements Peer {
 		if (this.room.bytes + update.byteLength > limits.maxRoomBytes) {
 			return this.refuse("room-full");
 		}
-		const id = await this.deps.store.append(this.protocolId, update, {
-			kind: "user",
-			userId: this.userId,
-		});
+		let id: number;
+		try {
+			id = await this.deps.store.append(this.protocolId, update, {
+				kind: "user",
+				userId: this.userId,
+			});
+		} catch (error) {
+			if (error instanceof HookAbort) return this.refuse("vetoed");
+			throw error;
+		}
 		this.deps.rooms.commit(this.room, update, id, this);
 		this.send(ackFrame(id));
 	}
