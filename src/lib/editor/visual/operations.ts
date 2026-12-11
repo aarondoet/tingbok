@@ -9,7 +9,7 @@ import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { fenceFor } from "#lib/syntax/serialize.ts";
 import { INTERNAL_LANG } from "#lib/syntax/internal.ts";
-import { blocksOf } from "../bridge/projection.ts";
+import { type Block, blocksOf } from "../bridge/projection.ts";
 
 /** The brace group of a heading's attributes, when it has one. */
 const BRACES = /\{[^{}\n]*\}/;
@@ -91,9 +91,9 @@ function setHeadingInternal(
 
 /** The body of an `internal` fence, as Markdown: the block's source without its fence. */
 function unwrapSource(source: string, registry: SyntaxRegistry): string {
-	const [block] = blocksOf(source, registry);
-	const body = block?.node.textContent ?? "";
-	return body.replace(/\n$/, "");
+	// The caller has read the source as an internal fence, so it is one block.
+	const [block] = blocksOf(source, registry) as [Block];
+	return block.node.textContent.replace(/\n$/, "");
 }
 
 /**

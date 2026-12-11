@@ -94,8 +94,8 @@ function fenceContent(
 }
 
 /**
- * The visual node of a parsed top-level block. A heading is shown as a heading only when it is an
- * ATX heading whose marker has the heading's depth; a block of a registered type is shown as that
+ * The visual node of a parsed top-level block. A heading is shown as a heading only when its source is
+ * one ATX line (a setext heading is raw); a block of a registered type is shown as that
  * type's node; anything else is a raw block.
  */
 function nodeFor(
@@ -123,7 +123,7 @@ function nodeFor(
 	if (
 		lang !== undefined &&
 		registration !== undefined &&
-		(child.type === "block" || child.type === "code")
+		child.type === "block"
 	) {
 		const bare = registration.contribution.bare ?? "markdown";
 		const parts = fenceContent(source, bare);
@@ -140,7 +140,7 @@ function nodeFor(
 	}
 	if (child.type === "heading") {
 		const atx = ATX_HEADING.exec(source);
-		if (atx !== null && (atx[1] as string).length === child.depth) {
+		if (atx !== null) {
 			const rest = atx[2] as string;
 			const split =
 				child.attributes === undefined

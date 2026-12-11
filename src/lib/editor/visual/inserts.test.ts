@@ -4,7 +4,14 @@ import {
 	createSyntaxRegistry,
 	type Registration,
 } from "#lib/syntax/registry.ts";
-import { insertAllowed, insertEntries, presetSource } from "./inserts.ts";
+import { m } from "#lib/i18n/generated/messages.js";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import {
+	entryLabel,
+	insertAllowed,
+	insertEntries,
+	presetSource,
+} from "./inserts.ts";
 
 const insert = (label: string, order: number, defaultData?: unknown) => ({
 	label: label as never,
@@ -154,5 +161,120 @@ describe("insertAllowed", () => {
 		expect(insertAllowed(entry("core:agenda-item"), registry, true)).toBe(
 			false,
 		);
+	});
+});
+
+describe("insertEntries with unusual metadata", () => {
+	const unusual = createSyntaxRegistry([
+		{
+			pluginId: "test:zeta",
+			contribution: {
+				lang: "b",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("b_label", 1, {}),
+			},
+		},
+		{
+			pluginId: "test:zeta",
+			contribution: {
+				lang: "a",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("a_label", 1, "not a mapping"),
+			},
+		},
+		{
+			pluginId: "test:zeta",
+			contribution: {
+				lang: "c",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("c_label", 1, null),
+			},
+		},
+		{
+			pluginId: "test:alpha",
+			contribution: {
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("inline_label", 1),
+			},
+		},
+		{
+			pluginId: "test:alpha",
+			contribution: {
+				lang: "e",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("e_label", 0),
+			},
+		},
+		{
+			pluginId: "test:alpha",
+			contribution: {
+				lang: "d",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({}),
+				insert: insert("d_label", 0),
+			},
+		},
+	]);
+
+	it("gives a block type with empty or non-mapping defaults an empty body", () => {
+		const sources = insertEntries(unusual)
+			.filter((entry) => entry.pluginId === "test:zeta")
+			.map((entry) => entry.source);
+		expect(sources).toEqual(["```a\n```", "```b\n```", "```c\n```"]);
+	});
+
+	it("orders entries of one plugin by their order, then by their id, and skips a block without a lang", () => {
+		expect(insertEntries(unusual).map((entry) => entry.id)).toEqual([
+			"core:agenda-item",
+			"core:subheading",
+			"core:bullet-list",
+			"core:ordered-list",
+			"core:task-list",
+			"core:quote",
+			"core:table",
+			"core:rule",
+			"test:alpha:d",
+			"test:alpha:e",
+			"test:zeta:a",
+			"test:zeta:b",
+			"test:zeta:c",
+		]);
+	});
+});
+
+describe("entryLabel", () => {
+	useLocale("en");
+
+	it("names each core preset, and falls back to the rule's name for an unknown entry", () => {
+		expect(insertEntries(createSyntaxRegistry([])).map(entryLabel)).toEqual([
+			m.visual_editor_agenda_item(),
+			m.visual_editor_subheading(),
+			m.visual_editor_bullets(),
+			m.visual_editor_numbers(),
+			m.visual_editor_tasks(),
+			m.visual_editor_quote(),
+			m.visual_editor_table(),
+			m.visual_editor_rule(),
+		]);
+		expect(
+			entryLabel({
+				id: "core:unknown",
+				pluginId: "core",
+				order: 0,
+				kind: undefined,
+				source: "",
+			}),
+		).toBe(m.visual_editor_rule());
 	});
 });

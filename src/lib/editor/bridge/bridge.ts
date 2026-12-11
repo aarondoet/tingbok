@@ -134,19 +134,11 @@ export class VisualBridge {
 		);
 	}
 
-	/** The text span and the source of the top-level block at `index`, or undefined when there is none. */
-	blockSpan(
-		index: number,
-	): { start: number; end: number; source: string } | undefined {
+	/** The text offset where the top-level block at `index` starts. */
+	blockStart(index: number): number {
 		const text = this.text.toString();
-		const block = blocksOf(text, this.registry)[index];
-		return block === undefined
-			? undefined
-			: {
-					start: block.start,
-					end: block.end,
-					source: text.slice(block.start, block.end),
-				};
+		// The caller addresses a block of the current view, which is the projection of this text.
+		return (blocksOf(text, this.registry)[index] as Block).start;
 	}
 
 	/** A text offset as a Yjs relative position, encoded so that it survives the awareness state. */

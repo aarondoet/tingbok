@@ -109,3 +109,26 @@ describe("prefixSource", () => {
 		expect(prefixSource("- one\ntwo", "- ")).toBe("- - one\n- two");
 	});
 });
+
+describe("setInternalSource edge cases", () => {
+	it("wraps a setext heading in an internal fence, since it has no ATX marker to flag", () => {
+		expect(setInternalSource("Budget\n===", registry, true)).toBe(
+			"```internal\nBudget\n===\n```",
+		);
+	});
+
+	it("adds the flag to an empty brace group, and keeps other flags when it removes it", () => {
+		expect(setInternalSource("## Budget {}", registry, true)).toBe(
+			"## Budget {internal}",
+		);
+		expect(
+			setInternalSource("## Budget {plain internal}", registry, false),
+		).toBe("## Budget {plain}");
+	});
+
+	it("keeps the text that follows a heading's brace group when it changes the flag", () => {
+		expect(
+			setInternalSource("## Budget {internal} tail", registry, false),
+		).toBe("## Budget tail");
+	});
+});

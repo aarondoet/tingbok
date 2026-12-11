@@ -21,10 +21,11 @@ function contentStart(node: ProseNode, source: string): number {
 	if (langOf(node.type.name) === undefined) {
 		return 0;
 	}
-	// A block of a registered type ends with its body, its closing line break and its fence.
+	// A block of a registered type ends with its body, then a closing line break and its fence. An
+	// unclosed block has no fence, and its body ends the block.
 	const fence = /`+$/.exec(source)?.[0] ?? "";
 	const body = node.textContent;
-	const closing = body === "" || body.endsWith("\n") ? 0 : 1;
+	const closing = fence === "" || body === "" || body.endsWith("\n") ? 0 : 1;
 	const bodyEnd = source.length - fence.length - closing;
 	const start = bodyEnd - body.length;
 	return start >= 0 && source.slice(start, bodyEnd) === body ? start : 0;

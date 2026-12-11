@@ -365,3 +365,87 @@ describe("VisualBridge caret", () => {
 		);
 	});
 });
+
+describe("VisualBridge edge cases", () => {
+	const registry = createSyntaxRegistry([]);
+
+	function bridgeOf(text: string) {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, text);
+		}, "initial");
+		return new VisualBridge(doc, NAME, {}, registry);
+	}
+
+	it("gives the text offset where a top-level block starts", () => {
+		const bridge = bridgeOf("## One\n\nBody");
+		expect(bridge.blockStart(0)).toBe(0);
+		expect(bridge.blockStart(1)).toBe(8);
+	});
+
+	it("decodes a cursor that another document made to nothing", () => {
+		const bridge = bridgeOf("Body");
+		const foreign = new Y.Doc();
+		foreign.clientID = 99;
+		const text = foreign.get(NAME);
+		text.insert(0, "Elsewhere");
+		const encoded = Array.from(
+			Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, 2)),
+		);
+		expect(bridge.decodeCursor(encoded)).toBeUndefined();
+	});
+
+	it("refuses to edit a block that does not exist", () => {
+		const bridge = bridgeOf("Body");
+		expect(bridge.editBlock(3, () => "x")).toBe(false);
+		expect(bridge.source).toBe("Body");
+	});
+
+	it("keeps the caret in its own block when another block is edited", () => {
+		const bridge = bridgeOf("## One\n\nBody");
+		bridge.dispatch(
+			bridge.state.tr.setSelection(TextSelection.create(bridge.state.doc, 8)),
+		);
+		expect(bridge.editBlock(0, (source) => source.replace("One", "Uno"))).toBe(
+			true,
+		);
+		expect(bridge.source).toBe("## Uno\n\nBody");
+		expect(bridge.state.doc.resolve(bridge.state.selection.from).index(0)).toBe(
+			1,
+		);
+	});
+
+	it("removes the block the caret is in, and keeps the view in step", () => {
+		const bridge = bridgeOf("## One\n\nBody");
+		bridge.dispatch(
+			bridge.state.tr.setSelection(TextSelection.create(bridge.state.doc, 8)),
+		);
+		expect(bridge.editBlock(1, () => "")).toBe(true);
+		expect(bridge.source).toBe("## One\n\n");
+		expect(bridge.view.childCount).toBe(1);
+		expectInSync(bridge);
+	});
+
+	it("moves an agenda item only when the index is one, and only inside the agenda", () => {
+		const bridge = bridgeOf("Intro\n\n## One\n\nA\n\n## Two\n\nB");
+		expect(bridge.moveAgendaItem(0, 1)).toBe(false);
+		expect(bridge.moveAgendaItem(1, -1)).toBe(false);
+		expect(bridge.moveAgendaItem(3, -1)).toBe(true);
+		expect(bridge.source.indexOf("## Two")).toBeLessThan(
+			bridge.source.indexOf("## One"),
+		);
+		expect(bridge.moveAgendaItemTo(0, 1)).toBe(false);
+		expect(bridge.moveAgendaItemTo(1, 0)).toBe(false);
+	});
+
+	it("writes nothing when a transaction leaves the document as it is", () => {
+		const bridge = bridgeOf("## One");
+		bridge.dispatch(
+			bridge.state.tr.setNodeMarkup(0, undefined, {
+				...bridge.view.child(0).attrs,
+			}),
+		);
+		expect(bridge.source).toBe("## One");
+		expectInSync(bridge);
+	});
+});

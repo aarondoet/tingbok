@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
 import {
 	blockText,
 	blocksOf,
 	blocksText,
 	changedRange,
 	projectDocument,
+	typeBlockText,
 } from "./projection.ts";
 
 describe("blocksOf", () => {
@@ -223,5 +225,96 @@ describe("typed and internal blocks", () => {
 		expect(blockText(edited)).toBe(
 			"```todo\n---\nstatus: open\n---\nSend minutes\n```",
 		);
+	});
+});
+
+describe("projection edge cases", () => {
+	const registry = createSyntaxRegistry([
+		{
+			pluginId: "test:todos",
+			contribution: {
+				lang: "todo",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ status: v.optional(v.string(), "open") }),
+			},
+		},
+	]);
+
+	it("reads a typed fence that is not closed, as its body", () => {
+		const node = projectDocument("```todo\nSend", registry).child(0);
+		expect(node.type.name).toBe("block:todo");
+		expect(node.attrs.frontMatter).toBeNull();
+		expect(node.textContent).toBe("Send");
+	});
+
+	it("gives a typed fence with no line of content an empty body", () => {
+		const node = projectDocument("```todo", registry).child(0);
+		expect(node.type.name).toBe("block:todo");
+		expect(node.textContent).toBe("");
+	});
+
+	it("gives a heading with only attributes an empty visible text", () => {
+		const node = projectDocument("## {plain}", registry).child(0);
+		expect(node.type.name).toBe("heading");
+		expect(node.textContent).toBe("");
+		expect(node.attrs.attributes).toBe("{plain}");
+	});
+
+	it("marks a heading with an unclosed internal group as its own mark", () => {
+		const node = projectDocument("## Budget {internal", registry).child(0);
+		expect(node.type.name).toBe("heading");
+		expect(node.attrs.own).toBe(true);
+	});
+
+	it("writes a heading with only attributes back with its marker and attributes", () => {
+		const doc = projectDocument("## {plain}\n\n## Budget {plain}", registry);
+		expect(blockText(doc.child(0))).toBe("## {plain}");
+		expect(blockText(doc.child(1))).toBe("## Budget {plain}");
+	});
+
+	it("writes a typed block with an empty front matter as an empty mapping", () => {
+		expect(typeBlockText("todo", "", "Body")).toBe(
+			"```todo\n---\n---\nBody\n```",
+		);
+	});
+
+	it("ends a front matter with a line break when it has none", () => {
+		expect(typeBlockText("todo", "status: open", "Body")).toBe(
+			"```todo\n---\nstatus: open\n---\nBody\n```",
+		);
+	});
+
+	it("writes an empty typed block as its fence alone", () => {
+		expect(typeBlockText("todo", null, "")).toBe("```todo\n```");
+	});
+
+	it("closes a typed body with a line break when the body has none", () => {
+		expect(typeBlockText("todo", null, "Body")).toBe("```todo\nBody\n```");
+	});
+});
+
+describe("projection of blocks without a declared bare form", () => {
+	it("reads a registered block without a bare form as Markdown", () => {
+		const bareless = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					body: "markdown",
+					schema: v.object({}),
+				},
+			},
+		]);
+		expect(
+			projectDocument("```todo\nSend\n```", bareless).child(0).type.name,
+		).toBe("block:todo");
+	});
+
+	it("writes a heading whose attributes are missing with its marker and text alone", () => {
+		const heading = visualSchemaFor(CORE_REGISTRY).schema.nodes.heading?.create(
+			{ level: 2, attributes: null },
+		);
+		expect(blockText(heading as never)).toBe("## ");
 	});
 });
