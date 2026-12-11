@@ -292,6 +292,15 @@ describe("VisualBridge structural operations", () => {
 		);
 	});
 
+	it("moves an agenda item to any position in one step", () => {
+		const bridge = bridgeOf("## One\n\nA\n\n## Two\n\nB\n\n## Three\n\nC\n");
+		expect(bridge.moveAgendaItemTo(4, 0)).toBe(true);
+		expect(bridge.source).toBe("## Three\n\nC\n\n## One\n\nA\n\n## Two\n\nB\n");
+		expect(bridge.moveAgendaItemTo(0, 0)).toBe(false);
+		expect(bridge.moveAgendaItemTo(1, 0)).toBe(false);
+		expect(bridge.moveAgendaItemTo(2, 9)).toBe(false);
+	});
+
 	it("refuses to move the first item up or the last one down", () => {
 		const bridge = bridgeOf("## One\n\nBody\n\n## Two\n\nBody");
 		expect(bridge.moveAgendaItem(0, -1)).toBe(false);

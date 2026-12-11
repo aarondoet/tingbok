@@ -241,18 +241,27 @@ export class VisualBridge {
 
 	/**
 	 * Moves the agenda item (the level-2 heading at `index` and everything up to the next one) one
-	 * position up (`-1`) or down (`1`). The moved text goes through the structured-edit path, so the
-	 * nesting rules are checked and the text around it is kept. Returns false when the item cannot move.
+	 * position up (`-1`) or down (`1`). Returns false when the item cannot move.
 	 */
 	moveAgendaItem(index: number, delta: -1 | 1): boolean {
+		const at = agendaPositionOf(this.text.toString(), this.registry, index);
+		return at === undefined ? false : this.moveAgendaItemTo(index, at + delta);
+	}
+
+	/**
+	 * Moves the agenda item at block `index` to agenda position `to` (0 is the first item). The move
+	 * goes through the structured-edit path, so the nesting rules are checked and the text around the
+	 * items is kept. Returns false (and changes no text) when the move is not possible.
+	 */
+	moveAgendaItemTo(index: number, to: number): boolean {
 		const current = parse(this.text.toString(), this.registry.parseOptions);
-		if (!agendaMove(current.children, index, delta)) {
+		if (!agendaMove(current.children, index, to)) {
 			return false;
 		}
 		applyStructuredEdit(
 			this.text,
 			(tree) => {
-				agendaMove(tree.children, index, delta);
+				agendaMove(tree.children, index, to);
 				return tree;
 			},
 			this.origin,
@@ -311,32 +320,44 @@ export class VisualBridge {
 	}
 }
 
-/**
- * Moves an agenda item in a list of top-level nodes, in place: the level-2 heading at `index` and
- * everything up to the next level-2 heading. Returns false (and changes nothing) when the item is not
- * an agenda item or has no neighbour in that direction.
- */
-function agendaMove(
-	children: readonly unknown[],
+/** The agenda position (0-based) of the level-2 heading at block `index`, or undefined for other blocks. */
+function agendaPositionOf(
+	text: string,
+	registry: SyntaxRegistry,
 	index: number,
-	delta: -1 | 1,
-): boolean {
-	const nodes = children as Array<{ type: string; depth?: number }>;
-	const starts = nodes.flatMap((node, position) =>
-		node.type === "heading" && node.depth === 2 ? [position] : [],
-	);
+): number | undefined {
+	const starts = agendaStarts(parse(text, registry.parseOptions).children);
 	const at = starts.indexOf(index);
-	const target = at + delta;
-	if (at < 0 || target < 0 || target >= starts.length) {
+	return at < 0 ? undefined : at;
+}
+
+/** The indices of the top-level nodes that start an agenda item (level-2 headings). */
+function agendaStarts(children: readonly unknown[]): number[] {
+	return (children as Array<{ type: string; depth?: number }>).flatMap(
+		(node, position) =>
+			node.type === "heading" && node.depth === 2 ? [position] : [],
+	);
+}
+
+/**
+ * Moves the agenda item at `index` to agenda position `to`, in place. An agenda item is the level-2
+ * heading and everything up to the next one. Returns false (and changes nothing) when `index` is not
+ * an agenda item or `to` is not another agenda position.
+ */
+function agendaMove(children: unknown[], index: number, to: number): boolean {
+	const starts = agendaStarts(children);
+	const from = starts.indexOf(index);
+	if (from < 0 || to < 0 || to >= starts.length || to === from) {
 		return false;
 	}
-	const ends = [...starts.slice(1), nodes.length];
+	const ends = [...starts.slice(1), children.length];
 	const items = starts.map((start, position) =>
-		nodes.slice(start, ends[position]),
+		children.slice(start, ends[position]),
 	);
-	[items[at], items[target]] = [items[target] as never, items[at] as never];
+	const [moved] = items.splice(from, 1);
+	items.splice(to, 0, moved as unknown[]);
 	const first = starts[0] as number;
-	nodes.splice(first, nodes.length - first, ...(items.flat() as never[]));
+	children.splice(first, children.length - first, ...items.flat());
 	return true;
 }
 
