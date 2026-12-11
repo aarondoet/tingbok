@@ -42,6 +42,17 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS); the live region announces "All sections collapsed" or "All sections expanded". A section collapsed while the caret is inside it moves the caret to its heading.
 - Undo and redo: Mod-Z and Mod-Shift-Z undo and redo this user's edits, including the visual editor's edits made in the same session; a collaborator's edits and system edits (ID assignment) are never undone. Check that the caret stays where the undone text was.
 
+## Diagnostic actions (`src/lib/editor/diagnostics/`, in both editors)
+
+- Each diagnostic reads message first: the level as icon and text ("Error", "Warning", "Info", "Must be fixed"), then the message. The rule ID is only under the "Details" disclosure. Check that the level is never conveyed by colour alone and that a suppressed diagnostic is dimmed and reads "Ignored" or "Ignored: <reason>".
+- Every action button has an accessible name that contains the message ("Ignore this instance: Image without alt text"). Check with a screen reader that the name is read in full and that the visible text is a part of it.
+- An error asks for a reason first: the field is labelled, its counter ("12 of 200 characters") is linked to it with `aria-describedby`, and the button reads "Ignore and allow publishing". Pressing the button with an empty reason moves the focus to the field and says why.
+- A critical diagnostic shows "This must be fixed before publishing. It cannot be ignored.", no ignore button, "Go to text" and a link to the rule's documentation.
+- Visual editor: the marker at the end of a line is a button ("Warning: … Show details and actions"; an ignored one reads "Ignored"). It opens a modal popover: the focus moves into it, Tab and Shift+Tab stay inside, Escape closes it and returns the focus to the marker. Check that the popover is announced as "Problem details".
+- Source editor: the problems panel is a labelled region ("Problems") whose heading takes the focus when it opens (from the toolbar button or Ctrl+Shift+M). Escape or "Close" closes it and returns the focus to the text. Check that arrow keys do nothing special in it and that Tab visits every entry's buttons in order.
+- After an action the live region says what happened ("Ignored: …", "Ignore removed: …", or why nothing changed), and the focus returns to the diagnostic, or to the next one, or to the panel heading or the text when none is left.
+- Without permission to edit, or while the protocol is not editable, only "Go to text" and the details are shown.
+
 ## Manual checks (before a release)
 
 1. Keyboard only: create a type, add two agenda items, move one, remove one, add a field with two options, and save each form. Check that focus stays where you expect after each move and removal.

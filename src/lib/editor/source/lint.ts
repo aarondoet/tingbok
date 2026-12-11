@@ -6,8 +6,8 @@
  */
 import type { Diagnostic as EditorDiagnostic } from "@codemirror/lint";
 import type { Diagnostic, DiagnosticLevel } from "#lib/syntax/diagnostics.ts";
-import { lintRoot, type LintOptions } from "#lib/syntax/lint.ts";
-import { parse } from "#lib/syntax/parse.ts";
+import type { LintOptions } from "#lib/syntax/lint.ts";
+import { diagnosticItems, type DiagnosticItem } from "../diagnostics/items.ts";
 import { messageText } from "./messages.ts";
 
 /** The marker's severity per level: critical is shown as an error, the level label says which. */
@@ -34,17 +34,36 @@ function messageOf(
 
 /**
  * The diagnostics of the text. `onProblems` is told the count, for the toolbar button; a diagnostic
- * whose anchor lies outside the text is clamped to it.
+ * whose anchor lies outside the text is clamped to it. `render` makes the element that the panel and
+ * the tooltip show for a diagnostic (its message with the actions); without it CodeMirror shows the
+ * message as text.
  */
 export function editorDiagnostics(
 	text: string,
 	options: LintOptions,
 	onProblems?: (count: number) => void,
+	render?: (item: DiagnosticItem) => HTMLElement,
 ): EditorDiagnostic[] {
-	const tree = parse(text, options.registry.parseOptions);
-	const found = lintRoot(tree, text, options);
-	onProblems?.(found.length);
-	return found.map((diagnostic) => {
+	return editorDiagnosticsOf(
+		diagnosticItems(text, options),
+		text,
+		options,
+		onProblems,
+		render,
+	);
+}
+
+/** The CodeMirror diagnostics of items that were linted already. */
+export function editorDiagnosticsOf(
+	items: readonly DiagnosticItem[],
+	text: string,
+	options: LintOptions,
+	onProblems?: (count: number) => void,
+	render?: (item: DiagnosticItem) => HTMLElement,
+): EditorDiagnostic[] {
+	onProblems?.(items.length);
+	return items.map((item) => {
+		const { diagnostic } = item;
 		const from = Math.min(diagnostic.anchor.offsets.start, text.length);
 		const to = Math.min(
 			Math.max(diagnostic.anchor.offsets.end, from),
@@ -56,6 +75,7 @@ export function editorDiagnostics(
 			severity: SEVERITY[diagnostic.level],
 			message: messageOf(diagnostic, options.context),
 			source: diagnostic.ruleId,
+			...(render === undefined ? {} : { renderMessage: () => render(item) }),
 		};
 	});
 }

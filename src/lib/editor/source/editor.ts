@@ -15,12 +15,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { defaultKeymap } from "@codemirror/commands";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import {
-	linter,
-	lintGutter,
-	lintKeymap,
-	openLintPanel,
-} from "@codemirror/lint";
+import { forceLinting, linter, lintGutter } from "@codemirror/lint";
 import { yCollab, yUndoManagerKeymap } from "@y/codemirror";
 import * as Y from "@y/y";
 import type { Awareness } from "@y/protocols/awareness";
@@ -34,7 +29,10 @@ import {
 	setAuthorship,
 } from "./authorship.ts";
 import { blockNameSource, wikiIdSource } from "./autocomplete.ts";
-import { editorDiagnostics } from "./lint.ts";
+import { createEntryRenderer } from "./entries.ts";
+import { editorDiagnosticsOf } from "./lint.ts";
+import { diagnosticItems } from "../diagnostics/items.ts";
+import { bindPanel, createProblemsPanel } from "./problems-panel.ts";
 import { shorthandExtension } from "./shorthand-view.ts";
 import { foldExtension } from "./folding.ts";
 import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
@@ -171,6 +169,15 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const folds = options.folds ?? createFoldStore(ytext, registry);
 	awareness.setLocalStateField("user", options.user);
 	const readOnlyState = new Compartment();
+	let readOnlyNow = options.readOnly ?? false;
+	let lastItems: ReturnType<typeof diagnosticItems> = [];
+	const entries = createEntryRenderer({
+		view: () => view,
+		host: { ytext, registry, origin: {}, undoManager },
+		canEdit: () => !readOnlyNow,
+		announce: options.announce,
+	});
+	const panel = createProblemsPanel(() => view, entries);
 	const view = new EditorView({
 		parent: options.parent,
 		state: EditorState.create({
@@ -180,7 +187,16 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				readOnlyState.of(readOnlyExtensions(options.readOnly ?? false)),
 				keymap.of(undoKeys()),
 				keymap.of(defaultKeymap),
-				keymap.of(lintKeymap),
+				keymap.of([
+					{
+						key: "Mod-Shift-m",
+						run: () => {
+							panel.open();
+							return true;
+						},
+					},
+				]),
+				panel.extension,
 				markdown(),
 				EditorView.lineWrapping,
 				imageFileHandlers(options.onImageFiles),
@@ -192,12 +208,19 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				}),
 				lintGutter(),
 				linter(
-					(editor) =>
-						editorDiagnostics(
-							editor.state.doc.toString(),
+					(editor) => {
+						const text = editor.state.doc.toString();
+						lastItems = diagnosticItems(text, lint);
+						panel.update(lastItems, text, !readOnlyNow);
+						entries.prune();
+						return editorDiagnosticsOf(
+							lastItems,
+							text,
 							lint,
 							options.onProblems,
-						),
+							(item) => entries.render({ current: item }),
+						);
+					},
 					{ delay: 300 },
 				),
 				autocompletion({
@@ -228,6 +251,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			],
 		}),
 	});
+	bindPanel(view, panel);
 	return {
 		view,
 		showAuthorship(spans) {
@@ -241,14 +265,21 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			view.dispatch({ effects: setAuthorship.of(null) });
 		},
 		openProblems() {
-			openLintPanel(view);
+			panel.open();
 		},
 		setReadOnly(readOnly) {
+			const changed = readOnly !== readOnlyNow;
+			readOnlyNow = readOnly;
 			view.dispatch({
 				effects: readOnlyState.reconfigure(readOnlyExtensions(readOnly)),
 			});
+			// The entries show their actions only to those who may edit.
+			if (changed) {
+				forceLinting(view);
+			}
 		},
 		destroy() {
+			entries.destroy();
 			view.destroy();
 			if (owned) {
 				folds.destroy();

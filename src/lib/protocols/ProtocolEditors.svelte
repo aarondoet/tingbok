@@ -216,6 +216,7 @@
 				{timeZone}
 				{folds}
 				{readOnly}
+				{lint}
 			/>
 		{/if}
 		{#if panes.source}
