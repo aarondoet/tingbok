@@ -866,9 +866,6 @@
 	"visual_editor_no_fields": "Dieser Block hat keine Felder.",
 	"visual_editor_noscript": "Der visuelle Editor braucht JavaScript. Schalte JavaScript ein, um dieses Protokoll zu bearbeiten.",
 	"visual_editor_inserted": "{$name} eingefügt",
-	"visual_editor_close": "Schließen",
-	"visual_editor_link_target": "Linkadresse",
-	"visual_editor_cursor": "{$name} ist hier",
 	"visual_editor_internal_on": "Als intern markiert",
 	"visual_editor_internal_off": "Interne Markierung entfernt",
 	"visual_editor_one_block": "Formatierung wirkt innerhalb eines Textblocks"

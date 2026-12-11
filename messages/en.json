@@ -1520,9 +1520,6 @@
 	"visual_editor_no_fields": "This block has no fields.",
 	"visual_editor_noscript": "The visual editor needs JavaScript. Turn JavaScript on to edit this protocol.",
 	"visual_editor_inserted": "Inserted {$name}",
-	"visual_editor_close": "Close",
-	"visual_editor_link_target": "Link address",
-	"visual_editor_cursor": "{$name} is here",
 	"visual_editor_internal_on": "Marked as internal",
 	"visual_editor_internal_off": "Internal mark removed",
 	"visual_editor_one_block": "Formatting works within one block of text"
