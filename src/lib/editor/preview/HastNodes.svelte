@@ -1,19 +1,46 @@
 <!--
 	Renders a sanitised hast tree as Svelte nodes (no HTML string is inserted). The sanitiser of render.ts
 	has already removed what is not allowed; this component only maps the nodes to elements and text.
+	An image shows the attachment it names, loaded through the protocol's attachment route (the base path
+	comes from the page's context); an image with an external source, or on a page without attachments,
+	shows its alternative text instead and is never fetched.
 -->
 <script lang="ts">
+	import { getContext } from "svelte";
 	import type { RootContent, Text } from "hast";
+	import { ATTACHMENT_BASE, imageSource } from "#lib/attachments.ts";
 	import { attributesOf } from "./attributes.ts";
 	import HastNodes from "./HastNodes.svelte";
 
 	type Props = { nodes: readonly RootContent[] };
 
 	let { nodes }: Props = $props();
+	const base = getContext<string | undefined>(ATTACHMENT_BASE);
+
+	/** The image's own attributes with the source resolved, or undefined when it is not shown. */
+	function imageOf(node: Extract<RootContent, { type: "element" }>) {
+		const attributes = attributesOf(node);
+		const src = typeof attributes.src === "string" ? attributes.src : "";
+		const resolved = base === undefined ? undefined : imageSource(src, base);
+		return resolved === undefined
+			? undefined
+			: { ...attributes, src: resolved };
+	}
 </script>
 
 {#each nodes as node, index (index)}
-	{#if node.type === "element"}
+	{#if node.type === "element" && node.tagName === "img"}
+		{@const image = imageOf(node)}
+		{#if image}
+			<img
+				{...image}
+				alt={String(node.properties.alt ?? "")}
+				class="h-auto max-w-full"
+			/>
+		{:else}
+			<span>{node.properties.alt ?? ""}</span>
+		{/if}
+	{:else if node.type === "element"}
 		<svelte:element this={node.tagName} {...attributesOf(node)}>
 			<HastNodes nodes={node.children} />
 		</svelte:element>

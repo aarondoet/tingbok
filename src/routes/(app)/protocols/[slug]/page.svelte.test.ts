@@ -30,6 +30,25 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 	}
 	return { RoomConnection };
 });
+// The attachments panel's remove form is not under test here (AttachmentsPanel.svelte.test.ts).
+vi.mock("#lib/remote/attachments.remote.ts", () => ({
+	remove: {
+		for: () => ({
+			pending: 0,
+			fields: {
+				allIssues: () => [],
+				protocolId: { as: (type: string, value: string) => ({ type, value }) },
+				attachmentId: {
+					as: (type: string, value: string) => ({ type, value }),
+				},
+			},
+			enhance: () => ({ method: "POST" }),
+			preflight(this: unknown) {
+				return this;
+			},
+		}),
+	},
+}));
 vi.mock("#lib/remote/layout.remote.ts", () => ({
 	setProtocolLayout: vi.fn(() => Promise.resolve()),
 }));
@@ -65,6 +84,9 @@ const base = {
 	timeZone: "Europe/Berlin",
 	locale: "en",
 	userName: "Edith",
+	slug: "board-2026-12-24",
+	attachments: [],
+	canUpload: false,
 };
 
 describe("the protocol page", () => {
@@ -82,6 +104,55 @@ describe("the protocol page", () => {
 			)
 			.toBeVisible();
 		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("lets a reader who may upload add and remove attachments", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				canUpload: true,
+				attachments: [
+					{
+						id: "a1",
+						name: "plan.png",
+						access: "public",
+						mime: "image/png",
+						size: 10,
+					},
+				],
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("button", { name: "Upload attachment" }))
+			.toBeVisible();
+		await expect
+			.element(
+				screen.getByRole("button", { name: "Remove attachment plan.png" }),
+			)
+			.toBeVisible();
+	});
+
+	it("lists the attachments of the protocol", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				attachments: [
+					{
+						id: "a1",
+						name: "plan.png",
+						access: "public",
+						mime: "image/png",
+						size: 10,
+					},
+				],
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("link", { name: "plan.png" }))
+			.toHaveAttribute(
+				"href",
+				"/protocols/board-2026-12-24/attachments/plan.png",
+			);
 	});
 
 	it("offers an internal reader the internal version, and the public version to switch back", async () => {

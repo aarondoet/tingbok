@@ -1652,5 +1652,45 @@
 	"history_author_deleted": "A deleted user",
 	"history_written_by": "Written by {$author} at {$at :datetime}",
 	"history_named": "The named version was saved.",
-	"protocol_view_history_link": "View history"
+	"protocol_view_history_link": "View history",
+	"permission_attachment_manage": {
+		"message": "Manage the limits for attachments",
+		"description": "A permission in the permissions overview"
+	},
+	"error_code_attachment_not_found": "The attachment does not exist.",
+	"error_code_attachment_name_taken": "The protocol already has an attachment with this name.",
+	"error_code_attachment_invalid_name": "This is not a valid attachment name. It may not contain a colon, a slash, a backslash or two dots.",
+	"error_code_attachment_too_large": "The file is larger than the limit for attachments.",
+	"error_code_attachment_type_not_allowed": "Files of this type cannot be attached.",
+	"attachments_title": "Attachments",
+	"attachments_empty": "This protocol has no attachments.",
+	"attachments_access_public": "Public",
+	"attachments_access_internal": "Internal",
+	"attachments_details": {
+		"message": "{$type}, {$size :unit unit=byte}",
+		"description": "Type and size of an attachment in the list, for example application/pdf, 12,345 bytes"
+	},
+	"attachments_remove": "Remove",
+	"attachments_remove_label": "Remove attachment {$name}",
+	"attachments_remove_title": "Remove the attachment “{$name}”?",
+	"attachments_remove_confirm": "Remove attachment",
+	"attachments_remove_consequence": "The file is deleted. Text that still refers to it will show an unknown attachment.",
+	"attachments_file": "File",
+	"attachments_access": "Who may download it",
+	"attachments_upload": "Upload attachment",
+	"admin_attachments_title": {
+		"message": "Attachments",
+		"description": "The title of the admin page for the attachment limits"
+	},
+	"admin_attachments_intro": "These limits apply to every protocol. They take effect for the next upload.",
+	"admin_attachments_saved": "The limits were saved.",
+	"admin_attachments_size": "Largest file (MiB)",
+	"admin_attachments_size_hint": "A whole number of mebibytes.",
+	"admin_attachments_types": "Allowed media types",
+	"admin_attachments_types_hint": "One media type per line, for example application/pdf.",
+	"admin_attachments_save": "Save limits",
+	"attachments_upload_failed": {
+		"message": "Could not upload the image as an attachment.",
+		"description": "Said when a pasted or dropped image could not be stored as an attachment"
+	}
 }

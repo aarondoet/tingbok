@@ -51,6 +51,9 @@ const base = {
 	locale: "en",
 	timeZone: "Europe/Berlin",
 	userName: "Edith",
+	slug: "p-2026-01-01",
+	attachments: [],
+	canUpload: false,
 };
 
 describe("the editors of a protocol", () => {
@@ -144,5 +147,90 @@ describe("the editors of a protocol", () => {
 		const other = rooms.options.at(-1)!.doc.get("source");
 		other.insert(0, "## Welcome\n");
 		expect(other.toString()).toContain("## Welcome");
+	});
+
+	it("uploads a pasted image as an internal attachment and inserts its reference", async () => {
+		rooms.options.length = 0;
+		const fetched: { url: string; body: FormData }[] = [];
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (url, init) => {
+				fetched.push({ url: String(url), body: init!.body as FormData });
+				return fetched.length === 2
+					? new Response("no", { status: 413 })
+					: Response.json(
+							{ name: "my image.png", access: "internal", mime: "image/png" },
+							{ status: 201 },
+						);
+			});
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canUpload: true,
+		});
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, "Hi ");
+		const content = screen.container.querySelector<HTMLElement>(".cm-content")!;
+		const data = new DataTransfer();
+		data.items.add(new File(["x"], "my image.png", { type: "image/png" }));
+		data.items.add(new File(["y"], "big.png", { type: "image/png" }));
+		content.dispatchEvent(
+			new ClipboardEvent("paste", {
+				clipboardData: data,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		await vi.waitFor(() => expect(source.toString()).toContain("![]("));
+		expect(source.toString()).toContain("![](my%20image.png)\n");
+		expect(fetched[0]!.url).toBe("/protocols/p-2026-01-01/attachments");
+		expect(fetched[0]!.body.get("access")).toBe("internal");
+		expect(fetched[0]!.body.get("renameIfTaken")).toBe("1");
+		await expect
+			.element(screen.getByText("Could not upload the image as an attachment."))
+			.toBeInTheDocument();
+		fetchMock.mockRestore();
+	});
+
+	it("inserts nothing when every upload fails", async () => {
+		rooms.options.length = 0;
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValue(new Response("no", { status: 500 }));
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canUpload: true,
+		});
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, "Hi");
+		const content = screen.container.querySelector<HTMLElement>(".cm-content")!;
+		const data = new DataTransfer();
+		data.items.add(new File(["x"], "a.png", { type: "image/png" }));
+		content.dispatchEvent(
+			new ClipboardEvent("paste", {
+				clipboardData: data,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		await expect
+			.element(screen.getByText("Could not upload the image as an attachment."))
+			.toBeInTheDocument();
+		expect(source.toString()).toBe("Hi");
+		fetchMock.mockRestore();
+	});
+
+	it("does not take pasted images when the reader may not upload", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch");
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const content = screen.container.querySelector<HTMLElement>(".cm-content")!;
+		const data = new DataTransfer();
+		data.items.add(new File(["x"], "a.png", { type: "image/png" }));
+		content.dispatchEvent(
+			new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		fetchMock.mockRestore();
 	});
 });

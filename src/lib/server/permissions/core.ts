@@ -16,6 +16,7 @@ registerPermission({
 	label: m.permission_protocol_read,
 	impliedBy: ["core:protocol.read-internal"],
 	uses: [
+		"src/lib/server/attachments/service.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocols/list.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
@@ -39,11 +40,13 @@ registerPermission({
 	label: m.permission_protocol_read_internal,
 	impliedBy: ["core:protocol.edit"],
 	uses: [
+		"src/lib/server/attachments/service.ts",
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+		"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",
 	],
 });
 registerPermission({
@@ -102,6 +105,21 @@ registerPermission({
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_attachment_upload,
+	uses: [
+		"src/lib/remote/attachments.remote.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+		"src/routes/(app)/protocols/[slug]/attachments/+server.ts",
+	],
+});
+registerPermission({
+	id: "core:attachment.manage",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_attachment_manage,
+	uses: [
+		"src/lib/remote/attachments.remote.ts",
+		"src/routes/(app)/admin/attachments/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.unpublish",
