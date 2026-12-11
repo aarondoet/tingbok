@@ -886,5 +886,19 @@
 	"fold_summary_empty": "Leerer Abschnitt",
 	"fold_summary_subheadings": ".input {$count :integer}\n.match $count\none {{1 Unterpunkt ausgeblendet}}\n* {{{$count} Unterpunkte ausgeblendet}}",
 	"fold_summary_lines": ".input {$count :integer}\n.match $count\none {{1 Zeile ausgeblendet}}\n* {{{$count} Zeilen ausgeblendet}}",
-	"fold_summary_type": "{$count :integer} {$label}"
+	"fold_summary_type": "{$count :integer} {$label}",
+	"preview_label": "Vorschau",
+	"preview_label_public": "Vorschau der öffentlichen Fassung",
+	"preview_toolbar": "Bereiche und Layout",
+	"preview_empty": "Die Vorschau ist leer: Das Protokoll hat noch keinen Text.",
+	"preview_block": "{$lang}-Block",
+	"layout_label": "Layout",
+	"layout_visual": "Nur visueller Editor",
+	"layout_source": "Nur Quelltext-Editor",
+	"layout_source_preview": "Quelltext-Editor und Vorschau",
+	"layout_visual_source": "Visueller Editor und Quelltext-Editor",
+	"layout_all": "Alle drei Bereiche",
+	"layout_save_failed": "Das Layout konnte nicht gespeichert werden.",
+	"view_as_public": "Öffentliche Fassung anzeigen",
+	"view_as_public_hint": "Zeigt den Text so, wie ihn Leser ohne Zugriff auf interne Teile sehen"
 }

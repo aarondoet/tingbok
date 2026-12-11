@@ -22,15 +22,11 @@ function el(tag: string, className: string, text?: string): HTMLElement {
 	return element;
 }
 
-/** The summary after a collapsed heading: its hidden parts, counted, and the Internal chip. */
-export function summaryElement(
-	id: string,
-	summary: FoldSummary,
-	labelOf: LabelOf,
-): HTMLElement {
-	const wrap = el("div", "visual-fold-summary");
-	wrap.id = id;
-	wrap.contentEditable = "false";
+/**
+ * The texts of a summary, in order: the hidden subheadings and lines, then the block types, counted; or
+ * the empty section's text. The preview renders the same texts.
+ */
+export function summaryTexts(summary: FoldSummary, labelOf: LabelOf): string[] {
 	const parts: string[] = [];
 	if (summary.subheadings > 0) {
 		parts.push(m.fold_summary_subheadings({ count: summary.subheadings }));
@@ -44,7 +40,19 @@ export function summaryElement(
 	if (parts.length === 0) {
 		parts.push(m.fold_summary_empty());
 	}
-	for (const part of parts) {
+	return parts;
+}
+
+/** The summary after a collapsed heading: its hidden parts, counted, and the Internal chip. */
+export function summaryElement(
+	id: string,
+	summary: FoldSummary,
+	labelOf: LabelOf,
+): HTMLElement {
+	const wrap = el("div", "visual-fold-summary");
+	wrap.id = id;
+	wrap.contentEditable = "false";
+	for (const part of summaryTexts(summary, labelOf)) {
 		wrap.append(el("span", "visual-fold-part", part));
 	}
 	if (summary.internal) {
