@@ -59,10 +59,9 @@ function attempt<T>(parse: () => T): T | null {
 
 /** The front-matter data of a tree: its leading YAML node, or nothing when it is absent or malformed. */
 function frontMatterData(tree: Root): Record<string, unknown> {
-	const first = tree.children[0] as
-		{ type: string; value?: string } | undefined;
+	const first = tree.children[0] as { type: string; value: string } | undefined;
 	if (first?.type !== "yaml") return {};
-	const data = attempt(() => parseYaml(first.value ?? "") as unknown);
+	const data = attempt(() => parseYaml(first.value) as unknown);
 	return typeof data === "object" && data !== null && !Array.isArray(data)
 		? (data as Record<string, unknown>)
 		: {};

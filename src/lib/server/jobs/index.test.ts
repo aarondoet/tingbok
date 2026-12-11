@@ -146,6 +146,11 @@ describe("startJobs", () => {
 			{ marker: "indexer-deps" },
 			expect.any(Function),
 		);
+		// The indexer takes the instance's queue lazily, when its scheduled job runs.
+		const lazyJobs = (
+			mocks.indexerJobs.mock.calls as unknown as [unknown, () => unknown][]
+		)[0]![1];
+		expect(lazyJobs()).toBe(mocks.jobs);
 		expect(mocks.rateLimitJobs).toHaveBeenCalledWith({ database: "app-pool" });
 		expect(mocks.outboxJobs).toHaveBeenCalledWith({
 			database: "app-pool",
