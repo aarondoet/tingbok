@@ -11,13 +11,13 @@
  *   asks for a reload when compaction has merged updates the watermark still needs.
  */
 import * as Y from "@y/y";
-import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client.ts";
 import { documentUpdate, DOCUMENT_UPDATE_ACTORS } from "../db/schema/index.ts";
 import type { Bus } from "../bus/types.ts";
 import type { Jobs } from "../jobs/types.ts";
 import {
 	loadDocument,
+	lockProtocolShared,
 	mergedUpTo,
 	SOURCE_TEXT,
 	saveVersion as saveVersionRow,
@@ -28,8 +28,9 @@ import { recordAttribution } from "./attribution.ts";
 import {
 	CATCH_UP_OVERLAP,
 	COMPACT_AFTER_UPDATES,
+	AUTO_VERSION_DELAY,
+	AUTO_VERSION_JOB,
 	COMPACT_JOB,
-	protocolLockKey,
 } from "./keys.ts";
 
 export type UpdateActor = (typeof DOCUMENT_UPDATE_ACTORS)[number];
@@ -81,6 +82,13 @@ export type CollabStore = {
 		update: Uint8Array,
 		author: UpdateAuthor,
 	): Promise<number>;
+	/** Appends one accepted update in the caller's transaction; the bus message goes out on its commit. */
+	appendIn(
+		tx: Transaction,
+		protocolId: string,
+		update: Uint8Array,
+		author: UpdateAuthor,
+	): Promise<number>;
 	/** Rebuilds the document of a protocol from its compacted state and the newer updates. */
 	load(protocolId: string): Promise<LoadedDocument>;
 	/** The updates a room with `watermark` has not seen yet, with the overlap re-read. */
@@ -89,14 +97,6 @@ export type CollabStore = {
 	saveVersion(input: VersionInput): Promise<string>;
 };
 
-/** The shared lock of an append: taken before the id is allocated, held until the commit. */
-async function lockShared(tx: Transaction, protocolId: string): Promise<void> {
-	// raw-sql: a per-protocol advisory lock; Drizzle has no helper for pg_advisory_xact_lock_shared.
-	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock_shared(hashtextextended(${protocolLockKey(protocolId)}, 0))`,
-	);
-}
-
 export function createCollabStore({
 	database,
 	bus,
@@ -104,45 +104,63 @@ export function createCollabStore({
 	recordAttribution,
 	compactAfter = COMPACT_AFTER_UPDATES,
 }: CollabStoreDeps): CollabStore {
+	async function appendIn(
+		tx: Transaction,
+		protocolId: string,
+		update: Uint8Array,
+		author: UpdateAuthor,
+	): Promise<number> {
+		await lockProtocolShared(tx, protocolId);
+		const [row] = await tx
+			.insert(documentUpdate)
+			.values({
+				protocolId,
+				update,
+				userId: author.kind === "user" ? author.userId : null,
+				actorKind: author.kind,
+			})
+			.returning({ id: documentUpdate.id });
+		// A one-row insert with RETURNING always returns that row.
+		const updateId = row!.id;
+		await recordAttribution(tx, {
+			protocolId,
+			updateId,
+			userId: author.kind === "user" ? author.userId : null,
+			actor: author.kind,
+			update,
+		});
+		await bus.publish(tx, "collab", `${protocolId}:${updateId}`);
+		// A keyed job per protocol: while one is queued, further updates add none, so a version is
+		// written at most once per interval while people edit.
+		await jobs.enqueue(
+			AUTO_VERSION_JOB,
+			{ protocolId },
+			{ tx, singletonKey: protocolId, delay: AUTO_VERSION_DELAY },
+		);
+		// Rows of a protocol are the updates since its last compaction, so counting them
+		// (up to the threshold) decides whether a compaction is due.
+		const pending = await tx.query.documentUpdate.findMany({
+			columns: { id: true },
+			where: { protocolId },
+			limit: compactAfter,
+		});
+		if (pending.length >= compactAfter) {
+			await jobs.enqueue(
+				COMPACT_JOB,
+				{ protocolId },
+				{ tx, singletonKey: protocolId },
+			);
+		}
+		return updateId;
+	}
+
 	return {
-		async append(protocolId, update, author) {
-			return database.transaction(async (tx) => {
-				await lockShared(tx, protocolId);
-				const [row] = await tx
-					.insert(documentUpdate)
-					.values({
-						protocolId,
-						update,
-						userId: author.kind === "user" ? author.userId : null,
-						actorKind: author.kind,
-					})
-					.returning({ id: documentUpdate.id });
-				// A one-row insert with RETURNING always returns that row.
-				const updateId = row!.id;
-				await recordAttribution(tx, {
-					protocolId,
-					updateId,
-					userId: author.kind === "user" ? author.userId : null,
-					actor: author.kind,
-					update,
-				});
-				await bus.publish(tx, "collab", `${protocolId}:${updateId}`);
-				// Rows of a protocol are the updates since its last compaction, so counting them
-				// (up to the threshold) decides whether a compaction is due.
-				const pending = await tx.query.documentUpdate.findMany({
-					columns: { id: true },
-					where: { protocolId },
-					limit: compactAfter,
-				});
-				if (pending.length >= compactAfter) {
-					await jobs.enqueue(
-						COMPACT_JOB,
-						{ protocolId },
-						{ tx, singletonKey: protocolId },
-					);
-				}
-				return updateId;
-			});
+		appendIn,
+
+		append(protocolId, update, author) {
+			return database.transaction((tx) =>
+				appendIn(tx, protocolId, update, author),
+			);
 		},
 
 		load(protocolId) {

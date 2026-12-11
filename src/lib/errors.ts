@@ -32,6 +32,9 @@ export const ERROR_STATUS = {
 	"plugin-migration-failed": 500,
 	"meeting-type-not-found": 404,
 	"meeting-type-has-protocols": 409,
+	"protocol-not-found": 404,
+	"version-not-found": 404,
+	"protocol-read-only": 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -47,4 +50,7 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"plugin-migration-failed": m.error_code_plugin_migration_failed,
 	"meeting-type-not-found": m.error_code_meeting_type_not_found,
 	"meeting-type-has-protocols": m.error_code_meeting_type_has_protocols,
+	"protocol-not-found": m.error_code_protocol_not_found,
+	"version-not-found": m.error_code_version_not_found,
+	"protocol-read-only": m.error_code_protocol_read_only,
 };

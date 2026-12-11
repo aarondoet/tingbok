@@ -314,3 +314,68 @@ export function auditProtocolCreated(
 		clock,
 	);
 }
+
+/** A person saved the current text as a named version (`core:protocol.version-named`). */
+export function auditVersionNamed(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		versionId,
+		label,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		versionId: string;
+		label: string;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.version-named",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { versionId, label },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
+
+/**
+ * A person restored an earlier version (`core:protocol.version-restored`): the text was changed by a
+ * new update and `versionId` is the version that records the result. History is not rewritten.
+ */
+export function auditVersionRestored(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		restoredFromId,
+		versionId,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		restoredFromId: string;
+		versionId: string;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.version-restored",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { restoredFromId, versionId },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}

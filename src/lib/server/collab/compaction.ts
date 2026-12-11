@@ -6,9 +6,10 @@
 import type { Database } from "../db/client.ts";
 import type { JobDefinition } from "../jobs/types.ts";
 import { compactDocument } from "../protocol-access/document.ts";
-import { COMPACT_JOB } from "./keys.ts";
+import { saveAutoVersion } from "../protocol-access/history.ts";
+import { AUTO_VERSION_JOB, COMPACT_JOB } from "./keys.ts";
 
-export { COMPACT_JOB };
+export { AUTO_VERSION_JOB, COMPACT_JOB };
 
 export type CompactData = { protocolId: string };
 
@@ -38,7 +39,24 @@ export function collabJobs({
 			},
 			handler: async (data) => {
 				const { protocolId } = data as CompactData;
-				await compactProtocol(database, protocolId);
+				// A compaction marks a long editing stretch: it also gets an automatic version.
+				if ((await compactProtocol(database, protocolId)) > 0) {
+					await saveAutoVersion(database, protocolId);
+				}
+			},
+		},
+		{
+			name: AUTO_VERSION_JOB,
+			keyed: true,
+			retry: {
+				limit: 5,
+				delaySeconds: 60,
+				backoff: true,
+				maxDelaySeconds: 3600,
+			},
+			handler: async (data) => {
+				const { protocolId } = data as CompactData;
+				await saveAutoVersion(database, protocolId);
 			},
 		},
 	];
