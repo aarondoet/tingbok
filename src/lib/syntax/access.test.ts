@@ -98,6 +98,40 @@ describe("the public version", () => {
 		);
 	});
 
+	it("runs an internal fence in a list item to the end when the item does not hold its close", () => {
+		// The body is not indented, so the list item ends before the fence closes: the rest is internal.
+		expect(redactInternal("- ```internal\nSECRET\n")).toBe(
+			"- \n\n```internal\n```\n",
+		);
+		expect(
+			redactInternal("## Head\n\n- ```internal\nSECRET\n\n## Public\n"),
+		).toBe("## Head\n\n- \n\n```internal\n```\n");
+	});
+
+	it("runs an unclosed internal fence in a block quote to the end", () => {
+		expect(redactInternal("> ```internal\n> SECRET\n\nPublic\n")).toBe(
+			"> \n\n```internal\n```\n",
+		);
+	});
+
+	it("redacts a closed internal fence in a list item as before, and keeps the text after it", () => {
+		expect(redactInternal("- ```internal\n  SECRET\n  ```\n\nPublic\n")).toBe(
+			"- \n\n```internal\n```\n\nPublic\n",
+		);
+	});
+
+	it("leaves no internal text of an unclosed fence in the public version, and is idempotent", () => {
+		for (const text of [
+			"- ```internal\nSECRET\n",
+			"## Head\n\n- ```internal\nSECRET\n\n## Public\n",
+			"> ```internal\n> SECRET\n\nPublic\n",
+		]) {
+			const once = redactInternal(text);
+			expect(once).not.toContain(SECRET);
+			expect(redactInternal(once)).toBe(once);
+		}
+	});
+
 	it("keeps a malformed group's text out of the public version", () => {
 		const text = "## Plan {internal SECRET words\n\n- SECRET item\n";
 		const redacted = redactInternal(text);
@@ -163,6 +197,37 @@ describe("redaction properties", () => {
 				const once = redactInternal(protocol(ks, fs));
 				expect(redactInternal(once)).toBe(once);
 				expect(hasInternal(parse(once))).toBe(false);
+			}),
+		);
+	});
+
+	it("an unindented body of an internal fence in a list never leaks, whatever follows", () => {
+		// Before the fence: lines that cannot open a code block or a quote around it.
+		const before = fc.array(
+			fc.constantFrom("", "text", "## Heading", "- item", "> quote"),
+			{ maxLength: 6 },
+		);
+		const after = fc.array(
+			fc.constantFrom(
+				"",
+				"Public",
+				"## Public heading",
+				"- public item",
+				"  ```",
+				"```",
+				"  indented",
+				"> quoted",
+			),
+			{ maxLength: 6 },
+		);
+		fc.assert(
+			fc.property(before, after, (lines, rest) => {
+				const text =
+					[...lines, "- ```internal", `${SECRET} body`, ...rest].join("\n") +
+					"\n";
+				const once = redactInternal(text);
+				expect(once).not.toContain(SECRET);
+				expect(redactInternal(once)).toBe(once);
 			}),
 		);
 	});

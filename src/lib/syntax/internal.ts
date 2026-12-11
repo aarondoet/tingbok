@@ -85,6 +85,8 @@ export interface Marked {
 		readonly end: { readonly offset?: number };
 	};
 	access?: Access;
+	/** An `internal` code fence whose closing line is not in the text: it runs to the end (set by `markUnclosedFences`). */
+	unclosed?: boolean;
 	depth?: number;
 	children?: Marked[];
 	attributes?: { id?: string; values: Record<string, string>; flags: string[] };
@@ -172,7 +174,10 @@ export function startsScope(node: Marked): boolean {
 		return node.lang === INTERNAL_LANG && !isPlaceholder(node);
 	}
 	if (node.type === "code") {
-		return node.lang === INTERNAL_LANG && !isPlaceholderCode(node);
+		return (
+			node.lang === INTERNAL_LANG &&
+			(node.unclosed === true || !isPlaceholderCode(node))
+		);
 	}
 	return false;
 }
@@ -200,20 +205,46 @@ export function headingScopeEnd(
 	return siblings.length;
 }
 
+/**
+ * The walk of one marking: whether an unclosed internal fence has been seen. Every node after it, in
+ * document order, is internal: an unclosed fence runs to the end (fail closed).
+ */
+interface MarkState {
+	open: boolean;
+}
+
+/** The offset of a node's first character in the text. Every node of a parse has a position. */
+function startOffset(node: Marked): number {
+	return node.position?.start.offset as number;
+}
+
+/** The offset just after a node's last character in the text. */
+function endOffset(node: Marked): number {
+	return node.position?.end.offset as number;
+}
+
 /** Sets the access of a node and everything below it. */
-function setAccess(node: Marked, access: Access): void {
-	node.access = access;
-	markSiblings(node.children ?? [], access);
+function setAccess(node: Marked, access: Access, state: MarkState): void {
+	const effective: Access = state.open ? "internal" : access;
+	node.access = effective;
+	if (node.type === "code" && node.unclosed === true) {
+		state.open = true;
+	}
+	markSiblings(node.children ?? [], effective, state);
 }
 
 /** Sets the access of siblings: a heading scope inside them keeps its extent, and a scope starts a new one. */
-function markSiblings(siblings: readonly Marked[], inherited: Access): void {
+function markSiblings(
+	siblings: readonly Marked[],
+	inherited: Access,
+	state: MarkState,
+): void {
 	for (let index = 0; index < siblings.length; index++) {
 		const node = siblings[index] as Marked;
 		if (startsHeadingScope(node)) {
 			const end = headingScopeEnd(siblings, index);
 			for (let at = index; at < end; at++) {
-				setAccess(siblings[at] as Marked, "internal");
+				setAccess(siblings[at] as Marked, "internal", state);
 			}
 			index = end - 1;
 			continue;
@@ -221,6 +252,7 @@ function markSiblings(siblings: readonly Marked[], inherited: Access): void {
 		setAccess(
 			node,
 			startsScope(node) || inherited === "internal" ? "internal" : "public",
+			state,
 		);
 	}
 }
@@ -230,8 +262,58 @@ function markSiblings(siblings: readonly Marked[], inherited: Access): void {
  * nothing. Returns the same tree.
  */
 export function markAccess(tree: Root): Root {
-	markSiblings(tree.children as unknown as Marked[], "public");
+	markSiblings(tree.children as unknown as Marked[], "public", { open: false });
 	return tree;
+}
+
+/**
+ * Flags the `internal` code fences whose closing line is not in the text. A fence inside a list item
+ * or a block quote ends with its container: when the lines after it are not indented or quoted
+ * enough, the fence is cut short and its content falls outside the node. Its source is the text the
+ * node covers, so a fence is closed when that source has a closing line of the same character and at
+ * least the same length as the opening one. Sets `unclosed` on the nodes; returns the same tree.
+ */
+export function markUnclosedFences(tree: Root, text: string): Root {
+	const visit = (node: Marked): void => {
+		if (node.type === "code" && node.lang === INTERNAL_LANG) {
+			const source = text.slice(startOffset(node), endOffset(node));
+			node.unclosed = !isClosedFence(source);
+		}
+		for (const child of node.children ?? []) {
+			visit(child);
+		}
+	};
+	visit(tree as unknown as Marked);
+	return tree;
+}
+
+/** Whether the source of a fenced code node has its closing line (container markers allowed). */
+function isClosedFence(source: string): boolean {
+	const lines = source.split(/\r\n|\r|\n/);
+	const opening = /^[ \t>]*(`{3,}|~{3,})/.exec(lines[0] as string);
+	const closing = /^[ \t>]*(`{3,}|~{3,})[ \t]*$/.exec(lines.at(-1) as string);
+	return (
+		lines.length >= 2 &&
+		opening !== null &&
+		closing !== null &&
+		(closing[1] as string)[0] === (opening[1] as string)[0] &&
+		(closing[1] as string).length >= (opening[1] as string).length
+	);
+}
+
+/** The offset of the first unclosed internal fence in document order, if there is one. */
+export function firstUnclosedOffset(tree: Root): number | undefined {
+	let first: number | undefined;
+	const visit = (node: Marked): void => {
+		if (node.unclosed === true && first === undefined) {
+			first = startOffset(node);
+		}
+		for (const child of node.children ?? []) {
+			visit(child);
+		}
+	};
+	visit(tree as unknown as Marked);
+	return first;
 }
 
 /** The outermost scopes of a tree, in document order: a span from its first node to its last one (the same node for most). */
