@@ -234,4 +234,64 @@ describe("DiagnosticEntry", () => {
 		await screen.getByRole("button", { name: /^Ignore in this block/ }).click();
 		expect(onAction).toHaveBeenCalledWith("block", "");
 	});
+
+	it("lists the quick fixes first, with the message in their names, in both pointer modes", async () => {
+		const onFix = vi.fn();
+		const screen = await render(
+			DiagnosticEntry,
+			props({
+				onFix,
+				fixes: [
+					{ id: "a", label: "Replace with anna" },
+					{ id: "b", label: "Replace with anja" },
+				],
+			}),
+		);
+		const buttons = screen.container.querySelectorAll("button");
+		expect(buttons[0]?.textContent?.trim()).toBe("Replace with anna");
+		await forEachPointer(async (mode) => {
+			const fix = screen.getByRole("button", {
+				name: `Replace with anna: ${MESSAGE}`,
+			});
+			const { height } = fix.element().getBoundingClientRect();
+			expect(height).toBeGreaterThanOrEqual(mode === "coarse" ? 44 : 24);
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await screen
+			.getByRole("button", { name: `Replace with anja: ${MESSAGE}` })
+			.click();
+		expect(onFix).toHaveBeenCalledWith("b");
+	});
+
+	it("offers no quick fixes to a reader who may not edit", async () => {
+		const screen = await render(
+			DiagnosticEntry,
+			props({
+				canEdit: false,
+				fixes: [{ id: "a", label: "Replace with anna" }],
+			}),
+		);
+		expect(screen.container.textContent).not.toContain("Replace with anna");
+	});
+
+	it("offers quick fixes for critical and suppressed diagnostics too", async () => {
+		const screen = await render(
+			DiagnosticEntry,
+			props({
+				diagnostic: {
+					ruleId: "core/nesting",
+					level: "critical" as const,
+					suppression: { reason: "", ruleId: "core/nesting" },
+				},
+				fixes: [{ id: "a", label: "Move after the internal part" }],
+			}),
+		);
+		await expect
+			.element(
+				screen.getByRole("button", {
+					name: `Move after the internal part: ${MESSAGE}`,
+				}),
+			)
+			.toBeVisible();
+	});
 });

@@ -1753,6 +1753,9 @@
 	"lintentry_announce_reason_conflict": "This agenda item already ignores other rules for a different reason. Use \"Ignore this instance\" instead.",
 	"lintentry_announce_unwritable_reason": "This reason cannot be written in a heading. Use \"Ignore this instance\" instead.",
 	"lintentry_announce_failed": "The change was refused and the text is unchanged.",
+	"lintentry_fix_named": "{$label}: {$message}",
+	"lintentry_announce_fixed": "Fixed: {$label}",
+	"lintentry_fixes_label": "Quick fixes",
 	"lintentry_announce_none_left": "No problems left.",
 	"source_editor_problems_panel": "Problems"
 }

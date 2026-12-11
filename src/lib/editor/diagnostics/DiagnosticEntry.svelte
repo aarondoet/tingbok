@@ -4,7 +4,8 @@
 	reason first and then reads "Ignore and allow publishing"), "Ignore in this agenda item" and, in a
 	raw-text body, "Ignore in this block"; a suppressed one is dimmed with "Ignored: <reason>" and offers
 	"Remove ignore"; a critical one says that it cannot be ignored. "Go to text" is always offered. The
-	actions appear only for those who may edit the protocol. The buttons' names contain the message.
+	quick fixes come first, directly below the message, for every level and for suppressed diagnostics.
+	The actions appear only for those who may edit the protocol. The buttons' names contain the message.
 -->
 <script lang="ts">
 	import type { Diagnostic } from "@tingbok/plugin-sdk";
@@ -24,6 +25,10 @@
 		/** Runs an action; the host applies the edit and reports the result. */
 		onAction: (action: IgnoreAction, reason: string | undefined) => void;
 		onGoTo: () => void;
+		/** The quick fixes of the diagnostic, in rank order. */
+		fixes?: readonly { id: string; label: string }[];
+		/** Applies the quick fix with this identifier. */
+		onFix?: (id: string) => void;
 		/** The element that gets the focus first, for a host that moves focus into the entry. */
 		entry?: HTMLElement;
 	};
@@ -35,6 +40,8 @@
 		canEdit,
 		onAction,
 		onGoTo,
+		fixes = [],
+		onFix,
 		entry = $bindable(),
 	}: Props = $props();
 
@@ -92,6 +99,22 @@
 			{LEVEL[diagnostic.level]()}
 		</span>: {message}
 	</p>
+	{#if canEdit && fixes.length > 0}
+		<ul class="diagnostic-fixes" aria-label={m.lintentry_fixes_label()}>
+			{#each fixes as fix (fix.id)}
+				<li>
+					<Button
+						type="button"
+						color="primary"
+						aria-label={m.lintentry_fix_named({ label: fix.label, message })}
+						onclick={() => onFix?.(fix.id)}
+					>
+						{fix.label}
+					</Button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if suppressed}
 		<p class="diagnostic-ignored">
 			{reasonText === undefined || reasonText === ""
@@ -238,6 +261,15 @@
 
 	.diagnostic-count {
 		color: var(--color-muted);
+	}
+
+	.diagnostic-fixes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
 	.diagnostic-actions {

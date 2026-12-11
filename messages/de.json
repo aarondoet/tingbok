@@ -1084,6 +1084,9 @@
 	"lintentry_announce_reason_conflict": "Dieser Tagesordnungspunkt ignoriert bereits andere Regeln aus einem anderen Grund. Nutze stattdessen „Diese Stelle ignorieren“.",
 	"lintentry_announce_unwritable_reason": "Dieser Grund lässt sich in einer Überschrift nicht schreiben. Nutze stattdessen „Diese Stelle ignorieren“.",
 	"lintentry_announce_failed": "Die Änderung wurde abgelehnt, der Text ist unverändert.",
+	"lintentry_fix_named": "{$label}: {$message}",
+	"lintentry_announce_fixed": "Behoben: {$label}",
+	"lintentry_fixes_label": "Schnelle Korrekturen",
 	"lintentry_announce_none_left": "Keine Probleme mehr.",
 	"source_editor_problems_panel": "Probleme"
 }
