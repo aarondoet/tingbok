@@ -1,0 +1,201 @@
+<!--
+	The editors of one protocol (P6-4): the visual, source and preview panes on the protocol's room. The
+	room is read-only for readers without edit permission. The page renders this component only when the
+	protocol can be opened; without JavaScript the page shows the read-only view instead (`<noscript>`).
+-->
+<script lang="ts">
+	import { onMount, untrack } from "svelte";
+	import { Awareness } from "@y/protocols/awareness";
+	import * as Y from "@y/y";
+	import PaneBar from "#lib/editor/preview/PaneBar.svelte";
+	import PreviewPane from "#lib/editor/preview/PreviewPane.svelte";
+	import { createPublicFolds } from "#lib/editor/preview/public-folds.svelte.ts";
+	import { panesOf, type Layout } from "#lib/editor/preview/layout.ts";
+	import { previewBlocks } from "#lib/editor/preview/render.ts";
+	import { createFoldStore, type FoldStore } from "#lib/editor/fold.svelte.ts";
+	import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+	import ConnectionStatus from "#lib/editor/connection/ConnectionStatus.svelte";
+	import {
+		RoomConnection,
+		type RoomState,
+	} from "#lib/editor/connection/room.ts";
+	import SourceEditor from "#lib/editor/source/SourceEditor.svelte";
+	import VisualEditor from "#lib/editor/visual/VisualEditor.svelte";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
+
+	type Props = {
+		protocolId: string;
+		/** Whether the user may change the text; the room is read-only otherwise. */
+		canEdit: boolean;
+		/** Whether the protocol is planned: its agenda items then start collapsed. */
+		planned: boolean;
+		layout: Layout;
+		locale: string;
+		timeZone: string;
+		userName: string;
+	};
+	let {
+		protocolId,
+		canEdit,
+		planned,
+		layout: initial,
+		locale,
+		timeZone,
+		userName,
+	}: Props = $props();
+
+	const registry = CORE_REGISTRY;
+	const lint = $derived({
+		registry,
+		context: {
+			locale,
+			timeZone,
+			directory: [],
+			attendees: [],
+			earlierOccurrences: [],
+			attachments: [],
+		},
+	});
+	const user = $derived({ name: userName, color: "#2563eb" });
+
+	let ytext = $state.raw<Y.Node | undefined>();
+	let awareness = $state.raw<Awareness | undefined>();
+	let folds = $state.raw<FoldStore | undefined>();
+	let connectionState = $state.raw<RoomState | undefined>();
+	const readOnly = $derived(
+		!canEdit || connectionState?.readOnly !== undefined,
+	);
+	const publicFolds = createPublicFolds();
+	let connection = $state.raw<RoomConnection | undefined>();
+
+	/** The layout shown; a choice is stored for the user, and reverted when the store refuses it. */
+	let layout = $state<Layout>(untrack(() => initial));
+	let publicView = $state(false);
+	let status = $state("");
+	const panes = $derived(panesOf(layout));
+
+	function chooseLayout(next: Layout): void {
+		const previous = layout;
+		layout = next;
+		status = "";
+		setProtocolLayout({ layout: next }).catch(() => {
+			layout = previous;
+			status = m.layout_save_failed();
+		});
+	}
+
+	function collapseAll(): void {
+		if (publicView) {
+			publicFolds.collapseAll(
+				previewBlocks(ytext?.toString() ?? "", registry.parseOptions)
+					.filter((block) => block.kind === "heading")
+					.map((block) => block.start),
+			);
+		} else {
+			folds?.collapseAll();
+		}
+	}
+
+	function expandAll(): void {
+		if (publicView) publicFolds.expandAll();
+		else folds?.expandAll();
+	}
+
+	onMount(() => {
+		const doc = new Y.Doc();
+		const awarenessState = new Awareness(doc);
+		const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+		const room = new RoomConnection({
+			doc,
+			awareness: awarenessState,
+			url: `${scheme}//${location.host}/collab/${protocolId}`,
+			readOnly: canEdit ? undefined : "permission",
+			onChange: (next) => {
+				connectionState = next;
+			},
+		});
+		const text = doc.get("source") as Y.Node;
+		ytext = text;
+		awareness = awarenessState;
+		connection = room;
+		connectionState = room.state;
+		const store = createFoldStore(text, registry);
+		folds = store;
+
+		// A planned protocol opens with its agenda items collapsed (SPEC 7.7), once its text has arrived.
+		let applied = false;
+		const applyPlannedDefault = () => {
+			if (applied || !planned || text.toString() === "") return;
+			applied = true;
+			store.replaceCollapsed(
+				previewBlocks(text.toString(), registry.parseOptions)
+					.filter((block) => block.kind === "heading" && block.level === 2)
+					.map((block) => block.start),
+			);
+		};
+		text.observe(applyPlannedDefault);
+
+		return () => {
+			text.unobserve(applyPlannedDefault);
+			store.destroy();
+			room.close();
+			connection = undefined;
+			doc.destroy();
+		};
+	});
+</script>
+
+{#if ytext !== undefined && awareness !== undefined && folds !== undefined}
+	<PaneBar
+		{layout}
+		{publicView}
+		onLayout={chooseLayout}
+		onPublicView={(next) => (publicView = next)}
+		onCollapseAll={collapseAll}
+		onExpandAll={expandAll}
+	/>
+	<p class="sr-only" role="status" aria-live="polite">{status}</p>
+	{#if connectionState !== undefined}
+		<ConnectionStatus
+			state={connectionState}
+			onReconnect={() => connection?.reconnectNow()}
+		/>
+	{/if}
+	<div class="panes">
+		{#if panes.visual}
+			<VisualEditor
+				{ytext}
+				{awareness}
+				{registry}
+				{user}
+				{locale}
+				{timeZone}
+				{folds}
+				{readOnly}
+			/>
+		{/if}
+		{#if panes.source}
+			<SourceEditor
+				{ytext}
+				{awareness}
+				{registry}
+				{lint}
+				{user}
+				{folds}
+				{readOnly}
+			/>
+		{/if}
+		{#if panes.preview}
+			<PreviewPane {ytext} {registry} {folds} {publicFolds} {publicView} />
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.panes {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+		gap: 0.5rem;
+	}
+</style>

@@ -1,0 +1,68 @@
+import { error, redirect } from "@sveltejs/kit";
+import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { previewBlocks } from "#lib/editor/preview/render.ts";
+import { outlineOf } from "#lib/protocols/outline.ts";
+import { loginPath } from "#lib/server/auth/redirect.ts";
+import { db } from "#lib/server/db/index.ts";
+import {
+	protocolAccessDeps,
+	readProtocolText,
+} from "#lib/server/protocol-access/index.ts";
+import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
+import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
+import { dateTextOf } from "#lib/server/protocols/list.ts";
+import { getTimezone } from "#lib/time/timezone.ts";
+import type { PageServerLoad } from "./$types";
+
+/**
+ * A protocol's page: its text as a read-only view (the public version unless the reader may read the
+ * internal one, or `?version=public` asks for it), and the editors for readers who may open the room.
+ * Protocols that are being published or are published are read-only. Text leaves the server only
+ * through `readProtocolText`.
+ */
+export const load: PageServerLoad = async ({ locals, url, params }) => {
+	if (!locals.user) redirect(303, loginPath(`${url.pathname}${url.search}`));
+	const row = await db().query.protocol.findFirst({
+		where: { slug: params.slug },
+		with: { type: { columns: { name: true, shortName: true } } },
+	});
+	if (!row) error(404);
+	const actor = actorOf(locals);
+	const policy = await requestPolicy(locals);
+	const frozen = row.status === "publishing" || row.status === "published";
+	const ref = {
+		kind: "protocol" as const,
+		id: row.id,
+		typeId: row.typeId,
+		published: frozen,
+	};
+	// A reader without read permission gets the same answer as for a missing protocol.
+	if (!policy.can(actor, "core:protocol.read", ref)) error(404);
+	const canInternal = policy.can(actor, "core:protocol.read-internal", ref);
+	const canEdit = !frozen && policy.can(actor, "core:protocol.edit", ref);
+	const showPublic =
+		url.searchParams.get("version") === "public" || !canInternal;
+	const text = await readProtocolText(protocolAccessDeps(), row.id, actor, {
+		version: showPublic ? "public" : "internal",
+	});
+	if (text === undefined) error(404);
+	const outline = outlineOf(previewBlocks(text, CORE_REGISTRY.parseOptions), {
+		planned: row.status === "planned",
+	});
+	return {
+		id: row.id,
+		typeName: row.type.name,
+		date: dateTextOf(row),
+		status: row.status,
+		hasInternal: row.hasInternal,
+		canInternal,
+		canEdit,
+		showPublic,
+		openEditors: !frozen && canInternal,
+		outline,
+		layout: await readProtocolLayout(db(), locals.user.id),
+		timeZone: await getTimezone({ protocol: { id: row.id } }),
+		locale: locals.i18n.locale,
+		userName: locals.user.name,
+	};
+};
