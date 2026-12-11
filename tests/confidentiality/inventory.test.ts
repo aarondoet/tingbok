@@ -53,11 +53,16 @@ describe("the route inventory", () => {
 	it("lets document text out only through test routes, or through the gated reader", () => {
 		for (const [file, entry] of Object.entries(ROUTE_INVENTORY)) {
 			if (entry.returns !== "text") continue;
-			const source = readFileSync(join(root, file), "utf8");
+			// A universal load (`+page.ts`) only forwards the data of its server load, so that server
+			// load is the file that must go through the gate.
+			const gated = file.endsWith("/+page.ts")
+				? file.replace(/\+page\.ts$/, "+page.server.ts")
+				: file;
+			const source = readFileSync(join(root, gated), "utf8");
 			expect(
 				source.includes("__TEST_ROUTES__") ||
 					source.includes("readProtocolText"),
-				file,
+				gated,
 			).toBe(true);
 		}
 	});

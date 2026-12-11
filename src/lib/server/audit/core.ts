@@ -285,3 +285,32 @@ export function auditMeetingTypeChanged(
 		clock,
 	);
 }
+
+/** A protocol was created (`core:protocol.created`): its type, slug and starting status. */
+export function auditProtocolCreated(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		after,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		after: Record<string, unknown>;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.created",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { before: null, after },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}

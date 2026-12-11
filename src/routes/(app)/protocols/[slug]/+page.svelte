@@ -1,0 +1,77 @@
+<!--
+	A protocol's page: its status, the version shown, and its text. With JavaScript the editors open on
+	the protocol's room; without it the read-only view shows the text, and the page says that editing
+	needs JavaScript.
+-->
+<script lang="ts">
+	import { A, Badge, Heading, NoScriptNotice, P } from "@tingbok/plugin-sdk/ui";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import OutlineView from "#lib/protocols/OutlineView.svelte";
+	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
+	import { page } from "$app/state";
+	import type { PageProps } from "./$types";
+
+	let { data }: PageProps = $props();
+
+	const statusLabel = $derived(
+		{
+			planned: m.protocols_status_planned(),
+			"in-progress": m.protocols_status_in_progress(),
+			draft: m.protocols_status_draft(),
+			publishing: m.protocols_status_publishing(),
+			published: m.protocols_status_published(),
+		}[data.status],
+	);
+	const title = $derived(
+		m.protocol_view_title({ type: data.typeName, date: data.date }),
+	);
+</script>
+
+<div class="flex flex-col gap-2">
+	<div class="flex flex-wrap items-baseline gap-2">
+		<Heading level={1}>{title}</Heading>
+		<Badge>{statusLabel}</Badge>
+		{#if data.hasInternal}
+			<Badge color="warning">{m.protocols_internal_chip()}</Badge>
+		{/if}
+	</div>
+
+	{#if data.canInternal}
+		<P>
+			{data.showPublic
+				? m.protocol_view_version_public()
+				: m.protocol_view_version_internal()}
+			{#if data.showPublic}
+				<A href={page.url.pathname}>{m.protocol_view_internal_link()}</A>
+			{:else}
+				<A href="?version=public">{m.protocol_view_public_link()}</A>
+			{/if}
+		</P>
+	{/if}
+
+	{#if data.status === "published" || data.status === "publishing"}
+		<P>{m.protocol_view_published()}</P>
+	{:else if !data.canEdit}
+		<P>{m.protocol_view_read_only()}</P>
+	{/if}
+
+	{#if data.openEditors}
+		<NoScriptNotice />
+		<noscript>
+			<OutlineView items={data.outline} />
+		</noscript>
+		<ProtocolEditors
+			protocolId={data.id}
+			canEdit={data.canEdit}
+			planned={data.planned}
+			layout={data.layout}
+			locale={data.locale}
+			timeZone={data.timeZone}
+			userName={data.userName}
+		/>
+	{:else if data.outline.length === 0}
+		<P>{m.protocol_view_empty()}</P>
+	{:else}
+		<OutlineView items={data.outline} />
+	{/if}
+</div>

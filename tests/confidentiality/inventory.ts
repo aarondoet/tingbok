@@ -38,6 +38,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		gate: "dispatches to plugin actions, each with its own permission and schema",
 	},
 	"src/lib/remote/plugins.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/protocols.remote.ts": {
+		returns: "metadata",
+		gate: "core:protocol.create on the meeting type; the reply redirects to the new protocol's page and carries no text",
+	},
 	"src/lib/remote/session.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/+layout.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/+page.ts": NO_PROTOCOL_DATA,
@@ -64,6 +68,24 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/meeting-types/[id]/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/meeting-types/new/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/meeting-types/new/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/protocols/+page.ts": {
+		returns: "metadata",
+		gate: "passes the server load's data through unchanged (its filter is the core:protocol.read filter of the reader)",
+	},
+	"src/routes/(app)/protocols/+page.server.ts": {
+		returns: "metadata",
+		gate: "the core:protocol.read filter of the reader: slugs, dates, types and statuses, never text",
+	},
+	"src/routes/(app)/protocols/[slug]/+page.ts": {
+		returns: "text",
+		gate: "passes the server load's data through unchanged; the text comes from readProtocolText in +page.server.ts",
+	},
+	"src/routes/(app)/protocols/[slug]/+page.server.ts": {
+		returns: "text",
+		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it",
+	},
+	"src/routes/(app)/protocols/new/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/protocols/new/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/no-groups/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/no-groups/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/settings/+page.server.ts": NO_PROTOCOL_DATA,

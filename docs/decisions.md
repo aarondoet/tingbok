@@ -482,3 +482,10 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **Refusals** (2026-12-11, owner): `rate-limited` reconnects with backoff, and the handshake sends the unsent changes again; `too-large` and `room-full` cannot succeed on retry, so the changes stay flagged as not saved with the reason.
 - **No client-side cap on unsent edits** (2026-12-11, owner): the server's update and room limits are the only ceiling.
 - **The status region speaks on state changes only** (2026-12-11, owner): each retry updates the visible text, not the spoken text.
+
+## Protocol create, list and view (P6-4)
+
+- **The internal protocol page is `/protocols/<slug>`** (2026-12-11, owner, after a question on the alternative): one page per protocol for the people who may read it internally or edit it. The public `/p/<type>/<slug>` route stays public-only for published protocols (SPEC 7.5, 10.9); it is not reused for the internal page, so public caching, `noindex` and the public layout keep their meaning. The version shown (public or internal) follows `readProtocolText` and the reader's permission, with a plain GET link to view the public version.
+- **Creation is a dedicated page, `/protocols/new`** (2026-12-11, owner): meeting type, date, optional start time and a "start now" checkbox. The form is a remote form; the page also carries a `<noscript>` notice, because creation is not one of the no-JavaScript journeys of SPEC 7.6.
+- **A new protocol's front matter holds the date, and the type's start and end when it has them** (2026-12-11, owner): `date: YYYY-MM-DD`, or `YYYY-MM-DD HH:mm` when the type has a default start time; `end` follows from the default duration (`HH:mm` on the same day, a full date and time otherwise). No `type` key (the type is not in the Markdown) and no `title` key.
+- **The protocol list** (2026-12-11, owner): newest date first, 25 per page; filters for meeting type, status and a from and to date, as a `GET` form with real pagination links. The date of a planned protocol comes from its slug, as decided in P6-9.

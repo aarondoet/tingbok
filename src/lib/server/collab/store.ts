@@ -10,6 +10,7 @@
  * - `readSince` is the catch-up read. It returns the updates above a watermark minus an overlap, or
  *   asks for a reload when compaction has merged updates the watermark still needs.
  */
+import * as Y from "@y/y";
 import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client.ts";
 import { documentUpdate, DOCUMENT_UPDATE_ACTORS } from "../db/schema/index.ts";
@@ -18,10 +19,12 @@ import type { Jobs } from "../jobs/types.ts";
 import {
 	loadDocument,
 	mergedUpTo,
+	SOURCE_TEXT,
 	saveVersion as saveVersionRow,
 	type LoadedDocument,
 	type VersionInput,
 } from "../protocol-access/document.ts";
+import { recordAttribution } from "./attribution.ts";
 import {
 	CATCH_UP_OVERLAP,
 	COMPACT_AFTER_UPDATES,
@@ -172,4 +175,32 @@ export function createCollabStore({
 			return saveVersionRow(database, input);
 		},
 	};
+}
+
+/**
+ * Writes a new protocol's starting text as the server's own update, in the caller's transaction (the
+ * protocol row and its text are created together). The update is attributed to the system.
+ */
+export async function seedDocument(
+	tx: Transaction,
+	protocolId: string,
+	text: string,
+): Promise<number> {
+	const doc = new Y.Doc();
+	(doc.get(SOURCE_TEXT) as Y.Node).insert(0, text);
+	const update = Y.encodeStateAsUpdate(doc);
+	const [row] = await tx
+		.insert(documentUpdate)
+		.values({ protocolId, update, userId: null, actorKind: "system" })
+		.returning({ id: documentUpdate.id });
+	// A one-row insert with RETURNING always returns that row.
+	const updateId = row!.id;
+	await recordAttribution(tx, {
+		protocolId,
+		updateId,
+		userId: null,
+		actor: "system",
+		update,
+	});
+	return updateId;
 }
