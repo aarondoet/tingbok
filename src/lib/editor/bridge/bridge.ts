@@ -18,7 +18,8 @@ import { UndoManager } from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { minimalPatch } from "#lib/syntax/edit.ts";
-import { bridgeSchema } from "./schema.ts";
+import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
 import {
 	BLOCK_SEPARATOR,
 	type Block,
@@ -49,16 +50,23 @@ export class VisualBridge {
 	private readonly text: SharedText;
 	private readonly doc: Doc;
 	private readonly origin: object;
+	private readonly registry: SyntaxRegistry;
 	private state: EditorState;
 	/** The undo stack of this client's edits, visual and source alike. */
 	readonly undoManager: UndoManager;
 
-	constructor(doc: Doc, name: string, origin: object) {
+	constructor(
+		doc: Doc,
+		name: string,
+		origin: object,
+		registry: SyntaxRegistry = CORE_REGISTRY,
+	) {
 		this.doc = doc;
 		this.text = doc.get(name) as SharedText;
 		this.origin = origin;
+		this.registry = registry;
 		this.state = EditorState.create({
-			doc: projectDocument(this.text.toString()),
+			doc: projectDocument(this.text.toString(), registry),
 		});
 		this.undoManager = new UndoManager(this.text, {
 			trackedOrigins: new Set([origin]),
@@ -84,7 +92,7 @@ export class VisualBridge {
 	 * change, whatever its origin.
 	 */
 	refresh(): void {
-		const next = projectDocument(this.text.toString());
+		const next = projectDocument(this.text.toString(), this.registry);
 		const current = this.state.doc.content;
 		const start = current.findDiffStart(next.content);
 		if (start === null) {
@@ -114,7 +122,7 @@ export class VisualBridge {
 			const type =
 				before.child(op.block).type.name === "heading"
 					? undefined
-					: bridgeSchema.nodes.heading;
+					: visualSchemaFor(this.registry).schema.nodes.heading;
 			tr.setNodeMarkup(blockStart, type, { level: op.level });
 		} else {
 			tr.split(contentStart + op.offset);
@@ -158,7 +166,7 @@ export class VisualBridge {
 			return;
 		}
 		const old = this.text.toString();
-		const blocks = blocksOf(old);
+		const blocks = blocksOf(old, this.registry);
 		const { first, oldEnd, newEnd } = changedRange(before, after);
 		const replacement = blocksText(after, first, newEnd);
 		if (oldEnd > first) {

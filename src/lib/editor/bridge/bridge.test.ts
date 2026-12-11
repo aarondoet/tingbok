@@ -1,5 +1,7 @@
 import * as Y from "@y/y";
 import { describe, expect, it } from "vitest";
+import * as v from "valibot";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { VisualBridge } from "./bridge.ts";
 import { projectDocument } from "./projection.ts";
 
@@ -186,5 +188,52 @@ describe("VisualBridge", () => {
 		expect(bridge.source).toBe("# Paragraph");
 		expect(bridge.view.child(0).type.name).toBe("heading");
 		expectInSync(bridge);
+	});
+});
+
+describe("VisualBridge with registered block types", () => {
+	const registry = createSyntaxRegistry([
+		{
+			pluginId: "test:todos",
+			contribution: {
+				lang: "todo",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ status: v.optional(v.string(), "open") }),
+			},
+		},
+	]);
+
+	it("writes a visual edit of a typed body back into its fence", () => {
+		const doc = new Y.Doc();
+		const origin = {};
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "```todo\n---\nstatus: open\n---\nSend\n```");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, origin, registry);
+		expect(bridge.view.child(0).type.name).toBe("block:todo");
+		bridge.applyVisual({
+			kind: "insert",
+			block: 0,
+			offset: 4,
+			text: " minutes",
+		});
+		expect(bridge.source).toBe(
+			"```todo\n---\nstatus: open\n---\nSend minutes\n```",
+		);
+		expect(bridge.view.toJSON()).toEqual(
+			projectDocument(bridge.source, registry).toJSON(),
+		);
+	});
+
+	it("keeps a heading's attributes when its text is edited", () => {
+		const doc = new Y.Doc();
+		const origin = {};
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "## Budget {internal}");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, origin);
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 6, text: " 2027" });
+		expect(bridge.source).toBe("## Budget 2027 {internal}");
 	});
 });

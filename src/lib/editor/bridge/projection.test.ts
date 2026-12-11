@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import * as v from "valibot";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import {
 	blockText,
 	blocksOf,
@@ -109,5 +111,117 @@ describe("changedRange", () => {
 			oldEnd: 3,
 			newEnd: 2,
 		});
+	});
+});
+
+describe("typed and internal blocks", () => {
+	const registry = createSyntaxRegistry([
+		{
+			pluginId: "test:todos",
+			contribution: {
+				lang: "todo",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ status: v.optional(v.string(), "open") }),
+			},
+		},
+	]);
+
+	/** The text of the node that the projection makes for the first block. */
+	function firstNode(text: string, reg = registry) {
+		return projectDocument(text, reg).child(0);
+	}
+
+	it("gives a registered block type its own node, with its front matter as an attribute", () => {
+		const node = firstNode(
+			"```todo\n---\nstatus: open\n---\nSend minutes\n```",
+		);
+		expect(node.type.name).toBe("block:todo");
+		expect(node.attrs.frontMatter).toBe("status: open\n");
+		expect(node.textContent).toBe("Send minutes\n");
+	});
+
+	it("keeps a block of an unregistered type as a raw block", () => {
+		expect(firstNode("```unknown\nbody\n```", registry).type.name).toBe(
+			"rawBlock",
+		);
+	});
+
+	it("shows an unreadable front matter as a raw block", () => {
+		const node = firstNode("```todo\n---\nstatus: open\n```", registry);
+		expect(node.type.name).toBe("rawBlock");
+	});
+
+	it("gives a block without front matter a null front matter", () => {
+		const node = firstNode("```todo\nJust a body\n```", registry);
+		expect(node.attrs.frontMatter).toBeNull();
+		expect(node.textContent).toBe("Just a body\n");
+	});
+
+	it("gives the core internal fence its own node and marks it as its own mark", () => {
+		const node = firstNode("```internal\n---\ntitle: Contract\n---\nBody\n```");
+		expect(node.type.name).toBe("block:internal");
+		expect(node.attrs.own).toBe(true);
+		expect(node.attrs.internal).toBe(true);
+	});
+
+	it("reads a heading's brace group as attributes, outside the visible text", () => {
+		const node = firstNode('## Salary review {internal title="Personnel"}');
+		expect(node.type.name).toBe("heading");
+		expect(node.textContent).toBe("Salary review");
+		expect(node.attrs.attributes).toBe(' {internal title="Personnel"}');
+		expect(node.attrs.publicTitle).toBe("Personnel");
+		expect(node.attrs.own).toBe(true);
+	});
+
+	it("uses a heading's text as its public title when it has no title attribute", () => {
+		const node = firstNode("## Budget {internal}");
+		expect(node.attrs.publicTitle).toBe("Budget");
+	});
+
+	it("keeps braces that do not end the heading in the visible text", () => {
+		const node = firstNode("## Use {plain} here");
+		expect(node.textContent).toBe("Use {plain} here");
+		expect(node.attrs.attributes).toBe("");
+	});
+
+	it("marks the blocks inside an internal heading scope as internal, but not as own marks", () => {
+		const doc = projectDocument(
+			"## Salary {internal}\n\nBody\n\n## Public\n\nOpen",
+		);
+		expect(doc.child(0).attrs.own).toBe(true);
+		expect(doc.child(1).attrs.internal).toBe(true);
+		expect(doc.child(1).attrs.own).toBe(false);
+		expect(doc.child(2).attrs.internal).toBe(false);
+		expect(doc.child(3).attrs.internal).toBe(false);
+	});
+
+	it("writes every shape back as the text it was read from", () => {
+		const shapes = [
+			"```todo\n---\nstatus: open\n---\nSend minutes\n```",
+			"```todo\nJust a body\n```",
+			"```todo\n---\n---\nbody\n```",
+			"```todo\n```",
+			"```internal\n---\ntitle: Contract\n---\nText with ```` four\n```",
+			'## Salary review {internal title="Personnel"}',
+			"## Budget",
+			"## {internal}",
+			"Plain paragraph",
+		];
+		for (const source of shapes) {
+			const node = firstNode(source);
+			expect(blockText(node), source).toBe(source);
+		}
+	});
+
+	it("writes a changed type body with its front matter", () => {
+		const node = firstNode("```todo\n---\nstatus: open\n---\nSend\n```");
+		const edited = node.type.create(
+			{ ...node.attrs },
+			node.type.schema.text("Send minutes\n"),
+		);
+		expect(blockText(edited)).toBe(
+			"```todo\n---\nstatus: open\n---\nSend minutes\n```",
+		);
 	});
 });
