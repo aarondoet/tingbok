@@ -38,6 +38,8 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Collaboration: a collaborator's cursor is labelled with their name. The editor does not show the connection status yet; the status region and reconnect behaviour are P5-10, so do not sign off that item here.
 - Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
 - Lint problems are read out with their level written in the message ("Error: …"); the marker's colour is never the only signal.
+- Folding: each foldable heading (levels 2 to 4) has a button at the start of its line, named "Collapse agenda item: …" or "Collapse subheading: …" and carrying `aria-expanded`. It is in the tab order; CodeMirror's gutter is hidden from assistive technology, so the toggle is not put there. A collapsed section shows a summary ("N subheadings hidden", "N lines hidden", the block types with their counts, and an Internal chip when it applies). Check that the summary reads as text in both panes and that the toggle keeps its name when the section changes.
+- Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS); the live region announces "All sections collapsed" or "All sections expanded". A section collapsed while the caret is inside it moves the caret to its heading.
 
 ## Manual checks (before a release)
 
@@ -57,3 +59,8 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Check in both themes: the tint and the chips keep their contrast, and the focus ring is visible on every toolbar button and menu entry.
 - Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
 - Screen readers: the text area is announced as a multi-line textbox with its name and the usage hint. Check that a heading change, an internal mark, an agenda move and an expansion are each announced once.
+- Folding: the toggle of each foldable heading is a button named "Collapse agenda item: …" or "Collapse subheading: …" with `aria-expanded` and `aria-controls` pointing at the section it hides. The toggle stays in the tab order and carries the same text in the source editor, so a collapsed section is the same in both panes.
+- Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS). The Collapse all and Expand all buttons in the toolbar do the same. The live region announces each change, and the caret moves to the heading of a section that collapses around it.
+- The summary of a collapsed section is read as text, not colour: the number of hidden subheadings and lines, the block types with their counts, and the Internal chip with its word.
+- Check in both themes and at 200 % zoom: the toggle and the summary keep their contrast, and the focus ring is visible on the toggle and the toolbar buttons.
+- The preview pane does not show folds yet; it follows the fold state when P5-9 is built, and its check belongs to that task.

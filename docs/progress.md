@@ -117,7 +117,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P5-9 | Preview pane | open |  |
 | P5-10 | Connection UX | open |  |
 | P5-11 | History UI | open |  |
-| P5-12 | Collapsing agenda items and subheadings | open |  |
+| P5-12 | Collapsing agenda items and subheadings | ✅ done | The page fold store (`src/lib/editor/fold.svelte.ts`, anchored on heading characters) is shared by the visual and the source editor, with the collapsed summary, collapse all and expand all, the Ctrl/Cmd+Alt+[ and ] shortcut, and the planned-default rule as a pure function (unit-tested). Decided 2026-12-11 in `docs/decisions.md`: the preview folding is P5-9's acceptance; the planned page-load journey and the no-JavaScript `<details>` view are P6-4's. Pane-menu collapse and expand are not built: no pane menu exists yet (open question to the owner). |
 
 ## Phase 6: meeting types and protocols
 
