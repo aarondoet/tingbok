@@ -250,6 +250,35 @@ describe("saving settings", () => {
 		expect(row?.name).toBe("Invalid");
 	});
 
+	it("refuses a name or short name that another type has, and stores nothing", async () => {
+		await db()
+			.insert(meetingType)
+			.values({ name: "Taken Name", shortName: "TakenShort" });
+		const id = await typeWithChair("Clashing", "Ck");
+
+		const byName = await submitForm(
+			saveSettings,
+			settingsFields(id, { name: "Taken Name", shortName: "Ck" }),
+			{ locals: admin as never },
+		);
+		expect(byName.issues).toEqual([
+			{
+				message: "Another meeting type already has this name.",
+				path: ["name"],
+			},
+		]);
+
+		const byShortName = await submitForm(
+			saveSettings,
+			settingsFields(id, { name: "Clashing", shortName: "takenshort" }),
+			{ locals: admin as never },
+		);
+		expect(byShortName.issues?.[0]).toMatchObject({ path: ["shortName"] });
+
+		const row = await db().query.meetingType.findFirst({ where: { id } });
+		expect(row).toMatchObject({ name: "Clashing", shortName: "Ck" });
+	});
+
 	it("names a recurrence the rule cannot take", async () => {
 		const id = await typeWithChair("Repeats", "Rp");
 		const outcome = await submitForm(

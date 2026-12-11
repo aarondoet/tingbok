@@ -107,6 +107,21 @@ describe("creating a meeting type", () => {
 	});
 });
 
+describe("auditing without a request", () => {
+	it("writes the entry with no address or agent when the change has no request", async () => {
+		const id = await db.transaction((tx) =>
+			createMeetingType(tx, { name: "Unrequested", shortName: "UR" }, "en", {
+				actor,
+			}),
+		);
+		const entry = (await auditOf("core:meeting-type.created")).find(
+			(candidate) => candidate.targetId === id,
+		);
+		expect(entry).toBeDefined();
+		expect(entry).toMatchObject({ ip: null, userAgent: null, requestId: null });
+	});
+});
+
 describe("conflicts", () => {
 	it("reports a taken name, and a short name that differs only in case", async () => {
 		await db.insert(meetingType).values({ name: "Taken", shortName: "Tk" });
