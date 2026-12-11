@@ -93,7 +93,9 @@ describe("the editors of a protocol", () => {
 	});
 
 	it("collapses and expands the sections of the public view when it is shown", async () => {
+		rooms.options.length = 0;
 		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		rooms.options.at(-1)!.doc.get("source").insert(0, "## Welcome\n\nHi\n");
 		await userEvent.click(
 			screen.getByRole("button", { name: "View as public" }),
 		);

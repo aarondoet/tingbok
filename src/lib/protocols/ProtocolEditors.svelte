@@ -159,12 +159,10 @@
 		onExpandAll={expandAll}
 	/>
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>
-	{#if connectionState !== undefined}
-		<ConnectionStatus
-			state={connectionState}
-			onReconnect={() => connection?.reconnectNow()}
-		/>
-	{/if}
+	<ConnectionStatus
+		state={connectionState!}
+		onReconnect={() => connection?.reconnectNow()}
+	/>
 	<div class="panes">
 		{#if panes.visual}
 			<VisualEditor
