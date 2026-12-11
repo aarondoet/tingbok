@@ -24,6 +24,7 @@ import type { BlockCache } from "./block-cache.ts";
 import { type BlockTable, applyFences } from "./fences.ts";
 import { applyInlineTokens, type InlineRule } from "./inline.ts";
 import { CORE_BLOCK_TABLE, markAccess } from "./internal.ts";
+import { fitSiblingOffsets } from "./positions.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import { applyTaskLines, CORE_STATUSES, type StatusEntry } from "./taskline.ts";
 import { taskStatusFromMarkdown, taskStatusSyntax } from "./task-status.ts";
@@ -135,7 +136,7 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 	const statuses = options.statuses ?? CORE_STATUSES;
 	const blocks = options.blocks ?? CORE_BLOCK_TABLE;
 	const tree = applyTaskLines(
-		parseSafely(processorFor(charsOf(statuses)), text),
+		fitSiblingOffsets(parseSafely(processorFor(charsOf(statuses)), text), text),
 		statuses,
 		text,
 	);
