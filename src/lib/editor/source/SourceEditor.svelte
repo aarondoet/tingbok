@@ -271,4 +271,56 @@
 		border-bottom-style: dashed;
 		border-bottom-color: var(--color-muted);
 	}
+
+	/* The problems panel (problems-panel.ts), whose elements CodeMirror places in the editor. */
+	:global(.source-problems) {
+		max-height: 16rem;
+		overflow: auto;
+		padding: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+	}
+
+	:global(.source-problems-header) {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	:global(.source-problems-heading) {
+		margin: 0;
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+
+	:global(.source-problems-list) {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	:global(.source-problems-list > li) {
+		padding: 0.25rem 0;
+		border-top: 1px solid var(--color-border);
+	}
+
+	:global(.source-problems-close) {
+		min-width: 24px;
+		min-height: 24px;
+		padding: 0.125rem 0.375rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		font-size: 0.875rem;
+		cursor: pointer;
+	}
+
+	@media (pointer: coarse) {
+		:global(.source-problems-close) {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
 </style>
