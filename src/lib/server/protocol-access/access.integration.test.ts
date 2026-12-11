@@ -14,6 +14,7 @@ import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import {
+	accessChecker,
 	attributionOf,
 	canReadInternal,
 	protocolReader,
@@ -113,7 +114,7 @@ async function refused(promise: Promise<unknown>): Promise<boolean> {
 }
 
 type Patch = {
-	status?: "planned" | "draft" | "published";
+	status?: "planned" | "draft" | "publishing" | "published";
 	publishedMarkdown?: string;
 	publishedMarkdownPublic?: string;
 	startsAtLocal?: string;
@@ -298,6 +299,19 @@ describe("canReadInternal", () => {
 		await expect(check({ kind: "token", id: "t" })).resolves.toBe(false);
 		await expect(
 			canReadInternal(deps, { kind: "user", id: "board" }, MISSING),
+		).resolves.toBe(false);
+	});
+});
+
+describe("accessChecker", () => {
+	it("answers a plugin's internal-read question as canReadInternal does", async () => {
+		const id = await newProtocol();
+		const check = accessChecker(deps);
+		await expect(
+			check.canReadInternal({ kind: "user", id: "board" }, id),
+		).resolves.toBe(true);
+		await expect(
+			check.canReadInternal({ kind: "user", id: "member" }, id),
 		).resolves.toBe(false);
 	});
 });

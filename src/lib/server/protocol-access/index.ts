@@ -10,6 +10,7 @@ import { loadPolicy } from "../permissions/index.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 
 export {
+	accessChecker,
 	attributionOf,
 	canReadInternal,
 	protocolReader,

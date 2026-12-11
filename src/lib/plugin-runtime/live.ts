@@ -18,7 +18,7 @@ import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import {
-	canReadInternal,
+	accessChecker,
 	protocolAccessDeps,
 	protocolReader,
 } from "../server/protocol-access/index.ts";
@@ -341,10 +341,7 @@ function contextFor(
 		},
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		protocols: protocolReader(protocols),
-		access: {
-			canReadInternal: (actor, protocolId) =>
-				canReadInternal(protocols, actor, protocolId),
-		},
+		access: accessChecker(protocols),
 	});
 }
 

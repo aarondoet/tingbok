@@ -6,7 +6,11 @@
  * plugin reader (`ctx.protocols`, run as the system actor) and the plugin access check
  * (`ctx.access.canReadInternal`). The policy is the only code that looks at groups.
  */
-import type { ProtocolReader, ProtocolSummary } from "@tingbok/plugin-sdk";
+import type {
+	AccessChecker,
+	ProtocolReader,
+	ProtocolSummary,
+} from "@tingbok/plugin-sdk";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
 import { blame } from "../collab/attribution.ts";
@@ -160,6 +164,14 @@ export async function canReadInternal(
 	if (!who) return false;
 	const policy = await deps.loadPolicy();
 	return policy.can(who, "core:protocol.read-internal", refOf(row));
+}
+
+/** The access check of plugins (`ctx.access`): `canReadInternal` over the protocol's policy. */
+export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
+	return {
+		canReadInternal: (actor, protocolId) =>
+			canReadInternal(deps, actor, protocolId),
+	};
 }
 
 /** The date of a protocol: its start in the front matter, else the date in its slug (planned protocols). */
