@@ -1,0 +1,165 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { blocksOf } from "#lib/editor/bridge/projection.ts";
+import { redactInternal } from "#lib/syntax/access.ts";
+import { parse } from "#lib/syntax/parse.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import * as v from "valibot";
+import { previewBlocks } from "./render.ts";
+
+const CORPUS = fileURLToPath(
+	new URL("../../../../tests/fixtures/protocols", import.meta.url),
+);
+
+/** Every Markdown file of the fixture corpus, in a stable order. */
+function corpusFiles(dir: string): string[] {
+	return readdirSync(dir).flatMap((entry) => {
+		const path = join(dir, entry);
+		if (statSync(path).isDirectory()) return corpusFiles(path);
+		return entry.endsWith(".md") ? [path] : [];
+	});
+}
+
+const files = corpusFiles(CORPUS);
+
+describe("previewBlocks", () => {
+	it("has one block per top-level node of the parse, at the same span", () => {
+		expect(files.length).toBeGreaterThan(0);
+		for (const file of files) {
+			const text = readFileSync(file, "utf8");
+			const children = parse(text).children;
+			const blocks = previewBlocks(text);
+			expect(blocks.length, file).toBe(children.length);
+			blocks.forEach((block, index) => {
+				const position = children[index]!.position!;
+				expect(block.start, file).toBe(position.start.offset);
+				expect(block.end, file).toBe(position.end.offset);
+			});
+		}
+	});
+
+	it("lines up with the projection the fold model reads, block for block", () => {
+		for (const file of files) {
+			const text = readFileSync(file, "utf8");
+			if (parse(text).children.length === 0) continue;
+			const blocks = previewBlocks(text);
+			const projected = blocksOf(text);
+			expect(blocks.length, file).toBe(projected.length);
+			blocks.forEach((block, index) => {
+				expect(block.start, file).toBe(projected[index]!.start);
+				expect(block.end, file).toBe(projected[index]!.end);
+			});
+		}
+	});
+
+	it("shows the heading level and title of each heading, as plain text", () => {
+		const blocks = previewBlocks("## Budget *2026*\n\n### Sub `x`\n");
+		expect(blocks).toMatchObject([
+			{ kind: "heading", level: 2, title: "Budget 2026" },
+			{ kind: "heading", level: 3, title: "Sub x" },
+		]);
+	});
+
+	it("hides the front matter", () => {
+		const [first] = previewBlocks("---\ntitle: Board\n---\n\nText\n");
+		expect(first).toMatchObject({ kind: "hidden", start: 0 });
+	});
+
+	it("renders Markdown to sanitised HTML", () => {
+		const [paragraph] = previewBlocks("Hello **world**\n");
+		expect(paragraph).toMatchObject({
+			kind: "html",
+			html: "<p>Hello <strong>world</strong></p>",
+		});
+	});
+
+	it("never lets script, event handlers or raw HTML through", () => {
+		const blocks = previewBlocks(
+			'<script>alert(1)</script>\n\n<img src=x onerror="alert(2)">\n\n[link](javascript:alert(3))\n',
+		);
+		const html = blocks
+			.map((block) => (block.kind === "html" ? block.html : ""))
+			.join("");
+		expect(html).not.toMatch(/script|onerror|javascript:/i);
+	});
+
+	it("shows mentions, tags and wiki links as written", () => {
+		const [paragraph] = previewBlocks("Ask @anna about #budget and [[X-1]]\n");
+		expect(paragraph).toMatchObject({ kind: "html" });
+		const html = (paragraph as { html: string }).html;
+		expect(html).toContain("<span>@anna</span>");
+		expect(html).toContain("<span>#budget</span>");
+		expect(html).toContain("<span>[[X-1]]</span>");
+	});
+
+	it("shows a block of an unregistered type as code", () => {
+		const [block] = previewBlocks("```unknown\nbody\n```\n");
+		expect(block).toMatchObject({ kind: "html" });
+		expect((block as { html: string }).html).toContain("<pre>");
+	});
+
+	it("hands a registered block its lang, source, attributes and body", () => {
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({ status: v.optional(v.string(), "open") }),
+				},
+			},
+		]);
+		const text = [
+			"```todo",
+			"---",
+			"status: done",
+			"---",
+			"Call the venue",
+			"```",
+			"",
+		].join("\n");
+		expect(previewBlocks(text, registry.parseOptions)[0]).toMatchObject({
+			kind: "block",
+			lang: "todo",
+			source: text.trimEnd(),
+			attributes: { status: "done" },
+			body: "Call the venue",
+		});
+	});
+
+	it("gives a registered block with invalid front matter no attributes", () => {
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({ status: v.optional(v.string(), "open") }),
+				},
+			},
+		]);
+		const text = "```todo\n---\n: : broken\n---\nBody\n```\n";
+		expect(previewBlocks(text, registry.parseOptions)[0]).toMatchObject({
+			kind: "block",
+			attributes: {},
+		});
+	});
+
+	it("shows the public version as the redacted text (View as public)", () => {
+		const text =
+			"## Plan\n\nPublic line\n\n## Secret {internal}\n\nTOP-SECRET-LINE\n";
+		const internal = previewBlocks(text).map((block) => JSON.stringify(block));
+		expect(internal.join("")).toContain("TOP-SECRET-LINE");
+		const publicBlocks = previewBlocks(redactInternal(text));
+		expect(JSON.stringify(publicBlocks)).not.toContain("TOP-SECRET-LINE");
+		expect(publicBlocks).toEqual(previewBlocks(redactInternal(text)));
+	});
+
+	it("returns no blocks for an empty text", () => {
+		expect(previewBlocks("")).toEqual([]);
+	});
+});
