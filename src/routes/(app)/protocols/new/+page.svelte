@@ -10,6 +10,7 @@
 		Input,
 		NoScriptNotice,
 		P,
+		Select,
 	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { create } from "#lib/remote/protocols.remote.ts";
@@ -35,15 +36,11 @@
 			error={messages(fields.typeId.issues())}
 			required
 		>
-			<select
-				name="typeId"
-				required
-				class="rounded-sm border border-fg/30 bg-bg px-2 py-1"
-			>
+			<Select name="typeId" required>
 				{#each data.types as type (type.id)}
 					<option value={type.id}>{type.name} ({type.shortName})</option>
 				{/each}
-			</select>
+			</Select>
 		</Field>
 		<Field
 			label={m.protocols_new_date()}

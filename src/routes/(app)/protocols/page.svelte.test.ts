@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-svelte";
+import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import Page from "./+page.svelte";
+
+useLocale("en");
+
+const rows = [
+	{
+		id: "5c7e4d2a-0000-4000-8000-000000000001",
+		slug: "board-2026-12-24",
+		status: "planned",
+		typeName: "Board",
+		typeShortName: "Board",
+		hasInternal: true,
+		date: "2026-12-24 19:00",
+	},
+];
+
+const data = {
+	rows,
+	total: 1,
+	page: 1,
+	pages: 1,
+	query: "",
+	types: [
+		{
+			id: "5c7e4d2a-0000-4000-8000-0000000000aa",
+			name: "Board",
+			shortName: "Board",
+		},
+	],
+	filters: { type: "", status: "", from: "", to: "" },
+	canCreate: true,
+};
+
+describe("the protocol list page", () => {
+	it("lists the protocols with links to their pages, their types and statuses", async () => {
+		const screen = await render(Page, { data } as never);
+		await expect
+			.element(screen.getByRole("heading", { level: 1, name: "Protocols" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "board-2026-12-24" }))
+			.toHaveAttribute("href", "/protocols/board-2026-12-24");
+		expect(screen.getByRole("row").nth(1).element().textContent).toContain(
+			"Planned",
+		);
+		await expect
+			.element(screen.getByRole("link", { name: "New protocol" }))
+			.toHaveAttribute("href", "/protocols/new");
+	});
+
+	it("says so when no protocol matches", async () => {
+		const screen = await render(Page, {
+			data: { ...data, rows: [], total: 0 },
+		} as never);
+		await expect
+			.element(screen.getByText("No protocols match these filters."))
+			.toBeVisible();
+	});
+
+	it("keeps the filters' values and has no accessibility violations", async () => {
+		const screen = await render(Page, {
+			data: { ...data, filters: { ...data.filters, status: "planned" } },
+		} as never);
+		const status = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="status"]',
+		);
+		expect(status?.value).toBe("planned");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+});
