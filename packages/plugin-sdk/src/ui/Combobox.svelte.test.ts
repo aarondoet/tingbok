@@ -161,6 +161,45 @@ describe("Combobox", () => {
 		await expect.element(input).toHaveValue("");
 	});
 
+	it("takes free text as a choice when allowed, and only as one", async () => {
+		const { screen, input, form } = await setup({
+			multiple: true,
+			allowNew: true,
+		});
+		await userEvent.type(input, "Edsger Dijkstra");
+		// The typed text is no option: the entry offers to add it, and Enter chooses it.
+		await expect
+			.element(screen.getByRole("option", { name: "Add “Edsger Dijkstra”" }))
+			.toBeInTheDocument();
+		await userEvent.keyboard("{Enter}");
+		expect(formValues(form, "people")).toEqual(["Edsger Dijkstra"]);
+		await expect.element(input).toHaveValue("");
+
+		// A name that matches an option (ignoring case) is not offered as a new choice.
+		await input.fill("ada lovelace");
+		await expect
+			.element(screen.getByRole("option", { name: "Add “ada lovelace”" }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("option", { name: "Ada Lovelace" }))
+			.toBeInTheDocument();
+
+		// Free text that is already chosen is not offered again.
+		await input.fill("Edsger Dijkstra");
+		await expect
+			.element(screen.getByRole("option", { name: "Add “Edsger Dijkstra”" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("keeps to the listed options without free text", async () => {
+		const { screen, input } = await setup({ multiple: true });
+		await userEvent.type(input, "Nobody");
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("No results");
+		expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+	});
+
 	it("loads its options with search, aborting outdated searches", async () => {
 		const signals: AbortSignal[] = [];
 		let fail = false;

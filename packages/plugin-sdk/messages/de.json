@@ -60,5 +60,6 @@
 	"ui_settings_form_clear_consequence": "Der Wert wird beim Speichern der Einstellungen entfernt.",
 	"ui_settings_form_clear_confirm": "Wert entfernen",
 	"ui_settings_form_invalid": "Dieser Wert ist ungültig.",
-	"ui_settings_form_choose": "Auswählen …"
+	"ui_settings_form_choose": "Auswählen …",
+	"ui_combobox_add": "„{$text}“ hinzufügen"
 }

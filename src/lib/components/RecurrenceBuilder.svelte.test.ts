@@ -40,7 +40,7 @@ describe("RecurrenceBuilder", () => {
 		for (const name of [
 			"recurrence.freq",
 			"recurrence.interval",
-			"recurrence.weekdays",
+			"recurrence.weekdays[]",
 			"recurrence.ordinal",
 			"recurrence.weekday",
 			"recurrence.date",

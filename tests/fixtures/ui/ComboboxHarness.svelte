@@ -14,6 +14,7 @@
 		selected?: ComboboxOption | ComboboxOption[];
 		disabled?: boolean;
 		error?: string;
+		allowNew?: boolean;
 	};
 	let {
 		multiple = false,
@@ -22,6 +23,7 @@
 		selected = $bindable(),
 		disabled,
 		error,
+		allowNew = false,
 	}: Props = $props();
 </script>
 
@@ -34,6 +36,7 @@
 				{options}
 				{search}
 				searchDelay={0}
+				{allowNew}
 				{disabled}
 				bind:selected={selected as ComboboxOption[]}
 			/>
@@ -43,6 +46,7 @@
 				{options}
 				{search}
 				searchDelay={0}
+				{allowNew}
 				{disabled}
 				bind:selected={selected as ComboboxOption | undefined}
 			/>

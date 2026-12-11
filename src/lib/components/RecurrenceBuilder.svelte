@@ -16,6 +16,7 @@
 		TimePicker,
 	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import type { FieldNamer } from "#lib/remote/field-names.ts";
 	import {
 		type RecurrenceForm,
 		recurrenceFromForm,
@@ -32,10 +33,17 @@
 		form: RecurrenceForm;
 		/** The prefix of the field names (`recurrence.freq`, `recurrence.interval`, …). */
 		name?: string;
+		/** Names a field for the form (see `FieldNamer`); the path by default. */
+		named?: FieldNamer;
 		/** Today's date, from the server (it knows the time zone); the calendar opens there. */
 		today?: Temporal.PlainDate;
 	};
-	let { form = $bindable(), name = "recurrence", today }: Props = $props();
+	let {
+		form = $bindable(),
+		name = "recurrence",
+		today,
+		named = (path: string) => path,
+	}: Props = $props();
 
 	type Preview = {
 		status: "invalid" | "none" | "items";
@@ -95,33 +103,41 @@
 		}
 	}
 
+	/**
+	 * Changes some fields of the form. The form object is replaced rather than changed in place, so
+	 * the parent's bound `form` is updated too.
+	 */
+	function update(changes: Partial<RecurrenceForm>) {
+		form = { ...form, ...changes };
+	}
+
 	/** The value of the control that fired the event. */
 	function valueOf(event: Event): string {
 		return (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
 	}
 
 	function setFreq(event: Event) {
-		form.freq = valueOf(event) as Frequency;
+		update({ freq: valueOf(event) as Frequency });
 	}
 
 	function setEnd(event: Event) {
-		form.end = valueOf(event) as RecurrenceForm["end"];
+		update({ end: valueOf(event) as RecurrenceForm["end"] });
 	}
 
 	function setEvery(event: Event) {
-		form.interval = valueOf(event);
+		update({ interval: valueOf(event) });
 	}
 
 	function setCount(event: Event) {
-		form.count = valueOf(event);
+		update({ count: valueOf(event) });
 	}
 
 	function setOrdinal(event: Event) {
-		form.ordinal = valueOf(event);
+		update({ ordinal: valueOf(event) });
 	}
 
 	function setMonthWeekday(event: Event) {
-		form.weekday = valueOf(event) as Weekday;
+		update({ weekday: valueOf(event) as Weekday });
 	}
 
 	// The date and time pickers bind to the form's strings through these named functions.
@@ -130,7 +146,7 @@
 	}
 
 	function setStartDate(date: Temporal.PlainDate | undefined) {
-		form.date = date?.toString() ?? "";
+		update({ date: date?.toString() ?? "" });
 	}
 
 	function startTimeValue() {
@@ -138,7 +154,7 @@
 	}
 
 	function setStartTime(time: Temporal.PlainTime | undefined) {
-		form.time = time?.toString({ smallestUnit: "minute" }) ?? "";
+		update({ time: time?.toString({ smallestUnit: "minute" }) ?? "" });
 	}
 
 	function untilValue() {
@@ -146,23 +162,27 @@
 	}
 
 	function setUntil(date: Temporal.PlainDate | undefined) {
-		form.until = date?.toString() ?? "";
+		update({ until: date?.toString() ?? "" });
 	}
 
 	/** A weekday checkbox changed: its value is the weekday's code. */
 	function setWeekday(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const day = input.value as Weekday;
-		form.weekdays = input.checked
-			? weekdays.filter((code) => code === day || form.weekdays.includes(code))
-			: form.weekdays.filter((code) => code !== day);
+		update({
+			weekdays: input.checked
+				? weekdays.filter(
+						(code) => code === day || form.weekdays.includes(code),
+					)
+				: form.weekdays.filter((code) => code !== day),
+		});
 	}
 </script>
 
 <div class="grid gap-3">
 	<Field label={m.recurrence_repeats()} group>
 		<Radio
-			name={`${name}.freq`}
+			name={named(`${name}.freq`)}
 			value="WEEKLY"
 			group={form.freq}
 			onchange={setFreq}
@@ -170,7 +190,7 @@
 			{m.recurrence_weekly()}
 		</Radio>
 		<Radio
-			name={`${name}.freq`}
+			name={named(`${name}.freq`)}
 			value="MONTHLY"
 			group={form.freq}
 			onchange={setFreq}
@@ -184,7 +204,7 @@
 			<Input
 				type="number"
 				min="1"
-				name={`${name}.interval`}
+				name={named(`${name}.interval`)}
 				class="w-20"
 				value={form.interval}
 				oninput={setEvery}
@@ -202,7 +222,7 @@
 			<div class="flex flex-wrap gap-x-4 gap-y-1">
 				{#each weekdays as day (day)}
 					<Checkbox
-						name={`${name}.weekdays`}
+						name={named(`${name}.weekdays[]`)}
 						value={day}
 						checked={form.weekdays.includes(day)}
 						onchange={setWeekday}
@@ -218,7 +238,7 @@
 		<Field label={m.recurrence_week_of_month()} group>
 			<div class="flex flex-wrap gap-2">
 				<Select
-					name={`${name}.ordinal`}
+					name={named(`${name}.ordinal`)}
 					aria-label={m.recurrence_week_of_month()}
 					value={form.ordinal}
 					onchange={setOrdinal}
@@ -231,7 +251,7 @@
 					<option value="-1">{m.recurrence_ordinal_last()}</option>
 				</Select>
 				<Select
-					name={`${name}.weekday`}
+					name={named(`${name}.weekday`)}
 					aria-label={m.recurrence_weekday_label()}
 					value={form.weekday}
 					onchange={setMonthWeekday}
@@ -251,14 +271,14 @@
 	<div class="grid gap-3 sm:grid-cols-2">
 		<Field label={m.recurrence_starts()}>
 			<DatePicker
-				name={`${name}.date`}
+				name={named(`${name}.date`)}
 				{today}
 				bind:value={startDateValue, setStartDate}
 			/>
 		</Field>
 		<Field label={m.recurrence_time()}>
 			<TimePicker
-				name={`${name}.time`}
+				name={named(`${name}.time`)}
 				bind:value={startTimeValue, setStartTime}
 			/>
 		</Field>
@@ -266,7 +286,7 @@
 
 	<Field label={m.recurrence_ends()} group>
 		<Radio
-			name={`${name}.end`}
+			name={named(`${name}.end`)}
 			value="never"
 			group={form.end}
 			onchange={setEnd}
@@ -274,7 +294,7 @@
 			{m.recurrence_end_never()}
 		</Radio>
 		<Radio
-			name={`${name}.end`}
+			name={named(`${name}.end`)}
 			value="until"
 			group={form.end}
 			onchange={setEnd}
@@ -284,14 +304,14 @@
 		<div class="grid gap-2 pl-6" hidden={form.end !== "until"}>
 			<Field label={m.recurrence_until()}>
 				<DatePicker
-					name={`${name}.until`}
+					name={named(`${name}.until`)}
 					{today}
 					bind:value={untilValue, setUntil}
 				/>
 			</Field>
 		</div>
 		<Radio
-			name={`${name}.end`}
+			name={named(`${name}.end`)}
 			value="count"
 			group={form.end}
 			onchange={setEnd}
@@ -303,7 +323,7 @@
 				<Input
 					type="number"
 					min="1"
-					name={`${name}.count`}
+					name={named(`${name}.count`)}
 					class="w-24"
 					value={form.count}
 					oninput={setCount}

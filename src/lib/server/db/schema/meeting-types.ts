@@ -9,6 +9,9 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import { INDEXING_VALUES } from "#lib/meeting-types/values.ts";
+import type { FieldDef } from "#lib/syntax/frontmatter.ts";
+import type { StoredRecurrence } from "#lib/time/recurrence.ts";
 import { id } from "../columns.ts";
 import { duration, plainTime } from "../types.ts";
 
@@ -17,11 +20,10 @@ import { duration, plainTime } from "../types.ts";
  * are in protocol.ts.
  */
 
-/**
- * Whether search engines may index a page: the setting of a meeting type or of a protocol. `inherit`
- * takes the value one level up (the protocol's the type's, the type's the instance's).
- */
-export const INDEXING_VALUES = ["inherit", "index", "noindex"] as const;
+export { INDEXING_VALUES };
+
+/** One agenda item of a type (`{ title, content? }`). */
+export type AgendaItem = { title: string; content?: string };
 
 // raw-sql: the empty arrays and the empty object as defaults of jsonb columns, which Drizzle's jsonb default does not write as SQL.
 // raw-sql: check constraints on the name, the short name (case-insensitive unique index), the indexing value, the duration and the JSON shapes, which Drizzle expresses as SQL.
@@ -44,19 +46,22 @@ export const meetingType = pgTable(
 			.notNull()
 			.default("inherit"),
 		/** `{ rrule, dtstart }` (§5.3), or null for a type without a recurrence. */
-		recurrence: jsonb("recurrence"),
+		recurrence: jsonb("recurrence").$type<StoredRecurrence>(),
 		/** The wall-clock start and the length of a meeting of this type, as defaults. */
 		defaultStartTime: plainTime("default_start_time"),
 		defaultDuration: duration("default_duration"),
 		/** The agenda items before and after the protocol's own (`{ title, content? }`, in order). */
 		agendaStart: jsonb("agenda_start")
+			.$type<AgendaItem[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
 		agendaEnd: jsonb("agenda_end")
+			.$type<AgendaItem[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
 		/** The declared metadata fields (§5.2). */
 		fields: jsonb("fields")
+			.$type<FieldDef[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
 		/** The automation rules (§10.4). */

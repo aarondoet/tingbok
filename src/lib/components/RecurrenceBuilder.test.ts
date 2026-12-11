@@ -10,7 +10,7 @@ it("renders the fields as named form controls, with the first occurrences, witho
 	for (const field of [
 		'name="recurrence.freq"',
 		'name="recurrence.interval"',
-		'name="recurrence.weekdays"',
+		'name="recurrence.weekdays[]"',
 		'name="recurrence.ordinal"',
 		'name="recurrence.weekday"',
 		'name="recurrence.end"',

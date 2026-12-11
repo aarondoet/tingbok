@@ -10,6 +10,7 @@
 	import { onDestroy, untrack } from "svelte";
 	import type { HTMLInputAttributes } from "svelte/elements";
 	import failedMessage from "virtual:i18n/m/ui_combobox_failed";
+	import addMessage from "virtual:i18n/m/ui_combobox_add";
 	import loadingMessage from "virtual:i18n/m/ui_combobox_loading";
 	import noResultsMessage from "virtual:i18n/m/ui_combobox_no_results";
 	import removeMessage from "virtual:i18n/m/ui_combobox_remove";
@@ -35,6 +36,11 @@
 		search?: ComboboxSearch;
 		/** Waiting time after the last keystroke before `search` runs, in milliseconds. */
 		searchDelay?: number;
+		/**
+		 * Free text: a typed name that is not an option can be chosen too (an "Add" entry, or Enter with no
+		 * option active). The chosen value is the typed text. For names that may not be listed yet.
+		 */
+		allowNew?: boolean;
 	};
 	type Props = Common &
 		(
@@ -46,6 +52,7 @@
 		options = [],
 		search,
 		searchDelay = 200,
+		allowNew = false,
 		multiple = false,
 		selected = $bindable(),
 		name,
@@ -93,9 +100,24 @@
 			? ""
 			: query,
 	);
-	const results = $derived(
-		search ? loaded : filterOptions(options, filterText),
+	const found = $derived(search ? loaded : filterOptions(options, filterText));
+	// The typed text as a choice of its own, when free text is allowed and it is not an option or chosen.
+	const typed = $derived(filterText.trim());
+	const offersNew = $derived(
+		allowNew &&
+			typed !== "" &&
+			!values.has(typed) &&
+			!found.some(
+				(option) =>
+					option.value === typed ||
+					option.label.toLowerCase() === typed.toLowerCase(),
+			),
 	);
+	const results = $derived(
+		offersNew ? [...found, { value: typed, label: typed }] : found,
+	);
+	// The index of the "Add" entry in `results`, or -1.
+	const newIndex = $derived(offersNew ? results.length - 1 : -1);
 	const activeId = $derived(
 		open && active >= 0 ? `${uid}-option-${active}` : undefined,
 	);
@@ -198,6 +220,9 @@
 				if (open && active >= 0) {
 					event.preventDefault();
 					choose(results[active]!);
+				} else if (open && offersNew) {
+					event.preventDefault();
+					choose(results[newIndex]!);
 				}
 				return;
 			case "Escape":
@@ -370,7 +395,11 @@
 				>
 					<path d="m6.2 11.6-3.5-3.5 1.1-1.1 2.4 2.4 6-6 1.1 1.1z" />
 				</svg>
-				<span>{option.label}</span>
+				<span>
+					{index === newIndex
+						? addMessage({ text: option.label })
+						: option.label}
+				</span>
 			</li>
 		{/each}
 	</ul>
