@@ -15,6 +15,7 @@ registerPermission({
 	rule: { level: "public" },
 	label: m.permission_protocol_read,
 	impliedBy: ["core:protocol.read-internal"],
+	uses: ["src/lib/server/protocol-access/access.ts"],
 });
 registerPermission({
 	id: "core:meeting-type.read",
@@ -33,6 +34,7 @@ registerPermission({
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
+		"src/lib/server/protocol-access/access.ts",
 	],
 });
 registerPermission({
