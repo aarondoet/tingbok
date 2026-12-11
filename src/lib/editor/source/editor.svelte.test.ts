@@ -7,6 +7,8 @@ import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { VisualBridge } from "../bridge/bridge.ts";
+import { createSessionUndo } from "../undo.ts";
 import { createSourceEditor } from "./editor.ts";
 
 useLocale("en");
@@ -127,6 +129,38 @@ describe("createSourceEditor", () => {
 		expect(parent.querySelector(".cm-panel-lint")).not.toBeNull();
 		editor.destroy();
 		expect(parent.querySelector(".cm-editor")).toBeNull();
+		parent.remove();
+	});
+	it("undoes a visual edit from the source editor, and drops its origin on destroy", async () => {
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, "Body");
+		const origin = {};
+		// One session: the visual bridge and this editor share the manager, so Mod-Z undoes either.
+		const session = createSessionUndo(ytext, origin, 0);
+		const bridge = new VisualBridge(doc, "source", origin, undefined, session);
+		bridge.applyVisual({ kind: "insert", block: 0, offset: 4, text: "!" });
+		expect(ytext.toString()).toBe("Body!");
+		const parent = document.createElement("div");
+		document.body.append(parent);
+		const remove = vi.spyOn(session, "removeTrackedOrigin");
+		const editor = createSourceEditor({
+			parent,
+			ytext,
+			awareness: new Awareness(doc),
+			registry,
+			lint,
+			label: "Test source",
+			user: { name: "Anna", color: "#2563eb" },
+			announce: () => undefined,
+			undoManager: session,
+		});
+		const content = parent.querySelector<HTMLElement>(".cm-content")!;
+		await userEvent.click(content);
+		await userEvent.keyboard("{Control>}z{/Control}");
+		expect(ytext.toString()).toBe("Body");
+		editor.destroy();
+		expect(remove).toHaveBeenCalledTimes(1);
 		parent.remove();
 	});
 });

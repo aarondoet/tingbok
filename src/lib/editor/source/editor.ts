@@ -47,7 +47,10 @@ export type SourceEditorOptions = {
 	parent: HTMLElement;
 	ytext: SourceText;
 	awareness: Awareness;
-	/** The undo manager of this editor's edits; one is made when none is given. */
+	/**
+	 * The undo manager of the session (`createSessionUndo`), shared with the visual editor. The
+	 * binding tracks its own origin in it while the editor exists. One is made when none is given.
+	 */
 	undoManager?: Y.UndoManager;
 	registry: SyntaxRegistry;
 	/** The lint options of the protocol; their context also gives the locale and the zone. */
