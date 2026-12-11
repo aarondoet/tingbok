@@ -15,14 +15,23 @@ registerPermission({
 	rule: { level: "public" },
 	label: m.permission_protocol_read,
 	impliedBy: ["core:protocol.read-internal"],
-	uses: ["src/lib/server/protocol-access/access.ts"],
+	uses: [
+		"src/lib/server/protocol-access/access.ts",
+		"src/lib/server/protocols/list.ts",
+		"src/routes/(app)/protocols/+page.server.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:meeting-type.read",
 	scope: "type",
 	rule: { level: "public" },
 	label: m.permission_meeting_type_read,
-	uses: ["src/routes/(app)/meeting-types/+page.server.ts"],
+	uses: [
+		"src/routes/(app)/meeting-types/+page.server.ts",
+		"src/routes/(app)/protocols/+page.server.ts",
+		"src/routes/(app)/protocols/new/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.read-internal",
@@ -35,6 +44,7 @@ registerPermission({
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
 		"src/lib/server/protocol-access/access.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 	],
 });
 registerPermission({
@@ -48,13 +58,21 @@ registerPermission({
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_protocol_create,
+	uses: [
+		"src/lib/remote/protocols.remote.ts",
+		"src/routes/(app)/protocols/+page.server.ts",
+		"src/routes/(app)/protocols/new/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.edit",
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_protocol_edit,
-	uses: ["src/lib/server/collab/access.ts"],
+	uses: [
+		"src/lib/server/collab/access.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.publish",
