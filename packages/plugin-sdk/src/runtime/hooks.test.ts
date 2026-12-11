@@ -163,6 +163,22 @@ describe("HookTimeoutError", () => {
 	});
 });
 
+describe("has", () => {
+	it("tells whether a handler of the mode runs for the point now", () => {
+		const { engine } = setup({ active: [A] });
+		expect(engine.has("document.before-store", "before")).toBe(false);
+		engine.hooksFor(A).before("document.before-store", () => {});
+		expect(engine.has("document.before-store", "before")).toBe(true);
+		expect(engine.has("document.before-store", "resolve")).toBe(false);
+	});
+
+	it("ignores the handlers of a plugin that is not active", () => {
+		const { engine } = setup({ active: [] });
+		engine.hooksFor(A).before("document.before-store", () => {});
+		expect(engine.has("document.before-store", "before")).toBe(false);
+	});
+});
+
 describe("before hooks", () => {
 	it("merges partial patches in order and ignores empty results", async () => {
 		const { engine } = setup();
