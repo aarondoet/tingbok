@@ -31,6 +31,7 @@ import {
 	type Transaction,
 } from "@tiptap/pm/state";
 import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
+import { frontMatterEdit } from "#lib/syntax/frontmatter-edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { createSessionUndo } from "../undo.ts";
 import { positionOf, textOffsetOf } from "../visual/positions.ts";
@@ -364,6 +365,26 @@ export class VisualBridge {
 			this.registry,
 		);
 		return true;
+	}
+
+	/**
+	 * Writes one key of the front matter of the top-level node `index` (the protocol's own or a
+	 * block's) through the structured-edit path, so the comments and the key order survive (ADR
+	 * 0052). `expected` is the YAML source the form read: when the text holds other front matter by
+	 * now, nothing is written. `undefined` removes the key.
+	 */
+	editFrontMatter(
+		index: number,
+		expected: string,
+		key: string,
+		value: unknown,
+	): void {
+		applyStructuredEdit(
+			this.text,
+			frontMatterEdit(index, expected, key, value),
+			this.origin,
+			this.registry,
+		);
 	}
 
 	/** Runs a change of the text in one transaction with this client's origin. */

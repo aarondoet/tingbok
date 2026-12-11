@@ -8,13 +8,14 @@
  */
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { parse } from "#lib/syntax/parse.ts";
-import { splitBlockContent } from "#lib/syntax/fences.ts";
+import { readFrontMatter, splitBlockContent } from "#lib/syntax/fences.ts";
 import { type Marked, publicTitleOf } from "#lib/syntax/internal.ts";
 import { fenceFor } from "#lib/syntax/serialize.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import {
 	CORE_REGISTRY,
 	langOf,
+	PROTOCOL_FRONT_MATTER,
 	typeNodeName,
 	visualSchemaFor,
 } from "./schema.ts";
@@ -104,6 +105,7 @@ function nodeFor(
 		lang?: string | null;
 		depth?: number;
 		attributes?: unknown;
+		value?: unknown;
 	},
 	source: string,
 	registry: SyntaxRegistry,
@@ -112,6 +114,16 @@ function nodeFor(
 	const marks = marksOf(
 		child as Marked & { malformed?: { internal?: boolean } },
 	);
+	if (child.type === "yaml") {
+		// The protocol's own front matter is a form when it reads; otherwise it is raw text.
+		const yaml = typeof child.value === "string" ? child.value : "";
+		if (readFrontMatter(yaml).error === undefined) {
+			return schema.nodes[PROTOCOL_FRONT_MATTER]?.create({
+				...marks,
+				frontMatter: yaml,
+			}) as ProseNode;
+		}
+	}
 	if (child.type === "paragraph") {
 		return schema.nodes.paragraph?.create(
 			{ ...marks },
@@ -239,6 +251,11 @@ function frontMatterText(source: string): string {
  * block of a registered type gets its fence; every other node is its own text.
  */
 export function blockText(node: ProseNode): string {
+	if (node.type.name === PROTOCOL_FRONT_MATTER) {
+		// The protocol's front matter ends its line, as the blocks join with a blank line.
+		const yaml = String(node.attrs.frontMatter ?? "");
+		return `---\n${yaml === "" || yaml.endsWith("\n") ? yaml : `${yaml}\n`}---`;
+	}
 	if (node.type.name === "heading") {
 		const marker = "#".repeat(Number(node.attrs.level));
 		const attributes = String(node.attrs.attributes ?? "").trimStart();
