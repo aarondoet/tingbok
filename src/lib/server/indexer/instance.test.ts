@@ -1,0 +1,23 @@
+import { describe, expect, it, vi } from "vitest";
+
+const appendUpdateIn = vi.fn();
+vi.mock("../db/index.ts", () => ({ db: () => "pool" }));
+vi.mock("../collab/index.ts", () => ({ appendUpdateIn }));
+vi.mock("../outbox/index.ts", () => ({ emit: "emit" }));
+
+const { coreRegistry, instanceIndexerDeps } = await import("./index.ts");
+
+describe("the instance's indexer dependencies", () => {
+	it("use the instance's database, collaboration append and outbox, and the core syntax", async () => {
+		const deps = await instanceIndexerDeps();
+
+		expect(deps.database).toBe("pool");
+		expect(deps.appendIn).toBe(appendUpdateIn);
+		expect(deps.emit).toBe("emit");
+		expect((await deps.registry()).registrations).toEqual(
+			coreRegistry().registrations,
+		);
+		expect(await deps.context()).toMatchObject({ locale: "en" });
+		expect(typeof (await deps.context()).timeZone).toBe("string");
+	});
+});
