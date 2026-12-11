@@ -18,6 +18,7 @@
 import type { Root } from "mdast";
 import { stringify } from "yaml";
 import {
+	firstUnclosedOffset,
 	INTERNAL_LANG,
 	outermostScopes,
 	publicTitleOf,
@@ -90,10 +91,19 @@ export function redactInternal(text: string, tree: Root = parse(text)): string {
 	}
 	// The public pieces and the placeholders, separated by blank lines as the canonical form has them.
 	const pieces: string[] = [];
+	const openAt = firstUnclosedOffset(tree);
 	let at = 0;
 	for (const span of scopes) {
 		pushPublic(pieces, text.slice(at, replacementStart(span, text)));
 		pieces.push(placeholderText(publicTitleOf(span.first)));
+		if (
+			openAt !== undefined &&
+			endOf(span.last as unknown as Located) > openAt
+		) {
+			// An unclosed internal fence runs to the end of the text (fail closed).
+			at = text.length;
+			break;
+		}
 		at = endOf(span.last as unknown as Located);
 	}
 	pushPublic(pieces, text.slice(at));

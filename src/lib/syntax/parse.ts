@@ -23,7 +23,11 @@ import { unified } from "unified";
 import type { BlockCache } from "./block-cache.ts";
 import { type BlockTable, applyFences } from "./fences.ts";
 import { applyInlineTokens, type InlineRule } from "./inline.ts";
-import { CORE_BLOCK_TABLE, markAccess } from "./internal.ts";
+import {
+	CORE_BLOCK_TABLE,
+	markAccess,
+	markUnclosedFences,
+} from "./internal.ts";
 import { fitSiblingOffsets } from "./positions.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import { applyTaskLines, CORE_STATUSES, type StatusEntry } from "./taskline.ts";
@@ -144,11 +148,11 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 	const fenced = applyFences(inline, text, blocks, (body) =>
 		parse(body, { ...options, blocks }),
 	);
-	return markAccess(fenced);
+	return markAccess(markUnclosedFences(fenced, text));
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "4";
+export const PARSER_VERSION = "5";
 
 /**
  * The fingerprint of the parse rules: the parser version, the statuses (characters and
