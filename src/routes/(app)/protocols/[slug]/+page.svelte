@@ -9,9 +9,15 @@
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
 	import { page } from "$app/state";
+	import { setContext } from "svelte";
+	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
+	import AttachmentsPanel from "#lib/protocols/AttachmentsPanel.svelte";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	// Images in the text load through the protocol's attachment route.
+	setContext(ATTACHMENT_BASE, attachmentPath(data.slug, "").slice(0, -1));
 
 	const statusLabel = $derived(
 		{
@@ -71,10 +77,20 @@
 			locale={data.locale}
 			timeZone={data.timeZone}
 			userName={data.userName}
+			slug={data.slug}
+			attachments={data.attachments}
+			canUpload={data.canUpload}
 		/>
 	{:else if data.outline.length === 0}
 		<P>{m.protocol_view_empty()}</P>
 	{:else}
 		<OutlineView items={data.outline} />
 	{/if}
+
+	<AttachmentsPanel
+		slug={data.slug}
+		protocolId={data.id}
+		attachments={data.attachments}
+		canUpload={data.canUpload}
+	/>
 </div>

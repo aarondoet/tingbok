@@ -40,6 +40,8 @@
 		folds?: FoldStore;
 		/** The text cannot be changed here (the user may only read, or the protocol is published). */
 		readOnly?: boolean;
+		/** Stores pasted or dropped images and answers the Markdown that refers to them. */
+		onImageFiles?: (files: File[]) => Promise<string | undefined>;
 	};
 
 	let {
@@ -53,6 +55,7 @@
 		undoManager,
 		folds,
 		readOnly = false,
+		onImageFiles,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -80,6 +83,7 @@
 			undoManager,
 			folds,
 			readOnly,
+			onImageFiles,
 			foldIdPrefix: `${uid}-source-fold`,
 			announce: (message) => {
 				announcement = message;

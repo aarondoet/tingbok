@@ -23,6 +23,7 @@
 	import VisualEditor from "#lib/editor/visual/VisualEditor.svelte";
 	import { SvelteURL } from "svelte/reactivity";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import { attachmentsUrl } from "#lib/attachments.ts";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 
 	type Props = {
@@ -35,6 +36,15 @@
 		locale: string;
 		timeZone: string;
 		userName: string;
+		slug: string;
+		/** The protocol's attachments the reader may see; the lint checks image references against them. */
+		attachments: {
+			name: string;
+			access: "public" | "internal";
+			mime: string;
+		}[];
+		/** The reader may upload: a pasted or dropped image becomes an attachment. */
+		canUpload: boolean;
 	};
 	let {
 		protocolId,
@@ -44,9 +54,39 @@
 		locale,
 		timeZone,
 		userName,
+		slug,
+		attachments: initialAttachments,
+		canUpload,
 	}: Props = $props();
 
 	const registry = CORE_REGISTRY;
+	// The protocol of an open page does not change, like its room.
+	const endpoint = attachmentsUrl(untrack(() => slug));
+	let attachments = $state.raw(untrack(() => initialAttachments));
+
+	/** Stores pasted or dropped images as internal attachments and answers the Markdown that shows them. */
+	async function uploadImages(files: File[]): Promise<string | undefined> {
+		let markdown = "";
+		for (const file of files) {
+			const body = new FormData();
+			body.set("file", file);
+			body.set("access", "internal");
+			body.set("renameIfTaken", "1");
+			const response = await fetch(endpoint, {
+				method: "POST",
+				body,
+				headers: { accept: "application/json" },
+			});
+			if (!response.ok) {
+				status = m.attachments_upload_failed();
+				continue;
+			}
+			const created = (await response.json()) as (typeof attachments)[number];
+			attachments = [...attachments, created];
+			markdown += `![](${encodeURIComponent(created.name)})\n`;
+		}
+		return markdown === "" ? undefined : markdown;
+	}
 	const lint = $derived({
 		registry,
 		context: {
@@ -55,7 +95,7 @@
 			directory: [],
 			attendees: [],
 			earlierOccurrences: [],
-			attachments: [],
+			attachments,
 		},
 	});
 	const user = $derived({ name: userName, color: "#2563eb" });
@@ -187,6 +227,7 @@
 				{user}
 				{folds}
 				{readOnly}
+				onImageFiles={canUpload && !readOnly ? uploadImages : undefined}
 			/>
 		{/if}
 		{#if panes.preview}

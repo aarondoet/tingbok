@@ -13,7 +13,7 @@ import {
 } from "@codemirror/autocomplete";
 import { markdown } from "@codemirror/lang-markdown";
 import { defaultKeymap } from "@codemirror/commands";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import {
 	linter,
@@ -79,6 +79,12 @@ export type SourceEditorOptions = {
 	 * arrive. Changed later with `setReadOnly`.
 	 */
 	readOnly?: boolean;
+	/**
+	 * Called with the image files of a paste or a drop. It stores them and answers the Markdown to
+	 * insert at the cursor (`![](name)` lines), or nothing when the upload failed. Without it, files are
+	 * handled by the browser as usual.
+	 */
+	onImageFiles?: (files: File[]) => Promise<string | undefined>;
 };
 
 export type SourceEditor = {
@@ -109,6 +115,54 @@ function undoKeys(): typeof yUndoManagerKeymap {
 	}));
 }
 
+/** The image files of a clipboard or a drag, in order. */
+export function imageFilesOf(data: DataTransfer | null): File[] {
+	return [...(data?.files ?? [])].filter((file) =>
+		file.type.startsWith("image/"),
+	);
+}
+
+/**
+ * Pasting or dropping image files hands them to `onImageFiles` and inserts the Markdown it answers
+ * where the cursor (or the drop) is. Other pastes and drops are left alone.
+ */
+function imageFileHandlers(
+	onImageFiles: SourceEditorOptions["onImageFiles"],
+): Extension {
+	if (onImageFiles === undefined) return [];
+	const handle = (
+		event: Event,
+		view: EditorView,
+		data: DataTransfer | null,
+		at?: number,
+	): boolean => {
+		const files = imageFilesOf(data);
+		if (files.length === 0 || view.state.readOnly) return false;
+		event.preventDefault();
+		const position = at ?? view.state.selection.main.head;
+		void onImageFiles(files).then((markdown) => {
+			if (markdown === undefined) return;
+			const insert = Math.min(position, view.state.doc.length);
+			view.dispatch({
+				changes: { from: insert, insert: markdown },
+				selection: { anchor: insert + markdown.length },
+			});
+		});
+		return true;
+	};
+	return EditorView.domEventHandlers({
+		paste: (event, view) => handle(event, view, event.clipboardData),
+		drop: (event, view) =>
+			handle(
+				event,
+				view,
+				event.dataTransfer,
+				// With `precise` off the nearest position is answered, so it is never missing.
+				view.posAtCoords({ x: event.clientX, y: event.clientY }, false),
+			),
+	});
+}
+
 /** Creates the editor in `parent` on the protocol's text. */
 export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const { ytext, awareness, registry, lint } = options;
@@ -129,6 +183,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				keymap.of(lintKeymap),
 				markdown(),
 				EditorView.lineWrapping,
+				imageFileHandlers(options.onImageFiles),
 				EditorView.contentAttributes.of({
 					"aria-label": options.label,
 					...(options.describedBy === undefined

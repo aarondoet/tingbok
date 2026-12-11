@@ -2,6 +2,7 @@ import { error, redirect } from "@sveltejs/kit";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import { previewBlocks } from "#lib/editor/preview/render.ts";
 import { outlineOf } from "#lib/protocols/outline.ts";
+import { listAttachments } from "#lib/server/attachments/index.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { db } from "#lib/server/db/index.ts";
 import {
@@ -48,8 +49,15 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 	const outline = outlineOf(previewBlocks(text, CORE_REGISTRY.parseOptions), {
 		planned: row.status === "planned",
 	});
+	// Internal attachments are listed only for readers who may read internal parts.
+	const attachments = await listAttachments(db(), row.id, {
+		internal: canInternal,
+	});
 	return {
 		id: row.id,
+		slug: row.slug,
+		attachments,
+		canUpload: !frozen && policy.can(actor, "core:attachment.upload", ref),
 		typeName: row.type.name,
 		date: dateTextOf(row),
 		status: row.status,
