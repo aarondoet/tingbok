@@ -5,7 +5,6 @@ import { EditorState } from "@tiptap/pm/state";
 import { DecorationSet, EditorView, type NodeView } from "@tiptap/pm/view";
 import { afterEach, describe, expect, it } from "vitest";
 import * as v from "valibot";
-import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
