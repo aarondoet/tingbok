@@ -454,3 +454,7 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 
 - **The protocol's front matter is a form node of the visual model** (2026-12-11, owner): the top-level YAML of a protocol becomes a `protocolFrontMatter` node, rendered as the generated form, instead of a raw block. This amends the node set of ADR 0048 and ADR 0050 the same way P5-7 did. [ADR 0052](adr/0052-front-matter-form-and-structured-edits.md)
 - **Every front-matter form writes through `applyStructuredEdit()`** (2026-12-11, owner): the protocol's form and the forms of the block types share one generated component and one write path, so the YAML comments and the key order survive every edit. The block forms of P5-7 no longer write back a fresh `stringify` of their data.
+
+## List item offsets (found while doing P5-9)
+
+- **The wrong list item offsets are fitted in our code, not upgraded away** (2026-12-11, owner: separate pull request, option 1): the defect is in `mdast-util-from-markdown` 2.1.0 (under `remark-parse` 11.0.0), not carriage-return specific; it affects any list item ending with an unclosed fence before a sibling item. Workaround: a position-only fit in `src/lib/syntax/positions.ts`, documented in `docs/dependencies.md`. Removed once a fixed release is verified.

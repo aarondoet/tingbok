@@ -40,3 +40,11 @@ Small pieces written in this repository instead of using, patching or fighting a
 | User-agent summary (`src/lib/server/auth/user-agent.ts`) | `ua-parser-js`, `bowser` | The session list only needs "browser on system" for the common browsers and systems, a few regular expressions; anything else is shown as the raw text. `ua-parser-js` is AGPL from version 2. |
 | Seed randomness (mulberry32, `src/lib/server/db/seed/random.ts`) | `seedrandom`, `@faker-js/faker`'s generator | A few lines; seeds need only reproducible numbers in [0, 1), one stream per seed name. |
 | ESLint rules `require-raw-sql-reason` and `no-svelte-raw-text` | — | No existing rule requires a reason comment on raw SQL, and `eslint-plugin-svelte` has no rule against hard-coded text in markup. |
+
+## Bugs in dependencies and their workarounds
+
+| Dependency | Bug | Workaround | Remove when |
+| --- | --- | --- | --- |
+| `mdast-util-from-markdown` 2.1.0 (under `remark-parse` 11.0.0 and `micromark` 4.0.3) | A list item whose last child is a fenced code block with no line ending after it, followed by a sibling item, gets an end offset that runs past the sibling's start. The library's "fix position" step falls back to the end of the sibling's `listItemPrefix` instead of its start, so the item ends one character too late. The tree shape is right; only the offsets are wrong (e.g. `"- ```\n-"`: the first item ends at 7, the second starts at 6). | `fitSiblingOffsets` in `src/lib/syntax/positions.ts` moves a list item that runs past the start of the next item back to that start, with the descendants that run past it too, and recomputes its line and column. Other nodes are not touched, so the offsets the library gives them stay as they are. It runs once, right after the parser. Trees whose list items do not overlap are unchanged. Tests: `src/lib/syntax/positions.test.ts`, and the offsets property test in `parse.test.ts`. | A release of `mdast-util-from-markdown` fixes the offset and the upgrade is verified by the offsets property test. Then remove the fit and its tests. Upstream report: not yet filed; file it at `syntax-tree/mdast-util-from-markdown` and link it here. |
+
+The fit is a position-only correction. It does not change how the document is parsed, so the lossless round-trip and the document format are unaffected.
