@@ -1,0 +1,148 @@
+/*
+ * The source editor: CodeMirror 6 on one protocol's Yjs text. It shows the Markdown dialect, the
+ * diagnostics of the protocol in the gutter and the panel, autocompletion, the shorthand of a line
+ * (ghost preview, Tab), the collaborators' cursors and, on request, who wrote which text.
+ *
+ * The editor does not own the connection: the caller connects the document and the awareness (see
+ * `connectProtocol`). Its edits and the undo manager's are Yjs transactions of the editor's origin,
+ * and the connection sends them.
+ */
+import {
+	autocompletion,
+	type CompletionSource,
+} from "@codemirror/autocomplete";
+import { markdown } from "@codemirror/lang-markdown";
+import { defaultKeymap } from "@codemirror/commands";
+import { EditorState } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
+import {
+	linter,
+	lintGutter,
+	lintKeymap,
+	openLintPanel,
+} from "@codemirror/lint";
+import { yCollab, yUndoManagerKeymap } from "@y/codemirror";
+import * as Y from "@y/y";
+import type { Awareness } from "@y/protocols/awareness";
+import type { LintOptions } from "#lib/syntax/lint.ts";
+import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import {
+	type AuthorSpan,
+	authorshipExtension,
+	authorshipMarks,
+	setAuthorship,
+} from "./authorship.ts";
+import { blockNameSource, wikiIdSource } from "./autocomplete.ts";
+import { editorDiagnostics } from "./lint.ts";
+import { shorthandExtension } from "./shorthand-view.ts";
+
+/** The Yjs text of a protocol (the room's `source` text) and its awareness. */
+export type SourceText = Y.Node;
+
+export type SourceEditorOptions = {
+	parent: HTMLElement;
+	ytext: SourceText;
+	awareness: Awareness;
+	/** The undo manager of this editor's edits; one is made when none is given. */
+	undoManager?: Y.UndoManager;
+	registry: SyntaxRegistry;
+	/** The lint options of the protocol; their context also gives the locale and the zone. */
+	lint: LintOptions;
+	/** The accessible name of the text area. */
+	label: string;
+	/** The id of the element that describes the text area (its usage hint). */
+	describedBy?: string;
+	/** Who this editor's user is, as the collaborators see the cursor. */
+	user: { name: string; color: string };
+	/** Further completion sources (`@person`, `#tag`, …) from the caller. */
+	completionSources?: CompletionSource[];
+	/** Tells the user what happened; a live region shows it. */
+	announce: (message: string) => void;
+	/** Told the number of problems after each lint run. */
+	onProblems?: (count: number) => void;
+};
+
+export type SourceEditor = {
+	readonly view: EditorView;
+	/** Marks the text by its authors. */
+	showAuthorship(spans: readonly AuthorSpan[]): void;
+	hideAuthorship(): void;
+	/** Opens the panel that lists the problems, with the focus in it. */
+	openProblems(): void;
+	destroy(): void;
+};
+
+/** Creates the editor in `parent` on the protocol's text. */
+export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
+	const { ytext, awareness, registry, lint } = options;
+	const undoManager = options.undoManager ?? new Y.UndoManager(ytext);
+	awareness.setLocalStateField("user", options.user);
+	const view = new EditorView({
+		parent: options.parent,
+		state: EditorState.create({
+			doc: ytext.toString(),
+			extensions: [
+				yCollab(ytext, awareness, { undoManager }),
+				keymap.of(yUndoManagerKeymap),
+				keymap.of(defaultKeymap),
+				keymap.of(lintKeymap),
+				markdown(),
+				EditorView.lineWrapping,
+				EditorView.contentAttributes.of({
+					"aria-label": options.label,
+					...(options.describedBy === undefined
+						? {}
+						: { "aria-describedby": options.describedBy }),
+				}),
+				lintGutter(),
+				linter(
+					(editor) =>
+						editorDiagnostics(
+							editor.state.doc.toString(),
+							lint,
+							options.onProblems,
+						),
+					{ delay: 300 },
+				),
+				autocompletion({
+					override: [
+						blockNameSource(registry),
+						wikiIdSource,
+						...(options.completionSources ?? []),
+					],
+				}),
+				shorthandExtension({
+					registry,
+					context: () => ({
+						locale: lint.context.locale,
+						timeZone: lint.context.timeZone,
+						now: Temporal.Now.instant(),
+					}),
+					announce: options.announce,
+					undoManager,
+				}),
+				authorshipExtension(),
+			],
+		}),
+	});
+	return {
+		view,
+		showAuthorship(spans) {
+			view.dispatch({
+				effects: setAuthorship.of(
+					authorshipMarks(spans, view.state.doc.length, lint.context),
+				),
+			});
+		},
+		hideAuthorship() {
+			view.dispatch({ effects: setAuthorship.of(null) });
+		},
+		openProblems() {
+			openLintPanel(view);
+		},
+		destroy() {
+			view.destroy();
+		},
+	};
+}

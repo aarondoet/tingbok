@@ -1,0 +1,89 @@
+import { CompletionContext } from "@codemirror/autocomplete";
+import { EditorState } from "@codemirror/state";
+import * as v from "valibot";
+import { describe, expect, it } from "vitest";
+import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { blockNameSource, idsIn, wikiIdSource } from "./autocomplete.ts";
+
+const todo: SyntaxContribution = {
+	lang: "todo",
+	aliases: ["task"],
+	bare: "markdown",
+	body: "markdown",
+	schema: v.object({}),
+	abbreviation: { mention: "assignees", form: "taskline" },
+};
+const note: SyntaxContribution = {
+	lang: "note",
+	bare: "markdown",
+	body: "markdown",
+	schema: v.object({}),
+};
+
+const registry = createSyntaxRegistry([
+	{ pluginId: "test:todos", contribution: todo },
+	{ pluginId: "test:notes", contribution: note },
+]);
+
+/** A completion context at the end of `text` (or at `position`). */
+function contextFor(text: string, position = text.length, explicit = false) {
+	const state = EditorState.create({ doc: text });
+	return new CompletionContext(state, position, explicit);
+}
+
+describe("blockNameSource", () => {
+	it("offers the block type names and aliases after a word at the start of a line", () => {
+		const result = blockNameSource(registry)(contextFor("to"));
+		expect(result).not.toBeNull();
+		const labels = result!.options.map((option) => option.label);
+		expect(labels).toEqual(["note", "task", "todo"]);
+		expect(result!.from).toBe(0);
+	});
+
+	it("is quiet once the word is not the first on its line, or the line is not a word", () => {
+		expect(blockNameSource(registry)(contextFor("Send to"))).toBeNull();
+		expect(blockNameSource(registry)(contextFor("- to"))).toBeNull();
+		expect(blockNameSource(registry)(contextFor("1x"))).toBeNull();
+	});
+
+	it("starts the completion at the start of its own line", () => {
+		const result = blockNameSource(registry)(contextFor("intro\nno", 8));
+		expect(result?.from).toBe(6);
+	});
+});
+
+describe("idsIn", () => {
+	it("reads the front matter ids of the document, once each and sorted", () => {
+		const text = [
+			"---",
+			"id: 0190f2a0-1111",
+			"---",
+			"id: 0190f2a0-0002",
+			'id: "0190f2a0-0002"',
+			"id:",
+			"  nested: value",
+			"not id: here",
+		].join("\n");
+		expect(idsIn(text)).toEqual(["0190f2a0-0002", "0190f2a0-1111"]);
+	});
+
+	it("finds nothing in a text without ids", () => {
+		expect(idsIn("# Heading\n\nText.")).toEqual([]);
+	});
+});
+
+describe("wikiIdSource", () => {
+	const text = "id: alpha\n\nSee [[al";
+
+	it("offers the ids of the document after a link opens", () => {
+		const result = wikiIdSource(contextFor(text));
+		expect(result?.from).toBe(text.length - 2);
+		expect(result?.options.map((option) => option.label)).toEqual(["alpha"]);
+	});
+
+	it("is quiet outside a link", () => {
+		expect(wikiIdSource(contextFor("See al"))).toBeNull();
+		expect(wikiIdSource(contextFor("[[done]] then"))).toBeNull();
+	});
+});
