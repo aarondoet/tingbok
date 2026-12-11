@@ -46,6 +46,7 @@
 			{:else}
 				<A href="?version=public">{m.protocol_view_public_link()}</A>
 			{/if}
+			<A href={`${page.url.pathname}/history`}>{m.protocol_view_history_link()}</A>
 		</P>
 	{/if}
 
