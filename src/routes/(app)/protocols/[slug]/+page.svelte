@@ -27,10 +27,6 @@
 	);
 </script>
 
-<svelte:head>
-	<title>{title}</title>
-</svelte:head>
-
 <div class="flex flex-col gap-2">
 	<div class="flex flex-wrap items-baseline gap-2">
 		<Heading level={1}>{title}</Heading>
@@ -67,7 +63,7 @@
 		<ProtocolEditors
 			protocolId={data.id}
 			canEdit={data.canEdit}
-			planned={data.status === "planned"}
+			planned={data.planned}
 			layout={data.layout}
 			locale={data.locale}
 			timeZone={data.timeZone}

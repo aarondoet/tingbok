@@ -9,6 +9,11 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("$app/state", () => ({ page: state }));
 
+/** The room connections the editors open, as the fake records them. */
+const rooms = vi.hoisted(() => ({
+	options: [] as { doc: import("@y/y").Doc }[],
+}));
+
 vi.mock("#lib/editor/connection/room.ts", () => {
 	class RoomConnection {
 		state = {
@@ -17,8 +22,8 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 			unsaved: false,
 			refusal: undefined,
 		};
-		constructor(options: unknown) {
-			void options;
+		constructor(options: { doc: import("@y/y").Doc }) {
+			rooms.options.push(options);
 		}
 		reconnectNow(): void {}
 		close(): void {}
@@ -49,6 +54,7 @@ const base = {
 	typeName: "Board",
 	date: "2026-12-24",
 	status: "draft",
+	planned: false,
 	hasInternal: false,
 	canInternal: false,
 	canEdit: false,
@@ -104,6 +110,7 @@ describe("the protocol page", () => {
 	});
 
 	it("opens the editors of a planned protocol, which start with their agenda collapsed", async () => {
+		rooms.options.length = 0;
 		const screen = await render(Page, {
 			data: {
 				...base,
@@ -118,6 +125,10 @@ describe("the protocol page", () => {
 				screen.getByRole("heading", { level: 1, name: "Board, 2026-12-24" }),
 			)
 			.toBeVisible();
+		// The first text of the protocol arrives: the planned default applies to its agenda.
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, "---\ndate: 2026-12-24\n---\n\n## Welcome\n\nHello\n");
+		expect(source.toString()).toContain("## Welcome");
 	});
 
 	it("says a protocol without text has no text yet", async () => {
