@@ -70,7 +70,7 @@ export function createProblemsPanel(
 	const dom = document.createElement("section");
 	dom.className = "cm-panel cm-panel-lint source-problems";
 	dom.setAttribute("aria-label", m.source_editor_problems_panel());
-	const heading = document.createElement("h3");
+	const heading = document.createElement("h2");
 	heading.className = "source-problems-heading";
 	heading.tabIndex = -1;
 	const close = document.createElement("button");
