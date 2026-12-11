@@ -24,9 +24,21 @@
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 	import type { LintOptions } from "#lib/syntax/lint.ts";
 	import DiagnosticEntry from "../diagnostics/DiagnosticEntry.svelte";
-	import { outcomeMessage, runAction } from "../diagnostics/actions.ts";
+	import {
+		type ActionHost,
+		outcomeMessage,
+		runAction,
+	} from "../diagnostics/actions.ts";
 	import type { IgnoreAction } from "../diagnostics/ignore.ts";
-	import { diagnosticItems } from "../diagnostics/items.ts";
+	import {
+		type DiagnosticItem,
+		diagnosticItems,
+	} from "../diagnostics/items.ts";
+	import {
+		FIX_REFRESH_MS,
+		fixOutcomeMessage,
+		type QuickFixes,
+	} from "../diagnostics/quickfixes.ts";
 	import { type Marker, diagnosticMarkers, markersKey } from "./diagnostics.ts";
 	import InsertMenu from "./InsertMenu.svelte";
 	import {
@@ -92,6 +104,11 @@
 		 * activating a marker opens the diagnostic with its actions. Without them there are no markers.
 		 */
 		lint?: LintOptions;
+		/**
+		 * The protocol's quick fixes: the popover lists the fixes of a diagnostic first. They are asked for
+		 * again every minute, so a fix that depends on the time stays current.
+		 */
+		quickFixes?: QuickFixes;
 	};
 
 	let {
@@ -106,6 +123,7 @@
 		frontMatterSchema,
 		readOnly = false,
 		lint,
+		quickFixes,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -518,7 +536,7 @@
 		if (lint === undefined) return;
 		const text = ytext.toString();
 		const seen: Record<string, number> = {};
-		markers = diagnosticItems(text, lint).map((item) => {
+		markers = diagnosticItems(text, lint, quickFixes).map((item) => {
 			const { start, end } = item.diagnostic.anchor.offsets;
 			const base = `${item.diagnostic.ruleId}|${text.slice(start, end)}`;
 			const n = seen[base] ?? 0;
@@ -560,13 +578,15 @@
 	}
 
 	/** Moves the focus to the marker of a key, else to the marker now at its index, else to the text. */
-	function focusNear(key: string, index: number): void {
+	function focusNear(key: string, index: number, said?: string): void {
 		const next = markers[Math.min(index, markers.length - 1)];
 		const target =
 			markerOf(key) ?? (next === undefined ? null : markerOf(next.key));
 		if (target === null) {
 			(live as Mounted).view.focus();
-			announce(m.lintentry_announce_none_left());
+			// What the action did is kept: the live region is told both.
+			const none = m.lintentry_announce_none_left();
+			announce(said === undefined ? none : `${said} ${none}`);
 		} else {
 			target.focus();
 		}
@@ -609,28 +629,52 @@
 		void tick().then(() => focusNear(key, index));
 	}
 
-	/** Runs an action of the open diagnostic; the focus goes to its marker, the next one or the text. */
-	function act(action: IgnoreAction, reason: string | undefined): void {
+	/** Runs an action or a fix of the open diagnostic; the focus goes to its marker, the next one or the text. */
+	function act(
+		run: (
+			host: ActionHost,
+			item: DiagnosticItem,
+		) => { status: string; said: string },
+	): void {
 		const mounted = live as Mounted;
 		const open = popover as PopoverState;
 		const { item } = open.marker;
 		const index = markers.findIndex((marker) => marker.key === open.marker.key);
-		const status = runAction(
+		const { status, said } = run(
 			{
 				ytext,
 				registry,
 				origin: actionOrigin,
 				undoManager: mounted.bridge.undoManager,
 			},
-			item.diagnostic,
-			action,
-			reason,
+			item,
 		);
-		announce(outcomeMessage(action, status, item.message));
+		announce(said);
 		if (status !== "applied") return;
 		popover = undefined;
 		relint(mounted);
-		void tick().then(() => focusNear(open.marker.key, index));
+		void tick().then(() => focusNear(open.marker.key, index, said));
+	}
+
+	/** Runs an ignore action of the open diagnostic. */
+	function ignore(action: IgnoreAction, reason: string | undefined): void {
+		act((host, item) => {
+			const status = runAction(host, item.diagnostic, action, reason);
+			return { status, said: outcomeMessage(action, status, item.message) };
+		});
+	}
+
+	/** Applies a quick fix of the open diagnostic. */
+	function fix(id: string): void {
+		act((host, item) => {
+			const status = (quickFixes as QuickFixes).apply(
+				host,
+				item.diagnostic,
+				id,
+			);
+			const label = item.fixes.find((option) => option.id === id)?.label ?? "";
+			return { status, said: fixOutcomeMessage(status, label) };
+		});
 	}
 
 	/** Moves the cursor to the diagnostic's text. */
@@ -732,7 +776,12 @@
 		};
 		ytext.observe(schedule);
 		schedule();
+		const refresh =
+			quickFixes === undefined
+				? undefined
+				: setInterval(() => relint(mounted), FIX_REFRESH_MS);
 		return () => {
+			clearInterval(refresh);
 			clearTimeout(lintTimer);
 			ytext.unobserve(schedule);
 			live = undefined;
@@ -852,7 +901,9 @@
 				message={open.marker.item.message}
 				availability={open.marker.item.availability}
 				canEdit={!readOnly}
-				onAction={act}
+				fixes={open.marker.item.fixes}
+				onFix={fix}
+				onAction={ignore}
 				onGoTo={goToText}
 			/>
 			<Button type="button" color="secondary" onclick={closePopover}>

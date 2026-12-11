@@ -9,6 +9,9 @@ import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { createSessionUndo } from "../undo.ts";
+import { createQuickFixes } from "../diagnostics/quickfixes.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import * as v from "valibot";
 import VisualEditor from "./VisualEditor.svelte";
 
 useLocale("en");
@@ -229,7 +232,88 @@ describe("the diagnostic markers of the visual editor", () => {
 			.getByRole("button", { name: /^Ignore this instance/ })
 			.click();
 		await expect
-			.element(screen.getByText("No problems left."))
+			.element(screen.getByText(/No problems left\./))
 			.toBeInTheDocument();
+	});
+});
+
+describe("quick fixes in the visual editor", () => {
+	const fixRegistry = createSyntaxRegistry([
+		{
+			pluginId: "test:motions",
+			contribution: {
+				lang: "motion",
+				bare: "yaml",
+				body: "markdown",
+				schema: v.object({ title: v.optional(v.string()) }),
+			},
+		},
+	]);
+	const fixLint: LintOptions = { ...lint, registry: fixRegistry };
+	const quickFixes = createQuickFixes({
+		registry: fixRegistry,
+		lint: fixLint,
+		rules: {
+			protocol: {
+				id: "p",
+				date: Temporal.PlainDate.from("2026-01-01"),
+				status: "in-progress",
+			},
+			type: { id: "t", shortName: "T" },
+			settings: {},
+		},
+		now: () => Temporal.Now.instant(),
+	});
+	const FIXABLE = `${HEAD}## Item\n\n\`\`\`motoin\ntitle: Budget\n\`\`\`\n`;
+
+	it("lists the fixes in the popover and applies one as one undo step", async () => {
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, FIXABLE);
+		const undoManager = createSessionUndo(ytext, {});
+		const screen = await render(VisualEditor, {
+			ytext,
+			awareness: new Awareness(doc),
+			registry: fixRegistry,
+			user: { name: "Ada", color: "#2563eb" },
+			locale: "en",
+			timeZone: "UTC",
+			lint: fixLint,
+			quickFixes,
+			undoManager,
+		});
+		await screen.getByRole("button", { name: /Show details/ }).click();
+		const dialog = screen.getByRole("dialog", { name: "Problem details" });
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await dialog
+			.getByRole("button", { name: /^Replace with motion: / })
+			.click();
+		expect(ytext.toString()).toContain("```motion\n");
+		await expect
+			.element(screen.getByText(/Fixed: Replace with motion/))
+			.toBeInTheDocument();
+		undoManager.undo();
+		expect(ytext.toString()).toBe(FIXABLE);
+	});
+
+	it("offers no fix to a reader who may not edit", async () => {
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, FIXABLE);
+		const screen = await render(VisualEditor, {
+			ytext,
+			awareness: new Awareness(doc),
+			registry: fixRegistry,
+			user: { name: "Ada", color: "#2563eb" },
+			locale: "en",
+			timeZone: "UTC",
+			lint: fixLint,
+			quickFixes,
+			readOnly: true,
+		});
+		await screen.getByRole("button", { name: /Show details/ }).click();
+		expect(
+			screen.getByRole("button", { name: /^Replace with/ }).elements(),
+		).toEqual([]);
 	});
 });

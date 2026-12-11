@@ -92,3 +92,68 @@ test("a suppression made on one instance shows as ignored on the other, and can 
 		await other.close();
 	}
 });
+
+/*
+ * A quick fix applied by Anna on the first instance reaches Ben on the second, and Anna's undo takes
+ * back her fix only: Ben's own line stays.
+ */
+test("a quick fix applied on one instance appears on the other and undoes for its author only", async ({
+	page,
+	browser,
+	request,
+	loginAs: loginFirst,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	const group = `fix-${randomUUID().slice(0, 8)}`;
+	const created = await request.get(
+		`${FIRST}/test/editor-protocol?group=${encodeURIComponent(group)}`,
+	);
+	expect(created.ok()).toBe(true);
+	const { id } = (await created.json()) as { id: string };
+
+	const suffix = randomUUID().slice(0, 8);
+	await loginFirst({
+		name: "Anna",
+		email: `anna-${suffix}@example.test`,
+		groups: [group],
+	});
+	await gotoHydrated(`${FIRST}/test/editor?protocol=${id}&name=Anna`);
+
+	const other = await browser.newContext();
+	try {
+		const ben = await other.newPage();
+		await loginAs(ben, {
+			name: "Ben",
+			email: `ben-${suffix}@example.test`,
+			groups: [group],
+		});
+		await ben.goto(`${SECOND}/test/editor?protocol=${id}&name=Ben`);
+		await expect(ben.locator("html")).toHaveAttribute("data-hydrated", "");
+
+		await source(page).click();
+		await page.keyboard.type("## Item\n\n```motoin\n```");
+		await expect(source(ben)).toContainText("```motoin");
+
+		await page.getByRole("button", { name: /Problems \([1-9]/ }).click();
+		const panel = page.getByRole("region", { name: "Problems" });
+		const fix = panel.getByRole("button", { name: /^Replace with motion: / });
+		await expect(fix).toBeVisible();
+		await expectAccessible();
+		await fix.click();
+		await expect(source(ben)).toContainText("```motion");
+		await expect(page.getByText(/Fixed: Replace with motion/)).toBeVisible();
+
+		// Ben adds a line; Anna's undo takes back her fix only.
+		await source(ben).click();
+		await ben.keyboard.press("Control+End");
+		await ben.keyboard.type("\n\nBen was here");
+		await expect(source(page)).toContainText("Ben was here");
+		await source(page).click();
+		await page.keyboard.press("Control+z");
+		await expect(source(ben)).toContainText("```motoin");
+		await expect(source(ben)).toContainText("Ben was here");
+	} finally {
+		await other.close();
+	}
+});

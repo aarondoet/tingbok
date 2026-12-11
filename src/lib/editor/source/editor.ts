@@ -32,6 +32,8 @@ import { blockNameSource, wikiIdSource } from "./autocomplete.ts";
 import { createEntryRenderer } from "./entries.ts";
 import { editorDiagnosticsOf } from "./lint.ts";
 import { diagnosticItems } from "../diagnostics/items.ts";
+import { FIX_REFRESH_MS } from "../diagnostics/quickfixes.ts";
+import type { QuickFixes } from "../diagnostics/quickfixes.ts";
 import { bindPanel, createProblemsPanel } from "./problems-panel.ts";
 import { shorthandExtension } from "./shorthand-view.ts";
 import { foldExtension } from "./folding.ts";
@@ -63,6 +65,11 @@ export type SourceEditorOptions = {
 	completionSources?: CompletionSource[];
 	/** Tells the user what happened; a live region shows it. */
 	announce: (message: string) => void;
+	/**
+	 * The quick fixes of the protocol: each diagnostic then lists its fixes first. Lint runs again every
+	 * minute, so a fix that depends on the time stays current.
+	 */
+	quickFixes?: QuickFixes;
 	/** Told the number of problems after each lint run. */
 	onProblems?: (count: number) => void;
 	/**
@@ -176,6 +183,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		host: { ytext, registry, origin: {}, undoManager },
 		canEdit: () => !readOnlyNow,
 		announce: options.announce,
+		quickFixes: options.quickFixes,
 	});
 	const panel = createProblemsPanel(() => view, entries);
 	const view = new EditorView({
@@ -210,7 +218,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				linter(
 					(editor) => {
 						const text = editor.state.doc.toString();
-						lastItems = diagnosticItems(text, lint);
+						lastItems = diagnosticItems(text, lint, options.quickFixes);
 						panel.update(lastItems, text, !readOnlyNow);
 						entries.prune();
 						return editorDiagnosticsOf(
@@ -252,6 +260,11 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		}),
 	});
 	bindPanel(view, panel);
+	// Time fixes (a relative date becomes the date of today) change with the clock.
+	const refresh =
+		options.quickFixes === undefined
+			? undefined
+			: setInterval(() => forceLinting(view), FIX_REFRESH_MS);
 	return {
 		view,
 		showAuthorship(spans) {
@@ -279,6 +292,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			}
 		},
 		destroy() {
+			clearInterval(refresh);
 			entries.destroy();
 			view.destroy();
 			if (owned) {

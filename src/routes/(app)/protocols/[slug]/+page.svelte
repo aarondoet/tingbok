@@ -116,6 +116,8 @@
 			protocolId={data.id}
 			canEdit={data.canEdit}
 			planned={data.planned}
+			status={data.status}
+			draftedAt={data.draftedAt}
 			layout={data.layout}
 			locale={data.locale}
 			timeZone={data.timeZone}

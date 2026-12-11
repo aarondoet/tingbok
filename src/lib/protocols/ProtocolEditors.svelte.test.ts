@@ -47,6 +47,7 @@ afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 const base = {
 	protocolId: "5c7e4d2a-0000-4000-8000-000000000042",
 	planned: false,
+	status: "in-progress" as const,
 	layout: "source-preview" as const,
 	locale: "en",
 	timeZone: "Europe/Berlin",

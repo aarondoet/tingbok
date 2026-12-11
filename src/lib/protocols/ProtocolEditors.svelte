@@ -22,7 +22,10 @@
 	import SourceEditor from "#lib/editor/source/SourceEditor.svelte";
 	import VisualEditor from "#lib/editor/visual/VisualEditor.svelte";
 	import { SvelteURL } from "svelte/reactivity";
+	import type { ProtocolStatus } from "@tingbok/plugin-sdk";
+	import { createQuickFixes } from "#lib/editor/diagnostics/quickfixes.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import { Temporal } from "#lib/time/temporal.ts";
 	import { attachmentsUrl } from "#lib/attachments.ts";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 
@@ -32,6 +35,10 @@
 		canEdit: boolean;
 		/** Whether the protocol is planned: its agenda items then start collapsed. */
 		planned: boolean;
+		/** The protocol's status; the quick fixes read it. */
+		status: ProtocolStatus;
+		/** When the protocol first became a draft, once it has; a relative reminder counts from it. */
+		draftedAt?: Temporal.Instant | null;
 		layout: Layout;
 		locale: string;
 		timeZone: string;
@@ -50,6 +57,8 @@
 		protocolId,
 		canEdit,
 		planned,
+		status: protocolStatus,
+		draftedAt,
 		layout: initial,
 		locale,
 		timeZone,
@@ -98,6 +107,27 @@
 			attachments,
 		},
 	});
+	// The quick fixes of the protocol: only a user who may edit it gets them. The protocol's type and
+	// date are not needed by the core fixes; plugin settings arrive with the plugins' lint rules.
+	const quickFixes = $derived(
+		canEdit
+			? createQuickFixes({
+					registry,
+					lint,
+					rules: {
+						protocol: {
+							id: protocolId,
+							date: Temporal.Now.plainDateISO(timeZone),
+							status: protocolStatus,
+						},
+						type: { id: "", shortName: "" },
+						settings: {},
+					},
+					now: () => Temporal.Now.instant(),
+					draftedAt: draftedAt ?? undefined,
+				})
+			: undefined,
+	);
 	const user = $derived({ name: userName, color: "#2563eb" });
 
 	let ytext = $state.raw<Y.Node | undefined>();
@@ -217,6 +247,7 @@
 				{folds}
 				{readOnly}
 				{lint}
+				{quickFixes}
 			/>
 		{/if}
 		{#if panes.source}
@@ -225,6 +256,7 @@
 				{awareness}
 				{registry}
 				{lint}
+				{quickFixes}
 				{user}
 				{folds}
 				{readOnly}
