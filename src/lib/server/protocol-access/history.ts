@@ -120,7 +120,7 @@ function summaryOf(
 		kind: row.kind,
 		label: row.label,
 		createdAt: row.createdAt,
-		createdBy: row.createdBy ? (users.get(row.createdBy) ?? null) : null,
+		createdBy: users.get(row.createdBy ?? "") ?? null,
 		restoredFromId: row.restoredFromId,
 	};
 }

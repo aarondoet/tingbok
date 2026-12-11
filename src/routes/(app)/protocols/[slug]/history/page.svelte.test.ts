@@ -8,11 +8,14 @@ import { Temporal } from "#lib/time/temporal.ts";
 import Page from "./+page.svelte";
 
 const submitted = vi.hoisted(() => [] as string[]);
+const issues = vi.hoisted(() => ({
+	label: undefined as { message: string }[] | undefined,
+}));
 
 vi.mock("#lib/remote/history.remote.ts", () => {
 	const field = (name: string) => ({
 		as: (type: string, value?: string) => ({ type, name, value }),
-		issues: () => undefined,
+		issues: () => (name === "label" ? issues.label : undefined),
 	});
 	const form = () => {
 		const self = {
@@ -108,6 +111,11 @@ describe("the history page", () => {
 		await expect
 			.element(screen.getByRole("button", { name: "Save named version" }))
 			.toBeVisible();
+		// A reload of the same data re-evaluates every option without changing it.
+		await screen.rerender({
+			data: { ...base, versions: versions.map((version) => ({ ...version })) },
+		} as never);
+		await expect.element(screen.getByText("Before the vote")).toBeVisible();
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
@@ -121,6 +129,33 @@ describe("the history page", () => {
 		expect(
 			screen.container.querySelector("button[type=submit]")?.textContent,
 		).toBe("Compare");
+	});
+
+	it("shows the problems of the name field", async () => {
+		issues.label = [{ message: "Enter a name." }];
+		const screen = await render(Page, { data: base } as never);
+		issues.label = undefined;
+		await expect.element(screen.getByText("Enter a name.")).toBeVisible();
+	});
+
+	it("offers no restore to a reader who may not edit, though versions exist", async () => {
+		const screen = await render(Page, {
+			data: { ...base, canEdit: false },
+		} as never);
+		await expect.element(screen.getByText("Before the vote")).toBeVisible();
+		expect(screen.container.textContent).not.toContain("Restore");
+	});
+
+	it("shows an empty text without a legend", async () => {
+		const shown = {
+			ref: "current",
+			markdown: "",
+			spans: [],
+			version: null,
+			users: [],
+		};
+		const screen = await render(Page, { data: { ...base, shown } } as never);
+		expect(screen.container.querySelector("ul[aria-label=Authors]")).toBeNull();
 	});
 
 	it("says what happened after a save or a restore", async () => {
@@ -154,6 +189,7 @@ describe("the history page", () => {
 				screen.container.querySelector("ul[aria-label=Authors]")?.textContent,
 			).toContain(name);
 		}
+		await screen.rerender({ data: { ...base, shown: { ...shown } } } as never);
 		await expectNoAxeViolationsInBothThemes(screen.container);
 		await screen.unmount();
 		const current = await render(Page, {

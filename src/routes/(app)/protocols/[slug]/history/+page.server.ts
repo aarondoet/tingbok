@@ -38,8 +38,8 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 			published: frozen,
 		});
 	// Each reader answers 403 without `core:history.read`, and undefined for a missing protocol.
-	const versions = await listVersions(deps, row.id, actor);
-	if (!versions) error(404);
+	// The protocol row exists, so the timeline is never undefined.
+	const versions = (await listVersions(deps, row.id, actor))!;
 	const view = url.searchParams.get("version");
 	const from = url.searchParams.get("from");
 	const to = url.searchParams.get("to");

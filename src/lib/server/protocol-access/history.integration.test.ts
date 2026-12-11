@@ -15,6 +15,7 @@ import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
+import { saveVersion } from "./document.ts";
 import {
 	compareVersions,
 	CURRENT,
@@ -176,6 +177,18 @@ describe("reading the history", () => {
 		expect(read?.users.map((u) => u.name).sort()).toEqual(["Ana", "Ben"]);
 		expect((await readVersion(deps, id, CURRENT, board))?.version).toBeNull();
 		expect(await readVersion(deps, id, MISSING, board)).toBeUndefined();
+	});
+
+	it("reads a version saved without authorship, whose spans are unknown", async () => {
+		const id = await newProtocol("one\n", ana);
+		const bare = await saveVersion(db, {
+			protocolId: id,
+			upToId: 0,
+			kind: "publish",
+			markdown: "old\n",
+		});
+		const read = await readVersion(deps, id, bare, board);
+		expect(read).toMatchObject({ markdown: "old\n", spans: null, users: [] });
 	});
 
 	it("compares two versions, and a version with the current text, with the authors of the changes", async () => {

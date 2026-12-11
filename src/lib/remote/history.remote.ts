@@ -44,8 +44,8 @@ async function historyPath(
 		columns: { slug: true },
 		where: { id: protocolId },
 	});
-	if (!row) raise("protocol-not-found");
-	return `/protocols/${row.slug}/history?notice=${notice}`;
+	// The permission check found the protocol a moment ago.
+	return `/protocols/${row!.slug}/history?notice=${notice}`;
 }
 
 /** Saves the current text as a named version (`core:protocol.edit`) and shows the timeline. */

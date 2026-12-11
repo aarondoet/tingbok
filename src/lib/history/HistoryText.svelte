@@ -37,12 +37,32 @@
 				});
 	}
 
+	/** Added text is an `ins`, removed text a `del`; the rest is a plain span. */
+	const TAGS = { same: "span", added: "ins", removed: "del" } as const;
+	const MARKS = {
+		same: "",
+		added: "bg-primary-100 text-primary-900",
+		removed: "bg-danger-100 text-danger-900",
+	} as const;
+
+	/** The classes of a piece: its author's style and the mark of its change. */
+	function classOf(segment: DiffSegment): string {
+		return `author-${authorStyleOf(authorKeyOf(segment.author))} ${MARKS[segment.change]}`;
+	}
+
 	const legend = $derived.by(() => {
-		const seen = new Map<string, { name: string; style: number }>();
+		const seen = new Map<
+			string,
+			{ key: string; name: string; className: string }
+		>();
 		for (const { author } of segments) {
 			const key = authorKeyOf(author);
 			if (!seen.has(key)) {
-				seen.set(key, { name: nameOf(author), style: authorStyleOf(key) });
+				seen.set(key, {
+					key,
+					name: nameOf(author),
+					className: `swatch author-${authorStyleOf(key)}`,
+				});
 			}
 		}
 		return [...seen.values()];
@@ -51,8 +71,8 @@
 
 {#if legend.length > 0}
 	<ul class="flex flex-wrap gap-x-3 text-sm" aria-label={m.history_legend()}>
-		{#each legend as entry (entry.name)}
-			<li><span class="swatch author-{entry.style}">{entry.name}</span></li>
+		{#each legend as entry (entry.key)}
+			<li><span class={entry.className}>{entry.name}</span></li>
 		{/each}
 	</ul>
 {/if}
@@ -61,20 +81,11 @@
 	class="overflow-x-auto rounded-sm border border-border p-2 text-sm whitespace-pre-wrap"
 	tabindex="0"
 	role="region"
-	aria-label={m.history_text_label()}>{#each segments as segment, index (index)}{#if segment.change === "added"}<ins
-				class="author-{authorStyleOf(
-					authorKeyOf(segment.author),
-				)} bg-primary-100 text-primary-900"
-				title={titleOf(segment)}>{segment.text}</ins
-			>{:else if segment.change === "removed"}<del
-				class="author-{authorStyleOf(
-					authorKeyOf(segment.author),
-				)} bg-danger-100 text-danger-900"
-				title={titleOf(segment)}>{segment.text}</del
-			>{:else}<span
-				class="author-{authorStyleOf(authorKeyOf(segment.author))}"
-				title={titleOf(segment)}>{segment.text}</span
-			>{/if}{/each}</pre>
+	aria-label={m.history_text_label()}>{#each segments as segment, index (index)}<svelte:element
+			this={TAGS[segment.change]}
+			class={classOf(segment)}
+			title={titleOf(segment)}>{segment.text}</svelte:element
+		>{/each}</pre>
 
 <style>
 	.author-0,

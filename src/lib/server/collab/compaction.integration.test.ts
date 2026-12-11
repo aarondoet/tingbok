@@ -165,4 +165,44 @@ describe("the compaction job", () => {
 		const { doc } = await store().load(protocolId);
 		expect(textOf(doc)).toBe("job");
 	});
+
+	it("writes an automatic version after a compaction that merged updates, and none for an empty log", async () => {
+		const protocolId = await newProtocol();
+		const doc = new Y.Doc();
+		const before = Y.encodeStateVector(doc);
+		(doc.get("source") as Y.Node).insert(0, "versioned");
+		await store().append(protocolId, Y.encodeStateAsUpdate(doc, before), {
+			kind: "system",
+		});
+		const job = collabJobs({ database: db }).find(
+			(definition) => definition.name === "core:collab/compact",
+		)!;
+		await job.handler({ protocolId }, {} as never);
+		const versions = () =>
+			db.query.documentVersion.findMany({ where: { protocolId } });
+		expect((await versions()).map((v) => [v.kind, v.markdown])).toEqual([
+			["auto", "versioned"],
+		]);
+		// Nothing left to merge: no further version.
+		await job.handler({ protocolId }, {} as never);
+		expect(await versions()).toHaveLength(1);
+	});
+
+	it("runs the automatic version job, which saves a version only for a changed text", async () => {
+		const protocolId = await newProtocol();
+		const doc = new Y.Doc();
+		(doc.get("source") as Y.Node).insert(0, "text");
+		await store().append(protocolId, Y.encodeStateAsUpdate(doc), {
+			kind: "system",
+		});
+		const job = collabJobs({ database: db }).find(
+			(definition) => definition.name === "core:collab/auto-version",
+		)!;
+		expect(job.keyed).toBe(true);
+		await job.handler({ protocolId }, {} as never);
+		await job.handler({ protocolId }, {} as never);
+		expect(
+			await db.query.documentVersion.findMany({ where: { protocolId } }),
+		).toHaveLength(1);
+	});
 });

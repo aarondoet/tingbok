@@ -50,6 +50,8 @@
 					at: version.createdAt,
 				});
 	}
+	/** An option's attributes; a spread, so the value is set as given. */
+	const optionOf = (value: string, selected: boolean) => ({ value, selected });
 	const base = $derived(`/protocols/${data.slug}/history`);
 </script>
 
@@ -168,17 +170,23 @@
 		<Heading level={2} id="compare-heading">{m.history_compare()}</Heading>
 		<form method="GET" action={base} class="flex flex-wrap items-end gap-2">
 			<Field label={m.history_compare_from()}>
-				<Select name="from" value={data.versions[0]?.id}>
-					{#each data.versions as version (version.id)}
-						<option value={version.id}>{optionText(version)}</option>
+				<Select name="from">
+					{#each data.versions as version, index (version.id)}
+						<option {...optionOf(version.id, index === 0)}>
+							{optionText(version)}
+						</option>
 					{/each}
 				</Select>
 			</Field>
 			<Field label={m.history_compare_to()}>
-				<Select name="to" value={data.current}>
-					<option value={data.current}>{m.history_current()}</option>
+				<Select name="to">
+					<option {...optionOf(data.current, true)}>
+						{m.history_current()}
+					</option>
 					{#each data.versions as version (version.id)}
-						<option value={version.id}>{optionText(version)}</option>
+						<option {...optionOf(version.id, false)}>
+							{optionText(version)}
+						</option>
 					{/each}
 				</Select>
 			</Field>
