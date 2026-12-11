@@ -84,11 +84,26 @@ export function createProblemsPanel(
 	list.className = "source-problems-list";
 	dom.append(header, list);
 	let rows = new Map<string, Row>();
+	/** The latest diagnostics, drawn when the panel is open. */
+	let latest: {
+		items: readonly DiagnosticItem[];
+		text: string;
+		canEdit: boolean;
+	} = {
+		items: [],
+		text: "",
+		canEdit: false,
+	};
 
 	const controller: PanelController = {
 		dom,
 		extension: openField,
 		update(items, text, canEdit) {
+			latest = { items, text, canEdit };
+			// A closed panel is not on the page: its entries would be unmounted as detached.
+			if (!dom.isConnected) {
+				return;
+			}
 			heading.textContent = m.source_editor_problems({ count: items.length });
 			const next = new Map<string, Row>();
 			const seen = new Map<string, number>();
@@ -119,10 +134,14 @@ export function createProblemsPanel(
 		},
 		open() {
 			view().dispatch({ effects: setOpen.of(true) });
+			controller.update(latest.items, latest.text, latest.canEdit);
 		},
 		close() {
 			const editor = view();
 			editor.dispatch({ effects: setOpen.of(false) });
+			rows = new Map();
+			list.replaceChildren();
+			entries.prune();
 			editor.focus();
 		},
 		shown() {

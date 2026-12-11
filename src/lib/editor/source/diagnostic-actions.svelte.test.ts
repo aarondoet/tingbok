@@ -163,6 +163,10 @@ describe("the diagnostics' actions in the source editor", () => {
 		await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
 		const panel = screen.getByRole("region", { name: "Problems" });
 		await expect.element(panel).toBeVisible();
+		// The lint ran while the panel was closed, and the panel still shows its entries.
+		await expect
+			.element(panel.getByRole("button", { name: /^Ignore this instance/ }))
+			.toBeVisible();
 		await expect
 			.poll(() => document.activeElement?.className)
 			.toContain("source-problems-heading");

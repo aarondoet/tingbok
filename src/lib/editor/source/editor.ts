@@ -265,7 +265,6 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			view.dispatch({ effects: setAuthorship.of(null) });
 		},
 		openProblems() {
-			panel.update(lastItems, view.state.doc.toString(), !readOnlyNow);
 			panel.open();
 		},
 		setReadOnly(readOnly) {
