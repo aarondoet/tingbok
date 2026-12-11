@@ -26,6 +26,10 @@ const TEST_ROUTE: RouteEntry = {
 
 /** Keys are the paths of the files, relative to the repository root. */
 export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
+	"src/lib/remote/attachments.remote.ts": {
+		returns: "metadata",
+		gate: "core:attachment.upload on the protocol's type to remove an attachment, core:attachment.manage (admin) for the limits; the forms redirect and carry no text",
+	},
 	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/history.remote.ts": {
 		returns: "metadata",
@@ -51,6 +55,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/account/sessions/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/account/sessions/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/attachments/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/attachments/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/export/+server.ts": {
@@ -95,6 +101,14 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/protocols/[slug]/history/+page.server.ts": {
 		returns: "text",
 		gate: "listVersions, readVersion and compareVersions: each answers 403 without core:history.read (internal level), so a public reader never receives a version, a diff or an author",
+	},
+	"src/routes/(app)/protocols/[slug]/attachments/+server.ts": {
+		returns: "metadata",
+		gate: "core:attachment.upload on the protocol's type; the reply names the stored attachment and carries no text",
+	},
+	"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts": {
+		returns: "metadata",
+		gate: "mayDownload: an internal attachment needs core:protocol.read-internal, a public one core:protocol.read (anonymous readers only on published protocols of types with anonymous read); anyone else gets the 404 of a missing attachment",
 	},
 	"src/routes/(app)/protocols/new/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/protocols/new/+page.server.ts": NO_PROTOCOL_DATA,

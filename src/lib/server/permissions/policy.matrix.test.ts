@@ -40,6 +40,7 @@ const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
 	["core:protocol.indexing", "type", "editorial"],
 	["core:history.restore", "type", "editorial"],
 	["core:attachment.upload", "type", "editorial"],
+	["core:attachment.manage", "global", "admin"],
 	["core:protocol.unpublish", "type", "manage"],
 	["core:protocol.delete", "type", "manage"],
 	["core:protocol.agenda.override", "type", "manage"],

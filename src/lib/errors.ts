@@ -35,6 +35,11 @@ export const ERROR_STATUS = {
 	"protocol-not-found": 404,
 	"version-not-found": 404,
 	"protocol-read-only": 409,
+	"attachment-not-found": 404,
+	"attachment-name-taken": 409,
+	"attachment-invalid-name": 400,
+	"attachment-too-large": 413,
+	"attachment-type-not-allowed": 415,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -53,4 +58,9 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"protocol-not-found": m.error_code_protocol_not_found,
 	"version-not-found": m.error_code_version_not_found,
 	"protocol-read-only": m.error_code_protocol_read_only,
+	"attachment-not-found": m.error_code_attachment_not_found,
+	"attachment-name-taken": m.error_code_attachment_name_taken,
+	"attachment-invalid-name": m.error_code_attachment_invalid_name,
+	"attachment-too-large": m.error_code_attachment_too_large,
+	"attachment-type-not-allowed": m.error_code_attachment_type_not_allowed,
 };
