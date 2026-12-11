@@ -187,6 +187,26 @@ describe("DiagnosticEntry", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("writes an info with its own glyph, and marks a reason that is too long", async () => {
+		const screen = await render(
+			DiagnosticEntry,
+			props({
+				diagnostic: { ruleId: "core/unused-suppression", level: "info" },
+				availability: { ...open, reasonRequired: true },
+			}),
+		);
+		expect(screen.container.textContent).toContain("ⓘ Info");
+		await screen
+			.getByRole("textbox", { name: /Reason for ignoring/ })
+			.fill("x".repeat(201));
+		await expect
+			.element(screen.getByRole("textbox", { name: /Reason for ignoring/ }))
+			.toHaveAttribute("aria-invalid", "true");
+		await expect
+			.element(screen.getByText("201 of 200 characters"))
+			.toBeVisible();
+	});
+
 	it("shows no actions but Go to text to someone who may not edit", async () => {
 		const screen = await render(DiagnosticEntry, props({ canEdit: false }));
 		expect(

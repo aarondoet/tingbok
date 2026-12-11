@@ -1,6 +1,7 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
@@ -134,5 +135,97 @@ describe("the diagnostics' actions in the source editor", () => {
 				),
 			)
 			.toBeInTheDocument();
+	});
+
+	it("opens the panel with the keyboard, shows the entries in the gutter tooltip, and closes with Escape", async () => {
+		const { ytext, awareness } = room(TEXT);
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		const content = screen.container.querySelector<HTMLElement>(".cm-content");
+		await expect
+			.poll(() => screen.container.querySelector(".cm-lint-marker") !== null)
+			.toBe(true);
+		// The gutter marker's tooltip holds the same entry as the panel.
+		screen.container
+			.querySelector(".cm-lint-marker")
+			?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+		await expect
+			.poll(
+				() => document.querySelector(".cm-tooltip .diagnostic-entry") !== null,
+			)
+			.toBe(true);
+		content?.focus();
+		await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
+		const panel = screen.getByRole("region", { name: "Problems" });
+		await expect.element(panel).toBeVisible();
+		await expect
+			.poll(() => document.activeElement?.className)
+			.toContain("source-problems-heading");
+		// Other keys stay in the panel; Escape closes it.
+		await userEvent.keyboard("{ArrowDown}");
+		await expect.element(panel).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		expect(screen.getByRole("region", { name: "Problems" }).elements()).toEqual(
+			[],
+		);
+		expect(document.activeElement).toBe(content);
+	});
+
+	it("closes the panel with its Close button", async () => {
+		const { screen } = await open();
+		await screen.getByRole("button", { name: "Close" }).click();
+		expect(screen.getByRole("region", { name: "Problems" }).elements()).toEqual(
+			[],
+		);
+	});
+
+	it("moves the focus to the next entry, or the heading, when the entry is gone after the action", async () => {
+		const two = `${HEAD}## Item\n\n![](a.png)\n\n![](a.png) second\n`;
+		const { ytext, awareness } = room(two);
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await screen.getByRole("button", { name: /Problems \(\d+\)/ }).click();
+		const buttons = screen.getByRole("button", {
+			name: /^Ignore this instance/,
+		});
+		await expect.poll(() => buttons.elements().length).toBe(2);
+		// A collaborator removes the first image as the action is written.
+		let removed = false;
+		ytext.observe(() => {
+			if (!removed && ytext.toString().includes("lint-ignore")) {
+				removed = true;
+				ytext.delete(ytext.toString().indexOf("![](a.png)"), 12);
+			}
+		});
+		await buttons.first().click();
+		await expect
+			.poll(() =>
+				document.activeElement?.classList.contains("diagnostic-entry"),
+			)
+			.toBe(true);
+		// Now the last one goes: no entry is left, so the heading has the focus.
+		const last = screen.getByRole("button", { name: /^Ignore this instance/ });
+		await expect.poll(() => last.elements().length).toBe(1);
+		let again = false;
+		ytext.observe(() => {
+			if (!again && ytext.toString().split("lint-ignore").length > 2) {
+				again = true;
+				ytext.delete(ytext.toString().indexOf("## Item"), ytext.length);
+			}
+		});
+		await last.click();
+		await expect
+			.poll(() => document.activeElement?.className)
+			.toContain("source-problems-heading");
 	});
 });

@@ -116,6 +116,9 @@
 	/** The editor and its bridge, once the editor has mounted. */
 	type Mounted = { view: EditorView; bridge: VisualBridge; folds: FoldStore };
 
+	/** The open diagnostic: its marker and where its popover is. */
+	type PopoverState = { marker: Marker; top: number; left: number };
+
 	/** The block the selection is in, and what its marks are. */
 	type CurrentBlock = {
 		index: number;
@@ -146,9 +149,7 @@
 	/** The diagnostics now, as the plugin draws them; replaced by `relint`. */
 	let markers: Marker[] = [];
 	/** The open diagnostic: its marker and where its popover is. */
-	let popover = $state.raw<
-		{ marker: Marker; top: number; left: number } | undefined
-	>(undefined);
+	let popover = $state.raw<PopoverState | undefined>(undefined);
 	let frame: HTMLDivElement | undefined = $state();
 	let popoverBox: HTMLDivElement | undefined = $state();
 	/** The origin of this editor's structured edits (the bridge's own). */
@@ -516,12 +517,12 @@
 	function relint(mounted: Mounted): void {
 		if (lint === undefined) return;
 		const text = ytext.toString();
-		const seen = new Map<string, number>();
+		const seen: Record<string, number> = {};
 		markers = diagnosticItems(text, lint).map((item) => {
 			const { start, end } = item.diagnostic.anchor.offsets;
 			const base = `${item.diagnostic.ruleId}|${text.slice(start, end)}`;
-			const n = seen.get(base) ?? 0;
-			seen.set(base, n + 1);
+			const n = seen[base] ?? 0;
+			seen[base] = n + 1;
 			return { key: `${base}#${n}`, item };
 		});
 		const open = popover;
@@ -548,12 +549,32 @@
 
 	/** The marker element of a key in the page. */
 	function markerOf(key: string): HTMLElement | null {
-		const all = frame?.querySelectorAll<HTMLElement>(".diagnostic-marker");
+		const all = (frame as HTMLElement).querySelectorAll<HTMLElement>(
+			".diagnostic-marker",
+		);
 		return (
-			Array.from(all ?? []).find(
+			Array.from(all).find(
 				(element) => element.dataset.diagnosticKey === key,
 			) ?? null
 		);
+	}
+
+	/** Moves the focus to the marker of a key, else to the marker now at its index, else to the text. */
+	function focusNear(key: string, index: number): void {
+		const next = markers[Math.min(index, markers.length - 1)];
+		const target =
+			markerOf(key) ?? (next === undefined ? null : markerOf(next.key));
+		if (target === null) {
+			(live as Mounted).view.focus();
+			announce(m.diagnostic_announce_none_left());
+		} else {
+			target.focus();
+		}
+	}
+
+	/** The style that places a popover under its marker. */
+	function placement(open: PopoverState): string {
+		return `top: ${open.top}px; left: ${open.left}px`;
 	}
 
 	/** Escape closes the popover; Tab stays inside it. */
@@ -563,42 +584,35 @@
 			closePopover();
 			return;
 		}
-		if (event.key !== "Tab" || popoverBox === undefined) return;
+		if (event.key !== "Tab") return;
 		const stops = Array.from(
-			popoverBox.querySelectorAll<HTMLElement>(
+			(popoverBox as HTMLElement).querySelectorAll<HTMLElement>(
 				"button, a[href], input, summary, .diagnostic-entry",
 			),
 		).filter((element) => element.offsetParent !== null);
-		const first = stops[0];
-		const last = stops[stops.length - 1];
+		const first = stops[0] as HTMLElement;
+		const last = stops[stops.length - 1] as HTMLElement;
 		if (event.shiftKey && document.activeElement === first) {
 			event.preventDefault();
-			last?.focus();
+			last.focus();
 		} else if (!event.shiftKey && document.activeElement === last) {
 			event.preventDefault();
-			first?.focus();
+			first.focus();
 		}
 	}
 
-	/** Closes the popover and returns the focus to its marker (or the text, when it is gone). */
+	/** Closes the popover and returns the focus to its marker. */
 	function closePopover(): void {
-		const key = popover?.marker.key;
+		const key = (popover as PopoverState).marker.key;
+		const index = markers.findIndex((marker) => marker.key === key);
 		popover = undefined;
-		void tick().then(() => {
-			const marker = key === undefined ? null : markerOf(key);
-			if (marker === null) {
-				live?.view.focus();
-			} else {
-				marker.focus();
-			}
-		});
+		void tick().then(() => focusNear(key, index));
 	}
 
 	/** Runs an action of the open diagnostic; the focus goes to its marker, the next one or the text. */
 	function act(action: IgnoreAction, reason: string | undefined): void {
-		const mounted = live;
-		const open = popover;
-		if (mounted === undefined || open === undefined) return;
+		const mounted = live as Mounted;
+		const open = popover as PopoverState;
 		const { item } = open.marker;
 		const index = markers.findIndex((marker) => marker.key === open.marker.key);
 		const status = runAction(
@@ -616,29 +630,16 @@
 		if (status !== "applied") return;
 		popover = undefined;
 		relint(mounted);
-		void tick().then(() => {
-			const same = markerOf(open.marker.key);
-			const next = markers[Math.min(index, markers.length - 1)];
-			const target = same ?? (next === undefined ? null : markerOf(next.key));
-			if (target === null) {
-				mounted.view.focus();
-				announce(m.diagnostic_announce_none_left());
-			} else {
-				target.focus();
-			}
-		});
+		void tick().then(() => focusNear(open.marker.key, index));
 	}
 
 	/** Moves the cursor to the diagnostic's text. */
 	function goToText(): void {
-		const mounted = live;
-		const open = popover;
-		if (mounted === undefined || open === undefined) return;
-		const at = mounted.bridge.positionAt(
-			open.marker.item.diagnostic.anchor.offsets.start,
+		const { view, bridge } = live as Mounted;
+		const at = bridge.positionAt(
+			(popover as PopoverState).marker.item.diagnostic.anchor.offsets.start,
 		);
 		popover = undefined;
-		const { view } = mounted;
 		view.focus();
 		view.dispatch(
 			view.state.tr
@@ -843,7 +844,7 @@
 			aria-modal="true"
 			tabindex="-1"
 			aria-label={m.diagnostic_popover_label()}
-			style="top: {open.top}px; left: {open.left}px"
+			style={placement(open)}
 			onkeydown={popoverKeydown}
 		>
 			<DiagnosticEntry

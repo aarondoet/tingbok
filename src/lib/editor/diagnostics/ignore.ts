@@ -121,9 +121,6 @@ function placeOf(tree: Root, offset: number): Place {
 	if (block.body !== undefined && offset >= (block.bodyOffset as number)) {
 		return { kind: "raw-body", node: block };
 	}
-	if (block.children === undefined && block.body === undefined) {
-		return { kind: "text" };
-	}
 	return offset < (block.bodyOffset as number)
 		? { kind: "block-front", node: block }
 		: { kind: "text" };
@@ -217,18 +214,7 @@ function sharedReason(items: readonly SuppressionItem[]): string | undefined {
 
 /** The offset where a 1-based line ends (before its line break), in a text. */
 function lineEndOffset(source: string, line: number): number {
-	let offset = 0;
-	for (let at = 1; at < line; at++) {
-		const next = source.indexOf("\n", offset);
-		if (next === -1) {
-			return source.length;
-		}
-		offset = next + 1;
-	}
-	const end = source.indexOf("\n", offset);
-	return (
-		(end === -1 ? source.length : end) - (source[offset - 1] === "\r" ? 0 : 0)
-	);
+	return source.split("\n").slice(0, line).join("\n").length;
 }
 
 /** The phrasing containers that hold text lines. */
@@ -239,43 +225,49 @@ function containerOf(nodes: readonly Loose[], line: number): Loose | undefined {
 	let found: Loose | undefined;
 	const walk = (list: readonly Loose[]): void => {
 		for (const node of list) {
-			const start = node.position?.start.line;
-			const end = (node.position as { end: { line: number } } | undefined)?.end
-				.line;
-			if (start === undefined || end === undefined) {
-				continue;
-			}
-			if (start > line || end < line) {
+			const { start, end } = node.position as unknown as {
+				start: { line: number };
+				end: { line: number };
+			};
+			if (start.line > line || end.line < line) {
 				continue;
 			}
 			if (CONTAINERS.includes(node.type)) {
 				found = node;
-				continue;
+			} else {
+				walk(node.children ?? []);
 			}
-			walk(node.children ?? []);
 		}
 	};
 	walk(nodes);
 	return found;
 }
 
-/** The comments of a container that are on a line, with their index in the children. */
-function commentsOn(
-	container: Loose,
-	line: number,
-): { node: Loose; index: number }[] {
-	const out: { node: Loose; index: number }[] = [];
-	(container.children ?? []).forEach((node, index) => {
-		if (isSuppressionNode(node) && node.position?.start.line === line) {
-			out.push({ node, index });
-		}
-	});
-	return out;
+/** The suppression comments of a container that start on a line. */
+function commentsOn(container: Loose, line: number): Loose[] {
+	return (container.children as Loose[]).filter(
+		(node) => isSuppressionNode(node) && node.position?.start.line === line,
+	);
 }
 
 /** Rewrites an instance comment node for some items (the rule IDs share one reason). */
 function setComment(node: Loose, rules: readonly string[], reason?: string) {
 	node.value = `<!-- ${commentBody(rules, reason)} -->`;
+}
+
+/** Stops an action: thrown inside the edit, so nothing is written. */
+class Stop extends Error {
+	constructor(readonly status: IgnoreOutcome["status"]) {
+		super(status);
+	}
+}
+
+/** The value, or a stop with `unavailable` when there is none. */
+function need<T>(value: T | undefined | false): T {
+	if (value === undefined || value === false) {
+		throw new Stop("unavailable");
+	}
+	return value;
 }
 
 /** Inserts a new comment at the end of the anchor's line inside a container. */
@@ -284,43 +276,37 @@ function insertComment(
 	line: number,
 	source: string,
 	comment: Loose,
-): boolean {
-	const children = (container.children ??= []);
-	const lastLine = (container.position as unknown as { end: { line: number } })
-		.end.line;
+): void {
+	const children = container.children as Loose[];
 	const spaced = (): Loose[] => [{ type: "text", value: " " }, comment];
-	if (lastLine === line) {
+	if ((container.position as unknown as Span).end.line === line) {
 		// The end of the container: after every other child, so after its comments as well.
 		children.push(...spaced());
-		return true;
+		return;
 	}
+	// A line inside a paragraph: the text that holds the line break is split there.
 	const at = lineEndOffset(source, line);
 	const index = children.findIndex(
-		(child) =>
-			child.position !== undefined && startOf(child) <= at && at < endOf(child),
+		(child) => startOf(child) <= at && at < endOf(child),
 	);
-	const child = children[index];
-	if (child === undefined || child.type !== "text") {
-		return false;
-	}
+	const child = need(children[index]);
+	need(child.type === "text");
 	const newlines = source.slice(startOf(child), at).split("\n").length - 1;
 	const value = child.value as string;
 	let split = -1;
 	for (let seen = 0; seen <= newlines; seen++) {
 		split = value.indexOf("\n", split + 1);
-		if (split === -1) {
-			return false;
-		}
 	}
 	const before = value.slice(0, split).trimEnd();
-	const after = value.slice(split);
-	const pieces: Loose[] = [];
-	if (before !== "") {
-		pieces.push({ type: "text", value: before });
-	}
-	pieces.push(...spaced(), { type: "text", value: after });
+	const pieces: Loose[] =
+		before === "" ? [] : [{ type: "text", value: before }];
+	pieces.push(...spaced(), { type: "text", value: value.slice(split) });
 	children.splice(index, 1, ...pieces);
-	return true;
+}
+
+/** The end line of a node's position. */
+interface Span {
+	readonly end: { readonly line: number };
 }
 
 /** Writes an instance comment into the Markdown text. */
@@ -329,44 +315,39 @@ function instanceInText(
 	source: string,
 	target: IgnoreTarget,
 	reason: string | undefined,
-): IgnoreOutcome["status"] {
+): void {
 	const line = target.anchor.startLine;
-	const container = containerOf(tree.children as unknown as Loose[], line);
-	if (container === undefined) {
-		return "unavailable";
-	}
-	const comments = commentsOn(container, line);
+	const container = need(
+		containerOf(tree.children as unknown as Loose[], line),
+	);
 	let fit: { node: Loose; items: readonly SuppressionItem[] } | undefined;
-	for (const { node } of comments) {
+	for (const node of commentsOn(container, line)) {
 		const read = readInstanceComment(node.value as string);
 		if (!read.ok) {
 			continue;
 		}
 		if (read.items.some((item) => item.rule === target.ruleId)) {
-			return "unchanged";
+			throw new Stop("unchanged");
 		}
 		if (fit === undefined && sharedReason(read.items) === reason) {
 			fit = { node, items: read.items };
 		}
 	}
-	if (fit !== undefined) {
+	if (fit === undefined) {
+		const comment: Loose = {
+			type: "html",
+			value: `<!-- ${commentBody([target.ruleId], reason)} -->`,
+		};
+		insertComment(container, line, source, comment);
+	} else {
 		setComment(
 			fit.node,
 			[...fit.items.map((item) => item.rule), target.ruleId],
 			reason,
 		);
-	} else {
-		const comment: Loose = {
-			type: "html",
-			value: `<!-- ${commentBody([target.ruleId], reason)} -->`,
-		};
-		if (!insertComment(container, line, source, comment)) {
-			return "unavailable";
-		}
 	}
 	markRewritten([container]);
 	markAncestors(tree, container);
-	return "applied";
 }
 
 /** Marks the ancestors of a node as rewritten, so the serializer does not copy them. */
@@ -374,11 +355,8 @@ function markAncestors(tree: Root, node: Loose): void {
 	const path: Loose[] = [];
 	const find = (list: readonly Loose[]): boolean => {
 		for (const child of list) {
-			if (child === node) {
-				return true;
-			}
 			path.push(child);
-			if (find(child.children ?? [])) {
+			if (child === node || find(child.children ?? [])) {
 				return true;
 			}
 			path.pop();
@@ -386,10 +364,11 @@ function markAncestors(tree: Root, node: Loose): void {
 		return false;
 	};
 	find(tree.children as unknown as Loose[]);
+	path.pop();
 	markRewritten(path);
 }
 
-/** The YAML comment text of a line: after the first ` #` outside quotes. */
+/** The YAML comment of a line: after the first `#` that follows a blank, outside quotes. */
 function yamlCommentOf(line: string): { at: number; text: string } | undefined {
 	let quote: string | undefined;
 	for (let at = 0; at < line.length; at++) {
@@ -407,110 +386,99 @@ function yamlCommentOf(line: string): { at: number; text: string } | undefined {
 	return undefined;
 }
 
-/**
- * Writes the YAML comment into a front matter's text, at the end of a line (1-based, relative to the
- * text). Returns the new text, or a status. The result must read as the same data, so a block
- * scalar (whose lines would swallow the comment) is refused.
- */
-function yamlWithComment(
-	source: string,
-	line: number,
-	target: IgnoreTarget,
-	reason: string | undefined,
-): { text: string } | { status: IgnoreOutcome["status"] } {
-	const lines = source.split("\n");
-	const current = lines[line - 1];
-	if (current === undefined || current.trim() === "") {
-		return { status: "unavailable" };
-	}
-	const comment = yamlCommentOf(current);
-	let written: string;
-	if (comment === undefined) {
-		written = `${current.trimEnd()} # ${commentBody([target.ruleId], reason)}`;
-	} else {
-		const read = readYamlComment(comment.text);
-		if (!read.ok) {
-			return { status: "unavailable" };
-		}
-		if (read.items.some((item) => item.rule === target.ruleId)) {
-			return { status: "unchanged" };
-		}
-		if (sharedReason(read.items) !== reason) {
-			return { status: "unavailable" };
-		}
-		const rules = [...read.items.map((item) => item.rule), target.ruleId];
-		written = `${current.slice(0, comment.at)}# ${commentBody(rules, reason)}`;
-	}
-	lines[line - 1] = written;
-	const next = lines.join("\n");
-	const before = parseDocument(source);
-	const after = parseDocument(next);
-	const same =
-		after.errors.length === 0 &&
-		JSON.stringify(after.toJS()) === JSON.stringify(before.toJS());
-	return same ? { text: next } : { status: "unavailable" };
+/** The YAML text where a diagnostic lies (the protocol's or a block's front matter) and how to write it. */
+interface YamlSite {
+	readonly source: string;
+	/** The 1-based line of the text's first line. */
+	readonly firstLine: number;
+	readonly write: (text: string) => void;
 }
 
-/** The relative line of an anchor in a block's front matter text. */
-function frontLine(block: Loose, line: number): number {
-	const front = block.frontMatter as { line: number };
-	return line - ((block.position?.start.line as number) + 1 + front.line) + 1;
-}
-
-/** Writes the YAML comment form into the protocol's or a block's front matter. */
-function instanceInYaml(
-	place: Place,
-	target: IgnoreTarget,
-	reason: string | undefined,
-): IgnoreOutcome["status"] {
+/** The YAML site of a place that is front matter. */
+function yamlSite(place: Place): YamlSite {
 	if (place.kind === "protocol-yaml") {
 		const node = place.node;
-		const relative =
-			target.anchor.startLine - (node.position?.start.line as number);
-		const next = yamlWithComment(
-			node.value as string,
-			relative,
-			target,
-			reason,
-		);
-		if ("status" in next) {
-			return next.status;
-		}
-		node.value = next.text;
-		markRewritten([node]);
-		return "applied";
+		return {
+			source: node.value as string,
+			firstLine: (node.position?.start.line as number) + 1,
+			write: (text) => {
+				node.value = text;
+				markRewritten([node]);
+			},
+		};
 	}
 	const block = (place as { node: Loose }).node;
 	const front = block.frontMatter as {
 		source: string;
 		document?: Document;
 		error?: string;
+		line: number;
 	};
-	if (front.error !== undefined || front.document === undefined) {
-		return "unavailable";
-	}
-	const next = yamlWithComment(
-		front.source,
-		frontLine(block, target.anchor.startLine),
-		target,
-		reason,
-	);
-	if ("status" in next) {
-		return next.status;
-	}
-	const mutable = front as { source: string; document?: Document };
-	mutable.source = next.text;
-	mutable.document = parseDocument(next.text);
-	markRewritten([block]);
-	return "applied";
+	need(front.error === undefined && front.document !== undefined);
+	return {
+		source: front.source,
+		firstLine: (block.position?.start.line as number) + 1 + front.line,
+		write: (text) => {
+			front.source = text;
+			front.document = parseDocument(text);
+			markRewritten([block]);
+		},
+	};
 }
 
-/** The `lint-ignore` list of a block's front matter, as a YAML sequence of the Document. */
-function blockEntries(block: Loose): SuppressionItem[] | undefined {
-	const front = block.frontMatter as { document?: Document; error?: string };
-	if (front.error !== undefined) {
-		return undefined;
+/** The line of the site that holds the anchor, and its text. */
+function yamlLineOf(
+	site: YamlSite,
+	target: IgnoreTarget,
+): { index: number; lines: string[]; current: string } {
+	const lines = site.source.split("\n");
+	const index = target.anchor.startLine - site.firstLine;
+	return { index, lines, current: need(lines[index]) };
+}
+
+/**
+ * Writes the YAML comment at the end of the anchor's line of front matter. The result must read as the
+ * same data, so a line inside a block scalar (which would swallow the comment) is refused.
+ */
+function ignoreInYaml(
+	place: Place,
+	target: IgnoreTarget,
+	reason: string | undefined,
+): void {
+	const site = yamlSite(place);
+	const { index, lines, current } = yamlLineOf(site, target);
+	need(current.trim() !== "");
+	const comment = yamlCommentOf(current);
+	if (comment === undefined) {
+		lines[index] =
+			`${current.trimEnd()} # ${commentBody([target.ruleId], reason)}`;
+	} else {
+		const read = need(
+			readYamlComment(comment.text).ok && readYamlComment(comment.text),
+		);
+		const items = (read as { items: readonly SuppressionItem[] }).items;
+		if (items.some((item) => item.rule === target.ruleId)) {
+			throw new Stop("unchanged");
+		}
+		need(sharedReason(items) === reason);
+		const rules = [...items.map((item) => item.rule), target.ruleId];
+		lines[index] =
+			`${current.slice(0, comment.at)}# ${commentBody(rules, reason)}`;
 	}
+	const next = lines.join("\n");
+	const before = parseDocument(site.source);
+	const after = parseDocument(next);
+	need(
+		after.errors.length === 0 &&
+			JSON.stringify(after.toJS()) === JSON.stringify(before.toJS()),
+	);
+	site.write(next);
+}
+
+/** The `lint-ignore` entries of a block's front matter. */
+function blockEntries(block: Loose): SuppressionItem[] {
+	const front = block.frontMatter as { document?: Document; error?: string };
+	need(front.error === undefined);
 	const value = (front.document?.toJS() as Record<string, unknown> | null)?.[
 		SUPPRESSION_KEY
 	];
@@ -518,25 +486,20 @@ function blockEntries(block: Loose): SuppressionItem[] | undefined {
 		return [];
 	}
 	const read = readKey(value);
-	return read.ok ? [...read.items] : undefined;
+	return need(read.ok && [...read.items]);
 }
 
-/** Writes the entries of the `lint-ignore` key (an empty list removes the key). */
+/** Writes the entries of the `lint-ignore` key; no entries remove the key. */
 function writeEntries(block: Loose, items: readonly SuppressionItem[]): void {
-	const front = block.frontMatter as {
-		document?: Document;
-		source: string;
-	};
+	const front = block.frontMatter as { document?: Document };
 	const document = (front.document ??= new Document({}));
 	if (items.length === 0) {
 		document.delete(SUPPRESSION_KEY);
 		if (isMap(document.contents) && document.contents.items.length === 0) {
+			// Nothing else is left: the block has no front matter any more.
 			front.document = undefined;
 		}
 	} else {
-		if (!isMap(document.contents)) {
-			document.contents = document.createNode({}) as never;
-		}
 		document.set(
 			SUPPRESSION_KEY,
 			document.createNode(
@@ -556,14 +519,11 @@ function ignoreInBlock(
 	place: Place,
 	target: IgnoreTarget,
 	reason: string | undefined,
-): IgnoreOutcome["status"] {
+): void {
 	const block = (place as { node: Loose }).node;
 	const entries = blockEntries(block);
-	if (entries === undefined) {
-		return "unavailable";
-	}
 	if (entries.some((entry) => entry.rule === target.ruleId)) {
-		return "unchanged";
+		throw new Stop("unchanged");
 	}
 	writeEntries(block, [
 		...entries,
@@ -571,7 +531,6 @@ function ignoreInBlock(
 			? { rule: target.ruleId }
 			: { rule: target.ruleId, reason },
 	]);
-	return "applied";
 }
 
 /** Adds the rule to the `lint-ignore` attribute of the agenda item's heading. */
@@ -579,44 +538,40 @@ function ignoreInAgendaItem(
 	tree: Root,
 	target: IgnoreTarget,
 	reason: string | undefined,
-): IgnoreOutcome["status"] {
-	const heading = agendaHeading(
-		tree.children as unknown as Loose[],
-		target.anchor.offsets.start,
+): void {
+	const heading = need(
+		agendaHeading(
+			tree.children as unknown as Loose[],
+			target.anchor.offsets.start,
+		),
 	);
-	if (heading === undefined) {
-		return "unavailable";
-	}
 	if (reason !== undefined && !isWritableValue(reason)) {
-		return "unwritable-reason";
+		throw new Stop("unwritable-reason");
 	}
-	const attributes = (heading.attributes ??= { values: {}, flags: [] });
-	const existing = readScopeAttributes(attributes);
+	const attributes = heading.attributes ?? { values: {}, flags: [] };
+	const existing = readScopeAttributes(heading.attributes);
 	let rules = [target.ruleId];
 	if (existing !== undefined) {
-		if (!existing.ok) {
-			return "unavailable";
+		const read = need(existing.ok && existing);
+		const items = (read as { items: readonly SuppressionItem[] }).items;
+		if (items.some((item) => item.rule === target.ruleId)) {
+			throw new Stop("unchanged");
 		}
-		if (existing.items.some((item) => item.rule === target.ruleId)) {
-			return "unchanged";
+		if (sharedReason(items) !== reason) {
+			throw new Stop("reason-conflict");
 		}
-		if (sharedReason(existing.items) !== reason) {
-			return "reason-conflict";
-		}
-		rules = [...existing.items.map((item) => item.rule), target.ruleId];
+		rules = [...items.map((item) => item.rule), target.ruleId];
 	}
 	attributes.values[SUPPRESSION_KEY] = rules.join(",");
-	if (reason === undefined) {
-		delete attributes.values[REASON_KEY];
-	} else {
+	if (reason !== undefined) {
 		attributes.values[REASON_KEY] = reason;
 	}
+	heading.attributes = attributes;
 	markRewritten([heading]);
 	markAncestors(tree, heading);
-	return "applied";
 }
 
-/** The rule IDs left after removing one, with the shared reason. */
+/** The items without a rule. */
 function without(
 	items: readonly SuppressionItem[],
 	rule: string,
@@ -625,159 +580,114 @@ function without(
 }
 
 /** Removes the rule from the instance comment or YAML comment of the anchor's line. */
-function removeInstance(
-	tree: Root,
-	place: Place,
-	target: IgnoreTarget,
-): IgnoreOutcome["status"] {
+function removeInstance(tree: Root, place: Place, target: IgnoreTarget): void {
 	const line = target.anchor.startLine;
 	if (place.kind === "protocol-yaml" || place.kind === "block-front") {
-		return removeYaml(place, target);
+		removeFromYaml(place, target);
+		return;
 	}
-	const container = containerOf(tree.children as unknown as Loose[], line);
-	if (container === undefined) {
-		return "unavailable";
-	}
+	const container = need(
+		containerOf(tree.children as unknown as Loose[], line),
+	);
 	const children = container.children as Loose[];
-	for (const { node } of commentsOn(container, line)) {
-		const read = readInstanceComment(node.value as string);
-		if (!read.ok || !read.items.some((item) => item.rule === target.ruleId)) {
-			continue;
+	const node = need(
+		commentsOn(container, line).find((comment) => {
+			const read = readInstanceComment(comment.value as string);
+			return read.ok && read.items.some((item) => item.rule === target.ruleId);
+		}),
+	);
+	const read = readInstanceComment(node.value as string) as {
+		items: readonly SuppressionItem[];
+	};
+	const rest = without(read.items, target.ruleId);
+	if (rest.length > 0) {
+		setComment(
+			node,
+			rest.map((item) => item.rule),
+			sharedReason(rest),
+		);
+	} else {
+		// The comment goes, with the blank before it.
+		const index = children.indexOf(node);
+		const before = children[index - 1] as Loose;
+		const blank =
+			before.type === "text" && /^\s*$/u.test(before.value as string);
+		children.splice(blank ? index - 1 : index, blank ? 2 : 1);
+		const last = children[(blank ? index - 1 : index) - 1] as Loose;
+		if (last.type === "text") {
+			last.value = (last.value as string).replace(/[ \t]+$/u, "");
 		}
-		const rest = without(read.items, target.ruleId);
-		if (rest.length > 0) {
-			setComment(
-				node,
-				rest.map((item) => item.rule),
-				sharedReason(rest),
-			);
-		} else {
-			const index = children.indexOf(node);
-			const before = children[index - 1];
-			const dropBlank =
-				before?.type === "text" && /^\s*$/u.test(before.value as string);
-			children.splice(dropBlank ? index - 1 : index, dropBlank ? 2 : 1);
-			trimBefore(children, dropBlank ? index - 1 : index);
-		}
-		markRewritten([container]);
-		markAncestors(tree, container);
-		return "applied";
 	}
-	return "unavailable";
-}
-
-/** Drops the blank at the end of the text before a removed comment. */
-function trimBefore(children: Loose[], index: number): void {
-	const before = children[index - 1];
-	if (before?.type === "text") {
-		before.value = (before.value as string).replace(/[ \t]+$/u, "");
-	}
+	markRewritten([container]);
+	markAncestors(tree, container);
 }
 
 /** Removes the rule from a YAML comment. */
-function removeYaml(
-	place: Place,
-	target: IgnoreTarget,
-): IgnoreOutcome["status"] {
-	const edit = (source: string, line: number): string | undefined => {
-		const lines = source.split("\n");
-		const current = lines[line - 1];
-		if (current === undefined) {
-			return undefined;
-		}
-		const comment = yamlCommentOf(current);
-		if (comment === undefined) {
-			return undefined;
-		}
-		const read = readYamlComment(comment.text);
-		if (!read.ok || !read.items.some((item) => item.rule === target.ruleId)) {
-			return undefined;
-		}
-		const rest = without(read.items, target.ruleId);
-		lines[line - 1] =
-			rest.length === 0
-				? current.slice(0, comment.at).trimEnd()
-				: `${current.slice(0, comment.at)}# ${commentBody(
-						rest.map((item) => item.rule),
-						sharedReason(rest),
-					)}`;
-		return lines.join("\n");
-	};
-	if (place.kind === "protocol-yaml") {
-		const node = place.node;
-		const next = edit(
-			node.value as string,
-			target.anchor.startLine - (node.position?.start.line as number),
-		);
-		if (next === undefined) {
-			return "unavailable";
-		}
-		node.value = next;
-		markRewritten([node]);
-		return "applied";
-	}
-	const block = (place as { node: Loose }).node;
-	const front = block.frontMatter as { source: string; document?: Document };
-	const next = edit(front.source, frontLine(block, target.anchor.startLine));
-	if (next === undefined) {
-		return "unavailable";
-	}
-	front.source = next;
-	front.document = parseDocument(next);
-	markRewritten([block]);
-	return "applied";
+function removeFromYaml(place: Place, target: IgnoreTarget): void {
+	const site = yamlSite(place);
+	const { index, lines, current } = yamlLineOf(site, target);
+	const comment = need(yamlCommentOf(current));
+	const read = readYamlComment(comment.text);
+	const items = need(read.ok && read.items);
+	need(items.some((item) => item.rule === target.ruleId));
+	const rest = without(items, target.ruleId);
+	lines[index] =
+		rest.length === 0
+			? current.slice(0, comment.at).trimEnd()
+			: `${current.slice(0, comment.at)}# ${commentBody(
+					rest.map((item) => item.rule),
+					sharedReason(rest),
+				)}`;
+	site.write(lines.join("\n"));
 }
 
-/** Removes the rule from the innermost heading or item attribute, or a block's key. */
-function removeScope(
-	tree: Root,
-	target: IgnoreTarget,
-): IgnoreOutcome["status"] {
+/** The heading or item whose attribute ignores the rule for a scope that holds the anchor; the innermost. */
+function scopeOwner(tree: Root, target: IgnoreTarget): Loose | undefined {
 	const offset = target.anchor.offsets.start;
-	if (target.suppression?.scope === "block") {
-		const block = blockAt(tree.children as unknown as Loose[], offset);
-		if (block === undefined) {
-			return "unavailable";
-		}
-		const entries = blockEntries(block);
-		if (
-			entries === undefined ||
-			!entries.some((e) => e.rule === target.ruleId)
-		) {
-			return "unavailable";
-		}
-		writeEntries(block, without(entries, target.ruleId));
-		return "applied";
-	}
 	let found: Loose | undefined;
-	const walk = (list: readonly Loose[]): void => {
-		for (const node of list) {
-			if (!covers(node, offset)) {
-				continue;
-			}
+	const walk = (nodes: readonly Loose[]): void => {
+		nodes.forEach((node, index) => {
 			if (node.type === "heading" || node.type === "listItem") {
 				const read = readScopeAttributes(node.attributes);
 				if (
 					read?.ok === true &&
 					read.items.some((item) => item.rule === target.ruleId)
 				) {
-					// The innermost wins; headings cover only their own line, so check the scope below.
-					found = node;
+					const next = headingScopeEnd(nodes as unknown as Marked[], index);
+					const end =
+						node.type === "listItem"
+							? endOf(node)
+							: next < nodes.length
+								? startOf(nodes[next] as Loose)
+								: Infinity;
+					if (startOf(node) <= offset && offset <= end) {
+						found = node;
+					}
 				}
 			}
 			walk(node.children ?? []);
-		}
+		});
 	};
 	walk(tree.children as unknown as Loose[]);
-	const heading = found ?? scopeHeading(tree, target);
-	if (heading === undefined) {
-		return "unavailable";
+	return found;
+}
+
+/** Removes the rule from the innermost heading or item attribute, or from a block's key. */
+function removeScope(tree: Root, target: IgnoreTarget): void {
+	if (target.suppression?.scope === "block") {
+		const block = need(
+			blockAt(tree.children as unknown as Loose[], target.anchor.offsets.start),
+		);
+		const entries = blockEntries(block);
+		need(entries.some((entry) => entry.rule === target.ruleId));
+		writeEntries(block, without(entries, target.ruleId));
+		return;
 	}
-	const attributes = heading.attributes as NonNullable<Loose["attributes"]>;
-	const read = readScopeAttributes(attributes);
-	if (read?.ok !== true) {
-		return "unavailable";
-	}
+	const owner = need(scopeOwner(tree, target));
+	const attributes = owner.attributes as NonNullable<Loose["attributes"]>;
+	const read = readScopeAttributes(attributes) as {
+		items: readonly SuppressionItem[];
+	};
 	const rest = without(read.items, target.ruleId);
 	if (rest.length === 0) {
 		delete attributes.values[SUPPRESSION_KEY];
@@ -788,42 +698,10 @@ function removeScope(
 			.join(",");
 	}
 	if (formatAttributes(attributes) === "") {
-		delete heading.attributes;
+		delete owner.attributes;
 	}
-	markRewritten([heading]);
-	markAncestors(tree, heading);
-	return "applied";
-}
-
-/** The heading whose scope holds the anchor and that ignores the rule (a heading covers its section). */
-function scopeHeading(tree: Root, target: IgnoreTarget): Loose | undefined {
-	const offset = target.anchor.offsets.start;
-	let found: Loose | undefined;
-	const walk = (nodes: readonly Loose[]): void => {
-		nodes.forEach((node, index) => {
-			if (node.type === "block" && covers(node, offset)) {
-				walk(node.children ?? []);
-			}
-			if (node.type !== "heading") {
-				return;
-			}
-			const read = readScopeAttributes(node.attributes);
-			if (
-				read?.ok !== true ||
-				!read.items.some((i) => i.rule === target.ruleId)
-			) {
-				return;
-			}
-			const next = headingScopeEnd(nodes as unknown as Marked[], index);
-			const end =
-				next < nodes.length ? startOf(nodes[next] as Loose) : Infinity;
-			if (startOf(node) <= offset && offset < end) {
-				found = node;
-			}
-		});
-	};
-	walk(tree.children as unknown as Loose[]);
-	return found;
+	markRewritten([owner]);
+	markAncestors(tree, owner);
 }
 
 /** What an action takes. */
@@ -835,6 +713,31 @@ export interface IgnoreInput {
 	readonly action: IgnoreAction;
 	/** The reason, for the actions that take one (required for an error). */
 	readonly reason?: string;
+}
+
+/** Runs the action on the tree, for the place the anchor lies in. */
+function run(input: IgnoreInput, source: string, tree: Root): void {
+	const { target, action } = input;
+	const place = placeOf(tree, target.anchor.offsets.start);
+	const reason = cleanReason(input.reason);
+	if (action === "remove") {
+		if (target.suppression?.scope === "instance") {
+			removeInstance(tree, place, target);
+		} else {
+			removeScope(tree, target);
+		}
+	} else if (action === "agenda-item") {
+		need(place.kind === "text");
+		ignoreInAgendaItem(tree, target, reason);
+	} else if (action === "block") {
+		need(place.kind === "raw-body");
+		ignoreInBlock(place, target, reason);
+	} else if (place.kind === "text") {
+		instanceInText(tree, source, target, reason);
+	} else {
+		need(place.kind !== "raw-body");
+		ignoreInYaml(place, target, reason);
+	}
 }
 
 /**
@@ -853,39 +756,19 @@ export function applyIgnore(input: IgnoreInput): IgnoreOutcome {
 			return { status: problem };
 		}
 	}
-	const reason = action === "remove" ? undefined : cleanReason(input.reason);
 	const source = input.ytext.toString();
-	let status: IgnoreOutcome["status"] = "unavailable";
-	const edit = (tree: Root): Root => {
-		const place = placeOf(tree, target.anchor.offsets.start);
-		if (action === "remove") {
-			status =
-				target.suppression?.scope === "instance"
-					? removeInstance(tree, place, target)
-					: removeScope(tree, target);
-		} else if (action === "agenda-item") {
-			status =
-				place.kind === "text"
-					? ignoreInAgendaItem(tree, target, reason)
-					: "unavailable";
-		} else if (action === "block") {
-			status =
-				place.kind === "raw-body"
-					? ignoreInBlock(place, target, reason)
-					: "unavailable";
-		} else if (place.kind === "text") {
-			status = instanceInText(tree, source, target, reason);
-		} else if (place.kind === "raw-body") {
-			status = "unavailable";
-		} else {
-			status = instanceInYaml(place, target, reason);
-		}
-		return tree;
-	};
 	try {
-		applyStructuredEdit(input.ytext, edit, input.origin, input.registry);
-	} catch {
-		return { status: "failed" };
+		applyStructuredEdit(
+			input.ytext,
+			(tree) => {
+				run(input, source, tree);
+				return tree;
+			},
+			input.origin,
+			input.registry,
+		);
+	} catch (error) {
+		return { status: error instanceof Stop ? error.status : "failed" };
 	}
-	return { status };
+	return { status: "applied" };
 }

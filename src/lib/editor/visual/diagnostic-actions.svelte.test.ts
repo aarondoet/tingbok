@@ -148,4 +148,88 @@ describe("the diagnostic markers of the visual editor", () => {
 			)
 			.toBeInTheDocument();
 	});
+
+	it("keeps the popover on its diagnostic while the text changes, and closes it when the diagnostic goes", async () => {
+		const { screen, ytext } = await open();
+		await screen.getByRole("button", { name: /Show details/ }).click();
+		const dialog = screen.getByRole("dialog");
+		await expect.element(dialog).toBeVisible();
+		ytext.insert(ytext.length, "\nmore text\n");
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		await expect.element(dialog).toBeVisible();
+		ytext.delete(ytext.toString().indexOf("![]"), 11);
+		await expect
+			.poll(() => screen.getByRole("dialog").elements().length)
+			.toBe(0);
+	});
+
+	it("wraps Shift+Tab from the first control to the last", async () => {
+		const { screen } = await open();
+		await screen.getByRole("button", { name: /Show details/ }).click();
+		const dialog = screen.getByRole("dialog");
+		await expect
+			.poll(() =>
+				document.activeElement?.classList.contains("diagnostic-entry"),
+			)
+			.toBe(true);
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		expect(document.activeElement?.textContent).toBe("Close");
+		expect(dialog.element().contains(document.activeElement)).toBe(true);
+	});
+
+	it("shows the levels with their own text, also where the text has no block to put a marker in", async () => {
+		const { screen } = await open(
+			false,
+			"# No date\n\nword <!-- lint-ignore core/image-alt -->\n",
+		);
+		await expect
+			.element(screen.getByRole("button", { name: /^Must be fixed:/ }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: /^Info:/ }))
+			.toBeVisible();
+		const broken = await open(false, "---\ndate: [\n---\n\nx\n");
+		await expect
+			.element(broken.screen.getByRole("button", { name: /^Error:/ }))
+			.toBeVisible();
+	});
+
+	it("moves the focus to the next marker, or the text, when the diagnostic is gone after the action", async () => {
+		const two = `${HEAD}## Item\n\n![](a.png)\n\n![](a.png "two") second\n`;
+		const { screen, ytext } = await open(false, two);
+		let step = 0;
+		ytext.observe(() => {
+			if (step === 0 && ytext.toString().includes("lint-ignore")) {
+				step = 1;
+				ytext.delete(ytext.toString().indexOf("![](a.png)"), 12);
+			}
+		});
+		await screen
+			.getByRole("button", { name: /Show details/ })
+			.first()
+			.click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: /^Ignore this instance/ })
+			.click();
+		await expect
+			.poll(() =>
+				document.activeElement?.classList.contains("diagnostic-marker"),
+			)
+			.toBe(true);
+		await screen.getByRole("button", { name: /Show details/ }).click();
+		ytext.observe(() => {
+			if (step === 1 && ytext.toString().split("lint-ignore").length > 2) {
+				step = 2;
+				ytext.delete(ytext.toString().indexOf("## Item"), ytext.length);
+			}
+		});
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: /^Ignore this instance/ })
+			.click();
+		await expect
+			.element(screen.getByText("No problems left."))
+			.toBeInTheDocument();
+	});
 });

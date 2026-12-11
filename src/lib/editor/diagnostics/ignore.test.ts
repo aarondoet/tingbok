@@ -48,8 +48,16 @@ const note = {
 	schema: v.looseObject({}),
 } satisfies SyntaxContribution;
 
+const memo = {
+	lang: "memo",
+	bare: "yaml",
+	body: "markdown",
+	schema: v.looseObject({}),
+} satisfies SyntaxContribution;
+
 const registry = createSyntaxRegistry([
 	{ pluginId: "core", contribution: note },
+	{ pluginId: "core", contribution: memo },
 	{ pluginId: "acme:text", contribution: rawtext },
 ]);
 
@@ -422,5 +430,260 @@ describe("Remove ignore", () => {
 		const r = removal(text, "acme:text/todo");
 		expect(r.outcome).toBe("applied");
 		expect(r.text).toBe(`${HEAD}\`\`\`rawtext\nsome TODO\n\`\`\`\n`);
+	});
+});
+
+describe("where the actions apply", () => {
+	const text = `${HEAD}## One\n\n![](a.png)\n\n## Two\n\n![](a.png)\n`;
+
+	it("offers what the place allows", () => {
+		const tree = parse(text, registry.parseOptions) as never;
+		const diagnostics = lint(text).filter((d) => d.ruleId === "core/image-alt");
+		expect(diagnostics).toHaveLength(2);
+		for (const diagnostic of diagnostics) {
+			expect(ignoreAvailability(tree, diagnostic)).toEqual({
+				instance: true,
+				agendaItem: true,
+				block: false,
+				remove: false,
+				reasonRequired: false,
+			});
+		}
+		const yaml = targetAt(text, "date");
+		expect(ignoreAvailability(tree, yaml)).toMatchObject({
+			instance: true,
+			agendaItem: false,
+		});
+		const before = `${HEAD}Intro\n\n## One\n`;
+		expect(
+			ignoreAvailability(
+				parse(before, registry.parseOptions) as never,
+				targetAt(before, "Intro"),
+			),
+		).toMatchObject({ instance: true, agendaItem: false });
+	});
+
+	it("puts the heading attribute on the item that holds the anchor", () => {
+		const added = apply(
+			text,
+			{ ...find(text, "core/image-alt"), ...{} },
+			"agenda-item",
+		);
+		expect(added.text).toContain("## One {lint-ignore=core/image-alt}");
+		const second = lint(text).filter((d) => d.ruleId === "core/image-alt")[1];
+		expect(apply(text, second as Diagnostic, "agenda-item").text).toContain(
+			"## Two {lint-ignore=core/image-alt}",
+		);
+	});
+
+	it("finds the agenda item and the line inside a block with a Markdown body", () => {
+		const memoText = `${HEAD}\`\`\`memo\n---\nname: x\n---\n## Inner\n\n![](a.png)\n\`\`\`\n`;
+		const d = find(memoText, "core/image-alt");
+		const instance = apply(memoText, d, "instance");
+		expect(instance.text).toContain(
+			"![](a.png) <!-- lint-ignore core/image-alt -->",
+		);
+		const item = apply(memoText, d, "agenda-item");
+		expect(item.text).toContain("## Inner {lint-ignore=core/image-alt}");
+	});
+
+	it("writes into a list item, a table cell and a line with text before the break", () => {
+		const list = `${HEAD}## One\n\n- first ![](a.png)\n- second\n`;
+		expect(
+			apply(list, find(list, "core/image-alt"), "instance").text,
+		).toContain(
+			"- first ![](a.png) <!-- lint-ignore core/image-alt -->\n- second",
+		);
+		const table = `${HEAD}| a | b |\n| - | - |\n| ![](a.png) | x |\n`;
+		expect(
+			apply(table, find(table, "core/image-alt"), "instance").text,
+		).toContain("<!-- lint-ignore core/image-alt -->");
+		const plain = `${HEAD}## One\n\nplain words\nsecond line\n`;
+		expect(
+			apply(plain, targetAt(plain, "plain", "core/x"), "instance").text,
+		).toContain("plain words <!-- lint-ignore core/x -->\nsecond line");
+	});
+
+	it("does not apply to something that is no line of text", () => {
+		const rule = `${HEAD}## One\n\n---\n`;
+		expect(apply(rule, targetAt(rule, "---\n\n---"), "instance").status).toBe(
+			"unavailable",
+		);
+		const code = `${HEAD}\`\`\`js\nlet a;\n\`\`\`\n`;
+		expect(apply(code, targetAt(code, "let a"), "instance").status).toBe(
+			"unavailable",
+		);
+		const spanning = `${HEAD}## One\n\n*a\nb* ![](a.png)\n`;
+		expect(
+			apply(spanning, targetAt(spanning, "a\nb", "core/x"), "instance").status,
+		).toBe("unavailable");
+		const raw = `${HEAD}\`\`\`rawtext\nsome TODO\n\`\`\`\n`;
+		expect(apply(raw, targetAt(raw, "TODO"), "instance").status).toBe(
+			"unavailable",
+		);
+		expect(apply(raw, targetAt(raw, "TODO"), "agenda-item").status).toBe(
+			"unavailable",
+		);
+		expect(apply(text, find(text, "core/image-alt"), "block").status).toBe(
+			"unavailable",
+		);
+		const before = `${HEAD}Intro\n`;
+		expect(
+			apply(before, targetAt(before, "Intro", "core/x"), "agenda-item").status,
+		).toBe("unavailable");
+	});
+
+	it("keeps an existing comment it cannot read, and a comment of another rule on the line", () => {
+		const bare = `${HEAD}## One\n\n![](a.png) <!-- lint-ignore -->\n`;
+		expect(
+			apply(bare, find(bare, "core/image-alt"), "instance").text,
+		).toContain("<!-- lint-ignore --> <!-- lint-ignore core/image-alt -->");
+		const again = `${HEAD}## One\n\n![](a.png) <!-- lint-ignore core/image-alt -->\n`;
+		expect(
+			apply(again, targetAt(again, "![]", "core/image-alt"), "instance").status,
+		).toBe("unchanged");
+	});
+
+	it("reports an agenda item that already ignores the rule, and one with a malformed attribute", () => {
+		const done = `${HEAD}## One {lint-ignore=core/image-alt}\n\n![](a.png)\n`;
+		expect(
+			apply(done, targetAt(done, "![]", "core/image-alt"), "agenda-item")
+				.status,
+		).toBe("unchanged");
+		const bad = `${HEAD}## One {lint-ignore}\n\n![](a.png)\n`;
+		expect(
+			apply(bad, targetAt(bad, "![]", "core/image-alt"), "agenda-item").status,
+		).toBe("unavailable");
+	});
+
+	it("reports a rule that the block ignores already, and a block with a front matter it cannot read", () => {
+		const done = `${HEAD}\`\`\`rawtext\n---\nlint-ignore:\n  - rule: acme:text/todo\n---\nsome TODO\n\`\`\`\n`;
+		expect(
+			apply(done, targetAt(done, "TODO", "acme:text/todo"), "block").status,
+		).toBe("unchanged");
+		const broken = `${HEAD}\`\`\`rawtext\n---\nlint-ignore: 3\n---\nsome TODO\n\`\`\`\n`;
+		expect(
+			apply(broken, targetAt(broken, "TODO", "acme:text/todo"), "block").status,
+		).toBe("unavailable");
+		const open = `${HEAD}\`\`\`rawtext\n---\nother: 1\n---\nsome TODO\n\`\`\`\n`;
+		const added = apply(
+			open,
+			targetAt(open, "TODO", "acme:text/todo"),
+			"block",
+		);
+		expect(added.text).toContain(
+			"other: 1\nlint-ignore:\n  - rule: acme:text/todo\n",
+		);
+		const removed = apply(
+			added.text,
+			{
+				...targetAt(added.text, "TODO", "acme:text/todo"),
+				suppression: { scope: "block" },
+			},
+			"remove",
+		);
+		expect(removed.text).toBe(open);
+	});
+
+	it("fails closed when the edit throws", () => {
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, text);
+		const broken = {
+			get parseOptions(): never {
+				throw new Error("broken");
+			},
+		} as never;
+		expect(
+			applyIgnore({
+				ytext,
+				origin: ORIGIN,
+				registry: broken,
+				target: targetAt(text, "![]", "core/image-alt"),
+				action: "instance",
+			}).status,
+		).toBe("failed");
+		expect(ytext.toString()).toBe(text);
+	});
+});
+
+describe("Remove ignore, further cases", () => {
+	const gone = (
+		text: string,
+		needle: string,
+		rule: string,
+		scope = "instance",
+	) =>
+		apply(
+			text,
+			{
+				...targetAt(text, needle, rule),
+				suppression: { scope: scope as "instance" },
+			},
+			"remove",
+		);
+
+	it("removes a comment that sits right after the text, and one after a node", () => {
+		const text = `${HEAD}## One\n\nword<!-- lint-ignore core/x -->\n`;
+		expect(gone(text, "word", "core/x").text).toBe(`${HEAD}## One\n\nword\n`);
+		const after = `${HEAD}## One\n\n![](a.png)<!-- lint-ignore core/x -->\n`;
+		expect(gone(after, "![]", "core/x").text).toBe(
+			`${HEAD}## One\n\n![](a.png)\n`,
+		);
+		const spaced = `${HEAD}## One\n\nword <!-- lint-ignore core/x -->\n`;
+		expect(gone(spaced, "word", "core/x").text).toBe(`${HEAD}## One\n\nword\n`);
+	});
+
+	it("removes one rule of a YAML comment and keeps the others", () => {
+		const text = `---\ndate: 2026-01-01\nbogus: "a #b" # lint-ignore core/x,core/y reason="r"\n---\n\nText\n`;
+		const one = gone(text, "bogus", "core/x");
+		expect(one.text).toContain('# lint-ignore core/y reason="r"');
+		const added = apply(
+			`---\ndate: 2026-01-01\nbogus: "a #b"\nother: 'it''s'\n---\n\nText\n`,
+			targetAt(
+				`---\ndate: 2026-01-01\nbogus: "a #b"\nother: 'it''s'\n---\n\nText\n`,
+				"other",
+				"core/z",
+			),
+			"instance",
+		);
+		expect(added.text).toContain("other: 'it''s' # lint-ignore core/z");
+	});
+
+	it("does not remove what is not there", () => {
+		const text = `---\ndate: 2026-01-01\nbogus: 1 # lint-ignore core/y\n---\n\nText\n`;
+		expect(gone(text, "bogus", "core/x").status).toBe("unavailable");
+		const plain = `---\ndate: 2026-01-01\nbogus: 1\n---\n\nText\n`;
+		expect(gone(plain, "bogus", "core/x").status).toBe("unavailable");
+		const markdown = `${HEAD}## One\n\n![](a.png)\n`;
+		expect(gone(markdown, "![]", "core/image-alt").status).toBe("unavailable");
+		expect(gone(markdown, "![]", "core/image-alt", "agenda-item").status).toBe(
+			"unavailable",
+		);
+		expect(gone(markdown, "![]", "core/image-alt", "block").status).toBe(
+			"unavailable",
+		);
+		expect(gone(markdown, "![]", "core/image-alt", "block").text).toBe(
+			markdown,
+		);
+	});
+
+	it("removes the attribute of a list item and of the agenda item that holds the anchor", () => {
+		const item = `${HEAD}## One\n\n- first ![](a.png) {lint-ignore=core/image-alt}\n- second\n`;
+		expect(gone(item, "![]", "core/image-alt", "node").text).toBe(
+			`${HEAD}## One\n\n- first ![](a.png)\n- second\n`,
+		);
+		const two = `${HEAD}## One {lint-ignore=core/image-alt}\n\nx\n\n## Two\n\n![](a.png)\n`;
+		expect(gone(two, "![]", "core/image-alt", "agenda-item").status).toBe(
+			"unavailable",
+		);
+		const same = `${HEAD}## One {lint-ignore=core/image-alt}\n\n![](a.png)\n\n## Two\n`;
+		expect(gone(same, "![]", "core/image-alt", "agenda-item").text).toContain(
+			"## One\n",
+		);
+		const inner = `${HEAD}\`\`\`memo\n---\nname: x\n---\n## Inner {lint-ignore=core/image-alt}\n\n![](a.png)\n\`\`\`\n`;
+		expect(gone(inner, "![]", "core/image-alt", "agenda-item").text).toContain(
+			"## Inner\n",
+		);
 	});
 });
