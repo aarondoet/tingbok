@@ -3,8 +3,16 @@
  * layout and get the default; a signed-in user's choice is read and written through the user's row.
  */
 import type { Executor } from "./db/user-settings.ts";
-import { defineUserSetting, readUserSetting, writeUserSetting } from "./db/user-settings.ts";
-import { DEFAULT_LAYOUT, LayoutChoice, type Layout } from "#lib/editor/preview/layout.ts";
+import {
+	defineUserSetting,
+	readUserSetting,
+	writeUserSetting,
+} from "./db/user-settings.ts";
+import {
+	DEFAULT_LAYOUT,
+	LayoutChoice,
+	type Layout,
+} from "#lib/editor/preview/layout.ts";
 
 /** The layout setting: its key, its schema and the default (decided 2026-12-11). */
 export const PROTOCOL_LAYOUT = defineUserSetting<Layout>(

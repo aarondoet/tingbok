@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, integer, jsonb, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import {
+	check,
+	integer,
+	jsonb,
+	pgTable,
+	primaryKey,
+	text,
+	uuid,
+} from "drizzle-orm/pg-core";
 import { instantTz } from "../types.ts";
 import { user } from "./auth.ts";
 
@@ -25,9 +33,6 @@ export const userSetting = pgTable(
 	},
 	(table) => [
 		primaryKey({ columns: [table.userId, table.key] }),
-		check(
-			"user_setting_key",
-			sql`${table.key} ~ '^[a-z][a-z0-9.-]*$'`,
-		),
+		check("user_setting_key", sql`${table.key} ~ '^[a-z][a-z0-9.-]*$'`),
 	],
 );

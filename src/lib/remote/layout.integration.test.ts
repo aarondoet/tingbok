@@ -63,11 +63,7 @@ describe("the protocol layout remote functions", () => {
 
 	it("refuses to store a layout for an anonymous visitor", async () => {
 		await expect(
-			callRemote(
-				setProtocolLayout,
-				{ layout: "visual" },
-				{ database: db() },
-			),
+			callRemote(setProtocolLayout, { layout: "visual" }, { database: db() }),
 		).rejects.toMatchObject({ status: 401 });
 	});
 
@@ -76,7 +72,10 @@ describe("the protocol layout remote functions", () => {
 			callRemote(
 				setProtocolLayout,
 				{ layout: "preview" },
-				{ locals: { user: await addUser("layout-bad@example.org") }, database: db() },
+				{
+					locals: { user: await addUser("layout-bad@example.org") },
+					database: db(),
+				},
 			),
 		).rejects.toThrow();
 	});
