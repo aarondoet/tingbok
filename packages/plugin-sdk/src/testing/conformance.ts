@@ -511,6 +511,83 @@ function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
 	return checks;
 }
 
+/** The marker text the confidentiality check plants in the internal part of its protocol. */
+export const INTERNAL_MARKER = "CONFORMANCE-internal-marker-5e1d";
+const PUBLIC_MARKER = "CONFORMANCE-public-marker-0b7a";
+
+/**
+ * Drives what a public reader can reach on the plugin, as an anonymous actor: its routes with
+ * `auth: "public"`, and its routes and actions that need only `core:protocol.read`. Their handlers run
+ * with the id of a protocol whose internal part carries a marker (the plugin's `ctx.protocols` serves
+ * it, the internal version to the system actor), and nothing they return may contain the marker.
+ * A handler that rejects the input is fine; one that returns internal text is not.
+ */
+async function checkConfidentiality(
+	options: ConformanceOptions,
+): Promise<void> {
+	const protocolId = "00000000-0000-4000-8000-000000000c0f";
+	const protocols = [
+		{
+			id: protocolId,
+			publicText: `## Open\n\n${PUBLIC_MARKER}\n`,
+			internalText: `## Open\n\n${PUBLIC_MARKER}\n\n\`\`\`internal\n${INTERNAL_MARKER}\n\`\`\`\n`,
+		},
+	];
+	const host = await createTestHost({
+		plugins: options.plugins,
+		database: await options.database(),
+		protocols,
+	});
+	try {
+		assertProvisioned(host, options.id);
+		const surfaces = host.surfaces(options.id);
+		const reachable: {
+			what: string;
+			handler: (i: never, c: never) => unknown;
+		}[] = [];
+		for (const { method, path, route } of surfaces.routes) {
+			const open =
+				route.auth === "public" || route.permission === "core:protocol.read";
+			if (open) {
+				reachable.push({
+					what: `${method} ${path}`,
+					handler: route.handler as never,
+				});
+			}
+		}
+		for (const { name, def } of surfaces.actions) {
+			if (def.permission === "core:protocol.read") {
+				reachable.push({
+					what: `action ${name}`,
+					handler: def.handler as never,
+				});
+			}
+		}
+		const ctx = { db: host.db(options.id), actor: { kind: "anonymous" } };
+		const inputs = [
+			undefined,
+			{},
+			{ protocolId, id: protocolId, protocol: protocolId },
+		];
+		for (const { what, handler } of reachable) {
+			for (const input of inputs) {
+				let result: unknown;
+				try {
+					result = await handler(input as never, ctx as never);
+				} catch {
+					continue;
+				}
+				assert.ok(
+					!JSON.stringify(result ?? null).includes(INTERNAL_MARKER),
+					`${what} returns internal protocol text to a public reader`,
+				);
+			}
+		}
+	} finally {
+		await host.close();
+	}
+}
+
 /** The conformance checks of one plugin, in the order they run. */
 export function conformanceChecks(
 	options: ConformanceOptions,
@@ -638,6 +715,11 @@ export function conformanceChecks(
 	);
 
 	checks.push(...lintChecks(options));
+
+	checks.push({
+		name: "keeps internal text from a public reader on its routes and actions",
+		run: () => checkConfidentiality(options),
+	});
 
 	checks.push({
 		name: "reports a read of a plugin it does not declare",

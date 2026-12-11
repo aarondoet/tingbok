@@ -1,4 +1,6 @@
-import { describe, it, vi } from "vitest";
+import * as v from "valibot";
+import { defineServer } from "../plugin/define.ts";
+import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import { conformanceChecks } from "./conformance.ts";
 import { databaseFromEnv, type TestPlugin } from "./host.ts";
@@ -22,6 +24,10 @@ vi.mock("../../../../tests/fixtures/plugins/example-lib-v1/i18n.gen.js", () =>
 );
 vi.mock("../../../../tests/fixtures/plugins/example-consumer/i18n.gen.js", () =>
 	sampleMessages("plugin_example_consumer_", ["title", "description"]),
+);
+
+vi.mock("../../../../tests/fixtures/plugins/example-leaky/i18n.gen.js", () =>
+	sampleMessages("plugin_example_leaky_", ["title", "description"]),
 );
 
 const fixture = (name: string) => `../../../../tests/fixtures/plugins/${name}`;
@@ -58,3 +64,93 @@ for (const id of [
 		for (const check of checks) it(check.name, check.run);
 	});
 }
+
+describe("the confidentiality check", () => {
+	const database = useTestDatabase();
+	const find = (checks: ReturnType<typeof conformanceChecks>) =>
+		checks.find((c) => c.name.startsWith("keeps internal text"))!;
+
+	it("fails a plugin whose public route returns internal text", async () => {
+		const leaky = await load("example-leaky");
+		const check = find(
+			conformanceChecks({
+				plugins: [leaky],
+				id: "example:leaky" as PluginId,
+				database: async () => databaseFromEnv((await database).env),
+			}),
+		);
+		await expect(check.run()).rejects.toThrow(/internal protocol text/);
+	});
+
+	const withServer = async (server: TestPlugin["server"]) => {
+		const leaky = await load("example-leaky");
+		return find(
+			conformanceChecks({
+				plugins: [{ ...leaky, server }],
+				id: "example:leaky" as PluginId,
+				database: async () => databaseFromEnv((await database).env),
+			}),
+		);
+	};
+
+	it("passes a plugin that reads the public version, rejects bad input, or needs more than public read", async () => {
+		const check = await withServer(
+			defineServer({
+				actions: {
+					show: { input: v.object({}) },
+					boom: { input: v.object({}) },
+				},
+				setup: ({ routes, actions, protocols }) => {
+					routes.add("GET", "/public", {
+						auth: "public",
+						input: v.object({ protocolId: v.string() }),
+						handler: async ({ protocolId }) => ({
+							text: await protocols.readText(protocolId, { version: "public" }),
+						}),
+					});
+					routes.add("GET", "/edit", {
+						permission: "core:protocol.edit",
+						handler: async () => ({
+							text: await protocols.readText(
+								"00000000-0000-4000-8000-000000000c0f",
+								{ version: "internal" },
+							),
+						}),
+					});
+					actions.define("show", {
+						input: v.object({}),
+						permission: "core:protocol.read",
+						handler: async () => undefined,
+					});
+					actions.define("boom", {
+						input: v.object({}),
+						permission: "core:protocol.read",
+						handler: async () => {
+							throw new Error("bad input");
+						},
+					});
+				},
+			}) as never,
+		);
+		await check.run();
+	});
+
+	it("fails a plugin whose public-read action returns internal text", async () => {
+		const check = await withServer(
+			defineServer({
+				actions: { leak: { input: v.object({}) } },
+				setup: ({ actions, protocols }) => {
+					actions.define("leak", {
+						input: v.object({}),
+						permission: "core:protocol.read",
+						handler: async () =>
+							protocols.readText("00000000-0000-4000-8000-000000000c0f", {
+								version: "internal",
+							}),
+					});
+				},
+			}) as never,
+		);
+		await expect(check.run()).rejects.toThrow(/action leak/);
+	});
+});

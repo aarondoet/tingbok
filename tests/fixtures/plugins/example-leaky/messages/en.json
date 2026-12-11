@@ -1,0 +1,4 @@
+{
+	"title": "Leaky",
+	"description": "A plugin that returns internal protocol text to a public reader, to prove the conformance check fails."
+}

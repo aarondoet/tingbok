@@ -137,6 +137,11 @@ export type Registrations = {
 		method: HttpMethod,
 		segments: readonly string[],
 	): RouteMatch | undefined;
+	/** Everything the plugin registered that answers requests (actions and routes), when it is active. */
+	surfaces(plugin: PluginId): {
+		actions: RegisteredAction[];
+		routes: RegisteredRoute[];
+	};
 	/** The job handlers of every registered plugin job, for the queue's definitions at startup. */
 	jobDefinitions(): JobDefinition[];
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
@@ -348,6 +353,13 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 				if (literals > bestLiterals) best = { route, params };
 			}
 			return best;
+		},
+		surfaces(plugin) {
+			if (!active(plugin)) return { actions: [], routes: [] };
+			return {
+				actions: [...actions.values()].filter((a) => a.plugin === plugin),
+				routes: routes.filter((r) => r.plugin === plugin),
+			};
 		},
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {

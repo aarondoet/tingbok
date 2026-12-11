@@ -20,4 +20,5 @@ export {
 	type TestHost,
 	type TestHostOptions,
 	type TestPlugin,
+	type TestProtocol,
 } from "./host.ts";
