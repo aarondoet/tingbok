@@ -651,3 +651,32 @@ describe("VisualEditor inherited marks", () => {
 		expect(ytext.toString()).toBe("## Budget {internal}\n\nBody");
 	});
 });
+
+describe("VisualEditor front matter", () => {
+	it("writes a change of the protocol's front matter form into the text and keeps its comments", async () => {
+		const connected = room(
+			"---\n# the meeting\ntitle: Annual # short\n---\n\n# Welcome\n",
+		);
+		const screen = await render(VisualEditor, {
+			ytext: connected.ytext,
+			awareness: connected.awareness,
+			registry,
+			user,
+			locale: "en",
+			timeZone: "UTC",
+			frontMatterSchema: v.object({ title: v.string() }),
+		});
+		await settle();
+		const title = (
+			screen.container as HTMLElement
+		).querySelector<HTMLInputElement>('[data-key="title"]');
+		if (title === null) throw new Error("no title field");
+		expect(title.value).toBe("Annual");
+		title.value = "Budget";
+		title.dispatchEvent(new Event("change"));
+		await settle();
+		expect(connected.ytext.toString()).toBe(
+			"---\n# the meeting\ntitle: Budget # short\n---\n\n# Welcome\n",
+		);
+	});
+});

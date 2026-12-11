@@ -121,6 +121,11 @@ function setKey(document: Document, key: string, value: unknown): void {
 	document.set(key, value);
 }
 
+/** Whether a YAML Document holds no key. */
+function isEmpty(document: Document): boolean {
+	return !isMap(document.contents) || document.contents.items.length === 0;
+}
+
 /**
  * Writes one key of the front matter at the top-level node `index` of the tree. `expected` is the
  * YAML source the form read; the edit changes nothing when the node holds other text, when it is not
@@ -153,7 +158,7 @@ export function frontMatterEdit(
 				return;
 			}
 			setKey(document, key, value);
-			node.value = document.toString(YAML_LAYOUT);
+			node.value = isEmpty(document) ? "" : document.toString(YAML_LAYOUT);
 			markRewritten([node]);
 			return;
 		}
@@ -167,12 +172,15 @@ export function frontMatterEdit(
 				return;
 			}
 			setKey(document, key, value);
-			node.frontMatter = {
-				...front,
-				document,
-				source: document.toString(YAML_LAYOUT),
-				data: document.toJS(),
-			};
+			// The last key of a block's front matter removes the front matter: the block has none.
+			node.frontMatter = isEmpty(document)
+				? { source: "", line: front.line, data: {} }
+				: {
+						...front,
+						document,
+						source: document.toString(YAML_LAYOUT),
+						data: document.toJS(),
+					};
 			markRewritten([node]);
 		}
 	};

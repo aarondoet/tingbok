@@ -32,7 +32,7 @@ function editText(
 	key: string,
 	value: unknown,
 ): string {
-	const ytext = new Y.Doc().get("source") as Y.Text;
+	const ytext = new Y.Doc().get("source");
 	ytext.insert(0, text);
 	applyStructuredEdit(
 		ytext,
@@ -122,6 +122,30 @@ describe("formFieldsOf", () => {
 		]);
 	});
 
+	it("reads each entry's kind through optional and nullable wrappers", () => {
+		const fields = formFieldsOf(
+			v.object({
+				status: v.optional(v.picklist(["open", "done"]), "open"),
+				urgent: v.optional(v.boolean()),
+				points: v.nullable(v.number()),
+				note: v.optional(v.nullable(v.string())),
+				tags: v.array(v.string()),
+			}),
+		);
+		expect(fields).toEqual([
+			{
+				key: "status",
+				kind: "choice",
+				required: false,
+				options: ["open", "done"],
+			},
+			{ key: "urgent", kind: "boolean", required: false, options: [] },
+			{ key: "points", kind: "number", required: false, options: [] },
+			{ key: "note", kind: "text", required: false, options: [] },
+			{ key: "tags", kind: "list", required: true, options: [] },
+		]);
+	});
+
 	it("gives no fields when there is no schema or it has no entries", () => {
 		expect(formFieldsOf(undefined)).toEqual([]);
 		expect(formFieldsOf(v.string())).toEqual([]);
@@ -197,6 +221,12 @@ describe("frontMatterEdit on the protocol's front matter", () => {
 		);
 	});
 
+	it("leaves an empty front matter when its last key is removed", () => {
+		expect(
+			editText("---\ntitle: A\n---\n", index, "title: A", "title", undefined),
+		).toBe("---\n---\n");
+	});
+
 	it("changes nothing when the form read other text than the one written", () => {
 		expect(editText(PROTOCOL, index, "title: Old", "title", "New")).toBe(
 			PROTOCOL,
@@ -264,6 +294,12 @@ describe("frontMatterEdit on a block's front matter", () => {
 		const after = editText(text, 1, "owner: bob\n", "owner", "carol");
 		expect(after.startsWith(block)).toBe(true);
 		expect(after).toContain("owner: carol");
+	});
+
+	it("keeps an empty front matter in a block whose body would otherwise read as front matter", () => {
+		expect(editText(block, 0, yaml, "owner", undefined)).toBe(
+			"```note\n---\n---\nBody text\n```\n",
+		);
 	});
 
 	it("parses the block it writes back", () => {

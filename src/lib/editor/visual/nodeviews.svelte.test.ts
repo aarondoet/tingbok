@@ -11,7 +11,11 @@ import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import type { FoldControls } from "./folding.ts";
-import { typeNodeName, visualSchemaFor } from "../bridge/schema.ts";
+import {
+	PROTOCOL_FRONT_MATTER,
+	typeNodeName,
+	visualSchemaFor,
+} from "../bridge/schema.ts";
 import VisualEditor from "./VisualEditor.svelte";
 import { nodeViewsFor } from "./nodeviews.ts";
 
@@ -159,7 +163,7 @@ describe("block type form", () => {
 		points.value = "";
 		change(points);
 		await settle();
-		expect(ytext.toString()).toBe("```todo\nBody\n```");
+		expect(ytext.toString()).toBe("```todo\nBody\n```\n");
 	});
 
 	it("shows a change of the text in the form, except in the field that has the focus", async () => {
@@ -279,6 +283,14 @@ describe("block type form", () => {
 	});
 });
 
+/** The front-matter writes the views ask for: index, expected text, key and value, in order. */
+let writes: unknown[][] = [];
+
+/** Records a front-matter write; the bridge would turn it into a structured edit. */
+function recordWrite(...args: unknown[]): void {
+	writes.push(args);
+}
+
 /** The schema's node type of a name. */
 function nodeType(name: string): NodeType {
 	const type = visualSchemaFor(registry).schema.nodes[name];
@@ -287,11 +299,13 @@ function nodeType(name: string): NodeType {
 }
 
 /** A node view of a registered node type, built as the editor builds it. */
-function viewOf(name: string) {
+function viewOf(name: string, protocolSchema?: v.GenericSchema) {
 	const views = nodeViewsFor({
 		registry,
 		moveAgendaItem: () => {},
+		editFrontMatter: recordWrite,
 		fold: noFold,
+		protocolSchema,
 	});
 	const factory = views[name];
 	if (factory === undefined) throw new Error(`no node view ${name}`);
@@ -307,7 +321,12 @@ function editorOn(
 	document.body.append(host);
 	return new EditorView(host, {
 		state: EditorState.create({ doc }),
-		nodeViews: nodeViewsFor({ registry, moveAgendaItem, fold: noFold }),
+		nodeViews: nodeViewsFor({
+			registry,
+			moveAgendaItem,
+			editFrontMatter: recordWrite,
+			fold: noFold,
+		}),
 	});
 }
 
@@ -339,6 +358,7 @@ describe("node views built directly", () => {
 		const views = nodeViewsFor({
 			registry,
 			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
 			fold: {
 				...noFold,
 				setCollapsed: (index) => {
@@ -432,6 +452,69 @@ describe("node views built directly", () => {
 		expect(view.ignoreMutation?.({ target: view.dom } as never)).toBe(true);
 	});
 
+	it("writes a change of a block's form as a structured edit of its front matter", () => {
+		writes = [];
+		const node = nodeType(typeNodeName("todo")).create(
+			{ frontMatter: "status: open\n" },
+			visualSchemaFor(registry).schema.text("Body"),
+		);
+		const view = editorOn(nodeType("doc").create(null, [node]));
+		const nodeView = viewOf(typeNodeName("todo"))(
+			node,
+			view,
+			() => 0,
+		) as NodeView;
+		const status = nodeView.dom.querySelector<HTMLSelectElement>(
+			'[data-key="status"]',
+		);
+		if (status === null) throw new Error("no status");
+		status.value = "done";
+		change(status);
+		expect(writes).toEqual([[0, "status: open\n", "status", "done"]]);
+		view.destroy();
+	});
+
+	it("gives the protocol's front matter a form of its schema, and writes a change of it", () => {
+		writes = [];
+		const schema = v.object({
+			title: v.pipe(v.string(), v.minLength(1)),
+			room: v.optional(v.picklist(["A", "B"])),
+		});
+		const node = nodeType(PROTOCOL_FRONT_MATTER).create({
+			frontMatter: "title: Annual",
+		});
+		const view = editorOn(nodeType("doc").create(null, [node]));
+		const nodeView = viewOf(PROTOCOL_FRONT_MATTER, schema)(
+			node,
+			view,
+			() => 0,
+		) as NodeView;
+		const title =
+			nodeView.dom.querySelector<HTMLInputElement>('[data-key="title"]');
+		if (title === null) throw new Error("no title");
+		expect(title.value).toBe("Annual");
+		expect(title.required).toBe(true);
+		expect(nodeView.dom.querySelector(".visual-field-required")).not.toBeNull();
+		title.value = "Budget";
+		change(title);
+		expect(writes).toEqual([[0, "title: Annual", "title", "Budget"]]);
+		expect(nodeView.update?.(node, [], DecorationSet.empty)).toBe(true);
+		view.destroy();
+	});
+
+	it("gives the protocol's front matter an empty form without a schema", () => {
+		const node = nodeType(PROTOCOL_FRONT_MATTER).create({
+			frontMatter: "title: Annual",
+		});
+		const nodeView = viewOf(PROTOCOL_FRONT_MATTER)(
+			node,
+			noView,
+			none,
+		) as NodeView;
+		expect(nodeView.dom.querySelector(".visual-form-empty")).not.toBeNull();
+		expect(nodeView.dom.querySelectorAll("[data-key]").length).toBe(0);
+	});
+
 	it("ignores a form change when the position of its block is not known", () => {
 		const node = nodeType(typeNodeName("todo")).create(
 			{ frontMatter: "status: open\n" },
@@ -492,6 +575,7 @@ describe("node views built directly", () => {
 		const factory = nodeViewsFor({
 			registry,
 			moveAgendaItem: (index, to) => moved.push([index, to]),
+			editFrontMatter: recordWrite,
 			fold: noFold,
 		}).heading;
 		const item = factory?.(doc.child(0), view, () => position) as NodeView;
@@ -517,6 +601,7 @@ describe("node views built directly", () => {
 		const views = nodeViewsFor({
 			registry,
 			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
 			fold: noFold,
 		});
 		expect(
