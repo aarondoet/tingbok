@@ -91,6 +91,21 @@ describe("the server context", () => {
 		}
 	});
 
+	it("uses the protocol reader and access check the host provides", async () => {
+		const protocols = { get: vi.fn(async () => undefined) };
+		const access = { canReadInternal: vi.fn(async () => true) };
+		const ctx = buildServerContext(services({ protocols, access } as never));
+		await expect(ctx.protocols.get("p-1")).resolves.toBeUndefined();
+		expect(protocols.get).toHaveBeenCalledWith("p-1");
+		await expect(
+			ctx.access.canReadInternal({ kind: "user" }, "p-1"),
+		).resolves.toBe(true);
+		expect(access.canReadInternal).toHaveBeenCalledWith(
+			{ kind: "user" },
+			"p-1",
+		);
+	});
+
 	it("names the unavailable service in its message", () => {
 		const error = new PluginServiceUnavailable("audit.write");
 		expect(error.name).toBe("PluginServiceUnavailable");

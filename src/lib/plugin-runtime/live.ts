@@ -17,6 +17,11 @@ import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
+import {
+	canReadInternal,
+	protocolAccessDeps,
+	protocolReader,
+} from "../server/protocol-access/index.ts";
 import { config as startupConfig } from "../server/startup.ts";
 import { corePermissions } from "../server/permissions/core.ts";
 import { rebuildPermissionRegistry } from "../server/permissions/index.ts";
@@ -309,6 +314,7 @@ function contextFor(
 	access: Parameters<typeof buildServerContext>[0]["plugins"],
 ): ServerContext {
 	const id = entry.id;
+	const protocols = protocolAccessDeps();
 	return buildServerContext({
 		id,
 		version: entry.version,
@@ -334,6 +340,11 @@ function contextFor(
 			return row.locale;
 		},
 		timeZone: (context) => getTimezone(context as TimezoneContext),
+		protocols: protocolReader(protocols),
+		access: {
+			canReadInternal: (actor, protocolId) =>
+				canReadInternal(protocols, actor, protocolId),
+		},
 	});
 }
 
