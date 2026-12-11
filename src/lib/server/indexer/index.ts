@@ -1,0 +1,213 @@
+/*
+ * The indexer (P6-5): after a protocol's text changes, one transaction gives the nodes that lack an ID
+ * their ID (a system edit through the collaboration write path), projects the text into `protocol` and
+ * `agenda_item`, runs the plugins' `index` handlers and records how far the text it read goes
+ * (`indexed_up_to_id`). It runs as a keyed, delayed job per protocol under the protocol's advisory
+ * lock, so two instances never index, or assign IDs, for the same protocol at once. A scheduled job
+ * queues the protocols whose text has moved past their `indexed_up_to_id` (a restart, a lost job).
+ * Lint is not part of it: the diagnostics are computed where they are read.
+ */
+import * as Y from "@y/y";
+import { eq, sql } from "drizzle-orm";
+import type { Context } from "@tingbok/plugin-sdk";
+import { getTimezone } from "#lib/time/timezone.ts";
+import { assignIds } from "#lib/syntax/edit.ts";
+import { parse } from "#lib/syntax/parse.ts";
+import {
+	createSyntaxRegistry,
+	type SyntaxRegistry,
+} from "#lib/syntax/registry.ts";
+import type { Database, Transaction } from "../db/client.ts";
+import { agendaItem, protocol } from "../db/schema/index.ts";
+import { INDEX_JOB, REINDEX_JOB } from "../collab/keys.ts";
+import type { Jobs, JobDefinition } from "../jobs/types.ts";
+import { emit as emitOutbox } from "../outbox/index.ts";
+import type { OutboxEventInput } from "../outbox/types.ts";
+import {
+	lockProtocolShared,
+	readDocument,
+	SOURCE_TEXT,
+	staleProtocols,
+} from "../protocol-access/document.ts";
+import type { AppendIn } from "../protocol-access/history.ts";
+import { indexableTree, projectTree } from "./project.ts";
+
+export { INDEX_JOB, REINDEX_JOB };
+export { staleProtocols };
+export type { Projection } from "./project.ts";
+
+/** The outbox event written when a protocol's projection was updated. */
+export const INDEXED_EVENT = "core:document.indexed";
+
+/** The reindex job runs every ten minutes; it queues at most this many protocols per run. */
+export const REINDEX_CRON = "*/10 * * * *";
+export const REINDEX_BATCH = 200;
+
+export type IndexerDeps = {
+	database: Database;
+	/** The syntax the text is read with: core's, plus the enabled plugins' contributions. */
+	registry: () => SyntaxRegistry | Promise<SyntaxRegistry>;
+	/** Appends an update in the caller's transaction, as the collaboration store does. */
+	appendIn: AppendIn;
+	/** Records an event in the caller's transaction (the outbox). */
+	emit: (tx: Transaction, event: OutboxEventInput) => Promise<unknown>;
+	/** The locale and time zone the plugins' handlers run with. */
+	context: () => Promise<Context>;
+};
+
+export type IndexResult =
+	| { status: "missing" }
+	| { status: "indexed"; upToId: number; idsAssigned: number };
+
+/** The advisory lock key of a protocol's indexing; the lock is held until the transaction ends. */
+export function indexLockKey(protocolId: string): string {
+	return `index:${protocolId}`;
+}
+
+/**
+ * Indexes one protocol in one transaction, under its advisory lock. Idempotent: running it on an
+ * unchanged text rewrites the same rows and assigns no ID.
+ */
+export function indexProtocol(
+	deps: IndexerDeps,
+	protocolId: string,
+): Promise<IndexResult> {
+	return deps.database.transaction(async (tx) => {
+		// raw-sql: the protocol's indexing lock; Drizzle has no helper for pg_advisory_xact_lock.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${indexLockKey(protocolId)}, 0))`,
+		);
+		const row = await tx.query.protocol.findFirst({
+			columns: { id: true, typeId: true, status: true },
+			where: { id: protocolId },
+		});
+		if (!row) return { status: "missing" };
+		const registry = await deps.registry();
+		const context = await deps.context();
+		await lockProtocolShared(tx, protocolId);
+		const { doc, upToId: loadedUpTo } = await readDocument(tx, protocolId);
+		let upToId = loadedUpTo;
+		const source = doc.get(SOURCE_TEXT) as Y.Node;
+
+		// The ID pass writes into a copy of the loaded document; its difference is the system update.
+		const before = Y.encodeStateVector(doc);
+		const idsAssigned = await assignIds(source, registry, {
+			mode: "live",
+			protocolId,
+			context,
+		});
+		if (idsAssigned > 0) {
+			upToId = await deps.appendIn(
+				tx,
+				protocolId,
+				Y.encodeStateAsUpdate(doc, before),
+				{ kind: "system" },
+			);
+		}
+
+		const tree = parse(source.toString(), registry.parseOptions);
+		const projection = projectTree(tree);
+		await tx
+			.update(protocol)
+			.set({
+				// A planned protocol has no times yet (its date is in the slug).
+				startsAtLocal:
+					row.status === "planned" ? null : projection.startsAtLocal,
+				endsAtLocal: row.status === "planned" ? null : projection.endsAtLocal,
+				dateOnly: row.status === "planned" ? false : projection.dateOnly,
+				hasInternal: projection.hasInternal,
+				indexedUpToId: upToId,
+			})
+			.where(eq(protocol.id, protocolId));
+		await tx.delete(agendaItem).where(eq(agendaItem.protocolId, protocolId));
+		if (projection.agenda.length > 0) {
+			await tx
+				.insert(agendaItem)
+				.values(projection.agenda.map((item) => ({ protocolId, ...item })));
+		}
+
+		// Plugin projections: live-activated namespaces only (a compile handles the others).
+		const visible = indexableTree(tree, registry);
+		for (const { contribution } of registry.registrations) {
+			if (
+				!contribution.index ||
+				contribution.identity?.activation === "compile"
+			) {
+				continue;
+			}
+			await contribution.index(visible, {
+				...context,
+				mode: "live",
+				protocolId,
+			});
+		}
+
+		await deps.emit(tx, {
+			name: INDEXED_EVENT,
+			payload: { protocolId, typeId: row.typeId, upToId },
+		});
+		return { status: "indexed", upToId, idsAssigned };
+	});
+}
+
+const RETRY = {
+	limit: 5,
+	delaySeconds: 60,
+	backoff: true,
+	maxDelaySeconds: 3600,
+} as const;
+
+/** The indexing job (keyed by protocol) and the scheduled reindex that queues the stale ones. */
+export async function indexerJobs(
+	deps: IndexerDeps,
+	jobs: () => Pick<Jobs, "enqueue">,
+): Promise<JobDefinition[]> {
+	return [
+		{
+			name: INDEX_JOB,
+			keyed: true,
+			retry: RETRY,
+			handler: async (data) => {
+				await indexProtocol(deps, (data as { protocolId: string }).protocolId);
+			},
+		},
+		{
+			name: REINDEX_JOB,
+			retry: RETRY,
+			handler: async () => {
+				for (const protocolId of await staleProtocols(
+					deps.database,
+					REINDEX_BATCH,
+				)) {
+					await jobs().enqueue(
+						INDEX_JOB,
+						{ protocolId },
+						{ singletonKey: protocolId },
+					);
+				}
+			},
+			schedule: { cron: REINDEX_CRON, tz: await getTimezone() },
+		},
+	];
+}
+
+/** The core registry: no plugin contributes syntax until the first plugin that does is enabled. */
+export function coreRegistry(): SyntaxRegistry {
+	return createSyntaxRegistry([]);
+}
+
+/** The instance's dependencies, resolved when a job runs. */
+export async function instanceIndexerDeps(): Promise<IndexerDeps> {
+	const [{ db }, { appendUpdateIn }] = await Promise.all([
+		import("../db/index.ts"),
+		import("../collab/index.ts"),
+	]);
+	const registry = coreRegistry();
+	return {
+		database: db(),
+		registry: () => registry,
+		appendIn: appendUpdateIn,
+		emit: emitOutbox,
+		context: async () => ({ locale: "en", timeZone: await getTimezone() }),
+	};
+}

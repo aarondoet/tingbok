@@ -70,6 +70,8 @@ export const protocol = pgTable(
 		}),
 		publishedMarkdown: text("published_markdown"),
 		publishedMarkdownPublic: text("published_markdown_public"),
+		/** The last `document_update` id the indexer's projection covers. A plain number, as `compiled_up_to_id` (compaction deletes log rows). */
+		indexedUpToId: bigint("indexed_up_to_id", { mode: "number" }),
 		/** Whether the text has any internal part; written by the indexer. */
 		hasInternal: boolean("has_internal").notNull().default(false),
 		/** Whether search engines may index this protocol's public pages (§10.9). */

@@ -30,3 +30,12 @@ export const CATCH_UP_OVERLAP = 1000;
 export function protocolLockKey(protocolId: string): string {
 	return `collab:${protocolId}`;
 }
+
+/** The keyed job that indexes one protocol; its key is the protocol id. */
+export const INDEX_JOB = "core:indexer/index";
+
+/** The scheduled job that queues an index job for every protocol whose projection is stale. */
+export const REINDEX_JOB = "core:indexer/reindex";
+
+/** An update queues an index job this long after it, unless one is queued already (the throttle). */
+export const INDEX_DELAY = Temporal.Duration.from({ seconds: 2 });

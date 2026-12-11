@@ -31,6 +31,8 @@ import {
 	AUTO_VERSION_DELAY,
 	AUTO_VERSION_JOB,
 	COMPACT_JOB,
+	INDEX_DELAY,
+	INDEX_JOB,
 } from "./keys.ts";
 
 export type UpdateActor = (typeof DOCUMENT_UPDATE_ACTORS)[number];
@@ -136,6 +138,12 @@ export function createCollabStore({
 			AUTO_VERSION_JOB,
 			{ protocolId },
 			{ tx, singletonKey: protocolId, delay: AUTO_VERSION_DELAY },
+		);
+		// The projection follows the text: a keyed job per protocol, delayed so a burst of edits indexes once.
+		await jobs.enqueue(
+			INDEX_JOB,
+			{ protocolId },
+			{ tx, singletonKey: protocolId, delay: INDEX_DELAY },
 		);
 		// Rows of a protocol are the updates since its last compaction, so counting them
 		// (up to the threshold) decides whether a compaction is due.

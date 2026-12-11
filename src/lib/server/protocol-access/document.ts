@@ -181,3 +181,24 @@ export async function currentSource(
 	const { doc } = await loadDocument(database, protocolId);
 	return doc.get(SOURCE_TEXT).toString();
 }
+
+/**
+ * The protocols whose text is newer than their projection: the newest update id (or, after a
+ * compaction, the state's) differs from `indexed_up_to_id`.
+ */
+export async function staleProtocols(
+	database: Database,
+	limit = 200,
+): Promise<string[]> {
+	// raw-sql: compares each protocol's watermark with the newest of two tables, which db.query cannot express.
+	const rows = await database.execute<{ id: string }>(sql`
+		SELECT p.id FROM protocol p
+		WHERE p.indexed_up_to_id IS DISTINCT FROM COALESCE(
+			(SELECT max(u.id) FROM document_update u WHERE u.protocol_id = p.id),
+			(SELECT s.up_to_id FROM document_state s WHERE s.protocol_id = p.id)
+		)
+		ORDER BY p.created_at
+		LIMIT ${limit}
+	`);
+	return [...rows].map((r) => r.id);
+}

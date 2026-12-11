@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5896e3cc-320a-4138-a3e8-6b2d3a9b56d1",
+  "prevIds": [
+    "eca8de82-5c71-4415-9fb2-70bf69c1c0a9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "protocol",
+        "indexed_up_to_id"
+      ],
+      "writes": [
+        "s|col|public.protocol.indexed_up_to_id",
+        "n|col|public.protocol.indexed_up_to_id",
+        "e|col|public.protocol.indexed_up_to_id"
+      ],
+      "reads": [
+        "n|tbl|public.protocol",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol",
+        "name": "indexed_up_to_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
