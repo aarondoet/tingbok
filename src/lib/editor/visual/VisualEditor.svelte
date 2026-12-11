@@ -34,6 +34,7 @@
 		wrapSpan,
 	} from "./operations.ts";
 	import { nodeViewsFor } from "./nodeviews.ts";
+	import { undoKeymap } from "./undo-keys.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
 	import {
 		foldControls,
@@ -60,10 +61,23 @@
 		 * none is given, and destroys only the store it made.
 		 */
 		folds?: FoldStore;
+		/**
+		 * The session's undo manager (`createSessionUndo`), shared with the source editor of the page so
+		 * that Mod-Z undoes either editor's edits. The editor makes its own when none is given.
+		 */
+		undoManager?: Y.UndoManager;
 	};
 
-	let { ytext, awareness, registry, user, locale, timeZone, folds }: Props =
-		$props();
+	let {
+		ytext,
+		awareness,
+		registry,
+		user,
+		locale,
+		timeZone,
+		folds,
+		undoManager,
+	}: Props = $props();
 
 	const uid = $props.id();
 	const hintId = `${uid}-hint`;
@@ -459,6 +473,7 @@
 			SOURCE_TEXT_NAME,
 			origin,
 			registry,
+			undoManager,
 		);
 		awareness.setLocalStateField("user", user);
 		const fold = foldControls(
@@ -471,6 +486,7 @@
 		connected.setPlugins([
 			presencePlugin(connected, awareness),
 			foldPlugin(store, registry, `${uid}-fold`, labelOf),
+			undoKeymap(connected),
 		]);
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,

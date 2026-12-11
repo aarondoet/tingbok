@@ -380,6 +380,26 @@ describe("VisualEditor tools, menus and agenda", () => {
 		expect(ytext.toString()).toBe("xBody");
 	});
 
+	it("undoes and redoes this client's edits with the keyboard", async () => {
+		const { container, ytext } = await mount("Body");
+		await settle();
+		await focusAtStart(container);
+		await userEvent.keyboard("x");
+		await settle();
+		expect(ytext.toString()).toBe("xBody");
+		await userEvent.keyboard("{Control>}z{/Control}");
+		await settle();
+		expect(ytext.toString()).toBe("Body");
+		await userEvent.keyboard("{Control>}y{/Control}");
+		await settle();
+		expect(ytext.toString()).toBe("xBody");
+		await userEvent.keyboard("{Control>}z{/Control}");
+		await settle();
+		await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+		await settle();
+		expect(ytext.toString()).toBe("xBody");
+	});
+
 	it("opens the Insert menu with its button, moves between its entries and closes it with Escape", async () => {
 		const { container } = await mount("Body");
 		await settle();
