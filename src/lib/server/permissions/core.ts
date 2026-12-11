@@ -78,6 +78,7 @@ registerPermission({
 	label: m.permission_protocol_edit,
 	uses: [
 		"src/lib/remote/history.remote.ts",
+		"src/lib/remote/protocols.remote.ts",
 		"src/lib/server/collab/access.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",

@@ -198,6 +198,8 @@ describe("the protocol page", () => {
 			showPublic: false,
 			openEditors: true,
 			timeZone: expect.any(String),
+			actions: ["start"],
+			textChanged: false,
 		});
 		// Agenda items of a planned protocol start collapsed.
 		const sections = data.outline.filter(
@@ -247,5 +249,45 @@ describe("the protocol page", () => {
 	it("shows the public version when asked for it", async () => {
 		const data = await loadFor(editor, slug, "?version=public");
 		expect(data.showPublic).toBe(true);
+	});
+
+	it("offers a draft's actions and flags text that changed since the last compile", async () => {
+		const pboard = await db().query.meetingType.findFirst({
+			where: { shortName: "Pboard" },
+		});
+		const made = await transaction((tx) =>
+			createProtocol(
+				tx,
+				{
+					typeId: pboard!.id,
+					date: Temporal.PlainDate.from("2026-12-26"),
+					startNow: true,
+				},
+				{ hooks: noHooks, actor: { kind: "system" } },
+			),
+		);
+		const drafted = Temporal.Instant.from("2026-12-01T10:00:00Z");
+		await db()
+			.update(protocol)
+			.set({ status: "draft", draftedAt: drafted, compiledUpToId: null })
+			.where(eq(protocol.id, made.id));
+		const never = await loadFor(editor, made.slug);
+		expect(never).toMatchObject({
+			actions: ["compile", "reopen"],
+			textChanged: true,
+			compiledAt: null,
+		});
+		expect(never.draftedAt?.toString()).toBe(drafted.toString());
+		const newest = await db().query.documentUpdate.findFirst({
+			columns: { id: true },
+			where: { protocolId: made.id },
+			orderBy: { id: "desc" },
+		});
+		await db()
+			.update(protocol)
+			.set({ compiledUpToId: newest!.id })
+			.where(eq(protocol.id, made.id));
+		expect((await loadFor(editor, made.slug)).textChanged).toBe(false);
+		expect((await loadFor(member, made.slug)).actions).toEqual([]);
 	});
 });

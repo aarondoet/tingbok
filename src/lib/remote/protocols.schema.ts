@@ -32,3 +32,12 @@ export const CreateProtocol = v.object({
 	startNow: v.optional(v.boolean(), false),
 });
 export type CreateProtocol = v.InferOutput<typeof CreateProtocol>;
+
+/** A header action on a protocol (start, compile, reopen): the protocol and the version the page showed. */
+export const ProtocolAction = v.object({
+	protocolId: v.pipe(v.string(), v.uuid()),
+	version: v.optional(
+		v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+	),
+});
+export type ProtocolAction = v.InferOutput<typeof ProtocolAction>;

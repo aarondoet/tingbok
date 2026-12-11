@@ -5,6 +5,8 @@ import { outlineOf } from "#lib/protocols/outline.ts";
 import { listAttachments } from "#lib/server/attachments/index.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { db } from "#lib/server/db/index.ts";
+import { actionsFor, changedSinceCompile } from "#lib/protocols/lifecycle.ts";
+import { newestUpdateId } from "#lib/server/protocol-access/document.ts";
 import {
 	protocolAccessDeps,
 	readProtocolText,
@@ -61,6 +63,16 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		typeName: row.type.name,
 		date: dateTextOf(row),
 		status: row.status,
+		version: row.version,
+		draftedAt: row.draftedAt,
+		compiledAt: row.compiledAt,
+		actions: canEdit ? actionsFor(row.status) : [],
+		textChanged:
+			row.status === "draft" &&
+			changedSinceCompile(
+				row.compiledUpToId,
+				await newestUpdateId(db(), row.id),
+			),
 		planned: row.status === "planned",
 		hasInternal: row.hasInternal,
 		canInternal,
