@@ -1,0 +1,80 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { signInAs, upsertMockUser } from "../helpers/login.ts";
+import { expect, test } from "./test.ts";
+
+/*
+ * The protocol journeys: an administrator creates a meeting type and a protocol of it, finds the
+ * protocol in the filtered list, and the filters that match nothing say so. The journeys use only
+ * plain forms, so they also pass with JavaScript disabled (the `no-js` project). Every test has its
+ * own names and short names, so the shared database never makes tests depend on each other.
+ */
+
+const DATE = "2026-12-24";
+
+/** Signs `page` in as an administrator of its own. */
+async function signInAdmin(page: Page, name: string) {
+	const suffix = randomUUID().slice(0, 8);
+	const email = `${name}-${suffix}@example.org`;
+	await upsertMockUser({ name: `${name} ${suffix}`, email, groups: ["admin"] });
+	await signInAs(page, email);
+}
+
+/** Creates a meeting type through its plain form; returns its id and its short name. */
+async function createType(page: Page, suffix: string) {
+	const shortName = `p${suffix}`;
+	await page.goto("/meeting-types/new");
+	await page
+		.getByRole("textbox", { name: "Name (required)", exact: true })
+		.fill(`Board ${suffix}`);
+	await page
+		.getByRole("textbox", { name: "Short name (required)", exact: true })
+		.fill(shortName);
+	await page.getByRole("button", { name: "Create meeting type" }).click();
+	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	const id = new URL(page.url()).pathname.split("/").pop() ?? "";
+	return { id, shortName };
+}
+
+test(
+	"an administrator creates a protocol of a meeting type and finds it in the filtered list",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		await signInAdmin(page, "Pia Protocols");
+		const suffix = randomUUID().slice(0, 8);
+		const { id, shortName } = await createType(page, suffix);
+		const slug = `${shortName}-${DATE}`;
+
+		// The protocol is created from the type and the date, and opens on its own page.
+		await page.goto("/protocols/new");
+		await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
+		await page.getByRole("textbox", { name: "Date" }).fill(DATE);
+		await page.getByRole("button", { name: "Create protocol" }).click();
+		await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+
+		// The list, filtered to the type and to the status it has, shows the protocol.
+		await page.goto("/protocols");
+		await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
+		await page
+			.getByRole("combobox", { name: "Status" })
+			.selectOption("planned");
+		await page.getByRole("button", { name: "Show protocols" }).click();
+		await expect(page).toHaveURL(/status=planned/);
+		// The link opens the protocol's page (the href may be relative, so the link is followed).
+		await page.getByRole("link", { name: slug }).click();
+		await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+		await page.goBack();
+		await expect(page.getByRole("row").nth(1)).toContainText("Planned");
+		await expectAccessible();
+
+		// A status the protocol does not have matches nothing, and the page says so.
+		await page
+			.getByRole("combobox", { name: "Status" })
+			.selectOption("published");
+		await page.getByRole("button", { name: "Show protocols" }).click();
+		await expect(
+			page.getByText("No protocols match these filters."),
+		).toBeVisible();
+	},
+);
