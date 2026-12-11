@@ -81,7 +81,7 @@ export function formFieldsOf(schema: GenericSchema | undefined): FormField[] {
 			required: entry.type !== "optional" && entry.type !== "nullable",
 			options:
 				kind === "choice"
-					? (base.options ?? []).map((option) => String(option))
+					? (base.options as readonly unknown[]).map((option) => String(option))
 					: [],
 		};
 	});

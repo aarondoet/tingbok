@@ -244,6 +244,10 @@ describe("frontMatterEdit on the protocol's front matter", () => {
 		expect(editText(text, index, "- one\n- two", "title", "A")).toBe(text);
 	});
 
+	it("changes nothing when there is no node at the index", () => {
+		expect(editText(PROTOCOL, 9, PROTOCOL_YAML, "title", "A")).toBe(PROTOCOL);
+	});
+
 	it("changes nothing when the node at the index is not a front matter or a block", () => {
 		const text = "# Heading\n";
 		expect(editText(text, index, "", "title", "A")).toBe(text);
@@ -294,6 +298,10 @@ describe("frontMatterEdit on a block's front matter", () => {
 		const after = editText(text, 1, "owner: bob\n", "owner", "carol");
 		expect(after.startsWith(block)).toBe(true);
 		expect(after).toContain("owner: carol");
+	});
+
+	it("changes nothing for a removed key that a block's front matter does not have", () => {
+		expect(editText(block, 0, yaml, "title", undefined)).toBe(block);
 	});
 
 	it("keeps an empty front matter in a block whose body would otherwise read as front matter", () => {
