@@ -1,0 +1,157 @@
+/**
+ * The document of a protocol: its compacted Yjs state, the update log above it and
+ * its saved versions. This module owns the text tables (`document_state`, `document_version`) and the
+ * published text columns: nothing else reads them (lint rule `tingbok/no-protocol-text-reads`). The
+ * collaboration store and compaction call these functions; text leaves the server only through
+ * `readProtocolText` (`access.ts`), or through the room, whose admission the collaboration access
+ * check decides.
+ */
+import * as Y from "@y/y";
+import { and, eq, lte, sql } from "drizzle-orm";
+import type { Database, Transaction } from "../db/client.ts";
+import {
+	documentState,
+	documentUpdate,
+	documentVersion,
+} from "../db/schema/index.ts";
+import { protocolLockKey } from "../collab/keys.ts";
+
+/** The name of the protocol's one shared type: the full Markdown, front matter included. */
+export const SOURCE_TEXT = "source";
+
+/** The document of a protocol as the server holds it, and the last update id it covers. */
+export type LoadedDocument = {
+	doc: Y.Doc;
+	/** The last update id the document holds; 0 for a protocol with no log at all. */
+	upToId: number;
+};
+
+/** A saved version of the text (history, diffs and restore). */
+export type VersionInput = {
+	protocolId: string;
+	upToId: number;
+	kind: "auto" | "named" | "publish";
+	label?: string;
+	markdown: string;
+	createdBy?: string;
+};
+
+/**
+ * Rebuilds the document of a protocol from its compacted state and the newer updates, in one
+ * REPEATABLE READ transaction, so a compaction running meanwhile cannot tear the read.
+ */
+export async function loadDocument(
+	database: Database,
+	protocolId: string,
+): Promise<LoadedDocument> {
+	return database.transaction(
+		async (tx) => {
+			const state = await tx.query.documentState.findFirst({
+				where: { protocolId },
+			});
+			const updates = await tx.query.documentUpdate.findMany({
+				where: { protocolId, id: { gt: state?.upToId ?? 0 } },
+				orderBy: { id: "asc" },
+			});
+			const doc = new Y.Doc();
+			if (state) Y.applyUpdate(doc, state.state);
+			for (const row of updates) Y.applyUpdate(doc, row.update);
+			return {
+				doc,
+				upToId: updates.at(-1)?.id ?? state?.upToId ?? 0,
+			};
+		},
+		{ isolationLevel: "repeatable read" },
+	);
+}
+
+/**
+ * The last update id merged into the compacted state, or `undefined` when nothing has been merged.
+ * A room whose watermark is below it has to reload, because the updates it needs are gone.
+ */
+export async function mergedUpTo(
+	reader: Database | Transaction,
+	protocolId: string,
+): Promise<number | undefined> {
+	const state = await reader.query.documentState.findFirst({
+		columns: { upToId: true },
+		where: { protocolId },
+	});
+	return state?.upToId;
+}
+
+/**
+ * Merges the updates up to the newest one into `document_state` and deletes them, in one transaction
+ * under the protocol's exclusive advisory lock. Appends take that lock shared, so no update of the
+ * protocol can be uncommitted while the merge reads the log. Returns the number of updates merged;
+ * 0 when the log had nothing to merge.
+ */
+export async function compactDocument(
+	database: Database,
+	protocolId: string,
+): Promise<number> {
+	return database.transaction(async (tx: Transaction) => {
+		// raw-sql: the protocol's exclusive advisory lock; Drizzle has no helper for pg_advisory_xact_lock.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${protocolLockKey(protocolId)}, 0))`,
+		);
+		const state = await tx.query.documentState.findFirst({
+			where: { protocolId },
+		});
+		const updates = await tx.query.documentUpdate.findMany({
+			where: { protocolId, id: { gt: state?.upToId ?? 0 } },
+			orderBy: { id: "asc" },
+		});
+		const last = updates.at(-1);
+		if (!last) return 0;
+		const doc = new Y.Doc();
+		if (state) Y.applyUpdate(doc, state.state);
+		for (const row of updates) Y.applyUpdate(doc, row.update);
+		const merged = Y.encodeStateAsUpdate(doc);
+		const upToId = last.id;
+		await tx
+			.insert(documentState)
+			.values({ protocolId, upToId, state: merged })
+			.onConflictDoUpdate({
+				target: documentState.protocolId,
+				set: { upToId, state: merged },
+			});
+		await tx
+			.delete(documentUpdate)
+			.where(
+				and(
+					eq(documentUpdate.protocolId, protocolId),
+					lte(documentUpdate.id, upToId),
+				),
+			);
+		return updates.length;
+	});
+}
+
+/** Stores a version of the text. Resolves with its id. */
+export async function saveVersion(
+	database: Database,
+	input: VersionInput,
+): Promise<string> {
+	const [row] = await database
+		.insert(documentVersion)
+		.values({
+			protocolId: input.protocolId,
+			upToId: input.upToId,
+			kind: input.kind,
+			label: input.label ?? null,
+			markdown: input.markdown,
+			createdBy: input.createdBy ?? null,
+		})
+		.returning({ id: documentVersion.id });
+	return row!.id;
+}
+
+/** The current Markdown of a protocol: the text of its `source` type, as the server holds it. */
+export async function currentSource(
+	database: Database,
+	protocolId: string,
+): Promise<string> {
+	const { doc } = await loadDocument(database, protocolId);
+	return doc.get(SOURCE_TEXT).toString();
+}
