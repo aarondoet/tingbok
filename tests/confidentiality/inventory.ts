@@ -98,6 +98,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(test)/test/auth/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/bus/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/collab/+server.ts": TEST_ROUTE,
+	"src/routes/(test)/test/editor-protocol/+server.ts": {
+		returns: "metadata",
+		gate: "test builds only (`__TEST_ROUTES__`); answers the id of a new protocol and grants its group access",
+	},
+	"src/routes/(test)/test/editor/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/error/[status]/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/lint/+server.ts": {
 		returns: "none",
