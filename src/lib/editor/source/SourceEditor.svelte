@@ -13,6 +13,7 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { LintOptions } from "#lib/syntax/lint.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+	import type { FoldStore } from "../fold.svelte.ts";
 	import { type AuthorSpan, authorLegend } from "./authorship.ts";
 	import {
 		createSourceEditor,
@@ -35,6 +36,8 @@
 		/** Further completion sources from the caller. */
 		completionSources?: CompletionSource[];
 		undoManager?: Y.UndoManager;
+		/** The page's fold state, shared with the other panes; the editor makes its own when none is given. */
+		folds?: FoldStore;
 	};
 
 	let {
@@ -46,6 +49,7 @@
 		loadAuthorship,
 		completionSources,
 		undoManager,
+		folds,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -71,6 +75,8 @@
 			user,
 			completionSources,
 			undoManager,
+			folds,
+			foldIdPrefix: `${uid}-source-fold`,
 			announce: (message) => {
 				announcement = message;
 			},
