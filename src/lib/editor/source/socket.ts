@@ -4,10 +4,10 @@
  *
  * Remote changes are applied under `REMOTE_ORIGIN`, so the document's update listener never sends
  * them back. Local edits (the editor's own origin, and the undo manager's) are sent as they happen.
- * Reconnecting is the connection UX's job (P5-10); this connection ends when it closes.
+ * A connection ends when it closes; reconnecting is the room's job (`../connection/room.ts`), which
+ * also passes a `SaveTracker` to learn what the server has committed.
  */
 import * as decoding from "lib0/decoding";
-import * as encoding from "lib0/encoding";
 import * as Y from "@y/y";
 import {
 	applyAwarenessUpdate,
@@ -15,17 +15,20 @@ import {
 	encodeAwarenessUpdate,
 	removeAwarenessStates,
 } from "@y/protocols/awareness";
-import { readSyncMessage } from "@y/protocols/sync";
+import { messageYjsSyncStep1, readSyncStep2 } from "@y/protocols/sync";
 import {
 	awarenessFrame,
 	FRAME_ACK,
 	FRAME_AWARENESS,
 	FRAME_ERROR,
 	FRAME_SYNC,
+	isEmptyUpdate,
 	readFrame,
 	step1Frame,
+	step2Frame,
 	updateFrame,
 } from "./frames.ts";
+import type { SaveTracker } from "./saves.ts";
 
 /** The origin of every change that arrives from the server. */
 export const REMOTE_ORIGIN = { remote: "tingbok.collab" } as const;
@@ -53,6 +56,10 @@ export type ProtocolSocketOptions = {
 	onStatus?: (status: SocketStatus) => void;
 	/** A message the server refused, with its code (`read-only`, `rate-limited`, …). */
 	onRefused?: (code: string) => void;
+	/** The socket closed by the other side, with the close code (1000 when unknown). */
+	onClose?: (code: number) => void;
+	/** Learns what the server commits; a new connection resets it. */
+	tracker?: SaveTracker;
 };
 
 export type ProtocolSocket = {
@@ -69,11 +76,12 @@ export function browserSocket(url: string): SocketLike {
 export function connectProtocol(
 	options: ProtocolSocketOptions,
 ): ProtocolSocket {
-	const { doc, awareness } = options;
+	const { doc, awareness, tracker } = options;
 	const open = options.open ?? browserSocket;
 	const socket = open(options.url);
 	socket.binaryType = "arraybuffer";
 	let status: SocketStatus = "connecting";
+	tracker?.reset();
 
 	const setStatus = (next: SocketStatus) => {
 		status = next;
@@ -87,7 +95,19 @@ export function connectProtocol(
 	const onUpdate = (update: Uint8Array, origin: unknown) => {
 		if (origin !== REMOTE_ORIGIN && status === "open") {
 			send(updateFrame(update));
+			tracker?.sent("update");
 		}
+	};
+
+	/** The answer to the server's state vector: what the server lacks. Nothing is sent when it is empty. */
+	const answerStateVector = (stateVector: Uint8Array) => {
+		const update = Y.encodeStateAsUpdate(doc, stateVector);
+		if (isEmptyUpdate(update)) {
+			tracker?.upToDate();
+			return;
+		}
+		send(step2Frame(update));
+		tracker?.sent("handshake");
 	};
 
 	const onAwareness = (
@@ -117,11 +137,13 @@ export function connectProtocol(
 			new Uint8Array(event.data as ArrayBuffer),
 		);
 		if (type === FRAME_SYNC) {
-			const encoder = encoding.createEncoder();
-			encoding.writeVarUint(encoder, FRAME_SYNC);
-			readSyncMessage(decoder, encoder, doc, REMOTE_ORIGIN);
-			// Only a reply that carries a sub-message is sent (the frame type alone is empty).
-			if (encoding.length(encoder) > 1) send(encoding.toUint8Array(encoder));
+			const sub = decoding.readVarUint(decoder);
+			if (sub === messageYjsSyncStep1) {
+				answerStateVector(decoding.readVarUint8Array(decoder));
+			} else {
+				// Step 2 and an update: the server's changes, applied without sending them back.
+				readSyncStep2(decoder, doc, REMOTE_ORIGIN);
+			}
 		} else if (type === FRAME_AWARENESS) {
 			applyAwarenessUpdate(
 				awareness,
@@ -129,13 +151,16 @@ export function connectProtocol(
 				REMOTE_ORIGIN,
 			);
 		} else if (type === FRAME_ERROR) {
-			options.onRefused?.(decoding.readVarString(decoder));
+			const code = decoding.readVarString(decoder);
+			// An awareness message answers with an error too, but it was never tracked as a change.
+			if (code !== "awareness-too-large") tracker?.refused();
+			options.onRefused?.(code);
 		} else if (type === FRAME_ACK) {
-			// The server confirms a committed update; nothing waits on it yet.
+			tracker?.acked();
 		}
 	};
 
-	socket.onclose = () => {
+	socket.onclose = (event) => {
 		detach();
 		// The remote cursors of a closed room are no longer true: drop them.
 		removeAwarenessStates(
@@ -146,6 +171,8 @@ export function connectProtocol(
 			REMOTE_ORIGIN,
 		);
 		setStatus("closed");
+		const code = (event as { code?: unknown } | undefined)?.code;
+		options.onClose?.(typeof code === "number" ? code : 1006);
 	};
 
 	doc.on("update", onUpdate);

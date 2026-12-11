@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import * as server from "#lib/server/collab/wire.ts";
 import {
 	awarenessFrame,
+	isEmptyUpdate,
+	step2Frame,
 	FRAME_ACK,
 	FRAME_AWARENESS,
 	FRAME_ERROR,
@@ -43,5 +45,28 @@ describe("the client's frames", () => {
 		const { type, decoder } = readFrame(awarenessFrame(new Uint8Array([1, 2])));
 		expect(type).toBe(FRAME_AWARENESS);
 		expect(decoding.readVarUint8Array(decoder)).toEqual(new Uint8Array([1, 2]));
+	});
+
+	it("recognises an empty update exactly as the server does", () => {
+		const doc = new Y.Doc();
+		expect(isEmptyUpdate(Y.encodeStateAsUpdate(doc))).toBe(true);
+		expect(isEmptyUpdate(Y.encodeStateAsUpdate(doc))).toBe(
+			server.isEmptyUpdate(Y.encodeStateAsUpdate(doc)),
+		);
+		doc.get("source").insert(0, "a");
+		const update = Y.encodeStateAsUpdate(doc);
+		expect(isEmptyUpdate(update)).toBe(false);
+		expect(isEmptyUpdate(update)).toBe(server.isEmptyUpdate(update));
+		expect(isEmptyUpdate(new Uint8Array([0, 0, 0]))).toBe(false);
+	});
+
+	it("wraps an update as a step 2 sync message", () => {
+		const doc = new Y.Doc();
+		doc.get("source").insert(0, "step");
+		const update = Y.encodeStateAsUpdate(doc);
+		const { type, decoder } = readFrame(step2Frame(update));
+		expect(type).toBe(FRAME_SYNC);
+		expect(decoding.readVarUint(decoder)).toBe(1);
+		expect(decoding.readVarUint8Array(decoder)).toEqual(update);
 	});
 });

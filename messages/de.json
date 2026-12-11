@@ -900,5 +900,19 @@
 	"layout_all": "Alle drei Bereiche",
 	"layout_save_failed": "Das Layout konnte nicht gespeichert werden.",
 	"view_as_public": "Öffentliche Fassung anzeigen",
-	"view_as_public_hint": "Zeigt den Text so, wie ihn Leser ohne Zugriff auf interne Teile sehen"
+	"view_as_public_hint": "Zeigt den Text so, wie ihn Leser ohne Zugriff auf interne Teile sehen",
+	"connection_connecting": "Verbindung zum Protokoll wird hergestellt…",
+	"connection_live": "Verbunden.",
+	"connection_live_saved": "Verbunden. Alle Änderungen sind gespeichert.",
+	"connection_live_saving": "Verbunden. Deine Änderungen werden gespeichert…",
+	"connection_reconnecting": "Verbindung verloren. Verbindung wird wiederhergestellt…",
+	"connection_reconnecting_unsaved": "Verbindung verloren. Deine Änderungen sind noch nicht gespeichert; sie werden gesendet, sobald die Verbindung wieder steht.",
+	"connection_access_ended": "Dein Zugriff auf dieses Protokoll ist beendet. Der Text ist schreibgeschützt.",
+	"connection_access_ended_unsaved": "Dein Zugriff auf dieses Protokoll ist beendet. Der Text ist schreibgeschützt, und Änderungen, die nicht gespeichert wurden, können nicht mehr gespeichert werden.",
+	"connection_read_only_permission": "Nur lesen: Du kannst dieses Protokoll lesen, aber nicht ändern.",
+	"connection_read_only_locked": "Nur lesen: Dieses Protokoll wird veröffentlicht oder ist veröffentlicht.",
+	"connection_read_only_refused": "Nur lesen: Der Server nimmt keine Änderungen von dir an.",
+	"connection_refused_too_large": "Deine letzte Änderung ist zu groß zum Speichern. Sie wird hier noch angezeigt, ist aber nicht gespeichert.",
+	"connection_refused_room_full": "Der Raum dieses Protokolls ist voll, deshalb ist deine letzte Änderung nicht gespeichert. Sie wird hier noch angezeigt.",
+	"connection_reconnect": "Jetzt neu verbinden"
 }

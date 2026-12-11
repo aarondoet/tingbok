@@ -6,10 +6,7 @@ import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import * as v from "valibot";
 import { m } from "#lib/i18n/generated/messages.js";
-import {
-	connectProtocol,
-	type ProtocolSocket,
-} from "#lib/editor/source/socket.ts";
+import { RoomConnection, type RoomState } from "#lib/editor/connection/room.ts";
 import {
 	createSyntaxRegistry,
 	type SyntaxRegistry,
@@ -76,25 +73,38 @@ export function testRegistry(): SyntaxRegistry {
 export type TestRoom = {
 	ytext: Y.Node;
 	awareness: Awareness;
+	connection: RoomConnection;
 	close(): void;
 };
 
-/** Connects to the protocol's room at `/collab/<protocolId>` on this origin. */
-export function openTestRoom(protocolId: string): TestRoom | undefined {
+/**
+ * Connects to the protocol's room at `/collab/<protocolId>` on this origin. `readOnly` is the page's
+ * load data (`?readonly=permission` in the tests); `onChange` is told each state of the connection.
+ */
+export function openTestRoom(
+	protocolId: string,
+	options: {
+		readOnly?: "permission";
+		onChange?: (state: RoomState) => void;
+	} = {},
+): TestRoom | undefined {
 	if (!__TEST_ROUTES__) return undefined;
 	const doc = new Y.Doc();
 	const awareness = new Awareness(doc);
 	const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-	const socket: ProtocolSocket = connectProtocol({
+	const connection = new RoomConnection({
 		doc,
 		awareness,
 		url: `${scheme}//${location.host}/collab/${protocolId}`,
+		readOnly: options.readOnly,
+		onChange: options.onChange,
 	});
 	return {
 		ytext: doc.get("source"),
 		awareness,
+		connection,
 		close() {
-			socket.close();
+			connection.close();
 			doc.destroy();
 		},
 	};

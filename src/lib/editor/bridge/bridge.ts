@@ -75,6 +75,8 @@ export class VisualBridge {
 	private readonly listeners = new Set<() => void>();
 	/** The undo stack of this client's edits, visual and source alike (the session's manager). */
 	readonly undoManager: UndoManager;
+	/** While set, no change of this client reaches the text (the collaborators' changes still arrive). */
+	private readOnly = false;
 
 	/**
 	 * `undo` is the session's undo manager, which the source editor shares; without one the bridge
@@ -174,6 +176,7 @@ export class VisualBridge {
 	 * transaction is kept when the view equals the transaction's document.
 	 */
 	dispatch(tr: Transaction): void {
+		if (this.readOnly && tr.docChanged) return;
 		if (!tr.docChanged) {
 			this.current = this.current.apply(tr);
 			this.notify();
@@ -251,12 +254,19 @@ export class VisualBridge {
 	}
 
 	/** Undoes this client's last edit (visual or source). */
+	/** Makes this client's changes refused (`readOnly`) or accepted again. */
+	setReadOnly(readOnly: boolean): void {
+		this.readOnly = readOnly;
+	}
+
 	undo(): void {
+		if (this.readOnly) return;
 		this.undoManager.undo();
 	}
 
 	/** Redoes this client's last undone edit. */
 	redo(): void {
+		if (this.readOnly) return;
 		this.undoManager.redo();
 	}
 
@@ -283,6 +293,7 @@ export class VisualBridge {
 		index: number,
 		change: (source: string) => string | undefined,
 	): boolean {
+		if (this.readOnly) return false;
 		const old = this.text.toString();
 		const block = blocksOf(old, this.registry)[index];
 		if (block === undefined) {
@@ -351,6 +362,7 @@ export class VisualBridge {
 	 * items is kept. Returns false (and changes no text) when the move is not possible.
 	 */
 	moveAgendaItemTo(index: number, to: number): boolean {
+		if (this.readOnly) return false;
 		const current = parse(this.text.toString(), this.registry.parseOptions);
 		if (!agendaMove(current.children, index, to)) {
 			return false;
@@ -379,6 +391,7 @@ export class VisualBridge {
 		key: string,
 		value: unknown,
 	): void {
+		if (this.readOnly) return;
 		applyStructuredEdit(
 			this.text,
 			frontMatterEdit(index, expected, key, value),
@@ -389,6 +402,7 @@ export class VisualBridge {
 
 	/** Runs a change of the text in one transaction with this client's origin. */
 	private transact(change: () => void): void {
+		if (this.readOnly) return;
 		this.doc.transact(change, this.origin);
 	}
 

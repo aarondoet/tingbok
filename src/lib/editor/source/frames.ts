@@ -9,7 +9,11 @@
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
 import * as Y from "@y/y";
-import { writeSyncStep1, writeUpdate } from "@y/protocols/sync";
+import {
+	messageYjsSyncStep2,
+	writeSyncStep1,
+	writeUpdate,
+} from "@y/protocols/sync";
 
 export const FRAME_SYNC = 0;
 export const FRAME_AWARENESS = 1;
@@ -29,6 +33,28 @@ export function syncFrame(
 /** The client's state vector, asking the server for what it lacks (sync step 1). */
 export function step1Frame(doc: Y.Doc): Uint8Array {
 	return syncFrame((encoder) => writeSyncStep1(encoder, doc));
+}
+
+/** The update of an empty document: what the server takes as nothing to store (`isEmptyUpdate`). */
+const EMPTY_UPDATE = Y.encodeStateAsUpdate(new Y.Doc());
+
+/**
+ * True for an update that changes nothing. The server stores nothing for it and does not acknowledge
+ * it, so the client must not count it as sent (the same check as `src/lib/server/collab/wire.ts`).
+ */
+export function isEmptyUpdate(update: Uint8Array): boolean {
+	return (
+		update.byteLength === EMPTY_UPDATE.byteLength &&
+		update.every((byte, at) => byte === EMPTY_UPDATE[at])
+	);
+}
+
+/** The answer to the server's state vector: the update that brings the server up to this client. */
+export function step2Frame(update: Uint8Array): Uint8Array {
+	return syncFrame((encoder) => {
+		encoding.writeVarUint(encoder, messageYjsSyncStep2);
+		encoding.writeVarUint8Array(encoder, update);
+	});
 }
 
 /** An update that the server has to apply and relay. */

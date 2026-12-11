@@ -449,3 +449,60 @@ describe("VisualBridge edge cases", () => {
 		expectInSync(bridge);
 	});
 });
+
+describe("VisualBridge read-only", () => {
+	const registry = createSyntaxRegistry([]);
+
+	function readOnlyBridge(text: string) {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, text);
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {}, registry);
+		bridge.setReadOnly(true);
+		return { doc, bridge };
+	}
+
+	it("refuses every change of this client and keeps the text", () => {
+		const { doc, bridge } = readOnlyBridge("## Agenda\n\n## Second\n\nBody");
+		const updates: Uint8Array[] = [];
+		doc.on("update", (update: Uint8Array) => updates.push(update));
+		bridge.dispatch(bridge.state.tr.insertText("x", 2));
+		expect(bridge.source).toBe("## Agenda\n\n## Second\n\nBody");
+		expect(
+			bridge.editBlock(0, (source) => source.replace("Agenda", "Plan")),
+		).toBe(false);
+		expect(bridge.moveAgendaItemTo(1, 0)).toBe(false);
+		bridge.editFrontMatter(0, "", "title", "Changed");
+		bridge.undo();
+		bridge.redo();
+		expect(bridge.source).toBe("## Agenda\n\n## Second\n\nBody");
+		expect(updates).toHaveLength(0);
+	});
+
+	it("refuses the source changes too", () => {
+		const { doc, bridge } = readOnlyBridge("Body");
+		const updates: Uint8Array[] = [];
+		doc.on("update", (update: Uint8Array) => updates.push(update));
+		bridge.insertSource(0, "x");
+		bridge.deleteSource(0, 2);
+		expect(bridge.source).toBe("Body");
+		expect(updates).toHaveLength(0);
+	});
+
+	it("accepts the changes again when the read-only state is lifted", () => {
+		const { bridge } = readOnlyBridge("Body");
+		bridge.setReadOnly(false);
+		bridge.dispatch(bridge.state.tr.insertText("x", 1));
+		expect(bridge.source).toBe("xBody");
+	});
+
+	it("still applies the collaborators' changes while read-only", () => {
+		const { doc, bridge } = readOnlyBridge("Body");
+		const other = new Y.Doc();
+		Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+		other.get(NAME).insert(0, "Ben: ");
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(other));
+		expect(bridge.source).toBe("Ben: Body");
+	});
+});

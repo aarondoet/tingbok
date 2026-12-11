@@ -390,3 +390,59 @@ describe("SourceEditor", () => {
 		);
 	});
 });
+
+describe("SourceEditor, read-only", () => {
+	const user = { name: "Anna", color: "#2563eb" };
+
+	it("takes no typing, no undo and no shorthand expansion, but shows the collaborators' changes", async () => {
+		const { ytext, awareness } = room("Kept line\ntodo Send minutes");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user,
+			readOnly: true,
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("{Control>}End{/Control}Typed");
+		expect(ytext.toString()).toBe("Kept line\ntodo Send minutes");
+		await userEvent.keyboard("{Control>}z{/Control}");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).toBe("Kept line\ntodo Send minutes");
+		expect(ytext.toString()).not.toContain("Send minutes\n");
+		// A change from another collaborator still arrives in the view.
+		ytext.doc!.transact(() => ytext.insert(0, "From Ben "));
+		await vi.waitFor(() =>
+			expect(ytext.toString()).toMatch(/^From Ben Kept line/),
+		);
+		await vi.waitFor(() =>
+			expect(contentOf(screen.container).textContent).toContain(
+				"From Ben Kept line",
+			),
+		);
+		// No ghost preview of the expansion in a read-only editor.
+		expect(screen.container.querySelector(".cm-shorthand-ghost")).toBeNull();
+		screen.unmount();
+	});
+
+	it("is writable again when the page turns read-only off", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user,
+			readOnly: true,
+		});
+		await screen.rerender({ readOnly: false });
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("Written");
+		expect(ytext.toString()).toContain("Written");
+		await screen.rerender({ readOnly: true });
+		await userEvent.keyboard("Refused");
+		expect(ytext.toString()).not.toContain("Refused");
+		screen.unmount();
+	});
+});

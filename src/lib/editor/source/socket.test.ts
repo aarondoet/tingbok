@@ -18,6 +18,7 @@ import {
 	type SocketLike,
 	type SocketStatus,
 } from "./socket.ts";
+import { SaveTracker } from "./saves.ts";
 
 /** A WebSocket that records what is sent and lets the test deliver frames. */
 class FakeSocket implements SocketLike {
@@ -254,3 +255,147 @@ describe("connectProtocol", () => {
 		connection.close();
 	});
 });
+
+describe("connectProtocol and the save tracker", () => {
+	function tracked(doc: Y.Doc = new Y.Doc()) {
+		const awareness = new Awareness(doc);
+		const sockets: FakeSocket[] = [];
+		const closes: number[] = [];
+		const tracker = new SaveTracker(doc);
+		connectProtocol({
+			doc,
+			awareness,
+			url: "wss://example.test/collab/1",
+			tracker,
+			open: () => {
+				const socket = new FakeSocket();
+				sockets.push(socket);
+				return socket;
+			},
+			onClose: (code) => closes.push(code),
+		});
+		return { doc, tracker, socket: sockets[0]!, closes };
+	}
+
+	it("tracks a local update until the server acknowledges it", () => {
+		const { doc, tracker, socket } = tracked();
+		socket.onopen?.({});
+		doc.get("source").insert(0, "typed");
+		expect(tracker.unsaved).toBe(true);
+		socket.deliver(ack());
+		// The update was sent before any handshake answer, so the ack alone does not prove the save.
+		expect(tracker.unsaved).toBe(true);
+	});
+
+	it("answers the server's state vector through the tracker: nothing to send means up to date", () => {
+		const doc = new Y.Doc();
+		doc.get("source").insert(0, "known");
+		const server = new Y.Doc();
+		Y.applyUpdate(server, Y.encodeStateAsUpdate(doc));
+		const { tracker, socket } = tracked(doc);
+		socket.onopen?.({});
+		const sent = socket.sent.length;
+		socket.deliver(step1Frame(server));
+		expect(socket.sent).toHaveLength(sent);
+		expect(tracker.unsaved).toBe(false);
+	});
+
+	it("sends the handshake answer as a tracked message and clears the unsaved state on its ack", () => {
+		const { doc, tracker, socket } = tracked();
+		doc.get("source").insert(0, "offline");
+		socket.onopen?.({});
+		socket.deliver(step1Frame(new Y.Doc()));
+		expect(tracker.unsaved).toBe(true);
+		socket.deliver(ack());
+		expect(tracker.unsaved).toBe(false);
+	});
+
+	it("applies the server's step 2 and update messages without sending anything back", () => {
+		const { doc, socket } = tracked();
+		socket.onopen?.({});
+		const sent = socket.sent.length;
+		const server = new Y.Doc();
+		server.get("source").insert(0, "step two");
+		socket.deliver(
+			frame((encoder) => {
+				encoding.writeVarUint(encoder, FRAME_SYNC);
+				encoding.writeVarUint(encoder, 1);
+				encoding.writeVarUint8Array(encoder, Y.encodeStateAsUpdate(server));
+			}),
+		);
+		expect(doc.get("source").toString()).toBe("step two");
+		expect(socket.sent).toHaveLength(sent);
+	});
+
+	it("ignores a sync message of an unknown type", () => {
+		const { doc, socket } = tracked();
+		socket.onopen?.({});
+		socket.deliver(
+			frame((encoder) => {
+				encoding.writeVarUint(encoder, FRAME_SYNC);
+				encoding.writeVarUint(encoder, 9);
+			}),
+		);
+		expect(doc.get("source").toString()).toBe("");
+	});
+
+	it("does not count an awareness refusal as a refused change", () => {
+		const { doc, tracker, socket } = tracked();
+		doc.get("source").insert(0, "x");
+		socket.onopen?.({});
+		socket.deliver(refusalFrame("awareness-too-large"));
+		socket.deliver(step1Frame(new Y.Doc()));
+		socket.deliver(ack());
+		expect(tracker.unsaved).toBe(false);
+	});
+
+	it("counts a refused change, which keeps it unsaved", () => {
+		const { doc, tracker, socket } = tracked();
+		socket.onopen?.({});
+		doc.get("source").insert(0, "too big");
+		socket.deliver(refusalFrame("too-large"));
+		expect(tracker.unsaved).toBe(true);
+	});
+
+	it("reports the close code of the other side, or 1006 when there is none", () => {
+		const first = tracked();
+		first.socket.onopen?.({});
+		first.socket.onclose?.({ code: 1001 });
+		expect(first.closes).toEqual([1001]);
+		const second = tracked();
+		second.socket.onclose?.({});
+		expect(second.closes).toEqual([1006]);
+	});
+
+	it("does not report a close the client made itself", () => {
+		const { socket, closes } = tracked();
+		socket.onopen?.({});
+		const room = connectProtocol({
+			doc: new Y.Doc(),
+			awareness: new Awareness(new Y.Doc()),
+			url: "wss://example.test/collab/2",
+			open: () => new FakeSocket(),
+			onClose: () => closes.push(-1),
+		});
+		room.close();
+		expect(closes).toEqual([]);
+	});
+});
+
+function frame(write: (encoder: encoding.Encoder) => void): Uint8Array {
+	const encoder = encoding.createEncoder();
+	write(encoder);
+	return encoding.toUint8Array(encoder);
+}
+
+const ack = () =>
+	frame((encoder) => {
+		encoding.writeVarUint(encoder, FRAME_ACK);
+		encoding.writeVarUint(encoder, 1);
+	});
+
+const refusalFrame = (code: string) =>
+	frame((encoder) => {
+		encoding.writeVarUint(encoder, FRAME_ERROR);
+		encoding.writeVarString(encoder, code);
+	});
