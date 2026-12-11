@@ -116,7 +116,7 @@ function nodeFor(
 	);
 	if (child.type === "yaml") {
 		// The protocol's own front matter is a form when it reads; otherwise it is raw text.
-		const yaml = typeof child.value === "string" ? child.value : "";
+		const yaml = child.value as string;
 		if (readFrontMatter(yaml).error === undefined) {
 			return schema.nodes[PROTOCOL_FRONT_MATTER]?.create({
 				...marks,
@@ -253,7 +253,7 @@ function frontMatterText(source: string): string {
 export function blockText(node: ProseNode): string {
 	if (node.type.name === PROTOCOL_FRONT_MATTER) {
 		// The protocol's front matter ends its line, as the blocks join with a blank line.
-		const yaml = String(node.attrs.frontMatter ?? "");
+		const yaml = String(node.attrs.frontMatter);
 		return `---\n${yaml === "" || yaml.endsWith("\n") ? yaml : `${yaml}\n`}---`;
 	}
 	if (node.type.name === "heading") {

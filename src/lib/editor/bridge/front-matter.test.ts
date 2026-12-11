@@ -8,7 +8,13 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { VisualBridge } from "./bridge.ts";
+import type { Node as ProseNode } from "@tiptap/pm/model";
 import { blockText, blocksText, projectDocument } from "./projection.ts";
+import {
+	CORE_REGISTRY,
+	PROTOCOL_FRONT_MATTER,
+	visualSchemaFor,
+} from "./schema.ts";
 
 const NAME = "protocol";
 
@@ -57,6 +63,17 @@ describe("the protocol's front matter in the visual model", () => {
 		expect(blockText(first as NonNullable<typeof first>)).toBe(
 			"---\n# the meeting\ntitle: Annual # short\n---",
 		);
+	});
+
+	it("writes an empty or a finished front matter back with its delimiters", () => {
+		const { schema } = visualSchemaFor(CORE_REGISTRY);
+		const type = schema.nodes[PROTOCOL_FRONT_MATTER];
+		expect(blockText(type?.create({ frontMatter: "" }) as ProseNode)).toBe(
+			"---\n---",
+		);
+		expect(
+			blockText(type?.create({ frontMatter: "a: 1\n" }) as ProseNode),
+		).toBe("---\na: 1\n---");
 	});
 
 	it("round-trips a canonical protocol through the blocks", () => {
