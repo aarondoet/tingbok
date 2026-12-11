@@ -14,6 +14,7 @@ import { m } from "#lib/i18n/generated/messages.js";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { typeNodeName } from "../bridge/schema.ts";
 import { agendaCount, agendaPositionAt } from "./positions.ts";
+import type { FoldControls } from "./folding.ts";
 
 /** A node view factory of one node type. */
 export type NodeViewFactory = (
@@ -28,6 +29,8 @@ export interface NodeViewActions {
 	moveAgendaItem(index: number, to: number): void;
 	/** The registry, for the schemas of the block types. */
 	readonly registry: SyntaxRegistry;
+	/** The fold state of the page: the toggles of the headings. */
+	readonly fold: FoldControls;
 }
 
 const LOCK = `<svg class="visual-lock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z"/></svg>`;
@@ -306,6 +309,70 @@ export function nodeViewsFor(
 				extra,
 			);
 			dom.prepend(controls);
+			// The toggle sits before the agenda controls, so subheadings have one too.
+			const toggle = el("button", "visual-fold-toggle");
+			toggle.type = "button";
+			const chevron = el("span", "visual-fold-chevron", "▾");
+			chevron.setAttribute("aria-hidden", "true");
+			toggle.append(chevron);
+			dom.prepend(toggle);
+			/** The index of this heading among the top-level blocks, while it is in the document. */
+			const indexOf = (): number | undefined => {
+				const position = getPos();
+				return position === undefined
+					? undefined
+					: view.state.doc.resolve(position).index(0);
+			};
+			toggle.addEventListener("click", () => {
+				const index = indexOf();
+				const collapsed =
+					index === undefined ? undefined : actions.fold.isCollapsed(index);
+				if (index !== undefined && collapsed !== undefined) {
+					actions.fold.setCollapsed(index, !collapsed);
+				}
+			});
+			/** Shows the toggle's state: its name, its chevron, and what it controls. */
+			const paintToggle = (current: ProseNode | null | undefined) => {
+				const index = indexOf();
+				const collapsed =
+					index === undefined ? undefined : actions.fold.isCollapsed(index);
+				toggle.hidden = collapsed === undefined;
+				if (index === undefined || collapsed === undefined || !current) {
+					return;
+				}
+				const title = current.textContent;
+				const item = current.attrs.level === 2;
+				toggle.setAttribute("aria-expanded", String(!collapsed));
+				toggle.setAttribute(
+					"aria-label",
+					collapsed
+						? item
+							? m.fold_expand_item({ title })
+							: m.fold_expand_subheading({ title })
+						: item
+							? m.fold_collapse_item({ title })
+							: m.fold_collapse_subheading({ title }),
+				);
+				chevron.textContent = collapsed ? "▸" : "▾";
+				const section = actions.fold.sectionId(index);
+				if (section === undefined) {
+					toggle.removeAttribute("aria-controls");
+				} else {
+					toggle.setAttribute("aria-controls", section);
+				}
+				if (collapsed) {
+					toggle.setAttribute(
+						"aria-describedby",
+						actions.fold.summaryId(index),
+					);
+				} else {
+					toggle.removeAttribute("aria-describedby");
+				}
+			};
+			const unsubscribeFold = actions.fold.subscribe(() => {
+				const at = getPos();
+				paintToggle(at === undefined ? undefined : view.state.doc.nodeAt(at));
+			});
 			/** The agenda position of the item, while it is one. */
 			let at: number | undefined;
 			/** Moves the item by a step of agenda positions, when it is one and still in the document. */
@@ -368,6 +435,7 @@ export function nodeViewsFor(
 					at === undefined || at === agendaCount(view.state.doc) - 1;
 			};
 			sync(node, getPos());
+			paintToggle(node);
 			return {
 				dom,
 				contentDOM,
@@ -380,16 +448,23 @@ export function nodeViewsFor(
 					}
 					applyMarks(dom, chip, next);
 					sync(next, getPos());
+					paintToggle(next);
 					return true;
 				},
 				stopEvent(event) {
-					return controls.contains(event.target as Node);
+					return (
+						controls.contains(event.target as Node) ||
+						toggle.contains(event.target as Node)
+					);
 				},
 				ignoreMutation(mutation) {
 					return (
 						!contentDOM.contains(mutation.target) &&
 						mutation.target !== contentDOM
 					);
+				},
+				destroy() {
+					unsubscribeFold();
 				},
 			};
 		},

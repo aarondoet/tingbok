@@ -10,6 +10,7 @@ import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import type { FoldControls } from "./folding.ts";
 import { typeNodeName, visualSchemaFor } from "../bridge/schema.ts";
 import VisualEditor from "./VisualEditor.svelte";
 import { nodeViewsFor } from "./nodeviews.ts";
@@ -17,6 +18,15 @@ import { nodeViewsFor } from "./nodeviews.ts";
 useLocale("en");
 
 afterEach(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+/** Fold controls of a page that has no collapsed headings. */
+const noFold: FoldControls = {
+	isCollapsed: () => undefined,
+	sectionId: () => undefined,
+	summaryId: () => "",
+	setCollapsed: () => {},
+	subscribe: () => () => {},
+};
 
 const registry = createSyntaxRegistry([
 	{
@@ -278,7 +288,11 @@ function nodeType(name: string): NodeType {
 
 /** A node view of a registered node type, built as the editor builds it. */
 function viewOf(name: string) {
-	const views = nodeViewsFor({ registry, moveAgendaItem: () => {} });
+	const views = nodeViewsFor({
+		registry,
+		moveAgendaItem: () => {},
+		fold: noFold,
+	});
 	const factory = views[name];
 	if (factory === undefined) throw new Error(`no node view ${name}`);
 	return factory;
@@ -293,7 +307,7 @@ function editorOn(
 	document.body.append(host);
 	return new EditorView(host, {
 		state: EditorState.create({ doc }),
-		nodeViews: nodeViewsFor({ registry, moveAgendaItem }),
+		nodeViews: nodeViewsFor({ registry, moveAgendaItem, fold: noFold }),
 	});
 }
 
@@ -457,6 +471,7 @@ describe("node views built directly", () => {
 		const factory = nodeViewsFor({
 			registry,
 			moveAgendaItem: (index, to) => moved.push([index, to]),
+			fold: noFold,
 		}).heading;
 		const item = factory?.(doc.child(0), view, () => position) as NodeView;
 		const down = item.dom.querySelector<HTMLButtonElement>(
@@ -478,7 +493,11 @@ describe("node views built directly", () => {
 	});
 
 	it("gives a view to each registered block type, and to no registration without one", () => {
-		const views = nodeViewsFor({ registry, moveAgendaItem: () => {} });
+		const views = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			fold: noFold,
+		});
 		expect(
 			Object.keys(views)
 				.filter((name) => name.startsWith("block:"))
