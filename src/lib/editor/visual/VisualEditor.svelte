@@ -35,6 +35,14 @@
 	} from "./operations.ts";
 	import { nodeViewsFor } from "./nodeviews.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
+	import {
+		foldControls,
+		foldKey,
+		foldPlugin,
+		keepCaretVisible,
+	} from "./folding.ts";
+	import { type FoldStore, createFoldStore } from "../fold.svelte.ts";
+	import { labelsOf } from "../fold-summary.ts";
 
 	type Props = {
 		/** The protocol's Yjs text. */
@@ -47,9 +55,15 @@
 		/** The locale and the zone the shorthand and its messages use. */
 		locale: string;
 		timeZone: string;
+		/**
+		 * The page's fold state, shared with the other panes of the page. The editor makes its own when
+		 * none is given, and destroys only the store it made.
+		 */
+		folds?: FoldStore;
 	};
 
-	let { ytext, awareness, registry, user, locale, timeZone }: Props = $props();
+	let { ytext, awareness, registry, user, locale, timeZone, folds }: Props =
+		$props();
 
 	const uid = $props.id();
 	const hintId = `${uid}-hint`;
@@ -57,7 +71,7 @@
 	const messageContext = $derived({ locale, timeZone });
 
 	/** The editor and its bridge, once the editor has mounted. */
-	type Mounted = { view: EditorView; bridge: VisualBridge };
+	type Mounted = { view: EditorView; bridge: VisualBridge; folds: FoldStore };
 
 	/** The block the selection is in, and what its marks are. */
 	type CurrentBlock = {
@@ -199,6 +213,24 @@
 		);
 	}
 
+	/** Collapses or expands every heading of the page, and keeps the caret out of a hidden section. */
+	function collapseAll(mounted: Mounted, collapse: boolean): void {
+		if (collapse) {
+			mounted.folds.collapseAll();
+		} else {
+			mounted.folds.expandAll();
+		}
+		keepCaretVisible(mounted.bridge, mounted.folds, registry);
+		announce(
+			collapse
+				? m.fold_announce_collapsed_all()
+				: m.fold_announce_expanded_all(),
+		);
+	}
+
+	/** The labels of the block types in the fold summaries. */
+	const labelOf = $derived(labelsOf(registry));
+
 	/** Moves an agenda item to an agenda position, and says where it went. */
 	function moveAgenda(bridge: VisualBridge, index: number, to: number): void {
 		if (bridge.moveAgendaItemTo(index, to)) {
@@ -256,6 +288,17 @@
 
 	/** Keys of the editor: Tab expands a shorthand line, `/` on an empty line opens the palette. */
 	function onKeydown(mounted: Mounted, event: KeyboardEvent): boolean {
+		// Ctrl or Cmd with Alt and the bracket keys: collapse all, expand all (SPEC §7.7). The physical
+		// key is matched, so the shortcut is the same on every keyboard layout.
+		if (
+			(event.ctrlKey || event.metaKey) &&
+			event.altKey &&
+			(event.code === "BracketLeft" || event.code === "BracketRight")
+		) {
+			event.preventDefault();
+			collapseAll(mounted, event.code === "BracketLeft");
+			return true;
+		}
 		if (
 			event.key === "/" &&
 			!event.ctrlKey &&
@@ -390,6 +433,16 @@
 			label: m.visual_editor_internal(),
 			run: (mounted) => toggleInternal(mounted),
 		},
+		{
+			id: "collapse-all",
+			label: m.fold_collapse_all(),
+			run: (mounted) => collapseAll(mounted, true),
+		},
+		{
+			id: "expand-all",
+			label: m.fold_expand_all(),
+			run: (mounted) => collapseAll(mounted, false),
+		},
 	]);
 
 	/** Whether a block inserted after the current one would be inside an internal part. */
@@ -399,6 +452,8 @@
 
 	onMount(() => {
 		const origin = {};
+		const owned = folds === undefined;
+		const store = folds ?? createFoldStore(ytext, registry);
 		const connected = new VisualBridge(
 			ytext.doc as Y.Doc,
 			SOURCE_TEXT_NAME,
@@ -406,12 +461,23 @@
 			registry,
 		);
 		awareness.setLocalStateField("user", user);
-		connected.setPlugins([presencePlugin(connected, awareness)]);
+		const fold = foldControls(
+			store,
+			connected,
+			registry,
+			`${uid}-fold`,
+			announce,
+		);
+		connected.setPlugins([
+			presencePlugin(connected, awareness),
+			foldPlugin(store, registry, `${uid}-fold`, labelOf),
+		]);
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
 			nodeViews: nodeViewsFor({
 				registry,
 				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
+				fold,
 			}),
 			attributes: {
 				role: "textbox",
@@ -420,7 +486,7 @@
 				"aria-describedby": hintId,
 			},
 			handleKeyDown: (_view, event) =>
-				onKeydown({ view: editor, bridge: connected }, event),
+				onKeydown({ view: editor, bridge: connected, folds: store }, event),
 			dispatchTransaction(transaction) {
 				connected.dispatch(transaction);
 				editor.updateState(connected.state);
@@ -431,17 +497,32 @@
 			editor.updateState(connected.state);
 			afterChange(editor, connected);
 		});
+		// A change of the fold state (from this editor, another pane or a node view) reaches the decorations.
+		// Deferred: a change of the text can arrive inside an update of the editor.
+		let foldsAlive = true;
+		const unsubscribeFolds = store.subscribe(() => {
+			queueMicrotask(() => {
+				if (foldsAlive) {
+					connected.dispatch(connected.state.tr.setMeta(foldKey, true));
+				}
+			});
+		});
 		const redraw = () => {
 			editor.dispatch(editor.state.tr.setMeta("visual-presence", true));
 		};
 		awareness.on("change", redraw);
 		afterChange(editor, connected);
-		live = { view: editor, bridge: connected };
+		live = { view: editor, bridge: connected, folds: store };
 		return () => {
 			live = undefined;
 			awareness.off("change", redraw);
 			unsubscribe();
+			foldsAlive = false;
+			unsubscribeFolds();
 			editor.destroy();
+			if (owned) {
+				store.destroy();
+			}
 		};
 	});
 </script>
@@ -667,6 +748,42 @@
 		min-height: 24px;
 	}
 
+	/* Collapsed content: removed from layout and from the accessibility tree (SPEC §7.7). */
+	.visual-editor-host :global([hidden]) {
+		display: none !important;
+	}
+
+	.visual-editor-host :global(.visual-fold-toggle) {
+		min-width: 24px;
+		min-height: 24px;
+		margin-inline-end: 0.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		cursor: pointer;
+	}
+
+	.visual-editor-host :global(.visual-fold-toggle:focus-visible) {
+		outline: 2px solid var(--color-primary-600);
+		outline-offset: 2px;
+	}
+
+	.visual-editor-host :global(.visual-fold-summary) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+		margin: 0.125rem 0 0.25rem;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.visual-editor-host :global(.visual-fold-part + .visual-fold-part::before) {
+		content: "·";
+		margin-inline-end: 0.25rem;
+	}
+
 	.visual-editor-host :global(.visual-form) {
 		display: flex;
 		flex-wrap: wrap;
@@ -686,6 +803,7 @@
 
 	@media (pointer: coarse) {
 		.visual-tool,
+		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button) {
 			min-width: 44px;
 			min-height: 44px;

@@ -36,6 +36,9 @@ import {
 import { blockNameSource, wikiIdSource } from "./autocomplete.ts";
 import { editorDiagnostics } from "./lint.ts";
 import { shorthandExtension } from "./shorthand-view.ts";
+import { foldExtension } from "./folding.ts";
+import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
+import { labelsOf } from "../fold-summary.ts";
 
 /** The Yjs text of a protocol (the room's `source` text) and its awareness. */
 export type SourceText = Y.Node;
@@ -61,6 +64,13 @@ export type SourceEditorOptions = {
 	announce: (message: string) => void;
 	/** Told the number of problems after each lint run. */
 	onProblems?: (count: number) => void;
+	/**
+	 * The page's fold state, shared with the other panes of the page. The editor makes its own when none
+	 * is given, and destroys only the store it made.
+	 */
+	folds?: FoldStore;
+	/** The prefix of the ids of the summaries in this editor; unique on the page. */
+	foldIdPrefix?: string;
 };
 
 export type SourceEditor = {
@@ -77,6 +87,8 @@ export type SourceEditor = {
 export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const { ytext, awareness, registry, lint } = options;
 	const undoManager = options.undoManager ?? new Y.UndoManager(ytext);
+	const owned = options.folds === undefined;
+	const folds = options.folds ?? createFoldStore(ytext, registry);
 	awareness.setLocalStateField("user", options.user);
 	const view = new EditorView({
 		parent: options.parent,
@@ -123,6 +135,13 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 					undoManager,
 				}),
 				authorshipExtension(),
+				foldExtension({
+					store: folds,
+					registry,
+					idPrefix: options.foldIdPrefix ?? "source-fold",
+					labelOf: labelsOf(registry),
+					announce: options.announce,
+				}),
 			],
 		}),
 	});
@@ -143,6 +162,9 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		},
 		destroy() {
 			view.destroy();
+			if (owned) {
+				folds.destroy();
+			}
 		},
 	};
 }

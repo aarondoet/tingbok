@@ -868,5 +868,19 @@
 	"visual_editor_inserted": "{$name} eingefügt",
 	"visual_editor_internal_on": "Als intern markiert",
 	"visual_editor_internal_off": "Interne Markierung entfernt",
-	"visual_editor_one_block": "Formatierung wirkt innerhalb eines Textblocks"
+	"visual_editor_one_block": "Formatierung wirkt innerhalb eines Textblocks",
+	"fold_collapse_item": "Tagesordnungspunkt einklappen: {$title}",
+	"fold_expand_item": "Tagesordnungspunkt ausklappen: {$title}",
+	"fold_collapse_subheading": "Unterpunkt einklappen: {$title}",
+	"fold_expand_subheading": "Unterpunkt ausklappen: {$title}",
+	"fold_collapse_all": "Alle einklappen",
+	"fold_expand_all": "Alle ausklappen",
+	"fold_announce_collapsed": "Abschnitt eingeklappt",
+	"fold_announce_expanded": "Abschnitt ausgeklappt",
+	"fold_announce_collapsed_all": "Alle Abschnitte eingeklappt",
+	"fold_announce_expanded_all": "Alle Abschnitte ausgeklappt",
+	"fold_summary_empty": "Leerer Abschnitt",
+	"fold_summary_subheadings": ".input {$count :integer}\n.match $count\none {{1 Unterpunkt ausgeblendet}}\n* {{{$count} Unterpunkte ausgeblendet}}",
+	"fold_summary_lines": ".input {$count :integer}\n.match $count\none {{1 Zeile ausgeblendet}}\n* {{{$count} Zeilen ausgeblendet}}",
+	"fold_summary_type": "{$count :integer} {$label}"
 }

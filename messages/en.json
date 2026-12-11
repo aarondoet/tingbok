@@ -1522,5 +1522,19 @@
 	"visual_editor_inserted": "Inserted {$name}",
 	"visual_editor_internal_on": "Marked as internal",
 	"visual_editor_internal_off": "Internal mark removed",
-	"visual_editor_one_block": "Formatting works within one block of text"
+	"visual_editor_one_block": "Formatting works within one block of text",
+	"fold_collapse_item": "Collapse agenda item: {$title}",
+	"fold_expand_item": "Expand agenda item: {$title}",
+	"fold_collapse_subheading": "Collapse subheading: {$title}",
+	"fold_expand_subheading": "Expand subheading: {$title}",
+	"fold_collapse_all": "Collapse all",
+	"fold_expand_all": "Expand all",
+	"fold_announce_collapsed": "Section collapsed",
+	"fold_announce_expanded": "Section expanded",
+	"fold_announce_collapsed_all": "All sections collapsed",
+	"fold_announce_expanded_all": "All sections expanded",
+	"fold_summary_empty": "Empty section",
+	"fold_summary_subheadings": ".input {$count :integer}\n.match $count\none {{1 subheading hidden}}\n* {{{$count} subheadings hidden}}",
+	"fold_summary_lines": ".input {$count :integer}\n.match $count\none {{1 line hidden}}\n* {{{$count} lines hidden}}",
+	"fold_summary_type": "{$count :integer} {$label}"
 }
