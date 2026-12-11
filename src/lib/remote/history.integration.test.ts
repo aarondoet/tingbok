@@ -314,7 +314,9 @@ describe("the history page", () => {
 	});
 
 	it("shows one version and the diff of two, and answers 404 for unknown ones", async () => {
-		const versions = protocolVersions(await loadFor(editor, slug));
+		const versions = protocolVersions(
+			(await loadFor(editor, slug)) as { versions: { id: string }[] },
+		);
 		const shown = await loadFor(editor, slug, `?version=${versions[0]}`);
 		expect(shown.shown?.markdown).toContain("date:");
 		const current = await loadFor(editor, slug, "?version=current");

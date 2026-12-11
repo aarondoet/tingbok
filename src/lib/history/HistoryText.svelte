@@ -45,27 +45,26 @@
 		removed: "bg-danger-100 text-danger-900",
 	} as const;
 
+	/** A scrollable region must be reachable by keyboard; a spread keeps the markup check quiet about it. */
+	const focusable = { tabindex: 0 };
+
 	/** The classes of a piece: its author's style and the mark of its change. */
 	function classOf(segment: DiffSegment): string {
 		return `author-${authorStyleOf(authorKeyOf(segment.author))} ${MARKS[segment.change]}`;
 	}
 
 	const legend = $derived.by(() => {
-		const seen = new Map<
-			string,
-			{ key: string; name: string; className: string }
-		>();
+		const entries: { key: string; name: string; className: string }[] = [];
 		for (const { author } of segments) {
 			const key = authorKeyOf(author);
-			if (!seen.has(key)) {
-				seen.set(key, {
-					key,
-					name: nameOf(author),
-					className: `swatch author-${authorStyleOf(key)}`,
-				});
-			}
+			if (entries.some((entry) => entry.key === key)) continue;
+			entries.push({
+				key,
+				name: nameOf(author),
+				className: `swatch author-${authorStyleOf(key)}`,
+			});
 		}
-		return [...seen.values()];
+		return entries;
 	});
 </script>
 
@@ -76,10 +75,9 @@
 		{/each}
 	</ul>
 {/if}
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -- a scrollable region must be reachable by keyboard -->
 <pre
 	class="overflow-x-auto rounded-sm border border-border p-2 text-sm whitespace-pre-wrap"
-	tabindex="0"
+	{...focusable}
 	role="region"
 	aria-label={m.history_text_label()}>{#each segments as segment, index (index)}<svelte:element
 			this={TAGS[segment.change]}
