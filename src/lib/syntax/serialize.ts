@@ -74,7 +74,7 @@ interface Context {
 const DELIMITER = "---";
 
 /** The YAML layout of the canonical form: flow collections unpadded, no folding of long values. */
-const YAML_LAYOUT = { flowCollectionPadding: false, lineWidth: 0 } as const;
+export const YAML_LAYOUT = { flowCollectionPadding: false, lineWidth: 0 } as const;
 
 /** The processor for Markdown runs, built once. Task lines and the document's nodes have handlers. */
 const markdown = unified()
