@@ -19,6 +19,7 @@ import {
 	stopPermissions,
 } from "#lib/server/permissions/index.ts";
 import { load } from "./+page.server.ts";
+import { noHooks } from "../../../../../tests/helpers/hooks.ts";
 
 vi.mock(
 	"$app/server",
@@ -65,7 +66,7 @@ beforeAll(async () => {
 			tx,
 			open!.id,
 			{ public: [], internal: [], editorial: ["editors"], manage: [] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	await transaction((tx) =>
@@ -73,7 +74,7 @@ beforeAll(async () => {
 			tx,
 			readOnly!.id,
 			{ public: [], internal: [], editorial: ["board"], manage: [] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 });

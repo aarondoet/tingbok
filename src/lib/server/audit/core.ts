@@ -315,6 +315,35 @@ export function auditProtocolCreated(
 	);
 }
 
+/** A protocol was deleted (`core:protocol.deleted`): what it was when it went. */
+export function auditProtocolDeleted(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		before,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		before: Record<string, unknown>;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.deleted",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { before, after: null },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
+
 /** A person saved the current text as a named version (`core:protocol.version-named`). */
 export function auditVersionNamed(
 	tx: Transaction,

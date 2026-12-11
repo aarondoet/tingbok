@@ -11,6 +11,7 @@ import { seedDocument } from "../collab/store.ts";
 import { freeSlug, slugBase, startingMarkdown } from "#lib/protocols/new.ts";
 import { raise } from "../errors.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { type CoreHooks, runBefore } from "../hook-points.ts";
 
 /** What the form asks for: the meeting type, the date, and whether the meeting starts now. */
 export type CreateProtocolInput = {
@@ -21,6 +22,7 @@ export type CreateProtocolInput = {
 
 /** Who creates the protocol, and from where. */
 export type CreateChange = {
+	hooks: CoreHooks;
 	actor: AuditActor;
 	request?: AuditRequest;
 };
@@ -36,7 +38,8 @@ export type CreatedProtocol = {
  * `<short name>-<date>`, with a collision number when that slug is taken. A transaction-scoped
  * advisory lock on the base serialises concurrent creations for the same date, so each gets a distinct
  * slug (the unique constraint is the backstop). An unknown type is refused with `meeting-type-not-found`
- * before anything is written.
+ * before anything is written. `protocol.create` runs before the writes (a handler may veto, or change the
+ * date) and, with the new protocol's id, as an `after` event in the same transaction.
  */
 export async function createProtocol(
 	tx: Transaction,
@@ -47,7 +50,13 @@ export async function createProtocol(
 		where: { id: input.typeId },
 	});
 	if (!type) raise("meeting-type-not-found");
-	const base = slugBase(type.shortName, input.date);
+	const patched = await runBefore(change.hooks, "protocol.create", {
+		typeId: type.id,
+		date: input.date,
+	});
+	const date =
+		patched.date instanceof Temporal.PlainDate ? patched.date : input.date;
+	const base = slugBase(type.shortName, date);
 	// raw-sql: a transaction-scoped advisory lock on the slug base; Drizzle has no helper for pg_advisory_xact_lock.
 	await tx.execute(
 		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-slug:${base}`}, 0))`,
@@ -72,7 +81,7 @@ export async function createProtocol(
 	await seedDocument(
 		tx,
 		id,
-		startingMarkdown(input.date, {
+		startingMarkdown(date, {
 			shortName: type.shortName,
 			defaultStartTime: type.defaultStartTime,
 			defaultDuration: type.defaultDuration,
@@ -87,9 +96,14 @@ export async function createProtocol(
 			typeId: type.id,
 			slug,
 			status,
-			date: input.date.toString(),
+			date: date.toString(),
 		},
 		request: change.request,
 	});
+	await change.hooks.run(
+		"protocol.create",
+		{ protocolId: id, typeId: type.id, date },
+		{ tx },
+	);
 	return { id, slug, status };
 }

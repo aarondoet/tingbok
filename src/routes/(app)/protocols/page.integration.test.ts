@@ -21,6 +21,7 @@ import {
 } from "#lib/server/permissions/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { load } from "./+page.server.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
 
@@ -63,7 +64,7 @@ beforeAll(async () => {
 			tx,
 			privateId,
 			{ public: ["chair"], internal: [], editorial: [], manage: [] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	for (const [typeId, day] of [
@@ -75,7 +76,7 @@ beforeAll(async () => {
 			createProtocol(
 				tx,
 				{ typeId, date: Temporal.PlainDate.from(day), startNow: false },
-				{ actor: { kind: "system" } },
+				{ hooks: noHooks, actor: { kind: "system" } },
 			),
 		);
 	}
