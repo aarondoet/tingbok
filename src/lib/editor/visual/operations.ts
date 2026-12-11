@@ -111,3 +111,27 @@ export function wrapSpan(
 	}
 	return `${source.slice(0, from)}${marker}${source.slice(from, to)}${marker}${source.slice(to)}`;
 }
+
+/** The ATX marker of a heading source: its `#` run and the spaces after it. */
+const HEADING_MARKER = /^#{1,6}[ \t]+/;
+
+/**
+ * The source with its heading level set: 0 makes a paragraph (the marker is removed), 1 to 6 makes a
+ * heading of that depth. The text and the attribute group of a heading are kept.
+ */
+export function levelSource(source: string, level: number): string {
+	const text = source.replace(HEADING_MARKER, "");
+	return level === 0 ? text : `${"#".repeat(level)} ${text}`;
+}
+
+/**
+ * The source with a line prefix (a list marker, a quote marker) added to each line, or removed from
+ * each line when every line already has it. The prefix toggles as one change.
+ */
+export function prefixSource(source: string, prefix: string): string {
+	const lines = source.split("\n");
+	const has = lines.every((line) => line.startsWith(prefix));
+	return lines
+		.map((line) => (has ? line.slice(prefix.length) : `${prefix}${line}`))
+		.join("\n");
+}

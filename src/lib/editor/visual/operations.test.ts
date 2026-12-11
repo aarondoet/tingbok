@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { setInternalSource, wrapSpan } from "./operations.ts";
+import {
+	levelSource,
+	prefixSource,
+	setInternalSource,
+	wrapSpan,
+} from "./operations.ts";
 
 const registry = createSyntaxRegistry([]);
 
@@ -77,5 +82,30 @@ describe("wrapSpan", () => {
 
 	it("refuses an empty span", () => {
 		expect(wrapSpan("text", 2, 2, "*")).toBeUndefined();
+	});
+});
+
+describe("levelSource", () => {
+	it("sets, changes and removes a heading's marker", () => {
+		expect(levelSource("Plain", 2)).toBe("## Plain");
+		expect(levelSource("## Plain", 3)).toBe("### Plain");
+		expect(levelSource("### Plain", 0)).toBe("Plain");
+	});
+
+	it("keeps a heading's attribute group", () => {
+		expect(levelSource('## Plan {internal title="x"}', 3)).toBe(
+			'### Plan {internal title="x"}',
+		);
+	});
+});
+
+describe("prefixSource", () => {
+	it("adds a prefix to every line, and removes it when every line has it", () => {
+		expect(prefixSource("one\ntwo", "- ")).toBe("- one\n- two");
+		expect(prefixSource("- one\n- two", "- ")).toBe("one\ntwo");
+	});
+
+	it("adds the prefix when only some lines have it", () => {
+		expect(prefixSource("- one\ntwo", "- ")).toBe("- - one\n- two");
 	});
 });
