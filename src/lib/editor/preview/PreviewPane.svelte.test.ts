@@ -159,7 +159,7 @@ describe("PreviewPane", () => {
 			renderer: (lang: string) => (lang === "todo" ? RendererProbe : undefined),
 		});
 		expect(screen.container.querySelector("[data-probe]")?.textContent).toBe(
-			"todo|done|Call the venue",
+			"todo|done|Call the venue|```todo\n---\nstatus: done\n---\nCall the venue\n```",
 		);
 	});
 
@@ -216,6 +216,83 @@ describe("PreviewPane", () => {
 		await new Promise((done) => setTimeout(done, PREVIEW_DELAY_MS * 3));
 		await tick();
 		expect(screen.container.textContent).toContain("Second");
+	});
+
+	it("hides the front matter of the protocol", async () => {
+		const { ytext, folds, publicFolds } = protocol(
+			"---\ntitle: Secret board\n---\n\n## Plan\n\nText\n",
+		);
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		expect(screen.container.textContent).not.toContain("Secret board");
+		expect(screen.container.textContent).toContain("Text");
+	});
+
+	it("shows the title as text, without a toggle", async () => {
+		const { ytext, folds, publicFolds } = protocol("# Title\n\nText\n");
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		expect(screen.container.querySelector("h1")?.textContent).toBe("Title");
+		expect(screen.container.querySelector(".preview-toggle")).toBeNull();
+	});
+
+	it("shows a block of a registered type without a renderer as its label and body", async () => {
+		const blockRegistry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({}),
+				},
+			},
+		]);
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, "```todo\nCall the venue\n```\n");
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry: blockRegistry,
+			folds: createFoldStore(ytext, blockRegistry),
+			publicFolds: createPublicFolds(),
+			publicView: false,
+		});
+		expect(
+			screen.container.querySelector(".preview-block-label")?.textContent,
+		).toBe("todo block");
+		expect(screen.container.querySelector("pre")?.textContent).toContain(
+			"Call the venue",
+		);
+	});
+
+	it("marks a collapsed section that holds internal parts with the Internal chip", async () => {
+		const { ytext, folds, publicFolds } = protocol(
+			"## Plan\n\nLine\n\n```internal\nSecret\n```\n",
+		);
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		await screen
+			.getByRole("button", { name: "Collapse agenda item: Plan" })
+			.click();
+		expect(screen.container.querySelector(".preview-chip")?.textContent).toBe(
+			"Internal",
+		);
 	});
 
 	it("has no accessibility violations in either theme", async () => {

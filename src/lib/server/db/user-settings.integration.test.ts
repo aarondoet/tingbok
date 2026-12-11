@@ -1,3 +1,4 @@
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import * as v from "valibot";
@@ -31,6 +32,14 @@ const colour = defineUserSetting(
 	v.picklist(["red", "blue"]),
 	"red",
 );
+
+describe("the user settings schema", () => {
+	it("declares the cascading foreign key to the user", () => {
+		const [key] = getTableConfig(userSetting).foreignKeys;
+		expect(key?.reference().foreignTable).toBe(user);
+		expect(key?.onDelete).toBe("cascade");
+	});
+});
 
 describe("user settings", () => {
 	it("reads the fallback while nothing is stored", async () => {

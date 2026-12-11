@@ -7,7 +7,7 @@
 		body: string;
 	};
 
-	let { lang, attributes, body }: Props = $props();
+	let { lang, source, attributes, body }: Props = $props();
 </script>
 
-<p data-probe>{lang}|{String(attributes.status)}|{body}</p>
+<p data-probe>{lang}|{String(attributes.status)}|{body}|{source}</p>

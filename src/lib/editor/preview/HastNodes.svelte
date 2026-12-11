@@ -3,7 +3,7 @@
 	has already removed what is not allowed; this component only maps the nodes to elements and text.
 -->
 <script lang="ts">
-	import type { RootContent } from "hast";
+	import type { RootContent, Text } from "hast";
 	import { attributesOf } from "./attributes.ts";
 	import HastNodes from "./HastNodes.svelte";
 
@@ -13,10 +13,11 @@
 </script>
 
 {#each nodes as node, index (index)}
-	{#if node.type === "text"}{node.value}{:else if node.type === "element"}<svelte:element
-			this={node.tagName}
-			{...attributesOf(node)}
-		>
+	{#if node.type === "element"}
+		<svelte:element this={node.tagName} {...attributesOf(node)}>
 			<HastNodes nodes={node.children} />
-		</svelte:element>{/if}
+		</svelte:element>
+	{:else}
+		{(node as Text).value}
+	{/if}
 {/each}

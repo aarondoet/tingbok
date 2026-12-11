@@ -67,6 +67,12 @@ describe("previewBlocks", () => {
 		]);
 	});
 
+	it("shows the title of a heading with an image as the text it has", () => {
+		const [heading] = previewBlocks("## Logo ![mark](mark.png)\n");
+		expect(heading).toMatchObject({ kind: "heading", level: 2 });
+		expect((heading as { title: string }).title).toMatch(/^Logo/);
+	});
+
 	it("hides the front matter", () => {
 		const [first] = previewBlocks("---\ntitle: Board\n---\n\nText\n");
 		expect(first).toMatchObject({ kind: "hidden", start: 0 });

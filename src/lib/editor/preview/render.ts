@@ -96,22 +96,11 @@ function textOf(node: CustomNode | RootContent): string {
 const HANDLERS = {
 	// A mention or a #tag shows as written.
 	mention: (_state: unknown, node: CustomNode) =>
-		textElement("span", node.value ?? ""),
+		textElement("span", String(node.value)),
 	tag: (_state: unknown, node: CustomNode) =>
-		textElement("span", node.value ?? ""),
+		textElement("span", String(node.value)),
 	wikiLink: (_state: unknown, node: CustomNode) =>
-		textElement("span", `[[${node.target ?? ""}]]`),
-	// A block nested in a list item or a quote keeps its content.
-	block: (
-		state: { all(node: unknown): HastElement["children"] },
-		node: unknown,
-	) =>
-		({
-			type: "element",
-			tagName: "div",
-			properties: {},
-			children: state.all(node),
-		}) as HastElement,
+		textElement("span", `[[${String(node.target)}]]`),
 };
 
 /** A hast element holding plain text. */

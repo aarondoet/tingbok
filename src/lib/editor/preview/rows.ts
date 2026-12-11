@@ -56,7 +56,7 @@ export function previewRows(
 		return {
 			index,
 			block,
-			hidden: hidden[index] ?? false,
+			hidden: hidden[index] === true,
 			foldable,
 			collapsed: isCollapsed,
 			summary: isCollapsed ? summaryOf(text, projected, index) : undefined,

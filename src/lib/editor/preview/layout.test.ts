@@ -2,7 +2,6 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_LAYOUT,
-	isLayout,
 	LAYOUTS,
 	LayoutChoice,
 	panesOf,
@@ -51,13 +50,5 @@ describe("layouts (SPEC 7.1)", () => {
 		expect(v.safeParse(LayoutChoice, "preview").success).toBe(false);
 		expect(v.safeParse(LayoutChoice, "").success).toBe(false);
 		expect(v.safeParse(LayoutChoice, 3).success).toBe(false);
-	});
-});
-
-describe("isLayout", () => {
-	it("accepts the five layouts only", () => {
-		for (const layout of LAYOUTS) expect(isLayout(layout)).toBe(true);
-		expect(isLayout("preview")).toBe(false);
-		expect(isLayout("toString")).toBe(false);
 	});
 });

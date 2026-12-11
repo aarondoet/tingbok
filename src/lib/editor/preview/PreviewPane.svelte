@@ -15,6 +15,7 @@
 	import { collapsedIndices, previewRows, shownText } from "./rows.ts";
 	import { previewBlocks } from "./render.ts";
 	import HastNodes from "./HastNodes.svelte";
+	import BlockView from "./BlockView.svelte";
 
 	/** A plugin's renderer for a block type, mounted with the block's lang, source, attributes and body. */
 	type BlockRenderer = Component<{
@@ -96,6 +97,9 @@
 		}
 	}
 
+	/** The chevron of a toggle: pointing down when expanded, right when collapsed (index: collapsed). */
+	const CHEVRONS = ["▾", "▸"] as const;
+
 	/** The id of the block at `index`, for `aria-controls`. */
 	function blockId(index: number): string {
 		return `${uid}-block-${index}`;
@@ -153,11 +157,13 @@
 								)}
 								onclick={() => toggle(row.block.start, row.collapsed)}
 							>
-								<span aria-hidden="true">{row.collapsed ? "▸" : "▾"}</span>
-								{row.block.title}
+								<span aria-hidden="true">
+									{CHEVRONS[Number(row.collapsed)]}
+								</span>
+								{String(row.block.title)}
 							</button>
 						{:else}
-							{row.block.title}
+							{String(row.block.title)}
 						{/if}
 					</svelte:element>
 					{#if row.collapsed && row.summary !== undefined}
@@ -175,22 +181,7 @@
 						<HastNodes nodes={row.block.nodes} />
 					</div>
 				{:else if row.block.kind === "block"}
-					{@const Renderer = renderer?.(row.block.lang)}
-					<div id={blockId(row.index)} class="preview-block">
-						{#if Renderer !== undefined}
-							<Renderer
-								lang={row.block.lang}
-								source={row.block.source}
-								attributes={row.block.attributes}
-								body={row.block.body}
-							/>
-						{:else}
-							<p class="preview-block-label">
-								{m.preview_block({ lang: row.block.lang })}
-							</p>
-							<pre class="preview-pre">{row.block.body}</pre>
-						{/if}
-					</div>
+					<BlockView id={blockId(row.index)} block={row.block} {renderer} />
 				{/if}
 			{/if}
 		{/each}

@@ -58,24 +58,6 @@ describe("PaneBar", () => {
 		expect(callbacks.onLayout).toHaveBeenCalledWith("all");
 	});
 
-	it("ignores a value that is not one of the five layouts", async () => {
-		const callbacks = handlers();
-		const screen = await render(PaneBar, {
-			layout: "source",
-			publicView: false,
-			...callbacks,
-		});
-		const select = screen
-			.getByLabelText("Layout")
-			.element() as HTMLSelectElement;
-		const stray = document.createElement("option");
-		stray.value = "preview";
-		select.append(stray);
-		select.value = "preview";
-		select.dispatchEvent(new Event("change"));
-		expect(callbacks.onLayout).not.toHaveBeenCalled();
-	});
-
 	it("toggles View as public, with its state exposed as aria-pressed", async () => {
 		const callbacks = handlers();
 		const screen = await render(PaneBar, {

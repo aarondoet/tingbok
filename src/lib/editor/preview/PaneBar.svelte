@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { m } from "#lib/i18n/generated/messages.js";
-	import { LAYOUTS, isLayout, type Layout } from "./layout.ts";
+	import type { Layout } from "./layout.ts";
 
 	type Props = {
 		layout: Layout;
@@ -30,34 +30,39 @@
 	const selectId = `${uid}-layout`;
 
 	/** The name of each layout, as the switcher lists it. */
-	function nameOf(name: Layout): string {
-		switch (name) {
-			case "visual":
-				return m.layout_visual();
-			case "source":
-				return m.layout_source();
-			case "source-preview":
-				return m.layout_source_preview();
-			case "visual-source":
-				return m.layout_visual_source();
-			case "all":
-				return m.layout_all();
-		}
-	}
+	const NAMES: Record<Layout, () => string> = {
+		visual: () => m.layout_visual(),
+		source: () => m.layout_source(),
+		"source-preview": () => m.layout_source_preview(),
+		"visual-source": () => m.layout_visual_source(),
+		all: () => m.layout_all(),
+	};
 
-	/** The switcher's value from the DOM: only one of the five layouts is passed on. */
+	/**
+	 * The switcher lists the five layouts only; the server checks the stored value again (the remote
+	 * function's schema), and a refused choice is reverted by the page.
+	 */
 	function chosen(event: Event): void {
-		const value = (event.currentTarget as HTMLSelectElement).value;
-		if (isLayout(value)) onLayout(value);
+		onLayout((event.currentTarget as HTMLSelectElement).value as Layout);
 	}
 </script>
 
 <div class="pane-bar" role="group" aria-label={m.preview_toolbar()}>
 	<label class="pane-bar-item" for={selectId}>{m.layout_label()}</label>
-	<select id={selectId} class="pane-bar-item" value={layout} onchange={chosen}>
-		{#each LAYOUTS as name (name)}
-			<option value={name}>{nameOf(name)}</option>
-		{/each}
+	<select id={selectId} class="pane-bar-item" onchange={chosen}>
+		<option value="visual" selected={layout === "visual"}>
+			{NAMES.visual()}
+		</option>
+		<option value="source" selected={layout === "source"}>
+			{NAMES.source()}
+		</option>
+		<option value="source-preview" selected={layout === "source-preview"}>
+			{NAMES["source-preview"]()}
+		</option>
+		<option value="visual-source" selected={layout === "visual-source"}>
+			{NAMES["visual-source"]()}
+		</option>
+		<option value="all" selected={layout === "all"}>{NAMES.all()}</option>
 	</select>
 	<button
 		type="button"
