@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
@@ -8,6 +9,8 @@ import { meetingType, user } from "../db/schema/index.ts";
 import { currentSource } from "../protocol-access/document.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createProtocol } from "./create.ts";
+
+useLocale("en");
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -109,18 +112,19 @@ describe("createProtocol", () => {
 		expect(rows).toHaveLength(3);
 	});
 
-	it("refuses an unknown type without writing anything", async () => {
-		const created = await db.transaction((tx) =>
-			createProtocol(
-				tx,
-				{
-					typeId: "00000000-0000-4000-8000-0000000000ff",
-					date: DATE,
-					startNow: false,
-				},
-				{ actor },
+	it("refuses an unknown type with a typed error, without writing anything", async () => {
+		await expect(
+			db.transaction((tx) =>
+				createProtocol(
+					tx,
+					{
+						typeId: "00000000-0000-4000-8000-0000000000ff",
+						date: DATE,
+						startNow: false,
+					},
+					{ actor },
+				),
 			),
-		);
-		expect(created).toBeUndefined();
+		).rejects.toMatchObject({ body: { code: "meeting-type-not-found" } });
 	});
 });

@@ -6,7 +6,6 @@
 import { redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { transaction } from "#lib/server/db/index.ts";
-import { raise } from "#lib/server/errors.ts";
 import { createProtocol } from "#lib/server/protocols/create.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
 import { CreateProtocol } from "./protocols.schema.ts";
@@ -27,7 +26,6 @@ export const create = remoteForm(
 		const created = await transaction((tx) =>
 			createProtocol(tx, input, { actor, request: auditRequestOf(event) }),
 		);
-		if (!created) raise("meeting-type-not-found");
 		redirect(303, `/protocols/${created.slug}`);
 	},
 );

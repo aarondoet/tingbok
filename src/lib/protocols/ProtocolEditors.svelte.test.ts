@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import ProtocolEditors from "./ProtocolEditors.svelte";
@@ -31,6 +32,9 @@ vi.mock("#lib/remote/layout.remote.ts", () => ({
 
 useLocale("en");
 
+// The editors report after they start; the grace period runs while the locale is still set.
+afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
+
 const base = {
 	protocolId: "5c7e4d2a-0000-4000-8000-000000000042",
 	planned: false,
@@ -53,6 +57,19 @@ describe("the editors of a protocol", () => {
 		rooms.options.length = 0;
 		await render(ProtocolEditors, { ...base, canEdit: true });
 		expect(rooms.options.at(-1)!.readOnly).toBeUndefined();
+	});
+
+	it("collapses and expands every section from the pane bar, and changes the layout", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+		await userEvent.click(screen.getByRole("button", { name: "Expand all" }));
+		await userEvent.selectOptions(
+			screen.getByRole("combobox", { name: "Layout" }),
+			"visual",
+		);
+		const { setProtocolLayout } = await import("#lib/remote/layout.remote.ts");
+		expect(setProtocolLayout).toHaveBeenCalledWith({ layout: "visual" });
 	});
 
 	it("collapses the agenda items of a planned protocol once its text arrives", async () => {

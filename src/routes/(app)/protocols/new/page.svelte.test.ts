@@ -4,13 +4,18 @@ import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import Page from "./+page.svelte";
 
+const state = vi.hoisted(() => ({
+	// The validation problems the next render shows, per field name.
+	issues: {} as Record<string, { message: string }[]>,
+}));
+
 vi.mock("#lib/remote/protocols.remote.ts", () => {
 	const fields = new Proxy(
 		{},
 		{
 			get: (_target, name: string) => ({
 				as: (type: string) => ({ type, name, value: "" }),
-				issues: () => undefined,
+				issues: () => state.issues[name],
 			}),
 		},
 	);
@@ -45,6 +50,15 @@ describe("the new protocol page", () => {
 			.toBeVisible();
 		await expect.element(screen.getByRole("checkbox")).toBeVisible();
 		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("shows a date that is not a calendar date on the date field", async () => {
+		state.issues.date = [{ message: "Enter a real date as YYYY-MM-DD." }];
+		const screen = await render(Page, { data: { types } } as never);
+		await expect
+			.element(screen.getByText("Enter a real date as YYYY-MM-DD."))
+			.toBeVisible();
+		state.issues = {};
 	});
 
 	it("says when the user may create no protocol", async () => {

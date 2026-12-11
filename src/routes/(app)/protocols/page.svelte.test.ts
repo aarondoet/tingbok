@@ -52,6 +52,27 @@ describe("the protocol list page", () => {
 			.toHaveAttribute("href", "/protocols/new");
 	});
 
+	it("names every status, and marks a protocol with internal parts", async () => {
+		const statuses = ["in-progress", "draft", "publishing", "published"];
+		const screen = await render(Page, {
+			data: {
+				...data,
+				rows: statuses.map((status, index) => ({
+					...rows[0]!,
+					id: `5c7e4d2a-0000-4000-8000-00000000010${index}`,
+					slug: `board-2026-12-2${index}`,
+					status,
+					hasInternal: index % 2 === 0,
+				})),
+				total: statuses.length,
+			},
+		} as never);
+		for (const label of ["In progress", "Draft", "Publishing", "Published"]) {
+			expect(screen.container.textContent).toContain(label);
+		}
+		expect(screen.container.textContent).toContain("Internal");
+	});
+
 	it("says so when no protocol matches", async () => {
 		const screen = await render(Page, {
 			data: { ...data, rows: [], total: 0 },

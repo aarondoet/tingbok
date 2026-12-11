@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
@@ -28,6 +28,9 @@ vi.mock("#lib/remote/layout.remote.ts", () => ({
 }));
 
 useLocale("en");
+
+// The editors report after they start; the grace period runs while the locale is still set.
+afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const outline = [
 	{
@@ -80,6 +83,31 @@ describe("the protocol page", () => {
 		await expect
 			.element(screen.getByRole("link", { name: "View the public version" }))
 			.toHaveAttribute("href", "?version=public");
+	});
+
+	it("names the status and says a protocol with internal parts is marked", async () => {
+		for (const [status, label] of [
+			["planned", "Planned"],
+			["in-progress", "In progress"],
+			["draft", "Draft"],
+			["publishing", "Publishing"],
+		] as const) {
+			const screen = await render(Page, {
+				data: { ...base, status, hasInternal: true },
+			} as never);
+			expect(screen.container.textContent).toContain(label);
+			expect(screen.container.textContent).toContain("Internal");
+			await screen.unmount();
+		}
+	});
+
+	it("says a protocol without text has no text yet", async () => {
+		const screen = await render(Page, {
+			data: { ...base, outline: [] },
+		} as never);
+		await expect
+			.element(screen.getByText("This protocol has no text yet."))
+			.toBeVisible();
 	});
 
 	it("says a published protocol cannot be edited", async () => {
