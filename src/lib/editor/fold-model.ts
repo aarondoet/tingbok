@@ -78,7 +78,7 @@ export function hiddenBlocks(
 export interface FoldSummary {
 	/** Headings inside the section, at any depth. */
 	readonly subheadings: number;
-	/** Lines of text inside the section that are not blank. */
+	/** Lines of content inside the section: its non-blank lines that are not headings. */
 	readonly lines: number;
 	/** The registered block types inside the section, with how many of each, in document order. */
 	readonly types: ReadonlyArray<{
@@ -115,12 +115,19 @@ export function summaryOf(
 			internal = true;
 		}
 	}
-	const last = hidden[hidden.length - 1];
-	const body =
-		last === undefined
-			? ""
-			: text.slice((blocks[index] as Block).end, last.end);
-	const lines = body.split("\n").filter((line) => line.trim() !== "").length;
+	// The lines of content: the non-blank lines of the hidden blocks that are not headings, so a
+	// subheading is counted once, as a subheading.
+	const lines = hidden
+		.filter((block) => headingLevel(block) === undefined)
+		.reduce(
+			(count, block) =>
+				count +
+				text
+					.slice(block.start, block.end)
+					.split("\n")
+					.filter((line) => line.trim() !== "").length,
+			0,
+		);
 	return {
 		subheadings,
 		lines,
@@ -144,4 +151,28 @@ export function startCollapsed(
 	return blocks.flatMap((block, index) =>
 		headingLevel(block) === 2 ? [index] : [],
 	);
+}
+
+/**
+ * The index of the visible collapsed heading whose section holds the block at `index`, or undefined when
+ * no collapsed heading hides it. The caret moves to that heading when its section collapses (SPEC §7.7).
+ * Visible collapsed sections are disjoint, so there is at most one.
+ */
+export function visibleOwner(
+	blocks: readonly Block[],
+	hidden: readonly boolean[],
+	collapsed: ReadonlySet<number>,
+	index: number,
+): number | undefined {
+	for (const owner of collapsed) {
+		if (
+			owner < index &&
+			index < sectionEnd(blocks, owner) &&
+			!hidden[owner] &&
+			isFoldable(headingLevel(blocks[owner] as Block))
+		) {
+			return owner;
+		}
+	}
+	return undefined;
 }

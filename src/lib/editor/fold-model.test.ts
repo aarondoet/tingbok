@@ -9,6 +9,7 @@ import {
 	isFoldable,
 	sectionEnd,
 	startCollapsed,
+	visibleOwner,
 	summaryOf,
 } from "./fold-model.ts";
 
@@ -167,7 +168,7 @@ describe("summaries", () => {
 		].join("\n");
 		expect(summaryOf(text, blocks(text), 0)).toEqual({
 			subheadings: 1,
-			lines: 6,
+			lines: 5,
 			types: [{ lang: "todo", count: 1 }],
 			internal: false,
 		});
@@ -200,5 +201,25 @@ describe("the planned default", () => {
 		for (const status of ["in-progress", "draft", "published"]) {
 			expect(startCollapsed(status, blocks(DOC))).toEqual([]);
 		}
+	});
+});
+
+describe("the owner of a hidden block", () => {
+	it("is the visible collapsed heading whose section holds the block", () => {
+		const all = blocks(DOC);
+		const collapsed = new Set([1, 3]);
+		const hidden = hiddenBlocks(all, collapsed);
+		// Block 2 (under ## Welcome, before ### Details) is owned by Welcome.
+		expect(visibleOwner(all, hidden, collapsed, 2)).toBe(1);
+		// Block 4 is hidden by Welcome, so Welcome owns it; Details is hidden too.
+		expect(visibleOwner(all, hidden, collapsed, 4)).toBe(1);
+	});
+
+	it("is none for a block that no collapsed heading hides", () => {
+		const all = blocks(DOC);
+		const collapsed = new Set([3]);
+		const hidden = hiddenBlocks(all, collapsed);
+		expect(visibleOwner(all, hidden, collapsed, 2)).toBeUndefined();
+		expect(visibleOwner(all, hidden, collapsed, 0)).toBeUndefined();
 	});
 });
