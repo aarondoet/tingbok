@@ -27,6 +27,7 @@ const TEST_ROUTE: RouteEntry = {
 /** Keys are the paths of the files, relative to the repository root. */
 export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/layout.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/locale.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/meeting-types.remote.ts": {
 		returns: "metadata",
