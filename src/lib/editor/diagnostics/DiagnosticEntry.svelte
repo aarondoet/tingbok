@@ -52,10 +52,10 @@
 	const reasonText = $derived(diagnostic.suppression?.reason);
 
 	const LEVEL = {
-		info: () => m.diagnostic_level_info(),
-		warn: () => m.diagnostic_level_warn(),
-		error: () => m.diagnostic_level_error(),
-		critical: () => m.diagnostic_level_critical(),
+		info: () => m.lintentry_level_info(),
+		warn: () => m.lintentry_level_warn(),
+		error: () => m.lintentry_level_error(),
+		critical: () => m.lintentry_level_critical(),
 	} as const;
 	/** The glyph of a level; the level's text is always written next to it. */
 	const GLYPH = { info: "ⓘ", warn: "▲", error: "✖", critical: "‼" } as const;
@@ -79,7 +79,7 @@
 	bind:this={entry}
 	role="group"
 	tabindex="-1"
-	aria-label={m.diagnostic_entry_label({
+	aria-label={m.lintentry_entry_label({
 		level: LEVEL[diagnostic.level](),
 		message,
 	})}
@@ -95,16 +95,16 @@
 	{#if suppressed}
 		<p class="diagnostic-ignored">
 			{reasonText === undefined || reasonText === ""
-				? m.diagnostic_ignored()
-				: m.diagnostic_ignored_reason({ reason: reasonText })}
+				? m.lintentry_ignored()
+				: m.lintentry_ignored_reason({ reason: reasonText })}
 		</p>
 	{/if}
 	{#if critical}
-		<p class="diagnostic-critical">{m.diagnostic_critical_notice()}</p>
+		<p class="diagnostic-critical">{m.lintentry_critical_notice()}</p>
 	{/if}
 	{#if reasonField_}
 		<div class="diagnostic-reason">
-			<label for="{uid}-reason">{m.diagnostic_reason_label()}</label>
+			<label for="{uid}-reason">{m.lintentry_reason_label()}</label>
 			<input
 				id="{uid}-reason"
 				bind:this={reasonField}
@@ -115,7 +115,7 @@
 				aria-invalid={length > REASON_LIMIT ? "true" : undefined}
 			/>
 			<span id="{uid}-count" class="diagnostic-count">
-				{m.diagnostic_reason_counter({ count: length, max: REASON_LIMIT })}
+				{m.lintentry_reason_counter({ count: length, max: REASON_LIMIT })}
 			</span>
 		</div>
 	{/if}
@@ -125,66 +125,66 @@
 				type="button"
 				color="secondary"
 				aria-label={availability.reasonRequired
-					? m.diagnostic_ignore_allow_named({ message })
-					: m.diagnostic_ignore_instance_named({ message })}
+					? m.lintentry_ignore_allow_named({ message })
+					: m.lintentry_ignore_instance_named({ message })}
 				onclick={() => run("instance")}
 			>
 				{availability.reasonRequired
-					? m.diagnostic_ignore_allow()
-					: m.diagnostic_ignore_instance()}
+					? m.lintentry_ignore_allow()
+					: m.lintentry_ignore_instance()}
 			</Button>
 		{/if}
 		{#if ignoreOffered && availability.agendaItem}
 			<Button
 				type="button"
 				color="secondary"
-				aria-label={m.diagnostic_ignore_agenda_item_named({ message })}
+				aria-label={m.lintentry_ignore_agenda_item_named({ message })}
 				onclick={() => run("agenda-item")}
 			>
-				{m.diagnostic_ignore_agenda_item()}
+				{m.lintentry_ignore_agenda_item()}
 			</Button>
 		{/if}
 		{#if ignoreOffered && availability.block}
 			<Button
 				type="button"
 				color="secondary"
-				aria-label={m.diagnostic_ignore_block_named({ message })}
+				aria-label={m.lintentry_ignore_block_named({ message })}
 				onclick={() => run("block")}
 			>
-				{m.diagnostic_ignore_block()}
+				{m.lintentry_ignore_block()}
 			</Button>
 		{/if}
 		{#if canEdit && availability.remove}
 			<Button
 				type="button"
 				color="secondary"
-				aria-label={m.diagnostic_remove_ignore_named({ message })}
+				aria-label={m.lintentry_remove_ignore_named({ message })}
 				onclick={() => run("remove")}
 			>
-				{m.diagnostic_remove_ignore()}
+				{m.lintentry_remove_ignore()}
 			</Button>
 		{/if}
 		<Button
 			type="button"
 			color="secondary"
-			aria-label={m.diagnostic_go_to_text_named({ message })}
+			aria-label={m.lintentry_go_to_text_named({ message })}
 			onclick={onGoTo}
 		>
-			{m.diagnostic_go_to_text()}
+			{m.lintentry_go_to_text()}
 		</Button>
 		{#if critical}
 			<A
 				href={ruleHelpHref(diagnostic.ruleId)}
-				aria-label={m.diagnostic_help_link_named({ message })}
+				aria-label={m.lintentry_help_link_named({ message })}
 			>
-				{m.diagnostic_help_link()}
+				{m.lintentry_help_link()}
 			</A>
 		{/if}
 	</div>
 	<details class="diagnostic-details">
-		<summary>{m.diagnostic_details()}</summary>
+		<summary>{m.lintentry_details()}</summary>
 		<p class="diagnostic-rule">
-			{m.diagnostic_rule({ ruleId: diagnostic.ruleId })}
+			{m.lintentry_rule({ ruleId: diagnostic.ruleId })}
 		</p>
 	</details>
 </div>

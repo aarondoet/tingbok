@@ -19,13 +19,13 @@ export function levelText(
 ): string {
 	switch (level) {
 		case "info":
-			return m.diagnostic_level_info();
+			return m.lintentry_level_info();
 		case "warn":
-			return m.diagnostic_level_warn();
+			return m.lintentry_level_warn();
 		case "error":
-			return m.diagnostic_level_error();
+			return m.lintentry_level_error();
 		default:
-			return m.diagnostic_level_critical();
+			return m.lintentry_level_critical();
 	}
 }
 
@@ -60,12 +60,12 @@ export function markerElement(
 	glyph.textContent = ignored ? "⊘" : GLYPH[diagnostic.level];
 	button.append(
 		glyph,
-		` ${ignored ? m.diagnostic_ignored() : levelText(diagnostic.level)}`,
+		` ${ignored ? m.lintentry_ignored() : levelText(diagnostic.level)}`,
 	);
 	button.setAttribute(
 		"aria-label",
-		m.diagnostic_marker_label({
-			level: ignored ? m.diagnostic_ignored() : levelText(diagnostic.level),
+		m.lintentry_marker_label({
+			level: ignored ? m.lintentry_ignored() : levelText(diagnostic.level),
 			message: marker.item.message,
 		}),
 	);

@@ -76,7 +76,7 @@ export function createProblemsPanel(
 	const close = document.createElement("button");
 	close.type = "button";
 	close.className = "source-problems-close";
-	close.textContent = m.diagnostic_popover_close();
+	close.textContent = m.lintentry_popover_close();
 	const header = document.createElement("div");
 	header.className = "source-problems-header";
 	header.append(heading, close);

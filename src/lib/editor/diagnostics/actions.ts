@@ -31,20 +31,20 @@ export function outcomeMessage(
 	switch (status) {
 		case "applied":
 			return action === "remove"
-				? m.diagnostic_announce_removed({ message })
-				: m.diagnostic_announce_ignored({ message });
+				? m.lintentry_announce_removed({ message })
+				: m.lintentry_announce_ignored({ message });
 		case "unchanged":
-			return m.diagnostic_announce_unchanged({ message });
+			return m.lintentry_announce_unchanged({ message });
 		case "reason-required":
-			return m.diagnostic_announce_reason_required();
+			return m.lintentry_announce_reason_required();
 		case "reason-conflict":
-			return m.diagnostic_announce_reason_conflict();
+			return m.lintentry_announce_reason_conflict();
 		case "unwritable-reason":
-			return m.diagnostic_announce_unwritable_reason();
+			return m.lintentry_announce_unwritable_reason();
 		case "failed":
-			return m.diagnostic_announce_failed();
+			return m.lintentry_announce_failed();
 		default:
-			return m.diagnostic_announce_unavailable();
+			return m.lintentry_announce_unavailable();
 	}
 }
 

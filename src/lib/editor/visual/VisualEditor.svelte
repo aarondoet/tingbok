@@ -566,7 +566,7 @@
 			markerOf(key) ?? (next === undefined ? null : markerOf(next.key));
 		if (target === null) {
 			(live as Mounted).view.focus();
-			announce(m.diagnostic_announce_none_left());
+			announce(m.lintentry_announce_none_left());
 		} else {
 			target.focus();
 		}
@@ -843,7 +843,7 @@
 			role="dialog"
 			aria-modal="true"
 			tabindex="-1"
-			aria-label={m.diagnostic_popover_label()}
+			aria-label={m.lintentry_popover_label()}
 			style={placement(open)}
 			onkeydown={popoverKeydown}
 		>
@@ -856,7 +856,7 @@
 				onGoTo={goToText}
 			/>
 			<Button type="button" color="secondary" onclick={closePopover}>
-				{m.diagnostic_popover_close()}
+				{m.lintentry_popover_close()}
 			</Button>
 		</div>
 	{/if}
