@@ -12,6 +12,7 @@ import { auth } from "../auth/index.ts";
 import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
 import { collabJobs } from "../collab/compaction.ts";
 import { pluginDbJobs } from "../../plugin-runtime/db.ts";
+import { compileJobs } from "../indexer/compile.ts";
 import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
@@ -61,6 +62,7 @@ export async function startJobs(
 ): Promise<void> {
 	// The background refresh of the groups (P2-16) enqueues through this instance's queue and
 	// refreshes through its authentication, both only when a job runs (after startup).
+	const indexerDeps = definitions ? undefined : await instanceIndexerDeps();
 	const registered = definitions ?? [
 		...pluginJobs,
 		...(await coreJobs(config, { log })),
@@ -73,7 +75,8 @@ export async function startJobs(
 		})),
 		...(await pluginDbJobs()),
 		...collabJobs({ database: db() }),
-		...(await indexerJobs(await instanceIndexerDeps(), () => jobs())),
+		...(await indexerJobs(indexerDeps!, () => jobs())),
+		...compileJobs(indexerDeps!),
 		...(await storageJobs({
 			database: db(),
 			storage: storage(),

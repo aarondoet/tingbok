@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
 		storageJobs: vi.fn(async () => [{ name: "storage:cleanup/test" }]),
 		collabJobs: vi.fn(() => [{ name: "core:collab/compact" }]),
 		indexerJobs: vi.fn(async () => [{ name: "core:indexer/index" }]),
+		compileJobs: vi.fn(() => [{ name: "core:indexer/compile" }]),
 		instanceIndexerDeps: vi.fn(async () => ({ marker: "indexer-deps" })),
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
@@ -45,6 +46,7 @@ vi.mock("../indexer/index.ts", () => ({
 	indexerJobs: mocks.indexerJobs,
 	instanceIndexerDeps: mocks.instanceIndexerDeps,
 }));
+vi.mock("../indexer/compile.ts", () => ({ compileJobs: mocks.compileJobs }));
 vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
 vi.mock("../../plugin-runtime/db.ts", () => ({
@@ -126,6 +128,7 @@ describe("startJobs", () => {
 				{ name: "core:plugin-db/test" },
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
+				{ name: "core:indexer/compile" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],
@@ -173,6 +176,7 @@ describe("startJobs", () => {
 				{ name: "core:plugin-db/test" },
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
+				{ name: "core:indexer/compile" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],

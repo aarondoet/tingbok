@@ -39,3 +39,6 @@ export const REINDEX_JOB = "core:indexer/reindex";
 
 /** An update queues an index job this long after it, unless one is queued already (the throttle). */
 export const INDEX_DELAY = Temporal.Duration.from({ seconds: 2 });
+
+/** The keyed job that compiles one protocol's tracked items; its key is the protocol id. */
+export const COMPILE_JOB = "core:indexer/compile";

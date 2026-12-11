@@ -202,3 +202,17 @@ export async function staleProtocols(
 	`);
 	return [...rows].map((r) => r.id);
 }
+
+/** The id of the newest update of a protocol's text (after a compaction, the state's); 0 for none. */
+export async function newestUpdateId(
+	reader: Reader,
+	protocolId: string,
+): Promise<number> {
+	const update = await reader.query.documentUpdate.findFirst({
+		columns: { id: true },
+		where: { protocolId },
+		orderBy: { id: "desc" },
+	});
+	if (update) return update.id;
+	return (await mergedUpTo(reader, protocolId)) ?? 0;
+}

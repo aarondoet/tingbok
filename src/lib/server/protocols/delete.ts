@@ -13,6 +13,8 @@ import { type CoreHooks, runBefore } from "../hook-points.ts";
 
 export type DeleteChange = {
 	hooks: CoreHooks;
+	/** Reconciles the protocol's tracked items against an empty text (`reconcileDeleted`). */
+	reconcile: (tx: Transaction, protocolId: string) => Promise<void>;
 	actor: AuditActor;
 	request?: AuditRequest;
 };
@@ -32,6 +34,8 @@ export async function deleteProtocol(
 		protocolId,
 		typeId: row.typeId,
 	});
+	// The items it originated go with it, with everything scheduled for them.
+	await change.reconcile(tx, protocolId);
 	await tx.delete(protocol).where(eq(protocol.id, protocolId));
 	await auditProtocolDeleted(tx, {
 		actor: change.actor,
