@@ -69,3 +69,14 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Front-matter form (the protocol's details at the top, and the fields of each block type): every field is a labelled control. A required field says "required" in its label as text, and its control is marked required. A choice is a select whose first entry means no value. A list takes comma-separated values, and its hint is linked to the input with `aria-describedby`.
 - Keyboard only: Tab moves between the fields, and a value is written when its field is left (Enter in a text field writes it too). Check that the form and the text area show the same value afterwards, and that Mod-Z undoes the change.
 - The form's check in both themes: the required mark is text, not colour, and the focus ring is visible on every control.
+
+## Preview pane and pane bar (`src/lib/editor/preview/`)
+
+Automated: the component tests run axe on the pane bar and the preview in both themes, collapsed and expanded; the end-to-end journey runs the page's axe check.
+
+1. Keyboard only: Tab reaches the layout select, View as public, Collapse all and Expand all, in that order. The select changes its layout with its arrow keys. Focus rings are visible on every control.
+2. Each heading that can be collapsed is a button with `aria-expanded`. Its name says "Collapse agenda item: <title>" or "Expand subheading: <title>", and it changes when the state changes. Press Enter or Space to toggle it.
+3. A collapsed section's summary is read after its heading; hidden content is not in the accessibility tree.
+4. View as public: the button reports `aria-pressed` and its hint is read with it; the preview's region name changes to "Preview of the public version". The public text shows no internal text.
+5. A layout that cannot be saved shows its message in the status region, and the previous layout is restored.
+6. Light and dark themes, and 200 % zoom: the summary, the internal chip and the focus rings stay readable.
