@@ -66,3 +66,6 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Check in both themes and at 200 % zoom: the toggle and the summary keep their contrast, and the focus ring is visible on the toggle and the toolbar buttons.
 - The preview pane does not show folds yet; it follows the fold state when P5-9 is built, and its check belongs to that task.
 - Undo and redo: the Undo and Redo toolbar buttons and Mod-Z and Mod-Shift-Z undo and redo this user's edits, shared with the source editor of the same session. Check that the focus stays on the toolbar button or in the text area after each step.
+- Front-matter form (the protocol's details at the top, and the fields of each block type): every field is a labelled control. A required field says "required" in its label as text, and its control is marked required. A choice is a select whose first entry means no value. A list takes comma-separated values, and its hint is linked to the input with `aria-describedby`.
+- Keyboard only: Tab moves between the fields, and a value is written when its field is left (Enter in a text field writes it too). Check that the form and the text area show the same value afterwards, and that Mod-Z undoes the change.
+- The form's check in both themes: the required mark is text, not colour, and the focus ring is visible on every control.

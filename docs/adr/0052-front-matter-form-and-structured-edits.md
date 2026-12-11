@@ -21,6 +21,8 @@ Two facts constrain the design:
 
 ## Consequences
 
+- The YAML of an edited front matter is written in the canonical layout of the serializer: one space before an end-of-line comment, however the text was aligned before. Comments and key order survive; only the alignment of comments changes.
+- Removing the last key of a block's front matter removes the front matter. The protocol keeps an empty `---` block, and so does a block whose body would otherwise be read as front matter (a `bare: yaml` block).
 - The visual model's node set grows by one node. The invariant of ADR 0048 (the view equals the projection of the text) holds: the form's attribute is the front matter's text.
 - The block forms of P5-7 change their write path. Their tests check that comments and key order survive.
 - The form does not validate what the user types. The schema is checked when the text is indexed and linted, as for source edits, so an invalid value is reported as a diagnostic rather than refused by the form. The form marks the required keys.
