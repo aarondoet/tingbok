@@ -212,6 +212,9 @@ export function createFoldStore(
 			return version;
 		},
 		collapsedStarts() {
+			if (entries.length === 0) {
+				return [];
+			}
 			const text = ytext.toString();
 			const blocks = blocksOf(text, registry);
 			const starts: number[] = [];

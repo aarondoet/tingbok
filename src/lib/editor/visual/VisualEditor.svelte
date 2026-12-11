@@ -36,13 +36,13 @@
 	import { nodeViewsFor } from "./nodeviews.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
 	import {
-		type LabelOf,
 		foldControls,
 		foldKey,
 		foldPlugin,
 		keepCaretVisible,
 	} from "./folding.ts";
 	import { type FoldStore, createFoldStore } from "../fold.svelte.ts";
+	import { labelsOf } from "../fold-summary.ts";
 
 	type Props = {
 		/** The protocol's Yjs text. */
@@ -228,13 +228,8 @@
 		);
 	}
 
-	/** The label of a block type in a fold summary: its insert label, or its name when it has none. */
-	const labelOf: LabelOf = (lang) => {
-		const entry = insertEntries(registry).find(
-			(candidate) => candidate.lang === lang,
-		);
-		return entry === undefined ? lang : entryLabel(entry);
-	};
+	/** The labels of the block types in the fold summaries. */
+	const labelOf = $derived(labelsOf(registry));
 
 	/** Moves an agenda item to an agenda position, and says where it went. */
 	function moveAgenda(bridge: VisualBridge, index: number, to: number): void {
@@ -503,8 +498,14 @@
 			afterChange(editor, connected);
 		});
 		// A change of the fold state (from this editor, another pane or a node view) reaches the decorations.
+		// Deferred: a change of the text can arrive inside an update of the editor.
+		let foldsAlive = true;
 		const unsubscribeFolds = store.subscribe(() => {
-			connected.dispatch(connected.state.tr.setMeta(foldKey, true));
+			queueMicrotask(() => {
+				if (foldsAlive) {
+					connected.dispatch(connected.state.tr.setMeta(foldKey, true));
+				}
+			});
 		});
 		const redraw = () => {
 			editor.dispatch(editor.state.tr.setMeta("visual-presence", true));
@@ -516,6 +517,7 @@
 			live = undefined;
 			awareness.off("change", redraw);
 			unsubscribe();
+			foldsAlive = false;
 			unsubscribeFolds();
 			editor.destroy();
 			if (owned) {

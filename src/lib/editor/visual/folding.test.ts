@@ -1,6 +1,7 @@
 import * as Y from "@y/y";
 import { describe, expect, it } from "vitest";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
+import type { Decoration } from "@tiptap/pm/view";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { VisualBridge } from "../bridge/bridge.ts";
@@ -16,6 +17,17 @@ import {
 useLocale("en");
 
 const registry = createSyntaxRegistry([]);
+
+/**
+ * The attributes of a node decoration; undefined for a widget. ProseMirror keeps them on the decoration's
+ * type, which its typings do not expose.
+ */
+function attributesOf(
+	decoration: Decoration,
+): Record<string, string> | undefined {
+	return (decoration as unknown as { type: { attrs?: Record<string, string> } })
+		.type.attrs;
+}
 
 const TEXT = [
 	"# Protocol",
@@ -164,23 +176,23 @@ describe("the fold decorations", () => {
 		});
 		store.setCollapsed(ytext.toString().indexOf("## Welcome"), true);
 		const next = state.apply(state.tr.setMeta(foldKey, true));
-		const decorations = foldKey.getState(next)?.find() ?? [];
-		const hidden = decorations.filter(
+		const decorations: Decoration[] = foldKey.getState(next)?.find() ?? [];
+		const hidden: Decoration[] = decorations.filter(
 			(decoration) =>
-				decoration.type.attrs !== undefined &&
-				Object.hasOwn(decoration.type.attrs, "hidden"),
+				attributesOf(decoration) !== undefined &&
+				Object.hasOwn(attributesOf(decoration) ?? {}, "hidden"),
 		);
 		// Welcome's section: its paragraph, the Details subheading and Details' paragraph.
 		expect(hidden).toHaveLength(3);
-		expect(hidden[0]?.type.attrs.id).toBe("p-section-1");
+		expect(attributesOf(hidden[0] as Decoration)?.id).toBe("p-section-1");
 		expect(
 			hidden
 				.slice(1)
-				.every((decoration) => decoration.type.attrs.id === undefined),
+				.every((decoration) => attributesOf(decoration)?.id === undefined),
 		).toBe(true);
 		// The summary follows the heading, as a widget at the end of its line.
-		const summaries = decorations.filter(
-			(decoration) => decoration.type.attrs === undefined,
+		const summaries: Decoration[] = decorations.filter(
+			(decoration) => attributesOf(decoration) === undefined,
 		);
 		expect(summaries).toHaveLength(1);
 		expect(summaries[0]?.from).toBe(

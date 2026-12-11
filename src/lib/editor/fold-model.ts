@@ -176,3 +176,20 @@ export function visibleOwner(
 	}
 	return undefined;
 }
+
+/** The blocks of a text in fold terms: the collapsed foldable headings among them, and the hidden ones. */
+export function foldedBlocks(
+	blocks: readonly Block[],
+	collapsedStarts: readonly number[],
+): {
+	readonly collapsed: ReadonlySet<number>;
+	readonly hidden: readonly boolean[];
+} {
+	const starts = new Set(collapsedStarts);
+	const collapsed = new Set(
+		blocks.flatMap((block, index) =>
+			starts.has(block.start) && isFoldable(headingLevel(block)) ? [index] : [],
+		),
+	);
+	return { collapsed, hidden: hiddenBlocks(blocks, collapsed) };
+}

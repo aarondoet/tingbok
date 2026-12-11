@@ -15,15 +15,15 @@ import {
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "#lib/i18n/generated/messages.js";
+import { type LabelOf, summaryElement } from "../fold-summary.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { blocksOf, type Block } from "../bridge/projection.ts";
 import type { VisualBridge } from "../bridge/bridge.ts";
 import type { FoldStore } from "../fold.svelte.ts";
 import {
-	type FoldSummary,
 	headingLevel,
-	hiddenBlocks,
 	isFoldable,
+	foldedBlocks,
 	summaryOf,
 	visibleOwner,
 } from "../fold-model.ts";
@@ -41,13 +41,7 @@ interface FoldState {
 /** The fold state of the store's text. */
 function foldStateOf(store: FoldStore, registry: SyntaxRegistry): FoldState {
 	const blocks = blocksOf(store.ytext.toString(), registry);
-	const starts = new Set(store.collapsedStarts());
-	const collapsed = new Set(
-		blocks.flatMap((block, index) =>
-			starts.has(block.start) && isFoldable(headingLevel(block)) ? [index] : [],
-		),
-	);
-	return { blocks, collapsed, hidden: hiddenBlocks(blocks, collapsed) };
+	return { blocks, ...foldedBlocks(blocks, store.collapsedStarts()) };
 }
 
 /** What a heading view needs from the fold state. Blocks are addressed by their top-level index. */
@@ -63,9 +57,6 @@ export interface FoldControls {
 	/** Calls `listener` after the fold state changes. Returns the unsubscribe. */
 	subscribe(listener: () => void): () => void;
 }
-
-/** The label of a block type in the summary, by its `lang`. */
-export type LabelOf = (lang: string) => string;
 
 /**
  * Keeps the caret out of a hidden section: when the caret's block is hidden, it moves to the end of the
@@ -140,53 +131,6 @@ export function foldControls(
 			return store.subscribe(listener);
 		},
 	};
-}
-
-/** A small element with a class and optional text. */
-function el(tag: string, className: string, text?: string): HTMLElement {
-	const element = document.createElement(tag);
-	element.className = className;
-	if (text !== undefined) {
-		element.textContent = text;
-	}
-	return element;
-}
-
-/** The summary after a collapsed heading: its hidden parts, counted, and the Internal chip. */
-function summaryElement(
-	id: string,
-	summary: FoldSummary,
-	labelOf: LabelOf,
-): HTMLElement {
-	const wrap = el("div", "visual-fold-summary");
-	wrap.id = id;
-	wrap.contentEditable = "false";
-	const parts: string[] = [];
-	if (summary.subheadings > 0) {
-		parts.push(m.fold_summary_subheadings({ count: summary.subheadings }));
-	}
-	if (summary.lines > 0) {
-		parts.push(m.fold_summary_lines({ count: summary.lines }));
-	}
-	for (const { lang, count } of summary.types) {
-		parts.push(m.fold_summary_type({ count, label: labelOf(lang) }));
-	}
-	if (parts.length === 0) {
-		parts.push(m.fold_summary_empty());
-	}
-	for (const part of parts) {
-		wrap.append(el("span", "visual-fold-part", part));
-	}
-	if (summary.internal) {
-		wrap.append(
-			el(
-				"span",
-				"visual-chip visual-chip-internal",
-				m.visual_editor_internal_chip(),
-			),
-		);
-	}
-	return wrap;
 }
 
 /**
