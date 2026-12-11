@@ -726,6 +726,8 @@
 	"error_code_protocol_not_found": "Das Protokoll existiert nicht.",
 	"error_code_version_not_found": "Die Version existiert nicht.",
 	"error_code_protocol_read_only": "Das Protokoll ist veröffentlicht, sein Text kann nicht mehr geändert werden.",
+	"error_code_invalid_transition": "Das Protokoll kann aus seinem aktuellen Status nicht in diesen Status wechseln.",
+	"error_code_protocol_changed": "Das Protokoll wurde von jemand anderem geändert. Lade die Seite neu und versuche es erneut.",
 	"agenda_editor_add": "Punkt hinzufügen",
 	"agenda_editor_down": "Punkt {$position :integer} nach unten verschieben",
 	"agenda_editor_up": "Punkt {$position :integer} nach oben verschieben",
@@ -1000,6 +1002,18 @@
 	"history_written_by": "Geschrieben von {$author} am {$at :datetime}",
 	"history_named": "Die benannte Version wurde gespeichert.",
 	"protocol_view_history_link": "Verlauf ansehen",
+	"protocol_action_start": "Sitzung starten",
+	"protocol_action_compile": "Entwurf kompilieren",
+	"protocol_action_reopen": "Zur Bearbeitung wieder öffnen",
+	"protocol_view_text_changed": "Der Text hat sich seit dem letzten Kompilieren geändert",
+	"protocol_view_drafted": {
+		"message": "Erstmals als Entwurf am {$at :datetime}.",
+		"description": "When the protocol first became a draft (the anchor of relative reminders)"
+	},
+	"protocol_view_compiled": {
+		"message": "Zuletzt kompiliert am {$at :datetime}.",
+		"description": "When the draft was last compiled, that is, which state its items reflect"
+	},
 	"permission_attachment_manage": "Die Grenzen für Anhänge verwalten",
 	"error_code_attachment_not_found": "Der Anhang existiert nicht.",
 	"error_code_attachment_name_taken": "Das Protokoll hat bereits einen Anhang mit diesem Namen.",
