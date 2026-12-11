@@ -10,6 +10,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import VisualEditor from "./VisualEditor.svelte";
 
@@ -35,6 +36,7 @@ const registry = createSyntaxRegistry([
 			bare: "markdown",
 			body: "markdown",
 			schema: v.object({}),
+			insert: { label: m.visual_editor_rule as never, icon: "plus", order: 1 },
 		},
 	},
 ]);
@@ -162,21 +164,42 @@ describe("VisualEditor", () => {
 		expect(ytext.toString()).toBe("## Two\n\nB\n\n## One\n\nA\n");
 	});
 
-	it("opens the Insert menu and disables a motion inside an internal part, with the reason", async () => {
-		const { container } = await mount("## Budget {internal}\n\nBody");
+	it("disables a plugin's insert inside an internal part, with the reason, and allows it outside", async () => {
+		const { container } = await mount(
+			"## Budget {internal}\n\nBody\n\n## Open\n\nText",
+		);
 		await settle();
-		contentOf(container).focus();
-		await userEvent.keyboard("{ArrowDown}");
+		const paragraph =
+			contentOf(container).querySelectorAll<HTMLElement>(
+				".visual-paragraph",
+			)[0];
+		if (paragraph === undefined) throw new Error("no paragraph");
+		await userEvent.click(paragraph);
 		await settle();
 		toolButton(container, "Insert").click();
 		await settle();
-		const motion = Array.from(
-			container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-		).find((item) => item.textContent?.trim() === "Horizontal rule");
-		expect(motion).toBeDefined();
-		const menu = container.querySelector('[role="menu"]');
-		expect(menu).not.toBeNull();
+		const motion = () =>
+			container.querySelector<HTMLButtonElement>(
+				'[role="group"][aria-label="test:motions"] [role="menuitem"]',
+			);
+		expect(motion()?.getAttribute("aria-disabled")).toBe("true");
+		const reason = motion()?.getAttribute("aria-describedby");
+		expect(reason).not.toBeNull();
+		expect(
+			container.querySelector(`#${CSS.escape(reason ?? "")}`)?.textContent,
+		).toContain("Not allowed inside an internal part");
 		await expectNoAxeViolations(container);
+		// Outside an internal part the same entry is allowed.
+		await userEvent.keyboard("{Escape}");
+		await settle();
+		const open =
+			container.querySelectorAll<HTMLElement>(".visual-paragraph")[1];
+		if (open === undefined) throw new Error("no paragraph");
+		await userEvent.click(open);
+		await settle();
+		toolButton(container, "Insert").click();
+		await settle();
+		expect(motion()?.hasAttribute("aria-disabled")).toBe(false);
 	});
 
 	it("expands a shorthand line with Tab", async () => {
