@@ -1,0 +1,237 @@
+import * as Y from "@y/y";
+import { afterEach, describe, expect, it } from "vitest";
+import { tick } from "svelte";
+import { render } from "vitest-browser-svelte";
+import {
+	expectNoAxeViolations,
+	expectNoAxeViolationsInBothThemes,
+} from "../../../../tests/helpers/axe.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import "../../../app.css";
+import { createFoldStore } from "../fold.svelte.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import PreviewPane from "./PreviewPane.svelte";
+import RendererProbe from "../../../../tests/helpers/RendererProbe.svelte";
+import * as v from "valibot";
+import { createPublicFolds } from "./public-folds.svelte.ts";
+import { PREVIEW_DELAY_MS } from "./debounce.ts";
+
+useLocale("en");
+
+const root = document.documentElement;
+afterEach(() => {
+	delete root.dataset.theme;
+});
+
+const registry = createSyntaxRegistry([]);
+
+const TEXT = [
+	"## One",
+	"",
+	"Line of one",
+	"",
+	"### Sub",
+	"",
+	"Inside the sub",
+	"",
+	"## Two",
+	"",
+	"Line of two",
+	"",
+].join("\n");
+
+/** A protocol text with its fold state, as the page makes them. */
+function protocol(text = TEXT) {
+	const doc = new Y.Doc();
+	const ytext = doc.get("source");
+	ytext.insert(0, text);
+	return {
+		ytext,
+		folds: createFoldStore(ytext, registry),
+		publicFolds: createPublicFolds(),
+	};
+}
+
+describe("PreviewPane", () => {
+	it("renders headings, paragraphs and the text of a block", async () => {
+		const { ytext, folds, publicFolds } = protocol(
+			"## Budget\n\nSome **bold** text\n\n```unknown\nraw body\n```\n",
+		);
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		await expect
+			.element(
+				screen.getByRole("button", { name: "Collapse agenda item: Budget" }),
+			)
+			.toBeInTheDocument();
+		expect(screen.container.querySelector("strong")?.textContent).toBe("bold");
+		expect(screen.container.querySelector("pre")?.textContent).toContain(
+			"raw body",
+		);
+	});
+
+	it("shows the empty state for an empty protocol", async () => {
+		const { ytext, folds, publicFolds } = protocol("");
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		await expect
+			.element(
+				screen.getByText("The preview is empty: the protocol has no text yet."),
+			)
+			.toBeInTheDocument();
+	});
+
+	it("collapses an agenda item in the shared fold state, hiding its section and showing the summary", async () => {
+		const { ytext, folds, publicFolds } = protocol();
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		const toggle = screen.getByRole("button", {
+			name: "Collapse agenda item: One",
+		});
+		await toggle.click();
+		expect(folds.collapsedStarts()).toEqual([0]);
+		const button = screen.getByRole("button", {
+			name: "Expand agenda item: One",
+		});
+		await expect.element(button).toHaveAttribute("aria-expanded", "false");
+		expect(screen.container.textContent).not.toContain("Line of one");
+		expect(
+			screen.container.querySelector(".preview-summary")?.textContent,
+		).toContain("1 subheading hidden");
+		expect(screen.container.textContent).toContain("Line of two");
+	});
+
+	it("names a subheading's toggle as a subheading, and expands it again", async () => {
+		const { ytext, folds, publicFolds } = protocol();
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		await screen
+			.getByRole("button", { name: "Collapse subheading: Sub" })
+			.click();
+		expect(folds.collapsedStarts()).toEqual([TEXT.indexOf("### Sub")]);
+		await screen
+			.getByRole("button", { name: "Expand subheading: Sub" })
+			.click();
+		expect(folds.collapsedStarts()).toEqual([]);
+	});
+
+	it("mounts a plugin's renderer with the block's lang, source, attributes and body", async () => {
+		const blockRegistry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({ status: v.optional(v.string(), "open") }),
+				},
+			},
+		]);
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, "```todo\n---\nstatus: done\n---\nCall the venue\n```\n");
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry: blockRegistry,
+			folds: createFoldStore(ytext, blockRegistry),
+			publicFolds: createPublicFolds(),
+			publicView: false,
+			renderer: (lang: string) => (lang === "todo" ? RendererProbe : undefined),
+		});
+		expect(screen.container.querySelector("[data-probe]")?.textContent).toBe(
+			"todo|done|Call the venue",
+		);
+	});
+
+	it("follows folds made in the editing panes", async () => {
+		const { ytext, folds, publicFolds } = protocol();
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		folds.setCollapsed(TEXT.indexOf("## Two"), true);
+		await tick();
+		expect(screen.container.textContent).not.toContain("Line of two");
+		folds.expandAll();
+		await tick();
+		expect(screen.container.textContent).toContain("Line of two");
+	});
+
+	it("renders the public version with its own folds (View as public)", async () => {
+		const text =
+			"## Plan\n\nPublic line\n\n## Secret {internal}\n\nTOP-SECRET-LINE\n";
+		const { ytext, folds, publicFolds } = protocol(text);
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: true,
+		});
+		expect(screen.container.textContent).not.toContain("TOP-SECRET-LINE");
+		await screen
+			.getByRole("button", { name: "Collapse agenda item: Plan" })
+			.click();
+		expect(publicFolds.starts.size).toBe(1);
+		expect(folds.collapsedStarts()).toEqual([]);
+		expect(screen.container.textContent).not.toContain("Public line");
+	});
+
+	it("updates after the 150 ms delay, not at once", async () => {
+		const { ytext, folds, publicFolds } = protocol("## One\n\nFirst\n");
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		ytext.insert(ytext.length, "Second\n");
+		await tick();
+		expect(screen.container.textContent).not.toContain("Second");
+		// Real time: the component's delay uses the browser's timers. The margin keeps this from flaking.
+		await new Promise((done) => setTimeout(done, PREVIEW_DELAY_MS * 3));
+		await tick();
+		expect(screen.container.textContent).toContain("Second");
+	});
+
+	it("has no accessibility violations in either theme", async () => {
+		const { ytext, folds, publicFolds } = protocol(
+			"## One\n\nLine\n\n### Sub\n\nInside\n\n```unknown\nbody\n```\n",
+		);
+		const screen = await render(PreviewPane, {
+			ytext,
+			registry,
+			folds,
+			publicFolds,
+			publicView: false,
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		folds.setCollapsed(0, true);
+		await tick();
+		await expectNoAxeViolations(screen.container);
+	});
+});

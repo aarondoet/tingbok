@@ -80,3 +80,13 @@ export function collapsedIndices(
 	});
 	return indices;
 }
+
+/** The text offsets of the headings that can be collapsed (agenda items and subheadings). */
+export function foldableStarts(
+	text: string,
+	registry: SyntaxRegistry,
+): number[] {
+	return previewBlocks(text, registry.parseOptions).flatMap((block) =>
+		block.kind === "heading" && isFoldable(block.level) ? [block.start] : [],
+	);
+}

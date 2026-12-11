@@ -7,7 +7,12 @@ import { redactInternal } from "#lib/syntax/access.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import * as v from "valibot";
-import { previewBlocks } from "./render.ts";
+import { htmlOfNodes, previewBlocks } from "./render.ts";
+
+/** The HTML of an HTML block of the preview. */
+function htmlOf(block: unknown): string {
+	return htmlOfNodes((block as { nodes: never }).nodes);
+}
 
 const CORPUS = fileURLToPath(
 	new URL("../../../../tests/fixtures/protocols", import.meta.url),
@@ -69,10 +74,8 @@ describe("previewBlocks", () => {
 
 	it("renders Markdown to sanitised HTML", () => {
 		const [paragraph] = previewBlocks("Hello **world**\n");
-		expect(paragraph).toMatchObject({
-			kind: "html",
-			html: "<p>Hello <strong>world</strong></p>",
-		});
+		expect(paragraph).toMatchObject({ kind: "html" });
+		expect(htmlOf(paragraph)).toBe("<p>Hello <strong>world</strong></p>");
 	});
 
 	it("never lets script, event handlers or raw HTML through", () => {
@@ -80,7 +83,7 @@ describe("previewBlocks", () => {
 			'<script>alert(1)</script>\n\n<img src=x onerror="alert(2)">\n\n[link](javascript:alert(3))\n',
 		);
 		const html = blocks
-			.map((block) => (block.kind === "html" ? block.html : ""))
+			.map((block) => (block.kind === "html" ? htmlOf(block) : ""))
 			.join("");
 		expect(html).not.toMatch(/script|onerror|javascript:/i);
 	});
@@ -88,7 +91,7 @@ describe("previewBlocks", () => {
 	it("shows mentions, tags and wiki links as written", () => {
 		const [paragraph] = previewBlocks("Ask @anna about #budget and [[X-1]]\n");
 		expect(paragraph).toMatchObject({ kind: "html" });
-		const html = (paragraph as { html: string }).html;
+		const html = htmlOf(paragraph);
 		expect(html).toContain("<span>@anna</span>");
 		expect(html).toContain("<span>#budget</span>");
 		expect(html).toContain("<span>[[X-1]]</span>");
@@ -97,7 +100,7 @@ describe("previewBlocks", () => {
 	it("shows a block of an unregistered type as code", () => {
 		const [block] = previewBlocks("```unknown\nbody\n```\n");
 		expect(block).toMatchObject({ kind: "html" });
-		expect((block as { html: string }).html).toContain("<pre>");
+		expect(htmlOf(block)).toContain("<pre>");
 	});
 
 	it("hands a registered block its lang, source, attributes and body", () => {
@@ -127,6 +130,42 @@ describe("previewBlocks", () => {
 			source: text.trimEnd(),
 			attributes: { status: "done" },
 			body: "Call the venue",
+		});
+	});
+
+	it("keeps the content of a registered block nested in a list", () => {
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({}),
+				},
+			},
+		]);
+		const text = "- item\n\n  ```todo\n  nested body\n  ```\n";
+		const [list] = previewBlocks(text, registry.parseOptions);
+		expect(htmlOf(list)).toContain("nested body");
+	});
+
+	it("gives a raw-text block its body as text", () => {
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "test:raw",
+				contribution: {
+					lang: "raw",
+					bare: "text",
+					body: "text",
+					schema: v.object({}),
+				},
+			},
+		]);
+		const text = "```raw\nplain | body\n```\n";
+		expect(previewBlocks(text, registry.parseOptions)[0]).toMatchObject({
+			kind: "block",
+			body: "plain | body",
 		});
 	});
 

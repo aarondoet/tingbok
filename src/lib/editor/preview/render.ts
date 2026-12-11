@@ -10,7 +10,11 @@
  *
  * Pure: no I/O, no `Date`, no globals beyond the unified processors built once below.
  */
-import type { Element as HastElement, Root as HastRoot } from "hast";
+import type {
+	Element as HastElement,
+	Root as HastRoot,
+	RootContent as HastContent,
+} from "hast";
 import type { Root, RootContent } from "mdast";
 import remarkRehype from "remark-rehype";
 import rehypeSanitize from "rehype-sanitize";
@@ -32,8 +36,8 @@ export type PreviewBlock =
 			readonly kind: "html";
 			readonly start: number;
 			readonly end: number;
-			/** The sanitised HTML of the block. */
-			readonly html: string;
+			/** The sanitised tree of the block (rendered as nodes, never as an HTML string). */
+			readonly nodes: readonly HastContent[];
 	  }
 	| {
 			readonly kind: "block";
@@ -97,9 +101,6 @@ const HANDLERS = {
 		textElement("span", node.value ?? ""),
 	wikiLink: (_state: unknown, node: CustomNode) =>
 		textElement("span", `[[${node.target ?? ""}]]`),
-	// A node the parser could not read shows its source as preformatted text.
-	raw: (_state: unknown, node: CustomNode) =>
-		textElement("pre", node.value ?? ""),
 	// A block nested in a list item or a quote keeps its content.
 	block: (
 		state: { all(node: unknown): HastElement["children"] },
@@ -129,13 +130,18 @@ const toHast = unified()
 	.use(rehypeSanitize);
 const toHtml = unified().use(rehypeStringify);
 
-/** The sanitised HTML of one top-level node of the parse. */
-function htmlOf(node: RootContent): string {
+/** The sanitised tree of one top-level node of the parse. */
+function nodesOf(node: RootContent): HastContent[] {
 	const tree = toHast.runSync({
 		type: "root",
 		children: [node],
 	} as Root) as HastRoot;
-	return toHtml.stringify(tree);
+	return tree.children;
+}
+
+/** The HTML of a sanitised tree, for tests and for printing the preview's text. */
+export function htmlOfNodes(nodes: readonly HastContent[]): string {
+	return toHtml.stringify({ type: "root", children: [...nodes] } as HastRoot);
 }
 
 /** The body text of a registered block: the text after its front matter, before the closing fence. */
@@ -190,6 +196,6 @@ export function previewBlocks(
 				body: bodyOf(block, text),
 			};
 		}
-		return { kind: "html", start, end, html: htmlOf(node) };
+		return { kind: "html", start, end, nodes: nodesOf(node) };
 	});
 }

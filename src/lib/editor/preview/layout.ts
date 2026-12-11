@@ -42,3 +42,8 @@ const PANES: Record<Layout, Panes> = {
 export function panesOf(layout: Layout): Panes {
 	return PANES[layout];
 }
+
+/** Whether a value is one of the five layouts (the switcher's values come from the DOM as strings). */
+export function isLayout(value: string): value is Layout {
+	return (LAYOUTS as readonly string[]).includes(value);
+}

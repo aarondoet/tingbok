@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { collapsedIndices, previewRows, shownText } from "./rows.ts";
+import {
+	collapsedIndices,
+	foldableStarts,
+	previewRows,
+	shownText,
+} from "./rows.ts";
 
 const registry = createSyntaxRegistry([]);
 
@@ -79,5 +84,15 @@ describe("shownText", () => {
 		const text = "## Plan\n\nOpen\n\n## Secret {internal}\n\nHIDDEN\n";
 		expect(shownText(text, false)).toBe(text);
 		expect(shownText(text, true)).not.toContain("HIDDEN");
+	});
+});
+
+describe("foldableStarts", () => {
+	it("lists the agenda items and subheadings, not the title", () => {
+		expect(foldableStarts(TEXT, registry)).toEqual([
+			TEXT.indexOf("## One"),
+			TEXT.indexOf("### Sub"),
+			TEXT.indexOf("## Two"),
+		]);
 	});
 });
