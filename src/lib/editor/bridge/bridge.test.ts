@@ -2,6 +2,7 @@ import * as Y from "@y/y";
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { TextSelection } from "@tiptap/pm/state";
 import { VisualBridge } from "./bridge.ts";
 import { projectDocument } from "./projection.ts";
 
@@ -344,5 +345,23 @@ describe("VisualBridge dispatch", () => {
 		bridge.dispatch(bridge.state.tr.setSelection(bridge.state.selection));
 		expect(updates).toHaveLength(0);
 		expect(bridge.source).toBe("Body");
+	});
+});
+
+describe("VisualBridge caret", () => {
+	it("keeps the caret in the block an edit changes", () => {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "## Budget\n\nBody");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {});
+		bridge.dispatch(
+			bridge.state.tr.setSelection(TextSelection.create(bridge.state.doc, 3)),
+		);
+		expect(bridge.editBlock(0, (source) => `${source} {internal}`)).toBe(true);
+		expect(bridge.source).toBe("## Budget {internal}\n\nBody");
+		expect(bridge.state.doc.resolve(bridge.state.selection.from).index(0)).toBe(
+			0,
+		);
 	});
 });

@@ -5,6 +5,7 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import * as v from "valibot";
+import { m } from "#lib/i18n/generated/messages.js";
 import {
 	connectProtocol,
 	type ProtocolSocket,
@@ -14,10 +15,15 @@ import {
 	type SyntaxRegistry,
 } from "#lib/syntax/registry.ts";
 
-/** A test-only shorthand type: `todo Send minutes @anna`. Empty in builds without test routes. */
+/** The test-only block types: a shorthand todo, and three types named like the built-in ones. */
 export function testRegistry(): SyntaxRegistry {
 	if (!__TEST_ROUTES__) return createSyntaxRegistry([]);
 	const statuses = ["open", "resolved"] as const;
+	const insert = (order: number) => ({
+		label: m.visual_editor_rule as never,
+		icon: "plus",
+		order,
+	});
 	return createSyntaxRegistry([
 		{
 			pluginId: "test:todos",
@@ -30,6 +36,37 @@ export function testRegistry(): SyntaxRegistry {
 					assignees: v.optional(v.array(v.string())),
 				}),
 				abbreviation: { mention: "assignees", form: "taskline" },
+				insert: insert(1),
+			},
+		},
+		{
+			pluginId: "test:motions",
+			contribution: {
+				lang: "motion",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ title: v.optional(v.string()) }),
+				insert: insert(2),
+			},
+		},
+		{
+			pluginId: "test:meetings",
+			contribution: {
+				lang: "meeting",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ place: v.optional(v.string()) }),
+				insert: insert(3),
+			},
+		},
+		{
+			pluginId: "test:calendar",
+			contribution: {
+				lang: "calendar",
+				bare: "markdown",
+				body: "markdown",
+				schema: v.object({ start: v.optional(v.string()) }),
+				insert: insert(4),
 			},
 		},
 	]);

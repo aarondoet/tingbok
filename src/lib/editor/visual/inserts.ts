@@ -1,10 +1,10 @@
 /*
- * The Insert menu and the slash palette (ADR 0048, §7.2): the block kinds that can be inserted, in
+ * The Insert menu and the slash palette of the visual editor: the block kinds that can be inserted, in
  * their order, grouped by the plugin that owns them. Core's own blocks come first; a block of a
  * plugin is listed when the plugin gives it insert metadata.
  *
  * A block may not be inserted inside an internal part when its kind is not allowed there (the nesting
- * matrix of the registry, see nesting.ts). The editor then disables the entry and says why.
+ * matrix of the registry). The editor then disables the entry and says why.
  *
  * Pure: no I/O, no `Date`, no globals.
  */
@@ -13,7 +13,8 @@ import {
 	insertCheck,
 	kindOf,
 } from "#lib/syntax/nesting.ts";
-import type { NodeKind } from "#lib/syntax/nesting.ts";
+import type { I18nKey } from "@tingbok/plugin-sdk";
+import { m } from "#lib/i18n/generated/messages.js";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { typeBlockText } from "../bridge/projection.ts";
 
@@ -37,7 +38,7 @@ export interface InsertEntry {
 	/** The position of the entry within its group. */
 	readonly order: number;
 	/** The entry's kind for the nesting rules; core's presets have none. */
-	readonly kind: NodeKind | undefined;
+	readonly kind: string | undefined;
 	/** The Markdown the entry inserts. */
 	readonly source: string;
 	/** The block type's `lang`, when the entry inserts a registered block type. */
@@ -159,4 +160,29 @@ export function insertAllowed(
 	}
 	return insertCheck(registry.nesting, [CORE_INTERNAL_KIND], entry.kind)
 		.allowed;
+}
+
+/** The text of an entry's label: the plugin's message, or core's own. */
+export function entryLabel(entry: InsertEntry): string {
+	if (entry.label !== undefined) {
+		return (entry.label as unknown as () => string)();
+	}
+	switch (entry.id) {
+		case "core:agenda-item":
+			return m.visual_editor_agenda_item();
+		case "core:subheading":
+			return m.visual_editor_subheading();
+		case "core:bullet-list":
+			return m.visual_editor_bullets();
+		case "core:ordered-list":
+			return m.visual_editor_numbers();
+		case "core:task-list":
+			return m.visual_editor_tasks();
+		case "core:quote":
+			return m.visual_editor_quote();
+		case "core:table":
+			return m.visual_editor_table();
+		default:
+			return m.visual_editor_rule();
+	}
 }

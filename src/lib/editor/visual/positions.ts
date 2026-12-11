@@ -97,3 +97,36 @@ export function positionOf(
 	);
 	return (starts[index] as number) + 1 + inside;
 }
+
+/** Whether a top-level node is an agenda item (a level-2 heading). */
+function isAgendaItem(node: ProseNode): boolean {
+	return node.type.name === "heading" && node.attrs.level === 2;
+}
+
+/** The agenda position (0-based) of the top-level block at `index`, or undefined when it is not an agenda item. */
+export function agendaPositionAt(
+	doc: ProseNode,
+	index: number,
+): number | undefined {
+	if (index < 0 || index >= doc.childCount || !isAgendaItem(doc.child(index))) {
+		return undefined;
+	}
+	let position = 0;
+	for (let current = 0; current < index; current += 1) {
+		if (isAgendaItem(doc.child(current))) {
+			position += 1;
+		}
+	}
+	return position;
+}
+
+/** The number of agenda items in a document. */
+export function agendaCount(doc: ProseNode): number {
+	let count = 0;
+	for (let index = 0; index < doc.childCount; index += 1) {
+		if (isAgendaItem(doc.child(index))) {
+			count += 1;
+		}
+	}
+	return count;
+}

@@ -13,12 +13,26 @@
  * redo of this client's edits go through a Yjs `UndoManager` tracking that origin; remote edits are
  * not undone.
  */
-import type { Doc, Node as SharedText } from "@y/y";
-import { UndoManager } from "@y/y";
+import {
+	createAbsolutePositionFromRelativePosition,
+	createRelativePositionFromTypeIndex,
+	decodeRelativePosition,
+	type Doc,
+	encodeRelativePosition,
+	type Node as SharedText,
+	UndoManager,
+} from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import { EditorState, Selection, type Transaction } from "@tiptap/pm/state";
+import type { Plugin } from "@tiptap/pm/state";
+import {
+	EditorState,
+	Selection,
+	TextSelection,
+	type Transaction,
+} from "@tiptap/pm/state";
 import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
+import { positionOf, textOffsetOf } from "../visual/positions.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
 import {
@@ -29,6 +43,9 @@ import {
 	changedRange,
 	projectDocument,
 } from "./projection.ts";
+
+/** The name of the protocol text in the room: the text the visual and source editors share. */
+export const SOURCE_TEXT_NAME = "source";
 
 /** A visual edit, addressed by its top-level block and the offset inside its text. */
 export type VisualOp =
@@ -87,6 +104,64 @@ export class VisualBridge {
 	/** The visual editor state: the editor mounts it and dispatches its transactions to `dispatch`. */
 	get state(): EditorState {
 		return this.current;
+	}
+
+	/** Replaces the plugins of the editor state (the presence decorations, for one). */
+	setPlugins(plugins: readonly Plugin[]): void {
+		this.current = this.current.reconfigure({ plugins: [...plugins] });
+		this.notify();
+	}
+
+	/** The text offset of a position of the visual document. */
+	offsetAt(position: number): number {
+		const text = this.text.toString();
+		return textOffsetOf(
+			this.current.doc,
+			text,
+			blocksOf(text, this.registry),
+			position,
+		);
+	}
+
+	/** The position of a text offset in the visual document. */
+	positionAt(offset: number): number {
+		const text = this.text.toString();
+		return positionOf(
+			this.current.doc,
+			text,
+			blocksOf(text, this.registry),
+			offset,
+		);
+	}
+
+	/** The text span and the source of the top-level block at `index`, or undefined when there is none. */
+	blockSpan(
+		index: number,
+	): { start: number; end: number; source: string } | undefined {
+		const text = this.text.toString();
+		const block = blocksOf(text, this.registry)[index];
+		return block === undefined
+			? undefined
+			: {
+					start: block.start,
+					end: block.end,
+					source: text.slice(block.start, block.end),
+				};
+	}
+
+	/** A text offset as a Yjs relative position, encoded so that it survives the awareness state. */
+	encodeCursor(offset: number): number[] {
+		const relative = createRelativePositionFromTypeIndex(this.text, offset);
+		return Array.from(encodeRelativePosition(relative));
+	}
+
+	/** The text offset of an encoded relative position, or undefined when it no longer exists. */
+	decodeCursor(encoded: readonly number[]): number | undefined {
+		const absolute = createAbsolutePositionFromRelativePosition(
+			decodeRelativePosition(new Uint8Array(encoded)),
+			this.doc,
+		);
+		return absolute === null ? undefined : absolute.index;
 	}
 
 	/** Calls `listener` after every change of the view, whatever its origin. Returns the unsubscribe. */
@@ -222,8 +297,34 @@ export class VisualBridge {
 		if (next === undefined || next === source) {
 			return false;
 		}
+		// The caret stays in its block, at the same offset: replacing the block's text would
+		// otherwise move the selection to the next block.
+		const doc = this.current.doc;
+		const caretIndex = doc.resolve(this.current.selection.from).index(0);
+		const caretOffset =
+			this.current.selection.from - blockPosition(doc, caretIndex) - 1;
 		this.apply(block.start, source, next);
+		if (caretIndex === index) {
+			this.placeCaret(index, caretOffset);
+		}
 		return true;
+	}
+
+	/** Puts the caret at an offset inside a top-level block of the current view, when there is one. */
+	private placeCaret(index: number, offset: number): void {
+		const doc = this.current.doc;
+		if (index >= doc.childCount) {
+			return;
+		}
+		const node = doc.child(index);
+		const position =
+			blockPosition(doc, index) +
+			1 +
+			Math.min(Math.max(offset, 0), node.content.size);
+		this.current = this.current.apply(
+			this.current.tr.setSelection(TextSelection.create(doc, position)),
+		);
+		this.notify();
 	}
 
 	/** Inserts a block before the block at `index`, or after the last block when there is none there. */
