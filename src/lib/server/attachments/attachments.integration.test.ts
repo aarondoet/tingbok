@@ -36,7 +36,9 @@ import {
 	listAttachments,
 	uploadAttachment,
 } from "./index.ts";
+import { startJobs, stopJobs } from "../jobs/index.ts";
 import { attachmentPolicy } from "./settings.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -91,6 +93,7 @@ let openId = "";
 let openSlug = "";
 let closedSlug = "";
 let closedId = "";
+let openTypeId = "";
 let frozenSlug = "";
 
 async function newProtocol(typeId: string, date: string) {
@@ -98,7 +101,7 @@ async function newProtocol(typeId: string, date: string) {
 		createProtocol(
 			tx,
 			{ typeId, date: Temporal.PlainDate.from(date), startNow: false },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 }
@@ -108,6 +111,7 @@ beforeAll(async () => {
 	await startDatabase(config, { log: silent as never });
 	await startBus(config, { log: silent as never });
 	await startStorage(config, { log: silent as never });
+	await startJobs(config, { log: silent as never });
 	startPermissions(config);
 	await db()
 		.insert(user)
@@ -138,10 +142,12 @@ beforeAll(async () => {
 	for (const type of [open!, closed!]) {
 		await transaction((tx) =>
 			replaceAccessLists(tx, type.id, accessLists, {
+				hooks: noHooks,
 				actor: { kind: "system" },
 			}),
 		);
 	}
+	openTypeId = open!.id;
 	const first = await newProtocol(open!.id, "2026-12-24");
 	openId = first.id;
 	openSlug = first.slug;
@@ -156,6 +162,7 @@ beforeAll(async () => {
 afterAll(async () => {
 	stopPermissions();
 	stopStorage();
+	await stopJobs();
 	await stopBus();
 	await stopDatabase();
 });
@@ -355,6 +362,7 @@ describe("uploading", () => {
 	it("records no uploader for a system upload", async () => {
 		const created = await uploadAttachment(attachmentDeps(), {
 			protocolId: openId,
+			typeId: openTypeId,
 			name: "system.txt",
 			access: "internal",
 			declaredMime: "text/plain",
@@ -388,6 +396,7 @@ describe("uploading", () => {
 				{ ...deps, files: { ...deps.files, database: broken } },
 				{
 					protocolId: openId,
+					typeId: openTypeId,
 					name: "fake2.png",
 					access: "internal",
 					declaredMime: "image/png",
@@ -419,6 +428,7 @@ describe("uploading", () => {
 		};
 		const input = {
 			protocolId: openId,
+			typeId: openTypeId,
 			name: "disk.png",
 			access: "internal" as const,
 			declaredMime: "image/png",
@@ -625,7 +635,7 @@ describe("removing", () => {
 		const removed = await transaction((tx) =>
 			deleteAttachment(
 				tx,
-				{ clock: () => Temporal.Now.instant() },
+				{ hooks: noHooks, clock: () => Temporal.Now.instant() },
 				{
 					protocolId: closedId,
 					attachmentId: "00000000-0000-4000-8000-000000000998",

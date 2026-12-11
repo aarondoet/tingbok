@@ -18,6 +18,7 @@ import {
 } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { busIfStarted } from "../bus/index.ts";
+import { type CoreHooks, runBefore } from "../hook-points.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { formatPlainTime } from "../db/types.ts";
 import { meetingType, meetingTypeAccess } from "../db/schema/index.ts";
@@ -26,6 +27,7 @@ import { invalidateTypeAccess } from "../permissions/index.ts";
 
 /** Who changes a meeting type, and from where. */
 export type Change = {
+	hooks: CoreHooks;
 	actor: AuditActor;
 	request?: AuditRequest;
 };
@@ -123,12 +125,14 @@ export async function createMeetingType(
 	// A new type is unknown to every instance's cache until the cache drops it.
 	await invalidateTypeAccess(tx);
 	await notify(tx);
+	await change.hooks.run("type.save", { typeId: row.id }, { tx });
 	return row.id;
 }
 
 /**
  * Replaces a type's settings. Returns false when the type does not exist. The audit entry carries
- * the settings before and after.
+ * the settings before and after. `type.save` runs before the change (a handler may veto) and as an
+ * `after` event in the same transaction; creating a type emits the `after` event only.
  */
 export async function updateMeetingType(
 	tx: Transaction,
@@ -138,6 +142,7 @@ export async function updateMeetingType(
 ): Promise<boolean> {
 	const before = await tx.query.meetingType.findFirst({ where: { id } });
 	if (!before) return false;
+	await runBefore(change.hooks, "type.save", { typeId: id });
 	const [after] = await tx
 		.update(meetingType)
 		.set({
@@ -163,6 +168,7 @@ export async function updateMeetingType(
 		request: change.request,
 	});
 	await notify(tx);
+	await change.hooks.run("type.save", { typeId: id }, { tx });
 	return true;
 }
 

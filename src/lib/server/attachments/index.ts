@@ -1,5 +1,6 @@
 /** Attachments of protocols: the instance's dependencies and the service. Import from here. */
 import { Temporal } from "#lib/time/temporal.ts";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { db } from "../db/index.ts";
 import { config } from "../startup.ts";
 import { storage } from "../storage/index.ts";
@@ -12,6 +13,7 @@ export { attachmentPolicy, attachmentSetting } from "./settings.ts";
 export function attachmentDeps(): AttachmentDeps {
 	const clock = () => Temporal.Now.instant();
 	return {
+		hooks: hookEngine.core,
 		clock,
 		files: {
 			database: db(),

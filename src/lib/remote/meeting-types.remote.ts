@@ -12,6 +12,7 @@ import {
 	replaceAccessLists,
 	updateMeetingType,
 } from "#lib/server/meeting-types/admin.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { transaction } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
@@ -42,6 +43,7 @@ export const create = remoteForm(
 			if (conflict === "short-name") return { conflict };
 			return {
 				id: await createMeetingType(tx, input, event.locals.i18n.locale, {
+					hooks: hookEngine.core,
 					actor: userOf(event.locals.user),
 					request: auditRequestOf(event),
 				}),
@@ -78,6 +80,7 @@ export const saveSettings = remoteForm(
 			invalid(issue.shortName(m.meeting_type_error_short_name_taken()));
 		}
 		const found = await updateMeetingType(tx, input.id, input, {
+			hooks: hookEngine.core,
 			actor: userOf(event.locals.user),
 			request: auditRequestOf(event),
 		});
@@ -96,6 +99,7 @@ export const saveAccessLists = remoteForm(
 	{ permission: "core:meeting-type.admin", write: true },
 	async ({ id, access }, { tx, event }) => {
 		const found = await replaceAccessLists(tx, id, access, {
+			hooks: hookEngine.core,
 			actor: userOf(event.locals.user),
 			request: auditRequestOf(event),
 		});
@@ -114,6 +118,7 @@ export const remove = remoteForm(
 	async ({ id }, { event }) => {
 		const outcome = await transaction((tx) =>
 			deleteMeetingType(tx, id, {
+				hooks: hookEngine.core,
 				actor: userOf(event.locals.user),
 				request: auditRequestOf(event),
 			}),

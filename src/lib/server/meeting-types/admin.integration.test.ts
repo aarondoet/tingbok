@@ -24,6 +24,7 @@ import {
 	type Settings,
 	updateMeetingType,
 } from "./admin.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 useLocale("en");
 
@@ -74,6 +75,7 @@ describe("creating a meeting type", () => {
 	it("stores the type with the fields seeded in the request's language and audits it", async () => {
 		const id = await db.transaction((tx) =>
 			createMeetingType(tx, { name: "Seeded", shortName: "SD" }, "en", {
+				hooks: noHooks,
 				actor,
 				request,
 			}),
@@ -111,6 +113,7 @@ describe("auditing without a request", () => {
 	it("writes the entry with no address or agent when the change has no request", async () => {
 		const id = await db.transaction((tx) =>
 			createMeetingType(tx, { name: "Unrequested", shortName: "UR" }, "en", {
+				hooks: noHooks,
 				actor,
 			}),
 		);
@@ -173,7 +176,7 @@ describe("updating settings", () => {
 					indexing: "noindex",
 					defaultDuration: Temporal.Duration.from({ minutes: 90 }),
 				}),
-				{ actor, request },
+				{ hooks: noHooks, actor, request },
 			),
 		);
 		expect(found).toBe(true);
@@ -208,6 +211,7 @@ describe("updating settings", () => {
 				"00000000-0000-4000-8000-0000000000ff",
 				settings(),
 				{
+					hooks: noHooks,
 					actor,
 				},
 			),
@@ -238,7 +242,7 @@ describe("replacing access lists", () => {
 					editorial: [],
 					manage: ["chair"],
 				},
-				{ actor, request },
+				{ hooks: noHooks, actor, request },
 			),
 		);
 		expect(found).toBe(true);
@@ -269,7 +273,7 @@ describe("replacing access lists", () => {
 					tx,
 					"00000000-0000-4000-8000-0000000000fe",
 					{ public: [], internal: [], editorial: [], manage: [] },
-					{ actor },
+					{ hooks: noHooks, actor },
 				),
 			),
 		).toBe(false);
@@ -286,7 +290,9 @@ describe("deleting a meeting type", () => {
 			.insert(protocol)
 			.values({ slug: "by-2026-01-01", typeId: row!.id });
 		expect(
-			await db.transaction((tx) => deleteMeetingType(tx, row!.id, { actor })),
+			await db.transaction((tx) =>
+				deleteMeetingType(tx, row!.id, { hooks: noHooks, actor }),
+			),
 		).toBe("has-protocols");
 		expect(
 			await db.query.meetingType.findFirst({ where: { id: row!.id } }),
@@ -305,7 +311,7 @@ describe("deleting a meeting type", () => {
 		});
 		expect(
 			await db.transaction((tx) =>
-				deleteMeetingType(tx, row!.id, { actor, request }),
+				deleteMeetingType(tx, row!.id, { hooks: noHooks, actor, request }),
 			),
 		).toBe("deleted");
 		expect(
@@ -328,6 +334,7 @@ describe("deleting a meeting type", () => {
 		expect(
 			await db.transaction((tx) =>
 				deleteMeetingType(tx, "00000000-0000-4000-8000-0000000000fd", {
+					hooks: noHooks,
 					actor,
 				}),
 			),
@@ -341,6 +348,7 @@ describe("a new meeting type's permissions", () => {
 		const before = await loadPolicy();
 		const id = await db.transaction((tx) =>
 			createMeetingType(tx, { name: "Known at once", shortName: "KO" }, "en", {
+				hooks: noHooks,
 				actor,
 				request,
 			}),

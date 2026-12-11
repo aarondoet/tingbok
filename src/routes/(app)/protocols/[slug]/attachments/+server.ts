@@ -60,6 +60,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		const attachment = await uploadAttachment(attachmentDeps(), {
 			protocolId: row.id,
+			typeId: row.typeId,
 			name,
 			access,
 			declaredMime: file.type,
