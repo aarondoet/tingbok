@@ -1,0 +1,208 @@
+import { isHttpError, isRedirect } from "@sveltejs/kit";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { configFor } from "../../../../../tests/helpers/db.ts";
+import { useLocale } from "../../../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
+import { startBus, stopBus } from "#lib/server/bus/index.ts";
+import { loginPath } from "#lib/server/auth/redirect.ts";
+import {
+	db,
+	startDatabase,
+	stopDatabase,
+	transaction,
+} from "#lib/server/db/index.ts";
+import { migrateDatabase } from "#lib/server/db/migrate.ts";
+import { meetingType, user } from "#lib/server/db/schema/index.ts";
+import { createProtocol } from "#lib/server/protocols/create.ts";
+import { replaceAccessLists } from "#lib/server/meeting-types/admin.ts";
+import {
+	startPermissions,
+	stopPermissions,
+} from "#lib/server/permissions/index.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { load } from "./+page.server.ts";
+
+vi.mock(
+	"$app/server",
+	() => import("../../../../../tests/helpers/app-server.ts"),
+);
+
+useLocale("en");
+
+const database = await useTestDatabase();
+const config = configFor(database);
+const silent = {
+	info: () => {},
+	warn: () => {},
+	error: () => {},
+	fatal: () => {},
+};
+
+const editor = {
+	user: {
+		id: "00000000-0000-4000-8000-0000000000e1",
+		name: "Edith",
+		email: "edith@example.org",
+		locale: "en",
+		groups: new Set(["editors"]),
+	},
+	session: { id: "00000000-0000-4000-8000-0000000000e2" },
+	i18n: { locale: "en" },
+};
+const member = {
+	user: {
+		id: "00000000-0000-4000-8000-0000000000b1",
+		name: "Max",
+		email: "max@example.org",
+		locale: "en",
+		groups: new Set(["member"]),
+	},
+	session: { id: "00000000-0000-4000-8000-0000000000b2" },
+	i18n: { locale: "en" },
+};
+
+let slug = "";
+
+beforeAll(async () => {
+	await migrateDatabase(config.db);
+	await startDatabase(config, { log: silent as never });
+	await startBus(config, { log: silent as never });
+	startPermissions(config);
+	await db()
+		.insert(user)
+		.values([
+			{
+				id: editor.user.id,
+				name: "Edith",
+				email: "edith@example.org",
+				locale: "en",
+			},
+			{
+				id: member.user.id,
+				name: "Max",
+				email: "max@example.org",
+				locale: "en",
+			},
+		]);
+	const [type] = await db()
+		.insert(meetingType)
+		.values({
+			name: "Page board",
+			shortName: "Pboard",
+			agendaStart: [{ title: "Welcome" }],
+			agendaEnd: [{ title: "Close" }],
+		})
+		.returning({ id: meetingType.id });
+	// Readable by the public, editable by `editors` (who also read internal parts).
+	await transaction((tx) =>
+		replaceAccessLists(
+			tx,
+			type!.id,
+			{ public: [], internal: [], editorial: ["editors"], manage: ["editors"] },
+			{ actor: { kind: "system" } },
+		),
+	);
+	const created = await transaction((tx) =>
+		createProtocol(
+			tx,
+			{
+				typeId: type!.id,
+				date: Temporal.PlainDate.from("2026-12-24"),
+				startNow: false,
+			},
+			{ actor: { kind: "system" } },
+		),
+	);
+	slug = created!.slug;
+});
+afterAll(async () => {
+	stopPermissions();
+	await stopBus();
+	await stopDatabase();
+});
+
+function loadFor(locals: object, slugValue: string, query = "") {
+	return load({
+		locals,
+		url: new URL(`http://localhost/protocols/${slugValue}${query}`),
+		params: { slug: slugValue },
+	} as never);
+}
+
+describe("the protocol page", () => {
+	it("sends an anonymous visitor to sign in", async () => {
+		try {
+			await loadFor({ i18n: { locale: "en" } }, slug);
+			throw new Error("not redirected");
+		} catch (thrown) {
+			expect(isRedirect(thrown)).toBe(true);
+		}
+	});
+
+	it("answers 404 for an unknown slug", async () => {
+		try {
+			await loadFor(editor, "nothing-2026-01-01");
+			throw new Error("not refused");
+		} catch (thrown) {
+			expect(isHttpError(thrown, 404)).toBe(true);
+		}
+	});
+
+	it("answers a member without read permission with the same 404", async () => {
+		// The protocol is readable by the public list only through `core:protocol.read`, which the type
+		// grants to everyone signed in; a reader with no read permission sees nothing, so use a closed type.
+		const [closed] = await db()
+			.insert(meetingType)
+			.values({ name: "Closed page", shortName: "Cpage" })
+			.returning({ id: meetingType.id });
+		await transaction((tx) =>
+			replaceAccessLists(
+				tx,
+				closed!.id,
+				{ public: ["chair"], internal: [], editorial: [], manage: [] },
+				{ actor: { kind: "system" } },
+			),
+		);
+		const hidden = await transaction((tx) =>
+			createProtocol(
+				tx,
+				{
+					typeId: closed!.id,
+					date: Temporal.PlainDate.from("2026-12-24"),
+					startNow: false,
+				},
+				{ actor: { kind: "system" } },
+			),
+		);
+		try {
+			await loadFor(member, hidden!.slug);
+			throw new Error("not refused");
+		} catch (thrown) {
+			expect(isHttpError(thrown, 404)).toBe(true);
+		}
+	});
+
+	it("shows an editor the internal version with the editors and the planned agenda", async () => {
+		const data = await loadFor(editor, slug);
+		expect(data).toMatchObject({
+			typeName: "Page board",
+			date: "2026-12-24",
+			status: "planned",
+			canInternal: true,
+			canEdit: true,
+			showPublic: false,
+			openEditors: true,
+			timeZone: expect.any(String),
+		});
+		// Agenda items of a planned protocol start collapsed.
+		const sections = data.outline.filter((item) => item.kind === "section");
+		expect(
+			sections.map((item) => (item.kind === "section" ? item.open : null)),
+		).toEqual([false, false]);
+	});
+
+	it("shows the public version when asked for it", async () => {
+		const data = await loadFor(editor, slug, "?version=public");
+		expect(data.showPublic).toBe(true);
+	});
+});
