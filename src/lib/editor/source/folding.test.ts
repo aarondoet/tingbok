@@ -61,6 +61,14 @@ describe("the caret rule of the source editor", () => {
 		expect(next.selection.main.head).toBe(target);
 	});
 
+	it("leaves a caret before the first heading where it is", () => {
+		const text = `\n${TEXT}`;
+		const { store, state } = editor(text);
+		store.setCollapsed(text.indexOf("## Welcome"), true);
+		const next = state.update({ selection: { anchor: 0 } }).state;
+		expect(next.selection.main.head).toBe(0);
+	});
+
 	it("does nothing while no heading is collapsed", () => {
 		const { state } = editor();
 		const next = state.update({

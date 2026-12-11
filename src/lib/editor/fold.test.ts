@@ -251,6 +251,47 @@ describe("the fold store", () => {
 		]);
 	});
 
+	it("does not inherit the state from an identical heading that was already in the text", () => {
+		const first = page("## One\n\nA\n\n## One\n\nB", 1);
+		const remote = page("", 2);
+		sync(first, remote);
+		const second = remote.ytext.toString().lastIndexOf("## One");
+		remote.store.setCollapsed(second, true);
+		first.doc.transact(() => {
+			first.ytext.delete(second, first.ytext.toString().length - second);
+		});
+		sync(first, remote);
+		expect(remote.store.collapsedStarts()).toEqual([]);
+	});
+
+	it("does not notify when every foldable heading is collapsed already", () => {
+		const { store } = page(TEXT, 1);
+		store.collapseAll();
+		let notified = 0;
+		store.subscribe(() => {
+			notified += 1;
+		});
+		store.collapseAll();
+		expect(notified).toBe(0);
+	});
+
+	it("answers from the text when a change arrives before the store has followed it", () => {
+		const doc = new Y.Doc();
+		const ytext = doc.get(NAME) as Y.Node;
+		ytext.insert(0, "## One\n\nA");
+		let seen: number[] | undefined;
+		// Registered before the store's observer, so it runs first in the same change.
+		ytext.observe(() => {
+			seen = store.collapsedStarts();
+		});
+		const store = createFoldStore(ytext);
+		store.setCollapsed(0, true);
+		doc.transact(() => {
+			ytext.delete(0, "## One".length);
+		});
+		expect(seen).toEqual([]);
+	});
+
 	it("collapses every foldable heading and expands them all again", () => {
 		const { ytext, store } = page(
 			"# Title\n\n## Alpha\n\n### Alpha one\n\n#### Alpha deep\n\n## Beta\n\nText",

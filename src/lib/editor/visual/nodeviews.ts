@@ -325,21 +325,20 @@ export function nodeViewsFor(
 			};
 			toggle.addEventListener("click", () => {
 				const index = indexOf();
-				const collapsed =
-					index === undefined ? undefined : actions.fold.isCollapsed(index);
-				if (index !== undefined && collapsed !== undefined) {
-					actions.fold.setCollapsed(index, !collapsed);
+				if (index !== undefined) {
+					actions.fold.setCollapsed(index, !actions.fold.isCollapsed(index));
 				}
 			});
 			/** Shows the toggle's state: its name, its chevron, and what it controls. */
-			const paintToggle = (current: ProseNode | null | undefined) => {
+			const paintToggle = () => {
 				const index = indexOf();
 				const collapsed =
 					index === undefined ? undefined : actions.fold.isCollapsed(index);
 				toggle.hidden = collapsed === undefined;
-				if (index === undefined || collapsed === undefined || !current) {
+				if (index === undefined || collapsed === undefined) {
 					return;
 				}
+				const current = view.state.doc.child(index);
 				const title = current.textContent;
 				const item = current.attrs.level === 2;
 				toggle.setAttribute("aria-expanded", String(!collapsed));
@@ -369,10 +368,7 @@ export function nodeViewsFor(
 					toggle.removeAttribute("aria-describedby");
 				}
 			};
-			const unsubscribeFold = actions.fold.subscribe(() => {
-				const at = getPos();
-				paintToggle(at === undefined ? undefined : view.state.doc.nodeAt(at));
-			});
+			const unsubscribeFold = actions.fold.subscribe(() => paintToggle());
 			/** The agenda position of the item, while it is one. */
 			let at: number | undefined;
 			/** Moves the item by a step of agenda positions, when it is one and still in the document. */
@@ -435,7 +431,7 @@ export function nodeViewsFor(
 					at === undefined || at === agendaCount(view.state.doc) - 1;
 			};
 			sync(node, getPos());
-			paintToggle(node);
+			paintToggle();
 			return {
 				dom,
 				contentDOM,
@@ -448,7 +444,7 @@ export function nodeViewsFor(
 					}
 					applyMarks(dom, chip, next);
 					sync(next, getPos());
-					paintToggle(next);
+					paintToggle();
 					return true;
 				},
 				stopEvent(event) {

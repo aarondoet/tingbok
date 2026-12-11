@@ -101,10 +101,8 @@ export function createFoldStore(
 
 	/** Whether the character an anchor points at still exists (a deleted one still resolves). */
 	const alive = (anchor: Y.RelativePosition): boolean => {
-		if (anchor.item === null) {
-			return false;
-		}
-		const struct = doc.store.getItem(anchor.item);
+		// An anchor of a heading character always has an item; a null one is not alive.
+		const struct = anchor.item !== null && doc.store.getItem(anchor.item);
 		return struct instanceof Y.Item && !struct.deleted;
 	};
 

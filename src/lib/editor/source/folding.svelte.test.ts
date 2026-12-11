@@ -45,10 +45,10 @@ const TEXT = [
 ].join("\n");
 
 /** Renders the source editor on a room; the page's fold store is given, or the editor makes its own. */
-async function mount(withFolds?: (ytext: Y.Node) => FoldStore) {
+async function mount(withFolds?: (ytext: Y.Node) => FoldStore, text = TEXT) {
 	const doc = new Y.Doc();
 	const ytext = doc.get("source") as Y.Node;
-	ytext.insert(0, TEXT);
+	ytext.insert(0, text);
 	const awareness = new Awareness(doc);
 	const folds = withFolds?.(ytext);
 	const screen = await render(SourceEditor, {
@@ -59,7 +59,7 @@ async function mount(withFolds?: (ytext: Y.Node) => FoldStore) {
 		user: { name: "Ada", color: "#2563eb" },
 		folds,
 	});
-	return { ytext, folds, container: screen.container as HTMLElement };
+	return { ytext, folds, screen, container: screen.container as HTMLElement };
 }
 
 /** Waits for the editor to take the latest state (its redraws are scheduled, the DOM is not synchronous). */
@@ -118,6 +118,64 @@ describe("the source editor's folds", () => {
 		toggleOf(container, "Welcome").click();
 		await settle();
 		expect(shown(container)).toContain("Hello there");
+	});
+
+	it("names a subheading's toggle as a subheading, collapsed or not", async () => {
+		const { container } = await mount();
+		await settle();
+		toggleOf(container, "Details").click();
+		await settle();
+		expect(toggleOf(container, "Details").getAttribute("aria-label")).toBe(
+			"Expand subheading: Details",
+		);
+		toggleOf(container, "Details").click();
+		await settle();
+		expect(toggleOf(container, "Details").getAttribute("aria-label")).toBe(
+			"Collapse subheading: Details",
+		);
+	});
+
+	it("collapses an empty section: its summary shows, and nothing is hidden", async () => {
+		const { container } = await mount(
+			undefined,
+			"## Empty\n\n## Welcome\n\nHi",
+		);
+		await settle();
+		toggleOf(container, "Empty").click();
+		await settle();
+		expect(
+			container.querySelector(".visual-fold-summary")?.textContent,
+		).toContain("Empty section");
+		expect(shown(container)).toContain("Hi");
+	});
+
+	it("does not redraw a fold that changes as the editor is unmounted", async () => {
+		const { folds, screen } = await mount((ytext) =>
+			createFoldStore(ytext, registry),
+		);
+		await settle();
+		folds?.setCollapsed(TEXT.indexOf("## Welcome"), true);
+		void screen.unmount();
+		await settle();
+	});
+
+	it("keeps the summary of a collapsed section up to date as the text changes", async () => {
+		const { container, ytext } = await mount();
+		await settle();
+		toggleOf(container, "Welcome").click();
+		await settle();
+		ytext.insert(ytext.toString().length, "\n\nAppended");
+		await settle();
+		expect(shown(container)).toContain("Appended");
+		expect(
+			container.querySelector(".visual-fold-summary")?.textContent,
+		).toContain("2 lines hidden");
+		const end = ytext.toString().indexOf("Hello there") + "Hello there".length;
+		ytext.insert(end, "\n\nMore");
+		await settle();
+		expect(
+			container.querySelector(".visual-fold-summary")?.textContent,
+		).toContain("3 lines hidden");
 	});
 
 	it("collapses and expands every heading with the shortcut, by the physical key", async () => {

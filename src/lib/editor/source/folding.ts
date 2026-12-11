@@ -124,10 +124,6 @@ class ToggleWidget extends WidgetType {
 		wrap.append(button);
 		return wrap;
 	}
-
-	ignoreEvent(): boolean {
-		return true;
-	}
 }
 
 /** The title of a heading line: its text without the marker. */

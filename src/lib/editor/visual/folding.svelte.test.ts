@@ -66,7 +66,7 @@ async function mount(text = TEXT, withFolds?: (ytext: Y.Node) => FoldStore) {
 		timeZone: "UTC",
 		folds,
 	});
-	return { ytext, folds, container: screen.container as HTMLElement };
+	return { ytext, folds, screen, container: screen.container as HTMLElement };
 }
 
 /** Waits for the view to take the latest state (its updates are synchronous, the DOM is not). */
@@ -260,6 +260,33 @@ describe("the visual editor's folds", () => {
 		expect(
 			container.querySelector(".visual-fold-summary")?.textContent,
 		).toContain("5 lines hidden");
+	});
+
+	it("says that a collapsed section with no content is empty, and names the internal part it hides", async () => {
+		const { container } = await mount(
+			"## Empty\n\n## Welcome\n\n### Plan {internal}\n\nText",
+		);
+		await settle();
+		toggleOf(container, "Empty").click();
+		toggleOf(container, "Welcome").click();
+		await settle();
+		const [empty, welcome] = Array.from(
+			container.querySelectorAll<HTMLElement>(".visual-fold-summary"),
+		);
+		expect(empty?.textContent).toContain("Empty section");
+		expect(welcome?.querySelector(".visual-chip-internal")?.textContent).toBe(
+			m.visual_editor_internal_chip(),
+		);
+	});
+
+	it("does not redraw a fold that changes as the editor is unmounted", async () => {
+		const { folds, screen } = await mount(TEXT, (ytext) =>
+			createFoldStore(ytext, registry),
+		);
+		await settle();
+		folds?.setCollapsed(TEXT.indexOf("## Welcome"), true);
+		void screen.unmount();
+		await settle();
 	});
 
 	it("passes axe in the expanded and the collapsed state", async () => {

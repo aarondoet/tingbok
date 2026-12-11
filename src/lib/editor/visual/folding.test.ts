@@ -56,6 +56,14 @@ function page(text = TEXT) {
 }
 
 describe("the caret rule", () => {
+	it("waits for the bridge to show the text the store reads", () => {
+		const { bridge } = page();
+		const other = page("# Only\n\nText");
+		const before = bridge.state.selection.from;
+		keepCaretVisible(bridge, other.store, registry);
+		expect(bridge.state.selection.from).toBe(before);
+	});
+
 	it("moves the caret from a section that collapses to the end of its heading", () => {
 		const { bridge, store, ytext } = page();
 		const inside = bridge.positionAt(ytext.toString().indexOf("Hello") + 2);

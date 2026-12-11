@@ -334,6 +334,27 @@ describe("node views built directly", () => {
 		expect(view.dom.dataset.internal).toBe("true");
 	});
 
+	it("ignores a fold toggle click on a heading that is not in the document", () => {
+		const calls: number[] = [];
+		const views = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			fold: {
+				...noFold,
+				setCollapsed: (index) => {
+					calls.push(index);
+				},
+			},
+		});
+		const view = views.heading?.(
+			nodeType("heading").create({ level: 2 }),
+			noView,
+			none,
+		) as NodeView;
+		view.dom.querySelector<HTMLElement>(".visual-fold-toggle")?.click();
+		expect(calls).toEqual([]);
+	});
+
 	it("keeps a heading's view to its level, and keeps its controls out of the text", () => {
 		const heading = nodeType("heading").create({ level: 2 });
 		const view = viewOf("heading")(heading, noView, none) as NodeView;
