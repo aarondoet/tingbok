@@ -237,3 +237,66 @@ describe("VisualBridge with registered block types", () => {
 		expect(bridge.source).toBe("## Budget 2027 {internal}");
 	});
 });
+
+describe("VisualBridge structural operations", () => {
+	const registry = createSyntaxRegistry([]);
+
+	function bridgeOf(text: string) {
+		const doc = new Y.Doc();
+		const origin = {};
+		doc.transact(() => {
+			doc.get(NAME).insert(0, text);
+		}, "initial");
+		return new VisualBridge(doc, NAME, origin, registry);
+	}
+
+	it("edits one block's source and keeps the view in step", () => {
+		const bridge = bridgeOf("## Budget\n\nBody");
+		const changed = bridge.editBlock(0, (source) =>
+			source.replace("Budget", "Money"),
+		);
+		expect(changed).toBe(true);
+		expect(bridge.source).toBe("## Money\n\nBody");
+		expectInSync(bridge);
+	});
+
+	it("leaves the text alone when the change returns the same source or nothing", () => {
+		const bridge = bridgeOf("## Budget");
+		expect(bridge.editBlock(0, (source) => source)).toBe(false);
+		expect(bridge.editBlock(0, () => undefined)).toBe(false);
+		expect(bridge.editBlock(5, () => "x")).toBe(false);
+		expect(bridge.source).toBe("## Budget");
+	});
+
+	it("inserts a block before an existing block, or after the last one", () => {
+		const bridge = bridgeOf("First\n\nSecond");
+		bridge.insertBlock(1, "Middle");
+		expect(bridge.source).toBe("First\n\nMiddle\n\nSecond");
+		bridge.insertBlock(3, "Last");
+		expect(bridge.source).toBe("First\n\nMiddle\n\nSecond\n\nLast");
+		expectInSync(bridge);
+	});
+
+	it("moves an agenda item up and down through the structured edit", () => {
+		const bridge = bridgeOf(
+			"Intro\n\n## One\n\nOne body\n\n## Two\n\nTwo body\n",
+		);
+		expect(bridge.moveAgendaItem(1, 1)).toBe(true);
+		expect(bridge.source).toBe(
+			"Intro\n\n## Two\n\nTwo body\n\n## One\n\nOne body\n",
+		);
+		expectInSync(bridge);
+		expect(bridge.moveAgendaItem(3, -1)).toBe(true);
+		expect(bridge.source).toBe(
+			"Intro\n\n## One\n\nOne body\n\n## Two\n\nTwo body\n",
+		);
+	});
+
+	it("refuses to move the first item up or the last one down", () => {
+		const bridge = bridgeOf("## One\n\nBody\n\n## Two\n\nBody");
+		expect(bridge.moveAgendaItem(0, -1)).toBe(false);
+		expect(bridge.moveAgendaItem(3, 1)).toBe(false);
+		expect(bridge.moveAgendaItem(1, -1)).toBe(false);
+		expect(bridge.source).toBe("## One\n\nBody\n\n## Two\n\nBody");
+	});
+});

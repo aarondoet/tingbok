@@ -17,7 +17,8 @@ import type { Doc, Node as SharedText } from "@y/y";
 import { UndoManager } from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
-import { minimalPatch } from "#lib/syntax/edit.ts";
+import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
+import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
 import {
@@ -155,6 +156,64 @@ export class VisualBridge {
 		});
 	}
 
+	/**
+	 * Replaces the Markdown of one top-level block. `change` gets the block's source and returns the
+	 * new source, or undefined to leave the block as it is. Only the characters that differ are
+	 * written, in one transaction.
+	 */
+	editBlock(
+		index: number,
+		change: (source: string) => string | undefined,
+	): boolean {
+		const old = this.text.toString();
+		const block = blocksOf(old, this.registry)[index];
+		if (block === undefined) {
+			return false;
+		}
+		const source = old.slice(block.start, block.end);
+		const next = change(source);
+		if (next === undefined || next === source) {
+			return false;
+		}
+		this.apply(block.start, source, next);
+		return true;
+	}
+
+	/** Inserts a block before the block at `index`, or after the last block when there is none there. */
+	insertBlock(index: number, source: string): void {
+		const old = this.text.toString();
+		const blocks = blocksOf(old, this.registry);
+		const before = blocks[index];
+		if (before !== undefined) {
+			this.apply(before.start, "", `${source}${BLOCK_SEPARATOR}`);
+			return;
+		}
+		const last = blocks[blocks.length - 1] as Block;
+		this.apply(last.end, "", `${BLOCK_SEPARATOR}${source}`);
+	}
+
+	/**
+	 * Moves the agenda item (the level-2 heading at `index` and everything up to the next one) one
+	 * position up (`-1`) or down (`1`). The moved text goes through the structured-edit path, so the
+	 * nesting rules are checked and the text around it is kept. Returns false when the item cannot move.
+	 */
+	moveAgendaItem(index: number, delta: -1 | 1): boolean {
+		const current = parse(this.text.toString(), this.registry.parseOptions);
+		if (!agendaMove(current.children, index, delta)) {
+			return false;
+		}
+		applyStructuredEdit(
+			this.text,
+			(tree) => {
+				agendaMove(tree.children, index, delta);
+				return tree;
+			},
+			this.origin,
+			this.registry,
+		);
+		return true;
+	}
+
 	/** Runs a change of the text in one transaction with this client's origin. */
 	private transact(change: () => void): void {
 		this.doc.transact(change, this.origin);
@@ -203,6 +262,35 @@ export class VisualBridge {
 			}
 		});
 	}
+}
+
+/**
+ * Moves an agenda item in a list of top-level nodes, in place: the level-2 heading at `index` and
+ * everything up to the next level-2 heading. Returns false (and changes nothing) when the item is not
+ * an agenda item or has no neighbour in that direction.
+ */
+function agendaMove(
+	children: readonly unknown[],
+	index: number,
+	delta: -1 | 1,
+): boolean {
+	const nodes = children as Array<{ type: string; depth?: number }>;
+	const starts = nodes.flatMap((node, position) =>
+		node.type === "heading" && node.depth === 2 ? [position] : [],
+	);
+	const at = starts.indexOf(index);
+	const target = at + delta;
+	if (at < 0 || target < 0 || target >= starts.length) {
+		return false;
+	}
+	const ends = [...starts.slice(1), nodes.length];
+	const items = starts.map((start, position) =>
+		nodes.slice(start, ends[position]),
+	);
+	[items[at], items[target]] = [items[target] as never, items[at] as never];
+	const first = starts[0] as number;
+	nodes.splice(first, nodes.length - first, ...(items.flat() as never[]));
+	return true;
 }
 
 /** The position of a top-level block in the document. */
