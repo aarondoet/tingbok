@@ -17,6 +17,7 @@ import {
 	assignIds,
 	minimalPatch,
 	type IdentityContext,
+	SYSTEM_ORIGIN,
 } from "./edit.ts";
 import { NestingRefusedError } from "./nesting.ts";
 import { parse } from "./parse.ts";
@@ -255,12 +256,11 @@ describe("assignIds", () => {
 	it("gives a guest entry without an id one, and leaves a person entry alone", async () => {
 		const { ytext, origins } = documentWith(attendees);
 
-		const written = await assignIds(
-			ytext,
-			registry,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		const written = await assignIds(ytext, registry, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 
 		// The guest gets its id; the person entry and the rest of the text are not touched. The task
 		// line of the sample also gets its id, from the task owner.
@@ -273,18 +273,17 @@ describe("assignIds", () => {
 				)
 				.replace("- [ ] Send minutes", "- [ ] Send minutes {#T-1}"),
 		);
-		expect(origins).toEqual(["system"]);
+		expect(origins).toEqual([SYSTEM_ORIGIN]);
 	});
 
 	it("gives a task line without an id the owner's id, as an attribute", async () => {
 		const { ytext } = documentWith("## Budget\n\n- [ ] Send minutes\n");
 
-		await assignIds(
-			ytext,
-			registry,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		await assignIds(ytext, registry, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 
 		expect(ytext.toString()).toContain("- [ ] Send minutes {#T-1}");
 	});
@@ -293,21 +292,19 @@ describe("assignIds", () => {
 		const motion = "---\ntitle: Quorum\n---\nText.\n";
 		const block = `\`\`\`motion\n${motion}\`\`\`\n`;
 		const live = documentWith(block);
-		await assignIds(
-			live.ytext,
-			registry,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		await assignIds(live.ytext, registry, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 		expect(live.ytext.toString()).toBe(block);
 
 		const compile = documentWith(block);
-		await assignIds(
-			compile.ytext,
-			registry,
-			{ mode: "compile", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		await assignIds(compile.ytext, registry, {
+			mode: "compile",
+			protocolId: "p1",
+			context: {} as never,
+		});
 		expect(compile.ytext.toString()).toContain("id: M-");
 	});
 
@@ -332,12 +329,11 @@ describe("assignIds", () => {
 		]);
 		const { ytext, origins } = documentWith(attendees);
 
-		const written = await assignIds(
-			ytext,
-			declining,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		const written = await assignIds(ytext, declining, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 
 		expect(written).toBe(0);
 		expect(ytext.toString()).toBe(attendees);
@@ -371,12 +367,11 @@ describe("assignIds", () => {
 			},
 		]);
 
-		await assignIds(
-			ytext,
-			racing,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		await assignIds(ytext, racing, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 
 		const text = ytext.toString();
 		expect(text).toContain("- [ ] Send minutes {#T-1}");
@@ -405,12 +400,11 @@ describe("assignIds", () => {
 						"",
 					].join("\n");
 					const { ytext } = documentWith(text);
-					await assignIds(
-						ytext,
-						registry,
-						{ mode: "live", protocolId: "p1", context: {} as never },
-						"system",
-					);
+					await assignIds(ytext, registry, {
+						mode: "live",
+						protocolId: "p1",
+						context: {} as never,
+					});
 					const after = ytext.toString();
 					const ids = [...after.matchAll(/id: (P-\d+)/g)].map((m) => m[1]);
 					expect(new Set(ids).size).toBe(ids.length);
@@ -421,12 +415,11 @@ describe("assignIds", () => {
 					expect(after.match(/person: ben(?!, id)/g)?.length ?? 0).toBe(
 						entries.filter((line) => line.includes("person: ben")).length,
 					);
-					const second = await assignIds(
-						ytext,
-						registry,
-						{ mode: "live", protocolId: "p1", context: {} as never },
-						"system",
-					);
+					const second = await assignIds(ytext, registry, {
+						mode: "live",
+						protocolId: "p1",
+						context: {} as never,
+					});
 					expect(second).toBe(0);
 				},
 			),
@@ -518,9 +511,9 @@ describe("the nodes the pass leaves alone", () => {
 		].join("\n");
 		const { ytext, origins } = documentWith(text);
 
-		expect(
-			await assignIds(ytext, wide, { ...options, mode: "compile" }, "system"),
-		).toBe(0);
+		expect(await assignIds(ytext, wide, { ...options, mode: "compile" })).toBe(
+			0,
+		);
 		expect(ytext.toString()).toBe(text);
 		expect(origins).toEqual([]);
 	});
@@ -528,7 +521,7 @@ describe("the nodes the pass leaves alone", () => {
 	it("gives an ID to a block without any front matter, in compile mode", async () => {
 		const { ytext } = documentWith("```motion\n```\n");
 
-		await assignIds(ytext, wide, { ...options, mode: "compile" }, "system");
+		await assignIds(ytext, wide, { ...options, mode: "compile" });
 
 		expect(ytext.toString()).toContain("id: M-1");
 	});
@@ -538,7 +531,7 @@ describe("the nodes the pass leaves alone", () => {
 		const scalar = "---\nattendees: nobody\n---\n## Budget\n";
 		for (const text of [broken, scalar]) {
 			const { ytext } = documentWith(text);
-			expect(await assignIds(ytext, registry, options, "system")).toBe(0);
+			expect(await assignIds(ytext, registry, options)).toBe(0);
 			expect(ytext.toString()).toBe(text);
 		}
 	});
@@ -547,17 +540,15 @@ describe("the nodes the pass leaves alone", () => {
 		const text =
 			"---\nattendees:\n  - { guest: Max, id: P-5 }\n  - { guest: Ann }\n---\n";
 		const { ytext } = documentWith(text);
-		expect(await assignIds(ytext, compileOnly, options, "system")).toBe(0);
+		expect(await assignIds(ytext, compileOnly, options)).toBe(0);
 		expect(ytext.toString()).toBe(text);
 
 		const compiled = documentWith(text);
 		expect(
-			await assignIds(
-				compiled.ytext,
-				compileOnly,
-				{ ...options, mode: "compile" },
-				"system",
-			),
+			await assignIds(compiled.ytext, compileOnly, {
+				...options,
+				mode: "compile",
+			}),
 		).toBe(1);
 		expect(compiled.ytext.toString()).toContain("{ guest: Ann, id: P-1 }");
 	});
@@ -566,7 +557,7 @@ describe("the nodes the pass leaves alone", () => {
 		const text = "- [x] Done {#T-3}\n- an item\n- [ ] Send minutes\n";
 		const { ytext } = documentWith(text);
 
-		await assignIds(ytext, registry, options, "system");
+		await assignIds(ytext, registry, options);
 
 		expect(ytext.toString()).toBe(
 			"- [x] Done {#T-3}\n- an item\n- [ ] Send minutes {#T-1}\n",
@@ -594,7 +585,7 @@ describe("the nodes the pass leaves alone", () => {
 			},
 		]);
 
-		expect(await assignIds(ytext, racing, options, "system")).toBe(0);
+		expect(await assignIds(ytext, racing, options)).toBe(0);
 		expect(ytext.toString()).toBe("- [ ] Send minutes!\n");
 	});
 
@@ -605,7 +596,7 @@ describe("the nodes the pass leaves alone", () => {
 			registry.registrations.filter((r) => r.pluginId !== "test:tasks"),
 		);
 
-		expect(await assignIds(ytext, noTasks, options, "system")).toBe(0);
+		expect(await assignIds(ytext, noTasks, options)).toBe(0);
 		expect(ytext.toString()).toBe(text);
 	});
 });
@@ -642,12 +633,11 @@ describe("task lines with a hard line break", () => {
 	it("gives the task line its ID, whose signature reads the break as empty text", async () => {
 		const { ytext } = documentWith("- [ ] Send  \n  minutes\n");
 
-		const written = await assignIds(
-			ytext,
-			registry,
-			{ mode: "live", protocolId: "p1", context: {} as never },
-			"system",
-		);
+		const written = await assignIds(ytext, registry, {
+			mode: "live",
+			protocolId: "p1",
+			context: {} as never,
+		});
 
 		expect(written).toBe(1);
 		expect(ytext.toString()).toContain("{#T-1}");

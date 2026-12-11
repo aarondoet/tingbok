@@ -439,17 +439,22 @@ function contextOf(options: IdPassOptions, target: Target): IdentityContext {
 }
 
 /**
+ * The origin of a system edit (ID assignment, automatic status). A session's undo manager does not
+ * track it, so no user can undo a system edit, and the system's edits never revert a user's undo.
+ */
+export const SYSTEM_ORIGIN = { system: "tingbok.system" } as const;
+
+/**
  * The ID assignment pass over a Yjs text. Each round asks the owners of the nodes that need an ID
- * for one, and writes each ID (as one system edit with `origin`) into the node it was asked for. A
- * node the text no longer has, or whose owner gave no ID, is skipped; an ID that finds no node is
- * dropped, which leaves a gap in the sequence. A round that writes nothing ends the pass, so every
- * round makes progress. Returns the number of IDs written.
+ * for one, and writes each ID (as one system edit with `SYSTEM_ORIGIN`) into the node it was asked
+ * for. A node the text no longer has, or whose owner gave no ID, is skipped; an ID that finds no
+ * node is dropped, which leaves a gap in the sequence. A round that writes nothing ends the pass, so
+ * every round makes progress. Returns the number of IDs written.
  */
 export async function assignIds(
 	ytext: SharedText,
 	registry: SyntaxRegistry,
 	options: IdPassOptions,
-	origin: unknown,
 ): Promise<number> {
 	let written = 0;
 	for (;;) {
@@ -481,7 +486,7 @@ export async function assignIds(
 					}
 				}
 			},
-			origin,
+			SYSTEM_ORIGIN,
 			registry,
 		);
 		if (roundWritten === 0) {
