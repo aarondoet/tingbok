@@ -215,6 +215,22 @@ They check that:
 
 The checks cover what this release implements; a later release may add checks.
 
+## Core hook points
+
+Core fires these points; a plugin registers with `ctx.hooks.before`, `after` or `resolve` (the modes are in the table). A `before` handler runs in the operation's transaction before it writes: it may return a partial patch (merged in order) or throw `HookAbort` with a message, which refuses the action with the error `hook-aborted` and your message. An `after` handler is delivered through the outbox after the commit, on any instance and at least once, so it must be idempotent. A plugin that is not enabled receives nothing. The date in an `after` payload is ISO text (`2026-12-24`, `2026-12-24T19:00:00`), because the outbox stores JSON.
+
+| Point | Mode | Fired by | Payload |
+| --- | --- | --- | --- |
+| `protocol.create` | before, after | creating a protocol | `typeId`, `date`; a `before` patch may change `date` (a date, not a time). The `after` event adds `protocolId` |
+| `protocol.update-meta` | after | the indexer, when the schedule in the front matter changed (`date` is absent when it was removed) | `protocolId`, `typeId`, `date?`. There is no `before` step: the text is already stored |
+| `protocol.delete` | before, after | deleting a protocol | `protocolId`, `typeId` |
+| `document.before-store` | before | every update a person sends to the editor (not the server's own edits, such as the indexer's IDs) | `protocolId`, `typeId`, `text` (the text the update would produce). A patched `text` is stored as a further edit by the server; `HookAbort` refuses the update, which then stays unsaved in the editor |
+| `document.indexed` | after | the end of an indexing run | `protocolId`, `typeId`, `upToId` |
+| `type.save` | before, after | saving a meeting type's settings (`before` runs for an update; creating a type has the `after` event only) | `typeId` |
+| `attachment.upload` | before, after | uploading an attachment | `protocolId`, `typeId`, `name`; a `before` patch may rename the file. The `after` event adds `attachmentId` |
+| `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
+| `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
+
 ## Public API and versions
 
 A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.
