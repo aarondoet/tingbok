@@ -26,6 +26,7 @@ const UNIT = [
 	"packages/*/src/**/*.test.ts",
 	"tests/helpers/**/*.test.ts",
 	"tests/collab/**/*.test.ts",
+	"tests/confidentiality/**/*.test.ts",
 ];
 const COMPONENT = [
 	"src/**/*.svelte.test.ts",
@@ -36,6 +37,7 @@ const INTEGRATION = [
 	"src/**/*.integration.test.ts",
 	"packages/*/src/**/*.integration.test.ts",
 	"tests/integration/**/*.test.ts",
+	"tests/confidentiality/**/*.integration.test.ts",
 ];
 
 export const coverageExclude = [
