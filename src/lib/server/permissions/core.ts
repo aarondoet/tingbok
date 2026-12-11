@@ -21,6 +21,7 @@ registerPermission({
 	scope: "type",
 	rule: { level: "public" },
 	label: m.permission_meeting_type_read,
+	uses: ["src/routes/(app)/meeting-types/+page.server.ts"],
 });
 registerPermission({
 	id: "core:protocol.read-internal",
@@ -101,6 +102,11 @@ registerPermission({
 	rule: { level: "manage" },
 	label: m.permission_meeting_type_manage,
 	impliedBy: ["core:meeting-type.admin"],
+	uses: [
+		"src/lib/remote/meeting-types.remote.ts",
+		"src/routes/(app)/meeting-types/+page.server.ts",
+		"src/routes/(app)/meeting-types/[id]/+page.server.ts",
+	],
 });
 
 // Instance administration: admins only.
@@ -109,6 +115,12 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_meeting_type_admin,
+	uses: [
+		"src/lib/remote/meeting-types.remote.ts",
+		"src/routes/(app)/meeting-types/+page.server.ts",
+		"src/routes/(app)/meeting-types/[id]/+page.server.ts",
+		"src/routes/(app)/meeting-types/new/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:audit.read",

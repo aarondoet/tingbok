@@ -81,7 +81,8 @@ export type AccessLists = v.InferOutput<typeof AccessLists>;
 /** The access lists form (admins only): the groups of each level, replaced as a whole. */
 export const SaveAccessLists = v.object({
 	id: Id,
-	access: AccessLists,
+	// A form sends no list for a level nobody filled in; a missing `access` is an empty set of lists.
+	access: v.optional(AccessLists, () => ({})),
 });
 export type SaveAccessLists = v.InferInput<typeof SaveAccessLists>;
 
@@ -262,7 +263,8 @@ export const SaveMeetingTypeSettings = v.object({
 	shortName: ShortName,
 	anonymousRead: checkbox,
 	indexing: Indexing,
-	recurrence: RecurrenceFields,
+	// A request without the repeat's fields does not repeat (the stored value is null).
+	recurrence: v.optional(RecurrenceFields, {}),
 	defaultStartTime: DefaultStart,
 	defaultDuration: DefaultDuration,
 	agendaStart: Agenda,

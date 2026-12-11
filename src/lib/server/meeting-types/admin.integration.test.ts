@@ -11,7 +11,11 @@ import {
 	protocol,
 } from "../db/schema/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { startPermissions, stopPermissions } from "../permissions/index.ts";
+import {
+	loadPolicy,
+	startPermissions,
+	stopPermissions,
+} from "../permissions/index.ts";
 import {
 	conflictOf,
 	createMeetingType,
@@ -313,5 +317,29 @@ describe("deleting a meeting type", () => {
 				}),
 			),
 		).toBe("not-found");
+	});
+});
+
+describe("a new meeting type's permissions", () => {
+	it("are known to the policy at once, so its managers may open its settings", async () => {
+		// The policy taken before the creation knows no such type: a type is unknown until it exists.
+		const before = await loadPolicy();
+		const id = await db.transaction((tx) =>
+			createMeetingType(tx, { name: "Known at once", shortName: "KO" }, "en", {
+				actor,
+				request,
+			}),
+		);
+		const manager = {
+			kind: "user" as const,
+			id: actor.id,
+			groups: new Set([config.auth.groups.adminGroup]),
+		};
+		const resource = { kind: "type" as const, id };
+		expect(before.can(manager, "core:meeting-type.manage", resource)).toBe(
+			false,
+		);
+		const after = await loadPolicy();
+		expect(after.can(manager, "core:meeting-type.manage", resource)).toBe(true);
 	});
 });

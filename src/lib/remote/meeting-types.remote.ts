@@ -120,6 +120,6 @@ export const remove = remoteForm(
 		);
 		if (outcome === "not-found") raise("meeting-type-not-found");
 		if (outcome === "has-protocols") raise("meeting-type-has-protocols");
-		redirect(303, "/meeting-types");
+		redirect(303, "/meeting-types?deleted=1");
 	},
 );

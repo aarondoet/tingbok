@@ -18,7 +18,7 @@ import {
 } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { busIfStarted } from "../bus/index.ts";
-import type { Transaction } from "../db/client.ts";
+import type { Database, Transaction } from "../db/client.ts";
 import { formatPlainTime } from "../db/types.ts";
 import { meetingType, meetingTypeAccess } from "../db/schema/index.ts";
 import { FRONT_MATTER_TOPIC } from "../front-matter/schemas.ts";
@@ -57,11 +57,11 @@ export function settingsOf(row: Row): Record<string, unknown> {
 
 /** The name or short name another type already has (the short name ignoring case). */
 export async function conflictOf(
-	tx: Transaction,
+	reader: Database | Transaction,
 	{ name, shortName }: { name: string; shortName: string },
 	except?: string,
 ): Promise<"name" | "short-name" | undefined> {
-	const others = await tx.query.meetingType.findMany({
+	const others = await reader.query.meetingType.findMany({
 		columns: { id: true, name: true, shortName: true },
 	});
 	for (const other of others) {
@@ -120,6 +120,8 @@ export async function createMeetingType(
 		after: settingsOf(row),
 		request: change.request,
 	});
+	// A new type is unknown to every instance's cache until the cache drops it.
+	await invalidateTypeAccess(tx);
 	await notify(tx);
 	return row.id;
 }
