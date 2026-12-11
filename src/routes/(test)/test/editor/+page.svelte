@@ -18,6 +18,11 @@
 	import { foldableStarts, shownText } from "#lib/editor/preview/rows.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
+	import ConnectionStatus from "#lib/editor/connection/ConnectionStatus.svelte";
+	import type {
+		RoomConnection,
+		RoomState,
+	} from "#lib/editor/connection/room.ts";
 	import { openTestRoom, testRegistry } from "./room.ts";
 	import type { PageData } from "./$types";
 
@@ -43,6 +48,9 @@
 	let ytext = $state.raw<Y.Node | undefined>();
 	let awareness = $state.raw<Awareness | undefined>();
 	let folds = $state.raw<FoldStore | undefined>();
+	let connection = $state.raw<RoomConnection | undefined>();
+	let connectionState = $state.raw<RoomState | undefined>();
+	const readOnly = $derived(connectionState?.readOnly !== undefined);
 	const publicFolds = createPublicFolds();
 
 	/** The layout shown; a choice is stored for the user, and reverted when the store refuses it. */
@@ -77,10 +85,20 @@
 	}
 
 	onMount(() => {
-		const room = openTestRoom(page.url.searchParams.get("protocol") ?? "");
+		const room = openTestRoom(page.url.searchParams.get("protocol") ?? "", {
+			readOnly:
+				page.url.searchParams.get("readonly") === "permission"
+					? "permission"
+					: undefined,
+			onChange: (next) => {
+				connectionState = next;
+			},
+		});
 		if (room === undefined) return;
 		ytext = room.ytext;
 		awareness = room.awareness;
+		connection = room.connection;
+		connectionState = room.connection.state;
 		folds = createFoldStore(room.ytext, registry);
 		return () => {
 			folds?.destroy();
@@ -108,6 +126,12 @@
 			onExpandAll={expandAll}
 		/>
 		<p class="sr-only" role="status" aria-live="polite">{status}</p>
+		{#if connectionState !== undefined}
+			<ConnectionStatus
+				state={connectionState}
+				onReconnect={() => connection?.reconnectNow()}
+			/>
+		{/if}
 		<div class="panes">
 			{#if panes.visual}
 				<VisualEditor
@@ -118,10 +142,19 @@
 					locale={data.locale}
 					timeZone={data.timeZone}
 					{folds}
+					{readOnly}
 				/>
 			{/if}
 			{#if panes.source}
-				<SourceEditor {ytext} {awareness} {registry} {lint} {user} {folds} />
+				<SourceEditor
+					{ytext}
+					{awareness}
+					{registry}
+					{lint}
+					{user}
+					{folds}
+					{readOnly}
+				/>
 			{/if}
 			{#if panes.preview}
 				<PreviewPane {ytext} {registry} {folds} {publicFolds} {publicView} />
