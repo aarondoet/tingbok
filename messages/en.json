@@ -1696,5 +1696,10 @@
 	"attachments_upload_failed": {
 		"message": "Could not upload the image as an attachment.",
 		"description": "Said when a pasted or dropped image could not be stored as an attachment"
-	}
+	},
+	"dashboard_upcoming": "Upcoming meetings",
+	"dashboard_recent": "Recent protocols",
+	"dashboard_upcoming_none": "No upcoming meetings.",
+	"dashboard_recent_none": "No recent protocols.",
+	"dashboard_all_link": "All protocols"
 }

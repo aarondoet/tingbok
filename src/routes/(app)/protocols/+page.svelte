@@ -22,6 +22,7 @@
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
 	import { SvelteURLSearchParams } from "svelte/reactivity";
+	import { statusLabel } from "#lib/protocols/status.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
 	import type { PageProps } from "./$types";
@@ -33,21 +34,6 @@
 		const params = new SvelteURLSearchParams(data.query);
 		params.set("page", String(page));
 		return `?${params.toString()}`;
-	};
-
-	const statusLabel = (status: string) => {
-		switch (status) {
-			case "planned":
-				return m.protocols_status_planned();
-			case "in-progress":
-				return m.protocols_status_in_progress();
-			case "draft":
-				return m.protocols_status_draft();
-			case "publishing":
-				return m.protocols_status_publishing();
-			default:
-				return m.protocols_status_published();
-		}
 	};
 </script>
 

@@ -3,15 +3,50 @@ import { expect, it } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import Page from "./+page.svelte";
 import { load } from "./+page.ts";
+import { load as loadServer } from "./+page.server.ts";
 
 useLocale("en");
 
-it("gives the start page its title", () => {
-	const data = load({} as never) as { title: () => string };
+const row = {
+	id: "1",
+	slug: "board-2026-12-24",
+	status: "planned",
+	typeName: "Board",
+	typeShortName: "board",
+	hasInternal: false,
+	date: "2026-12-24",
+};
+
+it("gives the start page its title and keeps the server data", () => {
+	const data = load({ data: { upcoming: [], recent: [] } } as never) as {
+		title: () => string;
+		upcoming: unknown[];
+	};
 	expect(data.title()).toBe("Home");
+	expect(data.upcoming).toEqual([]);
 });
 
-it("renders its heading on the server", () => {
-	const { body } = render(Page);
-	expect(body.replaceAll(/<!--.*?-->/g, "")).toMatch(/<h1 [^>]*>Home<\/h1>/);
+it("shows no protocols to a visitor who is not signed in", async () => {
+	expect(await loadServer({ locals: {} } as never)).toEqual({
+		upcoming: [],
+		recent: [],
+	});
+});
+
+it("renders its heading and the empty lists on the server", () => {
+	const { body } = render(Page, {
+		props: { data: { upcoming: [], recent: [] } } as never,
+	});
+	const text = body.replaceAll(/<!--.*?-->/g, "");
+	expect(text).toMatch(/<h1 [^>]*>Home<\/h1>/);
+	expect(text).toContain("No upcoming meetings.");
+	expect(text).toContain("No recent protocols.");
+});
+
+it("renders the protocols as links", () => {
+	const { body } = render(Page, {
+		props: { data: { upcoming: [row], recent: [] } } as never,
+	});
+	expect(body).toContain('href="/protocols/board-2026-12-24"');
+	expect(body).toContain("Planned");
 });
