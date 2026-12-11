@@ -6,10 +6,10 @@ import { expect, test } from "./test.ts";
 
 /*
  * The audit log viewer (`/admin/audit`): the entries newest first, filters, the details drawer, the
- * CSV download and the hash-chain check. An access-list change comes from the test-only seed form
- * (`/test/audit`); a group-set change comes from a user's sign-in and a refresh after the provider
- * changed the user's groups. Every test shares one database, so the assertions never depend on
- * entries from other tests being absent.
+ * CSV download and the hash-chain check. An access-list change comes from the meeting type admin (a
+ * new type whose lists are set on its page); a group-set change comes from a user's sign-in and a
+ * refresh after the provider changed the user's groups. Every test shares one database, so the
+ * assertions never depend on entries from other tests being absent.
  */
 
 const unique = (name: string) => `${name}-${randomUUID()}@example.org`;
@@ -33,13 +33,33 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 }) => {
 	await signInAdmin(page, "Aron Audit");
 
-	// Record a change through the test-only seed form.
-	await gotoHydrated("/test/audit");
-	const recorded = page.waitForResponse(
-		(response) => response.request().method() === "POST",
-	);
-	await page.getByRole("button", { name: "Record the change" }).click();
-	await recorded;
+	// Record a change: a new meeting type whose access lists are set on its page.
+	const suffix = randomUUID().slice(0, 8);
+	await gotoHydrated("/meeting-types/new");
+	await page
+		.getByRole("textbox", { name: "Name (required)", exact: true })
+		.fill(`Audit ${suffix}`);
+	await page
+		.getByRole("textbox", { name: "Short name (required)", exact: true })
+		.fill(`a${suffix.slice(0, 6)}`);
+	await page.getByRole("button", { name: "Create meeting type" }).click();
+	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	await page
+		.getByRole("combobox", {
+			name: "Public (may read published protocols)",
+			exact: true,
+		})
+		.fill("member");
+	await page.keyboard.press("Enter");
+	await page
+		.getByRole("combobox", {
+			name: "Manage (may change this type)",
+			exact: true,
+		})
+		.fill("chair");
+	await page.keyboard.press("Enter");
+	await page.getByRole("button", { name: "Save access lists" }).click();
+	await expect(page.getByText("The access lists are saved.")).toBeVisible();
 
 	// The list, filtered by action through the filter form.
 	await page.goto("/admin/audit");
