@@ -442,3 +442,10 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **The preview wires the fold state in P5-9** (2026-12-11, owner): P5-12 builds the page-level fold store and applies it to the visual and source editors. The preview pane does not exist yet (P5-9 is open), so it reads the same store when P5-9 is built; the preview's folding is part of P5-9's acceptance, not P5-12's.
 - **The planned default is unit-tested now, its page-load journey waits for P6-4** (2026-12-11, owner): the rule "every H2 of a `planned` protocol starts collapsed" is a pure function of the protocol's status, tested in unit tests. The e2e journey on a planned protocol page and the no-JavaScript `<details>` view belong to the protocol page (P6-4), which does not exist yet.
 - **Collapse all and expand all use Ctrl/Cmd+Alt+[ and Ctrl/Cmd+Alt+]** (2026-12-11, owner): the shortcuts are documented in the editor guide (§10.8 of the spec). Cmd is used on macOS, where Option+[ types a character.
+
+## Undo and redo (P5-6)
+
+- **One undo stack per editing session** (2026-12-11, owner): both editors and the visual bridge share one `Y.UndoManager` per session, which tracks the session's origin and the source binding's origin, so Mod-Z undoes either editor's edits. [ADR 0051](adr/0051-undo-per-editing-session.md)
+- **The source binding's origin is the library's, not the session's** (2026-12-11, owner): `@y/codemirror` writes source edits with an origin of its own, so the session's origin cannot cover them. The binding adds its origin to the shared manager while the editor exists and removes it on destroy.
+- **The capture timeout is 500 ms by default** (2026-12-11, owner): a burst of typing within half a second undoes as one step. It is an option of the session's undo factory, not an environment variable, because the editors run in the browser. Deterministic tests pass 0.
+- **System edits are never undoable** (2026-12-11, owner): ID assignment writes with `SYSTEM_ORIGIN`, which the session does not track, and `assignIds` takes no origin argument.
