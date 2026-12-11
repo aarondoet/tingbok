@@ -5,6 +5,7 @@ import type { SyntaxNode } from "@tingbok/plugin-sdk";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import { collabJobs } from "../collab/compaction.ts";
 import { seedDocument, createCollabStore } from "../collab/store.ts";
 import { dbConnectionOptions } from "../config.ts";
@@ -14,7 +15,6 @@ import { currentSource, SOURCE_TEXT } from "../protocol-access/document.ts";
 import {
 	coreRegistry,
 	INDEX_JOB,
-	INDEXED_EVENT,
 	indexerJobs,
 	indexProtocol,
 	REINDEX_JOB,
@@ -120,9 +120,11 @@ function deps(overrides: Partial<IndexerDeps> = {}): IndexerDeps {
 		registry: () => coreRegistry(),
 		appendIn: (tx, protocolId, update, author) =>
 			store.appendIn(tx, protocolId, update, author),
-		emit: async (_tx, event) => {
-			events.push(event);
-		},
+		hooks: {
+			run: async (point: string, payload: unknown) => {
+				events.push({ name: `core:${point}`, payload });
+			},
+		} as IndexerDeps["hooks"],
 		context: async () => ({ locale: "en", timeZone: "Europe/Berlin" }),
 		...overrides,
 	};
@@ -160,7 +162,15 @@ describe("indexing a protocol", () => {
 		]);
 		expect(events).toEqual([
 			{
-				name: INDEXED_EVENT,
+				name: "core:protocol.update-meta",
+				payload: {
+					protocolId: id,
+					typeId,
+					date: Temporal.PlainDateTime.from("2026-12-24T18:30:00"),
+				},
+			},
+			{
+				name: "core:document.indexed",
 				payload: { protocolId: id, typeId, upToId: row?.indexedUpToId },
 			},
 		]);

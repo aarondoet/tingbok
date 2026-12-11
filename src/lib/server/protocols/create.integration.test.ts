@@ -9,6 +9,7 @@ import { meetingType, user } from "../db/schema/index.ts";
 import { currentSource } from "../protocol-access/document.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createProtocol } from "./create.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 useLocale("en");
 
@@ -54,7 +55,11 @@ describe("createProtocol", () => {
 	it("creates a planned protocol with its slug, its starting text and the audit entry", async () => {
 		const typeId = await newType("Board");
 		const created = await db.transaction((tx) =>
-			createProtocol(tx, { typeId, date: DATE, startNow: false }, { actor }),
+			createProtocol(
+				tx,
+				{ typeId, date: DATE, startNow: false },
+				{ hooks: noHooks, actor },
+			),
 		);
 		expect(created).toEqual({
 			id: expect.any(String),
@@ -81,7 +86,11 @@ describe("createProtocol", () => {
 	it("starts in progress when the meeting starts now", async () => {
 		const typeId = await newType("Now");
 		const created = await db.transaction((tx) =>
-			createProtocol(tx, { typeId, date: DATE, startNow: true }, { actor }),
+			createProtocol(
+				tx,
+				{ typeId, date: DATE, startNow: true },
+				{ hooks: noHooks, actor },
+			),
 		);
 		expect(created?.status).toBe("in-progress");
 	});
@@ -94,7 +103,7 @@ describe("createProtocol", () => {
 					createProtocol(
 						tx,
 						{ typeId, date: DATE, startNow: false },
-						{ actor },
+						{ hooks: noHooks, actor },
 					),
 				),
 			),
@@ -122,7 +131,7 @@ describe("createProtocol", () => {
 						date: DATE,
 						startNow: false,
 					},
-					{ actor },
+					{ hooks: noHooks, actor },
 				),
 			),
 		).rejects.toMatchObject({ body: { code: "meeting-type-not-found" } });

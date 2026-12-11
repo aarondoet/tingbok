@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
 	rateLimit: vi.fn(),
 	loadPolicy: vi.fn(),
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+	has: vi.fn(),
+	run: vi.fn(),
+}));
+
+vi.mock("../../plugin-runtime/instance.ts", () => ({
+	hookEngine: { has: mocks.has, core: { run: mocks.run } },
 }));
 
 vi.mock("./server.ts", () => ({
@@ -32,8 +38,13 @@ vi.mock("../permissions/index.ts", () => ({
 }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit: mocks.rateLimit }));
 
-const { collabConnections, handleCollabUpgrade, startCollab, stopCollab } =
-	await import("./index.ts");
+const {
+	beforeStore,
+	collabConnections,
+	handleCollabUpgrade,
+	startCollab,
+	stopCollab,
+} = await import("./index.ts");
 
 const config = {
 	publicUrl: "https://tingbok.example/some/path",
@@ -117,5 +128,26 @@ describe("the collaboration server of the instance", () => {
 		);
 		await stopCollab();
 		expect(server.drain).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("document.before-store of the instance", () => {
+	it("is active while a handler runs, and answers the text the handlers leave", async () => {
+		mocks.has.mockReturnValue(true);
+		expect(beforeStore.active()).toBe(true);
+		expect(mocks.has).toHaveBeenCalledWith("document.before-store", "before");
+		mocks.run.mockResolvedValue({
+			protocolId: "p",
+			typeId: "t",
+			text: "patched",
+		});
+		expect(
+			await beforeStore.run({ protocolId: "p", typeId: "t", text: "text" }),
+		).toBe("patched");
+		expect(mocks.run).toHaveBeenCalledWith("document.before-store", {
+			protocolId: "p",
+			typeId: "t",
+			text: "text",
+		});
 	});
 });

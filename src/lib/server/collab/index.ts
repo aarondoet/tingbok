@@ -16,10 +16,23 @@ import { rateLimit } from "../ratelimit/index.ts";
 import { createCollabServer, type CollabServer } from "./server.ts";
 import { COLLAB_LIMITS } from "./limits.ts";
 import { recordAttribution } from "./attribution.ts";
-import { createCollabStore } from "./store.ts";
+import { type BeforeStore, createCollabStore } from "./store.ts";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
 import type { AppendIn } from "../protocol-access/history.ts";
 
 export { COLLAB_LIMITS } from "./limits.ts";
+
+/** `document.before-store` through the instance's hook engine; the handlers' patch is the text. */
+export const beforeStore: BeforeStore = {
+	active: () => hookEngine.has("document.before-store", "before"),
+	run: async (payload) => {
+		const patched = (await hookEngine.core.run(
+			"document.before-store",
+			payload,
+		)) as typeof payload;
+		return patched.text;
+	},
+};
 
 let current: CollabServer | undefined;
 
@@ -33,6 +46,7 @@ export const appendUpdateIn: AppendIn = (tx, protocolId, update, author) =>
 		bus: bus(),
 		jobs: jobs(),
 		recordAttribution,
+		beforeStore,
 	}).appendIn(tx, protocolId, update, author);
 
 /** Starts the instance's collaboration server. */
@@ -44,6 +58,7 @@ export function startCollab(config: Config): void {
 		bus: messages,
 		jobs: jobs(),
 		recordAttribution,
+		beforeStore,
 	});
 	current = createCollabServer({
 		bus: messages,

@@ -40,6 +40,7 @@ export const ERROR_STATUS = {
 	"attachment-invalid-name": 400,
 	"attachment-too-large": 413,
 	"attachment-type-not-allowed": 415,
+	"hook-aborted": 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -63,4 +64,5 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"attachment-invalid-name": m.error_code_attachment_invalid_name,
 	"attachment-too-large": m.error_code_attachment_too_large,
 	"attachment-type-not-allowed": m.error_code_attachment_type_not_allowed,
+	"hook-aborted": m.error_code_hook_aborted,
 };

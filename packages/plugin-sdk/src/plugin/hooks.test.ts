@@ -47,7 +47,7 @@ describe("hook payload typing", () => {
 	it("lets a before handler return a partial patch or nothing", () => {
 		hooks.before("protocol.create", (payload) => {
 			expectTypeOf(payload.date).toEqualTypeOf<
-				Temporal.PlainDate | Temporal.PlainDateTime
+				Temporal.PlainDate | Temporal.PlainDateTime | string
 			>();
 			return { title: "Weekly" };
 		});

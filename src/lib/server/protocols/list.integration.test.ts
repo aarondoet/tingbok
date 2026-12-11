@@ -14,6 +14,7 @@ import {
 import { Temporal } from "#lib/time/temporal.ts";
 import { createProtocol } from "./create.ts";
 import { dateTextOf, listProtocols, PAGE_SIZE } from "./list.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 useLocale("en");
 
@@ -40,7 +41,7 @@ beforeAll(async () => {
 			createProtocol(
 				tx,
 				{ typeId: first.typeId!, date: Temporal.PlainDate.from(day), startNow },
-				{ actor: { kind: "system" } },
+				{ hooks: noHooks, actor: { kind: "system" } },
 			),
 		);
 	}
@@ -107,7 +108,7 @@ describe("the protocol list", () => {
 				createProtocol(
 					tx,
 					{ typeId: type!.id, date, startNow: false },
-					{ actor },
+					{ hooks: noHooks, actor },
 				),
 			);
 		}

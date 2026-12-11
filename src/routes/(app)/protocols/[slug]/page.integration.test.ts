@@ -21,6 +21,7 @@ import {
 } from "#lib/server/permissions/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { load } from "./+page.server.ts";
+import { noHooks } from "../../../../../tests/helpers/hooks.ts";
 
 vi.mock(
 	"$app/server",
@@ -99,7 +100,7 @@ beforeAll(async () => {
 			tx,
 			type!.id,
 			{ public: [], internal: [], editorial: ["editors"], manage: ["editors"] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	const created = await transaction((tx) =>
@@ -110,7 +111,7 @@ beforeAll(async () => {
 				date: Temporal.PlainDate.from("2026-12-24"),
 				startNow: false,
 			},
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	slug = created!.slug;
@@ -163,7 +164,7 @@ describe("the protocol page", () => {
 				tx,
 				closed!.id,
 				{ public: ["chair"], internal: [], editorial: [], manage: [] },
-				{ actor: { kind: "system" } },
+				{ hooks: noHooks, actor: { kind: "system" } },
 			),
 		);
 		const hidden = await transaction((tx) =>
@@ -174,7 +175,7 @@ describe("the protocol page", () => {
 					date: Temporal.PlainDate.from("2026-12-24"),
 					startNow: false,
 				},
-				{ actor: { kind: "system" } },
+				{ hooks: noHooks, actor: { kind: "system" } },
 			),
 		);
 		try {
@@ -221,7 +222,7 @@ describe("the protocol page", () => {
 					date: Temporal.PlainDate.from("2026-12-25"),
 					startNow: false,
 				},
-				{ actor: { kind: "system" } },
+				{ hooks: noHooks, actor: { kind: "system" } },
 			),
 		);
 		await db()

@@ -63,14 +63,18 @@ export interface CoreHookPoints {
 		{
 			typeId: string;
 			title?: string;
-			date: Temporal.PlainDate | Temporal.PlainDateTime;
+			/** An `after` handler gets the ISO text (`2026-12-24`, `2026-12-24T19:00:00`): the outbox stores JSON. */
+			date: Temporal.PlainDate | Temporal.PlainDateTime | string;
+			/** Set on the `after` event: the new protocol. */
+			protocolId?: string;
 		},
 		"before" | "after"
 	>;
 	"protocol.update-meta": HookSpec<
 		ProtocolRefPayload & {
 			title?: string;
-			date?: Temporal.PlainDate | Temporal.PlainDateTime;
+			/** The ISO text, as the schedule changed in the indexer (an `after` event only). */
+			date?: Temporal.PlainDate | Temporal.PlainDateTime | string;
 		},
 		"before" | "after"
 	>;
@@ -92,7 +96,11 @@ export interface CoreHookPoints {
 		{ userId: string; groups: string[]; added: string[]; removed: string[] },
 		"after"
 	>;
-	"document.indexed": HookSpec<ProtocolRefPayload, "after">;
+	/** `upToId` is the last document update the projection covers. */
+	"document.indexed": HookSpec<
+		ProtocolRefPayload & { upToId: number },
+		"after"
+	>;
 	"agenda.lock": HookSpec<ProtocolRefPayload & { itemId: string }, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
 	"rule.fire": HookSpec<{ ruleId: string; typeId: string }, "before" | "after">;
@@ -122,7 +130,11 @@ export interface CoreHookPoints {
 		boolean
 	>;
 	"attachment.upload": HookSpec<
-		ProtocolRefPayload & { name: string },
+		ProtocolRefPayload & {
+			name: string;
+			/** Set on the `after` event: the stored attachment. */
+			attachmentId?: string;
+		},
 		"before" | "after"
 	>;
 	"attachment.delete": HookSpec<

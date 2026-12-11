@@ -5,6 +5,7 @@
  */
 import { redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { transaction } from "#lib/server/db/index.ts";
 import { createProtocol } from "#lib/server/protocols/create.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
@@ -24,7 +25,11 @@ export const create = remoteForm(
 	async (input, { event }) => {
 		const actor: AuditActor = { kind: "user", id: event.locals.user!.id };
 		const created = await transaction((tx) =>
-			createProtocol(tx, input, { actor, request: auditRequestOf(event) }),
+			createProtocol(tx, input, {
+				hooks: hookEngine.core,
+				actor,
+				request: auditRequestOf(event),
+			}),
 		);
 		redirect(303, `/protocols/${created.slug}`);
 	},

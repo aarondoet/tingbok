@@ -9,6 +9,8 @@ import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { submitForm } from "../../../tests/helpers/remote-functions.ts";
 import { startBus, stopBus } from "../server/bus/index.ts";
+import { startJobs, stopJobs } from "../server/jobs/index.ts";
+import { startStorage, stopStorage } from "../server/storage/index.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
 import { meetingType, user } from "../server/db/schema/index.ts";
@@ -18,6 +20,7 @@ import {
 	stopPermissions,
 } from "../server/permissions/index.ts";
 import { create } from "./protocols.remote.ts";
+import { noHooks } from "../../../tests/helpers/hooks.ts";
 
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 
@@ -36,6 +39,8 @@ beforeAll(async () => {
 	await migrateDatabase(config.db);
 	await startDatabase(config, { log: silent as never });
 	await startBus(config, { log: silent as never });
+	await startStorage(config, { log: silent as never });
+	await startJobs(config, { log: silent as never });
 	startPermissions(config);
 	// The creator column is a foreign key, so the signed-in editor needs an account row.
 	await db().insert(user).values({
@@ -47,6 +52,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
 	stopPermissions();
+	await stopJobs();
+	stopStorage();
 	await stopBus();
 	await stopDatabase();
 });
@@ -89,7 +96,7 @@ async function editorialType(shortName: string): Promise<string> {
 			tx,
 			row!.id,
 			{ public: [], internal: [], editorial: ["editors"], manage: [] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	return row!.id;

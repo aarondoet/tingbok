@@ -32,6 +32,7 @@ import {
 import { appendUpdateIn } from "../server/collab/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { name, restore } from "./history.remote.ts";
+import { noHooks } from "../../../tests/helpers/hooks.ts";
 
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 vi.mock("../server/jobs/index.ts", () => ({
@@ -80,7 +81,7 @@ async function newProtocol(typeId: string, date: string) {
 		createProtocol(
 			tx,
 			{ typeId, date: Temporal.PlainDate.from(date), startNow: false },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 }
@@ -114,7 +115,7 @@ beforeAll(async () => {
 				editorial: ["editors"],
 				manage: [],
 			},
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 	const created = await newProtocol(type!.id, "2026-12-24");

@@ -19,6 +19,7 @@ import {
 	stopPermissions,
 } from "#lib/server/permissions/index.ts";
 import { load } from "./+page.server.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
 
@@ -56,7 +57,7 @@ beforeAll(async () => {
 			tx,
 			closed!.id,
 			{ public: ["chair"], internal: [], editorial: [], manage: ["chair"] },
-			{ actor: { kind: "system" } },
+			{ hooks: noHooks, actor: { kind: "system" } },
 		),
 	);
 });

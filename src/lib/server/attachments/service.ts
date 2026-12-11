@@ -27,10 +27,12 @@ import {
 	type StoredFileDeps,
 } from "../storage/stored-file.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
+import { type CoreHooks, runBefore } from "../hook-points.ts";
 
 export type AttachmentAccess = (typeof ACCESS_VALUES)[number];
 
 export type AttachmentDeps = {
+	hooks: CoreHooks;
 	files: StoredFileDeps;
 	clock: () => Temporal.Instant;
 };
@@ -87,6 +89,8 @@ export function freeName(name: string, taken: ReadonlySet<string>): string {
 
 export type UploadInput = {
 	protocolId: string;
+	/** The protocol's meeting type, for the hook payloads. */
+	typeId: string;
 	name: string;
 	access: AttachmentAccess;
 	declaredMime: string;
@@ -110,13 +114,19 @@ export type AttachmentView = {
 /**
  * Stores an upload and links it to the protocol in one transaction (the stored-file protocol:
  * stage, then commit with the row). A refused or failed upload leaves no attachment; its
- * reservation is abandoned, or removed by the cleanup job.
+ * reservation is abandoned, or removed by the cleanup job. The `attachment.upload` hook runs first (a
+ * handler may veto or rename the file) and again, as an `after` event, in the committing transaction.
  */
 export async function uploadAttachment(
 	deps: AttachmentDeps,
 	input: UploadInput,
 ): Promise<AttachmentView> {
-	if (!isAttachmentName(input.name)) {
+	const { name: requested } = await runBefore(deps.hooks, "attachment.upload", {
+		protocolId: input.protocolId,
+		typeId: input.typeId,
+		name: input.name,
+	});
+	if (!isAttachmentName(requested)) {
 		throw new AttachmentRefusedError("invalid-name");
 	}
 	let staged;
@@ -140,7 +150,7 @@ export async function uploadAttachment(
 		}
 		return await deps.files.database.transaction(async (tx) => {
 			await commitStoredFile(tx, staged);
-			const name = await claimName(tx, input);
+			const name = await claimName(tx, { ...input, name: requested });
 			const [row] = await tx
 				.insert(protocolAttachment)
 				.values({
@@ -169,6 +179,16 @@ export async function uploadAttachment(
 					request: input.request,
 				},
 				deps.clock,
+			);
+			await deps.hooks.run(
+				"attachment.upload",
+				{
+					protocolId: input.protocolId,
+					typeId: input.typeId,
+					name,
+					attachmentId: row.id,
+				},
+				{ tx },
 			);
 			return {
 				id: row.id,
@@ -277,7 +297,7 @@ export function mayDownload(
 /** Removes an attachment (false when the protocol has none with this id): its row goes and its file is marked for the cleanup job, in one transaction. */
 export async function deleteAttachment(
 	tx: Transaction,
-	deps: Pick<AttachmentDeps, "clock">,
+	deps: Pick<AttachmentDeps, "clock" | "hooks">,
 	input: {
 		protocolId: string;
 		attachmentId: string;
@@ -308,6 +328,11 @@ export async function deleteAttachment(
 			request: input.request,
 		},
 		deps.clock,
+	);
+	await deps.hooks.run(
+		"attachment.delete",
+		{ protocolId: input.protocolId, attachmentId: row.id },
+		{ tx },
 	);
 	return true;
 }

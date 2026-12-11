@@ -29,6 +29,8 @@ export const ERROR_CODES = [
 	"room-full",
 	"rate-limited",
 	"awareness-too-large",
+	/** A `document.before-store` handler vetoed the update. */
+	"vetoed",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

@@ -63,6 +63,7 @@
 	"permission_session_manage": "Eigene Anmeldungen verwalten",
 	"permission_locale_choose": "Die Sprache wählen",
 	"error_code_invalid_input": "Die Anfrage war ungültig.",
+	"error_code_hook_aborted": "Ein Plugin hat diese Aktion abgelehnt.",
 	"error_code_unauthenticated": "Dafür ist eine Anmeldung nötig.",
 	"error_code_forbidden": "Dafür fehlt die Berechtigung.",
 	"account_sessions_link": "Anmeldungen",
