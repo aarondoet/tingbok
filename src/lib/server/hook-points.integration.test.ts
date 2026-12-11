@@ -217,6 +217,7 @@ describe("protocol.delete", () => {
 			db.transaction((tx) =>
 				deleteProtocol(tx, id, {
 					hooks: harness.hooks,
+					reconcile: async () => {},
 					actor: system,
 					...(withRequest
 						? { request: { ip: "192.0.2.1", userAgent: "Vitest" } }
@@ -250,6 +251,7 @@ describe("protocol.delete", () => {
 			await db.transaction((tx) =>
 				deleteProtocol(tx, "00000000-0000-4000-8000-0000000000aa", {
 					hooks: harness.hooks,
+					reconcile: async () => {},
 					actor: system,
 				}),
 			),

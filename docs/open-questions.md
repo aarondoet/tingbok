@@ -126,13 +126,7 @@ Decisions that are still open. Each one is asked when the first task that depend
 
 ## Q27: protocol lifecycle details
 
-- **Blocks:** lifecycle and compile (P6-10), the todos plugin (P8-5).
-- **Context:** protocols move through planned, in progress, draft and published. Relative todo reminders are anchored at `drafted_at`. Items (todos, motions) are indexed from the text.
-- **Options and recommendation:**
-  - Publishing only from `draft` (recommended).
-  - `draft → in-progress` (reopening) allowed (recommended).
-  - `drafted_at` set at the first draft and never reset (recommended), or set at the latest compile.
-  - In `draft`, items follow the text only at an explicit compile or at publishing (recommended), or continuously.
+Decided 2026-12-11 (see `docs/decisions.md`): publishing only from `draft`; `draft → in-progress` allowed; `drafted_at` is set at the first draft and never reset, and `compiled_at` records the latest compile; in `draft` items follow the text only at an explicit compile or at publishing.
 
 ## Q28: the people plugin's scope and dependencies
 

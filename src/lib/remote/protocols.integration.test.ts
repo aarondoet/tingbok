@@ -19,7 +19,7 @@ import {
 	startPermissions,
 	stopPermissions,
 } from "../server/permissions/index.ts";
-import { create } from "./protocols.remote.ts";
+import { compile, create, reopen, start } from "./protocols.remote.ts";
 import { noHooks } from "../../../tests/helpers/hooks.ts";
 
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
@@ -196,5 +196,69 @@ describe("the create protocol form", () => {
 				),
 			),
 		).toEqual({ status: 401, code: "unauthenticated" });
+	});
+});
+
+describe("the lifecycle forms", () => {
+	async function planned(shortName: string) {
+		const typeId = await editorialType(shortName);
+		const location = await redirectOf(
+			submitForm(
+				create,
+				{ typeId, date: "2026-12-24", startNow: false },
+				{ locals: editor as never },
+			),
+		);
+		const row = await db().query.protocol.findFirst({
+			where: { slug: location.replace("/protocols/", "") },
+		});
+		return row!;
+	}
+	const call = (form: typeof start, protocolId: string, version?: string) =>
+		submitForm(
+			form,
+			{ protocolId, ...(version ? { version } : {}) },
+			{ locals: editor as never },
+		);
+
+	it("starts, compiles and reopens, redirecting to the page each time", async () => {
+		const row = await planned("Life");
+		const page = `/protocols/${row.slug}`;
+		expect(await redirectOf(call(start, row.id, "1"))).toBe(page);
+		expect(await redirectOf(call(compile, row.id))).toBe(page);
+		const drafted = await db().query.protocol.findFirst({
+			where: { id: row.id },
+		});
+		expect(drafted?.status).toBe("draft");
+		expect(drafted?.draftedAt).not.toBeNull();
+		expect(await redirectOf(call(compile, row.id))).toBe(page);
+		expect(await redirectOf(call(reopen, row.id))).toBe(page);
+		expect(
+			(await db().query.protocol.findFirst({ where: { id: row.id } }))?.status,
+		).toBe("in-progress");
+	});
+
+	it("refuses a transition the lifecycle does not allow and a stale version", async () => {
+		const row = await planned("Bad");
+		expect(await refusalOf(call(reopen, row.id))).toEqual({
+			status: 409,
+			code: "invalid-transition",
+		});
+		expect(await refusalOf(call(start, row.id, "9"))).toEqual({
+			status: 409,
+			code: "protocol-changed",
+		});
+	});
+
+	it("refuses an unknown protocol and a member without edit permission", async () => {
+		expect(
+			await refusalOf(call(start, "00000000-0000-4000-8000-0000000000aa")),
+		).toEqual({ status: 404, code: "protocol-not-found" });
+		const row = await planned("Mem");
+		expect(
+			await refusalOf(
+				submitForm(start, { protocolId: row.id }, { locals: member as never }),
+			),
+		).toEqual({ status: 403, code: "forbidden" });
 	});
 });

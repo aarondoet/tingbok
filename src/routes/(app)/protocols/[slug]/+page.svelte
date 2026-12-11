@@ -4,7 +4,15 @@
 	needs JavaScript.
 -->
 <script lang="ts">
-	import { A, Badge, Heading, NoScriptNotice, P } from "@tingbok/plugin-sdk/ui";
+	import {
+		A,
+		Badge,
+		Button,
+		Form,
+		Heading,
+		NoScriptNotice,
+		P,
+	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
@@ -12,6 +20,8 @@
 	import { setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
 	import AttachmentsPanel from "#lib/protocols/AttachmentsPanel.svelte";
+	import { compile, reopen, start } from "#lib/remote/protocols.remote.ts";
+	import { ProtocolAction } from "#lib/remote/protocols.schema.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -41,6 +51,39 @@
 			<Badge color="warning">{m.protocols_internal_chip()}</Badge>
 		{/if}
 	</div>
+
+	{#if data.actions.length > 0}
+		<div class="flex flex-wrap items-center gap-2">
+			{#each data.actions as action (action)}
+				{@const form = { start, compile, reopen }[action]}
+				<Form form={form.preflight(ProtocolAction)}>
+					<input {...form.fields.protocolId.as("hidden", data.id)} />
+					<input {...form.fields.version.as("hidden", String(data.version))} />
+					<Button
+						type="submit"
+						color={action === "reopen" ? "secondary" : "primary"}
+					>
+						{{
+							start: m.protocol_action_start(),
+							compile: m.protocol_action_compile(),
+							reopen: m.protocol_action_reopen(),
+						}[action]}
+					</Button>
+				</Form>
+			{/each}
+		</div>
+	{/if}
+	{#if data.status === "draft"}
+		<P>
+			{#if data.draftedAt}{m.protocol_view_drafted({ at: data.draftedAt })}{/if}
+			{#if data.compiledAt}{m.protocol_view_compiled({
+					at: data.compiledAt,
+				})}{/if}
+			{#if data.textChanged}<Badge color="warning">
+					{m.protocol_view_text_changed()}
+				</Badge>{/if}
+		</P>
+	{/if}
 
 	{#if data.canInternal}
 		<P>

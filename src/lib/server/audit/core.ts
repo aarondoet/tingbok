@@ -315,6 +315,66 @@ export function auditProtocolCreated(
 	);
 }
 
+/** A protocol changed status (`core:protocol.status-changed`): from, to and whether it was a compile that did it. */
+export function auditProtocolStatusChanged(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		before,
+		after,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		before: Record<string, unknown>;
+		after: Record<string, unknown>;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.status-changed",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { before, after },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
+
+/** A protocol's text was compiled (`core:protocol.compiled`): how far the compile read. */
+export function auditProtocolCompiled(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		after,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		after: Record<string, unknown>;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.compiled",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			metadata: { before: null, after },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
+
 /** A protocol was deleted (`core:protocol.deleted`): what it was when it went. */
 export function auditProtocolDeleted(
 	tx: Transaction,

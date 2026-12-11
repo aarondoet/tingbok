@@ -1383,6 +1383,8 @@
 	"error_code_protocol_not_found": "The protocol does not exist.",
 	"error_code_version_not_found": "The version does not exist.",
 	"error_code_protocol_read_only": "The protocol is published and its text can no longer change.",
+	"error_code_invalid_transition": "The protocol cannot move to that status from its current one.",
+	"error_code_protocol_changed": "The protocol was changed by someone else. Reload the page and try again.",
 	"agenda_editor_add": "Add item",
 	"agenda_editor_down": "Move item {$position :integer} down",
 	"agenda_editor_up": "Move item {$position :integer} up",
@@ -1657,6 +1659,18 @@
 	"history_written_by": "Written by {$author} at {$at :datetime}",
 	"history_named": "The named version was saved.",
 	"protocol_view_history_link": "View history",
+	"protocol_action_start": "Start meeting",
+	"protocol_action_compile": "Compile draft",
+	"protocol_action_reopen": "Reopen for editing",
+	"protocol_view_text_changed": "The text has changed since the last compile",
+	"protocol_view_drafted": {
+		"message": "First drafted {$at :datetime}.",
+		"description": "When the protocol first became a draft (the anchor of relative reminders)"
+	},
+	"protocol_view_compiled": {
+		"message": "Last compiled {$at :datetime}.",
+		"description": "When the draft was last compiled, that is, which state its items reflect"
+	},
 	"permission_attachment_manage": {
 		"message": "Manage the limits for attachments",
 		"description": "A permission in the permissions overview"

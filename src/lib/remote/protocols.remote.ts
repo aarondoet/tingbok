@@ -6,10 +6,15 @@
 import { redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
-import { transaction } from "#lib/server/db/index.ts";
+import { db, transaction } from "#lib/server/db/index.ts";
+import { enqueueCompile } from "#lib/server/indexer/compile.ts";
+import { jobs } from "#lib/server/jobs/index.ts";
+import { performAction } from "#lib/server/protocols/status.ts";
+import type { LifecycleAction } from "#lib/protocols/lifecycle.ts";
+import { raise } from "#lib/server/errors.ts";
 import { createProtocol } from "#lib/server/protocols/create.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
-import { CreateProtocol } from "./protocols.schema.ts";
+import { CreateProtocol, ProtocolAction } from "./protocols.schema.ts";
 
 /**
  * Creates a protocol of a meeting type (`core:protocol.create` on the type) and opens its page. The
@@ -34,3 +39,53 @@ export const create = remoteForm(
 		redirect(303, `/protocols/${created.slug}`);
 	},
 );
+
+/** The protocol as a permission resource, read before the permission is checked. */
+async function protocolResource({ protocolId }: { protocolId: string }) {
+	const row = await db().query.protocol.findFirst({
+		columns: { id: true, typeId: true },
+		where: { id: protocolId },
+	});
+	if (!row) raise("protocol-not-found");
+	return {
+		kind: "protocol" as const,
+		id: row.id,
+		typeId: row.typeId,
+		published: false,
+	};
+}
+
+/** A header action as a form (it works without JavaScript): change the status or compile, then show the page again. */
+function lifecycleForm(action: LifecycleAction) {
+	return remoteForm(
+		ProtocolAction,
+		{
+			permission: "core:protocol.edit",
+			resource: protocolResource,
+			write: false,
+		},
+		async (input, { event }) => {
+			await transaction((tx) =>
+				performAction(tx, input.protocolId, action, {
+					hooks: hookEngine.core,
+					actor: { kind: "user", id: event.locals.user!.id },
+					request: auditRequestOf(event),
+					expectedVersion: input.version,
+					enqueueCompile: (inner, id) => enqueueCompile(jobs(), inner, id),
+				}),
+			);
+			const row = await db().query.protocol.findFirst({
+				columns: { slug: true },
+				where: { id: input.protocolId },
+			});
+			redirect(303, `/protocols/${row!.slug}`);
+		},
+	);
+}
+
+/** "Start meeting": `planned → in-progress`. */
+export const start = lifecycleForm("start");
+/** "Compile draft": the first compile moves `in-progress → draft`; in `draft` it compiles again. */
+export const compile = lifecycleForm("compile");
+/** "Reopen for editing": `draft → in-progress`. */
+export const reopen = lifecycleForm("reopen");

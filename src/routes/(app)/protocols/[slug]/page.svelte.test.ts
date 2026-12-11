@@ -1,3 +1,4 @@
+import { Temporal } from "#lib/time/temporal.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
@@ -31,6 +32,21 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 	return { RoomConnection };
 });
 // The attachments panel's remove form is not under test here (AttachmentsPanel.svelte.test.ts).
+vi.mock("#lib/remote/protocols.remote.ts", () => {
+	const form = () => ({
+		pending: 0,
+		fields: {
+			allIssues: () => [],
+			protocolId: { as: (type: string, value: string) => ({ type, value }) },
+			version: { as: (type: string, value: string) => ({ type, value }) },
+		},
+		enhance: () => ({ method: "POST" }),
+		preflight(this: unknown) {
+			return this;
+		},
+	});
+	return { start: form(), compile: form(), reopen: form() };
+});
 vi.mock("#lib/remote/attachments.remote.ts", () => ({
 	remove: {
 		for: () => ({
@@ -73,6 +89,11 @@ const base = {
 	typeName: "Board",
 	date: "2026-12-24",
 	status: "draft",
+	version: 3,
+	draftedAt: null,
+	compiledAt: null,
+	actions: [],
+	textChanged: false,
 	planned: false,
 	hasInternal: false,
 	canInternal: false,
@@ -232,5 +253,55 @@ describe("the protocol page", () => {
 			)
 			.toBeVisible();
 		expect(screen.container.querySelector("noscript")).not.toBeNull();
+	});
+
+	it("offers the header actions and shows when the draft was made and compiled", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				canEdit: true,
+				actions: ["compile", "reopen"],
+				draftedAt: Temporal.Instant.from("2026-12-01T10:00:00Z"),
+				compiledAt: Temporal.Instant.from("2026-12-02T10:00:00Z"),
+				textChanged: true,
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("button", { name: "Compile draft" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Reopen for editing" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("The text has changed since the last compile"))
+			.toBeVisible();
+		await expect.element(screen.getByText(/First drafted/)).toBeVisible();
+		await expect.element(screen.getByText(/Last compiled/)).toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("offers Start meeting to a planned protocol and shows no indicator without a change", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				status: "planned",
+				planned: true,
+				canEdit: true,
+				actions: ["start"],
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("button", { name: "Start meeting" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText(/changed since/))
+			.not.toBeInTheDocument();
+	});
+
+	it("shows a draft that is up to date without the indicator", async () => {
+		const screen = await render(Page, { data: base } as never);
+		await expect
+			.element(screen.getByText(/changed since/))
+			.not.toBeInTheDocument();
 	});
 });
