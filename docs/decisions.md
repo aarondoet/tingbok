@@ -472,3 +472,13 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **View as public is not stored** (2026-12-11, owner): the toggle resets to off on every visit; only the layout is a user setting.
 - **Plugin block renderers get { lang, source, attributes, body }** (2026-12-11, owner): a renderer registered with `ctx.ui.render(lang, component)` is mounted in the preview with the block's fence text (`source`), its validated attributes and its body as text. The contract is part of the plugin API snapshot from the first plugin that uses it.
 - **View as public keeps its own folds** (2026-12-11, owner): the public view starts with every section expanded and has its own collapse toggles; folds made in the editing panes do not carry over into it, because their offsets belong to the real text.
+
+## Connection UX (P5-10)
+
+- **Unsent edits live in the open page only** (2026-12-11, owner): nothing is written to browser storage; while any change is unsent, leaving the page asks for confirmation (`beforeunload`). The Yjs document holds them, and the reconnect handshake sends them.
+- **Read-only comes from the page's load data, not from the wire** (2026-12-11, owner): the page sets read-only from its permission and the protocol status; a `read-only` refusal switches the editor to read-only mid-session. The collaboration wire format does not change.
+- **Reconnect backoff** (2026-12-11, owner): 0.5 s, doubling to a 30 s cap, with full jitter; unlimited attempts. A "Reconnect now" button and the browser's `online` event retry at once.
+- **Close 1001 reconnects at once; close 1008 ends the session** (2026-12-11, owner): 1001 (draining) reconnects without backoff so that another instance takes it. 1008 (access ended) makes the editor read-only and shows the reason; unsent edits stay visible and are flagged as not saved.
+- **Refusals** (2026-12-11, owner): `rate-limited` reconnects with backoff, and the handshake sends the unsent changes again; `too-large` and `room-full` cannot succeed on retry, so the changes stay flagged as not saved with the reason.
+- **No client-side cap on unsent edits** (2026-12-11, owner): the server's update and room limits are the only ceiling.
+- **The status region speaks on state changes only** (2026-12-11, owner): each retry updates the visible text, not the spoken text.

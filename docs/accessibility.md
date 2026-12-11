@@ -35,7 +35,7 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Authorship is never colour alone: each author has a legend entry with a name, and the marks carry a text decoration and a border.
 - Expanding a shorthand line and a failed expansion are announced through the live region (`role="status"`, polite). Check that the message names the line that failed.
 - Keyboard only: type text, move the cursor with the arrow keys, expand a shorthand line with Tab, open completions while typing and choose one with the arrow keys and Enter (Escape closes it), open the problems panel from the toolbar and move through its entries, and reach the toolbar buttons with Tab. The focus ring is visible in both themes.
-- Collaboration: a collaborator's cursor is labelled with their name. The editor does not show the connection status yet; the status region and reconnect behaviour are P5-10, so do not sign off that item here.
+- Collaboration: a collaborator's cursor is labelled with their name. The connection status and the reconnect behaviour are in the connection section below.
 - Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
 - Lint problems are read out with their level written in the message ("Error: …"); the marker's colour is never the only signal.
 - Folding: each foldable heading (levels 2 to 4) has a button at the start of its line, named "Collapse agenda item: …" or "Collapse subheading: …" and carrying `aria-expanded`. It is in the tab order; CodeMirror's gutter is hidden from assistive technology, so the toggle is not put there. A collapsed section shows a summary ("N subheadings hidden", "N lines hidden", the block types with their counts, and an Internal chip when it applies). Check that the summary reads as text in both panes and that the toggle keeps its name when the section changes.
@@ -69,6 +69,18 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Front-matter form (the protocol's details at the top, and the fields of each block type): every field is a labelled control. A required field says "required" in its label as text, and its control is marked required. A choice is a select whose first entry means no value. A list takes comma-separated values, and its hint is linked to the input with `aria-describedby`.
 - Keyboard only: Tab moves between the fields, and a value is written when its field is left (Enter in a text field writes it too). Check that the form and the text area show the same value afterwards, and that Mod-Z undoes the change.
 - The form's check in both themes: the required mark is text, not colour, and the focus ring is visible on every control.
+
+## Connection status (`src/lib/editor/connection/`)
+
+Automated: the component tests run axe on the status in both themes; the end-to-end journey runs the page's axe check after a dropped connection and restore. The journey asserts the words of the live region, so the spoken text is tested as well as the visible one.
+
+1. The status is a line of text above the panes. Its words say what the connection does: connecting, connected and all changes saved, saving, lost and reconnecting, changes not saved yet, read-only (with the reason), or the access that ended. The state is never the colour alone.
+2. The live region (`role="status"`, polite) speaks when the connection changes ("Connected.", "Connection lost. Reconnecting…", the read-only reason). It does not speak each saved change, and it does not speak each retry.
+3. While a retry waits, "Reconnect now" is a button in the tab order. It retries at once.
+4. Keyboard only: Tab reaches "Reconnect now". Its focus ring is visible in both themes.
+5. Read-only: the editors take no typing, the toolbar and Insert buttons are `aria-disabled` and do nothing, and the status says why. Collaborators' changes still show.
+6. Leaving the page while changes are not saved asks the browser to confirm. Check this in each browser you support.
+7. Screen reader: check that "Connection lost", "Connected." and the read-only reason are each announced once, and that typing while offline does not produce a new announcement for each keystroke.
 
 ## Preview pane and pane bar (`src/lib/editor/preview/`)
 
