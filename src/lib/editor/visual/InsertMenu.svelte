@@ -51,8 +51,11 @@
 
 	/** The items of the menu, in document order of the buttons. */
 	function items(): HTMLButtonElement[] {
+		// The menu is bound before any key or the mount focus reaches this function.
 		return Array.from(
-			menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+			(menu as HTMLElement).querySelectorAll<HTMLButtonElement>(
+				'[role="menuitem"]',
+			),
 		);
 	}
 

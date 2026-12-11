@@ -56,27 +56,36 @@
 	const reasonId = `${uid}-reason`;
 	const messageContext = $derived({ locale, timeZone });
 
+	/** The editor and its bridge, once the editor has mounted. */
+	type Mounted = { view: EditorView; bridge: VisualBridge };
+
+	/** The block the selection is in, and what its marks are. */
+	type CurrentBlock = {
+		index: number;
+		type: string;
+		internal: boolean;
+		own: boolean;
+		inherited: boolean;
+		empty: boolean;
+	};
+
 	let host: HTMLDivElement | undefined = $state();
+	/** Set on mount, cleared on unmount: the toolbar and the menus render only while it is set. */
+	let live = $state.raw<Mounted | undefined>(undefined);
 	let announcement = $state("");
 	let menuOpen = $state(false);
 	let paletteOpen = $state(false);
 	let toolFocus = $state(0);
 	let tools: HTMLButtonElement[] = $state([]);
-	/** The block the selection is in, and what its marks are. */
-	let current = $state<
-		| {
-				index: number;
-				type: string;
-				internal: boolean;
-				own: boolean;
-				inherited: boolean;
-				empty: boolean;
-		  }
-		| undefined
-	>();
+	let current = $state<CurrentBlock>({
+		index: 0,
+		type: "paragraph",
+		internal: false,
+		own: false,
+		inherited: false,
+		empty: true,
+	});
 
-	let view: EditorView | undefined;
-	let bridge: VisualBridge | undefined;
 	let publishedCursor = "";
 	const entries = $derived(insertEntries(registry));
 
@@ -86,10 +95,7 @@
 	}
 
 	/** Reads the block the selection is in, for the toolbar's state. */
-	function readCurrent(): void {
-		if (view === undefined) {
-			return;
-		}
+	function readCurrent(view: EditorView): void {
 		const { doc, selection } = view.state;
 		const index = indexAt(doc, selection.from);
 		const node = doc.child(index);
@@ -107,10 +113,7 @@
 	}
 
 	/** Publishes this user's selection to the collaborators, as relative positions in the text. */
-	function publishCursor(): void {
-		if (view === undefined || bridge === undefined) {
-			return;
-		}
+	function publishCursor(view: EditorView, bridge: VisualBridge): void {
 		const { anchor, head } = view.state.selection;
 		const cursor = {
 			anchor: bridge.encodeCursor(bridge.offsetAt(anchor)),
@@ -124,9 +127,9 @@
 	}
 
 	/** Brings the toolbar's state and the collaborators' cursor up to date after a change. */
-	function afterChange(): void {
-		readCurrent();
-		publishCursor();
+	function afterChange(view: EditorView, bridge: VisualBridge): void {
+		readCurrent(view);
+		publishCursor(view, bridge);
 	}
 
 	/** Says a message in the live region. */
@@ -135,40 +138,32 @@
 	}
 
 	/** Changes the source of the block the selection is in. */
-	function editCurrent(change: (source: string) => string | undefined): void {
-		if (bridge === undefined || current === undefined) {
-			return;
-		}
-		bridge.editBlock(current.index, change);
+	function editCurrent(
+		mounted: Mounted,
+		change: (source: string) => string | undefined,
+	): void {
+		mounted.bridge.editBlock(current.index, change);
 	}
 
 	/** Inserts a block after the block the selection is in. */
-	function insertAfterCurrent(source: string): void {
-		if (bridge === undefined || current === undefined) {
-			return;
-		}
-		bridge.insertBlock(current.index + 1, source);
+	function insertAfterCurrent(mounted: Mounted, source: string): void {
+		mounted.bridge.insertBlock(current.index + 1, source);
 	}
 
 	/** Wraps the selected text of the block in a marker, or puts a pair of markers at the caret. */
-	function markSelection(marker: string): void {
-		if (view === undefined || bridge === undefined) {
-			return;
-		}
+	function markSelection(mounted: Mounted, marker: string): void {
+		const { view, bridge } = mounted;
 		const { from, to } = view.state.selection;
 		const index = indexAt(view.state.doc, from);
 		if (indexAt(view.state.doc, to) !== index) {
 			announce(m.visual_editor_one_block());
 			return;
 		}
-		const span = bridge.blockSpan(index);
-		if (span === undefined) {
-			return;
-		}
+		const blockStart = bridge.blockStart(index);
 		const start =
-			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - span.start;
+			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
 		const end =
-			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - span.start;
+			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
 		bridge.editBlock(
 			index,
 			(source) =>
@@ -178,20 +173,15 @@
 	}
 
 	/** Makes a link of the selected text, with a placeholder address to edit. */
-	function linkSelection(): void {
-		if (view === undefined || bridge === undefined) {
-			return;
-		}
+	function linkSelection(mounted: Mounted): void {
+		const { view, bridge } = mounted;
 		const { from, to } = view.state.selection;
 		const index = indexAt(view.state.doc, from);
-		const span = bridge.blockSpan(index);
-		if (span === undefined) {
-			return;
-		}
+		const blockStart = bridge.blockStart(index);
 		const start =
-			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - span.start;
+			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
 		const end =
-			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - span.start;
+			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
 		bridge.editBlock(
 			index,
 			(source) =>
@@ -200,54 +190,41 @@
 	}
 
 	/** Sets or removes the internal mark of the current block, unless it is inherited. */
-	function toggleInternal(): void {
-		if (current === undefined || current.inherited) {
-			return;
-		}
+	function toggleInternal(mounted: Mounted): void {
+		if (current.inherited) return;
 		const next = !current.internal;
-		editCurrent((source) => setInternalSource(source, registry, next));
+		editCurrent(mounted, (source) => setInternalSource(source, registry, next));
 		announce(
 			next ? m.visual_editor_internal_on() : m.visual_editor_internal_off(),
 		);
 	}
 
 	/** Moves an agenda item to an agenda position, and says where it went. */
-	function moveAgenda(index: number, to: number): void {
-		if (bridge === undefined) {
-			return;
-		}
+	function moveAgenda(bridge: VisualBridge, index: number, to: number): void {
 		if (bridge.moveAgendaItemTo(index, to)) {
 			announce(m.visual_editor_moved({ position: to + 1 }));
 		}
 	}
 
 	/** Inserts a menu entry after the current block, or in place of an empty current paragraph. */
-	function pick(entry: InsertEntry): void {
+	function pick(mounted: Mounted, entry: InsertEntry): void {
 		menuOpen = false;
 		paletteOpen = false;
-		if (
-			current !== undefined &&
-			current.type === "paragraph" &&
-			current.empty
-		) {
-			editCurrent(() => entry.source);
+		if (current.type === "paragraph" && current.empty) {
+			editCurrent(mounted, () => entry.source);
 		} else {
-			insertAfterCurrent(entry.source);
+			insertAfterCurrent(mounted, entry.source);
 		}
 		announce(m.visual_editor_inserted({ name: entryLabel(entry) }));
-		view?.focus();
+		mounted.view.focus();
 	}
 
 	/** Expands the shorthand line at the caret, or reports why it cannot be expanded. */
-	function expandAtCaret(event: KeyboardEvent): boolean {
-		if (
-			view === undefined ||
-			current === undefined ||
-			current.type !== "paragraph"
-		) {
+	function expandAtCaret(mounted: Mounted, event: KeyboardEvent): boolean {
+		if (current.type !== "paragraph") {
 			return false;
 		}
-		const line = view.state.doc.child(current.index).textContent;
+		const line = mounted.view.state.doc.child(current.index).textContent;
 		const result = expandLine(line, registry, {
 			locale,
 			timeZone,
@@ -258,7 +235,7 @@
 		}
 		event.preventDefault();
 		if (result.ok) {
-			editCurrent(() => result.text);
+			editCurrent(mounted, () => result.text);
 			const warnings = result.warnings.map((warning) =>
 				messageText(warning.key, messageContext, warning.inputs),
 			);
@@ -278,13 +255,13 @@
 	}
 
 	/** Keys of the editor: Tab expands a shorthand line, `/` on an empty line opens the palette. */
-	function onKeydown(_view: EditorView, event: KeyboardEvent): boolean {
+	function onKeydown(mounted: Mounted, event: KeyboardEvent): boolean {
 		if (
 			event.key === "/" &&
 			!event.ctrlKey &&
 			!event.metaKey &&
 			!event.altKey &&
-			current?.type === "paragraph" &&
+			current.type === "paragraph" &&
 			current.empty
 		) {
 			event.preventDefault();
@@ -297,7 +274,7 @@
 			!event.ctrlKey &&
 			!event.altKey
 		) {
-			return expandAtCaret(event);
+			return expandAtCaret(mounted, event);
 		}
 		return false;
 	}
@@ -322,88 +299,102 @@
 		}
 	}
 
-	/** The toolbar's buttons: each has its text, and runs one action. */
-	const toolbar = $derived([
-		{ id: "undo", label: m.visual_editor_undo(), run: () => bridge?.undo() },
-		{ id: "redo", label: m.visual_editor_redo(), run: () => bridge?.redo() },
+	/** The toolbar's buttons: each has its text, and runs one action on the mounted editor. */
+	const toolbar: Array<{
+		id: string;
+		label: string;
+		run: (mounted: Mounted) => void;
+	}> = $derived([
+		{
+			id: "undo",
+			label: m.visual_editor_undo(),
+			run: ({ bridge }) => bridge.undo(),
+		},
+		{
+			id: "redo",
+			label: m.visual_editor_redo(),
+			run: ({ bridge }) => bridge.redo(),
+		},
 		{
 			id: "paragraph",
 			label: m.visual_editor_paragraph(),
-			run: () => editCurrent((s) => levelSource(s, 0)),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 0)),
 		},
 		{
 			id: "agenda",
 			label: m.visual_editor_agenda_item(),
-			run: () => editCurrent((s) => levelSource(s, 2)),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 2)),
 		},
 		{
 			id: "h3",
 			label: m.visual_editor_subheading(),
-			run: () => editCurrent((s) => levelSource(s, 3)),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 3)),
 		},
 		{
 			id: "h4",
 			label: m.visual_editor_subsubheading(),
-			run: () => editCurrent((s) => levelSource(s, 4)),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 4)),
 		},
 		{
 			id: "bold",
 			label: m.visual_editor_bold(),
-			run: () => markSelection("**"),
+			run: (mounted) => markSelection(mounted, "**"),
 		},
 		{
 			id: "italic",
 			label: m.visual_editor_italic(),
-			run: () => markSelection("*"),
+			run: (mounted) => markSelection(mounted, "*"),
 		},
 		{
 			id: "code",
 			label: m.visual_editor_code(),
-			run: () => markSelection("`"),
+			run: (mounted) => markSelection(mounted, "`"),
 		},
-		{ id: "link", label: m.visual_editor_link(), run: () => linkSelection() },
+		{
+			id: "link",
+			label: m.visual_editor_link(),
+			run: (mounted) => linkSelection(mounted),
+		},
 		{
 			id: "bullets",
 			label: m.visual_editor_bullets(),
-			run: () => editCurrent((s) => prefixSource(s, "- ")),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "- ")),
 		},
 		{
 			id: "numbers",
 			label: m.visual_editor_numbers(),
-			run: () => editCurrent((s) => prefixSource(s, "1. ")),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "1. ")),
 		},
 		{
 			id: "tasks",
 			label: m.visual_editor_tasks(),
-			run: () => editCurrent((s) => prefixSource(s, "- [ ] ")),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "- [ ] ")),
 		},
 		{
 			id: "quote",
 			label: m.visual_editor_quote(),
-			run: () => editCurrent((s) => prefixSource(s, "> ")),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "> ")),
 		},
 		{
 			id: "table",
 			label: m.visual_editor_table(),
-			run: () => insertAfterCurrent(presetSource("table")),
+			run: (mounted) => insertAfterCurrent(mounted, presetSource("table")),
 		},
 		{
 			id: "rule",
 			label: m.visual_editor_rule(),
-			run: () => insertAfterCurrent(presetSource("rule")),
+			run: (mounted) => insertAfterCurrent(mounted, presetSource("rule")),
 		},
 		{
 			id: "internal",
 			label: m.visual_editor_internal(),
-			run: () => toggleInternal(),
+			run: (mounted) => toggleInternal(mounted),
 		},
 	]);
 
 	/** Whether a block inserted after the current one would be inside an internal part. */
 	const insideForInsert = $derived(
-		current !== undefined &&
-			current.internal &&
-			current.type !== typeNodeName("internal"),
+		current.internal && current.type !== typeNodeName("internal"),
 	);
 
 	onMount(() => {
@@ -414,14 +405,13 @@
 			origin,
 			registry,
 		);
-		bridge = connected;
 		awareness.setLocalStateField("user", user);
 		connected.setPlugins([presencePlugin(connected, awareness)]);
-		const editor = new EditorView(host as HTMLDivElement, {
+		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
 			nodeViews: nodeViewsFor({
 				registry,
-				moveAgendaItem: moveAgenda,
+				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
 			}),
 			attributes: {
 				role: "textbox",
@@ -429,113 +419,114 @@
 				"aria-label": m.visual_editor_label(),
 				"aria-describedby": hintId,
 			},
-			handleKeyDown: onKeydown,
+			handleKeyDown: (_view, event) =>
+				onKeydown({ view: editor, bridge: connected }, event),
 			dispatchTransaction(transaction) {
 				connected.dispatch(transaction);
 				editor.updateState(connected.state);
-				afterChange();
+				afterChange(editor, connected);
 			},
 		});
-		view = editor;
 		const unsubscribe = connected.subscribe(() => {
 			editor.updateState(connected.state);
-			afterChange();
+			afterChange(editor, connected);
 		});
 		const redraw = () => {
 			editor.dispatch(editor.state.tr.setMeta("visual-presence", true));
 		};
 		awareness.on("change", redraw);
-		afterChange();
+		afterChange(editor, connected);
+		live = { view: editor, bridge: connected };
 		return () => {
+			live = undefined;
 			awareness.off("change", redraw);
 			unsubscribe();
 			editor.destroy();
-			view = undefined;
-			bridge = undefined;
 		};
 	});
 </script>
 
 <div class="visual-editor">
-	<div
-		class="visual-editor-tools"
-		role="toolbar"
-		aria-label={m.visual_editor_toolbar()}
-		aria-describedby={hintId}
-	>
-		{#each toolbar as tool, index (tool.id)}
+	{#if live}
+		{@const mounted = live}
+		<div
+			class="visual-editor-tools"
+			role="toolbar"
+			aria-label={m.visual_editor_toolbar()}
+			aria-describedby={hintId}
+		>
+			{#each toolbar as tool, index (tool.id)}
+				<button
+					bind:this={tools[index]}
+					type="button"
+					class="visual-tool"
+					tabindex={index === toolFocus ? 0 : -1}
+					aria-pressed={tool.id === "internal" ? current.internal : undefined}
+					aria-disabled={tool.id === "internal" && current.inherited
+						? "true"
+						: undefined}
+					aria-describedby={tool.id === "internal" && current.inherited
+						? reasonId
+						: undefined}
+					onfocus={() => {
+						toolFocus = index;
+					}}
+					onkeydown={(event) => onToolKeydown(event, index)}
+					onclick={() => tool.run(mounted)}
+				>
+					{tool.label}
+				</button>
+			{/each}
 			<button
-				bind:this={tools[index]}
+				bind:this={tools[toolbar.length]}
 				type="button"
 				class="visual-tool"
-				tabindex={index === toolFocus ? 0 : -1}
-				aria-pressed={tool.id === "internal"
-					? (current?.internal ?? false)
-					: undefined}
-				aria-disabled={tool.id === "internal" && current?.inherited
-					? "true"
-					: undefined}
-				aria-describedby={tool.id === "internal" && current?.inherited
-					? reasonId
-					: undefined}
+				tabindex={toolbar.length === toolFocus ? 0 : -1}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
 				onfocus={() => {
-					toolFocus = index;
+					toolFocus = toolbar.length;
 				}}
-				onkeydown={(event) => onToolKeydown(event, index)}
-				onclick={tool.run}
+				onkeydown={(event) => onToolKeydown(event, toolbar.length)}
+				onclick={() => {
+					menuOpen = !menuOpen;
+				}}
 			>
-				{tool.label}
+				{m.visual_editor_insert()} ▾
 			</button>
-		{/each}
-		<button
-			bind:this={tools[toolbar.length]}
-			type="button"
-			class="visual-tool"
-			tabindex={toolbar.length === toolFocus ? 0 : -1}
-			aria-haspopup="menu"
-			aria-expanded={menuOpen}
-			onfocus={() => {
-				toolFocus = toolbar.length;
-			}}
-			onkeydown={(event) => onToolKeydown(event, toolbar.length)}
-			onclick={() => {
-				menuOpen = !menuOpen;
-			}}
-		>
-			{m.visual_editor_insert()} ▾
-		</button>
-	</div>
-	<p id={hintId} class="visual-editor-hint">{m.visual_editor_hint()}</p>
-	{#if current?.inherited}
-		<p id={reasonId} class="visual-editor-reason">
-			{m.visual_editor_internal_inherited()}
-		</p>
-	{/if}
-	{#if menuOpen}
-		<InsertMenu
-			{entries}
-			{registry}
-			insideInternal={insideForInsert}
-			label={m.visual_editor_insert_menu()}
-			onPick={pick}
-			onClose={() => {
-				menuOpen = false;
-				tools[toolbar.length]?.focus();
-			}}
-		/>
-	{/if}
-	{#if paletteOpen}
-		<InsertMenu
-			{entries}
-			{registry}
-			insideInternal={insideForInsert}
-			label={m.visual_editor_palette()}
-			onPick={pick}
-			onClose={() => {
-				paletteOpen = false;
-				view?.focus();
-			}}
-		/>
+		</div>
+		<p id={hintId} class="visual-editor-hint">{m.visual_editor_hint()}</p>
+		{#if current.inherited}
+			<p id={reasonId} class="visual-editor-reason">
+				{m.visual_editor_internal_inherited()}
+			</p>
+		{/if}
+		{#if menuOpen}
+			<InsertMenu
+				{entries}
+				{registry}
+				insideInternal={insideForInsert}
+				label={m.visual_editor_insert_menu()}
+				onPick={(entry) => pick(mounted, entry)}
+				onClose={() => {
+					menuOpen = false;
+					tools[toolbar.length]?.focus();
+				}}
+			/>
+		{/if}
+		{#if paletteOpen}
+			<InsertMenu
+				{entries}
+				{registry}
+				insideInternal={insideForInsert}
+				label={m.visual_editor_palette()}
+				onPick={(entry) => pick(mounted, entry)}
+				onClose={() => {
+					paletteOpen = false;
+					mounted.view.focus();
+				}}
+			/>
+		{/if}
 	{/if}
 	<div class="visual-editor-host" bind:this={host}></div>
 	<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
