@@ -8,12 +8,14 @@
  */
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
+import type { ProtocolReader } from "../plugin/context.ts";
 import type {
 	InstanceConfig,
 	PluginDb,
 	ServerContext,
 } from "../plugin/context.ts";
 import type { Temporal } from "../time/index.ts";
+import type { AccessChecker } from "../syntax/types.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -90,6 +92,10 @@ export type ContextServices = {
 	plugins: PluginAccess<PluginExports>;
 	/** The user's saved language. */
 	localeOf(userId: string): Promise<string>;
+	/** The protocol reader (`ctx.protocols`); unavailable when the host does not provide one. */
+	protocols?: ProtocolReader;
+	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
+	access?: AccessChecker;
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: unknown): Promise<string>;
 };
@@ -123,14 +129,16 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		audit: unavailable("audit", ["write"]),
 		storage: unavailable("storage", ["put", "get", "delete"]),
-		access: unavailable("access", ["canReadInternal"]),
-		protocols: unavailable("protocols", [
-			"get",
-			"readText",
-			"listAttachments",
-			"getType",
-			"listIds",
-		]),
+		access: services.access ?? unavailable("access", ["canReadInternal"]),
+		protocols:
+			services.protocols ??
+			unavailable("protocols", [
+				"get",
+				"readText",
+				"listAttachments",
+				"getType",
+				"listIds",
+			]),
 		seo: unavailable("seo", ["indexing", "registerSitemapSource"]),
 	} as unknown as ServerContext;
 }

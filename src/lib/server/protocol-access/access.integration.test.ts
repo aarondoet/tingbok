@@ -1,0 +1,401 @@
+import * as Y from "@y/y";
+import { isHttpError } from "@sveltejs/kit";
+import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
+import { afterAll, describe, expect, it } from "vitest";
+import { configFor } from "../../../../tests/helpers/db.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { dbConnectionOptions } from "../config.ts";
+import { createCollabStore } from "../collab/store.ts";
+import { connect } from "../db/client.ts";
+import { migrateDatabase } from "../db/migrate.ts";
+import { corePermissions } from "../permissions/core.ts";
+import { createPolicy } from "../permissions/policy.ts";
+import { loadTypeAccess } from "../permissions/type-access.ts";
+import type { Actor } from "../permissions/types.ts";
+import {
+	accessChecker,
+	attributionOf,
+	canReadInternal,
+	protocolReader,
+	readProtocolText,
+	type ProtocolAccessDeps,
+} from "./access.ts";
+import { compactDocument, saveVersion } from "./document.ts";
+
+useLocale("en");
+const database = await useTestDatabase();
+const config = configFor(database);
+await migrateDatabase(config.db);
+const { db, close } = connect(dbConnectionOptions(config.db), 4);
+afterAll(close);
+
+// raw-sql: meeting types with their access lists, written as an admin would.
+const [board, closed] = await database.sql`
+	INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES
+		('Board', 'BM', true), ('Closed', 'CL', false) RETURNING id`;
+const boardId = board!.id as string;
+const closedId = closed!.id as string;
+await database.sql`
+	INSERT INTO meeting_type_access (type_id, level, group_name) VALUES
+		(${boardId}, 'public', 'member'),
+		(${boardId}, 'internal', 'board'),
+		(${boardId}, 'editorial', 'recorder'),
+		(${boardId}, 'manage', 'chair'),
+		(${closedId}, 'public', 'member')`;
+
+const MISSING = "00000000-0000-4000-8000-000000000000";
+const INTERNAL = "SECRET-SALARY-7f3a";
+const PUBLIC = "Budget approved";
+/** A heading scope with `title`: its heading becomes the placeholder's title, its body is internal. */
+const SOURCE = `## ${PUBLIC}
+
+Everyone sees this.
+
+## Salary review {internal title="Personnel matter"}
+
+${INTERNAL}
+`;
+
+const noop = async () => {};
+const store = createCollabStore({
+	database: db,
+	bus: { publish: noop } as never,
+	jobs: { enqueue: noop } as never,
+	recordAttribution: noop,
+});
+
+/** The groups each user holds; `gone` has an ended session. */
+const GROUPS: Record<string, string[] | "ended"> = {
+	member: ["member"],
+	board: ["member", "board"],
+	recorder: ["member", "recorder"],
+	chair: ["member", "chair"],
+	outsider: [],
+	gone: "ended",
+};
+
+const policy = createPolicy({
+	registry: buildRegistry([corePermissions]),
+	types: await loadTypeAccess(db),
+	adminGroup: "admin",
+});
+
+const deps: ProtocolAccessDeps = {
+	database: db,
+	loadPolicy: async () => policy,
+	groups: {
+		current: async (userId) => {
+			const groups = GROUPS[userId];
+			if (groups === undefined) throw new Error(`no user ${userId}`);
+			if (groups === "ended") return { kind: "ended", reason: "rejected" };
+			return { kind: "groups", groups: new Set(groups) };
+		},
+	},
+};
+
+const user = (id: string): Actor => {
+	const groups = GROUPS[id];
+	return {
+		kind: "user",
+		id,
+		groups: new Set(Array.isArray(groups) ? groups : []),
+	};
+};
+const ANONYMOUS: Actor = { kind: "anonymous" };
+const SYSTEM: Actor = { kind: "system" };
+
+/** Whether the promise is refused with 403 (the request ends with `forbidden`, as `raise` ends it). */
+async function refused(promise: Promise<unknown>): Promise<boolean> {
+	return promise.then(
+		() => false,
+		(error: unknown) => isHttpError(error, 403),
+	);
+}
+
+type Patch = {
+	status?: "planned" | "draft" | "publishing" | "published";
+	publishedMarkdown?: string;
+	publishedMarkdownPublic?: string;
+	startsAtLocal?: string;
+	dateOnly?: boolean;
+};
+
+let counter = 0;
+/** A protocol of `typeId` with a fresh slug, its columns set as `patch` says. */
+async function newProtocol(
+	typeId = boardId,
+	patch: Patch = {},
+): Promise<string> {
+	counter += 1;
+	const slug = `bm-2026-12-${String(counter).padStart(2, "0")}`;
+	// raw-sql: a protocol row, then the columns the test sets (status, start, frozen text).
+	const [row] = await database.sql`
+		INSERT INTO protocol (slug, type_id) VALUES (${slug}, ${typeId}) RETURNING id`;
+	const id = row!.id as string;
+	await database.sql`
+		UPDATE protocol SET
+			status = ${patch.status ?? "planned"},
+			drafted_at = CASE WHEN ${patch.status ?? "planned"} = 'planned' THEN NULL ELSE now() END,
+			published_at = CASE WHEN ${patch.status ?? "planned"} = 'published' THEN now() END,
+			published_markdown = ${patch.publishedMarkdown ?? null},
+			published_markdown_public = ${patch.publishedMarkdownPublic ?? null},
+			starts_at_local = ${patch.startsAtLocal ?? null},
+			date_only = ${patch.dateOnly ?? false}
+		WHERE id = ${id}`;
+	return id;
+}
+
+/** Writes `text` as the protocol's source (a system edit). */
+async function writeSource(protocolId: string, text: string): Promise<void> {
+	const doc = new Y.Doc();
+	doc.get("source").insert(0, text);
+	await store.append(protocolId, Y.encodeStateAsUpdate(doc), {
+		kind: "system",
+	});
+}
+
+describe("readProtocolText", () => {
+	it("gives a public reader the public version and an internal reader the internal one", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+
+		const publicText = await readProtocolText(deps, id, user("member"));
+		expect(publicText).toContain(PUBLIC);
+		expect(publicText).toContain("```internal");
+		expect(publicText).toContain("title: Personnel matter");
+		expect(publicText).not.toContain(INTERNAL);
+
+		const internalText = await readProtocolText(deps, id, user("board"));
+		expect(internalText).toContain(INTERNAL);
+		expect(internalText).toContain("Personnel matter");
+
+		// The editorial level implies internal read.
+		expect(await readProtocolText(deps, id, user("recorder"))).toContain(
+			INTERNAL,
+		);
+	});
+
+	it("gives an internal reader the public version when asked, and refuses an explicit internal request without the permission", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+		const text = await readProtocolText(deps, id, user("board"), {
+			version: "public",
+		});
+		expect(text).not.toContain(INTERNAL);
+		expect(
+			await refused(
+				readProtocolText(deps, id, user("member"), { version: "internal" }),
+			),
+		).toBe(true);
+		expect(
+			await refused(
+				readProtocolText(deps, id, ANONYMOUS, { version: "internal" }),
+			),
+		).toBe(true);
+	});
+
+	it("returns nothing for a missing protocol and for one the actor may not read", async () => {
+		const id = await newProtocol();
+		const closedProtocol = await newProtocol(closedId);
+		await expect(
+			readProtocolText(deps, MISSING, SYSTEM),
+		).resolves.toBeUndefined();
+		await expect(
+			readProtocolText(deps, id, user("outsider")),
+		).resolves.toBeUndefined();
+		await expect(
+			readProtocolText(deps, id, ANONYMOUS),
+		).resolves.toBeUndefined();
+		await expect(
+			readProtocolText(deps, closedProtocol, ANONYMOUS),
+		).resolves.toBeUndefined();
+	});
+
+	it("returns an empty text for a protocol without any document", async () => {
+		const id = await newProtocol();
+		await expect(readProtocolText(deps, id, user("board"))).resolves.toBe("");
+		await expect(readProtocolText(deps, id, user("member"))).resolves.toBe("");
+	});
+
+	it("serves anonymous visitors the frozen public copy of a published protocol", async () => {
+		const id = await newProtocol(boardId, {
+			status: "published",
+			publishedMarkdown: "# Frozen\n\nSECRET-FROZEN",
+			publishedMarkdownPublic: "# Frozen\n\nPublic frozen",
+		});
+		await writeSource(id, SOURCE);
+		await expect(readProtocolText(deps, id, ANONYMOUS)).resolves.toBe(
+			"# Frozen\n\nPublic frozen",
+		);
+		await expect(readProtocolText(deps, id, user("board"))).resolves.toBe(
+			"# Frozen\n\nSECRET-FROZEN",
+		);
+	});
+
+	it("redacts a protocol that is being published and has no public copy yet", async () => {
+		const id = await newProtocol(boardId, {
+			status: "publishing",
+			publishedMarkdown: "## Open\n\nAll public",
+		});
+		await expect(readProtocolText(deps, id, ANONYMOUS)).resolves.toBe(
+			"## Open\n\nAll public",
+		);
+	});
+
+	it("reads the current text of a protocol that is being published before its copies are written", async () => {
+		const id = await newProtocol(boardId, { status: "publishing" });
+		await writeSource(id, SOURCE);
+		expect(await readProtocolText(deps, id, user("board"))).toContain(INTERNAL);
+		const publicView = await readProtocolText(deps, id, user("member"));
+		expect(publicView).toContain("title: Personnel matter");
+		expect(publicView).not.toContain(INTERNAL);
+	});
+
+	it("ignores frozen columns of a protocol that is not frozen", async () => {
+		const id = await newProtocol(boardId, {
+			status: "draft",
+			publishedMarkdown: "STALE-FROZEN",
+			publishedMarkdownPublic: "STALE-PUBLIC",
+		});
+		await writeSource(id, SOURCE);
+		const text = await readProtocolText(deps, id, user("board"));
+		expect(text).toContain(INTERNAL);
+		expect(text).not.toContain("STALE-FROZEN");
+		expect(await readProtocolText(deps, id, user("member"))).not.toContain(
+			"STALE-PUBLIC",
+		);
+	});
+});
+
+describe("attributionOf", () => {
+	it("gives the authors of the text to internal readers only", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+		const segments = await attributionOf(deps, id, user("board"));
+		expect(segments?.map((segment) => segment.text).join("")).toContain(
+			INTERNAL,
+		);
+		expect(await refused(attributionOf(deps, id, user("member")))).toBe(true);
+	});
+
+	it("resolves nothing for a missing protocol", async () => {
+		await expect(attributionOf(deps, MISSING, SYSTEM)).resolves.toBeUndefined();
+	});
+});
+
+describe("canReadInternal", () => {
+	it("is true only for actors who may read internal parts", async () => {
+		const id = await newProtocol();
+		const check = (actor: { kind: string; id?: string }) =>
+			canReadInternal(deps, actor, id);
+		await expect(check({ kind: "user", id: "board" })).resolves.toBe(true);
+		await expect(check({ kind: "user", id: "recorder" })).resolves.toBe(true);
+		await expect(check({ kind: "user", id: "member" })).resolves.toBe(false);
+		await expect(check({ kind: "user", id: "gone" })).resolves.toBe(false);
+		await expect(check({ kind: "user" })).resolves.toBe(false);
+		await expect(check({ kind: "anonymous" })).resolves.toBe(false);
+		await expect(check({ kind: "system" })).resolves.toBe(false);
+		await expect(check({ kind: "token", id: "t" })).resolves.toBe(false);
+		await expect(
+			canReadInternal(deps, { kind: "user", id: "board" }, MISSING),
+		).resolves.toBe(false);
+	});
+});
+
+describe("accessChecker", () => {
+	it("answers a plugin's internal-read question as canReadInternal does", async () => {
+		const id = await newProtocol();
+		const check = accessChecker(deps);
+		await expect(
+			check.canReadInternal({ kind: "user", id: "board" }, id),
+		).resolves.toBe(true);
+		await expect(
+			check.canReadInternal({ kind: "user", id: "member" }, id),
+		).resolves.toBe(false);
+	});
+});
+
+describe("protocolReader", () => {
+	const reader = protocolReader(deps);
+
+	it("summarises a protocol, its date taken from the start or from the slug", async () => {
+		const planned = await newProtocol();
+		expect(await reader.get(planned)).toMatchObject({
+			id: planned,
+			status: "planned",
+			hasInternal: false,
+			date: expect.anything(),
+		});
+		expect((await reader.get(planned))?.date.toString()).toMatch(
+			/^2026-12-\d{2}$/,
+		);
+		expect(await reader.get(MISSING)).toBeUndefined();
+
+		const started = await newProtocol(boardId, {
+			startsAtLocal: "2026-12-11 09:30:00",
+		});
+		expect((await reader.get(started))?.date.toString()).toBe(
+			"2026-12-11T09:30:00",
+		);
+		const dated = await newProtocol(boardId, {
+			startsAtLocal: "2026-12-11 00:00:00",
+			dateOnly: true,
+		});
+		expect((await reader.get(dated))?.date.toString()).toBe("2026-12-11");
+	});
+
+	it("reads text as the system actor, in either version", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+		await expect(
+			reader.readText(id, { version: "internal" }),
+		).resolves.toContain(INTERNAL);
+		await expect(
+			reader.readText(id, { version: "public" }),
+		).resolves.not.toContain(INTERNAL);
+	});
+
+	it("lists attachments of a protocol and the meeting types", async () => {
+		const id = await newProtocol();
+		await expect(reader.listAttachments(id)).resolves.toEqual([]);
+		expect(await reader.getType(boardId)).toEqual({
+			id: boardId,
+			name: "Board",
+			shortName: "BM",
+			anonymousRead: true,
+		});
+		expect(await reader.getType(MISSING)).toBeUndefined();
+	});
+
+	it("lists protocol ids in id order, after a cursor", async () => {
+		const ids = await reader.listIds({ limit: 1000 });
+		expect(ids.length).toBeGreaterThan(0);
+		expect([...ids].sort()).toEqual(ids);
+		const [first] = ids;
+		const rest = await reader.listIds({ after: first!, limit: 1000 });
+		expect(rest).toEqual(ids.slice(1));
+	});
+});
+
+describe("the document functions", () => {
+	it("merges the log into the state, and saves versions", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+		await writeSource(id, "Second edit\n");
+		expect(await compactDocument(db, id)).toBe(2);
+		await expect(readProtocolText(deps, id, user("board"))).resolves.toContain(
+			"Second edit",
+		);
+		expect(await compactDocument(db, id)).toBe(0);
+		await expect(
+			saveVersion(db, {
+				protocolId: id,
+				upToId: 1,
+				kind: "named",
+				label: "Draft",
+				markdown: SOURCE,
+			}),
+		).resolves.toEqual(expect.any(String));
+	});
+});

@@ -1,0 +1,237 @@
+/**
+ * Access to protocol text. `readProtocolText` is the only function that returns
+ * document text to a caller other than the collaboration room. It returns the public version unless
+ * the actor may read internal parts, and an explicit request for the internal version without
+ * `core:protocol.read-internal` is a 403, never a silent downgrade. The same policy decides the
+ * plugin reader (`ctx.protocols`, run as the system actor) and the plugin access check
+ * (`ctx.access.canReadInternal`). The policy is the only code that looks at groups.
+ */
+import type {
+	AccessChecker,
+	ProtocolReader,
+	ProtocolSummary,
+} from "@tingbok/plugin-sdk";
+import type { CurrentGroups } from "../auth/groups.ts";
+import type { BlameSegment } from "../collab/attribution.ts";
+import { blame } from "../collab/attribution.ts";
+import type { Database } from "../db/client.ts";
+import { raise } from "../errors.ts";
+import type { Policy } from "../permissions/policy.ts";
+import type { Actor, ProtocolRef } from "../permissions/types.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { redactInternal } from "#lib/syntax/access.ts";
+import { currentSource, loadDocument, SOURCE_TEXT } from "./document.ts";
+
+/** What the functions here need: the database, the policy and the users' group snapshots. */
+export type ProtocolAccessDeps = {
+	database: Database;
+	loadPolicy(): Promise<Policy>;
+	groups: { current(userId: string): Promise<CurrentGroups> };
+};
+
+/** The version of the text a caller asks for; without one, the internal version when the actor may read it. */
+export type TextVersion = "public" | "internal";
+
+/** The system actor: jobs and the plugin reader. It is not subject to groups. */
+const SYSTEM: Actor = { kind: "system" };
+
+/** A protocol row as the access functions read it (all its columns). */
+type ProtocolRow = NonNullable<
+	Awaited<ReturnType<Database["query"]["protocol"]["findFirst"]>>
+>;
+
+/** A protocol whose text is frozen: publishing or published (the published columns are written then). */
+function isFrozen(status: ProtocolRow["status"]): boolean {
+	return status === "publishing" || status === "published";
+}
+
+function refOf(row: ProtocolRow): ProtocolRef {
+	return {
+		kind: "protocol",
+		id: row.id,
+		typeId: row.typeId,
+		published: isFrozen(row.status),
+	};
+}
+
+async function protocolRow(
+	database: Database,
+	protocolId: string,
+): Promise<ProtocolRow | undefined> {
+	return database.query.protocol.findFirst({ where: { id: protocolId } });
+}
+
+/** The internal text: the frozen copy once frozen, the current document otherwise. */
+async function internalText(
+	database: Database,
+	row: ProtocolRow,
+): Promise<string> {
+	if (isFrozen(row.status) && row.publishedMarkdown !== null) {
+		return row.publishedMarkdown;
+	}
+	return currentSource(database, row.id);
+}
+
+/** The public text: the frozen public copy once frozen, otherwise the internal text with its parts redacted. */
+async function publicText(
+	database: Database,
+	row: ProtocolRow,
+): Promise<string> {
+	if (isFrozen(row.status) && row.publishedMarkdownPublic !== null) {
+		return row.publishedMarkdownPublic;
+	}
+	return redactInternal(await internalText(database, row));
+}
+
+/**
+ * The text of a protocol for an actor. Without `version`, an actor who may read internal parts gets
+ * the internal version and everyone else the public one. `version: "public"` always gives the public
+ * version. `version: "internal"` needs `core:protocol.read-internal` and is a 403 otherwise.
+ * Resolves with `undefined` for a missing protocol or one the actor may not read at all.
+ */
+export async function readProtocolText(
+	deps: ProtocolAccessDeps,
+	protocolId: string,
+	actor: Actor,
+	options: { version?: TextVersion } = {},
+): Promise<string | undefined> {
+	const row = await protocolRow(deps.database, protocolId);
+	if (!row) return undefined;
+	const policy = await deps.loadPolicy();
+	const ref = refOf(row);
+	const internal = policy.can(actor, "core:protocol.read-internal", ref);
+	if (options.version === "internal" && !internal) raise("forbidden");
+	if (!policy.can(actor, "core:protocol.read", ref)) return undefined;
+	const wantInternal =
+		options.version === "internal" ||
+		(options.version === undefined && internal);
+	return wantInternal
+		? internalText(deps.database, row)
+		: publicText(deps.database, row);
+}
+
+/**
+ * Who wrote each piece of the protocol's current text, for history and attribution. It
+ * exposes the full text, so it needs `core:protocol.read-internal` (a 403 otherwise). Resolves with
+ * `undefined` for a missing protocol.
+ */
+export async function attributionOf(
+	deps: ProtocolAccessDeps,
+	protocolId: string,
+	actor: Actor,
+): Promise<BlameSegment[] | undefined> {
+	const row = await protocolRow(deps.database, protocolId);
+	if (!row) return undefined;
+	const policy = await deps.loadPolicy();
+	if (!policy.can(actor, "core:protocol.read-internal", refOf(row))) {
+		raise("forbidden");
+	}
+	return blame(
+		{
+			database: deps.database,
+			load: (id) => loadDocument(deps.database, id),
+		},
+		protocolId,
+		SOURCE_TEXT,
+	);
+}
+
+/**
+ * Maps the actor a plugin passes in to a policy actor. Only users with a current group snapshot and
+ * anonymous visitors are accepted; tokens, the system actor and anything unknown are refused, so a
+ * plugin can never obtain internal read by naming an actor kind it does not hold.
+ */
+async function policyActor(
+	deps: ProtocolAccessDeps,
+	actor: { kind: string; id?: string },
+): Promise<Actor | undefined> {
+	if (actor.kind === "anonymous") return { kind: "anonymous" };
+	if (actor.kind !== "user" || actor.id === undefined) return undefined;
+	const current = await deps.groups.current(actor.id);
+	if (current.kind === "ended") return undefined;
+	return { kind: "user", id: actor.id, groups: current.groups };
+}
+
+/** Whether a plugin's actor may read internal parts of a protocol (`ctx.access.canReadInternal`). */
+export async function canReadInternal(
+	deps: ProtocolAccessDeps,
+	actor: { kind: string; id?: string },
+	protocolId: string,
+): Promise<boolean> {
+	const row = await protocolRow(deps.database, protocolId);
+	if (!row) return false;
+	const who = await policyActor(deps, actor);
+	if (!who) return false;
+	const policy = await deps.loadPolicy();
+	return policy.can(who, "core:protocol.read-internal", refOf(row));
+}
+
+/** The access check of plugins (`ctx.access`): `canReadInternal` over the protocol's policy. */
+export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
+	return {
+		canReadInternal: (actor, protocolId) =>
+			canReadInternal(deps, actor, protocolId),
+	};
+}
+
+/** The date of a protocol: its start in the front matter, else the date in its slug (planned protocols). */
+function dateOf(row: ProtocolRow): Temporal.PlainDate | Temporal.PlainDateTime {
+	if (row.startsAtLocal) {
+		return row.dateOnly ? row.startsAtLocal.toPlainDate() : row.startsAtLocal;
+	}
+	// The slug ends with the date and an optional collision number (the database checks the form).
+	const match = /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/.exec(row.slug);
+	return Temporal.PlainDate.from(match![1]!);
+}
+
+function summaryOf(row: ProtocolRow): ProtocolSummary {
+	return {
+		id: row.id,
+		slug: row.slug,
+		typeId: row.typeId,
+		date: dateOf(row),
+		status: row.status,
+		hasInternal: row.hasInternal,
+		publishedAt: row.publishedAt ?? undefined,
+	};
+}
+
+/**
+ * The protocol reader of plugins (`ctx.protocols`). It runs as the system actor, so the
+ * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
+ * filters for readers without internal read.
+ */
+export function protocolReader(deps: ProtocolAccessDeps): ProtocolReader {
+	const { database } = deps;
+	return {
+		async get(protocolId) {
+			const row = await protocolRow(database, protocolId);
+			return row ? summaryOf(row) : undefined;
+		},
+		readText(protocolId, options) {
+			return readProtocolText(deps, protocolId, SYSTEM, options);
+		},
+		async listAttachments(protocolId) {
+			return database.query.protocolAttachment.findMany({
+				columns: { id: true, name: true, access: true },
+				where: { protocolId },
+				orderBy: { name: "asc" },
+			});
+		},
+		async getType(typeId) {
+			return database.query.meetingType.findFirst({
+				columns: { id: true, name: true, shortName: true, anonymousRead: true },
+				where: { id: typeId },
+			});
+		},
+		async listIds({ after, limit }) {
+			const rows = await database.query.protocol.findMany({
+				columns: { id: true },
+				...(after === undefined ? {} : { where: { id: { gt: after } } }),
+				orderBy: { id: "asc" },
+				limit,
+			});
+			return rows.map((row) => row.id);
+		},
+	};
+}

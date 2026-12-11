@@ -1,0 +1,112 @@
+/**
+ * The route inventory: every route file, page load and remote function of the
+ * application, with what it returns about protocols. The test in `inventory.test.ts` fails CI when a
+ * route is added without an entry here, or an entry names a file that is gone, so a new read path is a
+ * decision someone writes down.
+ *
+ * - `returns` is `none` (no protocol data), `metadata` (facts such as whether a protocol exists, never
+ *   text), `text` (document text: only `readProtocolText` may produce it, or a test-only route), or
+ *   `plugin` (plugin code; each plugin is checked by its own tests and by the conformance suite).
+ * - `gate` says what keeps internal text from a reader without internal read.
+ */
+export type RouteEntry = {
+	returns: "none" | "metadata" | "text" | "plugin";
+	gate: string;
+};
+
+const NO_PROTOCOL_DATA: RouteEntry = {
+	returns: "none",
+	gate: "no protocol data",
+};
+
+const TEST_ROUTE: RouteEntry = {
+	returns: "text",
+	gate: "test builds only (`__TEST_ROUTES__`); the harness reads the raw collaboration log",
+};
+
+/** Keys are the paths of the files, relative to the repository root. */
+export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
+	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/locale.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/meeting-types.remote.ts": {
+		returns: "metadata",
+		gate: "core:meeting-type.admin and .manage per function; a deletion with protocols is refused, its reply never shows text",
+	},
+	"src/lib/remote/plugin-actions.remote.ts": {
+		returns: "plugin",
+		gate: "dispatches to plugin actions, each with its own permission and schema",
+	},
+	"src/lib/remote/plugins.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/session.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/+layout.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/account/sessions/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/account/sessions/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/audit/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/audit/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/audit/export/+server.ts": {
+		returns: "metadata",
+		gate: "core:audit.read (admin); audit entries hold identifiers and actions, not text",
+	},
+	"src/routes/(app)/admin/permissions/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/permissions/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/plugins/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/plugins/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/login/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/login/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/meeting-types/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/meeting-types/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/meeting-types/[id]/+page.server.ts": {
+		returns: "metadata",
+		gate: "core:meeting-type.manage of the type; whether a protocol exists, never its text",
+	},
+	"src/routes/(app)/meeting-types/[id]/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/meeting-types/new/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/meeting-types/new/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/no-groups/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/no-groups/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/settings/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/settings/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/x/[ns]/[name]/[...path]/+page.ts": {
+		returns: "plugin",
+		gate: "client pages of plugins; no protocol text is served here by the host",
+	},
+	"src/routes/api/v1/plugins/[...path]/+server.ts": {
+		returns: "plugin",
+		gate: "dispatches to plugin routes; the host adds no protocol data",
+	},
+	"src/routes/auth/sign-in/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/auth/sign-out/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/healthz/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/metrics/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/p/x/[ns]/[name]/[...path]/+page.server.ts": {
+		returns: "plugin",
+		gate: "public plugin pages; plugins read protocols through ctx.protocols and filter for anonymous readers",
+	},
+	"src/routes/p/x/[ns]/[name]/[...path]/+page.ts": {
+		returns: "plugin",
+		gate: "public plugin pages; see the page's server load",
+	},
+	"src/routes/readyz/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/+layout.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/dev/components/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/access/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/auth/whoami.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/confirm/confirm.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/form/form.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/temporal/temporal.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/auth/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/bus/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/collab/+server.ts": TEST_ROUTE,
+	"src/routes/(test)/test/error/[status]/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/lint/+server.ts": {
+		returns: "none",
+		gate: "lints the request's own text; no stored protocol is read",
+	},
+	"src/routes/(test)/test/outbox/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/plugin-db/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/plugin-pages/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/ratelimit/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/settings/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/temporal/+page.ts": NO_PROTOCOL_DATA,
+};

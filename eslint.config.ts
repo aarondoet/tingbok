@@ -191,6 +191,17 @@ export default defineConfig(
 		rules: { "tingbok/no-group-checks": "error" },
 	},
 	{
+		// Protocol text is read only through `readProtocolText` (confidentiality rule). The database
+		// definitions and the module that owns the text tables are the only other places.
+		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		ignores: [
+			"src/lib/server/protocol-access/**",
+			"src/lib/server/db/**",
+			"**/*.test.ts",
+		],
+		rules: { "tingbok/no-protocol-text-reads": "error" },
+	},
+	{
 		files: ["src/lib/server/http/fetch.ts"],
 		rules: banRules([DATE, SET_INTERVAL]),
 	},

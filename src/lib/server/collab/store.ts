@@ -1,6 +1,6 @@
 /**
- * The persistence of a protocol's collaboration log (SPEC §6.4, ADR 0007). It holds no state of its
- * own: every answer comes from PostgreSQL, so any instance can serve any protocol (§3.5).
+ * The persistence of a protocol's collaboration log (ADR 0007). It holds no state of its
+ * own: every answer comes from PostgreSQL, so any instance can serve any protocol.
  *
  * - `append` writes one update, its attribution (through `recordAttribution`, see `attribution.ts`)
  *   and the bus message in one transaction. It resolves only after the commit, so the caller
@@ -10,17 +10,18 @@
  * - `readSince` is the catch-up read. It returns the updates above a watermark minus an overlap, or
  *   asks for a reload when compaction has merged updates the watermark still needs.
  */
-import * as Y from "@y/y";
 import { sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client.ts";
-import {
-	documentUpdate,
-	documentVersion,
-	DOCUMENT_UPDATE_ACTORS,
-	DOCUMENT_VERSION_KINDS,
-} from "../db/schema/index.ts";
+import { documentUpdate, DOCUMENT_UPDATE_ACTORS } from "../db/schema/index.ts";
 import type { Bus } from "../bus/types.ts";
 import type { Jobs } from "../jobs/types.ts";
+import {
+	loadDocument,
+	mergedUpTo,
+	saveVersion as saveVersionRow,
+	type LoadedDocument,
+	type VersionInput,
+} from "../protocol-access/document.ts";
 import {
 	CATCH_UP_OVERLAP,
 	COMPACT_AFTER_UPDATES,
@@ -52,11 +53,7 @@ export type RecordAttribution = (
 	record: AttributionRecord,
 ) => Promise<void>;
 
-export type LoadedDocument = {
-	doc: Y.Doc;
-	/** The last update id the document holds; 0 for a protocol with no log at all. */
-	upToId: number;
-};
+export type { LoadedDocument, VersionInput };
 
 export type CatchUpUpdate = { id: number; update: Uint8Array };
 
@@ -64,15 +61,6 @@ export type CatchUp =
 	| { kind: "updates"; updates: CatchUpUpdate[] }
 	/** Compaction has merged updates above the watermark: the caller reloads the document. */
 	| { kind: "reload" };
-
-export type VersionInput = {
-	protocolId: string;
-	upToId: number;
-	kind: (typeof DOCUMENT_VERSION_KINDS)[number];
-	label?: string;
-	markdown: string;
-	createdBy?: string;
-};
 
 export type CollabStoreDeps = {
 	database: Database;
@@ -154,37 +142,18 @@ export function createCollabStore({
 			});
 		},
 
-		async load(protocolId) {
-			return database.transaction(
-				async (tx) => {
-					const state = await tx.query.documentState.findFirst({
-						where: { protocolId },
-					});
-					const updates = await tx.query.documentUpdate.findMany({
-						where: { protocolId, id: { gt: state?.upToId ?? 0 } },
-						orderBy: { id: "asc" },
-					});
-					const doc = new Y.Doc();
-					if (state) Y.applyUpdate(doc, state.state);
-					for (const row of updates) Y.applyUpdate(doc, row.update);
-					return {
-						doc,
-						upToId: updates.at(-1)?.id ?? state?.upToId ?? 0,
-					};
-				},
-				{ isolationLevel: "repeatable read" },
-			);
+		load(protocolId) {
+			return loadDocument(database, protocolId);
 		},
 
 		async readSince(protocolId, watermark) {
 			return database.transaction(
 				async (tx) => {
-					const state = await tx.query.documentState.findFirst({
-						columns: { upToId: true },
-						where: { protocolId },
-					});
+					const merged = await mergedUpTo(tx, protocolId);
 					// Updates up to the state are merged and gone from the log: a room behind them reloads.
-					if (state && watermark < state.upToId) return { kind: "reload" };
+					if (merged !== undefined && watermark < merged) {
+						return { kind: "reload" };
+					}
 					const rows = await tx.query.documentUpdate.findMany({
 						columns: { id: true, update: true },
 						where: {
@@ -199,19 +168,8 @@ export function createCollabStore({
 			);
 		},
 
-		async saveVersion(input) {
-			const [row] = await database
-				.insert(documentVersion)
-				.values({
-					protocolId: input.protocolId,
-					upToId: input.upToId,
-					kind: input.kind,
-					label: input.label ?? null,
-					markdown: input.markdown,
-					createdBy: input.createdBy ?? null,
-				})
-				.returning({ id: documentVersion.id });
-			return row!.id;
+		saveVersion(input) {
+			return saveVersionRow(database, input);
 		},
 	};
 }
