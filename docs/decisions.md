@@ -449,3 +449,8 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **The source binding's origin is the library's, not the session's** (2026-12-11, owner): `@y/codemirror` writes source edits with an origin of its own, so the session's origin cannot cover them. The binding adds its origin to the shared manager while the editor exists and removes it on destroy.
 - **The capture timeout is 500 ms by default** (2026-12-11, owner): a burst of typing within half a second undoes as one step. It is an option of the session's undo factory, not an environment variable, because the editors run in the browser. Deterministic tests pass 0.
 - **System edits are never undoable** (2026-12-11, owner): ID assignment writes with `SYSTEM_ORIGIN`, which the session does not track, and `assignIds` takes no origin argument.
+
+## Front-matter form (P5-8)
+
+- **The protocol's front matter is a form node of the visual model** (2026-12-11, owner): the top-level YAML of a protocol becomes a `protocolFrontMatter` node, rendered as the generated form, instead of a raw block. This amends the node set of ADR 0048 and ADR 0050 the same way P5-7 did. [ADR 0052](adr/0052-front-matter-form-and-structured-edits.md)
+- **Every front-matter form writes through `applyStructuredEdit()`** (2026-12-11, owner): the protocol's form and the forms of the block types share one generated component and one write path, so the YAML comments and the key order survive every edit. The block forms of P5-7 no longer write back a fresh `stringify` of their data.

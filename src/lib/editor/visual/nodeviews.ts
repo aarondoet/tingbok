@@ -9,12 +9,20 @@
  */
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
-import { parse, stringify } from "yaml";
+import type { GenericSchema } from "valibot";
 import { m } from "#lib/i18n/generated/messages.js";
+import { type FormField, formFieldsOf } from "#lib/syntax/frontmatter-edit.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
-import { typeNodeName } from "../bridge/schema.ts";
+import { PROTOCOL_FRONT_MATTER, typeNodeName } from "../bridge/schema.ts";
 import { agendaCount, agendaPositionAt } from "./positions.ts";
 import type { FoldControls } from "./folding.ts";
+import {
+	type WriteFrontMatter,
+	frontMatterForm,
+	frontMatterOf,
+	protocolFrontMatterView,
+	writeFrontMatterKey,
+} from "./front-matter-form.ts";
 
 /** A node view factory of one node type. */
 export type NodeViewFactory = (
@@ -31,6 +39,10 @@ export interface NodeViewActions {
 	readonly registry: SyntaxRegistry;
 	/** The fold state of the page: the toggles of the headings. */
 	readonly fold: FoldControls;
+	/** Writes one key of a front matter through the structured-edit path (ADR 0052). */
+	editFrontMatter: WriteFrontMatter;
+	/** The schema of the protocol's own front matter; without one its form has no fields. */
+	readonly protocolSchema?: GenericSchema;
 }
 
 const LOCK = `<svg class="visual-lock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z"/></svg>`;
@@ -69,160 +81,6 @@ function applyMarks(
 	dom.classList.toggle("visual-internal", internal);
 	dom.dataset.internal = String(internal);
 	chip.hidden = !internal;
-}
-
-/** The fields of a registered type's schema: the key, and the kind of input it takes. */
-interface Field {
-	readonly key: string;
-	readonly kind: "boolean" | "number" | "choice" | "text";
-	readonly options: string[];
-}
-
-/** The fields of a valibot object schema, as the form shows them. */
-export function fieldsOf(schema: unknown): Field[] {
-	const entries = (schema as { entries?: Record<string, unknown> } | undefined)
-		?.entries;
-	if (entries === undefined) {
-		return [];
-	}
-	return Object.entries(entries).map(([key, entry]) => {
-		let current = entry as {
-			type: string;
-			wrapped?: unknown;
-			options: string[];
-		};
-		while (
-			(current.type === "optional" || current.type === "nullable") &&
-			current.wrapped !== undefined
-		) {
-			current = current.wrapped as typeof current;
-		}
-		if (current.type === "picklist") {
-			return { key, kind: "choice", options: [...current.options] };
-		}
-		if (current.type === "boolean") {
-			return { key, kind: "boolean", options: [] };
-		}
-		if (current.type === "number") {
-			return { key, kind: "number", options: [] };
-		}
-		return { key, kind: "text", options: [] };
-	});
-}
-
-/** The YAML object of a front matter, or an empty object when it is not a mapping. */
-function dataOf(source: string | null): Record<string, unknown> {
-	if (source === null || source.trim() === "") {
-		return {};
-	}
-	try {
-		const data = parse(source) as unknown;
-		return typeof data === "object" && data !== null && !Array.isArray(data)
-			? (data as Record<string, unknown>)
-			: {};
-	} catch {
-		return {};
-	}
-}
-
-/** The form of a block type: one control per field, changing the front matter as it is edited. */
-function formFor(
-	node: ProseNode,
-	fields: Field[],
-	write: (data: Record<string, unknown>) => void,
-): { dom: HTMLElement; sync(node: ProseNode): void } {
-	const fieldset = el("fieldset", "visual-form");
-	const legend = el("legend", undefined, m.visual_editor_fields());
-	fieldset.append(legend);
-	const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
-	if (fields.length === 0) {
-		fieldset.append(el("p", "visual-form-empty", m.visual_editor_no_fields()));
-	}
-	for (const field of fields) {
-		const id = `${crypto.randomUUID()}-${field.key}`;
-		const row = el("div", "visual-field");
-		const label = el("label", undefined, field.key);
-		label.htmlFor = id;
-		let input: HTMLInputElement | HTMLSelectElement;
-		if (field.kind === "choice") {
-			const select = el("select");
-			for (const option of field.options) {
-				const item = el("option", undefined, option);
-				item.value = option;
-				select.append(item);
-			}
-			input = select;
-		} else {
-			const text = el("input");
-			text.type =
-				field.kind === "boolean"
-					? "checkbox"
-					: field.kind === "number"
-						? "number"
-						: "text";
-			input = text;
-		}
-		input.id = id;
-		input.dataset.key = field.key;
-		input.addEventListener("change", () => {
-			const data = dataOf(node.attrs.frontMatter as string | null);
-			data[field.key] = readValue(input, field.kind);
-			write(data);
-		});
-		inputs.set(field.key, input);
-		row.append(label, input);
-		fieldset.append(row);
-	}
-	return {
-		dom: fieldset,
-		sync(current) {
-			const data = dataOf(current.attrs.frontMatter as string | null);
-			for (const [key, input] of inputs) {
-				if (document.activeElement === input) {
-					continue;
-				}
-				setValue(input, data[key]);
-			}
-		},
-	};
-}
-
-/** The value of a form control, as the YAML value it stands for. */
-function readValue(
-	input: HTMLInputElement | HTMLSelectElement,
-	kind: Field["kind"],
-): unknown {
-	if (kind === "boolean") {
-		return (input as HTMLInputElement).checked;
-	}
-	if (kind === "number") {
-		// An empty number field leaves the key out of the front matter.
-		const value = (input as HTMLInputElement).value;
-		return value.trim() === "" ? undefined : Number(value);
-	}
-	return input.value;
-}
-
-/** Shows a YAML value in a form control. */
-function setValue(
-	input: HTMLInputElement | HTMLSelectElement,
-	value: unknown,
-): void {
-	if (input instanceof HTMLInputElement && input.type === "checkbox") {
-		input.checked = value === true;
-	} else if (value === undefined || value === null) {
-		input.value = "";
-	} else {
-		input.value = String(value);
-	}
-}
-
-/** The front matter a form writes: the YAML of its data, or null when no field has a value. */
-function frontMatterOf(data: Record<string, unknown>): string | null {
-	const keys = Object.keys(data).filter((key) => data[key] !== undefined);
-	return keys.length === 0
-		? null
-		: stringify(Object.fromEntries(keys.map((key) => [key, data[key]])));
 }
 
 /** A node view of a block: its wrapper, the text it shows, and the chips of its marks. */
@@ -470,35 +328,33 @@ export function nodeViewsFor(
 		const { lang, schema } = contribution;
 		if (lang !== undefined) {
 			views[typeNodeName(lang)] = (node, view, getPos) =>
-				typeNodeView(lang, fieldsOf(schema), node, view, getPos);
+				typeNodeView(lang, formFieldsOf(schema), node, view, getPos, actions);
 		}
 	}
+	views[PROTOCOL_FRONT_MATTER] = (node, view, getPos) =>
+		protocolFrontMatterView(
+			node,
+			view,
+			getPos,
+			actions.editFrontMatter,
+			actions.protocolSchema,
+		);
 	return views;
 }
 
 /** The node view of a block type: its form and its body. */
 export function typeNodeView(
 	lang: string,
-	fields: Field[],
+	fields: readonly FormField[],
 	node: ProseNode,
 	view: EditorView,
 	getPos: () => number | undefined,
+	actions: NodeViewActions,
 ): NodeView {
-	const form = formFor(node, fields, (data) => {
-		const position = getPos();
-		if (position === undefined) {
-			return;
-		}
-		// The position of a live node view holds its own node.
-		const current = view.state.doc.nodeAt(position) as ProseNode;
-		view.dispatch(
-			view.state.tr.setNodeMarkup(position, undefined, {
-				...current.attrs,
-				frontMatter: frontMatterOf(data),
-			}),
-		);
-	});
-	form.sync(node);
+	const form = frontMatterForm(fields, (key, value) =>
+		writeFrontMatterKey(view, getPos, actions.editFrontMatter, key, value),
+	);
+	form.sync(frontMatterOf(node));
 	const { dom, contentDOM, chip } = blockView(
 		node,
 		"pre",
@@ -522,7 +378,7 @@ export function typeNodeView(
 				return false;
 			}
 			applyMarks(dom, chip, next);
-			form.sync(next);
+			form.sync(frontMatterOf(next));
 			return true;
 		},
 		stopEvent(event) {

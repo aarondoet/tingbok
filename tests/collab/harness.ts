@@ -155,9 +155,16 @@ export function runSeed(seed: number, steps = 60): void {
 		Y.applyUpdate(target.doc, message.update, NETWORK);
 	};
 
-	const visualOp = (client: Client): VisualOp => {
+	const visualOp = (client: Client): VisualOp | undefined => {
 		const view = client.bridge.view;
-		const block = int(view.childCount);
+		// A form node (the protocol's front matter) is an atom with no text: the user edits it through its
+		// form, never by typing, so the generator picks among the editable blocks only.
+		const editable: number[] = [];
+		view.forEach((child, _offset, index) => {
+			if (!child.isAtom) editable.push(index);
+		});
+		if (editable.length === 0) return undefined;
+		const block = editable[int(editable.length)] as number;
 		const node = view.child(block);
 		const length = node.textContent.length;
 		const kind = pick([
@@ -191,8 +198,10 @@ export function runSeed(seed: number, steps = 60): void {
 		try {
 			if (roll < 0.35) {
 				const op = visualOp(client);
-				trace.push(`client ${client.id} visual ${JSON.stringify(op)}`);
-				client.bridge.applyVisual(op);
+				if (op !== undefined) {
+					trace.push(`client ${client.id} visual ${JSON.stringify(op)}`);
+					client.bridge.applyVisual(op);
+				}
 			} else if (roll < 0.45) {
 				const text = client.bridge.source;
 				if (rand() < 0.6 || text.length === 0) {

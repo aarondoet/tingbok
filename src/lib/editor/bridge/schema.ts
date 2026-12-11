@@ -104,6 +104,28 @@ const rawBlock = Node.create({
 	},
 });
 
+/** The node name of the protocol's own front matter. */
+export const PROTOCOL_FRONT_MATTER = "protocolFrontMatter";
+
+/**
+ * The protocol's own front matter (ADR 0052): an atom whose attribute is its YAML, shown as the
+ * generated form. It is the first block of a protocol with a readable front matter.
+ */
+const protocolFrontMatter = Node.create({
+	name: PROTOCOL_FRONT_MATTER,
+	group: "block",
+	atom: true,
+	renderHTML() {
+		return ["div", { "data-protocol-front-matter": "" }];
+	},
+	addAttributes() {
+		return {
+			...MARK_ATTRIBUTES,
+			frontMatter: { default: "" },
+		};
+	},
+});
+
 /** The node of one registered block type: its body is its text, its front matter an attribute. */
 function typeNode(lang: string) {
 	return Node.create({
@@ -124,7 +146,14 @@ function typeNode(lang: string) {
 }
 
 /** The core node types; the schema of every registry adds one node per block type to them. */
-const CORE_EXTENSIONS: Extensions = [doc, paragraph, heading, rawBlock, text];
+const CORE_EXTENSIONS: Extensions = [
+	doc,
+	paragraph,
+	heading,
+	rawBlock,
+	protocolFrontMatter,
+	text,
+];
 
 const schemas = new WeakMap<SyntaxRegistry, VisualSchema>();
 

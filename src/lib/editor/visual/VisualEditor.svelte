@@ -34,6 +34,7 @@
 		wrapSpan,
 	} from "./operations.ts";
 	import { nodeViewsFor } from "./nodeviews.ts";
+	import type { GenericSchema } from "valibot";
 	import { undoKeymap } from "./undo-keys.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
 	import {
@@ -66,6 +67,12 @@
 		 * that Mod-Z undoes either editor's edits. The editor makes its own when none is given.
 		 */
 		undoManager?: Y.UndoManager;
+		/**
+		 * The schema of the protocol's own front matter, generated from the effective schema (ADR 0052).
+		 * The form shows its fields; without one the front matter has no fields. Read when the editor is
+		 * created.
+		 */
+		frontMatterSchema?: GenericSchema;
 	};
 
 	let {
@@ -77,6 +84,7 @@
 		timeZone,
 		folds,
 		undoManager,
+		frontMatterSchema,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -493,7 +501,10 @@
 			nodeViews: nodeViewsFor({
 				registry,
 				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
+				editFrontMatter: (index, expected, key, value) =>
+					connected.editFrontMatter(index, expected, key, value),
 				fold,
+				protocolSchema: frontMatterSchema,
 			}),
 			attributes: {
 				role: "textbox",
