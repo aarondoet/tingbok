@@ -223,6 +223,7 @@ Core fires these points; a plugin registers with `ctx.hooks.before`, `after` or 
 | --- | --- | --- | --- |
 | `protocol.create` | before, after | creating a protocol | `typeId`, `date`; a `before` patch may change `date` (a date, not a time). The `after` event adds `protocolId` |
 | `protocol.update-meta` | after | the indexer, when the schedule in the front matter changed (`date` is absent when it was removed) | `protocolId`, `typeId`, `date?`. There is no `before` step: the text is already stored |
+| `protocol.status-change` | after | every status change of a protocol (start, compile at the first draft, reopen; publishing and unpublishing later) | `protocolId`, `from`, `to`. The outbox event is `core:protocol.status-change`, which webhooks receive |
 | `protocol.delete` | before, after | deleting a protocol | `protocolId`, `typeId` |
 | `document.before-store` | before | every update a person sends to the editor (not the server's own edits, such as the indexer's IDs) | `protocolId`, `typeId`, `text` (the text the update would produce). A patched `text` is stored as a further edit by the server; `HookAbort` refuses the update, which then stays unsaved in the editor |
 | `document.indexed` | after | the end of an indexing run | `protocolId`, `typeId`, `upToId` |
