@@ -17,10 +17,23 @@ import { createCollabServer, type CollabServer } from "./server.ts";
 import { COLLAB_LIMITS } from "./limits.ts";
 import { recordAttribution } from "./attribution.ts";
 import { createCollabStore } from "./store.ts";
+import type { AppendIn } from "../protocol-access/history.ts";
 
 export { COLLAB_LIMITS } from "./limits.ts";
 
 let current: CollabServer | undefined;
+
+/**
+ * Appends an update in the caller's transaction, as the collaboration store does for a connection
+ * (restore uses it): the attribution is recorded with it and the bus message goes out on the commit.
+ */
+export const appendUpdateIn: AppendIn = (tx, protocolId, update, author) =>
+	createCollabStore({
+		database: db(),
+		bus: bus(),
+		jobs: jobs(),
+		recordAttribution,
+	}).appendIn(tx, protocolId, update, author);
 
 /** Starts the instance's collaboration server. */
 export function startCollab(config: Config): void {

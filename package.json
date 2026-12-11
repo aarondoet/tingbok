@@ -82,6 +82,7 @@
 		"axe-core": "^4.14.1",
 		"better-auth": "^1.7.29",
 		"devalue": "^6.0.4",
+		"diff": "^9.0.0",
 		"drizzle-kit": "1.0.0-rc.6",
 		"drizzle-orm": "1.0.0-rc.6",
 		"eslint": "^10.16.0",

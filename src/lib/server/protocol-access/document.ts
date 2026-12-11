@@ -13,11 +13,15 @@ import {
 	documentState,
 	documentUpdate,
 	documentVersion,
+	type VersionSpan,
 } from "../db/schema/index.ts";
 import { protocolLockKey } from "../collab/keys.ts";
 
 /** The name of the protocol's one shared type: the full Markdown, front matter included. */
 export const SOURCE_TEXT = "source";
+
+/** Something queries run on: the pool, or a transaction. */
+export type Reader = Database | Transaction;
 
 /** The document of a protocol as the server holds it, and the last update id it covers. */
 export type LoadedDocument = {
@@ -33,6 +37,10 @@ export type VersionInput = {
 	kind: "auto" | "named" | "publish";
 	label?: string;
 	markdown: string;
+	/** Who wrote each run of `markdown`; omitted for a version written without attribution. */
+	spans?: VersionSpan[];
+	/** For a restore: the version whose text it restored. */
+	restoredFromId?: string;
 	createdBy?: string;
 };
 
@@ -44,24 +52,40 @@ export async function loadDocument(
 	database: Database,
 	protocolId: string,
 ): Promise<LoadedDocument> {
-	return database.transaction(
-		async (tx) => {
-			const state = await tx.query.documentState.findFirst({
-				where: { protocolId },
-			});
-			const updates = await tx.query.documentUpdate.findMany({
-				where: { protocolId, id: { gt: state?.upToId ?? 0 } },
-				orderBy: { id: "asc" },
-			});
-			const doc = new Y.Doc();
-			if (state) Y.applyUpdate(doc, state.state);
-			for (const row of updates) Y.applyUpdate(doc, row.update);
-			return {
-				doc,
-				upToId: updates.at(-1)?.id ?? state?.upToId ?? 0,
-			};
-		},
-		{ isolationLevel: "repeatable read" },
+	return database.transaction((tx) => readDocument(tx, protocolId), {
+		isolationLevel: "repeatable read",
+	});
+}
+
+/**
+ * Rebuilds the document on `reader` without opening a transaction of its own. A caller already in a
+ * transaction takes `lockProtocolShared` first, so a compaction cannot tear the read.
+ */
+export async function readDocument(
+	reader: Reader,
+	protocolId: string,
+): Promise<LoadedDocument> {
+	const state = await reader.query.documentState.findFirst({
+		where: { protocolId },
+	});
+	const updates = await reader.query.documentUpdate.findMany({
+		where: { protocolId, id: { gt: state?.upToId ?? 0 } },
+		orderBy: { id: "asc" },
+	});
+	const doc = new Y.Doc();
+	if (state) Y.applyUpdate(doc, state.state);
+	for (const row of updates) Y.applyUpdate(doc, row.update);
+	return { doc, upToId: updates.at(-1)?.id ?? state?.upToId ?? 0 };
+}
+
+/** The shared lock of an append: taken before the id is allocated, held until the commit. */
+export async function lockProtocolShared(
+	tx: Transaction,
+	protocolId: string,
+): Promise<void> {
+	// raw-sql: a per-protocol advisory lock; Drizzle has no helper for pg_advisory_xact_lock_shared.
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock_shared(hashtextextended(${protocolLockKey(protocolId)}, 0))`,
 	);
 }
 
@@ -130,7 +154,7 @@ export async function compactDocument(
 
 /** Stores a version of the text. Resolves with its id. */
 export async function saveVersion(
-	database: Database,
+	database: Reader,
 	input: VersionInput,
 ): Promise<string> {
 	const [row] = await database
@@ -141,6 +165,8 @@ export async function saveVersion(
 			kind: input.kind,
 			label: input.label ?? null,
 			markdown: input.markdown,
+			spans: input.spans ?? null,
+			restoredFromId: input.restoredFromId ?? null,
 			createdBy: input.createdBy ?? null,
 		})
 		.returning({ id: documentVersion.id });

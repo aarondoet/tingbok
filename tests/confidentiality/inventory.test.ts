@@ -61,7 +61,9 @@ describe("the route inventory", () => {
 			const source = readFileSync(join(root, gated), "utf8");
 			expect(
 				source.includes("__TEST_ROUTES__") ||
-					source.includes("readProtocolText"),
+					source.includes("readProtocolText") ||
+					// The history readers of `protocol-access` check `core:history.read` themselves.
+					source.includes("readVersion"),
 				gated,
 			).toBe(true);
 		}

@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eca8de82-5c71-4415-9fb2-70bf69c1c0a9",
+  "prevIds": [
+    "457b85cd-2909-4b63-aa13-65e9682eea9f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "document_version",
+        "spans"
+      ],
+      "writes": [
+        "s|col|public.document_version.spans",
+        "n|col|public.document_version.spans",
+        "e|col|public.document_version.spans"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "document_version",
+        "restored_from_id"
+      ],
+      "writes": [
+        "s|col|public.document_version.restored_from_id",
+        "n|col|public.document_version.restored_from_id",
+        "e|col|public.document_version.restored_from_id"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_version"
+      ],
+      "writes": [
+        "s|fk|public.document_version.document_version_restored_from_id_document_version_id_fkey",
+        "n|fk|public.document_version.document_version_restored_from_id_document_version_id_fkey",
+        "e|fk|public.document_version.document_version_restored_from_id_document_version_id_fkey",
+        "n|con|public.document_version.document_version_restored_from_id_document_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_version",
+        "n|sch|public",
+        "n|tbl|public.document_version",
+        "n|sch|public",
+        "n|col|public.document_version.restored_from_id",
+        "n|col|public.document_version.id",
+        "e|uniqueness|public.document_version.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "spans",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "restored_from_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_version",
+        "name": "document_version_restored_from_id_document_version_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "restored_from_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "document_version",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

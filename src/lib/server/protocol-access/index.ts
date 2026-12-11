@@ -19,6 +19,21 @@ export {
 	type TextVersion,
 } from "./access.ts";
 export {
+	compareVersions,
+	CURRENT,
+	listVersions,
+	nameVersion,
+	readVersion,
+	restoreVersion,
+	saveAutoVersion,
+	type AppendIn,
+	type HistoryUser,
+	type Restored,
+	type VersionContent,
+	type VersionDiff,
+	type VersionSummary,
+} from "./history.ts";
+export {
 	compactDocument,
 	currentSource,
 	loadDocument,

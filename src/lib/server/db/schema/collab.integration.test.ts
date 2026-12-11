@@ -38,6 +38,7 @@ describe("the collaboration log's schema", () => {
 			]),
 		).toEqual([
 			[protocol, "cascade"],
+			[documentVersion, "set null"],
 			[user, "set null"],
 		]);
 	});

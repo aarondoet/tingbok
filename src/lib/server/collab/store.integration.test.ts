@@ -8,7 +8,7 @@ import { documentUpdate } from "../db/schema/index.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import type { Jobs } from "../jobs/types.ts";
 import { compactProtocol } from "./compaction.ts";
-import { COMPACT_JOB } from "./keys.ts";
+import { AUTO_VERSION_DELAY, AUTO_VERSION_JOB, COMPACT_JOB } from "./keys.ts";
 import {
 	createCollabStore,
 	type AttributionRecord,
@@ -163,13 +163,63 @@ describe("appending an update", () => {
 		const doc = new Y.Doc();
 		await threshold.append(protocolId, edit(doc, "a"), { kind: "system" });
 		await threshold.append(protocolId, edit(doc, "b"), { kind: "system" });
-		expect(jobs.enqueue).not.toHaveBeenCalled();
+		expect(jobs.enqueue).not.toHaveBeenCalledWith(
+			COMPACT_JOB,
+			expect.anything(),
+			expect.anything(),
+		);
 		await threshold.append(protocolId, edit(doc, "c"), { kind: "system" });
 		expect(jobs.enqueue).toHaveBeenCalledWith(
 			COMPACT_JOB,
 			{ protocolId },
 			{ tx: expect.anything(), singletonKey: protocolId },
 		);
+	});
+});
+
+describe("automatic versions", () => {
+	it("queues one keyed, delayed job per append, in the appending transaction", async () => {
+		const protocolId = await newProtocol();
+		const { jobs, store } = recorder();
+		await store().append(protocolId, edit(new Y.Doc(), "a"), {
+			kind: "system",
+		});
+		expect(jobs.enqueue).toHaveBeenCalledWith(
+			AUTO_VERSION_JOB,
+			{ protocolId },
+			{
+				tx: expect.anything(),
+				singletonKey: protocolId,
+				delay: AUTO_VERSION_DELAY,
+			},
+		);
+	});
+});
+
+describe("appending in the caller's transaction", () => {
+	it("commits with the caller and is gone after its rollback", async () => {
+		const protocolId = await newProtocol();
+		const { store } = recorder();
+		const appended = store();
+		await expect(
+			db.transaction(async (tx) => {
+				await appended.appendIn(tx, protocolId, edit(new Y.Doc(), "x"), {
+					kind: "system",
+				});
+				throw new Error("later step failed");
+			}),
+		).rejects.toThrow("later step failed");
+		expect(
+			await db.query.documentUpdate.findMany({ where: { protocolId } }),
+		).toEqual([]);
+		await db.transaction((tx) =>
+			appended.appendIn(tx, protocolId, edit(new Y.Doc(), "y"), {
+				kind: "system",
+			}),
+		);
+		expect(
+			await db.query.documentUpdate.findMany({ where: { protocolId } }),
+		).toHaveLength(1);
 	});
 });
 

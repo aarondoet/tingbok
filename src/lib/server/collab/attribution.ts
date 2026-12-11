@@ -14,11 +14,13 @@
  * `core:protocol.read-internal` before they return it to anyone.
  */
 import * as Y from "@y/y";
-import type { Database, Transaction } from "../db/client.ts";
+import type { Transaction } from "../db/client.ts";
 import {
 	documentAttribution,
 	type DocumentAttributionRow,
+	type VersionSpan,
 } from "../db/schema/index.ts";
+import type { Reader } from "../protocol-access/document.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { LoadedDocument, RecordAttribution } from "./store.ts";
 
@@ -109,8 +111,22 @@ type RenderedChild = {
 	attribution?: { attribution?: unknown };
 };
 
+/**
+ * The spans a version stores for blame segments: one per segment, in text order, so the lengths add
+ * up to the text's length.
+ */
+export function spansOf(segments: readonly BlameSegment[]): VersionSpan[] {
+	return segments.map((segment) => ({
+		length: segment.text.length,
+		author: segment.author.kind,
+		userId: segment.author.kind === "user" ? segment.author.userId : null,
+		at: segment.at?.toString() ?? null,
+	}));
+}
+
 export type BlameDeps = {
-	database: Database;
+	/** Where the attribution rows are read: the pool, or the transaction that wrote the last update. */
+	database: Reader;
 	/** The collaboration store's `load`: the current document of the protocol. */
 	load: (protocolId: string) => Promise<LoadedDocument>;
 };
@@ -126,6 +142,20 @@ export async function blame(
 	textName: string,
 ): Promise<BlameSegment[]> {
 	const { doc } = await load(protocolId);
+	return blameOf(database, doc, protocolId, textName);
+}
+
+/**
+ * The segments of `textName` in an already loaded `doc`, with the authors from the attribution rows
+ * of the protocol. A caller that also needs the document's last update id loads the document itself
+ * and calls this.
+ */
+export async function blameOf(
+	database: Reader,
+	doc: Y.Doc,
+	protocolId: string,
+	textName: string,
+): Promise<BlameSegment[]> {
 	const rows = await database.query.documentAttribution.findMany({
 		where: { protocolId },
 		orderBy: { updateId: "asc" },

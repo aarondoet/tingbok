@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import {
+	type AnyPgColumn,
 	bigserial,
 	bigint,
 	check,
 	customType,
 	index,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
@@ -78,6 +80,18 @@ export const documentState = pgTable("document_state", {
 	state: bytea("state").notNull(),
 });
 
+/**
+ * Who wrote a run of a version's Markdown (P5-11): `length` UTF-16 units, in text order, covering the
+ * whole text. `at` is the ISO instant of the update that inserted the run; null when no recorded
+ * update did (text that predates attribution). `userId` is null for system edits and unknown text.
+ */
+export type VersionSpan = {
+	length: number;
+	author: "user" | "system" | "unknown";
+	userId: string | null;
+	at: string | null;
+};
+
 /** A saved version of the text: plain Markdown, for history, diffs and restore (§6.4). */
 // raw-sql: check constraints express the kinds, which Drizzle has no helper for.
 export const documentVersion = pgTable(
@@ -92,6 +106,13 @@ export const documentVersion = pgTable(
 		kind: text("kind", { enum: DOCUMENT_VERSION_KINDS }).notNull(),
 		label: text("label"),
 		markdown: text("markdown").notNull(),
+		/** Who wrote each run of `markdown`, for the diff's authorship colours; null for older versions. */
+		spans: jsonb("spans").$type<VersionSpan[]>(),
+		/** For a version written by a restore: the version whose text it restored; null once that is gone. */
+		restoredFromId: uuid("restored_from_id").references(
+			(): AnyPgColumn => documentVersion.id,
+			{ onDelete: "set null" },
+		),
 		createdBy: uuid("created_by").references(() => user.id, {
 			onDelete: "set null",
 		}),

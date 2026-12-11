@@ -92,3 +92,14 @@ Automated: the component tests run axe on the pane bar and the preview in both t
 4. View as public: the button reports `aria-pressed` and its hint is read with it; the preview's region name changes to "Preview of the public version". The public text shows no internal text.
 5. A layout that cannot be saved shows its message in the status region, and the previous layout is restored.
 6. Light and dark themes, and 200 % zoom: the summary, the internal chip and the focus rings stay readable.
+
+## History (`/protocols/<slug>/history`, `src/lib/history/`)
+
+Automated: the component tests run axe on the timeline, a version, a diff and the restore confirmation in both themes; the end-to-end journeys run the page's axe check with and without JavaScript.
+
+1. The page has one `h1`; the timeline, the comparison form, the naming form, a shown version and a diff are each a labelled section with an `h2`. Reading, naming and comparing are plain links and forms, so they work without JavaScript.
+2. A version's text and a diff are a focusable region (`role="region"`, named "Text with authorship"): Tab reaches it, and the arrow keys and Page Up and Down scroll it.
+3. Authors are told apart by an underline pattern and a colour, never the colour alone; the legend above the text names each author once. Each piece has a tooltip with its author and time. Added text is an `ins` and removed text a `del`, shown with a background and a strike-through or underline: check that a screen reader announces insertions and deletions.
+4. Restore asks first: the dialog names the consequence, Cancel has focus, and the confirm button says "Restore version". Escape cancels. Without JavaScript the form is sent without asking.
+5. After a save or a restore the page shows a status message ("The version was restored."); check that it is announced once.
+6. Light and dark themes, and 200 % zoom: the legend, the marks and the focus rings stay readable.
