@@ -66,6 +66,9 @@ const paragraph = Node.create({
 	name: "paragraph",
 	group: "block",
 	content: "text*",
+	renderHTML() {
+		return ["p", 0];
+	},
 	addAttributes() {
 		return { ...MARK_ATTRIBUTES };
 	},
@@ -75,6 +78,9 @@ const heading = Node.create({
 	name: "heading",
 	group: "block",
 	content: "text*",
+	renderHTML({ node }) {
+		return [`h${String(node.attrs.level)}`, 0];
+	},
 	addAttributes() {
 		return {
 			...MARK_ATTRIBUTES,
@@ -90,6 +96,9 @@ const rawBlock = Node.create({
 	group: "block",
 	content: "text*",
 	code: true,
+	renderHTML() {
+		return ["pre", 0];
+	},
 	addAttributes() {
 		return { ...MARK_ATTRIBUTES };
 	},
@@ -102,6 +111,9 @@ function typeNode(lang: string) {
 		group: "block",
 		content: "text*",
 		code: true,
+		renderHTML() {
+			return ["pre", { "data-block-type": lang }, 0];
+		},
 		addAttributes() {
 			return {
 				...MARK_ATTRIBUTES,
