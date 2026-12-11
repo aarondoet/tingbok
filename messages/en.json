@@ -1554,5 +1554,19 @@
 	"layout_all": "All three panes",
 	"layout_save_failed": "The layout could not be saved.",
 	"view_as_public": "View as public",
-	"view_as_public_hint": "Shows the text as a reader without internal access sees it"
+	"view_as_public_hint": "Shows the text as a reader without internal access sees it",
+	"connection_connecting": "Connecting to the protocol…",
+	"connection_live": "Connected.",
+	"connection_live_saved": "Connected. All changes are saved.",
+	"connection_live_saving": "Connected. Saving your changes…",
+	"connection_reconnecting": "Connection lost. Reconnecting…",
+	"connection_reconnecting_unsaved": "Connection lost. Your changes are not saved yet; they are sent when the connection is back.",
+	"connection_access_ended": "Your access to this protocol has ended. The text is read-only.",
+	"connection_access_ended_unsaved": "Your access to this protocol has ended. The text is read-only, and changes that were not saved cannot be saved any more.",
+	"connection_read_only_permission": "Read-only: you can read this protocol but not change it.",
+	"connection_read_only_locked": "Read-only: this protocol is being published or has been published.",
+	"connection_read_only_refused": "Read-only: the server does not accept changes from you.",
+	"connection_refused_too_large": "Your last change is too large to save. It is still shown here but is not saved.",
+	"connection_refused_room_full": "The room of this protocol is full, so your last change is not saved. It is still shown here.",
+	"connection_reconnect": "Reconnect now"
 }
