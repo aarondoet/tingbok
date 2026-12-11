@@ -13,6 +13,7 @@
 import * as Y from "@y/y";
 import { VisualBridge, type VisualOp } from "#lib/editor/bridge/bridge.ts";
 import { projectDocument } from "#lib/editor/bridge/projection.ts";
+import { createSessionUndo } from "#lib/editor/undo.ts";
 
 /** The origin of updates applied from the network: they are not re-broadcast or undone. */
 const NETWORK = "network";
@@ -121,7 +122,14 @@ export function runSeed(seed: number, steps = 60): void {
 
 	const clients: Client[] = docs.map((doc, index) => {
 		const origin = { client: index };
-		const bridge = new VisualBridge(doc, NAME, origin);
+		// No merging of edits: undo must not depend on the wall clock, so the run is reproducible.
+		const bridge = new VisualBridge(
+			doc,
+			NAME,
+			origin,
+			undefined,
+			createSessionUndo(doc.get(NAME) as Y.Node, origin, 0),
+		);
 		doc.on("update", (update: Uint8Array, source: unknown) => {
 			if (source === NETWORK) {
 				return;

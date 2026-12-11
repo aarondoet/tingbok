@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { EditorView } from "@tiptap/pm/view";
 import { random } from "../../../../tests/collab/harness.ts";
 import { VisualBridge } from "../bridge/bridge.ts";
+import { createSessionUndo } from "../undo.ts";
 import { projectDocument } from "../bridge/projection.ts";
 import { visualSchemaFor, CORE_REGISTRY } from "../bridge/schema.ts";
 
@@ -25,6 +26,17 @@ const INITIAL =
 	"# Protocol\n\n## One\n\nFirst paragraph.\n\n- item\n- item two\n\n## Two\n\nSecond.\n";
 
 /** A client: its document, its bridge and the updates waiting for delivery to it. */
+/** A bridge whose undo merges no edits, so a seeded run does not depend on the wall clock. */
+function newBridge(doc: Y.Doc, origin: object): VisualBridge {
+	return new VisualBridge(
+		doc,
+		NAME,
+		origin,
+		undefined,
+		createSessionUndo(doc.get(NAME) as Y.Node, origin, 0),
+	);
+}
+
 interface Client {
 	readonly doc: Y.Doc;
 	readonly bridge: VisualBridge;
@@ -41,12 +53,12 @@ function pair(seed: number): [Client, Client] {
 	Y.applyUpdate(second, Y.encodeStateAsUpdate(first), "initial");
 	const a: Client = {
 		doc: first,
-		bridge: new VisualBridge(first, NAME, { client: "a" }),
+		bridge: newBridge(first, { client: "a" }),
 		inbox: [],
 	};
 	const b: Client = {
 		doc: second,
-		bridge: new VisualBridge(second, NAME, { client: "b" }),
+		bridge: newBridge(second, { client: "b" }),
 		inbox: [],
 	};
 	first.on("update", (update: Uint8Array, origin: unknown) => {

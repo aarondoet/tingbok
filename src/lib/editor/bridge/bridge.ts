@@ -20,7 +20,7 @@ import {
 	type Doc,
 	encodeRelativePosition,
 	type Node as SharedText,
-	UndoManager,
+	type UndoManager,
 } from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { Plugin } from "@tiptap/pm/state";
@@ -32,6 +32,7 @@ import {
 } from "@tiptap/pm/state";
 import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
+import { createSessionUndo } from "../undo.ts";
 import { positionOf, textOffsetOf } from "../visual/positions.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
@@ -71,14 +72,19 @@ export class VisualBridge {
 	private readonly registry: SyntaxRegistry;
 	private current: EditorState;
 	private readonly listeners = new Set<() => void>();
-	/** The undo stack of this client's edits, visual and source alike. */
+	/** The undo stack of this client's edits, visual and source alike (the session's manager). */
 	readonly undoManager: UndoManager;
 
+	/**
+	 * `undo` is the session's undo manager, which the source editor shares; without one the bridge
+	 * makes its own over `origin`.
+	 */
 	constructor(
 		doc: Doc,
 		name: string,
 		origin: object,
 		registry: SyntaxRegistry = CORE_REGISTRY,
+		undo?: UndoManager,
 	) {
 		this.doc = doc;
 		this.text = doc.get(name) as SharedText;
@@ -87,10 +93,7 @@ export class VisualBridge {
 		this.current = EditorState.create({
 			doc: projectDocument(this.text.toString(), registry),
 		});
-		this.undoManager = new UndoManager(this.text, {
-			trackedOrigins: new Set([origin]),
-			captureTimeout: 0,
-		});
+		this.undoManager = undo ?? createSessionUndo(this.text, origin);
 		this.text.observe(() => {
 			this.refresh();
 		});

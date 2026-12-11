@@ -40,6 +40,7 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Lint problems are read out with their level written in the message ("Error: …"); the marker's colour is never the only signal.
 - Folding: each foldable heading (levels 2 to 4) has a button at the start of its line, named "Collapse agenda item: …" or "Collapse subheading: …" and carrying `aria-expanded`. It is in the tab order; CodeMirror's gutter is hidden from assistive technology, so the toggle is not put there. A collapsed section shows a summary ("N subheadings hidden", "N lines hidden", the block types with their counts, and an Internal chip when it applies). Check that the summary reads as text in both panes and that the toggle keeps its name when the section changes.
 - Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS); the live region announces "All sections collapsed" or "All sections expanded". A section collapsed while the caret is inside it moves the caret to its heading.
+- Undo and redo: Mod-Z and Mod-Shift-Z undo and redo this user's edits, including the visual editor's edits made in the same session; a collaborator's edits and system edits (ID assignment) are never undone. Check that the caret stays where the undone text was.
 
 ## Manual checks (before a release)
 
@@ -64,3 +65,4 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - The summary of a collapsed section is read as text, not colour: the number of hidden subheadings and lines, the block types with their counts, and the Internal chip with its word.
 - Check in both themes and at 200 % zoom: the toggle and the summary keep their contrast, and the focus ring is visible on the toggle and the toolbar buttons.
 - The preview pane does not show folds yet; it follows the fold state when P5-9 is built, and its check belongs to that task.
+- Undo and redo: the Undo and Redo toolbar buttons and Mod-Z and Mod-Shift-Z undo and redo this user's edits, shared with the source editor of the same session. Check that the focus stays on the toolbar button or in the text area after each step.
