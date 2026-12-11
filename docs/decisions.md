@@ -462,3 +462,11 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 ## Unclosed internal fences (2026-12-11)
 
 - **An internal fence inside a list item or a block quote that is cut short runs to the end of the text** (2026-12-11): the public version used to show everything after such a fence, because the parser ends the fence with its container and an empty body counted as a placeholder. This implements the rule the document format already states (an unterminated `internal` fence runs to the end). Code: `markUnclosedFences` and `firstUnclosedOffset` in `src/lib/syntax/internal.ts`, and the redaction in `src/lib/syntax/access.ts`. `PARSER_VERSION` is "5", so cached parses are rebuilt.
+
+## Preview pane and layout (P5-9)
+
+- **The preview renders with remark-rehype and a sanitiser** (2026-12-11, owner): the preview and the PDF HTML of P7-1 share one renderer. `remark-rehype`, `rehype-sanitize` and `rehype-stringify` are development dependencies, each with a line in `docs/dependencies.md`; the output is sanitised before it is inserted.
+- **The layout is a per-user setting in a generic `user_setting` table** (2026-12-11, owner): one row per user and key, with a JSON value checked by Valibot and a version counter. The protocol layout is its first key; other per-user settings can reuse the table. Not stored in localStorage, because SPEC 7.1 calls it a user setting.
+- **The pane bar holds the controls, with no pane menu yet** (2026-12-11, owner): one toolbar above the panes holds the layout switcher, View as public, Collapse all and Expand all (ARIA toolbar pattern). The per-pane menu of SPEC 7.7 waits for a later task.
+- **Default layout is source + preview** (2026-12-11, owner): a user without a stored layout sees the source editor with the preview beside it.
+- **View as public is not stored** (2026-12-11, owner): the toggle resets to off on every visit; only the layout is a user setting.
