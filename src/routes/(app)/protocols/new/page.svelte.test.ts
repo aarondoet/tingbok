@@ -61,6 +61,22 @@ describe("the new protocol page", () => {
 		state.issues = {};
 	});
 
+	it("offers every type the user may create protocols of", async () => {
+		const screen = await render(Page, {
+			data: {
+				types: [
+					...types,
+					{
+						id: "5c7e4d2a-0000-4000-8000-0000000000bb",
+						name: "Council",
+						shortName: "Council",
+					},
+				],
+			},
+		} as never);
+		expect(screen.container.querySelectorAll("option")).toHaveLength(2);
+	});
+
 	it("says when the user may create no protocol", async () => {
 		const screen = await render(Page, { data: { types: [] } } as never);
 		await expect

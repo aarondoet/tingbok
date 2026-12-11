@@ -21,6 +21,7 @@
 	} from "#lib/editor/connection/room.ts";
 	import SourceEditor from "#lib/editor/source/SourceEditor.svelte";
 	import VisualEditor from "#lib/editor/visual/VisualEditor.svelte";
+	import { SvelteURL } from "svelte/reactivity";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 
@@ -105,11 +106,13 @@
 	onMount(() => {
 		const doc = new Y.Doc();
 		const awarenessState = new Awareness(doc);
-		const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+		// `https:` becomes `wss:` and `http:` becomes `ws:`.
+		const socket = new SvelteURL(`/collab/${protocolId}`, location.href);
+		socket.protocol = socket.protocol.replace("http", "ws");
 		const room = new RoomConnection({
 			doc,
 			awareness: awarenessState,
-			url: `${scheme}//${location.host}/collab/${protocolId}`,
+			url: socket.href,
 			readOnly: canEdit ? undefined : "permission",
 			onChange: (next) => {
 				connectionState = next;

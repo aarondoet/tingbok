@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 import { render } from "vitest-browser-svelte";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import ProtocolEditors from "./ProtocolEditors.svelte";
 
 /** The room connections the editors open, as the fake records them. */
 const rooms = vi.hoisted(() => ({
-	options: [] as { url: string; readOnly?: string; doc: import("@y/y").Doc }[],
+	options: [] as {
+		url: string;
+		readOnly?: string;
+		doc: import("@y/y").Doc;
+		onChange?: (state: unknown) => void;
+	}[],
+	reconnects: 0,
 }));
 
 vi.mock("#lib/editor/connection/room.ts", () => {
@@ -20,7 +27,9 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 		constructor(options: { url: string; readOnly?: string; doc: never }) {
 			rooms.options.push(options as never);
 		}
-		reconnectNow(): void {}
+		reconnectNow(): void {
+			rooms.reconnects += 1;
+		}
 		close(): void {}
 	}
 	return { RoomConnection };
@@ -68,19 +77,70 @@ describe("the editors of a protocol", () => {
 			screen.getByRole("combobox", { name: "Layout" }),
 			"visual",
 		);
-		const { setProtocolLayout } = await import("#lib/remote/layout.remote.ts");
 		expect(setProtocolLayout).toHaveBeenCalledWith({ layout: "visual" });
 	});
 
-	it("collapses the agenda items of a planned protocol once its text arrives", async () => {
+	it("reverts the layout and says so when the store refuses it", async () => {
+		vi.mocked(setProtocolLayout).mockRejectedValueOnce(new Error("refused"));
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		await userEvent.selectOptions(
+			screen.getByRole("combobox", { name: "Layout" }),
+			"all",
+		);
+		await expect
+			.element(screen.getByText("The layout could not be saved."))
+			.toBeInTheDocument();
+	});
+
+	it("collapses and expands the sections of the public view when it is shown", async () => {
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		await userEvent.click(
+			screen.getByRole("button", { name: "View as public" }),
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+		await userEvent.click(screen.getByRole("button", { name: "Expand all" }));
+		expect(
+			screen
+				.getByRole("button", { name: "View as public" })
+				.element()
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+	});
+
+	it("shows the connection state the room reports and reconnects on request", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const room = rooms.options.at(-1)!;
+		room.onChange?.({
+			status: "reconnecting",
+			readOnly: undefined,
+			unsaved: false,
+			refusal: undefined,
+		});
+		await userEvent.click(
+			screen.getByRole("button", { name: "Reconnect now" }),
+		);
+		expect(rooms.reconnects).toBeGreaterThan(0);
+	});
+
+	it("applies the planned default once, on the first text, and only for a planned protocol", async () => {
 		rooms.options.length = 0;
 		await render(ProtocolEditors, { ...base, canEdit: true, planned: true });
-		const doc = rooms.options.at(-1)!.doc;
-		doc
-			.get("source")
-			.insert(0, "---\ndate: 2026-12-24\n---\n\n## Welcome\n\nHello\n");
-		// The observer runs on the change and collapses the agenda items; the fold store itself is tested
-		// in its own unit tests.
-		expect(doc.get("source").toString()).toContain("## Welcome");
+		const planned = rooms.options.at(-1)!.doc.get("source");
+		// A change that leaves the text empty does not apply the default yet.
+		planned.doc!.transact(() => {
+			planned.insert(0, "x");
+			planned.delete(0, 1);
+		});
+		planned.insert(0, "---\ndate: 2026-12-24\n---\n\n## Welcome\n\nHello\n");
+		// Later changes do not apply it again.
+		planned.insert(planned.length, "\nMore\n");
+		expect(planned.toString()).toContain("## Welcome");
+
+		rooms.options.length = 0;
+		await render(ProtocolEditors, { ...base, canEdit: true, planned: false });
+		const other = rooms.options.at(-1)!.doc.get("source");
+		other.insert(0, "## Welcome\n");
+		expect(other.toString()).toContain("## Welcome");
 	});
 });

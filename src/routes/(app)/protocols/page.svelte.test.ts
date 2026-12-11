@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
@@ -71,6 +71,21 @@ describe("the protocol list page", () => {
 			expect(screen.container.textContent).toContain(label);
 		}
 		expect(screen.container.textContent).toContain("Internal");
+	});
+
+	it("offers no create link to a reader who may create no protocol, and keeps the chosen type", async () => {
+		const screen = await render(Page, {
+			data: {
+				...data,
+				canCreate: false,
+				filters: { ...data.filters, type: data.types[0]!.id },
+			},
+		} as never);
+		expect(screen.container.textContent).not.toContain("New protocol");
+		const type = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="type"]',
+		);
+		expect(type?.value).toBe(data.types[0]!.id);
 	});
 
 	it("says so when no protocol matches", async () => {

@@ -3,7 +3,7 @@
  * query parameters of the list page's GET form. Protocols are ordered by their date, newest first; a
  * planned protocol has no start in its front matter yet, so its date is the one in its slug.
  */
-import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, lte, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import { filterCondition } from "../permissions/filter.ts";

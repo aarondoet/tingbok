@@ -36,12 +36,11 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		typeId: row.typeId,
 		published: frozen,
 	};
-	// A reader without read permission gets the same answer as for a missing protocol.
-	if (!policy.can(actor, "core:protocol.read", ref)) error(404);
 	const canInternal = policy.can(actor, "core:protocol.read-internal", ref);
 	const canEdit = !frozen && policy.can(actor, "core:protocol.edit", ref);
 	const showPublic =
 		url.searchParams.get("version") === "public" || !canInternal;
+	// `readProtocolText` answers nothing for a reader without read permission: the same 404 as a missing one.
 	const text = await readProtocolText(protocolAccessDeps(), row.id, actor, {
 		version: showPublic ? "public" : "internal",
 	});

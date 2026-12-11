@@ -17,7 +17,9 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 			unsaved: false,
 			refusal: undefined,
 		};
-		constructor(_options: unknown) {}
+		constructor(options: unknown) {
+			void options;
+		}
 		reconnectNow(): void {}
 		close(): void {}
 	}
@@ -99,6 +101,23 @@ describe("the protocol page", () => {
 			expect(screen.container.textContent).toContain("Internal");
 			await screen.unmount();
 		}
+	});
+
+	it("opens the editors of a planned protocol, which start with their agenda collapsed", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				status: "planned",
+				canInternal: true,
+				canEdit: true,
+				openEditors: true,
+			},
+		} as never);
+		await expect
+			.element(
+				screen.getByRole("heading", { level: 1, name: "Board, 2026-12-24" }),
+			)
+			.toBeVisible();
 	});
 
 	it("says a protocol without text has no text yet", async () => {

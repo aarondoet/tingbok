@@ -4,7 +4,6 @@ import { configFor } from "../../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
 import { startBus, stopBus } from "#lib/server/bus/index.ts";
-import { loginPath } from "#lib/server/auth/redirect.ts";
 import {
 	db,
 	startDatabase,
@@ -122,12 +121,15 @@ afterAll(async () => {
 	await stopDatabase();
 });
 
+/** The page's data: the load returns nothing for a redirect, and throws for a refusal. */
+type PageData = Exclude<Awaited<ReturnType<typeof load>>, void>;
+
 function loadFor(locals: object, slugValue: string, query = "") {
 	return load({
 		locals,
 		url: new URL(`http://localhost/protocols/${slugValue}${query}`),
 		params: { slug: slugValue },
-	} as never);
+	} as never) as Promise<PageData>;
 }
 
 describe("the protocol page", () => {
@@ -196,9 +198,13 @@ describe("the protocol page", () => {
 			timeZone: expect.any(String),
 		});
 		// Agenda items of a planned protocol start collapsed.
-		const sections = data.outline.filter((item) => item.kind === "section");
+		const sections = data.outline.filter(
+			(item: { kind: string }) => item.kind === "section",
+		);
 		expect(
-			sections.map((item) => (item.kind === "section" ? item.open : null)),
+			sections.map((item: { kind: string; open?: boolean }) =>
+				item.kind === "section" ? item.open : null,
+			),
 		).toEqual([false, false]);
 	});
 

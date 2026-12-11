@@ -100,10 +100,12 @@ describe("the new protocol page", () => {
 	});
 
 	it("offers only the meeting types the reader may create protocols of", async () => {
-		const data = await load({
+		const data = (await load({
 			locals: editor,
 			url: new URL("http://localhost/protocols/new"),
-		} as never);
-		expect(data.types.map((type) => type.shortName)).toEqual(["Eboard"]);
+		} as never))!;
+		expect(
+			data.types.map((type: { shortName: string }) => type.shortName),
+		).toEqual(["Eboard"]);
 	});
 });

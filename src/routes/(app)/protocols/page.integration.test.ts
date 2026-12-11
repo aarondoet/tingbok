@@ -98,11 +98,14 @@ const member = {
 	i18n: { locale: "en" },
 };
 
+/** The list page's data: the load returns nothing for a redirect. */
+type ListData = Exclude<Awaited<ReturnType<typeof load>>, void>;
+
 function loadWith(locals: object, query = "") {
 	return load({
 		locals,
 		url: new URL(`http://localhost/protocols${query}`),
-	} as never);
+	} as never) as Promise<ListData>;
 }
 
 describe("the protocol list page", () => {
@@ -119,24 +122,26 @@ describe("the protocol list page", () => {
 	});
 
 	it("lists only the protocols the reader may read, newest first, with the types and the create link", async () => {
-		const data = (await loadWith(member)) as Awaited<ReturnType<typeof load>>;
+		const data = await loadWith(member);
 		// The closed type is readable by `chair` only, so the member sees the other one.
 		expect(data.total).toBe(2);
-		expect(data.rows.map((row) => row.slug)).toEqual([
+		expect(data.rows.map((row: { slug: string }) => row.slug)).toEqual([
 			"lboard-2026-02-05",
 			"lboard-2026-01-05",
 		]);
-		expect(data.types.map((type) => type.shortName)).toEqual(["Lboard"]);
+		expect(
+			data.types.map((type: { shortName: string }) => type.shortName),
+		).toEqual(["Lboard"]);
 		expect(data.canCreate).toBe(false);
 		expect(data.query).toBe("");
 	});
 
 	it("applies the filters of the query and keeps them in the page links", async () => {
-		const data = (await loadWith(
+		const data = await loadWith(
 			member,
 			`?type=${boardId}&status=planned&page=1`,
-		)) as Awaited<ReturnType<typeof load>>;
-		expect(data.rows.map((row) => row.slug)).toEqual([
+		);
+		expect(data.rows.map((row: { slug: string }) => row.slug)).toEqual([
 			"lboard-2026-02-05",
 			"lboard-2026-01-05",
 		]);
@@ -145,9 +150,7 @@ describe("the protocol list page", () => {
 	});
 
 	it("reads a malformed page as the first page", async () => {
-		const data = (await loadWith(member, "?page=abc")) as Awaited<
-			ReturnType<typeof load>
-		>;
+		const data = await loadWith(member, "?page=abc");
 		expect(data.page).toBe(1);
 		expect(data.rows).toHaveLength(2);
 	});
