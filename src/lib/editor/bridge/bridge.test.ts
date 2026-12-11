@@ -300,3 +300,40 @@ describe("VisualBridge structural operations", () => {
 		expect(bridge.source).toBe("## One\n\nBody\n\n## Two\n\nBody");
 	});
 });
+
+describe("VisualBridge dispatch", () => {
+	it("writes a document transaction of the editor to the text and keeps its selection", () => {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "Body");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {});
+		let notified = 0;
+		const stop = bridge.subscribe(() => {
+			notified += 1;
+		});
+		const tr = bridge.state.tr.insertText("x", 2);
+		bridge.dispatch(tr);
+		expect(bridge.source).toBe("Bxody");
+		expect(bridge.state.doc.eq(projectDocument(bridge.source))).toBe(true);
+		expect(bridge.state.selection.from).toBe(tr.selection.from);
+		expect(notified).toBeGreaterThan(0);
+		stop();
+		const after = notified;
+		bridge.dispatch(bridge.state.tr.setSelection(bridge.state.selection));
+		expect(notified).toBe(after);
+	});
+
+	it("applies a selection-only transaction without writing the text", () => {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "Body");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {});
+		const updates: Uint8Array[] = [];
+		doc.on("update", (update: Uint8Array) => updates.push(update));
+		bridge.dispatch(bridge.state.tr.setSelection(bridge.state.selection));
+		expect(updates).toHaveLength(0);
+		expect(bridge.source).toBe("Body");
+	});
+});

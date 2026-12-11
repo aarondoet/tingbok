@@ -16,7 +16,7 @@
 import type { Doc, Node as SharedText } from "@y/y";
 import { UndoManager } from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, Selection, type Transaction } from "@tiptap/pm/state";
 import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -52,7 +52,8 @@ export class VisualBridge {
 	private readonly doc: Doc;
 	private readonly origin: object;
 	private readonly registry: SyntaxRegistry;
-	private state: EditorState;
+	private current: EditorState;
+	private readonly listeners = new Set<() => void>();
 	/** The undo stack of this client's edits, visual and source alike. */
 	readonly undoManager: UndoManager;
 
@@ -66,7 +67,7 @@ export class VisualBridge {
 		this.text = doc.get(name) as SharedText;
 		this.origin = origin;
 		this.registry = registry;
-		this.state = EditorState.create({
+		this.current = EditorState.create({
 			doc: projectDocument(this.text.toString(), registry),
 		});
 		this.undoManager = new UndoManager(this.text, {
@@ -80,7 +81,52 @@ export class VisualBridge {
 
 	/** The visual document. */
 	get view(): ProseNode {
-		return this.state.doc;
+		return this.current.doc;
+	}
+
+	/** The visual editor state: the editor mounts it and dispatches its transactions to `dispatch`. */
+	get state(): EditorState {
+		return this.current;
+	}
+
+	/** Calls `listener` after every change of the view, whatever its origin. Returns the unsubscribe. */
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
+	}
+
+	/**
+	 * Applies a transaction of the visual editor. A change of the document is written to the text as
+	 * the blocks it changed; the view is then taken from the text, and the selection of the
+	 * transaction is kept when the view equals the transaction's document.
+	 */
+	dispatch(tr: Transaction): void {
+		if (!tr.docChanged) {
+			this.current = this.current.apply(tr);
+			this.notify();
+			return;
+		}
+		this.write(this.current.doc, tr.doc);
+		this.refresh();
+		if (this.current.doc.eq(tr.doc)) {
+			const selection = Selection.fromJSON(
+				this.current.doc,
+				tr.selection.toJSON(),
+			);
+			this.current = this.current.apply(
+				this.current.tr.setSelection(selection),
+			);
+		}
+		this.notify();
+	}
+
+	/** Tells the listeners that the view changed. */
+	private notify(): void {
+		for (const listener of this.listeners) {
+			listener();
+		}
 	}
 
 	/** The Markdown text (what the source editor shows). */
@@ -94,7 +140,7 @@ export class VisualBridge {
 	 */
 	refresh(): void {
 		const next = projectDocument(this.text.toString(), this.registry);
-		const current = this.state.doc.content;
+		const current = this.current.doc.content;
 		const start = current.findDiffStart(next.content);
 		if (start === null) {
 			return;
@@ -105,14 +151,15 @@ export class VisualBridge {
 		const overlap = start - Math.min(ends.a, ends.b);
 		const endA = ends.a + Math.max(overlap, 0);
 		const endB = ends.b + Math.max(overlap, 0);
-		const tr = this.state.tr.replace(start, endA, next.slice(start, endB));
-		this.state = this.state.apply(tr);
+		const tr = this.current.tr.replace(start, endA, next.slice(start, endB));
+		this.current = this.current.apply(tr);
+		this.notify();
 	}
 
 	/** Applies a visual edit: the view changes, and the blocks it changed are written to the text. */
 	applyVisual(op: VisualOp): void {
-		const before = this.state.doc;
-		const tr = this.state.tr;
+		const before = this.current.doc;
+		const tr = this.current.tr;
 		const blockStart = blockPosition(before, op.block);
 		const contentStart = blockStart + 1;
 		if (op.kind === "insert") {
