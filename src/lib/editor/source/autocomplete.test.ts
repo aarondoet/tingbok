@@ -87,3 +87,17 @@ describe("wikiIdSource", () => {
 		expect(wikiIdSource(contextFor("[[done]] then"))).toBeNull();
 	});
 });
+
+describe("blockNameSource without a block type name", () => {
+	it("offers only the names that registrations have", () => {
+		const bare = createSyntaxRegistry([
+			{ pluginId: "test:bare", contribution: { schema: v.object({}) } },
+			{ pluginId: "test:todos", contribution: todo },
+		]);
+		const result = blockNameSource(bare)(contextFor("to"));
+		expect(result?.options.map((option) => option.label)).toEqual([
+			"task",
+			"todo",
+		]);
+	});
+});

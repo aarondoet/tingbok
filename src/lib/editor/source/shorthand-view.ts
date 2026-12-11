@@ -28,7 +28,7 @@ export type ShorthandOptions = {
 	/** Tells the user what happened (a live region announces it). */
 	announce: (message: string) => void;
 	/** Keeps the expansion a step of its own in the undo history. */
-	undoManager?: { stopCapturing(): void };
+	undoManager: { stopCapturing(): void };
 };
 
 /** The ghost text: the canonical text of the expansion, on one line. */
@@ -47,10 +47,6 @@ class GhostText extends WidgetType {
 		span.setAttribute("aria-hidden", "true");
 		span.textContent = this.text;
 		return span;
-	}
-
-	ignoreEvent(): boolean {
-		return true;
 	}
 }
 
@@ -120,13 +116,13 @@ function expandAtCaret(
 		);
 		return consume;
 	}
-	options.undoManager?.stopCapturing();
+	options.undoManager.stopCapturing();
 	view.dispatch({
 		changes: { from: line.from, to: line.to, insert: result.text },
 		selection: { anchor: line.from + result.text.length },
 		userEvent: "input.expand",
 	});
-	options.undoManager?.stopCapturing();
+	options.undoManager.stopCapturing();
 	options.announce(
 		[
 			messageText("source_editor_expanded", shown),

@@ -220,4 +220,37 @@ describe("connectProtocol", () => {
 		expect(socket.sent).toHaveLength(sentBefore);
 		expect(statuses.filter((status) => status === "closed")).toHaveLength(1);
 	});
+
+	it("works without the status and refusal callbacks", () => {
+		const doc = new Y.Doc();
+		const awareness = new Awareness(doc);
+		let socket: FakeSocket | undefined;
+		const connection = connectProtocol({
+			doc,
+			awareness,
+			url: "wss://example.test/collab/2",
+			open: () => {
+				socket = new FakeSocket();
+				return socket;
+			},
+		});
+		socket!.onopen?.({});
+		const encoder = encoding.createEncoder();
+		encoding.writeVarUint(encoder, FRAME_ERROR);
+		encoding.writeVarString(encoder, "read-only");
+		socket!.deliver(encoding.toUint8Array(encoder));
+		connection.close();
+		expect(connection.status).toBe("closed");
+	});
+
+	it("opens the browser's WebSocket when no opener is given", () => {
+		const doc = new Y.Doc();
+		const connection = connectProtocol({
+			doc,
+			awareness: new Awareness(doc),
+			url: "ws://127.0.0.1:9/collab/3",
+		});
+		expect(connection.status).toBe("connecting");
+		connection.close();
+	});
 });

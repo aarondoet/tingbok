@@ -24,7 +24,7 @@ export const AUTHOR_STYLES = 6;
 export function authorClassOf(author: string): string {
 	let hash = 0;
 	for (const character of author) {
-		hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
+		hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
 	}
 	return `cm-author cm-author-${hash % AUTHOR_STYLES}`;
 }

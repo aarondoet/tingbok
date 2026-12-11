@@ -6,7 +6,6 @@
 import type {
 	CompletionContext,
 	CompletionResult,
-	CompletionSource,
 } from "@codemirror/autocomplete";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 
@@ -21,7 +20,9 @@ function namesOf(registry: SyntaxRegistry): string[] {
 }
 
 /** Block type and shorthand names, offered while the typed word is the first on its line. */
-export function blockNameSource(registry: SyntaxRegistry): CompletionSource {
+export function blockNameSource(
+	registry: SyntaxRegistry,
+): (context: CompletionContext) => CompletionResult | null {
 	const names = namesOf(registry);
 	return (context: CompletionContext): CompletionResult | null => {
 		const line = context.state.doc.lineAt(context.pos);
@@ -45,7 +46,9 @@ export function idsIn(text: string): string[] {
 }
 
 /** The block IDs of the document, offered after `[[`. */
-export const wikiIdSource: CompletionSource = (
+export const wikiIdSource: (
+	context: CompletionContext,
+) => CompletionResult | null = (
 	context: CompletionContext,
 ): CompletionResult | null => {
 	const open = context.matchBefore(/\[\[[^\]\s]*$/);
