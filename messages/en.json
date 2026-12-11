@@ -255,6 +255,10 @@
 		"message": "The request was not valid.",
 		"description": "A typed error: a remote function received input that failed its schema"
 	},
+	"error_code_hook_aborted": {
+		"message": "A plugin refused this action.",
+		"description": "A typed error: a plugin vetoed the action in a before hook without a reason of its own"
+	},
 	"error_code_unauthenticated": {
 		"message": "Sign in to do this.",
 		"description": "A typed error: the action needs a signed-in user"
