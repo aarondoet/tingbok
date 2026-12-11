@@ -8,7 +8,9 @@
 	Typing `/` on an empty line opens the block palette; Tab on a shorthand line expands it.
 -->
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, tick } from "svelte";
+	import { Button } from "@tingbok/plugin-sdk/ui";
+	import { Selection } from "@tiptap/pm/state";
 	import { EditorView } from "@tiptap/pm/view";
 	import type { Node as ProseNode } from "@tiptap/pm/model";
 	import type { Awareness } from "@y/protocols/awareness";
@@ -20,6 +22,12 @@
 	import { typeNodeName } from "../bridge/schema.ts";
 	import { Temporal } from "#lib/time/temporal.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+	import type { LintOptions } from "#lib/syntax/lint.ts";
+	import DiagnosticEntry from "../diagnostics/DiagnosticEntry.svelte";
+	import { outcomeMessage, runAction } from "../diagnostics/actions.ts";
+	import type { IgnoreAction } from "../diagnostics/ignore.ts";
+	import { diagnosticItems } from "../diagnostics/items.ts";
+	import { type Marker, diagnosticMarkers, markersKey } from "./diagnostics.ts";
 	import InsertMenu from "./InsertMenu.svelte";
 	import {
 		type InsertEntry,
@@ -79,6 +87,11 @@
 		 * changes still arrive. Read when the editor is created and whenever it changes.
 		 */
 		readOnly?: boolean;
+		/**
+		 * The protocol's lint options. With them the editor marks every diagnostic at the end of its line;
+		 * activating a marker opens the diagnostic with its actions. Without them there are no markers.
+		 */
+		lint?: LintOptions;
 	};
 
 	let {
@@ -92,6 +105,7 @@
 		undoManager,
 		frontMatterSchema,
 		readOnly = false,
+		lint,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -128,6 +142,17 @@
 		inherited: false,
 		empty: true,
 	});
+
+	/** The diagnostics now, as the plugin draws them; replaced by `relint`. */
+	let markers: Marker[] = [];
+	/** The open diagnostic: its marker and where its popover is. */
+	let popover = $state.raw<
+		{ marker: Marker; top: number; left: number } | undefined
+	>(undefined);
+	let frame: HTMLDivElement | undefined = $state();
+	let popoverBox: HTMLDivElement | undefined = $state();
+	/** The origin of this editor's structured edits (the bridge's own). */
+	let actionOrigin: object = {};
 
 	let publishedCursor = "";
 	const entries = $derived(insertEntries(registry));
@@ -487,8 +512,144 @@
 		mounted.view.setProps({});
 	});
 
+	/** Lints the text and redraws the markers; the open popover follows its diagnostic. */
+	function relint(mounted: Mounted): void {
+		if (lint === undefined) return;
+		const text = ytext.toString();
+		const seen = new Map<string, number>();
+		markers = diagnosticItems(text, lint).map((item) => {
+			const { start, end } = item.diagnostic.anchor.offsets;
+			const base = `${item.diagnostic.ruleId}|${text.slice(start, end)}`;
+			const n = seen.get(base) ?? 0;
+			seen.set(base, n + 1);
+			return { key: `${base}#${n}`, item };
+		});
+		const open = popover;
+		if (open !== undefined) {
+			const same = markers.find((marker) => marker.key === open.marker.key);
+			popover = same === undefined ? undefined : { ...open, marker: same };
+		}
+		mounted.bridge.dispatch(mounted.bridge.state.tr.setMeta(markersKey, true));
+	}
+
+	/** Opens the popover of a marker under it, with the focus in it. */
+	function openMarker(marker: Marker, element: HTMLElement): void {
+		const box = (frame as HTMLDivElement).getBoundingClientRect();
+		const at = element.getBoundingClientRect();
+		popover = {
+			marker,
+			top: at.bottom - box.top + 4,
+			left: Math.max(0, Math.min(at.left - box.left, box.width - 320)),
+		};
+		void tick().then(() =>
+			popoverBox?.querySelector<HTMLElement>(".diagnostic-entry")?.focus(),
+		);
+	}
+
+	/** The marker element of a key in the page. */
+	function markerOf(key: string): HTMLElement | null {
+		const all = frame?.querySelectorAll<HTMLElement>(".diagnostic-marker");
+		return (
+			Array.from(all ?? []).find(
+				(element) => element.dataset.diagnosticKey === key,
+			) ?? null
+		);
+	}
+
+	/** Escape closes the popover; Tab stays inside it. */
+	function popoverKeydown(event: KeyboardEvent): void {
+		if (event.key === "Escape") {
+			event.preventDefault();
+			closePopover();
+			return;
+		}
+		if (event.key !== "Tab" || popoverBox === undefined) return;
+		const stops = Array.from(
+			popoverBox.querySelectorAll<HTMLElement>(
+				"button, a[href], input, summary, .diagnostic-entry",
+			),
+		).filter((element) => element.offsetParent !== null);
+		const first = stops[0];
+		const last = stops[stops.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last?.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first?.focus();
+		}
+	}
+
+	/** Closes the popover and returns the focus to its marker (or the text, when it is gone). */
+	function closePopover(): void {
+		const key = popover?.marker.key;
+		popover = undefined;
+		void tick().then(() => {
+			const marker = key === undefined ? null : markerOf(key);
+			if (marker === null) {
+				live?.view.focus();
+			} else {
+				marker.focus();
+			}
+		});
+	}
+
+	/** Runs an action of the open diagnostic; the focus goes to its marker, the next one or the text. */
+	function act(action: IgnoreAction, reason: string | undefined): void {
+		const mounted = live;
+		const open = popover;
+		if (mounted === undefined || open === undefined) return;
+		const { item } = open.marker;
+		const index = markers.findIndex((marker) => marker.key === open.marker.key);
+		const status = runAction(
+			{
+				ytext,
+				registry,
+				origin: actionOrigin,
+				undoManager: mounted.bridge.undoManager,
+			},
+			item.diagnostic,
+			action,
+			reason,
+		);
+		announce(outcomeMessage(action, status, item.message));
+		if (status !== "applied") return;
+		popover = undefined;
+		relint(mounted);
+		void tick().then(() => {
+			const same = markerOf(open.marker.key);
+			const next = markers[Math.min(index, markers.length - 1)];
+			const target = same ?? (next === undefined ? null : markerOf(next.key));
+			if (target === null) {
+				mounted.view.focus();
+				announce(m.diagnostic_announce_none_left());
+			} else {
+				target.focus();
+			}
+		});
+	}
+
+	/** Moves the cursor to the diagnostic's text. */
+	function goToText(): void {
+		const mounted = live;
+		const open = popover;
+		if (mounted === undefined || open === undefined) return;
+		const at = mounted.bridge.positionAt(
+			open.marker.item.diagnostic.anchor.offsets.start,
+		);
+		popover = undefined;
+		const { view } = mounted;
+		view.focus();
+		view.dispatch(
+			view.state.tr
+				.setSelection(Selection.near(view.state.doc.resolve(at)))
+				.scrollIntoView(),
+		);
+	}
+
 	onMount(() => {
 		const origin = {};
+		actionOrigin = origin;
 		const owned = folds === undefined;
 		const store = folds ?? createFoldStore(ytext, registry);
 		const connected = new VisualBridge(
@@ -510,6 +671,11 @@
 			presencePlugin(connected, awareness),
 			foldPlugin(store, registry, `${uid}-fold`, labelOf),
 			undoKeymap(connected),
+			diagnosticMarkers(
+				connected,
+				() => markers,
+				(marker, element) => openMarker(marker, element),
+			),
 		]);
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
@@ -556,7 +722,18 @@
 		awareness.on("change", redraw);
 		afterChange(editor, connected);
 		live = { view: editor, bridge: connected, folds: store };
+		// The diagnostics follow the text, a moment after the last change (the same delay as the source editor).
+		let lintTimer: ReturnType<typeof setTimeout> | undefined;
+		const mounted: Mounted = { view: editor, bridge: connected, folds: store };
+		const schedule = () => {
+			clearTimeout(lintTimer);
+			lintTimer = setTimeout(() => relint(mounted), 300);
+		};
+		ytext.observe(schedule);
+		schedule();
 		return () => {
+			clearTimeout(lintTimer);
+			ytext.unobserve(schedule);
 			live = undefined;
 			awareness.off("change", redraw);
 			unsubscribe();
@@ -570,7 +747,7 @@
 	});
 </script>
 
-<div class="visual-editor">
+<div class="visual-editor" bind:this={frame}>
 	{#if live}
 		{@const mounted = live}
 		<div
@@ -657,11 +834,37 @@
 		{/if}
 	{/if}
 	<div class="visual-editor-host" bind:this={host}></div>
+	{#if popover !== undefined}
+		{@const open = popover}
+		<div
+			bind:this={popoverBox}
+			class="diagnostic-popover"
+			role="dialog"
+			aria-modal="true"
+			tabindex="-1"
+			aria-label={m.diagnostic_popover_label()}
+			style="top: {open.top}px; left: {open.left}px"
+			onkeydown={popoverKeydown}
+		>
+			<DiagnosticEntry
+				diagnostic={open.marker.item.diagnostic}
+				message={open.marker.item.message}
+				availability={open.marker.item.availability}
+				canEdit={!readOnly}
+				onAction={act}
+				onGoTo={goToText}
+			/>
+			<Button type="button" color="secondary" onclick={closePopover}>
+				{m.diagnostic_popover_close()}
+			</Button>
+		</div>
+	{/if}
 	<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 </div>
 
 <style>
 	.visual-editor {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
@@ -852,6 +1055,48 @@
 		.visual-tool,
 		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button) {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
+
+	.diagnostic-popover {
+		position: absolute;
+		z-index: 10;
+		width: min(20rem, 100%);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.25rem;
+		padding: 0.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+	}
+
+	:global(.diagnostic-marker) {
+		min-width: 24px;
+		min-height: 24px;
+		margin-inline-start: 0.5rem;
+		padding: 0 0.375rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		font-size: 0.75rem;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	:global(.diagnostic-marker[data-ignored="true"]) {
+		opacity: 0.75;
+		font-style: italic;
+	}
+
+	@media (pointer: coarse) {
+		:global(.diagnostic-marker) {
 			min-width: 44px;
 			min-height: 44px;
 		}
