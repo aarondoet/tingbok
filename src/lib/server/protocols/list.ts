@@ -3,7 +3,7 @@
  * query parameters of the list page's GET form. Protocols are ordered by their date, newest first; a
  * planned protocol has no start in its front matter yet, so its date is the one in its slug.
  */
-import { and, count, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import { filterCondition } from "../permissions/filter.ts";
@@ -61,6 +61,27 @@ export function dateTextOf(row: {
 	return /-(\d{4}-\d{2}-\d{2})(?:-\d+)?$/.exec(row.slug)![1]!;
 }
 
+/** A listed protocol from a row with its type. */
+function listedOf(row: {
+	id: string;
+	slug: string;
+	status: ProtocolStatus;
+	startsAtLocal: Temporal.PlainDateTime | null;
+	dateOnly: boolean;
+	hasInternal: boolean;
+	type: { name: string; shortName: string };
+}): ListedProtocol {
+	return {
+		id: row.id,
+		slug: row.slug,
+		status: row.status,
+		typeName: row.type.name,
+		typeShortName: row.type.shortName,
+		hasInternal: row.hasInternal,
+		date: dateTextOf(row),
+	};
+}
+
 /** The conditions of a list: the filter of the reader and the query's filters, for the given table. */
 function conditionsOf(
 	table: typeof protocol,
@@ -78,6 +99,55 @@ function conditionsOf(
 		filters.from ? gte(dateSqlOf(table), filters.from.toString()) : undefined,
 		filters.to ? lte(dateSqlOf(table), filters.to.toString()) : undefined,
 	)!;
+}
+
+/** The statuses of a protocol that is still to be held, and of one that was held. */
+const UPCOMING_STATUSES: ProtocolStatus[] = ["planned", "in-progress"];
+const RECENT_STATUSES: ProtocolStatus[] = ["draft", "publishing", "published"];
+
+/** How many protocols each dashboard list shows. */
+export const DASHBOARD_SIZE = 5;
+
+/**
+ * The dashboard's two short lists of the protocols the filter admits: the upcoming ones (planned or
+ * in progress, dated `today` or later, the nearest date first) and the recent ones (drafted or published, the newest first).
+ */
+export async function dashboardProtocols(
+	database: Database,
+	filter: TypeFilter,
+	today: Temporal.PlainDate,
+): Promise<{ upcoming: ListedProtocol[]; recent: ListedProtocol[] }> {
+	const fetch = async (statuses: ProtocolStatus[], newestFirst: boolean) => {
+		const from = newestFirst ? undefined : today;
+		const rows = await database.query.protocol.findMany({
+			columns: {
+				id: true,
+				slug: true,
+				status: true,
+				startsAtLocal: true,
+				dateOnly: true,
+				hasInternal: true,
+			},
+			with: { type: { columns: { name: true, shortName: true } } },
+			where: {
+				RAW: (table) =>
+					and(
+						conditionsOf(table, filter, { from }),
+						inArray(table.status, statuses),
+					)!,
+			},
+			orderBy: (table, { asc, desc }) =>
+				newestFirst
+					? [desc(dateSqlOf(table)), desc(table.slug), asc(table.id)]
+					: [asc(dateSqlOf(table)), asc(table.slug), asc(table.id)],
+			limit: DASHBOARD_SIZE,
+		});
+		return rows.map(listedOf);
+	};
+	return {
+		upcoming: await fetch(UPCOMING_STATUSES, false),
+		recent: await fetch(RECENT_STATUSES, true),
+	};
 }
 
 /**
@@ -113,15 +183,7 @@ export async function listProtocols(
 		offset: (filters.page - 1) * PAGE_SIZE,
 	});
 	return {
-		rows: rows.map((row) => ({
-			id: row.id,
-			slug: row.slug,
-			status: row.status,
-			typeName: row.type.name,
-			typeShortName: row.type.shortName,
-			hasInternal: row.hasInternal,
-			date: dateTextOf(row),
-		})),
+		rows: rows.map(listedOf),
 		total,
 		pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
 	};

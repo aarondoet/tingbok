@@ -82,6 +82,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "metadata",
 		gate: "passes the server load's data through unchanged (its filter is the core:protocol.read filter of the reader)",
 	},
+	"src/routes/(app)/+page.server.ts": {
+		returns: "metadata",
+		gate: "the core:protocol.read filter of the reader: slugs, dates, types and statuses, never text; nothing for a visitor who is not signed in",
+	},
 	"src/routes/(app)/protocols/+page.server.ts": {
 		returns: "metadata",
 		gate: "the core:protocol.read filter of the reader: slugs, dates, types and statuses, never text",

@@ -19,6 +19,7 @@ registerPermission({
 		"src/lib/server/attachments/service.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocols/list.ts",
+		"src/routes/(app)/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 	],
 });
