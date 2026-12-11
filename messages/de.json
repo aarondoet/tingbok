@@ -809,5 +809,21 @@
 	"meeting_types_new_intro": "Gib der Sitzungsart einen Namen und ein Kürzel. Alles Weitere stellst du auf ihrer Seite ein.",
 	"meeting_types_new_title": "Neue Sitzungsart",
 	"meeting_types_none": "Noch keine Sitzungsarten.",
-	"meeting_types_title": "Sitzungsarten"
+	"meeting_types_title": "Sitzungsarten",
+	"source_editor_authored_by": "Geschrieben von {$author} am {$at :datetime}",
+	"source_editor_authored_unknown": "Geschrieben, bevor die Autorschaft erfasst wurde",
+	"source_editor_authorship_hide": "Autorschaft ausblenden",
+	"source_editor_authorship_legend": "Autorinnen und Autoren",
+	"source_editor_authorship_show": "Autorschaft anzeigen",
+	"source_editor_expand_failed": "Die Zeile lässt sich nicht erweitern: {$reason}",
+	"source_editor_expand_hint": "Tab drücken, um diese Zeile zu erweitern",
+	"source_editor_expanded": "Die Zeile wurde erweitert",
+	"source_editor_label": "Quelltext des Protokolls",
+	"source_editor_noscript": "Der Quelltext-Editor braucht JavaScript. Schalte JavaScript ein, um dieses Protokoll zu bearbeiten.",
+	"source_editor_level_critical": "Kritisch",
+	"source_editor_level_error": "Fehler",
+	"source_editor_level_info": "Hinweis",
+	"source_editor_level_warn": "Warnung",
+	"source_editor_problems": "Probleme ({$count :integer})",
+	"source_editor_toolbar": "Werkzeuge des Editors"
 }
