@@ -458,3 +458,7 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 ## List item offsets (found while doing P5-9)
 
 - **The wrong list item offsets are fitted in our code, not upgraded away** (2026-12-11, owner: separate pull request, option 1): the defect is in `mdast-util-from-markdown` 2.1.0 (under `remark-parse` 11.0.0), not carriage-return specific; it affects any list item ending with an unclosed fence before a sibling item. Workaround: a position-only fit in `src/lib/syntax/positions.ts`, documented in `docs/dependencies.md`. Removed once a fixed release is verified.
+
+## Unclosed internal fences (2026-12-11)
+
+- **An internal fence inside a list item or a block quote that is cut short runs to the end of the text** (2026-12-11): the public version used to show everything after such a fence, because the parser ends the fence with its container and an empty body counted as a placeholder. This implements the rule the document format already states (an unterminated `internal` fence runs to the end). Code: `markUnclosedFences` and `firstUnclosedOffset` in `src/lib/syntax/internal.ts`, and the redaction in `src/lib/syntax/access.ts`. `PARSER_VERSION` is "5", so cached parses are rebuilt.
