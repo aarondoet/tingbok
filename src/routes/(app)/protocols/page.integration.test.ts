@@ -156,3 +156,23 @@ describe("the protocol list page", () => {
 		expect(data.rows).toHaveLength(2);
 	});
 });
+
+describe("the dashboard lists", () => {
+	it("splits the readable protocols into upcoming (nearest first) and recent (newest first)", async () => {
+		const { dashboardProtocols } =
+			await import("#lib/server/protocols/list.ts");
+		const { requestPolicy, actorOf } =
+			await import("#lib/server/permissions/request.ts");
+		const policy = await requestPolicy(member as never);
+		const lists = await dashboardProtocols(
+			db(),
+			policy.filter(actorOf(member as never), "core:protocol.read"),
+			Temporal.PlainDate.from("2026-01-20"),
+		);
+		// The planned protocols of the readable type from the given day on are upcoming; none is drafted yet.
+		expect(lists.upcoming.map((row) => row.slug)).toEqual([
+			"lboard-2026-02-05",
+		]);
+		expect(lists.recent).toEqual([]);
+	});
+});

@@ -1027,5 +1027,10 @@
 	"admin_attachments_types": "Erlaubte Medientypen",
 	"admin_attachments_types_hint": "Ein Medientyp pro Zeile, zum Beispiel application/pdf.",
 	"admin_attachments_save": "Grenzen speichern",
-	"attachments_upload_failed": "Das Bild konnte nicht als Anhang hochgeladen werden."
+	"attachments_upload_failed": "Das Bild konnte nicht als Anhang hochgeladen werden.",
+	"dashboard_upcoming": "Anstehende Sitzungen",
+	"dashboard_recent": "Neueste Protokolle",
+	"dashboard_upcoming_none": "Keine anstehenden Sitzungen.",
+	"dashboard_recent_none": "Keine neuen Protokolle.",
+	"dashboard_all_link": "Alle Protokolle"
 }
