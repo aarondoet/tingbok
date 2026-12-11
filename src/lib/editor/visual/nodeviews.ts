@@ -86,7 +86,7 @@ export function fieldsOf(schema: unknown): Field[] {
 		let current = entry as {
 			type: string;
 			wrapped?: unknown;
-			options?: string[];
+			options: string[];
 		};
 		while (
 			(current.type === "optional" || current.type === "nullable") &&
@@ -95,7 +95,7 @@ export function fieldsOf(schema: unknown): Field[] {
 			current = current.wrapped as typeof current;
 		}
 		if (current.type === "picklist") {
-			return { key, kind: "choice", options: [...(current.options ?? [])] };
+			return { key, kind: "choice", options: [...current.options] };
 		}
 		if (current.type === "boolean") {
 			return { key, kind: "boolean", options: [] };
@@ -193,8 +193,9 @@ function readValue(
 		return (input as HTMLInputElement).checked;
 	}
 	if (kind === "number") {
-		const number = Number((input as HTMLInputElement).value);
-		return Number.isNaN(number) ? undefined : number;
+		// An empty number field leaves the key out of the front matter.
+		const value = (input as HTMLInputElement).value;
+		return value.trim() === "" ? undefined : Number(value);
 	}
 	return input.value;
 }
@@ -213,11 +214,11 @@ function setValue(
 	}
 }
 
-/** The front matter text a form writes: the YAML of the data, one document of YAML lines. */
-function frontMatterOf(data: Record<string, unknown>): string {
+/** The front matter a form writes: the YAML of its data, or null when no field has a value. */
+function frontMatterOf(data: Record<string, unknown>): string | null {
 	const keys = Object.keys(data).filter((key) => data[key] !== undefined);
 	return keys.length === 0
-		? ""
+		? null
 		: stringify(Object.fromEntries(keys.map((key) => [key, data[key]])));
 }
 
@@ -307,20 +308,24 @@ export function nodeViewsFor(
 			dom.prepend(controls);
 			/** The agenda position of the item, while it is one. */
 			let at: number | undefined;
-			const moveTo = (to: number) => {
+			/** Moves the item by a step of agenda positions, when it is one and still in the document. */
+			const moveBy = (step: number) => {
 				const position = getPos();
 				if (position !== undefined && at !== undefined) {
-					actions.moveAgendaItem(view.state.doc.resolve(position).index(0), to);
+					actions.moveAgendaItem(
+						view.state.doc.resolve(position).index(0),
+						at + step,
+					);
 				}
 			};
 			const up = el("button", "visual-move", "↑");
 			up.type = "button";
 			up.setAttribute("aria-label", m.visual_editor_move_up());
-			up.addEventListener("click", () => moveTo((at ?? 0) - 1));
+			up.addEventListener("click", () => moveBy(-1));
 			const down = el("button", "visual-move", "↓");
 			down.type = "button";
 			down.setAttribute("aria-label", m.visual_editor_move_down());
-			down.addEventListener("click", () => moveTo((at ?? 0) + 1));
+			down.addEventListener("click", () => moveBy(1));
 			const handle = el("button", "visual-drag", "⠿");
 			handle.type = "button";
 			handle.draggable = true;
@@ -389,23 +394,15 @@ export function nodeViewsFor(
 			};
 		},
 	};
-	for (const [lang, schema] of typesOf(actions.registry)) {
-		views[typeNodeName(lang)] = (node, view, getPos) =>
-			typeNodeView(lang, fieldsOf(schema), node, view, getPos);
-	}
-	return views;
-}
-
-/** The block types of a registry with their schemas, one entry per lang. */
-function typesOf(registry: SyntaxRegistry): Array<[string, unknown]> {
-	const types = new Map<string, unknown>();
-	for (const registration of registry.registrations) {
-		const lang = registration.contribution.lang;
-		if (lang !== undefined && !types.has(lang)) {
-			types.set(lang, registration.contribution.schema);
+	// A registry allows one block type per lang, so each registered type has one view.
+	for (const { contribution } of actions.registry.registrations) {
+		const { lang, schema } = contribution;
+		if (lang !== undefined) {
+			views[typeNodeName(lang)] = (node, view, getPos) =>
+				typeNodeView(lang, fieldsOf(schema), node, view, getPos);
 		}
 	}
-	return [...types];
+	return views;
 }
 
 /** The node view of a block type: its form and its body. */
@@ -421,10 +418,8 @@ export function typeNodeView(
 		if (position === undefined) {
 			return;
 		}
-		const current = view.state.doc.nodeAt(position);
-		if (current === null) {
-			return;
-		}
+		// The position of a live node view holds its own node.
+		const current = view.state.doc.nodeAt(position) as ProseNode;
 		view.dispatch(
 			view.state.tr.setNodeMarkup(position, undefined, {
 				...current.attrs,
@@ -432,6 +427,7 @@ export function typeNodeView(
 			}),
 		);
 	});
+	form.sync(node);
 	const { dom, contentDOM, chip } = blockView(
 		node,
 		"pre",
