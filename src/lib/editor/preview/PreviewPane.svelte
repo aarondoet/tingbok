@@ -149,7 +149,7 @@
 								aria-expanded={!row.collapsed}
 								aria-controls={row.collapsed
 									? `${uid}-summary-${row.index}`
-									: blockId(row.index + 1)}
+									: undefined}
 								aria-label={toggleLabel(
 									row.block.level,
 									row.block.title,
@@ -224,11 +224,6 @@
 		border: 1px solid currentColor;
 		border-radius: 0.25rem;
 		font-size: 0.75rem;
-	}
-	.preview-pre {
-		white-space: pre-wrap;
-		font-family: ui-monospace, monospace;
-		font-size: 0.875rem;
 	}
 	.preview-empty {
 		font-style: italic;
