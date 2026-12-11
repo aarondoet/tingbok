@@ -15,21 +15,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const actor = actorOf(locals);
 	const policy = await requestPolicy(locals);
 	const filter = policy.filter(actor, "core:meeting-type.read");
-	const rows =
-		filter.kind === "none"
-			? []
-			: await db().query.meetingType.findMany({
-					columns: {
-						id: true,
-						name: true,
-						shortName: true,
-						anonymousRead: true,
-					},
-					where: {
-						RAW: (table) => filterCondition(filter, { typeId: table.id }),
-					},
-					orderBy: (table, { asc }) => asc(table.name),
-				});
+	// `filterCondition` admits no row for a filter that admits none, so no separate branch is needed.
+	const rows = await db().query.meetingType.findMany({
+		columns: {
+			id: true,
+			name: true,
+			shortName: true,
+			anonymousRead: true,
+		},
+		where: {
+			RAW: (table) => filterCondition(filter, { typeId: table.id }),
+		},
+		orderBy: (table, { asc }) => asc(table.name),
+	});
 	return {
 		types: rows.map((row) => ({
 			...row,

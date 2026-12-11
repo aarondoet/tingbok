@@ -141,7 +141,7 @@
 	</div>
 	<Heading level={1}>{data.name}</Heading>
 	<P>
-		{m.meeting_type_short_name()}: <Code>{data.shortName}</Code>
+		<span>{m.meeting_type_short_name()}</span>: <Code>{data.shortName}</Code>
 	</P>
 
 	<noscript>

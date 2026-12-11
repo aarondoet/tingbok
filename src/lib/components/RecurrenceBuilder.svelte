@@ -103,33 +103,41 @@
 		}
 	}
 
+	/**
+	 * Changes some fields of the form. The form object is replaced rather than changed in place, so
+	 * the parent's bound `form` is updated too.
+	 */
+	function update(changes: Partial<RecurrenceForm>) {
+		form = { ...form, ...changes };
+	}
+
 	/** The value of the control that fired the event. */
 	function valueOf(event: Event): string {
 		return (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
 	}
 
 	function setFreq(event: Event) {
-		form.freq = valueOf(event) as Frequency;
+		update({ freq: valueOf(event) as Frequency });
 	}
 
 	function setEnd(event: Event) {
-		form.end = valueOf(event) as RecurrenceForm["end"];
+		update({ end: valueOf(event) as RecurrenceForm["end"] });
 	}
 
 	function setEvery(event: Event) {
-		form.interval = valueOf(event);
+		update({ interval: valueOf(event) });
 	}
 
 	function setCount(event: Event) {
-		form.count = valueOf(event);
+		update({ count: valueOf(event) });
 	}
 
 	function setOrdinal(event: Event) {
-		form.ordinal = valueOf(event);
+		update({ ordinal: valueOf(event) });
 	}
 
 	function setMonthWeekday(event: Event) {
-		form.weekday = valueOf(event) as Weekday;
+		update({ weekday: valueOf(event) as Weekday });
 	}
 
 	// The date and time pickers bind to the form's strings through these named functions.
@@ -138,7 +146,7 @@
 	}
 
 	function setStartDate(date: Temporal.PlainDate | undefined) {
-		form.date = date?.toString() ?? "";
+		update({ date: date?.toString() ?? "" });
 	}
 
 	function startTimeValue() {
@@ -146,7 +154,7 @@
 	}
 
 	function setStartTime(time: Temporal.PlainTime | undefined) {
-		form.time = time?.toString({ smallestUnit: "minute" }) ?? "";
+		update({ time: time?.toString({ smallestUnit: "minute" }) ?? "" });
 	}
 
 	function untilValue() {
@@ -154,16 +162,20 @@
 	}
 
 	function setUntil(date: Temporal.PlainDate | undefined) {
-		form.until = date?.toString() ?? "";
+		update({ until: date?.toString() ?? "" });
 	}
 
 	/** A weekday checkbox changed: its value is the weekday's code. */
 	function setWeekday(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
 		const day = input.value as Weekday;
-		form.weekdays = input.checked
-			? weekdays.filter((code) => code === day || form.weekdays.includes(code))
-			: form.weekdays.filter((code) => code !== day);
+		update({
+			weekdays: input.checked
+				? weekdays.filter(
+						(code) => code === day || form.weekdays.includes(code),
+					)
+				: form.weekdays.filter((code) => code !== day),
+		});
 	}
 </script>
 

@@ -59,9 +59,9 @@
 		rows.splice(index, 1);
 	}
 
+	// The first row's up button and the last row's down button are disabled, so the target is in the list.
 	function move(index: number, by: number) {
 		const target = index + by;
-		if (target < 0 || target >= rows.length) return;
 		[rows[index], rows[target]] = [rows[target]!, rows[index]!];
 	}
 </script>

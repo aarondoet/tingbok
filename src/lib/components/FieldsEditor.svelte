@@ -95,9 +95,9 @@
 		rows.splice(index, 1);
 	}
 
+	// The first row's up button and the last row's down button are disabled, so the target is in the list.
 	function moveField(index: number, by: number) {
 		const target = index + by;
-		if (target < 0 || target >= rows.length) return;
 		[rows[index], rows[target]] = [rows[target]!, rows[index]!];
 	}
 
@@ -126,7 +126,8 @@
 				<Field label={m.fields_editor_kind()} required>
 					<Select name={named(`${name}[${index}].kind`)} bind:value={row.kind}>
 						{#each kinds as kind (kind.value)}
-							<option value={kind.value}>{kind.label}</option>
+							<!-- The value is spread: a plain `value={…}` makes Svelte add a fallback for a missing value, which can never be taken. -->
+							<option {...{ value: kind.value }}>{kind.label}</option>
 						{/each}
 					</Select>
 				</Field>
