@@ -45,3 +45,15 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 2. Screen reader on the agenda and fields editors: check that each row's buttons say which item they act on, and that a move is announced.
 3. Light and dark themes, and 200 % zoom: the fields and buttons stay readable.
 4. Source editor: run the keyboard-only and screen-reader checks above on a protocol with two collaborators, and check the announcements when a shorthand line fails to expand.
+
+## Visual editor (protocol text, `src/lib/editor/visual/`)
+
+- The toolbar is a labelled ARIA toolbar with one tab stop: Tab reaches it once, the arrow keys (and Home and End) move between its buttons. Every button has its text. The Internal button is a toggle (`aria-pressed`) and is `aria-disabled`, with the reason below the toolbar, when the block is internal only because the agenda item above it is.
+- Keyboard only: type in the text area and move with the arrow keys; Tab expands a shorthand line (the live region says what happened, and a failure names the reason); a slash on an empty line opens the block palette; Escape closes the Insert menu and the palette and returns the focus to the button or the text area.
+- The Insert menu lists the block kinds grouped by plugin. An entry that may not go inside an internal part is `aria-disabled`, and the reason is linked to it with `aria-describedby`. The reason is text, not colour.
+- Agenda items have move up and move down buttons, disabled at the first and the last item, and a drag handle. Dragging is the mouse path only; the buttons do the same move from the keyboard. The live region announces the new position.
+- Internal parts show a lock icon with the word "Internal" and a tint. A heading scope also shows its public title as a chip. The state is never the tint alone.
+- Collaborators' cursors carry their name as a label, and their selections are tinted. The name is always shown, so the colour is never the only cue.
+- Check in both themes: the tint and the chips keep their contrast, and the focus ring is visible on every toolbar button and menu entry.
+- Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
+- Screen readers: the text area is announced as a multi-line textbox with its name and the usage hint. Check that a heading change, an internal mark, an agenda move and an expansion are each announced once.

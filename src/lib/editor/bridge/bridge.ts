@@ -13,12 +13,28 @@
  * redo of this client's edits go through a Yjs `UndoManager` tracking that origin; remote edits are
  * not undone.
  */
-import type { Doc, Node as SharedText } from "@y/y";
-import { UndoManager } from "@y/y";
+import {
+	createAbsolutePositionFromRelativePosition,
+	createRelativePositionFromTypeIndex,
+	decodeRelativePosition,
+	type Doc,
+	encodeRelativePosition,
+	type Node as SharedText,
+	UndoManager,
+} from "@y/y";
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import { EditorState } from "@tiptap/pm/state";
-import { minimalPatch } from "#lib/syntax/edit.ts";
-import { bridgeSchema } from "./schema.ts";
+import type { Plugin } from "@tiptap/pm/state";
+import {
+	EditorState,
+	Selection,
+	TextSelection,
+	type Transaction,
+} from "@tiptap/pm/state";
+import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
+import { parse } from "#lib/syntax/parse.ts";
+import { positionOf, textOffsetOf } from "../visual/positions.ts";
+import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
 import {
 	BLOCK_SEPARATOR,
 	type Block,
@@ -27,6 +43,9 @@ import {
 	changedRange,
 	projectDocument,
 } from "./projection.ts";
+
+/** The name of the protocol text in the room: the text the visual and source editors share. */
+export const SOURCE_TEXT_NAME = "source";
 
 /** A visual edit, addressed by its top-level block and the offset inside its text. */
 export type VisualOp =
@@ -49,16 +68,24 @@ export class VisualBridge {
 	private readonly text: SharedText;
 	private readonly doc: Doc;
 	private readonly origin: object;
-	private state: EditorState;
+	private readonly registry: SyntaxRegistry;
+	private current: EditorState;
+	private readonly listeners = new Set<() => void>();
 	/** The undo stack of this client's edits, visual and source alike. */
 	readonly undoManager: UndoManager;
 
-	constructor(doc: Doc, name: string, origin: object) {
+	constructor(
+		doc: Doc,
+		name: string,
+		origin: object,
+		registry: SyntaxRegistry = CORE_REGISTRY,
+	) {
 		this.doc = doc;
 		this.text = doc.get(name) as SharedText;
 		this.origin = origin;
-		this.state = EditorState.create({
-			doc: projectDocument(this.text.toString()),
+		this.registry = registry;
+		this.current = EditorState.create({
+			doc: projectDocument(this.text.toString(), registry),
 		});
 		this.undoManager = new UndoManager(this.text, {
 			trackedOrigins: new Set([origin]),
@@ -71,7 +98,102 @@ export class VisualBridge {
 
 	/** The visual document. */
 	get view(): ProseNode {
-		return this.state.doc;
+		return this.current.doc;
+	}
+
+	/** The visual editor state: the editor mounts it and dispatches its transactions to `dispatch`. */
+	get state(): EditorState {
+		return this.current;
+	}
+
+	/** Replaces the plugins of the editor state (the presence decorations, for one). */
+	setPlugins(plugins: readonly Plugin[]): void {
+		this.current = this.current.reconfigure({ plugins: [...plugins] });
+		this.notify();
+	}
+
+	/** The text offset of a position of the visual document. */
+	offsetAt(position: number): number {
+		const text = this.text.toString();
+		return textOffsetOf(
+			this.current.doc,
+			text,
+			blocksOf(text, this.registry),
+			position,
+		);
+	}
+
+	/** The position of a text offset in the visual document. */
+	positionAt(offset: number): number {
+		const text = this.text.toString();
+		return positionOf(
+			this.current.doc,
+			text,
+			blocksOf(text, this.registry),
+			offset,
+		);
+	}
+
+	/** The text offset where the top-level block at `index` starts. */
+	blockStart(index: number): number {
+		const text = this.text.toString();
+		// The caller addresses a block of the current view, which is the projection of this text.
+		return (blocksOf(text, this.registry)[index] as Block).start;
+	}
+
+	/** A text offset as a Yjs relative position, encoded so that it survives the awareness state. */
+	encodeCursor(offset: number): number[] {
+		const relative = createRelativePositionFromTypeIndex(this.text, offset);
+		return Array.from(encodeRelativePosition(relative));
+	}
+
+	/** The text offset of an encoded relative position, or undefined when it no longer exists. */
+	decodeCursor(encoded: readonly number[]): number | undefined {
+		const absolute = createAbsolutePositionFromRelativePosition(
+			decodeRelativePosition(new Uint8Array(encoded)),
+			this.doc,
+		);
+		return absolute === null ? undefined : absolute.index;
+	}
+
+	/** Calls `listener` after every change of the view, whatever its origin. Returns the unsubscribe. */
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
+	}
+
+	/**
+	 * Applies a transaction of the visual editor. A change of the document is written to the text as
+	 * the blocks it changed; the view is then taken from the text, and the selection of the
+	 * transaction is kept when the view equals the transaction's document.
+	 */
+	dispatch(tr: Transaction): void {
+		if (!tr.docChanged) {
+			this.current = this.current.apply(tr);
+			this.notify();
+			return;
+		}
+		this.write(this.current.doc, tr.doc);
+		this.refresh();
+		if (this.current.doc.eq(tr.doc)) {
+			const selection = Selection.fromJSON(
+				this.current.doc,
+				tr.selection.toJSON(),
+			);
+			this.current = this.current.apply(
+				this.current.tr.setSelection(selection),
+			);
+		}
+		this.notify();
+	}
+
+	/** Tells the listeners that the view changed. */
+	private notify(): void {
+		for (const listener of this.listeners) {
+			listener();
+		}
 	}
 
 	/** The Markdown text (what the source editor shows). */
@@ -84,8 +206,8 @@ export class VisualBridge {
 	 * change, whatever its origin.
 	 */
 	refresh(): void {
-		const next = projectDocument(this.text.toString());
-		const current = this.state.doc.content;
+		const next = projectDocument(this.text.toString(), this.registry);
+		const current = this.current.doc.content;
 		const start = current.findDiffStart(next.content);
 		if (start === null) {
 			return;
@@ -96,14 +218,15 @@ export class VisualBridge {
 		const overlap = start - Math.min(ends.a, ends.b);
 		const endA = ends.a + Math.max(overlap, 0);
 		const endB = ends.b + Math.max(overlap, 0);
-		const tr = this.state.tr.replace(start, endA, next.slice(start, endB));
-		this.state = this.state.apply(tr);
+		const tr = this.current.tr.replace(start, endA, next.slice(start, endB));
+		this.current = this.current.apply(tr);
+		this.notify();
 	}
 
 	/** Applies a visual edit: the view changes, and the blocks it changed are written to the text. */
 	applyVisual(op: VisualOp): void {
-		const before = this.state.doc;
-		const tr = this.state.tr;
+		const before = this.current.doc;
+		const tr = this.current.tr;
 		const blockStart = blockPosition(before, op.block);
 		const contentStart = blockStart + 1;
 		if (op.kind === "insert") {
@@ -114,7 +237,7 @@ export class VisualBridge {
 			const type =
 				before.child(op.block).type.name === "heading"
 					? undefined
-					: bridgeSchema.nodes.heading;
+					: visualSchemaFor(this.registry).schema.nodes.heading;
 			tr.setNodeMarkup(blockStart, type, { level: op.level });
 		} else {
 			tr.split(contentStart + op.offset);
@@ -147,6 +270,99 @@ export class VisualBridge {
 		});
 	}
 
+	/**
+	 * Replaces the Markdown of one top-level block. `change` gets the block's source and returns the
+	 * new source, or undefined to leave the block as it is. Only the characters that differ are
+	 * written, in one transaction.
+	 */
+	editBlock(
+		index: number,
+		change: (source: string) => string | undefined,
+	): boolean {
+		const old = this.text.toString();
+		const block = blocksOf(old, this.registry)[index];
+		if (block === undefined) {
+			return false;
+		}
+		const source = old.slice(block.start, block.end);
+		const next = change(source);
+		if (next === undefined || next === source) {
+			return false;
+		}
+		// The caret stays in its block, at the same offset: replacing the block's text would
+		// otherwise move the selection to the next block.
+		const doc = this.current.doc;
+		const caretIndex = doc.resolve(this.current.selection.from).index(0);
+		const caretOffset =
+			this.current.selection.from - blockPosition(doc, caretIndex) - 1;
+		this.apply(block.start, source, next);
+		if (caretIndex === index) {
+			this.placeCaret(index, caretOffset);
+		}
+		return true;
+	}
+
+	/** Puts the caret at an offset inside a top-level block of the current view, when there is one. */
+	private placeCaret(index: number, offset: number): void {
+		const doc = this.current.doc;
+		if (index >= doc.childCount) {
+			return;
+		}
+		const node = doc.child(index);
+		const position =
+			blockPosition(doc, index) +
+			1 +
+			Math.min(Math.max(offset, 0), node.content.size);
+		this.current = this.current.apply(
+			this.current.tr.setSelection(TextSelection.create(doc, position)),
+		);
+		this.notify();
+	}
+
+	/** Inserts a block before the block at `index`, or after the last block when there is none there. */
+	insertBlock(index: number, source: string): void {
+		const old = this.text.toString();
+		const blocks = blocksOf(old, this.registry);
+		const before = blocks[index];
+		if (before !== undefined) {
+			this.apply(before.start, "", `${source}${BLOCK_SEPARATOR}`);
+			return;
+		}
+		const last = blocks[blocks.length - 1] as Block;
+		this.apply(last.end, "", `${BLOCK_SEPARATOR}${source}`);
+	}
+
+	/**
+	 * Moves the agenda item (the level-2 heading at `index` and everything up to the next one) one
+	 * position up (`-1`) or down (`1`). Returns false when the item cannot move.
+	 */
+	moveAgendaItem(index: number, delta: -1 | 1): boolean {
+		const at = agendaPositionOf(this.text.toString(), this.registry, index);
+		return at === undefined ? false : this.moveAgendaItemTo(index, at + delta);
+	}
+
+	/**
+	 * Moves the agenda item at block `index` to agenda position `to` (0 is the first item). The move
+	 * goes through the structured-edit path, so the nesting rules are checked and the text around the
+	 * items is kept. Returns false (and changes no text) when the move is not possible.
+	 */
+	moveAgendaItemTo(index: number, to: number): boolean {
+		const current = parse(this.text.toString(), this.registry.parseOptions);
+		if (!agendaMove(current.children, index, to)) {
+			return false;
+		}
+		applyStructuredEdit(
+			this.text,
+			(tree) => {
+				agendaMove(tree.children, index, to);
+				return tree;
+			},
+			this.origin,
+			this.registry,
+		);
+		return true;
+	}
+
 	/** Runs a change of the text in one transaction with this client's origin. */
 	private transact(change: () => void): void {
 		this.doc.transact(change, this.origin);
@@ -158,7 +374,7 @@ export class VisualBridge {
 			return;
 		}
 		const old = this.text.toString();
-		const blocks = blocksOf(old);
+		const blocks = blocksOf(old, this.registry);
 		const { first, oldEnd, newEnd } = changedRange(before, after);
 		const replacement = blocksText(after, first, newEnd);
 		if (oldEnd > first) {
@@ -195,6 +411,47 @@ export class VisualBridge {
 			}
 		});
 	}
+}
+
+/** The agenda position (0-based) of the level-2 heading at block `index`, or undefined for other blocks. */
+function agendaPositionOf(
+	text: string,
+	registry: SyntaxRegistry,
+	index: number,
+): number | undefined {
+	const starts = agendaStarts(parse(text, registry.parseOptions).children);
+	const at = starts.indexOf(index);
+	return at < 0 ? undefined : at;
+}
+
+/** The indices of the top-level nodes that start an agenda item (level-2 headings). */
+function agendaStarts(children: readonly unknown[]): number[] {
+	return (children as Array<{ type: string; depth?: number }>).flatMap(
+		(node, position) =>
+			node.type === "heading" && node.depth === 2 ? [position] : [],
+	);
+}
+
+/**
+ * Moves the agenda item at `index` to agenda position `to`, in place. An agenda item is the level-2
+ * heading and everything up to the next one. Returns false (and changes nothing) when `index` is not
+ * an agenda item or `to` is not another agenda position.
+ */
+function agendaMove(children: unknown[], index: number, to: number): boolean {
+	const starts = agendaStarts(children);
+	const from = starts.indexOf(index);
+	if (from < 0 || to < 0 || to >= starts.length || to === from) {
+		return false;
+	}
+	const ends = [...starts.slice(1), children.length];
+	const items = starts.map((start, position) =>
+		children.slice(start, ends[position]),
+	);
+	const [moved] = items.splice(from, 1);
+	items.splice(to, 0, moved as unknown[]);
+	const first = starts[0] as number;
+	children.splice(first, children.length - first, ...items.flat());
+	return true;
 }
 
 /** The position of a top-level block in the document. */

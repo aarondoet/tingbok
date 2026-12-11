@@ -1,0 +1,694 @@
+<!--
+	The visual editor of one protocol: ProseMirror's view on the bridge's state (ADR 0048, ADR 0050).
+	Every change the view makes is a transaction that the bridge writes to the protocol's text, so the
+	source editor and the other collaborators see it at once.
+
+	The toolbar is an ARIA toolbar with a roving tab stop: Tab reaches it once, the arrow keys move
+	between its buttons. Every button has its text. A live region announces what an action did.
+	Typing `/` on an empty line opens the block palette; Tab on a shorthand line expands it.
+-->
+<script lang="ts">
+	import { onMount } from "svelte";
+	import { EditorView } from "@tiptap/pm/view";
+	import type { Node as ProseNode } from "@tiptap/pm/model";
+	import type { Awareness } from "@y/protocols/awareness";
+	import type * as Y from "@y/y";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import { messageText } from "../source/messages.ts";
+	import { expandLine } from "../source/shorthand.ts";
+	import { SOURCE_TEXT_NAME, VisualBridge } from "../bridge/bridge.ts";
+	import { typeNodeName } from "../bridge/schema.ts";
+	import { Temporal } from "#lib/time/temporal.ts";
+	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+	import InsertMenu from "./InsertMenu.svelte";
+	import {
+		type InsertEntry,
+		entryLabel,
+		insertEntries,
+		presetSource,
+	} from "./inserts.ts";
+	import {
+		levelSource,
+		prefixSource,
+		setInternalSource,
+		wrapSpan,
+	} from "./operations.ts";
+	import { nodeViewsFor } from "./nodeviews.ts";
+	import { type PresenceUser, presencePlugin } from "./presence.ts";
+
+	type Props = {
+		/** The protocol's Yjs text. */
+		ytext: Y.Node;
+		/** The awareness of the room: the collaborators' cursors. */
+		awareness: Awareness;
+		registry: SyntaxRegistry;
+		/** This user, as the collaborators see the cursor. */
+		user: PresenceUser;
+		/** The locale and the zone the shorthand and its messages use. */
+		locale: string;
+		timeZone: string;
+	};
+
+	let { ytext, awareness, registry, user, locale, timeZone }: Props = $props();
+
+	const uid = $props.id();
+	const hintId = `${uid}-hint`;
+	const reasonId = `${uid}-reason`;
+	const messageContext = $derived({ locale, timeZone });
+
+	/** The editor and its bridge, once the editor has mounted. */
+	type Mounted = { view: EditorView; bridge: VisualBridge };
+
+	/** The block the selection is in, and what its marks are. */
+	type CurrentBlock = {
+		index: number;
+		type: string;
+		internal: boolean;
+		own: boolean;
+		inherited: boolean;
+		empty: boolean;
+	};
+
+	let host: HTMLDivElement | undefined = $state();
+	/** Set on mount, cleared on unmount: the toolbar and the menus render only while it is set. */
+	let live = $state.raw<Mounted | undefined>(undefined);
+	let announcement = $state("");
+	let menuOpen = $state(false);
+	let paletteOpen = $state(false);
+	let toolFocus = $state(0);
+	let tools: HTMLButtonElement[] = $state([]);
+	let current = $state<CurrentBlock>({
+		index: 0,
+		type: "paragraph",
+		internal: false,
+		own: false,
+		inherited: false,
+		empty: true,
+	});
+
+	let publishedCursor = "";
+	const entries = $derived(insertEntries(registry));
+
+	/** The block index at a position of the visual document. */
+	function indexAt(document: ProseNode, position: number): number {
+		return document.resolve(position).index(0);
+	}
+
+	/** Reads the block the selection is in, for the toolbar's state. */
+	function readCurrent(view: EditorView): void {
+		const { doc, selection } = view.state;
+		const index = indexAt(doc, selection.from);
+		const node = doc.child(index);
+		const own = node.attrs.own === true;
+		// A block whose own mark is set is internal too, whatever its scope says.
+		const internal = own || node.attrs.internal === true;
+		current = {
+			index,
+			type: node.type.name,
+			internal,
+			own,
+			inherited: internal && !own,
+			empty: node.content.size === 0,
+		};
+	}
+
+	/** Publishes this user's selection to the collaborators, as relative positions in the text. */
+	function publishCursor(view: EditorView, bridge: VisualBridge): void {
+		const { anchor, head } = view.state.selection;
+		const cursor = {
+			anchor: bridge.encodeCursor(bridge.offsetAt(anchor)),
+			head: bridge.encodeCursor(bridge.offsetAt(head)),
+		};
+		const serialized = JSON.stringify(cursor);
+		if (serialized !== publishedCursor) {
+			publishedCursor = serialized;
+			awareness.setLocalStateField("visual", cursor);
+		}
+	}
+
+	/** Brings the toolbar's state and the collaborators' cursor up to date after a change. */
+	function afterChange(view: EditorView, bridge: VisualBridge): void {
+		readCurrent(view);
+		publishCursor(view, bridge);
+	}
+
+	/** Says a message in the live region. */
+	function announce(message: string): void {
+		announcement = message;
+	}
+
+	/** Changes the source of the block the selection is in. */
+	function editCurrent(
+		mounted: Mounted,
+		change: (source: string) => string | undefined,
+	): void {
+		mounted.bridge.editBlock(current.index, change);
+	}
+
+	/** Inserts a block after the block the selection is in. */
+	function insertAfterCurrent(mounted: Mounted, source: string): void {
+		mounted.bridge.insertBlock(current.index + 1, source);
+	}
+
+	/** Wraps the selected text of the block in a marker, or puts a pair of markers at the caret. */
+	function markSelection(mounted: Mounted, marker: string): void {
+		const { view, bridge } = mounted;
+		const { from, to } = view.state.selection;
+		const index = indexAt(view.state.doc, from);
+		if (indexAt(view.state.doc, to) !== index) {
+			announce(m.visual_editor_one_block());
+			return;
+		}
+		const blockStart = bridge.blockStart(index);
+		const start =
+			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+		const end =
+			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+		bridge.editBlock(
+			index,
+			(source) =>
+				wrapSpan(source, start, end, marker) ??
+				`${source.slice(0, start)}${marker}${marker}${source.slice(start)}`,
+		);
+	}
+
+	/** Makes a link of the selected text, with a placeholder address to edit. */
+	function linkSelection(mounted: Mounted): void {
+		const { view, bridge } = mounted;
+		const { from, to } = view.state.selection;
+		const index = indexAt(view.state.doc, from);
+		const blockStart = bridge.blockStart(index);
+		const start =
+			Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+		const end =
+			Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+		bridge.editBlock(
+			index,
+			(source) =>
+				`${source.slice(0, start)}[${source.slice(start, end)}](https://)${source.slice(end)}`,
+		);
+	}
+
+	/** Sets or removes the internal mark of the current block, unless it is inherited. */
+	function toggleInternal(mounted: Mounted): void {
+		if (current.inherited) return;
+		const next = !current.internal;
+		editCurrent(mounted, (source) => setInternalSource(source, registry, next));
+		announce(
+			next ? m.visual_editor_internal_on() : m.visual_editor_internal_off(),
+		);
+	}
+
+	/** Moves an agenda item to an agenda position, and says where it went. */
+	function moveAgenda(bridge: VisualBridge, index: number, to: number): void {
+		if (bridge.moveAgendaItemTo(index, to)) {
+			announce(m.visual_editor_moved({ position: to + 1 }));
+		}
+	}
+
+	/** Inserts a menu entry after the current block, or in place of an empty current paragraph. */
+	function pick(mounted: Mounted, entry: InsertEntry): void {
+		menuOpen = false;
+		paletteOpen = false;
+		if (current.type === "paragraph" && current.empty) {
+			editCurrent(mounted, () => entry.source);
+		} else {
+			insertAfterCurrent(mounted, entry.source);
+		}
+		announce(m.visual_editor_inserted({ name: entryLabel(entry) }));
+		mounted.view.focus();
+	}
+
+	/** Expands the shorthand line at the caret, or reports why it cannot be expanded. */
+	function expandAtCaret(mounted: Mounted, event: KeyboardEvent): boolean {
+		if (current.type !== "paragraph") {
+			return false;
+		}
+		const line = mounted.view.state.doc.child(current.index).textContent;
+		const result = expandLine(line, registry, {
+			locale,
+			timeZone,
+			now: Temporal.Now.instant(),
+		});
+		if (result === undefined) {
+			return false;
+		}
+		event.preventDefault();
+		if (result.ok) {
+			editCurrent(mounted, () => result.text);
+			const warnings = result.warnings.map((warning) =>
+				messageText(warning.key, messageContext, warning.inputs),
+			);
+			announce([m.visual_editor_expanded(), ...warnings].join(". "));
+		} else {
+			announce(
+				m.visual_editor_expand_failed({
+					reason: messageText(
+						result.reason.key,
+						messageContext,
+						result.reason.inputs,
+					),
+				}),
+			);
+		}
+		return true;
+	}
+
+	/** Keys of the editor: Tab expands a shorthand line, `/` on an empty line opens the palette. */
+	function onKeydown(mounted: Mounted, event: KeyboardEvent): boolean {
+		if (
+			event.key === "/" &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			current.type === "paragraph" &&
+			current.empty
+		) {
+			event.preventDefault();
+			paletteOpen = true;
+			return true;
+		}
+		if (
+			event.key === "Tab" &&
+			!event.shiftKey &&
+			!event.ctrlKey &&
+			!event.altKey
+		) {
+			return expandAtCaret(mounted, event);
+		}
+		return false;
+	}
+
+	/** Moves the toolbar's roving tab stop with the arrow keys, Home and End. */
+	function onToolKeydown(event: KeyboardEvent, index: number): void {
+		const last = toolbar.length;
+		let target: number | undefined;
+		if (event.key === "ArrowRight") {
+			target = index === last ? 0 : index + 1;
+		} else if (event.key === "ArrowLeft") {
+			target = index === 0 ? last : index - 1;
+		} else if (event.key === "Home") {
+			target = 0;
+		} else if (event.key === "End") {
+			target = last;
+		}
+		if (target !== undefined) {
+			event.preventDefault();
+			toolFocus = target;
+			tools[target]?.focus();
+		}
+	}
+
+	/** The toolbar's buttons: each has its text, and runs one action on the mounted editor. */
+	const toolbar: Array<{
+		id: string;
+		label: string;
+		run: (mounted: Mounted) => void;
+	}> = $derived([
+		{
+			id: "undo",
+			label: m.visual_editor_undo(),
+			run: ({ bridge }) => bridge.undo(),
+		},
+		{
+			id: "redo",
+			label: m.visual_editor_redo(),
+			run: ({ bridge }) => bridge.redo(),
+		},
+		{
+			id: "paragraph",
+			label: m.visual_editor_paragraph(),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 0)),
+		},
+		{
+			id: "agenda",
+			label: m.visual_editor_agenda_item(),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 2)),
+		},
+		{
+			id: "h3",
+			label: m.visual_editor_subheading(),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 3)),
+		},
+		{
+			id: "h4",
+			label: m.visual_editor_subsubheading(),
+			run: (mounted) => editCurrent(mounted, (s) => levelSource(s, 4)),
+		},
+		{
+			id: "bold",
+			label: m.visual_editor_bold(),
+			run: (mounted) => markSelection(mounted, "**"),
+		},
+		{
+			id: "italic",
+			label: m.visual_editor_italic(),
+			run: (mounted) => markSelection(mounted, "*"),
+		},
+		{
+			id: "code",
+			label: m.visual_editor_code(),
+			run: (mounted) => markSelection(mounted, "`"),
+		},
+		{
+			id: "link",
+			label: m.visual_editor_link(),
+			run: (mounted) => linkSelection(mounted),
+		},
+		{
+			id: "bullets",
+			label: m.visual_editor_bullets(),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "- ")),
+		},
+		{
+			id: "numbers",
+			label: m.visual_editor_numbers(),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "1. ")),
+		},
+		{
+			id: "tasks",
+			label: m.visual_editor_tasks(),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "- [ ] ")),
+		},
+		{
+			id: "quote",
+			label: m.visual_editor_quote(),
+			run: (mounted) => editCurrent(mounted, (s) => prefixSource(s, "> ")),
+		},
+		{
+			id: "table",
+			label: m.visual_editor_table(),
+			run: (mounted) => insertAfterCurrent(mounted, presetSource("table")),
+		},
+		{
+			id: "rule",
+			label: m.visual_editor_rule(),
+			run: (mounted) => insertAfterCurrent(mounted, presetSource("rule")),
+		},
+		{
+			id: "internal",
+			label: m.visual_editor_internal(),
+			run: (mounted) => toggleInternal(mounted),
+		},
+	]);
+
+	/** Whether a block inserted after the current one would be inside an internal part. */
+	const insideForInsert = $derived(
+		current.internal && current.type !== typeNodeName("internal"),
+	);
+
+	onMount(() => {
+		const origin = {};
+		const connected = new VisualBridge(
+			ytext.doc as Y.Doc,
+			SOURCE_TEXT_NAME,
+			origin,
+			registry,
+		);
+		awareness.setLocalStateField("user", user);
+		connected.setPlugins([presencePlugin(connected, awareness)]);
+		const editor: EditorView = new EditorView(host as HTMLDivElement, {
+			state: connected.state,
+			nodeViews: nodeViewsFor({
+				registry,
+				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
+			}),
+			attributes: {
+				role: "textbox",
+				"aria-multiline": "true",
+				"aria-label": m.visual_editor_label(),
+				"aria-describedby": hintId,
+			},
+			handleKeyDown: (_view, event) =>
+				onKeydown({ view: editor, bridge: connected }, event),
+			dispatchTransaction(transaction) {
+				connected.dispatch(transaction);
+				editor.updateState(connected.state);
+				afterChange(editor, connected);
+			},
+		});
+		const unsubscribe = connected.subscribe(() => {
+			editor.updateState(connected.state);
+			afterChange(editor, connected);
+		});
+		const redraw = () => {
+			editor.dispatch(editor.state.tr.setMeta("visual-presence", true));
+		};
+		awareness.on("change", redraw);
+		afterChange(editor, connected);
+		live = { view: editor, bridge: connected };
+		return () => {
+			live = undefined;
+			awareness.off("change", redraw);
+			unsubscribe();
+			editor.destroy();
+		};
+	});
+</script>
+
+<div class="visual-editor">
+	{#if live}
+		{@const mounted = live}
+		<div
+			class="visual-editor-tools"
+			role="toolbar"
+			aria-label={m.visual_editor_toolbar()}
+			aria-describedby={hintId}
+		>
+			{#each toolbar as tool, index (tool.id)}
+				<button
+					bind:this={tools[index]}
+					type="button"
+					class="visual-tool"
+					tabindex={index === toolFocus ? 0 : -1}
+					aria-pressed={tool.id === "internal" ? current.internal : undefined}
+					aria-disabled={tool.id === "internal" && current.inherited
+						? "true"
+						: undefined}
+					aria-describedby={tool.id === "internal" && current.inherited
+						? reasonId
+						: undefined}
+					onfocus={() => {
+						toolFocus = index;
+					}}
+					onkeydown={(event) => onToolKeydown(event, index)}
+					onclick={() => tool.run(mounted)}
+				>
+					{tool.label}
+				</button>
+			{/each}
+			<button
+				bind:this={tools[toolbar.length]}
+				type="button"
+				class="visual-tool"
+				tabindex={toolbar.length === toolFocus ? 0 : -1}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onfocus={() => {
+					toolFocus = toolbar.length;
+				}}
+				onkeydown={(event) => onToolKeydown(event, toolbar.length)}
+				onclick={() => {
+					menuOpen = !menuOpen;
+				}}
+			>
+				{m.visual_editor_insert()} ▾
+			</button>
+		</div>
+		<p id={hintId} class="visual-editor-hint">{m.visual_editor_hint()}</p>
+		{#if current.inherited}
+			<p id={reasonId} class="visual-editor-reason">
+				{m.visual_editor_internal_inherited()}
+			</p>
+		{/if}
+		{#if menuOpen}
+			<InsertMenu
+				{entries}
+				{registry}
+				insideInternal={insideForInsert}
+				label={m.visual_editor_insert_menu()}
+				onPick={(entry) => pick(mounted, entry)}
+				onClose={() => {
+					menuOpen = false;
+					tools[toolbar.length]?.focus();
+				}}
+			/>
+		{/if}
+		{#if paletteOpen}
+			<InsertMenu
+				{entries}
+				{registry}
+				insideInternal={insideForInsert}
+				label={m.visual_editor_palette()}
+				onPick={(entry) => pick(mounted, entry)}
+				onClose={() => {
+					paletteOpen = false;
+					mounted.view.focus();
+				}}
+			/>
+		{/if}
+	{/if}
+	<div class="visual-editor-host" bind:this={host}></div>
+	<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
+</div>
+
+<style>
+	.visual-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.visual-editor-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+
+	.visual-tool {
+		min-width: 24px;
+		min-height: 24px;
+		padding: 0.125rem 0.375rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		font-size: 0.875rem;
+		cursor: pointer;
+	}
+
+	.visual-tool[aria-pressed="true"] {
+		background: var(--color-primary-100);
+		font-weight: 600;
+	}
+
+	.visual-tool[aria-disabled="true"] {
+		color: var(--color-muted);
+		cursor: not-allowed;
+	}
+
+	.visual-tool:focus-visible {
+		outline: 2px solid var(--color-primary-600);
+		outline-offset: 2px;
+	}
+
+	.visual-editor-hint,
+	.visual-editor-reason {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.visual-editor-host :global(.ProseMirror) {
+		min-height: 12rem;
+		padding: 0.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		line-height: 1.5;
+	}
+
+	.visual-editor-host :global(.ProseMirror:focus-visible) {
+		outline: 2px solid var(--color-primary-600);
+		outline-offset: 2px;
+	}
+
+	.visual-editor-host :global(.visual-block) {
+		position: relative;
+		margin: 0.125rem 0;
+		padding-inline-start: 0.25rem;
+	}
+
+	/* Internal parts: a tint and a left rule; the chip carries the state in text. */
+	.visual-editor-host :global(.visual-internal) {
+		background: var(--color-danger-50, #fef2f2);
+		border-inline-start: 3px solid var(--color-danger-600);
+	}
+
+	.visual-editor-host :global(.visual-chip) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-inline-end: 0.25rem;
+		padding: 0 0.375rem;
+		border-radius: 0.25rem;
+		font-size: 0.75rem;
+		line-height: 1.25rem;
+	}
+
+	.visual-editor-host :global(.visual-chip-internal) {
+		border: 1px solid var(--color-danger-600);
+		color: var(--color-danger-800);
+	}
+
+	.visual-editor-host :global(.visual-chip-title) {
+		border: 1px solid var(--color-border);
+		color: var(--color-fg);
+	}
+
+	.visual-editor-host :global(.visual-cursor) {
+		position: relative;
+		display: inline-block;
+		width: 0;
+		border-inline-start: 2px solid var(--cursor-color);
+		pointer-events: none;
+	}
+
+	.visual-editor-host :global(.visual-cursor)::after {
+		content: attr(aria-label) "";
+		position: absolute;
+		top: -1.25rem;
+		inset-inline-start: -2px;
+		padding: 0 0.25rem;
+		background: var(--cursor-color);
+		color: #fff;
+		font-size: 0.75rem;
+		white-space: nowrap;
+	}
+
+	.visual-editor-host :global(.visual-remote-selection) {
+		background-color: color-mix(in srgb, var(--cursor-color) 20%, transparent);
+	}
+
+	.visual-editor-host :global(.visual-raw),
+	.visual-editor-host :global(.visual-type-body) {
+		font-family: ui-monospace, monospace;
+		white-space: pre-wrap;
+	}
+
+	.visual-editor-host :global(.visual-agenda-controls) {
+		display: inline-flex;
+		gap: 0.125rem;
+		margin-inline-end: 0.25rem;
+	}
+
+	.visual-editor-host :global(.visual-agenda-controls button) {
+		min-width: 24px;
+		min-height: 24px;
+	}
+
+	.visual-editor-host :global(.visual-form) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		margin: 0.25rem 0;
+		padding: 0.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		font-size: 0.875rem;
+	}
+
+	.visual-editor-host :global(.visual-field) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	@media (pointer: coarse) {
+		.visual-tool,
+		.visual-editor-host :global(.visual-agenda-controls button) {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
+</style>
