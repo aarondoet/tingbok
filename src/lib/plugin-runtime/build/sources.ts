@@ -43,6 +43,7 @@ export const EXAMPLE_PLUGINS = [
 	"tests/fixtures/plugins/example-lib-v2",
 	"tests/fixtures/plugins/example-lang-fr",
 	"tests/fixtures/plugins/example-ja-only",
+	"tests/fixtures/plugins/example-leaky",
 ] as const;
 
 /** A French translation of core, compiled into test builds only (the e2e language picker). */

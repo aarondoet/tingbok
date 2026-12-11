@@ -1,0 +1,11 @@
+{
+	"name": "tingbok-example-leaky",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "example:leaky",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts"
+	}
+}

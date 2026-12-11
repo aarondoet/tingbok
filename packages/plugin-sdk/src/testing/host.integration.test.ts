@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
+import type { ServerContext } from "../plugin/context.ts";
+import { defineServer } from "../plugin/define.ts";
 import type { TestPlugin, TestHost } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -80,5 +82,63 @@ describe("createTestHost over PostgreSQL", () => {
 			sql`SELECT current_schema() AS schema`,
 		);
 		expect(rows[0]?.schema).toBe("plugin_example_hello");
+	});
+});
+
+describe("the testkit's protocol reader", () => {
+	const database = useTestDatabase();
+
+	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [
+				{ id: "b", publicText: "open", internalText: "open+secret" },
+				{ id: "a", publicText: "open", internalText: "open+secret" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			expect(await ctx.protocols.readText("a", { version: "public" })).toBe(
+				"open",
+			);
+			expect(await ctx.protocols.readText("a", { version: "internal" })).toBe(
+				"open+secret",
+			);
+			expect(
+				await ctx.protocols.readText("zz", { version: "internal" }),
+			).toBeUndefined();
+			expect(await ctx.protocols.get("a")).toBeUndefined();
+			expect(await ctx.protocols.getType("t")).toBeUndefined();
+			expect(await ctx.protocols.listAttachments("a")).toEqual([]);
+			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
+			expect(await ctx.protocols.listIds({ after: "a", limit: 5 })).toEqual([
+				"b",
+			]);
+			expect(await ctx.access.canReadInternal({ kind: "system" }, "a")).toBe(
+				true,
+			);
+			expect(await ctx.access.canReadInternal({ kind: "anonymous" }, "a")).toBe(
+				false,
+			);
+			expect(host.surfaces("example:hello" as PluginId)).toEqual({
+				actions: [],
+				routes: [],
+			});
+			expect(host.surfaces("example:nobody" as PluginId)).toEqual({
+				actions: [],
+				routes: [],
+			});
+		} finally {
+			await host.close();
+		}
 	});
 });

@@ -8,7 +8,11 @@
 import postgres, { type Sql } from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
-import type { ActionDeclarations, SettingsSchemas } from "../plugin/context.ts";
+import type {
+	ActionDeclarations,
+	ProtocolReader,
+	SettingsSchemas,
+} from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
@@ -40,6 +44,7 @@ import {
 import {
 	createRegistrations,
 	type RegisteredAction,
+	type RegisteredRoute,
 	type Registrations,
 } from "../runtime/registrations.ts";
 import { FakeClock } from "./clock.ts";
@@ -81,6 +86,20 @@ export interface TestHostOptions {
 	timeZone?: string;
 	/** The instance base URL. Default: `http://localhost`. */
 	baseUrl?: string;
+	/**
+	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
+	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
+	 */
+	protocols?: readonly TestProtocol[];
+}
+
+/** A protocol of the testkit: its public text and its full text (the internal version). */
+export interface TestProtocol {
+	id: string;
+	slug?: string;
+	typeId?: string;
+	publicText: string;
+	internalText: string;
 }
 
 /** A recorded `after` event: what the engine emitted in a transaction. */
@@ -119,6 +138,11 @@ export interface TestHost {
 	exportsOf(id: PluginId): unknown;
 	/** A registered action of a running plugin. */
 	action(id: PluginId, name: string): RegisteredAction | undefined;
+	/** The actions and routes a running plugin registered. */
+	surfaces(id: PluginId): {
+		actions: RegisteredAction[];
+		routes: RegisteredRoute[];
+	};
 	/** The access a consumer gets to other plugins' exports (the consumer's declared range applies). */
 	access(consumer: PluginId): ReturnType<ServerPlugins["access"]>;
 	/** A plugin's own database handle, connected as its role on its schema. */
@@ -133,6 +157,28 @@ export interface TestHost {
 }
 
 /** The fixed key of the testkit's plugin role passwords (tests only). */
+/** `ctx.protocols` over fixed protocols: the public text, or the full one for `version: "internal"`. */
+function fakeProtocolReader(
+	protocols: readonly TestProtocol[],
+): ProtocolReader {
+	const find = (id: string) => protocols.find((p) => p.id === id);
+	return {
+		get: async () => undefined,
+		readText: async (id, { version }) => {
+			const found = find(id);
+			if (!found) return undefined;
+			return version === "internal" ? found.internalText : found.publicText;
+		},
+		listAttachments: async () => [],
+		getType: async () => undefined,
+		listIds: async ({ after, limit }) =>
+			protocols
+				.map((p) => p.id)
+				.filter((id) => after === undefined || id > after)
+				.slice(0, limit),
+	};
+}
+
 const TEST_SETTINGS_KEY = new Uint8Array(32).fill(7);
 
 function connectionOptions(
@@ -421,6 +467,14 @@ export async function createTestHost(
 				plugins: access,
 				localeOf: async () => "en",
 				timeZone: async () => timeZone,
+				...(options.protocols
+					? {
+							protocols: fakeProtocolReader(options.protocols),
+							access: {
+								canReadInternal: async (actor) => actor.kind === "system",
+							},
+						}
+					: {}),
 			}),
 		log: logger,
 	});
@@ -441,6 +495,7 @@ export async function createTestHost(
 		// A plugin reads its own exports, which is never an undeclared read.
 		exportsOf: (id) => serverPlugins.access(id).get(id),
 		action: (id, name) => registrations.action(id, name),
+		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,
 		admin,
