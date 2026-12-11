@@ -123,7 +123,7 @@ describe("the create protocol form", () => {
 			await refusalOf(
 				submitForm(
 					create,
-					{ typeId, date: "2026-12-24", startNow: "" },
+					{ typeId, date: "2026-12-24", startNow: false },
 					{
 						locals: member as never,
 					},
@@ -136,7 +136,7 @@ describe("the create protocol form", () => {
 		const typeId = await editorialType("Fdate");
 		const outcome = await submitForm(
 			create,
-			{ typeId, date: "2026-02-31", startNow: "" },
+			{ typeId, date: "2026-02-31", startNow: false },
 			{ locals: editor as never },
 		);
 		expect(outcome.issues).toEqual([
@@ -149,7 +149,7 @@ describe("the create protocol form", () => {
 		const location = await redirectOf(
 			submitForm(
 				create,
-				{ typeId, date: "2026-12-24", startNow: "" },
+				{ typeId, date: "2026-12-24", startNow: false },
 				{ locals: editor as never },
 			),
 		);
@@ -165,7 +165,7 @@ describe("the create protocol form", () => {
 		await redirectOf(
 			submitForm(
 				create,
-				{ typeId, date: "2026-12-24", startNow: "on" },
+				{ typeId, date: "2026-12-24", startNow: true },
 				{ locals: editor as never },
 			),
 		);
@@ -183,7 +183,7 @@ describe("the create protocol form", () => {
 					{
 						typeId: "00000000-0000-4000-8000-0000000000c1",
 						date: "2026-12-24",
-						startNow: "",
+						startNow: false,
 					},
 					{},
 				),

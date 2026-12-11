@@ -20,12 +20,6 @@ function isCalendarDate(text: string): boolean {
 	}
 }
 
-/** A checkbox: `on` when ticked, nothing when not. */
-const checkbox = v.pipe(
-	v.optional(v.string(), ""),
-	v.transform((value) => value === "on"),
-);
-
 /** The form of a new protocol: its meeting type, its date and whether the meeting starts now. */
 export const CreateProtocol = v.object({
 	typeId: v.pipe(v.string(), v.uuid()),
@@ -35,6 +29,6 @@ export const CreateProtocol = v.object({
 		v.check(isCalendarDate, () => m.protocols_error_date()),
 		v.transform((text) => Temporal.PlainDate.from(text)),
 	),
-	startNow: checkbox,
+	startNow: v.optional(v.boolean(), false),
 });
 export type CreateProtocol = v.InferOutput<typeof CreateProtocol>;

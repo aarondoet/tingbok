@@ -21,6 +21,10 @@
 	const { fields } = create;
 	const messages = (issues: { message: string }[] | undefined) =>
 		issues?.map((issue) => issue.message);
+
+	/** An option's text: the type's name and its short name. */
+	const typeLabel = (type: { name: string; shortName: string }) =>
+		`${type.name} (${type.shortName})`;
 </script>
 
 <Heading level={1}>{m.protocols_new_title()}</Heading>
@@ -36,9 +40,9 @@
 			error={messages(fields.typeId.issues())}
 			required
 		>
-			<Select name="typeId" required>
+			<Select {...fields.typeId.as("select")} required>
 				{#each data.types as type (type.id)}
-					<option value={type.id}>{type.name} ({type.shortName})</option>
+					<option value={type.id}>{typeLabel(type)}</option>
 				{/each}
 			</Select>
 		</Field>
@@ -54,8 +58,8 @@
 			/>
 		</Field>
 		<label class="flex items-center gap-2 text-sm">
-			<input type="checkbox" name="startNow" value="on" />
-			{m.protocols_new_start_now()}
+			<input {...fields.startNow.as("checkbox")} />
+			<span>{m.protocols_new_start_now()}</span>
 		</label>
 		<div>
 			<Button>{m.protocols_new_submit()}</Button>

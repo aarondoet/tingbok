@@ -52,6 +52,27 @@ describe("the new protocol page", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("renders an option without a value as an empty value (Svelte's fallback)", async () => {
+		const screen = await render(Page, {
+			data: {
+				types: [{ id: undefined, name: "Broken", shortName: "?" }],
+			},
+		} as never);
+		const option = screen.container.querySelector<HTMLOptionElement>(
+			"select option:last-child",
+		);
+		expect(option?.value).toBe("");
+		// An update that keeps the value keeps the empty value too.
+		await screen.rerender({
+			data: { types: [{ id: undefined, name: "Renamed", shortName: "?" }] },
+		} as never);
+		expect(
+			screen.container.querySelector<HTMLOptionElement>(
+				"select option:last-child",
+			)?.value,
+		).toBe("");
+	});
+
 	it("shows a date that is not a calendar date on the date field", async () => {
 		state.issues.date = [{ message: "Enter a real date as YYYY-MM-DD." }];
 		const screen = await render(Page, { data: { types } } as never);

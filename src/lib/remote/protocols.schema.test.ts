@@ -13,7 +13,7 @@ describe("the create form", () => {
 		const parsed = v.parse(CreateProtocol, {
 			typeId: TYPE,
 			date: " 2026-12-24 ",
-			startNow: "on",
+			startNow: true,
 		});
 		expect(parsed).toEqual({
 			typeId: TYPE,
