@@ -28,8 +28,20 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - The chosen groups and the status of the list are announced through the combobox's status region.
 - A group that no sign-in has sent yet is named in a text notice above the lists.
 
+## Source editor (protocol text, `src/lib/editor/source/`)
+
+- The toolbar is a labelled group with two buttons, both with text: the authorship toggle (`aria-pressed` says whether the marks are shown; it is not shown without a loader) and the problems button, whose text carries the count.
+- The usage hint is linked to the editor with `aria-describedby` and says that Tab expands a shorthand line.
+- Authorship is never colour alone: each author has a legend entry with a name, and the marks carry a text decoration and a border.
+- Expanding a shorthand line and a failed expansion are announced through the live region (`role="status"`, polite). Check that the message names the line that failed.
+- Keyboard only: type text, move the cursor with the arrow keys, expand a shorthand line with Tab, open completions while typing and choose one with the arrow keys and Enter (Escape closes it), open the problems panel from the toolbar and move through its entries, and reach the toolbar buttons with Tab. The focus ring is visible in both themes.
+- Collaboration: a collaborator's cursor is labelled with their name. The editor does not show the connection status yet; the status region and reconnect behaviour are P5-10, so do not sign off that item here.
+- Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
+- Lint problems are read out with their level written in the message ("Error: …"); the marker's colour is never the only signal.
+
 ## Manual checks (before a release)
 
 1. Keyboard only: create a type, add two agenda items, move one, remove one, add a field with two options, and save each form. Check that focus stays where you expect after each move and removal.
 2. Screen reader on the agenda and fields editors: check that each row's buttons say which item they act on, and that a move is announced.
 3. Light and dark themes, and 200 % zoom: the fields and buttons stay readable.
+4. Source editor: run the keyboard-only and screen-reader checks above on a protocol with two collaborators, and check the announcements when a shorthand line fails to expand.

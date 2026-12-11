@@ -1463,5 +1463,21 @@
 	"meeting_types_new_intro": "Give the meeting type a name and a short name. The rest of its settings follow on its page.",
 	"meeting_types_new_title": "New meeting type",
 	"meeting_types_none": "No meeting types yet.",
-	"meeting_types_title": "Meeting types"
+	"meeting_types_title": "Meeting types",
+	"source_editor_authored_by": "Written by {$author} at {$at :datetime}",
+	"source_editor_authored_unknown": "Written before authorship was recorded",
+	"source_editor_authorship_hide": "Hide authorship",
+	"source_editor_authorship_legend": "Authors",
+	"source_editor_authorship_show": "Show authorship",
+	"source_editor_expand_failed": "The line cannot be expanded: {$reason}",
+	"source_editor_expand_hint": "Press Tab to expand this line",
+	"source_editor_expanded": "The line was expanded",
+	"source_editor_label": "Protocol source text",
+	"source_editor_noscript": "The source editor needs JavaScript. Turn JavaScript on to edit this protocol.",
+	"source_editor_level_critical": "Critical",
+	"source_editor_level_error": "Error",
+	"source_editor_level_info": "Info",
+	"source_editor_level_warn": "Warning",
+	"source_editor_problems": "Problems ({$count :integer})",
+	"source_editor_toolbar": "Editor tools"
 }

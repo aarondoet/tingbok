@@ -423,3 +423,10 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **A plugin's actor is checked fail-closed** (2026-12-11): `ctx.access.canReadInternal` accepts users with a current snapshot and anonymous visitors. Tokens, the system actor and unknown kinds get `false`, so a plugin cannot obtain internal read by naming an actor kind it does not hold. `ctx.protocols.readText` runs as the system actor and returns the full text for `version: "internal"`; the plugin filters for readers without internal read.
 - **A planned protocol's date comes from its slug** (2026-12-11): the protocol's date in `ctx.protocols.get` is its start from the front matter once the indexer has written it, and the date in the slug while it is planned. Nothing else in the row carries a date before that.
 - **The route inventory lists every route file and remote function** (2026-12-11): `tests/confidentiality/inventory.ts` gives each one its return kind (none, metadata, text, plugin) and its gate. A new route file fails `inventory.test.ts` until it has an entry; a text route must be a test-only route or name `readProtocolText`.
+
+## Source editor (P5-5)
+
+- **The source editor binds Yjs 14 with `@y/codemirror`, not `y-codemirror.next`** (2026-12-11, owner): the row's package needs Yjs 13 and cannot be used with the pinned `@y/y`. `@y/codemirror` 0.0.0-4 (pinned in ADR 0001) is the binding, with `@codemirror/view` and `@codemirror/state` as development dependencies.
+- **Autocomplete ships its registries now and its people and tag sources later** (2026-12-11, owner): block-type names, shorthand types and `[[ID]]` come from the existing registries. `@person` and `#tag` go through an autocomplete source hook that returns nothing until the people and tag sources exist.
+- **Heading folding stays in P5-12** (2026-12-11, owner): P5-5 has no folding, although §7.3 lists it.
+- **The source editor runs on a test-only route until P6-4** (2026-12-11, owner): the route lives under `src/routes/(test)/`, and the co-edit test starts two app instances on one database and opens one browser on each. P6-4 adds the real protocol page.

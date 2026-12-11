@@ -1,0 +1,255 @@
+<!--
+	The source editor of one protocol (CodeMirror 6 on the protocol's Yjs text, with the collaborators'
+	cursors). The toolbar toggles the authorship marks and opens the problems panel; a usage hint says
+	that Tab expands a shorthand line; a live region announces expansions and their failures. Every
+	control is a button with its text, so the editor is operable from the keyboard alone.
+-->
+<script lang="ts">
+	import { onMount } from "svelte";
+	import type { CompletionSource } from "@codemirror/autocomplete";
+	import type { Awareness } from "@y/protocols/awareness";
+	import type * as Y from "@y/y";
+	import { Button } from "@tingbok/plugin-sdk/ui";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import type { LintOptions } from "#lib/syntax/lint.ts";
+	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+	import { type AuthorSpan, authorLegend } from "./authorship.ts";
+	import {
+		createSourceEditor,
+		type SourceEditor,
+		type SourceText,
+	} from "./editor.ts";
+
+	type Props = {
+		/** The protocol's Yjs text. */
+		ytext: SourceText;
+		/** The awareness of the room: the collaborators' cursors and presence. */
+		awareness: Awareness;
+		registry: SyntaxRegistry;
+		/** The protocol's lint options; their context gives the locale and the time zone. */
+		lint: LintOptions;
+		/** This user, as the collaborators see the cursor. */
+		user: { name: string; color: string };
+		/** The authorship of the current text; without it the toggle is not shown. */
+		loadAuthorship?: () => Promise<AuthorSpan[]>;
+		/** Further completion sources from the caller. */
+		completionSources?: CompletionSource[];
+		undoManager?: Y.UndoManager;
+	};
+
+	let {
+		ytext,
+		awareness,
+		registry,
+		lint,
+		user,
+		loadAuthorship,
+		completionSources,
+		undoManager,
+	}: Props = $props();
+
+	const uid = $props.id();
+	const hintId = `${uid}-hint`;
+	let host: HTMLDivElement | undefined = $state();
+	let editor: SourceEditor | undefined = $state();
+	let announcement = $state("");
+	let problems = $state(0);
+	let authorship = $state<AuthorSpan[] | null>(null);
+	let authorshipBusy = $state(false);
+	/** The last loaded legend; hiding the authorship only hides it, so a reload updates its rows in place. */
+	let legend = $state<ReturnType<typeof authorLegend>>([]);
+
+	onMount(() => {
+		const created = createSourceEditor({
+			parent: host as HTMLDivElement,
+			ytext,
+			awareness,
+			registry,
+			lint,
+			label: m.source_editor_label(),
+			describedBy: hintId,
+			user,
+			completionSources,
+			undoManager,
+			announce: (message) => {
+				announcement = message;
+			},
+			onProblems: (count) => {
+				problems = count;
+			},
+		});
+		editor = created;
+		return () => created.destroy();
+	});
+
+	/** Shows the authorship of the text, or hides it when it is shown. */
+	async function toggleAuthorship(
+		load: () => Promise<AuthorSpan[]>,
+		current: SourceEditor,
+	): Promise<void> {
+		if (authorship !== null) {
+			current.hideAuthorship();
+			authorship = null;
+			return;
+		}
+		authorshipBusy = true;
+		try {
+			const spans = await load();
+			authorship = spans;
+			legend = authorLegend(spans);
+			current.showAuthorship(spans);
+		} finally {
+			authorshipBusy = false;
+		}
+	}
+</script>
+
+<div class="source-editor">
+	<div
+		class="source-editor-tools"
+		role="group"
+		aria-label={m.source_editor_toolbar()}
+	>
+		{#if editor !== undefined}
+			{@const current = editor}
+			{#if loadAuthorship !== undefined}
+				{@const load = loadAuthorship}
+				<Button
+					type="button"
+					color="secondary"
+					aria-pressed={authorship !== null}
+					disabled={authorshipBusy}
+					onclick={() => toggleAuthorship(load, current)}
+				>
+					{authorship === null
+						? m.source_editor_authorship_show()
+						: m.source_editor_authorship_hide()}
+				</Button>
+			{/if}
+			<Button
+				type="button"
+				color="secondary"
+				onclick={() => current.openProblems()}
+			>
+				{m.source_editor_problems({ count: problems })}
+			</Button>
+		{/if}
+	</div>
+	<p id={hintId} class="source-editor-hint">{m.source_editor_expand_hint()}</p>
+	<ul
+		class="source-editor-legend"
+		aria-label={m.source_editor_authorship_legend()}
+		hidden={authorship === null}
+	>
+		{#each legend as entry, index (index)}
+			<li>
+				<span
+					class={["source-editor-swatch", entry.className]}
+					aria-hidden="true"
+				></span>{entry.author}
+			</li>
+		{/each}
+	</ul>
+	<div class="source-editor-host" bind:this={host}></div>
+	<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
+</div>
+
+<style>
+	.source-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.source-editor-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+
+	.source-editor-hint {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.source-editor-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+		font-size: 0.875rem;
+	}
+
+	/* The swatch is a short rule in the author's style: its meaning is also the author's name. */
+	.source-editor-swatch {
+		display: inline-block;
+		width: 1.5em;
+		margin-inline-end: 0.25rem;
+		vertical-align: middle;
+		border-bottom: 2px solid;
+	}
+
+	.source-editor-host :global(.cm-editor) {
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+	}
+
+	.source-editor-host :global(.cm-editor.cm-focused) {
+		outline: 2px solid var(--color-primary-600);
+		outline-offset: 2px;
+	}
+
+	.source-editor-host :global(.cm-content) {
+		font-family: ui-monospace, monospace;
+		min-height: 12rem;
+	}
+
+	.source-editor-host :global(.cm-shorthand-ghost) {
+		color: var(--color-muted);
+		font-style: italic;
+	}
+
+	/* Six author styles: a colour and an underline pattern, so no author is told apart by colour alone. */
+	.source-editor-host :global(.cm-author-0),
+	.source-editor-swatch.cm-author-0 {
+		text-decoration: underline solid var(--color-primary-600) 2px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--color-primary-600);
+	}
+
+	.source-editor-host :global(.cm-author-1),
+	.source-editor-swatch.cm-author-1 {
+		text-decoration: underline dashed var(--color-danger-600) 2px;
+		border-bottom-style: dashed;
+		border-bottom-color: var(--color-danger-600);
+	}
+
+	.source-editor-host :global(.cm-author-2),
+	.source-editor-swatch.cm-author-2 {
+		text-decoration: underline dotted var(--color-primary-800) 2px;
+		border-bottom-style: dotted;
+		border-bottom-color: var(--color-primary-800);
+	}
+
+	.source-editor-host :global(.cm-author-3),
+	.source-editor-swatch.cm-author-3 {
+		text-decoration: underline double var(--color-danger-800) 3px;
+		border-bottom-style: double;
+		border-bottom-color: var(--color-danger-800);
+	}
+
+	.source-editor-host :global(.cm-author-4),
+	.source-editor-swatch.cm-author-4 {
+		text-decoration: underline wavy var(--color-primary-400) 2px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--color-primary-400);
+	}
+
+	.source-editor-host :global(.cm-author-5),
+	.source-editor-swatch.cm-author-5 {
+		text-decoration: underline dashed var(--color-muted) 2px;
+		border-bottom-style: dashed;
+		border-bottom-color: var(--color-muted);
+	}
+</style>

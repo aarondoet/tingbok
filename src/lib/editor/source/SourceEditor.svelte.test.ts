@@ -1,0 +1,392 @@
+import * as Y from "@y/y";
+import { Awareness } from "@y/protocols/awareness";
+import * as v from "valibot";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { render } from "vitest-browser-svelte";
+import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { m } from "#lib/i18n/generated/messages.js";
+import type { LintOptions } from "#lib/syntax/lint.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import type { AuthorSpan } from "./authorship.ts";
+import SourceEditor from "./SourceEditor.svelte";
+
+useLocale("en");
+
+// The linter reports 300 ms after the editor starts or changes. A test that ends first would let that
+// report render after its locale is gone, so the grace period runs while the locale is still set.
+afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
+
+const todo: SyntaxContribution = {
+	lang: "todo",
+	bare: "markdown",
+	body: "markdown",
+	schema: v.object({
+		status: v.optional(v.picklist(["open", "resolved"]), "open"),
+		assignees: v.optional(v.array(v.string())),
+	}),
+	abbreviation: { mention: "assignees", form: "taskline" },
+};
+
+const registry = createSyntaxRegistry([
+	{ pluginId: "test:todos", contribution: todo },
+]);
+
+const lint: LintOptions = {
+	registry,
+	context: {
+		locale: "en",
+		timeZone: "UTC",
+		directory: [],
+		attendees: [],
+		earlierOccurrences: [],
+		attachments: [],
+	},
+};
+
+/** A protocol's text and awareness, as the room gives them; the component is rendered on them. */
+function room(text = "") {
+	const doc = new Y.Doc();
+	const ytext = doc.get("source");
+	if (text !== "") ytext.insert(0, text);
+	const awareness = new Awareness(doc);
+	return { doc, ytext, awareness };
+}
+
+/** The authorship legend (kept in the page, shown only while the authorship is). */
+function legendOf(container: HTMLElement): HTMLElement {
+	const legend = container.querySelector<HTMLElement>(".source-editor-legend");
+	if (legend === null) throw new Error("no legend");
+	return legend;
+}
+
+/** The editor's text area: the element that takes the keyboard. */
+function contentOf(container: HTMLElement): HTMLElement {
+	const content = container.querySelector<HTMLElement>(".cm-content");
+	if (content === null) throw new Error("no editor content");
+	return content;
+}
+
+describe("SourceEditor", () => {
+	it("is a labelled text area with its tools and a usage hint, and is axe-clean", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await expect
+			.element(screen.getByRole("textbox", { name: m.source_editor_label() }))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText(m.source_editor_expand_hint()))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: /Problems \(0\)/ }))
+			.toBeVisible();
+		// Without an authorship loader there is no toggle.
+		expect(screen.container.querySelector("button[aria-pressed]")).toBeNull();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("shows the room's text and sends what is typed into the room", async () => {
+		const { ytext, awareness } = room("Existing line\n");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await expect
+			.element(screen.getByRole("textbox", { name: m.source_editor_label() }))
+			.toHaveTextContent("Existing line");
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("Typed");
+		expect(ytext.toString()).toContain("Typed");
+		expect(ytext.toString()).toContain("Existing line");
+	});
+
+	it("previews the expansion of a shorthand line after the caret", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("todo Send minutes");
+		const ghost = screen.container.querySelector(".cm-shorthand-ghost");
+		expect(ghost?.textContent).toContain("Send minutes");
+		expect(ghost?.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("expands a shorthand line on Tab, as one step, and announces it", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("todo Send minutes");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).not.toMatch(/^todo Send/);
+		expect(ytext.toString()).toContain("Send minutes");
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent(m.source_editor_expanded());
+	});
+
+	it("expands on Mod-Enter as well", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("todo Ship it");
+		await userEvent.keyboard("{Control>}{Enter}{/Control}");
+		expect(ytext.toString()).toContain("Ship it");
+		expect(ytext.toString()).not.toMatch(/^todo Ship/);
+	});
+
+	it("leaves a failed expansion as it is and says why, and Tab still moves the focus", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("todo status:nonsense Send minutes");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).toBe("todo status:nonsense Send minutes");
+		const status = screen.getByRole("status").element();
+		await vi.waitFor(() =>
+			expect(status.textContent).toContain("cannot be expanded"),
+		);
+		expect(document.activeElement).not.toBe(contentOf(screen.container));
+	});
+
+	it("leaves Tab alone on a line that is not shorthand", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("plain words");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).toBe("plain words");
+		expect(document.activeElement).not.toBe(contentOf(screen.container));
+	});
+
+	it("leaves Tab alone when the caret is inside a shorthand line, not at its end", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("todo Send minutes");
+		await userEvent.keyboard("{ArrowLeft>7/}");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).toBe("todo Send minutes");
+		expect(document.activeElement).not.toBe(contentOf(screen.container));
+	});
+
+	it("counts the problems of the text in the toolbar and opens them in the panel", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		ytext.insert(0, "```todo\n---\nstatus: nonsense\n---\n```\n");
+		await expect
+			.element(screen.getByRole("button", { name: /Problems \([1-9]\d*\)/ }))
+			.toBeVisible();
+		await userEvent.click(
+			screen.getByRole("button", { name: /Problems \([1-9]\d*\)/ }),
+		);
+		await expect
+			.element(screen.container.querySelector(".cm-panel-lint") as HTMLElement)
+			.toBeVisible();
+	});
+
+	it("shows who wrote each part of the text when asked, and hides it again", async () => {
+		const { ytext, awareness } = room("Written here");
+		const spans: AuthorSpan[] = [
+			{
+				text: "Written",
+				author: "Anna",
+				at: Temporal.Instant.from("2026-12-10T08:30:00Z"),
+			},
+			{ text: " here", author: "Ben", at: null },
+		];
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			loadAuthorship: async () => spans,
+		});
+		const toggle = screen.getByRole("button", {
+			name: m.source_editor_authorship_show(),
+		});
+		await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+		await userEvent.click(toggle);
+		await expect
+			.element(
+				screen.getByRole("button", { name: m.source_editor_authorship_hide() }),
+			)
+			.toHaveAttribute("aria-pressed", "true");
+		const legend = screen
+			.getByRole("list", { name: m.source_editor_authorship_legend() })
+			.element();
+		await vi.waitFor(() => expect(legend.textContent).toContain("Anna"));
+		expect(
+			screen.container.querySelectorAll(".cm-content .cm-author").length,
+		).toBe(2);
+		await expectNoAxeViolations(screen.container);
+		// An expansion while the legend shows announces it; the legend is unchanged.
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("{Control>}{End}{/Control}\ntodo Read it");
+		await userEvent.keyboard("{Tab}");
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent(m.source_editor_expanded());
+		expect(
+			screen.container.querySelector(".source-editor-legend"),
+		).not.toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", { name: m.source_editor_authorship_hide() }),
+		);
+		expect(
+			screen.container.querySelectorAll(".cm-content .cm-author").length,
+		).toBe(0);
+		expect(legendOf(screen.container).hidden).toBe(true);
+	});
+
+	it("shows no legend and no marks for a text with no recorded authors", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			loadAuthorship: async () => [],
+		});
+		await userEvent.click(
+			screen.getByRole("button", { name: m.source_editor_authorship_show() }),
+		);
+		await expect
+			.element(
+				screen.getByRole("button", { name: m.source_editor_authorship_hide() }),
+			)
+			.toHaveAttribute("aria-pressed", "true");
+		expect(
+			screen.container.querySelectorAll(".source-editor-legend li"),
+		).toHaveLength(0);
+		expect(
+			screen.container.querySelectorAll(".cm-content .cm-author"),
+		).toHaveLength(0);
+	});
+
+	it("keeps the legend rows when the same authors are shown again", async () => {
+		const { ytext, awareness } = room("Same author");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			loadAuthorship: async (): Promise<AuthorSpan[]> => [
+				{ text: "Same", author: "Anna", at: null },
+			],
+		});
+		const show = () =>
+			screen
+				.getByRole("button", { name: /authorship/ })
+				.element() as HTMLElement;
+		show().click();
+		await vi.waitFor(() =>
+			expect(legendOf(screen.container).hidden).toBe(false),
+		);
+		show().click();
+		await vi.waitFor(() =>
+			expect(legendOf(screen.container).hidden).toBe(true),
+		);
+		show().click();
+		await vi.waitFor(() =>
+			expect(legendOf(screen.container).hidden).toBe(false),
+		);
+		expect(
+			screen.container.querySelectorAll(".source-editor-legend li"),
+		).toHaveLength(1);
+		expect(legendOf(screen.container).textContent).toContain("Anna");
+	});
+
+	it("updates the legend when the authors of a later loading differ", async () => {
+		const { ytext, awareness } = room("Two authors");
+		let loads = 0;
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			loadAuthorship: async (): Promise<AuthorSpan[]> => {
+				loads += 1;
+				return [
+					{ text: "Two", author: loads === 1 ? "Anna" : "Ben", at: null },
+				];
+			},
+		});
+		const show = () =>
+			screen
+				.getByRole("button", { name: /authorship/ })
+				.element() as HTMLElement;
+		show().click();
+		await vi.waitFor(() =>
+			expect(
+				screen.container.querySelector(".source-editor-legend")?.textContent,
+			).toContain("Anna"),
+		);
+		show().click();
+		await vi.waitFor(() =>
+			expect(legendOf(screen.container).hidden).toBe(true),
+		);
+		show().click();
+		await vi.waitFor(() =>
+			expect(
+				screen.container.querySelector(".source-editor-legend")?.textContent,
+			).toContain("Ben"),
+		);
+	});
+});

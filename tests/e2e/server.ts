@@ -63,34 +63,49 @@ const database = external
 	: await containerDatabase();
 const { server } = database;
 
-const app = spawn(process.execPath, ["build/server.js"], {
-	stdio: "inherit",
-	env: {
-		...process.env,
-		DB_HOST: server.host,
-		DB_PORT: String(server.port),
-		DB_NAME: server.database,
-		DB_USER: server.user,
-		DB_PASSWORD: server.password,
-		DB_SSL: server.ssl ? "no-verify" : "off",
-		METRICS_TOKEN: E2E_METRICS_TOKEN,
-	},
-});
+/*
+ * Two instances on the database: the port of the end-to-end tests and the next one. The co-editing
+ * tests open one browser on each, so the collaboration crosses instances (SECOND_BASE_URL in
+ * tests/e2e/source-editor.test.ts).
+ */
+const port = Number(process.env.PORT ?? "4173");
+const apps = [port, port + 1].map((instancePort) =>
+	spawn(process.execPath, ["build/server.js"], {
+		stdio: "inherit",
+		env: {
+			...process.env,
+			PORT: String(instancePort),
+			PUBLIC_URL: `http://127.0.0.1:${instancePort}`,
+			DB_HOST: server.host,
+			DB_PORT: String(server.port),
+			DB_NAME: server.database,
+			DB_USER: server.user,
+			DB_PASSWORD: server.password,
+			DB_SSL: server.ssl ? "no-verify" : "off",
+			METRICS_TOKEN: E2E_METRICS_TOKEN,
+		},
+	}),
+);
 
 let stopping = false;
 async function stop(code: number): Promise<void> {
 	if (stopping) return;
 	stopping = true;
-	if (app.exitCode === null) {
-		const exited = new Promise((done) => app.once("exit", done));
-		app.kill("SIGTERM");
-		await exited;
-	}
+	const exits = apps
+		.filter((app) => app.exitCode === null)
+		.map((app) => {
+			const exited = new Promise((done) => app.once("exit", done));
+			app.kill("SIGTERM");
+			return exited;
+		});
+	await Promise.all(exits);
 	await database.drop();
 	process.exit(code);
 }
 
-app.once("exit", (code) => void stop(code ?? 1));
+for (const app of apps) {
+	app.once("exit", (code) => void stop(code ?? 1));
+}
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
 	process.once(signal, () => void stop(0));
 }
