@@ -286,6 +286,8 @@ Users suppress your diagnostics like core ones, with the forms of the syntax ref
 
 The testkit checks these rules through the host's document engine: `conformanceChecks({ …, syntax })` takes a `SyntaxHarness` (lint, parse, serialize, the samples and the context), which the host supplies. It fails a rule outside the namespace, a rule without a check or `lintBody`, a rule whose check is not pure, a diagnostic that no suppression form reaches, a critical diagnostic that a suppression takes effect on, and a quick fix that does not remove its diagnostic.
 
+**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system actor only), and the check fails when a handler returns the marker. A plugin that reads `version: "internal"` must filter for readers without internal read (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes.
+
 ## Sample plugins
 
 The host's `tests/fixtures/plugins/` holds sample plugins used by its tests. They are not part of the SDK; read them as examples of manifest, server, client and message files:

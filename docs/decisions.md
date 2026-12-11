@@ -416,6 +416,8 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 
 ## Access enforcement (P6-9)
 
+- **The plugin confidentiality check drives public surfaces** (2026-12-11, owner): the testkit host can serve `ctx.protocols` from fixed protocols (`createTestHost({ protocols })`), and `conformanceChecks` calls the handlers of routes with `auth: "public"` and of routes and actions needing only `core:protocol.read` as an anonymous actor, failing when the marker of the internal part is returned. Routes needing more than public read are not driven, because their permission is the plugin's gate.
+
 - **P6-9 is built before the protocol view and attachments** (2026-12-11, owner): the task covers the read paths that exist at this point (collaboration room admission and attribution). The protocol view (P6-4) and attachments (P6-6) call `readProtocolText` and extend the route inventory when they land.
 - **The confidentiality suite and the route inventory cover existing paths only** (2026-12-11, owner): `readProtocolText`, the plugin protocol reader, collaboration admission and `blame()`. The server-rendered public view stays in P6-4.
 - **Text reads move into protocol-access** (2026-12-11, owner): the reads of `document_state`, `document_version` and `published_markdown` move into `src/lib/server/protocol-access/`, and the collaboration store calls the module's loader. The lint rule then has no exception. The update log (`document_update`) stays in the collaboration store, which is the write path.

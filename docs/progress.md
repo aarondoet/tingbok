@@ -131,7 +131,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P6-6 | Attachments | open |  |
 | P6-7 | Search and dashboard | open |  |
 | P6-8 | Core hook emitters | open |  |
-| P6-9 | Access enforcement | open | Partly done (not ticked). Done: `readProtocolText` as the only reader of text (`src/lib/server/protocol-access/`), the lint rule, the document tables moved there, gated attribution, `ctx.protocols` and `ctx.access` wired to the module, the confidentiality suite and the route inventory. Decided 2026-12-11 in `docs/decisions.md`. Deferred by the owner on 2026-12-11, still open: the plugin conformance check (a plugin that returns internal text to a public reader must fail it) and the public `agenda_item.title`, which needs the indexer (P6-5). |
+| P6-9 | Access enforcement | ✅ done | `readProtocolText` as the only reader of text (`src/lib/server/protocol-access/`), the lint rule, gated attribution and history, `ctx.protocols` and `ctx.access`, the confidentiality suite and the route inventory. The public `agenda_item.title` came with the indexer (P6-5). The testkit conformance suite drives a plugin's public routes and `core:protocol.read` actions as an anonymous reader over a marker protocol and fails a plugin that returns internal text (`example-leaky` proves it). Decided 2026-12-11 in `docs/decisions.md`. |
 | P6-10 | Lifecycle and compile | open | Blocked on Q27 until asked. |
 | P6-11 | Screenshot tooling | open |  |
 
