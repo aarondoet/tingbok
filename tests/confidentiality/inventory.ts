@@ -27,6 +27,10 @@ const TEST_ROUTE: RouteEntry = {
 /** Keys are the paths of the files, relative to the repository root. */
 export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/history.remote.ts": {
+		returns: "metadata",
+		gate: "core:protocol.edit on the protocol; the forms redirect to the history page and carry no text",
+	},
 	"src/lib/remote/layout.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/locale.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/meeting-types.remote.ts": {
@@ -83,6 +87,14 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/protocols/[slug]/+page.server.ts": {
 		returns: "text",
 		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it",
+	},
+	"src/routes/(app)/protocols/[slug]/history/+page.ts": {
+		returns: "text",
+		gate: "passes the server load's data through unchanged; the text comes from the history readers in +page.server.ts",
+	},
+	"src/routes/(app)/protocols/[slug]/history/+page.server.ts": {
+		returns: "text",
+		gate: "listVersions, readVersion and compareVersions: each answers 403 without core:history.read (internal level), so a public reader never receives a version, a diff or an author",
 	},
 	"src/routes/(app)/protocols/new/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/protocols/new/+page.server.ts": NO_PROTOCOL_DATA,

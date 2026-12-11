@@ -24,6 +24,13 @@ import {
 	readProtocolText,
 	type ProtocolAccessDeps,
 } from "../../src/lib/server/protocol-access/access.ts";
+import {
+	compareVersions,
+	CURRENT,
+	listVersions,
+	readVersion,
+	saveCurrentVersion,
+} from "../../src/lib/server/protocol-access/history.ts";
 import { corePermissions } from "../../src/lib/server/permissions/core.ts";
 import { createPolicy } from "../../src/lib/server/permissions/policy.ts";
 import { loadTypeAccess } from "../../src/lib/server/permissions/type-access.ts";
@@ -168,6 +175,29 @@ describe("confidentiality of internal parts", () => {
 		await expect(attributionOf(access, id, member)).rejects.toThrow();
 		const segments = await attributionOf(access, id, board);
 		expect(segments?.map((segment) => segment.text).join("")).toContain(
+			INTERNAL_MARKERS.heading,
+		);
+	});
+
+	it("history, versions and diffs are refused to public and anonymous readers", async () => {
+		const id = await fixtureProtocol();
+		const versionId = await saveCurrentVersion(db, {
+			protocolId: id,
+			kind: "named",
+			label: "Before the vote",
+		});
+		for (const actor of [member, anonymous]) {
+			await expect(listVersions(access, id, actor)).rejects.toThrow();
+			await expect(readVersion(access, id, versionId, actor)).rejects.toThrow();
+			await expect(readVersion(access, id, CURRENT, actor)).rejects.toThrow();
+			await expect(
+				compareVersions(access, id, versionId, CURRENT, actor),
+			).rejects.toThrow();
+		}
+		const read = await readVersion(access, id, versionId, board);
+		expect(read?.markdown).toContain(INTERNAL_MARKERS.heading);
+		const diff = await compareVersions(access, id, versionId, CURRENT, board);
+		expect(diff?.segments.map((segment) => segment.text).join("")).toContain(
 			INTERNAL_MARKERS.heading,
 		);
 	});
