@@ -680,3 +680,71 @@ describe("VisualEditor front matter", () => {
 		);
 	});
 });
+
+describe("VisualEditor, read-only", () => {
+	it("refuses typing and edits, disables its tools, and still shows the collaborators' changes", async () => {
+		const connected = room("Kept text");
+		const screen = await render(VisualEditor, {
+			ytext: connected.ytext,
+			awareness: connected.awareness,
+			registry,
+			user,
+			locale: "en",
+			timeZone: "UTC",
+			readOnly: true,
+		});
+		const container = screen.container as HTMLElement;
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("x");
+		await settle();
+		expect(connected.ytext.toString()).toBe("Kept text");
+		const bold = toolButton(container, "Bold");
+		expect(bold.getAttribute("aria-disabled")).toBe("true");
+		bold.click();
+		await settle();
+		expect(connected.ytext.toString()).toBe("Kept text");
+		const insert = Array.from(
+			container.querySelectorAll<HTMLButtonElement>(".visual-tool"),
+		).find((button) => button.getAttribute("aria-haspopup") === "menu");
+		expect(insert?.getAttribute("aria-disabled")).toBe("true");
+		insert?.click();
+		await settle();
+		expect(container.querySelector('[role="menu"]')).toBeNull();
+		connected.ytext.doc!.transact(() => connected.ytext.insert(0, "Ben: "));
+		await settle();
+		expect(contentOf(container).textContent).toContain("Ben: Kept text");
+		await expectNoAxeViolations(container);
+		screen.unmount();
+	});
+
+	it("is editable again when the page turns read-only off", async () => {
+		const connected = room("Text");
+		const screen = await render(VisualEditor, {
+			ytext: connected.ytext,
+			awareness: connected.awareness,
+			registry,
+			user,
+			locale: "en",
+			timeZone: "UTC",
+			readOnly: true,
+		});
+		const container = screen.container as HTMLElement;
+		await settle();
+		await screen.rerender({ readOnly: false });
+		await settle();
+		expect(
+			toolButton(container, "Bold").getAttribute("aria-disabled"),
+		).toBeNull();
+		contentOf(container).focus();
+		await userEvent.keyboard("x");
+		await settle();
+		expect(connected.ytext.toString()).toBe("xText");
+		await screen.rerender({ readOnly: true });
+		await settle();
+		await userEvent.keyboard("y");
+		await settle();
+		expect(connected.ytext.toString()).toBe("xText");
+		screen.unmount();
+	});
+});

@@ -73,6 +73,12 @@
 		 * created.
 		 */
 		frontMatterSchema?: GenericSchema;
+		/**
+		 * The text cannot be changed here (the user may only read, or the protocol is published): the
+		 * toolbar and the Insert menu are disabled, and the view takes no input. The collaborators'
+		 * changes still arrive. Read when the editor is created and whenever it changes.
+		 */
+		readOnly?: boolean;
 	};
 
 	let {
@@ -85,6 +91,7 @@
 		folds,
 		undoManager,
 		frontMatterSchema,
+		readOnly = false,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -472,6 +479,14 @@
 		current.internal && current.type !== typeNodeName("internal"),
 	);
 
+	// The bridge refuses the changes of a read-only editor, and the view takes no input.
+	$effect(() => {
+		const mounted = live;
+		if (mounted === undefined) return;
+		mounted.bridge.setReadOnly(readOnly);
+		mounted.view.setProps({});
+	});
+
 	onMount(() => {
 		const origin = {};
 		const owned = folds === undefined;
@@ -498,6 +513,7 @@
 		]);
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
+			editable: () => !readOnly,
 			nodeViews: nodeViewsFor({
 				registry,
 				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
@@ -570,7 +586,8 @@
 					class="visual-tool"
 					tabindex={index === toolFocus ? 0 : -1}
 					aria-pressed={tool.id === "internal" ? current.internal : undefined}
-					aria-disabled={tool.id === "internal" && current.inherited
+					aria-disabled={readOnly ||
+					(tool.id === "internal" && current.inherited)
 						? "true"
 						: undefined}
 					aria-describedby={tool.id === "internal" && current.inherited
@@ -580,7 +597,9 @@
 						toolFocus = index;
 					}}
 					onkeydown={(event) => onToolKeydown(event, index)}
-					onclick={() => tool.run(mounted)}
+					onclick={() => {
+						if (!readOnly) tool.run(mounted);
+					}}
 				>
 					{tool.label}
 				</button>
@@ -591,13 +610,14 @@
 				class="visual-tool"
 				tabindex={toolbar.length === toolFocus ? 0 : -1}
 				aria-haspopup="menu"
+				aria-disabled={readOnly ? "true" : undefined}
 				aria-expanded={menuOpen}
 				onfocus={() => {
 					toolFocus = toolbar.length;
 				}}
 				onkeydown={(event) => onToolKeydown(event, toolbar.length)}
 				onclick={() => {
-					menuOpen = !menuOpen;
+					if (!readOnly) menuOpen = !menuOpen;
 				}}
 			>
 				{m.visual_editor_insert()} ▾

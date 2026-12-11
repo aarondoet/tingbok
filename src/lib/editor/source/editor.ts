@@ -13,7 +13,7 @@ import {
 } from "@codemirror/autocomplete";
 import { markdown } from "@codemirror/lang-markdown";
 import { defaultKeymap } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import {
 	linter,
@@ -74,6 +74,11 @@ export type SourceEditorOptions = {
 	folds?: FoldStore;
 	/** The prefix of the ids of the summaries in this editor; unique on the page. */
 	foldIdPrefix?: string;
+	/**
+	 * The text cannot be changed: no typing, no undo, no shorthand expansion. The collaborators' edits still
+	 * arrive. Changed later with `setReadOnly`.
+	 */
+	readOnly?: boolean;
 };
 
 export type SourceEditor = {
@@ -83,8 +88,26 @@ export type SourceEditor = {
 	hideAuthorship(): void;
 	/** Opens the panel that lists the problems, with the focus in it. */
 	openProblems(): void;
+	/** Makes the text read-only, or writable again. */
+	setReadOnly(readOnly: boolean): void;
 	destroy(): void;
 };
+
+/** The extensions that make the editor read-only or writable. */
+function readOnlyExtensions(readOnly: boolean) {
+	return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+}
+
+/**
+ * The undo keys of the session, which do nothing while the editor is read-only: the undo manager
+ * would change the text itself, past the read-only state.
+ */
+function undoKeys(): typeof yUndoManagerKeymap {
+	return yUndoManagerKeymap.map((binding) => ({
+		...binding,
+		run: (view) => !view.state.readOnly && binding.run!(view),
+	}));
+}
 
 /** Creates the editor in `parent` on the protocol's text. */
 export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
@@ -93,13 +116,15 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const owned = options.folds === undefined;
 	const folds = options.folds ?? createFoldStore(ytext, registry);
 	awareness.setLocalStateField("user", options.user);
+	const readOnlyState = new Compartment();
 	const view = new EditorView({
 		parent: options.parent,
 		state: EditorState.create({
 			doc: ytext.toString(),
 			extensions: [
 				yCollab(ytext, awareness, { undoManager }),
-				keymap.of(yUndoManagerKeymap),
+				readOnlyState.of(readOnlyExtensions(options.readOnly ?? false)),
+				keymap.of(undoKeys()),
 				keymap.of(defaultKeymap),
 				keymap.of(lintKeymap),
 				markdown(),
@@ -162,6 +187,11 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		},
 		openProblems() {
 			openLintPanel(view);
+		},
+		setReadOnly(readOnly) {
+			view.dispatch({
+				effects: readOnlyState.reconfigure(readOnlyExtensions(readOnly)),
+			});
 		},
 		destroy() {
 			view.destroy();

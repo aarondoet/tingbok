@@ -59,7 +59,8 @@ export function ghostTextOf(text: string): string {
 function ghostFor(view: EditorView, options: ShorthandOptions): DecorationSet {
 	const { state } = view;
 	const selection = state.selection.main;
-	if (!selection.empty) return Decoration.none;
+	// A read-only editor expands nothing, so it previews nothing.
+	if (state.readOnly || !selection.empty) return Decoration.none;
 	const line = state.doc.lineAt(selection.head);
 	if (selection.head !== line.to) return Decoration.none;
 	const result = expandLine(line.text, options.registry, options.context());
@@ -82,7 +83,11 @@ const ghostPlugin = (options: ShorthandOptions) =>
 			}
 
 			update(update: ViewUpdate): void {
-				if (update.docChanged || update.selectionSet) {
+				if (
+					update.docChanged ||
+					update.selectionSet ||
+					update.startState.readOnly !== update.state.readOnly
+				) {
 					this.decorations = ghostFor(update.view, options);
 				}
 			}
@@ -140,8 +145,17 @@ export function shorthandExtension(options: ShorthandOptions): Extension {
 		ghostPlugin(options),
 		Prec.high(
 			keymap.of([
-				{ key: "Tab", run: (view) => expandAtCaret(view, options, false) },
-				{ key: "Mod-Enter", run: (view) => expandAtCaret(view, options, true) },
+				// Read-only: no expansion, so Tab moves the focus as it does on any other line.
+				{
+					key: "Tab",
+					run: (view) =>
+						!view.state.readOnly && expandAtCaret(view, options, false),
+				},
+				{
+					key: "Mod-Enter",
+					run: (view) =>
+						!view.state.readOnly && expandAtCaret(view, options, true),
+				},
 			]),
 		),
 	];

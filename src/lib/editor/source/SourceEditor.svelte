@@ -38,6 +38,8 @@
 		undoManager?: Y.UndoManager;
 		/** The page's fold state, shared with the other panes; the editor makes its own when none is given. */
 		folds?: FoldStore;
+		/** The text cannot be changed here (the user may only read, or the protocol is published). */
+		readOnly?: boolean;
 	};
 
 	let {
@@ -50,6 +52,7 @@
 		completionSources,
 		undoManager,
 		folds,
+		readOnly = false,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -76,6 +79,7 @@
 			completionSources,
 			undoManager,
 			folds,
+			readOnly,
 			foldIdPrefix: `${uid}-source-fold`,
 			announce: (message) => {
 				announcement = message;
@@ -86,6 +90,11 @@
 		});
 		editor = created;
 		return () => created.destroy();
+	});
+
+	// The read-only state follows the room: a publish elsewhere or a refused change makes the text read-only.
+	$effect(() => {
+		editor?.setReadOnly(readOnly);
 	});
 
 	/** Shows the authorship of the text, or hides it when it is shown. */
