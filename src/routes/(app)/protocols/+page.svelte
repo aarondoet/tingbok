@@ -62,11 +62,11 @@
 	<form method="GET" class="flex flex-wrap items-end gap-2" role="search">
 		<Field label={m.protocols_filter_type()}>
 			<Select name="type">
-				<option value="" selected={data.filters.type === ""}>
+				<option value="" selected={!data.filters.type}>
 					{m.protocols_filter_type_all()}
 				</option>
 				{#each data.types as type (type.id)}
-					<option value={type.id} selected={type.id === data.filters.type}>
+					<option value={type.id} selected={type.selected}>
 						{type.name}
 					</option>
 				{/each}
@@ -74,12 +74,12 @@
 		</Field>
 		<Field label={m.protocols_filter_status()}>
 			<Select name="status">
-				<option value="" selected={data.filters.status === ""}>
+				<option value="" selected={!data.filters.status}>
 					{m.protocols_filter_status_all()}
 				</option>
-				{#each ["planned", "in-progress", "draft", "publishing", "published"] as status (status)}
-					<option value={status} selected={status === data.filters.status}>
-						{statusLabel(status)}
+				{#each data.statuses as status (status.value)}
+					<option value={status.value} selected={status.selected}>
+						{statusLabel(status.value)}
 					</option>
 				{/each}
 			</Select>

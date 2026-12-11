@@ -53,6 +53,7 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		typeName: row.type.name,
 		date: dateTextOf(row),
 		status: row.status,
+		planned: row.status === "planned",
 		hasInternal: row.hasInternal,
 		canInternal,
 		canEdit,

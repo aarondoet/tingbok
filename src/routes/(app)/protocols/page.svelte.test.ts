@@ -29,7 +29,15 @@ const data = {
 			id: "5c7e4d2a-0000-4000-8000-0000000000aa",
 			name: "Board",
 			shortName: "Board",
+			selected: false,
 		},
+	],
+	statuses: [
+		{ value: "planned", selected: false },
+		{ value: "in-progress", selected: false },
+		{ value: "draft", selected: false },
+		{ value: "publishing", selected: false },
+		{ value: "published", selected: false },
 	],
 	filters: { type: "", status: "", from: "", to: "" },
 	canCreate: true,
@@ -78,6 +86,7 @@ describe("the protocol list page", () => {
 			data: {
 				...data,
 				canCreate: false,
+				types: [{ ...data.types[0]!, selected: true }],
 				filters: { ...data.filters, type: data.types[0]!.id },
 			},
 		} as never);
@@ -86,6 +95,48 @@ describe("the protocol list page", () => {
 			'select[name="type"]',
 		);
 		expect(type?.value).toBe(data.types[0]!.id);
+	});
+
+	it("keeps the chosen filters when the page is updated", async () => {
+		const screen = await render(Page, { data } as never);
+		await screen.rerender({
+			data: {
+				...data,
+				types: data.types.map((type) => ({ ...type, selected: true })),
+				statuses: data.statuses.map((status) => ({
+					...status,
+					selected: status.value === "planned",
+				})),
+			},
+		} as never);
+		const type = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="type"]',
+		);
+		expect(type?.value).toBe(data.types[0]!.id);
+		const status = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="status"]',
+		);
+		expect(status?.value).toBe("planned");
+	});
+
+	it("renders an option without a value as an empty value (Svelte's fallback)", async () => {
+		const screen = await render(Page, {
+			data: {
+				...data,
+				types: [
+					{ id: undefined, name: "Broken", shortName: "?", selected: false },
+				],
+				statuses: [{ value: undefined, selected: false }],
+			},
+		} as never);
+		const type = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="type"]',
+		);
+		const status = screen.container.querySelector<HTMLSelectElement>(
+			'select[name="status"]',
+		);
+		expect(type?.options[type.options.length - 1]?.value).toBe("");
+		expect(status?.options[status.options.length - 1]?.value).toBe("");
 	});
 
 	it("says so when no protocol matches", async () => {
@@ -99,7 +150,14 @@ describe("the protocol list page", () => {
 
 	it("keeps the filters' values and has no accessibility violations", async () => {
 		const screen = await render(Page, {
-			data: { ...data, filters: { ...data.filters, status: "planned" } },
+			data: {
+				...data,
+				statuses: data.statuses.map((status) => ({
+					...status,
+					selected: status.value === "planned",
+				})),
+				filters: { ...data.filters, status: "planned" },
+			},
 		} as never);
 		const status = screen.container.querySelector<HTMLSelectElement>(
 			'select[name="status"]',

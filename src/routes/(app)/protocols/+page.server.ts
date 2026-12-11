@@ -1,6 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { db } from "#lib/server/db/index.ts";
+import { PROTOCOL_STATUSES } from "#lib/server/db/schema/protocol.ts";
 import { listFiltersOf } from "#lib/server/protocols/filters.ts";
 import { listProtocols } from "#lib/server/protocols/list.ts";
 import { filterCondition } from "#lib/server/permissions/filter.ts";
@@ -38,7 +39,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		...list,
 		page: filters.page,
 		query: params.toString(),
-		types,
+		types: types.map((type) => ({
+			...type,
+			selected: type.id === filters.typeId,
+		})),
+		statuses: PROTOCOL_STATUSES.map((status) => ({
+			value: status,
+			selected: status === filters.status,
+		})),
 		filters: {
 			type: filters.typeId ?? "",
 			status: filters.status ?? "",

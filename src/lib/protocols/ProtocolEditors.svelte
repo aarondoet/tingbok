@@ -86,21 +86,23 @@
 		});
 	}
 
+	// The bar and the status render only once the room, the text and the folds exist (set together in
+	// onMount), so the handlers below never see them missing.
 	function collapseAll(): void {
 		if (publicView) {
 			publicFolds.collapseAll(
-				previewBlocks(ytext?.toString() ?? "", registry.parseOptions)
+				previewBlocks(ytext!.toString(), registry.parseOptions)
 					.filter((block) => block.kind === "heading")
 					.map((block) => block.start),
 			);
 		} else {
-			folds?.collapseAll();
+			folds!.collapseAll();
 		}
 	}
 
 	function expandAll(): void {
 		if (publicView) publicFolds.expandAll();
-		else folds?.expandAll();
+		else folds!.expandAll();
 	}
 
 	onMount(() => {
@@ -161,7 +163,7 @@
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>
 	<ConnectionStatus
 		state={connectionState!}
-		onReconnect={() => connection?.reconnectNow()}
+		onReconnect={() => connection!.reconnectNow()}
 	/>
 	<div class="panes">
 		{#if panes.visual}

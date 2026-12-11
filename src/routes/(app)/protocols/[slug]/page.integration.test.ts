@@ -191,6 +191,7 @@ describe("the protocol page", () => {
 			typeName: "Page board",
 			date: "2026-12-24",
 			status: "planned",
+			planned: true,
 			canInternal: true,
 			canEdit: true,
 			showPublic: false,
