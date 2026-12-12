@@ -84,6 +84,11 @@
 		title = "",
 	}: Props = $props();
 	let publishOpen = $state(false);
+	/** The latest "Go to text" request from the publish dialog; each one is a new object. */
+	let goTo = $state.raw<{ offset: number } | undefined>();
+	function goToText(offset: number): void {
+		goTo = { offset };
+	}
 
 	const registry = CORE_REGISTRY;
 	// The protocol of an open page does not change, like its room.
@@ -264,6 +269,7 @@
 			canEdit={!readOnly}
 			{indexing}
 			{hasInternal}
+			onGoTo={goToText}
 		/>
 	{/if}
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>
@@ -284,6 +290,7 @@
 				{readOnly}
 				{lint}
 				{quickFixes}
+				{goTo}
 			/>
 		{/if}
 		{#if panes.source}
@@ -297,6 +304,7 @@
 				{folds}
 				{readOnly}
 				onImageFiles={canUpload && !readOnly ? uploadImages : undefined}
+				{goTo}
 			/>
 		{/if}
 		{#if panes.preview}

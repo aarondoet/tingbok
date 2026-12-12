@@ -45,6 +45,11 @@
 		readOnly?: boolean;
 		/** Stores pasted or dropped images and answers the Markdown that refers to them. */
 		onImageFiles?: (files: File[]) => Promise<string | undefined>;
+		/**
+		 * A request to move the cursor to a character offset (the publish dialog's "Go to text"). Each
+		 * request is a new object, so the same offset can be asked for again.
+		 */
+		goTo?: { offset: number };
 	};
 
 	let {
@@ -60,6 +65,7 @@
 		folds,
 		readOnly = false,
 		onImageFiles,
+		goTo,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -99,6 +105,12 @@
 		});
 		editor = created;
 		return () => created.destroy();
+	});
+
+	// A request to go to a place in the text moves the cursor there.
+	$effect(() => {
+		const request = goTo;
+		if (request !== undefined) editor?.goTo(request.offset);
 	});
 
 	// The read-only state follows the room: a publish elsewhere or a refused change makes the text read-only.

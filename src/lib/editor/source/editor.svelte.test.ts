@@ -131,6 +131,20 @@ describe("createSourceEditor", () => {
 		expect(parent.querySelector(".cm-editor")).toBeNull();
 		parent.remove();
 	});
+	it("moves the cursor to an offset, within the text, and focuses it", async () => {
+		const { ytext, editor, parent } = mount();
+		ytext.insert(0, "First line\nSecond line\n");
+		editor.goTo(13);
+		expect(editor.view.state.selection.main.head).toBe(13);
+		expect(parent.querySelector(".cm-content")).toBe(document.activeElement);
+		editor.goTo(10_000);
+		expect(editor.view.state.selection.main.head).toBe(
+			editor.view.state.doc.length,
+		);
+		editor.destroy();
+		parent.remove();
+	});
+
 	it("undoes a visual edit from the source editor, and drops its origin on destroy", async () => {
 		const doc = new Y.Doc();
 		const ytext = doc.get("source");

@@ -109,6 +109,11 @@
 		 * again every minute, so a fix that depends on the time stays current.
 		 */
 		quickFixes?: QuickFixes;
+		/**
+		 * A request to move the cursor to a character offset of the text (the publish dialog's "Go to text").
+		 * Each request is a new object, so the same offset can be asked for again.
+		 */
+		goTo?: { offset: number };
 	};
 
 	let {
@@ -124,6 +129,7 @@
 		readOnly = false,
 		lint,
 		quickFixes,
+		goTo,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -679,13 +685,10 @@
 		});
 	}
 
-	/** Moves the cursor to the diagnostic's text. */
-	function goToText(): void {
-		const { view, bridge } = live as Mounted;
-		const at = bridge.positionAt(
-			(popover as PopoverState).marker.item.diagnostic.anchor.offsets.start,
-		);
-		popover = undefined;
+	/** Moves the cursor to a character offset of the source text, in view, and focuses the text. */
+	function moveCursor(mounted: Mounted, offset: number): void {
+		const { view, bridge } = mounted;
+		const at = bridge.positionAt(offset);
 		view.focus();
 		view.dispatch(
 			view.state.tr
@@ -693,6 +696,24 @@
 				.scrollIntoView(),
 		);
 	}
+
+	/** Moves the cursor to the diagnostic's text. */
+	function goToText(): void {
+		const mounted = live as Mounted;
+		const offset = (popover as PopoverState).marker.item.diagnostic.anchor
+			.offsets.start;
+		popover = undefined;
+		moveCursor(mounted, offset);
+	}
+
+	// A request from outside (the publish dialog) moves the cursor once the editor exists.
+	$effect(() => {
+		const request = goTo;
+		const mounted = live;
+		if (request !== undefined && mounted !== undefined) {
+			moveCursor(mounted, request.offset);
+		}
+	});
 
 	onMount(() => {
 		const origin = {};

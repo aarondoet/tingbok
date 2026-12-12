@@ -6,6 +6,7 @@
 	editors it lives in.
 -->
 <script lang="ts">
+	import { tick } from "svelte";
 	import type * as Y from "@y/y";
 	import {
 		Button,
@@ -44,6 +45,8 @@
 		/** The effective indexing of the public page. */
 		indexing: "index" | "noindex";
 		hasInternal: boolean;
+		/** "Go to text": the dialog closes and the editors move their cursor to the offset. */
+		onGoTo?: (offset: number) => void;
 	};
 	let {
 		open = $bindable(false),
@@ -56,7 +59,19 @@
 		canEdit,
 		indexing,
 		hasInternal,
+		onGoTo,
 	}: Props = $props();
+
+	/**
+	 * The native dialog returns the focus to the button that opened it when it closes, so the editors
+	 * get the request after the close has been applied, and then keep the focus.
+	 */
+	async function goTo(item: DiagnosticItem): Promise<void> {
+		const offset = item.diagnostic.anchor.offsets.start;
+		open = false;
+		await tick();
+		onGoTo?.(offset);
+	}
 
 	let items = $state.raw<DiagnosticItem[]>([]);
 	let announcement = $state("");
@@ -117,7 +132,7 @@
 							{canEdit}
 							fixes={item.fixes}
 							onAction={(action, reason) => ignore(item, action, reason)}
-							onGoTo={() => (open = false)}
+							onGoTo={() => goTo(item)}
 						/>
 					</li>
 				{/each}
@@ -137,7 +152,7 @@
 								availability={item.availability}
 								{canEdit}
 								onAction={(action, reason) => ignore(item, action, reason)}
-								onGoTo={() => (open = false)}
+								onGoTo={() => goTo(item)}
 							/>
 						</li>
 					{/each}

@@ -55,7 +55,7 @@ function room(text: string) {
 const user = { name: "Ada", color: "#2563eb" };
 
 /** Renders the editor on a room. */
-async function mount(text: string) {
+async function mount(text: string, extra: { goTo?: { offset: number } } = {}) {
 	const connected = room(text);
 	const screen = await render(VisualEditor, {
 		ytext: connected.ytext,
@@ -64,6 +64,7 @@ async function mount(text: string) {
 		user,
 		locale: "en",
 		timeZone: "UTC",
+		...extra,
 	});
 	return { ...connected, container: screen.container as HTMLElement };
 }
@@ -202,6 +203,14 @@ describe("VisualEditor", () => {
 		toolButton(container, "Insert").click();
 		await settle();
 		expect(motion()?.hasAttribute("aria-disabled")).toBe(false);
+	});
+
+	it("moves the cursor to a requested offset and focuses the text", async () => {
+		const { container } = await mount("## Budget\n\nBody text", {
+			goTo: { offset: 11 },
+		});
+		await settle();
+		expect(contentOf(container)).toBe(document.activeElement);
 	});
 
 	it("expands a shorthand line with Tab", async () => {

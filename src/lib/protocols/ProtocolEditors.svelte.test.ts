@@ -270,6 +270,23 @@ describe("the editors of a protocol", () => {
 		await expect.element(screen.getByRole("dialog")).toBeVisible();
 	});
 
+	it("moves the editor's cursor to a blocker when the publish dialog asks for its text", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canPublish: true,
+			title: "Board",
+			status: "draft",
+		});
+		rooms.options.at(-1)!.doc.get("source").insert(0, "Intro\n\n## No date\n");
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await userEvent.click(screen.getByRole("button", { name: /Go to text/ }));
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+		const content = document.querySelector(".cm-content");
+		expect(content).toBe(document.activeElement);
+	});
+
 	it("shows no publish button without the permission", async () => {
 		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
 		expect(screen.getByRole("button", { name: "Publish…" }).query()).toBeNull();

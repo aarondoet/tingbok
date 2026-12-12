@@ -13,7 +13,12 @@ import {
 } from "@codemirror/autocomplete";
 import { markdown } from "@codemirror/lang-markdown";
 import { defaultKeymap } from "@codemirror/commands";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import {
+	Compartment,
+	EditorSelection,
+	EditorState,
+	type Extension,
+} from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { forceLinting, linter, lintGutter } from "@codemirror/lint";
 import { yCollab, yUndoManagerKeymap } from "@y/codemirror";
@@ -99,6 +104,8 @@ export type SourceEditor = {
 	hideAuthorship(): void;
 	/** Opens the panel that lists the problems, with the focus in it. */
 	openProblems(): void;
+	/** Moves the cursor to a character offset, brings it into view and focuses the text. */
+	goTo(offset: number): void;
 	/** Makes the text read-only, or writable again. */
 	setReadOnly(readOnly: boolean): void;
 	destroy(): void;
@@ -279,6 +286,14 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		},
 		openProblems() {
 			panel.open();
+		},
+		goTo(offset) {
+			const at = Math.min(Math.max(offset, 0), view.state.doc.length);
+			view.dispatch({
+				selection: EditorSelection.cursor(at),
+				scrollIntoView: true,
+			});
+			view.focus();
 		},
 		setReadOnly(readOnly) {
 			const changed = readOnly !== readOnlyNow;
