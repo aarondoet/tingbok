@@ -63,6 +63,8 @@
 		hasInternal?: boolean;
 		/** The protocol's title, for the dialog. */
 		title?: string;
+		/** The user may change the search engine choice; the publish dialog links to it. */
+		canChangeIndexing?: boolean;
 	};
 	let {
 		protocolId,
@@ -82,6 +84,7 @@
 		indexing = "index",
 		hasInternal = false,
 		title = "",
+		canChangeIndexing = false,
 	}: Props = $props();
 	let publishOpen = $state(false);
 	/** The latest "Go to text" request from the publish dialog; each one is a new object. */
@@ -270,6 +273,7 @@
 			{indexing}
 			{hasInternal}
 			onGoTo={goToText}
+			{canChangeIndexing}
 		/>
 	{/if}
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>

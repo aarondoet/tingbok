@@ -11,6 +11,7 @@ import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { config } from "#lib/server/startup.ts";
 import {
 	instanceNoindex,
+	publicPageEtag,
 	publicProtocolSeo,
 	robotsValue,
 	seoSettings,
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 	if (found.type !== params.type)
 		redirect(308, publicPath(found.type, found.slug));
 	const { meta, ...page } = found;
-	const { value: settings } = await seoSettings();
+	const { value: settings, version: settingsVersion } = await seoSettings();
 	const seo = await publicProtocolSeo(
 		{
 			hooks: hookEngine.core,
@@ -60,6 +61,13 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 		"cache-control": "public, max-age=60",
 		vary: "Cookie, Accept-Language",
 		"x-robots-tag": robotsValue(seo.indexing),
+		etag: publicPageEtag({
+			body: { ...page, seo: seo.head },
+			indexing: seo.indexing.index ? "index" : "noindex",
+			settingsVersion,
+			locale: locals.i18n.locale,
+			signedIn: locals.user !== undefined,
+		}),
 	});
 	return { ...page, seo: seo.head };
 };
