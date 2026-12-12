@@ -106,6 +106,14 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "text",
 		gate: "listVersions, readVersion and compareVersions: each answers 403 without core:history.read (internal level), so a public reader never receives a version, a diff or an author",
 	},
+	"src/routes/(app)/protocols/[slug]/blocks/[ref]/export.pdf/+server.ts": {
+		returns: "text",
+		gate: "`readProtocolText` with the public version only (a block export is public by rule); core:protocol.read, 403 or 401 without it",
+	},
+	"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts": {
+		returns: "text",
+		gate: "`readProtocolText` with the requested version; `version=internal` needs core:protocol.read-internal (403), the default is public; a stored export is served for its own version only",
+	},
 	"src/routes/(app)/protocols/[slug]/attachments/+server.ts": {
 		returns: "metadata",
 		gate: "core:attachment.upload on the protocol's type; the reply names the stored attachment and carries no text",

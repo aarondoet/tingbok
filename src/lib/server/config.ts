@@ -130,6 +130,18 @@ export type StorageConfig = {
 	orphanGraceSeconds: number;
 };
 
+/** PDF export (#lib/server/pdf/). */
+export type PdfConfig = {
+	/** The Chromium binary; undefined lets Playwright look for the one it installed. */
+	chromiumPath: string | undefined;
+	/** How many PDFs one instance renders at the same time. */
+	poolSize: number;
+	/** Seconds after which a PDF that is not finished is abandoned. */
+	timeoutSeconds: number;
+	/** Whether Chromium starts with `--no-sandbox` (the container image). */
+	noSandbox: boolean;
+};
+
 /** The update check of pinned plugins (#lib/plugin-runtime/update-check.ts). */
 export type PluginUpdatesConfig = {
 	/** Whether the daily check runs and the admin overview shows its results. Off by default. */
@@ -175,6 +187,7 @@ export type Config = {
 	audit: AuditConfig;
 	pluginUpdates: PluginUpdatesConfig;
 	storage: StorageConfig;
+	pdf: PdfConfig;
 	workers: { mode: WorkerMode };
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
@@ -425,6 +438,12 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			pendingGraceSeconds: values.STORAGE_PENDING_GRACE_SECONDS,
 			orphanGraceSeconds: values.STORAGE_ORPHAN_GRACE_SECONDS,
 		},
+		pdf: {
+			chromiumPath: values.CHROMIUM_PATH,
+			poolSize: values.PDF_POOL_SIZE,
+			timeoutSeconds: values.PDF_TIMEOUT_SECONDS,
+			noSandbox: values.PDF_NO_SANDBOX,
+		},
 		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,
 		settingsEncryptionKey: new Secret(key!),
@@ -654,6 +673,8 @@ const DEFAULTS = new Set([
 	"STORAGE_BACKEND",
 	"STORAGE_PENDING_GRACE_SECONDS",
 	"STORAGE_ORPHAN_GRACE_SECONDS",
+	"PDF_POOL_SIZE",
+	"PDF_TIMEOUT_SECONDS",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

@@ -79,6 +79,30 @@ test(
 	},
 );
 
+test(
+	"the PDF of a protocol is a plain link that downloads a PDF",
+	{ tag: ["@no-js"] },
+	async ({ page }) => {
+		await signInAdmin(page, "Pdf Paula");
+		const suffix = randomUUID().slice(0, 8);
+		const { id, shortName } = await createType(page, suffix);
+		await page.goto("/protocols/new");
+		await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
+		await page.getByRole("textbox", { name: "Date" }).fill(DATE);
+		await page.getByRole("button", { name: "Create protocol" }).click();
+		await expect(page).toHaveURL(
+			new RegExp(`/protocols/${shortName}-${DATE}$`),
+		);
+
+		const link = page.getByRole("link", { name: "Download PDF" });
+		await expect(link).toHaveAttribute("href", /export\.pdf$/);
+		const response = await page.request.get((await link.getAttribute("href"))!);
+		expect(response.status()).toBe(200);
+		expect(response.headers()["content-type"]).toBe("application/pdf");
+		expect((await response.body()).subarray(0, 4).toString()).toBe("%PDF");
+	},
+);
+
 test("the start page is a dashboard with the upcoming and the recent protocols", async ({
 	page,
 	expectAccessible,

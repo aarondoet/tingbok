@@ -156,6 +156,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The PDF export tests print with a real Chromium.
+      - run: npx playwright install chromium
       - run: npm run test:integration -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-integration.xml
       - uses: ./.github/actions/upload-test-results
         with:

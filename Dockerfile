@@ -74,5 +74,6 @@ RUN apt-get update \
 	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends chromium fonts-dejavu-core fonts-liberation \
 	&& rm -rf /var/lib/apt/lists/*
-ENV CHROMIUM_PATH=/usr/bin/chromium
+ENV CHROMIUM_PATH=/usr/bin/chromium \
+	PDF_NO_SANDBOX=1
 USER node

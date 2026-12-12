@@ -375,6 +375,19 @@ export const variables = defineEnvVars({
 	STORAGE_ORPHAN_GRACE_SECONDS: {
 		schema: withDefault(seconds("STORAGE_ORPHAN_GRACE_SECONDS"), 86_400),
 	},
+	/** The Chromium binary for PDF export. Unset: the one Playwright installed (development) or none. */
+	CHROMIUM_PATH: { schema: text },
+	/** How many PDFs one instance renders at the same time (browser pages in one Chromium). */
+	PDF_POOL_SIZE: { schema: withDefault(poolSize("PDF_POOL_SIZE"), 2) },
+	/** A PDF that is not finished after this many seconds is abandoned and answered with an error. */
+	PDF_TIMEOUT_SECONDS: {
+		schema: withDefault(seconds("PDF_TIMEOUT_SECONDS"), 30),
+	},
+	/**
+	 * Starts Chromium with `--no-sandbox`. Only for the container image, where the user namespace
+	 * sandbox is unavailable; the image sets it.
+	 */
+	PDF_NO_SANDBOX: { schema: flag("PDF_NO_SANDBOX") },
 	/**
 	 * The name this instance reports in its log lines. Unset, each process picks a new random name at
 	 * startup. Letters, digits, `.`, `_` and `-`, at most 64 characters.

@@ -1002,6 +1002,8 @@
 	"history_written_by": "Geschrieben von {$author} am {$at :datetime}",
 	"history_named": "Die benannte Version wurde gespeichert.",
 	"protocol_view_history_link": "Verlauf ansehen",
+	"protocol_view_pdf_link": "PDF herunterladen",
+	"protocol_view_pdf_internal_link": "Internes PDF herunterladen",
 	"protocol_action_start": "Sitzung starten",
 	"protocol_action_compile": "Entwurf kompilieren",
 	"protocol_action_reopen": "Zur Bearbeitung wieder öffnen",

@@ -1659,6 +1659,8 @@
 	"history_written_by": "Written by {$author} at {$at :datetime}",
 	"history_named": "The named version was saved.",
 	"protocol_view_history_link": "View history",
+	"protocol_view_pdf_link": "Download PDF",
+	"protocol_view_pdf_internal_link": "Download the internal PDF",
 	"protocol_action_start": "Start meeting",
 	"protocol_action_compile": "Compile draft",
 	"protocol_action_reopen": "Reopen for editing",

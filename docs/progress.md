@@ -142,7 +142,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | P7-1 | HTML renderer | ✅ done | `renderExport` (`src/lib/server/pdf/render.ts`) takes the text, the version (`public` redacts first) and a template, and returns the page, Chromium's header and footer. Default template in `templates/default/`. `export.pdf.context` now carries `version` and `variables`, `export.pdf.block` the block's attributes, body and version (additive). Not done here: bundled fonts (the CSS names a system font stack; embedding comes with the Chromium pool, P7-2), plugin `pdf.section` partials (a UI slot; no mechanism yet). Empty changeset: nothing is user-visible until the export routes exist. |
-| P7-2 | Chromium pool and export routes | open |  |
+| P7-2 | Chromium pool and export routes | ✅ done | `src/lib/server/pdf/` (`pool.ts`, `chromium.ts`, `export.ts`, `respond.ts`), routes `protocols/[slug]/export.pdf` and `blocks/[ref]/export.pdf`, a "Download PDF" link on the protocol page, `PDF_*` settings. Decisions in `docs/decisions.md`. Stored exports are read when present; writing them is P7-4. |
 | P7-3 | Template admin | open |  |
 | P7-4 | Publishing | open | The publish dialog's blocker checklist and its collapsed list of suppressed errors (from P4-18) are built here, on the shared entry and actions of `src/lib/editor/diagnostics/`. |
 | P7-5 | Public pages | open | Blocked on Q6 until asked. |

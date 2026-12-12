@@ -1,0 +1,55 @@
+/** The HTTP answer of the export routes, shared by the protocol and the block route. */
+import { error } from "@sveltejs/kit";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { getTimezone } from "#lib/time/timezone.ts";
+import { dispositionName } from "../attachments/headers.ts";
+import { db } from "../db/index.ts";
+import { requestPolicy, actorOf } from "../permissions/request.ts";
+import { protocolAccessDeps } from "../protocol-access/index.ts";
+import { storage } from "../storage/index.ts";
+import { attachmentSource } from "./attachment-source.ts";
+import { exportProtocolPdf } from "./export.ts";
+import { pdfPool, PdfTimeoutError } from "./index.ts";
+
+/** Answers a PDF request: the file as a download, or the error the failure maps to. */
+export async function pdfResponse(
+	locals: App.Locals,
+	request: { slug: string; version: string | null; blockRef?: string },
+): Promise<Response> {
+	let file;
+	try {
+		file = await exportProtocolPdf(
+			{
+				database: db(),
+				access: protocolAccessDeps(),
+				policy: await requestPolicy(locals),
+				hooks: hookEngine.core,
+				storage: storage(),
+				pool: pdfPool(),
+				attachments: (protocolId) =>
+					attachmentSource(db(), storage(), protocolId),
+				parseOptions: CORE_REGISTRY.parseOptions,
+				clock: () => Temporal.Now.instant(),
+				timeZone: (id) => getTimezone({ protocol: { id } }),
+			},
+			{ ...request, actor: actorOf(locals), locale: locals.i18n.locale },
+		);
+	} catch (caught) {
+		if (caught instanceof PdfTimeoutError) error(504);
+		throw caught;
+	}
+	if (file === undefined) error(404);
+	return new Response(file.bytes as BodyInit, {
+		headers: {
+			"content-type": "application/pdf",
+			"content-length": String(file.bytes.byteLength),
+			"content-disposition": `attachment; ${dispositionName(file.filename)}`,
+			"x-content-type-options": "nosniff",
+			// Exports are never indexed (the protocol's own setting comes with P7-7).
+			"x-robots-tag": "noindex, nofollow",
+			"cache-control": "private, no-cache",
+		},
+	});
+}

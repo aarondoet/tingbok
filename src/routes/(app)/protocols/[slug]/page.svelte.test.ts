@@ -185,6 +185,28 @@ describe("the protocol page", () => {
 			.toHaveAttribute("href", "?version=public");
 	});
 
+	it("offers the PDF as a plain link, and the internal PDF to an internal reader", async () => {
+		const reader = await render(Page, { data: base } as never);
+		await expect
+			.element(reader.getByRole("link", { name: "Download PDF" }))
+			.toHaveAttribute("href", "/protocols/board-2026-12-24/export.pdf");
+		expect(
+			reader.getByRole("link", { name: "Download the internal PDF" }).query(),
+		).toBeNull();
+		await reader.unmount();
+		const internal = await render(Page, {
+			data: { ...base, canInternal: true, canEdit: false },
+		} as never);
+		await expect
+			.element(
+				internal.getByRole("link", { name: "Download the internal PDF" }),
+			)
+			.toHaveAttribute(
+				"href",
+				"/protocols/board-2026-12-24/export.pdf?version=internal",
+			);
+	});
+
 	it("names the status and says a protocol with internal parts is marked", async () => {
 		for (const [status, label] of [
 			["planned", "Planned"],

@@ -63,7 +63,13 @@ describe("the route inventory", () => {
 				source.includes("__TEST_ROUTES__") ||
 					source.includes("readProtocolText") ||
 					// The history readers of `protocol-access` check `core:history.read` themselves.
-					source.includes("readVersion"),
+					source.includes("readVersion") ||
+					// The export routes hand over to `exportProtocolPdf`, which reads through `readProtocolText`.
+					(source.includes("pdfResponse") &&
+						readFileSync(
+							join(root, "src/lib/server/pdf/export.ts"),
+							"utf8",
+						).includes("readProtocolText")),
 				gated,
 			).toBe(true);
 		}
