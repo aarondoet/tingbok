@@ -47,6 +47,11 @@ export const coverageExclude = [
 	"src/error.html",
 	"src/lib/i18n/generated/**",
 	"**/i18n.gen.*",
+	"src/plugins/**/messages/**",
+	"src/plugins/**/docs/**",
+	"src/plugins/**/drizzle/**",
+	"src/plugins/**/package.json",
+	"src/plugins/**/api.snapshot.json",
 	"src/routes/\\(test\\)/**",
 ];
 
