@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
+import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
 import Page from "./+page.svelte";
 
 const state = vi.hoisted(() => ({
@@ -32,6 +33,7 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 	return { RoomConnection };
 });
 // The attachments panel's remove form is not under test here (AttachmentsPanel.svelte.test.ts).
+const submitted = vi.hoisted(() => ({ count: 0 }));
 vi.mock("#lib/remote/protocols.remote.ts", () => {
 	const form = () => ({
 		pending: 0,
@@ -40,12 +42,30 @@ vi.mock("#lib/remote/protocols.remote.ts", () => {
 			protocolId: { as: (type: string, value: string) => ({ type, value }) },
 			version: { as: (type: string, value: string) => ({ type, value }) },
 		},
-		enhance: () => ({ method: "POST" }),
+		enhance: (callback: (instance: unknown) => unknown) => ({
+			method: "POST",
+			onsubmit: (event: SubmitEvent) => {
+				event.preventDefault();
+				void callback({
+					element: event.currentTarget,
+					submit: () => {
+						submitted.count += 1;
+						return Object.assign(Promise.resolve(true), { updates: () => {} });
+					},
+				});
+			},
+		}),
 		preflight(this: unknown) {
 			return this;
 		},
 	});
-	return { start: form(), compile: form(), reopen: form() };
+	return {
+		start: form(),
+		compile: form(),
+		reopen: form(),
+		unpublish: form(),
+		publish: form(),
+	};
 });
 vi.mock("#lib/remote/attachments.remote.ts", () => ({
 	remove: {
@@ -108,6 +128,9 @@ const base = {
 	slug: "board-2026-12-24",
 	attachments: [],
 	canUpload: false,
+	canPublish: false,
+	canUnpublish: false,
+	indexing: "index",
 };
 
 describe("the protocol page", () => {
@@ -325,5 +348,50 @@ describe("the protocol page", () => {
 		await expect
 			.element(screen.getByText(/changed since/))
 			.not.toBeInTheDocument();
+	});
+
+	it("offers a manager of a published protocol to unpublish it, after a confirmation", async () => {
+		const screen = await render(WithConfirmations, {
+			component: Page,
+			data: { ...base, status: "published", canUnpublish: true },
+		} as never);
+		await screen.getByRole("button", { name: "Unpublish" }).click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Unpublish Board, 2026-12-24?",
+		});
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		expect(submitted.count).toBe(0);
+		await screen.getByRole("button", { name: "Unpublish" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Unpublish protocol" })
+			.click();
+		expect(submitted.count).toBe(1);
+	});
+
+	it("offers no unpublish action to anyone else", async () => {
+		const screen = await render(Page, { data: base } as never);
+		expect(
+			screen.getByRole("button", { name: "Unpublish" }).query(),
+		).toBeNull();
+	});
+
+	it("offers an editor of a draft the publish dialog next to the editors", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				status: "draft",
+				canEdit: true,
+				canInternal: true,
+				openEditors: true,
+				canPublish: true,
+			},
+		} as never);
+		await screen.getByRole("button", { name: "Publish…" }).click();
+		await expect
+			.element(
+				screen.getByRole("dialog", { name: "Publish Board, 2026-12-24" }),
+			)
+			.toBeVisible();
 	});
 });

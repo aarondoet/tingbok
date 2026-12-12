@@ -27,6 +27,8 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { Temporal } from "#lib/time/temporal.ts";
 	import { attachmentsUrl } from "#lib/attachments.ts";
+	import PublishDialog from "./PublishDialog.svelte";
+	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 
 	type Props = {
@@ -52,6 +54,15 @@
 		}[];
 		/** The reader may upload: a pasted or dropped image becomes an attachment. */
 		canUpload: boolean;
+		/** The user may publish the draft: the publish dialog opens from the bar. */
+		canPublish?: boolean;
+		/** The protocol's version, which the publish form sends back. */
+		version?: number;
+		/** The effective indexing of the public page, shown in the publish dialog. */
+		indexing?: "index" | "noindex";
+		hasInternal?: boolean;
+		/** The protocol's title, for the dialog. */
+		title?: string;
 	};
 	let {
 		protocolId,
@@ -66,7 +77,13 @@
 		slug,
 		attachments: initialAttachments,
 		canUpload,
+		canPublish = false,
+		version = 1,
+		indexing = "index",
+		hasInternal = false,
+		title = "",
 	}: Props = $props();
+	let publishOpen = $state(false);
 
 	const registry = CORE_REGISTRY;
 	// The protocol of an open page does not change, like its room.
@@ -230,6 +247,25 @@
 		onCollapseAll={collapseAll}
 		onExpandAll={expandAll}
 	/>
+	{#if canPublish}
+		<div>
+			<Button type="button" onclick={() => (publishOpen = true)}>
+				{m.protocol_action_publish()}
+			</Button>
+		</div>
+		<PublishDialog
+			bind:open={publishOpen}
+			{title}
+			{protocolId}
+			{version}
+			{ytext}
+			{registry}
+			{lint}
+			canEdit={!readOnly}
+			{indexing}
+			{hasInternal}
+		/>
+	{/if}
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>
 	<ConnectionStatus
 		state={connectionState!}

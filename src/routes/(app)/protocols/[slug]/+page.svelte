@@ -8,6 +8,7 @@
 		A,
 		Badge,
 		Button,
+		ConfirmDialog,
 		Form,
 		Heading,
 		NoScriptNotice,
@@ -20,7 +21,12 @@
 	import { setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
 	import AttachmentsPanel from "#lib/protocols/AttachmentsPanel.svelte";
-	import { compile, reopen, start } from "#lib/remote/protocols.remote.ts";
+	import {
+		compile,
+		reopen,
+		start,
+		unpublish,
+	} from "#lib/remote/protocols.remote.ts";
 	import { ProtocolAction } from "#lib/remote/protocols.schema.ts";
 	import type { PageProps } from "./$types";
 
@@ -72,6 +78,26 @@
 				</Form>
 			{/each}
 		</div>
+	{/if}
+	{#if data.canUnpublish}
+		<Form form={unpublish.preflight(ProtocolAction)}>
+			{#snippet confirmation({ confirm, abort })}
+				<ConfirmDialog
+					title={m.protocol_unpublish_title({ name: title })}
+					confirmLabel={m.protocol_unpublish_confirm()}
+					danger
+					onconfirm={confirm}
+					onabort={abort}
+				>
+					{m.protocol_unpublish_consequence()}
+				</ConfirmDialog>
+			{/snippet}
+			<input {...unpublish.fields.protocolId.as("hidden", data.id)} />
+			<input {...unpublish.fields.version.as("hidden", String(data.version))} />
+			<Button type="submit" color="danger">
+				{m.protocol_action_unpublish()}
+			</Button>
+		</Form>
 	{/if}
 	{#if data.status === "draft"}
 		<P>
@@ -144,6 +170,11 @@
 			slug={data.slug}
 			attachments={data.attachments}
 			canUpload={data.canUpload}
+			canPublish={data.canPublish}
+			version={data.version}
+			indexing={data.indexing}
+			hasInternal={data.hasInternal}
+			{title}
 		/>
 	{:else if data.outline.length === 0}
 		<P>{m.protocol_view_empty()}</P>

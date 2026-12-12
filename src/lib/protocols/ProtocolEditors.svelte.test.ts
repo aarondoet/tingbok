@@ -35,6 +35,21 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 	return { RoomConnection };
 });
 
+vi.mock("#lib/remote/protocols.remote.ts", () => ({
+	publish: {
+		pending: 0,
+		fields: {
+			allIssues: () => [],
+			protocolId: { as: (type: string, value: string) => ({ type, value }) },
+			version: { as: (type: string, value: string) => ({ type, value }) },
+		},
+		enhance: () => ({ method: "POST" }),
+		preflight(this: unknown) {
+			return this;
+		},
+	},
+}));
+
 vi.mock("#lib/remote/layout.remote.ts", () => ({
 	setProtocolLayout: vi.fn(() => Promise.resolve()),
 }));
@@ -233,5 +248,25 @@ describe("the editors of a protocol", () => {
 		);
 		expect(fetchMock).not.toHaveBeenCalled();
 		fetchMock.mockRestore();
+	});
+
+	it("opens the publish dialog from the bar for a user who may publish", async () => {
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canPublish: true,
+			version: 5,
+			title: "Board 2026-01-01",
+			status: "draft",
+		});
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await expect
+			.element(screen.getByRole("dialog", { name: "Publish Board 2026-01-01" }))
+			.toBeVisible();
+	});
+
+	it("shows no publish button without the permission", async () => {
+		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		expect(screen.getByRole("button", { name: "Publish…" }).query()).toBeNull();
 	});
 });
