@@ -20,6 +20,7 @@ registerPermission({
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocols/list.ts",
+		"src/lib/server/protocols/public.ts",
 		"src/routes/(app)/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 	],
