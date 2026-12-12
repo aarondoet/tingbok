@@ -6,6 +6,7 @@
 import { clients } from "virtual:plugins/client";
 import { manifests } from "virtual:plugins/manifests";
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
 
 /** The runtime of the enabled plugins `active` (in dependency order); an id that is not bundled is skipped. */
@@ -22,7 +23,9 @@ export function runtimeFor(active: readonly string[]): ClientRuntime {
 			},
 		];
 	});
-	return new ClientRuntime(plugins);
+	return new ClientRuntime(plugins, (plugin, name, input) =>
+		callPluginAction({ plugin, name, input }),
+	);
 }
 
 /** The segments a plugin page path is matched with: `[namespace, name, ...path]`. */

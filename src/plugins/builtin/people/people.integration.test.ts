@@ -70,11 +70,12 @@ async function act<T = unknown>(
 	input: Record<string, unknown> = {},
 ): Promise<Result<T>> {
 	const action = host.action(ID, name)!;
-	return host
+	const out: unknown = await host
 		.db(ID)
-		.transaction((tx) =>
+		.transaction(async (tx) =>
 			action.def.handler(input as never, { db: tx, actor: MANAGER }),
-		) as Promise<Result<T>>;
+		);
+	return out as Result<T>;
 }
 
 async function ok<T = unknown>(
@@ -100,11 +101,12 @@ async function plain<T>(
 	input: Record<string, unknown> = {},
 ): Promise<T> {
 	const action = host.action(ID, name)!;
-	return host
+	const out: unknown = await host
 		.db(ID)
-		.transaction((tx) =>
+		.transaction(async (tx) =>
 			action.def.handler(input as never, { db: tx, actor: MANAGER }),
-		) as Promise<T>;
+		);
+	return out as T;
 }
 
 const exportsOf = () =>

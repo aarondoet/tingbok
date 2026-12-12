@@ -17,4 +17,6 @@ export const SCOPE_CONTEXT = Symbol.for("tingbok.plugin-sdk.plugin-scope");
  */
 export interface ClientAccess {
 	access(consumer: PluginId | undefined): PluginAccess<PluginClientExports>;
+	/** Runs an action of a plugin on the server (the host's `callPluginAction`); absent outside a host. */
+	callAction?(plugin: PluginId, name: string, input: unknown): Promise<unknown>;
 }

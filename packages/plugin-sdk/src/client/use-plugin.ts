@@ -4,6 +4,11 @@
  * example in a component test that renders a component alone) every plugin is absent.
  */
 import { getContext } from "svelte";
+import {
+	createActionsClient,
+	type ActionsClient,
+	type PluginActions,
+} from "../plugin/actions-client.ts";
 import type {
 	ExportsOf,
 	PluginAccess,
@@ -42,6 +47,23 @@ export function usePlugin<Id extends PluginId>(
 /** The installed and enabled version of plugin `id`, whatever the ranges; `undefined` if absent. */
 export function usePluginVersion(id: PluginId): string | undefined {
 	return accessInComponent()?.version(id);
+}
+
+/**
+ * The typed client of a plugin's actions, for a component of that plugin (or of a dependant): each call
+ * is validated and permission-checked on the server. Call it while the component initialises. Outside a
+ * host (a component test that renders a component alone) a call rejects.
+ */
+export function usePluginActions<Id extends keyof PluginActions & string>(
+	id: Id,
+): ActionsClient<PluginActions[Id]> {
+	const runtime = getContext<ClientAccess | undefined>(RUNTIME_CONTEXT);
+	return createActionsClient(id, (plugin, name, input) => {
+		if (!runtime?.callAction) {
+			return Promise.reject(new Error("No host runs this component"));
+		}
+		return runtime.callAction(plugin as PluginId, name, input);
+	});
 }
 
 /** Every plugin is absent: the access outside a host. */
