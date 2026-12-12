@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import * as Y from "@y/y";
-import { isHttpError } from "@sveltejs/kit";
+import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
 	ALL_INTERNAL_MARKERS,
@@ -14,6 +14,8 @@ import { readPdf } from "../../../../tests/helpers/pdf.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { GET as blockGET } from "../../../routes/(app)/protocols/[slug]/blocks/[ref]/export.pdf/+server.ts";
 import { GET } from "../../../routes/(app)/protocols/[slug]/export.pdf/+server.ts";
+import { GET as publicGET } from "../../../routes/p/[type]/[slug]/export.pdf/+server.ts";
+import { load as publicLoad } from "../../../routes/p/[type]/[slug]/+page.server.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createCollabStore } from "../collab/store.ts";
@@ -177,6 +179,34 @@ function download(locals: Partial<App.Locals>, slug: string, query = "") {
 		params: { slug },
 		url: new URL(`http://localhost/protocols/${slug}/export.pdf${query}`),
 	} as never) as Promise<Response>;
+}
+
+function publicDownload(
+	locals: Partial<App.Locals>,
+	slug: string,
+	type = "oboard",
+) {
+	return publicGET({
+		locals,
+		params: { type, slug },
+		url: new URL(
+			`http://localhost/p/${type}/${slug}/export.pdf?version=internal`,
+		),
+	} as never) as Promise<Response>;
+}
+
+function publicPage(
+	locals: Partial<App.Locals>,
+	slug: string,
+	type = "oboard",
+) {
+	const headers: Record<string, string> = {};
+	const result = (publicLoad as unknown as (e: unknown) => Promise<unknown>)({
+		locals,
+		params: { type, slug },
+		setHeaders: (h: Record<string, string>) => Object.assign(headers, h),
+	}) as Promise<Record<string, unknown>>;
+	return result.then((data) => ({ data, headers }));
 }
 
 async function refusal(promise: Promise<unknown>) {
@@ -633,5 +663,83 @@ describe("the template of a meeting type", () => {
 				.set({ templateId: null })
 				.where(eq(meetingType.id, typeId));
 		}
+	});
+});
+
+describe("the public page of a protocol", () => {
+	it("shows the public text to everyone, signed in or not, and caches it", async () => {
+		const { slug } = await protocolWith(SOURCE_FIXTURE, "published");
+		for (const who of [anonymous, reader]) {
+			const { data, headers } = await publicPage(who, slug);
+			expect(data).toMatchObject({
+				slug,
+				type: "oboard",
+				typeName: "Open board",
+			});
+			const json = JSON.stringify(data);
+			expect(json).toContain(PUBLIC_MARKER);
+			for (const marker of ALL_INTERNAL_MARKERS) {
+				expect(json).not.toContain(marker);
+			}
+			expect(Object.keys(data).sort()).toEqual(
+				["date", "outline", "slug", "type", "typeName"].sort(),
+			);
+			expect(headers["cache-control"]).toBe("public, max-age=60");
+		}
+	});
+
+	it("redirects another case of the type to the canonical address", async () => {
+		const { slug } = await protocolWith(SOURCE, "published");
+		try {
+			await publicPage(anonymous, slug, "OBoard");
+			throw new Error("not redirected");
+		} catch (thrown) {
+			expect(isRedirect(thrown)).toBe(true);
+			expect((thrown as { location: string }).location).toBe(
+				`/p/oboard/${slug}`,
+			);
+		}
+	});
+
+	it("is a 404 for a draft, an unknown slug, the wrong type and a closed type", async () => {
+		const draft = await protocolWith(SOURCE, "draft");
+		const published = await protocolWith(SOURCE, "published");
+		expect(await refusal(publicPage(anonymous, draft.slug))).toBe(404);
+		expect(await refusal(publicPage(reader, draft.slug))).toBe(404);
+		expect(await refusal(publicPage(anonymous, "nothing-2027-01-01"))).toBe(
+			404,
+		);
+		expect(await refusal(publicPage(anonymous, published.slug, "other"))).toBe(
+			404,
+		);
+		const [closed] = await db()
+			.insert(meetingType)
+			.values({ name: "Closed", shortName: "Closed" })
+			.returning({ id: meetingType.id });
+		// raw-sql: a published protocol of a type without anonymous read.
+		await database.sql`INSERT INTO protocol (slug, type_id, status, drafted_at, published_at,
+			published_markdown, published_markdown_public)
+			VALUES ('closed-2027-02-01', ${closed!.id}, 'published', now(), now(), 'x', 'x')`;
+		expect(
+			await refusal(publicPage(anonymous, "closed-2027-02-01", "closed")),
+		).toBe(404);
+	});
+
+	it("downloads the public PDF anonymously, whoever asks and whatever version is requested", async () => {
+		const { slug } = await protocolWith(SOURCE_FIXTURE, "published");
+		for (const who of [anonymous, reader]) {
+			const response = await publicDownload(who, slug);
+			expect(response.status).toBe(200);
+			expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+			const { text } = await readPdf(
+				new Uint8Array(await response.arrayBuffer()),
+			);
+			expect(text).toContain(PUBLIC_MARKER);
+			for (const marker of ALL_INTERNAL_MARKERS) {
+				expect(text).not.toContain(marker);
+			}
+		}
+		const draft = await protocolWith(SOURCE, "draft");
+		expect(await refusal(publicDownload(anonymous, draft.slug))).toBe(404);
 	});
 });

@@ -2,16 +2,6 @@
 
 Decisions that are still open. Each one is asked when the first task that depends on it is reached, with the recommendation below as the proposed answer, and never decided silently. Once answered, it moves to `docs/decisions.md` (and an ADR when it is architectural), and is removed from this file.
 
-## Q6: public URL scheme for published protocols
-
-- **Blocks:** public pages (P7-5) and everything that links to them (sitemap, sharing metadata).
-- **Context:** published protocols of meeting types that allow anonymous reading are public web pages. Their URLs are shared and indexed, so they must be stable, readable and unique. Meeting types have a short name (unique, case-insensitive); protocols have a date and a title.
-- **Options:**
-  1. `/p/<type short name>/<slug>`, the slug derived from date and title at publishing and kept stable afterwards.
-  2. `/p/<protocol id>`, stable but unreadable.
-  3. `/<type short name>/<year>/<slug>`, readable but deeper and harder to keep unique.
-- **Recommendation:** option 1. Readable, short, unique per type, and stable because the slug is fixed when the protocol is published.
-
 ## Q12: calendar providers beyond CalDAV
 
 - **Blocks:** the calendar plugin (P8-2 to P8-4).

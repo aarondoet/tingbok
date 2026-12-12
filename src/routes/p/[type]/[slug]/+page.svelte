@@ -1,0 +1,40 @@
+<!--
+	The public page of a published protocol: its title, the link to the stored PDF and the public text,
+	all server-rendered. It loads no editor and needs no JavaScript.
+-->
+<script lang="ts">
+	import { A, Heading, P } from "@tingbok/plugin-sdk/ui";
+	import { setContext } from "svelte";
+	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
+	import { m } from "#lib/i18n/generated/messages.js";
+	import OutlineView from "#lib/protocols/OutlineView.svelte";
+	import { publicPath } from "#lib/protocols/public-path.ts";
+	import type { PageProps } from "./$types";
+
+	let { data }: PageProps = $props();
+
+	// Images in the text load through the protocol's attachment route.
+	setContext(ATTACHMENT_BASE, attachmentPath(data.slug, "").slice(0, -1));
+
+	const title = $derived(
+		m.protocol_view_title({ type: data.typeName, date: data.date }),
+	);
+</script>
+
+<div class="flex flex-col gap-2">
+	<Heading level={1}>{title}</Heading>
+	<P>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
+		<A
+			href={`${publicPath(data.type, data.slug)}/export.pdf`}
+			class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
+		>
+			{m.protocol_view_pdf_link()}
+		</A>
+	</P>
+	{#if data.outline.length === 0}
+		<P>{m.protocol_view_empty()}</P>
+	{:else}
+		<OutlineView items={data.outline} />
+	{/if}
+</div>
