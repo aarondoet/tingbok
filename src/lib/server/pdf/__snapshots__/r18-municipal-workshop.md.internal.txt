@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Presentation</h2>
+<p>The transport office presented three routes for the new bus line. Each route was shown on the map on the wall.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Questions from residents</h2>
+<h3>Route A</h3>
+<p>Most residents wanted route A because it reaches the hospital directly.</p>
+<h3>Route C</h3>
+<p>Residents of the north estate fear longer walks to the stop.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Survey</h2>
+<p><span class="missing-image">Map of the three routes</span></p>
+<pre><code class="language-motion">---
+id: M-20
+status: open
+votes: 0/0/0
+tags: [transport]
+---
+The workshop asks the council to publish the survey results before any route is chosen.
+</code></pre>
+<ul>
+<li>Send the survey link to the mailing list</li>
+<li>Collect the written questions</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Bins and recycling</h2>
+<p>The new collection days start in September. Leaflets will be dropped in every letterbox.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Community garden</h2>
+<p>The shed roof leaks above the tool store. Odin has a contact who can repair it for free.</p>
+<pre><code class="language-motion">---
+id: M-8
+status: accepted
+votes: 6/0/1
+tags: [garden]
+---
+We accept the free repair offer and thank the contact in the next newsletter.
+</code></pre>
+<ul>
+<li>Print the bin calendar for the leaflets</li>
+<li>Ask the council about the shed permit</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Traffic on Mill Street</h2>
+<p>Ravi counted 340 cars in one hour during school run time. The forum will ask for a speed camera.</p>
+
+</section>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Date and location</h2>
+<p>The festival takes place on 4 July in the park. The council has confirmed the permit.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Stalls</h2>
+<h3>Food</h3>
+<p>Three food trucks have confirmed. A fourth is waiting for the hygiene certificate.</p>
+<h3>Crafts</h3>
+<p>The crafts table needs a second volunteer on Saturday.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Budget</h2>
+<pre><code class="language-motion">---
+id: M-5
+status: accepted
+votes: 3/0/0
+tags: [budget, festival]
+---
+We approve a budget of 2,400 EUR for the festival.
+</code></pre>
+<ul>
+<li>Confirm the permit with the city</li>
+<li>Recruit volunteers for the setup crew</li>
+<li>Order the sound system</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Risks</h2>
+<p>Rain is the main risk. The fallback is the community hall, booked from noon.</p>
+
+</section>
+</main>
+
+</body>
+</html>

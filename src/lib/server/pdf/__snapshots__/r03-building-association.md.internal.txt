@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Welcome</h2>
+<p>Dora welcomed the eleven owners present and the two guests from the housing office.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Heating contract</h2>
+<p><span class="missing-image">Plan of the new heating network</span></p>
+<p>The current contract ends in June. Two offers were compared on price and service.</p>
+<pre><code class="language-motion">---
+id: M-2
+status: accepted
+votes: 9/1/0
+tags: [heating]
+---
+We sign the three-year contract with the regional provider.
+</code></pre>
+<ul>
+<li>Sign the contract and send a copy to the housing office</li>
+<li>Waiting for the bank guarantee</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Facade repair</h2>
+<p>Emil reported cracks on the south side. A structural survey is needed before any work starts.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Closing</h2>
+<p>The next assembly is set for September.</p>
+
+</section>
+</main>
+
+</body>
+</html>

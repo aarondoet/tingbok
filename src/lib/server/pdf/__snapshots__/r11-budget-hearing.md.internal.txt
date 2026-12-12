@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Opening and rules of procedure</h2>
+<p>Heike explained the rules: each speaker has three minutes, questions are collected first.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Road maintenance</h2>
+<p>Eleven residents spoke about potholes on Lindenweg. The town will bring the repair forward to the spring.</p>
+<h3>Cycle lanes</h3>
+<p>Two speakers asked for protected cycle lanes on the main road. The council will study the costs.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Youth centre</h2>
+<pre><code class="language-motion">---
+id: M-14
+status: open
+votes: 0/0/0
+tags: [budget, youth]
+---
+The youth centre keeps its current opening hours for another year.
+</code></pre>
+<p>The motion is deferred until the council meets in December.</p>
+<ul>
+<li>Publish the questions and answers on the website</li>
+<li>Cost the cycle lane study</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Closing</h2>
+<p>Heike thanked the speakers and closed the hearing at 21:20.</p>
+
+</section>
+</main>
+
+</body>
+</html>

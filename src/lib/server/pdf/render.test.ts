@@ -289,7 +289,9 @@ describe("fixture corpus", () => {
 				const out = await renderExport(
 					input(readFileSync(dir + file, "utf8"), { version }),
 				);
-				expect(out.html).toMatchSnapshot();
+				await expect(out.html).toMatchFileSnapshot(
+					`__snapshots__/${file}.${version}.txt`,
+				);
 			});
 		}
 	}

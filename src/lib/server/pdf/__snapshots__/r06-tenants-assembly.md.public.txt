@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Opening</h2>
+<p>Yusuf opened the assembly. Twenty-three households were represented.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Lift repairs</h2>
+<p>The lift in stairwell B has been out of service for three weeks. The landlord has promised a date.</p>
+<blockquote>
+<p>The landlord's representative said the part is on order and the lift will work again by mid-February.</p>
+</blockquote>
+<pre><code class="language-motion">---
+id: M-1
+status: accepted
+votes: 19/2/2
+tags: [repairs, lift]
+---
+We ask the landlord in writing for a fixed repair date and a daily update until it is done.
+</code></pre>
+<ul>
+<li>Write the letter to the landlord</li>
+<li>Collect signatures for the letter</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Heating complaints</h2>
+<p>Mo reported cold flats on the third floor. Photos were taken and will be sent with the letter.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Next assembly</h2>
+<p>The next assembly is in March. Agenda items can be sent to Petra up to a week before.</p>
+
+</section>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Programme for spring</h2>
+<p>Twelve walks are planned. The first leader training is on 7 March.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Insurance</h2>
+<p>The club's insurance covers walks up to 1,500 metres. Fritz will check whether the high-alpine walks need an extension.</p>
+<pre><code class="language-motion">---
+id: M-19
+status: open
+votes: 2/0/0
+tags: [insurance, safety]
+---
+Every walk above 1,500 metres needs a qualified leader and a written risk assessment.
+</code></pre>
+<ul>
+<li>Wait for the insurer's answer</li>
+<li>Print the walk leaflets</li>
+<li>Book the cabin for the autumn weekend</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

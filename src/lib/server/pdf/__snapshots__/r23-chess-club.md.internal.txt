@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Tournament</h2>
+<p>The spring tournament has 46 entries. Britta will prepare the pairing software.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Rating list</h2>
+<p>The rating list was updated after the autumn season. Two players asked for a correction, which was made.</p>
+<pre><code class="language-motion">---
+id: M-33
+status: accepted
+votes: 3/0/0
+tags: [tournament]
+---
+The entry fee for the spring tournament is 8 EUR for members and 12 EUR for guests.
+</code></pre>
+<ul>
+<li>Book the hall for the tournament weekend</li>
+<li>Order the new clocks</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

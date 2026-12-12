@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Youth training</h2>
+<p>Greta reported strong attendance in the under-12 group. Two new coaches are needed from September.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Membership</h2>
+<p>Membership is at 186, up from 171 last year. The board thanked the recruitment team.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Pitch maintenance</h2>
+<pre><code class="language-motion">---
+id: M-9
+status: rejected
+votes: 1/2/0
+tags: [pitch]
+---
+We hire an external company to maintain the pitch for one season.
+</code></pre>
+<p>The board prefers to try the volunteer rota first. Hanno will check the cost of a mower.</p>
+<ul>
+<li>Advertise the coach positions</li>
+<li>Check the cost of a mower</li>
+<li>Buy new goal nets</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Dates</h2>
+<p>The club day is on 13 June. The board meets again in May.</p>
+
+</section>
+</main>
+
+</body>
+</html>

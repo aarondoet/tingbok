@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Goals</h2>
+<p>The renovation must finish before the autumn term. The reading room stays open throughout.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Scope</h2>
+<ol>
+<li>Replace the lighting in all reading rooms.</li>
+<li>Repaint the stairwell.</li>
+<li>Install new shelving on the second floor.</li>
+</ol>
+
+</section>
+<section class="agenda-item">
+<h2>Timeline</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Start</th>
+<th>End</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Survey</td>
+<td>2026-02-09</td>
+<td>2026-02-27</td>
+</tr>
+<tr>
+<td>Works</td>
+<td>2026-03-16</td>
+<td>2026-07-31</td>
+</tr>
+<tr>
+<td>Handover</td>
+<td>2026-08-14</td>
+<td>2026-08-21</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-motion">---
+id: M-6
+status: accepted
+votes: 5/0/0
+tags: [renovation, budget]
+---
+We release the first tranche of 18,000 EUR for the survey and the lighting.
+</code></pre>
+<ul>
+<li>Commission the electrical survey</li>
+<li>Agree the opening hours during the works</li>
+<li>Collect three quotes for the shelving</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

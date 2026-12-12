@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>What went well</h2>
+<p>Everyone left the building in under six minutes. The fire wardens counted all staff at the assembly point.</p>
+
+</section>
+<section class="agenda-item">
+<h2>What did not go well</h2>
+<ul>
+<li>The stairwell door on floor 3 was locked and had to be forced open.</li>
+<li>Two visitors were not on the roster.</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Actions</h2>
+<pre><code class="language-motion">---
+id: M-42
+status: accepted
+votes: 5/0/0
+tags: [safety]
+---
+Visitors sign in at reception and are added to the evacuation roster before they go upstairs.
+</code></pre>
+<ul>
+<li>Check the lock on the floor 3 stairwell door</li>
+<li>Update the evacuation roster template</li>
+<li>Brief the wardens</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

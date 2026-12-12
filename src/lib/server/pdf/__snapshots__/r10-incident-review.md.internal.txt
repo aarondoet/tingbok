@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Summary</h2>
+<p>The order service was down for 47 minutes on 17 July. The cause was an expired certificate on the load balancer.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Timeline</h2>
+<ul>
+<li>06:12 certificate expired, first alerts were ignored</li>
+<li>06:58 on-call engineer paged</li>
+<li>07:39 certificate renewed and traffic restored</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Root cause</h2>
+<p>The renewal job had been disabled during a migration and never re-enabled. See <span>[[T-210]]</span> for the follow-up.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Actions</h2>
+<pre><code class="language-motion">---
+id: M-12
+status: accepted
+votes: 4/0/0
+tags: [operations]
+---
+Certificate expiry alerts go to the on-call channel with a 30-day warning.
+</code></pre>
+<ul>
+<li>Re-enable the renewal job and add an alert test</li>
+<li>Write the runbook for the load balancer</li>
+<li>Post the summary to the status page</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Open questions</h2>
+<p>Wolf asked whether a second load balancer would help. The team will estimate the cost next week.</p>
+
+</section>
+</main>
+
+</body>
+</html>
