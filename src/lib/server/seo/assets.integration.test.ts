@@ -82,7 +82,7 @@ const png = (size: number) =>
 		.toBuffer();
 
 async function post(
-	locals: App.Locals | {},
+	locals: App.Locals | object,
 	part: string,
 	file?: Uint8Array,
 	name = "f.bin",
