@@ -87,6 +87,16 @@ describe("resolveConfig", () => {
 		expect(config.warnings).toEqual([]);
 	});
 
+	it("reads SEO_NOINDEX as an optional boolean", () => {
+		expect(configFrom(base).seoNoindex).toBeUndefined();
+		expect(configFrom({ ...base, SEO_NOINDEX: "true" }).seoNoindex).toBe(true);
+		expect(configFrom({ ...base, SEO_NOINDEX: "1" }).seoNoindex).toBe(true);
+		expect(configFrom({ ...base, SEO_NOINDEX: "false" }).seoNoindex).toBe(
+			false,
+		);
+		expect(configFrom({ ...base, SEO_NOINDEX: "0" }).seoNoindex).toBe(false);
+	});
+
 	it("reads the log level", () => {
 		expect(configFrom({ ...base, LOG_LEVEL: "debug" }).logLevel).toBe("debug");
 	});
@@ -914,6 +924,7 @@ describe("describeSources", () => {
 			OIDC_ADMIN_GROUP: "environment",
 			INSTANCE_ID: "new random name at startup",
 			METRICS_TOKEN: "unset",
+			SEO_NOINDEX: "unset",
 			GROUPS_REFRESH_INTERVAL_SECONDS: "default",
 			GROUPS_MAX_AGE_SECONDS: "default",
 			GROUPS_BACKGROUND_REFRESH_INTERVAL_SECONDS: "default",

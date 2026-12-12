@@ -191,6 +191,8 @@ export type Config = {
 	workers: { mode: WorkerMode };
 	/** The lowest level that is logged. */
 	logLevel: LogLevel;
+	/** `SEO_NOINDEX`: the instance default for search engines; undefined while unset (indexable). */
+	seoNoindex: boolean | undefined;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
 	settingsEncryptionKey: Secret<Uint8Array>;
 	/** Where each secret came from, for `config:check` (never the value). */
@@ -446,6 +448,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		},
 		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,
+		seoNoindex: values.SEO_NOINDEX,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,

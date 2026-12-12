@@ -34,6 +34,12 @@ export function startup(
 			? `Instance time zone ${zone} (from TZ)`
 			: `Instance time zone ${zone} (system default; set TZ to choose one, and do so when running several instances)`,
 	);
+	logger.info(
+		{ seoNoindex: current.seoNoindex ?? false },
+		current.seoNoindex === undefined
+			? "SEO_NOINDEX is not set: public pages may be indexed"
+			: `SEO_NOINDEX is ${current.seoNoindex}`,
+	);
 	for (const warning of current.warnings) logger.warn(warning);
 	return current;
 }

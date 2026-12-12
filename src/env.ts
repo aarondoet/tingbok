@@ -412,6 +412,22 @@ export const variables = defineEnvVars({
 		),
 	},
 	/**
+	 * The instance default for search engines: `true` hides public pages from them, `false` allows
+	 * indexing. Unset is the same as `false`. Meeting types and protocols can override it.
+	 */
+	SEO_NOINDEX: {
+		schema: v.pipe(
+			text,
+			v.union(
+				[v.undefined(), v.picklist(["0", "1", "false", "true"])],
+				"SEO_NOINDEX must be true, false, 1 or 0",
+			),
+			v.transform((value) =>
+				value === undefined ? undefined : value === "1" || value === "true",
+			),
+		),
+	},
+	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.
 	 */
