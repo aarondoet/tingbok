@@ -10,7 +10,8 @@ import type {
 	ObjectSchema,
 	ObjectEntries,
 } from "valibot";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { EmptyRelations } from "drizzle-orm";
 import type { Component } from "svelte";
 import type { Auth } from "../auth/index.ts";
 import type { I18nKey } from "../i18n/types.ts";
@@ -27,7 +28,7 @@ import type {
 import type { PermissionId } from "./permissions.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
-export type PluginDb = PgDatabase<PgQueryResultHKT, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the plugin's own schema
+export type PluginDb = PgAsyncDatabase<PgQueryResultHKT, EmptyRelations>;
 
 /** The non-secret instance configuration. */
 export interface InstanceConfig {
@@ -170,9 +171,20 @@ export interface EventHandle<P> {
 }
 
 export interface Audit {
+	/**
+	 * Records an entry in the plugin's own transaction, so it exists exactly when the change commits.
+	 * `action` is a verb such as `person.merged` (no colon); the log shows it as `<plugin id>.<action>`.
+	 * The actor defaults to the plugin; pass the action context's actor for a user's change. `data`
+	 * is redacted like every audit entry's details.
+	 */
 	write(
 		tx: PluginDb,
-		entry: { action: string; subject?: string; data?: Record<string, unknown> },
+		entry: {
+			action: string;
+			subject?: string;
+			data?: Record<string, unknown>;
+			actor?: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+		},
 	): Promise<void>;
 }
 
@@ -185,6 +197,29 @@ export interface Storage {
 	): Promise<void>;
 	get(key: string): Promise<Uint8Array | undefined>;
 	delete(key: string): Promise<void>;
+}
+
+/** An account as the user directory shows it to a plugin. */
+export interface UserRecord {
+	id: string;
+	/** The identity provider's preferred username, when it sent one. */
+	username?: string;
+	name: string;
+	email: string;
+	/** The user's saved language (a canonical BCP 47 tag). */
+	locale: string;
+}
+
+/**
+ * `ctx.users`: the host's user directory. A plugin never reads core tables, so it asks here whether an
+ * account exists (before it stores a user id) and looks accounts up for a picker.
+ */
+export interface Users {
+	get(userId: string): Promise<UserRecord | undefined>;
+	/** Accounts in id order, `limit` at most, after the account `after` (for a backfill that visits every account). */
+	list(options: { after?: string; limit: number }): Promise<UserRecord[]>;
+	/** Accounts whose name, username or email contains `query` (case-insensitive), best first. */
+	search(query: string, options?: { limit?: number }): Promise<UserRecord[]>;
 }
 
 /** `ctx.permissions`: checks against the policy. */
@@ -284,6 +319,7 @@ export interface ServerContext<
 	plugins: PluginAccess<PluginExports>;
 	permissions: Permissions;
 	auth: Auth;
+	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
 	access: AccessChecker;
 	protocols: ProtocolReader;
@@ -318,9 +354,22 @@ export type SlotName =
 	| "type.form.section"
 	| "settings.admin"
 	| "settings.user"
+	| `settings.widget:${string}`
 	| "pdf.section"
 	| "docs.sidebar"
 	| "public.header";
+
+/** What the settings form hands to the component of a custom widget. */
+export interface SettingWidgetProps {
+	/** The stored text value, empty when none is set. */
+	value: string;
+	/** The field's label and hint, already translated. */
+	label: string;
+	hint?: string;
+	error?: string;
+	/** Reports the new value (an empty text clears an optional field). */
+	onchange: (value: string) => void;
+}
 
 /** Host components that may be replaced by `override`. */
 export type ReplaceableComponent =
@@ -352,6 +401,8 @@ export interface UiExtensions {
 	}): void;
 	settingsPanel(scope: "admin" | "user", component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
 	dashboardWidget(component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/** The control the settings form shows for a text field with `widget: name` (see `SettingWidgetProps`). */
+	settingWidget(name: string, component: Component<SettingWidgetProps>): void;
 	editor: {
 		/** A Tiptap or CodeMirror extension. */
 		extension(extension: unknown): void;

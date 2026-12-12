@@ -153,7 +153,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P8-0 | People | open | Blocked on Q20, Q21, Q22, Q28 until asked. |
+| P8-0 | People | ✅ done (pending merge) | Q20, Q21, Q22, Q28 decided 2026-12-12 (see `docs/decisions.md`). `builtin:people` with its registry, groups, mentions, hooks, exports, People and Groups pages, pickers and chip, the `people-group` setting widget (`ui.settingWidget`), plugin docs, API snapshot, README screenshot, e2e, multi-instance and integration tests at 100% coverage. The SDK gained `ctx.users`, `ctx.audit` (`_audit` relay), hook-point modes from manifests, `usePluginActions`, `ui.settingWidget` and `runJob` in the testkit; the host records a plugin's own hook events in the plugin's `_outbox`. Open for later tasks: disabling a plugin cascades to its dependants (P3-9) instead of being refused as the task text says, so the refusal waits for the first plugin that requires people (attendance, P8-x); no hard delete of people (decided: archive and forget only); `person.resolve-extra` is defined but no card shows it yet; enabling `autoCreatePeople` does not start the backfill by itself (it runs on plugin enable and through the `runBackfill` action). |
 | P8-1 | Attendance | open |  |
 | P8-2 | Calendar: accounts, source events, push | open | Blocked on Q12, Q19 until asked. |
 | P8-3 | Calendar: feed | open |  |

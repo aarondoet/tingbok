@@ -19,6 +19,10 @@ vi.mock("virtual:plugins/client", async () => {
 	};
 });
 
+vi.mock("#lib/remote/plugin-actions.remote.ts", () => ({
+	callPluginAction: vi.fn(async (call: unknown) => ({ called: call })),
+}));
+
 const { pageSegments, runtimeFor } = await import("./load.ts");
 
 it("builds the runtime of the enabled, bundled plugins", () => {
@@ -49,4 +53,11 @@ it("builds the segments of a page path", () => {
 		"tasks",
 		"3",
 	]);
+});
+
+it("gives the runtime a caller that runs the action through callPluginAction", async () => {
+	const runtime = runtimeFor(["builtin:one"]);
+	expect(
+		await runtime.callAction?.("builtin:one" as never, "go", { a: 1 }),
+	).toEqual({ called: { plugin: "builtin:one", name: "go", input: { a: 1 } } });
 });

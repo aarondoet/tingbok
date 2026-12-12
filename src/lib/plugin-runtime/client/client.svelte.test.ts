@@ -2,6 +2,7 @@ import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import Actions from "../../../../tests/helpers/plugin-client/Actions.svelte";
 import Access from "../../../../tests/helpers/plugin-client/Access.svelte";
 import Consumer from "../../../../tests/helpers/plugin-client/Consumer.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
@@ -309,5 +310,40 @@ describe("usePluginAccess", () => {
 		const paragraph = screen.container.querySelector("p");
 		expect(paragraph?.getAttribute("data-version")).toBe("none");
 		expect(paragraph?.getAttribute("data-compatible")).toBe("false");
+	});
+});
+
+describe("usePluginActions", () => {
+	it("calls the action through the runtime's caller and shows the answer", async () => {
+		const calls: unknown[] = [];
+		const runtime = new ClientRuntime([], async (plugin, name, input) => {
+			calls.push([plugin, name, input]);
+			return [{ groupId: "g" }];
+		});
+		const screen = await render(Provide, {
+			props: { runtime, target: Actions },
+		});
+		await expect
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
+			.toHaveTextContent('[{"groupId":"g"}]');
+		expect(calls).toEqual([
+			["builtin:people", "listGroups", { includeArchived: true }],
+		]);
+	});
+
+	it("rejects without a host that can call actions", async () => {
+		const screen = await render(Provide, {
+			props: { runtime: new ClientRuntime([]), target: Actions },
+		});
+		await expect
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
+			.toHaveTextContent("failed: No host runs this component");
+	});
+
+	it("rejects outside any runtime", async () => {
+		const screen = await render(Actions);
+		await expect
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
+			.toHaveTextContent("failed: No host runs this component");
 	});
 });

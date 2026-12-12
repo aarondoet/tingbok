@@ -4,6 +4,7 @@ src/lib/i18n/generated/
 tests/fixtures/i18n/generated/
 **/i18n.gen.*
 drizzle/**/snapshot.json
+**/api.snapshot.json
 drizzle/**/*.sql
 CHANGELOG.md
 package-lock.json

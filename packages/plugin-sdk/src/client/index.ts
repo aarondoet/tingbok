@@ -10,7 +10,12 @@
  * {#if calendar}<calendar.CalendarPicker />{:else}…{/if}
  * ```
  */
-export { usePlugin, usePluginAccess, usePluginVersion } from "./use-plugin.ts";
+export {
+	usePlugin,
+	usePluginAccess,
+	usePluginActions,
+	usePluginVersion,
+} from "./use-plugin.ts";
 export type { UsePluginOptions } from "./use-plugin.ts";
 export {
 	RUNTIME_CONTEXT,

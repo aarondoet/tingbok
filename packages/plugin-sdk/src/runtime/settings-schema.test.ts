@@ -22,6 +22,9 @@ const schema = v.object({
 	),
 	email: v.pipe(v.string(), v.email()),
 	site: v.optional(v.pipe(v.string(), v.url(), v.metadata({ widget: "text" }))),
+	owners: v.optional(
+		v.pipe(v.string(), v.metadata({ widget: "people-group" })),
+	),
 	port: v.optional(
 		v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)),
 		587,
@@ -62,6 +65,11 @@ describe("settingsFields", () => {
 			format: "url",
 			optional: true,
 			widget: "text",
+		});
+		expect(byKey.owners).toMatchObject({
+			kind: "text",
+			widget: "people-group",
+			optional: true,
 		});
 		expect(byKey.port).toMatchObject({
 			kind: "number",

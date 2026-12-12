@@ -43,6 +43,7 @@ describe("the plugin build in development", () => {
 			expect(
 				modules.manifests.map((m) => [m.id, m.manifest.title.key]),
 			).toEqual([
+				["builtin:people", "plugin_builtin_people_title"],
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
@@ -53,6 +54,7 @@ describe("the plugin build in development", () => {
 				migrations: { id: string }[];
 			};
 			expect(migrations.migrations.map((m) => m.id)).toEqual([
+				"builtin:people",
 				"fixture:sample",
 			]);
 		} finally {
@@ -60,7 +62,7 @@ describe("the plugin build in development", () => {
 		}
 	});
 
-	it("leaves the sample plugin out of other builds", async () => {
+	it("leaves the sample plugin out of other builds, which still have the built-in plugins", async () => {
 		const server = await createServer({
 			root: ROOT,
 			configFile: false,
@@ -73,9 +75,9 @@ describe("the plugin build in development", () => {
 			const modules = (await server.ssrLoadModule(
 				"virtual:plugins/manifests",
 			)) as {
-				manifests: unknown[];
+				manifests: { id: string }[];
 			};
-			expect(modules.manifests).toEqual([]);
+			expect(modules.manifests.map((m) => m.id)).toEqual(["builtin:people"]);
 		} finally {
 			await server.close();
 		}

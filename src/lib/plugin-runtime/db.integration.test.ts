@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { sql } from "drizzle-orm";
+import { emitInPluginOutbox } from "@tingbok/plugin-sdk/runtime/database";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
@@ -22,6 +23,8 @@ import {
 	pluginSchemas,
 	purgePlugin,
 	type RecordEvent,
+	pluginIdOfSchema,
+	relayPluginAudit,
 	relayPluginEvents,
 } from "./db.ts";
 
@@ -121,6 +124,7 @@ describe("provisioning", () => {
 		const result = await provisionPlugin(config, "fixture:items", items);
 		expect(result).toEqual({ applied: 2, version: 2 });
 		expect(await tablesIn("plugin_fixture_items")).toEqual([
+			"_audit",
 			"_migrations",
 			"_outbox",
 			"items",
@@ -170,6 +174,7 @@ describe("provisioning", () => {
 		expect(error).toBeInstanceOf(PluginDatabaseError);
 		expect((error as Error).message).toMatch(/stays disabled/);
 		expect(await tablesIn("plugin_fixture_broken")).toEqual([
+			"_audit",
 			"_migrations",
 			"_outbox",
 		]);
@@ -304,6 +309,17 @@ describe("the plugin's login", () => {
 });
 
 describe("events", () => {
+	it("records an event of a plugin's own hook point in its outbox, from the plugin's transaction, and relays it", async () => {
+		const id = await pluginDb(config, "fixture:items").transaction((tx) =>
+			emitInPluginOutbox(tx, {
+				name: "fixture:items.thing.created",
+				payload: { n: 2 },
+			}),
+		);
+		expect(await relayPluginEvents(core.db, record)).toBeGreaterThanOrEqual(1);
+		expect(await eventsNamed("fixture:items.thing.created")).toEqual([{ id }]);
+	});
+
 	it("relays a committed plugin event to the core outbox under its own id, once", async () => {
 		await emitAs(config, "fixture:items", ["fixture:relay-once"], '{"n":1}');
 		const id = await pendingId("plugin_fixture_items", "fixture:relay-once");
@@ -364,6 +380,107 @@ describe("events", () => {
 	});
 });
 
+describe("audit entries", () => {
+	async function writeAudit(
+		rows: { action: string; subject?: string; actor?: [string, string] }[],
+	) {
+		const role = asPlugin(config, "fixture:items");
+		try {
+			await role.begin(async (tx) => {
+				for (const row of rows) {
+					await tx.unsafe(
+						"INSERT INTO _audit (action, subject, data, actor_kind, actor_id) VALUES ($1, $2, $3::text::jsonb, $4, $5)",
+						[
+							row.action,
+							row.subject ?? null,
+							'{"before":1,"password":"hunter2"}',
+							row.actor?.[0] ?? null,
+							row.actor?.[1] ?? null,
+						],
+					);
+				}
+			});
+		} finally {
+			await role.end();
+		}
+	}
+
+	async function logged(action: string) {
+		return database.sql`
+			SELECT actor_kind, actor_id, target_kind, target_id, metadata
+			FROM audit_log WHERE action = ${action} ORDER BY seq`;
+	}
+
+	it("names the plugin of a schema", () => {
+		expect(pluginIdOfSchema("plugin_builtin_people")).toBe("builtin:people");
+		expect(pluginIdOfSchema("plugin_my-org_my_thing")).toBe("my-org:my_thing");
+	});
+
+	it("moves them into the audit log in write order, once, with the named actor or the plugin", async () => {
+		await writeAudit([
+			{ action: "thing.first", subject: "S-1", actor: ["user", "u-1"] },
+			{ action: "thing.first" },
+		]);
+		expect(await relayPluginAudit(core.db)).toBe(2);
+		const rows = await logged("fixture:items.thing.first");
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toMatchObject({
+			actor_kind: "user",
+			actor_id: "u-1",
+			target_kind: "fixture:items",
+			target_id: "S-1",
+		});
+		expect(rows[1]).toMatchObject({
+			actor_kind: "plugin",
+			actor_id: "fixture:items",
+			target_kind: null,
+		});
+		// The details are redacted like every audit entry's.
+		expect(JSON.stringify(rows[0]!.metadata)).not.toContain("hunter2");
+		expect(await relayPluginAudit(core.db)).toBe(0);
+	});
+
+	it("keeps a system or anonymous actor, and falls back to the plugin for a user without an id", async () => {
+		await writeAudit([
+			{ action: "thing.actors", actor: ["system", ""] },
+			{ action: "thing.actors", actor: ["anonymous", ""] },
+			{ action: "thing.actors", actor: ["user", ""] },
+		]);
+		await relayPluginAudit(core.db);
+		const rows = await logged("fixture:items.thing.actors");
+		expect(rows.map((row) => row.actor_kind)).toEqual([
+			"system",
+			"anonymous",
+			"plugin",
+		]);
+	});
+
+	it("relays more entries than one batch holds", async () => {
+		await writeAudit(
+			Array.from({ length: 205 }, () => ({ action: "thing.many" })),
+		);
+		expect(await relayPluginAudit(core.db)).toBe(205);
+		expect(await logged("fixture:items.thing.many")).toHaveLength(205);
+	});
+
+	it("lets the plugin only insert, and rejects an action with a colon", async () => {
+		const role = asPlugin(config, "fixture:items");
+		try {
+			await expect(role.unsafe("SELECT 1 FROM _audit")).rejects.toThrow(
+				/permission denied/,
+			);
+			await expect(role.unsafe("DELETE FROM _audit")).rejects.toThrow(
+				/permission denied/,
+			);
+			await expect(
+				role.unsafe("INSERT INTO _audit (action) VALUES ('a:b')"),
+			).rejects.toThrow(/_audit_action/);
+		} finally {
+			await role.end();
+		}
+	});
+});
+
 describe("purging", () => {
 	it("moves pending events to the core outbox, removes the schema and the login, and audits it", async () => {
 		await provisionPlugin(config, "fixture:gone", items);
@@ -387,6 +504,25 @@ describe("purging", () => {
 			schema: "plugin_fixture_gone",
 			relayed: 2,
 		});
+	});
+
+	it("appends the plugin's pending audit entries to the audit log, and purges a schema that has no audit table", async () => {
+		await provisionPlugin(config, "fixture:gone-audit", items);
+		const role = asPlugin(config, "fixture:gone-audit");
+		try {
+			await role.unsafe("INSERT INTO _audit (action) VALUES ('thing.left')");
+		} finally {
+			await role.end();
+		}
+		await purgePlugin(config, "fixture:gone-audit", { kind: "system" });
+		const rows = await database.sql`
+			SELECT 1 FROM audit_log WHERE action = 'fixture:gone-audit.thing.left'`;
+		expect(rows).toHaveLength(1);
+		await provisionPlugin(config, "fixture:old-schema", items);
+		await database.sql.unsafe(
+			'DROP TABLE "plugin_fixture_old-schema"."_audit"',
+		);
+		await purgePlugin(config, "fixture:old-schema", { kind: "system" });
 	});
 
 	it("does nothing when there is no data left to remove", async () => {

@@ -132,6 +132,13 @@ function addTo<T>(map: Map<string, T[]>, key: string, value: T): void {
 const reasonOf = (error: unknown): string =>
 	error instanceof Error ? error.message : String(error);
 
+/** Runs one plugin action on the server (the host's `callPluginAction`). */
+export type ActionCaller = (
+	plugin: PluginId,
+	name: string,
+	input: unknown,
+) => Promise<unknown>;
+
 export class ClientRuntime implements ClientAccess {
 	readonly #manifests = new Map<PluginId, PluginManifest>();
 	readonly #versions = new Map<PluginId, string>();
@@ -144,8 +151,16 @@ export class ClientRuntime implements ClientAccess {
 	readonly #editors: EditorExtensionEntry[] = [];
 	readonly #failures: PluginFailure[] = [];
 
-	constructor(plugins: readonly LoadedClientPlugin[]) {
+	readonly #call: ActionCaller | undefined;
+
+	constructor(plugins: readonly LoadedClientPlugin[], call?: ActionCaller) {
+		this.#call = call;
 		for (const plugin of plugins) this.#enable(plugin);
+	}
+
+	/** Runs an action of a plugin on the server; absent where the runtime was built without a caller. */
+	get callAction(): ActionCaller | undefined {
+		return this.#call;
 	}
 
 	/** The plugins whose client entries failed, with the reason. */
@@ -154,6 +169,14 @@ export class ClientRuntime implements ClientAccess {
 	}
 
 	/** The slot's entries in order (`when` is evaluated by the caller, where it is reactive). */
+	/** The names of the custom settings widgets the enabled plugins provide. */
+	settingWidgets(): string[] {
+		const prefix = "settings.widget:";
+		return [...this.#slots.keys()]
+			.filter((name) => name.startsWith(prefix))
+			.map((name) => name.slice(prefix.length));
+	}
+
 	slots(name: string): readonly SlotEntry[] {
 		return this.#slots.get(name) ?? [];
 	}
@@ -407,6 +430,14 @@ export class ClientRuntime implements ClientAccess {
 					component,
 					order: options?.order ?? 0,
 					when: options?.when,
+				});
+			},
+			settingWidget: (name, component) => {
+				staged.push({
+					kind: "slot",
+					name: `settings.widget:${name}`,
+					component,
+					order: 0,
 				});
 			},
 			editor: {

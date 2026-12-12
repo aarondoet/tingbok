@@ -129,6 +129,7 @@ describe("the testkit's protocol reader", () => {
 			expect(await ctx.access.canReadInternal({ kind: "anonymous" }, "a")).toBe(
 				false,
 			);
+			expect(await ctx.users.get("u1")).toBeUndefined();
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],
 				routes: [],
@@ -137,6 +138,137 @@ describe("the testkit's protocol reader", () => {
 				actions: [],
 				routes: [],
 			});
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's user directory", () => {
+	const database = useTestDatabase();
+
+	it("serves the given accounts by id and by search, and an empty one by default", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const account = (id: string, name: string, username?: string) => ({
+			id,
+			name,
+			email: `${id}@example.org`,
+			locale: "en",
+			...(username ? { username } : {}),
+		});
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			users: [account("u2", "Zoe"), account("u1", "Amy", "amy.k")],
+		});
+		try {
+			const ctx = captured!;
+			expect((await ctx.users.get("u1"))?.name).toBe("Amy");
+			expect(await ctx.users.get("nobody")).toBeUndefined();
+			expect(
+				(await ctx.users.search("EXAMPLE.ORG")).map((user) => user.id),
+			).toEqual(["u1", "u2"]);
+			expect(
+				(await ctx.users.search("amy.k", { limit: 1 })).map((user) => user.id),
+			).toEqual(["u1"]);
+			expect(await ctx.users.search("  ")).toEqual([]);
+			expect((await ctx.users.list({ limit: 5 })).map((u) => u.id)).toEqual([
+				"u1",
+				"u2",
+			]);
+			expect(
+				(await ctx.users.list({ after: "u1", limit: 5 })).map((u) => u.id),
+			).toEqual(["u2"]);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("ctx.audit in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("writes an entry to the plugin's own _audit in its transaction, so a rollback drops it", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			const ctx = captured!;
+			await ctx.db.transaction(async (tx) => {
+				await ctx.audit.write(tx, {
+					action: "thing.done",
+					subject: "S-1",
+					data: { before: 1 },
+					actor: { kind: "user", id: "u1" },
+				});
+			});
+			await expect(
+				ctx.db.transaction(async (tx) => {
+					await ctx.audit.write(tx, { action: "thing.undone" });
+					throw new Error("rollback");
+				}),
+			).rejects.toThrow("rollback");
+			const rows = await host.admin.unsafe(
+				'SELECT action, subject, data, actor_kind, actor_id FROM "plugin_example_hello"."_audit" ORDER BY id',
+			);
+			expect(rows).toEqual([
+				{
+					action: "thing.done",
+					subject: "S-1",
+					data: { before: 1 },
+					actor_kind: "user",
+					actor_id: "u1",
+				},
+			]);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("runJob in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("runs a job a plugin defined, and refuses one that is not defined", async () => {
+		const hello = await load("example-hello");
+		const seen: unknown[] = [];
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				ctx.jobs.define<{ n: number }>("count", async (payload) => {
+					seen.push(payload);
+				});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			await host.runJob("example:hello" as PluginId, "count", { n: 1 });
+			await host.runJob("example:hello" as PluginId, "count");
+			expect(seen).toEqual([{ n: 1 }, {}]);
+			await expect(
+				host.runJob("example:hello" as PluginId, "missing"),
+			).rejects.toThrow("No job example:hello/missing");
 		} finally {
 			await host.close();
 		}

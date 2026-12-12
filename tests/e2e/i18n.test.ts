@@ -39,11 +39,11 @@ test.describe("language", () => {
 			expect(cookies.find((c) => c.name === "locale")?.value).toBe("en");
 
 			// A new request is rendered in English on the server: no flash of German. The sources are the
-			// enabled sample plugin (1), then the partial French test source (its id follows the build's
-			// plugin sources), then core (0).
+			// enabled plugins' (the people plugin and the sample plugin) and the partial French test source
+			// (their ids follow the build's plugin sources), then core (0).
 			const html = await (await page.request.get("/")).text();
 			expect(html).toMatch(
-				/<html lang="en" dir="ltr" data-i18n-sources="1,\d+,0">/,
+				/<html lang="en" dir="ltr" data-i18n-sources="\d+(,\d+)+,0">/,
 			);
 			expect(html).toContain("Change language");
 		},

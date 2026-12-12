@@ -10,6 +10,7 @@ export * from "./server-setup.ts";
 export {
 	CORE_MODES,
 	createHookEngine,
+	pointModesFrom,
 	eventName,
 	HOOK_TIMEOUT_MS,
 	HookTimeoutError,

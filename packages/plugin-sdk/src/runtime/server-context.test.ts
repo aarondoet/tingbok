@@ -77,11 +77,11 @@ describe("the server context", () => {
 			Record<string, () => unknown>
 		>;
 		const missing = {
-			audit: ["write"],
 			storage: ["put", "get", "delete"],
 			access: ["canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing"],
+			users: ["get", "list", "search"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
 			for (const method of methods) {
@@ -106,6 +106,27 @@ describe("the server context", () => {
 		await expect(
 			ctx.seo.indexing({ kind: "plugin-page", pluginId: "a:b", path: "/" }),
 		).resolves.toEqual({ index: true, source: "instance" });
+	});
+
+	it("uses the user directory the host provides", async () => {
+		const user = {
+			id: "u1",
+			name: "Jane",
+			email: "jane@example.org",
+			locale: "en",
+		};
+		const users = {
+			get: vi.fn(async () => user),
+			list: vi.fn(async () => [user]),
+			search: vi.fn(async () => [user]),
+		};
+		const ctx = buildServerContext(services({ users }));
+		await expect(ctx.users.get("u1")).resolves.toEqual(user);
+		await expect(ctx.users.search("jan", { limit: 5 })).resolves.toEqual([
+			user,
+		]);
+		expect(users.search).toHaveBeenCalledWith("jan", { limit: 5 });
+		await expect(ctx.users.list({ limit: 1 })).resolves.toEqual([user]);
 	});
 
 	it("uses the protocol reader and access check the host provides", async () => {

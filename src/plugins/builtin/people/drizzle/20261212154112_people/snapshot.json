@@ -1,0 +1,768 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "4a8f25d3-4c07-4b9b-af62-846eb2edec95",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_people"],
+			"writes": [
+				"s|sch|plugin_builtin_people",
+				"n|sch|plugin_builtin_people",
+				"e|sch|plugin_builtin_people"
+			]
+		},
+		{
+			"statementType": "create_sequence",
+			"statementTarget": ["sequence", "plugin_builtin_people", "person_seq"],
+			"writes": [
+				"s|seq|plugin_builtin_people.person_seq",
+				"n|seq|plugin_builtin_people.person_seq",
+				"e|seq|plugin_builtin_people.person_seq",
+				"n|rel|plugin_builtin_people.person_seq"
+			],
+			"reads": ["n|sch|plugin_builtin_people"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_people", "handle_claim"],
+			"writes": [
+				"s|tbl|plugin_builtin_people.handle_claim",
+				"n|tbl|plugin_builtin_people.handle_claim",
+				"e|tbl|plugin_builtin_people.handle_claim",
+				"n|rel|plugin_builtin_people.handle_claim",
+				"n|type|plugin_builtin_people.handle_claim",
+				"n|rel|plugin_builtin_people.handle_claim_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_people"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_people", "people_group"],
+			"writes": [
+				"s|tbl|plugin_builtin_people.people_group",
+				"n|tbl|plugin_builtin_people.people_group",
+				"e|tbl|plugin_builtin_people.people_group",
+				"n|rel|plugin_builtin_people.people_group",
+				"n|type|plugin_builtin_people.people_group",
+				"n|rel|plugin_builtin_people.people_group_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_people"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_people",
+				"people_group_member"
+			],
+			"writes": [
+				"s|tbl|plugin_builtin_people.people_group_member",
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"e|tbl|plugin_builtin_people.people_group_member",
+				"n|rel|plugin_builtin_people.people_group_member",
+				"n|type|plugin_builtin_people.people_group_member",
+				"n|rel|plugin_builtin_people.people_group_member_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_people"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_people", "person"],
+			"writes": [
+				"s|tbl|plugin_builtin_people.person",
+				"n|tbl|plugin_builtin_people.person",
+				"e|tbl|plugin_builtin_people.person",
+				"n|rel|plugin_builtin_people.person",
+				"n|type|plugin_builtin_people.person",
+				"n|rel|plugin_builtin_people.person_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_people"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_people",
+				"people_group_member",
+				"people_group_member_person"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_people.people_group_member_person",
+				"n|idx|plugin_builtin_people.people_group_member_person",
+				"e|idx|plugin_builtin_people.people_group_member_person",
+				"n|rel|plugin_builtin_people.people_group_member_person"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.people_group_member.person_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_people",
+				"person",
+				"person_user_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_people.person_user_id",
+				"n|idx|plugin_builtin_people.person_user_id",
+				"e|idx|plugin_builtin_people.person_user_id",
+				"n|rel|plugin_builtin_people.person_user_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.person",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.person.user_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_people",
+				"person",
+				"person_merged_into"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_people.person_merged_into",
+				"n|idx|plugin_builtin_people.person_merged_into",
+				"e|idx|plugin_builtin_people.person_merged_into",
+				"n|rel|plugin_builtin_people.person_merged_into"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.person",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.person.merged_into"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_people",
+				"people_group_member"
+			],
+			"writes": [
+				"s|fk|plugin_builtin_people.people_group_member.people_group_member_group_id_people_group_id_fkey",
+				"n|fk|plugin_builtin_people.people_group_member.people_group_member_group_id_people_group_id_fkey",
+				"e|fk|plugin_builtin_people.people_group_member.people_group_member_group_id_people_group_id_fkey",
+				"n|con|plugin_builtin_people.people_group_member.people_group_member_group_id_people_group_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"n|sch|plugin_builtin_people",
+				"n|tbl|plugin_builtin_people.people_group",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.people_group_member.group_id",
+				"n|col|plugin_builtin_people.people_group.id",
+				"e|uniqueness|plugin_builtin_people.people_group.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_people",
+				"people_group_member"
+			],
+			"writes": [
+				"s|fk|plugin_builtin_people.people_group_member.people_group_member_person_id_person_id_fkey",
+				"n|fk|plugin_builtin_people.people_group_member.people_group_member_person_id_person_id_fkey",
+				"e|fk|plugin_builtin_people.people_group_member.people_group_member_person_id_person_id_fkey",
+				"n|con|plugin_builtin_people.people_group_member.people_group_member_person_id_person_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"n|sch|plugin_builtin_people",
+				"n|tbl|plugin_builtin_people.person",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.people_group_member.person_id",
+				"n|col|plugin_builtin_people.person.id",
+				"e|uniqueness|plugin_builtin_people.person.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_people",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"name": "handle_claim",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"name": "people_group",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"name": "people_group_member",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"name": "person",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "handle_claim",
+			"name": "handle",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "handle_claim",
+			"name": "owner_kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "handle_claim",
+			"name": "owner_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "uuidv7()",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "handle",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "display_name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "description",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "reminders",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "true",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "archived_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "created_by",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "created_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "now()",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "group_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "role",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "'P-' || nextval('person_seq')",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "handle",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "display_name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "user_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "email",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "locale",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "note",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "reminders",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "true",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "detached",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": "'{}'",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "merged_into",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "archived_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "forgotten_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "created_by",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "created_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "now()",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "people_group_member_person",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "person_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_user_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_merged_into",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "merged_into",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "people_group_member_group_id_people_group_id_fkey",
+			"nameExplicit": false,
+			"columns": ["group_id"],
+			"schemaTo": "plugin_builtin_people",
+			"tableTo": "people_group",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "people_group_member_person_id_person_id_fkey",
+			"nameExplicit": false,
+			"columns": ["person_id"],
+			"schemaTo": "plugin_builtin_people",
+			"tableTo": "person",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "NO ACTION",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group_member",
+			"name": "people_group_member_pkey",
+			"columns": ["group_id", "person_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "handle_claim",
+			"name": "handle_claim_pkey",
+			"columns": ["handle"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "people_group",
+			"name": "people_group_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "handle_claim",
+			"name": "handle_claim_form",
+			"value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$'",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_kind",
+			"value": "\"kind\" IN ('member', 'guest', 'contact')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_member_has_user",
+			"value": "\"kind\" <> 'member' OR \"user_id\" IS NOT NULL",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"table": "person",
+			"name": "person_not_merged_into_itself",
+			"value": "\"merged_into\" IS DISTINCT FROM \"id\"",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_people",
+			"name": "person_seq",
+			"incrementBy": "1",
+			"minValue": "1",
+			"maxValue": "9223372036854775807",
+			"startWith": "1",
+			"cacheSize": 1,
+			"cycle": false,
+			"entityType": "sequences"
+		}
+	]
+}

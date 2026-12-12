@@ -152,6 +152,7 @@ async function main() {
 		const types = await own`SELECT id, short_name FROM meeting_type`.finally(
 			() => own.end(),
 		);
+		await addDemoPeople(db);
 		const data: DemoData = {
 			today: Temporal.Now.plainDateISO("UTC").toString(),
 			typeId: (shortName) => {
@@ -233,6 +234,38 @@ async function main() {
 		await stopChildren();
 		await drop();
 		await admin.end();
+	}
+}
+
+/**
+ * Invented guests and contacts for the People page (the plugin keeps its own schema, which the demo
+ * seed does not know). The members are the accounts that signed in, made by the plugin itself.
+ */
+async function addDemoPeople(db: Record<string, string>) {
+	const sql = postgres({
+		host: db.DB_HOST,
+		port: Number(db.DB_PORT),
+		user: db.DB_USER,
+		password: db.DB_PASSWORD,
+		database: DATABASE,
+		max: 1,
+	});
+	try {
+		const people = [
+			["Greta Gast", "greta", "guest"],
+			["Hannes Handwerk", "hannes", "contact"],
+			["Ilse Ideenreich", "ilse", "guest"],
+			["Jonas Jahn", "jonas", "contact"],
+		] as const;
+		for (const [name, handle, kind] of people) {
+			// raw-sql: the demo people go into the plugin's own schema, which the app's query layer does not know.
+			const [row] =
+				await sql`INSERT INTO plugin_builtin_people.person (display_name, handle, kind, created_by) VALUES (${name}, ${handle}, ${kind}, 'demo') RETURNING id`;
+			// raw-sql: as above, the claim of the handle.
+			await sql`INSERT INTO plugin_builtin_people.handle_claim (handle, owner_kind, owner_id) VALUES (${handle}, 'person', ${row!.id})`;
+		}
+	} finally {
+		await sql.end();
 	}
 }
 

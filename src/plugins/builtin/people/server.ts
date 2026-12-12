@@ -1,0 +1,657 @@
+import { defineServer } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import * as v from "valibot";
+import {
+	type Actor,
+	createPeopleService,
+	definePoints,
+	PeopleError,
+	type PeopleErrorCode,
+} from "./service.ts";
+import { PERSON_KINDS } from "./schema.ts";
+import type { PeopleExports } from "./types.ts";
+
+/** The accounts one backfill page visits. */
+const BACKFILL_PAGE = 200;
+
+const personId = v.pipe(v.string(), v.regex(/^P-\d+$/));
+const text = (max: number) =>
+	v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(max));
+const optionalText = (max: number) =>
+	v.optional(v.pipe(v.string(), v.trim(), v.maxLength(max)));
+const handle = v.pipe(v.string(), v.trim(), v.maxLength(32));
+const failure = v.object({
+	ok: v.literal(false),
+	error: v.string(),
+	reasons: v.optional(v.array(v.string())),
+});
+/** The result of an action that can be refused: success with a value, or the code of the refusal. */
+const result = <S extends v.GenericSchema>(success: S) =>
+	v.union([v.object({ ok: v.literal(true), value: success }), failure]);
+
+const summary = v.object({
+	personId: v.string(),
+	handle: v.optional(v.string()),
+	displayName: v.string(),
+	kind: v.picklist(PERSON_KINDS),
+	archived: v.boolean(),
+	forgotten: v.boolean(),
+});
+const groupSummary = v.object({
+	groupId: v.string(),
+	handle: v.string(),
+	displayName: v.string(),
+	description: v.optional(v.string()),
+	archived: v.boolean(),
+});
+const personCard = v.object({
+	...summary.entries,
+	email: v.nullable(v.string()),
+	locale: v.nullable(v.string()),
+	note: v.nullable(v.string()),
+	reminders: v.boolean(),
+	userId: v.nullable(v.string()),
+	mergedInto: v.nullable(v.string()),
+	groups: v.array(
+		v.object({
+			groupId: v.string(),
+			displayName: v.string(),
+			role: v.nullable(v.string()),
+		}),
+	),
+});
+const groupWithMembers = v.object({
+	...groupSummary.entries,
+	reminders: v.boolean(),
+	members: v.array(
+		v.object({ ...summary.entries, role: v.nullable(v.string()) }),
+	),
+});
+
+const declared = {
+	pickPeople: {
+		input: v.object({
+			query: v.optional(v.string()),
+			includeGroups: v.optional(v.boolean()),
+			includeArchived: v.optional(v.boolean()),
+			kinds: v.optional(v.array(v.picklist(PERSON_KINDS))),
+		}),
+		output: v.object({
+			people: v.array(summary),
+			groups: v.array(groupSummary),
+		}),
+	},
+	listPeople: {
+		input: v.object({
+			query: v.optional(v.string()),
+			kinds: v.optional(v.array(v.picklist(PERSON_KINDS))),
+			includeArchived: v.optional(v.boolean()),
+			groupId: v.optional(v.string()),
+		}),
+		output: v.array(summary),
+	},
+	getPerson: { input: v.object({ personId }), output: v.nullable(personCard) },
+	similarPeople: {
+		input: v.object({ displayName: text(200) }),
+		output: v.array(
+			v.object({ ...summary.entries, note: v.optional(v.string()) }),
+		),
+	},
+	createPerson: {
+		input: v.object({
+			displayName: text(200),
+			kind: v.picklist(["guest", "contact"]),
+			handle: v.optional(handle),
+			email: v.optional(
+				v.pipe(v.string(), v.trim(), v.email(), v.maxLength(254)),
+			),
+			locale: optionalText(35),
+			note: optionalText(2000),
+			reminders: v.optional(v.boolean()),
+		}),
+		output: result(v.object({ personId: v.string() })),
+	},
+	updatePerson: {
+		input: v.object({
+			personId,
+			displayName: v.optional(text(200)),
+			email: v.optional(
+				v.nullable(v.pipe(v.string(), v.trim(), v.email(), v.maxLength(254))),
+			),
+			locale: v.optional(
+				v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(35))),
+			),
+			note: v.optional(
+				v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
+			),
+			reminders: v.optional(v.boolean()),
+		}),
+		output: result(v.null()),
+	},
+	archivePerson: {
+		input: v.object({ personId, overrideReason: optionalText(500) }),
+		output: result(v.null()),
+	},
+	restorePerson: { input: v.object({ personId }), output: result(v.null()) },
+	mergePeople: {
+		input: v.object({ fromPersonId: personId, intoPersonId: personId }),
+		output: result(v.object({ personId: v.string() })),
+	},
+	linkPerson: {
+		input: v.object({ personId, userId: v.string() }),
+		output: result(v.null()),
+	},
+	forgetPerson: { input: v.object({ personId }), output: result(v.null()) },
+	searchAccounts: {
+		input: v.object({ query: v.string() }),
+		output: v.array(
+			v.object({
+				id: v.string(),
+				name: v.string(),
+				username: v.optional(v.string()),
+				email: v.string(),
+			}),
+		),
+	},
+	listGroups: {
+		input: v.object({ includeArchived: v.optional(v.boolean()) }),
+		output: v.array(groupSummary),
+	},
+	getGroup: {
+		input: v.object({ groupId: v.string() }),
+		output: v.nullable(groupWithMembers),
+	},
+	createGroup: {
+		input: v.object({
+			handle,
+			displayName: text(200),
+			description: optionalText(2000),
+			reminders: v.optional(v.boolean()),
+		}),
+		output: result(v.object({ groupId: v.string() })),
+	},
+	updateGroup: {
+		input: v.object({
+			groupId: v.string(),
+			displayName: v.optional(text(200)),
+			description: v.optional(
+				v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
+			),
+			reminders: v.optional(v.boolean()),
+		}),
+		output: result(v.null()),
+	},
+	setGroupArchived: {
+		input: v.object({ groupId: v.string(), archived: v.boolean() }),
+		output: result(v.null()),
+	},
+	setGroupMembers: {
+		input: v.object({
+			groupId: v.string(),
+			members: v.array(v.object({ personId, role: optionalText(100) })),
+		}),
+		output: result(v.null()),
+	},
+	runBackfill: { input: v.object({}), output: v.null() },
+} as const;
+
+export default defineServer({
+	actions: declared,
+	setup: (ctx) => {
+		const { actions, hooks, jobs, settings } = ctx;
+		const points = definePoints(ctx);
+		const service = createPeopleService({
+			ctx,
+			points,
+			now: () => Temporal.Now.instant(),
+		});
+
+		/** Runs `fn` in a savepoint so a refusal rolls back its partial writes, and reports the refusal as a result. */
+		async function attempt<T>(
+			db: Parameters<typeof service.mergePeople>[0],
+			fn: (tx: typeof db) => Promise<T>,
+		) {
+			try {
+				const value = await db.transaction(async (tx) => fn(tx as typeof db));
+				return { ok: true as const, value };
+			} catch (error) {
+				if (!(error instanceof PeopleError)) throw error;
+				return {
+					ok: false as const,
+					error: error.code as PeopleErrorCode,
+					...(error.denials.length > 0
+						? { reasons: error.denials.map((denial) => denial.reason()) }
+						: {}),
+				};
+			}
+		}
+		const actorOf = (actor: Actor): Actor => actor;
+
+		// -- Account events ------------------------------------------------------------------------
+
+		hooks.after("user.created", async (user) => {
+			if (!(await settings.global.get()).autoCreatePeople) return;
+			await ctx.db.transaction((tx) => service.memberForUser(tx, user));
+		});
+		hooks.after("user.updated", async ({ userId, changed }) => {
+			await ctx.db.transaction((tx) =>
+				service.refreshFromUser(tx, userId, changed),
+			);
+		});
+		hooks.after("user.deleted", async ({ userId }) => {
+			await ctx.db.transaction((tx) => service.archiveForUser(tx, userId));
+		});
+
+		// -- The backfill ---------------------------------------------------------------------------
+
+		/** Creates members for existing accounts, a page at a time; idempotent, so a rerun adds nothing. */
+		jobs.define<{ after?: string }>("backfill", async ({ after }) => {
+			if (!(await settings.global.get()).autoCreatePeople) return;
+			const page = await ctx.db.transaction((tx) =>
+				service.backfillPage(tx, after, BACKFILL_PAGE),
+			);
+			if (page.next !== undefined) {
+				await jobs.enqueue(
+					"backfill",
+					{ after: page.next },
+					{ key: `backfill:${page.next}` },
+				);
+			}
+		});
+		hooks.after("plugin.enable", async ({ pluginId }) => {
+			if (pluginId !== ctx.id) return;
+			await jobs.enqueue("backfill", {}, { key: "backfill:start" });
+		});
+
+		// -- Mentions -------------------------------------------------------------------------------
+
+		hooks.collect("mention.resolve", async ({ name, field }) => {
+			const found = await service.resolveHandle(ctx.db, name);
+			if (!found) return undefined;
+			if (found.type === "people-group") {
+				if (field === "proposers") return undefined;
+				return {
+					tier: "registry" as const,
+					kind: "people-group",
+					id: found.groupId,
+					label: found.displayName,
+					pluginId: ctx.id,
+				};
+			}
+			return {
+				tier: "registry" as const,
+				kind: "person",
+				id: found.personId,
+				label: found.displayName,
+				pluginId: ctx.id,
+			};
+		});
+		hooks.collect("mention.suggest", async ({ query, field }) => {
+			const { showGuestsInSuggestions } = await settings.global.get();
+			const people = await service.listPeople(ctx.db, {
+				query,
+				limit: 10,
+				...(showGuestsInSuggestions
+					? {}
+					: { kinds: ["member", "contact"] as const }),
+			});
+			const claims = people
+				.filter((entry) => entry.handle)
+				.map((entry) => ({
+					tier: "registry" as const,
+					kind: "person",
+					id: entry.personId,
+					label: entry.displayName,
+					pluginId: ctx.id,
+				}));
+			if (field === "proposers") return claims;
+			const groups = (await service.listGroups(ctx.db))
+				.filter(
+					(group) =>
+						group.handle.includes(query.toLowerCase()) ||
+						group.displayName.toLowerCase().includes(query.toLowerCase()),
+				)
+				.map((group) => ({
+					tier: "registry" as const,
+					kind: "people-group",
+					id: group.groupId,
+					label: group.displayName,
+					pluginId: ctx.id,
+				}));
+			return [...claims, ...groups];
+		});
+
+		// -- Actions: reading -----------------------------------------------------------------------
+
+		actions.define("pickPeople", {
+			...declared.pickPeople,
+			permission: "builtin:people.read",
+			handler: async (input, { db }) => ({
+				people: await service.listPeople(db, {
+					...(input.query !== undefined ? { query: input.query } : {}),
+					...(input.kinds ? { kinds: input.kinds } : {}),
+					...(input.includeArchived ? { includeArchived: true } : {}),
+					limit: 50,
+				}),
+				groups: input.includeGroups
+					? (
+							await service.listGroups(db, {
+								includeArchived: !!input.includeArchived,
+							})
+						).filter(
+							(group) =>
+								!input.query ||
+								group.displayName
+									.toLowerCase()
+									.includes(input.query.toLowerCase()) ||
+								group.handle.includes(input.query.toLowerCase()),
+						)
+					: [],
+			}),
+		});
+		actions.define("listGroups", {
+			...declared.listGroups,
+			permission: "builtin:people.read",
+			handler: (input, { db }) => service.listGroups(db, input),
+		});
+		actions.define("getGroup", {
+			...declared.getGroup,
+			permission: "builtin:people.read",
+			handler: (input, { db }) => groupWithMembersOf(db, input.groupId),
+		});
+
+		// -- Actions: managing ----------------------------------------------------------------------
+
+		actions.define("listPeople", {
+			...declared.listPeople,
+			permission: "builtin:people.manage",
+			handler: (input, { db }) =>
+				service.listPeople(db, {
+					...(input.query !== undefined ? { query: input.query } : {}),
+					...(input.kinds ? { kinds: input.kinds } : {}),
+					...(input.includeArchived ? { includeArchived: true } : {}),
+					...(input.groupId ? { groupId: input.groupId } : {}),
+				}),
+		});
+		actions.define("getPerson", {
+			...declared.getPerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db }) => personCardOf(db, input.personId),
+		});
+		actions.define("similarPeople", {
+			...declared.similarPeople,
+			permission: "builtin:people.manage",
+			handler: (input, { db }) => service.namedLike(db, input.displayName),
+		});
+		actions.define("createPerson", {
+			...declared.createPerson,
+			permission: "builtin:people.manage",
+			audit: false,
+			handler: (input, { db, actor }) =>
+				attempt(db, (tx) =>
+					service.createPerson(
+						tx,
+						{
+							displayName: input.displayName,
+							kind: input.kind,
+							...(input.handle ? { handle: input.handle } : {}),
+							...(input.email ? { email: input.email } : {}),
+							...(input.locale ? { locale: input.locale } : {}),
+							...(input.note ? { note: input.note } : {}),
+							...(input.reminders !== undefined
+								? { reminders: input.reminders }
+								: {}),
+						},
+						actorOf(actor),
+					),
+				),
+		});
+		actions.define("updatePerson", {
+			...declared.updatePerson,
+			permission: "builtin:people.manage",
+			handler: ({ personId: id, ...patch }, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.updatePerson(
+						tx,
+						id,
+						definedOnly(patch),
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("archivePerson", {
+			...declared.archivePerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.archivePerson(
+						tx,
+						input.personId,
+						input.overrideReason
+							? { overrideReason: input.overrideReason }
+							: {},
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("restorePerson", {
+			...declared.restorePerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.restorePerson(tx, input.personId, actorOf(actor));
+					return null;
+				}),
+		});
+		actions.define("mergePeople", {
+			...declared.mergePeople,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, (tx) =>
+					service.mergePeople(
+						tx,
+						input.fromPersonId,
+						input.intoPersonId,
+						actorOf(actor),
+					),
+				),
+		});
+		actions.define("linkPerson", {
+			...declared.linkPerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.linkToAccount(
+						tx,
+						input.personId,
+						input.userId,
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("forgetPerson", {
+			...declared.forgetPerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.forgetPerson(tx, input.personId, actorOf(actor));
+					return null;
+				}),
+		});
+		actions.define("searchAccounts", {
+			...declared.searchAccounts,
+			permission: "builtin:people.manage",
+			handler: async (input) =>
+				(await ctx.users.search(input.query, { limit: 10 })).map((user) => ({
+					id: user.id,
+					name: user.name,
+					...(user.username ? { username: user.username } : {}),
+					email: user.email,
+				})),
+		});
+		actions.define("createGroup", {
+			...declared.createGroup,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, (tx) =>
+					service.createGroup(
+						tx,
+						{
+							handle: input.handle,
+							displayName: input.displayName,
+							...(input.description ? { description: input.description } : {}),
+							...(input.reminders !== undefined
+								? { reminders: input.reminders }
+								: {}),
+						},
+						actorOf(actor),
+					),
+				),
+		});
+		actions.define("updateGroup", {
+			...declared.updateGroup,
+			permission: "builtin:people.manage",
+			handler: ({ groupId, ...patch }, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.updateGroup(
+						tx,
+						groupId,
+						definedOnly(patch),
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("setGroupArchived", {
+			...declared.setGroupArchived,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.setGroupArchived(
+						tx,
+						input.groupId,
+						input.archived,
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("setGroupMembers", {
+			...declared.setGroupMembers,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					await service.setMembers(
+						tx,
+						input.groupId,
+						input.members,
+						actorOf(actor),
+					);
+					return null;
+				}),
+		});
+		actions.define("runBackfill", {
+			...declared.runBackfill,
+			permission: "builtin:people.manage",
+			handler: async () => {
+				await jobs.enqueue("backfill", {}, { key: "backfill:start" });
+				return null;
+			},
+		});
+
+		// -- Cards ----------------------------------------------------------------------------------
+
+		async function personCardOf(db: typeof ctx.db, id: string) {
+			const found = await service.getPerson(db, { personId: id });
+			if (!found) return null;
+			const { person, peopleGroup, peopleGroupMember } =
+				await import("./schema.ts");
+			const { eq } = await import("drizzle-orm");
+			const [row] = await db
+				.select()
+				.from(person)
+				.where(eq(person.id, found.personId));
+			const groups = await db
+				.select({
+					groupId: peopleGroup.id,
+					displayName: peopleGroup.displayName,
+					role: peopleGroupMember.role,
+				})
+				.from(peopleGroupMember)
+				.innerJoin(peopleGroup, eq(peopleGroup.id, peopleGroupMember.groupId))
+				.where(eq(peopleGroupMember.personId, found.personId));
+			return {
+				...found,
+				email: row!.email,
+				locale: row!.locale,
+				note: row!.note,
+				reminders: row!.reminders,
+				userId: row!.userId,
+				mergedInto: row!.mergedInto,
+				groups,
+			};
+		}
+
+		async function groupWithMembersOf(db: typeof ctx.db, groupId: string) {
+			const { eq, asc } = await import("drizzle-orm");
+			const { person, peopleGroupMember } = await import("./schema.ts");
+			const group = await service
+				.requireGroup(db, groupId)
+				.catch(() => undefined);
+			if (!group) return null;
+			const rows = await db
+				.select({ id: person.id, role: peopleGroupMember.role })
+				.from(peopleGroupMember)
+				.innerJoin(person, eq(person.id, peopleGroupMember.personId))
+				.where(eq(peopleGroupMember.groupId, groupId))
+				.orderBy(asc(peopleGroupMember.position));
+			const members = [];
+			for (const row of rows) {
+				const found = await service.getPerson(db, { personId: row.id });
+				members.push({ ...found!, role: row.role });
+			}
+			return {
+				groupId: group.id,
+				handle: group.handle,
+				displayName: group.displayName,
+				...(group.description ? { description: group.description } : {}),
+				archived: group.archivedAt !== null,
+				reminders: group.reminders,
+				members,
+			};
+		}
+
+		// -- Exports --------------------------------------------------------------------------------
+
+		const exported: PeopleExports = {
+			getPerson: (ref) => service.getPerson(ctx.db, ref),
+			resolveHandle: (value) => service.resolveHandle(ctx.db, value),
+			createGuest: ({ displayName, note }) =>
+				ctx.db.transaction((tx) =>
+					service.createPerson(
+						tx,
+						{ displayName, kind: "guest", ...(note ? { note } : {}) },
+						{ kind: "system" },
+					),
+				),
+			listPeople: (options) => service.listPeople(ctx.db, options),
+			membersOf: (groupId, options) =>
+				service.membersOf(ctx.db, groupId, options),
+			expand: (handles) => service.expand(ctx.db, handles),
+			recipientsOf: (refs) => service.recipientsOf(ctx.db, refs, "en"),
+			userIdOf: (id) => service.userIdOf(ctx.db, id),
+			personOfUser: (userId) => service.personOfUser(ctx.db, userId),
+		};
+		return exported;
+	},
+});
+
+/** The patch without its undefined values (an absent field means "leave it"). */
+function definedOnly<T extends Record<string, unknown>>(patch: T): T {
+	return Object.fromEntries(
+		Object.entries(patch).filter(([, value]) => value !== undefined),
+	) as T;
+}

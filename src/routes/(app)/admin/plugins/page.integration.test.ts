@@ -113,7 +113,9 @@ describe("the plugin admin page's load", () => {
 			plugins: unknown[];
 		};
 		expect(data.epoch).toBe(0);
-		expect(data.plugins).toEqual([]);
+		expect(data.plugins).toEqual([
+			expect.objectContaining({ id: "builtin:people" }),
+		]);
 	});
 
 	it("leaves the update check out while PLUGIN_UPDATE_CHECK is off, and shows its results when on", async () => {

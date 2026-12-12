@@ -25,7 +25,10 @@
 		TableRow,
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
-	import { onMount } from "svelte";
+	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import { getContext, onMount } from "svelte";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { SettingsIssue } from "@tingbok/plugin-sdk/runtime";
 	import {
@@ -38,6 +41,9 @@
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	// Custom controls of settings fields (`widget`) come from the plugins' client entries.
+	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 
 	// The settings form needs JavaScript: it stays hidden until the page has mounted in the browser, so
 	// without JavaScript only the notice is shown.
@@ -382,8 +388,13 @@
 								secrets={settings.secrets}
 								text={textOf(settings.texts)}
 								issues={issuesOf(plugin.id)}
+								widgets={runtime?.settingWidgets() ?? []}
 								onsave={saveFor(plugin.id)}
-							/>
+							>
+								{#snippet widget(name, props)}
+									<Slot name={`settings.widget:${name}`} props={{ ...props }} />
+								{/snippet}
+							</SettingsForm>
 							{#if saved[plugin.id]}
 								<P role="status">{m.admin_plugins_settings_saved()}</P>
 							{/if}

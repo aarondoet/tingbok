@@ -176,6 +176,29 @@ function handlerName(owner: Owner, point: PointKey, id: string): string {
 	return `hook:${dotted(owner)}.${dotted(point)}.${id}`;
 }
 
+/**
+ * `pluginPointModes` for an engine: the modes each installed manifest declares for its `hookPoints`
+ * (`<id>/<name>`), or `undefined` for a point nobody declared. `manifests` is read at each call, so
+ * a list that changes (plugins enabled later) is followed.
+ */
+export function pointModesFrom(
+	manifests: () => Iterable<{
+		id: string;
+		hookPoints?: readonly { name: string; modes?: readonly HookMode[] }[];
+	}>,
+): (point: PointKey) => readonly HookMode[] | undefined {
+	return (point) => {
+		const slash = point.indexOf("/");
+		const id = point.slice(0, slash);
+		const name = point.slice(slash + 1);
+		for (const manifest of manifests()) {
+			if (manifest.id !== id) continue;
+			return manifest.hookPoints?.find((entry) => entry.name === name)?.modes;
+		}
+		return undefined;
+	};
+}
+
 export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	const timeoutMs = deps.timeoutMs ?? HOOK_TIMEOUT_MS;
 	const log = deps.log;

@@ -12,11 +12,17 @@ import type {
 	ActionDeclarations,
 	ProtocolReader,
 	SettingsSchemas,
+	UserRecord,
+	Users,
 } from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
-import { createHookEngine, type HookEngine } from "../runtime/hooks.ts";
+import {
+	createHookEngine,
+	type HookEngine,
+	pointModesFrom,
+} from "../runtime/hooks.ts";
 import { PluginRegistry, type Resolution } from "../runtime/registry.ts";
 import {
 	type Field,
@@ -86,6 +92,8 @@ export interface TestHostOptions {
 	timeZone?: string;
 	/** The instance base URL. Default: `http://localhost`. */
 	baseUrl?: string;
+	/** The accounts `ctx.users` serves. Without them the directory is empty. */
+	users?: readonly UserRecord[];
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
@@ -151,6 +159,8 @@ export interface TestHost {
 	readonly admin: Sql;
 	/** Runs the plugin's provisioning again, as the app does on every start: a second run applies nothing. */
 	reprovision(id: PluginId): Promise<ProvisionResult>;
+	/** Runs a job a plugin defined, as the queue would (its `<plugin>/<job>` name and payload). */
+	runJob(id: PluginId, name: string, payload?: unknown): Promise<void>;
 	/** Runs every `after` handler once for each recorded event whose name it listens to. */
 	deliverEvents(): Promise<void>;
 	close(): Promise<void>;
@@ -176,6 +186,30 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+	};
+}
+
+/** `ctx.users` over fixed accounts: by id, and a case-insensitive text search ordered by name. */
+function fakeUsers(users: readonly UserRecord[]): Users {
+	return {
+		get: async (id) => users.find((user) => user.id === id),
+		list: async ({ after, limit }) =>
+			users
+				.filter((user) => after === undefined || user.id > after)
+				.sort((a, b) => (a.id < b.id ? -1 : 1))
+				.slice(0, limit),
+		search: async (query, options) => {
+			const text = query.trim().toLowerCase();
+			if (!text) return [];
+			return users
+				.filter((user) =>
+					[user.name, user.username ?? "", user.email].some((field) =>
+						field.toLowerCase().includes(text),
+					),
+				)
+				.sort((a, b) => a.name.localeCompare(b.name))
+				.slice(0, options?.limit ?? 10);
+		},
 	};
 }
 
@@ -374,6 +408,9 @@ export async function createTestHost(
 	let eventSeq = 0;
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
+		pluginPointModes: pointModesFrom(() =>
+			options.plugins.map((plugin) => plugin.manifest),
+		),
 		afterHandler: (name, event, deliver) => {
 			afterHandlers.set(name, { event, deliver });
 		},
@@ -466,6 +503,7 @@ export async function createTestHost(
 				registrations: registered,
 				plugins: access,
 				localeOf: async () => "en",
+				users: fakeUsers(options.users ?? []),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {
@@ -500,6 +538,14 @@ export async function createTestHost(
 		db: pluginDatabase,
 		admin,
 		reprovision: provision,
+		async runJob(id, name, payload = {}) {
+			const full = `${id}/${name}`;
+			const definition = registrations
+				.jobDefinitions()
+				.find((job) => job.name === full);
+			if (!definition) throw new Error(`No job ${full} is defined`);
+			await definition.handler(payload as never, undefined as never);
+		},
 		async deliverEvents() {
 			for (const event of [...events]) {
 				for (const [, handler] of afterHandlers) {

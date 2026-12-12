@@ -47,6 +47,11 @@ export const coverageExclude = [
 	"src/error.html",
 	"src/lib/i18n/generated/**",
 	"**/i18n.gen.*",
+	"src/plugins/**/messages/**",
+	"src/plugins/**/docs/**",
+	"src/plugins/**/drizzle/**",
+	"src/plugins/**/package.json",
+	"src/plugins/**/api.snapshot.json",
 	"src/routes/\\(test\\)/**",
 ];
 
@@ -70,6 +75,15 @@ export default mergeConfig(
 						// that module here: rendered on the server, it has branches that no server test can reach
 						// (its confirmation dialog opens in the browser), and its component tests cover it.
 						alias: [
+							{
+								find: /^virtual:plugins\/client$/,
+								replacement: fileURLToPath(
+									new URL(
+										"./tests/helpers/plugins-client-empty.ts",
+										import.meta.url,
+									),
+								),
+							},
 							{
 								find: /^@tingbok\/plugin-sdk\/ui$/,
 								replacement: fileURLToPath(

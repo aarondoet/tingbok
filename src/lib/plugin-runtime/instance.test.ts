@@ -1,4 +1,5 @@
 import type { PluginId } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	getTimezone,
@@ -36,6 +37,29 @@ afterEach(() => {
 	setTimezoneResolver(undefined);
 	hookEngine.removePlugin(PLUGIN);
 	vi.restoreAllMocks();
+});
+
+describe("the events of the engine", () => {
+	it("records a core point in the core outbox and a plugin's own point in the plugin's outbox", async () => {
+		const { emit } = await import("../server/outbox/index.ts");
+		setActivePlugins([PLUGIN]);
+		const hooks = hookEngine.hooksFor(PLUGIN);
+		const point = hooks.defineHook("thing.done", v.object({ n: v.number() }));
+		const execute = vi.fn(async () => []);
+		const tx = { execute } as never;
+		await hookEngine.run(point as never, { n: 1 }, { tx });
+		expect(execute).toHaveBeenCalledTimes(1);
+		expect(emit).not.toHaveBeenCalled();
+		await hookEngine.run(
+			"user.created",
+			{ userId: "u", name: "N", email: "e", locale: "en" },
+			{ tx },
+		);
+		expect(emit).toHaveBeenCalledWith(
+			tx,
+			expect.objectContaining({ name: "core:user.created" }),
+		);
+	});
 });
 
 describe("setActivePlugins", () => {

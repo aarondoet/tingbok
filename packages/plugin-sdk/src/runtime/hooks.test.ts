@@ -61,6 +61,7 @@ import {
 	createHookEngine,
 	eventName,
 	HookTimeoutError,
+	pointModesFrom,
 } from "./hooks.ts";
 
 const reason = Object.assign(() => "No", {
@@ -964,5 +965,26 @@ describe("dead letters", () => {
 			expect.objectContaining({ handler: name, auditError: "audit is down" }),
 			"A dead hook handler could not be recorded",
 		);
+	});
+});
+
+describe("pointModesFrom", () => {
+	const modesOf = pointModesFrom(() => [
+		{
+			id: "a:one",
+			hookPoints: [{ name: "x.y", modes: ["collect"] }, { name: "free" }],
+		},
+		{ id: "a:two" },
+	]);
+
+	it("gives the modes a manifest declares for its point", () => {
+		expect(modesOf("a:one/x.y")).toEqual(["collect"]);
+	});
+
+	it("gives undefined for a point without modes, an undeclared point and an unknown plugin", () => {
+		expect(modesOf("a:one/free")).toBeUndefined();
+		expect(modesOf("a:one/other")).toBeUndefined();
+		expect(modesOf("a:two/x.y")).toBeUndefined();
+		expect(modesOf("a:three/x.y")).toBeUndefined();
 	});
 });

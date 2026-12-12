@@ -66,7 +66,8 @@ export type Field =
 export type Values = Record<string, unknown>;
 
 const WRAPPERS = new Set(["optional", "nullable", "nullish"]);
-const TEXT_WIDGETS = new Set(["text", "textarea", "password"]);
+/** `people-group` stores a group id; the form shows the control `builtin:people` provides for it. */
+const TEXT_WIDGETS = new Set(["text", "textarea", "password", "people-group"]);
 const BOOLEAN_WIDGETS = new Set(["switch", "checkbox"]);
 const CHOICE_WIDGETS = new Set(["select", "radio"]);
 const TEXT_ACTIONS = new Set(["email", "url", "min_length", "max_length"]);

@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-svelte";
+import "../../../app.css";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { createPeopleFake } from "../../../../tests/helpers/people-fake.ts";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import WithConfirmations from "../../../../tests/helpers/WithConfirmations.svelte";
+import GroupsPage from "./GroupsPage.svelte";
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishMessages } =
+		await import("../../../../tests/helpers/plugin-samples.ts");
+	const { default: texts } = await import("./messages/en.json");
+	return englishMessages(texts);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+async function open(fake = createPeopleFake()) {
+	const screen = await render(Provide, {
+		props: {
+			runtime: new ClientRuntime([], fake.call as never),
+			scope: "builtin:people",
+			target: WithConfirmations,
+			props: { component: GroupsPage },
+		},
+	});
+	return { fake, screen };
+}
+
+describe("GroupsPage", () => {
+	it("lists the groups and has no accessibility violations", async () => {
+		const { screen } = await open();
+		await expect
+			.element(screen.getByRole("heading", { level: 1, name: "People groups" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Open Executive" }))
+			.toBeVisible();
+		await expect.element(screen.getByText("@executive")).toBeVisible();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("shows a message when loading fails", async () => {
+		const fake = createPeopleFake();
+		fake.failWith(500);
+		const { screen } = await open(fake);
+		await expect
+			.element(screen.getByText("The data could not be loaded."))
+			.toBeVisible();
+	});
+
+	it("opens a group without a description", async () => {
+		const { fake, screen } = await open();
+		fake.groups[0]!.description = "";
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Members" }))
+			.toBeVisible();
+		await expect.element(screen.getByText("The board")).not.toBeInTheDocument();
+	});
+
+	it("shows no editor for a group that is gone", async () => {
+		const { fake, screen } = await open();
+		fake.refuseNext("getGroup", null);
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Members" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("opens a group with its members and roles", async () => {
+		const { screen } = await open();
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Executive" }))
+			.toBeVisible();
+		await expect.element(screen.getByText("The board")).toBeVisible();
+		await expect.element(screen.getByText("Jane Doe")).toBeVisible();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Role of Jane Doe" }))
+			.toHaveValue("chair");
+	});
+
+	it("creates a group, and reports a refusal", async () => {
+		const { fake, screen } = await open();
+		const form = screen.getByRole("region", { name: "Add group" });
+		fake.refuseNext("createGroup", { ok: false, error: "handle-taken" });
+		await form.getByRole("textbox", { name: /Display name/ }).fill("Cashiers");
+		await form.getByRole("textbox", { name: /Handle/ }).fill("Cash");
+		await form.getByRole("button", { name: "Add group" }).click();
+		await expect
+			.element(
+				screen.getByText("The handle @cash is already used", { exact: false }),
+			)
+			.toBeVisible();
+		await form.getByRole("textbox", { name: /Description/ }).fill("Money");
+		await form.getByRole("button", { name: "Add group" }).click();
+		await expect.poll(() => fake.named("createGroup")).toHaveLength(2);
+		await expect
+			.element(screen.getByRole("heading", { name: "Cashiers" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("This group has no members."))
+			.toBeVisible();
+	});
+
+	it("adds, re-roles and removes members, then saves them in order", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await screen
+			.getByRole("textbox", { name: "Role of Jane Doe" })
+			.fill("deputy");
+		await screen.getByRole("combobox", { name: "Add members" }).fill("gerda");
+		await screen.getByRole("option", { name: /Gerda Guest/ }).click();
+		await expect.element(screen.getByText("Role of Gerda Guest")).toBeVisible();
+		await screen.getByRole("button", { name: "Remove Jane Doe" }).click();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Role of Jane Doe" }))
+			.not.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Save members" }).click();
+		await expect.poll(() => fake.named("setGroupMembers")).toHaveLength(1);
+		expect(fake.named("setGroupMembers")[0]!.input.members).toEqual([
+			{ personId: "P-2" },
+		]);
+	});
+
+	it("keeps the editor when saving is refused", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		fake.refuseNext("setGroupMembers", {
+			ok: false,
+			error: "group-member-unknown",
+		});
+		await screen.getByRole("button", { name: "Save members" }).click();
+		await expect
+			.element(screen.getByText("A member of this group does not exist."))
+			.toBeVisible();
+	});
+
+	it("archives after a confirmation and restores without one", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await screen.getByRole("button", { name: "Archive group" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Cancel" })
+			.click();
+		expect(fake.named("setGroupArchived")).toHaveLength(0);
+		await screen.getByRole("button", { name: "Archive group" }).click();
+		await screen
+			.getByRole("dialog", { name: "Archive the group Executive?" })
+			.getByRole("button", { name: "Archive group" })
+			.click();
+		await expect
+			.element(screen.getByRole("button", { name: "Restore group" }))
+			.toBeVisible();
+		await expect.element(screen.getByText("Archived").first()).toBeVisible();
+		await screen.getByRole("button", { name: "Restore group" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: "Archive group" }))
+			.toBeVisible();
+		expect(
+			fake.named("setGroupArchived").map((call) => call.input.archived),
+		).toEqual([true, false]);
+	});
+});
