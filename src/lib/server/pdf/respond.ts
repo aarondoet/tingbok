@@ -11,6 +11,7 @@ import { protocolAccessDeps } from "../protocol-access/index.ts";
 import { storage } from "../storage/index.ts";
 import { attachmentSource } from "./attachment-source.ts";
 import { exportProtocolPdf } from "./export.ts";
+import { resolveTemplate } from "./templates.ts";
 import { pdfPool, PdfTimeoutError } from "./index.ts";
 
 /** Answers a PDF request: the file as a download, or the error the failure maps to. */
@@ -32,6 +33,7 @@ export async function pdfResponse(
 					attachmentSource(db(), storage(), protocolId),
 				parseOptions: CORE_REGISTRY.parseOptions,
 				clock: () => Temporal.Now.instant(),
+				template: (typeId) => resolveTemplate(db(), storage(), typeId),
 				timeZone: (id) => getTimezone({ protocol: { id } }),
 			},
 			{ ...request, actor: actorOf(locals), locale: locals.i18n.locale },

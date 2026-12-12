@@ -31,6 +31,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		gate: "core:attachment.upload on the protocol's type to remove an attachment, core:attachment.manage (admin) for the limits; the forms redirect and carry no text",
 	},
 	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/templates.remote.ts": {
+		returns: "none",
+		gate: "core:template.manage (admin); the preview renders a fixed sample text, never a protocol",
+	},
 	"src/lib/remote/history.remote.ts": {
 		returns: "metadata",
 		gate: "core:protocol.edit on the protocol; the forms redirect to the history page and carry no text",
@@ -57,6 +61,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/account/sessions/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/attachments/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/attachments/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/templates/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/templates/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/templates/[id]/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/templates/[id]/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/templates/[id]/assets/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/export/+server.ts": {

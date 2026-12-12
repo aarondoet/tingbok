@@ -55,6 +55,7 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
 	recurrence: null,
 	defaultStartTime: null,
 	defaultDuration: null,
+	templateId: null,
 	agendaStart: [{ title: "Welcome" }],
 	agendaEnd: [{ title: "Closing", content: "Thanks" }],
 	fields: [

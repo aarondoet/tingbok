@@ -28,12 +28,12 @@ import { readBytes } from "./attachment-source.ts";
 import { isBlock, type BlockNode } from "#lib/editor/preview/render.ts";
 import { parse, type ParseOptions } from "#lib/syntax/parse.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
-import { DEFAULT_TEMPLATE } from "./default-template.ts";
 import type { PdfPool } from "./pool.ts";
 import { dateTextOf } from "../protocols/list.ts";
 import {
 	renderExport,
 	type AttachmentSource,
+	type PdfTemplate,
 	type ExportVersion,
 } from "./render.ts";
 
@@ -47,6 +47,10 @@ export type ExportDeps = {
 	attachments: (protocolId: string) => AttachmentSource;
 	parseOptions: ParseOptions;
 	clock: () => Temporal.Instant;
+	/** The template of the meeting type's exports and its version number. */
+	template: (
+		typeId: string,
+	) => Promise<{ template: PdfTemplate; version: number }>;
 	/** The time zone of the protocol, for the "generated at" text. */
 	timeZone: (protocolId: string) => Promise<string>;
 };
@@ -65,6 +69,8 @@ export type ExportRequest = {
 export type PdfFile = {
 	bytes: Uint8Array;
 	filename: string;
+	/** The version of the template the file was rendered with (`undefined` for a stored file). */
+	templateVersion?: number;
 };
 
 /** The first block whose front matter `id` is `ref`, with its source text. */
@@ -173,6 +179,9 @@ export async function exportProtocolPdf(
 
 	const zone = await deps.timeZone(row.id);
 	const date = dateTextOf(row);
+	const { template, version: templateVersion } = await deps.template(
+		row.typeId,
+	);
 	const rendered = await renderExport({
 		text,
 		version,
@@ -183,7 +192,7 @@ export async function exportProtocolPdf(
 			status: row.status,
 		},
 		type: row.type,
-		template: DEFAULT_TEMPLATE,
+		template,
 		parseOptions: deps.parseOptions,
 		attachments: deps.attachments(row.id),
 		hooks: deps.hooks,
@@ -195,5 +204,9 @@ export async function exportProtocolPdf(
 			.replace("T", " "),
 		lang: request.locale,
 	});
-	return { bytes: await deps.pool.render(rendered), filename };
+	return {
+		bytes: await deps.pool.render(rendered),
+		filename,
+		templateVersion,
+	};
 }

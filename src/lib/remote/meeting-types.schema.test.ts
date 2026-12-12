@@ -125,9 +125,10 @@ describe("SaveMeetingTypeSettings", () => {
 				indexing: "noindex",
 				defaultStartTime: "18:30",
 				defaultDuration: "90",
-				template: "placeholder",
+				templateId: "00000000-0000-4000-8000-000000000001",
 			}),
 		);
+		expect(parsed.templateId).toBe("00000000-0000-4000-8000-000000000001");
 		expect(parsed.anonymousRead).toBe(true);
 		expect(parsed.indexing).toBe("noindex");
 		expect(parsed.defaultStartTime?.toString()).toBe("18:30:00");

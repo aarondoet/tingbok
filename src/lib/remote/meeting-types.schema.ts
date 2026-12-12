@@ -270,8 +270,12 @@ export const SaveMeetingTypeSettings = v.object({
 	agendaStart: Agenda,
 	agendaEnd: Agenda,
 	fields: Fields,
-	// The template selector is a placeholder until PDF templates exist (P7); its value is not read.
-	template: v.optional(v.string(), ""),
+	// The PDF template of the type's exports; empty selects the template that ships with the app.
+	templateId: v.pipe(
+		v.optional(v.string(), ""),
+		v.transform((value) => (value === "" ? null : value)),
+		v.nullable(Id),
+	),
 });
 export type SaveMeetingTypeSettings = v.InferOutput<
 	typeof SaveMeetingTypeSettings

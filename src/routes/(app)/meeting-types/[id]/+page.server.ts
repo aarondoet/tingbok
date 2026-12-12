@@ -69,5 +69,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			.filter((option) => !option.disabled)
 			.map((option) => ({ tag: option.locale, label: option.label })),
 		instanceIndexing: INSTANCE_INDEXING,
+		templates: await db().query.pdfTemplate.findMany({
+			columns: { id: true, name: true },
+			orderBy: { name: "asc" },
+		}),
 	};
 };

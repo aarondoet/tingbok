@@ -271,6 +271,7 @@ describe("type.save", () => {
 		agendaStart: [],
 		agendaEnd: [],
 		fields: [],
+		templateId: null,
 	};
 
 	it("emits after a creation and an update, and a handler vetoes an update", async () => {
