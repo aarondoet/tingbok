@@ -46,6 +46,7 @@ describe("the server's front-matter schemas", () => {
 		const schema = await frontMatterSchemas().schemaFor("Schemab");
 		const missing = validateFrontMatter(schema, { date: "2027-03-01" });
 		expect(missing.ok).toBe(false);
+		if (missing.ok) throw new Error("the required field is missing");
 		expect(missing.fields).toContain("room");
 	});
 
