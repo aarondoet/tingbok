@@ -101,6 +101,25 @@
 		</P>
 	{/if}
 
+	<P class="flex flex-wrap items-center gap-2">
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
+		<A
+			href={`${page.url.pathname}/export.pdf`}
+			class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
+		>
+			{m.protocol_view_pdf_link()}
+		</A>
+		{#if data.canInternal}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
+			<A
+				href={`${page.url.pathname}/export.pdf?version=internal`}
+				class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
+			>
+				{m.protocol_view_pdf_internal_link()}
+			</A>
+		{/if}
+	</P>
+
 	{#if data.status === "published" || data.status === "publishing"}
 		<P>{m.protocol_view_published()}</P>
 	{:else if !data.canEdit}
