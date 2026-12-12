@@ -434,6 +434,16 @@ describe("front matter, blocks and attributes", () => {
 		expect(unclaimed).not.toContain("core/schema-invalid");
 	});
 
+	it("checks the protocol front matter against a schema it is given, without compiling the type", () => {
+		const schema = v.object({ date: v.string(), room: v.string() });
+		const text = "---\ndate: 2026-01-01\n---\n\n## One\n\ntext\n";
+		const given = ruleIds(text, { schema });
+		expect(given).toContain("core/schema-invalid");
+		// The keys are checked only with the type, which is not given here.
+		expect(given).not.toContain("core/unknown-key");
+		expect(ruleIds(text, {})).not.toContain("core/schema-invalid");
+	});
+
 	it("does not check the protocol front matter's keys without a meeting type", () => {
 		expect(
 			ruleIds("---\ndate: 2026-01-01\nfoo: 1\n---\n\n## One\n"),
