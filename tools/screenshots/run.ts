@@ -16,6 +16,8 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { type DemoData, manifest, VIEWPORTS } from "./manifest.ts";
 import { pngToWebp } from "./webp.ts";
 
+/** Whitespace around a component's picture, in CSS pixels. */
+const COMPONENT_MARGIN = 24;
 const OUTPUT = resolve("docs/screenshots");
 const APP_PORT = 4175;
 const OIDC_PORT = 4176;
@@ -206,7 +208,16 @@ async function main() {
 										}
 									: undefined,
 							});
-					const webp = await pngToWebp(browser, png);
+					// A component is framed by the page's own background, so it does not touch the edges.
+					const margin = entry.selector
+						? {
+								size: COMPONENT_MARGIN * viewport.scale,
+								color: await page.evaluate(
+									() => getComputedStyle(document.body).backgroundColor,
+								),
+							}
+						: undefined;
+					const webp = await pngToWebp(browser, png, { margin });
 					await writeFile(resolve(OUTPUT, `${entry.id}.webp`), webp);
 					console.log(
 						`${entry.id}: ${entry.theme}, ${entry.viewport}, ${(webp.length / 1024).toFixed(0)} KiB`,
