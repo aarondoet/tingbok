@@ -67,10 +67,10 @@ export async function loadPublicProtocol(
 ): Promise<PublicProtocol | undefined> {
 	const row = await findPublicProtocol(deps, type, slug);
 	if (row === undefined) return undefined;
-	const text = await readProtocolText(deps.access, row.id, ANONYMOUS, {
+	// Reading was allowed above, so the text exists.
+	const text = (await readProtocolText(deps.access, row.id, ANONYMOUS, {
 		version: "public",
-	});
-	if (text === undefined) return undefined;
+	}))!;
 	return {
 		slug: row.slug,
 		type: row.type.shortName.toLowerCase(),
