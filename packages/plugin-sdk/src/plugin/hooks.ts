@@ -55,6 +55,35 @@ export class HookAbort extends Error {
 	}
 }
 
+/** A page the search-engine hooks are asked about. */
+export type SeoPageRef =
+	| { kind: "protocol"; protocolId: string; typeId: string }
+	| { kind: "plugin-page"; pluginId: string; path: string };
+
+/** The head data of a public page (`seo.head`). */
+export interface SeoHead {
+	/** Without the " · <site name>" suffix. */
+	title: string;
+	/** At most 300 characters. */
+	description?: string;
+	/** An absolute http(s) URL. */
+	canonical: string;
+	/** Extra directives such as `noarchive` or `max-snippet:120`; a noindex decision forces `noindex, nofollow`. */
+	robots: { follow: boolean; extra: string[] };
+	/** `og:*` and `article:*` properties. */
+	openGraph: Record<string, string | string[]>;
+	/** Further tags; `robots` and `googlebot` names are not allowed. */
+	meta: { name?: string; property?: string; content: string }[];
+	/** Nodes of the one JSON-LD `@graph`. */
+	jsonLd: Record<string, unknown>[];
+}
+
+/** The generated `robots.txt` (`seo.robots-txt`). */
+export interface RobotsTxtData {
+	groups: { userAgents: string[]; allow: string[]; disallow: string[] }[];
+	sitemaps: string[];
+}
+
 type ProtocolRefPayload = { protocolId: string; typeId: string };
 
 /** The hook points core exposes, with typed payloads. */
@@ -209,10 +238,31 @@ export interface CoreHookPoints {
 		"collect",
 		MentionClaim[]
 	>;
-	"seo.indexing": HookSpec<{ page: string }, "resolve", boolean>;
-	"seo.head": HookSpec<{ page: string }, "wrap">;
-	"seo.robots-txt": HookSpec<Record<never, never>, "wrap">;
-	"seo.indexing-changed": HookSpec<{ page: string; indexed: boolean }, "after">;
+	/**
+	 * Overrides whether search engines may index a page (and its downloads and its sitemap entry):
+	 * `index` or `noindex`, or `undefined` to keep core's answer. The first answer by dependency
+	 * order and priority wins and the source becomes `plugin`. Not asked for private responses.
+	 */
+	"seo.indexing": HookSpec<
+		{
+			page: SeoPageRef;
+			core: { index: boolean; source: "instance" | "type" | "protocol" };
+		},
+		"resolve",
+		"index" | "noindex"
+	>;
+	/**
+	 * Extends or replaces the head data of a public page. Core validates the result and uses its own
+	 * head when it is invalid. Index or noindex is not part of it (see `seo.indexing`).
+	 */
+	"seo.head": HookSpec<{ page: SeoPageRef; locale: string }, "wrap">;
+	/** Changes the generated `robots.txt`; the core allow-list and the sitemap line cannot be removed. */
+	"seo.robots-txt": HookSpec<RobotsTxtData, "wrap">;
+	/** A search-engine setting changed: a protocol's, a meeting type's or the site settings. */
+	"seo.indexing-changed": HookSpec<
+		{ scope: "protocol" | "type" | "settings"; id?: string },
+		"after"
+	>;
 }
 
 /**

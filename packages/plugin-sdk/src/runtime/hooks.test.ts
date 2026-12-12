@@ -874,7 +874,12 @@ describe("run", () => {
 
 	it("needs an inner function for a wrap point", async () => {
 		const { engine } = setup();
-		await expect(engine.run("seo.head", { page: "/" })).rejects.toThrow(
+		await expect(
+			engine.run("seo.head", {
+				page: { kind: "plugin-page", pluginId: "a:b", path: "/" },
+				locale: "en",
+			}),
+		).rejects.toThrow(
 			"pass the transaction of an after point or inner of a wrap point",
 		);
 	});

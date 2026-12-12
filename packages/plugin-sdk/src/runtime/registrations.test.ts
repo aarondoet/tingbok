@@ -269,3 +269,34 @@ describe("forgetting a plugin", () => {
 		expect(deps.subscribeEvent).toHaveBeenCalledTimes(3);
 	});
 });
+
+describe("sitemap sources", () => {
+	const source = (id: string) => ({
+		id,
+		count: async () => 0,
+		list: async () => [],
+	});
+
+	it("keeps the sources of active plugins only and refuses bad or duplicate ids", () => {
+		const { registrations, todos } = setup([TODOS]);
+		const other = registrations.registrar(OTHER);
+		todos.sitemap.register(source("pages"));
+		other.sitemap.register(source("pages"));
+		expect(registrations.sitemapSources().map((e) => e.plugin)).toEqual([
+			TODOS,
+		]);
+		expect(() => todos.sitemap.register(source("pages"))).toThrow(
+			"already registered",
+		);
+		expect(() => todos.sitemap.register(source("Bad id"))).toThrow(
+			"lowercase letters",
+		);
+	});
+
+	it("drops a plugin's sources when it is forgotten", () => {
+		const { registrations, todos } = setup();
+		todos.sitemap.register(source("pages"));
+		registrations.forget(TODOS);
+		expect(registrations.sitemapSources()).toEqual([]);
+	});
+});

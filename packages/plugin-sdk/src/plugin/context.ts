@@ -17,7 +17,7 @@ import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
 import type { AccessChecker, ProtocolStatus } from "../syntax/types.ts";
 import type { Temporal } from "../time/index.ts";
-import type { Hooks } from "./hooks.ts";
+import type { Hooks, SeoPageRef } from "./hooks.ts";
 import type { PluginId } from "./id.ts";
 import type {
 	PluginAccess,
@@ -236,14 +236,28 @@ export interface ProtocolReader {
 	listIds(options: { after?: string; limit: number }): Promise<string[]>;
 }
 
+/** One entry of a plugin's sitemap source: a path under `/p/x/<ns>/<name>/`. */
+export interface SitemapEntry {
+	path: string;
+	lastmod?: Temporal.Instant;
+}
+
+/** A plugin's source of public URLs for `sitemap.xml`. */
+export interface SitemapSource {
+	/** Names the source in its sitemap files; letters, digits and `-`. */
+	id: string;
+	count(): Promise<number>;
+	list(range: { offset: number; limit: number }): Promise<SitemapEntry[]>;
+}
+
 export interface Seo {
-	indexing(page: string, indexed: boolean): void;
-	registerSitemapSource(
-		source: () => AsyncIterable<{
-			path: string;
-			lastModified?: Temporal.Instant;
-		}>,
-	): void;
+	/** The resolved decision for a page: the protocol, type and instance levels and the plugins' hooks. */
+	indexing(page: SeoPageRef): Promise<{
+		index: boolean;
+		source: "instance" | "type" | "protocol" | "plugin";
+	}>;
+	/** Adds public pages to the sitemap; core drops entries whose `indexing` says noindex. */
+	registerSitemapSource(source: SitemapSource): void;
 }
 
 // ---- The server context ---------------------------------------------------------------------

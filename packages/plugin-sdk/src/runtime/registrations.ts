@@ -12,6 +12,7 @@ import type {
 	PluginDb,
 	PluginId,
 	RouteDef,
+	SitemapSource,
 } from "../index.ts";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
@@ -79,6 +80,13 @@ export type RegisteredJob = {
 	definition: JobDefinition;
 };
 
+export type RegisteredSitemapSource = {
+	plugin: PluginId;
+	source: SitemapSource;
+};
+
+const SITEMAP_SOURCE_ID = /^[a-z0-9][a-z0-9-]*$/;
+
 export type RegistrationDeps = {
 	/** Whether the plugin is enabled and set up on this instance (the plugin registry decides). */
 	isActive(plugin: PluginId): boolean;
@@ -116,6 +124,7 @@ export type PluginRegistrations = {
 			schema: S,
 		): EventHandle<v.InferOutput<S>>;
 	};
+	sitemap: { register(source: SitemapSource): void };
 };
 
 export type Registrations = {
@@ -142,6 +151,8 @@ export type Registrations = {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
 	};
+	/** The sitemap sources of the active plugins. */
+	sitemapSources(): RegisteredSitemapSource[];
 	/** The job handlers of every registered plugin job, for the queue's definitions at startup. */
 	jobDefinitions(): JobDefinition[];
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
@@ -206,6 +217,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const routes: RegisteredRoute[] = [];
 	const jobs = new Map<string, RegisteredJob>();
 	const events = new Set<string>();
+	const sitemaps: RegisteredSitemapSource[] = [];
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -301,6 +313,26 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					await deps.enqueue(registered.name, payload, queueOptions);
 				},
 			},
+			sitemap: {
+				register(source) {
+					if (!SITEMAP_SOURCE_ID.test(source.id)) {
+						throw new RegistrationError(
+							`Sitemap source "${source.id}" of ${plugin} must be lowercase letters, digits and hyphens`,
+						);
+					}
+					if (
+						sitemaps.some(
+							(entry) =>
+								entry.plugin === plugin && entry.source.id === source.id,
+						)
+					) {
+						throw new RegistrationError(
+							`Sitemap source ${plugin}/${source.id} is already registered`,
+						);
+					}
+					sitemaps.push({ plugin, source });
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -361,6 +393,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 				routes: routes.filter((r) => r.plugin === plugin),
 			};
 		},
+		sitemapSources: () => sitemaps.filter((entry) => active(entry.plugin)),
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {
 			for (const key of [...actions.keys()]) {
@@ -371,6 +404,9 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			}
 			for (const key of [...events]) {
 				if (key.startsWith(`${plugin}/`)) events.delete(key);
+			}
+			for (let i = sitemaps.length - 1; i >= 0; i--) {
+				if (sitemaps[i]!.plugin === plugin) sitemaps.splice(i, 1);
 			}
 			for (let i = routes.length - 1; i >= 0; i--) {
 				if (routes[i]!.plugin === plugin) routes.splice(i, 1);
