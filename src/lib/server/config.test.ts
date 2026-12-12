@@ -815,6 +815,35 @@ describe("stored file settings", () => {
 		expect(config.storage.orphanGraceSeconds).toBe(7200);
 	});
 
+	it("configures PDF export: two pages at once, 30 seconds, the sandbox on", () => {
+		expect(configFrom(local).pdf).toEqual({
+			chromiumPath: undefined,
+			poolSize: 2,
+			timeoutSeconds: 30,
+			noSandbox: false,
+		});
+		expect(
+			configFrom({
+				...local,
+				CHROMIUM_PATH: "/usr/bin/chromium",
+				PDF_POOL_SIZE: "4",
+				PDF_TIMEOUT_SECONDS: "60",
+				PDF_NO_SANDBOX: "1",
+			}).pdf,
+		).toEqual({
+			chromiumPath: "/usr/bin/chromium",
+			poolSize: 4,
+			timeoutSeconds: 60,
+			noSandbox: true,
+		});
+		expect(() => validateEnv({ ...local, PDF_POOL_SIZE: "0" })).toThrow(
+			/PDF_POOL_SIZE/,
+		);
+		expect(() => validateEnv({ ...local, PDF_TIMEOUT_SECONDS: "x" })).toThrow(
+			/PDF_TIMEOUT_SECONDS/,
+		);
+	});
+
 	it("warns that S3 settings are ignored while the backend is local", () => {
 		const config = configFrom({ ...local, STORAGE_S3_BUCKET: "unused" });
 		expect(config.warnings).toContain(
@@ -865,6 +894,10 @@ describe("describeSources", () => {
 			STORAGE_S3_FORCE_PATH_STYLE: "unset",
 			STORAGE_PENDING_GRACE_SECONDS: "default",
 			STORAGE_ORPHAN_GRACE_SECONDS: "default",
+			CHROMIUM_PATH: "unset",
+			PDF_POOL_SIZE: "default",
+			PDF_TIMEOUT_SECONDS: "default",
+			PDF_NO_SANDBOX: "unset",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
 			BUS_HEARTBEAT_INTERVAL_SECONDS: "default",

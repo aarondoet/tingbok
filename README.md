@@ -125,6 +125,10 @@ The app reads its configuration from environment variables. [`.env.example`](.en
 | `STORAGE_S3_FORCE_PATH_STYLE` | `0` | `1`: path-style addressing (`endpoint/bucket/key`), which most S3-compatible servers need. |
 | `STORAGE_PENDING_GRACE_SECONDS` | `3600` (1h) | An upload that never completed is abandoned after this many seconds, and its object is removed. |
 | `STORAGE_ORPHAN_GRACE_SECONDS` | `86400` (24h) | An object that no file record names is removed once it is this old (it may belong to an upload that is still running). |
+| `CHROMIUM_PATH` | unset | The Chromium binary that renders PDFs. The container image sets it; unset, the browser that Playwright installed is used. |
+| `PDF_POOL_SIZE` | `2` | How many PDFs one instance renders at the same time (1 to 100). More requests wait. |
+| `PDF_TIMEOUT_SECONDS` | `30` | A PDF that is not finished after this many seconds is abandoned and answered with an error. |
+| `PDF_NO_SANDBOX` | `0` | `1`: start Chromium with `--no-sandbox`. Only for containers without user namespaces; the container image sets it. |
 | `SETTINGS_ENCRYPTION_KEY`, `SETTINGS_ENCRYPTION_KEY_FILE` | required | Secret. The key that encrypts secrets stored in settings: the base64 encoding of 32 random bytes (`openssl rand -base64 32`). Changing it makes stored secrets unreadable and signs every user out. |
 | `OIDC_ISSUER` | required | The OpenID Connect provider's issuer URL. Its discovery document is at `<OIDC_ISSUER>/.well-known/openid-configuration`. |
 | `OIDC_CLIENT_ID` | required | The client id of Tingbok at the provider. |
