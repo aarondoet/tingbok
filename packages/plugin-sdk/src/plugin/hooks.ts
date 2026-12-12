@@ -133,7 +133,17 @@ export interface CoreHookPoints {
 		"wrap"
 	>;
 	/** Additional exports stored at publish. */
-	"export.publish.extra": HookSpec<ProtocolRefPayload, "before">;
+	"export.publish.extra": HookSpec<
+		ProtocolRefPayload & {
+			/**
+			 * Handlers add their exports (always public): `kind` names the stored export (such as
+			 * `builtin:motions/decision:M-4`), `html` is the page body, which core sanitises and prints
+			 * with the pool, and `filename` is the download name.
+			 */
+			extras?: { kind: string; filename: string; html: string }[];
+		},
+		"before"
+	>;
 	/** Resolves the time zone for a protocol, a type or a user. */
 	"time.timezone": HookSpec<
 		{ protocolId?: string; typeId?: string; userId?: string },

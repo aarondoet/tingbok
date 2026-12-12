@@ -240,7 +240,7 @@ export async function saveCurrentVersion(
 	writer: Reader,
 	input: {
 		protocolId: string;
-		kind: "auto" | "named";
+		kind: "auto" | "named" | "publish";
 		label?: string;
 		createdBy?: string;
 		restoredFromId?: string;
