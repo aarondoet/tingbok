@@ -1,0 +1,23 @@
+{
+	"title": "People",
+	"description": "The registry of members, guests and contacts, and the people groups that other plugins use for mentions, assignments and recipients.",
+	"permission_manage": "Manage people and people groups",
+	"permission_read": "See the names and handles of people and groups",
+	"setting_auto_create_people": "Create a member for every account",
+	"setting_show_guests_in_suggestions": "Suggest guests in pickers and mentions",
+	"error_not_found": "This person or group does not exist.",
+	"error_handle_taken": "The handle @{$handle} is already used by a person or a group.",
+	"error_handle_invalid": "A handle has 1 to 32 lower-case letters, digits, dots, hyphens or underscores, and starts and ends with a letter or digit.",
+	"error_user_not_found": "This account does not exist.",
+	"error_user_linked": "This account already belongs to another person.",
+	"error_not_linkable": "Only a guest or a contact can be linked to an account.",
+	"error_already_member": "This person is already linked to an account.",
+	"error_merge_same": "A person cannot be merged into themselves.",
+	"error_merge_cycle": "These two people are already merged.",
+	"error_forgotten": "Personal data of a forgotten person cannot be edited.",
+	"error_archive_denied": "The person cannot be archived without a reason: {$reasons}",
+	"error_group_member_unknown": "A member of this group does not exist.",
+	"error_group_archived": "This group is archived.",
+	"error_person_archived": "This person is archived.",
+	"error_merged": "This person was merged into another one."
+}

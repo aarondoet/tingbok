@@ -1,0 +1,23 @@
+{
+	"title": "Personen",
+	"description": "Das Verzeichnis der Mitglieder, Gäste und Kontakte und die Personengruppen, die andere Plugins für Erwähnungen, Zuweisungen und Empfänger nutzen.",
+	"permission_manage": "Personen und Personengruppen verwalten",
+	"permission_read": "Namen und Kürzel von Personen und Gruppen sehen",
+	"setting_auto_create_people": "Für jedes Konto ein Mitglied anlegen",
+	"setting_show_guests_in_suggestions": "Gäste in Auswahllisten und Erwähnungen vorschlagen",
+	"error_not_found": "Diese Person oder Gruppe gibt es nicht.",
+	"error_handle_taken": "Das Kürzel @{$handle} wird bereits von einer Person oder Gruppe verwendet.",
+	"error_handle_invalid": "Ein Kürzel hat 1 bis 32 Kleinbuchstaben, Ziffern, Punkte, Bindestriche oder Unterstriche und beginnt und endet mit einem Buchstaben oder einer Ziffer.",
+	"error_user_not_found": "Dieses Konto gibt es nicht.",
+	"error_user_linked": "Dieses Konto gehört bereits zu einer anderen Person.",
+	"error_not_linkable": "Nur ein Gast oder ein Kontakt kann mit einem Konto verknüpft werden.",
+	"error_already_member": "Diese Person ist bereits mit einem Konto verknüpft.",
+	"error_merge_same": "Eine Person kann nicht mit sich selbst zusammengeführt werden.",
+	"error_merge_cycle": "Diese beiden Personen sind bereits zusammengeführt.",
+	"error_forgotten": "Die persönlichen Daten einer vergessenen Person können nicht bearbeitet werden.",
+	"error_archive_denied": "Die Person kann nur mit einer Begründung archiviert werden: {$reasons}",
+	"error_group_member_unknown": "Ein Mitglied dieser Gruppe gibt es nicht.",
+	"error_group_archived": "Diese Gruppe ist archiviert.",
+	"error_person_archived": "Diese Person ist archiviert.",
+	"error_merged": "Diese Person wurde mit einer anderen zusammengeführt."
+}

@@ -1,0 +1,11 @@
+{
+	"name": "@tingbok/builtin-people",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "builtin:people",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts"
+	}
+}

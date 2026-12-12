@@ -413,10 +413,10 @@ describe("the first boot on this instance", () => {
 	it("runs on a database that never stored the enablement, and not again once it has", async () => {
 		await db().delete(pluginState);
 		await setEpoch(0);
-		// This build bundles no built-in plugin, so the run enables none; it still runs, under the lock.
+		// The run enables the built-in plugins of this build, under the lock.
 		expect(await startFirstBoot(config)).toEqual({
 			ran: true,
-			enabled: [],
+			enabled: ["builtin:people"],
 			skipped: [],
 		});
 		await db().insert(pluginState).values({
