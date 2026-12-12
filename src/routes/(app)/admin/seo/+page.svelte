@@ -53,11 +53,7 @@
 		error={messages(fields.siteName.issues())}
 		required
 	>
-		<Input
-			{...fields.siteName.as("text")}
-			value={data.siteName}
-			maxlength={80}
-		/>
+		<Input {...fields.siteName.as("text", data.siteName)} maxlength={80} />
 	</Field>
 	<Field
 		label={m.seo_admin_description_en()}
@@ -65,8 +61,7 @@
 		error={messages(fields.descriptionEn.issues())}
 	>
 		<Textarea
-			{...fields.descriptionEn.as("text")}
-			value={data.descriptionEn}
+			{...fields.descriptionEn.as("text", data.descriptionEn)}
 			rows={3}
 		/>
 	</Field>
@@ -75,8 +70,7 @@
 		error={messages(fields.descriptionDe.issues())}
 	>
 		<Textarea
-			{...fields.descriptionDe.as("text")}
-			value={data.descriptionDe}
+			{...fields.descriptionDe.as("text", data.descriptionDe)}
 			rows={3}
 		/>
 	</Field>
@@ -84,13 +78,13 @@
 		label={m.seo_admin_alt_en()}
 		error={messages(fields.imageAltEn.issues())}
 	>
-		<Input {...fields.imageAltEn.as("text")} value={data.imageAltEn} />
+		<Input {...fields.imageAltEn.as("text", data.imageAltEn)} />
 	</Field>
 	<Field
 		label={m.seo_admin_alt_de()}
 		error={messages(fields.imageAltDe.issues())}
 	>
-		<Input {...fields.imageAltDe.as("text")} value={data.imageAltDe} />
+		<Input {...fields.imageAltDe.as("text", data.imageAltDe)} />
 	</Field>
 	<div><Button type="submit">{m.seo_admin_save()}</Button></div>
 </form>
