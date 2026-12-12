@@ -4,6 +4,11 @@
  *
  * - Order: core first, then the active plugins in dependency order (`activeOrder`), then `priority`
  *   (lower first), then registration order. A plugin that is not active has no hooks running.
+ * - `context`: each `run` creates one empty mutable context object (`HookContext`). `before` handlers
+ *   get it as their second argument and `wrap` handlers as their third, so handlers that run earlier can
+ *   leave values for later ones without them entering the payload. A run with `inner` on a point that
+ *   permits both modes runs the `before` handlers first, then the `wrap` chain, with the same object.
+ *   `after`, `resolve` and `collect` handlers get no context.
  * - `before`: handlers return partial patches, merged in order; `HookAbort` vetoes. A timeout or
  *   any other error propagates, so the operation fails before it changes anything.
  * - `after`: the event is recorded in the caller's transaction (outbox `emit`) and each handler is an
@@ -377,11 +382,12 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	async function before(
 		point: PointKey,
 		payload: Record<string, unknown>,
+		context: object,
 	): Promise<Record<string, unknown>> {
 		let current = payload;
 		for (const reg of active(point, "before")) {
 			const snapshot = Object.freeze({ ...current });
-			const patch = await guarded(reg, () => reg.handler(snapshot));
+			const patch = await guarded(reg, () => reg.handler(snapshot, context));
 			if (patch !== undefined && patch !== null) {
 				current = { ...current, ...(patch as Record<string, unknown>) };
 			}
@@ -442,6 +448,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		point: PointKey,
 		payload: unknown,
 		inner: (payload: unknown) => Promise<unknown>,
+		context: object,
 	): Promise<unknown> {
 		const handlers = active(point, "wrap");
 		const call = (index: number, current: unknown): Promise<unknown> => {
@@ -451,6 +458,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 				reg.handler(
 					(next?: unknown) => call(index + 1, next ?? current),
 					Object.freeze({ ...(current as object) }),
+					context,
 				),
 			);
 		};
@@ -488,19 +496,26 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	): Promise<unknown> {
 		const schema = definitions.get(point)?.schema;
 		const input = schema ? parsePayload(point, schema, payload) : payload;
+		const context = {};
 		switch (modeFor(point, options)) {
 			case "before":
-				return before(point, input as Record<string, unknown>);
+				return before(point, input as Record<string, unknown>, context);
 			case "resolve":
 				return resolve(point, input);
 			case "collect":
 				return collect(point, input);
-			case "wrap":
+			case "wrap": {
+				// The point's `before` handlers run first and share the context with the wrap chain.
+				const patched = (modesOf(point) ?? ALL_MODES).includes("before")
+					? await before(point, input as Record<string, unknown>, context)
+					: input;
 				return wrap(
 					point,
-					input,
+					patched,
 					options.inner as (p: unknown) => Promise<unknown>,
+					context,
 				);
+			}
 			case "after":
 				await deps.emit(options.tx as Tx, {
 					name: eventName(point),

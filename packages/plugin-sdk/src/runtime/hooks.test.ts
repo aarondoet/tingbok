@@ -527,6 +527,85 @@ describe("wrap hooks", () => {
 	});
 });
 
+describe("hook context", () => {
+	const modes = (point: string) =>
+		point === "test:alpha/both" ? ["before", "wrap"] : undefined;
+
+	it("lets a later before handler read what an earlier one set, without passing it on", async () => {
+		const { engine } = setup();
+		const seen: unknown[] = [];
+		engine.hooksFor(A).before("protocol.create", (_payload, context) => {
+			(context as Record<string, unknown>).someValue = 5;
+		});
+		engine.hooksFor(B).before("protocol.create", (payload, context) => {
+			seen.push((context as Record<string, unknown>).someValue, payload);
+			return { title: "B" };
+		});
+		const result = await engine.run("protocol.create", {
+			typeId: "t",
+			date: "2026-01-01",
+		});
+		expect(seen[0]).toBe(5);
+		expect(seen[1]).not.toHaveProperty("someValue");
+		expect(result).toEqual({ typeId: "t", date: "2026-01-01", title: "B" });
+	});
+
+	it("creates a fresh context for each run", async () => {
+		const { engine } = setup();
+		const seen: unknown[] = [];
+		engine.hooksFor(A).before("protocol.create", (_payload, context) => {
+			const bag = context as Record<string, unknown>;
+			seen.push(bag.counter);
+			bag.counter = 1;
+		});
+		const payload = { typeId: "t", date: "2026-01-01" };
+		await engine.run("protocol.create", payload);
+		await engine.run("protocol.create", payload);
+		expect(seen).toEqual([undefined, undefined]);
+	});
+
+	it("shares one context between the before handlers and the wrap handlers, before first", async () => {
+		const { engine } = setup({ pluginPointModes: modes });
+		const point = engine
+			.hooksFor(A)
+			.defineHook("both", v.object({ n: v.number() }));
+		engine.hooksFor(A).before(point, (_payload, context) => {
+			(context as Record<string, unknown>).helper = "from before";
+			return { n: 2 };
+		});
+		const seen: unknown[] = [];
+		engine.hooksFor(B).wrap(point, async (next, payload, context) => {
+			const bag = context as Record<string, unknown>;
+			seen.push(bag.helper, payload);
+			bag.fromWrap = true;
+			return `wrapped(${await next()})`;
+		});
+		const result = await engine.run(
+			point,
+			{ n: 1 },
+			{
+				inner: async (payload) => {
+					seen.push(payload);
+					return "inner";
+				},
+			},
+		);
+		expect(result).toBe("wrapped(inner)");
+		expect(seen).toEqual(["from before", { n: 2 }, { n: 2 }]);
+	});
+
+	it("gives a wrap handler an empty context on a wrap-only point", async () => {
+		const { engine } = setup();
+		let seen: unknown;
+		engine.core.wrap("seo.robots-txt", async (next, _payload, context) => {
+			seen = context;
+			return next();
+		});
+		await engine.run("seo.robots-txt", {}, { inner: async () => "x" });
+		expect(seen).toEqual({});
+	});
+});
+
 describe("after hooks", () => {
 	it("records the event in the transaction and delivers it through the outbox", async () => {
 		const { engine, handlers, emit } = setup();
