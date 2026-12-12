@@ -47,6 +47,7 @@ describe("the settings form's starting values", () => {
 			agendaStart: [],
 			agendaEnd: [],
 			fields: [],
+			templateId: "",
 		});
 	});
 

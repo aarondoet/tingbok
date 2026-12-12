@@ -33,6 +33,7 @@ describe("the meeting type table", () => {
 			"fields",
 			"rules",
 			"plugin_config",
+			"template_id",
 		]);
 		expect(columns.some((name) => /zone/.test(name))).toBe(false);
 	});

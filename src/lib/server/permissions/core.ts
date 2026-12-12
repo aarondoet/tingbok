@@ -209,6 +209,12 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_template_manage,
+	uses: [
+		"src/lib/remote/templates.remote.ts",
+		"src/routes/(app)/admin/templates/+page.server.ts",
+		"src/routes/(app)/admin/templates/[id]/+page.server.ts",
+		"src/routes/(app)/admin/templates/[id]/assets/+server.ts",
+	],
 });
 registerPermission({
 	id: "core:seo.manage",

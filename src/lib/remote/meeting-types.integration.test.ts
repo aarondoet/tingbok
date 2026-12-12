@@ -13,7 +13,11 @@ import { startJobs, stopJobs } from "../server/jobs/index.ts";
 import { startStorage, stopStorage } from "../server/storage/index.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
-import { meetingType, protocol } from "../server/db/schema/index.ts";
+import {
+	meetingType,
+	pdfTemplate,
+	protocol,
+} from "../server/db/schema/index.ts";
 import { replaceAccessLists } from "../server/meeting-types/admin.ts";
 import {
 	startPermissions,
@@ -236,6 +240,33 @@ describe("saving settings", () => {
 				}),
 			),
 		).toEqual({ status: 403, code: "forbidden" });
+	});
+
+	it("selects a PDF template, and none again, and refuses one that does not exist", async () => {
+		const id = await typeWithChair("Templated", "Tp");
+		const [template] = await db()
+			.insert(pdfTemplate)
+			.values({ name: "Mine" })
+			.returning({ id: pdfTemplate.id });
+		const select = (templateId: string) =>
+			submitForm(
+				saveSettings,
+				settingsFields(id, { name: "Templated", shortName: "Tp", templateId }),
+				{
+					locals: chair as never,
+				},
+			);
+		await select(template!.id);
+		expect(
+			(await db().query.meetingType.findFirst({ where: { id } }))!.templateId,
+		).toBe(template!.id);
+		await select("");
+		expect(
+			(await db().query.meetingType.findFirst({ where: { id } }))!.templateId,
+		).toBeNull();
+		expect(
+			await refusalOf(select("00000000-0000-4000-8000-000000000009")),
+		).toEqual({ status: 404, code: "template-not-found" });
 	});
 
 	it("returns the field problems of the settings form and stores nothing", async () => {

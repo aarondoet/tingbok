@@ -274,9 +274,13 @@
 		<Field
 			label={m.meeting_type_template()}
 			hint={m.meeting_type_template_hint()}
+			error={messages(fields.templateId.issues())}
 		>
-			<Select disabled>
+			<Select name={named("templateId")} value={data.settings.templateId}>
 				<option value="">{m.meeting_type_template_default()}</option>
+				{#each data.templates as template, index (index)}
+					<option {...{ value: template.id }}>{template.name}</option>
+				{/each}
 			</Select>
 		</Field>
 

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEMPLATE } from "./default-template.ts";
 import {
+	checkTemplate,
 	renderExport,
 	type AttachmentFile,
 	type PdfTemplate,
@@ -273,6 +274,39 @@ describe("renderExport", () => {
 		await expect(renderExport(input("x", { template }))).rejects.toThrow();
 	});
 
+	it("offers the template's assets as data URLs, and none by default", async () => {
+		const template = {
+			...DEFAULT_TEMPLATE,
+			html: "[{{ assets.logo }}][{{ assets.none }}]",
+			assets: { logo: "data:image/png;base64,AAAA" },
+		};
+		const { html } = await renderExport(input("x", { template }));
+		expect(html).toContain("[data:image/png;base64,AAAA][]");
+		const plain = { ...DEFAULT_TEMPLATE, html: "[{{ assets.logo }}]" };
+		expect(
+			(await renderExport(input("x", { template: plain }))).html,
+		).toContain("[]");
+	});
+
+	it("cannot reach the process, the filesystem or the prototype chain", async () => {
+		for (const source of [
+			"{{ process.env.HOME }}",
+			"{{ constructor.constructor }}",
+			"{{ protocol.constructor.name }}",
+			"{{ '' | constructor }}",
+			"{% render '/etc/passwd' %}",
+			"{% layout '/etc/passwd' %}",
+		]) {
+			const template = { ...DEFAULT_TEMPLATE, html: `<<${source}>>` };
+			const run = renderExport(input("x", { template }));
+			const result = await run.then(
+				(out) => out.html,
+				() => "error",
+			);
+			expect(result).not.toMatch(/root:|function|Object/);
+		}
+	});
+
 	it("renders without network: the page references nothing external", async () => {
 		const { html } = await renderExport(input(TEXT, { version: "internal" }));
 		expect(html).not.toMatch(/(src|href)="https?:/);
@@ -295,4 +329,19 @@ describe("fixture corpus", () => {
 			});
 		}
 	}
+});
+
+describe("checkTemplate", () => {
+	it("accepts the default template", () => {
+		expect(checkTemplate(DEFAULT_TEMPLATE)).toBeUndefined();
+	});
+
+	it("names the part with the first syntax error", () => {
+		expect(
+			checkTemplate({ ...DEFAULT_TEMPLATE, header: "{% if %}" }),
+		).toMatchObject({ part: "header" });
+		expect(checkTemplate({ ...DEFAULT_TEMPLATE, html: "{{" })).toMatchObject({
+			part: "html",
+		});
+	});
 });

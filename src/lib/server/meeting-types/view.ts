@@ -27,6 +27,8 @@ export type SettingsValues = {
 	agendaStart: { title: string; content: string }[];
 	agendaEnd: { title: string; content: string }[];
 	fields: FieldValues[];
+	/** The selected PDF template, or empty for the default. */
+	templateId: string;
 };
 
 /** A declared field as the fields editor shows it (its options are editable rows too). */
@@ -88,6 +90,7 @@ export function settingsOf(row: Row): SettingsValues {
 		agendaStart: rowsOf(row.agendaStart),
 		agendaEnd: rowsOf(row.agendaEnd),
 		fields: row.fields.map(fieldOf),
+		templateId: row.templateId ?? "",
 	};
 }
 

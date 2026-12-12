@@ -1,0 +1,697 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "90d5cd0e-b733-4f75-9b98-c8204ffd87fd",
+  "prevIds": [
+    "5896e3cc-320a-4138-a3e8-6b2d3a9b56d1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template"
+      ],
+      "writes": [
+        "s|tbl|public.pdf_template",
+        "n|tbl|public.pdf_template",
+        "e|tbl|public.pdf_template",
+        "n|rel|public.pdf_template",
+        "n|type|public.pdf_template",
+        "n|rel|public.pdf_template_pkey",
+        "n|rel|public.pdf_template_name_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_asset"
+      ],
+      "writes": [
+        "s|tbl|public.pdf_template_asset",
+        "n|tbl|public.pdf_template_asset",
+        "e|tbl|public.pdf_template_asset",
+        "n|rel|public.pdf_template_asset",
+        "n|type|public.pdf_template_asset",
+        "n|rel|public.pdf_template_asset_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_version"
+      ],
+      "writes": [
+        "s|tbl|public.pdf_template_version",
+        "n|tbl|public.pdf_template_version",
+        "e|tbl|public.pdf_template_version",
+        "n|rel|public.pdf_template_version",
+        "n|type|public.pdf_template_version",
+        "n|rel|public.pdf_template_version_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meeting_type",
+        "template_id"
+      ],
+      "writes": [
+        "s|col|public.meeting_type.template_id",
+        "n|col|public.meeting_type.template_id",
+        "e|col|public.meeting_type.template_id"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "pdf_template_version",
+        "pdf_template_version_template_idx"
+      ],
+      "writes": [
+        "s|idx|public.pdf_template_version_template_idx",
+        "n|idx|public.pdf_template_version_template_idx",
+        "e|idx|public.pdf_template_version_template_idx",
+        "n|rel|public.pdf_template_version_template_idx"
+      ],
+      "reads": [
+        "n|tbl|public.pdf_template_version",
+        "n|sch|public",
+        "n|col|public.pdf_template_version.template_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meeting_type"
+      ],
+      "writes": [
+        "s|fk|public.meeting_type.meeting_type_template_id_pdf_template_id_fkey",
+        "n|fk|public.meeting_type.meeting_type_template_id_pdf_template_id_fkey",
+        "e|fk|public.meeting_type.meeting_type_template_id_pdf_template_id_fkey",
+        "n|con|public.meeting_type.meeting_type_template_id_pdf_template_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meeting_type",
+        "n|sch|public",
+        "n|tbl|public.pdf_template",
+        "n|sch|public",
+        "n|col|public.meeting_type.template_id",
+        "n|col|public.pdf_template.id",
+        "e|uniqueness|public.pdf_template.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_asset"
+      ],
+      "writes": [
+        "s|fk|public.pdf_template_asset.pdf_template_asset_version_pdf_template_version_version_fkey",
+        "n|fk|public.pdf_template_asset.pdf_template_asset_version_pdf_template_version_version_fkey",
+        "e|fk|public.pdf_template_asset.pdf_template_asset_version_pdf_template_version_version_fkey",
+        "n|con|public.pdf_template_asset.pdf_template_asset_version_pdf_template_version_version_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pdf_template_asset",
+        "n|sch|public",
+        "n|tbl|public.pdf_template_version",
+        "n|sch|public",
+        "n|col|public.pdf_template_asset.version",
+        "n|col|public.pdf_template_version.version",
+        "e|uniqueness|public.pdf_template_version.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_asset"
+      ],
+      "writes": [
+        "s|fk|public.pdf_template_asset.pdf_template_asset_file_id_stored_file_id_fkey",
+        "n|fk|public.pdf_template_asset.pdf_template_asset_file_id_stored_file_id_fkey",
+        "e|fk|public.pdf_template_asset.pdf_template_asset_file_id_stored_file_id_fkey",
+        "n|con|public.pdf_template_asset.pdf_template_asset_file_id_stored_file_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pdf_template_asset",
+        "n|sch|public",
+        "n|tbl|public.stored_file",
+        "n|sch|public",
+        "n|col|public.pdf_template_asset.file_id",
+        "n|col|public.stored_file.id",
+        "e|uniqueness|public.stored_file.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_version"
+      ],
+      "writes": [
+        "s|fk|public.pdf_template_version.pdf_template_version_template_id_pdf_template_id_fkey",
+        "n|fk|public.pdf_template_version.pdf_template_version_template_id_pdf_template_id_fkey",
+        "e|fk|public.pdf_template_version.pdf_template_version_template_id_pdf_template_id_fkey",
+        "n|con|public.pdf_template_version.pdf_template_version_template_id_pdf_template_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pdf_template_version",
+        "n|sch|public",
+        "n|tbl|public.pdf_template",
+        "n|sch|public",
+        "n|col|public.pdf_template_version.template_id",
+        "n|col|public.pdf_template.id",
+        "e|uniqueness|public.pdf_template.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pdf_template_version"
+      ],
+      "writes": [
+        "s|fk|public.pdf_template_version.pdf_template_version_created_by_user_id_fkey",
+        "n|fk|public.pdf_template_version.pdf_template_version_created_by_user_id_fkey",
+        "e|fk|public.pdf_template_version.pdf_template_version_created_by_user_id_fkey",
+        "n|con|public.pdf_template_version.pdf_template_version_created_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pdf_template_version",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.pdf_template_version.created_by",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "pdf_template",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "pdf_template_asset",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "pdf_template_version",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "template_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "pdf_template_version_version_seq",
+          "increment": "1",
+          "startWith": "2",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "template_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "html",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "css",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "header",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "footer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "pdf_template_version_template_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "template_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meeting_type",
+        "name": "meeting_type_template_id_pdf_template_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "template_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pdf_template",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "pdf_template_asset_version_pdf_template_version_version_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "version"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pdf_template_version",
+        "columnsTo": [
+          "version"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "pdf_template_asset_file_id_stored_file_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "stored_file",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "pdf_template_version_template_id_pdf_template_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "template_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pdf_template",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "pdf_template_version_created_by_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "pdf_template_asset_pkey",
+        "columns": [
+          "version",
+          "name"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "pdf_template_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_version",
+        "name": "pdf_template_version_pkey",
+        "columns": [
+          "version"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "pdf_template_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template",
+        "name": "pdf_template_name",
+        "value": "length(\"name\") BETWEEN 1 AND 80",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pdf_template_asset",
+        "name": "pdf_template_asset_name",
+        "value": "\"name\" ~ '^[a-z][a-z0-9_]{0,39}$'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

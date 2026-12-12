@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import * as Y from "@y/y";
 import { isHttpError } from "@sveltejs/kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -35,6 +36,7 @@ import { requestPolicy } from "../permissions/request.ts";
 import { exportProtocolPdf, pdfPool, stopPdf } from "./index.ts";
 import { attachmentSource } from "./attachment-source.ts";
 import { PdfTimeoutError } from "./pool.ts";
+import { createTemplate, resolveTemplate, saveTemplate } from "./templates.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -520,6 +522,7 @@ Second note body
 				attachments: (id) => attachmentSource(db(), storage(), id),
 				parseOptions: options,
 				clock: () => Temporal.Instant.from("2027-01-05T10:00:00Z"),
+				template: (typeId) => resolveTemplate(db(), storage(), typeId),
 				timeZone: async () => "Europe/Berlin",
 			},
 			{ slug, actor, version: null, blockRef: ref, locale: "en" },
@@ -550,5 +553,85 @@ Second note body
 				),
 			),
 		).toBe(404);
+	});
+});
+
+describe("the template of a meeting type", () => {
+	it("is the built-in one (version 1) without a selection, and the selected one otherwise", async () => {
+		const { slug } = await protocolWith(SOURCE);
+		const exportOnce = async () =>
+			exportProtocolPdf(
+				{
+					database: db(),
+					access: protocolAccessDeps(),
+					policy: await requestPolicy(member as App.Locals),
+					hooks: innerHooks,
+					storage: storage(),
+					pool: pdfPool(),
+					attachments: (id) => attachmentSource(db(), storage(), id),
+					parseOptions: {},
+					clock: () => Temporal.Instant.from("2027-01-05T10:00:00Z"),
+					template: (id) => resolveTemplate(db(), storage(), id),
+					timeZone: async () => "Europe/Berlin",
+				},
+				{
+					slug,
+					actor: {
+						kind: "user",
+						id: member.user!.id,
+						groups: member.user!.groups,
+					},
+					version: null,
+					locale: "en",
+				},
+			);
+		const builtIn = await exportOnce();
+		expect(builtIn!.templateVersion).toBe(1);
+
+		const templateId = await transaction((tx) =>
+			createTemplate(
+				tx,
+				{ name: "Custom" },
+				{
+					actor: { kind: "system" },
+					request: {},
+					clock: () => Temporal.Now.instant(),
+				},
+			),
+		);
+		await transaction((tx) =>
+			saveTemplate(
+				tx,
+				templateId,
+				{
+					name: "Custom",
+					html: "<p>CUSTOM-TEMPLATE-MARKER {{ protocol.title }}</p>",
+					css: "",
+					header: "",
+					footer: "",
+				},
+				{
+					actor: { kind: "system" },
+					request: {},
+					clock: () => Temporal.Now.instant(),
+				},
+			),
+		);
+		await db()
+			.update(meetingType)
+			.set({ templateId })
+			.where(eq(meetingType.id, typeId));
+		try {
+			const custom = await exportOnce();
+			expect(custom!.templateVersion).toBeGreaterThan(1);
+			const { text } = await readPdf(custom!.bytes);
+			expect(text).toContain("CUSTOM-TEMPLATE-MARKER Open board");
+			expect(text).not.toContain(PUBLIC);
+		} finally {
+			await db()
+				.update(meetingType)
+				.set({ templateId: null })
+				.where(eq(meetingType.id, typeId));
+		}
 	});
 });

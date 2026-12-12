@@ -14,6 +14,7 @@ import type { FieldDef } from "#lib/syntax/frontmatter.ts";
 import type { StoredRecurrence } from "#lib/time/recurrence.ts";
 import { id } from "../columns.ts";
 import { duration, plainTime } from "../types.ts";
+import { pdfTemplate } from "./pdf-template.ts";
 
 /*
  * Meeting types and who may access them (§5.1). The protocol tables that refer to a meeting type
@@ -72,6 +73,10 @@ export const meetingType = pgTable(
 		pluginConfig: jsonb("plugin_config")
 			.notNull()
 			.default(sql`'{}'::jsonb`),
+		/** The PDF template of the type's exports; null uses the template that ships with the app (§10.5). */
+		templateId: uuid("template_id").references(() => pdfTemplate.id, {
+			onDelete: "set null",
+		}),
 	},
 	(table) => [
 		uniqueIndex("meeting_type_short_name_lower").on(

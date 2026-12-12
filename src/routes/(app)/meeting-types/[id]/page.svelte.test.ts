@@ -109,6 +109,7 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 			indexing: "inherit",
 			defaultStartTime: "19:30",
 			defaultDuration: "90",
+			templateId: "t-2",
 			agendaStart: [{ title: "Welcome", content: "" }],
 			agendaEnd: [],
 			fields: [
@@ -152,6 +153,10 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 		],
 		languages: [{ tag: "en", label: "English" }],
 		instanceIndexing: "index",
+		templates: [
+			{ id: "t-1", name: "Plain" },
+			{ id: "t-2", name: "Letterhead" },
+		],
 		...overrides,
 	};
 }
@@ -429,4 +434,41 @@ describe("the meeting type settings page", () => {
 		const screen = await render(Page, { data: dataOf() } as never);
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
+});
+
+it("offers the templates and shows the selected one", async () => {
+	const screen = await render(Page, { data: dataOf() } as never);
+	const select = screen.getByRole("combobox", { name: /PDF template/ });
+	await expect.element(select).toHaveValue("t-2");
+	await expect
+		.element(screen.getByRole("option", { name: "Instance default" }))
+		.toBeInTheDocument();
+	await expect
+		.element(screen.getByRole("option", { name: "Plain" }))
+		.toBeInTheDocument();
+});
+
+it("offers only the default when there is no template", async () => {
+	const screen = await render(Page, {
+		data: dataOf({
+			templates: [],
+			settings: { ...dataOf().settings, templateId: "" },
+		}),
+	} as never);
+	await expect
+		.element(screen.getByRole("combobox", { name: /PDF template/ }))
+		.toHaveValue("");
+	await expect
+		.element(screen.getByRole("option", { name: "Plain" }))
+		.not.toBeInTheDocument();
+});
+
+it("shows the templates again when the page's data changes", async () => {
+	const screen = await render(Page, { data: dataOf() } as never);
+	await screen.rerender({
+		data: dataOf({ templates: [{ id: "t-9", name: "Renamed" }] }),
+	} as never);
+	await expect
+		.element(screen.getByRole("option", { name: "Renamed" }))
+		.toBeInTheDocument();
 });

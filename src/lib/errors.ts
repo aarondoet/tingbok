@@ -42,6 +42,9 @@ export const ERROR_STATUS = {
 	"attachment-invalid-name": 400,
 	"attachment-too-large": 413,
 	"attachment-type-not-allowed": 415,
+	"template-not-found": 404,
+	"template-name-taken": 409,
+	"template-asset-not-found": 404,
 	"hook-aborted": 409,
 } as const;
 
@@ -68,5 +71,8 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"attachment-invalid-name": m.error_code_attachment_invalid_name,
 	"attachment-too-large": m.error_code_attachment_too_large,
 	"attachment-type-not-allowed": m.error_code_attachment_type_not_allowed,
+	"template-not-found": m.error_code_template_not_found,
+	"template-name-taken": m.error_code_template_name_taken,
+	"template-asset-not-found": m.error_code_template_asset_not_found,
 	"hook-aborted": m.error_code_hook_aborted,
 };

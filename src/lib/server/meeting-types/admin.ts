@@ -17,6 +17,7 @@ import {
 	auditMeetingTypeChanged,
 } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
+import { raise } from "../errors.ts";
 import { busIfStarted } from "../bus/index.ts";
 import { type CoreHooks, runBefore } from "../hook-points.ts";
 import type { Database, Transaction } from "../db/client.ts";
@@ -33,7 +34,7 @@ export type Change = {
 };
 
 /** A type's settings as the audit log and the admin read them. */
-export type Settings = Omit<SaveMeetingTypeSettings, "id" | "template">;
+export type Settings = Omit<SaveMeetingTypeSettings, "id">;
 
 type Row = typeof meetingType.$inferSelect;
 
@@ -143,6 +144,13 @@ export async function updateMeetingType(
 	const before = await tx.query.meetingType.findFirst({ where: { id } });
 	if (!before) return false;
 	await runBefore(change.hooks, "type.save", { typeId: id });
+	if (settings.templateId !== null) {
+		const template = await tx.query.pdfTemplate.findFirst({
+			columns: { id: true },
+			where: { id: settings.templateId },
+		});
+		if (template === undefined) raise("template-not-found");
+	}
 	const [after] = await tx
 		.update(meetingType)
 		.set({
@@ -156,6 +164,7 @@ export async function updateMeetingType(
 			agendaStart: settings.agendaStart,
 			agendaEnd: settings.agendaEnd,
 			fields: settings.fields,
+			templateId: settings.templateId,
 		})
 		.where(eq(meetingType.id, id))
 		.returning();
