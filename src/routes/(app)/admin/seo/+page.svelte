@@ -172,6 +172,8 @@
 <section class="my-2 grid gap-2" aria-labelledby="seo-robots">
 	<Heading level={2} id="seo-robots">{m.seo_admin_robots_heading()}</Heading>
 	<P class="max-w-prose text-sm">{m.seo_admin_robots_hint()}</P>
+	<!-- A scrollable region must be reachable by keyboard. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<pre
 		class="overflow-x-auto rounded border border-border p-2 text-sm"
 		tabindex="0">{data.robots}</pre>

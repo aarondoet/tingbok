@@ -32,3 +32,12 @@ it("hydrates the markup the server rendered", () => {
 	).not.toThrow();
 	target.remove();
 });
+
+it("leaves the title to the SEO head when the page carries one", async () => {
+	document.title = "before";
+	const screen = await render(DocumentTitle, {
+		data: { title: () => "Own", seo: { title: "From the head" } },
+	});
+	expect(document.title).toBe("before");
+	screen.unmount();
+});
