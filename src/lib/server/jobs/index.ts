@@ -16,6 +16,9 @@ import { compileJobs } from "../indexer/compile.ts";
 import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
+import { publishJobs } from "../protocols/publish.ts";
+import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { getTimezone } from "#lib/time/timezone.ts";
 import { rateLimitJobs } from "../ratelimit/jobs.ts";
 import { storage } from "../storage/index.ts";
 import { storageJobs } from "../storage/jobs.ts";
@@ -77,6 +80,10 @@ export async function startJobs(
 		...collabJobs({ database: db() }),
 		...(await indexerJobs(indexerDeps!, () => jobs())),
 		...compileJobs(indexerDeps!),
+		...publishJobs(
+			{ database: db(), hooks: hookEngine.core },
+			await getTimezone(),
+		),
 		...(await storageJobs({
 			database: db(),
 			storage: storage(),
