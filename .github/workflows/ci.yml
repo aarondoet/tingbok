@@ -47,6 +47,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test:tooling
+      - run: npm run docs:screenshots-check
 
   typecheck:
     name: typecheck

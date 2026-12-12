@@ -34,6 +34,8 @@
 		"config:check": "node build/config-check.js",
 		"migrate": "node build/migrate.js",
 		"audit:purge": "node build/audit-purge.js",
+		"screenshots": "npm run build && vite build -c vite.seed.config.ts --logLevel warn && node --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local tools/screenshots/run.ts",
+		"docs:screenshots-check": "node tools/screenshots/check.ts",
 		"seed": "vite build -c vite.seed.config.ts --logLevel warn && node --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local .dev/seed/seed.js",
 		"changeset": "changeset",
 		"release:preview": "node scripts/release/preview.ts",
