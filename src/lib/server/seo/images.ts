@@ -107,9 +107,8 @@ export async function prepareFavicon(
 				throw new ImageRefusedError("svg-rejected");
 			throw error;
 		}
-		// A drawing has both sizes or neither, so the width says whether it has any.
-		const { width } = await metadataOf(source);
-		if (!width) throw new ImageRefusedError("not-an-image");
+		// A drawing sharp cannot read is refused by `metadataOf`; one it reads always has a size.
+		await metadataOf(source);
 	} else {
 		source = bytes;
 		const { format, width, height } = await metadataOf(bytes);
