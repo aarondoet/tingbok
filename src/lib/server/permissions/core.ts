@@ -237,6 +237,7 @@ registerPermission({
 	uses: [
 		"src/lib/remote/seo.remote.ts",
 		"src/routes/(app)/admin/seo/+page.server.ts",
+		"src/routes/(app)/admin/seo/upload/+server.ts",
 	],
 });
 registerPermission({
