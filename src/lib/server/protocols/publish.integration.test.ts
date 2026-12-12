@@ -271,7 +271,7 @@ describe("publishing a protocol", () => {
 					},
 				}),
 				id,
-				{ actor },
+				{ actor, request: { ip: "192.0.2.8" } },
 			),
 		).rejects.toMatchObject({ body: { code: "publish-changed" } });
 		expect((await read(id))!.status).toBe("draft");
@@ -687,6 +687,25 @@ describe("the edges of the freeze", () => {
 				{ actor },
 			),
 		).rejects.toMatchObject({ body: { code: "publish-changed" } });
+		expect((await read(id))!.status).toBe("draft");
+	});
+
+	it("records the request and uses the injected clock", async () => {
+		const id = await draft();
+		const at = Temporal.Instant.from("2027-01-02T03:04:05Z");
+		await publishProtocol(deps({ clock: () => at }), id, {
+			actor,
+			request: { ip: "192.0.2.7" },
+		});
+		expect((await read(id))!.publishedAt?.toString()).toBe(at.toString());
+		await transaction((tx) =>
+			unpublishProtocol(tx, id, {
+				hooks: noHooks,
+				actor,
+				request: { ip: "192.0.2.7" },
+				clock: () => at,
+			}),
+		);
 		expect((await read(id))!.status).toBe("draft");
 	});
 });
