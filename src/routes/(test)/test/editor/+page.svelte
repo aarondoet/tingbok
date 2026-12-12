@@ -8,6 +8,8 @@
 	import { page } from "$app/state";
 	import type { Awareness } from "@y/protocols/awareness";
 	import type * as Y from "@y/y";
+	import { createQuickFixes } from "#lib/editor/diagnostics/quickfixes.ts";
+	import { Temporal } from "#lib/time/temporal.ts";
 	import SourceEditor from "#lib/editor/source/SourceEditor.svelte";
 	import VisualEditor from "#lib/editor/visual/VisualEditor.svelte";
 	import { createFoldStore, type FoldStore } from "#lib/editor/fold.svelte.ts";
@@ -40,6 +42,23 @@
 			attachments: [],
 		},
 	});
+	// Test-only: the type, the date and the clock are fixed, as the core fixes need none of them.
+	const quickFixes = $derived(
+		createQuickFixes({
+			registry,
+			lint,
+			rules: {
+				protocol: {
+					id: page.url.searchParams.get("protocol") ?? "",
+					date: Temporal.PlainDate.from("2026-01-01"),
+					status: "in-progress",
+				},
+				type: { id: "test", shortName: "Test" },
+				settings: {},
+			},
+			now: () => Temporal.Now.instant(),
+		}),
+	);
 	const user = {
 		name: page.url.searchParams.get("name") ?? "Tester",
 		color: "#2563eb",
@@ -144,6 +163,7 @@
 					{folds}
 					{readOnly}
 					{lint}
+					{quickFixes}
 				/>
 			{/if}
 			{#if panes.source}
@@ -152,6 +172,7 @@
 					{awareness}
 					{registry}
 					{lint}
+					{quickFixes}
 					{user}
 					{folds}
 					{readOnly}

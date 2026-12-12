@@ -8,6 +8,7 @@ import { type LintOptions, lintRoot } from "#lib/syntax/lint.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { messageText } from "../source/messages.ts";
 import { type IgnoreAvailability, ignoreAvailability } from "./ignore.ts";
+import type { FixOption, QuickFixes } from "./quickfixes.ts";
 
 /** One listed diagnostic. */
 export interface DiagnosticItem {
@@ -15,15 +16,20 @@ export interface DiagnosticItem {
 	/** The message without its level. */
 	readonly message: string;
 	readonly availability: IgnoreAvailability;
+	/** The quick fixes of the diagnostic, in the rule's order; none without quick fixes. */
+	readonly fixes: readonly FixOption[];
 }
 
 /** The items of a text, in the order lint reports them. */
 export function diagnosticItems(
 	text: string,
 	options: LintOptions,
+	quickFixes?: QuickFixes,
 ): DiagnosticItem[] {
 	const tree = parse(text, options.registry.parseOptions);
-	return lintRoot(tree, text, options).map((diagnostic) => ({
+	const diagnostics = lintRoot(tree, text, options);
+	const fixes = quickFixes?.fixesOf(diagnostics, text) ?? [];
+	return diagnostics.map((diagnostic, index) => ({
 		diagnostic,
 		message: messageText(
 			diagnostic.message.key,
@@ -31,5 +37,6 @@ export function diagnosticItems(
 			diagnostic.message.inputs,
 		),
 		availability: ignoreAvailability(tree, diagnostic),
+		fixes: fixes[index] ?? [],
 	}));
 }

@@ -11,6 +11,7 @@
 	import type * as Y from "@y/y";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import type { QuickFixes } from "../diagnostics/quickfixes.ts";
 	import type { LintOptions } from "#lib/syntax/lint.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 	import type { FoldStore } from "../fold.svelte.ts";
@@ -29,6 +30,8 @@
 		registry: SyntaxRegistry;
 		/** The protocol's lint options; their context gives the locale and the time zone. */
 		lint: LintOptions;
+		/** The protocol's quick fixes; the diagnostics list their fixes first. */
+		quickFixes?: QuickFixes;
 		/** This user, as the collaborators see the cursor. */
 		user: { name: string; color: string };
 		/** The authorship of the current text; without it the toggle is not shown. */
@@ -49,6 +52,7 @@
 		awareness,
 		registry,
 		lint,
+		quickFixes,
 		user,
 		loadAuthorship,
 		completionSources,
@@ -76,6 +80,7 @@
 			awareness,
 			registry,
 			lint,
+			quickFixes,
 			label: m.source_editor_label(),
 			describedBy: hintId,
 			user,

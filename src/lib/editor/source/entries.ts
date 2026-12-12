@@ -17,6 +17,10 @@ import {
 } from "../diagnostics/actions.ts";
 import type { IgnoreAction } from "../diagnostics/ignore.ts";
 import type { DiagnosticItem } from "../diagnostics/items.ts";
+import {
+	fixOutcomeMessage,
+	type QuickFixes,
+} from "../diagnostics/quickfixes.ts";
 
 /** What the entries need from the editor. */
 export interface EntryOptions {
@@ -25,6 +29,8 @@ export interface EntryOptions {
 	/** Whether the user may change the text now (permission and an editable protocol). */
 	readonly canEdit: () => boolean;
 	readonly announce: (message: string) => void;
+	/** The quick fixes of the protocol; entries show no fixes without them. */
+	readonly quickFixes?: QuickFixes;
 }
 
 /** The latest item of an entry; a re-lint replaces `current`. */
@@ -52,6 +58,7 @@ export function entrySignature(item: DiagnosticItem, canEdit: boolean): string {
 		item.diagnostic.suppression ?? null,
 		item.message,
 		item.availability,
+		item.fixes,
 		canEdit,
 	]);
 }
@@ -81,17 +88,17 @@ export function createEntryRenderer(options: EntryOptions): EntryRenderer {
 		view.focus();
 	};
 
+	/** Runs an action or a fix; once applied, the focus follows to the next entry. */
 	const act = (
 		ref: ItemRef,
 		root: HTMLElement,
-		action: IgnoreAction,
-		reason: string | undefined,
+		run: () => { status: string; said: string },
 	) => {
 		const view = options.view();
 		const text = view.state.doc.toString();
 		const item = ref.current;
-		const status = runAction(options.host, item.diagnostic, action, reason);
-		options.announce(outcomeMessage(action, status, item.message));
+		const { status, said } = run();
+		options.announce(said);
 		if (status === "applied") {
 			const list = [
 				...view.dom.querySelectorAll<HTMLElement>(".diagnostic-entry-host"),
@@ -118,8 +125,34 @@ export function createEntryRenderer(options: EntryOptions): EntryRenderer {
 					message: ref.current.message,
 					availability: ref.current.availability,
 					canEdit: options.canEdit(),
+					fixes: ref.current.fixes,
+					onFix: (id: string) =>
+						act(ref, root, () => {
+							const { diagnostic, fixes } = ref.current;
+							const status = (options.quickFixes as QuickFixes).apply(
+								options.host,
+								diagnostic,
+								id,
+							);
+							const label = (
+								fixes.find((fix) => fix.id === id) as { label: string }
+							).label;
+							return { status, said: fixOutcomeMessage(status, label) };
+						}),
 					onAction: (action: IgnoreAction, reason: string | undefined) =>
-						act(ref, root, action, reason),
+						act(ref, root, () => {
+							const { diagnostic, message } = ref.current;
+							const status = runAction(
+								options.host,
+								diagnostic,
+								action,
+								reason,
+							);
+							return {
+								status,
+								said: outcomeMessage(action, status, message),
+							};
+						}),
 					onGoTo: () => goTo(ref.current.diagnostic.anchor.offsets.start),
 				},
 			});

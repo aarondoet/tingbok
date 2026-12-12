@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
@@ -9,6 +9,9 @@ import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { createSessionUndo } from "../undo.ts";
+import { createQuickFixes } from "../diagnostics/quickfixes.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import * as v from "valibot";
 import SourceEditor from "./SourceEditor.svelte";
 
 useLocale("en");
@@ -231,5 +234,103 @@ describe("the diagnostics' actions in the source editor", () => {
 		await expect
 			.poll(() => document.activeElement?.className)
 			.toContain("source-problems-heading");
+	});
+});
+
+describe("quick fixes in the source editor", () => {
+	const fixRegistry = createSyntaxRegistry([
+		{
+			pluginId: "test:motions",
+			contribution: {
+				lang: "motion",
+				bare: "yaml",
+				body: "markdown",
+				schema: v.object({ title: v.optional(v.string()) }),
+			},
+		},
+	]);
+	const fixLint: LintOptions = { ...lint, registry: fixRegistry };
+	const quickFixes = createQuickFixes({
+		registry: fixRegistry,
+		lint: fixLint,
+		rules: {
+			protocol: {
+				id: "p",
+				date: Temporal.PlainDate.from("2026-01-01"),
+				status: "in-progress",
+			},
+			type: { id: "t", shortName: "T" },
+			settings: {},
+		},
+		now: () => Temporal.Now.instant(),
+	});
+	const FIXABLE = `${HEAD}## Item\n\n\`\`\`motoin\ntitle: Budget\n\`\`\`\n`;
+
+	async function openFixable(canEdit = true) {
+		const { ytext, awareness, undoManager } = room(FIXABLE);
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry: fixRegistry,
+			lint: fixLint,
+			quickFixes,
+			undoManager,
+			readOnly: !canEdit,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		await screen.getByRole("button", { name: /Problems \(\d+\)/ }).click();
+		return { screen, ytext, undoManager };
+	}
+
+	it("applies a fix as one undo step, announces it and moves the focus on", async () => {
+		const { screen, ytext, undoManager } = await openFixable();
+		const fix = screen.getByRole("button", { name: /^Replace with motion: / });
+		await expect.element(fix).toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await fix.click();
+		expect(ytext.toString()).toContain("```motion\n");
+		await expect
+			.element(screen.getByText("Fixed: Replace with motion"))
+			.toBeInTheDocument();
+		await expect
+			.poll(() =>
+				Boolean(
+					document.activeElement?.classList.contains("diagnostic-entry") ||
+					document.activeElement?.classList.contains("source-problems-heading"),
+				),
+			)
+			.toBe(true);
+		undoManager.undo();
+		expect(ytext.toString()).toBe(FIXABLE);
+	});
+
+	it("lints again every minute, so time fixes stay current", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const { screen } = await openFixable();
+			let linted = 0;
+			const { quickFixes: spy } = { quickFixes };
+			const original = spy.fixesOf;
+			spy.fixesOf = (...args) => {
+				linted += 1;
+				return original(...args);
+			};
+			await vi.advanceTimersByTimeAsync(60_000);
+			await expect.poll(() => linted).toBeGreaterThan(0);
+			spy.fixesOf = original;
+			screen.unmount();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("shows no fixes to a reader without edit permission", async () => {
+		const { screen } = await openFixable(false);
+		await expect
+			.element(screen.getByRole("button", { name: /^Go to text/ }).first())
+			.toBeVisible();
+		expect(
+			screen.getByRole("button", { name: /^Replace with/ }).elements(),
+		).toEqual([]);
 	});
 });
