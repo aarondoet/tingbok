@@ -594,6 +594,25 @@ describe("hook context", () => {
 		expect(seen).toEqual(["from before", { n: 2 }, { n: 2 }]);
 	});
 
+	it("runs before handlers of a point without declared modes ahead of its wrap chain", async () => {
+		const { engine } = setup();
+		engine
+			.hooksFor(A)
+			.before("test:alpha/free" as never, (() => ({ n: 2 })) as never);
+		engine
+			.hooksFor(B)
+			.wrap(
+				"test:alpha/free" as never,
+				(async (next: () => Promise<unknown>) => `w(${await next()})`) as never,
+			);
+		const result = await engine.run(
+			"test:alpha/free",
+			{ n: 1 },
+			{ inner: async (payload) => JSON.stringify(payload) },
+		);
+		expect(result).toBe('w({"n":2})');
+	});
+
 	it("gives a wrap handler an empty context on a wrap-only point", async () => {
 		const { engine } = setup();
 		let seen: unknown;
