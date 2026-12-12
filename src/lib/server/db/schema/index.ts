@@ -17,3 +17,4 @@ export * from "./plugin-update-check.ts";
 export * from "./protocol.ts";
 export * from "./collab.ts";
 export * from "./user-setting.ts";
+export * from "./pdf-template.ts";

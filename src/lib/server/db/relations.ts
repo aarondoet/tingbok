@@ -32,6 +32,33 @@ export const relations = defineRelations(schema, (r) => ({
 	meetingType: {
 		access: r.many.meetingTypeAccess(),
 		protocols: r.many.protocol(),
+		template: r.one.pdfTemplate({
+			from: r.meetingType.templateId,
+			to: r.pdfTemplate.id,
+		}),
+	},
+	pdfTemplate: {
+		versions: r.many.pdfTemplateVersion(),
+	},
+	pdfTemplateVersion: {
+		template: r.one.pdfTemplate({
+			from: r.pdfTemplateVersion.templateId,
+			to: r.pdfTemplate.id,
+			optional: false,
+		}),
+		assets: r.many.pdfTemplateAsset(),
+	},
+	pdfTemplateAsset: {
+		templateVersion: r.one.pdfTemplateVersion({
+			from: r.pdfTemplateAsset.version,
+			to: r.pdfTemplateVersion.version,
+			optional: false,
+		}),
+		file: r.one.storedFile({
+			from: r.pdfTemplateAsset.fileId,
+			to: r.storedFile.id,
+			optional: false,
+		}),
 	},
 	protocol: {
 		type: r.one.meetingType({

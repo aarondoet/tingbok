@@ -45,6 +45,8 @@ export interface PdfTemplate {
 	readonly css: string;
 	readonly header: string;
 	readonly footer: string;
+	/** The template's assets by name, as `data:` URLs (`{{ assets.logo }}`); none when missing. */
+	readonly assets?: Readonly<Record<string, string>>;
 }
 
 /** An attachment as the renderer reads it. */
@@ -250,6 +252,23 @@ function watermarkOf(
 	return undefined;
 }
 
+/**
+ * The first syntax error of the four texts of a template, as a message per part; `undefined` when all
+ * four parse. The CSS is not Liquid and is not checked.
+ */
+export function checkTemplate(
+	template: Pick<PdfTemplate, "html" | "header" | "footer">,
+): { part: "html" | "header" | "footer"; message: string } | undefined {
+	for (const part of ["html", "header", "footer"] as const) {
+		try {
+			liquid.parse(template[part]);
+		} catch (error) {
+			return { part, message: (error as Error).message };
+		}
+	}
+	return undefined;
+}
+
 /** Renders the Liquid text of a template part with the variables. */
 function fill(
 	source: string,
@@ -345,6 +364,7 @@ export async function renderExport(
 		agenda,
 		body: body.join("\n"),
 		generated_at: input.generatedAt,
+		assets: input.template.assets ?? {},
 		watermark,
 		labels: {
 			internal_notice: m.pdf_internal_notice({}, { locale: input.lang }),
