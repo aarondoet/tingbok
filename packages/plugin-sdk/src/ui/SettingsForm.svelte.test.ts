@@ -410,5 +410,17 @@ describe("SettingsForm with a custom widget", () => {
 			onsave: vi.fn(),
 		});
 		await expect.element(screen.getByLabelText("Group")).toBeVisible();
+		const empty = await render(SettingsForm, {
+			fields: groupFields,
+			values: {},
+			secrets: [],
+			text: (key: string) => (key === "group" ? "Group" : key),
+			widgets: ["people-group"],
+			widget,
+			onsave: vi.fn(),
+		});
+		await expect
+			.element(empty.getByRole("button", { name: "Group:" }))
+			.toBeVisible();
 	});
 });

@@ -6,6 +6,18 @@ vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_people_", Object.keys(en)),
 );
 
+// The components have their own component tests in the browser; the entry only registers them.
+for (const component of [
+	"GroupPicker",
+	"GroupSettingWidget",
+	"GroupsPage",
+	"PeoplePage",
+	"PersonChip",
+	"PersonPicker",
+]) {
+	vi.doMock(`./${component}.svelte`, () => ({ default: {} }));
+}
+
 describe("the client entry", () => {
 	it("adds the two admin pages and their navigation, and exports the pickers", async () => {
 		const routes: string[] = [];

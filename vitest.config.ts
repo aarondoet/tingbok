@@ -76,6 +76,15 @@ export default mergeConfig(
 						// (its confirmation dialog opens in the browser), and its component tests cover it.
 						alias: [
 							{
+								find: /^virtual:plugins\/client$/,
+								replacement: fileURLToPath(
+									new URL(
+										"./tests/helpers/plugins-client-empty.ts",
+										import.meta.url,
+									),
+								),
+							},
+							{
 								find: /^@tingbok\/plugin-sdk\/ui$/,
 								replacement: fileURLToPath(
 									new URL(

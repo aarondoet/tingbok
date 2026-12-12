@@ -440,6 +440,21 @@ describe("audit entries", () => {
 		expect(await relayPluginAudit(core.db)).toBe(0);
 	});
 
+	it("keeps a system or anonymous actor, and falls back to the plugin for a user without an id", async () => {
+		await writeAudit([
+			{ action: "thing.actors", actor: ["system", ""] },
+			{ action: "thing.actors", actor: ["anonymous", ""] },
+			{ action: "thing.actors", actor: ["user", ""] },
+		]);
+		await relayPluginAudit(core.db);
+		const rows = await logged("fixture:items.thing.actors");
+		expect(rows.map((row) => row.actor_kind)).toEqual([
+			"system",
+			"anonymous",
+			"plugin",
+		]);
+	});
+
 	it("relays more entries than one batch holds", async () => {
 		await writeAudit(
 			Array.from({ length: 205 }, () => ({ action: "thing.many" })),

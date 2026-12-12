@@ -266,7 +266,8 @@ async function moveAuditBatch(
 	}>(
 		sql`DELETE FROM ${ident(schemaname)}.${ident(AUDIT_TABLE)} WHERE id IN (SELECT id FROM ${ident(schemaname)}.${ident(AUDIT_TABLE)} ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED) RETURNING id, action, subject, data, actor_kind, actor_id, created_at`,
 	);
-	rows.sort((a, b) => (a.id < b.id ? -1 : 1));
+	// The ids are uuidv7: their text order is their write order.
+	rows.sort((a, b) => a.id.localeCompare(b.id));
 	for (const row of rows) {
 		await appendAudit(tx, {
 			action: `${plugin}.${row.action}`,
@@ -316,8 +317,8 @@ export async function pluginDbJobs(): Promise<JobDefinition[]> {
 			keyed: true,
 			retry: { limit: 5, delaySeconds: 5, backoff: true, maxDelaySeconds: 300 },
 			handler: async () => {
-				await relayPluginEvents();
-				await relayPluginAudit();
+				// Independent drains: one failing does not hold the other back.
+				await Promise.all([relayPluginEvents(), relayPluginAudit()]);
 			},
 			schedule: { cron: PLUGIN_RELAY_CRON, tz },
 		},
