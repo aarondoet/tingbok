@@ -82,4 +82,12 @@ describe("the Search engines form", () => {
 				.toBeVisible();
 		},
 	);
+
+	it("selects a choice when it is clicked", async () => {
+		const screen = await render(SearchEnginesForm, base);
+		await screen.getByRole("radio", { name: "Allow indexing" }).click();
+		await expect
+			.element(screen.getByRole("radio", { name: "Allow indexing" }))
+			.toBeChecked();
+	});
 });

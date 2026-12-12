@@ -436,3 +436,49 @@ describe("the admin page with a favicon", () => {
 		});
 	});
 });
+
+describe("the texts without an image", () => {
+	it("are saved without alt text and shown by the page, one locale at a time", async () => {
+		const save = async (descriptionEn: string, descriptionDe: string) => {
+			try {
+				await submitForm(
+					saveSeo,
+					{
+						siteName: "Club",
+						descriptionEn,
+						descriptionDe,
+						imageAltEn: "ignored",
+						imageAltDe: "",
+					},
+					{ locals: admin },
+				);
+			} catch (thrown) {
+				expect(isRedirect(thrown)).toBe(true);
+			}
+		};
+		const shown = () =>
+			(adminLoad as any)({
+				locals: admin,
+				url: new URL("http://localhost/admin/seo"),
+			}) as Promise<Record<string, any>>;
+		await submitForm(removeImage, { part: "image" }, { locals: admin }).catch(
+			() => undefined,
+		);
+		await save("Only English", "");
+		await vi.waitFor(async () =>
+			expect(await shown()).toMatchObject({
+				descriptionEn: "Only English",
+				descriptionDe: "",
+				imageAltEn: "",
+			}),
+		);
+		await save("", "Nur Deutsch");
+		await vi.waitFor(async () =>
+			expect(await shown()).toMatchObject({
+				descriptionEn: "",
+				descriptionDe: "Nur Deutsch",
+			}),
+		);
+		expect((await seoSettings()).value.imageAlt).toBeUndefined();
+	});
+});
