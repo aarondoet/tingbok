@@ -672,7 +672,9 @@
 				item.diagnostic,
 				id,
 			);
-			const label = item.fixes.find((option) => option.id === id)?.label ?? "";
+			const label = (
+				item.fixes.find((option) => option.id === id) as { label: string }
+			).label;
 			return { status, said: fixOutcomeMessage(status, label) };
 		});
 	}

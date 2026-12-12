@@ -123,7 +123,7 @@
 						type: { id: "", shortName: "" },
 						settings: {},
 					},
-					now: () => Temporal.Now.instant(),
+					now: Temporal.Now.instant,
 					draftedAt: draftedAt ?? undefined,
 				})
 			: undefined,

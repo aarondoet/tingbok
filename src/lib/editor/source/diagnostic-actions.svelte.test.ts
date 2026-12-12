@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
@@ -302,6 +302,26 @@ describe("quick fixes in the source editor", () => {
 			.toBe(true);
 		undoManager.undo();
 		expect(ytext.toString()).toBe(FIXABLE);
+	});
+
+	it("lints again every minute, so time fixes stay current", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const { screen } = await openFixable();
+			let linted = 0;
+			const { quickFixes: spy } = { quickFixes };
+			const original = spy.fixesOf;
+			spy.fixesOf = (...args) => {
+				linted += 1;
+				return original(...args);
+			};
+			await vi.advanceTimersByTimeAsync(60_000);
+			await expect.poll(() => linted).toBeGreaterThan(0);
+			spy.fixesOf = original;
+			screen.unmount();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("shows no fixes to a reader without edit permission", async () => {

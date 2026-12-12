@@ -134,7 +134,9 @@ export function createEntryRenderer(options: EntryOptions): EntryRenderer {
 								diagnostic,
 								id,
 							);
-							const label = fixes.find((fix) => fix.id === id)?.label ?? "";
+							const label = (
+								fixes.find((fix) => fix.id === id) as { label: string }
+							).label;
 							return { status, said: fixOutcomeMessage(status, label) };
 						}),
 					onAction: (action: IgnoreAction, reason: string | undefined) =>

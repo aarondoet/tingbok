@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
@@ -294,6 +294,37 @@ describe("quick fixes in the visual editor", () => {
 			.toBeInTheDocument();
 		undoManager.undo();
 		expect(ytext.toString()).toBe(FIXABLE);
+	});
+
+	it("lints again every minute, so time fixes stay current", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const doc = new Y.Doc();
+			const ytext = doc.get("source");
+			ytext.insert(0, FIXABLE);
+			const screen = await render(VisualEditor, {
+				ytext,
+				awareness: new Awareness(doc),
+				registry: fixRegistry,
+				user: { name: "Ada", color: "#2563eb" },
+				locale: "en",
+				timeZone: "UTC",
+				lint: fixLint,
+				quickFixes,
+			});
+			let linted = 0;
+			const original = quickFixes.fixesOf;
+			quickFixes.fixesOf = (...args) => {
+				linted += 1;
+				return original(...args);
+			};
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(linted).toBeGreaterThan(0);
+			quickFixes.fixesOf = original;
+			screen.unmount();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("offers no fix to a reader who may not edit", async () => {
