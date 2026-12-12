@@ -153,7 +153,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P8-0 | People | open | Blocked on Q20, Q21, Q22, Q28 until asked. |
+| P8-0 | People | in progress | Q20, Q21, Q22, Q28 decided 2026-12-12 (see `docs/decisions.md`). |
 | P8-1 | Attendance | open |  |
 | P8-2 | Calendar: accounts, source events, push | open | Blocked on Q12, Q19 until asked. |
 | P8-3 | Calendar: feed | open |  |

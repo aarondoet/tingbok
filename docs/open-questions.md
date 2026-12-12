@@ -49,33 +49,6 @@ Decisions that are still open. Each one is asked when the first task that depend
   2. Leave calendar-side changes alone and only flag them; the app stops updating that event.
 - **Recommendation:** option 1. The app stays the source of truth, and the flag tells users their change will not last.
 
-## Q20: people and people-group handles
-
-- **Blocks:** the people plugin (P8-0).
-- **Context:** people and people groups are mentioned in documents by handle (`@jane`, `@executive`), and documents store the handle as text. Renaming a handle would break every existing mention unless old handles redirect.
-- **Options:**
-  1. Handles are immutable once created; to change one, archive the person or group and create a new one.
-  2. Handles can be renamed; old handles become aliases that keep resolving.
-- **Recommendation:** option 1. Simple and unambiguous; aliases can be added later if needed.
-
-## Q21: forgetting a person and published protocols
-
-- **Blocks:** the people plugin (P8-0).
-- **Context:** data protection may require "forgetting" a person. Their name may appear in already published protocols, which are historical records.
-- **Options:**
-  1. Anonymise the person in the registry only; the text of published protocols stays as it is.
-  2. Also redact the name in published protocols (a system edit to frozen documents and re-rendered exports).
-- **Recommendation:** option 1. Published minutes remain the record; the registry no longer links to or describes the person.
-
-## Q22: members of people groups
-
-- **Blocks:** the people plugin (P8-0).
-- **Context:** people groups ("executive", "treasurer") are used for mentions, todo targets and attendance. SSO groups already exist for permissions.
-- **Options:**
-  1. Members are persons only. People groups grant no permissions and are not mirrored from SSO.
-  2. People groups can also contain SSO groups, mirrored periodically or resolved live.
-- **Recommendation:** option 1 in v1. It keeps permissions and the people registry separate.
-
 ## Q23: the majority placeholder `M` in motion votes
 
 - **Blocks:** the motions plugin (P8-6).
@@ -118,11 +91,3 @@ Decisions that are still open. Each one is asked when the first task that depend
 
 Decided 2026-12-11 (see `docs/decisions.md`): publishing only from `draft`; `draft → in-progress` allowed; `drafted_at` is set at the first draft and never reset, and `compiled_at` records the latest compile; in `draft` items follow the text only at an explicit compile or at publishing.
 
-## Q28: the people plugin's scope and dependencies
-
-- **Blocks:** the people, attendance, todos and motions plugins (P8-0, P8-1, P8-5, P8-6).
-- **Context:** groups of people could live inside `builtin:people` or in a separate plugin. Attendance needs people; todos and motions can use them. Todo targets and attendance guests could become people and people groups.
-- **Options and recommendation:**
-  - Groups inside `builtin:people` (recommended), or a separate plugin.
-  - `attendance` requires `people`; `todos` uses it optionally (already decided); `motions` uses it optionally (recommended).
-  - Todo targets and attendance guests become people and people groups (recommended).
