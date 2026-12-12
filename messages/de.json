@@ -1180,5 +1180,11 @@
 	"publish_indexing_noindex": "Suchmaschinen werden gebeten, die öffentliche Seite nicht zu indexieren.",
 	"publish_confirm": "Protokoll veröffentlichen",
 	"publish_close": "Schließen",
-	"publish_pending": "Wird veröffentlicht …"
+	"publish_pending": "Wird veröffentlicht …",
+	"seo_protocol_description": {
+		"message": ".input {$count :integer}\n.match $count\none {{Protokoll von {$type}, {$date} · {$count} Tagesordnungspunkt: {$titles}}}\n* {{Protokoll von {$type}, {$date} · {$count} Tagesordnungspunkte: {$titles}}}",
+		"description": "Die Beschreibung eines öffentlichen Protokolls für Suchmaschinen: Sitzungstyp, Datum, Anzahl der Tagesordnungspunkte und ihre Titel (auf 160 Zeichen gekürzt)"
+	},
+	"seo_protocol_description_empty": "Protokoll von {$type}, {$date}",
+	"seo_default_description": "Sitzungsprotokolle und Tagesordnungen."
 }

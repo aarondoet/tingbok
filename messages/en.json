@@ -1849,5 +1849,11 @@
 	"publish_indexing_noindex": "Search engines are asked not to index the public page.",
 	"publish_confirm": "Publish protocol",
 	"publish_close": "Close",
-	"publish_pending": "Publishing …"
+	"publish_pending": "Publishing …",
+	"seo_protocol_description": {
+		"message": ".input {$count :integer}\n.match $count\none {{Minutes of {$type}, {$date} · {$count} agenda item: {$titles}}}\n* {{Minutes of {$type}, {$date} · {$count} agenda items: {$titles}}}",
+		"description": "The search-engine description of a public protocol: the meeting type, the date, the number of agenda items and their titles (cut at 160 characters)"
+	},
+	"seo_protocol_description_empty": "Minutes of {$type}, {$date}",
+	"seo_default_description": "Meeting minutes and agendas."
 }
