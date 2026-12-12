@@ -395,6 +395,62 @@ describe("with the switches off", () => {
 	});
 });
 
+describe("what the read permission shows", () => {
+	it("never carries an email address or a note, in any action, export or mention", async () => {
+		const marker = `secret-${Math.random().toString(36).slice(2)}`;
+		const id = await person("Vera Visible", {
+			handle: "vera",
+			email: `${marker}@example.org`,
+			note: marker,
+		});
+		const g = await ok<{ groupId: string }>("createGroup", {
+			handle: "visible",
+			displayName: "Visible",
+			description: "public text",
+		});
+		await ok("setGroupMembers", {
+			groupId: g.groupId,
+			members: [{ personId: id }],
+		});
+		const everything = JSON.stringify([
+			await call("pickPeople", { includeGroups: true, query: "v" }),
+			await call("listGroups", {}),
+			await call("getGroup", { groupId: g.groupId }),
+			await exportsOf().getPerson({ personId: id }),
+			await exportsOf().resolveHandle("vera"),
+			await exportsOf().listPeople({}),
+			await exportsOf().membersOf(g.groupId),
+			await host.hooks.run(
+				"mention.suggest" as never,
+				{ query: "vera", protocolId: "p", typeId: "t" } as never,
+			),
+			await host.hooks.run(
+				"mention.resolve" as never,
+				{ name: "vera", protocolId: "p", typeId: "t" } as never,
+			),
+		]);
+		expect(everything).not.toContain(marker);
+		// Reading cards and the registry needs the manage permission; only the pickers need the read one.
+		const permissionOf = (name: string) =>
+			host.action(ID, name)!.def.permission;
+		for (const name of ["pickPeople", "listGroups", "getGroup"]) {
+			expect(permissionOf(name)).toBe("builtin:people.read");
+		}
+		for (const name of [
+			"getPerson",
+			"listPeople",
+			"similarPeople",
+			"searchAccounts",
+		]) {
+			expect(permissionOf(name)).toBe("builtin:people.manage");
+		}
+		// The manage-only card does carry them, so the check above is not vacuous.
+		expect(JSON.stringify(await call("getPerson", { personId: id }))).toContain(
+			marker,
+		);
+	});
+});
+
 describe("odd states", () => {
 	it("copes with claims whose owner is gone, archived groups and exhausted handles", async () => {
 		await rows(
