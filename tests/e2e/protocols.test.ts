@@ -118,3 +118,60 @@ test(
 		await expectAccessible();
 	},
 );
+
+test("a planned protocol opens with its agenda items collapsed, with and without JavaScript", async ({
+	page,
+	browser,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Olga Open");
+	const suffix = randomUUID().slice(0, 8);
+	const { id, shortName } = await createType(page, suffix);
+	// The type's first agenda item becomes a heading of every protocol of the type.
+	await gotoHydrated(`/meeting-types/${id}`);
+	await page.getByRole("button", { name: "Add item" }).first().click();
+	await page
+		.getByRole("textbox", { name: "Title (required)", exact: true })
+		.first()
+		.fill("Welcome");
+	await page.getByRole("button", { name: "Save settings" }).click();
+	await expect(page.getByText("The settings are saved.")).toBeVisible();
+
+	const slug = `${shortName}-${DATE}`;
+	await page.goto("/protocols/new");
+	await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
+	await page.getByRole("textbox", { name: "Date" }).fill(DATE);
+	await page.getByRole("button", { name: "Create protocol" }).click();
+	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+
+	// With JavaScript: the planned protocol's agenda item is collapsed, and it opens on request.
+	await gotoHydrated(`/protocols/${slug}`);
+	const expand = page
+		.getByRole("button", { name: "Expand agenda item: Welcome" })
+		.first();
+	await expect(expand).toHaveAttribute("aria-expanded", "false");
+	await expand.click();
+	await expect(
+		page.getByRole("button", { name: "Collapse agenda item: Welcome" }).first(),
+	).toHaveAttribute("aria-expanded", "true");
+	await expectAccessible();
+
+	// Without JavaScript: the read-only view collapses the same item through a disclosure.
+	const plain = await browser.newContext({ javaScriptEnabled: false });
+	try {
+		await plain.addCookies(await page.context().cookies());
+		const reader = await plain.newPage();
+		await reader.goto(`/protocols/${slug}`);
+		const item = reader
+			.locator("details")
+			.filter({ has: reader.getByRole("heading", { name: "Welcome" }) })
+			.first();
+		await expect(item).toBeVisible();
+		expect(
+			await item.evaluate((element) => (element as HTMLDetailsElement).open),
+		).toBe(false);
+	} finally {
+		await plain.close();
+	}
+});
