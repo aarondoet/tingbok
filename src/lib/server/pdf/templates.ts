@@ -264,16 +264,12 @@ export async function saveTemplate(
 ): Promise<number> {
 	const before = await latest(tx, id);
 	const { name, ...texts } = input;
-	const renamed = await tx
-		.update(pdfTemplate)
-		.set({ name })
-		.where(eq(pdfTemplate.id, id))
-		.returning({ id: pdfTemplate.id })
-		.catch((error: { cause?: { code?: string } }) => {
-			if (error.cause?.code === "23505") raise("template-name-taken");
-			throw error;
-		});
-	if (renamed.length === 0) raise("template-not-found");
+	const taken = await tx.query.pdfTemplate.findFirst({
+		columns: { id: true },
+		where: { name, id: { ne: id } },
+	});
+	if (taken !== undefined) raise("template-name-taken");
+	await tx.update(pdfTemplate).set({ name }).where(eq(pdfTemplate.id, id));
 	const version = await insertVersion(tx, id, texts, before.assets, context);
 	await appendAudit(
 		tx,

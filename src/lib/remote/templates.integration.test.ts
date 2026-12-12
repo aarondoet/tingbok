@@ -20,6 +20,8 @@ import { DEFAULT_TEMPLATE } from "../server/pdf/default-template.ts";
 import {
 	assetMatchesSignature,
 	assetNameFromFile,
+	addAsset,
+	assetUrls,
 	getTemplate,
 	listTemplates,
 	resolveTemplate,
@@ -562,5 +564,68 @@ describe("the preview", () => {
 			ok: false,
 			part: "render",
 		});
+	});
+});
+
+describe("reading assets", () => {
+	it("passes on a storage error other than a missing file", async () => {
+		const broken = {
+			get: async () => {
+				throw new Error("disk on fire");
+			},
+		};
+		await expect(
+			assetUrls(broken as never, [
+				{ name: "a", file: { storageKey: "k", mime: "image/png" } },
+			]),
+		).rejects.toThrow("disk on fire");
+	});
+});
+
+describe("more refusals", () => {
+	it("previews a template that no longer exists without assets", async () => {
+		const result = await callRemote<{ ok: boolean }>(
+			preview,
+			{
+				id: "00000000-0000-4000-8000-000000000009",
+				html: "x",
+				css: "",
+				header: "",
+				footer: "",
+			},
+			{ locals: admin as never },
+		);
+		expect(result.ok).toBe(true);
+	});
+
+	it("passes on a storage error while an asset is written", async () => {
+		const id = await created("Broken disk");
+		await expect(
+			addAsset(
+				{
+					database: db(),
+					storage: {
+						put: async () => {
+							throw new Error("disk on fire");
+						},
+					} as never,
+					pendingGraceSeconds: 60,
+					clock: () => Temporal.Now.instant(),
+				},
+				{
+					templateId: id,
+					name: "a",
+					declaredMime: "image/png",
+					body: (async function* () {
+						yield PNG;
+					})(),
+				},
+				{
+					actor: { kind: "system" },
+					request: {},
+					clock: () => Temporal.Now.instant(),
+				},
+			),
+		).rejects.toThrow("disk on fire");
 	});
 });

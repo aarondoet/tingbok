@@ -278,8 +278,8 @@
 		>
 			<Select name={named("templateId")} value={data.settings.templateId}>
 				<option value="">{m.meeting_type_template_default()}</option>
-				{#each data.templates as template (template.id)}
-					<option value={template.id}>{template.name}</option>
+				{#each data.templates as template, index (index)}
+					<option {...{ value: template.id }}>{template.name}</option>
 				{/each}
 			</Select>
 		</Field>

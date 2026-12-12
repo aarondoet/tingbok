@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../../tests/helpers/axe.ts";
@@ -68,10 +68,14 @@ vi.mock("#lib/remote/templates.remote.ts", () => {
 
 useLocale("en");
 
+beforeEach(() => {
+	vi.mocked(preview).mockReset();
+	vi.mocked(preview).mockResolvedValue({ ok: true, html: "" });
+});
+
 afterEach(() => {
 	state.submitted = {};
 	state.issues = {};
-	vi.mocked(preview).mockReset();
 });
 
 const data = {
@@ -195,4 +199,29 @@ it("asks before resetting and before deleting", async () => {
 	await again.getByRole("button", { name: "Delete template" }).click();
 	expect(state.submitted.remove).toBe(1);
 	await userEvent.keyboard("{Escape}");
+});
+
+it("keeps the typed text of every part for the preview", async () => {
+	vi.mocked(preview).mockResolvedValue({ ok: true, html: "" });
+	const screen = await render(Page, { data } as never);
+	await screen.getByRole("textbox", { name: /^Page \(Liquid/ }).fill("P");
+	await screen.getByRole("textbox", { name: /^Style sheet/ }).fill("C");
+	await screen.getByRole("textbox", { name: /^Header/ }).fill("H");
+	await screen.getByRole("textbox", { name: /^Footer/ }).fill("F");
+	await expect
+		.poll(() => vi.mocked(preview).mock.lastCall?.[0])
+		.toEqual({ id: "t-1", html: "P", css: "C", header: "H", footer: "F" });
+});
+
+it("keeps the template when the deletion is cancelled", async () => {
+	vi.mocked(preview).mockResolvedValue({ ok: true, html: "" });
+	const screen = await render(WithConfirmations, {
+		component: Page,
+		data,
+	} as never);
+	await screen.getByRole("button", { name: "Delete template" }).click();
+	const dialog = screen.getByRole("dialog");
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect.element(dialog).not.toBeInTheDocument();
+	expect(state.submitted.remove).toBeUndefined();
 });

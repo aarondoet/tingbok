@@ -32,6 +32,8 @@ Details about a personnel matter.
 
 ## Any other business
 
+![Logo](logo.png)
+
 Nothing further.
 `;
 

@@ -447,3 +447,28 @@ it("offers the templates and shows the selected one", async () => {
 		.element(screen.getByRole("option", { name: "Plain" }))
 		.toBeInTheDocument();
 });
+
+it("offers only the default when there is no template", async () => {
+	const screen = await render(Page, {
+		data: dataOf({
+			templates: [],
+			settings: { ...dataOf().settings, templateId: "" },
+		}),
+	} as never);
+	await expect
+		.element(screen.getByRole("combobox", { name: /PDF template/ }))
+		.toHaveValue("");
+	await expect
+		.element(screen.getByRole("option", { name: "Plain" }))
+		.not.toBeInTheDocument();
+});
+
+it("shows the templates again when the page's data changes", async () => {
+	const screen = await render(Page, { data: dataOf() } as never);
+	await screen.rerender({
+		data: dataOf({ templates: [{ id: "t-9", name: "Renamed" }] }),
+	} as never);
+	await expect
+		.element(screen.getByRole("option", { name: "Renamed" }))
+		.toBeInTheDocument();
+});
