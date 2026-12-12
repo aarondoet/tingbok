@@ -17,9 +17,12 @@ import { m } from "#lib/i18n/generated/messages.js";
 import type { CoreHooks } from "../hook-points.ts";
 import { logger } from "../log.ts";
 import { protocolDescription } from "./description.ts";
-import { protocolNodes, siteNodes } from "./json-ld.ts";
+import { protocolNodes, serializeJsonLd, siteNodes } from "./json-ld.ts";
 import { robotsValue, type Indexing } from "./indexing.ts";
+import type { HeadData, HeadTag, IconLink } from "#lib/seo/head-data.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
+
+export type { HeadData, HeadTag };
 
 /** What every head needs: the origin, the locale and the site settings. */
 export type SiteContext = {
@@ -49,9 +52,7 @@ export function shareImage(site: SiteContext) {
 }
 
 /** The icon links of every page (§10.9 item 2). */
-export function iconLinks(
-	settings: SeoSettings,
-): { rel: string; href: string; type?: string; sizes?: string }[] {
+export function iconLinks(settings: SeoSettings): IconLink[] {
 	const { favicon } = settings;
 	if (!favicon) {
 		return [
@@ -290,26 +291,27 @@ export async function headWithHooks(
 
 // ---- What the component renders -------------------------------------------------------------
 
-export type HeadTag = { name?: string; property?: string; content: string };
-
-/** The head as the `SeoHead` component renders it. */
-export type HeadData = {
-	title: string;
-	description?: string;
-	canonical: string;
-	robots: string;
-	tags: HeadTag[];
-	/** The serialised JSON-LD, safe inside a script element. */
-	jsonLd: string | undefined;
-	icons: ReturnType<typeof iconLinks>;
-};
+/** The head of a page that is not public: no title (the page sets it), noindex, the site's icons and canonical. */
+export function privateHeadData(site: SiteContext, path: string): HeadData {
+	const head = siteHead(site, { canonical: absoluteUrl(site.origin, path) });
+	return {
+		...headData(
+			head,
+			{ index: false },
+			site.settings.siteName,
+			iconLinks(site.settings),
+			serializeJsonLd,
+		),
+		title: undefined,
+	};
+}
 
 /** Flattens a head and the indexing decision. A noindex decision forces `noindex, nofollow`. */
 export function headData(
 	head: SeoHead,
 	indexing: Pick<Indexing, "index">,
 	siteName: string,
-	icons: ReturnType<typeof iconLinks>,
+	icons: IconLink[],
 	serialize: (nodes: SeoHead["jsonLd"]) => string,
 ): HeadData {
 	const tags: HeadTag[] = [];

@@ -1,13 +1,31 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { DEFAULT_SEO_SETTINGS } from "#lib/seo/settings.ts";
+import { useLocale } from "../../tests/helpers/i18n.ts";
 import { load } from "./+layout.server.ts";
+
+useLocale("de");
 
 vi.mock("#lib/server/version.ts", () => ({ appVersion: "1.2.3" }));
 vi.mock("#lib/plugin-runtime/live.ts", () => ({
 	currentActivation: () => ({ order: ["builtin:todos"], epoch: 3 }),
 }));
+const seoSettings = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/seo/index.ts", async () => ({
+	...(await vi.importActual<typeof import("#lib/server/seo/head.ts")>(
+		"#lib/server/seo/head.ts",
+	)),
+	seoSettings,
+}));
+vi.mock("#lib/server/startup.ts", () => ({
+	config: () => ({ publicUrl: "https://t.example.org" }),
+}));
 vi.mock("#lib/server/i18n.ts", () => ({
 	languageOptions: (current: string) => [{ locale: current, label: "x" }],
 }));
+
+beforeEach(() => {
+	seoSettings.mockResolvedValue({ value: DEFAULT_SEO_SETTINGS, version: 0 });
+});
 
 it("passes the locale, sources, zone, language options, version and no user to the page", async () => {
 	const i18n = { locale: "de", sources: [0], epoch: 0 };
@@ -24,6 +42,14 @@ it("passes the locale, sources, zone, language options, version and no user to t
 		plugins: ["builtin:todos"],
 		epoch: 3,
 		path: "/de/",
+		siteName: "Tingbok",
+		// Every page is noindex and unfurls as the site until its own load says otherwise.
+		seo: expect.objectContaining({
+			title: undefined,
+			robots: "noindex, nofollow",
+			canonical: "https://t.example.org/de/",
+			description: "Sitzungsprotokolle und Tagesordnungen.",
+		}),
 	});
 });
 

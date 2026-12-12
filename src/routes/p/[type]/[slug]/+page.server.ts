@@ -7,6 +7,15 @@ import { requestPolicy } from "#lib/server/permissions/request.ts";
 import { protocolAccessDeps } from "#lib/server/protocol-access/index.ts";
 import { publicPath } from "#lib/protocols/public-path.ts";
 import { loadPublicProtocol } from "#lib/server/protocols/public.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
+import { config } from "#lib/server/startup.ts";
+import {
+	instanceNoindex,
+	publicProtocolSeo,
+	robotsValue,
+	seoSettings,
+} from "#lib/server/seo/index.ts";
+import { getTimezone } from "#lib/time/timezone.ts";
 import type { PageServerLoad } from "./$types";
 
 /**
@@ -31,11 +40,26 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 	if (found === undefined) error(404);
 	if (found.type !== params.type)
 		redirect(308, publicPath(found.type, found.slug));
+	const { meta, ...page } = found;
+	const { value: settings } = await seoSettings();
+	const seo = await publicProtocolSeo(
+		{
+			hooks: hookEngine.core,
+			instanceNoindex: instanceNoindex(),
+			origin: config().publicUrl,
+			locale: locals.i18n.locale,
+			settings,
+			timeZone: await getTimezone({ protocol: { id: meta.id } }),
+		},
+		{ ...page, meta },
+	);
 	// The page is the same for every reader, so a cache may keep it for a short while. The frame
-	// differs by sign-in state and language, hence the `Vary`.
+	// differs by sign-in state and language, hence the `Vary`. The page opts into indexing itself
+	// (everything else is noindex by default), with the protocol's decision.
 	setHeaders({
 		"cache-control": "public, max-age=60",
 		vary: "Cookie, Accept-Language",
+		"x-robots-tag": robotsValue(seo.indexing),
 	});
-	return found;
+	return { ...page, seo: seo.head };
 };

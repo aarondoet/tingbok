@@ -4,6 +4,7 @@ import { dispositionName } from "#lib/server/attachments/headers.ts";
 import { findAttachment, mayDownload } from "#lib/server/attachments/index.ts";
 import { db } from "#lib/server/db/index.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
+import { downloadRobotsOf } from "#lib/server/seo/index.ts";
 import { storage, StorageNotFoundError } from "#lib/server/storage/index.ts";
 import { Readable } from "node:stream";
 import type { RequestHandler } from "./$types";
@@ -53,6 +54,8 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 			"content-security-policy": "sandbox; default-src 'none'",
 			"cross-origin-resource-policy": "same-origin",
 			etag: `"${file.sha256}"`,
+			// Only an anonymous request can be a crawler: it gets the protocol's indexing decision.
+			"x-robots-tag": await downloadRobotsOf(params.slug, !locals.user),
 			// A shared cache must never hold an attachment that an access check let through.
 			"cache-control": "private, no-cache",
 		},

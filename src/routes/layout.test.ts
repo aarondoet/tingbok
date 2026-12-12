@@ -1,8 +1,10 @@
 import { createRawSnippet } from "svelte";
 import { render } from "svelte/server";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { msg, setContextProvider } from "#lib/i18n/runtime.ts";
 import Layout from "./+layout.svelte";
+
+vi.mock("$app/state", () => ({ page: { data: {} } }));
 
 afterEach(() => setContextProvider(() => undefined));
 

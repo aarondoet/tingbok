@@ -17,7 +17,8 @@
 	setContext(ATTACHMENT_BASE, attachmentPath(data.slug, "").slice(0, -1));
 
 	const title = $derived(
-		m.protocol_view_title({ type: data.typeName, date: data.date }),
+		data.frontTitle ??
+			m.protocol_view_title({ type: data.typeName, date: data.date }),
 	);
 </script>
 

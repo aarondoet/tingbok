@@ -4,6 +4,8 @@
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import { Confirmations, ToastRegion } from "@tingbok/plugin-sdk/ui";
 	import "../app.css";
+	import { page } from "$app/state";
+	import SeoHead from "#lib/components/SeoHead.svelte";
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
 	import { reloadIfStale } from "#lib/plugin-runtime/client/epoch.ts";
 	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
@@ -43,6 +45,8 @@
 	});
 </script>
 
+<!-- The head of the page: the child's (public pages) or the site's, noindex. -->
+<SeoHead seo={page.data.seo ?? data.seo} />
 <!-- App pages get their frame from (app)/+layout.svelte, error pages from +error.svelte. -->
 {@render children()}
 <ToastRegion />

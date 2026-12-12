@@ -1,7 +1,10 @@
 import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
+import { useLocale } from "../../../../../../../tests/helpers/i18n.ts";
 import { load } from "./+page.server.ts";
+
+useLocale("en");
 
 const runtime = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("#lib/plugin-runtime/client/load.ts", async (importOriginal) => ({
@@ -9,6 +12,19 @@ vi.mock("#lib/plugin-runtime/client/load.ts", async (importOriginal) => ({
 		typeof import("#lib/plugin-runtime/client/load.ts")
 	>()),
 	runtimeFor: () => runtime.current,
+}));
+
+vi.mock("#lib/plugin-runtime/instance.ts", () => ({
+	hookEngine: { core: { run: async () => undefined } },
+}));
+vi.mock("#lib/server/seo/index.ts", async () => ({
+	...(await vi.importActual<object>("#lib/server/seo/public-page.ts")),
+	...(await vi.importActual<object>("#lib/server/seo/indexing.ts")),
+	instanceNoindex: () => false,
+	seoSettings: async () => ({ value: { siteName: "Tingbok" }, version: 0 }),
+}));
+vi.mock("#lib/server/startup.ts", () => ({
+	config: () => ({ publicUrl: "https://t.example.org" }),
 }));
 
 const manifest = {
@@ -27,23 +43,34 @@ const register = (path: string, isPublic: boolean) => {
 		},
 	]);
 };
+const headers: Record<string, string> = {};
 const event = (pathname: string, user: unknown = null) =>
 	({
+		setHeaders: (values: Record<string, string>) =>
+			Object.assign(headers, values),
 		params: {
 			ns: "builtin",
 			name: "todos",
 			path: pathname.split("/").slice(5).join("/"),
 		},
 		parent: async () => ({ plugins: ["builtin:todos"] }),
-		locals: { user },
+		locals: { user, i18n: { locale: "en" } },
 		url: new URL(`http://tingbok.test${pathname}`),
 	}) as never;
 
 describe("the public plugin page load", () => {
 	it("serves a public page to an anonymous visitor", async () => {
 		register("/hello", true);
-		expect(await load(event("/p/x/builtin/todos/hello"))).toEqual({
-			segments: ["builtin", "todos", "hello"],
+		const data = (await load(event("/p/x/builtin/todos/hello"))) as {
+			segments: string[];
+			seo: { canonical: string; robots: string };
+		};
+		expect(data.segments).toEqual(["builtin", "todos", "hello"]);
+		// The page opts into indexing: the instance default is "index".
+		expect(headers["x-robots-tag"]).toBe("index, follow");
+		expect(data.seo).toMatchObject({
+			canonical: "https://t.example.org/p/x/builtin/todos/hello",
+			robots: "index, follow",
 		});
 	});
 

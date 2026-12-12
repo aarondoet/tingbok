@@ -8,6 +8,7 @@ import { dispositionName } from "../attachments/headers.ts";
 import { db } from "../db/index.ts";
 import { requestPolicy, actorOf } from "../permissions/request.ts";
 import { protocolAccessDeps } from "../protocol-access/index.ts";
+import { downloadRobotsOf } from "../seo/index.ts";
 import { storage } from "../storage/index.ts";
 import { attachmentSource } from "./attachment-source.ts";
 import { exportProtocolPdf } from "./export.ts";
@@ -54,8 +55,11 @@ export async function pdfResponse(
 			"content-length": String(file.bytes.byteLength),
 			"content-disposition": `attachment; ${dispositionName(file.filename)}`,
 			"x-content-type-options": "nosniff",
-			// Exports are never indexed (the protocol's own setting comes with P7-7).
-			"x-robots-tag": "noindex, nofollow",
+			// Only an anonymous request can be a crawler: it gets the protocol's indexing decision.
+			"x-robots-tag": await downloadRobotsOf(
+				request.slug,
+				anonymous || !locals.user,
+			),
 			// An anonymous download is the same for everyone; the rest depends on who asks.
 			"cache-control": anonymous ? "public, max-age=300" : "private, no-cache",
 			// The fallback rendering follows the visitor's language.

@@ -1,0 +1,70 @@
+/** Search-engine and sharing metadata: the instance's dependencies. Import from here. */
+import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { bus, cached } from "../bus/index.ts";
+import { db } from "../db/index.ts";
+import {
+	readSeoSettings,
+	saveSeoSettings,
+	type StoredSeoSettings,
+} from "./settings.ts";
+import { config } from "../startup.ts";
+import type { Transaction } from "../db/client.ts";
+import { downloadRobots, indexingOfSlug } from "./protocol.ts";
+
+export * from "./description.ts";
+export * from "./head.ts";
+export * from "./indexing.ts";
+export * from "./json-ld.ts";
+export * from "./protocol.ts";
+export * from "./public-page.ts";
+export { handleSeo } from "./handle.ts";
+export { seoSetting, SEO_SETTINGS_TOPIC } from "./settings.ts";
+
+/** The current settings of this instance (bus-invalidated cache). */
+export function seoSettings(): Promise<StoredSeoSettings> {
+	return readSeoSettings({ database: db(), cached });
+}
+
+/** Saves the settings in `tx` with the instance's bus and hooks. */
+export function saveSettings(
+	tx: Transaction,
+	input: Parameters<typeof saveSeoSettings>[2],
+): Promise<boolean> {
+	return saveSeoSettings(
+		tx,
+		{
+			hooks: hookEngine.core,
+			publish: (transaction, topic) =>
+				bus().publish(transaction, "cache", topic),
+		},
+		input,
+	);
+}
+
+/** `SEO_NOINDEX`: the instance default, `true` when public pages are hidden unless a type or protocol says otherwise. */
+export function instanceNoindex(): boolean {
+	return config().seoNoindex ?? false;
+}
+
+/**
+ * The `X-Robots-Tag` of a download of a protocol's file (stored PDF, attachment, block export). Only
+ * an anonymous request can be a crawler, so only it carries the protocol's decision.
+ */
+export async function downloadRobotsOf(
+	slug: string,
+	anonymous: boolean,
+): Promise<string> {
+	return downloadRobots(
+		anonymous,
+		anonymous
+			? await indexingOfSlug(
+					{
+						database: db(),
+						hooks: hookEngine.core,
+						instanceNoindex: instanceNoindex(),
+					},
+					slug,
+				)
+			: undefined,
+	);
+}

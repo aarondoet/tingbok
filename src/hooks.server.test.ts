@@ -5,6 +5,7 @@ import { registeredUpgradeHandler } from "../server/upgrade.ts";
 import { registeredLifecycle } from "../server/lifecycle.ts";
 import { handleError as typedErrors } from "#lib/server/errors.ts";
 import { handleRequests } from "#lib/server/requests.ts";
+import { handleSeo } from "#lib/server/seo/handle.ts";
 import { handle, handleError, init } from "./hooks.server.ts";
 
 const config = { marker: "config", workers: { mode: "all" } };
@@ -123,6 +124,7 @@ describe("handle", () => {
 	it("loads the session before the locale strategy reads the user's language", () => {
 		expect(handle).toEqual([
 			handleRequests,
+			handleSeo,
 			handleActivation,
 			handleAuth,
 			handleLocale,
