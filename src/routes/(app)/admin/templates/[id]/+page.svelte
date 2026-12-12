@@ -65,6 +65,10 @@
 		["assets", m.admin_templates_var_assets],
 	] as const;
 
+	// Read once, so the texts of a late answer need no request context.
+	const workingText = m.admin_templates_preview_working();
+	const failedText = m.admin_templates_preview_failed();
+
 	// The live preview: the sample protocol through the texts as they are typed (after a short pause).
 	let frame = $state("");
 	let previewError = $state("");
@@ -82,7 +86,7 @@
 					previewError = result.message;
 				}
 			} catch {
-				previewError = m.admin_templates_preview_failed();
+				previewError = failedText;
 			} finally {
 				working = false;
 			}
@@ -178,7 +182,7 @@
 			<Alert role="alert">{previewError}</Alert>
 		{/if}
 		<P role="status" class="text-sm">
-			{working ? m.admin_templates_preview_working() : ""}
+			{working ? workingText : ""}
 		</P>
 		<!-- A sandbox without permissions: the sample page cannot run script or reach the app. -->
 		<iframe
