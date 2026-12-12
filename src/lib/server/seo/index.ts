@@ -10,6 +10,10 @@ import {
 } from "./settings.ts";
 import { config } from "../startup.ts";
 import type { Transaction } from "../db/client.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { storage } from "../storage/index.ts";
+import type { AssetDeps } from "./assets.ts";
+import { assetFileId, assetResponse } from "./serve.ts";
 import { downloadRobots, indexingOfSlug } from "./protocol.ts";
 
 export * from "./description.ts";
@@ -102,4 +106,36 @@ export function xmlResponse(request: Request, body: string): Response {
 	return new Response(body, {
 		headers: { ...headers, "content-type": "application/xml; charset=utf-8" },
 	});
+}
+
+export * from "./assets.ts";
+export * from "./images.ts";
+export { assetFileId } from "./serve.ts";
+
+/** The dependencies of the image changes on this instance. */
+export function assetDeps(): AssetDeps {
+	const clock = () => Temporal.Now.instant();
+	return {
+		hooks: hookEngine.core,
+		publish: (tx, topic) => bus().publish(tx, "cache", topic),
+		database: db(),
+		clock,
+		files: {
+			database: db(),
+			storage: storage(),
+			pendingGraceSeconds: config().storage.pendingGraceSeconds,
+			clock,
+		},
+	};
+}
+
+/** The public response for `/og-image/<file>` or `/icons/<file>`; `undefined` when nothing is served there. */
+export async function publicAsset(
+	area: "og-image" | "icons",
+	file: string,
+): Promise<Response | undefined> {
+	const { value } = await seoSettings();
+	const fileId = assetFileId(value, area, file);
+	if (fileId === undefined) return undefined;
+	return assetResponse({ database: db(), storage: storage() }, fileId);
 }

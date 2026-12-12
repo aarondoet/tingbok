@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the tests read loosely typed page data and JSON-LD */
 import { eq } from "drizzle-orm";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
