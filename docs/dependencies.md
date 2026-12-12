@@ -28,6 +28,7 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | Package | Why |
 | --- | --- |
 | `@sveltejs/package` (development) | Builds the SDK's `dist/` with JavaScript, declarations and `.svelte` sources (ADR 0043). Not in the image. |
+| `liquidjs` (development) | The Liquid engine for the PDF templates (P7-1). Bundled into the server code; templates cannot read files (`include` has no file system) and rendering is limited in time and memory. Not in the image. |
 | `remark-rehype`, `rehype-sanitize`, `rehype-stringify` (development) | Turn the Markdown tree into sanitised HTML for the editor preview (P5-9) and the PDF and print HTML (P7-1). They are bundled into the client and server code. Not in the image. |
 
 ## In-repo replacements and extensions
