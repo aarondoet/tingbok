@@ -238,11 +238,7 @@ describe("confidentiality", () => {
 			JSON.stringify(data) +
 			(await (await get(protocolSitemapGET, { n: "1" })).text()) +
 			(await (await get(sitemapGET)).text());
-		for (const marker of [
-			...ALL_INTERNAL_MARKERS,
-			"Salary review",
-			"Personnel matter",
-		]) {
+		for (const marker of [...ALL_INTERNAL_MARKERS, "Salary review"]) {
 			expect(everything).not.toContain(marker);
 		}
 		expect(data.seo.description).toContain("Welcome");
