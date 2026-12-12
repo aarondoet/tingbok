@@ -11,6 +11,12 @@ import {
 	vi,
 } from "vitest";
 import type { Config } from "../config.ts";
+import {
+	ALL_INTERNAL_MARKERS,
+	PUBLIC_MARKER,
+	SOURCE_FIXTURE,
+} from "../../../../tests/confidentiality/fixtures.ts";
+import { redactInternal } from "#lib/syntax/access.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -210,6 +216,37 @@ describe("the public page", () => {
 		await expect(downloadRobotsOf(slug, true)).resolves.toBe(
 			"noindex, nofollow",
 		);
+	});
+});
+
+describe("confidentiality", () => {
+	it("keeps internal markers, internal headings and titles out of the head, the graph and the sitemap", async () => {
+		counter += 1;
+		const slug = `ob-2027-03-${String(counter).padStart(2, "0")}`;
+		// raw-sql: a published protocol whose text uses every form of internal scope.
+		const [row] = await database.sql`
+			INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown,
+				published_markdown_public, has_internal, starts_at_local)
+			VALUES (${slug}, ${typeId}, 'published', now(), now(), ${SOURCE_FIXTURE},
+				${redactInternal(SOURCE_FIXTURE)}, true, '2027-03-01 19:00:00') RETURNING id`;
+		await database.sql`INSERT INTO agenda_item (protocol_id, position, title, anchor, start_offset)
+			VALUES (${row!.id}, 0, 'Welcome', 'welcome', 0)`;
+		await database.sql`INSERT INTO agenda_item (protocol_id, position, title, internal, internal_title, anchor, start_offset)
+			VALUES (${row!.id}, 1, 'Internal part', true, 'Salary review MARKER-internal-heading-7f3a', 'internal-0', 10)`;
+		const { data } = await page(slug);
+		const everything =
+			JSON.stringify(data) +
+			(await (await get(protocolSitemapGET, { n: "1" })).text()) +
+			(await (await get(sitemapGET)).text());
+		for (const marker of [
+			...ALL_INTERNAL_MARKERS,
+			"Salary review",
+			"Personnel matter",
+		]) {
+			expect(everything).not.toContain(marker);
+		}
+		expect(data.seo.description).toContain("Welcome");
+		expect(PUBLIC_MARKER).toBeDefined();
 	});
 });
 
