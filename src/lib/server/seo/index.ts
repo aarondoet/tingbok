@@ -1,5 +1,6 @@
 /** Search-engine and sharing metadata: the instance's dependencies. Import from here. */
-import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { hookEngine, registrations } from "../../plugin-runtime/instance.ts";
+import { etagOf, type SitemapDeps } from "./sitemap.ts";
 import { bus, cached } from "../bus/index.ts";
 import { db } from "../db/index.ts";
 import {
@@ -67,4 +68,33 @@ export async function downloadRobotsOf(
 				)
 			: undefined,
 	);
+}
+
+export * from "./robots.ts";
+export * from "./sitemap.ts";
+
+/** The dependencies of the sitemap routes on this instance. */
+export function sitemapDeps(): SitemapDeps {
+	return {
+		database: db(),
+		hooks: hookEngine.core,
+		instanceNoindex: instanceNoindex(),
+		origin: config().publicUrl,
+		sources: () => registrations.sitemapSources(),
+	};
+}
+
+/** A generated XML file: cached for five minutes, with a validator; `undefined` becomes a 404 by the caller. */
+export function xmlResponse(request: Request, body: string): Response {
+	const etag = etagOf(body);
+	const headers = {
+		etag,
+		"cache-control": "public, max-age=300",
+	};
+	if (request.headers.get("if-none-match") === etag) {
+		return new Response(null, { status: 304, headers });
+	}
+	return new Response(body, {
+		headers: { ...headers, "content-type": "application/xml; charset=utf-8" },
+	});
 }

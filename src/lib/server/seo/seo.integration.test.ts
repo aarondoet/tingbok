@@ -1,0 +1,351 @@
+import { eq } from "drizzle-orm";
+import type { PluginId } from "@tingbok/plugin-sdk";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { configFor } from "../../../../tests/helpers/db.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { load as publicLoad } from "../../../routes/p/[type]/[slug]/+page.server.ts";
+import { GET as robotsGET } from "../../../routes/robots.txt/+server.ts";
+import { GET as sitemapGET } from "../../../routes/sitemap.xml/+server.ts";
+import { GET as protocolSitemapGET } from "../../../routes/sitemaps/protocols-[n].xml/+server.ts";
+import { GET as pluginSitemapGET } from "../../../routes/sitemaps/[ns]/[name]/[file]/+server.ts";
+import {
+	hookEngine,
+	registrations,
+	setActivePlugins,
+} from "../../plugin-runtime/instance.ts";
+import { startBus, stopBus } from "../bus/index.ts";
+import { db, startDatabase, stopDatabase, transaction } from "../db/index.ts";
+import { migrateDatabase } from "../db/migrate.ts";
+import { meetingType, protocol } from "../db/schema/index.ts";
+import { startPermissions, stopPermissions } from "../permissions/index.ts";
+import { startJobs, stopJobs } from "../jobs/index.ts";
+import { startStorage, stopStorage } from "../storage/index.ts";
+import { downloadRobotsOf, saveSettings, seoSettings } from "./index.ts";
+
+const database = await useTestDatabase();
+const state = vi.hoisted(() => ({ config: undefined as never }));
+state.config = configFor(database) as never;
+vi.mock("#lib/server/startup.ts", () => ({ config: () => state.config }));
+vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
+
+useLocale("en");
+
+const silent = { info() {}, warn() {}, error() {}, fatal() {} };
+const anonymous = { i18n: { locale: "en" } } as unknown as App.Locals;
+const PLUGIN = "fixture:seo" as PluginId;
+
+let typeId: string;
+let counter = 0;
+
+/** A published protocol of the open type, with public agenda titles. */
+async function published(over: { indexing?: string } = {}) {
+	counter += 1;
+	const slug = `ob-2027-02-${String(counter).padStart(2, "0")}`;
+	// raw-sql: a published protocol with its frozen public text, as publishing leaves it.
+	const [row] = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown,
+			published_markdown_public, indexing, starts_at_local)
+		VALUES (${slug}, ${typeId}, 'published', now(), now(), 'x', ${"---\ntitle: Annual meeting\nlocation: Room 1\n---\n\n## Budget\n"},
+			${over.indexing ?? "inherit"}, '2027-02-01 19:00:00') RETURNING id`;
+	await database.sql`INSERT INTO agenda_item (protocol_id, position, title, anchor, start_offset)
+		VALUES (${row!.id}, 0, 'Budget', 'budget', 0)`;
+	return { id: row!.id as string, slug };
+}
+
+async function page(slug: string) {
+	const headers: Record<string, string> = {};
+	const data = (await (
+		publicLoad as unknown as (e: unknown) => Promise<Record<string, any>>
+	)({
+		locals: anonymous,
+		params: { type: "ob", slug },
+		setHeaders: (h: Record<string, string>) => Object.assign(headers, h),
+	})) as Record<string, any>;
+	return { data, headers };
+}
+
+const get = (
+	handler: unknown,
+	params: Record<string, string> = {},
+	headers: HeadersInit = {},
+) =>
+	(handler as (e: unknown) => Promise<Response>)({
+		request: new Request("http://localhost/x", { headers }),
+		params,
+	});
+
+async function setType(values: Partial<typeof meetingType.$inferInsert>) {
+	await db().update(meetingType).set(values).where(eq(meetingType.id, typeId));
+}
+
+beforeAll(async () => {
+	await migrateDatabase(state.config.db);
+	await startDatabase(state.config, { log: silent as never });
+	await startBus(state.config, { log: silent as never });
+	await startStorage(state.config, { log: silent as never });
+	await startJobs(state.config, { log: silent as never });
+	startPermissions(state.config);
+	const [type] = await db()
+		.insert(meetingType)
+		.values({
+			name: "Open board",
+			shortName: "OB",
+			anonymousRead: true,
+			fields: [
+				{
+					key: "location",
+					label: { en: "Location" },
+					kind: "text",
+					required: false,
+				},
+			],
+		})
+		.returning({ id: meetingType.id });
+	typeId = type!.id;
+});
+afterEach(async () => {
+	setActivePlugins([]);
+	registrations.forget(PLUGIN);
+	hookEngine.removePlugin(PLUGIN);
+	await setType({ indexing: "inherit" });
+	await db().update(protocol).set({ indexing: "inherit" });
+});
+afterAll(async () => {
+	stopPermissions();
+	stopStorage();
+	await stopJobs();
+	await stopBus();
+	await stopDatabase();
+});
+
+describe("the public page", () => {
+	it("carries the full head and index, follow by default, without body text", async () => {
+		const { slug } = await published();
+		const { data, headers } = await page(slug);
+		expect(headers["x-robots-tag"]).toBe("index, follow");
+		expect(data.seo.title).toBe("Annual meeting · Tingbok");
+		expect(data.seo.robots).toBe("index, follow");
+		expect(data.seo.description).toBe(
+			"Minutes of Open board, 2027-02-01 19:00 · 1 agenda item: Budget",
+		);
+		const graph = JSON.parse(data.seo.jsonLd)["@graph"];
+		expect(graph.find((n: any) => n["@type"] === "Event").location).toEqual({
+			"@type": "Place",
+			name: "Room 1",
+		});
+	});
+
+	it.each([
+		["the protocol", { protocol: "noindex" }],
+		["the type", { type: "noindex" }],
+	])(
+		"hides itself from search engines by the %s's setting, keeping the metadata",
+		async (_name, levels) => {
+			const { slug } = await published({ indexing: levels.protocol });
+			if (levels.type) await setType({ indexing: "noindex" });
+			const { data, headers } = await page(slug);
+			expect(headers["x-robots-tag"]).toBe("noindex, nofollow");
+			expect(data.seo.robots).toBe("noindex, nofollow");
+			expect(data.seo.jsonLd).toContain('"Report"');
+			expect(data.seo.tags).toContainEqual({
+				property: "og:type",
+				content: "article",
+			});
+		},
+	);
+
+	it("lets the most specific level win and a plugin override both ways", async () => {
+		const { slug } = await published({ indexing: "index" });
+		await setType({ indexing: "noindex" });
+		expect((await page(slug)).headers["x-robots-tag"]).toBe("index, follow");
+		await db().update(protocol).set({ indexing: "inherit" });
+		expect((await page(slug)).headers["x-robots-tag"]).toBe(
+			"noindex, nofollow",
+		);
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).resolve("seo.indexing", () => "index");
+		expect((await page(slug)).headers["x-robots-tag"]).toBe("index, follow");
+	});
+
+	it("applies a plugin's valid head and ignores an invalid one", async () => {
+		const { slug } = await published();
+		setActivePlugins([PLUGIN]);
+		const hooks = hookEngine.hooksFor(PLUGIN);
+		hooks.wrap("seo.head", async (next) => {
+			const head = (await next()) as {
+				jsonLd: unknown[];
+				description?: string;
+			};
+			head.jsonLd.push({ "@type": "Place", name: "Extra" });
+			return head;
+		});
+		expect((await page(slug)).data.seo.jsonLd).toContain("Extra");
+		hookEngine.removePlugin(PLUGIN);
+		hookEngine
+			.hooksFor(PLUGIN)
+			.wrap("seo.head", async () => ({ canonical: "nope" }));
+		const { data } = await page(slug);
+		expect(data.seo.canonical).toContain("/p/ob/");
+		expect(data.seo.jsonLd).not.toContain("nope");
+	});
+
+	it("sends the protocol's decision on its anonymous downloads, and noindex to signed-in readers", async () => {
+		const { slug } = await published();
+		await expect(downloadRobotsOf(slug, true)).resolves.toBe("index, follow");
+		await expect(downloadRobotsOf(slug, false)).resolves.toBe(
+			"noindex, nofollow",
+		);
+		await setType({ indexing: "noindex" });
+		await expect(downloadRobotsOf(slug, true)).resolves.toBe(
+			"noindex, nofollow",
+		);
+	});
+});
+
+describe("robots.txt", () => {
+	it("allows public pages and their files and names the sitemap", async () => {
+		const text = await (await get(robotsGET)).text();
+		expect(text).toContain("User-agent: *");
+		expect(text).toContain("Allow: /p/\n");
+		expect(text).toContain("Allow: /protocols/*/attachments/*");
+		expect(text).toContain("Disallow: /\n");
+		expect(text).toContain(`Sitemap: ${state.config.publicUrl}/sitemap.xml`);
+	});
+
+	it("lets a plugin add lines but not remove the core ones", async () => {
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).wrap("seo.robots-txt", async (next) => {
+			const data = (await next()) as { groups: { allow: string[] }[] };
+			data.groups[0]!.allow.push("/extra/");
+			return data;
+		});
+		expect(await (await get(robotsGET)).text()).toContain("Allow: /extra/");
+		hookEngine.removePlugin(PLUGIN);
+		hookEngine.hooksFor(PLUGIN).wrap("seo.robots-txt", async () => ({
+			groups: [{ userAgents: ["*"], allow: [], disallow: ["/"] }],
+			sitemaps: [],
+		}));
+		const text = await (await get(robotsGET)).text();
+		expect(text).toContain("Allow: /p/\n");
+	});
+});
+
+describe("sitemap.xml", () => {
+	it("lists indexable published protocols only and pages them", async () => {
+		const yes = await published();
+		const hidden = await published({ indexing: "noindex" });
+		const index = await (await get(sitemapGET)).text();
+		expect(index).toContain("/sitemaps/protocols-1.xml");
+		const body = await (await get(protocolSitemapGET, { n: "1" })).text();
+		expect(body).toContain(`/p/ob/${yes.slug}`);
+		expect(body).not.toContain(hidden.slug);
+		expect(body).toContain("<lastmod>");
+		await expect(get(protocolSitemapGET, { n: "9" })).rejects.toMatchObject({
+			status: 404,
+		});
+		await expect(get(protocolSitemapGET, { n: "x" })).rejects.toMatchObject({
+			status: 404,
+		});
+	});
+
+	it("answers a revalidation with 304 and is valid when nothing is published", async () => {
+		const first = await get(sitemapGET);
+		const etag = first.headers.get("etag")!;
+		expect(first.headers.get("cache-control")).toBe("public, max-age=300");
+		expect((await get(sitemapGET, {}, { "if-none-match": etag })).status).toBe(
+			304,
+		);
+		await setType({ anonymousRead: false });
+		const empty = await (await get(sitemapGET)).text();
+		expect(empty).toContain("<sitemapindex");
+		expect(empty).not.toContain("<loc>");
+		await setType({ anonymousRead: true });
+	});
+
+	it("includes a plugin source under its prefix, drops other paths and noindex pages", async () => {
+		setActivePlugins([PLUGIN]);
+		registrations.registrar(PLUGIN).sitemap.register({
+			id: "pages",
+			count: async () => 1,
+			list: async () => [
+				{ path: "/p/x/fixture/seo/a" },
+				{ path: "/p/x/fixture/seo/hidden" },
+				{ path: "/p/x/other/plugin/b" },
+				{ path: "/p/x/fixture/seo/../c" },
+			],
+		});
+		hookEngine
+			.hooksFor(PLUGIN)
+			.resolve("seo.indexing", (p) =>
+				p.page.kind === "plugin-page" && p.page.path.endsWith("hidden")
+					? "noindex"
+					: undefined,
+			);
+		expect(await (await get(sitemapGET)).text()).toContain(
+			"/sitemaps/fixture/seo/pages-1.xml",
+		);
+		const body = await (
+			await get(pluginSitemapGET, {
+				ns: "fixture",
+				name: "seo",
+				file: "pages-1.xml",
+			})
+		).text();
+		expect(body).toContain("/p/x/fixture/seo/a");
+		expect(body).not.toContain("hidden");
+		expect(body).not.toContain("other/plugin");
+		expect(body).not.toContain("..");
+		for (const file of ["nope-1.xml", "pages-0.xml", "pages.xml"]) {
+			await expect(
+				get(pluginSitemapGET, { ns: "fixture", name: "seo", file }),
+			).rejects.toMatchObject({ status: 404 });
+		}
+		// A disabled plugin contributes nothing.
+		setActivePlugins([]);
+		expect(await (await get(sitemapGET)).text()).not.toContain("fixture/seo");
+	});
+});
+
+describe("the site settings", () => {
+	it("are stored with an audit entry and compare-and-set, and read through the cache", async () => {
+		const { value, version } = await seoSettings();
+		expect(value.siteName).toBe("Tingbok");
+		const next = { ...value, siteName: "Club" };
+		const saved = await transaction((tx) =>
+			saveSettings(tx, {
+				value: next,
+				before: value,
+				expectedVersion: version,
+				actor: { kind: "system" },
+			}),
+		);
+		expect(saved).toBe(true);
+		// The bus invalidated the cache of this instance.
+		await vi.waitFor(async () =>
+			expect((await seoSettings()).value.siteName).toBe("Club"),
+		);
+		const stale = await transaction((tx) =>
+			saveSettings(tx, {
+				value,
+				before: next,
+				expectedVersion: version,
+				actor: { kind: "system" },
+			}),
+		);
+		expect(stale).toBe(false);
+		const audit = await db().query.auditLog.findMany({
+			where: { action: "core:seo.settings-changed" },
+		});
+		expect(audit).toHaveLength(1);
+		expect(audit[0]!.metadata).toMatchObject({ after: { siteName: "Club" } });
+	});
+});
