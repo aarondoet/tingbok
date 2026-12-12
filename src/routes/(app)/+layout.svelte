@@ -24,6 +24,7 @@
 <AppFrame
 	{pluginNav}
 	title={page.data.title?.()}
+	siteName={data.siteName}
 	pathname={page.url.pathname}
 	search={page.url.search}
 	user={data.user}

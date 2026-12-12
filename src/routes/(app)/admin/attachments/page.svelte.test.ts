@@ -7,7 +7,7 @@ import Page from "./+page.svelte";
 // The remote form as the page calls it: its fields spread onto the inputs.
 vi.mock("#lib/remote/attachments.remote.ts", () => {
 	const field = (name: string) => ({
-		as: (type: string) => ({ type, name }),
+		as: (type: string, value?: string) => ({ type, name, value }),
 		issues: () =>
 			name === "mimeTypes" ? [{ message: "Not a media type" }] : [],
 	});

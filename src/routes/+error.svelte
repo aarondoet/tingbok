@@ -18,6 +18,7 @@
 
 <AppFrame
 	title={texts.title()}
+	siteName={data.siteName}
 	pathname={page.url.pathname}
 	search={page.url.search}
 	user={data.user}

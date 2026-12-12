@@ -113,3 +113,49 @@ test("a type without anonymous read has no public page", async ({
 	expect((await visitor.request.get(`${path}/export.pdf`)).status()).toBe(404);
 	await visitor.close();
 });
+
+test("a public page carries its search engine head in the served HTML, and indexing follows the protocol's choice", async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const { shortName, slug } = await publish(page, true);
+	await publishIt(page);
+	const path = `/p/${shortName}/${slug}`;
+	const visitor = await browser.newContext({ baseURL });
+	const response = await visitor.request.get(path);
+	expect(response.headers()["x-robots-tag"]).toBe("index, follow");
+	const html = await response.text();
+	expect(html).toContain(`<link rel="canonical" href="${baseURL}${path}"`);
+	expect(html).toContain('<meta name="robots" content="index, follow"');
+	expect(html).toContain('property="og:title"');
+	const graph =
+		/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
+	expect(
+		JSON.parse(graph![1]!)["@graph"].map(
+			(n: { "@type": string }) => n["@type"],
+		),
+	).toEqual(
+		expect.arrayContaining(["Organization", "WebSite", "BreadcrumbList"]),
+	);
+	// The sitemap lists the page.
+	const sitemap = await visitor.request.get("/sitemaps/protocols-1.xml");
+	expect(await sitemap.text()).toContain(path);
+
+	// The editor hides it from search engines under "Search engines" on the protocol page.
+	await page.goto(`/protocols/${slug}`);
+	await page.getByRole("radio", { name: "Hide from search engines" }).check();
+	await page.getByRole("button", { name: "Save", exact: true }).first().click();
+	await expect(
+		page.getByText("The search engine setting was saved."),
+	).toBeVisible();
+	const hidden = await visitor.request.get(path);
+	expect(hidden.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+	expect(await hidden.text()).toContain(
+		'<meta name="robots" content="noindex, nofollow"',
+	);
+	expect(
+		await (await visitor.request.get("/sitemaps/protocols-1.xml")).text(),
+	).not.toContain(path);
+	await visitor.close();
+});

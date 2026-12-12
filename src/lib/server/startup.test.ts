@@ -71,6 +71,18 @@ describe("startup", () => {
 		);
 	});
 
+	it("logs the instance indexing default", async () => {
+		const { startup, out } = await load();
+		startup(valid());
+		expect(out).toHaveBeenCalledWith(
+			expect.stringContaining("SEO_NOINDEX is not set"),
+		);
+		startup(valid({ SEO_NOINDEX: "true" }));
+		expect(out).toHaveBeenCalledWith(
+			expect.stringContaining('"msg":"SEO_NOINDEX is true"'),
+		);
+	});
+
 	it("logs the system zone when TZ is unset", async () => {
 		vi.stubEnv("TZ", "");
 		const { startup, out } = await load();

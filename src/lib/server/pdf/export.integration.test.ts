@@ -682,9 +682,24 @@ describe("the public page of a protocol", () => {
 				expect(json).not.toContain(marker);
 			}
 			expect(Object.keys(data).sort()).toEqual(
-				["date", "outline", "slug", "type", "typeName"].sort(),
+				[
+					"date",
+					"frontTitle",
+					"outline",
+					"seo",
+					"slug",
+					"type",
+					"typeName",
+				].sort(),
 			);
 			expect(headers["cache-control"]).toBe("public, max-age=60");
+			// The page opts into indexing; the head is complete and public-safe.
+			expect(headers["x-robots-tag"]).toBe("index, follow");
+			const seo = (
+				data as { seo: { robots: string; canonical: string; jsonLd: string } }
+			).seo;
+			expect(seo.canonical).toBe(`${config.publicUrl}/p/oboard/${slug}`);
+			expect(seo.jsonLd).toContain('"Report"');
 		}
 	});
 
@@ -731,6 +746,7 @@ describe("the public page of a protocol", () => {
 			const response = await publicDownload(who, slug);
 			expect(response.status).toBe(200);
 			expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+			expect(response.headers.get("x-robots-tag")).toBe("index, follow");
 			const { text } = await readPdf(
 				new Uint8Array(await response.arrayBuffer()),
 			);

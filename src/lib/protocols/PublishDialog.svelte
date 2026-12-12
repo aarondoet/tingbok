@@ -151,6 +151,7 @@
 				? m.publish_indexing_index()
 				: m.publish_indexing_noindex()}
 		</P>
+		<P>{m.publish_indexing_change()}</P>
 		<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 	</div>
 	{#snippet footer()}

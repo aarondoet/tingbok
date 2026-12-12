@@ -13,7 +13,8 @@ import {
 } from "#lib/server/protocol-access/index.ts";
 import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
-import { INSTANCE_INDEXING } from "#lib/server/meeting-types/view.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
+import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import type { PageServerLoad } from "./$types";
@@ -29,7 +30,14 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 	const row = await db().query.protocol.findFirst({
 		where: { slug: params.slug },
 		with: {
-			type: { columns: { name: true, shortName: true, indexing: true } },
+			type: {
+				columns: {
+					name: true,
+					shortName: true,
+					indexing: true,
+					anonymousRead: true,
+				},
+			},
 		},
 	});
 	if (!row) error(404);
@@ -49,13 +57,12 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 	const canUnpublish =
 		row.status === "published" &&
 		policy.can(actor, "core:protocol.unpublish", ref);
-	// The protocol's own setting, then its type's, then the instance's (SPEC 10.9).
-	const indexing =
-		row.indexing !== "inherit"
-			? row.indexing
-			: row.type.indexing !== "inherit"
-				? row.type.indexing
-				: INSTANCE_INDEXING;
+	// The protocol's own setting, then its type's, then the instance's, then the plugins' (SPEC 10.9).
+	const indexing = await indexingOfRow(
+		{ hooks: hookEngine.core, instanceNoindex: instanceNoindex() },
+		row,
+		row.type.indexing,
+	);
 	const showPublic =
 		url.searchParams.get("version") === "public" || !canInternal;
 	// `readProtocolText` answers nothing for a reader without read permission: the same 404 as a missing one.
@@ -94,7 +101,12 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		canEdit,
 		canPublish,
 		canUnpublish,
-		indexing,
+		indexing: indexing.index ? ("index" as const) : ("noindex" as const),
+		indexingSource: indexing.source,
+		ownIndexing: row.indexing,
+		anonymousRead: row.type.anonymousRead,
+		canIndexing: policy.can(actor, "core:protocol.indexing", ref),
+		indexingSaved: url.searchParams.get("indexing") === "1",
 		showPublic,
 		openEditors: !frozen && canInternal,
 		outline,

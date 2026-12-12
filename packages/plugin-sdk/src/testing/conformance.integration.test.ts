@@ -154,3 +154,41 @@ describe("the confidentiality check", () => {
 		await expect(check.run()).rejects.toThrow(/action leak/);
 	});
 });
+
+describe("the SEO head check", () => {
+	const database = useTestDatabase();
+	const find = async (server: TestPlugin["server"]) => {
+		const leaky = await load("example-leaky");
+		return conformanceChecks({
+			plugins: [{ ...leaky, server }],
+			id: "example:leaky" as PluginId,
+			database: async () => databaseFromEnv((await database).env),
+		}).find((c) => c.name.startsWith("keeps internal text out of the head"))!;
+	};
+	const protocolId = "00000000-0000-4000-8000-000000000c0f";
+
+	it("passes a plugin that leaves the head alone", async () => {
+		const check = await find(
+			defineServer({ actions: {}, setup: () => {} }) as never,
+		);
+		await check.run();
+	});
+
+	it("fails a plugin whose head handler adds internal text", async () => {
+		const check = await find(
+			defineServer({
+				actions: {},
+				setup: ({ hooks, protocols }) => {
+					hooks.wrap("seo.head", async (next, payload) => {
+						const head = (await next()) as { description?: string };
+						const text = await protocols.readText(protocolId, {
+							version: "internal",
+						});
+						return { ...head, description: text, page: payload.page };
+					});
+				},
+			}) as never,
+		);
+		await expect(check.run()).rejects.toThrow(/head data of a public page/);
+	});
+});

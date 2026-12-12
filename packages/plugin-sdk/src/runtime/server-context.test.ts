@@ -16,6 +16,7 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 		routes: { add: vi.fn() },
 		jobs: { define: vi.fn(), enqueue: vi.fn() },
 		events: { define: vi.fn() },
+		sitemap: { register: vi.fn() },
 	};
 	return {
 		id,
@@ -80,7 +81,7 @@ describe("the server context", () => {
 			storage: ["put", "get", "delete"],
 			access: ["canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
-			seo: ["indexing", "registerSitemapSource"],
+			seo: ["indexing"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
 			for (const method of methods) {
@@ -89,6 +90,22 @@ describe("the server context", () => {
 				);
 			}
 		}
+	});
+
+	it("registers sitemap sources and answers indexing through the host", async () => {
+		const s = services({
+			indexing: vi.fn(async () => ({
+				index: true,
+				source: "instance" as const,
+			})),
+		});
+		const ctx = buildServerContext(s);
+		const source = { id: "s", count: async () => 0, list: async () => [] };
+		ctx.seo.registerSitemapSource(source);
+		expect(s.registrations.sitemap.register).toHaveBeenCalledWith(source);
+		await expect(
+			ctx.seo.indexing({ kind: "plugin-page", pluginId: "a:b", path: "/" }),
+		).resolves.toEqual({ index: true, source: "instance" });
 	});
 
 	it("uses the protocol reader and access check the host provides", async () => {

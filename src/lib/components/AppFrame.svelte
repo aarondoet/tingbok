@@ -19,6 +19,8 @@
 	type Props = {
 		/** The page's own title, without the site name. */
 		title?: string;
+		/** The site name (the `seo` instance setting); the default one while unknown. */
+		siteName?: string;
 		/** The current path, for marking the current navigation item. */
 		pathname: string;
 		/** The current query string (with its `?`), to return to after signing in. */
@@ -35,6 +37,7 @@
 	};
 	const {
 		title,
+		siteName = SITE_NAME,
 		pathname,
 		search = "",
 		user,
@@ -59,10 +62,10 @@
 		"flex min-h-control items-center rounded px-1 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch";
 </script>
 
-<svelte:head><title>{documentTitle(title)}</title></svelte:head>
+<svelte:head><title>{documentTitle(title, siteName)}</title></svelte:head>
 
 {#snippet brand()}<a href={resolve("/(app)")} class={brandLink}>
-		{SITE_NAME}
+		{siteName}
 	</a>{/snippet}
 {#snippet userArea()}
 	{#if user}

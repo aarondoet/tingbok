@@ -36,8 +36,7 @@
 		required
 	>
 		<Input
-			{...fields.maxMegabytes.as("text")}
-			value={String(data.maxMegabytes)}
+			{...fields.maxMegabytes.as("text", String(data.maxMegabytes))}
 			inputmode="numeric"
 		/>
 	</Field>
@@ -47,11 +46,7 @@
 		error={messages(fields.mimeTypes.issues())}
 		required
 	>
-		<Textarea
-			{...fields.mimeTypes.as("text")}
-			value={data.mimeTypes}
-			rows={12}
-		/>
+		<Textarea {...fields.mimeTypes.as("text", data.mimeTypes)} rows={12} />
 	</Field>
 	<div>
 		<Button>{m.admin_attachments_save()}</Button>

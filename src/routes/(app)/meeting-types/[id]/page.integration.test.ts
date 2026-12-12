@@ -30,6 +30,9 @@ useLocale("en");
 
 const database = await useTestDatabase();
 const config = configFor(database);
+vi.mock("#lib/server/startup.ts", () => ({
+	config: () => ({ seoNoindex: undefined }),
+}));
 const silent = {
 	info: () => {},
 	warn: () => {},

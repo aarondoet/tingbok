@@ -75,3 +75,30 @@ describe("the route inventory", () => {
 		}
 	});
 });
+
+describe("indexing", () => {
+	/** The files that opt a response into indexing: public pages and the downloads of public files. */
+	const OPT_IN = [
+		"src/lib/server/pdf/respond.ts",
+		"src/lib/server/seo/handle.ts",
+		"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",
+		"src/routes/p/[type]/[slug]/+page.server.ts",
+		"src/routes/p/x/[ns]/[name]/[...path]/+page.server.ts",
+	];
+
+	/** Every file of `src` that sets an `x-robots-tag` header. */
+	function setters(dir: string): string[] {
+		return readdirSync(dir).flatMap((name) => {
+			const path = join(dir, name);
+			if (statSync(path).isDirectory()) return setters(path);
+			if (!/\.(ts|svelte)$/.test(name) || /\.test\.ts$/.test(name)) return [];
+			return /["']x-robots-tag["']/i.test(readFileSync(path, "utf8"))
+				? [relative(root, path)]
+				: [];
+		});
+	}
+
+	it("is opted into only by public pages and the downloads of public files; everything else is noindex", () => {
+		expect(setters(join(root, "src")).sort()).toEqual([...OPT_IN].sort());
+	});
+});

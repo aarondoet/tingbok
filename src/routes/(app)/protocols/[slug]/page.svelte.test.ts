@@ -85,6 +85,16 @@ vi.mock("#lib/remote/attachments.remote.ts", () => ({
 		}),
 	},
 }));
+vi.mock("#lib/remote/seo.remote.ts", () => ({
+	setIndexing: {
+		method: "POST",
+		action: "?/remote=setIndexing",
+		fields: {
+			protocolId: { as: (type: string, value: string) => ({ type, value }) },
+			indexing: { as: () => ({ name: "n:indexing" }) },
+		},
+	},
+}));
 vi.mock("#lib/remote/layout.remote.ts", () => ({
 	setProtocolLayout: vi.fn(() => Promise.resolve()),
 }));
@@ -173,6 +183,22 @@ describe("the protocol page", () => {
 			.element(
 				screen.getByRole("button", { name: "Remove attachment plan.png" }),
 			)
+			.toBeVisible();
+	});
+
+	it("offers the Search engines form to whoever may set it", async () => {
+		const screen = await render(Page, {
+			data: {
+				...base,
+				canIndexing: true,
+				ownIndexing: "inherit",
+				indexingSource: "instance",
+				anonymousRead: true,
+				indexingSaved: false,
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("radio", { name: "Allow indexing" }))
 			.toBeVisible();
 	});
 

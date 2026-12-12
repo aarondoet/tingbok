@@ -7,6 +7,7 @@ import { handleAuth } from "#lib/server/auth/handle.ts";
 import { startAuth } from "#lib/server/auth/index.ts";
 import { handleLocale, provideRequestContext } from "#lib/server/i18n.ts";
 import { handleRequests } from "#lib/server/requests.ts";
+import { handleSeo } from "#lib/server/seo/handle.ts";
 import { startBus } from "#lib/server/bus/index.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
 import { startStorage } from "#lib/server/storage/index.ts";
@@ -74,6 +75,7 @@ export const init: ServerInit = async () => {
  */
 export const handle: Handle = sequence(
 	handleRequests,
+	handleSeo,
 	handleActivation,
 	handleAuth,
 	handleLocale,

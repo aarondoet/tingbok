@@ -48,6 +48,7 @@ export const ERROR_STATUS = {
 	"template-name-taken": 409,
 	"template-asset-not-found": 404,
 	"hook-aborted": 409,
+	"seo-settings-changed": 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -79,4 +80,5 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"template-name-taken": m.error_code_template_name_taken,
 	"template-asset-not-found": m.error_code_template_asset_not_found,
 	"hook-aborted": m.error_code_hook_aborted,
+	"seo-settings-changed": m.error_code_seo_settings_changed,
 };

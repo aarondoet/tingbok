@@ -4,13 +4,10 @@ import { db } from "#lib/server/db/index.ts";
 import { requirePermission } from "#lib/server/permissions/request.ts";
 import { permissionsOverview } from "#lib/server/permissions/index.ts";
 import { languageOptions } from "#lib/server/i18n.ts";
-import {
-	INSTANCE_INDEXING,
-	recurrenceOf,
-	settingsOf,
-} from "#lib/server/meeting-types/view.ts";
+import { recurrenceOf, settingsOf } from "#lib/server/meeting-types/view.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { instanceIndexing } from "#lib/server/seo/index.ts";
 import type { PageServerLoad } from "./$types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,7 +65,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		languages: languageOptions(locals.i18n.locale)
 			.filter((option) => !option.disabled)
 			.map((option) => ({ tag: option.locale, label: option.label })),
-		instanceIndexing: INSTANCE_INDEXING,
+		instanceIndexing: instanceIndexing(),
 		templates: await db().query.pdfTemplate.findMany({
 			columns: { id: true, name: true },
 			orderBy: { name: "asc" },
