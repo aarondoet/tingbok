@@ -22,6 +22,7 @@ export * from "./indexing.ts";
 export * from "./json-ld.ts";
 export * from "./protocol.ts";
 export * from "./public-page.ts";
+export { publicPageEtag } from "./etag.ts";
 export { handleSeo } from "./handle.ts";
 export { seoSetting, SEO_SETTINGS_TOPIC } from "./settings.ts";
 
