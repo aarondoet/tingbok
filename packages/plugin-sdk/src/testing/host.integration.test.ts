@@ -179,6 +179,13 @@ describe("the testkit's user directory", () => {
 				(await ctx.users.search("amy.k", { limit: 1 })).map((user) => user.id),
 			).toEqual(["u1"]);
 			expect(await ctx.users.search("  ")).toEqual([]);
+			expect((await ctx.users.list({ limit: 5 })).map((u) => u.id)).toEqual([
+				"u1",
+				"u2",
+			]);
+			expect(
+				(await ctx.users.list({ after: "u1", limit: 5 })).map((u) => u.id),
+			).toEqual(["u2"]);
 		} finally {
 			await host.close();
 		}

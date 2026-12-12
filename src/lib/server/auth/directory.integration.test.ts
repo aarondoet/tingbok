@@ -78,6 +78,19 @@ describe("the user directory", () => {
 		expect(await userDirectory().search("   ")).toEqual([]);
 	});
 
+	it("lists accounts in id order, page by page", async () => {
+		const first = await userDirectory().list({ limit: 2 });
+		expect(first).toHaveLength(2);
+		const second = await userDirectory().list({
+			after: first[1]!.id,
+			limit: 2,
+		});
+		expect(second[0]!.id > first[1]!.id).toBe(true);
+		const ids = (await userDirectory().list({ limit: 5000 })).map((u) => u.id);
+		expect(ids).toEqual([...ids].sort());
+		expect(await userDirectory().list({ limit: 0 })).toHaveLength(1);
+	});
+
 	it("limits the result, to ten by default and to the maximum at most", async () => {
 		for (let n = 0; n < 12; n++) {
 			await addUser({ name: `Many ${n}`, email: `many${n}@many.example` });

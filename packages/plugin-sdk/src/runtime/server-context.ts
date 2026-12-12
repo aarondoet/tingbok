@@ -126,7 +126,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		events: registrations.events,
 		plugins: services.plugins,
 		auth: { localeOf: services.localeOf },
-		users: services.users ?? unavailable("users", ["get", "search"]),
+		users: services.users ?? unavailable("users", ["get", "list", "search"]),
 		time: { getTimezone: services.timeZone },
 		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
 		permissions: {

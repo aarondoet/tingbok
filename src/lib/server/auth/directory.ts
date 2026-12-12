@@ -3,6 +3,8 @@ import { db } from "../db/index.ts";
 
 /** The most accounts one search returns. */
 export const MAX_USER_SEARCH = 50;
+/** The most accounts one page of the list returns. */
+export const MAX_USER_LIST = 500;
 
 /** Escapes the characters `LIKE` treats as wildcards, so a query is matched as plain text. */
 function escapeLike(text: string): string {
@@ -26,6 +28,15 @@ export function userDirectory(): Users {
 				columns,
 			});
 			return found ? present(found) : undefined;
+		},
+		async list({ after, limit }) {
+			const rows = await db().query.user.findMany({
+				...(after === undefined ? {} : { where: { id: { gt: after } } }),
+				columns,
+				orderBy: { id: "asc" },
+				limit: Math.min(Math.max(limit, 1), MAX_USER_LIST),
+			});
+			return rows.map(present);
 		},
 		async search(query, options) {
 			const text = query.trim();

@@ -187,6 +187,11 @@ function fakeProtocolReader(
 function fakeUsers(users: readonly UserRecord[]): Users {
 	return {
 		get: async (id) => users.find((user) => user.id === id),
+		list: async ({ after, limit }) =>
+			users
+				.filter((user) => after === undefined || user.id > after)
+				.sort((a, b) => (a.id < b.id ? -1 : 1))
+				.slice(0, limit),
 		search: async (query, options) => {
 			const text = query.trim().toLowerCase();
 			if (!text) return [];

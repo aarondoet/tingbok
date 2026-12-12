@@ -81,7 +81,7 @@ describe("the server context", () => {
 			access: ["canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing"],
-			users: ["get", "search"],
+			users: ["get", "list", "search"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
 			for (const method of methods) {
@@ -117,6 +117,7 @@ describe("the server context", () => {
 		};
 		const users = {
 			get: vi.fn(async () => user),
+			list: vi.fn(async () => [user]),
 			search: vi.fn(async () => [user]),
 		};
 		const ctx = buildServerContext(services({ users }));
@@ -125,6 +126,7 @@ describe("the server context", () => {
 			user,
 		]);
 		expect(users.search).toHaveBeenCalledWith("jan", { limit: 5 });
+		await expect(ctx.users.list({ limit: 1 })).resolves.toEqual([user]);
 	});
 
 	it("uses the protocol reader and access check the host provides", async () => {

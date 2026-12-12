@@ -215,6 +215,8 @@ export interface UserRecord {
  */
 export interface Users {
 	get(userId: string): Promise<UserRecord | undefined>;
+	/** Accounts in id order, `limit` at most, after the account `after` (for a backfill that visits every account). */
+	list(options: { after?: string; limit: number }): Promise<UserRecord[]>;
 	/** Accounts whose name, username or email contains `query` (case-insensitive), best first. */
 	search(query: string, options?: { limit?: number }): Promise<UserRecord[]>;
 }
