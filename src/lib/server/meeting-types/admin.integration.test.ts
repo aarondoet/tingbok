@@ -161,6 +161,41 @@ describe("conflicts", () => {
 });
 
 describe("updating settings", () => {
+	it("fires seo.indexing-changed only when the indexing or anonymous reading changes", async () => {
+		const [row] = await db
+			.insert(meetingType)
+			.values({ name: "Seo", shortName: "Se" })
+			.returning({ id: meetingType.id });
+		const points: unknown[][] = [];
+		const hooks = {
+			run: async (
+				point: string,
+				payload: unknown,
+				options?: { tx?: unknown },
+			) => {
+				if (point === "seo.indexing-changed") points.push([point, payload]);
+				return options?.tx === undefined ? payload : undefined;
+			},
+		} as never;
+		const save = (over: object) =>
+			db.transaction((tx) =>
+				updateMeetingType(
+					tx,
+					row!.id,
+					settings({ name: "Seo", shortName: "Se", ...over }),
+					{ hooks, actor, request },
+				),
+			);
+		await save({ name: "Seo renamed" });
+		expect(points).toEqual([]);
+		await save({ indexing: "noindex" });
+		await save({ indexing: "noindex", anonymousRead: true });
+		expect(points).toEqual([
+			["seo.indexing-changed", { scope: "type", id: row!.id }],
+			["seo.indexing-changed", { scope: "type", id: row!.id }],
+		]);
+	});
+
 	it("replaces the settings and audits both states", async () => {
 		const [row] = await db
 			.insert(meetingType)

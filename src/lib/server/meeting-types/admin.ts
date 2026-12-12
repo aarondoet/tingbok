@@ -178,6 +178,16 @@ export async function updateMeetingType(
 	});
 	await notify(tx);
 	await change.hooks.run("type.save", { typeId: id }, { tx });
+	if (
+		before.indexing !== settings.indexing ||
+		before.anonymousRead !== settings.anonymousRead
+	) {
+		await change.hooks.run(
+			"seo.indexing-changed",
+			{ scope: "type", id },
+			{ tx },
+		);
+	}
 	return true;
 }
 
