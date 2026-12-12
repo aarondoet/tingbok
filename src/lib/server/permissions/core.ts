@@ -92,6 +92,10 @@ registerPermission({
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_protocol_publish,
+	uses: [
+		"src/lib/remote/protocols.remote.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.indexing",
@@ -131,6 +135,10 @@ registerPermission({
 	scope: "type",
 	rule: { level: "manage" },
 	label: m.permission_protocol_unpublish,
+	uses: [
+		"src/lib/remote/protocols.remote.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.delete",

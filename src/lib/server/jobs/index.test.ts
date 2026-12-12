@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
 		collabJobs: vi.fn(() => [{ name: "core:collab/compact" }]),
 		indexerJobs: vi.fn(async () => [{ name: "core:indexer/index" }]),
 		compileJobs: vi.fn(() => [{ name: "core:indexer/compile" }]),
+		publishJobs: vi.fn(() => [{ name: "core:protocols/publish-recovery" }]),
 		instanceIndexerDeps: vi.fn(async () => ({ marker: "indexer-deps" })),
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
@@ -46,6 +47,11 @@ vi.mock("../indexer/index.ts", () => ({
 	indexerJobs: mocks.indexerJobs,
 	instanceIndexerDeps: mocks.instanceIndexerDeps,
 }));
+vi.mock("../protocols/publish.ts", () => ({ publishJobs: mocks.publishJobs }));
+vi.mock("../../plugin-runtime/instance.ts", () => ({
+	hookEngine: { core: "core-hooks" },
+}));
+vi.mock("#lib/time/timezone.ts", () => ({ getTimezone: async () => "UTC" }));
 vi.mock("../indexer/compile.ts", () => ({ compileJobs: mocks.compileJobs }));
 vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
@@ -129,6 +135,7 @@ describe("startJobs", () => {
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
 				{ name: "core:indexer/compile" },
+				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],
@@ -177,6 +184,7 @@ describe("startJobs", () => {
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
 				{ name: "core:indexer/compile" },
+				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
 				{ name: "core:auth/test" },
 			],

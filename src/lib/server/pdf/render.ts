@@ -277,6 +277,33 @@ function fill(
 	return liquid.parseAndRender(source, variables) as Promise<string>;
 }
 
+/**
+ * The page of a plugin's extra export (`export.publish.extra`): the plugin's HTML body in the template's
+ * CSS, under the same content security policy as every export (no script, no network). The HTML comes
+ * from an enabled plugin's server code, not from a reader.
+ */
+export function extraExportPage(
+	body: string,
+	template: Pick<PdfTemplate, "css">,
+	lang: string,
+	title: string,
+): RenderedExport {
+	const html = `<!doctype html>
+<html lang="${escapeHtml(lang)}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
+<title>${escapeHtml(title)}</title>
+<style>${template.css.replaceAll("</style", "<\\/style")}</style>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+	return { html, header: "<span></span>", footer: "<span></span>" };
+}
+
 /** Renders an export: the document for Chromium and its header and footer. */
 export async function renderExport(
 	input: RenderInput,

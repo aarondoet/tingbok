@@ -12,6 +12,11 @@ import { jobs } from "#lib/server/jobs/index.ts";
 import { performAction } from "#lib/server/protocols/status.ts";
 import type { LifecycleAction } from "#lib/protocols/lifecycle.ts";
 import { raise } from "#lib/server/errors.ts";
+import {
+	publishProtocol,
+	unpublishProtocol,
+} from "#lib/server/protocols/publish.ts";
+import { instancePublishDeps } from "#lib/server/protocols/publish-instance.ts";
 import { createProtocol } from "#lib/server/protocols/create.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
 import { CreateProtocol, ProtocolAction } from "./protocols.schema.ts";
@@ -89,3 +94,58 @@ export const start = lifecycleForm("start");
 export const compile = lifecycleForm("compile");
 /** "Reopen for editing": `draft → in-progress`. */
 export const reopen = lifecycleForm("reopen");
+
+/**
+ * "Publish": the whole flow of SPEC 10.5 (hooks, compile, lint gate, freeze, PDFs, one commit). It
+ * runs outside a request transaction because it uses several of its own. A failure leaves a draft and
+ * ends the request with the typed error.
+ */
+export const publish = remoteForm(
+	ProtocolAction,
+	{
+		permission: "core:protocol.publish",
+		resource: protocolResource,
+		write: false,
+	},
+	async (input, { event }) => {
+		await publishProtocol(
+			await instancePublishDeps(event.locals.i18n.locale),
+			input.protocolId,
+			{
+				actor: { kind: "user", id: event.locals.user!.id },
+				request: auditRequestOf(event),
+				expectedVersion: input.version,
+			},
+		);
+		const row = await db().query.protocol.findFirst({
+			columns: { slug: true },
+			where: { id: input.protocolId },
+		});
+		redirect(303, `/protocols/${row!.slug}`);
+	},
+);
+
+/** "Unpublish": back to a draft, the exports removed. */
+export const unpublish = remoteForm(
+	ProtocolAction,
+	{
+		permission: "core:protocol.unpublish",
+		resource: protocolResource,
+		write: false,
+	},
+	async (input, { event }) => {
+		await transaction((tx) =>
+			unpublishProtocol(tx, input.protocolId, {
+				hooks: hookEngine.core,
+				actor: { kind: "user", id: event.locals.user!.id },
+				request: auditRequestOf(event),
+				expectedVersion: input.version,
+			}),
+		);
+		const row = await db().query.protocol.findFirst({
+			columns: { slug: true },
+			where: { id: input.protocolId },
+		});
+		redirect(303, `/protocols/${row!.slug}`);
+	},
+);
