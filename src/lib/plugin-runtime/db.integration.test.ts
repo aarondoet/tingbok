@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { sql } from "drizzle-orm";
+import { emitInPluginOutbox } from "@tingbok/plugin-sdk/runtime/database";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
@@ -308,6 +309,17 @@ describe("the plugin's login", () => {
 });
 
 describe("events", () => {
+	it("records an event of a plugin's own hook point in its outbox, from the plugin's transaction, and relays it", async () => {
+		const id = await pluginDb(config, "fixture:items").transaction((tx) =>
+			emitInPluginOutbox(tx, {
+				name: "fixture:items.thing.created",
+				payload: { n: 2 },
+			}),
+		);
+		expect(await relayPluginEvents(core.db, record)).toBeGreaterThanOrEqual(1);
+		expect(await eventsNamed("fixture:items.thing.created")).toEqual([{ id }]);
+	});
+
 	it("relays a committed plugin event to the core outbox under its own id, once", async () => {
 		await emitAs(config, "fixture:items", ["fixture:relay-once"], '{"n":1}');
 		const id = await pendingId("plugin_fixture_items", "fixture:relay-once");

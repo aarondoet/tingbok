@@ -6,7 +6,7 @@
  *
  * Node only (the password is derived with HKDF): import it through `@tingbok/plugin-sdk/runtime/database`.
  */
-import { createHash, hkdfSync } from "node:crypto";
+import { createHash, hkdfSync, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -25,6 +25,24 @@ export const MIGRATIONS_TABLE = "_migrations";
 /** A plugin's event names: the core outbox's name format, checked by the table itself. */
 export const OUTBOX_NAME_CHECK =
 	"^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*(/[a-z][a-z0-9.-]*)?$";
+
+/**
+ * Records an event of a plugin's own hook point (`<ns>:<name>.<point>`) in the plugin's `_outbox`, in the
+ * plugin's transaction: its role may insert there and nowhere in core. The relay moves it into the core
+ * outbox under the id given here. Returns that id.
+ */
+export async function emitInPluginOutbox(
+	tx: { execute: (query: ReturnType<typeof sql>) => PromiseLike<unknown> },
+	event: { name: string; payload: unknown },
+): Promise<string> {
+	const owner = event.name.slice(0, event.name.indexOf(".")) as PluginId;
+	const id = randomUUID();
+	// raw-sql: writes the plugin's own _outbox, a host-managed table that Drizzle does not know; the name check is the table's.
+	await tx.execute(
+		sql`INSERT INTO ${ident(pluginSchemaName(owner))}.${ident(OUTBOX_TABLE)} (id, name, payload) VALUES (${id}::uuid, ${event.name}, ${JSON.stringify(event.payload)}::text::jsonb)`,
+	);
+	return id;
+}
 
 /** A plugin's database could not be set up or migrated, or purged. The plugin stays disabled. */
 export class PluginDatabaseError extends Error {

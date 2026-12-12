@@ -15,6 +15,7 @@ import {
 	type HookEngine,
 	pointModesFrom,
 } from "@tingbok/plugin-sdk/runtime";
+import { emitInPluginOutbox } from "@tingbok/plugin-sdk/runtime/database";
 import { bundled } from "./bundled.ts";
 import type { Transaction } from "../server/db/client.ts";
 import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
@@ -65,7 +66,11 @@ export const hookEngine: HookEngine<Transaction> =
 				});
 			}
 		},
-		emit,
+		// A plugin's own points are fired in the plugin's transaction, whose role may only write its `_outbox`.
+		emit: (tx, event) =>
+			event.name.startsWith("core:")
+				? emit(tx, event)
+				: emitInPluginOutbox(tx as never, event),
 		log: logger,
 		retryLimit: DELIVER_RETRY_LIMIT,
 		onDeadLetter: recordDeadLetter,
