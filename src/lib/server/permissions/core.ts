@@ -17,6 +17,7 @@ registerPermission({
 	impliedBy: ["core:protocol.read-internal"],
 	uses: [
 		"src/lib/server/attachments/service.ts",
+		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocols/list.ts",
 		"src/routes/(app)/+page.server.ts",
@@ -45,9 +46,11 @@ registerPermission({
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
+		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",
+		"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts",
 	],
 });
 registerPermission({
