@@ -6,6 +6,7 @@ import { stopBus } from "./bus/index.ts";
 import { stopCollab } from "./collab/index.ts";
 import { stopDatabase } from "./db/index.ts";
 import { stopJobs } from "./jobs/index.ts";
+import { stopPdf } from "./pdf/index.ts";
 import { type Logger, logger } from "./log.ts";
 
 export type DrainStep = { name: string; run: () => Promise<void> };
@@ -13,6 +14,7 @@ export type DrainStep = { name: string; run: () => Promise<void> };
 export const DRAIN_STEPS: readonly DrainStep[] = [
 	{ name: "the collaboration connections", run: stopCollab },
 	{ name: "the job queue", run: stopJobs },
+	{ name: "the PDF browser", run: stopPdf },
 	{ name: "the bus", run: stopBus },
 	{ name: "the database pool", run: stopDatabase },
 ];
