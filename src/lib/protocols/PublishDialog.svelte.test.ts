@@ -129,6 +129,19 @@ describe("the publish dialog", () => {
 		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
 	});
 
+	it("hands the diagnostic's offset to the editors, then closes", async () => {
+		const onGoTo = vi.fn();
+		const screen = await render(
+			PublishDialog,
+			props("## No date\n", { onGoTo }),
+		);
+		await screen.getByRole("button", { name: /Go to text/ }).click();
+		expect(onGoTo).toHaveBeenCalledTimes(1);
+		const [offset] = onGoTo.mock.calls[0] as [number];
+		expect(offset).toBe(0);
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+	});
+
 	it("closes with the Close button", async () => {
 		const screen = await render(PublishDialog, props(`${FRONT}## A\n`));
 		await screen.getByRole("button", { name: "Close" }).last().click();

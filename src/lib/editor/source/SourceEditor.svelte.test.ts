@@ -94,6 +94,27 @@ describe("SourceEditor", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("moves the cursor to a requested offset when the request changes", async () => {
+		const { ytext, awareness } = room("First line\nSecond line\n");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+		});
+		expect(contentOf(screen.container).textContent).toContain("Second line");
+		await screen.rerender({
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			goTo: { offset: 13 },
+		});
+		await expect.element(contentOf(screen.container)).toHaveFocus();
+	});
+
 	it("shows the room's text and sends what is typed into the room", async () => {
 		const { ytext, awareness } = room("Existing line\n");
 		const screen = await render(SourceEditor, {
