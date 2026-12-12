@@ -30,6 +30,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run config:check` | After a build: validate the configuration, print where each value comes from |
 | `npx drizzle-kit generate --name <name>` | Generate a migration from the schema (see `.claude/skills/add-migration`) |
 | `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
+| `npm run screenshots` (`-- --page <id>[,<id>]`) | Regenerate the README screenshots in `docs/screenshots/` (WebP) from the demo seed; see "Screenshots" |
+| `npm run docs:screenshots-check` | Every page of the screenshot manifest has an image and the README shows it and references no missing file (a step of the `lint` job) |
 | `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
 | `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
 | `npm run cli -- lint <file>` | Lint one protocol with the core rules and print its diagnostics (`--json`, `--meeting-type <file.json>`); exit 1 on an error or critical diagnostic, 2 on a usage or read error. Generates the message modules first |
@@ -61,6 +63,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`, and `seed`, which is built into `.dev/` only) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
+| `tools/screenshots/` | The README screenshot tool: the manifest of pages (`manifest.ts`), the runner (`run.ts`), the WebP conversion and the check |
 | `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress, the plugin guides (`developer/`, `hosting/`) and examples (`examples/`) |
 | `deploy/` | Deployment examples: reverse proxies for Caddy, nginx, Traefik, Apache httpd and HAProxy (see `deploy/README.md`) |
 | `.claude/` | Agent instructions: rules, skills, reviewer agents, settings and hooks |
@@ -148,6 +151,12 @@ Pages and remote functions that only tests need live under `src/routes/(test)/`.
 The end-to-end tests start the production build through `tests/e2e/server.ts`, which gives it a database of its own: a scratch database on the server named by `DB_*` when `DB_NAME` is set (CI), otherwise a Testcontainers `postgres:19` (Docker needed). The app migrates it at startup.
 
 Tests are deterministic: inject the clock, seed randomness, never use the network. In one Vitest run the component layer runs first and the other layers after it: starting a Docker container (Testcontainers) adds a network interface, and Chromium then cancels the requests it has in flight, so a container must never start while browser tests load. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
+
+## Screenshots
+
+The README's quick tour shows the important pages. `npm run screenshots` builds the app and the seed, creates a scratch database `tingbok_screenshots` on the development database server (`docker compose -f docker-compose.dev.yml up -d`; your development data is not touched), fills it with the demo seed (`src/lib/server/db/seed/demo.ts`: invented meeting types and protocols, no real data), starts the mock sign-in provider and the app, signs in as the seeded administrator and writes `docs/screenshots/<id>.webp` for every page of `tools/screenshots/manifest.ts` (`--page <id>` refreshes one). Everything it started is stopped and the scratch database dropped afterwards.
+
+Each page has a fixed theme (light or dark) and viewport (phone, 390 px; desktop, 1280 px) in the manifest, so every run gives the same combinations; a page may be cropped to its top or to one component (`cropHeight`, `selector`). The README holds the pictures' descriptions (their alt text), not the folder. Add a page to the manifest and the README together, and regenerate the images in the same pull request whenever an important page changes. `npm run docs:screenshots-check` fails in CI when a manifest page has no image or the README names a missing file.
 
 ## Commits, branches and pull requests
 
