@@ -24,6 +24,7 @@ import {
 	stopPermissions,
 } from "../server/permissions/index.ts";
 import { startStorage, stopStorage, storage } from "../server/storage/index.ts";
+import { instancePublishDeps } from "../server/protocols/publish-instance.ts";
 import { publish, unpublish } from "./protocols.remote.ts";
 
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
@@ -217,5 +218,20 @@ describe("the unpublish form", () => {
 		expect(
 			await db().query.protocolExport.findMany({ where: { protocolId: id } }),
 		).toEqual([]);
+	});
+});
+
+describe("the extra exports of the instance's wiring", () => {
+	it("prints a plugin's HTML as a PDF under the template of the type", async () => {
+		const { id } = await draft();
+		const deps = await instancePublishDeps("en");
+		const rendered = await deps.renderExtra({
+			protocolId: id,
+			html: "<h1>Decision M-4</h1><p>Approved</p>",
+		});
+		expect(rendered.templateVersion).toBeGreaterThanOrEqual(1);
+		const pdf = await readPdf(rendered.bytes);
+		expect(pdf.text).toContain("Decision M-4");
+		expect(pdf.text).toContain("Approved");
 	});
 });

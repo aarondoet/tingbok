@@ -36,6 +36,8 @@ import {
 	type PublishStep,
 } from "./publish.ts";
 import { transaction } from "../db/index.ts";
+import { failBack } from "./publish.ts";
+import { freezeText, readFinalText } from "../protocol-access/frozen.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -135,14 +137,12 @@ beforeAll(async () => {
 		jobs: { enqueue: noop } as never,
 		recordAttribution: noop,
 	});
-	await db()
-		.insert(user)
-		.values({
-			id: actor.id,
-			name: "Eve",
-			email: "eve@example.org",
-			locale: "en",
-		});
+	await db().insert(user).values({
+		id: actor.id,
+		name: "Eve",
+		email: "eve@example.org",
+		locale: "en",
+	});
 	const [type] = await db()
 		.insert(meetingType)
 		.values({ name: "Publishing board", shortName: "Pub" })
@@ -525,3 +525,168 @@ describe("the recovery job", () => {
 void auditLog;
 void protocolExport;
 void storedFile;
+
+describe("the edges of the freeze", () => {
+	it("publishes for the system actor without a publisher", async () => {
+		const id = await draft();
+		await publishProtocol(deps(), id, { actor: { kind: "system" } });
+		const row = (await read(id))!;
+		expect(row.status).toBe("published");
+		expect(row.publishedBy).toBeNull();
+	});
+
+	it("does not freeze a protocol that is not publishing at that version", async () => {
+		const id = await draft();
+		const final = await readFinalText(db(), id, CORE_REGISTRY.parseOptions);
+		const result = await transaction((tx) =>
+			freezeText(tx, {
+				protocolId: id,
+				version: 1,
+				final,
+				userId: null,
+				now: Temporal.Now.instant(),
+			}),
+		);
+		expect(result).toBeUndefined();
+		expect((await read(id))!.status).toBe("draft");
+	});
+
+	it("loses a concurrent unpublish to the one that committed first", async () => {
+		const id = await draft();
+		await publishProtocol(deps(), id, { actor });
+		const hooks = {
+			run: async (
+				point: string,
+				payload: object,
+				options?: { tx?: unknown },
+			) => {
+				if (point === "protocol.unpublish" && options === undefined) {
+					// The other request commits between this one's read and its update.
+					await transaction((tx) =>
+						unpublishProtocol(tx, id, { hooks: noHooks, actor }),
+					);
+				}
+				return (noHooks.run as (...a: unknown[]) => unknown)(
+					point,
+					payload,
+					options,
+				);
+			},
+		} as unknown as PublishDeps["hooks"];
+		await expect(
+			transaction((tx) => unpublishProtocol(tx, id, { hooks, actor })),
+		).rejects.toMatchObject({ body: { code: "protocol-changed" } });
+		expect((await read(id))!.status).toBe("draft");
+	});
+
+	it("does nothing to put back a protocol that is not publishing", async () => {
+		const id = await draft();
+		expect(await failBack(deps(), id, actor)).toBe(false);
+		expect((await read(id))!.status).toBe("draft");
+	});
+
+	it("skips a stale row that another instance already reverted", async () => {
+		const id = await draft();
+		const racing = new Proxy(db(), {
+			get(target, property, receiver) {
+				if (property === "query") {
+					return { protocol: { findMany: async () => [{ id }] } };
+				}
+				return Reflect.get(target, property, receiver) as unknown;
+			},
+		});
+		expect(await recoverStalePublishing(deps({ database: racing }))).toBe(0);
+	});
+
+	it("tolerates a plugin that removes the extras list", async () => {
+		const id = await draft();
+		const hooks = {
+			run: async (
+				point: string,
+				payload: object,
+				options?: { tx?: unknown },
+			) =>
+				point === "export.publish.extra"
+					? { ...payload, extras: undefined }
+					: (noHooks.run as (...a: unknown[]) => unknown)(
+							point,
+							payload,
+							options,
+						),
+		} as unknown as PublishDeps["hooks"];
+		await publishProtocol(deps({ hooks }), id, { actor });
+		expect((await exportsOf(id)).map((e) => e.kind)).toEqual([
+			"protocol",
+			"protocol",
+		]);
+	});
+
+	it("refuses when the protocol left the compilable statuses during the before-publish hooks", async () => {
+		const id = await draft();
+		const hooks = {
+			run: async (
+				point: string,
+				payload: object,
+				options?: { tx?: unknown },
+			) => {
+				if (point === "protocol.before-publish") {
+					await db()
+						.update(protocol)
+						.set({
+							status: "published",
+							publishedAt: Temporal.Now.instant(),
+							publishedMarkdown: "x",
+							publishedMarkdownPublic: "x",
+						})
+						.where(eq(protocol.id, id));
+				}
+				return (noHooks.run as (...a: unknown[]) => unknown)(
+					point,
+					payload,
+					options,
+				);
+			},
+		} as unknown as PublishDeps["hooks"];
+		await expect(
+			publishProtocol(deps({ hooks }), id, { actor }),
+		).rejects.toMatchObject({ body: { code: "invalid-transition" } });
+	});
+
+	it("still puts the protocol back when abandoning the staged files fails", async () => {
+		const id = await draft();
+		const broken = new Proxy(db(), {
+			get(target, property, receiver) {
+				if (property === "update") {
+					return () => ({
+						set: () => ({ where: () => Promise.reject(new Error("down")) }),
+					});
+				}
+				return Reflect.get(target, property, receiver) as unknown;
+			},
+		});
+		await expect(
+			publishProtocol(
+				deps({
+					stored: {
+						database: broken,
+						storage: storage(),
+						pendingGraceSeconds: 3600,
+						clock: () => Temporal.Now.instant(),
+					},
+					checkpoint: async (step) => {
+						if (step !== "commit") return;
+						const { doc } = await store.load(id);
+						const before = Y.encodeStateVector(doc);
+						(doc.get("source") as Y.Node).insert(0, "late\n");
+						await store.append(id, Y.encodeStateAsUpdate(doc, before), {
+							kind: "system",
+						});
+					},
+				}),
+				id,
+				{ actor },
+			),
+		).rejects.toMatchObject({ body: { code: "publish-changed" } });
+		expect((await read(id))!.status).toBe("draft");
+	});
+});

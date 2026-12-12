@@ -193,7 +193,8 @@ async function freeze(
 		columns: { compiledUpToId: true },
 		where: { id: row.id },
 	});
-	if (final.upToId > (compiled?.compiledUpToId ?? 0)) raise("publish-changed");
+	// The compile above recorded its watermark, so the row and the watermark exist.
+	if (final.upToId > compiled!.compiledUpToId!) raise("publish-changed");
 
 	await step("render");
 	const pdfs: {

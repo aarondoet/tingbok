@@ -154,4 +154,17 @@ describe("the publish dialog", () => {
 			[],
 		);
 	});
+
+	it("closes from the ignored list's own go-to action as well", async () => {
+		const screen = await render(PublishDialog, props(ERROR_TEXT));
+		await screen
+			.getByRole("textbox", { name: /Reason for ignoring/ })
+			.fill("legacy title");
+		await screen
+			.getByRole("button", { name: /^Ignore and allow publishing/ })
+			.click();
+		await screen.getByText("Ignored errors (1)").click();
+		await screen.getByRole("button", { name: /Go to text/ }).click();
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+	});
 });

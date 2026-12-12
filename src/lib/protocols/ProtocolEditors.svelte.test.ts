@@ -263,10 +263,42 @@ describe("the editors of a protocol", () => {
 		await expect
 			.element(screen.getByRole("dialog", { name: "Publish Board 2026-01-01" }))
 			.toBeVisible();
+		await userEvent.click(screen.getByRole("button", { name: "Close" }).last());
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+		// It opens again afterwards.
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await expect.element(screen.getByRole("dialog")).toBeVisible();
 	});
 
 	it("shows no publish button without the permission", async () => {
 		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
 		expect(screen.getByRole("button", { name: "Publish…" }).query()).toBeNull();
+	});
+
+	it("ignores an error from the publish dialog through the room's text", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canPublish: true,
+			title: "Board",
+			status: "draft",
+		});
+		rooms.options
+			.at(-1)!
+			.doc.get("source")
+			.insert(
+				0,
+				`---\ndate: 2027-03-01\n---\n\n## A {title="${"y".repeat(250)}"}\n`,
+			);
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await userEvent.fill(
+			screen.getByRole("textbox", { name: /Reason for ignoring/ }),
+			"legacy",
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: /^Ignore and allow publishing/ }),
+		);
+		await expect.element(screen.getByText("Ignored errors (1)")).toBeVisible();
 	});
 });
