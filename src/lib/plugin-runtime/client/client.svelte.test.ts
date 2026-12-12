@@ -324,7 +324,7 @@ describe("usePluginActions", () => {
 			props: { runtime, target: Actions },
 		});
 		await expect
-			.element(screen.container.querySelector("[data-answer]")!)
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
 			.toHaveTextContent('[{"groupId":"g"}]');
 		expect(calls).toEqual([
 			["builtin:people", "listGroups", { includeArchived: true }],
@@ -336,14 +336,14 @@ describe("usePluginActions", () => {
 			props: { runtime: new ClientRuntime([]), target: Actions },
 		});
 		await expect
-			.element(screen.container.querySelector("[data-answer]")!)
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
 			.toHaveTextContent("failed: No host runs this component");
 	});
 
 	it("rejects outside any runtime", async () => {
 		const screen = await render(Actions);
 		await expect
-			.element(screen.container.querySelector("[data-answer]")!)
+			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
 			.toHaveTextContent("failed: No host runs this component");
 	});
 });

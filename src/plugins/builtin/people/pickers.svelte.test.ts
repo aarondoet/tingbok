@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-svelte";
+import "../../../app.css";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
+import { createPeopleFake } from "../../../../tests/helpers/people-fake.ts";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import GroupPicker from "./GroupPicker.svelte";
+import PersonChip from "./PersonChip.svelte";
+import PersonPicker from "./PersonPicker.svelte";
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishMessages } =
+		await import("../../../../tests/helpers/plugin-samples.ts");
+	const { default: texts } = await import("./messages/en.json");
+	return englishMessages(texts);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+async function show(target: never, props: Record<string, unknown> = {}) {
+	const fake = createPeopleFake();
+	const screen = await render(Provide, {
+		props: {
+			runtime: new ClientRuntime([], fake.call as never),
+			scope: "builtin:people",
+			target,
+			props,
+		},
+	});
+	return { fake, screen };
+}
+
+describe("PersonPicker", () => {
+	it("chooses one person by typing and offers no archived person", async () => {
+		const { fake, screen } = await show(PersonPicker as never, {
+			selected: [],
+			id: "pick",
+			"aria-label": "Person",
+		});
+		fake.people[1]!.handle = "gerda";
+		fake.people[1]!.archived = true;
+		const box = screen.getByRole("combobox");
+		await box.fill("g");
+		await expect
+			.element(screen.getByRole("option", { name: /Gerda/ }))
+			.not.toBeInTheDocument();
+		await box.fill("jane");
+		await screen.getByRole("option", { name: "Jane Doe (@jane)" }).click();
+		await expect.element(box).toHaveValue("Jane Doe (@jane)");
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("chooses several people and groups, and sends the kinds it was given", async () => {
+		const { fake, screen } = await show(PersonPicker as never, {
+			"aria-label": "People",
+			multiple: true,
+			includeGroups: true,
+			kinds: ["member"],
+		});
+		const box = screen.getByRole("combobox");
+		await box.fill("exec");
+		await screen
+			.getByRole("option", { name: "Executive (@executive)" })
+			.click();
+		await box.fill("jane");
+		await screen.getByRole("option", { name: "Jane Doe (@jane)" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: /Executive/ }))
+			.toBeVisible();
+		expect(fake.named("pickPeople").at(-1)!.input).toMatchObject({
+			includeGroups: true,
+			kinds: ["member"],
+		});
+	});
+
+	it("labels a person without a handle by the name alone", async () => {
+		const { fake, screen } = await show(PersonPicker as never);
+		fake.people[1]!.handle = undefined;
+		await screen.getByRole("combobox").fill("jane");
+		await expect
+			.element(screen.getByRole("option", { name: "Jane Doe (@jane)" }))
+			.toBeVisible();
+	});
+});
+
+describe("GroupPicker", () => {
+	it("chooses a group by name or handle", async () => {
+		const { screen } = await show(GroupPicker as never, {
+			"aria-label": "Group",
+		});
+		const box = screen.getByRole("combobox");
+		await box.fill("board");
+		await expect.element(screen.getByRole("option")).not.toBeInTheDocument();
+		await box.fill("exec");
+		await screen.getByRole("option", { name: "Executive" }).click();
+		await expect.element(box).toHaveValue("Executive");
+		await box.fill("");
+		await expect
+			.element(screen.getByRole("option", { name: "Executive" }))
+			.toBeVisible();
+	});
+});
+
+describe("PersonChip", () => {
+	it("shows the kind, and the archived and forgotten states, in both pointer modes", async () => {
+		await forEachPointer(async () => {
+			const member = await render(PersonChip, {
+				props: {
+					person: {
+						displayName: "Jane",
+						kind: "member",
+						archived: false,
+						forgotten: false,
+					},
+				},
+			});
+			await expect.element(member.getByText("Jane")).toBeVisible();
+			await expect.element(member.getByText("Member")).toBeVisible();
+			member.unmount();
+			const archived = await render(PersonChip, {
+				props: {
+					person: {
+						displayName: "Gerda",
+						kind: "guest",
+						archived: true,
+						forgotten: false,
+					},
+				},
+			});
+			await expect.element(archived.getByText("Archived")).toBeVisible();
+			await expectNoAxeViolations(archived.container);
+			archived.unmount();
+			const forgotten = await render(PersonChip, {
+				props: {
+					person: {
+						displayName: "P-3",
+						kind: "contact",
+						archived: true,
+						forgotten: true,
+					},
+				},
+			});
+			await expect
+				.element(forgotten.getByText("Forgotten person"))
+				.toBeVisible();
+			await expect
+				.element(forgotten.getByText("Forgotten", { exact: true }))
+				.toBeVisible();
+			await expect
+				.element(forgotten.getByText("Archived"))
+				.not.toBeInTheDocument();
+			await expect.element(forgotten.getByText("Contact")).toBeVisible();
+			forgotten.unmount();
+		});
+	});
+});

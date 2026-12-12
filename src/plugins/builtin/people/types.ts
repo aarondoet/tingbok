@@ -1,4 +1,5 @@
 import type { HookSpec, I18nKey } from "@tingbok/plugin-sdk";
+import type { Component } from "svelte";
 
 /** A person as other plugins and the pickers see them: no email, no note. */
 export interface PersonSummary {
@@ -75,6 +76,13 @@ export interface PersonBadge {
 }
 
 declare module "@tingbok/plugin-sdk" {
+	interface PluginClientExports {
+		"builtin:people": {
+			PersonPicker: Component<any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the picker's props are its own
+			GroupPicker: Component<any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the picker's props are its own
+			PersonChip: Component<any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the chip's props are its own
+		};
+	}
 	interface PluginExports {
 		"builtin:people": PeopleExports;
 	}

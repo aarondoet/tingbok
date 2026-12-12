@@ -6,6 +6,7 @@
 	"tingbokPlugin": {
 		"id": "builtin:people",
 		"manifest": "./manifest.ts",
-		"server": "./server.ts"
+		"server": "./server.ts",
+		"client": "./client.ts"
 	}
 }

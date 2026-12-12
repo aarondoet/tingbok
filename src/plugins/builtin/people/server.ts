@@ -220,7 +220,7 @@ export default defineServer({
 					ok: false as const,
 					error: error.code as PeopleErrorCode,
 					...(error.denials.length > 0
-						? { reasons: error.denials.map((denial) => denial.reason.key) }
+						? { reasons: error.denials.map((denial) => denial.reason()) }
 						: {}),
 				};
 			}
