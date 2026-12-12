@@ -28,7 +28,9 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 	if (!locals.user) redirect(303, loginPath(`${url.pathname}${url.search}`));
 	const row = await db().query.protocol.findFirst({
 		where: { slug: params.slug },
-		with: { type: { columns: { name: true, shortName: true, indexing: true } } },
+		with: {
+			type: { columns: { name: true, shortName: true, indexing: true } },
+		},
 	});
 	if (!row) error(404);
 	const actor = actorOf(locals);

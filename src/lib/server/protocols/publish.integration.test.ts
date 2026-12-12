@@ -137,7 +137,12 @@ beforeAll(async () => {
 	});
 	await db()
 		.insert(user)
-		.values({ id: actor.id, name: "Eve", email: "eve@example.org", locale: "en" });
+		.values({
+			id: actor.id,
+			name: "Eve",
+			email: "eve@example.org",
+			locale: "en",
+		});
 	const [type] = await db()
 		.insert(meetingType)
 		.values({ name: "Publishing board", shortName: "Pub" })
@@ -338,7 +343,11 @@ describe("publishing a protocol", () => {
 								},
 							],
 						}
-					: noHooks.run(point as never, payload, options as never),
+					: (noHooks.run as (...a: unknown[]) => unknown)(
+							point,
+							payload,
+							options,
+						),
 		} as unknown as PublishDeps["hooks"];
 		await publishProtocol(deps({ hooks }), id, { actor });
 		const extra = (await exportsOf(id)).find(
@@ -358,7 +367,11 @@ describe("publishing a protocol", () => {
 				options?: { tx?: unknown },
 			) => {
 				seen.push(point);
-				return noHooks.run(point as never, payload, options as never);
+				return (noHooks.run as (...a: unknown[]) => unknown)(
+					point,
+					payload,
+					options,
+				);
 			},
 		} as unknown as PublishDeps["hooks"];
 		await publishProtocol(deps({ hooks }), id, { actor });
@@ -406,7 +419,6 @@ describe("a crash at every step", () => {
 			// No committed file is without a row.
 			const files = await db().query.storedFile.findMany({
 				where: { state: "committed", kind: "protocol-export" },
-				with: {},
 			});
 			const linked = new Set(
 				(await db().query.protocolExport.findMany()).map((e) => e.fileId),
