@@ -60,7 +60,6 @@ export type ProtocolNodes = {
 	/** The page title. */
 	name: string;
 	typeName: string;
-	typeUrl?: string;
 	/** Wall-clock start and end, converted with the resolved zone; plain dates when `dateOnly`. */
 	start: Temporal.PlainDateTime;
 	end?: Temporal.PlainDateTime;
@@ -136,7 +135,6 @@ export function protocolNodes(input: ProtocolNodes): Node[] {
 					"@type": "ListItem",
 					position: 2,
 					name: input.typeName,
-					...(input.typeUrl ? { item: input.typeUrl } : {}),
 				},
 				{
 					"@type": "ListItem",

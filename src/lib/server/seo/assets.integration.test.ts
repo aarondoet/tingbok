@@ -298,6 +298,22 @@ describe("the settings form and the admin page", () => {
 				})
 			).length,
 		).toBeGreaterThan(1);
+		expect(
+			await outcome({
+				...form,
+				descriptionEn: "",
+				descriptionDe: "Deutsch",
+				imageAltEn: "A logo",
+				imageAltDe: "Ein Logo",
+			}),
+		).toBe("/admin/seo?saved=1");
+		expect(
+			await outcome({
+				...form,
+				descriptionDe: "Deutsch",
+				imageAltDe: "Ein Logo",
+			}),
+		).toBe("/admin/seo?saved=1");
 		expect(await outcome({ ...form, siteName: "" })).toMatchObject({
 			issues: expect.any(Array),
 		});
