@@ -175,6 +175,7 @@
 			version={data.version}
 			indexing={data.indexing}
 			hasInternal={data.hasInternal}
+			canChangeIndexing={data.canIndexing}
 			{title}
 		/>
 	{:else if data.outline.length === 0}
@@ -184,14 +185,16 @@
 	{/if}
 
 	{#if data.canIndexing}
-		<SearchEnginesForm
-			protocolId={data.id}
-			own={data.ownIndexing}
-			effective={data.indexing}
-			source={data.indexingSource}
-			anonymousRead={data.anonymousRead}
-			saved={data.indexingSaved}
-		/>
+		<div id="search-engines">
+			<SearchEnginesForm
+				protocolId={data.id}
+				own={data.ownIndexing}
+				effective={data.indexing}
+				source={data.indexingSource}
+				anonymousRead={data.anonymousRead}
+				saved={data.indexingSaved}
+			/>
+		</div>
 	{/if}
 
 	<AttachmentsPanel

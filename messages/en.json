@@ -1874,6 +1874,7 @@
 	"seo_source_plugin": "set by a plugin",
 	"seo_no_anonymous_read": "The meeting type does not allow anonymous reading, so this setting has no effect until it does.",
 	"publish_indexing_change": "You can change this under “Search engines” on the protocol page, also after publishing.",
+	"publish_indexing_link": "Go to the “Search engines” choice on this page",
 	"error_code_seo_settings_changed": "Someone else changed these settings first. Reload the page and try again.",
 	"seo_admin_title": {
 		"message": "Search engines and sharing",

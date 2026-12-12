@@ -1205,6 +1205,7 @@
 	"seo_source_plugin": "von einem Plugin festgelegt",
 	"seo_no_anonymous_read": "Der Sitzungstyp erlaubt kein anonymes Lesen. Diese Einstellung wirkt erst, wenn er es erlaubt.",
 	"publish_indexing_change": "Das lässt sich unter „Suchmaschinen“ auf der Protokollseite ändern, auch nach der Veröffentlichung.",
+	"publish_indexing_link": "Zur Auswahl „Suchmaschinen“ auf dieser Seite",
 	"error_code_seo_settings_changed": "Jemand anderes hat diese Einstellungen zuerst geändert. Lade die Seite neu und versuche es noch einmal.",
 	"seo_admin_title": {
 		"message": "Suchmaschinen und Teilen",

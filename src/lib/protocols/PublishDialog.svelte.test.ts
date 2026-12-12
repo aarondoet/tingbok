@@ -129,6 +129,23 @@ describe("the publish dialog", () => {
 		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
 	});
 
+	it("links to the protocol's search engine choice when the user may change it, and not otherwise", async () => {
+		const withLink = await render(
+			PublishDialog,
+			props(`${FRONT}## A\n`, { canChangeIndexing: true }),
+		);
+		const link = withLink.getByRole("link", {
+			name: "Go to the “Search engines” choice on this page",
+		});
+		await expect.element(link).toHaveAttribute("href", "#search-engines");
+		await link.click();
+		await expect.element(withLink.getByRole("dialog")).not.toBeInTheDocument();
+		const withoutLink = await render(PublishDialog, props(`${FRONT}## A\n`));
+		expect(
+			withoutLink.getByRole("link", { name: /Search engines/ }).query(),
+		).toBeNull();
+	});
+
 	it("hands the diagnostic's offset to the editors, then closes", async () => {
 		const onGoTo = vi.fn();
 		const screen = await render(

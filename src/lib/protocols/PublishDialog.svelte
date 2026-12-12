@@ -47,6 +47,8 @@
 		hasInternal: boolean;
 		/** "Go to text": the dialog closes and the editors move their cursor to the offset. */
 		onGoTo?: (offset: number) => void;
+		/** The user may change the protocol's search engine choice, which the page shows under `#search-engines`. */
+		canChangeIndexing?: boolean;
 	};
 	let {
 		open = $bindable(false),
@@ -60,6 +62,7 @@
 		indexing,
 		hasInternal,
 		onGoTo,
+		canChangeIndexing = false,
 	}: Props = $props();
 
 	/**
@@ -166,7 +169,14 @@
 				? m.publish_indexing_index()
 				: m.publish_indexing_noindex()}
 		</P>
-		<P>{m.publish_indexing_change()}</P>
+		{#if canChangeIndexing}
+			<P>
+				{m.publish_indexing_change()}
+				<a href="#search-engines" onclick={() => (open = false)}>
+					{m.publish_indexing_link()}
+				</a>
+			</P>
+		{/if}
 		<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 	</div>
 	{#snippet footer()}
