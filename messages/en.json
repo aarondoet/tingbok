@@ -1757,5 +1757,10 @@
 	"lintentry_announce_fixed": "Fixed: {$label}",
 	"lintentry_fixes_label": "Quick fixes",
 	"lintentry_announce_none_left": "No problems left.",
-	"source_editor_problems_panel": "Problems"
+	"source_editor_problems_panel": "Problems",
+	"pdf_watermark_in_progress": "IN PROGRESS",
+	"pdf_watermark_draft": "DRAFT",
+	"pdf_internal_notice": "Internal version, not for distribution",
+	"pdf_internal_part": "Internal part",
+	"pdf_page_number": "Page {$page} of {$total}"
 }

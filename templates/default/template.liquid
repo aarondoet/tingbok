@@ -1,0 +1,21 @@
+{%- if watermark -%}
+<div class="watermark" aria-hidden="true">{{ watermark }}</div>
+{%- endif -%}
+<main class="protocol">
+<header class="protocol-head">
+<h1>{{ protocol.title }}</h1>
+<p class="meta">{{ type.name }} · {{ protocol.date }}</p>
+{%- if access == "internal" %}
+<p class="internal-notice">{{ labels.internal_notice }}</p>
+{%- endif %}
+</header>
+{%- if intro != "" %}
+<section class="intro">{{ intro | raw }}</section>
+{%- endif %}
+{%- for item in agenda %}
+<section class="agenda-item">
+<h2>{{ item.title }}</h2>
+{{ item.html | raw }}
+</section>
+{%- endfor %}
+</main>

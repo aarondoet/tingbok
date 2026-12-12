@@ -1,0 +1,88 @@
+@page {
+	size: A4;
+	margin: 20mm 15mm;
+}
+html {
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	font-size: 10pt;
+	line-height: 1.4;
+	color: #111;
+}
+body {
+	margin: 0;
+}
+h1 {
+	font-size: 18pt;
+	margin: 0 0 2mm;
+}
+h2 {
+	font-size: 13pt;
+	margin: 6mm 0 2mm;
+	break-after: avoid;
+}
+h3,
+h4 {
+	break-after: avoid;
+}
+.meta {
+	margin: 0 0 4mm;
+	color: #444;
+}
+.internal-notice {
+	margin: 0 0 4mm;
+	font-weight: bold;
+}
+img {
+	max-width: 100%;
+	break-inside: avoid;
+}
+table {
+	border-collapse: collapse;
+}
+th,
+td {
+	border: 1px solid #888;
+	padding: 1mm 2mm;
+}
+pre,
+code {
+	font-family: "Courier New", monospace;
+	font-size: 9pt;
+}
+pre {
+	white-space: pre-wrap;
+	break-inside: avoid;
+}
+.internal-part {
+	border-left: 1mm solid #888;
+	padding-left: 3mm;
+}
+/* A fixed size: the box never shows how much was hidden. */
+.internal-placeholder {
+	box-sizing: border-box;
+	height: 12mm;
+	margin: 3mm 0;
+	padding: 2mm 3mm;
+	overflow: hidden;
+	border: 0.3mm dashed #888;
+	color: #444;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	break-inside: avoid;
+}
+.missing-image {
+	font-style: italic;
+}
+.watermark {
+	position: fixed;
+	top: 45%;
+	left: 0;
+	right: 0;
+	text-align: center;
+	font-size: 64pt;
+	font-weight: bold;
+	letter-spacing: 4mm;
+	color: rgba(0, 0, 0, 0.08);
+	transform: rotate(-30deg);
+	z-index: -1;
+}
