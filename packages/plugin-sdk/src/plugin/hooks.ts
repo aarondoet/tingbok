@@ -222,6 +222,24 @@ export interface PluginHookPoints {}
 
 export type HookPoints = CoreHookPoints & PluginHookPoints;
 
+/**
+ * The context shared by the handlers of one `run`: a mutable object that is created empty for
+ * each run and handed to every `before` handler and then to every `wrap` handler of that run, in
+ * the order they run. It is never part of the payload, so it does not reach the function the hook
+ * wraps or the caller, and `after`, `resolve` and `collect` handlers do not get it. A library
+ * plugin augments this interface to type the helpers and values it shares:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface HookContext {
+ *     someValue?: number;
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface HookContext {}
+
 /** The names of the hook points that support a mode. */
 export type HookName<M extends HookMode> = {
 	[K in keyof HookPoints]: M extends HookPoints[K]["modes"] ? K : never;
@@ -281,7 +299,10 @@ export type ResolveHandler<K> = K extends SynchronousResolveName
 export interface RunOptions<K = unknown> {
 	/** The transaction an `after` point's event is recorded in; delivered only if it commits. */
 	tx?: unknown;
-	/** The function a `wrap` point wraps (around-advice); its result is the `run` result. */
+	/**
+	 * The function a `wrap` point wraps (around-advice); its result is the `run` result. The point's
+	 * `before` handlers run first, then the `wrap` handlers, sharing one `HookContext`.
+	 */
 	inner?: (payload: Readonly<PayloadOf<K>>) => Promise<unknown>;
 }
 
@@ -300,12 +321,14 @@ export type RunResult<K> = [ResultOf<K>] extends [never]
 export interface Hooks {
 	/**
 	 * Runs inside the originating transaction's preparation phase. Returns a partial patch (merged
-	 * in order) or throws `HookAbort` to veto. Timeout-guarded.
+	 * in order) or throws `HookAbort` to veto. Timeout-guarded. `context` is shared by all handlers
+	 * of the run (`before` handlers first, then `wrap` handlers) and is not part of the payload.
 	 */
 	before<K extends HookPointFor<"before">>(
 		point: K,
 		handler: (
 			payload: Readonly<PayloadOf<K>>,
+			context: HookContext,
 		) => Partial<PayloadOf<K>> | void | Promise<Partial<PayloadOf<K>> | void>,
 		options?: HookOptions,
 	): void;
@@ -318,12 +341,16 @@ export interface Hooks {
 		handler: (payload: Readonly<PayloadOf<K>>) => void | Promise<void>,
 		options?: HookOptions,
 	): void;
-	/** Around-advice for functions that declare themselves wrappable. */
+	/**
+	 * Around-advice for functions that declare themselves wrappable. `context` is the object the
+	 * run's `before` handlers saw (they run first); it is not part of the payload.
+	 */
 	wrap<K extends HookPointFor<"wrap">, R = unknown>(
 		point: K,
 		handler: (
 			next: (payload?: PayloadOf<K>) => Promise<R>,
 			payload: Readonly<PayloadOf<K>>,
+			context: HookContext,
 		) => Promise<R>,
 		options?: HookOptions,
 	): void;

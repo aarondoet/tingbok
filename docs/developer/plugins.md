@@ -219,6 +219,20 @@ The checks cover what this release implements; a later release may add checks.
 
 Core fires these points; a plugin registers with `ctx.hooks.before`, `after` or `resolve` (the modes are in the table). A `before` handler runs in the operation's transaction before it writes: it may return a partial patch (merged in order) or throw `HookAbort` with a message, which refuses the action with the error `hook-aborted` and your message. An `after` handler is delivered through the outbox after the commit, on any instance and at least once, so it must be idempotent. A plugin that is not enabled receives nothing. The date in an `after` payload is ISO text (`2026-12-24`, `2026-12-24T19:00:00`), because the outbox stores JSON.
 
+**The shared hook context.** Every call of a point (`hooks.run`) creates one empty, mutable `context` object. `before` handlers get it as their second argument and `wrap` handlers as their third, so a handler that runs earlier can leave helpers or precomputed values for the ones after it. Unlike a returned patch, the context is never merged into the payload, so it does not reach the function a `wrap` point wraps. For a call that runs both modes (a point that permits `before` and `wrap`, run with `inner`), the order is fixed: all `before` handlers first, then the `wrap` handlers, with the same object. `after`, `resolve` and `collect` handlers get no context. Handlers run in the usual order (core, then plugins by dependency order, then priority), so a handler can rely on the values of plugins it depends on. A library plugin types its values by augmenting `HookContext`:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface HookContext {
+		someValue?: number;
+	}
+}
+
+ctx.hooks.before("protocol.create", (_payload, context) => {
+	context.someValue = 5; // a later handler reads context.someValue
+});
+```
+
 | Point | Mode | Fired by | Payload |
 | --- | --- | --- | --- |
 | `protocol.create` | before, after | creating a protocol | `typeId`, `date`; a `before` patch may change `date` (a date, not a time). The `after` event adds `protocolId` |
