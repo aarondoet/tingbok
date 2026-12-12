@@ -242,3 +242,35 @@ describe("ctx.audit in the testkit", () => {
 		}
 	});
 });
+
+describe("runJob in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("runs a job a plugin defined, and refuses one that is not defined", async () => {
+		const hello = await load("example-hello");
+		const seen: unknown[] = [];
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				ctx.jobs.define<{ n: number }>("count", async (payload) => {
+					seen.push(payload);
+				});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			await host.runJob("example:hello" as PluginId, "count", { n: 1 });
+			await host.runJob("example:hello" as PluginId, "count");
+			expect(seen).toEqual([{ n: 1 }, {}]);
+			await expect(
+				host.runJob("example:hello" as PluginId, "missing"),
+			).rejects.toThrow("No job example:hello/missing");
+		} finally {
+			await host.close();
+		}
+	});
+});

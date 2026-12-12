@@ -159,6 +159,8 @@ export interface TestHost {
 	readonly admin: Sql;
 	/** Runs the plugin's provisioning again, as the app does on every start: a second run applies nothing. */
 	reprovision(id: PluginId): Promise<ProvisionResult>;
+	/** Runs a job a plugin defined, as the queue would (its `<plugin>/<job>` name and payload). */
+	runJob(id: PluginId, name: string, payload?: unknown): Promise<void>;
 	/** Runs every `after` handler once for each recorded event whose name it listens to. */
 	deliverEvents(): Promise<void>;
 	close(): Promise<void>;
@@ -536,6 +538,14 @@ export async function createTestHost(
 		db: pluginDatabase,
 		admin,
 		reprovision: provision,
+		async runJob(id, name, payload = {}) {
+			const full = `${id}/${name}`;
+			const definition = registrations
+				.jobDefinitions()
+				.find((job) => job.name === full);
+			if (!definition) throw new Error(`No job ${full} is defined`);
+			await definition.handler(payload as never, undefined as never);
+		},
 		async deliverEvents() {
 			for (const event of [...events]) {
 				for (const [, handler] of afterHandlers) {
