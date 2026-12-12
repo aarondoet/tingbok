@@ -1,0 +1,161 @@
+{
+	"api": {
+		"actions": {
+			"archivePerson": "builtin:people.manage",
+			"createGroup": "builtin:people.manage",
+			"createPerson": "builtin:people.manage",
+			"forgetPerson": "builtin:people.manage",
+			"getGroup": "builtin:people.read",
+			"getPerson": "builtin:people.manage",
+			"linkPerson": "builtin:people.manage",
+			"listGroups": "builtin:people.read",
+			"listPeople": "builtin:people.manage",
+			"mergePeople": "builtin:people.manage",
+			"pickPeople": "builtin:people.read",
+			"restorePerson": "builtin:people.manage",
+			"runBackfill": "builtin:people.manage",
+			"searchAccounts": "builtin:people.manage",
+			"setGroupArchived": "builtin:people.manage",
+			"setGroupMembers": "builtin:people.manage",
+			"similarPeople": "builtin:people.manage",
+			"updateGroup": "builtin:people.manage",
+			"updatePerson": "builtin:people.manage"
+		},
+		"events": {},
+		"exports": {
+			"client": {
+				"GroupPicker": "LegacyComponentType",
+				"PersonChip": "LegacyComponentType",
+				"PersonPicker": "LegacyComponentType"
+			},
+			"server": {
+				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
+				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
+				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
+				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
+				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
+				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
+				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
+				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
+				"userIdOf": "(personId: string) => Promise<string | undefined>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {
+			"membership.added": {
+				"modes": [
+					"after"
+				],
+				"name": "membership.added"
+			},
+			"membership.removed": {
+				"modes": [
+					"after"
+				],
+				"name": "membership.removed"
+			},
+			"people-group.archived": {
+				"modes": [
+					"after"
+				],
+				"name": "people-group.archived"
+			},
+			"people-group.changed": {
+				"modes": [
+					"after"
+				],
+				"name": "people-group.changed"
+			},
+			"people-group.created": {
+				"modes": [
+					"after"
+				],
+				"name": "people-group.created"
+			},
+			"person.archived": {
+				"modes": [
+					"after"
+				],
+				"name": "person.archived"
+			},
+			"person.before-archive": {
+				"modes": [
+					"collect"
+				],
+				"name": "person.before-archive"
+			},
+			"person.created": {
+				"modes": [
+					"after"
+				],
+				"name": "person.created"
+			},
+			"person.forgotten": {
+				"modes": [
+					"after"
+				],
+				"name": "person.forgotten"
+			},
+			"person.merged": {
+				"modes": [
+					"after"
+				],
+				"name": "person.merged"
+			},
+			"person.resolve-extra": {
+				"modes": [
+					"collect"
+				],
+				"name": "person.resolve-extra"
+			},
+			"person.restored": {
+				"modes": [
+					"after"
+				],
+				"name": "person.restored"
+			},
+			"person.updated": {
+				"modes": [
+					"after"
+				],
+				"name": "person.updated"
+			}
+		},
+		"permissions": {
+			"builtin:people.manage": {
+				"rule": {
+					"anyType": "manage"
+				},
+				"scope": "global"
+			},
+			"builtin:people.read": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
+		"settings": {
+			"global": {
+				"entries": {
+					"autoCreatePeople": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
+					"showGuestsInSuggestions": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "builtin:people",
+	"version": "0.1.0"
+}
