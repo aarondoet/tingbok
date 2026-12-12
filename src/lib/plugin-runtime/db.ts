@@ -236,6 +236,17 @@ export function pluginIdOfSchema(schema: string): string {
 	return `${rest.slice(0, split)}:${rest.slice(split + 1)}`;
 }
 
+/** The actor of an entry: the one the plugin named, else the plugin (a user or token needs an id). */
+function auditActorOf(
+	kind: "user" | "token" | "system" | "anonymous" | null,
+	id: string | null,
+	plugin: string,
+): AuditActor {
+	if (kind === "system" || kind === "anonymous") return { kind };
+	if ((kind === "user" || kind === "token") && id) return { kind, id };
+	return { kind: "plugin", id: plugin };
+}
+
 /** Moves up to `limit` of a plugin's audit entries into the audit log, in `tx`; returns how many it moved. */
 async function moveAuditBatch(
 	tx: Transaction,
@@ -259,12 +270,7 @@ async function moveAuditBatch(
 	for (const row of rows) {
 		await appendAudit(tx, {
 			action: `${plugin}.${row.action}`,
-			actor: row.actor_kind
-				? {
-						kind: row.actor_kind,
-						...(row.actor_id ? { id: row.actor_id } : {}),
-					}
-				: { kind: "plugin", id: plugin },
+			actor: auditActorOf(row.actor_kind, row.actor_id, plugin),
 			...(row.subject ? { target: { kind: plugin, id: row.subject } } : {}),
 			metadata: row.data,
 		});

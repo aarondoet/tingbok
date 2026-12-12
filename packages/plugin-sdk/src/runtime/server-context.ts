@@ -136,7 +136,10 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			},
 		},
 		audit: {
-			async write(tx, entry) {
+			async write(
+				tx: PluginDb,
+				entry: Parameters<ServerContext["audit"]["write"]>[1],
+			) {
 				// raw-sql: writes the plugin's own _audit, a host-managed table that Drizzle does not know; the action check is the table's.
 				await tx.execute(
 					sql`INSERT INTO ${sql.identifier(pluginSchemaName(services.id))}.${sql.identifier(AUDIT_TABLE)} (action, subject, data, actor_kind, actor_id) VALUES (${entry.action}, ${entry.subject ?? null}, ${JSON.stringify(entry.data ?? {})}::text::jsonb, ${entry.actor?.kind ?? null}, ${entry.actor?.id ?? null})`,

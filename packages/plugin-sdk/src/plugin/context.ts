@@ -10,7 +10,8 @@ import type {
 	ObjectSchema,
 	ObjectEntries,
 } from "valibot";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { EmptyRelations } from "drizzle-orm";
 import type { Component } from "svelte";
 import type { Auth } from "../auth/index.ts";
 import type { I18nKey } from "../i18n/types.ts";
@@ -27,7 +28,7 @@ import type {
 import type { PermissionId } from "./permissions.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
-export type PluginDb = PgDatabase<PgQueryResultHKT, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the plugin's own schema
+export type PluginDb = PgAsyncDatabase<PgQueryResultHKT, EmptyRelations>;
 
 /** The non-secret instance configuration. */
 export interface InstanceConfig {

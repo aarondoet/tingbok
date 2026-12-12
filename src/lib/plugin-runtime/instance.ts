@@ -10,7 +10,12 @@ import { auditHookFailed } from "../server/audit/core.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
-import { createHookEngine, type HookEngine } from "@tingbok/plugin-sdk/runtime";
+import {
+	createHookEngine,
+	type HookEngine,
+	pointModesFrom,
+} from "@tingbok/plugin-sdk/runtime";
+import { bundled } from "./bundled.ts";
 import type { Transaction } from "../server/db/client.ts";
 import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
 import { config } from "../server/startup.ts";
@@ -47,6 +52,9 @@ export async function recordDeadLetter(
 export const hookEngine: HookEngine<Transaction> =
 	createHookEngine<Transaction>({
 		activeOrder: () => activeOrder,
+		pluginPointModes: pointModesFrom(() =>
+			bundled.map((entry) => entry.manifest),
+		),
 		afterHandler: (name, event, deliver) => {
 			if (!outboxHandlers.get(name)) {
 				outboxHandlers.register({

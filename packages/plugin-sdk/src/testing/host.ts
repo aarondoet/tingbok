@@ -18,7 +18,11 @@ import type {
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
-import { createHookEngine, type HookEngine } from "../runtime/hooks.ts";
+import {
+	createHookEngine,
+	type HookEngine,
+	pointModesFrom,
+} from "../runtime/hooks.ts";
 import { PluginRegistry, type Resolution } from "../runtime/registry.ts";
 import {
 	type Field,
@@ -402,6 +406,9 @@ export async function createTestHost(
 	let eventSeq = 0;
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
+		pluginPointModes: pointModesFrom(() =>
+			options.plugins.map((plugin) => plugin.manifest),
+		),
 		afterHandler: (name, event, deliver) => {
 			afterHandlers.set(name, { event, deliver });
 		},
