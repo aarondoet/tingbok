@@ -153,7 +153,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P8-0 | People | in progress | Q20, Q21, Q22, Q28 decided 2026-12-12 (see `docs/decisions.md`). |
+| P8-0 | People | in progress | Q20, Q21, Q22, Q28 decided 2026-12-12 (see `docs/decisions.md`). Done on branch `p8-0-people`: `ctx.users`, `ctx.audit` (`_audit` relay), hook-point modes, and the plugin's server side (schema, service, hooks, exports, mentions, actions) with integration tests. Open: admin pages and pickers, `ConfirmDialog` flows, `people-group` setting kind, dependency enforcement on disable, messages for the UI, docs, API snapshot, changeset, 100% coverage, e2e, multi-instance and confidentiality tests. |
 | P8-1 | Attendance | open |  |
 | P8-2 | Calendar: accounts, source events, push | open | Blocked on Q12, Q19 until asked. |
 | P8-3 | Calendar: feed | open |  |
