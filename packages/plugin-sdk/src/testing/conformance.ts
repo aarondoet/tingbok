@@ -588,6 +588,52 @@ async function checkConfidentiality(
 	}
 }
 
+/**
+ * Runs the plugin's `seo.head` handlers over a protocol page whose internal part carries a marker. The
+ * base head holds only public text; whatever the handlers add to the title, description, Open Graph
+ * properties, meta tags or JSON-LD must not contain the internal marker (SPEC §8.10).
+ */
+async function checkSeoHead(options: ConformanceOptions): Promise<void> {
+	const protocolId = "00000000-0000-4000-8000-000000000c0f";
+	const host = await createTestHost({
+		plugins: options.plugins,
+		database: await options.database(),
+		protocols: [
+			{
+				id: protocolId,
+				publicText: `## Open\n\n${PUBLIC_MARKER}\n`,
+				internalText: `## Open\n\n${PUBLIC_MARKER}\n\n\`\`\`internal\n${INTERNAL_MARKER}\n\`\`\`\n`,
+			},
+		],
+	});
+	try {
+		assertProvisioned(host, options.id);
+		const base = {
+			title: PUBLIC_MARKER,
+			description: PUBLIC_MARKER,
+			canonical: "https://example.test/p/conformance/open",
+			robots: { follow: true, extra: [] },
+			openGraph: { "og:title": PUBLIC_MARKER },
+			meta: [],
+			jsonLd: [{ "@type": "Report", name: PUBLIC_MARKER }],
+		};
+		const head = await host.hooks.run(
+			"seo.head",
+			{
+				page: { kind: "protocol", protocolId, typeId: "conformance" },
+				locale: "en",
+			},
+			{ inner: () => Promise.resolve(base) },
+		);
+		assert.ok(
+			!JSON.stringify(head ?? null).includes(INTERNAL_MARKER),
+			"seo.head returns internal protocol text in the head data of a public page",
+		);
+	} finally {
+		await host.close();
+	}
+}
+
 /** The conformance checks of one plugin, in the order they run. */
 export function conformanceChecks(
 	options: ConformanceOptions,
@@ -719,6 +765,11 @@ export function conformanceChecks(
 	checks.push({
 		name: "keeps internal text from a public reader on its routes and actions",
 		run: () => checkConfidentiality(options),
+	});
+
+	checks.push({
+		name: "keeps internal text out of the head data of its public pages",
+		run: () => checkSeoHead(options),
 	});
 
 	checks.push({
