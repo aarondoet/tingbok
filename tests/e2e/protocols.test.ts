@@ -103,17 +103,18 @@ test(
 	},
 );
 
-test("the start page is a dashboard with the upcoming and the recent protocols", async ({
-	page,
-	expectAccessible,
-}) => {
-	await signInAdmin(page, "Dora Dashboard");
-	await page.goto("/");
-	await expect(
-		page.getByRole("heading", { level: 2, name: "Upcoming meetings" }),
-	).toBeVisible();
-	await expect(
-		page.getByRole("heading", { level: 2, name: "Recent protocols" }),
-	).toBeVisible();
-	await expectAccessible();
-});
+test(
+	"the start page is a dashboard with the upcoming and the recent protocols",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		await signInAdmin(page, "Dora Dashboard");
+		await page.goto("/");
+		await expect(
+			page.getByRole("heading", { level: 2, name: "Upcoming meetings" }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("heading", { level: 2, name: "Recent protocols" }),
+		).toBeVisible();
+		await expectAccessible();
+	},
+);

@@ -1,0 +1,237 @@
+import { randomUUID } from "node:crypto";
+import type { Browser, Page } from "@playwright/test";
+import { signInAs, upsertMockUser } from "../../helpers/login.ts";
+import { expectNoScriptOnlyLinks } from "../../helpers/no-js.ts";
+import { expect, test } from "../test.ts";
+
+/*
+ * The no-JavaScript journeys that need data made with JavaScript (publishing is a JavaScript-only
+ * action): reading protocols, public and internal, the published public page, attachments and the
+ * draft and stored PDF, paging the list. Each test runs in the `no-js` project (JavaScript off) and
+ * in chromium (JavaScript on), so both ways give the same result. Setup runs in a context of its own
+ * with JavaScript on.
+ */
+
+const DATE = "2026-12-24";
+const PDF = Buffer.from("%PDF-1.4 attachment");
+
+type Fixture = {
+	shortName: string;
+	typeName: string;
+	draft: string;
+	published: string;
+};
+
+/** Creates a type open to anonymous readers with a draft and a published protocol, both with an attachment. */
+async function makeFixture(
+	browser: Browser,
+	baseURL: string | undefined,
+): Promise<Fixture> {
+	const suffix = randomUUID().slice(0, 8);
+	const email = `nojs-${suffix}@example.org`;
+	await upsertMockUser({ name: `Nina ${suffix}`, email, groups: ["admin"] });
+	const context = await browser.newContext({
+		baseURL,
+		javaScriptEnabled: true,
+	});
+	const page = await context.newPage();
+	await signInAs(page, email);
+	const shortName = `n${suffix}`;
+	const typeName = `Senate ${suffix}`;
+	await page.goto("/meeting-types/new");
+	await page
+		.getByRole("textbox", { name: "Name (required)", exact: true })
+		.fill(typeName);
+	await page
+		.getByRole("textbox", { name: "Short name (required)", exact: true })
+		.fill(shortName);
+	await page.getByRole("button", { name: "Create meeting type" }).click();
+	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	const id = new URL(page.url()).pathname.split("/").pop() ?? "";
+	await page.getByRole("checkbox", { name: "Read without signing in" }).check();
+	await page.getByRole("button", { name: "Save settings" }).click();
+	await expect(page.getByText("The settings are saved.")).toBeVisible();
+
+	const draft = await draftProtocol(page, id, shortName, "2026-12-23");
+	const published = await draftProtocol(page, id, shortName, DATE);
+	await page.getByRole("button", { name: "Publish…" }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Publish protocol" })
+		.click();
+	await expect(
+		page.getByText("This protocol is published and cannot be edited."),
+	).toBeVisible();
+	await context.close();
+	return { shortName, typeName, draft, published };
+}
+
+/** Creates a protocol, uploads a public attachment, compiles a draft; returns its slug. */
+async function draftProtocol(
+	page: Page,
+	typeId: string,
+	shortName: string,
+	date: string,
+): Promise<string> {
+	await page.goto("/protocols/new");
+	await page
+		.getByRole("combobox", { name: "Meeting type" })
+		.selectOption(typeId);
+	await page.getByRole("textbox", { name: "Date" }).fill(date);
+	await page.getByRole("button", { name: "Create protocol" }).click();
+	const slug = `${shortName}-${date}`;
+	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+	const upload = await page.request.post(`/protocols/${slug}/attachments`, {
+		multipart: {
+			file: { name: "agenda.pdf", mimeType: "application/pdf", buffer: PDF },
+			access: "public",
+		},
+		headers: { accept: "application/json", origin: new URL(page.url()).origin },
+	});
+	expect(upload.status(), await upload.text()).toBe(201);
+	await page.getByRole("button", { name: "Start meeting" }).click();
+	await page.getByRole("button", { name: "Compile draft" }).click();
+	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
+	return slug;
+}
+
+/** Signs in as an administrator of its own (a plain form flow, with or without JavaScript). */
+async function signInAdmin(page: Page) {
+	const suffix = randomUUID().slice(0, 8);
+	const email = `reader-${suffix}@example.org`;
+	await upsertMockUser({ name: `Rea ${suffix}`, email, groups: ["admin"] });
+	await signInAs(page, email);
+}
+
+let fixture: Fixture;
+
+test.beforeAll(async ({ browser, baseURL }) => {
+	test.setTimeout(120_000);
+	fixture = await makeFixture(browser, baseURL);
+});
+
+test(
+	"the public and the internal version of a protocol are read as plain links, with the attachment and the PDFs",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		await signInAdmin(page);
+		await page.goto(`/protocols/${fixture.draft}`);
+		await expect(page.getByRole("heading", { level: 1 })).toContainText(
+			fixture.typeName,
+		);
+		await expect(
+			page.getByText("You are reading the internal version."),
+		).toBeVisible();
+
+		// Public version and back, through links.
+		await page.getByRole("link", { name: "View the public version" }).click();
+		await expect(page).toHaveURL(/version=public/);
+		await expect(
+			page.getByText("You are reading the public version."),
+		).toBeVisible();
+		await page.getByRole("link", { name: "View the internal version" }).click();
+		await expect(page).not.toHaveURL(/version=public/);
+
+		// The history is a link too.
+		await page.getByRole("link", { name: "View history" }).click();
+		await expect(page).toHaveURL(/\/history$/);
+		await page.goBack();
+
+		await expectNoScriptOnlyLinks(page);
+		await expectAccessible();
+
+		// The attachment and the draft PDF are plain links to files.
+		const attachment = page.getByRole("link", { name: "agenda", exact: false });
+		const href = (await attachment.first().getAttribute("href"))!;
+		const file = await page.request.get(href);
+		expect(file.status()).toBe(200);
+		expect(await file.body()).toEqual(PDF);
+		expect(file.headers()["content-disposition"]).toMatch(/agenda/);
+
+		const pdf = await page.request.get(
+			(await page
+				.getByRole("link", { name: "Download PDF" })
+				.first()
+				.getAttribute("href"))!,
+		);
+		expect(pdf.status()).toBe(200);
+		expect(pdf.headers()["content-type"]).toBe("application/pdf");
+		expect((await pdf.body()).subarray(0, 4).toString()).toBe("%PDF");
+	},
+);
+
+test(
+	"a published protocol is read on its public page without signing in, with its stored PDF",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		const path = `/p/${fixture.shortName}/${fixture.published}`;
+		await page.goto(path);
+		await expect(page.getByRole("heading", { level: 1 })).toContainText(
+			fixture.typeName,
+		);
+		await expect(
+			page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+		).toBeVisible();
+		await expectNoScriptOnlyLinks(page);
+		await expectAccessible();
+
+		const link = page.getByRole("link", { name: "Download PDF" });
+		await expect(link).toHaveAttribute("href", /export\.pdf$/);
+		const first = await page.request.get((await link.getAttribute("href"))!);
+		const second = await page.request.get(`${path}/export.pdf`);
+		expect(first.status()).toBe(200);
+		expect(first.headers()["content-type"]).toBe("application/pdf");
+		expect((await first.body()).subarray(0, 4).toString()).toBe("%PDF");
+		// The stored PDF is the same file every time.
+		expect((await first.body()).equals(await second.body())).toBe(true);
+	},
+);
+
+test(
+	"the protocol list and the dashboard are plain pages with real paging links",
+	{ tag: ["@no-js"] },
+	async ({ page, request, expectAccessible }) => {
+		// More protocols than fit on a page, each of a type of its own.
+		const group = `paging-${randomUUID().slice(0, 8)}`;
+		for (let i = 0; i < 26; i++) {
+			await request.get(`/test/editor-protocol?group=${group}`);
+		}
+		await signInAdmin(page);
+
+		await page.goto("/");
+		await expect(
+			page.getByRole("heading", { level: 2, name: "Recent protocols" }),
+		).toBeVisible();
+		await expectNoScriptOnlyLinks(page);
+		await expectAccessible();
+
+		await page.goto("/protocols");
+		const pages = page.getByRole("navigation", { name: "Pages" });
+		await expect(pages.getByRole("link", { name: "Next" })).toHaveAttribute(
+			"href",
+			/page=2/,
+		);
+		await expectNoScriptOnlyLinks(page);
+		await pages.getByRole("link", { name: "Next" }).click();
+		await expect(page).toHaveURL(/page=2/);
+		await expect(
+			page.getByRole("navigation", { name: "Pages" }).getByRole("link", {
+				name: "Previous",
+			}),
+		).toHaveAttribute("href", /page=1/);
+		await expectAccessible();
+	},
+);
+
+test(
+	"a link that needs JavaScript is caught",
+	{ tag: ["@no-js"] },
+	async ({ page }) => {
+		await page.setContent(
+			`<a href="/ok">Plain</a> <a href="#" onclick="download()">Download</a> <a href="javascript:save()">Save</a>`,
+		);
+		await expect(expectNoScriptOnlyLinks(page)).rejects.toThrow(
+			/links that need JavaScript/,
+		);
+	},
+);
