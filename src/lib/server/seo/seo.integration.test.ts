@@ -37,7 +37,15 @@ import { meetingType, protocol } from "../db/schema/index.ts";
 import { startPermissions, stopPermissions } from "../permissions/index.ts";
 import { startJobs, stopJobs } from "../jobs/index.ts";
 import { startStorage, stopStorage } from "../storage/index.ts";
-import { downloadRobotsOf, saveSettings, seoSettings } from "./index.ts";
+import {
+	downloadRobotsOf,
+	instanceIndexing,
+	saveSettings,
+	seoSettings,
+	sitemapDeps,
+} from "./index.ts";
+import { protocolSitemap } from "./sitemap.ts";
+import { setProtocolIndexing } from "./protocol-setting.ts";
 
 const database = await useTestDatabase();
 const state = vi.hoisted(() => ({ config: undefined as unknown as Config }));
@@ -382,5 +390,61 @@ describe("the site settings", () => {
 		});
 		expect(audit).toHaveLength(1);
 		expect(audit[0]!.metadata).toMatchObject({ after: { siteName: "Club" } });
+	});
+});
+
+describe("edge cases", () => {
+	it("leaves out a plugin source that fails and empties the file of one whose list fails", async () => {
+		setActivePlugins([PLUGIN]);
+		registrations.registrar(PLUGIN).sitemap.register({
+			id: "broken",
+			count: async () => {
+				throw new Error("count");
+			},
+			list: async () => {
+				throw new Error("list");
+			},
+		});
+		const index = await (await get(sitemapGET)).text();
+		expect(index).not.toContain("fixture/seo");
+		const file = await (
+			await get(pluginSitemapGET, {
+				ns: "fixture",
+				name: "seo",
+				file: "broken-1.xml",
+			})
+		).text();
+		expect(file).toContain("<urlset");
+		expect(file).not.toContain("<loc>");
+	});
+
+	it("has no protocol file before the first", async () => {
+		expect(await protocolSitemap(sitemapDeps(), 0)).toBeUndefined();
+	});
+
+	it("reports a missing protocol and an unchanged choice from the setting", async () => {
+		const { id } = await published();
+		const deps = { hooks: hookEngine.core, instanceNoindex: false };
+		const actor = { kind: "system" } as const;
+		const set = (protocolId: string, value: "index" | "inherit") =>
+			transaction((tx) =>
+				setProtocolIndexing(tx, deps, { protocolId, value, actor }),
+			);
+		expect(await set("00000000-0000-4000-8000-000000000999", "index")).toBe(
+			"missing",
+		);
+		expect(await set(id, "inherit")).toBe("unchanged");
+		expect(await set(id, "index")).toBe("changed");
+	});
+
+	it("shows the instance default from SEO_NOINDEX", () => {
+		const original = state.config;
+		try {
+			expect(instanceIndexing()).toBe("index");
+			state.config = { ...original, seoNoindex: true };
+			expect(instanceIndexing()).toBe("noindex");
+		} finally {
+			state.config = original;
+		}
 	});
 });

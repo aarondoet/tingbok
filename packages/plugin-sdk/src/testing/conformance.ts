@@ -626,7 +626,7 @@ async function checkSeoHead(options: ConformanceOptions): Promise<void> {
 			{ inner: () => Promise.resolve(base) },
 		);
 		assert.ok(
-			!JSON.stringify(head ?? null).includes(INTERNAL_MARKER),
+			!String(JSON.stringify(head)).includes(INTERNAL_MARKER),
 			"seo.head returns internal protocol text in the head data of a public page",
 		);
 	} finally {

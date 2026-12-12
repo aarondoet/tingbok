@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	ImageRefusedError,
 	inspectShareImage,
@@ -108,5 +108,28 @@ describe("the favicon", () => {
 		expect(
 			await refusal(prepareFavicon(new Uint8Array(5 * 1024 * 1024 + 1))),
 		).toBe("too-large");
+	});
+});
+
+describe("the favicon edge cases", () => {
+	it("refuses an SVG with no size and passes on unexpected errors", async () => {
+		expect(
+			await refusal(
+				prepareFavicon(text(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)),
+			),
+		).toBe("not-an-image");
+	});
+
+	it("rethrows an error that is not a rejection", async () => {
+		vi.resetModules();
+		vi.doMock("./svg.ts", async (original) => ({
+			...(await original<typeof import("./svg.ts")>()),
+			sanitizeSvg: () => {
+				throw new TypeError("boom");
+			},
+		}));
+		const images = await import("./images.ts");
+		await expect(images.prepareFavicon(text(svg))).rejects.toThrow("boom");
+		vi.doUnmock("./svg.ts");
 	});
 });

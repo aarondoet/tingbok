@@ -296,7 +296,10 @@ describe("sitemap sources", () => {
 	it("drops a plugin's sources when it is forgotten", () => {
 		const { registrations, todos } = setup();
 		todos.sitemap.register(source("pages"));
+		registrations.registrar(OTHER).sitemap.register(source("pages"));
 		registrations.forget(TODOS);
-		expect(registrations.sitemapSources()).toEqual([]);
+		expect(registrations.sitemapSources().map((e) => e.plugin)).toEqual([
+			OTHER,
+		]);
 	});
 });

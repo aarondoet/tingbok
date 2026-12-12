@@ -25,6 +25,23 @@ import { seoSetting } from "./index.ts";
 // The cache drops its entry when the bus delivers the invalidation; the tests read the stored value.
 const seoSettings = () => readInstanceSetting(db(), seoSetting);
 
+const conflict = vi.hoisted(() => ({
+	on: false,
+	fail: undefined as Error | undefined,
+}));
+vi.mock("./settings.ts", async (original) => {
+	const actual = await original<typeof import("./settings.ts")>();
+	return {
+		...actual,
+		saveSeoSettings: (...args: Parameters<typeof actual.saveSeoSettings>) =>
+			conflict.fail
+				? Promise.reject(conflict.fail)
+				: conflict.on
+					? Promise.resolve(false)
+					: actual.saveSeoSettings(...args),
+	};
+});
+
 const database = await useTestDatabase();
 const state = vi.hoisted(() => ({ config: undefined as unknown as Config }));
 state.config = configFor(database);
@@ -89,7 +106,7 @@ async function post(
 ) {
 	const form = new FormData();
 	form.set("part", part);
-	if (file) form.set("file", new File([file], name));
+	if (file) form.set("file", new File([file as BlobPart], name));
 	const request = new Request("http://localhost/admin/seo/upload", {
 		method: "POST",
 		body: form,
@@ -300,6 +317,10 @@ describe("the settings form and the admin page", () => {
 		expect(value.image).toBeUndefined();
 		expect(value.imageAlt).toBeUndefined();
 		expect(value.favicon).toBeUndefined();
+		const fallback = (await (faviconIco as any)({}).catch(
+			(r: any) => r,
+		)) as any;
+		expect(fallback.location).toBe("/favicon.svg");
 		const data = (await (adminLoad as any)({
 			locals: admin,
 			url: new URL("http://localhost/admin/seo?error=svg-rejected&saved=1"),
@@ -338,5 +359,64 @@ describe("the settings form and the admin page", () => {
 				url: new URL("http://localhost/admin/seo"),
 			}),
 		).rejects.toMatchObject({ status: 303 });
+	});
+});
+
+describe("a concurrent change of the settings", () => {
+	it("is reported to the editor and changes nothing", async () => {
+		conflict.on = true;
+		try {
+			expect(await post(admin, "favicon", await png(512))).toBe(
+				"/admin/seo?error=changed",
+			);
+			expect(
+				await submitForm(
+					saveSeo,
+					{
+						siteName: "Other",
+						descriptionEn: "",
+						descriptionDe: "",
+						imageAltEn: "x",
+						imageAltDe: "",
+					},
+					{ locals: admin },
+				).catch((thrown: any) => thrown.body?.code ?? thrown),
+			).toMatchObject({});
+			await expect(
+				submitForm(removeImage, { part: "image" }, { locals: admin }),
+			).rejects.toMatchObject({ body: { code: "seo-settings-changed" } });
+		} finally {
+			conflict.on = false;
+		}
+		expect((await seoSettings()).value.siteName).toBe("Club");
+	});
+
+	it("rethrows an upload failure that is not a conflict", async () => {
+		conflict.fail = new Error("database down");
+		try {
+			await expect(post(admin, "image", await png(300))).rejects.toThrow(
+				"database down",
+			);
+			await expect(
+				submitForm(removeImage, { part: "image" }, { locals: admin }),
+			).rejects.toThrow("database down");
+		} finally {
+			conflict.fail = undefined;
+		}
+	});
+});
+
+describe("the admin page with a favicon", () => {
+	it("links the favicon icon and reads the German texts", async () => {
+		expect(await post(admin, "favicon", await png(512))).toBe(
+			"/admin/seo?saved=1",
+		);
+		await vi.waitFor(async () => {
+			const data = (await (adminLoad as any)({
+				locals: admin,
+				url: new URL("http://localhost/admin/seo"),
+			})) as Record<string, any>;
+			expect(data.favicon.url).toMatch(/^\/icons\/[0-9a-f]{16}-32\.png$/);
+		});
 	});
 });

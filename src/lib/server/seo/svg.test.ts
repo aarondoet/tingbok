@@ -66,3 +66,16 @@ describe("sanitizeSvg", () => {
 		);
 	});
 });
+
+describe("sanitizeSvg edge cases", () => {
+	it("drops a wrong xlink namespace, odd attribute names and trailing text", () => {
+		const output = sanitizeSvg(
+			`<svg xmlns:xlink="http://e.test/x"><rect a.b="1" width="1"/></svg>trailing`,
+		);
+		expect(output).toBe(`<svg><rect width="1"/></svg>`);
+	});
+
+	it("rejects a root element that is not svg", () => {
+		expect(() => sanitizeSvg(`<rect width="1"/>`)).toThrow(SvgRejectedError);
+	});
+});

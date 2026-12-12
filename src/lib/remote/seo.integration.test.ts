@@ -27,6 +27,20 @@ import {
 import { startStorage, stopStorage } from "../server/storage/index.ts";
 import { setIndexing } from "./seo.remote.ts";
 
+const race = vi.hoisted(() => ({ vanished: false }));
+vi.mock("#lib/server/seo/protocol-setting.ts", async (original) => {
+	const actual =
+		await original<typeof import("#lib/server/seo/protocol-setting.ts")>();
+	return {
+		...actual,
+		setProtocolIndexing: (
+			...args: Parameters<typeof actual.setProtocolIndexing>
+		) =>
+			race.vanished
+				? Promise.resolve("missing" as const)
+				: actual.setProtocolIndexing(...args),
+	};
+});
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 vi.mock("#lib/server/startup.ts", () => ({
 	config: () => ({ seoNoindex: undefined }),
@@ -173,5 +187,24 @@ describe("setting a protocol's search-engine choice", () => {
 				),
 			),
 		).toEqual({ status: 404, code: "protocol-not-found" });
+	});
+});
+
+describe("a protocol that vanishes while the choice is saved", () => {
+	it("is reported as not found", async () => {
+		race.vanished = true;
+		try {
+			expect(
+				await outcome(
+					submitForm(
+						setIndexing,
+						{ protocolId, indexing: "index" },
+						{ locals: editor as never },
+					),
+				),
+			).toEqual({ status: 404, code: "protocol-not-found" });
+		} finally {
+			race.vanished = false;
+		}
 	});
 });
