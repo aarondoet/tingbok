@@ -131,6 +131,18 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "metadata",
 		gate: "mayDownload: an internal attachment needs core:protocol.read-internal, a public one core:protocol.read (anonymous readers only on published protocols of types with anonymous read); anyone else gets the 404 of a missing attachment",
 	},
+	"src/routes/p/[type]/[slug]/+page.ts": {
+		returns: "text",
+		gate: "passes the server load's data through unchanged; the text comes from readProtocolText in +page.server.ts",
+	},
+	"src/routes/p/[type]/[slug]/+page.server.ts": {
+		returns: "text",
+		gate: "readProtocolText as the anonymous actor with the public version, for every reader: only a published protocol of a type with anonymous read, anything else is a 404; the data holds the title, the slug and the outline of the public text",
+	},
+	"src/routes/p/[type]/[slug]/export.pdf/+server.ts": {
+		returns: "text",
+		gate: "findPublicProtocol (published, anonymous read, matching type) and then pdfResponse as the anonymous actor with the public version, whoever is signed in; anything else is a 404",
+	},
 	"src/routes/(app)/protocols/new/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/protocols/new/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/no-groups/+page.server.ts": NO_PROTOCOL_DATA,

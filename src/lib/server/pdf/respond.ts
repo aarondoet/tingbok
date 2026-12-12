@@ -18,6 +18,7 @@ import { pdfPool, PdfTimeoutError } from "./index.ts";
 export async function pdfResponse(
 	locals: App.Locals,
 	request: { slug: string; version: string | null; blockRef?: string },
+	{ anonymous = false }: { anonymous?: boolean } = {},
 ): Promise<Response> {
 	let file;
 	try {
@@ -36,7 +37,11 @@ export async function pdfResponse(
 				template: (typeId) => resolveTemplate(db(), storage(), typeId),
 				timeZone: (id) => getTimezone({ protocol: { id } }),
 			},
-			{ ...request, actor: actorOf(locals), locale: locals.i18n.locale },
+			{
+				...request,
+				actor: anonymous ? { kind: "anonymous" } : actorOf(locals),
+				locale: locals.i18n.locale,
+			},
 		);
 	} catch (caught) {
 		if (caught instanceof PdfTimeoutError) error(504);
@@ -51,7 +56,10 @@ export async function pdfResponse(
 			"x-content-type-options": "nosniff",
 			// Exports are never indexed (the protocol's own setting comes with P7-7).
 			"x-robots-tag": "noindex, nofollow",
-			"cache-control": "private, no-cache",
+			// An anonymous download is the same for everyone; the rest depends on who asks.
+			"cache-control": anonymous ? "public, max-age=300" : "private, no-cache",
+			// The fallback rendering follows the visitor's language.
+			...(anonymous && { vary: "Cookie, Accept-Language" }),
 		},
 	});
 }
