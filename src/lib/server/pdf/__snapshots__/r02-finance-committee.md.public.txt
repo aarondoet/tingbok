@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Quarterly accounts</h2>
+<p>The treasurer presented the accounts for the third quarter. Income is 4 % above plan.</p>
+<h3>Membership fees</h3>
+<p>Forty-two members have not yet paid. Reminders go out on Monday.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Reserve policy</h2>
+<pre><code class="language-motion">---
+id: M-7
+status: rejected
+votes: 1/2/0
+tags: [reserves, policy]
+---
+The reserve should be raised to six months of running costs.
+</code></pre>
+<p>The committee wants a clearer rule before deciding on the reserve level.</p>
+<ul>
+<li>Draft a reserve policy with three options</li>
+<li>Compare insurance offers</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Next steps</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Owner</th>
+<th>Due</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reminder letters</td>
+<td>Chris</td>
+<td>2026-10-05</td>
+</tr>
+<tr>
+<td>Insurance comparison</td>
+<td>Ben</td>
+<td>2026-10-20</td>
+</tr>
+</tbody>
+</table>
+
+</section>
+</main>
+
+</body>
+</html>

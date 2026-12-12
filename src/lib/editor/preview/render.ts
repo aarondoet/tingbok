@@ -69,7 +69,7 @@ interface CustomNode {
 }
 
 /** A registered block as the parser returns it, with the fields the preview reads. */
-interface BlockNode {
+export interface BlockNode {
 	readonly type: "block";
 	readonly lang: string;
 	readonly frontMatter: {
@@ -120,7 +120,7 @@ const toHast = unified()
 const toHtml = unified().use(rehypeStringify);
 
 /** The sanitised tree of one top-level node of the parse. */
-function nodesOf(node: RootContent): HastContent[] {
+export function nodesOf(node: RootContent): HastContent[] {
 	const tree = toHast.runSync({
 		type: "root",
 		children: [node],
@@ -134,14 +134,14 @@ export function htmlOfNodes(nodes: readonly HastContent[]): string {
 }
 
 /** The body text of a registered block: the text after its front matter, before the closing fence. */
-function bodyOf(block: BlockNode, text: string): string {
+export function bodyOf(block: BlockNode, text: string): string {
 	if (block.body !== undefined) return block.body;
 	const end = block.position.end.offset;
 	return text.slice(block.bodyOffset, end).replace(CLOSING_FENCE, "");
 }
 
 /** Whether a node is a block of a registered type, which the parser marks with `type: "block"`. */
-function isBlock(node: RootContent): node is RootContent & BlockNode {
+export function isBlock(node: RootContent): node is RootContent & BlockNode {
 	return (node as unknown as BlockNode).type === "block";
 }
 

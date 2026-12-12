@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Release 2.0</h2>
+<p>Release candidate 1 went out on 30 October. Two blocking bugs are open.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Governance</h2>
+<p>The group agreed on a written code of conduct and a two-week review period for changes to the governance file.</p>
+<pre><code class="language-motion">---
+id: M-30
+status: accepted
+votes: 4/0/0
+tags: [governance]
+---
+Changes to the governance file need a two-week public comment period.
+</code></pre>
+<ul>
+<li>Fix the import regression</li>
+<li>Draft the migration guide</li>
+<li>Sponsor answer on hosting</li>
+<li>Tag release candidate 1</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

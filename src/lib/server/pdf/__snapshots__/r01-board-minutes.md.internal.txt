@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Opening</h2>
+<p>Anna opened the meeting at 18:02 and confirmed a quorum of four.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Minutes of the last meeting</h2>
+<p>The minutes were approved without changes.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Budget</h2>
+<pre><code class="language-motion">---
+id: M-4
+status: accepted
+votes: 5/1/2
+tags: [finances]
+---
+We buy a projector for up to 500 EUR.
+</code></pre>
+<ul>
+<li>Get two quotes for the projector</li>
+<li>Send minutes to everyone</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Venue</h2>
+<p>The landlord has agreed to a second key for the cupboard. See <span>[[T-17]]</span>.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Any other business</h2>
+<ul>
+<li>Book room 2 for the January meeting</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

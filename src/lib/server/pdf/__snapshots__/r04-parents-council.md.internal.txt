@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Welcome and apologies</h2>
+<p>Two parents sent apologies: Ahmed and Sofia.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Lunch menu</h2>
+<p>The canteen will switch to a seasonal menu from October. Parents asked for more vegetarian options.</p>
+<pre><code class="language-motion">---
+id: M-11
+status: open
+votes: 2/0/1
+tags: [canteen, lunch]
+---
+The council asks the canteen operator for a vegetarian dish every day.
+</code></pre>
+
+</section>
+<section class="agenda-item">
+<h2>Trip to the science centre</h2>
+<ul>
+<li>Collect the permission slips</li>
+<li>Ask for two extra adult helpers</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Any other business</h2>
+<p>Marco raised the bus timetable. The council will write to the transport company.</p>
+
+</section>
+</main>
+
+</body>
+</html>

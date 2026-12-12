@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Runway</h2>
+<p>Eleven months of runway at the current burn rate. Hiring pauses until the next funding round.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Pricing</h2>
+<p>Kira tested two price points with twenty customers. The higher one converted at the same rate.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Pricing change</h2>
+<pre><code class="language-motion">---
+id: M-40
+status: accepted
+votes: 3/0/0
+tags: [pricing]
+---
+The new price takes effect for all new contracts from 1 August.
+</code></pre>
+<ul>
+<li>Update the pricing page</li>
+<li>Prepare the funding deck</li>
+<li>Tell existing customers about the change</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

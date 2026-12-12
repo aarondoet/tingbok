@@ -1088,5 +1088,10 @@
 	"lintentry_announce_fixed": "Behoben: {$label}",
 	"lintentry_fixes_label": "Schnelle Korrekturen",
 	"lintentry_announce_none_left": "Keine Probleme mehr.",
-	"source_editor_problems_panel": "Probleme"
+	"source_editor_problems_panel": "Probleme",
+	"pdf_watermark_in_progress": "IN BEARBEITUNG",
+	"pdf_watermark_draft": "ENTWURF",
+	"pdf_internal_notice": "Interne Fassung, nicht zur Weitergabe",
+	"pdf_internal_part": "Interner Teil",
+	"pdf_page_number": "Seite {$page} von {$total}"
 }

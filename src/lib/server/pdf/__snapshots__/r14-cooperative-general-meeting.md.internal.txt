@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Report of the board</h2>
+<p>The cooperative grew to 1,240 members. Turnover rose by 9 % in the last year.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Annual accounts</h2>
+<p>The auditor confirmed the accounts without remarks. The surplus is 38,000 EUR.</p>
+<pre><code class="language-motion">---
+id: M-15
+status: accepted
+votes: 58/3/4
+tags: [accounts]
+---
+The annual accounts are approved and the board is discharged.
+</code></pre>
+
+</section>
+<section class="agenda-item">
+<h2>Election of the supervisory board</h2>
+<p>Two seats are open. Tim and Yara were elected by secret ballot.</p>
+<h3>Procedure</h3>
+<p>Each member had one vote. The count was done by two tellers, Ursel and Wanda.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Membership fee</h2>
+<pre><code class="language-motion">---
+id: M-16
+status: open
+votes: 0/0/0
+tags: [fees, membership]
+---
+The membership fee stays at 20 EUR for the next year.
+</code></pre>
+<ul>
+<li>Publish the accounts on the members' page</li>
+<li>Invite the candidates for the next round</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

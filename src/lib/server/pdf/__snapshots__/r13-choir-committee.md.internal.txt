@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Concert programme</h2>
+<p>The spring programme is fixed: Fauré's Requiem and two folk settings. Rehearsals start on 6 April.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Accompanist</h2>
+<p>The accompanist has declined the autumn tour. Cem will talk to two candidates from the music school.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Travel costs</h2>
+<pre><code class="language-motion">---
+id: M-10
+status: rejected
+votes: 0/2/1
+tags: [travel]
+---
+The choir pays the full coach fare for the tour.
+</code></pre>
+<p>Members will pay half; the committee will look at a sponsor for the rest.</p>
+<ul>
+<li>Contact two accompanists</li>
+<li>Find a sponsor for the coach</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

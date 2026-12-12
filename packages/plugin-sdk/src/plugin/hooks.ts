@@ -104,8 +104,34 @@ export interface CoreHookPoints {
 	"agenda.lock": HookSpec<ProtocolRefPayload & { itemId: string }, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
 	"rule.fire": HookSpec<{ ruleId: string; typeId: string }, "before" | "after">;
-	"export.pdf.context": HookSpec<ProtocolRefPayload, "before">;
-	"export.pdf.block": HookSpec<ProtocolRefPayload & { block: string }, "wrap">;
+	/**
+	 * Adds template variables for a PDF export: a handler returns `{ variables: { ...payload.variables,
+	 * name: value } }`. Values are plain data (strings, numbers, booleans, arrays and objects of them);
+	 * the template prints them escaped. Core's own variables cannot be replaced.
+	 */
+	"export.pdf.context": HookSpec<
+		ProtocolRefPayload & {
+			version: "public" | "internal";
+			variables?: Record<string, unknown>;
+		},
+		"before"
+	>;
+	/**
+	 * Renders a block of a registered type for a PDF export: `inner` is core's rendering, and a
+	 * handler returns the block's HTML (it is sanitised again), or calls `next()` for core's.
+	 */
+	"export.pdf.block": HookSpec<
+		ProtocolRefPayload & {
+			/** The block's type (its `lang`). */
+			block: string;
+			/** The block's validated front matter (empty when it has none or it is invalid). */
+			attributes: Record<string, unknown>;
+			/** The body as text, without the fences and the front matter. */
+			body: string;
+			version: "public" | "internal";
+		},
+		"wrap"
+	>;
 	/** Additional exports stored at publish. */
 	"export.publish.extra": HookSpec<ProtocolRefPayload, "before">;
 	/** Resolves the time zone for a protocol, a type or a user. */

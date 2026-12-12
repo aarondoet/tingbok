@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Book sale</h2>
+<p>The spring book sale raised 612 EUR. Carla thanked everyone who sorted the donations.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Children&#39;s reading hour</h2>
+<p>Attendance doubled after the change to Saturday mornings. The group wants to keep that slot.</p>
+<pre><code class="language-motion">---
+id: M-18
+status: accepted
+votes: 4/0/0
+tags: [children, events]
+---
+The reading hour stays on Saturdays at 10:00 for the next six months.
+</code></pre>
+
+</section>
+<section class="agenda-item">
+<h2>Volunteers</h2>
+<p>Dieter needs a replacement for the Tuesday desk from May. He will write a short handover note.</p>
+<ul>
+<li>Ask the local school for helpers</li>
+<li>Write the handover note for the Tuesday desk</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

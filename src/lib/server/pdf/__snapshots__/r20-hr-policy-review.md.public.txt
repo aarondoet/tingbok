@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Remote working</h2>
+<p>The draft allows two remote days per week. Managers may agree more for individual roles.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Parental leave</h2>
+<p>The current text is unclear about shared leave. Rebekka proposed a clearer example.</p>
+<pre><code class="language-motion">---
+id: M-26
+status: accepted
+votes: 3/0/0
+tags: [policy, leave]
+---
+The parental leave policy is adopted with the example from Rebekka's proposal.
+</code></pre>
+
+</section>
+<section class="agenda-item">
+<h2>Next steps</h2>
+<ul>
+<li>Publish the remote working policy to staff</li>
+<li>Translate the leave policy</li>
+<li>Review the policy again in January</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

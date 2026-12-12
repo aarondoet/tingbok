@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Campaign results</h2>
+<p>Open rates for the August newsletter were 31 %, up from 24 %. Click-through stayed flat.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Channels</h2>
+<ul>
+<li>Newsletter: keep the monthly rhythm</li>
+<li>Social media: reduce to three posts per week</li>
+<li>Print: stop the flyer run after October</li>
+</ul>
+
+</section>
+<section class="agenda-item">
+<h2>Budget</h2>
+<pre><code class="language-motion">---
+id: M-24
+status: accepted
+votes: 4/1/0
+tags: [marketing, budget]
+---
+The autumn budget is cut by 15 % and the savings go to the newsletter.
+</code></pre>
+<ul>
+<li>Send the August results to the board</li>
+<li>Draft the October newsletter</li>
+<li>Review the print contract</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

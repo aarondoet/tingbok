@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+<p class="internal-notice">Internal version, not for distribution</p>
+</header>
+<section class="agenda-item">
+<h2>Yesterday and today</h2>
+<p>Bruno finished the import script. Aaron is reviewing the pull request for the new search index.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Blockers</h2>
+<p>The test database image is too slow on the build agents. Zoe will check the cache setup.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Decisions</h2>
+<pre><code class="language-motion">---
+id: M-21
+status: accepted
+votes: 3/0/0
+tags: [process]
+---
+Pull requests need one approval before they are merged, from anyone on the team.
+</code></pre>
+<ul>
+<li>Speed up the test database image</li>
+<li>Merge the import script</li>
+<li>Write the release notes for the search index</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>

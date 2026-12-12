@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'none'">
+<title>Board &lt;1&gt;</title>
+<style></style>
+</head>
+<body>
+<main class="protocol">
+<header class="protocol-head">
+<h1>Board &lt;1&gt;</h1>
+<p class="meta">Board · 2026-12-24</p>
+</header>
+<section class="agenda-item">
+<h2>Transport to the market</h2>
+<p>The minibus will run every Thursday from October. Ernst has the driver rota.</p>
+
+</section>
+<section class="agenda-item">
+<h2>Lunch club</h2>
+<p>The lunch club serves about thirty people. The kitchen needs a new fridge.</p>
+<blockquote>
+<p>Gerda: the fridge can wait until spring if the budget is tight.</p>
+</blockquote>
+<pre><code class="language-motion">---
+id: M-35
+status: open
+votes: 0/0/0
+tags: [kitchen]
+---
+The circle asks the parish for funds for a new fridge.
+</code></pre>
+<ul>
+<li>Ask the parish council about the fridge</li>
+<li>Publish the driver rota</li>
+</ul>
+
+</section>
+</main>
+
+</body>
+</html>
