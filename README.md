@@ -38,6 +38,10 @@ The pictures below come from a demo instance with invented data (`npm run screen
 
 ![The access lists of a meeting type in the light theme: the groups for public, internal, editorial and manage access as removable chips.](docs/screenshots/meeting-type-access.webp)
 
+**People.** The registry of members (made from the user accounts), guests and contacts, with archive, merge, link and forget behind confirmations, and the groups other plugins use for mentions and attendance.
+
+![The People page in the light theme on a desktop screen: the search and kind filters above a table of people with their kind, handle and id.](docs/screenshots/people.webp)
+
 ### Help
 
 The app has built-in documentation in English and German, linked from every page *(planned)*.

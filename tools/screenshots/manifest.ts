@@ -71,4 +71,12 @@ export const manifest: readonly ScreenshotPage[] = [
 		viewport: "desktop",
 		selector: "section[aria-labelledby=access-heading] form",
 	},
+	{
+		id: "people",
+		path: () => "/x/builtin/people",
+		theme: "light",
+		viewport: "desktop",
+		ready: "table",
+		cropHeight: 365,
+	},
 ];
