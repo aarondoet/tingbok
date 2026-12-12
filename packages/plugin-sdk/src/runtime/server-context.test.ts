@@ -77,7 +77,6 @@ describe("the server context", () => {
 			Record<string, () => unknown>
 		>;
 		const missing = {
-			audit: ["write"],
 			storage: ["put", "get", "delete"],
 			access: ["canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],

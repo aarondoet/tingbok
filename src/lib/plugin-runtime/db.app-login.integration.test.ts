@@ -77,7 +77,7 @@ const record: RecordEvent = (tx: Transaction, event) =>
 	relayEvent(tx, event, jobs);
 
 describe("a separate app login", () => {
-	it("provisions the plugin as the migrating login and grants the app its outbox only", async () => {
+	it("provisions the plugin as the migrating login and grants the app its outbox and audit tables only", async () => {
 		const shared = migrations({
 			"20261206120000_shared": "CREATE TABLE shared (id integer PRIMARY KEY);",
 		});
@@ -90,6 +90,8 @@ describe("a separate app login", () => {
 			WHERE table_schema = 'plugin_fixture_shared' AND grantee = ${appRole}
 			ORDER BY table_name, privilege_type`;
 		expect(grants).toEqual([
+			{ table_name: "_audit", privilege_type: "DELETE" },
+			{ table_name: "_audit", privilege_type: "SELECT" },
 			{ table_name: "_outbox", privilege_type: "DELETE" },
 			{ table_name: "_outbox", privilege_type: "SELECT" },
 			{ table_name: "_outbox", privilege_type: "UPDATE" },

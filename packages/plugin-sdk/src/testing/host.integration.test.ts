@@ -184,3 +184,54 @@ describe("the testkit's user directory", () => {
 		}
 	});
 });
+
+describe("ctx.audit in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("writes an entry to the plugin's own _audit in its transaction, so a rollback drops it", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			const ctx = captured!;
+			await ctx.db.transaction(async (tx) => {
+				await ctx.audit.write(tx, {
+					action: "thing.done",
+					subject: "S-1",
+					data: { before: 1 },
+					actor: { kind: "user", id: "u1" },
+				});
+			});
+			await expect(
+				ctx.db.transaction(async (tx) => {
+					await ctx.audit.write(tx, { action: "thing.undone" });
+					throw new Error("rollback");
+				}),
+			).rejects.toThrow("rollback");
+			const rows = await host.admin.unsafe(
+				'SELECT action, subject, data, actor_kind, actor_id FROM "plugin_example_hello"."_audit" ORDER BY id',
+			);
+			expect(rows).toEqual([
+				{
+					action: "thing.done",
+					subject: "S-1",
+					data: { before: 1 },
+					actor_kind: "user",
+					actor_id: "u1",
+				},
+			]);
+		} finally {
+			await host.close();
+		}
+	});
+});

@@ -18,6 +18,8 @@ export const SCHEMA_PREFIX = "plugin_";
 const MAX_NAME_LENGTH = 63;
 /** The host-managed table of events a plugin emitted, in its schema. */
 export const OUTBOX_TABLE = "_outbox";
+/** The host-managed table of audit entries a plugin wrote, in its schema; a core job moves them into the audit log. */
+export const AUDIT_TABLE = "_audit";
 /** The per-plugin migrations table, in the plugin's schema. */
 export const MIGRATIONS_TABLE = "_migrations";
 /** A plugin's event names: the core outbox's name format, checked by the table itself. */
@@ -126,6 +128,20 @@ export async function provisionPluginSchema(
 		ALTER TABLE ${ident(schema)}.${ident(OUTBOX_TABLE)}
 			DROP CONSTRAINT IF EXISTS ${ident(`${OUTBOX_TABLE}_name`)},
 			ADD CONSTRAINT ${ident(`${OUTBOX_TABLE}_name`)} CHECK (name ~ '${sql.raw(OUTBOX_NAME_CHECK)}')
+	`);
+	// raw-sql: the host's audit table, created with the schema like `_outbox`; the relay drains it.
+	await db.execute(sql`
+		CREATE TABLE IF NOT EXISTS ${ident(schema)}.${ident(AUDIT_TABLE)} (
+			id uuid PRIMARY KEY DEFAULT uuidv7(),
+			action text NOT NULL,
+			subject text,
+			data jsonb NOT NULL DEFAULT '{}'::jsonb,
+			actor_kind text,
+			actor_id text,
+			created_at timestamp with time zone NOT NULL DEFAULT now(),
+			CONSTRAINT ${ident(`${AUDIT_TABLE}_action`)} CHECK (action ~ '^[^:\\s]+$'),
+			CONSTRAINT ${ident(`${AUDIT_TABLE}_actor_kind`)} CHECK (actor_kind IS NULL OR actor_kind IN ('user', 'token', 'system', 'anonymous'))
+		)
 	`);
 	const before = await appliedMigrations(db, schema);
 	try {
@@ -237,6 +253,8 @@ async function grantPrivileges(
 		sql`REVOKE ALL ON ${ident(schema)}.${ident(MIGRATIONS_TABLE)} FROM ${ident(schema)}`,
 		sql`REVOKE ALL ON ${ident(schema)}.${ident(OUTBOX_TABLE)} FROM ${ident(schema)}`,
 		sql`GRANT INSERT ON ${ident(schema)}.${ident(OUTBOX_TABLE)} TO ${ident(schema)}`,
+		sql`REVOKE ALL ON ${ident(schema)}.${ident(AUDIT_TABLE)} FROM ${ident(schema)}`,
+		sql`GRANT INSERT ON ${ident(schema)}.${ident(AUDIT_TABLE)} TO ${ident(schema)}`,
 		sql`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${ident(schema)} TO ${ident(schema)}`,
 		// The app login's part; nothing when it is the migrating login, which owns the schema.
 		...(appUser === migratorUser
@@ -245,6 +263,7 @@ async function grantPrivileges(
 					sql`REVOKE ALL ON ALL TABLES IN SCHEMA ${ident(schema)} FROM ${ident(appUser)}`,
 					sql`GRANT USAGE ON SCHEMA ${ident(schema)} TO ${ident(appUser)}`,
 					sql`GRANT SELECT, UPDATE, DELETE ON ${ident(schema)}.${ident(OUTBOX_TABLE)} TO ${ident(appUser)}`,
+					sql`GRANT SELECT, DELETE ON ${ident(schema)}.${ident(AUDIT_TABLE)} TO ${ident(appUser)}`,
 				]),
 	];
 	for (const statement of statements) {

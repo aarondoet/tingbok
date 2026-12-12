@@ -170,9 +170,20 @@ export interface EventHandle<P> {
 }
 
 export interface Audit {
+	/**
+	 * Records an entry in the plugin's own transaction, so it exists exactly when the change commits.
+	 * `action` is a verb such as `person.merged` (no colon); the log shows it as `<plugin id>.<action>`.
+	 * The actor defaults to the plugin; pass the action context's actor for a user's change. `data`
+	 * is redacted like every audit entry's details.
+	 */
 	write(
 		tx: PluginDb,
-		entry: { action: string; subject?: string; data?: Record<string, unknown> },
+		entry: {
+			action: string;
+			subject?: string;
+			data?: Record<string, unknown>;
+			actor?: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+		},
 	): Promise<void>;
 }
 

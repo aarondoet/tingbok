@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
+	AUDIT_TABLE,
 	MIGRATIONS_TABLE,
 	OUTBOX_TABLE,
 	PluginDatabaseError,
@@ -30,7 +31,7 @@ import type { PluginId } from "@tingbok/plugin-sdk";
 import postgres, { type Sql } from "postgres";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { auditPluginPurged } from "../server/audit/core.ts";
-import type { AuditActor } from "../server/audit/log.ts";
+import { type AuditActor, appendAudit } from "../server/audit/log.ts";
 import { type Config, dbConnectionOptions } from "../server/config.ts";
 import {
 	connect,
@@ -228,6 +229,75 @@ export async function relayPluginEvents(
 	return relayed;
 }
 
+/** The plugin id of a schema name: `plugin_builtin_people` is `builtin:people` (a namespace has no underscore). */
+export function pluginIdOfSchema(schema: string): string {
+	const rest = schema.slice(SCHEMA_PREFIX.length);
+	const split = rest.indexOf("_");
+	return `${rest.slice(0, split)}:${rest.slice(split + 1)}`;
+}
+
+/** Moves up to `limit` of a plugin's audit entries into the audit log, in `tx`; returns how many it moved. */
+async function moveAuditBatch(
+	tx: Transaction,
+	schemaname: string,
+	limit: number,
+): Promise<number> {
+	const plugin = pluginIdOfSchema(schemaname);
+	// raw-sql: the plugin's table is named at run time; DELETE ... RETURNING claims the rows.
+	const rows = await tx.execute<{
+		id: string;
+		action: string;
+		subject: string | null;
+		data: Record<string, unknown>;
+		actor_kind: "user" | "token" | "system" | "anonymous" | null;
+		actor_id: string | null;
+		created_at: string;
+	}>(
+		sql`DELETE FROM ${ident(schemaname)}.${ident(AUDIT_TABLE)} WHERE id IN (SELECT id FROM ${ident(schemaname)}.${ident(AUDIT_TABLE)} ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED) RETURNING id, action, subject, data, actor_kind, actor_id, created_at`,
+	);
+	rows.sort((a, b) => (a.id < b.id ? -1 : 1));
+	for (const row of rows) {
+		await appendAudit(tx, {
+			action: `${plugin}.${row.action}`,
+			actor: row.actor_kind
+				? {
+						kind: row.actor_kind,
+						...(row.actor_id ? { id: row.actor_id } : {}),
+					}
+				: { kind: "plugin", id: plugin },
+			...(row.subject ? { target: { kind: plugin, id: row.subject } } : {}),
+			metadata: row.data,
+		});
+	}
+	return rows.length;
+}
+
+/**
+ * Moves every plugin's audit entries into the core audit log, in batches of one transaction each: the
+ * rows are deleted from the plugin's `_audit` and appended, in id order (which is write order), so a
+ * crash leaves both or neither. The log shows `<plugin id>.<action>`, with the actor the plugin named
+ * (else the plugin) and the plugin's `data` as details. Returns the number of entries appended.
+ */
+export async function relayPluginAudit(
+	database: Database = appDb(),
+): Promise<number> {
+	// raw-sql: pg_tables lists the plugins' audit tables, whose schemas are only known at run time.
+	const tables = await database.execute<{ schemaname: string }>(
+		sql`SELECT schemaname FROM pg_tables WHERE tablename = ${AUDIT_TABLE} AND left(schemaname, ${SCHEMA_PREFIX.length}) = ${SCHEMA_PREFIX}`,
+	);
+	let relayed = 0;
+	for (const { schemaname } of tables) {
+		for (;;) {
+			const claimed = await database.transaction(async (tx) => {
+				return moveAuditBatch(tx, schemaname, RELAY_BATCH);
+			});
+			relayed += claimed;
+			if (claimed < RELAY_BATCH) break;
+		}
+	}
+	return relayed;
+}
+
 /**
  * The relay job: every minute, on one instance (a cron schedule of the queue), it relays the
  * plugins' events to the core outbox, whose dispatcher then delivers them.
@@ -241,6 +311,7 @@ export async function pluginDbJobs(): Promise<JobDefinition[]> {
 			retry: { limit: 5, delaySeconds: 5, backoff: true, maxDelaySeconds: 300 },
 			handler: async () => {
 				await relayPluginEvents();
+				await relayPluginAudit();
 			},
 			schedule: { cron: PLUGIN_RELAY_CRON, tz },
 		},
@@ -294,6 +365,14 @@ export async function purgePlugin(
 			const copied = await tx.execute<{ id: string }>(
 				sql`INSERT INTO event_outbox (id, name, payload) SELECT id, name, payload FROM ${ident(schema)}.${ident(OUTBOX_TABLE)} ON CONFLICT (id) DO NOTHING RETURNING id`,
 			);
+			// Its pending audit entries go to the audit log in the same transaction.
+			// raw-sql: the table's name is built at run time; a schema from before `_audit` has none.
+			const [hasAudit] = await tx.execute<{ known: boolean }>(
+				sql`SELECT to_regclass(${`${schema}.${AUDIT_TABLE}`}) IS NOT NULL AS known`,
+			);
+			if (hasAudit!.known) {
+				await moveAuditBatch(tx, schema, Number.MAX_SAFE_INTEGER);
+			}
 			// raw-sql: DDL; the schema holds the plugin's tables, its migrations and its outbox.
 			await tx.execute(sql`DROP SCHEMA ${ident(schema)} CASCADE`);
 			// raw-sql: DDL; the login has no privileges left once its schema is gone.

@@ -6,6 +6,8 @@
  * release does not have yet throws `PluginServiceUnavailable` when it is used, and permissions answer
  * "no" (fail closed), so a plugin never gets more than the host gives it.
  */
+import { sql } from "drizzle-orm";
+import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { ProtocolReader, SitemapSource } from "../plugin/context.ts";
@@ -133,7 +135,14 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				throw new PluginServiceUnavailable("permissions.require");
 			},
 		},
-		audit: unavailable("audit", ["write"]),
+		audit: {
+			async write(tx, entry) {
+				// raw-sql: writes the plugin's own _audit, a host-managed table that Drizzle does not know; the action check is the table's.
+				await tx.execute(
+					sql`INSERT INTO ${sql.identifier(pluginSchemaName(services.id))}.${sql.identifier(AUDIT_TABLE)} (action, subject, data, actor_kind, actor_id) VALUES (${entry.action}, ${entry.subject ?? null}, ${JSON.stringify(entry.data ?? {})}::text::jsonb, ${entry.actor?.kind ?? null}, ${entry.actor?.id ?? null})`,
+				);
+			},
+		},
 		storage: unavailable("storage", ["put", "get", "delete"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
 		protocols:
