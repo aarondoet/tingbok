@@ -22,20 +22,20 @@ async function signInAsAdmin(page: Parameters<typeof signInAs>[0]) {
 	await signInAs(page, email);
 }
 
-for (const { locale, browser, disable, settings, none } of [
+for (const { locale, browser, disable, settings, field } of [
 	{
 		locale: "en",
 		browser: "en-GB",
 		disable: "Disable Sample plugin",
 		settings: "Settings",
-		none: "This plugin has no settings.",
+		field: "Create a member for every account",
 	},
 	{
 		locale: "de",
 		browser: "de-DE",
 		disable: "Beispiel-Plugin deaktivieren",
 		settings: "Einstellungen",
-		none: "Dieses Plugin hat keine Einstellungen.",
+		field: "Für jedes Konto ein Mitglied anlegen",
 	},
 ] as const) {
 	test.describe(`the plugin admin in ${locale}`, () => {
@@ -54,7 +54,8 @@ for (const { locale, browser, disable, settings, none } of [
 				await expect(
 					page.getByRole("heading", { level: 2, name: settings }),
 				).toBeVisible();
-				await expect(page.getByText(none, { exact: true })).toBeVisible();
+				// The people plugin has settings; the sample plugin has none and shows no form.
+				await expect(page.getByText(field, { exact: true })).toBeVisible();
 				// The disabled test packs are named by their own texts, not by their message keys.
 				await expect(page.locator("body")).not.toContainText("plugin_fixture_");
 				await expectAccessible();

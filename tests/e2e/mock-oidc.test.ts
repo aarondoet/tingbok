@@ -30,7 +30,10 @@ test(
 		await expect(
 			page.getByText("Mock identity provider, development only"),
 		).toBeVisible();
-		await expect(page.getByRole("button", { name: "Ada Admin" })).toBeVisible();
+		// Tests that sign in create users of the same name at this provider: the seeded one is the first.
+		await expect(
+			page.getByRole("button", { name: "Ada Admin" }).first(),
+		).toBeVisible();
 		await expectAccessible();
 	},
 );
