@@ -139,13 +139,13 @@
 	});
 
 	function startEdit() {
-		if (!card) return;
+		const current = card!;
 		edit = {
-			displayName: card.displayName,
-			email: card.email ?? "",
-			locale: card.locale ?? "",
-			note: card.note ?? "",
-			reminders: card.reminders,
+			displayName: current.displayName,
+			email: current.email ?? "",
+			locale: current.locale ?? "",
+			note: current.note ?? "",
+			reminders: current.reminders,
 		};
 		editing = true;
 	}
@@ -265,7 +265,7 @@
 	data,
 }: Parameters<ConfirmationSnippet<string>>[0])}
 	<ConfirmDialog
-		title={m.archive_override_title({ name: card?.displayName ?? "" })}
+		title={m.archive_override_title({ name: card!.displayName })}
 		confirmLabel={m.archive_override_confirm()}
 		danger
 		onconfirm={() => overrideReason.trim() && confirm()}

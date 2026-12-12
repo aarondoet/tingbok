@@ -611,7 +611,7 @@ export default defineServer({
 			const members = [];
 			for (const row of rows) {
 				const found = await service.getPerson(db, { personId: row.id });
-				if (found) members.push({ ...found, role: row.role });
+				members.push({ ...found!, role: row.role });
 			}
 			return {
 				groupId: group.id,

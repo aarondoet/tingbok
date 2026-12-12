@@ -325,13 +325,196 @@ describe("PeoplePage", () => {
 	it("shows a merged person's card without actions", async () => {
 		const fake = createPeopleFake();
 		fake.people[1]!.mergedInto = "P-1";
+		// The list normally hides merged people; the card of one opened by id says where it went.
+		fake.refuseNext("listPeople", [
+			{
+				personId: "P-2",
+				displayName: "Gerda Guest",
+				kind: "guest",
+				archived: false,
+				forgotten: false,
+			},
+		]);
 		const { screen } = await open(fake);
-		await screen
-			.getByRole("checkbox", { name: "Show archived people" })
-			.click();
-		// The list hides merged people; the card of one opened by id says where it went.
+		await screen.getByRole("button", { name: /Gerda Guest/ }).click();
 		await expect
-			.element(screen.getByRole("button", { name: /Gerda Guest/ }))
+			.element(screen.getByText("Merged into P-1", { exact: false }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Edit" }))
 			.not.toBeInTheDocument();
+	});
+
+	it("lists a group without a role by its name", async () => {
+		const fake = createPeopleFake();
+		fake.groups[0]!.members[0]!.role = null;
+		const { screen } = await open(fake);
+		await screen.getByRole("button", { name: /Jane Doe/ }).click();
+		await expect
+			.element(screen.getByText("Executive", { exact: true }))
+			.toBeVisible();
+	});
+
+	it("shows no card for a person that is gone", async () => {
+		const { fake, screen } = await open();
+		fake.refuseNext("getPerson", null);
+		await screen.getByRole("button", { name: /Gerda Guest/ }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Person P-2" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("creates a contact with every field, and shows the note of a similar person", async () => {
+		const { fake, screen } = await open();
+		const form = screen.getByRole("region", { name: "Add person" });
+		const name = form.getByRole("textbox", { name: /Display name/ });
+		await name.fill("Gerda Guest");
+		await expect
+			.element(screen.getByText("likes cake", { exact: false }))
+			.toBeVisible();
+		await name.fill("");
+		await name.fill("Carl Contact");
+		await form.getByRole("combobox", { name: "Kind" }).selectOptions("contact");
+		await form.getByRole("textbox", { name: /Handle/ }).fill("carl");
+		await form.getByRole("textbox", { name: /Email/ }).fill("carl@example.org");
+		await form.getByRole("textbox", { name: /Note/ }).fill("met at the fair");
+		await form.getByRole("button", { name: "Create person" }).click();
+		await expect.poll(() => fake.named("createPerson")).toHaveLength(1);
+		expect(fake.named("createPerson")[0]!.input).toEqual({
+			displayName: "Carl Contact",
+			kind: "contact",
+			handle: "carl",
+			email: "carl@example.org",
+			note: "met at the fair",
+		});
+	});
+
+	it("ignores the answer of an outdated similar-name check", async () => {
+		const { fake, screen } = await open();
+		let release: (value: unknown) => void = () => {};
+		fake.refuseNext(
+			"similarPeople",
+			new Promise((resolve) => (release = resolve)),
+		);
+		const name = screen
+			.getByRole("region", { name: "Add person" })
+			.getByRole("textbox", { name: /Display name/ });
+		await name.fill("Stale");
+		await name.fill("Gerda Guest");
+		await expect
+			.element(screen.getByText("(P-2)", { exact: false }))
+			.toBeVisible();
+		release([
+			{
+				personId: "P-7",
+				displayName: "Stale",
+				kind: "guest",
+				archived: false,
+				forgotten: false,
+			},
+		]);
+		await expect
+			.element(screen.getByText("(P-7)", { exact: false }))
+			.not.toBeInTheDocument();
+	});
+
+	it("edits every field, clears optional ones, and stays in the form when refused", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: /Jane Doe/ }).click();
+		await screen.getByRole("button", { name: "Edit" }).click();
+		const card = screen.getByRole("region", { name: /^Person P-/ });
+		await card
+			.getByRole("textbox", { name: /Email/ })
+			.fill("jane2@example.org");
+		await card.getByRole("textbox", { name: /Language/ }).fill("");
+		await card.getByRole("textbox", { name: /Note/ }).fill("");
+		await card.getByRole("checkbox", { name: /Send reminders/ }).click();
+		fake.refuseNext("updatePerson", { ok: false, error: "not-found" });
+		await screen.getByRole("button", { name: "Save" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: "Save" }))
+			.toBeVisible();
+		await screen.getByRole("button", { name: "Save" }).click();
+		await expect.poll(() => fake.named("updatePerson")).toHaveLength(2);
+		expect(fake.named("updatePerson")[1]!.input).toMatchObject({
+			email: "jane2@example.org",
+			locale: null,
+			note: null,
+			reminders: false,
+		});
+	});
+
+	it("opens the edit form of a person without optional fields, and saves it empty", async () => {
+		const fake = createPeopleFake();
+		fake.people[1]!.note = null;
+		const { screen } = await open(fake);
+		const name = screen
+			.getByRole("region", { name: "Add person" })
+			.getByRole("textbox", { name: /Display name/ });
+		await name.fill("Gerda Guest");
+		await expect
+			.element(screen.getByText("(P-2)", { exact: false }))
+			.toBeVisible();
+		await screen.getByRole("button", { name: /Gerda Guest/ }).click();
+		await screen.getByRole("button", { name: "Edit" }).click();
+		const email = screen
+			.getByRole("region", { name: /^Person P-/ })
+			.getByRole("textbox", { name: /Email/ });
+		await expect.element(email).toHaveValue("");
+		await screen.getByRole("button", { name: "Save" }).click();
+		await expect.poll(() => fake.named("updatePerson")).toHaveLength(1);
+		expect(fake.named("updatePerson")[0]!.input).toMatchObject({
+			email: null,
+			note: null,
+		});
+	});
+
+	it("does nothing when a merge, a link or a forget is cancelled", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: /Gerda Guest/ }).click();
+		for (const [open, button] of [
+			["Merge into…", "Merge"],
+			["Link to account…", "Link account"],
+			["Forget", "Forget person"],
+		] as const) {
+			await screen.getByRole("button", { name: open }).click();
+			await screen
+				.getByRole("dialog")
+				.getByRole("button", { name: "Cancel" })
+				.click();
+			void button;
+		}
+		expect(fake.named("mergePeople")).toHaveLength(0);
+		expect(fake.named("linkPerson")).toHaveLength(0);
+		expect(fake.named("forgetPerson")).toHaveLength(0);
+	});
+
+	it("offers an account without a user name by its email, and an archive denial without reasons", async () => {
+		const { fake, screen } = await open();
+		await screen.getByRole("button", { name: /Gerda Guest/ }).click();
+		fake.refuseNext("searchAccounts", [
+			{ id: "u-8", name: "Nora", email: "nora@example.org" },
+		]);
+		await screen.getByRole("button", { name: "Link to account…" }).click();
+		await screen.getByRole("dialog").getByRole("combobox").fill("nora");
+		await screen
+			.getByRole("option", { name: "Nora (nora@example.org)" })
+			.click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Link account" })
+			.click();
+		await expect.poll(() => fake.named("linkPerson")).toHaveLength(1);
+		fake.refuseNext("archivePerson", { ok: false, error: "archive-denied" });
+		await screen.getByRole("button", { name: "Archive" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Archive" })
+			.click();
+		await expect
+			.element(
+				screen.getByRole("dialog", { name: "Archive Gerda Guest anyway?" }),
+			)
+			.toBeVisible();
 	});
 });

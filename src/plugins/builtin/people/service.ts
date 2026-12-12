@@ -512,12 +512,13 @@ export function createPeopleService(deps: Deps) {
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.archivedAt) return;
-		const denials = ((await ctx.hooks.run(
+		// A collect point always answers with a list (empty without handlers).
+		const denials = (await ctx.hooks.run(
 			points.beforeArchive as never,
 			{
 				personId: row.id,
 			} as never,
-		)) ?? []) as ArchiveDenial[];
+		)) as unknown as ArchiveDenial[];
 		if (denials.length > 0 && !options.overrideReason?.trim()) {
 			throw new PeopleError("archive-denied", denials);
 		}
@@ -992,7 +993,7 @@ export function createPeopleService(deps: Deps) {
 			.select({ userId: person.userId })
 			.from(person)
 			.where(eq(person.id, root.id));
-		return row?.userId ?? undefined;
+		return row!.userId ?? undefined;
 	}
 
 	async function personOfUser(

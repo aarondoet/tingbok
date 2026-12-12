@@ -55,6 +55,25 @@ describe("GroupsPage", () => {
 			.toBeVisible();
 	});
 
+	it("opens a group without a description", async () => {
+		const { fake, screen } = await open();
+		fake.groups[0]!.description = "";
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Members" }))
+			.toBeVisible();
+		await expect.element(screen.getByText("The board")).not.toBeInTheDocument();
+	});
+
+	it("shows no editor for a group that is gone", async () => {
+		const { fake, screen } = await open();
+		fake.refuseNext("getGroup", null);
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await expect
+			.element(screen.getByRole("heading", { name: "Members" }))
+			.not.toBeInTheDocument();
+	});
+
 	it("opens a group with its members and roles", async () => {
 		const { screen } = await open();
 		await screen.getByRole("button", { name: "Open Executive" }).click();

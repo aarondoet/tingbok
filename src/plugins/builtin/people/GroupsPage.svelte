@@ -73,7 +73,7 @@
 		error = undefined;
 		toast(m.saved(), "success");
 		await load();
-		if (group) await open(group.groupId);
+		await open(group!.groupId);
 		return true;
 	}
 
@@ -101,7 +101,7 @@
 	/** The people of the editor: the group's members plus the ones just added, with their names. */
 	const names = $derived(
 		new Map([
-			...(group?.members ?? []).map(
+			...group!.members.map(
 				(member) => [member.personId, member.displayName] as const,
 			),
 			...added
@@ -198,17 +198,15 @@
 				<ul class="flex flex-col gap-1">
 					{#each rows as personId (personId)}
 						<li class="flex flex-wrap items-center gap-2">
-							<span>{names.get(personId) ?? personId}</span>
-							<Field
-								label={m.member_role({ name: names.get(personId) ?? personId })}
-							>
+							<span>{names.get(personId)!}</span>
+							<Field label={m.member_role({ name: names.get(personId)! })}>
 								<Input bind:value={roles[personId]} />
 							</Field>
 							<Button
 								color="secondary"
 								onclick={() => removeMember(personId)}
 								aria-label={m.member_remove({
-									name: names.get(personId) ?? personId,
+									name: names.get(personId)!,
 								})}
 							>
 								{m.cancel()}
@@ -255,7 +253,7 @@
 		{row.displayName}
 	</Button>
 {/snippet}
-{#snippet handleCell(row: Summary)}@{row.handle}{/snippet}
+{#snippet handleCell(row: Summary)}{`@${row.handle}`}{/snippet}
 {#snippet statusCell(row: Summary)}
 	{#if row.archived}<Badge color="warning">{m.status_archived()}</Badge>{/if}
 {/snippet}

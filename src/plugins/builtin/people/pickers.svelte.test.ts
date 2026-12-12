@@ -107,6 +107,27 @@ describe("GroupPicker", () => {
 	});
 });
 
+describe("GroupPicker by handle", () => {
+	it("finds a group by a handle that its name does not contain", async () => {
+		const { fake, screen } = await show(GroupPicker as never, {
+			"aria-label": "Group",
+		});
+		fake.groups.push({
+			groupId: "g-2",
+			handle: "vorstand",
+			displayName: "Board",
+			description: "",
+			archived: false,
+			reminders: true,
+			members: [],
+		});
+		await screen.getByRole("combobox").fill("vorst");
+		await expect
+			.element(screen.getByRole("option", { name: "Board" }))
+			.toBeVisible();
+	});
+});
+
 describe("PersonChip", () => {
 	it("shows the kind, and the archived and forgotten states, in both pointer modes", async () => {
 		await forEachPointer(async () => {
