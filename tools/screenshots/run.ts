@@ -258,8 +258,10 @@ async function addDemoPeople(db: Record<string, string>) {
 			["Jonas Jahn", "jonas", "contact"],
 		] as const;
 		for (const [name, handle, kind] of people) {
+			// raw-sql: the demo people go into the plugin's own schema, which the app's query layer does not know.
 			const [row] =
 				await sql`INSERT INTO plugin_builtin_people.person (display_name, handle, kind, created_by) VALUES (${name}, ${handle}, ${kind}, 'demo') RETURNING id`;
+			// raw-sql: as above, the claim of the handle.
 			await sql`INSERT INTO plugin_builtin_people.handle_claim (handle, owner_kind, owner_id) VALUES (${handle}, 'person', ${row!.id})`;
 		}
 	} finally {
