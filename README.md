@@ -18,9 +18,25 @@ Tingbok helps organisations such as clubs, boards, student councils and committe
 - **Access levels:** everyone who may read a protocol sees its public version. Parts marked *internal* are visible only to a smaller group. Editors can change the text.
 - **Plugins** add todos, motions and decisions, attendance, meeting scheduling, mail, calendars, printing and search. Admins enable the ones they need.
 
-### Quick tour *(planned)*
+### Quick tour
 
-Screenshots of the dashboard, the protocol list, the editor, a published protocol, the meeting type and plugin administration, todos and motions will appear here. They are generated from a demo instance.
+The pictures below come from a demo instance with invented data (`npm run screenshots` regenerates them).
+
+**Dashboard.** The meetings that are coming up and the protocols that were drafted recently, as far as you may read them.
+
+![The dashboard in the light theme on a desktop screen: the upcoming meetings of three demo bodies on the left, their recent draft protocols on the right.](docs/screenshots/dashboard.webp)
+
+**Protocol list.** Every protocol you may read, filtered by meeting type, status and date. Here in the dark theme on a phone.
+
+![The protocol list in the dark theme on a phone: the filters above a table of protocols with their date, meeting type and status.](docs/screenshots/protocol-list.webp)
+
+**Protocol editor.** Several people edit the Markdown source at once; the preview next to it follows along and the problems list collects what needs fixing.
+
+![The protocol editor in the dark theme on a desktop screen: the source of a board meeting on the left, with front matter, a motion and todos, and its preview on the right.](docs/screenshots/protocol-editor.webp)
+
+**Meeting type access.** Who may read, see internal parts of, edit and manage the protocols of a meeting type is set per type from your single sign-on groups.
+
+![The access lists of a meeting type in the light theme: the groups for public, internal, editorial and manage access as removable chips.](docs/screenshots/meeting-type-access.webp)
 
 ### Help
 
