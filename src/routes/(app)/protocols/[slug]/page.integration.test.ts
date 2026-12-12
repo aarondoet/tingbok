@@ -290,4 +290,58 @@ describe("the protocol page", () => {
 		expect((await loadFor(editor, made.slug)).textChanged).toBe(false);
 		expect((await loadFor(member, made.slug)).actions).toEqual([]);
 	});
+
+	it("offers publishing to a draft's editors and unpublishing to a published one, with the effective indexing", async () => {
+		const pboard = await db().query.meetingType.findFirst({
+			where: { shortName: "Pboard" },
+		});
+		const made = await transaction((tx) =>
+			createProtocol(
+				tx,
+				{
+					typeId: pboard!.id,
+					date: Temporal.PlainDate.from("2026-12-27"),
+					startNow: true,
+				},
+				{ hooks: noHooks, actor: { kind: "system" } },
+			),
+		);
+		const set = (values: Partial<typeof protocol.$inferInsert>) =>
+			db().update(protocol).set(values).where(eq(protocol.id, made.id));
+		await set({
+			status: "draft",
+			draftedAt: Temporal.Instant.from("2026-12-01T10:00:00Z"),
+		});
+		expect(await loadFor(editor, made.slug)).toMatchObject({
+			canPublish: true,
+			canUnpublish: false,
+			indexing: "index",
+		});
+		expect(await loadFor(member, made.slug)).toMatchObject({
+			canPublish: false,
+		});
+		// The protocol's own setting wins, then its type's.
+		await set({ indexing: "noindex" });
+		expect((await loadFor(editor, made.slug)).indexing).toBe("noindex");
+		await set({ indexing: "inherit" });
+		await db()
+			.update(meetingType)
+			.set({ indexing: "noindex" })
+			.where(eq(meetingType.id, pboard!.id));
+		expect((await loadFor(editor, made.slug)).indexing).toBe("noindex");
+		await db()
+			.update(meetingType)
+			.set({ indexing: "inherit" })
+			.where(eq(meetingType.id, pboard!.id));
+		await set({
+			status: "published",
+			publishedAt: Temporal.Instant.from("2026-12-27T11:00:00Z"),
+			publishedMarkdown: "## A\n",
+			publishedMarkdownPublic: "## A\n",
+		});
+		expect(await loadFor(editor, made.slug)).toMatchObject({
+			canPublish: false,
+			canUnpublish: true,
+		});
+	});
 });
