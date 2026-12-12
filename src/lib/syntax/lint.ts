@@ -96,6 +96,11 @@ export interface LintOptions {
 	/** The front-matter keys of the enabled plugins. */
 	readonly claims?: readonly PluginClaim[];
 	/**
+	 * The protocol's front-matter schema, already compiled (the server's cache of effective schemas). When
+	 * given, it is used instead of compiling `meetingType` and `claims` again for the schema check.
+	 */
+	readonly schema?: GenericSchema;
+	/**
 	 * The lint rules of the bundled plugins, enabled or not, from their manifests. A suppression naming
 	 * a rule of a disabled plugin is unused rather than unknown.
 	 */
@@ -218,19 +223,24 @@ function checkProtocolFrontMatter(run: Run, nodes: readonly Located[]): void {
 	if (data.date === undefined || data.date === null) {
 		emit(run, "core/date-missing", position);
 	}
-	const { meetingType, claims = [] } = run.options;
-	if (meetingType === undefined) {
+	const { meetingType, claims = [], schema } = run.options;
+	const compiled =
+		schema ??
+		(meetingType === undefined
+			? undefined
+			: effectiveSchema(meetingType, claims));
+	if (compiled === undefined) {
 		return;
 	}
-	const check = validateFrontMatter(
-		effectiveSchema(meetingType, claims),
-		front.data,
-	);
+	const check = validateFrontMatter(compiled, front.data);
 	if (!check.ok) {
 		emit(run, "core/schema-invalid", position, {
 			issues: check.issues.join("; "),
 			fields: check.fields,
 		});
+	}
+	if (meetingType === undefined) {
+		return;
 	}
 	for (const key of unclaimedKeys(front.data, meetingType, claims)) {
 		emit(run, "core/unknown-key", position, { key });

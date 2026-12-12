@@ -199,6 +199,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(test)/test/auth/whoami.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/confirm/confirm.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/form/form.remote.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/front-matter/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/temporal/temporal.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/auth/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/bus/+server.ts": NO_PROTOCOL_DATA,
