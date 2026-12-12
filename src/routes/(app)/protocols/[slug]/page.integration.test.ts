@@ -32,6 +32,9 @@ useLocale("en");
 
 const database = await useTestDatabase();
 const config = configFor(database);
+vi.mock("#lib/server/startup.ts", () => ({
+	config: () => ({ seoNoindex: undefined }),
+}));
 const silent = {
 	info: () => {},
 	warn: () => {},
@@ -322,7 +325,13 @@ describe("the protocol page", () => {
 		});
 		// The protocol's own setting wins, then its type's.
 		await set({ indexing: "noindex" });
-		expect((await loadFor(editor, made.slug)).indexing).toBe("noindex");
+		expect(await loadFor(editor, made.slug)).toMatchObject({
+			indexing: "noindex",
+			indexingSource: "protocol",
+			ownIndexing: "noindex",
+			canIndexing: true,
+		});
+		expect((await loadFor(member, made.slug)).canIndexing).toBe(false);
 		await set({ indexing: "inherit" });
 		await db()
 			.update(meetingType)

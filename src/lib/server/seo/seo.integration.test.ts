@@ -9,6 +9,7 @@ import {
 	it,
 	vi,
 } from "vitest";
+import type { Config } from "../config.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -32,8 +33,8 @@ import { startStorage, stopStorage } from "../storage/index.ts";
 import { downloadRobotsOf, saveSettings, seoSettings } from "./index.ts";
 
 const database = await useTestDatabase();
-const state = vi.hoisted(() => ({ config: undefined as never }));
-state.config = configFor(database) as never;
+const state = vi.hoisted(() => ({ config: undefined as unknown as Config }));
+state.config = configFor(database);
 vi.mock("#lib/server/startup.ts", () => ({ config: () => state.config }));
 vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
 
@@ -144,7 +145,7 @@ describe("the public page", () => {
 		});
 	});
 
-	it.each([
+	it.each<[string, { protocol?: string; type?: string }]>([
 		["the protocol", { protocol: "noindex" }],
 		["the type", { type: "noindex" }],
 	])(

@@ -20,6 +20,7 @@
 	import { page } from "$app/state";
 	import { setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
+	import SearchEnginesForm from "#lib/protocols/SearchEnginesForm.svelte";
 	import AttachmentsPanel from "#lib/protocols/AttachmentsPanel.svelte";
 	import {
 		compile,
@@ -180,6 +181,17 @@
 		<P>{m.protocol_view_empty()}</P>
 	{:else}
 		<OutlineView items={data.outline} />
+	{/if}
+
+	{#if data.canIndexing}
+		<SearchEnginesForm
+			protocolId={data.id}
+			own={data.ownIndexing}
+			effective={data.indexing}
+			source={data.indexingSource}
+			anonymousRead={data.anonymousRead}
+			saved={data.indexingSaved}
+		/>
 	{/if}
 
 	<AttachmentsPanel

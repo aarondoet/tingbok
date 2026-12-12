@@ -121,9 +121,3 @@ export function recurrenceOf(
 export function timeOf(time: Temporal.PlainTime | null | undefined): string {
 	return time ? HHMM(time) : "";
 }
-
-/**
- * What an unset `indexing` of a meeting type resolves to on this instance (§10.9): the instance
- * default. `SEO_NOINDEX` is not read yet, so the default is "index"; the page says so.
- */
-export const INSTANCE_INDEXING = "index" as const;

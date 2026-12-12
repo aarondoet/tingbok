@@ -42,6 +42,11 @@ export function saveSettings(
 	);
 }
 
+/** What an unset `indexing` resolves to on this instance, as the forms show it. */
+export function instanceIndexing(): "index" | "noindex" {
+	return instanceNoindex() ? "noindex" : "index";
+}
+
 /** `SEO_NOINDEX`: the instance default, `true` when public pages are hidden unless a type or protocol says otherwise. */
 export function instanceNoindex(): boolean {
 	return config().seoNoindex ?? false;

@@ -1855,5 +1855,23 @@
 		"description": "The search-engine description of a public protocol: the meeting type, the date, the number of agenda items and their titles (cut at 160 characters)"
 	},
 	"seo_protocol_description_empty": "Minutes of {$type}, {$date}",
-	"seo_default_description": "Meeting minutes and agendas."
+	"seo_default_description": "Meeting minutes and agendas.",
+	"seo_form_title": "Search engines",
+	"seo_form_save": "Save",
+	"seo_form_saved": "The search engine setting was saved.",
+	"seo_indexing_inherit": "Like the meeting type",
+	"seo_indexing_index": "Allow indexing",
+	"seo_indexing_noindex": "Hide from search engines",
+	"seo_state_index": "Allowed",
+	"seo_state_noindex": "Hidden",
+	"seo_effective": {
+		"message": "Indexing: {$state} ({$source})",
+		"description": "The effective search-engine state of a protocol and where it comes from"
+	},
+	"seo_source_instance": "instance default",
+	"seo_source_type": "meeting type setting",
+	"seo_source_protocol": "this protocol's setting",
+	"seo_source_plugin": "set by a plugin",
+	"seo_no_anonymous_read": "The meeting type does not allow anonymous reading, so this setting has no effect until it does.",
+	"publish_indexing_change": "You can change this under “Search engines” on the protocol page, also after publishing."
 }

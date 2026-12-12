@@ -1186,5 +1186,23 @@
 		"description": "Die Beschreibung eines öffentlichen Protokolls für Suchmaschinen: Sitzungstyp, Datum, Anzahl der Tagesordnungspunkte und ihre Titel (auf 160 Zeichen gekürzt)"
 	},
 	"seo_protocol_description_empty": "Protokoll von {$type}, {$date}",
-	"seo_default_description": "Sitzungsprotokolle und Tagesordnungen."
+	"seo_default_description": "Sitzungsprotokolle und Tagesordnungen.",
+	"seo_form_title": "Suchmaschinen",
+	"seo_form_save": "Speichern",
+	"seo_form_saved": "Die Suchmaschinen-Einstellung wurde gespeichert.",
+	"seo_indexing_inherit": "Wie der Sitzungstyp",
+	"seo_indexing_index": "Indexierung erlauben",
+	"seo_indexing_noindex": "Vor Suchmaschinen verbergen",
+	"seo_state_index": "Erlaubt",
+	"seo_state_noindex": "Verborgen",
+	"seo_effective": {
+		"message": "Indexierung: {$state} ({$source})",
+		"description": "Der wirksame Suchmaschinen-Zustand eines Protokolls und woher er kommt"
+	},
+	"seo_source_instance": "Standard der Instanz",
+	"seo_source_type": "Einstellung des Sitzungstyps",
+	"seo_source_protocol": "Einstellung dieses Protokolls",
+	"seo_source_plugin": "von einem Plugin festgelegt",
+	"seo_no_anonymous_read": "Der Sitzungstyp erlaubt kein anonymes Lesen. Diese Einstellung wirkt erst, wenn er es erlaubt.",
+	"publish_indexing_change": "Das lässt sich unter „Suchmaschinen“ auf der Protokollseite ändern, auch nach der Veröffentlichung."
 }

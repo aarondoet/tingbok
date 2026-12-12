@@ -103,6 +103,10 @@ registerPermission({
 	scope: "type",
 	rule: { level: "editorial" },
 	label: m.permission_protocol_indexing,
+	uses: [
+		"src/lib/remote/seo.remote.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:history.restore",
@@ -230,6 +234,10 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_seo_manage,
+	uses: [
+		"src/lib/remote/seo.remote.ts",
+		"src/routes/(app)/admin/seo/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:token.manage",

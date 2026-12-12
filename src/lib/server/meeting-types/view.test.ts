@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as recurrenceForm from "#lib/time/recurrence-form.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { meetingType } from "../db/schema/index.ts";
-import { INSTANCE_INDEXING, recurrenceOf, settingsOf, timeOf } from "./view.ts";
+import { recurrenceOf, settingsOf, timeOf } from "./view.ts";
 
 // Only the rethrow of an error that is not a recurrence error needs a failing helper.
 vi.mock("#lib/time/recurrence-form.ts", async (importOriginal) => {
@@ -176,9 +176,5 @@ describe("times and the instance default", () => {
 		expect(timeOf(null)).toBe("");
 		expect(timeOf(undefined)).toBe("");
 		expect(timeOf(Temporal.PlainTime.from("07:05"))).toBe("07:05");
-	});
-
-	it("resolves an inherited search-engine setting to the instance default, for now", () => {
-		expect(INSTANCE_INDEXING).toBe("index");
 	});
 });
