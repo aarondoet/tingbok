@@ -71,14 +71,15 @@ const LOGIN_BUTTON = "login_button";
 
 describe("plugin enablement across two instances", () => {
 	it("leaves every third-party plugin of a fresh database disabled, on both instances", async () => {
+		// Only the bundled people plugin is enabled by the first start; one enablement is recorded.
 		const [epoch] = await database.sql<{ epoch: string }[]>`
 			SELECT epoch FROM plugin_activation`;
-		expect(Number(epoch!.epoch)).toBe(0);
+		expect(Number(epoch!.epoch)).toBe(1);
 		const [enabled] = await database.sql<{ n: number }[]>`
 			SELECT count(*)::int AS n FROM audit_log WHERE action = 'core:plugin.enabled'`;
-		expect(enabled!.n).toBe(0);
+		expect(enabled!.n).toBe(1);
 		for (const instance of [a!, b!]) {
-			expect((await state(instance.url)).active).toEqual([]);
+			expect((await state(instance.url)).active).toEqual(["builtin:people"]);
 		}
 	});
 

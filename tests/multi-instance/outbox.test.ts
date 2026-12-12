@@ -58,6 +58,8 @@ it("delivers each event once across two instances and never a rolled-back one", 
 		SELECT count(*)::int AS n FROM event_outbox WHERE id = ${rolledBack}`;
 	expect(rolledBackRows!.n).toBe(0);
 	const states = await database.sql`
-		SELECT state, count(*)::int AS n FROM outbox_delivery GROUP BY state`;
+		SELECT d.state, count(*)::int AS n FROM outbox_delivery d
+		JOIN event_outbox e ON e.id = d.event_id
+		WHERE e.name = 'test:outbox.ping' GROUP BY d.state`;
 	expect(states.map((row) => [row.state, row.n])).toEqual([["delivered", 12]]);
 });
