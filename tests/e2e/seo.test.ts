@@ -55,7 +55,7 @@ for (const { locale, browser, title } of [
 				expectAccessible,
 			}) => {
 				const email = `seo-${locale}-${theme}-${randomUUID().slice(0, 8)}@example.org`;
-				await upsertMockUser({ name: "Ada Admin", email, groups: ["admin"] });
+				await upsertMockUser({ name: "Seo Admin", email, groups: ["admin"] });
 				await signInAs(page, email);
 				await page.emulateMedia({ colorScheme: theme });
 				await page.goto("/admin/seo");
@@ -72,7 +72,7 @@ test(
 	{ tag: "@no-js" },
 	async ({ page }) => {
 		const email = `seo-save-${randomUUID().slice(0, 8)}@example.org`;
-		await upsertMockUser({ name: "Ada Admin", email, groups: ["admin"] });
+		await upsertMockUser({ name: "Seo Admin", email, groups: ["admin"] });
 		await signInAs(page, email);
 		await page.goto("/admin/seo");
 		await expect(page.getByRole("textbox", { name: /Site name/ })).toHaveValue(
@@ -87,7 +87,7 @@ test("a reader without the admin right has no access to the page", async ({
 	page,
 }) => {
 	const email = `seo-reader-${randomUUID().slice(0, 8)}@example.org`;
-	await upsertMockUser({ name: "Rita Reader", email, groups: ["readers"] });
+	await upsertMockUser({ name: "Seo Reader", email, groups: ["readers"] });
 	await signInAs(page, email);
 	const response = await page.goto("/admin/seo");
 	expect(response?.status()).toBe(403);
