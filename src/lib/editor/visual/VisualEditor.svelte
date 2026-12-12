@@ -578,7 +578,7 @@
 	}
 
 	/** Moves the focus to the marker of a key, else to the marker now at its index, else to the text. */
-	function focusNear(key: string, index: number, said?: string): void {
+	function focusNear(key: string, index: number, said = ""): void {
 		const next = markers[Math.min(index, markers.length - 1)];
 		const target =
 			markerOf(key) ?? (next === undefined ? null : markerOf(next.key));
@@ -586,7 +586,7 @@
 			(live as Mounted).view.focus();
 			// What the action did is kept: the live region is told both.
 			const none = m.lintentry_announce_none_left();
-			announce(said === undefined ? none : `${said} ${none}`);
+			announce(`${said} ${none}`.trim());
 		} else {
 			target.focus();
 		}
