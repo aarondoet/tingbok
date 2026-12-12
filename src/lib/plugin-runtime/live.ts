@@ -16,6 +16,7 @@ import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
+import { userDirectory } from "../server/auth/directory.ts";
 import { logger } from "../server/log.ts";
 import {
 	accessChecker,
@@ -339,6 +340,7 @@ function contextFor(
 			if (!row) throw new Error(`No user ${userId} has a saved language`);
 			return row.locale;
 		},
+		users: userDirectory(),
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		protocols: protocolReader(protocols),
 		access: accessChecker(protocols),

@@ -187,6 +187,27 @@ export interface Storage {
 	delete(key: string): Promise<void>;
 }
 
+/** An account as the user directory shows it to a plugin. */
+export interface UserRecord {
+	id: string;
+	/** The identity provider's preferred username, when it sent one. */
+	username?: string;
+	name: string;
+	email: string;
+	/** The user's saved language (a canonical BCP 47 tag). */
+	locale: string;
+}
+
+/**
+ * `ctx.users`: the host's user directory. A plugin never reads core tables, so it asks here whether an
+ * account exists (before it stores a user id) and looks accounts up for a picker.
+ */
+export interface Users {
+	get(userId: string): Promise<UserRecord | undefined>;
+	/** Accounts whose name, username or email contains `query` (case-insensitive), best first. */
+	search(query: string, options?: { limit?: number }): Promise<UserRecord[]>;
+}
+
 /** `ctx.permissions`: checks against the policy. */
 export interface Permissions {
 	can(
@@ -284,6 +305,7 @@ export interface ServerContext<
 	plugins: PluginAccess<PluginExports>;
 	permissions: Permissions;
 	auth: Auth;
+	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
 	access: AccessChecker;
 	protocols: ProtocolReader;

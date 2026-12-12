@@ -93,6 +93,8 @@ export type ContextServices = {
 	plugins: PluginAccess<PluginExports>;
 	/** The user's saved language. */
 	localeOf(userId: string): Promise<string>;
+	/** The user directory (`ctx.users`); unavailable when the host does not provide one. */
+	users?: ServerContext["users"];
 	/** The protocol reader (`ctx.protocols`); unavailable when the host does not provide one. */
 	protocols?: ProtocolReader;
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
@@ -122,6 +124,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		events: registrations.events,
 		plugins: services.plugins,
 		auth: { localeOf: services.localeOf },
+		users: services.users ?? unavailable("users", ["get", "search"]),
 		time: { getTimezone: services.timeZone },
 		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
 		permissions: {

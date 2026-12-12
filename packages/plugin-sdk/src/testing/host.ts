@@ -12,6 +12,8 @@ import type {
 	ActionDeclarations,
 	ProtocolReader,
 	SettingsSchemas,
+	UserRecord,
+	Users,
 } from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
@@ -86,6 +88,8 @@ export interface TestHostOptions {
 	timeZone?: string;
 	/** The instance base URL. Default: `http://localhost`. */
 	baseUrl?: string;
+	/** The accounts `ctx.users` serves. Without them the directory is empty. */
+	users?: readonly UserRecord[];
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
@@ -176,6 +180,25 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+	};
+}
+
+/** `ctx.users` over fixed accounts: by id, and a case-insensitive text search ordered by name. */
+function fakeUsers(users: readonly UserRecord[]): Users {
+	return {
+		get: async (id) => users.find((user) => user.id === id),
+		search: async (query, options) => {
+			const text = query.trim().toLowerCase();
+			if (!text) return [];
+			return users
+				.filter((user) =>
+					[user.name, user.username ?? "", user.email].some((field) =>
+						field.toLowerCase().includes(text),
+					),
+				)
+				.sort((a, b) => a.name.localeCompare(b.name))
+				.slice(0, options?.limit ?? 10);
+		},
 	};
 }
 
@@ -466,6 +489,7 @@ export async function createTestHost(
 				registrations: registered,
 				plugins: access,
 				localeOf: async () => "en",
+				users: fakeUsers(options.users ?? []),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {

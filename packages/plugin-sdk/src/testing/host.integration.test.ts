@@ -129,6 +129,7 @@ describe("the testkit's protocol reader", () => {
 			expect(await ctx.access.canReadInternal({ kind: "anonymous" }, "a")).toBe(
 				false,
 			);
+			expect(await ctx.users.get("u1")).toBeUndefined();
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],
 				routes: [],
@@ -137,6 +138,47 @@ describe("the testkit's protocol reader", () => {
 				actions: [],
 				routes: [],
 			});
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's user directory", () => {
+	const database = useTestDatabase();
+
+	it("serves the given accounts by id and by search, and an empty one by default", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const account = (id: string, name: string, username?: string) => ({
+			id,
+			name,
+			email: `${id}@example.org`,
+			locale: "en",
+			...(username ? { username } : {}),
+		});
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			users: [account("u2", "Zoe"), account("u1", "Amy", "amy.k")],
+		});
+		try {
+			const ctx = captured!;
+			expect((await ctx.users.get("u1"))?.name).toBe("Amy");
+			expect(await ctx.users.get("nobody")).toBeUndefined();
+			expect(
+				(await ctx.users.search("EXAMPLE.ORG")).map((user) => user.id),
+			).toEqual(["u1", "u2"]);
+			expect(
+				(await ctx.users.search("amy.k", { limit: 1 })).map((user) => user.id),
+			).toEqual(["u1"]);
+			expect(await ctx.users.search("  ")).toEqual([]);
 		} finally {
 			await host.close();
 		}
