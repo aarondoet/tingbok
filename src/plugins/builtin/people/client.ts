@@ -1,5 +1,6 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import GroupPicker from "./GroupPicker.svelte";
+import GroupSettingWidget from "./GroupSettingWidget.svelte";
 import GroupsPage from "./GroupsPage.svelte";
 import { m } from "./i18n.gen.js";
 import PeoplePage from "./PeoplePage.svelte";
@@ -10,6 +11,7 @@ import PersonPicker from "./PersonPicker.svelte";
 export default defineClient(({ ui }) => {
 	ui.route("/", PeoplePage, { title: m.page_people_title });
 	ui.route("/groups", GroupsPage, { title: m.page_groups_title });
+	ui.settingWidget("people-group", GroupSettingWidget);
 	ui.navItem({ label: m.nav_people, href: "/x/builtin/people", order: 40 });
 	ui.navItem({
 		label: m.nav_groups,

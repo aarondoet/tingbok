@@ -354,9 +354,22 @@ export type SlotName =
 	| "type.form.section"
 	| "settings.admin"
 	| "settings.user"
+	| `settings.widget:${string}`
 	| "pdf.section"
 	| "docs.sidebar"
 	| "public.header";
+
+/** What the settings form hands to the component of a custom widget. */
+export interface SettingWidgetProps {
+	/** The stored text value, empty when none is set. */
+	value: string;
+	/** The field's label and hint, already translated. */
+	label: string;
+	hint?: string;
+	error?: string;
+	/** Reports the new value (an empty text clears an optional field). */
+	onchange: (value: string) => void;
+}
 
 /** Host components that may be replaced by `override`. */
 export type ReplaceableComponent =
@@ -388,6 +401,8 @@ export interface UiExtensions {
 	}): void;
 	settingsPanel(scope: "admin" | "user", component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
 	dashboardWidget(component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/** The control the settings form shows for a text field with `widget: name` (see `SettingWidgetProps`). */
+	settingWidget(name: string, component: Component<SettingWidgetProps>): void;
 	editor: {
 		/** A Tiptap or CodeMirror extension. */
 		extension(extension: unknown): void;

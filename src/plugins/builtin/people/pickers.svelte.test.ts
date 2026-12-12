@@ -8,6 +8,7 @@ import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import { createPeopleFake } from "../../../../tests/helpers/people-fake.ts";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import GroupPicker from "./GroupPicker.svelte";
+import GroupSettingWidget from "./GroupSettingWidget.svelte";
 import PersonChip from "./PersonChip.svelte";
 import PersonPicker from "./PersonPicker.svelte";
 
@@ -179,5 +180,52 @@ describe("PersonChip", () => {
 			await expect.element(forgotten.getByText("Contact")).toBeVisible();
 			forgotten.unmount();
 		});
+	});
+});
+
+describe("GroupSettingWidget", () => {
+	it("shows the stored group by name and reports a new choice, or none", async () => {
+		const onchange = vi.fn();
+		const { fake, screen } = await show(GroupSettingWidget as never, {
+			value: "g-1",
+			label: "Owners",
+			hint: "Who owns it",
+			onchange,
+		});
+		const box = screen.getByRole("combobox", { name: /Owners/ });
+		await expect.element(box).toHaveValue("Executive");
+		expect(onchange).not.toHaveBeenCalled();
+		fake.groups.push({
+			groupId: "g-2",
+			handle: "vorstand",
+			displayName: "Board",
+			description: "",
+			archived: false,
+			reminders: true,
+			members: [],
+		});
+		await box.fill("boa");
+		await screen.getByRole("option", { name: "Board" }).click();
+		await expect.poll(() => onchange.mock.calls.at(-1)?.[0]).toBe("g-2");
+	});
+
+	it("starts empty when no group is stored or the stored one is gone", async () => {
+		const onchange = vi.fn();
+		const { screen } = await show(GroupSettingWidget as never, {
+			value: "g-gone",
+			label: "Owners",
+			onchange,
+		});
+		await expect
+			.element(screen.getByRole("combobox", { name: /Owners/ }))
+			.toHaveValue("");
+		const blank = await show(GroupSettingWidget as never, {
+			value: "",
+			label: "Blank",
+			onchange,
+		});
+		await expect
+			.element(blank.screen.getByRole("combobox", { name: /Blank/ }))
+			.toHaveValue("");
 	});
 });

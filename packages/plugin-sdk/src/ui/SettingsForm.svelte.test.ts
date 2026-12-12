@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { createRawSnippet } from "svelte";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import * as v from "valibot";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { settingsFields } from "../runtime/settings-schema.ts";
+import type { SettingWidgetProps } from "../plugin/context.ts";
 import SettingsForm from "./SettingsForm.svelte";
 
 useLocale("en");
@@ -357,5 +359,56 @@ describe("SettingsForm", () => {
 		await screen.getByRole("button", { name: "Clear value" }).click();
 		await userEvent.keyboard("{Escape}");
 		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+	});
+});
+
+describe("SettingsForm with a custom widget", () => {
+	const groupFields = settingsFields(
+		v.object({
+			group: v.optional(
+				v.pipe(
+					v.string(),
+					v.metadata({ widget: "people-group" }),
+					v.title("group"),
+				),
+			),
+		}),
+	);
+	const widget = createRawSnippet<[string, SettingWidgetProps]>(
+		(name, props) => ({
+			render: () =>
+				`<button type="button" data-widget="${name().length}">${props().label}: ${props().value}</button>`,
+			setup: (element) => {
+				(element as HTMLElement).onclick = () => props().onchange("g-7");
+			},
+		}),
+	);
+
+	it("renders the host's control for a field with that widget and stores what it reports", async () => {
+		const onsave = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields: groupFields,
+			values: { group: "g-1" },
+			secrets: [],
+			text: (key: string) => (key === "group" ? "Group" : key),
+			widgets: ["people-group"],
+			widget,
+			onsave,
+		});
+		await screen.getByRole("button", { name: "Group: g-1" }).click();
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(onsave.mock.calls.at(-1)?.[0]).toEqual({ group: "g-7" });
+	});
+
+	it("shows a plain text field when no control is provided for the widget, or no value is stored", async () => {
+		const screen = await render(SettingsForm, {
+			fields: groupFields,
+			values: {},
+			secrets: [],
+			text: (key: string) => (key === "group" ? "Group" : key),
+			widget,
+			onsave: vi.fn(),
+		});
+		await expect.element(screen.getByLabelText("Group")).toBeVisible();
 	});
 });

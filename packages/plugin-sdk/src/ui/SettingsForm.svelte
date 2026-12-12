@@ -5,7 +5,7 @@
 	clears it.
 -->
 <script lang="ts">
-	import { untrack } from "svelte";
+	import { untrack, type Snippet } from "svelte";
 	import formAddEntry from "virtual:i18n/m/ui_settings_form_add_entry";
 	import formChoose from "virtual:i18n/m/ui_settings_form_choose";
 	import formClear from "virtual:i18n/m/ui_settings_form_clear";
@@ -28,6 +28,7 @@
 	import Select from "./Select.svelte";
 	import Textarea from "./Textarea.svelte";
 	import Toggle from "./Toggle.svelte";
+	import type { SettingWidgetProps } from "../plugin/context.ts";
 	import type {
 		Field as FieldDef,
 		SettingsIssue,
@@ -44,6 +45,9 @@
 		text?: (key: string) => string;
 		/** Problems the server reported for the last save. */
 		issues?: readonly SettingsIssue[];
+		/** The custom widgets the host can render (`widget` names of text fields), with `widget` to render one. */
+		widgets?: readonly string[];
+		widget?: Snippet<[string, SettingWidgetProps]>;
 		onsave: (patch: Values) => void | Promise<void>;
 	};
 	const {
@@ -52,6 +56,8 @@
 		secrets,
 		text = (key: string) => key,
 		issues = [],
+		widgets = [],
+		widget,
 		onsave,
 	}: Props = $props();
 
@@ -195,6 +201,17 @@
 				{formClear()}
 			</Button>
 		{/if}
+	{:else if field.kind === "text" && field.widget !== undefined && widget && widgets.includes(field.widget)}
+		{@render widget(field.widget, {
+			value:
+				typeof container[field.key] === "string"
+					? (container[field.key] as string)
+					: "",
+			label: labelOf(field),
+			hint: hintOf(field),
+			error: errorOf(field),
+			onchange: (next) => (container[field.key] = next),
+		})}
 	{:else if field.kind === "text"}
 		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
 			{#if field.widget === "textarea"}

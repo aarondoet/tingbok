@@ -169,6 +169,14 @@ export class ClientRuntime implements ClientAccess {
 	}
 
 	/** The slot's entries in order (`when` is evaluated by the caller, where it is reactive). */
+	/** The names of the custom settings widgets the enabled plugins provide. */
+	settingWidgets(): string[] {
+		const prefix = "settings.widget:";
+		return [...this.#slots.keys()]
+			.filter((name) => name.startsWith(prefix))
+			.map((name) => name.slice(prefix.length));
+	}
+
 	slots(name: string): readonly SlotEntry[] {
 		return this.#slots.get(name) ?? [];
 	}
@@ -422,6 +430,14 @@ export class ClientRuntime implements ClientAccess {
 					component,
 					order: options?.order ?? 0,
 					when: options?.when,
+				});
+			},
+			settingWidget: (name, component) => {
+				staged.push({
+					kind: "slot",
+					name: `settings.widget:${name}`,
+					component,
+					order: 0,
 				});
 			},
 			editor: {

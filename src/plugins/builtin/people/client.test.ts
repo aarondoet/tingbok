@@ -10,14 +10,17 @@ describe("the client entry", () => {
 	it("adds the two admin pages and their navigation, and exports the pickers", async () => {
 		const routes: string[] = [];
 		const items: string[] = [];
+		const widgets: string[] = [];
 		const entry = (await import("./client.ts")).default;
 		const exported = await entry.setup({
 			ui: {
 				route: (path: string) => routes.push(path),
 				navItem: (item: { href: string }) => items.push(item.href),
+				settingWidget: (name: string) => widgets.push(name),
 			},
 		} as never);
 		expect(routes).toEqual(["/", "/groups"]);
+		expect(widgets).toEqual(["people-group"]);
 		expect(items).toEqual(["/x/builtin/people", "/x/builtin/people/groups"]);
 		expect(Object.keys(exported as object).sort()).toEqual([
 			"GroupPicker",

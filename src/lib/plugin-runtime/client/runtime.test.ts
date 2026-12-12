@@ -86,6 +86,19 @@ describe("slots", () => {
 	});
 });
 
+describe("custom settings widgets", () => {
+	it("registers the control of a widget in its slot and lists the widget names", () => {
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.settingWidget("people-group", page("picker") as never);
+			}),
+		]);
+		expect(runtime.slots("settings.widget:people-group")).toHaveLength(1);
+		expect(runtime.settingWidgets()).toEqual(["people-group"]);
+		expect(new ClientRuntime([]).settingWidgets()).toEqual([]);
+	});
+});
+
 describe("plugins that contribute nothing", () => {
 	it("contributes nothing when it is not among the enabled plugins", () => {
 		const runtime = new ClientRuntime([]);

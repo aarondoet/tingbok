@@ -4,6 +4,8 @@ import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
+import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
+import Widget from "../../../../../tests/helpers/plugin-client/Widget.svelte";
 import Page from "./+page.svelte";
 
 const outcomes = vi.hoisted(() => ({
@@ -340,6 +342,46 @@ describe("the plugin admin page", () => {
 		await expect
 			.element(page.getByRole("textbox", { name: "Greeting" }))
 			.toHaveValue("Hallo");
+	});
+
+	it("renders the custom control a plugin provides for a settings widget and saves what it reports", async () => {
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "group",
+						path: "group",
+						optional: true,
+						secret: false,
+						kind: "text",
+						format: "text",
+						widget: "people-group",
+						title: "plugin_fixture_gamma_group_title",
+					},
+				],
+				values: { group: "g-1" },
+				secrets: [],
+				texts: { plugin_fixture_gamma_group_title: "Group" },
+			},
+		};
+		outcomes.saves.length = 0;
+		outcomes.saveIssues = [];
+		const runtime = {
+			settingWidgets: () => ["people-group"],
+			slots: () => [{ plugin: "fixture:gamma", order: 0, component: Widget }],
+		};
+		await render(Provide, {
+			props: {
+				runtime: runtime as never,
+				target: Page,
+				props: { data: { epoch: 3, plugins, settings } },
+			},
+		});
+		await page.getByRole("button", { name: "Group: g-1" }).click();
+		await page.getByRole("button", { name: "Save settings" }).click();
+		await expect
+			.poll(() => outcomes.saves.at(-1)?.patch)
+			.toEqual({ group: "g-7" });
 	});
 
 	it("names a settings field by its key when the plugin has no text for it, and confirms a save", async () => {
