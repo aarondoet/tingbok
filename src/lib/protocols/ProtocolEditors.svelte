@@ -106,9 +106,11 @@
 	const endpoint = attachmentsUrl(untrack(() => slug));
 	let attachments = $state.raw(untrack(() => initialAttachments));
 
-	/** Stores pasted or dropped images as internal attachments and answers the Markdown that shows them. */
-	async function uploadImages(files: File[]): Promise<string | undefined> {
-		let markdown = "";
+	/** Stores files as internal attachments and answers the ones stored (the attachment picker inserts them). */
+	async function uploadAttachments(
+		files: File[],
+	): Promise<(typeof attachments)[number][]> {
+		const stored: (typeof attachments)[number][] = [];
 		for (const file of files) {
 			const body = new FormData();
 			body.set("file", file);
@@ -125,9 +127,18 @@
 			}
 			const created = (await response.json()) as (typeof attachments)[number];
 			attachments = [...attachments, created];
-			markdown += `![](${encodeURIComponent(created.name)})\n`;
+			stored.push(created);
 		}
-		return markdown === "" ? undefined : markdown;
+		return stored;
+	}
+
+	/** Stores pasted or dropped images as internal attachments and answers the Markdown that shows them. */
+	async function uploadImages(files: File[]): Promise<string | undefined> {
+		const stored = await uploadAttachments(files);
+		if (stored.length === 0) return undefined;
+		return stored
+			.map((created) => `![](${encodeURIComponent(created.name)})\n`)
+			.join("");
 	}
 	const lint = $derived({
 		registry,
@@ -304,6 +315,8 @@
 				{lint}
 				{quickFixes}
 				{goTo}
+				{attachments}
+				onUpload={canUpload ? uploadAttachments : undefined}
 			/>
 		{/if}
 		{#if panes.source}
