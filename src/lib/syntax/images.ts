@@ -123,7 +123,7 @@ export function rawImages(html: string): RawImage[] {
 }
 
 /** Whether a media type (with any parameters) is an embeddable image. */
-function embeddable(mime: string): boolean {
+export function embeddable(mime: string): boolean {
 	const type = (mime.split(";")[0] as string).trim().toLowerCase();
 	return EMBEDDABLE_IMAGE_TYPES.includes(type);
 }

@@ -78,7 +78,7 @@ const registry = createSyntaxRegistry(registrations);
 describe("insertEntries", () => {
 	it("lists core's presets first, then the plugins' block types in order", () => {
 		const ids = insertEntries(registry).map((entry) => entry.id);
-		expect(ids.slice(0, 8)).toEqual([
+		expect(ids.slice(0, 9)).toEqual([
 			"core:agenda-item",
 			"core:subheading",
 			"core:bullet-list",
@@ -86,9 +86,10 @@ describe("insertEntries", () => {
 			"core:task-list",
 			"core:quote",
 			"core:table",
+			"core:image",
 			"core:rule",
 		]);
-		expect(ids.slice(8)).toEqual([
+		expect(ids.slice(9)).toEqual([
 			"test:meetings:meeting",
 			"test:motions:motion",
 			"test:motions:vote",
@@ -243,6 +244,7 @@ describe("insertEntries with unusual metadata", () => {
 			"core:task-list",
 			"core:quote",
 			"core:table",
+			"core:image",
 			"core:rule",
 			"test:alpha:d",
 			"test:alpha:e",
@@ -265,6 +267,7 @@ describe("entryLabel", () => {
 			m.visual_editor_tasks(),
 			m.visual_editor_quote(),
 			m.visual_editor_table(),
+			m.visual_editor_image(),
 			m.visual_editor_rule(),
 		]);
 		expect(

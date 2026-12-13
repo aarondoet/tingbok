@@ -27,7 +27,8 @@ export type CorePresetId =
 	| "bullet-list"
 	| "ordered-list"
 	| "task-list"
-	| "table";
+	| "table"
+	| "image";
 
 /** One entry of the Insert menu. */
 export interface InsertEntry {
@@ -58,8 +59,12 @@ const CORE_PRESETS: readonly CorePresetId[] = [
 	"task-list",
 	"quote",
 	"table",
+	"image",
 	"rule",
 ];
+
+/** The Insert menu's image entry: the editor opens the attachment picker for it instead of inserting text. */
+export const IMAGE_INSERT_ID = "core:image";
 
 /** The Markdown a core preset inserts. */
 export function presetSource(preset: CorePresetId): string {
@@ -80,6 +85,9 @@ export function presetSource(preset: CorePresetId): string {
 			return "| Column | Column |\n| --- | --- |\n|  |  |";
 		case "rule":
 			return "---";
+		// The picker inserts the chosen images; the entry itself has no text.
+		case "image":
+			return "";
 	}
 }
 
@@ -176,6 +184,8 @@ export function entryLabel(entry: InsertEntry): string {
 			return m.visual_editor_bullets();
 		case "core:ordered-list":
 			return m.visual_editor_numbers();
+		case "core:image":
+			return m.visual_editor_image();
 		case "core:task-list":
 			return m.visual_editor_tasks();
 		case "core:quote":
