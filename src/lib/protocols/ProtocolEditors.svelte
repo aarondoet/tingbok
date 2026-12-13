@@ -31,6 +31,7 @@
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 	import type { MeetingTypeDefinition } from "#lib/syntax/frontmatter.ts";
+	import type { DirectoryEntry } from "#lib/syntax/lint.ts";
 
 	type Props = {
 		protocolId: string;
@@ -47,6 +48,8 @@
 		timeZone: string;
 		/** The protocol's meeting type: its front matter is checked against the type's schema, as publishing checks it. */
 		meetingType: MeetingTypeDefinition;
+		/** The people the lint checks mentions against: their handles, archived ones flagged. */
+		directory: DirectoryEntry[];
 		userName: string;
 		slug: string;
 		/** The protocol's attachments the reader may see; the lint checks image references against them. */
@@ -79,6 +82,7 @@
 		locale,
 		timeZone,
 		meetingType,
+		directory,
 		userName,
 		slug,
 		attachments: initialAttachments,
@@ -131,7 +135,7 @@
 		context: {
 			locale,
 			timeZone,
-			directory: [],
+			directory,
 			attendees: [],
 			earlierOccurrences: [],
 			attachments,

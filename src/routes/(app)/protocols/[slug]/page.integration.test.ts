@@ -198,6 +198,7 @@ describe("the protocol page", () => {
 			planned: true,
 			canInternal: true,
 			canEdit: true,
+			directory: expect.any(Array),
 			showPublic: false,
 			openEditors: true,
 			timeZone: expect.any(String),

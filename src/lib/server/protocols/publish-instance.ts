@@ -2,6 +2,7 @@
  * The publishing dependencies of this instance (P7-4): the database, the hook engine, the storage,
  * the PDF pool and the lint of the core syntax, resolved when a request or a job runs.
  */
+import { lintDirectoryFrom } from "../../plugin-runtime/directory.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
@@ -61,7 +62,9 @@ export async function instancePublishDeps(
 				context: {
 					locale,
 					timeZone,
-					directory: [],
+					directory: await lintDirectoryFrom((point, payload) =>
+						hookEngine.core.run(point, payload),
+					),
 					attendees: [],
 					earlierOccurrences: [],
 					attachments,
