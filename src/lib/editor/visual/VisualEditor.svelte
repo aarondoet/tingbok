@@ -60,6 +60,7 @@
 	import type { GenericSchema } from "valibot";
 	import { undoKeymap } from "./undo-keys.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
+	import { shorthandGhost } from "./shorthand-ghost.ts";
 	import {
 		foldControls,
 		foldKey,
@@ -768,6 +769,11 @@
 		connected.setPlugins([
 			presencePlugin(connected, awareness),
 			foldPlugin(store, registry, `${uid}-fold`, labelOf),
+			shorthandGhost({
+				registry,
+				context: () => ({ locale, timeZone, now: Temporal.Now.instant() }),
+				enabled: () => !readOnly,
+			}),
 			undoKeymap(connected),
 			diagnosticMarkers(
 				connected,
@@ -1050,6 +1056,11 @@
 	.visual-editor-host :global(.visual-internal) {
 		background: var(--color-danger-50, #fef2f2);
 		border-inline-start: 3px solid var(--color-danger-600);
+	}
+
+	.visual-editor-host :global(.visual-shorthand-ghost) {
+		color: var(--color-muted);
+		font-style: italic;
 	}
 
 	.visual-editor-host :global(.visual-chip) {

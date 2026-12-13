@@ -818,3 +818,95 @@ describe("VisualEditor, attachment picker", () => {
 		expect(ytext.toString()).toContain("![](plan%20one.png)");
 	});
 });
+
+describe("VisualEditor, shorthand ghost preview", () => {
+	function ghostOf(container: HTMLElement): Element | null {
+		return container.querySelector(".visual-shorthand-ghost");
+	}
+
+	it("shows the expansion after the caret at the end of a shorthand line, hidden from assistive technology, without changing the text", async () => {
+		const { container, ytext } = await mount("todo Send minutes");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
+		await settle();
+		const ghost = ghostOf(container);
+		expect(ghost?.textContent).toContain("Send minutes");
+		expect(ghost?.getAttribute("aria-hidden")).toBe("true");
+		expect(ytext.toString()).toBe("todo Send minutes");
+	});
+
+	it("updates the ghost while the shorthand line is typed", async () => {
+		const { container } = await mount("todo Send");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
+		await userEvent.keyboard(" minutes");
+		await settle();
+		expect(ghostOf(container)?.textContent).toContain("minutes");
+	});
+
+	it("shows no ghost when the caret is not at the end of the line", async () => {
+		const { container } = await mount("todo Send minutes");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{Home}");
+		await settle();
+		expect(ghostOf(container)).toBeNull();
+	});
+
+	it("shows no ghost while text is selected", async () => {
+		const { container } = await mount("todo Send minutes");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{End}{Shift>}{ArrowLeft}{/Shift}");
+		await settle();
+		expect(ghostOf(container)).toBeNull();
+	});
+
+	it("shows no ghost on a line that is not shorthand, or that cannot expand", async () => {
+		const plain = await mount("Plain line");
+		await settle();
+		contentOf(plain.container).focus();
+		await userEvent.keyboard("{End}");
+		await settle();
+		expect(ghostOf(plain.container)).toBeNull();
+
+		const failing = await mount("todo status:nonsense Send");
+		await settle();
+		contentOf(failing.container).focus();
+		await userEvent.keyboard("{End}");
+		await settle();
+		expect(ghostOf(failing.container)).toBeNull();
+	});
+
+	it("shows no ghost on a block that is not a paragraph", async () => {
+		const { container } = await mount("## Budget 2027 shorthand");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
+		await settle();
+		expect(ghostOf(container)).toBeNull();
+	});
+
+	it("hides the ghost when the editor turns read-only", async () => {
+		const connected = room("todo Send minutes");
+		const screen = await render(VisualEditor, {
+			ytext: connected.ytext,
+			awareness: connected.awareness,
+			registry,
+			user,
+			locale: "en",
+			timeZone: "UTC",
+		});
+		const container = screen.container as HTMLElement;
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
+		await settle();
+		expect(ghostOf(container)).not.toBeNull();
+		await screen.rerender({ readOnly: true });
+		await settle();
+		expect(ghostOf(container)).toBeNull();
+	});
+});
