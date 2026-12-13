@@ -90,6 +90,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"user.deleted": ["after"],
 	"mention.resolve": ["collect"],
 	"mention.suggest": ["collect"],
+	"lint.directory": ["collect"],
 	"seo.indexing": ["resolve"],
 	"seo.head": ["wrap"],
 	"seo.robots-txt": ["wrap"],
