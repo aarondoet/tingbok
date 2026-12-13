@@ -80,6 +80,7 @@ const base = {
 			},
 		],
 	},
+	directory: [],
 	userName: "Edith",
 	slug: "p-2026-01-01",
 	attachments: [],

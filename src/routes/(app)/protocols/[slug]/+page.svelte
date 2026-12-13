@@ -168,6 +168,7 @@
 			locale={data.locale}
 			timeZone={data.timeZone}
 			meetingType={data.meetingType}
+			directory={data.directory}
 			userName={data.userName}
 			slug={data.slug}
 			attachments={data.attachments}

@@ -14,6 +14,7 @@ import {
 import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
+import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -102,6 +103,12 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		hasInternal: row.hasInternal,
 		canInternal,
 		canEdit,
+		/** The people the editors' lint checks mentions against; only editors get the list. */
+		directory: canEdit
+			? await lintDirectoryFrom((point, payload) =>
+					hookEngine.core.run(point, payload),
+				)
+			: [],
 		canPublish,
 		canUnpublish,
 		indexing: indexing.index ? ("index" as const) : ("noindex" as const),

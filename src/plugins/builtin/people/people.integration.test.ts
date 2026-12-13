@@ -544,6 +544,41 @@ describe("mentions", () => {
 		expect(await resolve("unknown")).toEqual([]);
 	});
 
+	it("lists the handles of the directory for the lint, archived people flagged and merged people left out", async () => {
+		const directory = async () =>
+			(
+				(await host.hooks.run(
+					"lint.directory" as never,
+					{} as never,
+				)) as unknown[][]
+			).flat() as { name: string; archived: boolean }[];
+		const before = await directory();
+		expect(before).toContainEqual({ name: "max.mustermann", archived: false });
+		expect(before).toContainEqual({ name: "executive", archived: false });
+		const { personId } = await ok<{ personId: string }>("createPerson", {
+			displayName: "Ada Lovelace",
+			handle: "ada.lovelace",
+			kind: "guest",
+		});
+		const created = await directory();
+		expect(created.length).toBe(before.length + 1);
+		await ok("archivePerson", { personId });
+		expect((await directory()).filter((entry) => entry.archived).length).toBe(
+			before.filter((entry) => entry.archived).length + 1,
+		);
+		const other = await ok<{ personId: string }>("createPerson", {
+			displayName: "Grace Hopper",
+			handle: "grace.hopper",
+			kind: "guest",
+		});
+		const target = (await exportsOf().personOfUser("u-max"))!;
+		await ok("mergePeople", {
+			fromPersonId: other.personId,
+			intoPersonId: target.personId,
+		});
+		expect((await directory()).length).toBe(created.length);
+	});
+
 	it("suggests active people with handles and groups by query", async () => {
 		const suggest = async (query: string, field?: string) =>
 			(

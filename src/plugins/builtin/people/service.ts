@@ -4,9 +4,23 @@
  * `after` events in that transaction, and throws a `PeopleError` before it writes anything when a rule
  * forbids the change, so the caller can roll back to a savepoint and report the code.
  */
-import type { PluginDb, ServerContext } from "@tingbok/plugin-sdk";
+import type {
+	DirectoryEntry,
+	PluginDb,
+	ServerContext,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	eq,
+	ilike,
+	inArray,
+	isNotNull,
+	isNull,
+	or,
+	sql,
+} from "drizzle-orm";
 import * as v from "valibot";
 import { handleBaseOf, handleCandidates, isHandle } from "./handles.ts";
 import {
@@ -1007,6 +1021,29 @@ export function createPeopleService(deps: Deps) {
 		return row ? { personId: row.mergedInto ?? row.id } : undefined;
 	}
 
+	/**
+	 * The directory the lint checks mentions against: every person with a handle (merged people left
+	 * out) and every people group, archived ones flagged. The handles are the names mentions use.
+	 */
+	async function directory(db: PluginDb): Promise<DirectoryEntry[]> {
+		const people = await db
+			.select({ handle: person.handle, archivedAt: person.archivedAt })
+			.from(person)
+			.where(and(isNull(person.mergedInto), isNotNull(person.handle)))
+			.orderBy(asc(person.handle));
+		const groups = await db
+			.select({
+				handle: peopleGroup.handle,
+				archivedAt: peopleGroup.archivedAt,
+			})
+			.from(peopleGroup)
+			.orderBy(asc(peopleGroup.handle));
+		return [...people, ...groups].map((row) => ({
+			name: row.handle!,
+			archived: row.archivedAt !== null,
+		}));
+	}
+
 	async function listGroups(
 		db: PluginDb,
 		options: { includeArchived?: boolean } = {},
@@ -1041,6 +1078,7 @@ export function createPeopleService(deps: Deps) {
 		getPerson,
 		resolveHandle,
 		listPeople,
+		directory,
 		membersOf,
 		expand,
 		recipientsOf,

@@ -252,6 +252,8 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **The datetime codec accepts the document's form** (2026-12-08, owner): `vPlainDateTime` reads `2026-12-12T18:00` and `2026-12-12 18:00` alike, so a plugin's datetime field validates the text the front matter holds. The codec's test that rejected the space form now accepts it. [ADR 0046](adr/0046-shorthand-expansion.md)
 - **Publishing and the editors check the front matter against the meeting type** (2026-12-13, owner, option 1): the publish lint and the editors' checklist both run the type's schema, so a required field such as the seeded `author` blocks publishing until it is filled in. The checklist and the server now agree. A person field holds a quoted handle (`author: "@name"`), since a plain YAML scalar cannot start with `@`. The people directory is still empty in the lint context (open: gap 2).
 
+- **The lint directory is a collect hook** (2026-12-13, owner, recommended option): `lint.directory` returns the handles of the people and groups, archived ones flagged; the publish lint and the editors use it, the CLI keeps it empty. The mention rules that read it are still undetected (P4-7). [ADR 0053](adr/0053-lint-directory-hook.md)
+
 ## Previously resolved
 
 The owner decided these before implementation started. They are repeated here so that this file is the complete record.
