@@ -263,6 +263,10 @@ export default defineServer({
 			await jobs.enqueue("backfill", {}, { key: "backfill:start" });
 		});
 
+		// -- Lint -----------------------------------------------------------------------------------
+
+		hooks.collect("lint.directory", async () => service.directory(ctx.db));
+
 		// -- Mentions -------------------------------------------------------------------------------
 
 		hooks.collect("mention.resolve", async ({ name, field }) => {
