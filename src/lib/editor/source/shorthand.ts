@@ -28,3 +28,22 @@ export function expandLine(
 	if (shorthandNameOf(line, registry) === undefined) return undefined;
 	return expand(line, registry, context);
 }
+
+/** The ghost text: the canonical text of the expansion, on one line. */
+export function ghostTextOf(text: string): string {
+	return text.split("\n").join(" ↵ ");
+}
+
+/**
+ * The ghost preview of a line: its expansion as ghost text, or undefined when the line is not
+ * shorthand or does not expand (a failed expansion shows its reason only when it is run).
+ */
+export function ghostOfLine(
+	line: string,
+	registry: SyntaxRegistry,
+	context: Parameters<typeof expand>[2],
+): string | undefined {
+	const result = expandLine(line, registry, context);
+	if (result === undefined || !result.ok) return undefined;
+	return ghostTextOf(result.text);
+}

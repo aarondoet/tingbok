@@ -17,7 +17,7 @@ import {
 import type { expand } from "#lib/syntax/expand.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { messageText } from "./messages.ts";
-import { expandLine } from "./shorthand.ts";
+import { expandLine, ghostOfLine } from "./shorthand.ts";
 
 type ExpandContext = Parameters<typeof expand>[2];
 
@@ -50,11 +50,6 @@ class GhostText extends WidgetType {
 	}
 }
 
-/** The ghost text of a multi-line expansion: its lines joined with a return mark. */
-export function ghostTextOf(text: string): string {
-	return text.split("\n").join(" ↵ ");
-}
-
 /** The ghost preview: shown when the caret is at the end of a shorthand line that expands. */
 function ghostFor(view: EditorView, options: ShorthandOptions): DecorationSet {
 	const { state } = view;
@@ -63,13 +58,10 @@ function ghostFor(view: EditorView, options: ShorthandOptions): DecorationSet {
 	if (state.readOnly || !selection.empty) return Decoration.none;
 	const line = state.doc.lineAt(selection.head);
 	if (selection.head !== line.to) return Decoration.none;
-	const result = expandLine(line.text, options.registry, options.context());
-	if (result === undefined || !result.ok) return Decoration.none;
+	const ghost = ghostOfLine(line.text, options.registry, options.context());
+	if (ghost === undefined) return Decoration.none;
 	return Decoration.set([
-		Decoration.widget({
-			widget: new GhostText(ghostTextOf(result.text)),
-			side: 1,
-		}).range(line.to),
+		Decoration.widget({ widget: new GhostText(ghost), side: 1 }).range(line.to),
 	]);
 }
 

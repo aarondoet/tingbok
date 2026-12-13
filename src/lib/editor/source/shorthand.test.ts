@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { expandLine, shorthandNameOf } from "./shorthand.ts";
+import {
+	expandLine,
+	ghostOfLine,
+	ghostTextOf,
+	shorthandNameOf,
+} from "./shorthand.ts";
 
 const todo: SyntaxContribution = {
 	lang: "todo",
@@ -66,5 +71,27 @@ describe("expandLine", () => {
 		if (result && !result.ok) {
 			expect(result.reason.key).toEqual(expect.any(String));
 		}
+	});
+});
+
+describe("ghostOfLine", () => {
+	it("is the canonical text of an expanding shorthand line", () => {
+		const ghost = ghostOfLine("todo Send minutes @anna", registry, context);
+		expect(ghost).toContain("Send minutes");
+		expect(ghost).toContain("anna");
+	});
+
+	it("is undefined for a line that is not shorthand, or that cannot expand", () => {
+		expect(ghostOfLine("plain prose", registry, context)).toBeUndefined();
+		expect(
+			ghostOfLine("todo? status:nonsense", registry, context),
+		).toBeUndefined();
+	});
+});
+
+describe("ghostTextOf", () => {
+	it("joins the lines of a multi-line expansion with a return mark", () => {
+		expect(ghostTextOf("a\nb")).toBe("a ↵ b");
+		expect(ghostTextOf("one line")).toBe("one line");
 	});
 });
