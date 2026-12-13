@@ -34,6 +34,7 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 				columns: {
 					name: true,
 					shortName: true,
+					fields: true,
 					indexing: true,
 					anonymousRead: true,
 				},
@@ -83,6 +84,8 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		attachments,
 		canUpload: !frozen && policy.can(actor, "core:attachment.upload", ref),
 		typeName: row.type.name,
+		/** The type's definition: the editors check the front matter against it, as publishing does. */
+		meetingType: { short: row.type.shortName, fields: row.type.fields },
 		date: dateTextOf(row),
 		status: row.status,
 		version: row.version,
