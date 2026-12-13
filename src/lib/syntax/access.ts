@@ -80,11 +80,44 @@ function replacementStart(span: ScopeSpan, text: string): number {
 	return /^[ \t]*$/.test(text.slice(lineStart, offset)) ? lineStart : offset;
 }
 
+/** How many passes a redaction may take to become stable before it fails closed. */
+const MAX_PASSES = 8;
+
 /**
- * The public version of a text: every outermost internal scope replaced by its placeholder. `tree` is
- * the parse of `text` (it is parsed when omitted); it must come from the same text.
+ * The public version of a text: every outermost internal scope replaced by its placeholder, and the
+ * result redacted again until it no longer changes. Joining the public pieces can put a new internal
+ * marker next to a placeholder, and only a stable text is its own redaction, so the result is
+ * idempotent. `tree` is the parse of `text` (it is parsed when omitted); it must come from the same
+ * text.
  */
 export function redactInternal(text: string, tree: Root = parse(text)): string {
+	return stableRedaction(redactOnce(text, tree), text);
+}
+
+/**
+ * Redacts a text again until a pass changes nothing. A text that does not settle within the passes
+ * is hidden as one placeholder (fail closed). `text` is the input of the first pass, for the trailing
+ * newline of the fallback.
+ */
+export function stableRedaction(
+	text: string,
+	original: string,
+	passes = MAX_PASSES,
+): string {
+	let current = text;
+	for (let pass = 0; pass < passes; pass++) {
+		const next = redactOnce(current);
+		if (next === current) {
+			return current;
+		}
+		current = next;
+	}
+	const trailing = original.endsWith("\n") ? "\n" : "";
+	return `${placeholderText(undefined)}${trailing}`;
+}
+
+/** One pass of redaction: every outermost internal scope of `text` replaced by its placeholder. */
+function redactOnce(text: string, tree: Root = parse(text)): string {
 	const scopes = outermostScopes(tree);
 	if (scopes.length === 0) {
 		return text;

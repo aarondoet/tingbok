@@ -1,6 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { internalAnchor, placeholderText, redactInternal } from "./access.ts";
+import {
+	internalAnchor,
+	placeholderText,
+	redactInternal,
+	stableRedaction,
+} from "./access.ts";
 import { hasInternal } from "./internal.ts";
 import { parse } from "./parse.ts";
 import { serialize } from "./serialize.ts";
@@ -284,5 +289,21 @@ describe("redaction properties", () => {
 				},
 			),
 		);
+	});
+});
+
+describe("a redaction that changes again", () => {
+	it("settles on the text a second redaction leaves alone, for a public text that met a placeholder", () => {
+		const text =
+			" internal}{- Outer 0\n{internal\n-   ```internal\n  SECRET0 wwww\n  ```\n";
+		const once = redactInternal(text);
+		expect(once).not.toContain("SECRET0");
+		expect(once).toBe(" \n\n```internal\n```\n");
+		expect(redactInternal(once)).toBe(once);
+	});
+
+	it("hides the whole text as one placeholder when it does not settle within its passes", () => {
+		expect(stableRedaction("- a\n", "- a\n", 0)).toBe("```internal\n```\n");
+		expect(stableRedaction("- a", "- a", 0)).toBe("```internal\n```");
 	});
 });
