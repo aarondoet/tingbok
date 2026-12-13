@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { m } from "#lib/i18n/generated/messages.js";
 import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 import { render } from "vitest-browser-svelte";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -263,6 +264,62 @@ describe("the editors of a protocol", () => {
 		);
 		expect(fetchMock).not.toHaveBeenCalled();
 		fetchMock.mockRestore();
+	});
+
+	/** Opens the image picker from the visual editor's Insert menu of a protocol rendered in the visual layout. */
+	async function openVisualImagePicker(container: HTMLElement): Promise<void> {
+		const paragraph = await vi.waitFor(() => {
+			const found = container.querySelector<HTMLElement>(".visual-paragraph");
+			if (found === null) throw new Error("no paragraph");
+			return found;
+		});
+		await userEvent.click(paragraph);
+		const insert = await vi.waitFor(() => {
+			const found = Array.from(
+				container.querySelectorAll<HTMLButtonElement>(".visual-tool"),
+			).find((button) => button.textContent?.trim().startsWith("Insert"));
+			if (found === undefined) throw new Error("no Insert");
+			return found;
+		});
+		insert.click();
+		const image = await vi.waitFor(() => {
+			const found = Array.from(
+				container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+			).find((item) => item.textContent?.trim() === m.visual_editor_image());
+			if (found === undefined) throw new Error("no image entry");
+			return found;
+		});
+		image.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector("dialog")).not.toBeNull(),
+		);
+	}
+
+	it("offers the upload in the visual editor's image picker when the reader may upload", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canUpload: true,
+			layout: "visual",
+		});
+		await openVisualImagePicker(screen.container);
+		await vi.waitFor(() =>
+			expect(
+				document.querySelector('dialog input[type="file"]'),
+			).not.toBeNull(),
+		);
+	});
+
+	it("offers no upload in the image picker when the reader may not upload", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			layout: "visual",
+		});
+		await openVisualImagePicker(screen.container);
+		expect(document.querySelector('dialog input[type="file"]')).toBeNull();
 	});
 
 	it("opens the publish dialog from the bar for a user who may publish", async () => {

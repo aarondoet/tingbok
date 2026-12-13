@@ -55,7 +55,17 @@ function room(text: string) {
 const user = { name: "Ada", color: "#2563eb" };
 
 /** Renders the editor on a room. */
-async function mount(text: string, extra: { goTo?: { offset: number } } = {}) {
+async function mount(
+	text: string,
+	extra: {
+		goTo?: { offset: number };
+		attachments?: {
+			name: string;
+			access: "public" | "internal";
+			mime: string;
+		}[];
+	} = {},
+) {
 	const connected = room(text);
 	const screen = await render(VisualEditor, {
 		ytext: connected.ytext,
@@ -755,5 +765,56 @@ describe("VisualEditor, read-only", () => {
 		await settle();
 		expect(connected.ytext.toString()).toBe("xText");
 		screen.unmount();
+	});
+});
+
+describe("VisualEditor, attachment picker", () => {
+	async function openImagePicker(container: HTMLElement): Promise<void> {
+		const paragraph =
+			contentOf(container).querySelectorAll<HTMLElement>(
+				".visual-paragraph",
+			)[0];
+		if (paragraph === undefined) throw new Error("no paragraph");
+		await userEvent.click(paragraph);
+		await settle();
+		toolButton(container, "Insert").click();
+		await settle();
+		const image = Array.from(
+			container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+		).find((item) => item.textContent?.trim() === m.visual_editor_image());
+		if (image === undefined) throw new Error("no image entry");
+		image.click();
+		await settle();
+	}
+
+	it("closes the picker with Escape and returns the focus to the editor", async () => {
+		const { container, ytext } = await mount("Intro\n", {
+			attachments: [
+				{ name: "plan.png", access: "internal", mime: "image/png" },
+			],
+		});
+		await openImagePicker(container);
+		expect(document.querySelector("dialog[open]")).not.toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await settle();
+		expect(document.querySelector("dialog[open]")).toBeNull();
+		expect(contentOf(container).contains(document.activeElement)).toBe(true);
+		expect(ytext.toString()).toBe("Intro\n");
+	});
+
+	it("inserts the image the picker chooses as a Markdown image, with its name encoded", async () => {
+		const { container, ytext } = await mount("Intro\n", {
+			attachments: [
+				{ name: "plan one.png", access: "internal", mime: "image/png" },
+			],
+		});
+		await openImagePicker(container);
+		const choice = Array.from(
+			document.querySelectorAll<HTMLButtonElement>("dialog button"),
+		).find((button) => button.textContent?.trim() === "plan one.png");
+		if (choice === undefined) throw new Error("no picker choice");
+		choice.click();
+		await settle();
+		expect(ytext.toString()).toContain("![](plan%20one.png)");
 	});
 });

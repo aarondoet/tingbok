@@ -41,12 +41,15 @@
 	} from "../diagnostics/quickfixes.ts";
 	import { type Marker, diagnosticMarkers, markersKey } from "./diagnostics.ts";
 	import InsertMenu from "./InsertMenu.svelte";
+	import AttachmentPicker from "./AttachmentPicker.svelte";
 	import {
+		IMAGE_INSERT_ID,
 		type InsertEntry,
 		entryLabel,
 		insertEntries,
 		presetSource,
 	} from "./inserts.ts";
+	import type { AttachmentEntry } from "#lib/syntax/images.ts";
 	import {
 		levelSource,
 		prefixSource,
@@ -114,6 +117,10 @@
 		 * Each request is a new object, so the same offset can be asked for again.
 		 */
 		goTo?: { offset: number };
+		/** The protocol's attachments; the Insert menu's image entry lists the images among them. */
+		attachments?: readonly AttachmentEntry[];
+		/** Stores files as attachments and answers the ones stored; absent when the user may not upload. */
+		onUpload?: (files: File[]) => Promise<readonly { name: string }[]>;
 	};
 
 	let {
@@ -130,6 +137,8 @@
 		lint,
 		quickFixes,
 		goTo,
+		attachments = [],
+		onUpload,
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -159,6 +168,7 @@
 	let announcement = $state("");
 	let menuOpen = $state(false);
 	let paletteOpen = $state(false);
+	let pickerOpen = $state(false);
 	let toolFocus = $state(0);
 	let tools: HTMLButtonElement[] = $state([]);
 	let current = $state<CurrentBlock>({
@@ -321,12 +331,32 @@
 	function pick(mounted: Mounted, entry: InsertEntry): void {
 		menuOpen = false;
 		paletteOpen = false;
-		if (current.type === "paragraph" && current.empty) {
-			editCurrent(mounted, () => entry.source);
-		} else {
-			insertAfterCurrent(mounted, entry.source);
+		if (entry.id === IMAGE_INSERT_ID) {
+			pickerOpen = true;
+			return;
 		}
+		insertSource(mounted, entry.source);
 		announce(m.visual_editor_inserted({ name: entryLabel(entry) }));
+		mounted.view.focus();
+	}
+
+	/** Inserts Markdown after the current block, or in place of an empty current paragraph. */
+	function insertSource(mounted: Mounted, source: string): void {
+		if (current.type === "paragraph" && current.empty) {
+			editCurrent(mounted, () => source);
+		} else {
+			insertAfterCurrent(mounted, source);
+		}
+	}
+
+	/** Inserts the images the attachment picker chose, one Markdown image after another. */
+	function insertImages(mounted: Mounted, names: readonly string[]): void {
+		pickerOpen = false;
+		insertSource(
+			mounted,
+			names.map((name) => `![](${encodeURIComponent(name)})`).join("\n\n"),
+		);
+		announce(m.attachment_picker_inserted({ names: names.join(", ") }));
 		mounted.view.focus();
 	}
 
@@ -901,6 +931,17 @@
 				onPick={(entry) => pick(mounted, entry)}
 				onClose={() => {
 					paletteOpen = false;
+					mounted.view.focus();
+				}}
+			/>
+		{/if}
+		{#if pickerOpen}
+			<AttachmentPicker
+				{attachments}
+				{onUpload}
+				onPick={(names) => insertImages(mounted, names)}
+				onclose={() => {
+					pickerOpen = false;
 					mounted.view.focus();
 				}}
 			/>
