@@ -5,6 +5,9 @@ import { render } from "vitest-browser-svelte";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import ProtocolEditors from "./ProtocolEditors.svelte";
 
+/** The dialog's confirm button; the bar's button that opens the dialog is "Publish…". */
+const publishConfirm = "Publish protocol";
+
 /** The room connections the editors open, as the fake records them. */
 const rooms = vi.hoisted(() => ({
 	options: [] as {
@@ -66,6 +69,17 @@ const base = {
 	layout: "source-preview" as const,
 	locale: "en",
 	timeZone: "Europe/Berlin",
+	meetingType: {
+		short: "pm",
+		fields: [
+			{
+				key: "author",
+				kind: "person" as const,
+				required: true,
+				label: { en: "Author", de: "Autor" },
+			},
+		],
+	},
 	userName: "Edith",
 	slug: "p-2026-01-01",
 	attachments: [],
@@ -287,6 +301,51 @@ describe("the editors of a protocol", () => {
 		expect(content).toBe(document.activeElement);
 	});
 
+	it("blocks publishing while a required front-matter field is missing, as the server does", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canPublish: true,
+			title: "Board",
+			status: "draft",
+		});
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, "---\ndate: 2027-03-01\n---\n\nIntro\n");
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await expect
+			.element(
+				screen.getByRole("heading", { name: "Problems that block publishing" }),
+			)
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText(/do not match the schema/))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: publishConfirm }))
+			.toBeDisabled();
+	});
+
+	it("lets the draft publish once the required field is set", async () => {
+		rooms.options.length = 0;
+		const screen = await render(ProtocolEditors, {
+			...base,
+			canEdit: true,
+			canPublish: true,
+			title: "Board",
+			status: "draft",
+		});
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, '---\ndate: 2027-03-01\nauthor: "@Edith"\n---\n\nIntro\n');
+		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
+		await expect
+			.element(screen.getByText("Nothing blocks publishing."))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: publishConfirm }))
+			.toBeEnabled();
+	});
+
 	it("shows no publish button without the permission", async () => {
 		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
 		expect(screen.getByRole("button", { name: "Publish…" }).query()).toBeNull();
@@ -306,7 +365,7 @@ describe("the editors of a protocol", () => {
 			.doc.get("source")
 			.insert(
 				0,
-				`---\ndate: 2027-03-01\n---\n\n## A {title="${"y".repeat(250)}"}\n`,
+				`---\ndate: 2027-03-01\nauthor: "@Edith"\n---\n\n## A {title="${"y".repeat(250)}"}\n`,
 			);
 		await userEvent.click(screen.getByRole("button", { name: "Publish…" }));
 		await userEvent.fill(

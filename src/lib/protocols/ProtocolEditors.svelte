@@ -30,6 +30,7 @@
 	import PublishDialog from "./PublishDialog.svelte";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
+	import type { MeetingTypeDefinition } from "#lib/syntax/frontmatter.ts";
 
 	type Props = {
 		protocolId: string;
@@ -44,6 +45,8 @@
 		layout: Layout;
 		locale: string;
 		timeZone: string;
+		/** The protocol's meeting type: its front matter is checked against the type's schema, as publishing checks it. */
+		meetingType: MeetingTypeDefinition;
 		userName: string;
 		slug: string;
 		/** The protocol's attachments the reader may see; the lint checks image references against them. */
@@ -75,6 +78,7 @@
 		layout: initial,
 		locale,
 		timeZone,
+		meetingType,
 		userName,
 		slug,
 		attachments: initialAttachments,
@@ -123,6 +127,7 @@
 	}
 	const lint = $derived({
 		registry,
+		meetingType,
 		context: {
 			locale,
 			timeZone,

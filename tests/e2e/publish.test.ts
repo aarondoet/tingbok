@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
 import { expect, test } from "./test.ts";
+import { addAuthor } from "./author.ts";
 
 /*
  * Publishing: an administrator drives a protocol from planned to published through the pages, the
@@ -39,6 +40,7 @@ async function draftProtocol(page: Page): Promise<string> {
 	const path = `/protocols/${shortName}-${DATE}`;
 	await expect(page).toHaveURL(new RegExp(`${path}$`));
 	await page.getByRole("button", { name: "Start meeting" }).click();
+	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	return path;

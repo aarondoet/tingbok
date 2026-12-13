@@ -3,6 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../../helpers/login.ts";
 import { expectNoScriptOnlyLinks } from "../../helpers/no-js.ts";
 import { expect, test } from "../test.ts";
+import { addAuthor } from "../author.ts";
 
 /*
  * The no-JavaScript journeys that need data made with JavaScript (publishing is a JavaScript-only
@@ -90,6 +91,7 @@ async function draftProtocol(
 	});
 	expect(upload.status(), await upload.text()).toBe(201);
 	await page.getByRole("button", { name: "Start meeting" }).click();
+	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	return slug;

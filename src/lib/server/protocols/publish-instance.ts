@@ -10,6 +10,7 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { listAttachments } from "../attachments/index.ts";
 import { db } from "../db/index.ts";
+import { frontMatterSchemas } from "../front-matter/index.ts";
 import { instanceIndexerDeps } from "../indexer/index.ts";
 import { attachmentSource } from "../pdf/attachment-source.ts";
 import { pdfPool } from "../pdf/index.ts";
@@ -43,8 +44,20 @@ export async function instancePublishDeps(
 			const attachments = await listAttachments(database, protocolId, {
 				internal: true,
 			});
+			// The front matter is checked against the protocol's meeting type, the same check the editors run.
+			const row = (await database.query.protocol.findFirst({
+				columns: { id: true },
+				with: { type: { columns: { shortName: true, fields: true } } },
+				where: { id: protocolId },
+			}))!;
+			const meetingType = {
+				short: row.type.shortName,
+				fields: row.type.fields,
+			};
 			return lintRoot(parse(text, CORE_REGISTRY.parseOptions), text, {
 				registry: CORE_REGISTRY,
+				meetingType,
+				schema: await frontMatterSchemas().schemaFor(meetingType.short),
 				context: {
 					locale,
 					timeZone,
