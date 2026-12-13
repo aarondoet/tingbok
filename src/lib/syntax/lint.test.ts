@@ -117,6 +117,22 @@ const FIXTURES: readonly {
 		expected: 2,
 	},
 	{
+		ruleId: "core/unresolved-mention",
+		text: TWO("Ask @nobody.\n"),
+		expected: 2,
+	},
+	{
+		ruleId: "core/archived-reference",
+		text: TWO("Ask @anna.\n"),
+		expected: 2,
+		extra: {
+			context: {
+				...context,
+				directory: [{ name: "anna", archived: true }],
+			},
+		},
+	},
+	{
 		ruleId: "core/body-not-allowed",
 		text: TWO("```note\n---\nk: 1\n---\nhello\n```"),
 		expected: 2,
@@ -222,6 +238,18 @@ describe("detected core rules", () => {
 		}
 		expect(new Set(FIXTURES.map((fixture) => fixture.ruleId))).toEqual(
 			new Set(DETECTED_CORE_RULES),
+		);
+	});
+});
+
+describe("mentions and the directory", () => {
+	it("leaves a mention of an active handle alone, whatever its case", () => {
+		const found = lintWhole("## One\n\nAsk @Anna.\n", {
+			context: { ...context, directory: [{ name: "anna" }] },
+		});
+		expect(found.filter((d) => d.ruleId.endsWith("-mention"))).toEqual([]);
+		expect(found.filter((d) => d.ruleId === "core/archived-reference")).toEqual(
+			[],
 		);
 	});
 });
