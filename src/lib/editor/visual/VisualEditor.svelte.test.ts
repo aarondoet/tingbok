@@ -227,6 +227,7 @@ describe("VisualEditor", () => {
 		const { container, ytext } = await mount("todo Send minutes");
 		await settle();
 		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
 		await userEvent.keyboard("{Tab}");
 		await settle();
 		expect(ytext.toString()).not.toBe("todo Send minutes");
@@ -512,6 +513,7 @@ describe("VisualEditor tools, menus and agenda", () => {
 		const { container, ytext } = await mount("todo color:red Send");
 		await settle();
 		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
 		await userEvent.keyboard("{Tab}");
 		await settle();
 		expect(ytext.toString()).toContain("Send");
@@ -524,6 +526,7 @@ describe("VisualEditor tools, menus and agenda", () => {
 		const { container, ytext } = await mount("todo status:nonsense Send");
 		await settle();
 		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
 		await userEvent.keyboard("{Tab}");
 		await settle();
 		expect(ytext.toString()).toBe("todo status:nonsense Send");
@@ -536,6 +539,7 @@ describe("VisualEditor tools, menus and agenda", () => {
 		const { container, ytext } = await mount("Plain line");
 		await settle();
 		contentOf(container).focus();
+		await userEvent.keyboard("{End}");
 		await userEvent.keyboard("{Tab}");
 		await settle();
 		expect(ytext.toString()).toBe("Plain line");
@@ -908,5 +912,18 @@ describe("VisualEditor, shorthand ghost preview", () => {
 		await screen.rerender({ readOnly: true });
 		await settle();
 		expect(ghostOf(container)).toBeNull();
+	});
+});
+
+describe("VisualEditor, Tab on a shorthand line", () => {
+	it("leaves a shorthand line alone and moves the focus when the caret is not at its end", async () => {
+		const { container, ytext } = await mount("todo Send minutes");
+		await settle();
+		contentOf(container).focus();
+		await userEvent.keyboard("{Home}");
+		await userEvent.keyboard("{Tab}");
+		await settle();
+		expect(ytext.toString()).toBe("todo Send minutes");
+		expect(document.activeElement).not.toBe(contentOf(container));
 	});
 });
