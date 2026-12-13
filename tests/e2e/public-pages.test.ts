@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expectNoAxeViolations } from "../helpers/axe-e2e.ts";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
 import { expect, test } from "./test.ts";
+import { addAuthor } from "./author.ts";
 
 /*
  * Public pages: a published protocol of a type with anonymous read is shown to a visitor who is not
@@ -43,6 +44,7 @@ async function publish(page: Page, anonymousRead: boolean) {
 	const slug = `${shortName}-${DATE}`;
 	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
 	await page.getByRole("button", { name: "Start meeting" }).click();
+	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	return { shortName, slug };
