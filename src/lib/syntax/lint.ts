@@ -114,6 +114,8 @@ export interface LintOptions {
 
 /** The core rules this engine detects. Every other core rule waits for the task that owns its input. */
 export const DETECTED_CORE_RULES: readonly string[] = [
+	"core/unresolved-mention",
+	"core/archived-reference",
 	"core/schema-invalid",
 	"core/date-missing",
 	"core/body-not-allowed",
@@ -372,7 +374,27 @@ function pluginRules(
  * The checks of one line or node that needs no other node: parser diagnostics, flags, titles and
  * alternatives. A list item, a heading or a nested `internal` fence is checked for its trailing block.
  */
+/**
+ * `core/unresolved-mention` and `core/archived-reference`: a mention names a handle of the directory.
+ * Handles are unique and match case-insensitively, so one entry matches at most; a mention of an
+ * archived entry is reported as a reference (info), and one with an active entry is fine.
+ */
+function checkMention(run: Run, node: Located): void {
+	const name = String(node.name).toLowerCase();
+	const matches = run.options.context.directory.filter(
+		(entry) => entry.name.toLowerCase() === name,
+	);
+	if (matches.length === 0) {
+		emit(run, "core/unresolved-mention", positionOf(node));
+	} else if (matches.every((entry) => entry.archived === true)) {
+		emit(run, "core/archived-reference", positionOf(node));
+	}
+}
+
 function checkInline(run: Run, node: Located): void {
+	if (node.type === "mention") {
+		checkMention(run, node);
+	}
 	if (node.type === "listItem" || node.type === "heading") {
 		const line = node as unknown as Marked;
 		for (const diagnostic of line.diagnostics ?? []) {

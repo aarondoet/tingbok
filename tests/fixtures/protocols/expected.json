@@ -11,6 +11,10 @@
 	"pathological/missing-chair.md": ["core/schema-invalid"],
 	"pathological/unknown-keys.md": ["core/unknown-key", "core/unknown-key"],
 	"pathological/unknown-block.md": ["core/unknown-block"],
+	"pathological/wiki-links-and-mentions.md": [
+		"core/archived-reference",
+		"core/unresolved-mention"
+	],
 	"pathological/body-on-result.md": ["core/body-not-allowed"],
 	"pathological/nested-result-in-motion.md": ["core/nesting"],
 	"pathological/lint-crash.md": ["core/lint-crashed"],

@@ -93,7 +93,8 @@ const claims: PluginClaim[] = [
 const context: LintContext = {
 	locale: "en",
 	timeZone: "UTC",
-	directory: [],
+	// `anna` is archived and `ben` is unknown: the mentions in the wiki-links file cover both mention rules.
+	directory: [{ name: "anna", archived: true }],
 	attendees: [],
 	earlierOccurrences: [],
 	// The protocols of the realistic folder embed these two pictures; `plan.png` is deliberately not one.
