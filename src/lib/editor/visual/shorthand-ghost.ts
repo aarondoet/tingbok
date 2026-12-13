@@ -4,7 +4,7 @@
  * text. It is a decoration, never document text, and Tab does the expansion (as it does in the source
  * editor). The preview is hidden in a read-only editor, which expands nothing.
  */
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, type Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { expand } from "#lib/syntax/expand.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -29,21 +29,30 @@ function ghostElement(text: string): HTMLElement {
 	return span;
 }
 
+/**
+ * Whether the selection is a caret at the end of a paragraph: the only place where a shorthand line
+ * expands (Tab) and previews its expansion, as in the source editor.
+ */
+export function caretAtParagraphEnd(selection: Selection): boolean {
+	const { $head } = selection;
+	return (
+		selection.empty &&
+		$head.parent.type.name === "paragraph" &&
+		$head.parentOffset === $head.parent.content.size
+	);
+}
+
 /** The plugin that draws the ghost preview after the caret of a shorthand paragraph. */
 export function shorthandGhost(options: ShorthandGhostOptions): Plugin {
 	return new Plugin({
 		props: {
 			decorations: (state) => {
 				const { selection } = state;
-				if (!options.enabled() || !selection.empty) return DecorationSet.empty;
-				const { $head } = selection;
-				const block = $head.parent;
-				if (
-					block.type.name !== "paragraph" ||
-					$head.parentOffset !== block.content.size
-				) {
+				if (!options.enabled() || !caretAtParagraphEnd(selection)) {
 					return DecorationSet.empty;
 				}
+				const { $head } = selection;
+				const block = $head.parent;
 				const ghost = ghostOfLine(
 					block.textContent,
 					options.registry,

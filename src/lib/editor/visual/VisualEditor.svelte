@@ -60,7 +60,7 @@
 	import type { GenericSchema } from "valibot";
 	import { undoKeymap } from "./undo-keys.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
-	import { shorthandGhost } from "./shorthand-ghost.ts";
+	import { caretAtParagraphEnd, shorthandGhost } from "./shorthand-ghost.ts";
 	import {
 		foldControls,
 		foldKey,
@@ -361,9 +361,15 @@
 		mounted.view.focus();
 	}
 
-	/** Expands the shorthand line at the caret, or reports why it cannot be expanded. */
+	/**
+	 * Expands the shorthand line at the caret, or reports why it cannot be expanded. Only a caret at
+	 * the end of the line expands it (SPEC §4.8); anywhere else Tab moves the focus.
+	 */
 	function expandAtCaret(mounted: Mounted, event: KeyboardEvent): boolean {
-		if (current.type !== "paragraph") {
+		if (
+			current.type !== "paragraph" ||
+			!caretAtParagraphEnd(mounted.view.state.selection)
+		) {
 			return false;
 		}
 		const line = mounted.view.state.doc.child(current.index).textContent;
