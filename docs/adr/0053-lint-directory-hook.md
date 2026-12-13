@@ -18,7 +18,8 @@ The mention hooks answer one query at a time (`mention.resolve`, `mention.sugges
 
 ## Consequences
 
-- The mention rules (`core/unresolved-mention`, `core/ambiguous-mention`, `core/archived-reference`) are not detected yet, so the directory has no visible effect until they are. They belong to the lint task that owns them (P4-7).
+- `core/unresolved-mention` (no directory entry, warn) and `core/archived-reference` (only archived entries, info) are detected from the directory. Handles are unique and match case-insensitively, so `core/ambiguous-mention` cannot come from the directory alone; it stays with the mention pass until the field and protocol tiers have providers.
+- A mention inside a line that carries an attribute block (for example `- [ ] Email @chris {#T-1}`) is not read as a mention by the parser. Those mentions are not checked until the parser reads inline tokens there.
 - The directory is loaded for every editor page view and every publish. With a large registry this is a list to keep small; a cache on the bus can follow when the rules need it.
 - Plugins may answer the hook too, so a plugin's own directory joins the list.
 
