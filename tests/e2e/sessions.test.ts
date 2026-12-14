@@ -40,13 +40,14 @@ async function expectSignedOut(elsewhere: Page) {
 }
 
 test(
-	"the header links to the sessions page, which lists every session",
+	"the settings sidebar links to the sessions page, which lists every session",
 	{ tag: ["@no-js"] },
 	async ({ page, browser, expectAccessible }) => {
 		const { elsewhere, address } = await signedInTwice(page, browser);
+		await page.goto("/settings");
 		await page
+			.getByRole("complementary", { name: "Settings" })
 			.getByRole("link", { name: "Sessions" })
-			.filter({ visible: true })
 			.click();
 		await expect(page).toHaveURL("/account/sessions");
 		await expect(page).toHaveTitle("Sessions · Tingbok");

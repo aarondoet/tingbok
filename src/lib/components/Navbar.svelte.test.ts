@@ -42,6 +42,44 @@ describe("Navbar", () => {
 		);
 	});
 
+	it("ends the row with a More menu holding its entries, marked current when one is", async () => {
+		const screen = await render(Navbar, {
+			items,
+			more: {
+				label: "More",
+				items: [
+					{ label: "Meeting types", href: "/meeting-types", current: true },
+					{ label: "Reports", href: "/reports" },
+				],
+				current: true,
+			},
+		});
+		const trigger = screen.getByRole("button", { name: "More" });
+		await expect.element(trigger).toHaveAttribute("aria-haspopup", "menu");
+		await trigger.click();
+		await expect
+			.element(screen.getByRole("menuitem", { name: "Meeting types" }))
+			.toHaveAttribute("aria-current", "page");
+		await expect
+			.element(screen.getByRole("menuitem", { name: "Reports" }))
+			.toHaveAttribute("href", "/reports");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("keeps the More menu's name plain when none of its entries is current", async () => {
+		const screen = await render(Navbar, {
+			items,
+			more: {
+				label: "More",
+				items: [{ label: "Reports", href: "/reports" }],
+				current: false,
+			},
+		});
+		await expect
+			.element(screen.getByRole("button", { name: "More" }))
+			.not.toHaveClass("underline");
+	});
+
 	it("renders its gallery example", async () => {
 		const screen = await render(Example);
 		await expect

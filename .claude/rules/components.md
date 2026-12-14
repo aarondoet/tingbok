@@ -7,7 +7,7 @@ paths:
 # Components
 
 - **Where:** core components (styled HTML primitives, controls, overlays, layout, feedback) live in the plugin SDK, `packages/plugin-sdk/src/ui`, so core and plugins use the same components. Host-only shell UI lives in `src/lib/components`.
-- **Compact, not cramped.** Small paddings and margins and dense layouts, but with enough room to read comfortably (controls are 28 px high by default, `min-h-control`). No decorative whitespace; a component never adds padding its content does not need. Page content is at most 80rem wide (the app shell does this).
+- **Compact, not cramped.** Small paddings and margins and dense layouts, but with enough room to read comfortably (controls are 28 px high by default, `min-h-control`). No decorative whitespace; a component never adds padding its content does not need. Page content is at most 72rem wide (the app shell does this).
 - **Touch sizing only through `pointer-coarse:`.** Where a control must be larger for touch, add Tailwind `pointer-coarse:` classes (`pointer-coarse:min-h-11 pointer-coarse:px-3`). Never enlarge globally. The default exceeds the 24×24 CSS px minimum target size; with a coarse pointer, targets reach 44×44. Component tests run both pointer modes (`forEachPointer` from `tests/helpers/pointer.ts`) and assert target sizes.
 - **Variants** use `tv()` from `tailwind-variants`. Define only variants that are used; add one when a feature needs it, with a component test. Merge `class` props with the built-in `cn`/`twMerge`, never `tailwind-merge`.
 - **No hard-coded text.** Every visible string, `aria-label` and `title` comes from messages. Components that need text take it as props or use their own messages.

@@ -28,6 +28,7 @@
 	pathname={page.url.pathname}
 	search={page.url.search}
 	user={data.user}
+	adminSections={data.adminSections}
 	version={data.version}
 	languages={data.languages}
 	locale={data.i18n.locale}

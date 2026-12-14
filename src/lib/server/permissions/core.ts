@@ -131,6 +131,7 @@ registerPermission({
 	rule: { admin: true },
 	label: m.permission_attachment_manage,
 	uses: [
+		"src/lib/admin-sections.ts",
 		"src/lib/remote/attachments.remote.ts",
 		"src/routes/(app)/admin/attachments/+page.server.ts",
 	],
@@ -189,6 +190,7 @@ registerPermission({
 	rule: { admin: true },
 	label: m.permission_audit_read,
 	uses: [
+		"src/lib/admin-sections.ts",
 		"src/lib/remote/audit.remote.ts",
 		"src/routes/(app)/admin/audit/+page.server.ts",
 		"src/routes/(app)/admin/audit/export/+server.ts",
@@ -199,7 +201,10 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_permission_read,
-	uses: ["src/routes/(app)/admin/permissions/+page.server.ts"],
+	uses: [
+		"src/lib/admin-sections.ts",
+		"src/routes/(app)/admin/permissions/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:plugin.manage",
@@ -207,6 +212,7 @@ registerPermission({
 	rule: { admin: true },
 	label: m.permission_plugin_manage,
 	uses: [
+		"src/lib/admin-sections.ts",
 		"src/lib/remote/plugins.remote.ts",
 		"src/routes/(app)/admin/plugins/+page.server.ts",
 	],
@@ -223,6 +229,7 @@ registerPermission({
 	rule: { admin: true },
 	label: m.permission_template_manage,
 	uses: [
+		"src/lib/admin-sections.ts",
 		"src/lib/remote/templates.remote.ts",
 		"src/routes/(app)/admin/templates/+page.server.ts",
 		"src/routes/(app)/admin/templates/[id]/+page.server.ts",
@@ -235,6 +242,7 @@ registerPermission({
 	rule: { admin: true },
 	label: m.permission_seo_manage,
 	uses: [
+		"src/lib/admin-sections.ts",
 		"src/lib/remote/seo.remote.ts",
 		"src/routes/(app)/admin/seo/+page.server.ts",
 		"src/routes/(app)/admin/seo/upload/+server.ts",

@@ -66,7 +66,6 @@
 	"error_code_hook_aborted": "Ein Plugin hat diese Aktion abgelehnt.",
 	"error_code_unauthenticated": "Dafür ist eine Anmeldung nötig.",
 	"error_code_forbidden": "Dafür fehlt die Berechtigung.",
-	"account_sessions_link": "Anmeldungen",
 	"sessions_title": "Anmeldungen",
 	"sessions_intro": "Hier sind alle Browser und Geräte aufgeführt, auf denen dieses Konto bei Tingbok angemeldet ist. Ist eine Anmeldung unbekannt, hilft das Abmelden auf allen anderen.",
 	"sessions_caption": "Aktive Anmeldungen",
@@ -1254,5 +1253,21 @@
 	"seo_admin_instance_index": "SEO_NOINDEX ist nicht gesetzt oder false: Öffentliche Seiten dürfen indexiert werden, sofern ein Sitzungstyp oder Protokoll nichts anderes festlegt.",
 	"seo_admin_instance_noindex": "SEO_NOINDEX ist true: Öffentliche Seiten sind vor Suchmaschinen verborgen, sofern ein Sitzungstyp oder Protokoll nichts anderes festlegt.",
 	"seo_admin_robots_heading": "Vorschau von robots.txt",
-	"seo_admin_robots_hint": "Öffentliche Seiten bleiben erlaubt, auch wenn sie verborgen sind, denn eine Suchmaschine muss die Seite lesen, um zu sehen, dass sie verborgen ist."
+	"seo_admin_robots_hint": "Öffentliche Seiten bleiben erlaubt, auch wenn sie verborgen sind, denn eine Suchmaschine muss die Seite lesen, um zu sehen, dass sie verborgen ist.",
+	"shell_more": {
+		"message": "Mehr",
+		"description": "Schaltfläche der Hauptnavigation, die die seltener genutzten Bereiche öffnet"
+	},
+	"shell_user_menu": {
+		"message": "Dein Konto",
+		"description": "Name des Menüs der angemeldeten Person: Einstellungen, Administration und Abmelden"
+	},
+	"shell_administration": {
+		"message": "Administration",
+		"description": "Link zum Administrationsbereich und Überschrift seiner Seitenleiste"
+	},
+	"settings_nav_preferences": {
+		"message": "Voreinstellungen",
+		"description": "Eintrag der Seitenleiste der Einstellungen für die Seite mit der Sprache und weiteren persönlichen Wahlen"
+	}
 }

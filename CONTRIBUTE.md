@@ -58,7 +58,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/remote/` | Remote functions (`*.remote.ts`) and their schemas (`*.schema.ts`), built with the wrappers in `src/lib/server/remote-functions.ts` (permission, transaction); typed errors with `raise()` from `src/lib/server/errors.ts`, their codes and messages in `src/lib/errors.ts` |
 | `messages/` | Core's message catalogues (`en.json`, `de.json`; MessageFormat 2) |
 | `src/lib/i18n/` | The message compiler (`compiler/`, including per-locale loading for client builds in `stage2.ts`), runtime, formatting functions, locale logic and the `Message` component; `generated/` is git-ignored output |
-| `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the main navigation from `nav.ts`), the language picker and the theme toggle |
+| `src/lib/components/` | Host-only shell components: the app shell (`AppShell`, `Navbar`, `Sidebar`), the app's frame around it (`AppFrame`, with the navigation, the user menu and the settings and administration sidebars from `nav.ts`), the language picker and the theme toggle |
 | `src/env.ts` | Every environment variable with its format and default |
 | `server/` | The Node entry (HTTP server and WebSocket upgrade) and the command-line entries (`config-check`, `migrate`, and `seed`, which is built into `.dev/` only) |
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |

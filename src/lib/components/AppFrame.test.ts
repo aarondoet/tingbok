@@ -60,11 +60,25 @@ it("shows who is signed in, a link to their sessions and a sign-out form post", 
 	const html = frame({ user: { name: "Ida Integration" } });
 	expect(html).toContain("Signed in as Ida Integration");
 	expect(html).toMatch(/<a href="\/settings"[^>]*>\s*Settings\s*<\/a>/);
+	// The sessions are reached from the settings sidebar, not from the user menu.
+	expect(html).not.toContain('href="/account/sessions"');
+	// The user menu of the wide header, and the links of the small-screen menu, both post the sign-out form.
 	expect(html).toMatch(
-		/<a href="\/account\/sessions"[^>]*>\s*Sessions\s*<\/a>/,
+		/<button [^>]*aria-haspopup="menu"[^>]*>\s*Ida Integration/,
 	);
 	expect(html).toMatch(
-		/<form method="post" action="\/auth\/sign-out"><button[^>]*>Sign out<\/button><\/form>/,
+		/<form method="post" action="\/auth\/sign-out" class="contents">[\s\S]*?<button[^>]*>Sign out<\/button><\/form>/,
 	);
 	expect(html).not.toContain("Sign in</a>");
+});
+
+it("offers the first administration section in both user menus to an administrator", () => {
+	const html = frame({
+		user: { name: "Ada Admin" },
+		adminSections: ["audit", "plugins"],
+	});
+	// The header's menu item and the small-screen menu's link, both to the first section.
+	expect(html.match(/href="\/admin\/audit"/g)).toHaveLength(2);
+	expect(html).not.toContain('href="/admin/plugins"');
+	expect(html.match(/>\s*Administration\s*</g)).toHaveLength(2);
 });

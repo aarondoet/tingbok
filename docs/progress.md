@@ -33,6 +33,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P1-8 | Component gallery | ✅ done | Lists the `*.example.svelte` files of the SDK and of the shell parts (not `AppShell`); visual baselines come from CI's Playwright image through `npm run test:visual`; absence from production builds proven by the image check (decided). |
 | P1-9 | App shell, error pages, skip links, landmarks | ✅ done | App pages live in the `(app)` route group; error pages render the frame themselves; test-only pages stay bare. Navigation has only "Home" for now; titles come from load data; `NoScriptNotice` is in the SDK; a static bilingual `src/error.html` (decided). |
 | P1-11 | UI polish | ✅ done | Added 2026-12-05 (decided): outside and backdrop clicks close the shell menu and dialogs; reworked pickers with native inputs without JavaScript; an icon theme toggle; pointer cursor, a bit more spacing and a maximum content width. |
+| P1-12 | Navigation and settings sidebars | ✅ done | Added 2026-12-14 (decided): the navbar holds Home, Protocols (signed in), the plugin entries and a "More" menu with the meeting types; the user menu holds settings, administration and sign-out; settings and administration have sidebars by area (URLs unchanged); the content is at most 72rem. Admin sections are listed to the users who hold their permission (`src/lib/admin-sections.ts`). The protocols page has no link to meeting types (the "More" menu serves it). |
 
 ## Phase 2: data, auth, permissions, audit, multi-instance infrastructure
 

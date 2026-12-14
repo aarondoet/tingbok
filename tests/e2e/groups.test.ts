@@ -33,7 +33,7 @@ test(
 		await page.getByRole("link", { name: "Continue" }).click();
 		await expect(page).toHaveURL("/");
 		await expect(
-			page.getByText("Signed in as Nina No Groups").filter({ visible: true }),
+			page.getByRole("banner").getByRole("button", { name: "Nina No Groups" }),
 		).toBeVisible();
 	},
 );
@@ -100,7 +100,7 @@ test(
 			"Your session has ended",
 		);
 		await expect(
-			page.getByText("Signed in as Rolf Revoked").filter({ visible: true }),
+			page.getByRole("banner").getByRole("button", { name: "Rolf Revoked" }),
 		).toHaveCount(0);
 	},
 );

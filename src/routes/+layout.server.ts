@@ -1,9 +1,20 @@
+import type { AdminSectionId } from "#lib/admin-sections.ts";
+import { permittedAdminSections } from "#lib/admin-sections.ts";
 import { currentActivation } from "#lib/plugin-runtime/live.ts";
+import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
 import { languageOptions } from "#lib/server/i18n.ts";
 import { appVersion } from "#lib/server/version.ts";
 import { privateHeadData, seoSettings } from "#lib/server/seo/index.ts";
 import { config } from "#lib/server/startup.ts";
 import type { LayoutServerLoad } from "./$types";
+
+/** The administration sections the signed-in user may open: none for a visitor. */
+async function adminSectionsOf(locals: App.Locals): Promise<AdminSectionId[]> {
+	if (!locals.user) return [];
+	const policy = await requestPolicy(locals);
+	const actor = actorOf(locals);
+	return permittedAdminSections((permission) => policy.can(actor, permission));
+}
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	const { value: settings } = await seoSettings();
@@ -25,6 +36,8 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 		languages: languageOptions(locals.i18n.locale),
 		version: appVersion,
 		user: locals.user ? { name: locals.user.name } : null,
+		// The administration sections in the sidebar and the user menu (the pages check their permissions too).
+		adminSections: await adminSectionsOf(locals),
 		// The enabled plugins and the activation epoch: the browser rebuilds its runtime, and reloads its
 		// messages on the next navigation when the epoch changed.
 		plugins: currentActivation().order,
