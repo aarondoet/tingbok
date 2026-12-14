@@ -1,0 +1,182 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "60d61d2d-fe07-4b5b-b6ef-904cd1ecdf30",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_attendance"],
+			"writes": [
+				"s|sch|plugin_builtin_attendance",
+				"n|sch|plugin_builtin_attendance",
+				"e|sch|plugin_builtin_attendance"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_attendance", "attendance"],
+			"writes": [
+				"s|tbl|plugin_builtin_attendance.attendance",
+				"n|tbl|plugin_builtin_attendance.attendance",
+				"e|tbl|plugin_builtin_attendance.attendance",
+				"n|rel|plugin_builtin_attendance.attendance",
+				"n|type|plugin_builtin_attendance.attendance",
+				"n|rel|plugin_builtin_attendance.attendance_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_attendance"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_attendance",
+				"attendance",
+				"attendance_person_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_attendance.attendance_person_id",
+				"n|idx|plugin_builtin_attendance.attendance_person_id",
+				"e|idx|plugin_builtin_attendance.attendance_person_id",
+				"n|rel|plugin_builtin_attendance.attendance_person_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_attendance.attendance",
+				"n|sch|plugin_builtin_attendance",
+				"n|col|plugin_builtin_attendance.attendance.person_id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_attendance",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"name": "attendance",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "display_name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "from_time",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "until_time",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "role",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "attendance_person_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "person_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_attendance",
+			"table": "attendance",
+			"name": "attendance_pkey",
+			"columns": ["protocol_id", "position"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		}
+	]
+}

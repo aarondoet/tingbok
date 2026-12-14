@@ -1,0 +1,31 @@
+import type { PersonKind } from "./model.ts";
+
+/** One attendee of a protocol as the exports give it: the person (root after merges) and the window. */
+export interface AttendanceEntry {
+	person: { personId: string };
+	displayName: string;
+	kind: PersonKind;
+	from?: string;
+	until?: string;
+	role?: string;
+}
+
+/** The exports of `builtin:attendance` (`HH:mm` times on the protocol's date). */
+export interface AttendanceExports {
+	attendanceAt(protocolId: string, time?: string): Promise<AttendanceEntry[]>;
+	headcount(
+		protocolId: string,
+		time?: string,
+	): Promise<{ members: number; guests: number; total: number }>;
+	wasPresent(
+		protocolId: string,
+		person: { personId: string },
+		time?: string,
+	): Promise<boolean>;
+}
+
+declare module "@tingbok/plugin-sdk" {
+	interface PluginExports {
+		"builtin:attendance": AttendanceExports;
+	}
+}

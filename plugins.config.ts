@@ -3,4 +3,7 @@
  * plugin folder, relative to the repository root, or an npm package name. Third-party plugins
  * are added through `plugins.local.ts` or the image builder; they are not listed here.
  */
-export const plugins: readonly string[] = ["src/plugins/builtin/people"];
+export const plugins: readonly string[] = [
+	"src/plugins/builtin/people",
+	"src/plugins/builtin/attendance",
+];

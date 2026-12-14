@@ -1,0 +1,102 @@
+{
+	"api": {
+		"actions": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {
+				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
+				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
+			}
+		},
+		"frontmatter": {
+			"attendees": {
+				"item": {
+					"options": [
+						{
+							"schema": "string"
+						},
+						{
+							"entries": {
+								"from": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"person": {
+									"schema": "string"
+								},
+								"role": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"until": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								}
+							},
+							"schema": "object"
+						},
+						{
+							"entries": {
+								"from": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"guest": {
+									"schema": "string"
+								},
+								"id": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"role": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"until": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								}
+							},
+							"schema": "object"
+						}
+					],
+					"schema": "union"
+				},
+				"schema": "array"
+			}
+		},
+		"hookPoints": {},
+		"permissions": {},
+		"settings": {},
+		"syntax": {
+			"identity": {
+				"assign": "function",
+				"attach": {
+					"at": {
+						"frontmatter": "attendees[*]"
+					},
+					"namespace": "P"
+				},
+				"namespace": "P"
+			}
+		}
+	},
+	"id": "builtin:attendance",
+	"version": "0.1.0"
+}

@@ -1,0 +1,11 @@
+{
+	"name": "@tingbok/builtin-attendance",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "builtin:attendance",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts"
+	}
+}
