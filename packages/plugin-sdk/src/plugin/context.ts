@@ -220,6 +220,36 @@ export interface Storage {
 }
 
 /** An account as the user directory shows it to a plugin. */
+/** One rate-limit rule: at most `limit` requests per `windowSeconds`, counted under `key`. */
+export interface RateLimitRule {
+	/** Names the counted resource; the host prefixes it with the plugin's id and refuses a key it cannot store. */
+	key: string;
+	/** Requests allowed per window; the request that exceeds it is refused. */
+	limit: number;
+	/** The window length in whole seconds (1 to 86400). */
+	windowSeconds: number;
+}
+
+/** The answer of `ctx.rateLimit.consume`: whether this request is within the limit, and the counts. */
+export interface RateLimitDecision {
+	allowed: boolean;
+	/** Requests counted in the window, this one included. */
+	count: number;
+	limit: number;
+	remaining: number;
+	/** Whole seconds until the window ends, at least 1 (for a retry hint). */
+	retryAfterSeconds: number;
+}
+
+/**
+ * `ctx.rateLimit`: fixed-window counters in PostgreSQL, shared by every instance. Each call counts the
+ * request, including a refused one, so call it before the work it guards and outside the transaction of
+ * that work.
+ */
+export interface RateLimit {
+	consume(rule: RateLimitRule): Promise<RateLimitDecision>;
+}
+
 export interface UserRecord {
 	id: string;
 	/** The identity provider's preferred username, when it sent one. */
@@ -403,6 +433,8 @@ export interface ServerContext<
 	events: Events;
 	audit: Audit;
 	storage: Storage;
+	/** Database-backed rate limits, counted across every instance (see `RateLimit`). */
+	rateLimit: RateLimit;
 	/** Version-aware access to other plugins' exports. */
 	plugins: PluginAccess<PluginExports>;
 	/**

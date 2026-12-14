@@ -55,6 +55,7 @@ import {
 	type Registrations,
 } from "../runtime/registrations.ts";
 import { FakeClock } from "./clock.ts";
+import type { Temporal } from "../time/index.ts";
 import * as v from "valibot";
 
 /** A plugin as the testkit installs it: its manifest, its server and client entries, its migrations. */
@@ -224,6 +225,35 @@ function fakeStorage(): ServerContext["storage"] {
 		get: async (key) => files.get(key),
 		delete: async (key) => {
 			files.delete(key);
+		},
+	};
+}
+
+/**
+ * `ctx.rateLimit` of one plugin, in memory over the testkit's clock: the same fixed windows as the host
+ * (a key with another window length starts afresh), for one process.
+ */
+function fakeRateLimit(
+	clock: () => Temporal.Instant,
+): ServerContext["rateLimit"] {
+	const windows = new Map<string, { start: number; count: number }>();
+	return {
+		consume: async ({ key, limit, windowSeconds }) => {
+			const nowSeconds = Math.floor(clock().epochMilliseconds / 1000);
+			const start = nowSeconds - (nowSeconds % windowSeconds);
+			const current = windows.get(key);
+			const count =
+				current !== undefined && current.start === start
+					? current.count + 1
+					: 1;
+			windows.set(key, { start, count });
+			return {
+				allowed: count <= limit,
+				count,
+				limit,
+				remaining: Math.max(0, limit - count),
+				retryAfterSeconds: Math.max(1, start + windowSeconds - nowSeconds),
+			};
 		},
 	};
 }
@@ -567,6 +597,7 @@ export async function createTestHost(
 				users: fakeUsers(options.users ?? []),
 				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
 				storage: fakeStorage(),
+				rateLimit: fakeRateLimit(clock.now),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {
