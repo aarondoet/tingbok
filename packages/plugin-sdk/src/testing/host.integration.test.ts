@@ -118,7 +118,8 @@ describe("the testkit's protocol reader", () => {
 			expect(
 				await ctx.protocols.readText("zz", { version: "internal" }),
 			).toBeUndefined();
-			expect(await ctx.protocols.get("a")).toBeUndefined();
+			expect((await ctx.protocols.get("a"))?.id).toBe("a");
+			expect(await ctx.protocols.get("zz")).toBeUndefined();
 			expect(await ctx.protocols.getType("t")).toBeUndefined();
 			expect(await ctx.protocols.listAttachments("a")).toEqual([]);
 			expect(

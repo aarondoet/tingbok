@@ -55,7 +55,7 @@ import {
 	type Registrations,
 } from "../runtime/registrations.ts";
 import { FakeClock } from "./clock.ts";
-import type { Temporal } from "../time/index.ts";
+import { Temporal } from "../time/index.ts";
 import * as v from "valibot";
 
 /** A plugin as the testkit installs it: its manifest, its server and client entries, its migrations. */
@@ -110,9 +110,15 @@ export interface TestProtocol {
 	id: string;
 	slug?: string;
 	typeId?: string;
+	title?: string;
+	/** When the protocol was published, as an ISO instant; absent for a protocol that is not published. */
+	publishedAt?: string;
 	publicText: string;
 	internalText: string;
 }
+
+/** The date every fake protocol is held on (the summaries serve one date). */
+const FAKE_PROTOCOL_DATE = Temporal.PlainDate.from("2026-01-05");
 
 /** A recorded `after` event: what the engine emitted in a transaction. */
 export interface RecordedEvent {
@@ -177,7 +183,22 @@ function fakeProtocolReader(
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
 	return {
-		get: async () => undefined,
+		get: async (id) => {
+			const found = find(id);
+			if (!found) return undefined;
+			return {
+				id,
+				slug: found.slug ?? id,
+				typeId: found.typeId ?? "",
+				...(found.title !== undefined ? { title: found.title } : {}),
+				date: FAKE_PROTOCOL_DATE,
+				status: found.publishedAt === undefined ? "draft" : "published",
+				hasInternal: found.internalText !== found.publicText,
+				...(found.publishedAt !== undefined
+					? { publishedAt: Temporal.Instant.from(found.publishedAt) }
+					: {}),
+			};
+		},
 		readText: async (id, { version }) => {
 			const found = find(id);
 			if (!found) return undefined;
@@ -187,7 +208,11 @@ function fakeProtocolReader(
 		readTree: async () => undefined,
 		editFrontMatter: async () => ({ changed: false }),
 		listAttachments: async () => [],
-		getType: async () => undefined,
+		// A type is known when a fake protocol names it.
+		getType: async (typeId) =>
+			protocols.some((protocol) => protocol.typeId === typeId)
+				? { id: typeId, name: typeId, shortName: typeId, anonymousRead: false }
+				: undefined,
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
 		exportPdf: async (id, { version, blockRef }, actor) => {
