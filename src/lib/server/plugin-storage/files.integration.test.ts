@@ -24,6 +24,7 @@ import {
 	getPluginFile,
 	PLUGIN_FILE_MAX_BYTES,
 	pluginFileKind,
+	pluginFileStorage,
 	putPluginFile,
 	type PluginFileDeps,
 } from "./files.ts";
@@ -182,5 +183,15 @@ describe("the plugin's files", () => {
 		const deleting = states.filter((row) => row.state === "deleting");
 		expect(committed).toHaveLength(1);
 		expect(deleting).toHaveLength(1);
+	});
+
+	it("is the plugin's storage: each call reads the instance's services", async () => {
+		const handle = pluginFileStorage(PLUGIN, () => deps);
+		await handle.put("wrapped", encode("through the wrapper"), {
+			contentType: "text/plain",
+		});
+		expect(text(await handle.get("wrapped"))).toBe("through the wrapper");
+		await handle.delete("wrapped");
+		expect(await handle.get("wrapped")).toBeUndefined();
 	});
 });

@@ -184,6 +184,8 @@ function fakeProtocolReader(
 		editFrontMatter: async () => ({ changed: false }),
 		listAttachments: async () => [],
 		getType: async () => undefined,
+		// The testkit renders no PDF: a plugin's export of a fake protocol finds none.
+		exportPdf: async () => undefined,
 		listIds: async ({ after, limit }) =>
 			protocols
 				.map((p) => p.id)

@@ -155,10 +155,13 @@ export async function deletePluginFile(
 	});
 }
 
-/** The plugin's `ctx.storage` over the instance's dependencies. */
+/**
+ * The plugin's `ctx.storage` over the instance's dependencies, which are read at each call (the
+ * instance's services start after the plugins are set up).
+ */
 export function pluginFileStorage(
 	pluginId: string,
-	deps: PluginFileDeps,
+	deps: () => PluginFileDeps,
 ): {
 	put(
 		key: string,
@@ -170,8 +173,8 @@ export function pluginFileStorage(
 } {
 	return {
 		put: (key, data, options) =>
-			putPluginFile(deps, pluginId, key, data, options),
-		get: (key) => getPluginFile(deps, pluginId, key),
-		delete: (key) => deletePluginFile(deps, pluginId, key),
+			putPluginFile(deps(), pluginId, key, data, options),
+		get: (key) => getPluginFile(deps(), pluginId, key),
+		delete: (key) => deletePluginFile(deps(), pluginId, key),
 	};
 }

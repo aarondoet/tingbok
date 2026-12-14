@@ -222,6 +222,8 @@ export function protocolReader(
 	parseTree: (text: string) => SyntaxRoot,
 	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
 	writeFrontMatter: ProtocolReader["editFrontMatter"],
+	/** The PDF of a protocol for an actor (`pdf/plugin-export.ts`). */
+	renderPdf: ProtocolReader["exportPdf"],
 ): ProtocolReader {
 	const { database } = deps;
 	return {
@@ -233,6 +235,7 @@ export function protocolReader(
 			return readProtocolText(deps, protocolId, SYSTEM, options);
 		},
 		editFrontMatter: writeFrontMatter,
+		exportPdf: renderPdf,
 		async readTree(protocolId, options) {
 			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
 			return text === undefined ? undefined : parseTree(text);

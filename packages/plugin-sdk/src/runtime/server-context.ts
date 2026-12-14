@@ -104,6 +104,8 @@ export type ContextServices = {
 	users?: ServerContext["users"];
 	/** The protocol reader (`ctx.protocols`); unavailable when the host does not provide one. */
 	protocols?: ProtocolReader;
+	/** The plugin's own files (`ctx.storage`); unavailable when the host does not provide them. */
+	storage?: ServerContext["storage"];
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
 	/** The meeting type list (`ctx.types`); unavailable when the host does not provide one. */
@@ -153,7 +155,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				);
 			},
 		},
-		storage: unavailable("storage", ["put", "get", "delete"]),
+		storage:
+			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
 		types: services.types ?? unavailable("types", ["readableBy"]),
 		protocols:
@@ -166,6 +169,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"listAttachments",
 				"getType",
 				"listIds",
+				"exportPdf",
 			]),
 		identity: {
 			assign: (handler: IdentityAssign) =>

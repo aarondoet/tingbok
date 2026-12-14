@@ -1,0 +1,274 @@
+/**
+ * `pluginPdf` (`ctx.protocols.exportPdf`) against PostgreSQL: the protocol's text is read through the
+ * protocol access, the actor is resolved, and the export rules decide what comes back. Rendering goes to
+ * a fake pool (the Chromium pool has its own tests); the policy answers the two permissions the export
+ * checks.
+ */
+import { isHttpError } from "@sveltejs/kit";
+import * as Y from "@y/y";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
+import { configFor } from "../../../../tests/helpers/db.ts";
+import { noHooks } from "../../../../tests/helpers/hooks.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { createCollabStore } from "../collab/store.ts";
+import { dbConnectionOptions } from "../config.ts";
+import { connect, type Database } from "../db/client.ts";
+import { migrateDatabase } from "../db/migrate.ts";
+import { meetingType, user } from "../db/schema/index.ts";
+import type { ProtocolAccessDeps } from "../protocol-access/index.ts";
+import type { Policy } from "../permissions/policy.ts";
+import type { Actor } from "../permissions/types.ts";
+import type { Storage } from "../storage/types.ts";
+import { DEFAULT_TEMPLATE } from "./default-template.ts";
+import { pluginPdf, type PluginPdfDeps } from "./plugin-export.ts";
+
+useLocale("en");
+
+const database = await useTestDatabase();
+const config = configFor(database);
+await migrateDatabase(config.db);
+const { db, close } = connect(dbConnectionOptions(config.db), 8);
+afterAll(close);
+
+/** A `note` block type, the only one these blocks need (the core registry has none). */
+const BLOCK_OPTIONS = {
+	blocks: {
+		fingerprint: "t",
+		find: (name: string) =>
+			name === "note"
+				? {
+						pluginId: "x",
+						contribution: { lang: "note", bare: "markdown", body: "markdown" },
+					}
+				: undefined,
+	} as never,
+};
+
+const PDF = new Uint8Array([37, 80, 68, 70]);
+const PUBLIC = "Budget approved";
+const SECRET = "SECRET-SALARY-7f3a";
+const SOURCE = `## ${PUBLIC}
+
+Everyone sees this.
+
+## Salary review {internal title="Personnel matter"}
+
+${SECRET}
+`;
+const BLOCKS = `Intro text
+
+\`\`\`note
+---
+id: N-1
+---
+First note body
+\`\`\`
+`;
+
+const READER = "00000000-0000-4000-8000-0000000000d1";
+const MEMBER = "00000000-0000-4000-8000-0000000000b1";
+const ENDED = "00000000-0000-4000-8000-0000000000c1";
+const UNSAVED = "00000000-0000-4000-8000-0000000000e1";
+
+/** The groups each account holds; an account not listed has ended its session. */
+const groupsOf: Record<string, string[]> = {
+	[READER]: ["readers"],
+	[MEMBER]: ["members"],
+	[UNSAVED]: ["members"],
+};
+
+/** The two permissions the export checks: anyone reads the public version, groups read the internal one. */
+const policy = {
+	can(actor: Actor, permission: string) {
+		if (permission === "core:protocol.read") return true;
+		if (permission === "core:protocol.read-internal") {
+			return (
+				actor.kind === "system" ||
+				(actor.kind === "user" && actor.groups.has("readers"))
+			);
+		}
+		return false;
+	},
+} as unknown as Policy;
+
+const access = {
+	database: db,
+	loadPolicy: async () => policy,
+	groups: {
+		current: async (userId: string) =>
+			groupsOf[userId] === undefined
+				? { kind: "ended" as const, reason: "expired" as const }
+				: { kind: "groups" as const, groups: new Set(groupsOf[userId]) },
+	},
+} as unknown as ProtocolAccessDeps;
+
+const storage = {
+	get: async () => {
+		throw new Error("no stored export in this test");
+	},
+} as unknown as Storage;
+
+const deps: PluginPdfDeps = {
+	database: db as Database,
+	access,
+	loadPolicy: async () => policy,
+	userLocale: async (userId) => (userId === UNSAVED ? undefined : "de"),
+	hooks: noHooks,
+	storage,
+	pool: { render: async () => PDF },
+	attachments: () => ({ read: async () => undefined }),
+	parseOptions: BLOCK_OPTIONS as never,
+	clock: () => Temporal.Instant.from("2027-01-02T10:00:00Z"),
+	template: async () => ({ template: DEFAULT_TEMPLATE, version: 1 }),
+	timeZone: async () => "UTC",
+};
+
+const noop = async () => {};
+const store = createCollabStore({
+	database: db,
+	bus: { publish: noop } as never,
+	jobs: { enqueue: noop } as never,
+	recordAttribution: noop,
+});
+
+let typeId = "";
+let counter = 0;
+
+/** A draft protocol of the type with `text` as its source. */
+async function protocolWith(text: string) {
+	counter += 1;
+	const slug = `oboard-2027-01-${String(counter).padStart(2, "0")}`;
+	// raw-sql: a protocol row without the template's front matter, so `text` is the whole source.
+	const [row] = await database.sql`
+		INSERT INTO protocol (slug, type_id) VALUES (${slug}, ${typeId}) RETURNING id`;
+	const id = row!.id as string;
+	const doc = new Y.Doc();
+	doc.get("source").insert(0, text);
+	await store.append(id, Y.encodeStateAsUpdate(doc), { kind: "system" });
+	// raw-sql: a draft, as the lifecycle sets it.
+	await database.sql`UPDATE protocol SET status = 'draft', drafted_at = now(),
+		published_markdown = NULL, published_markdown_public = NULL
+		WHERE id = ${id}`;
+	return { id, slug };
+}
+
+beforeAll(async () => {
+	const [type] = await db
+		.insert(meetingType)
+		.values({ name: "Open board", shortName: "Oboard", anonymousRead: true })
+		.returning({ id: meetingType.id });
+	typeId = type!.id;
+	await db.insert(user).values(
+		[READER, MEMBER].map((id) => ({
+			id,
+			name: id.slice(-2),
+			email: `${id.slice(-2)}@example.org`,
+			locale: "de",
+		})),
+	);
+});
+
+/** The HTTP status of a refusal, or a failure when the call succeeds. */
+async function refusalOf(promise: Promise<unknown>): Promise<number> {
+	try {
+		await promise;
+	} catch (thrown) {
+		if (isHttpError(thrown)) return thrown.status;
+		throw thrown;
+	}
+	throw new Error("expected a refusal");
+}
+
+describe("pluginPdf", () => {
+	it("renders the public version by default, as a file named after the protocol", async () => {
+		const { id, slug } = await protocolWith(SOURCE);
+		const file = await pluginPdf(deps, id, {}, { kind: "user", id: MEMBER });
+		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
+	});
+
+	it("renders the internal version for a reader with the internal permission", async () => {
+		const { id, slug } = await protocolWith(SOURCE);
+		const file = await pluginPdf(
+			deps,
+			id,
+			{ version: "internal" },
+			{ kind: "user", id: READER },
+		);
+		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
+	});
+
+	it("refuses the internal version to a user without the internal permission", async () => {
+		const { id } = await protocolWith(SOURCE);
+		expect(
+			await refusalOf(
+				pluginPdf(
+					deps,
+					id,
+					{ version: "internal" },
+					{ kind: "user", id: MEMBER },
+				),
+			),
+		).toBe(403);
+	});
+
+	it("serves the public version to an anonymous actor and to the system actor", async () => {
+		const { id } = await protocolWith(SOURCE);
+		expect(await pluginPdf(deps, id, {}, { kind: "anonymous" })).toBeDefined();
+		expect(
+			await pluginPdf(deps, id, { version: "internal" }, { kind: "system" }),
+		).toBeDefined();
+	});
+
+	it("renders the block the id names, and nothing for an unknown block", async () => {
+		const { id, slug } = await protocolWith(BLOCKS);
+		expect(
+			await pluginPdf(
+				deps,
+				id,
+				{ blockRef: "N-1" },
+				{ kind: "user", id: MEMBER },
+			),
+		).toEqual({ bytes: PDF, filename: `${slug}-N-1.pdf` });
+		expect(
+			await pluginPdf(
+				deps,
+				id,
+				{ blockRef: "N-9" },
+				{ kind: "user", id: MEMBER },
+			),
+		).toBeUndefined();
+	});
+
+	it("is undefined for a protocol that does not exist", async () => {
+		expect(
+			await pluginPdf(
+				deps,
+				"00000000-0000-4000-8000-0000000000f0",
+				{},
+				{ kind: "user", id: MEMBER },
+			),
+		).toBeUndefined();
+	});
+
+	it("refuses a user whose groups have ended, a user without an id, and a token", async () => {
+		const { id } = await protocolWith(SOURCE);
+		expect(
+			await refusalOf(pluginPdf(deps, id, {}, { kind: "user", id: ENDED })),
+		).toBe(403);
+		expect(await refusalOf(pluginPdf(deps, id, {}, { kind: "user" }))).toBe(
+			403,
+		);
+		expect(
+			await refusalOf(pluginPdf(deps, id, {}, { kind: "token", id: "t" })),
+		).toBe(403);
+	});
+
+	it("renders for a user without an account row, in the default language", async () => {
+		const { id } = await protocolWith(SOURCE);
+		expect(
+			await pluginPdf(deps, id, {}, { kind: "user", id: UNSAVED }),
+		).toBeDefined();
+	});
+});

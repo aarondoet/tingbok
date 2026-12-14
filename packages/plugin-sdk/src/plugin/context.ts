@@ -334,6 +334,18 @@ export interface ProtocolReader {
 	>;
 	/** All protocol ids in id order, for backfills. */
 	listIds(options: { after?: string; limit: number }): Promise<string[]>;
+	/**
+	 * The PDF of a protocol, or of one of its blocks (`blockRef` is the block's `id`), for the actor the
+	 * plugin acts for. The same rules as the download: `version` is `public` by default, `internal` needs
+	 * `core:protocol.read-internal`, and a reader without `core:protocol.read` is refused. A user actor is
+	 * checked with its current groups; a token is refused. Returns `undefined` when the protocol or the
+	 * block does not exist.
+	 */
+	exportPdf(
+		protocolId: string,
+		options: { version?: "public" | "internal"; blockRef?: string },
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+	): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 }
 
 /** One entry of a plugin's sitemap source: a path under `/p/x/<ns>/<name>/`. */
