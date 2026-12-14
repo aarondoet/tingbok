@@ -28,10 +28,12 @@
 	import AgendaEditor from "#lib/components/AgendaEditor.svelte";
 	import FieldsEditor from "#lib/components/FieldsEditor.svelte";
 	import RecurrenceBuilder from "#lib/components/RecurrenceBuilder.svelte";
+	import RulesEditor from "#lib/components/RulesEditor.svelte";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import {
 		remove,
 		saveAccessLists,
+		saveRules,
 		saveSettings,
 	} from "#lib/remote/meeting-types.remote.ts";
 	import { MeetingTypeRef } from "#lib/remote/meeting-types.schema.ts";
@@ -42,11 +44,15 @@
 	} from "#lib/meeting-types/values.ts";
 	import { FIELD_KINDS } from "#lib/syntax/frontmatter.ts";
 	import { Temporal } from "#lib/time/temporal.ts";
+	import { CORE_ACTION_IDS, type CoreActionId } from "#lib/rules/catalogue.ts";
+	import { TRIGGER_KINDS, type TriggerKind } from "#lib/rules/values.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
 
 	const { fields } = saveSettings;
+	const rulesFields = saveRules.fields;
+	const namedRules = namerOf("id", rulesFields.id);
 	const accessFields = saveAccessLists.fields;
 	// Every input of a remote form is named as the form names its fields (with the form's id).
 	const named = namerOf("name", fields.name);
@@ -123,6 +129,23 @@
 		persons: m.field_kind_persons,
 		enum: m.field_kind_enum,
 	} as const;
+	const triggerLabel: Record<TriggerKind, () => string> = {
+		"before-start": m.meeting_type_rule_trigger_before_start,
+		"after-start": m.meeting_type_rule_trigger_after_start,
+		"after-publish": m.meeting_type_rule_trigger_after_publish,
+		"on-create": m.meeting_type_rule_trigger_on_create,
+	};
+	const actionLabel: Record<CoreActionId, () => string> = {
+		"core/lock-agenda": m.meeting_type_rule_action_core_lock_agenda,
+	};
+	const ruleKinds = TRIGGER_KINDS.map((kind) => ({
+		value: kind,
+		label: triggerLabel[kind](),
+	}));
+	const ruleActions = CORE_ACTION_IDS.map((id) => ({
+		value: id,
+		label: actionLabel[id](),
+	}));
 	const kinds = FIELD_KINDS.map((kind) => ({
 		value: kind,
 		label: kindLabel[kind](),
@@ -290,6 +313,42 @@
 			<Button>{m.meeting_type_save()}</Button>
 		</div>
 	</form>
+
+	<section class="grid max-w-prose gap-2" aria-labelledby="rules-heading">
+		<Heading level={2} id="rules-heading">
+			{m.meeting_type_rules_heading()}
+		</Heading>
+		<P class="text-sm text-muted">{m.meeting_type_rules_hint()}</P>
+		{#if saveRules.result?.saved}
+			<P role="status">{m.meeting_type_rules_saved()}</P>
+		{/if}
+		<form {...saveRules} class="grid gap-2" novalidate>
+			<input {...rulesFields.id.as("hidden", data.id)} />
+			<RulesEditor
+				name="rules"
+				named={namedRules}
+				legend={m.meeting_type_rules_legend()}
+				rows={data.rules}
+				kinds={ruleKinds}
+				actions={ruleActions}
+				error={messages(rulesFields.rules.issues())}
+				rowErrors={(index, field) =>
+					messages(
+						rulesFields
+							.allIssues()
+							?.filter(
+								(issue) =>
+									issue.path[0] === "rules" &&
+									String(issue.path[1]) === String(index) &&
+									issue.path[2] === field,
+							),
+					)}
+			/>
+			<div>
+				<Button>{m.meeting_type_rules_save()}</Button>
+			</div>
+		</form>
+	</section>
 
 	{#if data.admin}
 		<section class="grid max-w-prose gap-2" aria-labelledby="access-heading">
