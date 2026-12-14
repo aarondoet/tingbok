@@ -2,8 +2,10 @@
 	"api": {
 		"actions": {
 			"deliveries": "builtin:mail.manage",
+			"previewRule": "builtin:mail.manage",
 			"retry": "builtin:mail.manage",
-			"testMail": "builtin:mail.manage"
+			"testMail": "builtin:mail.manage",
+			"testRule": "builtin:mail.manage"
 		},
 		"events": {},
 		"exports": {
@@ -24,6 +26,146 @@
 					"admin": true
 				},
 				"scope": "global"
+			}
+		},
+		"ruleActions": {
+			"builtin:mail/send-agenda-lock-notice": {
+				"config": {
+					"entries": {
+						"recipients": {
+							"schema": "optional",
+							"wrapped": {
+								"item": {
+									"entries": {
+										"target": {
+											"schema": "string"
+										}
+									},
+									"schema": "object"
+								},
+								"schema": "array"
+							}
+						},
+						"templates": {
+							"schema": "optional",
+							"wrapped": {
+								"entries": {
+									"de": {
+										"schema": "optional",
+										"wrapped": {
+											"entries": {
+												"body": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												},
+												"subject": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												}
+											},
+											"schema": "object"
+										}
+									},
+									"en": {
+										"schema": "optional",
+										"wrapped": {
+											"entries": {
+												"body": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												},
+												"subject": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												}
+											},
+											"schema": "object"
+										}
+									}
+								},
+								"schema": "object"
+							}
+						}
+					},
+					"schema": "object"
+				}
+			},
+			"builtin:mail/send-invitation": {
+				"config": {
+					"entries": {
+						"recipients": {
+							"schema": "optional",
+							"wrapped": {
+								"item": {
+									"entries": {
+										"target": {
+											"schema": "string"
+										}
+									},
+									"schema": "object"
+								},
+								"schema": "array"
+							}
+						},
+						"templates": {
+							"schema": "optional",
+							"wrapped": {
+								"entries": {
+									"de": {
+										"schema": "optional",
+										"wrapped": {
+											"entries": {
+												"body": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												},
+												"subject": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												}
+											},
+											"schema": "object"
+										}
+									},
+									"en": {
+										"schema": "optional",
+										"wrapped": {
+											"entries": {
+												"body": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												},
+												"subject": {
+													"schema": "optional",
+													"wrapped": {
+														"schema": "string"
+													}
+												}
+											},
+											"schema": "object"
+										}
+									}
+								},
+								"schema": "object"
+							}
+						}
+					},
+					"schema": "object"
+				}
 			}
 		},
 		"settings": {
@@ -180,5 +322,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:mail",
-	"version": "0.1.0"
+	"version": "0.2.0"
 }

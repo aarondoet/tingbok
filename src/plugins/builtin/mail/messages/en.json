@@ -220,5 +220,13 @@
 	"test_body": {
 		"message": "This is a test mail from Tingbok. If you received it, outgoing mail works.",
 		"description": "Text of the test mail sent by an administrator."
+	},
+	"rule_action_invitation": {
+		"message": "Invitation",
+		"description": "Title of the rule action that mails an invitation to a meeting's recipients, with its agenda."
+	},
+	"rule_action_lock_notice": {
+		"message": "Agenda lock notice",
+		"description": "Title of the rule action that tells the recipients that a meeting's agenda is locked."
 	}
 }

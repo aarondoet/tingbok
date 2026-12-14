@@ -220,5 +220,13 @@
 	"test_body": {
 		"message": "Dies ist eine Testmail von Tingbok. Wenn Sie sie erhalten haben, funktioniert der ausgehende Mailversand.",
 		"description": "Text der Testmail, die eine Administratorin oder ein Administrator sendet."
+	},
+	"rule_action_invitation": {
+		"message": "Einladung",
+		"description": "Titel der Regelaktion, die den Empfängern eine Einladung zu einer Sitzung mit deren Tagesordnung schickt."
+	},
+	"rule_action_lock_notice": {
+		"message": "Hinweis zur Tagesordnung gesperrt",
+		"description": "Titel der Regelaktion, die den Empfängern mitteilt, dass die Tagesordnung einer Sitzung gesperrt ist."
 	}
 }

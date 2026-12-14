@@ -2,7 +2,11 @@ import { defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import { globalSettings, typeSettings } from "./manifest.ts";
+import {
+	globalSettings,
+	ruleMailConfig as ruleMailConfigSchema,
+	typeSettings,
+} from "./manifest.ts";
 import { DELIVERY_STATES, type DeliveryState } from "./schema.ts";
 import {
 	fanOutPublication,
@@ -20,6 +24,13 @@ import {
 } from "./service.ts";
 import { smtpSettingsOf, smtpTransport } from "./transport.ts";
 import type { MailExports, SendMailInput } from "./types.ts";
+import { TEMPLATE_LOCALES } from "./types.ts";
+import {
+	previewRuleMail,
+	queueRuleMails,
+	ruleMailKindOf,
+	testRuleMail,
+} from "./invitations.ts";
 
 const deliveryId = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const MAX_LOG_ROWS = 200;
@@ -38,6 +49,13 @@ const deliveryView = v.object({
 	createdAt: v.string(),
 	sentAt: v.optional(v.string()),
 	retryable: v.boolean(),
+});
+
+/** A rule's config as the editor holds it: checked against the rule's schema by the handler. */
+const ruleDraft = v.object({
+	protocolId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+	locale: v.picklist(TEMPLATE_LOCALES),
+	config: v.record(v.string(), v.unknown()),
 });
 
 const declared = {
@@ -65,6 +83,27 @@ const declared = {
 	testMail: {
 		input: v.object({ to: v.pipe(v.string(), v.trim(), v.maxLength(320)) }),
 		output: v.object({ deliveryId: v.string(), state: v.string() }),
+	},
+	previewRule: {
+		input: ruleDraft,
+		output: v.object({
+			outcome: v.picklist(["ok", "invalid-config", "not-found", "no-template"]),
+			subject: v.optional(v.string()),
+			body: v.optional(v.string()),
+		}),
+	},
+	testRule: {
+		input: ruleDraft,
+		output: v.object({
+			outcome: v.picklist([
+				"queued",
+				"invalid-config",
+				"not-found",
+				"no-template",
+				"no-address",
+			]),
+			deliveryId: v.optional(v.string()),
+		}),
 	},
 };
 
@@ -126,6 +165,21 @@ export default defineServer({
 			sendQueued(deps(), id),
 		);
 
+		// A rule run hands its invitation or lock notice to this plugin (at least once): the keys of its mails make a
+		// repeated event queue nothing new.
+		ctx.hooks.after("rule.action", async (run) => {
+			const kind = ruleMailKindOf(run.actionId);
+			if (kind === undefined) return;
+			await ensurePurge();
+			await queueRuleMails(deps(), {
+				kind,
+				ruleRunId: run.ruleRunId,
+				protocolId: run.protocolId,
+				typeId: run.typeId,
+				config: run.config,
+			});
+		});
+
 		// The daily purge: each run queues the next day's run. Setup does not queue it (the snapshot of the API runs
 		// setup without a database); the first mail that is written queues the run that is due, and the key of a
 		// day's run makes every later call a no-op while it is pending.
@@ -175,6 +229,62 @@ export default defineServer({
 					...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
 				});
 				return { deliveryId: queued.deliveryId, state: queued.state };
+			},
+		});
+
+		/**
+		 * The editor's preview and test of a rule mail, for the config on the screen (saved or not). A test goes
+		 * to the signed-in administrator's own address.
+		 */
+		const draftOutcome = async (input: {
+			protocolId: string;
+			locale: string;
+			config: Record<string, unknown>;
+		}) => {
+			if (!v.safeParse(ruleMailConfigSchema, input.config).success) {
+				return "invalid-config" as const;
+			}
+			if ((await ctx.protocols.get(input.protocolId)) === undefined) {
+				return "not-found" as const;
+			}
+			return undefined;
+		};
+
+		ctx.actions.define("previewRule", {
+			...declared.previewRule,
+			permission: PERMISSION,
+			handler: async (input) => {
+				const refused = await draftOutcome(input);
+				if (refused !== undefined) return { outcome: refused };
+				const rendered = await previewRuleMail(deps(), input);
+				if (rendered === undefined) return { outcome: "no-template" };
+				return {
+					outcome: "ok",
+					subject: rendered.subject,
+					body: rendered.body,
+				};
+			},
+		});
+
+		ctx.actions.define("testRule", {
+			...declared.testRule,
+			permission: PERMISSION,
+			handler: async (input, { actor }) => {
+				const refused = await draftOutcome(input);
+				if (refused !== undefined) return { outcome: refused };
+				const user =
+					actor.id !== undefined ? await ctx.users.get(actor.id) : undefined;
+				if (user === undefined || user.email === "") {
+					return { outcome: "no-address" };
+				}
+				await ensurePurge();
+				const sent = await testRuleMail(deps(), {
+					...input,
+					to: user.email,
+					...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
+				});
+				if (sent === undefined) return { outcome: "no-template" };
+				return { outcome: "queued", deliveryId: sent.deliveryId };
 			},
 		});
 
