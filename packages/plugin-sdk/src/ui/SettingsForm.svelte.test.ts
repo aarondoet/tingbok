@@ -151,6 +151,29 @@ describe("SettingsForm", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("renders embedded without a form or a save button, and still reports its draft", async () => {
+		const onchange = vi.fn();
+		const { screen } = await form({ embedded: true, onchange });
+		expect(screen.container.querySelector("form")).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Save settings" }).query(),
+		).toBeNull();
+		await screen.getByLabelText("Host").fill("relay.example");
+		await expect
+			.poll(() => onchange.mock.calls.at(-1)?.[0] as Record<string, unknown>)
+			.toMatchObject({ host: "relay.example" });
+	});
+
+	it("reports the draft to onchange after every change, before any save", async () => {
+		const onchange = vi.fn();
+		const { screen, onsave } = await form({ onchange });
+		await screen.getByLabelText("Host").fill("mail.example");
+		await expect
+			.poll(() => onchange.mock.calls.at(-1)?.[0] as Record<string, unknown>)
+			.toMatchObject({ host: "mail.example" });
+		expect(onsave).not.toHaveBeenCalled();
+	});
+
 	it("sends the changed values as a patch", async () => {
 		const { screen, onsave } = await form();
 		await screen.getByLabelText("Host").fill("mail.example");
