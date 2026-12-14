@@ -18,6 +18,7 @@
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
+	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";
 	import { setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
@@ -153,6 +154,12 @@
 	{:else if !data.canEdit}
 		<P>{m.protocol_view_read_only()}</P>
 	{/if}
+
+	<ProtocolToolbar
+		protocolId={data.id}
+		hasInternal={data.hasInternal}
+		canEdit={data.canEdit}
+	/>
 
 	{#if data.openEditors}
 		<div
