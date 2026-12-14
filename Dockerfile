@@ -9,6 +9,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 # Workspace packages the build imports need their manifests here, so that npm links them.
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
+COPY src/plugins/builtin/mail/package.json src/plugins/builtin/mail/
 RUN npm ci --ignore-scripts
 
 # ── build: the app, the server entry and the command-line entries ─────────
