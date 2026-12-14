@@ -11,6 +11,7 @@ export const TRIGGER_KINDS = [
 	"after-start",
 	"after-publish",
 	"on-create",
+	"after-lock",
 ] as const;
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 

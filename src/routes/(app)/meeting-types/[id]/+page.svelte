@@ -135,6 +135,7 @@
 		"after-start": m.meeting_type_rule_trigger_after_start,
 		"after-publish": m.meeting_type_rule_trigger_after_publish,
 		"on-create": m.meeting_type_rule_trigger_on_create,
+		"after-lock": m.meeting_type_rule_trigger_after_lock,
 	};
 	const actionLabel: Record<CoreActionId, () => string> = {
 		"core/lock-agenda": m.meeting_type_rule_action_core_lock_agenda,

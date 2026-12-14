@@ -43,7 +43,7 @@ Eine fehlgeschlagene Mail wird nach 1, 2, 4 und 8 Minuten erneut versucht: insge
 Ein Sitzungstyp kann über seine **Regeln** Mails senden (siehe Regeleditor des Sitzungstyps):
 
 - **Einladung senden** schickt die Tagesordnung der Sitzung an ihre Empfänger, wenn die Regel auslöst. Die Tagesordnung ist die *öffentliche* Fassung des Protokolls, sodass kein interner Teil die Instanz verlässt. Jede Einladungsregel hat eigene Empfänger sowie einen eigenen Betreff und Text.
-- **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Sie wird gesendet, wenn die Regel, an der sie hängt, auslöst. Eine Regel kann noch nicht im Moment der Sperre auslösen; hängen Sie die Mitteilung daher an eine Regel mit einem zeitlichen Auslöser. Auch sie hat eigene Empfänger und einen eigenen Text.
+- **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Hängen Sie sie an eine Regel mit dem Auslöser **Nachdem die Tagesordnung gesperrt wurde**: Sie wird nach der Sperre gesendet, nach dem Abstand der Regel, falls einer eingestellt ist. Auch sie hat eigene Empfänger und einen eigenen Text.
 
 Beide Regeln verwenden dieselben Einstellungen wie der Versand bei der Veröffentlichung: eine Zeile je Empfänger (eine Adresse oder ein Handle) sowie einen vollständigen Betreff und Text auf Englisch oder Deutsch. Die Vorlagen können außerdem `{{ agenda }}` verwenden, den öffentlichen Text der Tagesordnung. Jede Einladung wird je Regellauf und Empfänger einmal eingereiht; löst eine Regel erneut aus, wird nichts neu eingereiht. Die Mails werden nach dem Speichern des Laufs gesendet.
 
