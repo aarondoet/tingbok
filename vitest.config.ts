@@ -160,6 +160,8 @@ export default mergeConfig(
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/tooling/**/*.test.ts", "tools/*/src/**/*.test.ts"],
+						// Several tests start Node and git processes; a loaded CI runner needs more than 5 s.
+						testTimeout: 30_000,
 					},
 				},
 				{
