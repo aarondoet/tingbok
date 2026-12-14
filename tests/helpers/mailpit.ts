@@ -157,3 +157,21 @@ export async function startMailCatcher(): Promise<MailCatcher> {
 		},
 	};
 }
+
+/**
+ * Starts one catcher for a whole run and names it in the environment, so that every test file that calls
+ * `startMailCatcher` uses it. The mail settings are global: two files that each started their own catcher
+ * would point the server at whichever configured last. Returns the function that stops the catcher, a no-op when
+ * the environment already names one.
+ */
+export async function shareMailCatcher(): Promise<() => Promise<void>> {
+	if (process.env.MAILPIT_HOST !== undefined) return async () => {};
+	const endpoints = await endpointsOf();
+	await untilAnswering(
+		`http://${endpoints.host}:${endpoints.httpPort}/api/v1/info`,
+	);
+	process.env.MAILPIT_HOST = endpoints.host;
+	process.env.MAILPIT_SMTP_PORT = String(endpoints.smtpPort);
+	process.env.MAILPIT_HTTP_PORT = String(endpoints.httpPort);
+	return endpoints.stop;
+}

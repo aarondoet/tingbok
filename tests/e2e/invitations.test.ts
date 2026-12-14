@@ -51,7 +51,6 @@ test("an invitation rule mails the agenda of a new protocol, once per protocol",
 		`/test/mail?op=configure&host=${catcher.smtp.host}&port=${catcher.smtp.port}`,
 	);
 	expect(configured.ok()).toBe(true);
-	await catcher.clear();
 
 	// A meeting type with one agenda item, which every new protocol starts with.
 	await gotoHydrated("/meeting-types/new");

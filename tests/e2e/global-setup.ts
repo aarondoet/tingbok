@@ -6,8 +6,13 @@
  * instance is harmless.
  */
 import type { FullConfig } from "@playwright/test";
+import { shareMailCatcher } from "../helpers/mailpit.ts";
 
-export default async function globalSetup(config: FullConfig): Promise<void> {
+export default async function globalSetup(
+	config: FullConfig,
+): Promise<() => Promise<void>> {
+	// One mail catcher for every file: the mail settings are global, so files must not each start their own.
+	const stopMailCatcher = await shareMailCatcher();
 	const baseURL = config.projects[0]?.use.baseURL;
 	if (!baseURL) throw new Error("The e2e project has no base URL");
 	const response = await fetch(
@@ -21,4 +26,5 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 			`The sample plugin could not be enabled: HTTP ${response.status}`,
 		);
 	}
+	return stopMailCatcher;
 }
