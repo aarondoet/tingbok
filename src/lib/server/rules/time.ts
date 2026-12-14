@@ -1,0 +1,74 @@
+/*
+ * When a rule fires. Pure: the caller supplies the protocol's facts and the zone from
+ * `getTimezone()`, so the result is deterministic and DST-correct. Offsets are applied as wall-clock
+ * arithmetic on a zoned date-time, so a day is a calendar day and an hour is an elapsed hour.
+ */
+import { Temporal } from "#lib/time/temporal.ts";
+import type { TriggerKind } from "#lib/rules/values.ts";
+
+/** The protocol facts a fire time is computed from. */
+export type FireFacts = {
+	/** The zone from `getTimezone()` for the protocol. */
+	zone: string;
+	/** The wall-clock start written by the indexer, `null` until the protocol has been indexed. */
+	startsAtLocal: Temporal.PlainDateTime | null;
+	/** The protocol has a date and no time of day. */
+	dateOnly: boolean;
+	/** The meeting type's usual start, used for a date-only protocol. */
+	defaultStartTime: Temporal.PlainTime | null;
+	createdAt: Temporal.Instant;
+	publishedAt: Temporal.Instant | null;
+};
+
+/** The trigger of a stored rule, as `fireInstant` reads it. */
+export type FireTrigger = { kind: TriggerKind; offset?: string };
+
+/**
+ * The wall-clock start a start-based rule measures from. A date-only protocol uses the type's usual start on
+ * its date; without one, there is no start and the rule has no instant.
+ */
+export function startOf(
+	facts: Pick<FireFacts, "startsAtLocal" | "dateOnly" | "defaultStartTime">,
+): Temporal.PlainDateTime | undefined {
+	if (!facts.startsAtLocal) return undefined;
+	if (!facts.dateOnly) return facts.startsAtLocal;
+	if (!facts.defaultStartTime) return undefined;
+	return facts.startsAtLocal
+		.toPlainDate()
+		.toPlainDateTime(facts.defaultStartTime);
+}
+
+/**
+ * The instant a rule fires for a protocol, or `undefined` when the protocol does not give one yet (no start, or
+ * not published). `before-start` subtracts the offset, the others add it.
+ */
+export function fireInstant(
+	trigger: FireTrigger,
+	facts: FireFacts,
+): Temporal.Instant | undefined {
+	const offset =
+		trigger.offset === undefined
+			? Temporal.Duration.from({ seconds: 0 })
+			: Temporal.Duration.from(trigger.offset);
+	let base: Temporal.ZonedDateTime;
+	switch (trigger.kind) {
+		case "before-start":
+		case "after-start": {
+			const start = startOf(facts);
+			if (!start) return undefined;
+			base = start.toZonedDateTime(facts.zone);
+			break;
+		}
+		case "after-publish": {
+			if (!facts.publishedAt) return undefined;
+			base = facts.publishedAt.toZonedDateTimeISO(facts.zone);
+			break;
+		}
+		case "on-create":
+			base = facts.createdAt.toZonedDateTimeISO(facts.zone);
+			break;
+	}
+	const moved =
+		trigger.kind === "before-start" ? base.subtract(offset) : base.add(offset);
+	return moved.toInstant();
+}
