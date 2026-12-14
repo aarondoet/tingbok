@@ -27,3 +27,4 @@ An inline hint (`/* v8 ignore next -- <reason> */`, `start`/`stop`, `if`/`else`)
 
 | File | What is ignored | Reason |
 | --- | --- | --- |
+| `src/plugins/builtin/attendance/StatisticsPage.svelte` | Two `v8 ignore` regions in the template: the fallbacks the Svelte compiler adds to the type and person names, and the update check on each `<option value>`. | The compiler emits them for every interpolated name and option value; they run only with a null name or a re-fetched type list, which the typed, once-loaded data never produces. |

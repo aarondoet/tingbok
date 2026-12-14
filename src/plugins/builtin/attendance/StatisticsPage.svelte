@@ -83,9 +83,11 @@
 		<form class="flex flex-wrap items-end gap-3" onsubmit={show}>
 			<Field label={m.stats_type()}>
 				<Select bind:value={typeId}>
+					<!-- v8 ignore start -- generated fallbacks of the option list: a type has a name, and the list is loaded once -->
 					{#each types as type (type.id)}
 						<option value={type.id}>{type.name} ({type.shortName})</option>
 					{/each}
+					<!-- v8 ignore stop -->
 				</Select>
 			</Field>
 			<Field label={m.stats_from()}>
@@ -119,6 +121,7 @@
 						</TableRow>
 					</TableHead>
 					<TableBody>
+						<!-- v8 ignore start -- generated fallback of the name cell: a person always has a name -->
 						{#each stats.people as person (person.personId)}
 							<TableRow>
 								<TableCell>
@@ -134,6 +137,7 @@
 								<TableCell>{person.firstAppearance}</TableCell>
 							</TableRow>
 						{/each}
+						<!-- v8 ignore stop -->
 					</TableBody>
 				</Table>
 			{/if}
