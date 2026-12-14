@@ -37,16 +37,64 @@ const pageRanges = v.pipe(
 	v.regex(/^\d+(-\d+)?(,\d+(-\d+)?)*$/, "Page ranges look like 1-3,5"),
 );
 
-/** The print options a setting or a job may hold. */
-export const printOptionsSchema = v.object({
+/** The choices every print-options schema shares: their keys and their checks. */
+const choices = {
 	copies: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	sides: v.optional(v.picklist(SIDES)),
 	colorMode: v.optional(v.picklist(COLOR_MODES)),
-	media: v.optional(v.pipe(v.string(), v.regex(/^[a-z0-9_.-]{1,64}$/))),
 	orientation: v.optional(v.picklist(ORIENTATIONS)),
-	pageRanges: v.optional(pageRanges),
 	quality: v.optional(v.picklist(QUALITIES)),
+};
+
+/**
+ * The print options a job or an administrator's save holds, checked: media names and page ranges are
+ * patterns. The settings store the plain form below and the save checks these patterns first.
+ */
+export const printOptionsSchema = v.object({
+	...choices,
+	media: v.optional(v.pipe(v.string(), v.regex(/^[a-z0-9_.-]{1,64}$/))),
+	pageRanges: v.optional(pageRanges),
 });
+
+/** The name of a raw IPP attribute: lower-case words joined by hyphens, as IPP names them. */
+export const RAW_ATTRIBUTE_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+
+/**
+ * A raw IPP attribute an administrator adds to a printer's jobs. The value is sent as a boolean, a whole
+ * number or a keyword (see `rawIppValue` in requests.ts); only the administrator sets it, never a user.
+ */
+export const rawAttributeSchema = v.object({
+	name: v.pipe(
+		v.string(),
+		v.regex(
+			RAW_ATTRIBUTE_NAME,
+			"IPP attribute names are lower-case words joined by hyphens",
+		),
+	),
+	value: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200)),
+});
+
+/** The defaults an administrator saves for a printer: the print options and the raw IPP attributes. */
+export const printerDefaultsSchema = v.object({
+	...printOptionsSchema.entries,
+	rawIppAttributes: v.optional(v.array(rawAttributeSchema)),
+});
+
+/**
+ * The print options as the settings hold them: the same keys without patterns, because the settings
+ * form accepts only plain text, numbers and choices.
+ */
+export const printOptionsStored = v.object({
+	...choices,
+	media: v.optional(v.string()),
+	pageRanges: v.optional(v.string()),
+	rawIppAttributes: v.optional(
+		v.array(v.object({ name: v.string(), value: v.string() })),
+	),
+});
+
+/** A raw IPP attribute as a printer's defaults hold it. */
+export type RawAttribute = { name: string; value: string };
 
 export type PrintOptions = {
 	copies: number;
@@ -56,6 +104,8 @@ export type PrintOptions = {
 	orientation: (typeof ORIENTATIONS)[number];
 	pageRanges?: string;
 	quality?: (typeof QUALITIES)[number];
+	/** Set by the administrator on a printer's defaults only; no user or job choice can change it. */
+	rawIppAttributes?: readonly RawAttribute[];
 };
 
 /** A partial set of options as a setting or a job holds it. */
@@ -103,14 +153,15 @@ export function resolvePrintOptions(
 	user: OptionChoice | undefined,
 	job: OptionChoice | undefined,
 ): PrintOptions {
-	const merged: OptionChoice = {
+	// The built-in defaults set every key the merge needs, so the copies are always a number here.
+	const merged: PrintOptions = {
 		...BUILT_IN_DEFAULTS,
 		...policy.defaults,
 		...allowed(user, policy.userOverridable),
 		...allowed(job, policy.userOverridable),
 	};
 	const copies = Math.min(
-		Math.max(merged.copies ?? 1, 1),
+		Math.max(merged.copies, 1),
 		Math.max(policy.maxCopies, 1),
 	);
 	return { ...(merged as PrintOptions), copies };

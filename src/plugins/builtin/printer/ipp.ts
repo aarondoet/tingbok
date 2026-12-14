@@ -87,7 +87,6 @@ export const ipp = {
 	}),
 	keyword: (value: string): IppValue => ({ tag: "keyword", value }),
 	uri: (value: string): IppValue => ({ tag: "uri", value }),
-	text: (value: string): IppValue => ({ tag: "textWithoutLanguage", value }),
 	name: (value: string): IppValue => ({ tag: "nameWithoutLanguage", value }),
 	mime: (value: string): IppValue => ({ tag: "mimeMediaType", value }),
 	charset: (value: string): IppValue => ({ tag: "charset", value }),
@@ -296,9 +295,6 @@ export function valueOf(
 ): DecodedValue | undefined {
 	return valuesOf(message, group, name)[0];
 }
-
-/** The attribute group tags of the response, for `valueOf`. */
-export const RESPONSE_GROUP = GROUP_TAG;
 
 /** A random request id, between 1 and 2^31. */
 export function newRequestId(random: () => number = Math.random): number {

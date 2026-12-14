@@ -194,3 +194,17 @@ describe("encodeRequest and decodeMessage", () => {
 		expect(newRequestId()).toBeGreaterThanOrEqual(1);
 	});
 });
+
+describe("boolean attributes", () => {
+	it("round-trips false as well as true", () => {
+		const bytes = encodeRequest(OPERATION.printJob, 1, [
+			{
+				group: "operation",
+				attributes: { yes: ipp.boolean(true), no: ipp.boolean(false) },
+			},
+		]);
+		const message = decodeMessage(bytes);
+		expect(valueOf(message, 0x01, "yes")).toBe(true);
+		expect(valueOf(message, 0x01, "no")).toBe(false);
+	});
+});

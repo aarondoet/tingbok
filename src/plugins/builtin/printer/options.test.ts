@@ -2,7 +2,9 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import {
 	BUILT_IN_DEFAULTS,
+	printerDefaultsSchema,
 	printOptionsSchema,
+	rawAttributeSchema,
 	resolvePrintOptions,
 	type PrinterPolicy,
 } from "./options.ts";
@@ -115,5 +117,76 @@ describe("printOptionsSchema", () => {
 		expect(v.safeParse(printOptionsSchema, { media: "A4 paper" }).success).toBe(
 			false,
 		);
+	});
+});
+
+describe("raw IPP attributes", () => {
+	const raw = [{ name: "x-test-flag", value: "true" }];
+
+	it("keeps the administrator's raw attributes from the printer's defaults", () => {
+		expect(
+			resolvePrintOptions(
+				policy({ defaults: { rawIppAttributes: raw } }),
+				undefined,
+				undefined,
+			).rawIppAttributes,
+		).toEqual(raw);
+	});
+
+	it("never takes raw attributes from a user's setting or a job's choice", () => {
+		const forged = [{ name: "job-priority", value: "100" }];
+		const resolved = resolvePrintOptions(
+			policy({ defaults: { rawIppAttributes: raw } }),
+			{ rawIppAttributes: forged } as never,
+			{ rawIppAttributes: forged } as never,
+		);
+		expect(resolved.rawIppAttributes).toEqual(raw);
+	});
+
+	it("drops raw attributes that a print request carries, since the request schema has no such key", () => {
+		const parsed = v.parse(printOptionsSchema, {
+			copies: 1,
+			rawIppAttributes: [{ name: "job-priority", value: "100" }],
+		});
+		expect(parsed).not.toHaveProperty("rawIppAttributes");
+	});
+
+	it("accepts a lower-case hyphenated name and a trimmed value", () => {
+		expect(
+			v.parse(rawAttributeSchema, { name: "x-test-flag", value: "  true  " }),
+		).toEqual({ name: "x-test-flag", value: "true" });
+	});
+
+	it.each([
+		["an upper-case name", "Job-Priority"],
+		["a name that starts with a digit", "1-job"],
+		["a name with a space", "job priority"],
+		["a name longer than 64 characters", `a${"b".repeat(64)}`],
+	])("rejects %s", (_label, name) => {
+		expect(v.safeParse(rawAttributeSchema, { name, value: "1" }).success).toBe(
+			false,
+		);
+	});
+
+	it("rejects an empty value", () => {
+		expect(
+			v.safeParse(rawAttributeSchema, { name: "x-test-flag", value: "   " })
+				.success,
+		).toBe(false);
+	});
+
+	it("accepts raw attributes in the printer's defaults, and nothing else in them", () => {
+		expect(
+			v.safeParse(printerDefaultsSchema, {
+				copies: 1,
+				rawIppAttributes: [{ name: "job-priority", value: "50" }],
+			}).success,
+		).toBe(true);
+		expect(
+			v.safeParse(printerDefaultsSchema, {
+				copies: 1,
+				rawIppAttributes: [{ name: "Bad Name", value: "50" }],
+			}).success,
+		).toBe(false);
 	});
 });

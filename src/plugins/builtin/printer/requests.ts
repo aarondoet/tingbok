@@ -7,8 +7,9 @@ import {
 	decodeMessage,
 	encodeRequest,
 	ipp,
-	IppAttributes,
+	type IppAttributes,
 	type IppMessage,
+	type IppValue,
 	OPERATION,
 	valueOf,
 	valuesOf,
@@ -90,7 +91,20 @@ export function jobAttributesOf(options: PrintOptions): IppAttributes {
 	if (options.quality !== undefined) {
 		attributes["print-quality"] = ipp.enumeration(QUALITY[options.quality]);
 	}
+	for (const raw of options.rawIppAttributes ?? []) {
+		// An attribute the options already set keeps its value; a raw one only adds what they leave open.
+		if (!Object.hasOwn(attributes, raw.name)) {
+			attributes[raw.name] = rawIppValue(raw.value);
+		}
+	}
 	return attributes;
+}
+
+/** The IPP value of a raw attribute an administrator gave: a boolean, a whole number, or else a keyword. */
+export function rawIppValue(text: string): IppValue {
+	if (text === "true" || text === "false") return ipp.boolean(text === "true");
+	if (/^-?\d+$/.test(text)) return ipp.integer(Number(text));
+	return ipp.keyword(text);
 }
 
 /** The Print-Job request: the document (a PDF) with the job's name, its user and its options. */
@@ -139,7 +153,7 @@ export function getJobAttributesRequest(input: {
 	]);
 }
 
-/** A response's status code as the message the printer's error reports (`0x0400` and up are errors). */
+/** Whether a response is a success: IPP status codes from `0x0400` up are client or server errors. */
 export function isSuccess(message: IppMessage): boolean {
 	return message.code < 0x0400;
 }

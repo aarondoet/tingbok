@@ -9,6 +9,8 @@ import {
 } from "./ipp.ts";
 import {
 	getJobAttributesRequest,
+	jobAttributesOf,
+	rawIppValue,
 	getPrinterAttributesRequest,
 	isSuccess,
 	jobStateOf,
@@ -198,5 +200,47 @@ describe("the responses", () => {
 		expect(isSuccess(failed)).toBe(false);
 		expect(responseOf(new Uint8Array([1, 2, 3]))).toBeUndefined();
 		expect(responseOf(encodeRequest(0, 1, []))).toBeDefined();
+	});
+});
+
+describe("rawIppValue", () => {
+	it("sends true and false as booleans", () => {
+		expect(rawIppValue("true")).toEqual(ipp.boolean(true));
+		expect(rawIppValue("false")).toEqual(ipp.boolean(false));
+	});
+
+	it("sends whole numbers, negative ones too, as integers", () => {
+		expect(rawIppValue("50")).toEqual(ipp.integer(50));
+		expect(rawIppValue("-3")).toEqual(ipp.integer(-3));
+	});
+
+	it("sends anything else as a keyword", () => {
+		expect(rawIppValue("no-hold")).toEqual(ipp.keyword("no-hold"));
+		expect(rawIppValue("1.5")).toEqual(ipp.keyword("1.5"));
+	});
+});
+
+describe("jobAttributesOf with raw attributes", () => {
+	it("adds each raw attribute with its IPP type", () => {
+		const attributes = jobAttributesOf({
+			...BUILT_IN_DEFAULTS,
+			rawIppAttributes: [
+				{ name: "x-test-flag", value: "true" },
+				{ name: "job-priority", value: "50" },
+				{ name: "job-hold-until", value: "no-hold" },
+			],
+		});
+		expect(attributes["x-test-flag"]).toEqual(ipp.boolean(true));
+		expect(attributes["job-priority"]).toEqual(ipp.integer(50));
+		expect(attributes["job-hold-until"]).toEqual(ipp.keyword("no-hold"));
+	});
+
+	it("does not replace an attribute the print options already set", () => {
+		const attributes = jobAttributesOf({
+			...BUILT_IN_DEFAULTS,
+			copies: 2,
+			rawIppAttributes: [{ name: "copies", value: "9" }],
+		});
+		expect(attributes.copies).toEqual(ipp.integer(2));
 	});
 });
