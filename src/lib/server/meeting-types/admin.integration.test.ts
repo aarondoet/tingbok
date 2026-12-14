@@ -21,6 +21,7 @@ import {
 	createMeetingType,
 	deleteMeetingType,
 	replaceAccessLists,
+	replaceRules,
 	type Settings,
 	updateMeetingType,
 } from "./admin.ts";
@@ -400,5 +401,24 @@ describe("a new meeting type's permissions", () => {
 		);
 		const after = await loadPolicy();
 		expect(after.can(manager, "core:meeting-type.manage", resource)).toBe(true);
+	});
+});
+
+describe("replacing a type's rules", () => {
+	it("refuses a type that does not exist, and writes nothing", async () => {
+		const found = await db.transaction((tx) =>
+			replaceRules(tx, "00000000-0000-4000-8000-00000000ffff", [], {
+				hooks: noHooks,
+				actor,
+			}),
+		);
+		expect(found).toBe(false);
+		expect(await auditOf("core:meeting-type.updated")).toEqual(
+			expect.not.arrayContaining([
+				expect.objectContaining({
+					targetId: "00000000-0000-4000-8000-00000000ffff",
+				}),
+			]),
+		);
 	});
 });

@@ -15,6 +15,12 @@ import {
 } from "#lib/meeting-types/values.ts";
 import { FIELD_KINDS, type FieldDef } from "#lib/syntax/frontmatter.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { CORE_ACTION_IDS } from "#lib/rules/catalogue.ts";
+import {
+	OFFSET_MINUTES_MAX,
+	offsetOfMinutes,
+	TRIGGER_KINDS,
+} from "#lib/rules/values.ts";
 import {
 	type RecurrenceForm,
 	recurrenceFromForm,
@@ -286,3 +292,55 @@ export type SaveMeetingTypeSettingsInput = v.InferInput<
 
 /** The text of the recurrence fields is kept in the builder's own form type. */
 export type { RecurrenceForm };
+
+/** One rule row of the rules form (`rules[0].kind`, …). The row marked for removal is dropped. */
+const RuleRow = v.object({
+	id: v.optional(v.string(), ""),
+	enabled: checkbox,
+	remove: checkbox,
+	kind: v.picklist(TRIGGER_KINDS, () => m.meeting_type_error_rule_kind()),
+	minutes: v.pipe(
+		v.optional(v.string(), "0"),
+		v.trim(),
+		v.check(
+			(value) => DIGITS.test(value) && Number(value) <= OFFSET_MINUTES_MAX,
+			() => m.meeting_type_error_rule_offset(),
+		),
+	),
+	action: v.picklist(CORE_ACTION_IDS, () => m.meeting_type_error_rule_action()),
+});
+
+/** The rules of a type as stored (`meeting_type.rules`): an offset is an ISO duration, absent for none. */
+const Rules = v.pipe(
+	v.optional(v.array(RuleRow), []),
+	v.transform((rows) => rows.filter((row) => !row.remove)),
+	v.transform((rows) =>
+		rows.map((row) => {
+			const minutes = Number(row.minutes);
+			return {
+				// An empty id is a new rule; the server gives it one.
+				id: row.id.trim(),
+				trigger:
+					minutes === 0
+						? { kind: row.kind }
+						: { kind: row.kind, offset: offsetOfMinutes(minutes) },
+				action: { id: row.action, config: {} },
+				enabled: row.enabled,
+			};
+		}),
+	),
+	v.check(
+		(rules) => {
+			const ids = rules.map((rule) => rule.id).filter((id) => id !== "");
+			return new Set(ids).size === ids.length;
+		},
+		() => m.meeting_type_error_rule_duplicate(),
+	),
+);
+
+/** The rules form (managers): the whole list of the type's rules, replaced as a whole. */
+export const SaveRules = v.object({
+	id: Id,
+	rules: Rules,
+});
+export type SaveRules = v.InferOutput<typeof SaveRules>;

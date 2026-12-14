@@ -4,12 +4,16 @@
  * other instances need (the front-matter schemas, the access lists). Nothing here reads the
  * request; the remote functions pass the actor, the audit request and the locale.
  */
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
 	ACCESS_LEVELS,
 	type AccessLevelName,
 } from "#lib/meeting-types/values.ts";
-import type { SaveMeetingTypeSettings } from "#lib/remote/meeting-types.schema.ts";
+import type {
+	SaveMeetingTypeSettings,
+	SaveRules,
+} from "#lib/remote/meeting-types.schema.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import {
 	type AccessLists,
@@ -188,6 +192,43 @@ export async function updateMeetingType(
 			{ tx },
 		);
 	}
+	return true;
+}
+
+/**
+ * Replaces a type's rules as a whole: the rules as the form sent them, a new rule given its id here.
+ * One transaction with the audit entry (the rules before and after). The rules are read by the scheduler, so
+ * the protocols are reconciled on its next run; nothing is cached.
+ */
+export async function replaceRules(
+	tx: Transaction,
+	id: string,
+	rules: SaveRules["rules"],
+	change: Change,
+): Promise<boolean> {
+	const before = await tx.query.meetingType.findFirst({
+		columns: { id: true, rules: true },
+		where: { id },
+	});
+	if (!before) return false;
+	await runBefore(change.hooks, "type.save", { typeId: id });
+	const stored = rules.map((rule) => ({
+		...rule,
+		id: rule.id === "" ? randomUUID() : rule.id,
+	}));
+	await tx
+		.update(meetingType)
+		.set({ rules: stored })
+		.where(eq(meetingType.id, id));
+	await auditMeetingTypeChanged(tx, {
+		action: "updated",
+		actor: change.actor,
+		typeId: id,
+		before: { rules: before.rules },
+		after: { rules: stored },
+		request: change.request,
+	});
+	await change.hooks.run("type.save", { typeId: id }, { tx });
 	return true;
 }
 

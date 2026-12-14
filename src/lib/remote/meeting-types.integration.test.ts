@@ -27,6 +27,7 @@ import {
 	create,
 	remove,
 	saveAccessLists,
+	saveRules,
 	saveSettings,
 } from "./meeting-types.remote.ts";
 import { noHooks } from "../../../tests/helpers/hooks.ts";
@@ -436,5 +437,118 @@ describe("deleting a meeting type", () => {
 				),
 			),
 		).toEqual({ status: 403, code: "forbidden" });
+	});
+});
+
+/** A rule row as the rules form sends it. */
+function ruleRow(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "",
+		enabled: "on",
+		remove: "",
+		kind: "before-start",
+		minutes: "15",
+		action: "core/lock-agenda",
+		...overrides,
+	};
+}
+
+describe("saving rules", () => {
+	it("stores the rules with new identifiers, drops the rows marked for removal, and audits the change", async () => {
+		const id = await typeWithChair("Ruled", "Ru");
+		const outcome = await submitForm(
+			saveRules,
+			{
+				id,
+				rules: [
+					ruleRow(),
+					ruleRow({ enabled: "", minutes: "0", kind: "on-create" }),
+					ruleRow({ remove: "on", id: "gone" }),
+				],
+			},
+			{ locals: chair as never },
+		);
+		expect(outcome.result).toEqual({ saved: true });
+		const row = await db().query.meetingType.findFirst({ where: { id } });
+		const rules = row!.rules as {
+			id: string;
+			enabled: boolean;
+			trigger: { kind: string; offset?: string };
+		}[];
+		expect(rules).toHaveLength(2);
+		expect(rules[0]).toMatchObject({
+			enabled: true,
+			trigger: { kind: "before-start", offset: "PT15M" },
+		});
+		expect(rules[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
+		expect(rules[1]).toMatchObject({
+			enabled: false,
+			trigger: { kind: "on-create" },
+		});
+		expect(rules[1]).not.toHaveProperty("trigger.offset");
+		const audit = await db().query.auditLog.findMany({
+			where: { action: "core:meeting-type.updated", targetId: id },
+		});
+		expect(audit.length).toBeGreaterThan(0);
+	});
+
+	it("keeps the identifier of an existing rule", async () => {
+		const id = await typeWithChair("Kept", "Kp");
+		await submitForm(
+			saveRules,
+			{ id, rules: [ruleRow({ id: "rule-7" })] },
+			{ locals: chair as never },
+		);
+		const row = await db().query.meetingType.findFirst({ where: { id } });
+		expect((row!.rules as { id: string }[])[0]!.id).toBe("rule-7");
+	});
+
+	it("refuses anyone who may not manage the type", async () => {
+		const id = await typeWithChair("Guarded", "Gd");
+		expect(
+			await refusalOf(
+				submitForm(
+					saveRules,
+					{ id, rules: [ruleRow()] },
+					{
+						locals: member as never,
+					},
+				),
+			),
+		).toEqual({ status: 403, code: "forbidden" });
+	});
+
+	it("returns the problems of the rules form and stores nothing", async () => {
+		const id = await typeWithChair("Broken", "Bk");
+		const badKind = await submitForm(
+			saveRules,
+			{ id, rules: [ruleRow({ kind: "at-noon" })] },
+			{ locals: chair as never },
+		);
+		expect(badKind.issues?.length).toBeGreaterThan(0);
+		const badOffset = await submitForm(
+			saveRules,
+			{ id, rules: [ruleRow({ minutes: "-5" })] },
+			{ locals: chair as never },
+		);
+		expect(badOffset.issues?.length).toBeGreaterThan(0);
+		const duplicate = await submitForm(
+			saveRules,
+			{ id, rules: [ruleRow({ id: "same" }), ruleRow({ id: "same" })] },
+			{ locals: chair as never },
+		);
+		expect(duplicate.issues?.map((issue) => issue.message)).toEqual([
+			"Two rules have the same identifier. Save again.",
+		]);
+		const unknownAction = await submitForm(
+			saveRules,
+			{ id, rules: [ruleRow({ action: "plugin:none/nothing" })] },
+			{ locals: chair as never },
+		);
+		expect(unknownAction.issues?.map((issue) => issue.message)).toEqual([
+			"Choose an action.",
+		]);
+		const row = await db().query.meetingType.findFirst({ where: { id } });
+		expect(row?.rules).toEqual([]);
 	});
 });
