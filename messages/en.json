@@ -1972,5 +1972,22 @@
 	"meeting_type_error_rule_kind": "Choose when the rule runs.",
 	"meeting_type_error_rule_offset": "The offset is a whole number of minutes, up to 100000.",
 	"meeting_type_error_rule_action": "Choose an action.",
-	"meeting_type_error_rule_duplicate": "Two rules have the same identifier. Save again."
+	"meeting_type_error_rule_duplicate": "Two rules have the same identifier. Save again.",
+	"meeting_type_error_rule_config": "A rule's settings do not fit its action. Check them and save again.",
+	"meeting_type_rule_settings_legend": "Settings of {$action}",
+	"meeting_type_rule_settings_noscript": "The settings of this action, and its preview, need JavaScript. Without it the rule keeps the settings it has.",
+	"meeting_type_rule_no_protocols": "This meeting type has no protocols yet, so there is nothing to preview.",
+	"meeting_type_rule_protocol": "Protocol",
+	"meeting_type_rule_locale": "Language",
+	"meeting_type_rule_locale_en": "English",
+	"meeting_type_rule_locale_de": "German",
+	"meeting_type_rule_preview": "Preview",
+	"meeting_type_rule_test": "Send a test to me",
+	"meeting_type_rule_preview_subject": "Subject: {$subject}",
+	"meeting_type_rule_outcome_invalid_config": "The settings do not fit the action. Save the rules to see the problem.",
+	"meeting_type_rule_outcome_not_found": "The protocol was not found.",
+	"meeting_type_rule_outcome_no_template": "This language has no complete template yet.",
+	"meeting_type_rule_outcome_queued": "The test mail is queued and will arrive shortly.",
+	"meeting_type_rule_outcome_no_address": "Your account has no email address for a test.",
+	"meeting_type_rule_outcome_failed": "The preview could not be made. Try again."
 }

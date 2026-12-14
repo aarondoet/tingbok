@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
+import { closePluginPools } from "#lib/plugin-runtime/db.ts";
+import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
 import { startBus, stopBus } from "#lib/server/bus/index.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import {
@@ -48,6 +50,7 @@ beforeAll(async () => {
 	await startDatabase(config, { log: silent as never });
 	await startBus(config, { log: silent as never });
 	startPermissions(config);
+	await startPluginActivation();
 	const [open, closed] = await db()
 		.insert(meetingType)
 		.values([
@@ -68,6 +71,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
 	stopPermissions();
+	await closePluginPools();
 	await stopBus();
 	await stopDatabase();
 });

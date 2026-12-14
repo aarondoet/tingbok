@@ -17,6 +17,8 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { RuleRowData } from "#lib/rules/form.ts";
 	import type { FieldNamer } from "#lib/remote/field-names.ts";
+	import RuleActionConfig from "#lib/components/RuleActionConfig.svelte";
+	import type { PluginRuleActionView } from "#lib/server/rules/actions-view.ts";
 
 	type Option = { value: string; label: string };
 	type Row = RuleRowData & { key: number };
@@ -32,6 +34,10 @@
 		kinds: Option[];
 		/** The action options. */
 		actions: Option[];
+		/** The plugin actions the editor configures, by action id. */
+		pluginActions?: Record<string, PluginRuleActionView>;
+		/** The protocols of the type a rule's preview can use. */
+		protocols?: { id: string; slug: string }[];
 		/** The validation problems of the whole list, from the form. */
 		error?: string[];
 		/** The validation problems of one row's field, from the form (`rules[index].field`). */
@@ -48,6 +54,8 @@
 		error,
 		rowErrors = () => undefined,
 		named = (path: string) => path,
+		pluginActions = {},
+		protocols = [],
 	}: Props = $props();
 
 	let nextKey = 0;
@@ -70,6 +78,7 @@
 			kind: kinds[0]!.value as RuleRowData["kind"],
 			minutes: 0,
 			action: actions[0]!.value,
+			config: {},
 			key: nextKey++,
 		});
 	}
@@ -130,6 +139,18 @@
 					{/each}
 				</Select>
 			</Field>
+			{#if pluginActions[row.action]}
+				{@const view = pluginActions[row.action]!}
+				<RuleActionConfig
+					field={named(`${name}[${index}].config`)}
+					plugin={view.plugin}
+					fields={view.fields}
+					texts={view.texts}
+					label={view.label}
+					{protocols}
+					bind:config={row.config}
+				/>
+			{/if}
 			<Checkbox name={named(`${name}[${index}].remove`)} value="on">
 				{m.meeting_type_rule_remove()}
 			</Checkbox>

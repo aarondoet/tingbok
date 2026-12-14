@@ -26,6 +26,7 @@ const rows = [
 		kind: "before-start" as const,
 		minutes: 15,
 		action: "core/lock-agenda",
+		config: {},
 	},
 	{
 		id: "rule-2",
@@ -33,6 +34,7 @@ const rows = [
 		kind: "on-create" as const,
 		minutes: 0,
 		action: "core/lock-agenda",
+		config: {},
 	},
 ];
 
@@ -63,6 +65,41 @@ describe("RulesEditor", () => {
 		expect(
 			container.querySelector("input[name='rules[1].remove']"),
 		).not.toBeNull();
+	});
+
+	it("shows the settings of a plugin action under its row", async () => {
+		const invitation = "builtin:mail/send-invitation";
+		const { container } = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [
+				{
+					id: "",
+					enabled: true,
+					kind: "on-create" as const,
+					minutes: 0,
+					action: invitation,
+					config: {},
+				},
+			],
+			kinds,
+			actions: [...actions, { value: invitation, label: "Invitation" }],
+			pluginActions: {
+				[invitation]: {
+					id: invitation,
+					plugin: "builtin:mail",
+					label: "Invitation",
+					fields: [],
+					texts: {},
+				},
+			},
+			protocols: [],
+		});
+		expect(
+			container
+				.querySelector("input[name='rules[0].config']")
+				?.getAttribute("value"),
+		).toBe("{}");
 	});
 
 	it("shows the empty state when no rule is stored", async () => {
