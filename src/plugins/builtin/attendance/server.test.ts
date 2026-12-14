@@ -30,7 +30,7 @@ function fakeContext() {
 			},
 		},
 		protocols: {
-			readTree: vi.fn(async () => undefined),
+			readTree: vi.fn(async () => undefined) as never,
 		},
 		db: {
 			transaction: vi.fn(),
@@ -96,7 +96,7 @@ describe("the attendance server entry", () => {
 		ctx.protocols.readTree = vi.fn(async () => ({
 			type: "root",
 			children: [{ type: "yaml", value: "attendees:\n  - anna" }],
-		}));
+		})) as never;
 		(server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
 		await expect(
 			handlers["document.indexed"]!({ protocolId: "p-1" } as never),

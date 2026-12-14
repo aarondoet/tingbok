@@ -21,8 +21,10 @@ const people = (
 	>,
 	groups: string[] = [],
 ): People => ({
-	getPerson: async ({ personId }) =>
-		Object.values(records).find((record) => record.personId === personId),
+	getPerson: (async ({ personId }: { personId: string }) =>
+		Object.values(records).find(
+			(record) => record.personId === personId,
+		)) as never,
 	resolveHandle: async (handle) => {
 		if (groups.includes(handle)) {
 			return { type: "people-group" } as never;
