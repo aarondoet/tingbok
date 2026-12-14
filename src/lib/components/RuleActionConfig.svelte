@@ -136,9 +136,11 @@
 			<div class="flex flex-wrap items-end gap-2">
 				<Field label={m.meeting_type_rule_protocol()}>
 					<Select bind:value={protocolId}>
+						<!-- v8 ignore start -- generated update check of each option value: the protocol list is loaded once, so an option is never re-rendered with the same value -->
 						{#each protocols as protocol (protocol.id)}
 							<option value={protocol.id}>{protocol.slug}</option>
 						{/each}
+						<!-- v8 ignore stop -->
 					</Select>
 				</Field>
 				<Field label={m.meeting_type_rule_locale()}>

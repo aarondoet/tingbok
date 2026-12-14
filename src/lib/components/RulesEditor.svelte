@@ -58,6 +58,16 @@
 		protocols = [],
 	}: Props = $props();
 
+	/** The props of a plugin action's settings: the owning plugin, its label, its fields and their texts. */
+	function settingsOf(view: PluginRuleActionView) {
+		return {
+			plugin: view.plugin,
+			label: view.label,
+			fields: view.fields,
+			texts: view.texts,
+		};
+	}
+
 	let nextKey = 0;
 	// The rows start from the given rules; after that the editor owns them.
 	// svelte-ignore state_referenced_locally
@@ -140,13 +150,9 @@
 				</Select>
 			</Field>
 			{#if pluginActions[row.action]}
-				{@const view = pluginActions[row.action]!}
 				<RuleActionConfig
 					field={named(`${name}[${index}].config`)}
-					plugin={view.plugin}
-					fields={view.fields}
-					texts={view.texts}
-					label={view.label}
+					{...settingsOf(pluginActions[row.action]!)}
 					{protocols}
 					bind:config={row.config}
 				/>
