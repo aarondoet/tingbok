@@ -1,11 +1,7 @@
 import type { SyntaxRoot } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
-import {
-	attendeesOf,
-	type People,
-	resolveEntry,
-	resolveList,
-} from "./service.ts";
+import { attendeesOf } from "./list.ts";
+import { type People, resolveEntry, resolveList } from "./service.ts";
 
 const tree = (...children: unknown[]) =>
 	({ type: "root", children }) as unknown as SyntaxRoot;
@@ -20,20 +16,22 @@ const people = (
 		}
 	>,
 	groups: string[] = [],
-): People => ({
-	getPerson: (async ({ personId }: { personId: string }) =>
-		Object.values(records).find(
-			(record) => record.personId === personId,
-		)) as never,
-	resolveHandle: async (handle) => {
-		if (groups.includes(handle)) {
-			return { type: "people-group" } as never;
-		}
-		const record = records[handle];
-		return record ? ({ type: "person", ...record } as never) : undefined;
-	},
-	createGuest: async () => ({ personId: "P-0" }),
-});
+): People =>
+	({
+		getPerson: (async ({ personId }: { personId: string }) =>
+			Object.values(records).find(
+				(record) => record.personId === personId,
+			)) as never,
+		resolveHandle: async (handle: string) => {
+			if (groups.includes(handle)) {
+				return { type: "people-group" } as never;
+			}
+			const record = records[handle];
+			return record ? ({ type: "person", ...record } as never) : undefined;
+		},
+		createGuest: async () => ({ personId: "P-0" }),
+		listPeople: async () => [],
+	}) as never;
 
 const anna = { personId: "P-1", displayName: "Anna", kind: "member" as const };
 const max = { personId: "P-2", displayName: "Max", kind: "guest" as const };

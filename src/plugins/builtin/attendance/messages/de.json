@@ -1,4 +1,12 @@
 {
 	"title": "Anwesenheit",
-	"description": "Wer an einer Sitzung teilgenommen hat: Mitglieder aus dem Personenregister, Gäste mit Ankunfts- und Abfahrtszeiten sowie die erwarteten Mitglieder einer Sitzungsart."
+	"description": "Wer an einer Sitzung teilgenommen hat: Mitglieder aus dem Personenregister, Gäste mit Ankunfts- und Abfahrtszeiten sowie die erwarteten Mitglieder einer Sitzungsart.",
+	"setting_expected_group": {
+		"message": "Erwartete Mitglieder",
+		"description": "Titel der Einstellung: die Personengruppe, deren aktive Mitglieder die Anwesenheitsliste einer Sitzungsart bilden."
+	},
+	"same_name_guest": {
+		"message": "Eine Person namens {$name} existiert: dieselbe Person?",
+		"description": "Hinweis zu einem Gast-Eintrag, dessen Name einer Person im Personenregister entspricht. {$name} ist der Name des Gastes, wie er geschrieben ist."
+	}
 }

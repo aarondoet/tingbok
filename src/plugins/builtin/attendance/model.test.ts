@@ -3,8 +3,12 @@ import {
 	attendanceAt,
 	headcount,
 	type PresentEntry,
+	personIdOf,
 	presentAt,
+	withGuest,
+	withGuestId,
 	withPresence,
+	withTimes,
 	wasPresent,
 } from "./model.ts";
 
@@ -129,5 +133,78 @@ describe("ticking a person in the attendees list", () => {
 	it("treats a value that is not a list as an empty one", () => {
 		expect(withPresence("anna", "P-3", true)).toEqual([{ person: "P-3" }]);
 		expect(withPresence("anna", "P-3", false)).toBe("anna");
+	});
+});
+
+describe("the people of an attendees list", () => {
+	it("names a person entry by its person and a guest entry by its id", () => {
+		expect(personIdOf({ person: "P-3" })).toBe("P-3");
+		expect(personIdOf({ guest: "Max", id: "P-7" })).toBe("P-7");
+		expect(personIdOf({ guest: "Max" })).toBeUndefined();
+		expect(personIdOf("anna")).toBeUndefined();
+		expect(personIdOf(null)).toBeUndefined();
+	});
+
+	it("ticks a guest that is listed by its id, without a second entry", () => {
+		const list = [{ guest: "Max", id: "P-7" }];
+		expect(withPresence(list, "P-7", true)).toBe(list);
+		expect(withPresence(list, "P-7", false)).toEqual([]);
+	});
+
+	it("sets and clears the times of a listed person, and leaves the others alone", () => {
+		const list = [
+			{ person: "P-3", role: "chair", from: "18:00", until: "20:00" },
+			{ guest: "Max", id: "P-7" },
+		];
+		expect(withTimes(list, "P-3", { from: "18:30", until: null })).toEqual([
+			{ person: "P-3", role: "chair", from: "18:30" },
+			{ guest: "Max", id: "P-7" },
+		]);
+		expect(withTimes(list, "P-7", { until: "19:00" })).toEqual([
+			{ person: "P-3", role: "chair", from: "18:00", until: "20:00" },
+			{ guest: "Max", id: "P-7", until: "19:00" },
+		]);
+	});
+
+	it("leaves the list as it is when the person is not listed or no time is given", () => {
+		const list = [{ person: "P-3" }];
+		expect(withTimes(list, "P-9", { from: "18:00" })).toEqual(list);
+		expect(withTimes(list, "P-3", {})).toEqual([{ person: "P-3" }]);
+		expect(withTimes("anna", "P-3", { from: "18:00" })).toBe("anna");
+	});
+
+	it("adds a guest with its name and its person id", () => {
+		expect(withGuest(undefined, "Max", "P-7")).toEqual([
+			{ guest: "Max", id: "P-7" },
+		]);
+		expect(withGuest(["anna"], "Max", "P-7")).toEqual([
+			"anna",
+			{ guest: "Max", id: "P-7" },
+		]);
+	});
+});
+
+describe("completing a guest's id", () => {
+	it("gives the id to the last guest of that name without one, the one just added", () => {
+		const list = [
+			{ guest: "Max", id: "P-1" },
+			{ guest: "Max" },
+			{ guest: "Max" },
+		];
+		expect(withGuestId(list, "Max", "P-9")).toEqual([
+			{ guest: "Max", id: "P-1" },
+			{ guest: "Max" },
+			{ guest: "Max", id: "P-9" },
+		]);
+	});
+
+	it("leaves the list as it is when no such guest waits for an id", () => {
+		const list = [{ guest: "Max", id: "P-1" }];
+		expect(withGuestId(list, "Max", "P-9")).toBe(list);
+		expect(withGuestId("anna", "Max", "P-9")).toBe("anna");
+	});
+
+	it("adds a guest without an id when none is given yet", () => {
+		expect(withGuest(undefined, "Max")).toEqual([{ guest: "Max" }]);
 	});
 });

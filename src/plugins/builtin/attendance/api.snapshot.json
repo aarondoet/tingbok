@@ -1,7 +1,11 @@
 {
 	"api": {
 		"actions": {
-			"setPresent": "core:protocol.edit"
+			"addGuest": "core:protocol.edit",
+			"listAttendance": "core:protocol.read-internal",
+			"setPresent": "core:protocol.edit",
+			"setTimes": "core:protocol.edit",
+			"statistics": "core:protocol.read-internal"
 		},
 		"events": {},
 		"exports": {
@@ -85,7 +89,19 @@
 		},
 		"hookPoints": {},
 		"permissions": {},
-		"settings": {},
+		"settings": {
+			"meetingType": {
+				"entries": {
+					"expectedGroup": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
 		"syntax": {
 			"identity": {
 				"assign": "function",
@@ -96,7 +112,14 @@
 					"namespace": "P"
 				},
 				"namespace": "P"
-			}
+			},
+			"lintRules": [
+				{
+					"check": "function",
+					"id": "builtin:attendance/same-name-guest",
+					"level": "info"
+				}
+			]
 		}
 	},
 	"id": "builtin:attendance",

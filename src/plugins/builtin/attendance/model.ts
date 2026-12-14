@@ -66,9 +66,17 @@ export function wasPresent(
 	);
 }
 
+/** The person an entry of the `attendees` list names: a person entry's `person`, a guest entry's `id`. */
+export function personIdOf(entry: unknown): string | undefined {
+	if (typeof entry !== "object" || entry === null) return undefined;
+	const record = entry as { person?: unknown; id?: unknown };
+	if (typeof record.person === "string") return record.person;
+	return typeof record.id === "string" ? record.id : undefined;
+}
+
 /**
  * The `attendees` list after one person is ticked present or absent. Present adds a `person` entry
- * unless one is there already; absent drops every `person` entry with that id. An unchanged list comes
+ * unless the person is listed already; absent drops every entry of the person. An unchanged list comes
  * back as it was, so the write changes nothing.
  */
 export function withPresence(
@@ -77,13 +85,78 @@ export function withPresence(
 	present: boolean,
 ): unknown {
 	const list: unknown[] = Array.isArray(current) ? current : [];
-	const isPerson = (entry: unknown): boolean =>
-		typeof entry === "object" &&
-		entry !== null &&
-		(entry as { person?: unknown }).person === personId;
+	const listed = list.some((entry) => personIdOf(entry) === personId);
 	if (present) {
-		return list.some(isPerson) ? current : [...list, { person: personId }];
+		return listed ? current : [...list, { person: personId }];
 	}
-	const rest = list.filter((entry) => !isPerson(entry));
+	const rest = list.filter((entry) => personIdOf(entry) !== personId);
 	return rest.length === list.length ? current : rest;
+}
+
+/** The times of a listed person: `undefined` leaves a time as it is, `null` clears it, a clock sets it. */
+export interface PersonTimes {
+	from?: string | null;
+	until?: string | null;
+}
+
+/**
+ * The `attendees` list after a listed person's arrival and departure times change. A person who is not
+ * listed is left alone, so the list comes back unchanged.
+ */
+export function withTimes(
+	current: unknown,
+	personId: string,
+	times: PersonTimes,
+): unknown {
+	if (!Array.isArray(current)) return current;
+	return current.map((entry) => {
+		if (personIdOf(entry) !== personId) return entry;
+		const next: Record<string, unknown> = { ...(entry as object) };
+		for (const key of ["from", "until"] as const) {
+			const value = times[key];
+			if (value === undefined) continue;
+			if (value === null) delete next[key];
+			else next[key] = value;
+		}
+		return next;
+	});
+}
+
+/**
+ * The `attendees` list with a guest added: its name as this protocol records it, and its person id when
+ * the person exists already. Without an id the ID assignment pass completes the entry.
+ */
+export function withGuest(
+	current: unknown,
+	name: string,
+	personId?: string,
+): unknown[] {
+	const list: unknown[] = Array.isArray(current) ? current : [];
+	const entry =
+		personId === undefined ? { guest: name } : { guest: name, id: personId };
+	return [...list, entry];
+}
+
+/** The `attendees` list with the id of the last guest of that name that has none yet (the one just added). */
+export function withGuestId(
+	current: unknown,
+	name: string,
+	personId: string,
+): unknown {
+	if (!Array.isArray(current)) return current;
+	let index = -1;
+	current.forEach((entry, position) => {
+		if (
+			typeof entry === "object" &&
+			entry !== null &&
+			(entry as { guest?: unknown }).guest === name &&
+			(entry as { id?: unknown }).id === undefined
+		) {
+			index = position;
+		}
+	});
+	if (index === -1) return current;
+	return current.map((entry, position) =>
+		position === index ? { ...(entry as object), id: personId } : entry,
+	);
 }

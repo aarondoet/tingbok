@@ -6,7 +6,7 @@
 import type { PluginDb, PluginExports, SyntaxRoot } from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
 import * as v from "valibot";
-import { parse as parseYaml } from "yaml";
+import { attendeesOf } from "./list.ts";
 import {
 	attendanceAt,
 	headcount,
@@ -19,23 +19,8 @@ import type { AttendanceExports } from "./types.ts";
 /** The people plugin's exports this service uses, typed through the SDK. */
 export type People = Pick<
 	NonNullable<PluginExports["builtin:people"]>,
-	"getPerson" | "resolveHandle" | "createGuest"
+	"getPerson" | "resolveHandle" | "createGuest" | "listPeople"
 >;
-
-/** The `attendees` list of a parsed protocol: the leading YAML node's list, or none. */
-export function attendeesOf(tree: SyntaxRoot): unknown[] {
-	const first = tree.children[0] as
-		{ type?: string; value?: unknown } | undefined;
-	if (first?.type !== "yaml" || typeof first.value !== "string") return [];
-	let data: unknown;
-	try {
-		data = parseYaml(first.value);
-	} catch {
-		return [];
-	}
-	const list = (data as { attendees?: unknown } | null)?.attendees;
-	return Array.isArray(list) ? list : [];
-}
 
 /** The time window and role of an entry, as the rows keep them. */
 type Window = Pick<PresentEntry, "from" | "until" | "role">;
@@ -203,4 +188,119 @@ export function exportsOf(
 				time,
 			),
 	};
+}
+
+/**
+ * The entries of a protocol as its source lists them now, resolved. The panel reads the source rather
+ * than the rows, so it shows its own writes at once, before the rows are rebuilt.
+ */
+export async function sourceEntries(
+	readTree: (protocolId: string) => Promise<SyntaxRoot | undefined>,
+	people: People,
+	protocolId: string,
+): Promise<PresentEntry[]> {
+	const tree = await readTree(protocolId);
+	return tree === undefined ? [] : resolveList(attendeesOf(tree), people);
+}
+
+/** One person's line in the statistics: the protocols counted and the share of them attended. */
+export interface PersonStatistics {
+	personId: string;
+	displayName: string;
+	kind: PresentEntry["kind"];
+	attended: number;
+	rate: number;
+	firstAppearance: string;
+}
+
+export interface Statistics {
+	/** The protocols counted: those of the type in the range that record attendance. */
+	protocols: number;
+	people: PersonStatistics[];
+}
+
+/** A protocol as the statistics need it: its meeting type and its date (`YYYY-MM-DD`). */
+export interface StatisticsProtocol {
+	typeId: string;
+	date: string;
+}
+
+/**
+ * The attendance statistics of a meeting type over a date range, from the rows. A protocol counts when
+ * it has rows in the range; a person's rate is the counted protocols they are on divided by the counted
+ * protocols. People are aggregated by their root after merges.
+ */
+export async function statisticsOf(
+	deps: {
+		db: () => PluginDb;
+		people: People;
+		protocol(protocolId: string): Promise<StatisticsProtocol | undefined>;
+	},
+	typeId: string,
+	range: { from?: string; to?: string },
+): Promise<Statistics> {
+	const rows = await deps
+		.db()
+		.select({
+			protocolId: attendance.protocolId,
+			personId: attendance.personId,
+		})
+		.from(attendance);
+	const dates = new Map<string, string>();
+	for (const protocolId of new Set(rows.map((row) => row.protocolId))) {
+		const protocol = await deps.protocol(protocolId);
+		if (protocol === undefined || protocol.typeId !== typeId) continue;
+		if (range.from !== undefined && protocol.date < range.from) continue;
+		if (range.to !== undefined && protocol.date > range.to) continue;
+		dates.set(protocolId, protocol.date);
+	}
+	const byPerson = new Map<string, Set<string>>();
+	for (const row of rows) {
+		if (!dates.has(row.protocolId)) continue;
+		const set = byPerson.get(row.personId) ?? new Set<string>();
+		set.add(row.protocolId);
+		byPerson.set(row.personId, set);
+	}
+	const aggregated = new Map<
+		string,
+		{ protocols: Set<string>; person: Awaited<ReturnType<People["getPerson"]>> }
+	>();
+	for (const [personId, protocols] of byPerson) {
+		const person = await deps.people.getPerson({ personId });
+		if (person === undefined) continue;
+		const entry = aggregated.get(person.personId) ?? {
+			protocols: new Set<string>(),
+			person,
+		};
+		for (const protocolId of protocols) entry.protocols.add(protocolId);
+		aggregated.set(person.personId, entry);
+	}
+	const counted = dates.size;
+	const people = [...aggregated.values()]
+		.filter(
+			(
+				entry,
+			): entry is typeof entry & { person: NonNullable<typeof entry.person> } =>
+				entry.person !== undefined,
+		)
+		.map(({ protocols, person }) => {
+			const attended = protocols.size;
+			const first = [...protocols].map((id) => dates.get(id)!).sort()[0]!;
+			return {
+				personId: person.personId,
+				displayName: person.displayName,
+				kind: person.kind,
+				attended,
+				rate: counted === 0 ? 0 : attended / counted,
+				firstAppearance: first,
+			};
+		})
+		.sort((a, b) =>
+			a.displayName < b.displayName
+				? -1
+				: a.displayName > b.displayName
+					? 1
+					: 0,
+		);
+	return { protocols: counted, people };
 }

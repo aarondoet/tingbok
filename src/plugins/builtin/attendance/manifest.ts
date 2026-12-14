@@ -1,6 +1,7 @@
 import { definePlugin } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+import { sameNameGuest, SAME_NAME_GUEST_RULE } from "./lint.ts";
 import { attendeeEntry } from "./schema.ts";
 
 export default definePlugin({
@@ -11,6 +12,16 @@ export default definePlugin({
 	description: m.description,
 	dependencies: { required: { "builtin:people": "^0.2.0" } },
 	frontmatter: { attendees: v.array(attendeeEntry) },
+	// The expected members of a meeting type: a people group whose active members form the checklist.
+	settings: {
+		meetingType: v.object({
+			expectedGroup: v.pipe(
+				v.optional(v.string()),
+				v.metadata({ widget: "people-group" }),
+				v.title("plugin_builtin_attendance_setting_expected_group"),
+			),
+		}),
+	},
 	// The ID pass hands the `P` identities of the `attendees` entries to this plugin's server handler
 	// (`ctx.identity.assign`); the manifest's assign is the fallback and owns nothing.
 	syntax: {
@@ -19,5 +30,13 @@ export default definePlugin({
 			attach: { namespace: "P", at: { frontmatter: "attendees[*]" } },
 			assign: async () => undefined,
 		},
+		// A guest entry named like a person of the directory is hinted, never merged.
+		lintRules: [
+			{
+				id: SAME_NAME_GUEST_RULE,
+				level: "info",
+				check: sameNameGuest,
+			},
+		],
 	},
 });
