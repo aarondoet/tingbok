@@ -12,15 +12,6 @@ Decisions that are still open. Each one is asked when the first task that depend
   3. CalDAV plus Google and Microsoft Graph.
 - **Recommendation:** option 1. The feed already reaches Google and Microsoft calendars read-only, and native APIs can come later as separate plugins.
 
-## Q13: a CUPS `lp` backend for printing
-
-- **Blocks:** the printer plugin (P8-7).
-- **Context:** server-side printing submits jobs to printers over IPP with a small in-repo IPP encoder (already decided, see `docs/decisions.md`). Some setups have printers configured only in a local CUPS server, which could be used through the `lp` command instead.
-- **Options:**
-  1. IPP only. CUPS servers are reachable over IPP too (`ipp://cups-host:631/printers/<name>`).
-  2. IPP plus an `lp` backend, which needs the CUPS client in the image and a CUPS configuration on every instance.
-- **Recommendation:** option 1. It keeps the image and the instances free of local printer state.
-
 ## Q14: agenda-lock strictness in v1
 
 - **Blocks:** the agenda lock (P9-3).
