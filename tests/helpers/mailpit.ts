@@ -28,6 +28,8 @@ export interface MailCatcher {
 	mails(): Promise<CaughtMail[]>;
 	/** The bytes of one attachment of a caught mail. */
 	attachment(mailId: string, index: number): Promise<Uint8Array>;
+	/** The plain-text body of a caught mail. */
+	text(mailId: string): Promise<string>;
 	clear(): Promise<void>;
 	stop(): Promise<void>;
 }
@@ -91,6 +93,12 @@ export async function startMailCatcher(): Promise<MailCatcher> {
 				`${api}/message/${mailId}/part/${part.PartID}`,
 			);
 			return new Uint8Array(await response.arrayBuffer());
+		},
+		async text(mailId) {
+			const detail = (await (
+				await fetch(`${api}/message/${mailId}`)
+			).json()) as { Text: string };
+			return detail.Text;
 		},
 		async clear() {
 			await fetch(`${api}/messages`, { method: "DELETE" });
