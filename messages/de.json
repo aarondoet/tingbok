@@ -348,6 +348,10 @@
 		"message": "Deaktiviere das Plugin, bevor seine Daten entfernt werden.",
 		"description": "A typed error: a plugin that runs cannot be purged"
 	},
+	"error_code_plugin_has_dependants": {
+		"message": "Andere aktivierte Plugins brauchen dieses Plugin. Deaktiviere sie zuerst.",
+		"description": "A typed error: a running plugin requires the plugin that should be disabled"
+	},
 	"admin_plugins_title": {
 		"message": "Plugins",
 		"description": "Title of the plugin administration page"
@@ -421,7 +425,7 @@
 		"description": "Confirmation after disabling a plugin"
 	},
 	"admin_plugins_disable_title": "{$title} deaktivieren?",
-	"admin_plugins_disable_consequence": "Das Plugin wird auf jeder Instanz beendet, ebenso die Plugins, die es benötigen. Seine Daten bleiben erhalten.",
+	"admin_plugins_disable_consequence": "Das Plugin wird auf jeder Instanz beendet. Seine Daten bleiben erhalten.",
 	"admin_plugins_disable_confirm": "Plugin deaktivieren",
 	"admin_plugins_cascade_start": {
 		"message": "Damit starten außerdem {$names}.",
@@ -438,6 +442,10 @@
 	"admin_plugins_dependencies_none": {
 		"message": "Dieses Plugin hat keine Abhängigkeiten.",
 		"description": "Shown when a plugin declares no dependencies"
+	},
+	"admin_plugins_disable_degrades": {
+		"message": "Diese optionalen Plugins laufen ohne es weiter und verlieren seine Funktionen: {$names}.",
+		"description": "A warning in the disable confirmation: running plugins that only list the plugin as optional"
 	},
 	"admin_plugins_dependents": {
 		"message": "Genutzt von {$names}.",

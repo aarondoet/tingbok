@@ -26,8 +26,11 @@ export class PluginCommandError extends Error {
 			| "plugin-not-found"
 			| "plugin-blocked"
 			| "plugin-migration-failed"
-			| "plugin-still-enabled",
+			| "plugin-still-enabled"
+			| "plugin-has-dependants",
 		readonly reasons: readonly BlockReason[] = [],
+		/** The running plugins that need the plugin (`plugin-has-dependants`). */
+		readonly dependants: readonly PluginId[] = [],
 	) {
 		super(code);
 		this.name = "PluginCommandError";
@@ -171,8 +174,9 @@ export async function enablePlugin(
 }
 
 /**
- * Disables a plugin. Plugins that depend on it stop with it (the registry shows them as blocked),
- * and the change names them. Its data is kept; only a purge removes it.
+ * Disables a plugin. Its data is kept; only a purge removes it. A running plugin that needs it as a
+ * required dependency blocks the change (`plugin-has-dependants`, naming them): the admin disables
+ * those first. Plugins that list it as optional keep running and degrade (the admin page warns).
  */
 export async function disablePlugin(
 	deps: CommandDeps,
@@ -198,6 +202,9 @@ export async function disablePlugin(
 	const cascade = runningExcept(before, pluginId).filter(
 		(id) => !after.order.includes(id),
 	);
+	if (cascade.length > 0) {
+		throw new PluginCommandError("plugin-has-dependants", [], cascade);
+	}
 	// raw-sql: the database clock stamps the row, as every other row of the schema does.
 	const clock = sql`now()`;
 	const epoch = await deps.database.transaction(async (tx) => {

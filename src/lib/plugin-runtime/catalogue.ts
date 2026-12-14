@@ -48,6 +48,8 @@ export type PluginView = {
 	dependencies: DependencyView[];
 	/** Installed plugins that declare this one as a required or optional dependency. */
 	dependents: PluginId[];
+	/** Running plugins that use this one as an optional dependency: they keep running but degrade. */
+	degradedDependents: PluginId[];
 	hasMigrations: boolean;
 	/** Whether its database schema exists: it has data that can be removed. */
 	hasData: boolean;
@@ -74,6 +76,7 @@ export function catalogue({
 	const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin]));
 	const running = new Set(resolution.order);
 	const dependentsOf = new Map<PluginId, PluginId[]>();
+	const optionalDependentsOf = new Map<PluginId, PluginId[]>();
 	for (const plugin of plugins) {
 		for (const kind of ["required", "optional"] as const) {
 			for (const dependency of Object.keys(
@@ -82,6 +85,12 @@ export function catalogue({
 				const list = dependentsOf.get(dependency as PluginId) ?? [];
 				list.push(plugin.manifest.id);
 				dependentsOf.set(dependency as PluginId, list);
+				if (kind === "optional") {
+					const optional =
+						optionalDependentsOf.get(dependency as PluginId) ?? [];
+					optional.push(plugin.manifest.id);
+					optionalDependentsOf.set(dependency as PluginId, optional);
+				}
 			}
 		}
 	}
@@ -126,6 +135,9 @@ export function catalogue({
 			hints: state?.status === "enabled" ? state.hints : [],
 			dependencies,
 			dependents: dependentsOf.get(id) ?? [],
+			degradedDependents: (optionalDependentsOf.get(id) ?? []).filter(
+				(dependent) => running.has(dependent),
+			),
 			hasMigrations: plugin.hasMigrations,
 			hasData: plugin.hasData,
 		};

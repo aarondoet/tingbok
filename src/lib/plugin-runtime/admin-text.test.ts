@@ -178,6 +178,7 @@ describe("the admin page's view of a plugin", () => {
 				},
 			],
 			dependents: [id("fixture:c")],
+			degradedDependents: [],
 			hasMigrations: false,
 			hasData: true,
 		});
@@ -200,6 +201,7 @@ describe("the admin page's view of a plugin", () => {
 				},
 			],
 			dependents: ["fixture:c"],
+			degradedDependents: [],
 			hasData: true,
 		});
 	});
