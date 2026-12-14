@@ -1,0 +1,43 @@
+# E-Mail
+
+Das Plugin **E-Mail** versendet E-Mails. Wenn ein Protokoll veröffentlicht wird, sendet es das gespeicherte PDF dieser Fassung an die Empfänger des Sitzungstyps des Protokolls: die öffentliche Fassung an öffentliche Empfänger, die interne Fassung an interne. Administratoren können außerdem eine Testmail senden, und andere Plugins können über eine kleine Programmierschnittstelle Mails versenden.
+
+Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nichts gesendet; das Veröffentlichen funktioniert trotzdem.
+
+## Einstellungen
+
+**Globale Einstellungen** (Administratoren):
+
+- **SMTP-Server**: Host, Port (standardmäßig 587), Sicherheit (`starttls`, `tls` oder `none`), Benutzer, Passwort und die Absenderadresse. Das Passwort ist ein Geheimnis: Nach dem Speichern wird es nicht mehr angezeigt; es kann wie die anderen Geheimnisse der Instanz auch als Datei oder als Docker- oder Kubernetes-Secret angegeben werden.
+- **Sendungen pro Minute** (standardmäßig 60, höchstens 10 000): die Grenze für alle Mails der Instanz. Mails oberhalb der Grenze warten bis zur nächsten Minute.
+- **Protokoll des Versands aufbewahren (Tage)** (standardmäßig 90, höchstens 3 650): ältere Einträge werden einmal täglich entfernt, mit den Dateien, die sie noch halten.
+
+**Einstellungen eines Sitzungstyps** (Administratoren mit der Berechtigung, E-Mails zu verwalten):
+
+- **Empfänger**: eine Zeile je Empfänger. Ein Empfänger ist eine E-Mail-Adresse oder ein Handle einer Person oder Personengruppe aus dem Plugin Personen (zum Beispiel `@ada`). Eine Gruppe erhält die Mail über ihre Mitglieder; archivierte Personen werden übersprungen. Jeder Empfänger hat eine Zugriffsstufe: **öffentlich** erhält das öffentliche PDF, **intern** das interne PDF. Ein öffentlicher Empfänger erhält nie das interne PDF.
+- **Probelauf**: Die Mails werden als *Probelauf* im Protokoll eingetragen, und nichts wird gesendet. So lassen sich die Empfänger vor dem echten Versand prüfen.
+- **Vorlagen**: ein Betreff und ein Text je Sprache. Ein Sitzungstyp mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
+
+Die Vorlagen verwenden die Liquid-Syntax. Die Variablen sind `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` oder `internal`), `recipient.address` und `recipient.locale`. Zum Beispiel: `Protokoll: {{ protocol.title }}`.
+
+## Was gesendet wird
+
+Wenn ein Protokoll veröffentlicht wird, erhält jeder Empfänger seines Sitzungstyps eine Mail. Eine Mail wird je Protokollfassung und Empfänger einmal gesendet: Wird dieselbe Fassung erneut veröffentlicht, wird nichts neu eingereiht. Ein Empfänger, der keine Mail erhalten kann, wird mit dem Grund im Protokoll eingetragen, und ihm wird nichts gesendet:
+
+- die Adresse ist ungültig oder das Handle ist unbekannt;
+- die Person oder Personengruppe ist archiviert, oder die Person hat keine E-Mail-Adresse;
+- das gespeicherte PDF dieser Fassung fehlt.
+
+Nur ein veröffentlichtes Protokoll wird versendet. Ein Sitzungstyp ohne Empfänger löst keinen Versand aus.
+
+## Versandprotokoll und erneuter Versuch
+
+Das **Versandprotokoll** auf der Verwaltungsseite listet die neuesten Mails mit Empfänger, Betreff, Status, Versuchen und dem letzten Fehler. Die Status sind *Eingereiht*, *Wird gesendet*, *Gesendet*, *Fehlgeschlagen*, *Nicht gesendet* (ein Empfänger, der keine Mail erhalten kann) und *Probelauf*.
+
+Eine fehlgeschlagene Mail wird nach 1, 2, 4 und 8 Minuten erneut versucht: insgesamt fünf Versuche. Nach dem letzten Versuch ist sie *Fehlgeschlagen*. Eine fehlgeschlagene Mail kann im Protokoll mit **Erneut versuchen** wieder gesendet werden, solange ihr Text noch gespeichert ist. Das Protokoll hält Empfänger, Betreff, Status, Versuche, den letzten Fehler und den Schlüssel der Mail. Der Text einer Mail und ihre Anhänge werden nur gespeichert, solange die Mail wartet oder fehlgeschlagen ist; nach dem Versand werden sie entfernt.
+
+**Testmail senden** verschickt eine kurze feste Nachricht an eine Adresse, damit die SMTP-Einstellungen geprüft werden können. Sie erscheint wie jede andere Mail im Protokoll.
+
+## Für andere Plugins
+
+Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl.

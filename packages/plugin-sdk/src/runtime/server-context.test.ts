@@ -224,3 +224,20 @@ describe("the plugin's settings", () => {
 		expect(settings.type).toHaveBeenCalledWith("t-1");
 	});
 });
+
+describe("the rate limit service", () => {
+	it("gives the plugin the host's rate limit", () => {
+		const consume = vi.fn();
+		const ctx = buildServerContext(
+			services({ rateLimit: { consume } as never }),
+		);
+		expect(ctx.rateLimit.consume).toBe(consume);
+	});
+
+	it("refuses the call when the host does not provide one", async () => {
+		const ctx = buildServerContext(services());
+		expect(() =>
+			ctx.rateLimit.consume({ key: "k", limit: 1, windowSeconds: 60 }),
+		).toThrow(PluginServiceUnavailable);
+	});
+});

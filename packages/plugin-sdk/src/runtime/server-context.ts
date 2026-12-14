@@ -106,6 +106,8 @@ export type ContextServices = {
 	protocols?: ProtocolReader;
 	/** The plugin's own files (`ctx.storage`); unavailable when the host does not provide them. */
 	storage?: ServerContext["storage"];
+	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
+	rateLimit?: ServerContext["rateLimit"];
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
 	/** The actor-aware permission check (`ctx.permissions.allows`); when absent, every check is refused. */
@@ -160,6 +162,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		storage:
 			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
+		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
 		types: services.types ?? unavailable("types", ["readableBy"]),
 		protocols:

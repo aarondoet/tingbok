@@ -1,0 +1,16 @@
+{
+	"name": "@tingbok/builtin-mail",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "builtin:mail",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"devDependencies": {
+		"@types/nodemailer": "^8.0.2",
+		"nodemailer": "^10.6.7"
+	}
+}

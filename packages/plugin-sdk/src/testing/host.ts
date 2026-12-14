@@ -55,6 +55,7 @@ import {
 	type Registrations,
 } from "../runtime/registrations.ts";
 import { FakeClock } from "./clock.ts";
+import { Temporal } from "../time/index.ts";
 import * as v from "valibot";
 
 /** A plugin as the testkit installs it: its manifest, its server and client entries, its migrations. */
@@ -109,9 +110,15 @@ export interface TestProtocol {
 	id: string;
 	slug?: string;
 	typeId?: string;
+	title?: string;
+	/** When the protocol was published, as an ISO instant; absent for a protocol that is not published. */
+	publishedAt?: string;
 	publicText: string;
 	internalText: string;
 }
+
+/** The date every fake protocol is held on (the summaries serve one date). */
+const FAKE_PROTOCOL_DATE = Temporal.PlainDate.from("2026-01-05");
 
 /** A recorded `after` event: what the engine emitted in a transaction. */
 export interface RecordedEvent {
@@ -176,7 +183,22 @@ function fakeProtocolReader(
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
 	return {
-		get: async () => undefined,
+		get: async (id) => {
+			const found = find(id);
+			if (!found) return undefined;
+			return {
+				id,
+				slug: found.slug ?? id,
+				typeId: found.typeId ?? "",
+				...(found.title !== undefined ? { title: found.title } : {}),
+				date: FAKE_PROTOCOL_DATE,
+				status: found.publishedAt === undefined ? "draft" : "published",
+				hasInternal: found.internalText !== found.publicText,
+				...(found.publishedAt !== undefined
+					? { publishedAt: Temporal.Instant.from(found.publishedAt) }
+					: {}),
+			};
+		},
 		readText: async (id, { version }) => {
 			const found = find(id);
 			if (!found) return undefined;
@@ -186,7 +208,11 @@ function fakeProtocolReader(
 		readTree: async () => undefined,
 		editFrontMatter: async () => ({ changed: false }),
 		listAttachments: async () => [],
-		getType: async () => undefined,
+		// A type is known when a fake protocol names it.
+		getType: async (typeId) =>
+			protocols.some((protocol) => protocol.typeId === typeId)
+				? { id: typeId, name: typeId, shortName: typeId, anonymousRead: false }
+				: undefined,
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
 		exportPdf: async (id, { version, blockRef }, actor) => {
@@ -224,6 +250,35 @@ function fakeStorage(): ServerContext["storage"] {
 		get: async (key) => files.get(key),
 		delete: async (key) => {
 			files.delete(key);
+		},
+	};
+}
+
+/**
+ * `ctx.rateLimit` of one plugin, in memory over the testkit's clock: the same fixed windows as the host
+ * (a key with another window length starts afresh), for one process.
+ */
+function fakeRateLimit(
+	clock: () => Temporal.Instant,
+): ServerContext["rateLimit"] {
+	const windows = new Map<string, { start: number; count: number }>();
+	return {
+		consume: async ({ key, limit, windowSeconds }) => {
+			const nowSeconds = Math.floor(clock().epochMilliseconds / 1000);
+			const start = nowSeconds - (nowSeconds % windowSeconds);
+			const current = windows.get(key);
+			const count =
+				current !== undefined && current.start === start
+					? current.count + 1
+					: 1;
+			windows.set(key, { start, count });
+			return {
+				allowed: count <= limit,
+				count,
+				limit,
+				remaining: Math.max(0, limit - count),
+				retryAfterSeconds: Math.max(1, start + windowSeconds - nowSeconds),
+			};
 		},
 	};
 }
@@ -567,6 +622,7 @@ export async function createTestHost(
 				users: fakeUsers(options.users ?? []),
 				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
 				storage: fakeStorage(),
+				rateLimit: fakeRateLimit(clock.now),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {

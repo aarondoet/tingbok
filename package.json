@@ -5,7 +5,8 @@
 	"workspaces": [
 		".",
 		"packages/*",
-		"tools/*"
+		"tools/*",
+		"src/plugins/builtin/mail"
 	],
 	"engines": {
 		"node": "^26.14.0"

@@ -63,6 +63,7 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
+import { pluginRateLimit } from "./rate-limit.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn } from "../server/collab/index.ts";
 import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
@@ -418,6 +419,7 @@ function contextFor(
 		users: userDirectory(),
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		storage: pluginFileStorage(id, livePluginFileDeps),
+		rateLimit: pluginRateLimit(id),
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,

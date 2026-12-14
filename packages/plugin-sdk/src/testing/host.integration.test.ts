@@ -5,6 +5,8 @@ import type { ServerContext } from "../plugin/context.ts";
 import { defineServer } from "../plugin/define.ts";
 import type { TestPlugin, TestHost } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
+import { FakeClock } from "./clock.ts";
+import { Temporal } from "../time/index.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 
@@ -116,7 +118,8 @@ describe("the testkit's protocol reader", () => {
 			expect(
 				await ctx.protocols.readText("zz", { version: "internal" }),
 			).toBeUndefined();
-			expect(await ctx.protocols.get("a")).toBeUndefined();
+			expect((await ctx.protocols.get("a"))?.id).toBe("a");
+			expect(await ctx.protocols.get("zz")).toBeUndefined();
 			expect(await ctx.protocols.getType("t")).toBeUndefined();
 			expect(await ctx.protocols.listAttachments("a")).toEqual([]);
 			expect(
@@ -348,6 +351,46 @@ describe("runJob in the testkit", () => {
 			await expect(
 				host.runJob("example:hello" as PluginId, "missing"),
 			).rejects.toThrow("No job example:hello/missing");
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's rate limit", () => {
+	const database = useTestDatabase();
+	it("counts requests per window on the testkit clock and resets when the window ends", async () => {
+		const clock = new FakeClock("2026-01-05T09:00:30Z");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const hello = await load("example-hello");
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			clock,
+		});
+		try {
+			expect(captured).toBeDefined();
+			const rule = { key: "send", limit: 2, windowSeconds: 60 };
+			expect(await captured?.rateLimit.consume(rule)).toMatchObject({
+				allowed: true,
+				count: 1,
+				remaining: 1,
+			});
+			await captured?.rateLimit.consume(rule);
+			const third = await captured?.rateLimit.consume(rule);
+			expect(third).toMatchObject({ allowed: false, count: 3, remaining: 0 });
+			expect(third?.retryAfterSeconds).toBe(30);
+			clock.advance(Temporal.Duration.from({ seconds: 30 }));
+			expect(await captured?.rateLimit.consume(rule)).toMatchObject({
+				allowed: true,
+				count: 1,
+			});
 		} finally {
 			await host.close();
 		}

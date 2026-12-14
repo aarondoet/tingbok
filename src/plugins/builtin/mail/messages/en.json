@@ -1,0 +1,224 @@
+{
+	"title": "Mail",
+	"description": "Send the stored PDF of a published protocol to the recipients of its meeting type, send test mail, and keep a delivery log for administrators.",
+	"permission_manage": {
+		"message": "Manage mail",
+		"description": "Label of the permission to read the mail delivery log, retry failed mails and send test mail."
+	},
+	"setting_smtp": {
+		"message": "SMTP server",
+		"description": "Title of the group of settings for the outgoing mail server."
+	},
+	"setting_smtp_host": {
+		"message": "Host",
+		"description": "Title of the setting for the SMTP server's host name."
+	},
+	"setting_smtp_port": {
+		"message": "Port",
+		"description": "Title of the setting for the SMTP server's port."
+	},
+	"setting_smtp_security": {
+		"message": "Connection security",
+		"description": "Title of the setting for how the connection to the SMTP server is secured."
+	},
+	"setting_smtp_user": {
+		"message": "User name",
+		"description": "Title of the setting for the user name used to log in to the SMTP server."
+	},
+	"setting_smtp_password": {
+		"message": "Password",
+		"description": "Title of the secret setting for the password used to log in to the SMTP server. The stored value is never shown again."
+	},
+	"setting_smtp_from": {
+		"message": "Sender address",
+		"description": "Title of the setting for the address mails are sent from."
+	},
+	"setting_sends_per_minute": {
+		"message": "Mails per minute",
+		"description": "Title of the setting that limits how many mails are sent per minute across the instance."
+	},
+	"setting_log_retention_days": {
+		"message": "Keep the delivery log for (days)",
+		"description": "Title of the setting for how many days the delivery log keeps its entries."
+	},
+	"setting_recipients": {
+		"message": "Recipients",
+		"description": "Title of the meeting type setting that lists who receives the published protocol."
+	},
+	"setting_recipient_target": {
+		"message": "Address or @handle",
+		"description": "Title of a recipient row: an email address, or the handle of a person or people group."
+	},
+	"setting_recipient_access": {
+		"message": "Version",
+		"description": "Title of a recipient row: which version of the protocol the recipient receives."
+	},
+	"setting_dry_run": {
+		"message": "Dry run",
+		"description": "Title of the meeting type setting that logs the mails of a publication without sending them."
+	},
+	"setting_templates": {
+		"message": "Templates",
+		"description": "Title of the meeting type setting that holds the subject and body templates per language."
+	},
+	"setting_template_en": {
+		"message": "English",
+		"description": "Title of the group of templates in English."
+	},
+	"setting_template_de": {
+		"message": "German",
+		"description": "Title of the group of templates in German."
+	},
+	"setting_template_subject": {
+		"message": "Subject",
+		"description": "Title of the template's subject line; Liquid variables are allowed."
+	},
+	"setting_template_body": {
+		"message": "Body",
+		"description": "Title of the template's text body; Liquid variables are allowed."
+	},
+	"access_public": {
+		"message": "Public version",
+		"description": "Label of the choice that sends the public version of a protocol."
+	},
+	"access_internal": {
+		"message": "Internal version",
+		"description": "Label of the choice that sends the internal version of a protocol, with the internal parts."
+	},
+	"security_starttls": {
+		"message": "STARTTLS",
+		"description": "Label of the connection security that upgrades a plain connection with STARTTLS."
+	},
+	"security_tls": {
+		"message": "TLS",
+		"description": "Label of the connection security that connects over TLS from the start."
+	},
+	"security_none": {
+		"message": "None (plain)",
+		"description": "Label of the connection security without encryption."
+	},
+	"state_queued": {
+		"message": "Queued",
+		"description": "Status of a mail that waits to be sent or to be retried."
+	},
+	"state_sending": {
+		"message": "Sending",
+		"description": "Status of a mail whose sending is in progress."
+	},
+	"state_sent": {
+		"message": "Sent",
+		"description": "Status of a mail the mail server accepted."
+	},
+	"state_failed": {
+		"message": "Failed",
+		"description": "Status of a mail that could not be sent after its last attempt."
+	},
+	"state_omitted": {
+		"message": "Not sent",
+		"description": "Status of a recipient that was left out, for example a person without an address."
+	},
+	"state_dry_run": {
+		"message": "Dry run",
+		"description": "Status of a mail that a dry run logged without sending it."
+	},
+	"reason_invalid_target": {
+		"message": "The recipient is neither an email address nor a handle.",
+		"description": "Explanation in the delivery log for a recipient that cannot be read."
+	},
+	"reason_unknown_handle": {
+		"message": "No person or people group has this handle.",
+		"description": "Explanation in the delivery log for a handle that matches nobody."
+	},
+	"reason_people_unavailable": {
+		"message": "The people plugin is not enabled, so handles cannot be resolved.",
+		"description": "Explanation in the delivery log for a handle when the people plugin is off."
+	},
+	"reason_archived": {
+		"message": "The person or people group is archived.",
+		"description": "Explanation in the delivery log for an archived recipient."
+	},
+	"reason_no_address": {
+		"message": "The person has no email address.",
+		"description": "Explanation in the delivery log for a person without an address."
+	},
+	"reason_no_template": {
+		"message": "No template is complete, so this mail was not sent.",
+		"description": "Explanation in the delivery log when a publication has no usable template."
+	},
+	"reason_no_pdf": {
+		"message": "The PDF of the version could not be produced.",
+		"description": "Explanation in the delivery log when the stored PDF is missing."
+	},
+	"reason_not_configured": {
+		"message": "Mail is not configured: the SMTP server or the sender address is missing.",
+		"description": "Error in the delivery log when a mail is due but no SMTP server is set."
+	},
+	"log_title": {
+		"message": "Mail delivery log",
+		"description": "Heading of the administrators' mail delivery log."
+	},
+	"log_empty": {
+		"message": "No mail has been queued yet.",
+		"description": "Shown when the delivery log is empty."
+	},
+	"log_column_to": {
+		"message": "Recipient",
+		"description": "Column heading: the address a mail goes to."
+	},
+	"log_column_subject": {
+		"message": "Subject",
+		"description": "Column heading: the mail's subject."
+	},
+	"log_column_state": {
+		"message": "Status",
+		"description": "Column heading: the delivery state."
+	},
+	"log_column_attempts": {
+		"message": "Attempts",
+		"description": "Column heading: how many times sending was tried."
+	},
+	"log_column_created": {
+		"message": "Queued at",
+		"description": "Column heading: when the mail was queued."
+	},
+	"log_retry": {
+		"message": "Retry",
+		"description": "Button that queues a failed mail again."
+	},
+	"log_retry_done": {
+		"message": "The mail is queued again.",
+		"description": "Notice after a failed mail was queued again."
+	},
+	"log_failed": {
+		"message": "The delivery log could not be loaded.",
+		"description": "Error shown when the delivery log cannot be loaded."
+	},
+	"test_title": {
+		"message": "Send a test mail",
+		"description": "Heading of the form that sends a test mail."
+	},
+	"test_to": {
+		"message": "Recipient address",
+		"description": "Label of the field that takes the address of the test mail."
+	},
+	"test_send": {
+		"message": "Send test mail",
+		"description": "Button that sends the test mail."
+	},
+	"test_sent": {
+		"message": "The test mail is queued.",
+		"description": "Notice after the test mail was queued."
+	},
+	"test_failed": {
+		"message": "The test mail could not be queued.",
+		"description": "Error shown when the test mail could not be queued."
+	},
+	"test_subject": {
+		"message": "Tingbok test mail",
+		"description": "Subject of the test mail sent by an administrator."
+	},
+	"test_body": {
+		"message": "This is a test mail from Tingbok. If you received it, outgoing mail works.",
+		"description": "Text of the test mail sent by an administrator."
+	}
+}

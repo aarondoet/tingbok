@@ -117,6 +117,7 @@ describe("the plugin admin page's load", () => {
 			expect.objectContaining({ id: "builtin:people" }),
 			expect.objectContaining({ id: "builtin:attendance" }),
 			expect.objectContaining({ id: "builtin:printer" }),
+			expect.objectContaining({ id: "builtin:mail" }),
 		]);
 	});
 

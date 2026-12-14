@@ -1,0 +1,184 @@
+{
+	"api": {
+		"actions": {
+			"deliveries": "builtin:mail.manage",
+			"retry": "builtin:mail.manage",
+			"testMail": "builtin:mail.manage"
+		},
+		"events": {},
+		"exports": {
+			"client": {
+				"GroupPicker": "Component<any, {}, string>",
+				"PersonChip": "Component<any, {}, string>",
+				"PersonPicker": "Component<any, {}, string>"
+			},
+			"server": {
+				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"builtin:mail.manage": {
+				"rule": {
+					"admin": true
+				},
+				"scope": "global"
+			}
+		},
+		"settings": {
+			"global": {
+				"entries": {
+					"deliveryLogRetentionDays": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"sendsPerMinute": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"smtp": {
+						"schema": "optional",
+						"wrapped": {
+							"entries": {
+								"from": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"host": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"password": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								},
+								"port": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "number"
+									}
+								},
+								"security": {
+									"schema": "optional",
+									"wrapped": {
+										"options": [
+											"starttls",
+											"tls",
+											"none"
+										],
+										"schema": "picklist"
+									}
+								},
+								"user": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "string"
+									}
+								}
+							},
+							"schema": "object"
+						}
+					}
+				},
+				"schema": "object"
+			},
+			"meetingType": {
+				"entries": {
+					"dryRun": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
+					"recipients": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"entries": {
+									"access": {
+										"schema": "optional",
+										"wrapped": {
+											"options": [
+												"public",
+												"internal"
+											],
+											"schema": "picklist"
+										}
+									},
+									"target": {
+										"schema": "string"
+									}
+								},
+								"schema": "object"
+							},
+							"schema": "array"
+						}
+					},
+					"templates": {
+						"schema": "optional",
+						"wrapped": {
+							"entries": {
+								"de": {
+									"schema": "optional",
+									"wrapped": {
+										"entries": {
+											"body": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											},
+											"subject": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											}
+										},
+										"schema": "object"
+									}
+								},
+								"en": {
+									"schema": "optional",
+									"wrapped": {
+										"entries": {
+											"body": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											},
+											"subject": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											}
+										},
+										"schema": "object"
+									}
+								}
+							},
+							"schema": "object"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "builtin:mail",
+	"version": "0.1.0"
+}

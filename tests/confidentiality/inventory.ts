@@ -216,6 +216,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "none",
 		gate: "lints the request's own text; no stored protocol is read",
 	},
+	"src/routes/(test)/test/mail/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/outbox/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/plugin-db/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/plugin-pages/+server.ts": NO_PROTOCOL_DATA,
