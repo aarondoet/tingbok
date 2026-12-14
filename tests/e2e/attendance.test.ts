@@ -35,6 +35,19 @@ async function createType(page: Page, suffix: string) {
 	return { id, shortName };
 }
 
+/** Creates a protocol of the meeting type on the date; returns its slug. */
+async function createProtocol(page: Page, typeId: string, shortName: string) {
+	const slug = `${shortName}-${DATE}`;
+	await page.goto("/protocols/new");
+	await page
+		.getByRole("combobox", { name: "Meeting type" })
+		.selectOption(typeId);
+	await page.getByRole("textbox", { name: "Date" }).fill(DATE);
+	await page.getByRole("button", { name: "Create protocol" }).click();
+	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+	return slug;
+}
+
 test("an editor records a guest in the protocol's sidebar, and the statistics count the protocol", async ({
 	page,
 	gotoHydrated,
@@ -43,13 +56,7 @@ test("an editor records a guest in the protocol's sidebar, and the statistics co
 	await signInAdmin(page, "Ada Attendance");
 	const suffix = randomUUID().slice(0, 8);
 	const { id, shortName } = await createType(page, suffix);
-	const slug = `${shortName}-${DATE}`;
-
-	await page.goto("/protocols/new");
-	await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
-	await page.getByRole("textbox", { name: "Date" }).fill(DATE);
-	await page.getByRole("button", { name: "Create protocol" }).click();
-	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+	const slug = await createProtocol(page, id, shortName);
 
 	// The sidebar is a labelled landmark beside the text, with the attendance panel in it.
 	await gotoHydrated(`/protocols/${slug}`);
@@ -78,6 +85,49 @@ test("an editor records a guest in the protocol's sidebar, and the statistics co
 		).toBeVisible({ timeout: 1000 });
 	}).toPass({ timeout: 30_000 });
 	await expect(page.getByRole("cell", { name: guest })).toBeVisible();
+	await expectAccessible();
+});
+
+test("ticking a registered person writes the person into the source of the protocol", async ({
+	page,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Tina Tick");
+	const suffix = randomUUID().slice(0, 8);
+	const { id, shortName } = await createType(page, suffix);
+	const slug = await createProtocol(page, id, shortName);
+
+	// A person of the registry, created on the people page; its id is shown as the page heading.
+	const name = `Tilde Tick ${suffix}`;
+	await gotoHydrated("/x/builtin/people");
+	await page
+		.getByRole("region", { name: "Add person" })
+		.getByRole("textbox")
+		.first()
+		.fill(name);
+	await page.getByRole("button", { name: "Create person" }).click();
+	const heading = await page
+		.getByRole("heading", { level: 2, name: /P-\d+/ })
+		.textContent();
+	const personId = heading?.match(/P-\d+/)?.[0];
+	expect(personId).toBeTruthy();
+
+	// Ticking the person in the sidebar adds the entry to the source text, which the editor shows.
+	await gotoHydrated(`/protocols/${slug}`);
+	const details = page.getByRole("complementary", { name: "Protocol details" });
+	await details
+		.getByRole("combobox", { name: "Add a person from the registry" })
+		.fill(name);
+	await page.getByRole("option", { name }).click();
+	await details.getByRole("button", { name: "Add to attendance" }).click();
+	await expect(
+		details.getByRole("listitem").filter({ hasText: name }),
+	).toBeVisible();
+	const source = page.getByRole("textbox", { name: /Protocol source text/ });
+	// The page reloads, so the editor shows what the protocol now stores.
+	await gotoHydrated(`/protocols/${slug}`);
+	await expect(source).toContainText(personId!);
 	await expectAccessible();
 });
 
