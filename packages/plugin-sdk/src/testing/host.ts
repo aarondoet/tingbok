@@ -95,6 +95,8 @@ export interface TestHostOptions {
 	baseUrl?: string;
 	/** The accounts `ctx.users` serves. Without them the directory is empty. */
 	users?: readonly UserRecord[];
+	/** The groups of each account, for `ctx.permissions.allows` (a group check). Without them nobody is in a group. */
+	userGroups?: Readonly<Record<string, readonly string[]>>;
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
@@ -223,6 +225,28 @@ function fakeStorage(): ServerContext["storage"] {
 		delete: async (key) => {
 			files.delete(key);
 		},
+	};
+}
+
+/**
+ * `ctx.permissions.allows` over fixed groups: the system passes; a user passes when no group is named, or
+ * when the user holds one of them; anonymous and token actors are refused. The testkit has no policy
+ * rules, so every signed-in user holds the permissions the rules would grant them.
+ */
+function fakePermissionsAllows(
+	userGroups: Readonly<Record<string, readonly string[]>>,
+): (
+	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+	permission: string,
+	options?: { groups?: readonly string[] },
+) => Promise<boolean> {
+	return async (actor, _permission, options = {}) => {
+		if (actor.kind === "system") return true;
+		if (actor.kind !== "user" || actor.id === undefined) return false;
+		const groups = options.groups ?? [];
+		if (groups.length === 0) return true;
+		const held = userGroups[actor.id] ?? [];
+		return groups.some((group) => held.includes(group));
 	};
 }
 
@@ -541,6 +565,7 @@ export async function createTestHost(
 				plugins: access,
 				localeOf: async () => "en",
 				users: fakeUsers(options.users ?? []),
+				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
 				storage: fakeStorage(),
 				timeZone: async () => timeZone,
 				...(options.protocols

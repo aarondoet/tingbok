@@ -36,6 +36,10 @@ import {
 	currentActivation,
 	ensurePluginActivation,
 	handleActivation,
+	livePluginExportPdf,
+	livePermissionsAllows,
+	livePluginFileDeps,
+	livePluginPdfDeps,
 	pluginCatalogue,
 	pluginRegistry,
 	pluginServers,
@@ -409,6 +413,57 @@ describe("the undeclared reads of this instance", () => {
 	});
 });
 
+describe("the services a plugin's files and PDF export use", () => {
+	const MISSING = "00000000-0000-4000-8000-000000000000";
+
+	it("reads the instance's services for the plugin's files", () => {
+		const files = livePluginFileDeps();
+		expect(files.database).toBeDefined();
+		expect(files.storage).toBeDefined();
+		expect(files.clock().epochMilliseconds).toBeGreaterThan(0);
+	});
+
+	it("reads the instance's services for the PDF export", async () => {
+		const pdf = livePluginPdfDeps();
+		expect(pdf.clock().epochMilliseconds).toBeGreaterThan(0);
+		await expect(pdf.timeZone(MISSING)).resolves.toEqual(expect.any(String));
+		expect(pdf.attachments(MISSING)).toBeDefined();
+		await expect(pdf.userLocale(MISSING)).resolves.toBeUndefined();
+		await expect(pdf.template(MISSING)).resolves.toBeDefined();
+	});
+
+	it("answers a plugin's permission check with the policy for the actor and its groups", async () => {
+		const allows = livePermissionsAllows({
+			loadPolicy: async () =>
+				({
+					can: () => true,
+					isAdmin: () => false,
+					hasGroup: () => false,
+				}) as never,
+			groups: {
+				current: async () => ({ kind: "groups", groups: [] }) as never,
+			},
+		});
+		await expect(
+			allows({ kind: "anonymous" }, "core:protocol.read" as never),
+		).resolves.toBe(true);
+		await expect(
+			allows({ kind: "token" }, "core:protocol.read" as never),
+		).resolves.toBe(false);
+		await expect(
+			allows({ kind: "user", id: MISSING }, "core:protocol.read" as never, {
+				groups: ["board"],
+			}),
+		).resolves.toBe(false);
+	});
+
+	it("exports no PDF for a protocol that does not exist", async () => {
+		await expect(
+			livePluginExportPdf(MISSING, {}, actor),
+		).resolves.toBeUndefined();
+	});
+});
+
 describe("the first boot on this instance", () => {
 	it("runs on a database that never stored the enablement, and not again once it has", async () => {
 		await db().delete(pluginState);
@@ -416,7 +471,7 @@ describe("the first boot on this instance", () => {
 		// The run enables the built-in plugins of this build, under the lock.
 		expect(await startFirstBoot(config)).toEqual({
 			ran: true,
-			enabled: ["builtin:people", "builtin:attendance"],
+			enabled: ["builtin:people", "builtin:attendance", "builtin:printer"],
 			skipped: [],
 		});
 		await db().insert(pluginState).values({

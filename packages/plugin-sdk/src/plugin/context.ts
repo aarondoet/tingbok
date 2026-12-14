@@ -252,6 +252,17 @@ export interface Permissions {
 		permission: PermissionId,
 		resource?: { kind: "type" | "protocol"; id: string },
 	): void;
+	/**
+	 * Whether an actor holds a permission, as the host checks it: the permission's rule for the actor, and
+	 * when `groups` is given, membership of one of them (an admin passes). A user actor is checked with their
+	 * current groups; a token and an unknown actor are refused. A plugin passes group names as data and never
+	 * reads a user's groups itself.
+	 */
+	allows(
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+		permission: PermissionId,
+		options?: { groups?: readonly string[] },
+	): Promise<boolean>;
 }
 
 // ---- Meeting type reader -------------------------------------------------------------------

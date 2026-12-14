@@ -18,6 +18,10 @@ import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { storage } from "../server/storage/index.ts";
 import { loadPolicy } from "../server/permissions/index.ts";
+import {
+	allowsPluginActor,
+	type PluginPermissionDeps,
+} from "../server/permissions/plugin-check.ts";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
@@ -324,7 +328,7 @@ export async function startPluginServers(
 }
 
 /** The instance's services a plugin's files use (read at each call). */
-function livePluginFileDeps(): PluginFileDeps {
+export function livePluginFileDeps(): PluginFileDeps {
 	return {
 		database: db(),
 		storage: storage(),
@@ -334,7 +338,7 @@ function livePluginFileDeps(): PluginFileDeps {
 }
 
 /** The instance's services a plugin's PDF export uses (read at each call). */
-function livePluginPdfDeps(): PluginPdfDeps {
+export function livePluginPdfDeps(): PluginPdfDeps {
 	return {
 		database: db(),
 		access: protocolAccessDeps(),
@@ -357,7 +361,29 @@ function livePluginPdfDeps(): PluginPdfDeps {
 	};
 }
 
+/** The arguments of a plugin's PDF export: the protocol, the options and the actor. */
+type PdfExportArgs =
+	Parameters<typeof pluginPdf> extends [unknown, ...infer Rest] ? Rest : never;
+
+/** A plugin's PDF export on this instance, for the protocol reader. */
+export function livePluginExportPdf(
+	...args: PdfExportArgs
+): ReturnType<typeof pluginPdf> {
+	return pluginPdf(livePluginPdfDeps(), ...args);
+}
+
 /** The server context of one plugin, from this instance's services. */
+/**
+ * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
+ * with the groups the plugin passes as data.
+ */
+export function livePermissionsAllows(
+	protocols: PluginPermissionDeps,
+): ServerContext["permissions"]["allows"] {
+	return (actor, permission, options) =>
+		allowsPluginActor(protocols, actor, permission, options);
+}
+
 function contextFor(
 	entry: SetupEntry,
 	registered: Parameters<typeof buildServerContext>[0]["registrations"],
@@ -396,10 +422,10 @@ function contextFor(
 			protocols,
 			parsedTreeOf,
 			frontMatterWriter(protocols, liveSyntaxRegistry, appendUpdateIn),
-			(protocolId, options, actor) =>
-				pluginPdf(livePluginPdfDeps(), protocolId, options, actor),
+			livePluginExportPdf,
 		),
 		access: accessChecker(protocols),
+		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({
 			database: db,
 			groups: protocols.groups,

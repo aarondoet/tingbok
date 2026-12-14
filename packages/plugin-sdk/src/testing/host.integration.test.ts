@@ -137,6 +137,26 @@ describe("the testkit's protocol reader", () => {
 			expect(await ctx.access.canReadInternal({ kind: "anonymous" }, "a")).toBe(
 				false,
 			);
+			const pdf = async (
+				id: string,
+				options: { version?: "public" | "internal"; blockRef?: string },
+				actor: { kind: "system" } | { kind: "anonymous" },
+			) => {
+				const exported = await ctx.protocols.exportPdf(id, options, actor);
+				return exported && new TextDecoder().decode(exported.bytes);
+			};
+			expect(await pdf("a", {}, { kind: "system" })).toBe("%PDF-fake public a");
+			expect(
+				await pdf(
+					"a",
+					{ version: "internal", blockRef: "b1" },
+					{ kind: "system" },
+				),
+			).toBe("%PDF-fake internal a-b1");
+			await expect(
+				pdf("a", { version: "internal" }, { kind: "anonymous" }),
+			).rejects.toThrow("forbidden");
+			expect(await pdf("zz", {}, { kind: "system" })).toBeUndefined();
 			expect(await ctx.users.get("u1")).toBeUndefined();
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],
@@ -146,6 +166,57 @@ describe("the testkit's protocol reader", () => {
 				actions: [],
 				routes: [],
 			});
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's actor-aware permission check", () => {
+	const database = useTestDatabase();
+
+	it("lets the system and a signed-in user pass, by the groups the test host gives", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			userGroups: { ana: ["board"] },
+		});
+		try {
+			const ctx = captured!;
+			const permission = "builtin:printer.print";
+			expect(await ctx.permissions.allows({ kind: "system" }, permission)).toBe(
+				true,
+			);
+			expect(
+				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission),
+			).toBe(true);
+			expect(
+				await ctx.permissions.allows({ kind: "user", id: "ana" }, permission, {
+					groups: ["board"],
+				}),
+			).toBe(true);
+			expect(
+				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission, {
+					groups: ["board"],
+				}),
+			).toBe(false);
+			expect(
+				await ctx.permissions.allows({ kind: "anonymous" }, permission),
+			).toBe(false);
+			expect(
+				await ctx.permissions.allows({ kind: "token", id: "t-1" }, permission),
+			).toBe(false);
+			expect(await ctx.permissions.allows({ kind: "user" }, permission)).toBe(
+				false,
+			);
 		} finally {
 			await host.close();
 		}

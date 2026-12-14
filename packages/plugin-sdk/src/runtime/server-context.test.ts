@@ -63,6 +63,30 @@ describe("the server context", () => {
 		expect(s.db).toHaveBeenCalledOnce();
 	});
 
+	it("refuses an actor-aware permission check when the host has no permission service", async () => {
+		const ctx = buildServerContext(services());
+		await expect(
+			ctx.permissions.allows({ kind: "system" }, "core:protocol.read" as never),
+		).resolves.toBe(false);
+	});
+
+	it("passes an actor-aware permission check, with its groups, to the host", async () => {
+		const permissionsAllows = vi.fn(async () => true);
+		const ctx = buildServerContext(services({ permissionsAllows }));
+		await expect(
+			ctx.permissions.allows(
+				{ kind: "user", id: "u" },
+				"builtin:printer.print" as never,
+				{ groups: ["board"] },
+			),
+		).resolves.toBe(true);
+		expect(permissionsAllows).toHaveBeenCalledWith(
+			{ kind: "user", id: "u" },
+			"builtin:printer.print",
+			{ groups: ["board"] },
+		);
+	});
+
 	it("denies every permission the plugin asks about, and says why it cannot ask", () => {
 		const ctx = buildServerContext(services());
 		expect(ctx.permissions.can("core:protocol.read" as never)).toBe(false);
