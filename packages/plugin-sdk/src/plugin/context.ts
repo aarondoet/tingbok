@@ -82,6 +82,11 @@ export interface ActionDef<I extends GenericSchema, O extends GenericSchema> {
 	 * protocol that does not exist is refused exactly as one the caller may not use.
 	 */
 	protocol?: string;
+	/**
+	 * The name of the input field that holds a meeting type id, checked the same way as `protocol`
+	 * (for example `core:protocol.read-internal` on the type). Set one of `protocol` and `meetingType`.
+	 */
+	meetingType?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(
@@ -114,6 +119,8 @@ export type ActionDefinition<D extends ActionSchemas> = {
 	permission: PermissionId;
 	/** The input field that holds a protocol id; the host checks `permission` against that protocol. */
 	protocol?: string;
+	/** The input field that holds a meeting type id; the host checks `permission` against that type. */
+	meetingType?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(

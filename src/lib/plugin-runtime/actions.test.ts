@@ -3,7 +3,11 @@ import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import type { Policy } from "../server/permissions/policy.ts";
-import type { Actor, ProtocolRef } from "../server/permissions/types.ts";
+import type {
+	Actor,
+	ProtocolRef,
+	TypeRef,
+} from "../server/permissions/types.ts";
 import {
 	actionActorOf,
 	callAction,
@@ -21,6 +25,7 @@ const PROTOCOL: ProtocolRef = {
 	typeId: "board",
 	published: false,
 };
+const TYPE: TypeRef = { kind: "type", id: "board" };
 
 /** Runs the function with a stand-in for the plugin's transaction. */
 function runTransaction<T>(
@@ -30,11 +35,15 @@ function runTransaction<T>(
 	return fn("TX" as never);
 }
 
+/**
+ * A plugin with one action, `echo`. `scope` makes it resource-scoped: a protocol named by its `id`
+ * input, or a meeting type named by it.
+ */
 function fixture(
 	options: {
 		allowed?: boolean;
 		output?: v.GenericSchema;
-		protocol?: boolean;
+		scope?: "protocol" | "type";
 	} = {},
 ) {
 	const registrations = createRegistrations({
@@ -42,23 +51,30 @@ function fixture(
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => null),
 	});
-	const handler = vi.fn(async (input: { id: string }) => ({ echo: input.id }));
+	const handler = vi.fn(async (input: { id?: string }) => ({
+		echo: input.id ?? "",
+	}));
+	const scoped = options.scope !== undefined;
 	registrations.registrar(TODOS).actions.define("echo", {
 		input: v.object({
-			id: options.protocol ? v.optional(v.string()) : v.string(),
+			id: scoped ? v.optional(v.string()) : v.string(),
 		}),
 		output: options.output,
 		permission: "builtin:todos.read" as never,
-		...(options.protocol ? { protocol: "id" } : {}),
+		...(options.scope === "protocol" ? { protocol: "id" } : {}),
+		...(options.scope === "type" ? { meetingType: "id" } : {}),
 		handler,
 	} as never);
-	const protocolRef = vi.fn(async (id: string) =>
-		id === PROTOCOL.id ? PROTOCOL : undefined,
-	);
 	const transact = vi.fn(runTransaction);
 	const policy = {
 		can: vi.fn(() => options.allowed ?? true),
 	} as unknown as Policy;
+	const protocolRef = vi.fn(async (id: string) =>
+		id === PROTOCOL.id ? PROTOCOL : undefined,
+	);
+	const meetingTypeRef = vi.fn(async (id: string) =>
+		id === TYPE.id ? TYPE : undefined,
+	);
 	const run = (
 		input: unknown,
 		actor: Actor = USER,
@@ -75,8 +91,9 @@ function fixture(
 			actor,
 			policy,
 			protocolRef,
+			meetingTypeRef,
 		});
-	return { handler, transact, policy, protocolRef, run };
+	return { handler, transact, policy, protocolRef, meetingTypeRef, run };
 }
 
 describe("calling an action", () => {
@@ -148,9 +165,12 @@ describe("calling an action", () => {
 
 describe("a protocol action", () => {
 	it("checks its permission against the protocol it names, then runs the handler", async () => {
-		const { handler, policy, protocolRef, run } = fixture({ protocol: true });
+		const { handler, policy, protocolRef, meetingTypeRef, run } = fixture({
+			scope: "protocol",
+		});
 		await expect(run({ id: "known" })).resolves.toEqual({ echo: "known" });
 		expect(protocolRef).toHaveBeenCalledWith("known");
+		expect(meetingTypeRef).not.toHaveBeenCalled();
 		expect(policy.can).toHaveBeenCalledWith(
 			USER,
 			"builtin:todos.read",
@@ -161,7 +181,7 @@ describe("a protocol action", () => {
 
 	it("refuses a protocol the caller may not use before the handler runs", async () => {
 		const { handler, transact, run } = fixture({
-			protocol: true,
+			scope: "protocol",
 			allowed: false,
 		});
 		await expect(run({ id: "known" })).rejects.toMatchObject({ status: 403 });
@@ -170,7 +190,7 @@ describe("a protocol action", () => {
 	});
 
 	it("refuses a missing protocol exactly as one not allowed, so existence stays hidden", async () => {
-		const { handler, policy, run } = fixture({ protocol: true });
+		const { handler, policy, run } = fixture({ scope: "protocol" });
 		await expect(run({ id: "missing" })).rejects.toMatchObject({ status: 403 });
 		await expect(
 			run({ id: "missing" }, { kind: "anonymous" }),
@@ -180,9 +200,36 @@ describe("a protocol action", () => {
 	});
 
 	it("refuses an input that names no protocol", async () => {
-		const { handler, protocolRef, run } = fixture({ protocol: true });
+		const { handler, protocolRef, run } = fixture({ scope: "protocol" });
 		await expect(run({})).rejects.toMatchObject({ status: 403 });
 		expect(protocolRef).not.toHaveBeenCalled();
+		expect(handler).not.toHaveBeenCalled();
+	});
+});
+
+describe("a meeting-type action", () => {
+	it("checks its permission against the meeting type it names, then runs the handler", async () => {
+		const { handler, policy, meetingTypeRef, protocolRef, run } = fixture({
+			scope: "type",
+		});
+		await expect(run({ id: "board" })).resolves.toEqual({ echo: "board" });
+		expect(meetingTypeRef).toHaveBeenCalledWith("board");
+		expect(protocolRef).not.toHaveBeenCalled();
+		expect(policy.can).toHaveBeenCalledWith(USER, "builtin:todos.read", TYPE);
+		expect(handler).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses an unknown type exactly as one not allowed, and an input without a type", async () => {
+		const { handler, policy, run } = fixture({ scope: "type" });
+		await expect(run({ id: "missing" })).rejects.toMatchObject({ status: 403 });
+		await expect(run({})).rejects.toMatchObject({ status: 403 });
+		expect(policy.can).not.toHaveBeenCalled();
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("refuses a type the caller may not use", async () => {
+		const { handler, run } = fixture({ scope: "type", allowed: false });
+		await expect(run({ id: "board" })).rejects.toMatchObject({ status: 403 });
 		expect(handler).not.toHaveBeenCalled();
 	});
 });

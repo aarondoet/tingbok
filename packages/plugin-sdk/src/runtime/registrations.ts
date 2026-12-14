@@ -245,6 +245,11 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							`Action "${name}" of ${plugin} is not declared in its server entry`,
 						);
 					}
+					if (def.protocol !== undefined && def.meetingType !== undefined) {
+						throw new RegistrationError(
+							`Action "${name}" of ${plugin} names both a protocol and a meeting type; it may name one`,
+						);
+					}
 					if (def.audit) {
 						throw new RegistrationError(
 							`Action "${name}" of ${plugin} asks for audit entries, which actions do not write yet`,

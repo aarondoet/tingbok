@@ -14,7 +14,6 @@ export {
 	attributionOf,
 	canReadInternal,
 	protocolReader,
-	protocolRefOf,
 	readProtocolText,
 	type ProtocolAccessDeps,
 	type TextVersion,
