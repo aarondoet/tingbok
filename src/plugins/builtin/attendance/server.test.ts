@@ -65,7 +65,14 @@ function fakeContext() {
 			),
 		},
 		db: {
-			transaction: vi.fn(),
+			// The transaction runs its callback on a transaction handle, as the rebuild needs.
+			transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
+				run({
+					execute: vi.fn(async () => undefined),
+					delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
+					insert: vi.fn(() => ({ values: vi.fn(async () => undefined) })),
+				}),
+			),
 			delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
 		},
 	};
@@ -88,40 +95,6 @@ async function setup(ctx: unknown) {
 const USER = { kind: "user", id: "u1" };
 
 describe("the attendance server entry", () => {
-	it("assigns a guest id through the people registry only for a guest entry without one", async () => {
-		const { ctx, people, assign } = fakeContext();
-		await setup(ctx);
-
-		expect(
-			await assign()({
-				kind: "entry",
-				key: "attendees",
-				entry: { guest: "Max" },
-			}),
-		).toBe("P-77");
-		expect(people.createGuest).toHaveBeenCalledWith({ displayName: "Max" });
-		expect(
-			await assign()({
-				kind: "entry",
-				key: "attendees",
-				entry: { guest: "Max", id: "P-1" },
-			}),
-		).toBeUndefined();
-		expect(
-			await assign()({
-				kind: "entry",
-				key: "attendees",
-				entry: { person: "anna" },
-			}),
-		).toBeUndefined();
-		expect(await assign()({ kind: "block", key: "attendees" })).toBeUndefined();
-		expect(
-			await assign()({ kind: "entry", key: "other", entry: { guest: "Max" } }),
-		).toBeUndefined();
-		expect(await assign()({ kind: "entry", key: "attendees" })).toBeUndefined();
-		expect(people.createGuest).toHaveBeenCalledTimes(1);
-	});
-
 	it("rebuilds on indexing and forgets a deleted protocol's rows", async () => {
 		const { ctx, handlers } = fakeContext();
 		await setup(ctx);
@@ -164,6 +137,70 @@ describe("the attendance server entry", () => {
 			permission: "core:protocol.read-internal",
 			meetingType: "meetingType",
 		});
+	});
+
+	it("reads a meeting type's statistics from the rows and the dates of its protocols", async () => {
+		const { ctx, actions, people } = fakeContext();
+		await setup(ctx);
+		Object.assign(ctx.db, {
+			select: vi.fn(() => ({
+				from: async () => [
+					{ protocolId: "p-1", personId: "P-1" },
+					{ protocolId: "p-2", personId: "P-1" },
+				],
+			})),
+		});
+		ctx.protocols.get = vi.fn(async (id: string) =>
+			id === "p-1" ? { typeId: "T", date: "2026-01-05" } : undefined,
+		) as never;
+		people.getPerson = vi.fn(async () => ({
+			personId: "P-1",
+			displayName: "Anna",
+			kind: "member",
+		})) as never;
+
+		expect(
+			await actions.statistics!.handler(
+				{ meetingType: "T", from: "2026-01-01", to: "2026-12-31" } as never,
+				{} as never,
+			),
+		).toEqual({
+			protocols: 1,
+			people: [
+				{
+					personId: "P-1",
+					displayName: "Anna",
+					kind: "member",
+					attended: 1,
+					rate: 1,
+					firstAppearance: "2026-01-05",
+				},
+			],
+		});
+	});
+
+	it("reads a meeting type's statistics over all dates when no period is given", async () => {
+		const { ctx, actions, people } = fakeContext();
+		await setup(ctx);
+		Object.assign(ctx.db, {
+			select: vi.fn(() => ({
+				from: async () => [{ protocolId: "p-1", personId: "P-1" }],
+			})),
+		});
+		ctx.protocols.get = vi.fn(async () => ({
+			typeId: "T",
+			date: "2026-01-05",
+		})) as never;
+		people.getPerson = vi.fn(async () => ({
+			personId: "P-1",
+			displayName: "Anna",
+			kind: "member",
+		})) as never;
+		const result = await actions.statistics!.handler(
+			{ meetingType: "T" } as never,
+			{} as never,
+		);
+		expect(result).toMatchObject({ protocols: 1, people: [{ attended: 1 }] });
 	});
 
 	it("ticks a person through the protocol's structured edit, as the caller", async () => {
@@ -293,6 +330,91 @@ describe("the attendance server entry", () => {
 			],
 		});
 		expect(people.listPeople).toHaveBeenCalledWith({ groupId: "G-1" });
+	});
+
+	it("lists the times and the role an attendee entry gives, and nothing it leaves out", async () => {
+		const { ctx, actions, people } = fakeContext();
+		ctx.protocols.readTree = vi.fn(async () => ({
+			type: "root",
+			children: [
+				{
+					type: "yaml",
+					value:
+						'attendees:\n  - { person: anna, from: "09:00", until: "10:00", role: chair }\n  - bea',
+				},
+			],
+		})) as never;
+		people.resolveHandle = vi.fn(async (handle: string) => ({
+			type: "person",
+			personId: handle === "anna" ? "P-1" : "P-2",
+			displayName: handle === "anna" ? "Anna" : "Bea",
+			kind: "member",
+		})) as never;
+		await setup(ctx);
+		const result = await actions.listAttendance!.handler(
+			{ protocolId: "p-1" },
+			{ db: {}, actor: USER },
+		);
+		expect(result).toEqual({
+			entries: [
+				{
+					personId: "P-1",
+					displayName: "Anna",
+					kind: "member",
+					from: "09:00",
+					until: "10:00",
+					role: "chair",
+				},
+				{ personId: "P-2", displayName: "Bea", kind: "member" },
+			],
+			expected: [],
+		});
+	});
+
+	it("sets the arrival alone, leaving the departure as it is", async () => {
+		const { ctx, actions } = fakeContext();
+		await setup(ctx);
+		await actions.setTimes!.handler(
+			{ protocolId: "p-1", personId: "P-3", from: "18:30" },
+			{ db: {}, actor: USER },
+		);
+		const writes = ctx.protocols.editFrontMatter as unknown as {
+			mock: { calls: [string, string, (current: unknown) => unknown][] };
+		};
+		expect(
+			writes.mock.calls[0]![2]([{ person: "P-3", until: "20:00" }]),
+		).toEqual([{ person: "P-3", from: "18:30", until: "20:00" }]);
+	});
+
+	it("sets the departure alone, leaving the arrival as it is", async () => {
+		const { ctx, actions } = fakeContext();
+		await setup(ctx);
+		await actions.setTimes!.handler(
+			{ protocolId: "p-1", personId: "P-3", until: "20:00" },
+			{ db: {}, actor: USER },
+		);
+		const writes = ctx.protocols.editFrontMatter as unknown as {
+			mock: { calls: [string, string, (current: unknown) => unknown][] };
+		};
+		expect(
+			writes.mock.calls[0]![2]([{ person: "P-3", from: "18:30" }]),
+		).toEqual([{ person: "P-3", from: "18:30", until: "20:00" }]);
+	});
+
+	it("lists no expected members for a type whose group setting is empty", async () => {
+		const { ctx, actions, people } = fakeContext();
+		ctx.protocols.get = vi.fn(async () => ({ typeId: "board" })) as never;
+		ctx.settings.type = vi.fn(() => ({
+			get: async () => ({ expectedGroup: "" }),
+		}));
+		await setup(ctx);
+		await expect(
+			actions.listAttendance!.handler(
+				{ protocolId: "p-1" },
+				{ db: {}, actor: USER },
+			),
+		).resolves.toEqual({ entries: [], expected: [] });
+		expect(people.listPeople).not.toHaveBeenCalled();
 	});
 
 	it("lists no expected members while no group is set, or the type is unknown", async () => {

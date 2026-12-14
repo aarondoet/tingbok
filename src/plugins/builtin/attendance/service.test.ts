@@ -1,7 +1,12 @@
 import type { SyntaxRoot } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { attendeesOf } from "./list.ts";
-import { type People, resolveEntry, resolveList } from "./service.ts";
+import {
+	type People,
+	resolveEntry,
+	resolveList,
+	statisticsOf,
+} from "./service.ts";
 
 const tree = (...children: unknown[]) =>
 	({ type: "root", children }) as unknown as SyntaxRoot;
@@ -94,5 +99,103 @@ describe("resolveEntry", () => {
 				registry,
 			),
 		).toEqual([{ ...anna }, { ...max }]);
+	});
+});
+
+describe("the statistics of a meeting type", () => {
+	/** Attendance rows, the protocols they belong to, and the people; a row whose person is gone is skipped. */
+	const rows = [
+		{ protocolId: "a", personId: "P-1" },
+		{ protocolId: "b", personId: "P-1" },
+		{ protocolId: "b", personId: "P-2" },
+		{ protocolId: "c", personId: "P-1" },
+		{ protocolId: "d", personId: "P-1" },
+		{ protocolId: "e", personId: "P-9" },
+		{ protocolId: "f", personId: "P-2" },
+	];
+	const protocols: Record<string, { typeId: string; date: string }> = {
+		a: { typeId: "T", date: "2026-01-05" },
+		b: { typeId: "T", date: "2026-02-02" },
+		c: { typeId: "OTHER", date: "2026-02-03" },
+		e: { typeId: "T", date: "2026-02-10" },
+		f: { typeId: "T", date: "2025-12-01" },
+	};
+	const people = {
+		"P-1": { personId: "P-1", displayName: "Anna", kind: "member" },
+		"P-2": { personId: "P-2", displayName: "Carl", kind: "guest" },
+	} as Record<string, unknown>;
+
+	function deps() {
+		return {
+			db: () => ({ select: () => ({ from: async () => rows }) }) as never,
+			people: {
+				getPerson: async ({ personId }: { personId: string }) =>
+					people[personId],
+			} as unknown as People,
+			protocol: async (protocolId: string) => protocols[protocolId],
+		};
+	}
+
+	it("counts the protocols of the type that have attendance, and the people in them", async () => {
+		expect(await statisticsOf(deps(), "T", {})).toEqual({
+			protocols: 4,
+			people: [
+				{
+					personId: "P-1",
+					displayName: "Anna",
+					kind: "member",
+					attended: 2,
+					rate: 0.5,
+					firstAppearance: "2026-01-05",
+				},
+				{
+					personId: "P-2",
+					displayName: "Carl",
+					kind: "guest",
+					attended: 2,
+					rate: 0.5,
+					firstAppearance: "2025-12-01",
+				},
+			],
+		});
+	});
+
+	it("keeps the protocols inside the period, from and to inclusive", async () => {
+		expect(
+			await statisticsOf(deps(), "T", { from: "2026-01-01" }),
+		).toMatchObject({
+			protocols: 3,
+			people: [
+				{ displayName: "Anna", attended: 2 },
+				{ displayName: "Carl", attended: 1, firstAppearance: "2026-02-02" },
+			],
+		});
+		expect(await statisticsOf(deps(), "T", { to: "2026-01-31" })).toEqual({
+			protocols: 2,
+			people: [
+				{
+					personId: "P-1",
+					displayName: "Anna",
+					kind: "member",
+					attended: 1,
+					rate: 0.5,
+					firstAppearance: "2026-01-05",
+				},
+				{
+					personId: "P-2",
+					displayName: "Carl",
+					kind: "guest",
+					attended: 1,
+					rate: 0.5,
+					firstAppearance: "2025-12-01",
+				},
+			],
+		});
+	});
+
+	it("answers no people for a period without attendance", async () => {
+		expect(
+			await statisticsOf(deps(), "T", { from: "2030-01-01", to: "2030-12-31" }),
+		).toEqual({ protocols: 0, people: [] });
 	});
 });

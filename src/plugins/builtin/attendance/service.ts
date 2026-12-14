@@ -4,7 +4,7 @@
  * access and the parsed tree are injected, so the rules are testable without a plugin host.
  */
 import type { PluginDb, PluginExports, SyntaxRoot } from "@tingbok/plugin-sdk";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as v from "valibot";
 import { attendeesOf } from "./list.ts";
 import {
@@ -19,7 +19,7 @@ import type { AttendanceExports } from "./types.ts";
 /** The people plugin's exports this service uses, typed through the SDK. */
 export type People = Pick<
 	NonNullable<PluginExports["builtin:people"]>,
-	"getPerson" | "resolveHandle" | "createGuest" | "listPeople"
+	"getPerson" | "resolveHandle" | "createGuest"
 >;
 
 /** The time window and role of an entry, as the rows keep them. */
@@ -104,10 +104,17 @@ export async function rebuildProtocol(
 	deps: AttendanceDeps,
 	protocolId: string,
 ): Promise<void> {
-	const tree = await deps.readTree(protocolId);
-	const entries =
-		tree === undefined ? [] : await resolveList(attendeesOf(tree), deps.people);
 	await deps.db().transaction(async (tx) => {
+		// raw-sql: one rebuild of a protocol at a time, on every instance. The text is read under the lock, so
+		// the rebuild that runs last writes the newest text, however the deliveries interleave.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`attendance-rebuild:${protocolId}`}, 0))`,
+		);
+		const tree = await deps.readTree(protocolId);
+		const entries =
+			tree === undefined
+				? []
+				: await resolveList(attendeesOf(tree), deps.people);
 		await tx.delete(attendance).where(eq(attendance.protocolId, protocolId));
 		if (entries.length === 0) return;
 		await tx.insert(attendance).values(
@@ -261,9 +268,11 @@ export async function statisticsOf(
 		set.add(row.protocolId);
 		byPerson.set(row.personId, set);
 	}
+	const counted = dates.size;
+	type Person = NonNullable<Awaited<ReturnType<People["getPerson"]>>>;
 	const aggregated = new Map<
 		string,
-		{ protocols: Set<string>; person: Awaited<ReturnType<People["getPerson"]>> }
+		{ protocols: Set<string>; person: Person }
 	>();
 	for (const [personId, protocols] of byPerson) {
 		const person = await deps.people.getPerson({ personId });
@@ -275,14 +284,8 @@ export async function statisticsOf(
 		for (const protocolId of protocols) entry.protocols.add(protocolId);
 		aggregated.set(person.personId, entry);
 	}
-	const counted = dates.size;
+	// Every counted protocol has attendance, so `counted` is at least one wherever a person appears.
 	const people = [...aggregated.values()]
-		.filter(
-			(
-				entry,
-			): entry is typeof entry & { person: NonNullable<typeof entry.person> } =>
-				entry.person !== undefined,
-		)
 		.map(({ protocols, person }) => {
 			const attended = protocols.size;
 			const first = [...protocols].map((id) => dates.get(id)!).sort()[0]!;
@@ -291,16 +294,10 @@ export async function statisticsOf(
 				displayName: person.displayName,
 				kind: person.kind,
 				attended,
-				rate: counted === 0 ? 0 : attended / counted,
+				rate: attended / counted,
 				firstAppearance: first,
 			};
 		})
-		.sort((a, b) =>
-			a.displayName < b.displayName
-				? -1
-				: a.displayName > b.displayName
-					? 1
-					: 0,
-		);
+		.sort((a, b) => a.displayName.localeCompare(b.displayName));
 	return { protocols: counted, people };
 }
