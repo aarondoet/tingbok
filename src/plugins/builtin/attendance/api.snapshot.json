@@ -1,6 +1,8 @@
 {
 	"api": {
-		"actions": {},
+		"actions": {
+			"setPresent": "core:protocol.edit"
+		},
 		"events": {},
 		"exports": {
 			"client": {},

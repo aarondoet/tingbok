@@ -65,3 +65,25 @@ export function wasPresent(
 		(entry) => entry.personId === personId,
 	);
 }
+
+/**
+ * The `attendees` list after one person is ticked present or absent. Present adds a `person` entry
+ * unless one is there already; absent drops every `person` entry with that id. An unchanged list comes
+ * back as it was, so the write changes nothing.
+ */
+export function withPresence(
+	current: unknown,
+	personId: string,
+	present: boolean,
+): unknown {
+	const list: unknown[] = Array.isArray(current) ? current : [];
+	const isPerson = (entry: unknown): boolean =>
+		typeof entry === "object" &&
+		entry !== null &&
+		(entry as { person?: unknown }).person === personId;
+	if (present) {
+		return list.some(isPerson) ? current : [...list, { person: personId }];
+	}
+	const rest = list.filter((entry) => !isPerson(entry));
+	return rest.length === list.length ? current : rest;
+}

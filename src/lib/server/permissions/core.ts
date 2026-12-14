@@ -84,6 +84,8 @@ registerPermission({
 		"src/lib/remote/history.remote.ts",
 		"src/lib/remote/protocols.remote.ts",
 		"src/lib/server/collab/access.ts",
+		"src/lib/server/protocol-access/front-matter-write.ts",
+		"src/plugins/builtin/attendance/server.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",
 	],

@@ -4,6 +4,7 @@ import {
 	headcount,
 	type PresentEntry,
 	presentAt,
+	withPresence,
 	wasPresent,
 } from "./model.ts";
 
@@ -90,5 +91,43 @@ describe("wasPresent", () => {
 		expect(wasPresent(list, "P-1", "18:00")).toBe(false);
 		expect(wasPresent(list, "P-1", "19:00")).toBe(true);
 		expect(wasPresent(list, "P-9")).toBe(false);
+	});
+});
+
+describe("ticking a person in the attendees list", () => {
+	it("adds a person entry when present, creating the list when there is none", () => {
+		expect(withPresence(undefined, "P-3", true)).toEqual([{ person: "P-3" }]);
+		expect(withPresence(["anna"], "P-3", true)).toEqual([
+			"anna",
+			{ person: "P-3" },
+		]);
+	});
+
+	it("keeps the list as it is when the person is already there or already absent", () => {
+		const list = [{ person: "P-3" }];
+		expect(withPresence(list, "P-3", true)).toBe(list);
+		const others = ["anna", { guest: "Max" }, null];
+		expect(withPresence(others, "P-3", false)).toBe(others);
+		expect(withPresence(undefined, "P-3", false)).toBeUndefined();
+	});
+
+	it("drops every person entry with the id when absent, and keeps the rest", () => {
+		const list = [
+			"anna",
+			{ person: "P-3", role: "chair" },
+			{ guest: "Max" },
+			{ person: "P-4" },
+			{ person: "P-3", from: "19:00" },
+		];
+		expect(withPresence(list, "P-3", false)).toEqual([
+			"anna",
+			{ guest: "Max" },
+			{ person: "P-4" },
+		]);
+	});
+
+	it("treats a value that is not a list as an empty one", () => {
+		expect(withPresence("anna", "P-3", true)).toEqual([{ person: "P-3" }]);
+		expect(withPresence("anna", "P-3", false)).toBe("anna");
 	});
 });

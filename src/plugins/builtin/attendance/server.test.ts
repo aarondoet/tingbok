@@ -14,7 +14,20 @@ function fakeContext() {
 		resolveHandle: vi.fn(async () => undefined),
 		createGuest: vi.fn(async () => ({ personId: "P-77" })),
 	};
+	const actions: Record<
+		string,
+		{
+			permission: string;
+			protocol?: string;
+			handler: (input: unknown, c: unknown) => Promise<unknown>;
+		}
+	> = {};
 	const ctx = {
+		actions: {
+			define: (name: string, def: (typeof actions)[string]) => {
+				actions[name] = def;
+			},
+		},
 		plugins: {
 			get: (id: PluginId) =>
 				id === ("builtin:people" as PluginId) ? people : undefined,
@@ -31,13 +44,14 @@ function fakeContext() {
 		},
 		protocols: {
 			readTree: vi.fn(async () => undefined) as never,
+			editFrontMatter: vi.fn(async () => ({ changed: true })),
 		},
 		db: {
 			transaction: vi.fn(),
 			delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
 		},
 	};
-	return { ctx, handlers, people, assign: () => assign! };
+	return { ctx, handlers, people, actions, assign: () => assign! };
 }
 
 describe("the attendance server entry", () => {
@@ -87,6 +101,33 @@ describe("the attendance server entry", () => {
 		});
 		await handlers["protocol.delete"]!({ protocolId: "p-1" } as never);
 		expect(ctx.db.delete).toHaveBeenCalled();
+	});
+
+	it("ticks a person through the protocol's structured edit, as the caller", async () => {
+		const { default: server } = await import("./server.ts");
+		const { ctx, actions } = fakeContext();
+		(server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
+
+		const tick = actions.setPresent!;
+		expect(tick.permission).toBe("core:protocol.edit");
+		expect(tick.protocol).toBe("protocolId");
+		await expect(
+			tick.handler(
+				{ protocolId: "p-1", personId: "P-3", present: true },
+				{ db: {}, actor: { kind: "user", id: "u1" } },
+			),
+		).resolves.toEqual({ changed: true });
+		expect(ctx.protocols.editFrontMatter).toHaveBeenCalledWith(
+			"p-1",
+			"attendees",
+			expect.any(Function),
+			{ kind: "user", id: "u1" },
+		);
+		const writes = ctx.protocols.editFrontMatter as unknown as {
+			mock: { calls: [string, string, (current: unknown) => unknown][] };
+		};
+		const change = writes.mock.calls[0]![2];
+		expect(change(undefined)).toEqual([{ person: "P-3" }]);
 	});
 
 	it("refuses to run its people access while the people plugin is not running", async () => {
