@@ -24,6 +24,7 @@ import { INDEX_JOB, REINDEX_JOB } from "../collab/keys.ts";
 import type { Jobs, JobDefinition } from "../jobs/types.ts";
 import type { CoreHooks } from "../hook-points.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import {
 	lockProtocolShared,
 	readDocument,
@@ -249,7 +250,7 @@ export async function indexerJobs(
 	];
 }
 
-/** The core registry: no plugin contributes syntax until the first plugin that does is enabled. */
+/** The core registry: the registry of an instance on which no plugin contributes syntax. */
 export function coreRegistry(): SyntaxRegistry {
 	return createSyntaxRegistry([]);
 }
@@ -260,10 +261,9 @@ export async function instanceIndexerDeps(): Promise<IndexerDeps> {
 		import("../db/index.ts"),
 		import("../collab/index.ts"),
 	]);
-	const registry = coreRegistry();
 	return {
 		database: db(),
-		registry: () => registry,
+		registry: () => liveSyntaxRegistry(),
 		appendIn: appendUpdateIn,
 		hooks: hookEngine.core,
 		context: async () => ({ locale: "en", timeZone: await getTimezone() }),

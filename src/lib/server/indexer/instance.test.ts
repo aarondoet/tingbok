@@ -5,6 +5,7 @@ vi.mock("../db/index.ts", () => ({ db: () => "pool" }));
 vi.mock("../collab/index.ts", () => ({ appendUpdateIn }));
 vi.mock("../../plugin-runtime/instance.ts", () => ({
 	hookEngine: { core: "core hooks" },
+	activePluginIds: () => [],
 }));
 
 const { coreRegistry, instanceIndexerDeps } = await import("./index.ts");
