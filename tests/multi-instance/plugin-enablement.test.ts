@@ -8,7 +8,8 @@ import { PUBLIC_URL } from "./session.ts";
  * served by the other without a restart, a language pack enabled on one changes the texts and the
  * picker on the other, an older pack enabled again wins over a newer one, and disabling a pack keeps
  * a visitor's stored language and falls back to English. The first start of a fresh database enables
- * no third-party plugin: each stays disabled until an administrator enables it.
+ * the built-in plugins and no third-party plugin: each third-party plugin stays disabled until an
+ * administrator enables it.
  *
  * The test route sets the active plugins through the admin's own commands (`?active=`), answers
  * the active plugins and the available locales, and resolves a message key in a locale (`?text=`).
@@ -27,6 +28,14 @@ type State = {
 	locales: { locale: string; coverage: number }[];
 };
 
+/** The built-in plugins: enabled on the first start, and kept enabled by every test. */
+const BUILT_IN = ["builtin:attendance", "builtin:people"];
+
+/** The active plugins that are not built-in, in the order the instance reports them. */
+function thirdParty(active: string[]): string[] {
+	return active.filter((id) => !BUILT_IN.includes(id));
+}
+
 async function state(url: string): Promise<State> {
 	const response = await fetch(`${url}/test/plugin-pages`);
 	expect(response.status).toBe(200);
@@ -36,7 +45,7 @@ async function state(url: string): Promise<State> {
 /** Sets the active plugins on an instance through the admin commands (the test route). */
 async function activate(url: string, ids: string[]): Promise<void> {
 	const response = await fetch(
-		`${url}/test/plugin-pages?active=${encodeURIComponent(ids.join(","))}`,
+		`${url}/test/plugin-pages?active=${encodeURIComponent([...BUILT_IN, ...ids].join(","))}`,
 	);
 	expect(response.status).toBe(200);
 }
@@ -71,26 +80,28 @@ const LOGIN_BUTTON = "login_button";
 
 describe("plugin enablement across two instances", () => {
 	it("leaves every third-party plugin of a fresh database disabled, on both instances", async () => {
-		// Only the bundled people plugin is enabled by the first start; one enablement is recorded.
+		// Only the bundled built-in plugins are enabled by the first start; one enablement each is recorded.
 		const [epoch] = await database.sql<{ epoch: string }[]>`
 			SELECT epoch FROM plugin_activation`;
-		expect(Number(epoch!.epoch)).toBe(1);
+		expect(Number(epoch!.epoch)).toBe(BUILT_IN.length);
 		const [enabled] = await database.sql<{ n: number }[]>`
 			SELECT count(*)::int AS n FROM audit_log WHERE action = 'core:plugin.enabled'`;
-		expect(enabled!.n).toBe(1);
+		expect(enabled!.n).toBe(BUILT_IN.length);
 		for (const instance of [a!, b!]) {
-			expect((await state(instance.url)).active).toEqual(["builtin:people"]);
+			expect((await state(instance.url)).active.sort()).toEqual(
+				[...BUILT_IN].sort(),
+			);
 		}
 	});
 
 	it("serves a change made on one instance on the other, without a restart", async () => {
 		await activate(a!.url, [SAMPLE]);
 		await expect
-			.poll(async () => (await state(b!.url)).active)
+			.poll(async () => thirdParty((await state(b!.url)).active))
 			.toEqual([SAMPLE]);
 		await activate(a!.url, [SAMPLE, PACK_A]);
 		await expect
-			.poll(async () => (await state(b!.url)).active.sort())
+			.poll(async () => thirdParty((await state(b!.url)).active).sort())
 			.toEqual([PACK_A, SAMPLE].sort());
 	});
 
