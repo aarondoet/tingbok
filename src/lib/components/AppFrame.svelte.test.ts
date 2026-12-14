@@ -114,9 +114,11 @@ describe("AppFrame in English", () => {
 		await expect
 			.element(signedIn.getByRole("menuitem", { name: "Settings" }))
 			.toHaveAttribute("href", "/settings");
-		await expect
-			.element(signedIn.getByRole("menuitem", { name: "Sessions" }))
-			.toHaveAttribute("href", "/account/sessions");
+		// The sessions are reached from the settings page, not from this menu.
+		expect(
+			signedIn.getByRole("menuitem", { name: "Sessions" }).query(),
+		).toBeNull();
+		expect(account.element().querySelector("svg")).not.toBeNull();
 		await expect
 			.element(signedIn.getByRole("menuitem", { name: "Sign out" }))
 			.toBeVisible();

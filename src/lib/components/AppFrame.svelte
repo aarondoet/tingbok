@@ -89,7 +89,13 @@
 				<Dropdown label={m.shell_user_menu()}>
 					{#snippet trigger(attrs)}
 						<button type="button" {...attrs} class={userButton}>
-							{user.name}
+							{user.name}<svg
+								aria-hidden="true"
+								viewBox="0 0 16 16"
+								class="size-3 fill-none stroke-current stroke-2"
+							>
+								<path d="M3.5 6 8 10.5 12.5 6" />
+							</svg>
 						</button>
 					{/snippet}
 					<DropdownItem href={resolve("/(app)/settings")}>
@@ -100,9 +106,6 @@
 							{m.shell_administration()}
 						</DropdownItem>
 					{/if}
-					<DropdownItem href={resolve("/(app)/account/sessions")}>
-						{m.account_sessions_link()}
-					</DropdownItem>
 					<DropdownItem type="submit">{m.auth_sign_out()}</DropdownItem>
 				</Dropdown>
 			{:else}
