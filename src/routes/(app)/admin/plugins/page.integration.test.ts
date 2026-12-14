@@ -116,6 +116,7 @@ describe("the plugin admin page's load", () => {
 		expect(data.plugins).toEqual([
 			expect.objectContaining({ id: "builtin:people" }),
 			expect.objectContaining({ id: "builtin:attendance" }),
+			expect.objectContaining({ id: "builtin:printer" }),
 		]);
 	});
 

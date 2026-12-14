@@ -45,6 +45,7 @@ describe("the plugin build in development", () => {
 			).toEqual([
 				["builtin:people", "plugin_builtin_people_title"],
 				["builtin:attendance", "plugin_builtin_attendance_title"],
+				["builtin:printer", "plugin_builtin_printer_title"],
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
@@ -57,6 +58,7 @@ describe("the plugin build in development", () => {
 			expect(migrations.migrations.map((m) => m.id)).toEqual([
 				"builtin:people",
 				"builtin:attendance",
+				"builtin:printer",
 				"fixture:sample",
 			]);
 		} finally {
@@ -82,6 +84,7 @@ describe("the plugin build in development", () => {
 			expect(modules.manifests.map((m) => m.id)).toEqual([
 				"builtin:people",
 				"builtin:attendance",
+				"builtin:printer",
 			]);
 		} finally {
 			await server.close();

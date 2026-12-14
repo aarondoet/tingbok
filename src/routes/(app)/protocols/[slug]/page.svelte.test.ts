@@ -316,6 +316,35 @@ describe("the protocol page", () => {
 			.toBeVisible();
 	});
 
+	it("shows the actions plugins add to the protocol toolbar", async () => {
+		const runtime = new ClientRuntime(
+			[
+				{
+					id: "acme:action",
+					version: "1.0.0",
+					manifest: { id: "acme:action", version: "1.0.0" } as never,
+					entry: {
+						kind: "client",
+						setup: (ctx: { ui: { slot: (...args: unknown[]) => void } }) => {
+							ctx.ui.slot("protocol.toolbar", Text, { order: 1 });
+						},
+					} as never,
+				},
+			] as never,
+			undefined,
+		);
+		const screen = await render(Provide, {
+			props: {
+				runtime,
+				target: Page as never,
+				props: { data: { ...base, canEdit: true, hasInternal: true } },
+			},
+		});
+		await expect
+			.element(screen.getByRole("group", { name: "Protocol actions" }))
+			.toBeInTheDocument();
+	});
+
 	it("opens the editors of a planned protocol, which start with their agenda collapsed", async () => {
 		rooms.options.length = 0;
 		const screen = await render(Page, {

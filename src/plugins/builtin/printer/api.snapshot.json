@@ -1,0 +1,202 @@
+{
+	"api": {
+		"actions": {
+			"jobs": "builtin:printer.print",
+			"print": "builtin:printer.print",
+			"printAgain": "builtin:printer.print",
+			"printerSettings": "builtin:printer.manage",
+			"printers": "builtin:printer.print",
+			"savePrinters": "builtin:printer.manage",
+			"testConnection": "builtin:printer.manage",
+			"testPage": "builtin:printer.manage"
+		},
+		"events": {
+			"job.completed": "event",
+			"job.failed": "event"
+		},
+		"exports": {
+			"client": {
+				"GroupPicker": "Component<any, {}, string>",
+				"PersonChip": "Component<any, {}, string>",
+				"PersonPicker": "Component<any, {}, string>"
+			},
+			"server": {
+				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
+				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
+				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"builtin:printer.manage": {
+				"rule": {
+					"admin": true
+				},
+				"scope": "global"
+			},
+			"builtin:printer.print": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
+		"settings": {
+			"global": {
+				"entries": {
+					"defaultPrinterId": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"maxCopies": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"printers": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"entries": {
+									"allowedGroups": {
+										"schema": "optional",
+										"wrapped": {
+											"item": {
+												"schema": "string"
+											},
+											"schema": "array"
+										}
+									},
+									"defaults": {
+										"entries": {
+											"colorMode": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														"color",
+														"monochrome"
+													],
+													"schema": "picklist"
+												}
+											},
+											"copies": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "number"
+												}
+											},
+											"media": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											},
+											"orientation": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														"portrait",
+														"landscape"
+													],
+													"schema": "picklist"
+												}
+											},
+											"pageRanges": {
+												"schema": "optional",
+												"wrapped": {
+													"schema": "string"
+												}
+											},
+											"quality": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														"draft",
+														"normal",
+														"high"
+													],
+													"schema": "picklist"
+												}
+											},
+											"rawIppAttributes": {
+												"schema": "optional",
+												"wrapped": {
+													"item": {
+														"entries": {
+															"name": {
+																"schema": "string"
+															},
+															"value": {
+																"schema": "string"
+															}
+														},
+														"schema": "object"
+													},
+													"schema": "array"
+												}
+											},
+											"sides": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														"one-sided",
+														"two-sided-long-edge",
+														"two-sided-short-edge"
+													],
+													"schema": "picklist"
+												}
+											}
+										},
+										"schema": "object"
+									},
+									"id": {
+										"schema": "string"
+									},
+									"name": {
+										"schema": "string"
+									},
+									"uri": {
+										"schema": "string"
+									},
+									"userOverridable": {
+										"item": {
+											"schema": "string"
+										},
+										"schema": "array"
+									}
+								},
+								"schema": "object"
+							},
+							"schema": "array"
+						}
+					}
+				},
+				"schema": "object"
+			},
+			"user": {
+				"entries": {
+					"copies": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"preferredPrinterId": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "builtin:printer",
+	"version": "0.1.0"
+}

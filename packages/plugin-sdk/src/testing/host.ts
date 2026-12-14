@@ -11,6 +11,7 @@ import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
 import type {
 	ActionDeclarations,
 	ProtocolReader,
+	ServerContext,
 	SettingsSchemas,
 	UserRecord,
 	Users,
@@ -94,6 +95,8 @@ export interface TestHostOptions {
 	baseUrl?: string;
 	/** The accounts `ctx.users` serves. Without them the directory is empty. */
 	users?: readonly UserRecord[];
+	/** The groups of each account, for `ctx.permissions.allows` (a group check). Without them nobody is in a group. */
+	userGroups?: Readonly<Record<string, readonly string[]>>;
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
@@ -184,11 +187,66 @@ function fakeProtocolReader(
 		editFrontMatter: async () => ({ changed: false }),
 		listAttachments: async () => [],
 		getType: async () => undefined,
+		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
+		// only to the system actor (the same rule as the host's reader).
+		exportPdf: async (id, { version, blockRef }, actor) => {
+			const found = find(id);
+			if (!found) return undefined;
+			if (version === "internal" && actor.kind !== "system") {
+				throw new Error("forbidden: the internal version needs read-internal");
+			}
+			const suffix = blockRef === undefined ? "" : `-${blockRef}`;
+			return {
+				bytes: new TextEncoder().encode(
+					`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
+				),
+				filename: `${found.slug ?? id}${suffix}.pdf`,
+			};
+		},
 		listIds: async ({ after, limit }) =>
 			protocols
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+	};
+}
+
+/**
+ * `ctx.storage` of one plugin, in memory: the bytes of each key. A test restarts with an empty store, as
+ * a process restart would not keep one either.
+ */
+function fakeStorage(): ServerContext["storage"] {
+	const files = new Map<string, Uint8Array>();
+	return {
+		put: async (key, data) => {
+			files.set(key, new Uint8Array(data));
+		},
+		get: async (key) => files.get(key),
+		delete: async (key) => {
+			files.delete(key);
+		},
+	};
+}
+
+/**
+ * `ctx.permissions.allows` over fixed groups: the system passes; a user passes when no group is named, or
+ * when the user holds one of them; anonymous and token actors are refused. The testkit has no policy
+ * rules, so every signed-in user holds the permissions the rules would grant them.
+ */
+function fakePermissionsAllows(
+	userGroups: Readonly<Record<string, readonly string[]>>,
+): (
+	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+	permission: string,
+	options?: { groups?: readonly string[] },
+) => Promise<boolean> {
+	return async (actor, _permission, options = {}) => {
+		if (actor.kind === "system") return true;
+		if (actor.kind !== "user" || actor.id === undefined) return false;
+		const groups = options.groups ?? [];
+		if (groups.length === 0) return true;
+		const held = userGroups[actor.id] ?? [];
+		return groups.some((group) => held.includes(group));
 	};
 }
 
@@ -507,6 +565,8 @@ export async function createTestHost(
 				plugins: access,
 				localeOf: async () => "en",
 				users: fakeUsers(options.users ?? []),
+				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
+				storage: fakeStorage(),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {

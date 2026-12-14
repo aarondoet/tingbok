@@ -73,8 +73,8 @@ describe("availableLocales", () => {
 			{ locale: "de", coverage: 1 },
 			{ locale: "en", coverage: 1 },
 		]);
-		// The bundled plugins are enabled: attendance (source 2) and people (source 1) come before core (source 0).
-		expect(activeSources()).toEqual({ sources: [2, 1, 0], epoch: 0 });
+		// The bundled plugins are enabled: printer (source 3), attendance (source 2) and people (source 1) come before core (source 0).
+		expect(activeSources()).toEqual({ sources: [3, 2, 1, 0], epoch: 0 });
 	});
 
 	it("computes coverage from build metadata", () => {
@@ -103,7 +103,7 @@ describe("handleLocale", () => {
 		expect(await handle(e)).toBe('<html lang="de" dir="ltr">');
 		expect(e.locals.i18n).toEqual({
 			locale: "de",
-			sources: [2, 1, 0],
+			sources: [3, 2, 1, 0],
 			epoch: 0,
 		});
 		expect(e.locals.timeZone).toBe("Europe/Berlin");
@@ -414,7 +414,7 @@ describe("per-locale message files on the server", () => {
 	it("writes the active sources into the page", async () => {
 		const e = event({});
 		expect(await handle(e, '<html data-i18n-sources="%i18n.sources%">')).toBe(
-			'<html data-i18n-sources="2,1,0">',
+			'<html data-i18n-sources="3,2,1,0">',
 		);
 	});
 });

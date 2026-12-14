@@ -37,6 +37,13 @@ import { loadTypeAccess } from "../../src/lib/server/permissions/type-access.ts"
 import type { Actor } from "../../src/lib/server/permissions/types.ts";
 import { redactInternal } from "../../src/lib/syntax/access.ts";
 import {
+	pluginPdf,
+	type PluginPdfDeps,
+} from "../../src/lib/server/pdf/plugin-export.ts";
+import { DEFAULT_TEMPLATE } from "../../src/lib/server/pdf/default-template.ts";
+import { noHooks } from "../helpers/hooks.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import {
 	ALL_INTERNAL_MARKERS,
 	INTERNAL_MARKERS,
 	PUBLIC_MARKER,
@@ -217,13 +224,64 @@ describe("confidentiality of internal parts", () => {
 
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
-		const reader = protocolReader(access, parseFor, notWired);
+		const reader = protocolReader(access, parseFor, notWired, notWired);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
 		expect(
 			await canReadInternal(access, { kind: "user", id: "member" }, id),
 		).toBe(false);
+	});
+
+	it("the plugin PDF gives a public reader no marker in the rendered page, and refuses the internal version", async () => {
+		const rendered: string[] = [];
+		const pdfDeps: PluginPdfDeps = {
+			database: db,
+			access,
+			loadPolicy: async () => policy,
+			userLocale: async () => undefined,
+			hooks: noHooks,
+			storage: {} as never,
+			pool: {
+				render: async (page) => {
+					rendered.push(`${page.html}${page.header}${page.footer}`);
+					return new Uint8Array([37]);
+				},
+			},
+			attachments: () => ({ read: async () => undefined }),
+			parseOptions: parseRegistry.parseOptions,
+			clock: () => Temporal.Now.instant(),
+			template: async () => ({ template: DEFAULT_TEMPLATE, version: 1 }),
+			timeZone: async () => "UTC",
+		};
+		const reader = protocolReader(
+			access,
+			parseFor,
+			notWired,
+			(id, options, actor) => pluginPdf(pdfDeps, id, options, actor),
+		);
+		for (const published of [false, true]) {
+			const id = await fixtureProtocol(published);
+			expect(
+				await reader.exportPdf(id, {}, { kind: "user", id: "member" }),
+			).toBeDefined();
+			// Whatever an anonymous reader gets back is captured too and must hold no marker.
+			await reader
+				.exportPdf(id, {}, { kind: "anonymous" })
+				.catch(() => undefined);
+			await expect(
+				reader.exportPdf(
+					id,
+					{ version: "internal" },
+					{ kind: "user", id: "member" },
+				),
+			).rejects.toThrow();
+			await expect(
+				reader.exportPdf(id, { version: "internal" }, { kind: "anonymous" }),
+			).rejects.toThrow();
+		}
+		expectNoMarkers(rendered);
+		expect(rendered.join("")).toContain(PUBLIC_MARKER);
 	});
 
 	it("the collaboration room admits a public reader without internal read", async () => {

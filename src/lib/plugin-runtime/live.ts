@@ -16,6 +16,21 @@ import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
+import { storage } from "../server/storage/index.ts";
+import { loadPolicy } from "../server/permissions/index.ts";
+import {
+	allowsPluginActor,
+	type PluginPermissionDeps,
+} from "../server/permissions/plugin-check.ts";
+import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { attachmentSource } from "../server/pdf/attachment-source.ts";
+import { pdfPool } from "../server/pdf/index.ts";
+import { pluginPdf, type PluginPdfDeps } from "../server/pdf/plugin-export.ts";
+import { resolveTemplate } from "../server/pdf/templates.ts";
+import {
+	pluginFileStorage,
+	type PluginFileDeps,
+} from "../server/plugin-storage/files.ts";
 import { userDirectory } from "../server/auth/directory.ts";
 import { logger } from "../server/log.ts";
 import {
@@ -312,7 +327,63 @@ export async function startPluginServers(
 	return plugins;
 }
 
+/** The instance's services a plugin's files use (read at each call). */
+export function livePluginFileDeps(): PluginFileDeps {
+	return {
+		database: db(),
+		storage: storage(),
+		pendingGraceSeconds: startupConfig().storage.pendingGraceSeconds,
+		clock: () => Temporal.Now.instant(),
+	};
+}
+
+/** The instance's services a plugin's PDF export uses (read at each call). */
+export function livePluginPdfDeps(): PluginPdfDeps {
+	return {
+		database: db(),
+		access: protocolAccessDeps(),
+		loadPolicy,
+		userLocale: async (userId) =>
+			(
+				await db().query.user.findFirst({
+					columns: { locale: true },
+					where: { id: userId },
+				})
+			)?.locale,
+		hooks: hookEngine.core,
+		storage: storage(),
+		pool: pdfPool(),
+		attachments: (protocolId) => attachmentSource(db(), storage(), protocolId),
+		parseOptions: CORE_REGISTRY.parseOptions,
+		clock: () => Temporal.Now.instant(),
+		template: (typeId) => resolveTemplate(db(), storage(), typeId),
+		timeZone: (protocolId) => getTimezone({ protocol: { id: protocolId } }),
+	};
+}
+
+/** The arguments of a plugin's PDF export: the protocol, the options and the actor. */
+type PdfExportArgs =
+	Parameters<typeof pluginPdf> extends [unknown, ...infer Rest] ? Rest : never;
+
+/** A plugin's PDF export on this instance, for the protocol reader. */
+export function livePluginExportPdf(
+	...args: PdfExportArgs
+): ReturnType<typeof pluginPdf> {
+	return pluginPdf(livePluginPdfDeps(), ...args);
+}
+
 /** The server context of one plugin, from this instance's services. */
+/**
+ * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
+ * with the groups the plugin passes as data.
+ */
+export function livePermissionsAllows(
+	protocols: PluginPermissionDeps,
+): ServerContext["permissions"]["allows"] {
+	return (actor, permission, options) =>
+		allowsPluginActor(protocols, actor, permission, options);
+}
+
 function contextFor(
 	entry: SetupEntry,
 	registered: Parameters<typeof buildServerContext>[0]["registrations"],
@@ -346,12 +417,15 @@ function contextFor(
 		},
 		users: userDirectory(),
 		timeZone: (context) => getTimezone(context as TimezoneContext),
+		storage: pluginFileStorage(id, livePluginFileDeps),
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,
 			frontMatterWriter(protocols, liveSyntaxRegistry, appendUpdateIn),
+			livePluginExportPdf,
 		),
 		access: accessChecker(protocols),
+		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({
 			database: db,
 			groups: protocols.groups,
