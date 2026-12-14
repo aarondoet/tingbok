@@ -122,6 +122,11 @@ describe("the testkit's protocol reader", () => {
 			expect(
 				await ctx.protocols.readTree("a", { version: "public" }),
 			).toBeUndefined();
+			expect(
+				await ctx.protocols.editFrontMatter("a", "attendees", () => [], {
+					kind: "system",
+				}),
+			).toEqual({ changed: false });
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
 			expect(await ctx.protocols.listIds({ after: "a", limit: 5 })).toEqual([
 				"b",

@@ -253,9 +253,9 @@ export interface ProtocolSummary {
 }
 
 /**
- * The read API for core protocol data, run as the `system` actor. Text read with
- * `version: "internal"` carries the plugin contract: keep the `access` flag, and filter for
- * readers without internal read.
+ * The API for core protocol data: reads run as the `system` actor, and the front-matter write is a
+ * structured edit (the same path as the editors). Text read with `version: "internal"` carries the
+ * plugin contract: keep the `access` flag, and filter for readers without internal read.
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
@@ -263,6 +263,19 @@ export interface ProtocolReader {
 		protocolId: string,
 		options: { version: "public" | "internal" },
 	): Promise<string | undefined>;
+	/**
+	 * Changes one key of the protocol's leading front matter. `change` gets the key's current value and
+	 * returns the new one (`undefined` removes it); it runs inside the write, so it must be pure and quick.
+	 * A user actor is checked with `core:protocol.edit` and their current groups; the author of the update
+	 * is that user. A publishing or published protocol is refused. Returns whether the text changed: an
+	 * unchanged value writes nothing.
+	 */
+	editFrontMatter(
+		protocolId: string,
+		key: string,
+		change: (current: unknown) => unknown,
+		actor: { kind: "user"; id: string } | { kind: "system" },
+	): Promise<{ changed: boolean }>;
 	/**
 	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for
 	 * projections: a plugin rebuilds its rows from it after `document.indexed`. Same versions and
