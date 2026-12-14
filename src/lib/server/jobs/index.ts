@@ -17,6 +17,7 @@ import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
 import { publishJobs } from "../protocols/publish.ts";
+import { currentActivation } from "#lib/plugin-runtime/live.ts";
 import { registerRuleHandlers, rulesJobs } from "../rules/jobs.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -99,6 +100,8 @@ export async function startJobs(
 			jobs: jobs(),
 			clock: () => Temporal.Now.instant(),
 			zone: getTimezone,
+			running: (pluginId) =>
+				(currentActivation().order as readonly string[]).includes(pluginId),
 			log: logger,
 		}))),
 		...(await backgroundRefreshJobs({

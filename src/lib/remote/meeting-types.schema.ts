@@ -15,7 +15,7 @@ import {
 } from "#lib/meeting-types/values.ts";
 import { FIELD_KINDS, type FieldDef } from "#lib/syntax/frontmatter.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { CORE_ACTION_IDS } from "#lib/rules/catalogue.ts";
+import { RULE_ACTION_IDS } from "#lib/rules/catalogue.ts";
 import {
 	OFFSET_MINUTES_MAX,
 	offsetOfMinutes,
@@ -307,7 +307,7 @@ const RuleRow = v.object({
 			() => m.meeting_type_error_rule_offset(),
 		),
 	),
-	action: v.picklist(CORE_ACTION_IDS, () => m.meeting_type_error_rule_action()),
+	action: v.picklist(RULE_ACTION_IDS, () => m.meeting_type_error_rule_action()),
 });
 
 /** The rules of a type as stored (`meeting_type.rules`): an offset is an ISO duration, absent for none. */
