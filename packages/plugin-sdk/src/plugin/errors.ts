@@ -5,6 +5,7 @@ export type ManifestErrorCode =
 	| "invalid-range"
 	| "invalid-permission"
 	| "invalid-hook-point"
+	| "invalid-rule-action"
 	| "invalid-field"
 	| "duplicate";
 

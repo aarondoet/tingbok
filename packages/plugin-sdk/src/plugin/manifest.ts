@@ -35,6 +35,11 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	permissions?: PermissionDef[];
 	/** Hook points this plugin exposes. */
 	hookPoints?: HookPointDef[];
+	/**
+	 * Rule actions this plugin runs for a meeting type's rules. The editor lists them and builds each action's
+	 * config form from its schema; the host hands the run to the plugin through the `rule.action` hook.
+	 */
+	ruleActions?: RuleActionDef[];
 	settings?: S;
 	/** Front-matter keys this plugin owns. */
 	frontmatter?: Record<string, GenericSchema>;
@@ -43,7 +48,18 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	docs?: { dir: string };
 }
 
+/** A rule action a plugin offers: its id, its label and the schema of the config a rule stores with it. */
+export interface RuleActionDef {
+	/** `<pluginId>/<name>`: the plugin's own namespace, as the rule's action id. */
+	id: string;
+	/** A reference to one of the plugin's own messages, shown in the rule editor. */
+	label: I18nKey;
+	/** The Valibot schema of the action's config. */
+	config: GenericSchema;
+}
+
 const DEPENDENCY_KINDS = ["required", "optional", "recommended"] as const;
+const RULE_ACTION_TAIL = /^[a-z0-9][a-z0-9-]*$/;
 const PERMISSION_TAIL = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$/;
 const HOOK_POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 
@@ -51,6 +67,15 @@ function isMessage(value: unknown): value is I18nKey {
 	return (
 		typeof value === "function" &&
 		typeof (value as { key?: unknown }).key === "string"
+	);
+}
+
+/** A Valibot schema (it has the `kind` a schema object carries). */
+function isSchema(value: unknown): value is GenericSchema {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		(value as { kind?: unknown }).kind === "schema"
 	);
 }
 
@@ -176,6 +201,44 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 			});
 		}
 		seenPoints.add(point.name);
+	});
+
+	const seenRuleActions = new Set<string>();
+	manifest.ruleActions?.forEach((action, index) => {
+		const path = `ruleActions[${index}]`;
+		const prefix = `${manifest.id}/`;
+		if (
+			!action.id.startsWith(prefix) ||
+			!RULE_ACTION_TAIL.test(action.id.slice(prefix.length))
+		) {
+			add({
+				code: "invalid-rule-action",
+				path: `${path}.id`,
+				message: `"${action.id}" is outside the namespace of ${manifest.id}: use ${prefix}<name>`,
+			});
+		}
+		if (!isMessage(action.label)) {
+			add({
+				code: "invalid-field",
+				path: `${path}.label`,
+				message: "must be a message reference such as m.title",
+			});
+		}
+		if (!isSchema(action.config)) {
+			add({
+				code: "invalid-field",
+				path: `${path}.config`,
+				message: "must be a Valibot schema",
+			});
+		}
+		if (seenRuleActions.has(action.id)) {
+			add({
+				code: "duplicate",
+				path: `${path}.id`,
+				message: `"${action.id}" is declared twice`,
+			});
+		}
+		seenRuleActions.add(action.id);
 	});
 
 	return issues;
