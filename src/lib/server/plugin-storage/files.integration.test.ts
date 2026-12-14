@@ -147,6 +147,22 @@ describe("the plugin's files", () => {
 		expect(await getPluginFile(deps, PLUGIN, "lost")).toBeUndefined();
 	});
 
+	it("fails a read the storage cannot serve, rather than reading the key as absent", async () => {
+		await putPluginFile(deps, PLUGIN, "broken", encode("x"));
+		const broken: PluginFileDeps = {
+			...deps,
+			storage: {
+				...storage,
+				get: async () => {
+					throw new Error("disk on fire");
+				},
+			},
+		};
+		await expect(getPluginFile(broken, PLUGIN, "broken")).rejects.toThrow(
+			"disk on fire",
+		);
+	});
+
 	it("rejects keys that are empty, too long, or contain control characters", async () => {
 		for (const key of ["", "x".repeat(513), "a\nb", "a\u007fb"]) {
 			await expect(
