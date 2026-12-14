@@ -19,7 +19,7 @@ import {
 	decodeMessage,
 	encodeRequest,
 	ipp,
-	IppMessage,
+	type IppMessage,
 	JOB_STATE,
 	OPERATION,
 	valueOf,
