@@ -17,14 +17,17 @@ test(
 		await signInAs(page, email);
 		await expect(page).toHaveURL("/");
 		await expect(
-			banner.getByText("Signed in as Sam Sign-In").filter({ visible: true }),
+			banner.getByRole("button", { name: "Sam Sign-In" }),
 		).toBeVisible();
 		await expect(banner.getByRole("link", { name: "Sign in" })).toHaveCount(0);
 
-		await banner.getByRole("button", { name: "Sign out" }).click();
+		await banner.getByRole("button", { name: "Sam Sign-In" }).click();
+		await page.getByRole("menuitem", { name: "Sign out" }).click();
 		await expect(page).toHaveURL("/");
 		await expect(banner.getByRole("link", { name: "Sign in" })).toBeVisible();
-		await expect(banner.getByText("Signed in as Sam Sign-In")).toHaveCount(0);
+		await expect(
+			banner.getByRole("button", { name: "Sam Sign-In" }),
+		).toHaveCount(0);
 	},
 );
 
@@ -46,10 +49,7 @@ test(
 			.click();
 		await expect(page).toHaveURL("/test/needs-js");
 		await expect(
-			page
-				.getByRole("banner")
-				.getByText("Signed in as Rita Return")
-				.filter({ visible: true }),
+			page.getByRole("banner").getByRole("button", { name: "Rita Return" }),
 		).toBeVisible();
 	},
 );
@@ -78,10 +78,7 @@ test("loginAs signs in, and again from its cached session", async ({
 	};
 	await loginAs(user);
 	await expect(
-		page
-			.getByRole("banner")
-			.getByText("Signed in as Cara Cache")
-			.filter({ visible: true }),
+		page.getByRole("banner").getByRole("button", { name: "Cara Cache" }),
 	).toBeVisible();
 	await context.clearCookies();
 	await page.reload();
@@ -90,10 +87,7 @@ test("loginAs signs in, and again from its cached session", async ({
 	).toBeVisible();
 	await loginAs(user);
 	await expect(
-		page
-			.getByRole("banner")
-			.getByText("Signed in as Cara Cache")
-			.filter({ visible: true }),
+		page.getByRole("banner").getByRole("button", { name: "Cara Cache" }),
 	).toBeVisible();
 });
 
@@ -179,9 +173,9 @@ test.describe("the user's language", () => {
 			await first.goto("/");
 			await expect(first.locator("html")).toHaveAttribute("lang", "de");
 			await signInAs(first, email);
-			await expect(first.getByRole("banner")).toContainText(
-				"Angemeldet als Greta Grün",
-			);
+			await expect(
+				first.getByRole("banner").getByRole("button", { name: "Greta Grün" }),
+			).toBeVisible();
 			await german.close();
 
 			const english = await browser.newContext({ locale: "en-GB" });

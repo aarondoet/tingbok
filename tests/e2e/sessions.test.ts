@@ -44,10 +44,8 @@ test(
 	{ tag: ["@no-js"] },
 	async ({ page, browser, expectAccessible }) => {
 		const { elsewhere, address } = await signedInTwice(page, browser);
-		await page
-			.getByRole("link", { name: "Sessions" })
-			.filter({ visible: true })
-			.click();
+		await page.getByRole("button", { name: "Sven Sessions" }).click();
+		await page.getByRole("menuitem", { name: "Sessions" }).click();
 		await expect(page).toHaveURL("/account/sessions");
 		await expect(page).toHaveTitle("Sessions · Tingbok");
 		const rows = page
