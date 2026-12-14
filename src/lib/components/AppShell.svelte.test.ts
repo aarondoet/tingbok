@@ -32,7 +32,7 @@ describe("AppShell in English", () => {
 			.element(screen.getByRole("complementary", { name: "Administration" }))
 			.toBeVisible();
 		await expect
-			.element(screen.getByRole("link", { name: "Account" }))
+			.element(screen.getByRole("link", { name: "Account bar" }))
 			.toBeVisible();
 		await expect.element(screen.getByText("Menu")).not.toBeVisible();
 		await expect
@@ -42,6 +42,17 @@ describe("AppShell in English", () => {
 		await expect
 			.element(screen.getByRole("contentinfo"))
 			.toHaveTextContent("Version 1.0.0");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("opens the More menu of the navbar with its entries", async () => {
+		await wide();
+		const screen = await render(Harness);
+		const more = screen.getByRole("button", { name: "More" });
+		await more.click();
+		await expect
+			.element(screen.getByRole("menuitem", { name: "Meeting types" }))
+			.toHaveAttribute("href", "#types");
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
@@ -58,8 +69,11 @@ describe("AppShell in English", () => {
 			.element(screen.getByRole("complementary", { name: "Administration" }))
 			.toBeVisible();
 		await expect
-			.element(screen.getByRole("link", { name: "Account" }))
+			.element(screen.getByRole("link", { name: "Account menu" }))
 			.toBeVisible();
+		await expect
+			.element(nav.getByRole("link", { name: "Meeting types" }))
+			.toHaveAttribute("href", "#types");
 		await expectNoAxeViolationsInBothThemes(screen.container);
 		await nav.getByRole("link", { name: "Todos" }).click();
 		expect(screen.container.querySelector("details")?.open).toBe(false);
@@ -127,13 +141,13 @@ describe("AppShell in English", () => {
 		).toBe(false);
 	});
 
-	it("keeps the content at most 80rem wide and centred, with side margins", async () => {
+	it("keeps the content at most 72rem wide and centred, with side margins", async () => {
 		await page.viewport(1800, 900);
 		const screen = await render(Harness, { withExtras: false });
 		const main = screen.getByRole("main").element();
 		const content = main.firstElementChild!.getBoundingClientRect();
 		const box = main.getBoundingClientRect();
-		expect(content.width).toBe(1280);
+		expect(content.width).toBe(1152);
 		expect(
 			Math.abs(content.left - box.left - (box.right - content.right)),
 		).toBeLessThan(1);

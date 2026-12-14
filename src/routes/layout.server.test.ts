@@ -23,6 +23,16 @@ vi.mock("#lib/server/i18n.ts", () => ({
 	languageOptions: (current: string) => [{ locale: current, label: "x" }],
 }));
 
+const policy = vi.hoisted(() => ({ can: vi.fn() }));
+vi.mock("#lib/server/permissions/request.ts", () => ({
+	actorOf: (locals: { user?: { id: string } }) => ({
+		kind: "user",
+		id: locals.user?.id,
+		groups: [],
+	}),
+	requestPolicy: async () => policy,
+}));
+
 beforeEach(() => {
 	seoSettings.mockResolvedValue({ value: DEFAULT_SEO_SETTINGS, version: 0 });
 });
@@ -39,6 +49,7 @@ it("passes the locale, sources, zone, language options, version and no user to t
 		languages: [{ locale: "de", label: "x" }],
 		version: "1.2.3",
 		user: null,
+		adminSections: [],
 		plugins: ["builtin:todos"],
 		epoch: 3,
 		path: "/de/",
@@ -64,4 +75,19 @@ it("passes only the signed-in user's name", async () => {
 		url: new URL("http://localhost/"),
 	} as never);
 	expect(data).toMatchObject({ user: { name: "Ida" } });
+});
+
+it("lists the administration sections the signed-in user may open", async () => {
+	policy.can.mockImplementation(
+		(_actor: unknown, permission: string) => permission === "core:audit.read",
+	);
+	const data = await load({
+		locals: {
+			i18n: { locale: "de", sources: [0], epoch: 0 },
+			timeZone: "UTC",
+			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "de" },
+		},
+		url: new URL("http://localhost/"),
+	} as never);
+	expect(data).toMatchObject({ adminSections: ["audit"] });
 });

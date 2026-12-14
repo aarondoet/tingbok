@@ -1,20 +1,23 @@
 <!--
 	The app's page frame: the app shell filled with the brand (a link to the start page), the main
-	navigation, the user area (who is signed in, a link to their sessions and a sign-out button, or
-	a link to sign in) and the footer (the running version, the language picker and the theme
-	toggle). It also sets the document title, "<title> · <site name>". Every app page and every error page is
-	rendered in it.
+	navigation with its "More" menu, the user area (a menu with settings, administration and sign-out
+	for a signed-in user, a link to sign in otherwise) and the footer (the running version, the
+	language picker and the theme toggle). The sidebar follows the page's area: the settings, or the
+	administration sections the user may open. It also sets the document title, "<title> · <site
+	name>". Every app page and every error page is rendered in it.
 -->
 <script lang="ts">
+	import { Button, Dropdown, DropdownItem } from "@tingbok/plugin-sdk/ui";
 	import type { Snippet } from "svelte";
-	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { resolve } from "$app/paths";
+	import type { AdminSectionId } from "#lib/admin-sections.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { documentTitle, SITE_NAME } from "#lib/site.ts";
 	import AppShell from "./AppShell.svelte";
 	import LanguagePicker from "./LanguagePicker.svelte";
-	import { mainNav } from "./nav.ts";
+	import { adminNav, mainNav, moreNav, sidebarFor } from "./nav.ts";
 	import ThemeToggle from "./ThemeToggle.svelte";
+	import type { UserMode } from "./shell.ts";
 
 	type Props = {
 		/** The page's own title, without the site name. */
@@ -33,6 +36,8 @@
 		locale: string;
 		/** The navigation entries of enabled plugins, shown after the core entries. */
 		pluginNav?: { label: string; href: string }[];
+		/** The administration sections the user may open (none for a visitor). */
+		adminSections?: readonly AdminSectionId[];
 		children: Snippet;
 	};
 	const {
@@ -45,11 +50,20 @@
 		languages,
 		locale,
 		pluginNav = [],
+		adminSections = [],
 		children,
 	}: Props = $props();
 
+	const signedIn = $derived(user !== null);
+	const nav = $derived(mainNav(pathname, { pluginItems: pluginNav, signedIn }));
+	const more = $derived(moreNav(pathname, signedIn));
+	const sidebar = $derived(sidebarFor(pathname, { adminSections, signedIn }));
+	// The user menu's administration link opens the first section the user may open.
+	const firstAdmin = $derived(adminNav(adminSections, pathname)[0]);
+
 	const userLink =
 		"flex min-h-control items-center rounded px-2 text-sm font-medium hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch";
+	const userButton = `${userLink} gap-1`;
 	const loginPage = resolve("/(app)/login");
 	const here = $derived(`${pathname}${search}`);
 	const signInHref = $derived(
@@ -67,17 +81,46 @@
 {#snippet brand()}<a href={resolve("/(app)")} class={brandLink}>
 		{siteName}
 	</a>{/snippet}
-{#snippet userArea()}
+{#snippet userArea(mode: UserMode)}
 	{#if user}
-		<span class="text-sm">{m.auth_signed_in_as({ name: user.name })}</span>
-		<a href={resolve("/(app)/settings")} class={userLink}>
-			{m.account_settings_link()}
-		</a>
-		<a href={resolve("/(app)/account/sessions")} class={userLink}>
-			{m.account_sessions_link()}
-		</a>
-		<form method="post" action="/auth/sign-out">
-			<Button color="secondary">{m.auth_sign_out()}</Button>
+		<!-- The sign-out form wraps the menu or the links, so their button submits it without JavaScript. -->
+		<form method="post" action="/auth/sign-out" class="contents">
+			{#if mode === "bar"}
+				<Dropdown label={m.shell_user_menu()}>
+					{#snippet trigger(attrs)}
+						<button type="button" {...attrs} class={userButton}>
+							{user.name}
+						</button>
+					{/snippet}
+					<DropdownItem href={resolve("/(app)/settings")}>
+						{m.account_settings_link()}
+					</DropdownItem>
+					{#if firstAdmin}
+						<DropdownItem href={firstAdmin.href}>
+							{m.shell_administration()}
+						</DropdownItem>
+					{/if}
+					<DropdownItem href={resolve("/(app)/account/sessions")}>
+						{m.account_sessions_link()}
+					</DropdownItem>
+					<DropdownItem type="submit">{m.auth_sign_out()}</DropdownItem>
+				</Dropdown>
+			{:else}
+				<span class="text-sm">{m.auth_signed_in_as({ name: user.name })}</span>
+				<a href={resolve("/(app)/settings")} class={userLink}>
+					{m.account_settings_link()}
+				</a>
+				{#if firstAdmin}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() in nav.ts -->
+					<a href={firstAdmin.href} class={userLink}>
+						{m.shell_administration()}
+					</a>
+				{/if}
+				<a href={resolve("/(app)/account/sessions")} class={userLink}>
+					{m.account_sessions_link()}
+				</a>
+				<Button color="secondary">{m.auth_sign_out()}</Button>
+			{/if}
 		</form>
 	{:else if pathname !== loginPage}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve() above -->
@@ -92,6 +135,19 @@
 	</div>
 {/snippet}
 
-<AppShell {brand} nav={mainNav(pathname, pluginNav)} user={userArea} {footer}>
+<AppShell
+	{brand}
+	{nav}
+	more={more.length > 0
+		? {
+				label: m.shell_more(),
+				items: more,
+				current: more.some((item) => item.current),
+			}
+		: undefined}
+	user={userArea}
+	{sidebar}
+	{footer}
+>
 	{@render children()}
 </AppShell>

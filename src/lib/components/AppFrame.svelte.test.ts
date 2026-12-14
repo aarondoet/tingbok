@@ -108,19 +108,61 @@ describe("AppFrame in English", () => {
 			user: { name: "Ida Integration" },
 		});
 		const banner = signedIn.getByRole("banner");
+		const account = banner.getByRole("button", { name: "Ida Integration" });
+		await expect.element(account).toBeVisible();
+		await account.click();
 		await expect
-			.element(banner.getByText("Signed in as Ida Integration").first())
-			.toBeVisible();
-		await expect
-			.element(banner.getByRole("link", { name: "Settings" }))
+			.element(signedIn.getByRole("menuitem", { name: "Settings" }))
 			.toHaveAttribute("href", "/settings");
 		await expect
-			.element(banner.getByRole("link", { name: "Sessions" }))
+			.element(signedIn.getByRole("menuitem", { name: "Sessions" }))
 			.toHaveAttribute("href", "/account/sessions");
 		await expect
-			.element(banner.getByRole("button", { name: "Sign out" }))
+			.element(signedIn.getByRole("menuitem", { name: "Sign out" }))
 			.toBeVisible();
+		expect(
+			signedIn.getByRole("menuitem", { name: "Administration" }).query(),
+		).toBeNull();
 		await expectNoAxeViolationsInBothThemes(signedIn.container);
+	});
+
+	it("shows the administration sidebar and link to an administrator on an admin page", async () => {
+		const screen = await render(AppFrame, {
+			...props("Audit log"),
+			pathname: "/admin/audit",
+			user: { name: "Ada Admin" },
+			adminSections: ["plugins", "audit"],
+		});
+		const sidebar = screen.getByRole("complementary", {
+			name: "Administration",
+		});
+		await expect
+			.element(sidebar.getByRole("link", { name: "Audit log" }))
+			.toHaveAttribute("aria-current", "page");
+		await expect
+			.element(sidebar.getByRole("link", { name: "Plugins" }))
+			.toHaveAttribute("href", "/admin/plugins");
+		await screen.getByRole("button", { name: "Ada Admin" }).click();
+		await expect
+			.element(screen.getByRole("menuitem", { name: "Administration" }))
+			.toHaveAttribute("href", "/admin/plugins");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("shows the settings sidebar on the settings pages of a signed-in user", async () => {
+		const screen = await render(AppFrame, {
+			...props("Settings"),
+			pathname: "/settings",
+			user: { name: "Ida Integration" },
+		});
+		await expect
+			.element(
+				screen
+					.getByRole("complementary", { name: "Settings" })
+					.getByRole("link", { name: "Preferences" }),
+			)
+			.toHaveAttribute("aria-current", "page");
+		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
 	it("is accessible on small screens", async () => {
