@@ -203,9 +203,27 @@ describe("the attendance server entry", () => {
 		expect(result).toMatchObject({ protocols: 1, people: [{ attended: 1 }] });
 	});
 
-	it("ticks a person through the protocol's structured edit, as the caller", async () => {
-		const { ctx, actions } = fakeContext();
+	it("refuses a person the registry does not know, and writes nothing", async () => {
+		const { ctx, actions, people } = fakeContext();
 		await setup(ctx);
+		people.getPerson = vi.fn(async () => undefined) as never;
+		await expect(
+			actions.setPresent!.handler(
+				{ protocolId: "p-1", personId: "P-404", present: true },
+				{ db: {}, actor: USER },
+			),
+		).rejects.toThrow("No person P-404 in the people registry");
+		expect(ctx.protocols.editFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("ticks a person through the protocol's structured edit, as the caller", async () => {
+		const { ctx, actions, people } = fakeContext();
+		await setup(ctx);
+		people.getPerson = vi.fn(async () => ({
+			personId: "P-3",
+			displayName: "Bo",
+			kind: "member",
+		})) as never;
 		const tick = actions.setPresent!;
 		await expect(
 			tick.handler(

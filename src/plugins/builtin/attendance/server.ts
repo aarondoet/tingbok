@@ -158,13 +158,20 @@ export default defineServer({
 			...declared.setPresent,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: (input, { actor }) =>
-				ctx.protocols.editFrontMatter(
+			handler: async (input, { actor }) => {
+				// Only a person of the registry can be on the list: an unknown id is refused, not stored.
+				if (
+					(await people.getPerson({ personId: input.personId })) === undefined
+				) {
+					throw new Error(`No person ${input.personId} in the people registry`);
+				}
+				return ctx.protocols.editFrontMatter(
 					input.protocolId,
 					"attendees",
 					(current) => withPresence(current, input.personId, input.present),
 					actor,
-				),
+				);
+			},
 		});
 
 		ctx.actions.define("setTimes", {
