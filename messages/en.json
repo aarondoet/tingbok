@@ -891,6 +891,10 @@
 		"message": "Disable the plugin before removing its data.",
 		"description": "A typed error: a plugin that runs cannot be purged"
 	},
+	"error_code_protocol_frozen": {
+		"message": "The protocol is published and its text cannot change.",
+		"description": "A typed error: the text of a publishing or published protocol cannot change"
+	},
 	"error_code_plugin_has_dependants": {
 		"message": "Other enabled plugins need this one. Disable them first.",
 		"description": "A typed error: a running plugin requires the plugin that should be disabled"

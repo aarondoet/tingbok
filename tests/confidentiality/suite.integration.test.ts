@@ -49,6 +49,10 @@ import { parse } from "../../src/lib/syntax/parse.ts";
 import { indexableTree } from "../../src/lib/server/indexer/project.ts";
 
 const parseRegistry = createSyntaxRegistry([]);
+/** The front-matter write is not used by these reads. */
+const notWired = async () => {
+	throw new Error("the front-matter write is not wired in this test");
+};
 /** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
 const parseFor = (text: string) =>
 	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
@@ -213,7 +217,7 @@ describe("confidentiality of internal parts", () => {
 
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
-		const reader = protocolReader(access, parseFor);
+		const reader = protocolReader(access, parseFor, notWired);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));

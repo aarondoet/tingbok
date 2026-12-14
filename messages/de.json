@@ -348,6 +348,10 @@
 		"message": "Deaktiviere das Plugin, bevor seine Daten entfernt werden.",
 		"description": "A typed error: a plugin that runs cannot be purged"
 	},
+	"error_code_protocol_frozen": {
+		"message": "Das Protokoll ist veröffentlicht; sein Text kann nicht mehr geändert werden.",
+		"description": "A typed error: the text of a publishing or published protocol cannot change"
+	},
 	"error_code_plugin_has_dependants": {
 		"message": "Andere aktivierte Plugins brauchen dieses Plugin. Deaktiviere sie zuerst.",
 		"description": "A typed error: a running plugin requires the plugin that should be disabled"

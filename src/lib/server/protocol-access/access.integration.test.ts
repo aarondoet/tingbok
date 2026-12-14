@@ -29,6 +29,10 @@ import { parse } from "../../syntax/parse.ts";
 import { indexableTree } from "../indexer/project.ts";
 
 const parseRegistry = createSyntaxRegistry([]);
+/** The front-matter write is not used by these reads. */
+const notWired = async () => {
+	throw new Error("the front-matter write is not wired in this test");
+};
 /** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
 const parseFor = (text: string) =>
 	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
@@ -326,7 +330,7 @@ describe("accessChecker", () => {
 });
 
 describe("protocolReader", () => {
-	const reader = protocolReader(deps, parseFor);
+	const reader = protocolReader(deps, parseFor, notWired);
 
 	it("summarises a protocol, its date taken from the start or from the slug", async () => {
 		const planned = await newProtocol();

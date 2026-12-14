@@ -206,6 +206,8 @@ export function protocolReader(
 	deps: ProtocolAccessDeps,
 	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
 	parseTree: (text: string) => SyntaxRoot,
+	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
+	writeFrontMatter: ProtocolReader["editFrontMatter"],
 ): ProtocolReader {
 	const { database } = deps;
 	return {
@@ -216,6 +218,7 @@ export function protocolReader(
 		readText(protocolId, options) {
 			return readProtocolText(deps, protocolId, SYSTEM, options);
 		},
+		editFrontMatter: writeFrontMatter,
 		async readTree(protocolId, options) {
 			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
 			return text === undefined ? undefined : parseTree(text);
