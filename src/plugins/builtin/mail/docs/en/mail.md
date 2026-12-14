@@ -16,7 +16,7 @@ Mail needs a mail server (SMTP). Without one, nothing is sent, and publishing st
 
 - **Recipients**: one line per recipient. A recipient is an email address, or a handle of a person or people group from the People plugin (for example `@ada`). A group sends to its members; archived people are skipped. Each recipient has an access level: **public** receives the public PDF, **internal** receives the internal PDF. A public recipient never receives the internal PDF.
 - **Dry run**: the mails are written to the log as *dry run* and nothing is sent. Use it to check the recipients before a live run.
-- **Templates**: a subject and a body for each language. The **English** template is the one that must be complete: it is used for every recipient whose language has no complete template. The German template is optional.
+- **Templates**: a subject and a body for each language. A type with recipients needs one complete template, in English or in German; the other one is optional. A recipient gets the template in its own language when that is complete; otherwise the English one if it is complete, otherwise the German one.
 
 Templates use Liquid syntax. The variables are `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` or `internal`), `recipient.address` and `recipient.locale`. For example: `Minutes: {{ protocol.title }}`.
 
@@ -26,7 +26,6 @@ When a protocol is published, every recipient of its meeting type gets one mail.
 
 - the address is not valid, or the handle is unknown;
 - the person or people group is archived, or the person has no email address;
-- the template for the recipient's language is not complete;
 - the stored PDF of that version is missing.
 
 Only a published protocol is mailed. A meeting type without recipients is not mailed.

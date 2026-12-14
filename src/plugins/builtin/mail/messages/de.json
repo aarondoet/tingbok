@@ -142,7 +142,7 @@
 		"description": "Erläuterung im Versandprotokoll für eine Person ohne Adresse."
 	},
 	"reason_no_template": {
-		"message": "Es gibt keine vollständige Vorlage für diese Sprache oder die Standardsprache.",
+		"message": "Keine Vorlage ist vollständig, daher wurde diese Mail nicht gesendet.",
 		"description": "Erläuterung im Versandprotokoll, wenn eine Veröffentlichung keine brauchbare Vorlage hat."
 	},
 	"reason_no_pdf": {

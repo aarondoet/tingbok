@@ -422,19 +422,27 @@ describe("mail over PostgreSQL and a mail catcher", () => {
 		);
 	});
 
-	it("logs a publication whose language has no complete template, and sends nothing", async () => {
+	it("logs a recipient for whom no template is complete, and sends nothing", async () => {
+		// The settings refuse a type with recipients and no complete template, so the type is given directly here.
 		await configure();
-		await setType("untemplated", {
-			recipients: [{ target: "plain@example.org" }],
-		});
-		await publish("p-1", "untemplated");
+		await fanOutPublication(
+			depsWith({
+				typeConfig: async () => ({
+					recipients: [{ target: "plain@example.org", access: "public" }],
+					dryRun: false,
+					templates: {},
+				}),
+			}),
+			{ protocolId: "p-1", typeId: "untemplated" },
+		);
+		await runSendJobs();
 		expect(await caught()).toEqual([]);
 		expect(
-			(await rows()).find((row) => row.toAddress === "plain@example.org"),
-		).toMatchObject({
-			state: "failed",
-			lastError: "no-template",
-		});
+			(await rowsTo(["plain@example.org"])).map((row) => [
+				row.state,
+				row.lastError,
+			]),
+		).toEqual([["failed", "no-template"]]);
 	});
 
 	it("does not mail a draft or a meeting type without recipients", async () => {

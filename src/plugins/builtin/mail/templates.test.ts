@@ -57,20 +57,29 @@ describe("pickTemplate", () => {
 		expect(pickTemplate({ en, de }, "de")).toEqual({ locale: "de", ...de });
 	});
 
-	it("falls back to the default language when the recipient's is missing or incomplete", () => {
+	it("falls back to English when the recipient's language is missing or incomplete", () => {
 		expect(pickTemplate({ en }, "de")).toEqual({ locale: "en", ...en });
 		expect(
 			pickTemplate({ en, de: { subject: "", body: "Anbei." } }, "de"),
 		).toEqual({ locale: "en", ...en });
 	});
 
-	it("uses the default language for a language the instance does not offer", () => {
+	it("uses English for a language the instance does not offer", () => {
 		expect(pickTemplate({ en }, "fr")).toEqual({ locale: "en", ...en });
 	});
 
-	it("has no template when the default language is not complete", () => {
-		expect(pickTemplate({ de }, "de")).toEqual({ locale: "de", ...de });
-		expect(pickTemplate({ de }, "en")).toBeUndefined();
+	it("uses German when English is not complete, for a recipient of either language", () => {
+		expect(pickTemplate({ de }, "en")).toEqual({ locale: "de", ...de });
+		expect(pickTemplate({ de }, "fr")).toEqual({ locale: "de", ...de });
+		expect(
+			pickTemplate({ en: { subject: "Minutes", body: "" }, de }, "en"),
+		).toEqual({ locale: "de", ...de });
+	});
+
+	it("has no template when no language has a complete one", () => {
+		expect(
+			pickTemplate({ en: { subject: "", body: "" } }, "en"),
+		).toBeUndefined();
 		expect(pickTemplate({}, "en")).toBeUndefined();
 	});
 });

@@ -16,7 +16,7 @@ Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nich
 
 - **Empfänger**: eine Zeile je Empfänger. Ein Empfänger ist eine E-Mail-Adresse oder ein Handle einer Person oder Personengruppe aus dem Plugin Personen (zum Beispiel `@ada`). Eine Gruppe erhält die Mail über ihre Mitglieder; archivierte Personen werden übersprungen. Jeder Empfänger hat eine Zugriffsstufe: **öffentlich** erhält das öffentliche PDF, **intern** das interne PDF. Ein öffentlicher Empfänger erhält nie das interne PDF.
 - **Probelauf**: Die Mails werden als *Probelauf* im Protokoll eingetragen, und nichts wird gesendet. So lassen sich die Empfänger vor dem echten Versand prüfen.
-- **Vorlagen**: ein Betreff und ein Text je Sprache. Die **englische** Vorlage muss vollständig sein: Sie wird für jeden Empfänger verwendet, dessen Sprache keine vollständige Vorlage hat. Die deutsche Vorlage ist optional.
+- **Vorlagen**: ein Betreff und ein Text je Sprache. Ein Sitzungstyp mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
 
 Die Vorlagen verwenden die Liquid-Syntax. Die Variablen sind `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` oder `internal`), `recipient.address` und `recipient.locale`. Zum Beispiel: `Protokoll: {{ protocol.title }}`.
 
@@ -26,7 +26,6 @@ Wenn ein Protokoll veröffentlicht wird, erhält jeder Empfänger seines Sitzung
 
 - die Adresse ist ungültig oder das Handle ist unbekannt;
 - die Person oder Personengruppe ist archiviert, oder die Person hat keine E-Mail-Adresse;
-- die Vorlage für die Sprache des Empfängers ist nicht vollständig;
 - das gespeicherte PDF dieser Fassung fehlt.
 
 Nur ein veröffentlichtes Protokoll wird versendet. Ein Sitzungstyp ohne Empfänger löst keinen Versand aus.

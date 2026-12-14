@@ -97,37 +97,57 @@ export const template = v.object({
 	),
 });
 
+/** Whether a template is complete: its subject and its body are both filled. */
+function isComplete(
+	candidate: { subject: string; body: string } | undefined,
+): boolean {
+	return (
+		candidate !== undefined && candidate.subject !== "" && candidate.body !== ""
+	);
+}
+
 /**
  * The settings of one meeting type: who receives the published protocol, whether a publication only logs
- * its mails (a dry run), and the templates. Every language is optional, but the default language must be
- * complete while there are recipients.
+ * its mails (a dry run), and the templates. Every language is optional; a type with recipients needs at
+ * least one complete template, and a recipient gets the one in its own language when that is complete.
  */
-export const typeSettings = v.object({
-	recipients: v.pipe(
-		v.optional(v.array(recipientRow), []),
-		v.title("plugin_builtin_mail_setting_recipients"),
-	),
-	dryRun: v.pipe(
-		v.optional(v.boolean(), false),
-		v.title("plugin_builtin_mail_setting_dry_run"),
-	),
-	templates: v.pipe(
-		v.optional(
-			v.object({
-				en: v.pipe(
-					v.optional(template),
-					v.title("plugin_builtin_mail_setting_template_en"),
-				),
-				de: v.pipe(
-					v.optional(template),
-					v.title("plugin_builtin_mail_setting_template_de"),
-				),
-			}),
-			{},
+export const typeSettings = v.pipe(
+	v.object({
+		recipients: v.pipe(
+			v.optional(v.array(recipientRow), []),
+			v.title("plugin_builtin_mail_setting_recipients"),
 		),
-		v.title("plugin_builtin_mail_setting_templates"),
+		dryRun: v.pipe(
+			v.optional(v.boolean(), false),
+			v.title("plugin_builtin_mail_setting_dry_run"),
+		),
+		templates: v.pipe(
+			v.optional(
+				v.object({
+					en: v.pipe(
+						v.optional(template),
+						v.title("plugin_builtin_mail_setting_template_en"),
+					),
+					de: v.pipe(
+						v.optional(template),
+						v.title("plugin_builtin_mail_setting_template_de"),
+					),
+				}),
+				{},
+			),
+			v.title("plugin_builtin_mail_setting_templates"),
+		),
+	}),
+	v.forward(
+		v.check(
+			(value) =>
+				value.recipients.length === 0 ||
+				[value.templates.en, value.templates.de].some(isComplete),
+			"A type with recipients needs one complete template: a subject and a body in English or German.",
+		),
+		["templates"],
 	),
-});
+);
 
 export default definePlugin({
 	id: "builtin:mail",

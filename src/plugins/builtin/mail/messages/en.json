@@ -142,7 +142,7 @@
 		"description": "Explanation in the delivery log for a person without an address."
 	},
 	"reason_no_template": {
-		"message": "No complete template exists for this language or the default language.",
+		"message": "No template is complete, so this mail was not sent.",
 		"description": "Explanation in the delivery log when a publication has no usable template."
 	},
 	"reason_no_pdf": {

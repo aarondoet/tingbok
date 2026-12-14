@@ -38,24 +38,28 @@ export type TemplateSettings = Partial<
 >;
 
 /**
- * The template of a recipient: the one in the recipient's language when it is complete, otherwise the
- * default language's. `undefined` when the default language's template is not complete either.
+ * The template of a recipient: the one in the recipient's language when it is complete; otherwise the first
+ * complete one, the default language's before the others. `undefined` when no language has a complete one.
  */
 export function pickTemplate(
 	templates: TemplateSettings,
 	locale: string,
 ): Template | undefined {
-	const complete = (
-		language: string,
-		candidate: { subject: string; body: string } | undefined,
-	): Template | undefined =>
-		candidate !== undefined && candidate.subject !== "" && candidate.body !== ""
+	const complete = (language: string): Template | undefined => {
+		const candidate = templates[language as keyof TemplateSettings];
+		return candidate !== undefined &&
+			candidate.subject !== "" &&
+			candidate.body !== ""
 			? { locale: language, subject: candidate.subject, body: candidate.body }
 			: undefined;
+	};
+	const fallbacks = [
+		DEFAULT_LOCALE,
+		...TEMPLATE_LOCALES.filter((language) => language !== DEFAULT_LOCALE),
+	];
 	const own = TEMPLATE_LOCALES.find((language) => language === locale);
-	if (own !== undefined) {
-		const found = complete(own, templates[own]);
-		if (found !== undefined) return found;
-	}
-	return complete(DEFAULT_LOCALE, templates[DEFAULT_LOCALE]);
+	return (
+		(own === undefined ? undefined : complete(own)) ??
+		fallbacks.map(complete).find((found) => found !== undefined)
+	);
 }
