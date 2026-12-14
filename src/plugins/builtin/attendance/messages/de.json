@@ -9,9 +9,13 @@
 		"message": "Eine Person namens {$name} existiert: dieselbe Person?",
 		"description": "Hinweis zu einem Gast-Eintrag, dessen Name einer Person im Personenregister entspricht. {$name} ist der Name des Gastes, wie er geschrieben ist."
 	},
+	"archived_person": {
+		"message": "{$name} ist archiviert: der Eintrag zählt weiterhin in der Historie.",
+		"description": "Hinweis zu einem Anwesenheitseintrag, der eine archivierte Person nennt. {$name} ist das Kürzel, wie es geschrieben ist."
+	},
 	"permission_statistics": {
 		"message": "Anwesenheitsstatistiken ansehen",
-		"description": "Label of the permission that opens the attendance statistics page."
+		"description": "Bezeichnung der Berechtigung, die die Anwesenheitsstatistik öffnet."
 	},
 	"page_statistics_title": "Anwesenheitsstatistik",
 	"panel_title": "Anwesenheit",

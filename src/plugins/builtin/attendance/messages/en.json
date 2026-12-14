@@ -9,6 +9,10 @@
 		"message": "A person named {$name} exists: same person?",
 		"description": "Hint on a guest entry whose name equals a person in the people directory. {$name} is the guest's name as written."
 	},
+	"archived_person": {
+		"message": "{$name} is archived: the entry still counts in the history.",
+		"description": "Hint on an attendee entry that names an archived person. {$name} is the handle as written."
+	},
 	"permission_statistics": {
 		"message": "View attendance statistics",
 		"description": "Label of the permission that opens the attendance statistics page."

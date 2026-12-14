@@ -1,7 +1,12 @@
 import { definePlugin } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import { sameNameGuest, SAME_NAME_GUEST_RULE } from "./lint.ts";
+import {
+	ARCHIVED_PERSON_RULE,
+	archivedPerson,
+	sameNameGuest,
+	SAME_NAME_GUEST_RULE,
+} from "./lint.ts";
 import { attendeeEntry } from "./schema.ts";
 
 export default definePlugin({
@@ -40,12 +45,18 @@ export default definePlugin({
 			attach: { namespace: "P", at: { frontmatter: "attendees[*]" } },
 			assign: async () => undefined,
 		},
-		// A guest entry named like a person of the directory is hinted, never merged.
+		// A guest entry named like a person of the directory is hinted, never merged. An entry for an
+		// archived person is hinted too: it still counts in the history.
 		lintRules: [
 			{
 				id: SAME_NAME_GUEST_RULE,
 				level: "info",
 				check: sameNameGuest,
+			},
+			{
+				id: ARCHIVED_PERSON_RULE,
+				level: "info",
+				check: archivedPerson,
 			},
 		],
 	},

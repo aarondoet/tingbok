@@ -130,6 +130,11 @@
 					"check": "function",
 					"id": "builtin:attendance/same-name-guest",
 					"level": "info"
+				},
+				{
+					"check": "function",
+					"id": "builtin:attendance/archived-person",
+					"level": "info"
 				}
 			]
 		}

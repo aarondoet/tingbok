@@ -1,6 +1,12 @@
 import type { RuleContext, SyntaxRoot } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
-import { sameNameGuest, SAME_NAME_GUEST_RULE } from "./lint.ts";
+import {
+	ARCHIVED_PERSON_MESSAGE,
+	ARCHIVED_PERSON_RULE,
+	archivedPerson,
+	sameNameGuest,
+	SAME_NAME_GUEST_RULE,
+} from "./lint.ts";
 import { attendeesOf } from "./list.ts";
 
 const position = {
@@ -137,6 +143,72 @@ describe("sameNameGuest", () => {
 		expect(sameNameGuest(withoutPosition, context)).toEqual([]);
 		expect(sameNameGuest(withoutStart, context)).toEqual([]);
 		expect(sameNameGuest(withoutEnd, context)).toEqual([]);
+	});
+});
+
+describe("archivedPerson", () => {
+	it("hints a handle or person entry whose person is archived, anchored to the front matter", () => {
+		const found = archivedPerson(
+			protocolWith('attendees:\n  - anna\n  - { person: bo, from: "18:00" }\n'),
+			contextWith([
+				{ name: "anna", archived: true },
+				{ name: "bo", archived: true },
+			]),
+		);
+		expect(found).toEqual([
+			{
+				ruleId: ARCHIVED_PERSON_RULE,
+				anchor: { startLine: 1, endLine: 5, offsets: { start: 0, end: 60 } },
+				message: { key: ARCHIVED_PERSON_MESSAGE, inputs: { name: "anna" } },
+			},
+			{
+				ruleId: ARCHIVED_PERSON_RULE,
+				anchor: { startLine: 1, endLine: 5, offsets: { start: 0, end: 60 } },
+				message: { key: ARCHIVED_PERSON_MESSAGE, inputs: { name: "bo" } },
+			},
+		]);
+	});
+
+	it("matches handles without regard to case, and hints each handle once", () => {
+		const found = archivedPerson(
+			protocolWith("attendees:\n  - ANNA\n  - anna\n"),
+			contextWith([{ name: "Anna", archived: true }]),
+		);
+		expect(found.map((diagnostic) => diagnostic.message.inputs)).toEqual([
+			{ name: "anna" },
+		]);
+	});
+
+	it("leaves active people, guests, ids and unknown handles alone", () => {
+		const found = archivedPerson(
+			protocolWith(
+				"attendees:\n  - anna\n  - { guest: Anna, id: P-0000001 }\n  - { guest: Anna }\n  - { person: P-0000001 }\n  - bo\n  - 3\n",
+			),
+			contextWith([{ name: "anna" }, { name: "Anna-old", archived: true }]),
+		);
+		expect(found).toEqual([]);
+	});
+
+	it("reports nothing without a front matter node or its offsets", () => {
+		const context = contextWith([{ name: "anna", archived: true }]);
+		expect(
+			archivedPerson(
+				{
+					type: "root",
+					access: "public",
+					children: [{ type: "paragraph", access: "public" }],
+				},
+				context,
+			),
+		).toEqual([]);
+		expect(
+			archivedPerson(
+				protocolWith("attendees:\n  - anna\n", {
+					position: { start: { line: 1 }, end: { line: 3, offset: 20 } },
+				}),
+				context,
+			),
+		).toEqual([]);
 	});
 });
 
