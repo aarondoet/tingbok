@@ -329,6 +329,59 @@ describe("scheduling a protocol's rules", () => {
 	});
 });
 
+describe("an after-lock rule", () => {
+	const AFTER_LOCK = {
+		id: "notice",
+		trigger: { kind: "after-lock", offset: "PT30M" },
+		action: { id: "core/lock-agenda", config: {} },
+		enabled: true,
+	};
+
+	it("is queued once the agenda is locked, at the lock plus its offset, and fires then", async () => {
+		const { protocolId } = await setup({ rules: [RULE, AFTER_LOCK] });
+		const deps = makeDeps();
+		now = Temporal.Instant.from("2027-03-28T08:00:00Z");
+		// Before the lock the after-lock rule has no instant, so only the lock rule is queued.
+		expect(await scheduleProtocol(deps, protocolId)).toBe(1);
+		expect(lastEnqueue()[1]).toMatchObject({ ruleId: "lock-before" });
+		expect(
+			await fireRule(deps, {
+				protocolId,
+				ruleId: "notice",
+				at: "2027-03-28T09:30:00Z",
+			}),
+		).toBe("stale");
+
+		now = Temporal.Instant.from("2027-03-28T09:00:00Z");
+		expect(
+			await fireRule(deps, {
+				protocolId,
+				ruleId: "lock-before",
+				at: "2027-03-28T09:00:00Z",
+			}),
+		).toBe("fired");
+		// The lock's outbox event reschedules the protocol (see the outbox handler); the reschedule queues the notice.
+		expect(await scheduleProtocol(deps, protocolId)).toBe(1);
+		expect(lastEnqueue()[1]).toEqual({
+			protocolId,
+			ruleId: "notice",
+			at: "2027-03-28T09:30:00Z",
+		});
+
+		now = Temporal.Instant.from("2027-03-28T09:30:00Z");
+		expect(
+			await fireRule(deps, {
+				protocolId,
+				ruleId: "notice",
+				at: "2027-03-28T09:30:00Z",
+			}),
+		).toBe("fired");
+		expect(
+			(await runsOf(protocolId)).map((run) => run.rule).toSorted(),
+		).toEqual(["lock-before", "notice"]);
+	});
+});
+
 describe("firing a rule", () => {
 	it("runs the action once: locks the agenda, records the run, audits and emits", async () => {
 		const { protocolId } = await setup();

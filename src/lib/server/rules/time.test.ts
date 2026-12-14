@@ -13,6 +13,7 @@ const facts = (overrides: Partial<FireFacts> = {}): FireFacts => ({
 	defaultStartTime: null,
 	createdAt: created,
 	publishedAt: null,
+	agendaLockedAt: null,
 	...overrides,
 });
 
@@ -130,6 +131,26 @@ describe("fireInstant", () => {
 				facts({ publishedAt: at("2027-03-28T00:30:00Z") }),
 			)?.toString(),
 		).toBe("2027-03-28T02:30:00Z");
+	});
+
+	it("measures after-lock from the lock, and has no instant while the agenda is open", () => {
+		expect(
+			fireInstant(
+				{ kind: "after-lock", offset: "PT2H" },
+				facts({ agendaLockedAt: at("2027-03-28T09:00:00Z") }),
+			)?.toString(),
+		).toBe("2027-03-28T11:00:00Z");
+		expect(fireInstant({ kind: "after-lock" }, facts())).toBeUndefined();
+	});
+
+	it("adds a day after the lock in wall-clock time, across the spring change to daylight time", () => {
+		// Locked at 12:00 in Berlin on the day before the change (UTC+1); one day later it is 12:00 again, now UTC+2.
+		expect(
+			fireInstant(
+				{ kind: "after-lock", offset: "P1D" },
+				facts({ agendaLockedAt: at("2027-03-27T11:00:00Z") }),
+			)?.toString(),
+		).toBe("2027-03-28T10:00:00Z");
 	});
 
 	it("has no after-publish instant for an unpublished protocol", () => {

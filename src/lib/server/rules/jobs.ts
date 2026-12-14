@@ -1,8 +1,8 @@
 /*
  * The rules engine's jobs: the fire job (keyed per rule, protocol and instant), the per-protocol
  * reconcile (keyed per protocol), and the periodic reconcile that fans out to every protocol with rules. An
- * outbox handler queues the per-protocol reconcile when a protocol is created or published, so on-create and
- * after-publish rules are scheduled at once, not at the next periodic run.
+ * outbox handler queues the per-protocol reconcile when a protocol is created, published or its agenda is locked, so
+ * on-create, after-publish and after-lock rules are scheduled at once, not at the next periodic run.
  */
 import { getTimezone } from "#lib/time/timezone.ts";
 import type { JobDefinition } from "../jobs/types.ts";
@@ -75,8 +75,8 @@ export function rulesScheduleHandler(
 ): OutboxHandler {
 	return {
 		name: RULES_SCHEDULE_HANDLER,
-		// The outbox names of the hook points `protocol.create` and `protocol.publish` (`core:<point>`).
-		events: ["protocol.create", "protocol.publish"].map(
+		// The outbox names of the hook points `protocol.create`, `protocol.publish` and `agenda.lock` (`core:<point>`).
+		events: ["protocol.create", "protocol.publish", "agenda.lock"].map(
 			(point) => `core:${point}`,
 		),
 		handle: async (event) => {

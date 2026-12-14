@@ -18,6 +18,8 @@ export type FireFacts = {
 	defaultStartTime: Temporal.PlainTime | null;
 	createdAt: Temporal.Instant;
 	publishedAt: Temporal.Instant | null;
+	/** When the agenda was locked, `null` while it is not. */
+	agendaLockedAt: Temporal.Instant | null;
 };
 
 /** The trigger of a stored rule, as `fireInstant` reads it. */
@@ -62,6 +64,11 @@ export function fireInstant(
 		case "after-publish": {
 			if (!facts.publishedAt) return undefined;
 			base = facts.publishedAt.toZonedDateTimeISO(facts.zone);
+			break;
+		}
+		case "after-lock": {
+			if (!facts.agendaLockedAt) return undefined;
+			base = facts.agendaLockedAt.toZonedDateTimeISO(facts.zone);
 			break;
 		}
 		case "on-create":

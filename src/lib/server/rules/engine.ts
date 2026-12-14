@@ -104,6 +104,7 @@ async function loadProtocol(database: Database, protocolId: string) {
 			dateOnly: true,
 			createdAt: true,
 			publishedAt: true,
+			agendaLockedAt: true,
 		},
 		where: { id: protocolId },
 		with: { type: { columns: { rules: true, defaultStartTime: true } } },
@@ -126,6 +127,7 @@ async function factsOf(
 		defaultStartTime: row.type.defaultStartTime,
 		createdAt: row.createdAt,
 		publishedAt: row.publishedAt,
+		agendaLockedAt: row.agendaLockedAt,
 	};
 }
 
