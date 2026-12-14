@@ -446,6 +446,35 @@ describe("firing a rule", () => {
 		expect(await agendaLockedAt(protocolId)).toBeNull();
 	});
 
+	it("gives the rule.fire hook the protocol and its type, before the action and after it in the transaction", async () => {
+		const { typeId, protocolId } = await setup();
+		now = Temporal.Instant.from("2027-03-28T09:00:00Z");
+		const seen: { payload: unknown; inTransaction: boolean }[] = [];
+		const recording = {
+			run: async (
+				name: unknown,
+				payload: unknown,
+				options?: { tx?: unknown },
+			) => {
+				if (name === "rule.fire") {
+					seen.push({ payload, inTransaction: options?.tx !== undefined });
+				}
+				return options?.tx === undefined ? payload : undefined;
+			},
+		} as CoreHooks;
+		const data = {
+			protocolId,
+			ruleId: "lock-before",
+			at: "2027-03-28T09:00:00Z",
+		};
+		expect(await fireRule(makeDeps({ hooks: recording }), data)).toBe("fired");
+		const payload = { ruleId: "lock-before", protocolId, typeId };
+		expect(seen).toEqual([
+			{ payload, inTransaction: false },
+			{ payload, inTransaction: true },
+		]);
+	});
+
 	it("rolls the run back when the action fails, so a retry can fire it", async () => {
 		const { protocolId } = await setup();
 		now = Temporal.Instant.from("2027-03-28T09:00:00Z");

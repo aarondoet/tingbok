@@ -201,7 +201,11 @@ export async function fireRule(
 			.onConflictDoNothing()
 			.returning({ id: ruleRun.id });
 		if (inserted.length === 0) return "done";
-		const payload = { ruleId: rule.id, typeId: row.typeId };
+		const payload = {
+			ruleId: rule.id,
+			protocolId: data.protocolId,
+			typeId: row.typeId,
+		};
 		try {
 			await deps.hooks.run("rule.fire", payload);
 			await coreActionHandlers[rule.action.id]({
