@@ -254,6 +254,28 @@ export interface Permissions {
 	): void;
 }
 
+// ---- Meeting type reader -------------------------------------------------------------------
+
+/** A meeting type as a plugin lists it. */
+export interface TypeSummary {
+	id: string;
+	name: string;
+	shortName: string;
+}
+
+/** The meeting types a plugin may list: the core policy decides, per type and per caller. */
+export interface TypeReader {
+	/**
+	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), by name.
+	 * A user actor is checked with their current groups; a system actor sees every type. Tokens and
+	 * anonymous callers get none. The caller gates the answer with its own permission.
+	 */
+	readableBy(actor: {
+		kind: "user" | "token" | "system" | "anonymous";
+		id?: string;
+	}): Promise<TypeSummary[]>;
+}
+
 // ---- Protocol reader -----------------------------------------------------------------------
 
 export interface ProtocolSummary {
@@ -371,6 +393,8 @@ export interface ServerContext<
 	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
 	access: AccessChecker;
+	/** The meeting types a plugin may list (`ctx.types.readableBy`). */
+	types: TypeReader;
 	protocols: ProtocolReader;
 	time: { getTimezone(context?: unknown): Promise<string> };
 	seo: Seo;

@@ -10,7 +10,11 @@ import { sql } from "drizzle-orm";
 import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
-import type { ProtocolReader, SitemapSource } from "../plugin/context.ts";
+import type {
+	ProtocolReader,
+	SitemapSource,
+	TypeReader,
+} from "../plugin/context.ts";
 import type {
 	InstanceConfig,
 	PluginDb,
@@ -102,6 +106,8 @@ export type ContextServices = {
 	protocols?: ProtocolReader;
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
+	/** The meeting type list (`ctx.types`); unavailable when the host does not provide one. */
+	types?: TypeReader;
 	/** The resolved indexing decision of a page (`ctx.seo.indexing`); unavailable when the host does not provide one. */
 	indexing?: ServerContext["seo"]["indexing"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
@@ -149,6 +155,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		storage: unavailable("storage", ["put", "get", "delete"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
+		types: services.types ?? unavailable("types", ["readableBy"]),
 		protocols:
 			services.protocols ??
 			unavailable("protocols", [
