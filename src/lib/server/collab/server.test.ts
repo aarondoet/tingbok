@@ -349,4 +349,17 @@ describe("the collaboration server's admission", () => {
 		h.deliver("collab", payload);
 		await vi.waitFor(() => expect(frames.some((f) => f[0] === 1)).toBe(true));
 	});
+
+	it("ignores the awareness of a protocol with no room on this instance", async () => {
+		const awareness = new Awareness(new Y.Doc());
+		awareness.setLocalState({ name: "Grace" });
+		const update = encodeAwarenessUpdate(awareness, [awareness.clientID]);
+		const other = "00000000-0000-7000-8000-000000000000";
+		h.deliver(
+			"collab",
+			`awareness:${other}:${Buffer.from(update).toString("base64")}`,
+		);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(h.store.readSince).not.toHaveBeenCalled();
+	});
 });

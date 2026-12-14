@@ -48,6 +48,53 @@ describe("the rooms of an instance", () => {
 		expect(rooms.find(PROTOCOL)).toBe(roomA);
 	});
 
+	it("catches an open room up when the bus announces an update", async () => {
+		const { rooms, store } = setup({
+			readSince: async () => ({
+				kind: "updates",
+				updates: [{ id: 1, update: textUpdate("announced") }],
+			}),
+		});
+		const room = await rooms.open(PROTOCOL, new FakePeer());
+		rooms.notify(PROTOCOL);
+		await flush();
+		expect(store.readSince).toHaveBeenCalledWith(PROTOCOL, 0);
+		expect(room.doc.get("t").toString()).toBe("announced");
+	});
+
+	it("catches a room up that is still loading, once it has loaded: its snapshot may predate the update", async () => {
+		let finishLoad!: (loaded: { doc: Y.Doc; upToId: number }) => void;
+		const { rooms, store } = setup({
+			load: () => new Promise((resolve) => (finishLoad = resolve)),
+			readSince: async () => ({
+				kind: "updates",
+				updates: [{ id: 2, update: textUpdate("announced") }],
+			}),
+		});
+		const opening = rooms.open(PROTOCOL, new FakePeer());
+		rooms.notify(PROTOCOL);
+		expect(store.readSince).not.toHaveBeenCalled();
+		finishLoad({ doc: new Y.Doc(), upToId: 1 });
+		const room = await opening;
+		await flush();
+		expect(store.readSince).toHaveBeenCalledWith(PROTOCOL, 1);
+		expect(room.doc.get("t").toString()).toBe("announced");
+	});
+
+	it("ignores an announced update for a room whose load fails, and for a protocol without a room", async () => {
+		let failLoad!: (error: Error) => void;
+		const { rooms, store } = setup({
+			load: () => new Promise((_, reject) => (failLoad = reject)),
+		});
+		const opening = rooms.open(PROTOCOL, new FakePeer()).catch(() => undefined);
+		rooms.notify(PROTOCOL);
+		rooms.notify("unknown");
+		failLoad(new Error("database is down"));
+		await opening;
+		await flush();
+		expect(store.readSince).not.toHaveBeenCalled();
+	});
+
 	it("joins an open room without loading it again", async () => {
 		const { rooms, store } = setup();
 		const room = await rooms.open(PROTOCOL, new FakePeer());

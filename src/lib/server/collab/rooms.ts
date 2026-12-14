@@ -197,6 +197,24 @@ export function createRooms({ store, relay, log }: RoomsDeps) {
 			relayQuietly(room.protocolId, update);
 		},
 
+		/**
+		 * The bus announced an update of `protocolId`'s log: the room catches up with it. A room that is
+		 * still loading catches up once it has loaded, because its snapshot may predate the update.
+		 */
+		notify(protocolId: string): void {
+			const room = rooms.get(protocolId);
+			if (room) {
+				void resync(room);
+				return;
+			}
+			const pending = loading.get(protocolId);
+			if (pending)
+				void pending.then(
+					(loaded) => resync(loaded),
+					() => undefined,
+				);
+		},
+
 		/** The room of `protocolId` on this instance, if it has one. */
 		find(protocolId: string): Room | undefined {
 			return rooms.get(protocolId);
