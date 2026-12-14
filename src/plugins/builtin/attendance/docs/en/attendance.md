@@ -1,0 +1,39 @@
+# Attendance
+
+The **Attendance** plugin records who attended a meeting: members and guests from the people registry, their arrival and departure times, and the statistics of a meeting type. It is enabled on the first start, like the other built-in plugins. It needs the **People** plugin, which must stay enabled.
+
+## Recording attendance
+
+Every protocol has an **Attendance** panel in its sidebar, beside the text. It is shown to everyone who may read the protocol's internal parts; only editors can change it.
+
+- **Expected members** is a checklist. The people of the meeting type's expected group (set in the meeting type's settings) are listed; tick a person to mark them present, untick them to mark them absent.
+- **Attendees** lists everybody recorded for the protocol, with a "Guest" label on guests. Each attendee has an arrival and a departure time: set them and choose "Save times". A person who was present only for part of the meeting keeps those times, so the head count at a given time stays right. "Remove" takes the person off the list.
+- **Add a person from the registry** adds any member, guest or contact from the people registry.
+- **Guests** adds a guest by name, with an optional note. A guest who is not in the registry is created there and recorded with the protocol.
+
+Changes are written into the protocol's text as an `attendees` list in the front matter, the same way the editors write it, so the text stays the single source of truth.
+
+## Guests with the same name
+
+A new guest whose name matches a person in the registry gets the hint "A person named … exists: same person?". The two are never merged automatically: if it is the same person, add that person from the registry instead. Archived people do not count.
+
+## Archived people
+
+An entry that names an archived person by handle gets the hint "… is archived". The entry stays in the list and keeps counting in the history: a person who left the registry still attended the meetings before.
+
+## Statistics
+
+The **Attendance statistics** page (under the plugin's pages) shows, for one meeting type and an optional period:
+
+- how many protocols have attendance recorded, and
+- per person: the number of protocols they attended, their **rate** (attended protocols divided by the counted protocols), and the date of their first attendance.
+
+Only protocols with attendance recorded are counted. A protocol without any recorded attendance is not part of the rate, so a planned meeting does not lower it.
+
+The page lists the meeting types you may read internally. Each type's figures need the same internal-read permission as its protocols; the page itself needs the permission "View attendance statistics", which every signed-in user has.
+
+## What to know
+
+- The statistics are rebuilt from the protocol text shortly after the protocol is saved, not in the same moment. A figure can lag by a few seconds.
+- Deleting a protocol removes its attendance from the statistics.
+- The panel needs JavaScript.

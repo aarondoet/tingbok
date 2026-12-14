@@ -84,6 +84,7 @@ const plugins = [
 		hints: [],
 		dependencies: [],
 		dependents: [],
+		degradedDependents: [],
 		hasData: false,
 	},
 	{
@@ -105,6 +106,7 @@ const plugins = [
 			},
 		],
 		dependents: [],
+		degradedDependents: [],
 		hasData: true,
 	},
 	{
@@ -123,6 +125,7 @@ const plugins = [
 		hints: [],
 		dependencies: [],
 		dependents: ["fixture:beta"],
+		degradedDependents: [],
 		hasData: true,
 	},
 ];
@@ -249,6 +252,56 @@ describe("the plugin admin page", () => {
 		await button.click();
 		await dialog.getByRole("button", { name: "Disable plugin" }).click();
 		await expect.poll(() => outcomes.submitted).toEqual(["fixture:gamma"]);
+	});
+
+	it("warns that optional plugins will degrade before disabling a plugin they use", async () => {
+		const [, , gamma] = plugins;
+		const screen = await render(WithConfirmations, {
+			component: Page,
+			data: {
+				epoch: 3,
+				plugins: [
+					...plugins.slice(0, 2),
+					{ ...gamma, degradedDependents: ["fixture:beta"] },
+				],
+				settings: {},
+			},
+		});
+		await screen.getByRole("button", { name: "Disable Gamma reports" }).click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Disable Gamma reports?",
+		});
+		await expect
+			.element(
+				dialog.getByText(
+					"These optional plugins keep running without it and lose its features: fixture:beta.",
+				),
+			)
+			.toBeVisible();
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+	});
+
+	it("names no plugin that degrades when no running plugin uses the one disabled", async () => {
+		const [, , gamma] = plugins;
+		const screen = await render(WithConfirmations, {
+			component: Page,
+			data: {
+				epoch: 3,
+				plugins: [...plugins.slice(0, 2), gamma],
+				settings: {},
+			},
+		});
+		await screen.getByRole("button", { name: "Disable Gamma reports" }).click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Disable Gamma reports?",
+		});
+		await expect
+			.element(dialog.getByRole("button", { name: "Cancel" }))
+			.toBeVisible();
+		expect(dialog.element().textContent).not.toContain(
+			"keep running without it",
+		);
+		await dialog.getByRole("button", { name: "Cancel" }).click();
 	});
 
 	it("asks for the plugin's id before removing its data, and Cancel keeps it", async () => {

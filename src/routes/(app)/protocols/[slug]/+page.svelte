@@ -17,6 +17,7 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
+	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import { page } from "$app/state";
 	import { setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
@@ -154,32 +155,45 @@
 	{/if}
 
 	{#if data.openEditors}
-		<NoScriptNotice />
-		<noscript>
-			<OutlineView items={data.outline} />
-		</noscript>
-		<ProtocolEditors
-			protocolId={data.id}
-			canEdit={data.canEdit}
-			planned={data.planned}
-			status={data.status}
-			draftedAt={data.draftedAt}
-			layout={data.layout}
-			locale={data.locale}
-			timeZone={data.timeZone}
-			meetingType={data.meetingType}
-			directory={data.directory}
-			userName={data.userName}
-			slug={data.slug}
-			attachments={data.attachments}
-			canUpload={data.canUpload}
-			canPublish={data.canPublish}
-			version={data.version}
-			indexing={data.indexing}
-			hasInternal={data.hasInternal}
-			canChangeIndexing={data.canIndexing}
-			{title}
-		/>
+		<div
+			class="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:items-start"
+		>
+			<div class="min-w-0">
+				<NoScriptNotice />
+				<noscript>
+					<OutlineView items={data.outline} />
+				</noscript>
+				<ProtocolEditors
+					protocolId={data.id}
+					canEdit={data.canEdit}
+					planned={data.planned}
+					status={data.status}
+					draftedAt={data.draftedAt}
+					protocolDate={data.protocolDate}
+					pluginRules={data.pluginRules}
+					layout={data.layout}
+					locale={data.locale}
+					timeZone={data.timeZone}
+					meetingType={data.meetingType}
+					directory={data.directory}
+					userName={data.userName}
+					slug={data.slug}
+					attachments={data.attachments}
+					canUpload={data.canUpload}
+					canPublish={data.canPublish}
+					version={data.version}
+					indexing={data.indexing}
+					hasInternal={data.hasInternal}
+					canChangeIndexing={data.canIndexing}
+					{title}
+				/>
+			</div>
+			<ProtocolSidebar
+				protocolId={data.id}
+				typeId={data.typeId}
+				canEdit={data.canEdit}
+			/>
+		</div>
 	{:else if data.outline.length === 0}
 		<P>{m.protocol_view_empty()}</P>
 	{:else}

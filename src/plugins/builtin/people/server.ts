@@ -8,6 +8,7 @@ import {
 	PeopleError,
 	type PeopleErrorCode,
 } from "./service.ts";
+import { guestAssign } from "./identity.ts";
 import { PERSON_KINDS } from "./schema.ts";
 import type { PeopleExports } from "./types.ts";
 
@@ -630,17 +631,22 @@ export default defineServer({
 
 		// -- Exports --------------------------------------------------------------------------------
 
+		const createGuest: PeopleExports["createGuest"] = ({ displayName, note }) =>
+			ctx.db.transaction((tx) =>
+				service.createPerson(
+					tx,
+					{ displayName, kind: "guest", ...(note ? { note } : {}) },
+					{ kind: "system" },
+				),
+			);
+
+		// The owner of `P` answers the ID pass for attached guest entries (see `guestAssign`).
+		ctx.identity.assign(guestAssign(createGuest));
+
 		const exported: PeopleExports = {
 			getPerson: (ref) => service.getPerson(ctx.db, ref),
 			resolveHandle: (value) => service.resolveHandle(ctx.db, value),
-			createGuest: ({ displayName, note }) =>
-				ctx.db.transaction((tx) =>
-					service.createPerson(
-						tx,
-						{ displayName, kind: "guest", ...(note ? { note } : {}) },
-						{ kind: "system" },
-					),
-				),
+			createGuest,
 			listPeople: (options) => service.listPeople(ctx.db, options),
 			membersOf: (groupId, options) =>
 				service.membersOf(ctx.db, groupId, options),

@@ -10,6 +10,7 @@ import type {
 	AccessChecker,
 	ProtocolReader,
 	ProtocolSummary,
+	SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
@@ -52,6 +53,18 @@ function refOf(row: ProtocolRow): ProtocolRef {
 		typeId: row.typeId,
 		published: isFrozen(row.status),
 	};
+}
+
+/**
+ * A protocol's reference for the permission policy, or `undefined` when there is no such protocol. A
+ * protocol action checks its permission against this reference (see `callAction`).
+ */
+export async function protocolRefOf(
+	database: Database,
+	protocolId: string,
+): Promise<ProtocolRef | undefined> {
+	const row = await protocolRow(database, protocolId);
+	return row === undefined ? undefined : refOf(row);
 }
 
 async function protocolRow(
@@ -175,7 +188,9 @@ export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
 }
 
 /** The date of a protocol: its start in the front matter, else the date in its slug (planned protocols). */
-function dateOf(row: ProtocolRow): Temporal.PlainDate | Temporal.PlainDateTime {
+export function dateOf(
+	row: Pick<ProtocolRow, "slug" | "startsAtLocal" | "dateOnly">,
+): Temporal.PlainDate | Temporal.PlainDateTime {
 	if (row.startsAtLocal) {
 		return row.dateOnly ? row.startsAtLocal.toPlainDate() : row.startsAtLocal;
 	}
@@ -201,7 +216,13 @@ function summaryOf(row: ProtocolRow): ProtocolSummary {
  * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
  * filters for readers without internal read.
  */
-export function protocolReader(deps: ProtocolAccessDeps): ProtocolReader {
+export function protocolReader(
+	deps: ProtocolAccessDeps,
+	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
+	parseTree: (text: string) => SyntaxRoot,
+	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
+	writeFrontMatter: ProtocolReader["editFrontMatter"],
+): ProtocolReader {
 	const { database } = deps;
 	return {
 		async get(protocolId) {
@@ -210,6 +231,11 @@ export function protocolReader(deps: ProtocolAccessDeps): ProtocolReader {
 		},
 		readText(protocolId, options) {
 			return readProtocolText(deps, protocolId, SYSTEM, options);
+		},
+		editFrontMatter: writeFrontMatter,
+		async readTree(protocolId, options) {
+			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
+			return text === undefined ? undefined : parseTree(text);
 		},
 		async listAttachments(protocolId) {
 			return database.query.protocolAttachment.findMany({

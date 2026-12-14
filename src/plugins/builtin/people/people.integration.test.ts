@@ -610,3 +610,15 @@ describe("the plugin's database role", () => {
 		).rejects.toThrow();
 	});
 });
+
+describe("the identity owner of namespace P", () => {
+	it("the manifest fallback assigns no id: the server part creates guests (see identity.test.ts)", async () => {
+		const manifest = (await import("./manifest.ts")).default;
+		await expect(
+			manifest.syntax?.identity?.assign({
+				namespace: "P",
+				kind: "entry",
+			} as never),
+		).resolves.toBeUndefined();
+	});
+});

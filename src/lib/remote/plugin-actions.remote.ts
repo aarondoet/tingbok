@@ -3,6 +3,8 @@ import {
 	registrations,
 	runInPluginTransaction,
 } from "#lib/plugin-runtime/instance.ts";
+import { db } from "#lib/server/db/index.ts";
+import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import { remoteCommand } from "#lib/server/remote-functions.ts";
 import { CallPluginAction } from "./plugin-actions.schema.ts";
 
@@ -27,5 +29,6 @@ export const callPluginAction = remoteCommand(
 			input,
 			actor,
 			policy,
+			...resourceRefsOf(db),
 		}),
 );

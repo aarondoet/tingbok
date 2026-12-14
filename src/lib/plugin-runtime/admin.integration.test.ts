@@ -253,22 +253,36 @@ describe("plugin enablement commands", () => {
 		}
 	});
 
-	it("names the plugins that start with an enable, and stops the dependants with a disable", async () => {
+	it("refuses a disable while a running plugin requires it, and names the dependants", async () => {
 		const h = harness();
 		try {
 			await enablePlugin(h.deps, { id: "fixture:alpha", actor: admin });
 			await enablePlugin(h.deps, { id: "fixture:beta", actor: admin });
+			const published = [...h.published];
+			const error = await disablePlugin(h.deps, {
+				id: "fixture:alpha",
+				actor: admin,
+			}).catch((caught: unknown) => caught);
+			expect(error).toBeInstanceOf(PluginCommandError);
+			expect((error as PluginCommandError).code).toBe("plugin-has-dependants");
+			expect((error as PluginCommandError).dependants).toEqual([
+				"fixture:beta",
+			]);
+			expect(h.closed).toEqual([]);
+			expect(h.published).toEqual(published);
+
+			await disablePlugin(h.deps, { id: "fixture:beta", actor: admin });
 			const disabled = await disablePlugin(h.deps, {
 				id: "fixture:alpha",
 				actor: admin,
 			});
-			expect(disabled.cascade).toEqual(["fixture:beta"]);
+			expect(disabled.cascade).toEqual([]);
 			const reenabled = await enablePlugin(h.deps, {
 				id: "fixture:alpha",
 				actor: admin,
 			});
-			expect(reenabled.cascade).toEqual(["fixture:beta"]);
-			expect(h.closed).toEqual(["fixture:alpha"]);
+			expect(reenabled.cascade).toEqual([]);
+			expect(h.closed).toEqual(["fixture:beta", "fixture:alpha"]);
 		} finally {
 			await h.close();
 		}

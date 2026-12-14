@@ -203,7 +203,14 @@
 											onconfirm={confirm}
 											onabort={abort}
 										>
-											{m.admin_plugins_disable_consequence()}
+											<p>{m.admin_plugins_disable_consequence()}</p>
+											{#if plugin.degradedDependents.length > 0}
+												<p>
+													{m.admin_plugins_disable_degrades({
+														names: plugin.degradedDependents.join(", "),
+													})}
+												</p>
+											{/if}
 										</ConfirmDialog>
 									{/snippet}
 									<input

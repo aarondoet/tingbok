@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
+import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
+import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
+import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Page from "./+page.svelte";
 
 const state = vi.hoisted(() => ({
@@ -122,6 +125,9 @@ const base = {
 	version: 3,
 	draftedAt: null,
 	compiledAt: null,
+	protocolDate: Temporal.PlainDate.from("2026-12-24"),
+	pluginRules: { type: { id: "t-board", shortName: "bd" }, settings: {} },
+	typeId: "t-board",
 	actions: [],
 	textChanged: false,
 	planned: false,
@@ -271,6 +277,43 @@ describe("the protocol page", () => {
 			expect(screen.container.textContent).toContain("Internal");
 			await screen.unmount();
 		}
+	});
+
+	it("shows the panels plugins add to the protocol sidebar beside the editors", async () => {
+		const runtime = new ClientRuntime(
+			[
+				{
+					id: "acme:panel",
+					version: "1.0.0",
+					manifest: { id: "acme:panel", version: "1.0.0" } as never,
+					entry: {
+						kind: "client",
+						setup: (ctx: { ui: { slot: (...args: unknown[]) => void } }) => {
+							ctx.ui.slot("protocol.sidebar", Text, { order: 1 });
+						},
+					} as never,
+				},
+			] as never,
+			undefined,
+		);
+		const screen = await render(Provide, {
+			props: {
+				runtime,
+				target: Page as never,
+				props: {
+					data: {
+						...base,
+						status: "planned",
+						canInternal: true,
+						canEdit: true,
+						openEditors: true,
+					},
+				},
+			},
+		});
+		await expect
+			.element(screen.getByRole("complementary", { name: "Protocol details" }))
+			.toBeVisible();
 	});
 
 	it("opens the editors of a planned protocol, which start with their agenda collapsed", async () => {

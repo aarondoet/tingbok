@@ -198,4 +198,25 @@ describe("catalogue", () => {
 			dependents: [],
 		});
 	});
+
+	it("lists the running plugins that use one as optional, as degraded when it is disabled", () => {
+		const alpha = plugin("fixture:alpha", "1.0.0");
+		const beta = plugin("fixture:beta", "1.0.0", {
+			optional: { "fixture:alpha": "*" },
+		} as PluginManifest["dependencies"]);
+		const gamma = plugin("fixture:gamma", "1.0.0", {
+			optional: { "fixture:alpha": "*" },
+		} as PluginManifest["dependencies"]);
+		const resolution: Resolution = {
+			order: ["fixture:alpha" as PluginId, "fixture:beta" as PluginId],
+			states: new Map<PluginId, PluginState>(),
+			permissions: {} as Resolution["permissions"],
+		};
+		const [a] = catalogue({
+			plugins: [alpha, beta, gamma],
+			rows: [row("fixture:alpha", true), row("fixture:beta", true)],
+			resolution,
+		});
+		expect(a?.degradedDependents).toEqual(["fixture:beta"]);
+	});
 });

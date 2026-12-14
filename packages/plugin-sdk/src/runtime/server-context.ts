@@ -10,14 +10,18 @@ import { sql } from "drizzle-orm";
 import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
-import type { ProtocolReader, SitemapSource } from "../plugin/context.ts";
+import type {
+	ProtocolReader,
+	SitemapSource,
+	TypeReader,
+} from "../plugin/context.ts";
 import type {
 	InstanceConfig,
 	PluginDb,
 	ServerContext,
 } from "../plugin/context.ts";
 import type { Temporal } from "../time/index.ts";
-import type { AccessChecker } from "../syntax/types.ts";
+import type { AccessChecker, IdentityAssign } from "../syntax/types.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -44,6 +48,7 @@ export type ContextRegistrations = Pick<
 	"actions" | "routes" | "events"
 > & {
 	sitemap: { register(source: SitemapSource): void };
+	identity: { assign(handler: IdentityAssign): void };
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(
@@ -101,6 +106,8 @@ export type ContextServices = {
 	protocols?: ProtocolReader;
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
+	/** The meeting type list (`ctx.types`); unavailable when the host does not provide one. */
+	types?: TypeReader;
 	/** The resolved indexing decision of a page (`ctx.seo.indexing`); unavailable when the host does not provide one. */
 	indexing?: ServerContext["seo"]["indexing"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
@@ -148,15 +155,22 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		storage: unavailable("storage", ["put", "get", "delete"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
+		types: services.types ?? unavailable("types", ["readableBy"]),
 		protocols:
 			services.protocols ??
 			unavailable("protocols", [
 				"get",
 				"readText",
+				"readTree",
+				"editFrontMatter",
 				"listAttachments",
 				"getType",
 				"listIds",
 			]),
+		identity: {
+			assign: (handler: IdentityAssign) =>
+				registrations.identity.assign(handler),
+		},
 		seo: {
 			indexing: services.indexing ?? unavailable("seo", ["indexing"]).indexing,
 			registerSitemapSource: (source: SitemapSource) =>

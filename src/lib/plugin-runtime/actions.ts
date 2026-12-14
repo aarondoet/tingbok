@@ -1,14 +1,21 @@
 /*
- * Calls a plugin action (`callPluginAction`): the input is validated with the action's schema,
- * the action's permission is checked, and then the handler runs in one transaction on the plugin's own
- * connection. Unknown or inactive actions are invalid input, so a caller learns nothing about what a
+ * Calls a plugin action (`callPluginAction`): the input is validated with the action's schema, the
+ * action's permission is checked, and then the handler runs in one transaction on the plugin's own
+ * connection. A resource-scoped action names the protocol or the meeting type its permission is checked
+ * against. Unknown or inactive actions are invalid input, so a caller learns nothing about what a
  * disabled plugin registered.
  */
 import type { PluginDb, PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
+import type { ErrorCode } from "../errors.ts";
 import { raise } from "../server/errors.ts";
 import type { Policy } from "../server/permissions/policy.ts";
-import type { Actor } from "../server/permissions/types.ts";
+import type {
+	Actor,
+	ProtocolRef,
+	Resource,
+	TypeRef,
+} from "../server/permissions/types.ts";
 import type { Registrations } from "@tingbok/plugin-sdk/runtime/server";
 
 /** Runs `fn` in one transaction on the plugin's connection. */
@@ -25,6 +32,10 @@ export type CallActionOptions = {
 	input: unknown;
 	actor: Actor;
 	policy: Policy;
+	/** The protocol a protocol action names; `undefined` when it does not exist. */
+	protocolRef(protocolId: string): Promise<ProtocolRef | undefined>;
+	/** The meeting type a meeting-type action names; `undefined` when it does not exist. */
+	meetingTypeRef(typeId: string): Promise<TypeRef | undefined>;
 };
 
 /** The actor as an action sees it: the kind and the id, never the groups. */
@@ -37,6 +48,27 @@ export function actionActorOf(actor: Actor): {
 		: { kind: actor.kind, id: actor.id };
 }
 
+/** The refusal for a caller who may not run the action: anonymous callers are asked to sign in. */
+function refusalOf(actor: Actor): ErrorCode {
+	return actor.kind === "anonymous" ? "unauthenticated" : "forbidden";
+}
+
+/** The field of the input that names the resource, and how that resource is loaded. */
+function scopeOf(
+	def: { protocol?: string; meetingType?: string },
+	options: Pick<CallActionOptions, "protocolRef" | "meetingTypeRef">,
+):
+	| { field: string; load(id: string): Promise<Resource | undefined> }
+	| undefined {
+	if (def.protocol !== undefined) {
+		return { field: def.protocol, load: options.protocolRef };
+	}
+	if (def.meetingType !== undefined) {
+		return { field: def.meetingType, load: options.meetingTypeRef };
+	}
+	return undefined;
+}
+
 export async function callAction({
 	registrations,
 	transact,
@@ -45,16 +77,25 @@ export async function callAction({
 	input,
 	actor,
 	policy,
+	protocolRef,
+	meetingTypeRef,
 }: CallActionOptions): Promise<unknown> {
 	const registered = registrations.action(plugin, name);
 	if (!registered) raise("invalid-input");
 	const { def } = registered;
 	const checked = v.safeParse(def.input, input);
 	if (!checked.success) raise("invalid-input");
-	// The permission comes before the handler reads or writes anything.
-	if (!policy.can(actor, def.permission)) {
-		raise(actor.kind === "anonymous" ? "unauthenticated" : "forbidden");
+	// The permission comes before the handler reads or writes anything. A scope that names nothing the
+	// caller can be checked against (the input holds no id, or the protocol or type does not exist) is
+	// refused exactly as a denial, so the caller learns nothing about which of them exist.
+	const scope = scopeOf(def, { protocolRef, meetingTypeRef });
+	let resource: Resource | undefined;
+	if (scope !== undefined) {
+		const id = (checked.output as Record<string, unknown>)[scope.field];
+		resource = typeof id === "string" ? await scope.load(id) : undefined;
+		if (resource === undefined) raise(refusalOf(actor));
 	}
+	if (!policy.can(actor, def.permission, resource)) raise(refusalOf(actor));
 	const output = await transact(plugin, async (tx) =>
 		def.handler(checked.output, { db: tx, actor: actionActorOf(actor) }),
 	);

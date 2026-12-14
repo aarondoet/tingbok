@@ -15,6 +15,8 @@ import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
+import { lintSettingsOf } from "#lib/plugin-runtime/lint-settings.ts";
+import { dateOf } from "#lib/server/protocol-access/access.ts";
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -87,10 +89,18 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		typeName: row.type.name,
 		/** The type's definition: the editors check the front matter against it, as publishing does. */
 		meetingType: { short: row.type.shortName, fields: row.type.fields },
+		typeId: row.typeId,
 		date: dateTextOf(row),
 		status: row.status,
 		version: row.version,
 		draftedAt: row.draftedAt,
+		/** The protocol's date, which the lint rules see; the editors' lint and quick fixes use it. */
+		protocolDate: dateOf(row),
+		/** The lint's type and plugin settings; only editors get the settings. */
+		pluginRules: {
+			type: { id: row.typeId, shortName: row.type.shortName },
+			settings: canEdit ? await lintSettingsOf(row.typeId) : {},
+		},
 		compiledAt: row.compiledAt,
 		actions: canEdit ? actionsFor(row.status) : [],
 		textChanged:

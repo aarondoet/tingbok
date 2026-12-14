@@ -48,6 +48,10 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
+import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
+import { appendUpdateIn } from "../server/collab/index.ts";
+import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
+import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -342,8 +346,17 @@ function contextFor(
 		},
 		users: userDirectory(),
 		timeZone: (context) => getTimezone(context as TimezoneContext),
-		protocols: protocolReader(protocols),
+		protocols: protocolReader(
+			protocols,
+			parsedTreeOf,
+			frontMatterWriter(protocols, liveSyntaxRegistry, appendUpdateIn),
+		),
 		access: accessChecker(protocols),
+		types: typeReaderOf({
+			database: db,
+			groups: protocols.groups,
+			policy: protocols.loadPolicy,
+		}),
 	});
 }
 

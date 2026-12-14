@@ -27,7 +27,8 @@ function store() {
 
 /**
  * Test-only. `?op=append&protocol=<id>&text=<t>` appends an update that inserts `text`, and answers
- * its id. `&user=<id>` makes the author that user (an authenticated connection), otherwise the server
+ * its id. `&key=source` writes the protocol's source text (the document's Markdown) instead of the
+ * test text `t`; `read` takes the same key. `&at=end` inserts after the text there is. `&user=<id>` makes the author that user (an authenticated connection), otherwise the server
  * is the author. `&client=<n>` sets the client ID of the update. `?op=compact&protocol=<id>` merges the log.
  * `?op=read&protocol=<id>` answers the text of the document rebuilt from the database.
  * `?op=blame&protocol=<id>` answers the segments of the current text with their authors.
@@ -45,11 +46,24 @@ async function handle(url: URL) {
 			const doc = new Y.Doc();
 			const client = url.searchParams.get("client");
 			if (client) doc.clientID = Number(client);
-			doc.get("t").insert(0, url.searchParams.get("text") ?? "");
+			const key = url.searchParams.get("key") ?? "t";
+			const text = url.searchParams.get("text") ?? "";
+			let update: Uint8Array;
+			if (url.searchParams.get("at") === "end") {
+				// Inserts after the text there is: an insert into an empty document could land before it.
+				const { doc: current } = await store().load(protocolId);
+				const before = Y.encodeStateVector(current);
+				Y.applyUpdate(doc, Y.encodeStateAsUpdate(current));
+				doc.get(key).insert(doc.get(key).length, text);
+				update = Y.encodeStateAsUpdate(doc, before);
+			} else {
+				doc.get(key).insert(0, text);
+				update = Y.encodeStateAsUpdate(doc);
+			}
 			const user = url.searchParams.get("user");
 			const id = await store().append(
 				protocolId,
-				Y.encodeStateAsUpdate(doc),
+				update,
 				user ? { kind: "user", userId: user } : { kind: "system" },
 			);
 			return json({ id, marker: MARKER });
@@ -60,7 +74,8 @@ async function handle(url: URL) {
 		}
 		case "read": {
 			const { doc, upToId } = await store().load(protocolId);
-			return json({ text: doc.get("t").toString(), upToId, marker: MARKER });
+			const key = url.searchParams.get("key") ?? "t";
+			return json({ text: doc.get(key).toString(), upToId, marker: MARKER });
 		}
 		case "blame": {
 			const segments = await blame(

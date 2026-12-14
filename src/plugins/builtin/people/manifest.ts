@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.1.0",
+	version: "0.2.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -33,6 +33,12 @@ export default definePlugin({
 				v.title("plugin_builtin_people_setting_show_guests_in_suggestions"),
 			),
 		}),
+	},
+	// The owner of the identity namespace `P`. People never appear as block nodes of a document; the
+	// server part answers for the guest entries that attached plugins (builtin:attendance, `attendees[*]`)
+	// bind to `P`, creating the guest in the people registry. The manifest's fallback owns nothing.
+	syntax: {
+		identity: { namespace: "P", assign: async () => undefined },
 	},
 	hookPoints: [
 		{ name: "person.created", modes: ["after"] },

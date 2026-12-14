@@ -151,6 +151,23 @@ describe("declared actions", () => {
 			[],
 		);
 	});
+
+	it("refuses an action that names both a protocol and a meeting type", () => {
+		const registrations = createRegistrations({
+			isActive: () => true,
+			subscribeEvent: vi.fn(),
+			enqueue: vi.fn(async () => null),
+		});
+		const todos = registrations.registrar(TODOS, ["both"]);
+		expect(() =>
+			todos.actions.define(
+				"both",
+				action({ protocol: "protocolId", meetingType: "typeId" }) as never,
+			),
+		).toThrow(
+			'"both" of builtin:todos names both a protocol and a meeting type',
+		);
+	});
 });
 
 describe("events", () => {
@@ -301,5 +318,25 @@ describe("sitemap sources", () => {
 		expect(registrations.sitemapSources().map((e) => e.plugin)).toEqual([
 			OTHER,
 		]);
+	});
+});
+
+describe("identity handlers", () => {
+	const handler = async () => "P-1";
+
+	it("answer for an active plugin only, refuse a second handler, and are dropped when forgotten", async () => {
+		const { registrations, todos } = setup([TODOS]);
+		expect(registrations.identityAssignOf(TODOS)).toBeUndefined();
+		todos.identity.assign(handler);
+		expect(registrations.identityAssignOf(TODOS)).toBe(handler);
+		expect(await registrations.identityAssignOf(TODOS)?.({} as never)).toBe(
+			"P-1",
+		);
+		expect(() => todos.identity.assign(handler)).toThrow("twice");
+		expect(registrations.identityAssignOf(OTHER)).toBeUndefined();
+		registrations.registrar(OTHER).identity.assign(handler);
+		expect(registrations.identityAssignOf(OTHER)).toBeUndefined();
+		registrations.forget(TODOS);
+		expect(registrations.identityAssignOf(TODOS)).toBeUndefined();
 	});
 });

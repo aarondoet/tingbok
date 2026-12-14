@@ -1,0 +1,61 @@
+{
+	"title": "Attendance",
+	"description": "Who attended a meeting: members from the people registry, guests and their arrival and departure times, and the expected members of a meeting type.",
+	"setting_expected_group": {
+		"message": "Expected members",
+		"description": "Title of the setting: the people group whose active members form the attendance checklist of a meeting type."
+	},
+	"same_name_guest": {
+		"message": "A person named {$name} exists: same person?",
+		"description": "Hint on a guest entry whose name equals a person in the people directory. {$name} is the guest's name as written."
+	},
+	"archived_person": {
+		"message": "{$name} is archived: the entry still counts in the history.",
+		"description": "Hint on an attendee entry that names an archived person. {$name} is the handle as written."
+	},
+	"permission_statistics": {
+		"message": "View attendance statistics",
+		"description": "Label of the permission that opens the attendance statistics page."
+	},
+	"page_statistics_title": "Attendance statistics",
+	"panel_title": "Attendance",
+	"panel_loading": "Loading attendance…",
+	"panel_expected": "Expected members",
+	"panel_attendees": "Attendees",
+	"panel_none": "No attendance recorded yet.",
+	"panel_guest": "Guest",
+	"panel_arrived": "Arrived",
+	"panel_left": "Left",
+	"panel_save_times": "Save times for {$name}",
+	"panel_save_times_button": "Save times",
+	"panel_remove": "Remove {$name}",
+	"panel_add_person": "Add a person from the registry",
+	"panel_add_person_button": "Add to attendance",
+	"panel_guests_heading": "Guests",
+	"panel_guest_name": "Guest name",
+	"panel_guest_note": "Note (optional)",
+	"panel_add_guest": "Add guest",
+	"panel_saved": "Attendance saved.",
+	"panel_failed": "Attendance could not be saved.",
+	"panel_needs_js": "The attendance panel needs JavaScript.",
+	"kind_member": "Member",
+	"kind_contact": "Contact",
+	"stats_type": "Meeting type",
+	"stats_from": "From",
+	"stats_to": "To",
+	"stats_show": "Show statistics",
+	"stats_no_types": "No meeting types are open to you.",
+	"stats_protocols": "Protocols with attendance recorded: {$count}",
+	"stats_empty": "No attendance is recorded for this period.",
+	"stats_caption": "Attendance per person",
+	"stats_person": "Person",
+	"stats_attended": "Attended",
+	"stats_rate": "Rate",
+	"stats_first": "First attendance",
+	"stats_loading": "Loading statistics…",
+	"stats_failed": "The statistics could not be loaded.",
+	"stats_rate_value": {
+		"message": "{$rate :percent maximumFractionDigits=0}",
+		"description": "A person's attendance rate: the share of the counted protocols they attended."
+	}
+}

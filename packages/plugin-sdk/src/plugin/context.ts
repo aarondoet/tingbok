@@ -16,7 +16,12 @@ import type { Component } from "svelte";
 import type { Auth } from "../auth/index.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
-import type { AccessChecker, ProtocolStatus } from "../syntax/types.ts";
+import type {
+	AccessChecker,
+	IdentityAssign,
+	ProtocolStatus,
+	SyntaxRoot,
+} from "../syntax/types.ts";
 import type { Temporal } from "../time/index.ts";
 import type { Hooks, SeoPageRef } from "./hooks.ts";
 import type { PluginId } from "./id.ts";
@@ -71,6 +76,17 @@ export interface ActionDef<I extends GenericSchema, O extends GenericSchema> {
 	input: I;
 	output?: O;
 	permission: PermissionId;
+	/**
+	 * The name of the input field that holds a protocol id. The host then checks `permission` against
+	 * that protocol (a type-scoped permission, such as `core:protocol.edit`) before the handler runs; a
+	 * protocol that does not exist is refused exactly as one the caller may not use.
+	 */
+	protocol?: string;
+	/**
+	 * The name of the input field that holds a meeting type id, checked the same way as `protocol`
+	 * (for example `core:protocol.read-internal` on the type). Set one of `protocol` and `meetingType`.
+	 */
+	meetingType?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(
@@ -101,6 +117,10 @@ export type ActionDefinition<D extends ActionSchemas> = {
 	input: D["input"];
 	output?: D["output"];
 	permission: PermissionId;
+	/** The input field that holds a protocol id; the host checks `permission` against that protocol. */
+	protocol?: string;
+	/** The input field that holds a meeting type id; the host checks `permission` against that type. */
+	meetingType?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(
@@ -234,6 +254,28 @@ export interface Permissions {
 	): void;
 }
 
+// ---- Meeting type reader -------------------------------------------------------------------
+
+/** A meeting type as a plugin lists it. */
+export interface TypeSummary {
+	id: string;
+	name: string;
+	shortName: string;
+}
+
+/** The meeting types a plugin may list: the core policy decides, per type and per caller. */
+export interface TypeReader {
+	/**
+	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), by name.
+	 * A user actor is checked with their current groups; a system actor sees every type. Tokens and
+	 * anonymous callers get none. The caller gates the answer with its own permission.
+	 */
+	readableBy(actor: {
+		kind: "user" | "token" | "system" | "anonymous";
+		id?: string;
+	}): Promise<TypeSummary[]>;
+}
+
 // ---- Protocol reader -----------------------------------------------------------------------
 
 export interface ProtocolSummary {
@@ -248,9 +290,9 @@ export interface ProtocolSummary {
 }
 
 /**
- * The read API for core protocol data, run as the `system` actor. Text read with
- * `version: "internal"` carries the plugin contract: keep the `access` flag, and filter for
- * readers without internal read.
+ * The API for core protocol data: reads run as the `system` actor, and the front-matter write is a
+ * structured edit (the same path as the editors). Text read with `version: "internal"` carries the
+ * plugin contract: keep the `access` flag, and filter for readers without internal read.
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
@@ -258,6 +300,29 @@ export interface ProtocolReader {
 		protocolId: string,
 		options: { version: "public" | "internal" },
 	): Promise<string | undefined>;
+	/**
+	 * Changes one key of the protocol's leading front matter. `change` gets the key's current value and
+	 * returns the new one (`undefined` removes it); it runs inside the write, so it must be pure and quick.
+	 * A user actor is checked with `core:protocol.edit` and their current groups; the author of the update
+	 * is that user. A publishing or published protocol is refused, and so are tokens (an update cannot name
+	 * a token as its author) and anonymous callers. Returns whether the text changed: an unchanged value
+	 * writes nothing.
+	 */
+	editFrontMatter(
+		protocolId: string,
+		key: string,
+		change: (current: unknown) => unknown,
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+	): Promise<{ changed: boolean }>;
+	/**
+	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for
+	 * projections: a plugin rebuilds its rows from it after `document.indexed`. Same versions and
+	 * access rules as `readText`.
+	 */
+	readTree(
+		protocolId: string,
+		options: { version: "public" | "internal" },
+	): Promise<SyntaxRoot | undefined>;
 	listAttachments(
 		protocolId: string,
 	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;
@@ -317,11 +382,19 @@ export interface ServerContext<
 	storage: Storage;
 	/** Version-aware access to other plugins' exports. */
 	plugins: PluginAccess<PluginExports>;
+	/**
+	 * The server part of this plugin's identity contribution (its manifest `syntax.identity`): the ID
+	 * pass calls the handler for nodes without an ID, and the manifest's `assign` is the fallback.
+	 * Registered during `setup`; one handler per plugin.
+	 */
+	identity: { assign(handler: IdentityAssign): void };
 	permissions: Permissions;
 	auth: Auth;
 	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
 	access: AccessChecker;
+	/** The meeting types a plugin may list (`ctx.types.readableBy`). */
+	types: TypeReader;
 	protocols: ProtocolReader;
 	time: { getTimezone(context?: unknown): Promise<string> };
 	seo: Seo;

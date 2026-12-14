@@ -81,6 +81,7 @@ describe("the server context", () => {
 			access: ["canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing"],
+			types: ["readableBy"],
 			users: ["get", "list", "search"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
@@ -90,6 +91,16 @@ describe("the server context", () => {
 				);
 			}
 		}
+	});
+
+	it("lists the meeting types through the host's reader", async () => {
+		const found = [{ id: "t-1", name: "Board", shortName: "bd" }];
+		const types = { readableBy: vi.fn(async () => found) };
+		const ctx = buildServerContext(services({ types } as never));
+		await expect(
+			ctx.types.readableBy({ kind: "user", id: "u-1" }),
+		).resolves.toEqual(found);
+		expect(types.readableBy).toHaveBeenCalledWith({ kind: "user", id: "u-1" });
 	});
 
 	it("registers sitemap sources and answers indexing through the host", async () => {

@@ -44,6 +44,13 @@
 		status: ProtocolStatus;
 		/** When the protocol first became a draft, once it has; a relative reminder counts from it. */
 		draftedAt?: Temporal.Instant | null;
+		/** The protocol's date, as the lint rules see it (a date, or a date and a time). */
+		protocolDate: Temporal.PlainDate | Temporal.PlainDateTime;
+		/** The protocol's type, and the settings snapshot of the running plugins for the lint rules. */
+		pluginRules: {
+			type: { id: string; shortName: string };
+			settings: Record<string, unknown>;
+		};
 		layout: Layout;
 		locale: string;
 		timeZone: string;
@@ -79,6 +86,8 @@
 		planned,
 		status: protocolStatus,
 		draftedAt,
+		protocolDate,
+		pluginRules,
 		layout: initial,
 		locale,
 		timeZone,
@@ -143,9 +152,20 @@
 	}
 	/** The completions of the source editor: `@person` from the people directory. */
 	const completionSources = $derived([personSource(directory)]);
+	/** What the plugins' lint rules read: the protocol, its type and the plugins' settings. */
+	const rules = $derived({
+		protocol: {
+			id: protocolId,
+			date: protocolDate,
+			status: protocolStatus,
+		},
+		type: pluginRules.type,
+		settings: pluginRules.settings,
+	});
 	const lint = $derived({
 		registry,
 		meetingType,
+		rules,
 		context: {
 			locale,
 			timeZone,
@@ -155,22 +175,13 @@
 			attachments,
 		},
 	});
-	// The quick fixes of the protocol: only a user who may edit it gets them. The protocol's type and
-	// date are not needed by the core fixes; plugin settings arrive with the plugins' lint rules.
+	// The quick fixes of the protocol: only a user who may edit it gets them.
 	const quickFixes = $derived(
 		canEdit
 			? createQuickFixes({
 					registry,
 					lint,
-					rules: {
-						protocol: {
-							id: protocolId,
-							date: Temporal.Now.plainDateISO(timeZone),
-							status: protocolStatus,
-						},
-						type: { id: "", shortName: "" },
-						settings: {},
-					},
+					rules,
 					now: Temporal.Now.instant,
 					draftedAt: draftedAt ?? undefined,
 				})

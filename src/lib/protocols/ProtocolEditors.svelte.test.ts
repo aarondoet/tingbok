@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { m } from "#lib/i18n/generated/messages.js";
+import { Temporal } from "#lib/time/temporal.ts";
 import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 import { render } from "vitest-browser-svelte";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -82,6 +83,8 @@ const base = {
 		],
 	},
 	directory: [],
+	protocolDate: Temporal.PlainDate.from("2026-01-01"),
+	pluginRules: { type: { id: "type-pm", shortName: "pm" }, settings: {} },
 	userName: "Edith",
 	slug: "p-2026-01-01",
 	attachments: [],

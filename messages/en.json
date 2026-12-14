@@ -891,6 +891,14 @@
 		"message": "Disable the plugin before removing its data.",
 		"description": "A typed error: a plugin that runs cannot be purged"
 	},
+	"error_code_protocol_frozen": {
+		"message": "The protocol is published and its text cannot change.",
+		"description": "A typed error: the text of a publishing or published protocol cannot change"
+	},
+	"error_code_plugin_has_dependants": {
+		"message": "Other enabled plugins need this one. Disable them first.",
+		"description": "A typed error: a running plugin requires the plugin that should be disabled"
+	},
 	"admin_plugins_title": {
 		"message": "Plugins",
 		"description": "Title of the plugin administration page"
@@ -968,7 +976,7 @@
 		"description": "Title of the confirmation to disable a plugin"
 	},
 	"admin_plugins_disable_consequence": {
-		"message": "The plugin stops on every instance, and so do the plugins that need it. Its data is kept.",
+		"message": "The plugin stops on every instance. Its data is kept.",
 		"description": "Consequence of disabling a plugin, in the confirmation"
 	},
 	"admin_plugins_disable_confirm": {
@@ -990,6 +998,10 @@
 	"admin_plugins_dependencies_none": {
 		"message": "This plugin has no dependencies.",
 		"description": "Shown when a plugin declares no dependencies"
+	},
+	"admin_plugins_disable_degrades": {
+		"message": "These optional plugins keep running without it and lose its features: {$names}.",
+		"description": "A warning in the disable confirmation: running plugins that only list the plugin as optional"
 	},
 	"admin_plugins_dependents": {
 		"message": "Used by {$names}.",
@@ -1619,6 +1631,7 @@
 	"protocol_view_version_internal": "You are reading the internal version.",
 	"protocol_view_empty": "This protocol has no text yet.",
 	"protocol_view_read_only": "You can read this protocol but not change it.",
+	"protocol_sidebar_label": "Protocol details",
 	"protocol_view_published": "This protocol is published and cannot be edited.",
 	"protocol_view_title": {
 		"message": "{$type}, {$date}",
