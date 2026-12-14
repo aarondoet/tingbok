@@ -4,7 +4,12 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { blockNameSource, idsIn, wikiIdSource } from "./autocomplete.ts";
+import {
+	blockNameSource,
+	idsIn,
+	personSource,
+	wikiIdSource,
+} from "./autocomplete.ts";
 
 const todo: SyntaxContribution = {
 	lang: "todo",
@@ -99,5 +104,41 @@ describe("blockNameSource without a block type name", () => {
 			"task",
 			"todo",
 		]);
+	});
+});
+
+describe("personSource", () => {
+	const people = [
+		{ name: "chris" },
+		{ name: "ben", archived: true },
+		{ name: "anna" },
+		{ name: "anna" },
+	];
+
+	it("offers the active handles of the directory after an @, starting at the @", () => {
+		const result = personSource(people)(contextFor("Ask @an"));
+		expect(result?.from).toBe(4);
+		expect(result?.options.map((option) => option.label)).toEqual([
+			"@anna",
+			"@chris",
+		]);
+	});
+
+	it("offers the handles right after an @ at the start of the text", () => {
+		const result = personSource(people)(contextFor("@"));
+		expect(result?.from).toBe(0);
+		expect(result?.options.map((option) => option.label)).toEqual([
+			"@anna",
+			"@chris",
+		]);
+	});
+
+	it("is quiet on an @ inside a word, such as an address, and without an @", () => {
+		expect(personSource(people)(contextFor("mail ana@x"))).toBeNull();
+		expect(personSource(people)(contextFor("plain text"))).toBeNull();
+	});
+
+	it("is quiet once the caret is past a name and a space", () => {
+		expect(personSource(people)(contextFor("@anna ok"))).toBeNull();
 	});
 });

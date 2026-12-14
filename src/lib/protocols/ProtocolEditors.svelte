@@ -7,6 +7,7 @@
 	import { onMount, untrack } from "svelte";
 	import { Awareness } from "@y/protocols/awareness";
 	import * as Y from "@y/y";
+	import { personSource } from "#lib/editor/source/autocomplete.ts";
 	import PaneBar from "#lib/editor/preview/PaneBar.svelte";
 	import PreviewPane from "#lib/editor/preview/PreviewPane.svelte";
 	import { createPublicFolds } from "#lib/editor/preview/public-folds.svelte.ts";
@@ -140,6 +141,8 @@
 			.map((created) => `![](${encodeURIComponent(created.name)})\n`)
 			.join("");
 	}
+	/** The completions of the source editor: `@person` from the people directory. */
+	const completionSources = $derived([personSource(directory)]);
 	const lint = $derived({
 		registry,
 		meetingType,
@@ -331,6 +334,7 @@
 				{readOnly}
 				onImageFiles={canUpload && !readOnly ? uploadImages : undefined}
 				{goTo}
+				{completionSources}
 			/>
 		{/if}
 		{#if panes.preview}

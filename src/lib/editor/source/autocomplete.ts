@@ -1,12 +1,13 @@
 /*
  * Autocompletion in the source editor: the block type names and shorthand names at the start of a
- * line, and the IDs of the protocol's blocks after `[[`. Other sources (`@person`, `#tag`, and the
- * plugins' own) come in through the caller, so they arrive with the tasks that own their data.
+ * line, the IDs of the protocol's blocks after `[[`, and the people of the directory after `@`. The
+ * tag and the plugins' own sources come in through the caller, with the tasks that own their data.
  */
 import type {
 	CompletionContext,
 	CompletionResult,
 } from "@codemirror/autocomplete";
+import type { DirectoryEntry } from "#lib/syntax/lint.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 
 /** The names a registration answers to: its block type and aliases. */
@@ -61,3 +62,34 @@ export const wikiIdSource: (
 		})),
 	};
 };
+
+/**
+ * The `@person` completion: the handles of the people directory, offered after an `@` that starts a
+ * word. Archived people are not suggested (they still resolve in existing text). An `@` inside a word,
+ * as in an address, is not a mention and is not completed.
+ */
+export function personSource(
+	directory: readonly DirectoryEntry[],
+): (context: CompletionContext) => CompletionResult | null {
+	const names = [
+		...new Set(
+			directory
+				.filter((entry) => entry.archived !== true)
+				.map((entry) => entry.name),
+		),
+	].sort();
+	return (context: CompletionContext): CompletionResult | null => {
+		const mention = context.matchBefore(/@[\p{L}\p{N}_.-]*$/u);
+		if (mention === null) return null;
+		const before =
+			mention.from > 0
+				? context.state.sliceDoc(mention.from - 1, mention.from)
+				: "";
+		if (/[\p{L}\p{N}_]/u.test(before)) return null;
+		return {
+			from: mention.from,
+			options: names.map((name) => ({ label: `@${name}`, type: "text" })),
+			validFor: /^@[\p{L}\p{N}_.-]*$/u,
+		};
+	};
+}

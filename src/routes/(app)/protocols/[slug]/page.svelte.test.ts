@@ -137,6 +137,7 @@ const base = {
 	userName: "Edith",
 	slug: "board-2026-12-24",
 	attachments: [],
+	directory: [],
 	canUpload: false,
 	canPublish: false,
 	canUnpublish: false,
