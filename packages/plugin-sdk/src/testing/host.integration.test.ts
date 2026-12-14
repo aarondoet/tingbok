@@ -119,6 +119,9 @@ describe("the testkit's protocol reader", () => {
 			expect(await ctx.protocols.get("a")).toBeUndefined();
 			expect(await ctx.protocols.getType("t")).toBeUndefined();
 			expect(await ctx.protocols.listAttachments("a")).toEqual([]);
+			expect(
+				await ctx.protocols.readTree("a", { version: "public" }),
+			).toBeUndefined();
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
 			expect(await ctx.protocols.listIds({ after: "a", limit: 5 })).toEqual([
 				"b",

@@ -179,6 +179,8 @@ function fakeProtocolReader(
 			if (!found) return undefined;
 			return version === "internal" ? found.internalText : found.publicText;
 		},
+		// The testkit has no syntax engine: a fake protocol has no parsed tree.
+		readTree: async () => undefined,
 		listAttachments: async () => [],
 		getType: async () => undefined,
 		listIds: async ({ after, limit }) =>

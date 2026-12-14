@@ -24,6 +24,15 @@ import {
 import { compactDocument, saveVersion } from "./document.ts";
 
 useLocale("en");
+import { createSyntaxRegistry } from "../../syntax/registry.ts";
+import { parse } from "../../syntax/parse.ts";
+import { indexableTree } from "../indexer/project.ts";
+
+const parseRegistry = createSyntaxRegistry([]);
+/** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
+const parseFor = (text: string) =>
+	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
+
 const database = await useTestDatabase();
 const config = configFor(database);
 await migrateDatabase(config.db);
@@ -317,7 +326,7 @@ describe("accessChecker", () => {
 });
 
 describe("protocolReader", () => {
-	const reader = protocolReader(deps);
+	const reader = protocolReader(deps, parseFor);
 
 	it("summarises a protocol, its date taken from the start or from the slug", async () => {
 		const planned = await newProtocol();

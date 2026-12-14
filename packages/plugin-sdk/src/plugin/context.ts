@@ -16,7 +16,11 @@ import type { Component } from "svelte";
 import type { Auth } from "../auth/index.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
-import type { AccessChecker, ProtocolStatus } from "../syntax/types.ts";
+import type {
+	AccessChecker,
+	ProtocolStatus,
+	SyntaxRoot,
+} from "../syntax/types.ts";
 import type { Temporal } from "../time/index.ts";
 import type { Hooks, SeoPageRef } from "./hooks.ts";
 import type { PluginId } from "./id.ts";
@@ -258,6 +262,15 @@ export interface ProtocolReader {
 		protocolId: string,
 		options: { version: "public" | "internal" },
 	): Promise<string | undefined>;
+	/**
+	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for
+	 * projections: a plugin rebuilds its rows from it after `document.indexed`. Same versions and
+	 * access rules as `readText`.
+	 */
+	readTree(
+		protocolId: string,
+		options: { version: "public" | "internal" },
+	): Promise<SyntaxRoot | undefined>;
 	listAttachments(
 		protocolId: string,
 	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;

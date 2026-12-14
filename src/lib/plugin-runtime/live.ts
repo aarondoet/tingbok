@@ -48,6 +48,9 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
+import { liveSyntaxRegistry } from "./syntax.ts";
+import { parse } from "#lib/syntax/parse.ts";
+import { indexableTree } from "../server/indexer/project.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -342,7 +345,10 @@ function contextFor(
 		},
 		users: userDirectory(),
 		timeZone: (context) => getTimezone(context as TimezoneContext),
-		protocols: protocolReader(protocols),
+		protocols: protocolReader(protocols, (text) => {
+			const registry = liveSyntaxRegistry();
+			return indexableTree(parse(text, registry.parseOptions), registry);
+		}),
 		access: accessChecker(protocols),
 	});
 }

@@ -10,6 +10,7 @@ import type {
 	AccessChecker,
 	ProtocolReader,
 	ProtocolSummary,
+	SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
@@ -201,7 +202,11 @@ function summaryOf(row: ProtocolRow): ProtocolSummary {
  * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
  * filters for readers without internal read.
  */
-export function protocolReader(deps: ProtocolAccessDeps): ProtocolReader {
+export function protocolReader(
+	deps: ProtocolAccessDeps,
+	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
+	parseTree: (text: string) => SyntaxRoot,
+): ProtocolReader {
 	const { database } = deps;
 	return {
 		async get(protocolId) {
@@ -210,6 +215,10 @@ export function protocolReader(deps: ProtocolAccessDeps): ProtocolReader {
 		},
 		readText(protocolId, options) {
 			return readProtocolText(deps, protocolId, SYSTEM, options);
+		},
+		async readTree(protocolId, options) {
+			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
+			return text === undefined ? undefined : parseTree(text);
 		},
 		async listAttachments(protocolId) {
 			return database.query.protocolAttachment.findMany({

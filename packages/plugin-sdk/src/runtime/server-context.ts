@@ -153,6 +153,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			unavailable("protocols", [
 				"get",
 				"readText",
+				"readTree",
 				"listAttachments",
 				"getType",
 				"listIds",

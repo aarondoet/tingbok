@@ -44,6 +44,15 @@ import {
 } from "./fixtures.ts";
 
 useLocale("en");
+import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
+import { parse } from "../../src/lib/syntax/parse.ts";
+import { indexableTree } from "../../src/lib/server/indexer/project.ts";
+
+const parseRegistry = createSyntaxRegistry([]);
+/** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
+const parseFor = (text: string) =>
+	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
+
 const database = await useTestDatabase();
 const config = configFor(database);
 await migrateDatabase(config.db);
@@ -204,7 +213,7 @@ describe("confidentiality of internal parts", () => {
 
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
-		const reader = protocolReader(access);
+		const reader = protocolReader(access, parseFor);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
