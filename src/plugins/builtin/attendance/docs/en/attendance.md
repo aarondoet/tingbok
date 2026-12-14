@@ -17,6 +17,10 @@ Changes are written into the protocol's text as an `attendees` list in the front
 
 A new guest whose name matches a person in the registry gets the hint "A person named … exists: same person?". The two are never merged automatically: if it is the same person, add that person from the registry instead. Archived people do not count.
 
+## Archived people
+
+An entry that names an archived person by handle gets the hint "… is archived". The entry stays in the list and keeps counting in the history: a person who left the registry still attended the meetings before.
+
 ## Statistics
 
 The **Attendance statistics** page (under the plugin's pages) shows, for one meeting type and an optional period:

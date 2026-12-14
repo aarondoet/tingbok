@@ -17,6 +17,10 @@ Jedes Protokoll hat in seiner Seitenleiste das Feld **Anwesenheit**, neben dem T
 
 Erhält ein neuer Gast den Namen einer Person aus dem Register, erscheint der Hinweis „Eine Person namens … existiert: dieselbe Person?“. Beide werden nie automatisch zusammengeführt: ist es dieselbe Person, nimm sie aus dem Register. Archivierte Personen zählen dabei nicht.
 
+## Archivierte Personen
+
+Ein Eintrag, der eine archivierte Person über ihr Kürzel nennt, erhält den Hinweis „… ist archiviert“. Der Eintrag bleibt in der Liste und zählt weiterhin in der Historie: wer das Register verlassen hat, war bei den früheren Sitzungen trotzdem dabei.
+
 ## Statistik
 
 Die Seite **Anwesenheitsstatistik** (unter den Seiten des Plugins) zeigt für eine Sitzungsart und einen optionalen Zeitraum:
