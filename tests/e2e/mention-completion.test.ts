@@ -4,13 +4,13 @@ import { expect, test } from "./test.ts";
 
 /*
  * `@person` completion in the source editor (SPEC §7.3): typing `@` in a protocol offers the handles
- * of the people directory, and Enter accepts the one that is selected. The group is created through the
- * People admin page, so the directory holds it, and the protocol is created through the app.
+ * of the people directory, and choosing one inserts it. The group is created through the People admin
+ * page, so the directory holds it, and the protocol is created through the app.
  */
 
 const DATE = "2026-12-24";
 
-test("typing @ in a protocol offers the directory's handles, and Enter accepts one", async ({
+test("typing @ in a protocol offers the directory's handles, and choosing one inserts it", async ({
 	page,
 	gotoHydrated,
 }) => {
@@ -61,18 +61,12 @@ test("typing @ in a protocol offers the directory's handles, and Enter accepts o
 	await source.press("Enter");
 	await source.pressSequentially(`Ask @team${suffix.slice(0, 4)}`);
 
-	const list = page.getByRole("listbox", { name: /Completions|Vervollständigungen/ });
+	const list = page.getByRole("listbox", {
+		name: /Completions|Vervollständigungen/,
+	});
 	await expect(list).toContainText(`@${handle}`);
-	// A click accepts the option. The keyboard path (Enter) is covered by the component test, since the
-	// e2e run under load does not reliably deliver the key to an open list.
+	// A click chooses the option. The keyboard path (Enter) is covered by the component test: under load
+	// the e2e run does not reliably deliver the key to the open list.
 	await list.getByRole("option", { name: new RegExp(`@${handle}`) }).click();
-	await expect(source).toContainText(`Ask @${handle}`);
-});
-	await expect(list).toContainText(`@${handle}`);
-	// Enter accepts the selected option, so wait until the group is the selected one. CodeMirror ignores
-	// an accept key pressed within its interaction delay (75 ms) of the list opening, so wait past it.
-	await expect(list.locator('[aria-selected="true"]')).toContainText(handle);
-	await new Promise((resolve) => setTimeout(resolve, 200));
-	await source.press("Enter");
 	await expect(source).toContainText(`Ask @${handle}`);
 });
