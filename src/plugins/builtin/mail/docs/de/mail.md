@@ -38,6 +38,19 @@ Eine fehlgeschlagene Mail wird nach 1, 2, 4 und 8 Minuten erneut versucht: insge
 
 **Testmail senden** verschickt eine kurze feste Nachricht an eine Adresse, damit die SMTP-Einstellungen geprüft werden können. Sie erscheint wie jede andere Mail im Protokoll.
 
+## Einladungen und Hinweise zur gesperrten Tagesordnung
+
+Ein Sitzungstyp kann über seine **Regeln** Mails senden (siehe Regeleditor des Sitzungstyps):
+
+- **Einladung senden** schickt die Tagesordnung der Sitzung an ihre Empfänger, wenn die Regel auslöst. Die Tagesordnung ist die *öffentliche* Fassung des Protokolls, sodass kein interner Teil die Instanz verlässt. Jede Einladungsregel hat eigene Empfänger sowie einen eigenen Betreff und Text.
+- **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Hängen Sie sie an eine Regel, die zum Zeitpunkt der Sperre auslöst. Auch sie hat eigene Empfänger und einen eigenen Text.
+
+Beide Regeln verwenden dieselben Einstellungen wie der Versand bei der Veröffentlichung: eine Zeile je Empfänger (eine Adresse oder ein Handle) sowie einen vollständigen Betreff und Text auf Englisch oder Deutsch. Die Vorlagen können außerdem `{{ agenda }}` verwenden, den öffentlichen Text der Tagesordnung. Jede Einladung wird je Regellauf und Empfänger einmal eingereiht; löst eine Regel erneut aus, wird nichts neu eingereiht. Die Mails werden nach dem Speichern des Laufs gesendet.
+
+Im Regeleditor rendert **Vorschau** die Einladung oder den Hinweis für ein Protokoll des Typs in der gewählten Sprache, ohne etwas zu senden. **Test an mich senden** schickt sie an Ihre eigene Adresse, damit Sie das Ergebnis prüfen können. Beides braucht die Berechtigung, E-Mails zu verwalten.
+
+Einladungen haben noch keinen Kalenderanhang.
+
 ## Für andere Plugins
 
 Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl.

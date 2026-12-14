@@ -38,6 +38,19 @@ A mail that fails is tried again after 1, 2, 4 and 8 minutes: five attempts in a
 
 **Send a test mail** sends a short fixed message to one address, so you can check the SMTP settings. It appears in the log like any other mail.
 
+## Invitations and agenda-lock notices
+
+A meeting type can send mail from its **rules** (see the meeting type's rule editor):
+
+- **Send an invitation** sends the meeting's agenda to its recipients when the rule fires. The agenda is the protocol's *public* version, so no internal part leaves the instance. Each invitation rule has its own recipients and its own subject and body.
+- **Send an agenda-lock notice** tells its recipients that the agenda is locked. Place it on a rule that fires at the time of the lock. It has its own recipients and text, too.
+
+Both rules use the same settings as the publish mailing: one line per recipient (an address or a handle), and a complete subject and body in English or German. The templates may also use `{{ agenda }}`, the public agenda text. Each invitation is queued once per rule run and recipient, so a rule that fires again queues nothing new. Mails are sent after the run has been saved.
+
+In the rule editor, **Preview** renders the invitation or notice for a protocol of the type in the language you choose, without sending anything. **Send a test to me** sends it to your own address, so you can check how it looks. Both need the permission to manage mail.
+
+Invitations have no calendar attachment yet.
+
 ## For other plugins
 
 Plugins call `sendMail` from the `builtin:mail` exports. It takes a recipient address, a subject, a text or HTML body, optional attachments, a locale and an **idempotency key** of up to 200 characters. A key that was used before queues nothing new and returns the earlier mail, so a retried call never sends twice. The call needs the SMTP settings to be complete; otherwise it fails.
