@@ -288,6 +288,7 @@ describe("generateApiSnapshot", () => {
 			permissions: {},
 			frontmatter: {},
 			hookPoints: {},
+			ruleActions: {},
 			syntax: {},
 			settings: {},
 		});
@@ -307,6 +308,29 @@ describe("generateApiSnapshot", () => {
 		expect(snapshot.api).toMatchObject({
 			frontmatter: { owner: { schema: "string" } },
 			syntax: { blocks: [{ name: "vote" }] },
+		});
+	});
+
+	it("records rule actions by id, with their config schema and without their labels", async () => {
+		const { program } = programOf({ "none.ts": "export default {};" });
+		const snapshot = await generateApiSnapshot({
+			manifest: {
+				id: ID,
+				version: "0.1.0",
+				ruleActions: [
+					{
+						id: `${ID}/notify`,
+						label: message,
+						config: v.object({ days: v.number() }),
+					},
+				],
+			} as unknown as PluginManifest,
+			program,
+		});
+		expect(snapshot.api.ruleActions).toEqual({
+			[`${ID}/notify`]: {
+				config: { schema: "object", entries: { days: { schema: "number" } } },
+			},
 		});
 	});
 });

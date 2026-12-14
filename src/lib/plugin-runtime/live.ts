@@ -233,6 +233,11 @@ export function currentActivation(): Activation {
 	return current().activation.current;
 }
 
+/** Whether a plugin runs on this instance now, by the activation as last read. */
+export function pluginRunning(pluginId: string): boolean {
+	return (currentActivation().order as readonly string[]).includes(pluginId);
+}
+
 /** The registry of the installed plugins, with the resolution of the last read. */
 export function pluginRegistry(): PluginRegistry {
 	return current().registry;

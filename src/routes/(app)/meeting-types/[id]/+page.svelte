@@ -44,7 +44,8 @@
 	} from "#lib/meeting-types/values.ts";
 	import { FIELD_KINDS } from "#lib/syntax/frontmatter.ts";
 	import { Temporal } from "#lib/time/temporal.ts";
-	import { CORE_ACTION_IDS, type CoreActionId } from "#lib/rules/catalogue.ts";
+	import type { CoreActionId } from "#lib/rules/catalogue.ts";
+	import type { PluginRuleActionView } from "#lib/server/rules/actions-view.ts";
 	import { TRIGGER_KINDS, type TriggerKind } from "#lib/rules/values.ts";
 	import type { PageProps } from "./$types";
 
@@ -142,10 +143,22 @@
 		value: kind,
 		label: triggerLabel[kind](),
 	}));
-	const ruleActions = CORE_ACTION_IDS.map((id) => ({
-		value: id,
-		label: actionLabel[id](),
+	// Core actions are named here; a plugin action is named by its plugin, in the language of the request.
+	const ruleActions = data.ruleActions.map((view) => ({
+		value: view.id,
+		label:
+			view.plugin === undefined
+				? actionLabel[view.id as CoreActionId]()
+				: view.label,
 	}));
+	const pluginActions: Record<string, PluginRuleActionView> =
+		Object.fromEntries(
+			data.ruleActions
+				.filter(
+					(view): view is PluginRuleActionView => view.plugin !== undefined,
+				)
+				.map((view) => [view.id, view]),
+		);
 	const kinds = FIELD_KINDS.map((kind) => ({
 		value: kind,
 		label: kindLabel[kind](),
@@ -331,6 +344,8 @@
 				rows={data.rules}
 				kinds={ruleKinds}
 				actions={ruleActions}
+				{pluginActions}
+				protocols={data.protocols}
 				error={messages(rulesFields.rules.issues())}
 				rowErrors={(index, field) =>
 					messages(

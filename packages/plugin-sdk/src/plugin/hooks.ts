@@ -138,6 +138,20 @@ export interface CoreHookPoints {
 		"before" | "after"
 	>;
 	/**
+	 * A rule runs one of its plugin's actions (`ruleActions`). Delivered through the outbox, in the rule's
+	 * transaction: a handler checks `actionId` and ignores the actions it does not own. `config` is the rule's
+	 * config, checked against the action's schema before the run. A handler must be idempotent (at least once).
+	 */
+	"rule.action": HookSpec<
+		ProtocolRefPayload & {
+			ruleRunId: string;
+			ruleId: string;
+			actionId: string;
+			config: Record<string, unknown>;
+		},
+		"after"
+	>;
+	/**
 	 * Adds template variables for a PDF export: a handler returns `{ variables: { ...payload.variables,
 	 * name: value } }`. Values are plain data (strings, numbers, booleans, arrays and objects of them);
 	 * the template prints them escaped. Core's own variables cannot be replaced.

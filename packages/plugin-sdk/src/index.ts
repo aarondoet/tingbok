@@ -28,7 +28,11 @@ export {
 } from "./plugin/id.ts";
 export type { PluginId } from "./plugin/id.ts";
 export { manifestIssues, validateManifest } from "./plugin/manifest.ts";
-export type { PluginDependencies, PluginManifest } from "./plugin/manifest.ts";
+export type {
+	PluginDependencies,
+	PluginManifest,
+	RuleActionDef,
+} from "./plugin/manifest.ts";
 export { LEVELS, ruleFitsScope } from "./plugin/permissions.ts";
 export type * from "./plugin/permissions.ts";
 export {

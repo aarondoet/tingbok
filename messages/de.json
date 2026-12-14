@@ -1306,5 +1306,22 @@
 	"meeting_type_error_rule_kind": "Wähle, wann die Regel läuft.",
 	"meeting_type_error_rule_offset": "Der Abstand ist eine ganze Zahl von Minuten, höchstens 100000.",
 	"meeting_type_error_rule_action": "Wähle eine Aktion.",
-	"meeting_type_error_rule_duplicate": "Zwei Regeln haben dieselbe Kennung. Bitte erneut speichern."
+	"meeting_type_error_rule_duplicate": "Zwei Regeln haben dieselbe Kennung. Bitte erneut speichern.",
+	"meeting_type_error_rule_config": "Die Einstellungen einer Regel passen nicht zu ihrer Aktion. Bitte prüfen und erneut speichern.",
+	"meeting_type_rule_settings_legend": "Einstellungen von {$action}",
+	"meeting_type_rule_settings_noscript": "Die Einstellungen dieser Aktion und ihre Vorschau brauchen JavaScript. Ohne JavaScript behält die Regel ihre Einstellungen.",
+	"meeting_type_rule_no_protocols": "Diese Sitzungsart hat noch keine Protokolle, also gibt es nichts zur Vorschau.",
+	"meeting_type_rule_protocol": "Protokoll",
+	"meeting_type_rule_locale": "Sprache",
+	"meeting_type_rule_locale_en": "Englisch",
+	"meeting_type_rule_locale_de": "Deutsch",
+	"meeting_type_rule_preview": "Vorschau",
+	"meeting_type_rule_test": "Testmail an mich senden",
+	"meeting_type_rule_preview_subject": "Betreff: {$subject}",
+	"meeting_type_rule_outcome_invalid_config": "Die Einstellungen passen nicht zur Aktion. Speichern Sie die Regeln, um das Problem zu sehen.",
+	"meeting_type_rule_outcome_not_found": "Das Protokoll wurde nicht gefunden.",
+	"meeting_type_rule_outcome_no_template": "Für diese Sprache gibt es noch keine vollständige Vorlage.",
+	"meeting_type_rule_outcome_queued": "Die Testmail ist eingereiht und wird gleich zugestellt.",
+	"meeting_type_rule_outcome_no_address": "Ihr Konto hat keine E-Mail-Adresse für einen Test.",
+	"meeting_type_rule_outcome_failed": "Die Vorschau konnte nicht erstellt werden. Bitte versuchen Sie es erneut."
 }

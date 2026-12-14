@@ -12,16 +12,12 @@
 import { eq, and } from "drizzle-orm";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
-import type { Database } from "../db/index.ts";
+import type { Database, Transaction } from "../db/index.ts";
 import { ruleRun } from "../db/schema/index.ts";
 import type { Logger } from "../log.ts";
 import type { Jobs } from "../jobs/types.ts";
 import type { CoreHooks } from "../hook-points.ts";
-import {
-	type CoreActionId,
-	isRuleActionId,
-	RULE_ACTIONS,
-} from "#lib/rules/catalogue.ts";
+import { isCoreActionId, ruleAction } from "#lib/rules/catalogue.ts";
 import { StoredRule } from "#lib/rules/values.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { TimezoneContext } from "#lib/time/timezone.ts";
@@ -33,13 +29,16 @@ export const RECONCILE_PROTOCOL_JOB = "core:rules/reconcile-protocol";
 export const RECONCILE_JOB = "core:rules/reconcile";
 
 /** A rule the engine can run: enabled or not, with a known action whose config is valid. */
-export type RunnableRule = StoredRule & { action: { id: CoreActionId } };
+export type RunnableRule = StoredRule;
 
 /** The payload of a fire job. `at` is the instant the job was queued for (ISO 8601). */
 export type FireData = { protocolId: string; ruleId: string; at: string };
 
-/** What a fire job did. `stale` covers a rule that is gone, disabled, or rescheduled. */
-export type FireResult = "fired" | "vetoed" | "done" | "stale";
+/**
+ * What a fire job did. `stale` covers a rule that is gone, disabled, or rescheduled. `waiting` is a rule whose
+ * action belongs to a plugin that does not run now: nothing is recorded, so a later reconcile fires it.
+ */
+export type FireResult = "fired" | "vetoed" | "done" | "stale" | "waiting";
 
 export type RulesDeps = {
 	database: Database;
@@ -48,6 +47,8 @@ export type RulesDeps = {
 	clock: () => Temporal.Instant;
 	/** `getTimezone()` in production. */
 	zone: (ctx: TimezoneContext) => Promise<string>;
+	/** Whether a plugin runs on this instance; a plugin action runs only while its plugin runs. */
+	running: (pluginId: string) => boolean;
 	log?: Pick<Logger, "warn">;
 };
 
@@ -71,22 +72,17 @@ export function runnableRules(
 			continue;
 		}
 		const rule = parsed.output;
-		if (!isRuleActionId(rule.action.id)) {
+		const entry = ruleAction(rule.action.id);
+		if (entry === undefined) {
 			log?.warn({ rule: rule.id }, "A rule names an action that is not known");
 			continue;
 		}
-		const config = v.safeParse(
-			RULE_ACTIONS[rule.action.id].config,
-			rule.action.config,
-		);
+		const config = v.safeParse(entry.config, rule.action.config);
 		if (!config.success) {
 			log?.warn({ rule: rule.id }, "A rule's action config is invalid");
 			continue;
 		}
-		rules.push({
-			...rule,
-			action: { id: rule.action.id, config: rule.action.config },
-		});
+		rules.push(rule);
 	}
 	return rules;
 }
@@ -189,6 +185,14 @@ export async function fireRule(
 		// The job ran before its instant (a clock that disagrees): fail the attempt, so the retry comes later.
 		throw new Error(`Rule ${rule.id} fires at ${at.toString()}, not yet`);
 	}
+	const entry = ruleAction(rule.action.id);
+	if (entry?.owner !== undefined && !deps.running(entry.owner)) {
+		deps.log?.warn(
+			{ rule: rule.id, plugin: entry.owner },
+			"A rule's action belongs to a plugin that is not running; the rule waits",
+		);
+		return "waiting";
+	}
 	return deps.database.transaction(async (tx) => {
 		const inserted = await tx
 			.insert(ruleRun)
@@ -208,13 +212,12 @@ export async function fireRule(
 		};
 		try {
 			await deps.hooks.run("rule.fire", payload);
-			await coreActionHandlers[rule.action.id]({
-				tx,
+			await runAction(deps, tx, {
+				ruleRunId: inserted[0]!.id,
 				protocolId: data.protocolId,
 				typeId: row.typeId,
-				rule: rule.id,
+				rule,
 				now,
-				hooks: deps.hooks,
 			});
 			await deps.hooks.run("rule.fire", payload, { tx });
 			return "fired";
@@ -236,6 +239,51 @@ export async function fireRule(
 			return "vetoed";
 		}
 	});
+}
+
+/** What a rule run gives its action: the run's transaction and the facts of the run. */
+type RunFacts = {
+	ruleRunId: string;
+	protocolId: string;
+	typeId: string;
+	rule: RunnableRule;
+	now: Temporal.Instant;
+};
+
+/**
+ * Runs a rule's action inside the run's transaction. A core action writes its change there. A plugin action is
+ * handed to the plugin through the `rule.action` after-hook, whose outbox event commits with the run; the plugin
+ * handles it at least once, so its writes are keyed by the run.
+ */
+async function runAction(
+	deps: RulesDeps,
+	tx: Transaction,
+	run: RunFacts,
+): Promise<void> {
+	const { rule } = run;
+	if (isCoreActionId(rule.action.id)) {
+		await coreActionHandlers[rule.action.id]({
+			tx,
+			protocolId: run.protocolId,
+			typeId: run.typeId,
+			rule: rule.id,
+			now: run.now,
+			hooks: deps.hooks,
+		});
+		return;
+	}
+	await deps.hooks.run(
+		"rule.action",
+		{
+			protocolId: run.protocolId,
+			typeId: run.typeId,
+			ruleRunId: run.ruleRunId,
+			ruleId: rule.id,
+			actionId: rule.action.id,
+			config: rule.action.config,
+		},
+		{ tx },
+	);
 }
 
 /** Queues a reconcile of every protocol whose type has an enabled rule. Returns how many were queued. */

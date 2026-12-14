@@ -74,6 +74,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"agenda.lock": ["before"],
 	"type.save": ["before", "after"],
 	"rule.fire": ["before", "after"],
+	"rule.action": ["after"],
 	"export.pdf.context": ["before"],
 	"export.pdf.block": ["wrap"],
 	"export.publish.extra": ["before"],

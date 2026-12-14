@@ -205,6 +205,10 @@ export async function generateApiSnapshot(
 		point.name,
 		section(point),
 	]);
+	const ruleActions = (manifest.ruleActions ?? []).map((action) => [
+		action.id,
+		withoutMembers(action, ["id", "label"]),
+	]);
 	const permissions = (manifest.permissions ?? []).map((permission) => [
 		permission.id,
 		withoutMembers(permission, ["id", "label"]),
@@ -224,6 +228,7 @@ export async function generateApiSnapshot(
 			permissions: Object.fromEntries(permissions),
 			frontmatter: section(manifest.frontmatter),
 			hookPoints: Object.fromEntries(hookPoints),
+			ruleActions: Object.fromEntries(ruleActions),
 			syntax: section(manifest.syntax),
 			settings: section(manifest.settings),
 		},

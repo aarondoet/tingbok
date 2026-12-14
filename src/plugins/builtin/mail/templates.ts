@@ -19,6 +19,8 @@ export type TemplateVariables = {
 	type: { name: string };
 	access: "public" | "internal";
 	recipient: { address: string; locale: string };
+	/** The protocol's public text: the agenda of an invitation. Rule mails only. */
+	agenda?: string;
 };
 
 /** Renders one template text with the variables of a mail. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
-import { isRuleActionId, RULE_ACTIONS } from "./catalogue.ts";
+import { isRuleActionId, ruleAction } from "./catalogue.ts";
 import { offsetOfMinutes, StoredRule, StoredRules } from "./values.ts";
 import { ruleRowsOf } from "./form.ts";
 
@@ -60,13 +60,9 @@ describe("actions", () => {
 		expect(isRuleActionId("core/lock-agenda")).toBe(true);
 		expect(isRuleActionId("core/unknown")).toBe(false);
 		expect(isRuleActionId("constructor")).toBe(false);
-		expect(
-			v.safeParse(RULE_ACTIONS["core/lock-agenda"].config, {}).success,
-		).toBe(true);
-		expect(
-			v.safeParse(RULE_ACTIONS["core/lock-agenda"].config, { extra: 1 })
-				.success,
-		).toBe(false);
+		const config = ruleAction("core/lock-agenda")!.config;
+		expect(v.safeParse(config, {}).success).toBe(true);
+		expect(v.safeParse(config, { extra: 1 }).success).toBe(false);
 	});
 });
 
@@ -79,6 +75,7 @@ describe("rule rows", () => {
 				kind: "before-start",
 				minutes: 15,
 				action: "core/lock-agenda",
+				config: {},
 			},
 		]);
 	});

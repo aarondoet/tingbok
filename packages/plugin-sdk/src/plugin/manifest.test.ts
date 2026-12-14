@@ -184,6 +184,37 @@ describe("manifest validation", () => {
 			["duplicate", "hookPoints[2].name"],
 		]);
 	});
+
+	it("checks rule actions: the namespace, labels, schemas and duplicates", () => {
+		const action = (patch: Record<string, unknown> = {}) => ({
+			id: "myorg:budget/approve",
+			label: label("approve"),
+			config: v.object({}),
+			...patch,
+		});
+		expect(
+			codes({
+				...base(),
+				ruleActions: [
+					action({ id: "other/approve" }),
+					action({ id: "myorg:budget/Bad" }),
+					action({ id: "myorg:budget/b", label: "not a message" }),
+					action({ id: "myorg:budget/c", config: { kind: "validation" } }),
+					action({ id: "myorg:budget/d" }),
+					action({ id: "myorg:budget/d" }),
+				],
+			} as unknown as PluginManifest),
+		).toEqual([
+			["invalid-rule-action", "ruleActions[0].id"],
+			["invalid-rule-action", "ruleActions[1].id"],
+			["invalid-field", "ruleActions[2].label"],
+			["invalid-field", "ruleActions[3].config"],
+			["duplicate", "ruleActions[5].id"],
+		]);
+		expect(
+			codes({ ...base(), ruleActions: [action()] } as PluginManifest),
+		).toEqual([]);
+	});
 });
 
 describe("definePlugin", () => {

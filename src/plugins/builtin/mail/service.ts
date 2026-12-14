@@ -78,6 +78,7 @@ export interface ProtocolsLike {
 	get(protocolId: string): Promise<
 		| {
 				id: string;
+				typeId: string;
 				slug: string;
 				title?: string;
 				date: Temporal.PlainDate | Temporal.PlainDateTime;
@@ -86,6 +87,11 @@ export interface ProtocolsLike {
 		| undefined
 	>;
 	getType(typeId: string): Promise<{ name: string } | undefined>;
+	/** The public text of a protocol (the version a public reader sees); `undefined` when there is none. */
+	readText(
+		protocolId: string,
+		options: { version: "public" },
+	): Promise<string | undefined>;
 	exportPdf(
 		protocolId: string,
 		options: { version: AccessLevel },

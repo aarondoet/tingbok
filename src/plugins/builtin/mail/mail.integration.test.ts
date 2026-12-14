@@ -232,6 +232,15 @@ beforeAll(async () => {
 			},
 		],
 		database: databaseFromEnv(database.env),
+		users: [
+			{
+				id: "u-admin",
+				name: "Ada Admin",
+				email: "admin@example.org",
+				locale: "en",
+			},
+			{ id: "u-no-mail", name: "No Mail", email: "", locale: "en" },
+		],
 		protocols: [
 			{
 				id: "p-1",
@@ -1122,5 +1131,195 @@ describe("mail's remaining paths", () => {
 			["p-1@example.org", "P-1"],
 			["p-2@example.org", "P-2"],
 		]);
+	});
+});
+
+describe("rule mails: invitations and agenda-lock notices", () => {
+	const RULE_CONFIG = {
+		recipients: [{ target: "invitees@example.org" }],
+		templates: {
+			en: {
+				subject: "Invitation: {{ protocol.title }}",
+				body: "Agenda:\n{{ agenda }}",
+			},
+		},
+	};
+
+	/** The `rule.action` event a rule run commits: delivered (at least once) and its mails queued. */
+	async function fireRule(payload: {
+		ruleRunId: string;
+		actionId?: string;
+		protocolId?: string;
+		config?: unknown;
+	}): Promise<void> {
+		await host.hooks.run(
+			"rule.action",
+			{
+				protocolId: payload.protocolId ?? "p-1",
+				typeId: "board",
+				ruleRunId: payload.ruleRunId,
+				ruleId: "invite",
+				actionId: payload.actionId ?? "builtin:mail/send-invitation",
+				config: (payload.config ?? RULE_CONFIG) as Record<string, unknown>,
+			},
+			{ tx: host.db(MAIL) },
+		);
+		await host.deliverEvents();
+	}
+
+	it("queues an invitation with the public agenda once per run, and sends it", async () => {
+		await configure();
+		await fireRule({ ruleRunId: "run-1" });
+		const queued = (await rows()).filter(
+			(row) =>
+				row.idempotencyKey === "rule:run-1:invitation:invitees@example.org",
+		);
+		expect(queued).toHaveLength(1);
+		expect(queued[0]).toMatchObject({
+			state: "queued",
+			subject: "Invitation: Board meeting",
+			locale: "en",
+			access: "public",
+			protocolId: "p-1",
+		});
+		// The agenda is the public text: the internal text never reaches a recipient.
+		expect(queued[0]!.bodyText).toBe("Agenda:\npublic text");
+		await runSendJobs();
+		expect(await toInvitees()).toHaveLength(1);
+		// A repeated event for the same run queues nothing new.
+		await fireRule({ ruleRunId: "run-1" });
+		await runSendJobs();
+		expect(await toInvitees()).toHaveLength(1);
+	});
+
+	it("sends the lock notice of a run as its own mail, beside its invitation", async () => {
+		await configure();
+		await fireRule({ ruleRunId: "run-2" });
+		await fireRule({
+			ruleRunId: "run-2",
+			actionId: "builtin:mail/send-agenda-lock-notice",
+		});
+		await runSendJobs();
+		expect(await toInvitees()).toHaveLength(2);
+	});
+
+	it("logs the targets it cannot mail, and ignores other actions and protocols that are gone", async () => {
+		await configure();
+		await fireRule({
+			ruleRunId: "run-3",
+			config: {
+				recipients: [{ target: "@ada" }, { target: "board@example.org" }],
+				templates: RULE_CONFIG.templates,
+			},
+		});
+		const runRows = async (run: string) =>
+			(await rows()).filter((row) =>
+				row.idempotencyKey.startsWith(`rule:${run}:`),
+			);
+		expect(
+			(await runRows("run-3")).map((row) => [row.state, row.lastError]),
+		).toEqual([
+			["omitted", "people-unavailable"],
+			["queued", null],
+		]);
+		await fireRule({ ruleRunId: "run-4", actionId: "core/lock-agenda" });
+		await fireRule({ ruleRunId: "run-5", protocolId: "p-gone" });
+		expect(await runRows("run-4")).toEqual([]);
+		expect(await runRows("run-5")).toEqual([]);
+	});
+
+	it("previews a rule mail for a protocol, and reports why it cannot", async () => {
+		const preview = (input: Record<string, unknown>) =>
+			actionOf("previewRule")(input, ADMIN());
+		expect(
+			await preview({ protocolId: "p-1", locale: "en", config: RULE_CONFIG }),
+		).toEqual({
+			outcome: "ok",
+			subject: "Invitation: Board meeting",
+			body: "Agenda:\npublic text",
+		});
+		expect(
+			await preview({
+				protocolId: "p-1",
+				locale: "en",
+				config: { recipients: [{ target: "x@example.org" }], templates: {} },
+			}),
+		).toEqual({ outcome: "invalid-config" });
+		expect(
+			await preview({
+				protocolId: "p-missing",
+				locale: "en",
+				config: RULE_CONFIG,
+			}),
+		).toEqual({ outcome: "not-found" });
+		expect(
+			await preview({
+				protocolId: "p-1",
+				locale: "en",
+				config: { recipients: [], templates: {} },
+			}),
+		).toEqual({ outcome: "no-template" });
+	});
+
+	/** The mails caught for the invitees of these tests (other tests share the catcher's file). */
+	const toInvitees = async () =>
+		(await caught()).filter((mail) => mail.to[0] === "invitees@example.org");
+
+	it("sends a test of the rule mail to the signed-in administrator, and says when it cannot", async () => {
+		await configure();
+		await catcher.clear();
+		const test = (input: Record<string, unknown>, context: unknown) =>
+			actionOf("testRule")(input, context);
+		expect(
+			await test(
+				{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
+				ADMIN(),
+			),
+		).toMatchObject({ outcome: "queued" });
+		await runSendJobs();
+		expect((await caught()).map((mail) => mail.to[0])).toEqual([
+			"admin@example.org",
+		]);
+		expect(
+			await test(
+				{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
+				{ db: host.db(MAIL), actor: { kind: "system" } },
+			),
+		).toEqual({ outcome: "no-address" });
+		// A user with no address, and a user the host does not know, get the same answer.
+		for (const id of ["u-no-mail", "u-unknown"]) {
+			expect(
+				await test(
+					{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
+					{ db: host.db(MAIL), actor: { kind: "user", id } },
+				),
+			).toEqual({ outcome: "no-address" });
+		}
+		expect(
+			await test(
+				{
+					protocolId: "p-1",
+					locale: "en",
+					config: { recipients: [], templates: {} },
+				},
+				ADMIN(),
+			),
+		).toEqual({ outcome: "no-template" });
+		expect(
+			await test(
+				{
+					protocolId: "p-1",
+					locale: "en",
+					config: { recipients: [{ target: "" }], templates: {} },
+				},
+				ADMIN(),
+			),
+		).toEqual({ outcome: "invalid-config" });
+		expect(
+			await test(
+				{ protocolId: "p-missing", locale: "en", config: RULE_CONFIG },
+				ADMIN(),
+			),
+		).toEqual({ outcome: "not-found" });
 	});
 });

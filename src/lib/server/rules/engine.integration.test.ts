@@ -107,6 +107,7 @@ const makeDeps = (overrides: Partial<RulesDeps> = {}): RulesDeps => ({
 	jobs: queue as unknown as RulesDeps["jobs"],
 	clock: () => now,
 	zone: async () => "Europe/Berlin",
+	running: () => true,
 	...overrides,
 });
 
@@ -520,6 +521,102 @@ describe("firing a rule", () => {
 			"fired",
 		);
 		expect(await agendaLockedAt(protocolId)).toEqual(earlier);
+	});
+});
+
+describe("plugin rule actions", () => {
+	const MAIL_ACTION = "builtin:mail/send-invitation";
+	const MAIL_CONFIG = {
+		recipients: [{ target: "x@example.org" }],
+		templates: { en: { subject: "S", body: "B" } },
+	};
+	const MAIL_RULE = {
+		id: "invite",
+		trigger: { kind: "before-start", offset: "PT1H" },
+		action: { id: MAIL_ACTION, config: MAIL_CONFIG },
+		enabled: true,
+	};
+	const data = (protocolId: string) => ({
+		protocolId,
+		ruleId: "invite",
+		at: "2027-03-28T09:00:00Z",
+	});
+
+	it("waits, recording nothing, while the plugin of its action does not run", async () => {
+		const { protocolId } = await setup({ rules: [MAIL_RULE] });
+		now = Temporal.Instant.from("2027-03-28T09:00:00Z");
+		const deps = makeDeps({ running: () => false });
+		expect(await fireRule(deps, data(protocolId))).toBe("waiting");
+		expect(await runsOf(protocolId)).toHaveLength(0);
+		// Once the plugin runs, the same job fires the rule.
+		expect(
+			await fireRule(
+				makeDeps({ running: (id) => id === "builtin:mail" }),
+				data(protocolId),
+			),
+		).toBe("fired");
+		expect(await runsOf(protocolId)).toHaveLength(1);
+	});
+
+	it("hands the run to the plugin through rule.action, inside its transaction", async () => {
+		const { typeId, protocolId } = await setup({ rules: [MAIL_RULE] });
+		now = Temporal.Instant.from("2027-03-28T09:00:00Z");
+		const seen: { name: unknown; payload: unknown; inTransaction: boolean }[] =
+			[];
+		const recording = {
+			run: async (
+				name: unknown,
+				payload: unknown,
+				options?: { tx?: unknown },
+			) => {
+				if (name === "rule.action") {
+					seen.push({
+						name,
+						payload,
+						inTransaction: options?.tx !== undefined,
+					});
+				}
+				return options?.tx === undefined ? payload : undefined;
+			},
+		} as CoreHooks;
+		expect(
+			await fireRule(makeDeps({ hooks: recording }), data(protocolId)),
+		).toBe("fired");
+		const [run] = await runsOf(protocolId);
+		expect(seen).toEqual([
+			{
+				name: "rule.action",
+				inTransaction: true,
+				payload: {
+					protocolId,
+					typeId,
+					ruleRunId: run!.id,
+					ruleId: "invite",
+					actionId: MAIL_ACTION,
+					config: MAIL_CONFIG,
+				},
+			},
+		]);
+	});
+
+	it("leaves out a rule of a running plugin whose config the action refuses, as with a core action", async () => {
+		const { protocolId } = await setup({
+			rules: [
+				{
+					...MAIL_RULE,
+					// A recipient with no complete template: the plugin's config check refuses it.
+					action: {
+						id: MAIL_ACTION,
+						config: {
+							recipients: [{ target: "x@example.org" }],
+							templates: {},
+						},
+					},
+				},
+			],
+		});
+		now = Temporal.Instant.from("2027-03-28T09:00:00Z");
+		expect(await fireRule(makeDeps(), data(protocolId))).toBe("stale");
 	});
 });
 

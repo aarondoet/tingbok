@@ -42,6 +42,7 @@
 				"scope": "global"
 			}
 		},
+		"ruleActions": {},
 		"settings": {
 			"global": {
 				"entries": {

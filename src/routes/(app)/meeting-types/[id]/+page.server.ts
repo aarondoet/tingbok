@@ -6,6 +6,8 @@ import { permissionsOverview } from "#lib/server/permissions/index.ts";
 import { languageOptions } from "#lib/server/i18n.ts";
 import { recurrenceOf, settingsOf } from "#lib/server/meeting-types/view.ts";
 import { ruleRowsOf } from "#lib/rules/form.ts";
+import { currentActivation } from "#lib/plugin-runtime/live.ts";
+import { ruleActionViews } from "#lib/server/rules/actions-view.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { instanceIndexing } from "#lib/server/seo/index.ts";
@@ -53,6 +55,15 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		settings: settingsOf(row),
 		// The rules as the editor's rows (managers edit them, see `saveRules`).
 		rules: ruleRowsOf(row.rules),
+		// The actions the rules may run: the core actions, and the plugins' actions while their plugin runs.
+		ruleActions: ruleActionViews(currentActivation().order),
+		// The protocols a rule's preview can use, the newest first.
+		protocols: await db().query.protocol.findMany({
+			columns: { id: true, slug: true },
+			where: { typeId: row.id },
+			orderBy: { startsAtLocal: "desc" },
+			limit: 50,
+		}),
 		recurrence: recurrenceOf(row, today),
 		today,
 		admin,

@@ -1,7 +1,9 @@
 /*
- * A mail catcher for the integration tests: Mailpit in a container (the image the development compose file
- * uses), reached over SMTP for the sending and over its HTTP API for reading what arrived. Each test file
- * starts its own catcher and clears it between tests.
+ * A mail catcher for the integration and end-to-end tests: Mailpit in a container (the image the development
+ * compose file uses), reached over SMTP for the sending and over its HTTP API for reading what arrived. Each
+ * test file starts its own catcher and clears it between tests. Where Mailpit already runs (a CI service, or a
+ * job without access to a container runtime), `MAILPIT_HOST` and optionally `MAILPIT_SMTP_PORT` and
+ * `MAILPIT_HTTP_PORT` name it, and no container is started.
  */
 import {
 	GenericContainer,
@@ -28,21 +30,70 @@ export interface MailCatcher {
 	mails(): Promise<CaughtMail[]>;
 	/** The bytes of one attachment of a caught mail. */
 	attachment(mailId: string, index: number): Promise<Uint8Array>;
+	/** The plain-text body of a caught mail. */
+	text(mailId: string): Promise<string>;
 	clear(): Promise<void>;
 	stop(): Promise<void>;
 }
 
-/** Starts a catcher in a container and waits until its HTTP API answers. */
-export async function startMailCatcher(): Promise<MailCatcher> {
+/** Where a catcher listens, and how to stop it when this file started it. */
+type Endpoints = {
+	host: string;
+	smtpPort: number;
+	httpPort: number;
+	stop: () => Promise<void>;
+};
+
+/** The catcher named by the environment, or a new one in a container. */
+async function endpointsOf(): Promise<Endpoints> {
+	const host = process.env.MAILPIT_HOST;
+	if (host !== undefined) {
+		return {
+			host,
+			smtpPort: Number(process.env.MAILPIT_SMTP_PORT ?? SMTP_PORT),
+			httpPort: Number(process.env.MAILPIT_HTTP_PORT ?? HTTP_PORT),
+			// Someone else runs it, so this file does not stop it.
+			stop: async () => {},
+		};
+	}
 	const container: StartedTestContainer = await new GenericContainer(IMAGE)
 		.withExposedPorts(SMTP_PORT, HTTP_PORT)
 		.withWaitStrategy(Wait.forHttp("/api/v1/info", HTTP_PORT))
 		.start();
-	const api = `http://${container.getHost()}:${container.getMappedPort(HTTP_PORT)}/api/v1`;
+	return {
+		host: container.getHost(),
+		smtpPort: container.getMappedPort(SMTP_PORT),
+		httpPort: container.getMappedPort(HTTP_PORT),
+		stop: async () => {
+			await container.stop();
+		},
+	};
+}
+
+/** Polls `url` until it answers, for up to thirty seconds. */
+async function untilAnswering(url: string): Promise<void> {
+	const deadline = performance.now() + 30_000;
+	for (;;) {
+		try {
+			if ((await fetch(url)).ok) return;
+		} catch {
+			// Not listening yet.
+		}
+		if (performance.now() > deadline)
+			throw new Error(`Mailpit did not answer: ${url}`);
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	}
+}
+
+/** Starts a catcher (or uses the one the environment names) and waits until its HTTP API answers. */
+export async function startMailCatcher(): Promise<MailCatcher> {
+	const endpoints = await endpointsOf();
+	const api = `http://${endpoints.host}:${endpoints.httpPort}/api/v1`;
+	await untilAnswering(`${api}/info`);
 	return {
 		smtp: {
-			host: container.getHost(),
-			port: container.getMappedPort(SMTP_PORT),
+			host: endpoints.host,
+			port: endpoints.smtpPort,
 		},
 		async mails() {
 			const response = await fetch(`${api}/messages?limit=200`);
@@ -92,11 +143,17 @@ export async function startMailCatcher(): Promise<MailCatcher> {
 			);
 			return new Uint8Array(await response.arrayBuffer());
 		},
+		async text(mailId) {
+			const detail = (await (
+				await fetch(`${api}/message/${mailId}`)
+			).json()) as { Text: string };
+			return detail.Text;
+		},
 		async clear() {
 			await fetch(`${api}/messages`, { method: "DELETE" });
 		},
 		async stop() {
-			await container.stop();
+			await endpoints.stop();
 		},
 	};
 }

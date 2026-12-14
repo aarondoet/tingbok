@@ -177,6 +177,8 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 		languages: [{ tag: "en", label: "English" }],
 		instanceIndexing: "index",
 		rules: [],
+		ruleActions: [{ id: "core/lock-agenda", fields: [], texts: {} }],
+		protocols: [],
 		templates: [
 			{ id: "t-1", name: "Plain" },
 			{ id: "t-2", name: "Letterhead" },
@@ -284,6 +286,7 @@ describe("the meeting type settings page", () => {
 						kind: "before-start",
 						minutes: 15,
 						action: "core/lock-agenda",
+						config: {},
 					},
 				],
 			}),
@@ -298,6 +301,42 @@ describe("the meeting type settings page", () => {
 		).toBe("15");
 	});
 
+	it("offers a plugin's rule action by its label, with its settings under the rule", async () => {
+		const invitation = "builtin:mail/send-invitation";
+		const screen = await render(Page, {
+			data: dataOf({
+				rules: [
+					{
+						id: "rule-1",
+						enabled: true,
+						kind: "on-create",
+						minutes: 0,
+						action: invitation,
+						config: {},
+					},
+				],
+				ruleActions: [
+					{ id: "core/lock-agenda", fields: [], texts: {} },
+					{
+						id: invitation,
+						plugin: "builtin:mail",
+						label: "Invitation",
+						fields: [],
+						texts: {},
+					},
+				],
+			}),
+		} as never);
+		expect(
+			screen.container.querySelector<HTMLSelectElement>(
+				"select[name='rules[0].action']",
+			)?.value,
+		).toBe(invitation);
+		expect(
+			screen.container.querySelector("input[name='rules[0].config']"),
+		).not.toBeNull();
+	});
+
 	it("shows the problems of a rule on its own field, and not on the other rules", async () => {
 		state.issues["saveRules.rules.0.minutes"] = [
 			{ message: "Whole minutes only." },
@@ -310,6 +349,7 @@ describe("the meeting type settings page", () => {
 			kind: "before-start" as const,
 			minutes: 15,
 			action: "core/lock-agenda",
+			config: {},
 		};
 		const screen = await render(Page, {
 			data: dataOf({

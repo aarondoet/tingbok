@@ -8,6 +8,10 @@ import {
 	SECURITY_MODES,
 } from "./types.ts";
 
+/** The rule actions of the plugin: an invitation to a meeting, and the notice that its agenda is locked. */
+export const INVITATION_ACTION = "builtin:mail/send-invitation";
+export const LOCK_NOTICE_ACTION = "builtin:mail/send-agenda-lock-notice";
+
 /** The SMTP server the instance sends through (a secret password, never returned to a browser). */
 export const smtpSettings = v.object({
 	host: v.pipe(
@@ -106,6 +110,62 @@ function isComplete(
 	);
 }
 
+/** The templates of a type or a rule: each language optional, one complete language required where mails go. */
+const templatesSetting = v.pipe(
+	v.optional(
+		v.object({
+			en: v.pipe(
+				v.optional(template),
+				v.title("plugin_builtin_mail_setting_template_en"),
+			),
+			de: v.pipe(
+				v.optional(template),
+				v.title("plugin_builtin_mail_setting_template_de"),
+			),
+		}),
+		{},
+	),
+	v.title("plugin_builtin_mail_setting_templates"),
+);
+
+/** Whether some language has a complete template (the requirement of a type or rule with recipients). */
+function hasCompleteTemplate(templates: {
+	en?: { subject: string; body: string };
+	de?: { subject: string; body: string };
+}): boolean {
+	return [templates.en, templates.de].some(isComplete);
+}
+
+/** One target of an invitation or lock notice: an address or a `@handle`. Invitations go out to the public version only. */
+export const ruleRecipient = v.object({
+	target: v.pipe(
+		v.pipe(v.string(), v.trim(), v.maxLength(320)),
+		v.title("plugin_builtin_mail_setting_recipient_target"),
+	),
+});
+
+/**
+ * The config an invitation or a lock notice stores with its rule: the recipients and the templates. A rule with
+ * recipients needs one complete template, in English or German, like a meeting type's publish mailing.
+ */
+export const ruleMailConfig = v.pipe(
+	v.object({
+		recipients: v.pipe(
+			v.optional(v.array(ruleRecipient), []),
+			v.title("plugin_builtin_mail_setting_recipients"),
+		),
+		templates: templatesSetting,
+	}),
+	v.forward(
+		v.check(
+			(value) =>
+				value.recipients.length === 0 || hasCompleteTemplate(value.templates),
+			"A rule with recipients needs one complete template: a subject and a body in English or German.",
+		),
+		["templates"],
+	),
+);
+
 /**
  * The settings of one meeting type: who receives the published protocol, whether a publication only logs
  * its mails (a dry run), and the templates. Every language is optional; a type with recipients needs at
@@ -121,28 +181,12 @@ export const typeSettings = v.pipe(
 			v.optional(v.boolean(), false),
 			v.title("plugin_builtin_mail_setting_dry_run"),
 		),
-		templates: v.pipe(
-			v.optional(
-				v.object({
-					en: v.pipe(
-						v.optional(template),
-						v.title("plugin_builtin_mail_setting_template_en"),
-					),
-					de: v.pipe(
-						v.optional(template),
-						v.title("plugin_builtin_mail_setting_template_de"),
-					),
-				}),
-				{},
-			),
-			v.title("plugin_builtin_mail_setting_templates"),
-		),
+		templates: templatesSetting,
 	}),
 	v.forward(
 		v.check(
 			(value) =>
-				value.recipients.length === 0 ||
-				[value.templates.en, value.templates.de].some(isComplete),
+				value.recipients.length === 0 || hasCompleteTemplate(value.templates),
 			"A type with recipients needs one complete template: a subject and a body in English or German.",
 		),
 		["templates"],
@@ -151,7 +195,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.1.0",
+	version: "0.2.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -172,4 +216,16 @@ export default definePlugin({
 		global: globalSettings,
 		meetingType: typeSettings,
 	},
+	ruleActions: [
+		{
+			id: INVITATION_ACTION,
+			label: m.rule_action_invitation,
+			config: ruleMailConfig,
+		},
+		{
+			id: LOCK_NOTICE_ACTION,
+			label: m.rule_action_lock_notice,
+			config: ruleMailConfig,
+		},
+	],
 });

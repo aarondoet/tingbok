@@ -48,7 +48,15 @@
 		/** The custom widgets the host can render (`widget` names of text fields), with `widget` to render one. */
 		widgets?: readonly string[];
 		widget?: Snippet<[string, SettingWidgetProps]>;
-		onsave: (patch: Values) => void | Promise<void>;
+		/** Receives the patch on save (not used when `embedded`). */
+		onsave?: (patch: Values) => void | Promise<void>;
+		/** Receives a copy of the whole draft after every change, before it is saved (for a form that embeds this one). */
+		onchange?: (draft: Values) => void;
+		/**
+		 * Renders the fields without a form element or a save button, for a form that embeds this one (a form may not nest
+		 * another). Its changes reach the host through `onchange`.
+		 */
+		embedded?: boolean;
 	};
 	const {
 		fields,
@@ -59,6 +67,8 @@
 		widgets = [],
 		widget,
 		onsave,
+		onchange,
+		embedded = false,
 	}: Props = $props();
 
 	type Container = Values;
@@ -166,9 +176,15 @@
 			: undefined;
 	}
 
+	// Reports every change of the draft: the copy is taken first, so the callback sees the values as they are now.
+	$effect(() => {
+		const copy = $state.snapshot(draft);
+		untrack(() => onchange?.(copy));
+	});
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		await onsave(patchOf(fields, draft));
+		await onsave?.(patchOf(fields, draft));
 	}
 
 	function confirmClear(target: Pending) {
@@ -364,14 +380,24 @@
 	{/if}
 {/snippet}
 
-<form class="grid max-w-prose gap-3" onsubmit={submit}>
+{#snippet body()}
 	{#each fields as field (field.key)}
 		{@render control(field, draft)}
 	{/each}
-	<div>
-		<Button type="submit">{formSave()}</Button>
+{/snippet}
+
+{#if embedded}
+	<div class="grid max-w-prose gap-3">
+		{@render body()}
 	</div>
-</form>
+{:else}
+	<form class="grid max-w-prose gap-3" onsubmit={submit}>
+		{@render body()}
+		<div>
+			<Button type="submit">{formSave()}</Button>
+		</div>
+	</form>
+{/if}
 
 {#if pending}
 	{@const dialog = pending}
