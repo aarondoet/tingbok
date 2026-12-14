@@ -1,0 +1,224 @@
+{
+	"title": "E-Mail",
+	"description": "Sendet das gespeicherte PDF eines veröffentlichten Protokolls an die Empfänger seiner Besprechungsart, verschickt Testmails und führt ein Versandprotokoll für Administratorinnen und Administratoren.",
+	"permission_manage": {
+		"message": "E-Mail verwalten",
+		"description": "Bezeichnung der Berechtigung, das Versandprotokoll zu lesen, fehlgeschlagene E-Mails erneut einzureihen und Testmails zu senden."
+	},
+	"setting_smtp": {
+		"message": "SMTP-Server",
+		"description": "Überschrift der Einstellungen für den ausgehenden Mailserver."
+	},
+	"setting_smtp_host": {
+		"message": "Host",
+		"description": "Bezeichnung der Einstellung für den Hostnamen des SMTP-Servers."
+	},
+	"setting_smtp_port": {
+		"message": "Port",
+		"description": "Bezeichnung der Einstellung für den Port des SMTP-Servers."
+	},
+	"setting_smtp_security": {
+		"message": "Verbindungssicherheit",
+		"description": "Bezeichnung der Einstellung, wie die Verbindung zum SMTP-Server gesichert wird."
+	},
+	"setting_smtp_user": {
+		"message": "Benutzername",
+		"description": "Bezeichnung der Einstellung für den Benutzernamen bei der Anmeldung am SMTP-Server."
+	},
+	"setting_smtp_password": {
+		"message": "Passwort",
+		"description": "Bezeichnung der geheimen Einstellung für das Passwort bei der Anmeldung am SMTP-Server. Der gespeicherte Wert wird nie wieder angezeigt."
+	},
+	"setting_smtp_from": {
+		"message": "Absenderadresse",
+		"description": "Bezeichnung der Einstellung für die Adresse, von der E-Mails gesendet werden."
+	},
+	"setting_sends_per_minute": {
+		"message": "E-Mails pro Minute",
+		"description": "Bezeichnung der Einstellung, die begrenzt, wie viele E-Mails pro Minute insgesamt gesendet werden."
+	},
+	"setting_log_retention_days": {
+		"message": "Versandprotokoll aufbewahren (Tage)",
+		"description": "Bezeichnung der Einstellung, wie viele Tage das Versandprotokoll seine Einträge behält."
+	},
+	"setting_recipients": {
+		"message": "Empfänger",
+		"description": "Bezeichnung der Einstellung der Besprechungsart, die festlegt, wer das veröffentlichte Protokoll erhält."
+	},
+	"setting_recipient_target": {
+		"message": "Adresse oder @Handle",
+		"description": "Bezeichnung einer Empfängerzeile: eine E-Mail-Adresse oder das Handle einer Person oder Personengruppe."
+	},
+	"setting_recipient_access": {
+		"message": "Fassung",
+		"description": "Bezeichnung einer Empfängerzeile: welche Fassung des Protokolls der Empfänger erhält."
+	},
+	"setting_dry_run": {
+		"message": "Probelauf",
+		"description": "Bezeichnung der Einstellung der Besprechungsart, die die E-Mails einer Veröffentlichung nur protokolliert, ohne sie zu senden."
+	},
+	"setting_templates": {
+		"message": "Vorlagen",
+		"description": "Bezeichnung der Einstellung der Besprechungsart mit Betreff und Text je Sprache."
+	},
+	"setting_template_en": {
+		"message": "Englisch",
+		"description": "Überschrift der englischen Vorlagen."
+	},
+	"setting_template_de": {
+		"message": "Deutsch",
+		"description": "Überschrift der deutschen Vorlagen."
+	},
+	"setting_template_subject": {
+		"message": "Betreff",
+		"description": "Bezeichnung der Betreffzeile der Vorlage; Liquid-Variablen sind erlaubt."
+	},
+	"setting_template_body": {
+		"message": "Text",
+		"description": "Bezeichnung des Textes der Vorlage; Liquid-Variablen sind erlaubt."
+	},
+	"access_public": {
+		"message": "Öffentliche Fassung",
+		"description": "Bezeichnung der Auswahl, die die öffentliche Fassung eines Protokolls sendet."
+	},
+	"access_internal": {
+		"message": "Interne Fassung",
+		"description": "Bezeichnung der Auswahl, die die interne Fassung mit den internen Teilen sendet."
+	},
+	"security_starttls": {
+		"message": "STARTTLS",
+		"description": "Bezeichnung der Verbindungssicherheit, die eine unverschlüsselte Verbindung mit STARTTLS absichert."
+	},
+	"security_tls": {
+		"message": "TLS",
+		"description": "Bezeichnung der Verbindungssicherheit, die von Beginn an per TLS verbindet."
+	},
+	"security_none": {
+		"message": "Keine (unverschlüsselt)",
+		"description": "Bezeichnung der Verbindungssicherheit ohne Verschlüsselung."
+	},
+	"state_queued": {
+		"message": "Eingereiht",
+		"description": "Status einer E-Mail, die auf den Versand oder einen neuen Versuch wartet."
+	},
+	"state_sending": {
+		"message": "Wird gesendet",
+		"description": "Status einer E-Mail, deren Versand läuft."
+	},
+	"state_sent": {
+		"message": "Gesendet",
+		"description": "Status einer E-Mail, die der Mailserver angenommen hat."
+	},
+	"state_failed": {
+		"message": "Fehlgeschlagen",
+		"description": "Status einer E-Mail, die nach dem letzten Versuch nicht gesendet werden konnte."
+	},
+	"state_omitted": {
+		"message": "Nicht gesendet",
+		"description": "Status eines Empfängers, der ausgelassen wurde, etwa eine Person ohne Adresse."
+	},
+	"state_dry_run": {
+		"message": "Probelauf",
+		"description": "Status einer E-Mail, die ein Probelauf nur protokolliert hat."
+	},
+	"reason_invalid_target": {
+		"message": "Der Empfänger ist weder eine E-Mail-Adresse noch ein Handle.",
+		"description": "Erläuterung im Versandprotokoll für einen Empfänger, der nicht gelesen werden kann."
+	},
+	"reason_unknown_handle": {
+		"message": "Keine Person und keine Personengruppe hat dieses Handle.",
+		"description": "Erläuterung im Versandprotokoll für ein Handle, zu dem niemand gehört."
+	},
+	"reason_people_unavailable": {
+		"message": "Das Plugin „Personen“ ist nicht aktiviert, Handles können nicht aufgelöst werden.",
+		"description": "Erläuterung im Versandprotokoll für ein Handle, wenn das Plugin „Personen“ aus ist."
+	},
+	"reason_archived": {
+		"message": "Die Person oder Personengruppe ist archiviert.",
+		"description": "Erläuterung im Versandprotokoll für einen archivierten Empfänger."
+	},
+	"reason_no_address": {
+		"message": "Die Person hat keine E-Mail-Adresse.",
+		"description": "Erläuterung im Versandprotokoll für eine Person ohne Adresse."
+	},
+	"reason_no_template": {
+		"message": "Es gibt keine vollständige Vorlage für diese Sprache oder die Standardsprache.",
+		"description": "Erläuterung im Versandprotokoll, wenn eine Veröffentlichung keine brauchbare Vorlage hat."
+	},
+	"reason_no_pdf": {
+		"message": "Das PDF dieser Fassung konnte nicht erzeugt werden.",
+		"description": "Erläuterung im Versandprotokoll, wenn das gespeicherte PDF fehlt."
+	},
+	"reason_not_configured": {
+		"message": "E-Mail ist nicht eingerichtet: der SMTP-Server oder die Absenderadresse fehlt.",
+		"description": "Fehler im Versandprotokoll, wenn eine E-Mail ansteht, aber kein SMTP-Server gesetzt ist."
+	},
+	"log_title": {
+		"message": "Versandprotokoll",
+		"description": "Überschrift des Versandprotokolls für Administratorinnen und Administratoren."
+	},
+	"log_empty": {
+		"message": "Es wurde noch keine E-Mail eingereiht.",
+		"description": "Hinweis, wenn das Versandprotokoll leer ist."
+	},
+	"log_column_to": {
+		"message": "Empfänger",
+		"description": "Spaltenüberschrift: die Adresse, an die eine E-Mail geht."
+	},
+	"log_column_subject": {
+		"message": "Betreff",
+		"description": "Spaltenüberschrift: der Betreff der E-Mail."
+	},
+	"log_column_state": {
+		"message": "Status",
+		"description": "Spaltenüberschrift: der Zustand des Versands."
+	},
+	"log_column_attempts": {
+		"message": "Versuche",
+		"description": "Spaltenüberschrift: wie oft der Versand versucht wurde."
+	},
+	"log_column_created": {
+		"message": "Eingereiht am",
+		"description": "Spaltenüberschrift: wann die E-Mail eingereiht wurde."
+	},
+	"log_retry": {
+		"message": "Erneut versuchen",
+		"description": "Schaltfläche, die eine fehlgeschlagene E-Mail erneut einreiht."
+	},
+	"log_retry_done": {
+		"message": "Die E-Mail wurde erneut eingereiht.",
+		"description": "Hinweis nach dem erneuten Einreihen einer fehlgeschlagenen E-Mail."
+	},
+	"log_failed": {
+		"message": "Das Versandprotokoll konnte nicht geladen werden.",
+		"description": "Fehler, wenn das Versandprotokoll nicht geladen werden kann."
+	},
+	"test_title": {
+		"message": "Testmail senden",
+		"description": "Überschrift des Formulars zum Senden einer Testmail."
+	},
+	"test_to": {
+		"message": "Empfängeradresse",
+		"description": "Bezeichnung des Feldes für die Adresse der Testmail."
+	},
+	"test_send": {
+		"message": "Testmail senden",
+		"description": "Schaltfläche, die die Testmail sendet."
+	},
+	"test_sent": {
+		"message": "Die Testmail wurde eingereiht.",
+		"description": "Hinweis nach dem Einreihen der Testmail."
+	},
+	"test_failed": {
+		"message": "Die Testmail konnte nicht eingereiht werden.",
+		"description": "Fehler, wenn die Testmail nicht eingereiht werden konnte."
+	},
+	"test_subject": {
+		"message": "Tingbok-Testmail",
+		"description": "Betreff der Testmail, die eine Administratorin oder ein Administrator sendet."
+	},
+	"test_body": {
+		"message": "Dies ist eine Testmail von Tingbok. Wenn Sie sie erhalten haben, funktioniert der ausgehende Mailversand.",
+		"description": "Text der Testmail, die eine Administratorin oder ein Administrator sendet."
+	}
+}
