@@ -15,6 +15,7 @@ import {
 	dispatch,
 	type MailDeps,
 	type NewMail,
+	type ProtocolsLike,
 	queueMails,
 	queueSend,
 } from "./service.ts";
@@ -77,6 +78,22 @@ function variablesOf(
 }
 
 /**
+ * The protocol of a rule mail, its type's name and its public agenda text. A type or a text that is not there reads as
+ * empty, so the mail still goes out with what it has. `undefined` when the protocol is gone.
+ */
+async function contextOf(
+	protocols: Pick<ProtocolsLike, "get" | "getType" | "readText">,
+	protocolId: string,
+) {
+	const protocol = await protocols.get(protocolId);
+	if (protocol === undefined) return undefined;
+	const typeName = (await protocols.getType(protocol.typeId))?.name ?? "";
+	const agenda =
+		(await protocols.readText(protocol.id, { version: "public" })) ?? "";
+	return { protocol, typeName, agenda };
+}
+
+/**
  * Queues the mails of one rule run: one per recipient in the recipient's own language, and a log row for each
  * target that is left out. A run whose protocol is gone queues nothing.
  */
@@ -85,11 +102,9 @@ export async function queueRuleMails(
 	run: RuleMailRun,
 ): Promise<void> {
 	const config = parseRuleConfig(run.config);
-	const protocol = await deps.protocols.get(run.protocolId);
-	if (protocol === undefined) return;
-	const typeName = (await deps.protocols.getType(run.typeId))?.name ?? "";
-	const agenda =
-		(await deps.protocols.readText(protocol.id, { version: "public" })) ?? "";
+	const context = await contextOf(deps.protocols, run.protocolId);
+	if (context === undefined) return;
+	const { protocol, typeName, agenda } = context;
 	const plan = await planRecipients(
 		config.recipients.map((recipient) => ({
 			target: recipient.target,
@@ -150,17 +165,15 @@ export type RenderedRuleMail = {
  * stored). `undefined` when the language has no complete template, or the protocol is not found.
  */
 export async function previewRuleMail(
-	deps: Pick<MailDeps, "protocols">,
+	deps: { protocols: Pick<ProtocolsLike, "get" | "getType" | "readText"> },
 	input: { protocolId: string; locale: string; config: unknown },
 ): Promise<RenderedRuleMail | undefined> {
 	const config = parseRuleConfig(input.config);
 	const template = pickTemplate(config.templates, input.locale);
 	if (template === undefined) return undefined;
-	const protocol = await deps.protocols.get(input.protocolId);
-	if (protocol === undefined) return undefined;
-	const typeName = (await deps.protocols.getType(protocol.typeId))?.name ?? "";
-	const agenda =
-		(await deps.protocols.readText(protocol.id, { version: "public" })) ?? "";
+	const context = await contextOf(deps.protocols, input.protocolId);
+	if (context === undefined) return undefined;
+	const { protocol, typeName, agenda } = context;
 	const variables = variablesOf(
 		protocol,
 		typeName,
@@ -186,7 +199,7 @@ export async function testRuleMail(
 		locale: string;
 		config: unknown;
 		to: string;
-		requestedBy?: string;
+		requestedBy: string;
 	},
 ): Promise<{ deliveryId: string; state: string } | undefined> {
 	const rendered = await previewRuleMail(deps, input);
@@ -198,9 +211,7 @@ export async function testRuleMail(
 		subject: rendered.subject,
 		text: rendered.body,
 		locale: rendered.locale,
-		...(input.requestedBy !== undefined
-			? { requestedBy: input.requestedBy }
-			: {}),
+		requestedBy: input.requestedBy,
 	});
 	return { deliveryId: queued.deliveryId, state: queued.state };
 }

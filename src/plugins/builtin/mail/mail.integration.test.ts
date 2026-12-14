@@ -239,6 +239,7 @@ beforeAll(async () => {
 				email: "admin@example.org",
 				locale: "en",
 			},
+			{ id: "u-no-mail", name: "No Mail", email: "", locale: "en" },
 		],
 		protocols: [
 			{
@@ -1285,6 +1286,15 @@ describe("rule mails: invitations and agenda-lock notices", () => {
 				{ db: host.db(MAIL), actor: { kind: "system" } },
 			),
 		).toEqual({ outcome: "no-address" });
+		// A user with no address, and a user the host does not know, get the same answer.
+		for (const id of ["u-no-mail", "u-unknown"]) {
+			expect(
+				await test(
+					{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
+					{ db: host.db(MAIL), actor: { kind: "user", id } },
+				),
+			).toEqual({ outcome: "no-address" });
+		}
 		expect(
 			await test(
 				{

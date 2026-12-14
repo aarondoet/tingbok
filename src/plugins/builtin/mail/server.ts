@@ -272,16 +272,17 @@ export default defineServer({
 			handler: async (input, { actor }) => {
 				const refused = await draftOutcome(input);
 				if (refused !== undefined) return { outcome: refused };
+				// A test goes to the signed-in administrator's own address; a call without a user has none.
 				const user =
-					actor.id !== undefined ? await ctx.users.get(actor.id) : undefined;
-				if (user === undefined || user.email === "") {
+					actor.id === undefined ? undefined : await ctx.users.get(actor.id);
+				if (actor.id === undefined || user === undefined || user.email === "") {
 					return { outcome: "no-address" };
 				}
 				await ensurePurge();
 				const sent = await testRuleMail(deps(), {
 					...input,
 					to: user.email,
-					...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
+					requestedBy: actor.id,
 				});
 				if (sent === undefined) return { outcome: "no-template" };
 				return { outcome: "queued", deliveryId: sent.deliveryId };
