@@ -43,7 +43,7 @@ A mail that fails is tried again after 1, 2, 4 and 8 minutes: five attempts in a
 A meeting type can send mail from its **rules** (see the meeting type's rule editor):
 
 - **Send an invitation** sends the meeting's agenda to its recipients when the rule fires. The agenda is the protocol's *public* version, so no internal part leaves the instance. Each invitation rule has its own recipients and its own subject and body.
-- **Send an agenda-lock notice** tells its recipients that the agenda is locked. Place it on a rule that fires at the time of the lock. It has its own recipients and text, too.
+- **Send an agenda-lock notice** tells its recipients that the agenda is locked. It is sent when the rule it is placed on fires. A rule cannot yet fire at the moment the agenda is locked, so place it on a rule with a time trigger. It has its own recipients and text, too.
 
 Both rules use the same settings as the publish mailing: one line per recipient (an address or a handle), and a complete subject and body in English or German. The templates may also use `{{ agenda }}`, the public agenda text. Each invitation is queued once per rule run and recipient, so a rule that fires again queues nothing new. Mails are sent after the run has been saved.
 
