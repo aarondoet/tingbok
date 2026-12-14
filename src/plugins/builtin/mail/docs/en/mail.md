@@ -1,0 +1,44 @@
+# Mail
+
+The **Mail** plugin sends mail. When a protocol is published, it sends the stored PDF of that version to the recipients of the protocol's meeting type: the public version to public recipients, the internal version to internal ones. Administrators can also send a test mail, and other plugins can send mail through a small programmatic interface.
+
+Mail needs a mail server (SMTP). Without one, nothing is sent, and publishing still works.
+
+## Settings
+
+**Global settings** (administrators):
+
+- **SMTP server**: host, port (587 by default), security (`starttls`, `tls` or `none`), user, password and the sender address. The password is a secret: it is never shown again after it is saved, and it can also be given as a file or a Docker or Kubernetes secret, like the other secrets of the instance.
+- **Sends per minute** (60 by default, at most 10 000): the limit on all mail the instance sends. Mail above the limit waits for the next minute.
+- **Keep the delivery log for (days)** (90 by default, at most 3 650): older log rows are removed once a day, with the files they still hold.
+
+**Settings of a meeting type** (administrators with the permission to manage mail):
+
+- **Recipients**: one line per recipient. A recipient is an email address, or a handle of a person or people group from the People plugin (for example `@ada`). A group sends to its members; archived people are skipped. Each recipient has an access level: **public** receives the public PDF, **internal** receives the internal PDF. A public recipient never receives the internal PDF.
+- **Dry run**: the mails are written to the log as *dry run* and nothing is sent. Use it to check the recipients before a live run.
+- **Templates**: a subject and a body for each language. The **English** template is the one that must be complete: it is used for every recipient whose language has no complete template. The German template is optional.
+
+Templates use Liquid syntax. The variables are `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` or `internal`), `recipient.address` and `recipient.locale`. For example: `Minutes: {{ protocol.title }}`.
+
+## What is sent
+
+When a protocol is published, every recipient of its meeting type gets one mail. A mail is sent once per protocol version and recipient: publishing the same version again queues nothing new. A recipient that cannot be mailed is written to the log with the reason, and nothing is sent to it:
+
+- the address is not valid, or the handle is unknown;
+- the person or people group is archived, or the person has no email address;
+- the template for the recipient's language is not complete;
+- the stored PDF of that version is missing.
+
+Only a published protocol is mailed. A meeting type without recipients is not mailed.
+
+## Delivery log and retries
+
+The **Mail delivery log** on the administration page lists the newest mail with its recipient, subject, status, attempts and the last error. The statuses are *Queued*, *Sending*, *Sent*, *Failed*, *Not sent* (a recipient that cannot be mailed) and *Dry run*.
+
+A mail that fails is tried again after 1, 2, 4 and 8 minutes: five attempts in all. After the last attempt it is *Failed*. A failed mail can be sent again from the log with **Retry**, as long as its text is still kept. The log keeps the recipient, subject, status, attempts, last error and the idempotency key of each mail. The text of a mail and its attachments are kept only while the mail is waiting or has failed; once it is sent, they are removed.
+
+**Send a test mail** sends a short fixed message to one address, so you can check the SMTP settings. It appears in the log like any other mail.
+
+## For other plugins
+
+Plugins call `sendMail` from the `builtin:mail` exports. It takes a recipient address, a subject, a text or HTML body, optional attachments, a locale and an **idempotency key** of up to 200 characters. A key that was used before queues nothing new and returns the earlier mail, so a retried call never sends twice. The call needs the SMTP settings to be complete; otherwise it fails.
