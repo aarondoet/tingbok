@@ -171,7 +171,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
-| P9-1 | Rules engine | ✅ done | Decided 2026-12-14 in `docs/decisions.md`: a start-relative rule without a start uses the type's default start; `agenda.lock` is a protocol-level before-hook (the SDK payload changed); all four trigger kinds; vetoed runs are recorded. Rules are keyed jobs per protocol and rule, reconciled on date and zone change and every five minutes; `rule_run` is unique per rule and protocol. The editor offers the built-in action `core/lock-agenda`; plugin actions wait for P9-2. The `rule.fire` payload carries the rule and type, not the protocol. Tests: fake-clock DST cases, integration, multi-instance (`tests/multi-instance/rules.test.ts`) and the e2e journey (`tests/e2e/rules.test.ts`). |
+| P9-1 | Rules engine | ✅ done | Decided 2026-12-14 in `docs/decisions.md`: a start-relative rule without a start uses the type's default start; `agenda.lock` is a protocol-level before-hook (the SDK payload changed); all four trigger kinds; vetoed runs are recorded. Rules are keyed jobs per protocol and rule, reconciled on date and zone change and every five minutes; `rule_run` is unique per rule and protocol. The editor offers the built-in action `core/lock-agenda`; plugin actions wait for P9-2. The `rule.fire` payload carries the protocol, the type and the rule (owner, 2026-12-14). Tests: fake-clock DST cases, integration, multi-instance (`tests/multi-instance/rules.test.ts`) and the e2e journey (`tests/e2e/rules.test.ts`). |
 | P9-2 | Invitations | open |  |
 | P9-3 | Agenda lock | open | Blocked on Q14 until asked. |
 | P9-4 | REST API and OpenAPI 3.1 | open |  |
