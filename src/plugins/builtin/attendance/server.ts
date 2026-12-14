@@ -71,6 +71,13 @@ const declared = {
 			),
 		}),
 	},
+	// The meeting types the caller may read internally: the policy decides per type (`ctx.types`).
+	types: {
+		input: v.object({}),
+		output: v.array(
+			v.object({ id: v.string(), name: v.string(), shortName: v.string() }),
+		),
+	},
 	// The statistics check `core:protocol.read-internal` on the meeting type they name.
 	statistics: {
 		input: v.object({
@@ -251,6 +258,12 @@ export default defineServer({
 					})),
 				};
 			},
+		});
+
+		ctx.actions.define("types", {
+			...declared.types,
+			permission: "builtin:attendance.statistics",
+			handler: (_input, { actor }) => ctx.types.readableBy(actor),
 		});
 
 		ctx.actions.define("statistics", {

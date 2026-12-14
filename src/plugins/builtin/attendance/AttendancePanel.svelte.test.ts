@@ -1,0 +1,257 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-svelte";
+import "../../../app.css";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
+import client from "./client.ts";
+import AttendancePanel from "./AttendancePanel.svelte";
+import PersonPicker from "../people/PersonPicker.svelte";
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishMessages } =
+		await import("../../../../tests/helpers/plugin-samples.ts");
+	const { default: messages } = await import("./messages/en.json");
+	// A message is a text, or an object with the text and a note for translators.
+	const texts = Object.fromEntries(
+		Object.entries(messages).map(([key, value]) => [
+			key,
+			typeof value === "string" ? value : value.message,
+		]),
+	);
+	return englishMessages(texts);
+});
+vi.mock("../people/i18n.gen.js", async () => {
+	const { englishMessages } =
+		await import("../../../../tests/helpers/plugin-samples.ts");
+	const { default: texts } = await import("../people/messages/en.json");
+	return englishMessages(texts);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+type Entry = {
+	personId: string;
+	displayName: string;
+	kind: "member" | "guest" | "contact";
+	from?: string;
+	until?: string;
+};
+
+/** The attendance a fake server answers, and every action the panel calls. */
+function fakeServer(
+	view: { entries: Entry[]; expected: unknown[] },
+	refuse: string[] = [],
+) {
+	const calls: { action: string; input: unknown }[] = [];
+	const call = vi.fn(
+		async (_plugin: string, action: string, input: unknown) => {
+			calls.push({ action, input });
+			if (refuse.includes(action)) throw new Error("refused");
+			if (action === "listAttendance") return view;
+			if (action === "addGuest") return { personId: "P-9", changed: true };
+			if (action === "pickPeople") return [];
+			return { changed: true };
+		},
+	);
+	return { call, calls };
+}
+
+const anna: Entry = {
+	personId: "P-1",
+	displayName: "Anna",
+	kind: "member",
+	from: "09:00",
+};
+const carl: Entry = { personId: "P-2", displayName: "Carl", kind: "guest" };
+
+const expected = [
+	{ personId: "P-1", displayName: "Anna", kind: "member", present: true },
+	{ personId: "P-3", displayName: "Bo", kind: "member", present: false },
+];
+
+/** The runtime with the attendance entry and the people plugin's picker, answering through `call`. */
+function runtimeWith(call: ReturnType<typeof fakeServer>["call"]) {
+	return new ClientRuntime(
+		[
+			{
+				id: "builtin:attendance",
+				version: "0.1.0",
+				manifest: {
+					id: "builtin:attendance",
+					version: "0.1.0",
+					dependencies: { required: { "builtin:people": "^0.2.0" } },
+				} as never,
+				entry: client as never,
+			},
+			{
+				id: "builtin:people",
+				version: "0.2.0",
+				manifest: { id: "builtin:people", version: "0.2.0" } as never,
+				entry: {
+					kind: "client",
+					setup: () => ({ PersonPicker }),
+				} as never,
+			},
+		],
+		call as never,
+	);
+}
+
+async function show(
+	view: { entries: Entry[]; expected: unknown[] },
+	options: { canEdit?: boolean; refuse?: string[] } = {},
+) {
+	const server = fakeServer(view, options.refuse);
+	const screen = await render(Provide, {
+		props: {
+			runtime: runtimeWith(server.call),
+			scope: "builtin:attendance",
+			target: AttendancePanel as never,
+			props: {
+				protocolId: "proto-1",
+				canEdit: options.canEdit ?? true,
+			},
+		},
+	});
+	await screen.getByRole("heading", { name: "Attendance", level: 2 }).element();
+	return { ...server, screen };
+}
+
+describe("AttendancePanel", () => {
+	it("lists the expected members as a checklist and the attendees with their times", async () => {
+		const { screen } = await show({ entries: [anna, carl], expected });
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Anna" }))
+			.toBeChecked();
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Bo" }))
+			.not.toBeChecked();
+		await expect.element(screen.getByText("Guest").first()).toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Save times for Anna" }))
+			.toBeVisible();
+	});
+
+	it("ticks a person present and reads the attendance again", async () => {
+		const { calls, screen } = await show({ entries: [], expected });
+		await screen.getByRole("checkbox", { name: "Bo" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("setPresent"),
+		);
+		expect(calls.find((call) => call.action === "setPresent")!.input).toEqual({
+			protocolId: "proto-1",
+			personId: "P-3",
+			present: true,
+		});
+		expect(
+			calls.filter((call) => call.action === "listAttendance").length,
+		).toBeGreaterThan(1);
+	});
+
+	it("takes an attendee off the list with its remove button", async () => {
+		const { calls, screen } = await show({ entries: [anna], expected: [] });
+		await screen.getByRole("button", { name: "Remove Anna" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("setPresent"),
+		);
+		expect(calls.find((call) => call.action === "setPresent")!.input).toEqual({
+			protocolId: "proto-1",
+			personId: "P-1",
+			present: false,
+		});
+	});
+
+	it("saves the arrival and departure times of an attendee, clearing the empty one", async () => {
+		const { calls, screen } = await show({ entries: [anna], expected: [] });
+		await screen.getByRole("button", { name: "Save times for Anna" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("setTimes"),
+		);
+		expect(calls.find((call) => call.action === "setTimes")!.input).toEqual({
+			protocolId: "proto-1",
+			personId: "P-1",
+			from: "09:00",
+			until: null,
+		});
+	});
+
+	it("adds a guest with the note when one is given, and clears the form", async () => {
+		const { calls, screen } = await show({ entries: [], expected: [] });
+		await screen.getByLabelText("Guest name").fill("Dora");
+		await screen.getByLabelText("Note (optional)").fill("from the club");
+		await screen.getByRole("button", { name: "Add guest" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("addGuest"),
+		);
+		expect(calls.find((call) => call.action === "addGuest")!.input).toEqual({
+			protocolId: "proto-1",
+			name: "Dora",
+			note: "from the club",
+		});
+		await expect.element(screen.getByLabelText("Guest name")).toHaveValue("");
+	});
+
+	it("adds a guest without a note when the note is empty", async () => {
+		const { calls, screen } = await show({ entries: [], expected: [] });
+		await screen.getByLabelText("Guest name").fill("Eli");
+		await screen.getByRole("button", { name: "Add guest" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("addGuest"),
+		);
+		expect(calls.find((call) => call.action === "addGuest")!.input).toEqual({
+			protocolId: "proto-1",
+			name: "Eli",
+		});
+	});
+
+	it("reports a refused change in an alert and the live region, without a thrown error", async () => {
+		const { screen } = await show(
+			{ entries: [anna], expected: [] },
+			{ refuse: ["setPresent"] },
+		);
+		await screen.getByRole("button", { name: "Remove Anna" }).click();
+		await expect
+			.element(screen.getByText("Attendance could not be saved.").first())
+			.toBeVisible();
+	});
+
+	it("shows the times as text and no controls to a reader who may not edit", async () => {
+		const { screen } = await show(
+			{ entries: [anna, carl], expected },
+			{ canEdit: false },
+		);
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Bo" }))
+			.toBeDisabled();
+		await expect.element(screen.getByText(/Arrived: 09:00/)).toBeVisible();
+		expect(screen.getByLabelText("Guest name").elements()).toEqual([]);
+		expect(
+			screen.getByRole("button", { name: "Add guest" }).elements(),
+		).toEqual([]);
+	});
+
+	it("says so when nobody is recorded yet", async () => {
+		const { screen } = await show({ entries: [], expected: [] });
+		await expect
+			.element(screen.getByText("No attendance recorded yet."))
+			.toBeVisible();
+	});
+
+	it("is accessible while editing", async () => {
+		const { screen } = await show({ entries: [anna, carl], expected });
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("is accessible read-only", async () => {
+		const { screen } = await show(
+			{ entries: [anna], expected },
+			{ canEdit: false },
+		);
+		await expectNoAxeViolations(screen.container);
+	});
+});

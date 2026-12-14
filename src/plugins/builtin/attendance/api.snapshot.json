@@ -5,11 +5,16 @@
 			"listAttendance": "core:protocol.read-internal",
 			"setPresent": "core:protocol.edit",
 			"setTimes": "core:protocol.edit",
-			"statistics": "core:protocol.read-internal"
+			"statistics": "core:protocol.read-internal",
+			"types": "builtin:attendance.statistics"
 		},
 		"events": {},
 		"exports": {
-			"client": {},
+			"client": {
+				"GroupPicker": "Component<any, {}, string>",
+				"PersonChip": "Component<any, {}, string>",
+				"PersonPicker": "Component<any, {}, string>"
+			},
 			"server": {
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
@@ -88,7 +93,14 @@
 			}
 		},
 		"hookPoints": {},
-		"permissions": {},
+		"permissions": {
+			"builtin:attendance.statistics": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
 		"settings": {
 			"meetingType": {
 				"entries": {

@@ -59,6 +59,11 @@ function fakeContext() {
 			get: vi.fn(async () => undefined) as never,
 			editFrontMatter: vi.fn(async () => ({ changed: true })),
 		},
+		types: {
+			readableBy: vi.fn(
+				async () => [] as { id: string; name: string; shortName: string }[],
+			),
+		},
 		db: {
 			transaction: vi.fn(),
 			delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
@@ -352,5 +357,25 @@ describe("the attendance server entry", () => {
 				pluginId: "builtin:attendance",
 			},
 		]);
+	});
+});
+
+describe("the types action", () => {
+	it("lists the meeting types the caller may read, behind the statistics permission", async () => {
+		const fake = fakeContext();
+		const found = [{ id: "t-1", name: "Board", shortName: "bd" }];
+		fake.ctx.types.readableBy.mockResolvedValueOnce(found);
+		await setup(fake.ctx);
+		const action = fake.actions.types!;
+		expect(action.permission).toBe("builtin:attendance.statistics");
+		expect(action.protocol).toBeUndefined();
+		expect(action.meetingType).toBeUndefined();
+		await expect(
+			action.handler({}, { actor: { kind: "user", id: "u-1" } }),
+		).resolves.toEqual(found);
+		expect(fake.ctx.types.readableBy).toHaveBeenCalledWith({
+			kind: "user",
+			id: "u-1",
+		});
 	});
 });

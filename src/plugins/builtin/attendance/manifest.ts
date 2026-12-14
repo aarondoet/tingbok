@@ -11,6 +11,16 @@ export default definePlugin({
 	title: m.title,
 	description: m.description,
 	dependencies: { required: { "builtin:people": "^0.2.0" } },
+	// Opens the statistics page, which lists the meeting types the caller may read internally. Each
+	// type's figures still need `core:protocol.read-internal` on that type.
+	permissions: [
+		{
+			id: "builtin:attendance.statistics",
+			scope: "global",
+			rule: { authenticated: true },
+			label: m.permission_statistics,
+		},
+	],
 	frontmatter: { attendees: v.array(attendeeEntry) },
 	// The expected members of a meeting type: a people group whose active members form the checklist.
 	settings: {
