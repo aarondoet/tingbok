@@ -1631,6 +1631,7 @@
 	"protocol_view_version_internal": "You are reading the internal version.",
 	"protocol_view_empty": "This protocol has no text yet.",
 	"protocol_view_read_only": "You can read this protocol but not change it.",
+	"protocol_sidebar_label": "Protocol details",
 	"protocol_view_published": "This protocol is published and cannot be edited.",
 	"protocol_view_title": {
 		"message": "{$type}, {$date}",

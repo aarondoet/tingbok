@@ -89,6 +89,7 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		typeName: row.type.name,
 		/** The type's definition: the editors check the front matter against it, as publishing does. */
 		meetingType: { short: row.type.shortName, fields: row.type.fields },
+		typeId: row.typeId,
 		date: dateTextOf(row),
 		status: row.status,
 		version: row.version,

@@ -977,6 +977,7 @@
 	"protocol_view_version_internal": "Du liest die interne Fassung.",
 	"protocol_view_empty": "Dieses Protokoll hat noch keinen Text.",
 	"protocol_view_read_only": "Du kannst dieses Protokoll lesen, aber nicht ändern.",
+	"protocol_sidebar_label": "Details zum Protokoll",
 	"protocol_view_published": "Dieses Protokoll ist veröffentlicht und kann nicht bearbeitet werden.",
 	"protocol_view_title": {
 		"message": "{$type}, {$date}",
