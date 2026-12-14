@@ -29,7 +29,12 @@ type State = {
 };
 
 /** The built-in plugins: enabled on the first start, and kept enabled by every test. */
-const BUILT_IN = ["builtin:attendance", "builtin:people", "builtin:printer"];
+const BUILT_IN = [
+	"builtin:attendance",
+	"builtin:mail",
+	"builtin:people",
+	"builtin:printer",
+];
 
 /** The active plugins that are not built-in, in the order the instance reports them. */
 function thirdParty(active: string[]): string[] {

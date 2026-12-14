@@ -471,7 +471,12 @@ describe("the first boot on this instance", () => {
 		// The run enables the built-in plugins of this build, under the lock.
 		expect(await startFirstBoot(config)).toEqual({
 			ran: true,
-			enabled: ["builtin:people", "builtin:attendance", "builtin:printer"],
+			enabled: [
+				"builtin:people",
+				"builtin:attendance",
+				"builtin:printer",
+				"builtin:mail",
+			],
 			skipped: [],
 		});
 		await db().insert(pluginState).values({
