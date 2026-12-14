@@ -220,6 +220,9 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
+      # The mail catcher of the invitation journey (tests/helpers/mailpit.ts reads MAILPIT_HOST).
+      mailpit:
+        image: axllent/mailpit:v1.34
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -235,6 +238,9 @@ jobs:
           DB_NAME: postgres
           DB_USER: postgres
           DB_PASSWORD: postgres
+          MAILPIT_HOST: mailpit
+          MAILPIT_SMTP_PORT: "1025"
+          MAILPIT_HTTP_PORT: "8025"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
