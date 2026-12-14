@@ -188,7 +188,9 @@ export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
 }
 
 /** The date of a protocol: its start in the front matter, else the date in its slug (planned protocols). */
-function dateOf(row: ProtocolRow): Temporal.PlainDate | Temporal.PlainDateTime {
+export function dateOf(
+	row: Pick<ProtocolRow, "slug" | "startsAtLocal" | "dateOnly">,
+): Temporal.PlainDate | Temporal.PlainDateTime {
 	if (row.startsAtLocal) {
 		return row.dateOnly ? row.startsAtLocal.toPlainDate() : row.startsAtLocal;
 	}

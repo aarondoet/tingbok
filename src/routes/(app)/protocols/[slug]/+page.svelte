@@ -164,6 +164,8 @@
 			planned={data.planned}
 			status={data.status}
 			draftedAt={data.draftedAt}
+			protocolDate={data.protocolDate}
+			pluginRules={data.pluginRules}
 			layout={data.layout}
 			locale={data.locale}
 			timeZone={data.timeZone}

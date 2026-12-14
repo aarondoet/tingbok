@@ -365,6 +365,7 @@ function pluginRules(
 			span,
 			locale: context.locale,
 			timeZone: context.timeZone,
+			directory: context.directory,
 			rules,
 		}),
 	);

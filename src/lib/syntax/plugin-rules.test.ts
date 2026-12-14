@@ -53,6 +53,7 @@ function run(
 		locale: "en",
 		timeZone: "UTC",
 		rules,
+		directory: [],
 		...extra,
 	});
 }
@@ -311,6 +312,7 @@ describe("runPluginRules: scope and context", () => {
 				protocol: rules.protocol,
 				type: rules.type,
 				settings: { phrase: "asap" },
+				directory: [],
 			},
 		]);
 	});
@@ -357,6 +359,7 @@ describe("runPluginRules: scope and context", () => {
 			locale: "de",
 			timeZone: "Europe/Berlin",
 			rules,
+			directory: [],
 		});
 		expect(seen).toEqual([undefined]);
 	});
@@ -387,6 +390,7 @@ describe("runPluginRules: scope and context", () => {
 			locale: "en",
 			timeZone: "UTC",
 			rules,
+			directory: [],
 		});
 		expect(order).toEqual(["acme:one", "acme:two"]);
 	});
@@ -402,6 +406,7 @@ describe("runPluginRules: scope and context", () => {
 				locale: "en",
 				timeZone: "UTC",
 				rules,
+				directory: [],
 			}),
 		).toEqual([]);
 	});

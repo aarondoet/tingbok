@@ -72,6 +72,8 @@ export interface RuleContext extends LintContext {
 	type: { id: string; shortName: string };
 	/** A snapshot of the plugin's own global and meeting-type settings, never secret ones. */
 	settings: unknown;
+	/** The people directory: handles and names, with the archived ones marked. */
+	readonly directory: readonly DirectoryEntry[];
 }
 
 /** A person of the people directory, as the lint rules and the quick fixes see it. */
@@ -136,8 +138,6 @@ export interface QuickFixContext extends RuleContext {
 	now(): Temporal.Instant;
 	/** When the protocol first became a draft (`drafted_at`); absent until then. */
 	readonly draftedAt?: Temporal.Instant;
-	/** The people directory: handles and names, with the archived ones marked. */
-	readonly directory: readonly DirectoryEntry[];
 	/** The attendees of the protocol, by name. */
 	readonly attendees: readonly string[];
 	/** The IDs that earlier protocols used. */

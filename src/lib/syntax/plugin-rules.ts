@@ -51,6 +51,8 @@ export interface PluginRunInput {
 	readonly locale: Context["locale"];
 	readonly timeZone: Context["timeZone"];
 	readonly rules: PluginRuleContext;
+	/** The people directory the rules read (the lint's own, shared with the core rules). */
+	readonly directory: RuleContext["directory"];
 }
 
 const CRASHED = "core/lint-crashed";
@@ -83,6 +85,7 @@ function runRule(
 		protocol: input.rules.protocol,
 		type: input.rules.type,
 		settings: input.rules.settings[pluginId],
+		directory: input.directory,
 	};
 	try {
 		const found = (rule.check as NonNullable<LintRuleDef["check"]>)(
