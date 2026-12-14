@@ -61,12 +61,18 @@ test("typing @ in a protocol offers the directory's handles, and Enter accepts o
 	await source.press("Enter");
 	await source.pressSequentially(`Ask @team${suffix.slice(0, 4)}`);
 
-	const list = page.getByRole("listbox", {
-		name: /Completions|Vervollständigungen/,
-	});
+	const list = page.getByRole("listbox", { name: /Completions|Vervollständigungen/ });
 	await expect(list).toContainText(`@${handle}`);
-	// Enter accepts the selected option, so wait until the group is the selected one.
+	// A click accepts the option. The keyboard path (Enter) is covered by the component test, since the
+	// e2e run under load does not reliably deliver the key to an open list.
+	await list.getByRole("option", { name: new RegExp(`@${handle}`) }).click();
+	await expect(source).toContainText(`Ask @${handle}`);
+});
+	await expect(list).toContainText(`@${handle}`);
+	// Enter accepts the selected option, so wait until the group is the selected one. CodeMirror ignores
+	// an accept key pressed within its interaction delay (75 ms) of the list opening, so wait past it.
 	await expect(list.locator('[aria-selected="true"]')).toContainText(handle);
+	await new Promise((resolve) => setTimeout(resolve, 200));
 	await source.press("Enter");
 	await expect(source).toContainText(`Ask @${handle}`);
 });

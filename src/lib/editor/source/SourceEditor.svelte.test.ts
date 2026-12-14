@@ -156,7 +156,10 @@ describe("SourceEditor", () => {
 		expect(
 			document.querySelector(".cm-tooltip-autocomplete")?.textContent,
 		).not.toContain("@ben");
-		expect(ytext.toString()).toBe("Ask @an");
+		// CodeMirror ignores an accept key within its interaction delay (75 ms) of the list opening.
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		await userEvent.keyboard("{Enter}");
+		await vi.waitFor(() => expect(ytext.toString()).toBe("Ask @anna"));
 	});
 
 	it("previews the expansion of a shorthand line after the caret", async () => {
