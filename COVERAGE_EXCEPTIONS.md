@@ -28,3 +28,4 @@ An inline hint (`/* v8 ignore next -- <reason> */`, `start`/`stop`, `if`/`else`)
 | File | What is ignored | Reason |
 | --- | --- | --- |
 | `src/plugins/builtin/attendance/StatisticsPage.svelte` | Two `v8 ignore` regions in the template: the fallbacks the Svelte compiler adds to the type and person names, and the update check on each `<option value>`. | The compiler emits them for every interpolated name and option value; they run only with a null name or a re-fetched type list, which the typed, once-loaded data never produces. |
+| `src/plugins/builtin/printer/PrintDialog.svelte` | One `v8 ignore` region in the template: the update check the Svelte compiler adds to each printer's `<option value>`. | The printer list is loaded once when the dialog opens, so an option is never re-rendered with the same value; the compiler's check has no second path to run. |
