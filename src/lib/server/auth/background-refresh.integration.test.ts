@@ -11,8 +11,14 @@ import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../config.ts";
-import { connect, type Connection } from "../db/client.ts";
+import {
+	connect,
+	type Connection,
+	type Database,
+	type Transaction,
+} from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
+import { writeInstanceSetting } from "../db/instance-settings.ts";
 import { instanceSetting, session, user } from "../db/schema/index.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -168,6 +174,68 @@ describe("the sweep", () => {
 		]);
 		expect(results.filter((result) => result.started)).toHaveLength(1);
 		expect(second.enqueue).toHaveBeenCalledTimes(2);
+	});
+
+	it("starts nothing when another write lands between the sweep's read and its compare-and-set", async () => {
+		await addUser();
+		const { enqueue } = recordingEnqueue();
+		await sweepWith(a.db, enqueue);
+		clock.advance({ seconds: 14_400 });
+
+		// The race is forced, not timed: right after the sweep reads the setting, another connection
+		// commits a new run start. The sweep's update then matches no row.
+		let raced = false;
+		const racingDb = {
+			transaction: (run: (tx: Transaction) => Promise<unknown>) =>
+				a.db.transaction((tx) => {
+					const instanceSettings = tx.query.instanceSetting;
+					const query = {
+						...tx.query,
+						instanceSetting: {
+							findFirst: async (
+								args: Parameters<typeof instanceSettings.findFirst>[0],
+							) => {
+								const row = await instanceSettings.findFirst(args);
+								if (!raced) {
+									raced = true;
+									await writeInstanceSetting(
+										b.db,
+										LAST_RUN_SETTING,
+										"2026-12-05T13:59:00Z",
+										{ expectedVersion: row!.version, now: clock.now() },
+									);
+								}
+								return row;
+							},
+						},
+					};
+					const racingTx = new Proxy(tx, {
+						get: (target, property) =>
+							property === "query"
+								? query
+								: Reflect.get(target, property, target),
+					});
+					return run(racingTx);
+				}),
+		} as unknown as Database;
+
+		expect(
+			await sweep({
+				db: racingDb,
+				interval: INTERVAL,
+				enqueue,
+				clock: clock.now,
+			}),
+		).toEqual({ started: false });
+		expect(raced).toBe(true);
+		expect(enqueue).toHaveBeenCalledTimes(0);
+		expect(
+			(
+				await a.db.query.instanceSetting.findFirst({
+					where: { key: LAST_RUN_SETTING.key },
+				})
+			)?.value,
+		).toBe("2026-12-05T13:59:00Z");
 	});
 
 	it("starts nothing when the enqueue fails, so the next tick starts the run", async () => {

@@ -486,6 +486,10 @@ describe("starting and stopping", () => {
 					`select count(*)::int as n from pg_stat_activity where application_name = '${BUS_APPLICATION_NAME}' and datname = current_database()`,
 				)
 			)[0]!.n as number;
+		// The buses of the earlier tests are closed first: a bus whose connection was terminated
+		// reconnects on its own, and that would move the count while this test measures it.
+		await Promise.all(buses.map((bus) => bus.close()));
+		await until(async () => (await connections()) === 0);
 		const before = await connections();
 		const a = await createPostgresBus(options("instance-x"), {
 			database: pool.db,

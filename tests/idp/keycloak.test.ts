@@ -16,6 +16,7 @@ import { account, session, user } from "#lib/server/db/schema/index.ts";
 import { serverFetch } from "#lib/server/http/fetch.ts";
 import type { GroupsSource } from "#lib/server/config.ts";
 import { createGroups, type TokenCipher } from "#lib/server/auth/groups.ts";
+import type { UserEvents } from "#lib/server/auth/events.ts";
 import { sweep } from "#lib/server/auth/background-refresh.ts";
 import { createProvider } from "#lib/server/auth/provider.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
@@ -194,6 +195,17 @@ const CONFIG: GroupsConfig = {
 	backgroundRefreshIntervalSeconds: 14400,
 };
 
+/**
+ * The user events go to the outbox in production, and the outbox needs the instance's job queue,
+ * which this test does not start. The events are not asserted here, so they are dropped.
+ */
+const NO_EVENTS: UserEvents = {
+	userCreated: () => undefined,
+	userUpdated: () => undefined,
+	userDeleted: () => undefined,
+	groupChanged: () => undefined,
+};
+
 /** The groups service on `connection`; `calls` counts the token requests to Keycloak. */
 function groupsOn(
 	connection: Connection,
@@ -202,6 +214,7 @@ function groupsOn(
 ) {
 	return createGroups({
 		db: connection.db,
+		events: NO_EVENTS,
 		config: { ...CONFIG, source },
 		client: CLIENT,
 		provider: createProvider({

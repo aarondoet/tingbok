@@ -95,13 +95,12 @@ export function createCollabServer(deps: CollabServerDeps): CollabServer {
 
 	const unsubscribes = [
 		collabBus.subscribe((message) => {
-			const room = rooms.find(message.protocolId);
-			if (!room) return;
-			if (message.kind === "awareness") {
-				rooms.awareness(room, message.update, "bus");
-			} else {
-				void rooms.resync(room);
+			if (message.kind === "update") {
+				rooms.notify(message.protocolId);
+				return;
 			}
+			const room = rooms.find(message.protocolId);
+			if (room) rooms.awareness(room, message.update, "bus");
 		}),
 		deps.bus.subscribe("cache", ({ payload }) => {
 			if (payload === deps.accessTopic) void recheckAll();
