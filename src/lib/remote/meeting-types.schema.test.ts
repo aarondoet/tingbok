@@ -8,11 +8,29 @@ import {
 	MeetingTypeRef,
 	SaveAccessLists,
 	SaveMeetingTypeSettings,
+	SaveRules,
 } from "./meeting-types.schema.ts";
 
 useLocale("en");
 
 const id = "00000000-0000-4000-8000-0000000000b1";
+const ruleId = "0b8a1f7e-6c1d-4f5e-9a3b-2d4c6e8f0a1b";
+
+const MAIL_CONFIG = {
+	recipients: [{ target: "board@example.org" }],
+	templates: { en: { subject: "Invitation", body: "Agenda" } },
+};
+
+/** A rules-form row, as the editor posts it. */
+const ruleRow = (patch: Record<string, unknown> = {}) => ({
+	id: "",
+	enabled: "on",
+	kind: "before-start",
+	minutes: "15",
+	action: "core/lock-agenda",
+	config: "{}",
+	...patch,
+});
 
 /** The messages of the issues a schema reports, in order. */
 function messagesOf(schema: v.GenericSchema, input: unknown): string[] {
@@ -396,5 +414,59 @@ describe("recurrence", () => {
 				}),
 			),
 		).toEqual([m.meeting_type_error_recurrence()]);
+	});
+});
+
+describe("the rules form", () => {
+	it("stores a core rule with no config, and a plugin rule with its parsed config", () => {
+		const parsed = v.parse(SaveRules, {
+			id: ruleId,
+			rules: [
+				ruleRow(),
+				ruleRow({
+					action: "builtin:mail/send-invitation",
+					config: JSON.stringify(MAIL_CONFIG),
+				}),
+			],
+		});
+		expect(parsed.rules).toEqual([
+			{
+				id: "",
+				trigger: { kind: "before-start", offset: "PT15M" },
+				action: { id: "core/lock-agenda", config: {} },
+				enabled: true,
+			},
+			{
+				id: "",
+				trigger: { kind: "before-start", offset: "PT15M" },
+				action: { id: "builtin:mail/send-invitation", config: MAIL_CONFIG },
+				enabled: true,
+			},
+		]);
+	});
+
+	it("drops a row marked for removal", () => {
+		const parsed = v.parse(SaveRules, {
+			id: ruleId,
+			rules: [ruleRow({ remove: "on" })],
+		});
+		expect(parsed.rules).toEqual([]);
+	});
+
+	it("refuses a config that is not an object, and one its action's schema refuses", () => {
+		for (const config of [
+			"[1]",
+			"not json",
+			JSON.stringify({
+				recipients: [{ target: "x@example.org" }],
+				templates: {},
+			}),
+		]) {
+			const result = v.safeParse(SaveRules, {
+				id: ruleId,
+				rules: [ruleRow({ action: "builtin:mail/send-invitation", config })],
+			});
+			expect(result.success, config).toBe(false);
+		}
 	});
 });

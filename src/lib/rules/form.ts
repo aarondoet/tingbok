@@ -13,6 +13,8 @@ export type RuleRowData = {
 	kind: TriggerKind;
 	minutes: number;
 	action: string;
+	/** The action's config as stored; the editor shows the action's own fields for it. */
+	config: Record<string, unknown>;
 };
 
 /**
@@ -36,6 +38,7 @@ export function ruleRowsOf(raw: unknown): RuleRowData[] {
 						? 0
 						: Temporal.Duration.from(offset).total({ unit: "minutes" }),
 				action: rule.action.id,
+				config: rule.action.config,
 			},
 		];
 	});

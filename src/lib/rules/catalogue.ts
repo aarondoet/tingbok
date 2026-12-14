@@ -4,6 +4,7 @@
  * catalogue; the handlers live on the server (`#lib/server/rules/actions.ts` for core actions, the plugin's
  * `rule.action` hook for plugin actions). A plugin action runs only while its plugin runs.
  */
+import type { I18nKey, PluginId, RuleActionDef } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { manifests } from "virtual:plugins/manifests";
 
@@ -17,27 +18,40 @@ export type CoreActionId = (typeof CORE_ACTION_IDS)[number];
 export type RuleActionEntry = {
 	config: v.GenericSchema;
 	/** The plugin that declares the action; absent for a core action. */
-	owner?: string;
+	owner?: PluginId;
 	/** The action's name for the editor (a plugin's message); absent for a core action, which the editor names. */
-	label?: () => string;
+	label?: I18nKey;
 };
 
 const CORE_ACTIONS: Record<CoreActionId, RuleActionEntry> = {
 	"core/lock-agenda": { config: v.strictObject({}) },
 };
 
-/** Every bundled plugin's declared rule actions, by id (the first declaration of an id wins; the manifest check refuses duplicates). */
-const PLUGIN_ACTIONS: Record<string, RuleActionEntry> = {};
-for (const entry of manifests) {
-	for (const action of entry.manifest.ruleActions ?? []) {
-		if (Object.hasOwn(PLUGIN_ACTIONS, action.id)) continue;
-		PLUGIN_ACTIONS[action.id] = {
-			config: action.config,
-			owner: entry.id,
-			label: action.label,
-		};
+/**
+ * The rule actions the given plugins declare, by id, each with its owner. The first declaration of an id wins; the
+ * manifest check already refuses duplicates within one plugin, so a clash here is between two plugins.
+ */
+export function pluginRuleActions(
+	plugins: readonly {
+		id: string;
+		manifest: { ruleActions?: readonly RuleActionDef[] };
+	}[],
+): Record<string, RuleActionEntry> {
+	const actions: Record<string, RuleActionEntry> = {};
+	for (const plugin of plugins) {
+		for (const action of plugin.manifest.ruleActions ?? []) {
+			if (Object.hasOwn(actions, action.id)) continue;
+			actions[action.id] = {
+				config: action.config,
+				owner: plugin.id as PluginId,
+				label: action.label,
+			};
+		}
 	}
+	return actions;
 }
+
+const PLUGIN_ACTIONS = pluginRuleActions(manifests);
 
 const ACTIONS: Record<string, RuleActionEntry> = {
 	...CORE_ACTIONS,

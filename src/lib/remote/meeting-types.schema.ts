@@ -15,7 +15,7 @@ import {
 } from "#lib/meeting-types/values.ts";
 import { FIELD_KINDS, type FieldDef } from "#lib/syntax/frontmatter.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { RULE_ACTION_IDS } from "#lib/rules/catalogue.ts";
+import { RULE_ACTION_IDS, ruleAction } from "#lib/rules/catalogue.ts";
 import {
 	OFFSET_MINUTES_MAX,
 	offsetOfMinutes,
@@ -308,7 +308,21 @@ const RuleRow = v.object({
 		),
 	),
 	action: v.picklist(RULE_ACTION_IDS, () => m.meeting_type_error_rule_action()),
+	// The action's config as JSON text: the editor keeps it in step with the action's own form.
+	config: v.optional(v.string(), "{}"),
 });
+
+/** The config of a rule as JSON text: an object, or `undefined` when the text is not one. */
+function configOf(text: string): Record<string, unknown> | undefined {
+	try {
+		const value: unknown = JSON.parse(text);
+		return typeof value === "object" && value !== null && !Array.isArray(value)
+			? (value as Record<string, unknown>)
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 /** The rules of a type as stored (`meeting_type.rules`): an offset is an ISO duration, absent for none. */
 const Rules = v.pipe(
@@ -324,10 +338,31 @@ const Rules = v.pipe(
 					minutes === 0
 						? { kind: row.kind }
 						: { kind: row.kind, offset: offsetOfMinutes(minutes) },
-				action: { id: row.action, config: {} },
+				action: { id: row.action, config: configOf(row.config) },
 				enabled: row.enabled,
 			};
 		}),
+	),
+	// Every rule's config must be an object that its action's schema accepts.
+	v.check(
+		(rules) =>
+			rules.every((rule) => {
+				const config = rule.action.config;
+				const entry = ruleAction(rule.action.id);
+				return (
+					config !== undefined &&
+					entry !== undefined &&
+					v.safeParse(entry.config, config).success
+				);
+			}),
+		() => m.meeting_type_error_rule_config(),
+	),
+	v.transform((rules) =>
+		rules.map((rule) => ({
+			...rule,
+			// The check above refuses any rule whose config is missing.
+			action: { id: rule.action.id, config: rule.action.config! },
+		})),
 	),
 	v.check(
 		(rules) => {

@@ -75,6 +75,7 @@ describe("rule rows", () => {
 				kind: "before-start",
 				minutes: 15,
 				action: "core/lock-agenda",
+				config: {},
 			},
 		]);
 	});

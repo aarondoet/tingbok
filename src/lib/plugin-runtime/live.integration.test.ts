@@ -34,6 +34,7 @@ import { getTimezone } from "../../lib/time/timezone.ts";
 import {
 	commandDeps,
 	currentActivation,
+	pluginRunning,
 	ensurePluginActivation,
 	handleActivation,
 	livePluginExportPdf,
@@ -108,6 +109,7 @@ describe("the instance's plugin activation", () => {
 		expect(activation.sources).toEqual([CORE_SOURCE]);
 		expect(currentActivation()).toBe(activation);
 		expect(pluginRegistry().resolve(new Set()).order).toEqual([]);
+		expect(pluginRunning("builtin:mail")).toBe(false);
 	});
 
 	it("serves requests with the activation as it is, without a database read while it is fresh", async () => {
