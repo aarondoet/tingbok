@@ -60,9 +60,8 @@ it("shows who is signed in, a link to their sessions and a sign-out form post", 
 	const html = frame({ user: { name: "Ida Integration" } });
 	expect(html).toContain("Signed in as Ida Integration");
 	expect(html).toMatch(/<a href="\/settings"[^>]*>\s*Settings\s*<\/a>/);
-	expect(html).toMatch(
-		/<a href="\/account\/sessions"[^>]*>\s*Sessions\s*<\/a>/,
-	);
+	// The sessions are reached from the settings sidebar, not from the user menu.
+	expect(html).not.toContain('href="/account/sessions"');
 	// The user menu of the wide header, and the links of the small-screen menu, both post the sign-out form.
 	expect(html).toMatch(
 		/<button [^>]*aria-haspopup="menu"[^>]*>\s*Ida Integration/,

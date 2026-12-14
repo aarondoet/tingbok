@@ -66,7 +66,6 @@
 	"error_code_hook_aborted": "Ein Plugin hat diese Aktion abgelehnt.",
 	"error_code_unauthenticated": "Dafür ist eine Anmeldung nötig.",
 	"error_code_forbidden": "Dafür fehlt die Berechtigung.",
-	"account_sessions_link": "Anmeldungen",
 	"sessions_title": "Anmeldungen",
 	"sessions_intro": "Hier sind alle Browser und Geräte aufgeführt, auf denen dieses Konto bei Tingbok angemeldet ist. Ist eine Anmeldung unbekannt, hilft das Abmelden auf allen anderen.",
 	"sessions_caption": "Aktive Anmeldungen",

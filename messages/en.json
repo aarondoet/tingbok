@@ -267,10 +267,6 @@
 		"message": "You are not allowed to do this.",
 		"description": "A typed error: the signed-in user lacks the permission"
 	},
-	"account_sessions_link": {
-		"message": "Sessions",
-		"description": "In the page header: link to the page that lists where the user is signed in"
-	},
 	"sessions_title": {
 		"message": "Sessions",
 		"description": "Title of the page listing every browser the user is signed in on"

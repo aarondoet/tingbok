@@ -119,9 +119,6 @@
 						{m.shell_administration()}
 					</a>
 				{/if}
-				<a href={resolve("/(app)/account/sessions")} class={userLink}>
-					{m.account_sessions_link()}
-				</a>
 				<Button color="secondary">{m.auth_sign_out()}</Button>
 			{/if}
 		</form>
