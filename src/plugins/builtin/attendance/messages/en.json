@@ -41,7 +41,7 @@
 	"stats_to": "To",
 	"stats_show": "Show statistics",
 	"stats_no_types": "No meeting types are open to you.",
-	"stats_protocols": "{$count} protocols with attendance recorded",
+	"stats_protocols": "Protocols with attendance recorded: {$count}",
 	"stats_empty": "No attendance is recorded for this period.",
 	"stats_caption": "Attendance per person",
 	"stats_person": "Person",

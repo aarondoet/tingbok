@@ -41,7 +41,7 @@
 	"stats_to": "Bis",
 	"stats_show": "Statistik anzeigen",
 	"stats_no_types": "Keine Sitzungsart steht dir offen.",
-	"stats_protocols": "{$count} Protokolle mit erfasster Anwesenheit",
+	"stats_protocols": "Protokolle mit erfasster Anwesenheit: {$count}",
 	"stats_empty": "Für diesen Zeitraum ist keine Anwesenheit erfasst.",
 	"stats_caption": "Anwesenheit je Person",
 	"stats_person": "Person",

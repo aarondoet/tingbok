@@ -118,7 +118,7 @@ describe("StatisticsPage", () => {
 			meetingType: "t-1",
 		});
 		await expect
-			.element(screen.getByText("3 protocols with attendance recorded"))
+			.element(screen.getByText("Protocols with attendance recorded: 3"))
 			.toBeVisible();
 		await expect
 			.element(screen.getByRole("cell", { name: "Anna" }))
