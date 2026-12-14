@@ -1923,5 +1923,21 @@
 	"seo_admin_instance_index": "SEO_NOINDEX is not set or false: public pages may be indexed unless a meeting type or protocol says otherwise.",
 	"seo_admin_instance_noindex": "SEO_NOINDEX is true: public pages are hidden from search engines unless a meeting type or protocol says otherwise.",
 	"seo_admin_robots_heading": "robots.txt preview",
-	"seo_admin_robots_hint": "Public pages stay allowed even when they are hidden, because a search engine has to read a page to see that it is hidden."
+	"seo_admin_robots_hint": "Public pages stay allowed even when they are hidden, because a search engine has to read a page to see that it is hidden.",
+	"shell_more": {
+		"message": "More",
+		"description": "Button in the main navigation that opens the less used sections"
+	},
+	"shell_user_menu": {
+		"message": "Your account",
+		"description": "Accessible name of the menu of the signed-in user: settings, administration and sign-out"
+	},
+	"shell_administration": {
+		"message": "Administration",
+		"description": "Link to the administration area and the title of its sidebar"
+	},
+	"settings_nav_preferences": {
+		"message": "Preferences",
+		"description": "Entry in the settings sidebar for the page with the language and other personal choices"
+	}
 }
