@@ -115,21 +115,11 @@ export default defineServer({
 			getPerson: (ref) => required().getPerson(ref),
 			resolveHandle: (handle) => required().resolveHandle(handle),
 			createGuest: (input) => required().createGuest(input),
-			listPeople: (options) => required().listPeople(options),
 		};
 		const readTree = (protocolId: string) =>
 			ctx.protocols.readTree(protocolId, { version: "internal" });
 
 		// The ID pass asks for a guest entry without an id: the people registry creates the guest.
-		ctx.identity.assign(async (request) => {
-			if (request.kind !== "entry" || request.key !== "attendees")
-				return undefined;
-			const guest = request.entry?.guest;
-			if (typeof guest !== "string" || request.entry?.id !== undefined)
-				return undefined;
-			return (await people.createGuest({ displayName: guest })).personId;
-		});
-
 		// The rows follow the document after every index run; a deleted protocol keeps none.
 		ctx.hooks.after("document.indexed", async ({ protocolId }) =>
 			rebuildProtocol({ db: () => ctx.db, people, readTree }, protocolId),

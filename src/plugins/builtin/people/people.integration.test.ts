@@ -612,7 +612,7 @@ describe("the plugin's database role", () => {
 });
 
 describe("the identity owner of namespace P", () => {
-	it("never assigns an id: guests are attached by builtin:attendance and created through createGuest", async () => {
+	it("the manifest fallback assigns no id: the server part creates guests (see identity.test.ts)", async () => {
 		const manifest = (await import("./manifest.ts")).default;
 		await expect(
 			manifest.syntax?.identity?.assign({

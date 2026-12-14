@@ -34,9 +34,9 @@ export default definePlugin({
 			),
 		}),
 	},
-	// The owner of the identity namespace `P`. People never appear as block nodes of a document: the
-	// guest entries of `attendees[*]` are attached by builtin:attendance, which creates the guests
-	// through the people registry, so the owner's answer is always "not mine".
+	// The owner of the identity namespace `P`. People never appear as block nodes of a document; the
+	// server part answers for the guest entries that attached plugins (builtin:attendance, `attendees[*]`)
+	// bind to `P`, creating the guest in the people registry. The manifest's fallback owns nothing.
 	syntax: {
 		identity: { namespace: "P", assign: async () => undefined },
 	},
