@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import type { Policy } from "../server/permissions/policy.ts";
-import type { Actor } from "../server/permissions/types.ts";
+import type { Actor, ProtocolRef } from "../server/permissions/types.ts";
 import {
 	actionActorOf,
 	callAction,
@@ -15,6 +15,12 @@ useLocale("en");
 
 const TODOS = "builtin:todos" as PluginId;
 const USER: Actor = { kind: "user", id: "u1", groups: new Set(["staff"]) };
+const PROTOCOL: ProtocolRef = {
+	kind: "protocol",
+	id: "known",
+	typeId: "board",
+	published: false,
+};
 
 /** Runs the function with a stand-in for the plugin's transaction. */
 function runTransaction<T>(
@@ -25,7 +31,11 @@ function runTransaction<T>(
 }
 
 function fixture(
-	options: { allowed?: boolean; output?: v.GenericSchema } = {},
+	options: {
+		allowed?: boolean;
+		output?: v.GenericSchema;
+		protocol?: boolean;
+	} = {},
 ) {
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
@@ -34,11 +44,17 @@ function fixture(
 	});
 	const handler = vi.fn(async (input: { id: string }) => ({ echo: input.id }));
 	registrations.registrar(TODOS).actions.define("echo", {
-		input: v.object({ id: v.string() }),
+		input: v.object({
+			id: options.protocol ? v.optional(v.string()) : v.string(),
+		}),
 		output: options.output,
 		permission: "builtin:todos.read" as never,
+		...(options.protocol ? { protocol: "id" } : {}),
 		handler,
 	} as never);
+	const protocolRef = vi.fn(async (id: string) =>
+		id === PROTOCOL.id ? PROTOCOL : undefined,
+	);
 	const transact = vi.fn(runTransaction);
 	const policy = {
 		can: vi.fn(() => options.allowed ?? true),
@@ -58,15 +74,20 @@ function fixture(
 			input,
 			actor,
 			policy,
+			protocolRef,
 		});
-	return { handler, transact, policy, run };
+	return { handler, transact, policy, protocolRef, run };
 }
 
 describe("calling an action", () => {
 	it("validates the input, checks the permission and runs the handler in the plugin's transaction", async () => {
 		const { handler, transact, policy, run } = fixture();
 		await expect(run({ id: "a" })).resolves.toEqual({ echo: "a" });
-		expect(policy.can).toHaveBeenCalledWith(USER, "builtin:todos.read");
+		expect(policy.can).toHaveBeenCalledWith(
+			USER,
+			"builtin:todos.read",
+			undefined,
+		);
 		expect(transact).toHaveBeenCalledWith(TODOS, expect.any(Function));
 		expect(handler).toHaveBeenCalledWith(
 			{ id: "a" },
@@ -122,6 +143,47 @@ describe("calling an action", () => {
 	it("passes the output through when the action declares none", async () => {
 		const { run } = fixture();
 		await expect(run({ id: "b" })).resolves.toEqual({ echo: "b" });
+	});
+});
+
+describe("a protocol action", () => {
+	it("checks its permission against the protocol it names, then runs the handler", async () => {
+		const { handler, policy, protocolRef, run } = fixture({ protocol: true });
+		await expect(run({ id: "known" })).resolves.toEqual({ echo: "known" });
+		expect(protocolRef).toHaveBeenCalledWith("known");
+		expect(policy.can).toHaveBeenCalledWith(
+			USER,
+			"builtin:todos.read",
+			PROTOCOL,
+		);
+		expect(handler).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses a protocol the caller may not use before the handler runs", async () => {
+		const { handler, transact, run } = fixture({
+			protocol: true,
+			allowed: false,
+		});
+		await expect(run({ id: "known" })).rejects.toMatchObject({ status: 403 });
+		expect(handler).not.toHaveBeenCalled();
+		expect(transact).not.toHaveBeenCalled();
+	});
+
+	it("refuses a missing protocol exactly as one not allowed, so existence stays hidden", async () => {
+		const { handler, policy, run } = fixture({ protocol: true });
+		await expect(run({ id: "missing" })).rejects.toMatchObject({ status: 403 });
+		await expect(
+			run({ id: "missing" }, { kind: "anonymous" }),
+		).rejects.toMatchObject({ status: 401 });
+		expect(policy.can).not.toHaveBeenCalled();
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("refuses an input that names no protocol", async () => {
+		const { handler, protocolRef, run } = fixture({ protocol: true });
+		await expect(run({})).rejects.toMatchObject({ status: 403 });
+		expect(protocolRef).not.toHaveBeenCalled();
+		expect(handler).not.toHaveBeenCalled();
 	});
 });
 

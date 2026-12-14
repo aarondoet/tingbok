@@ -15,7 +15,7 @@ import { connect } from "../db/client.ts";
 import { corePermissions } from "../permissions/core.ts";
 import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
-import { editFrontMatter } from "./front-matter-write.ts";
+import { editFrontMatter, frontMatterWriter } from "./front-matter-write.ts";
 import { SOURCE_TEXT } from "./document.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 import { readDocument } from "./document.ts";
@@ -218,6 +218,37 @@ describe("editing a front-matter key", () => {
 		).toBe(true);
 	});
 
+	it("refuses a token, an anonymous caller and a user without an id, and writes nothing", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "---\nattendees: []\n---\n\nText.\n");
+		const before = await sourceOf(id);
+		const change = () => ["x"];
+		expect(
+			await ends(
+				editFrontMatter(writeDeps, id, "attendees", change, {
+					kind: "token",
+					id: "t1",
+				}),
+				403,
+			),
+		).toBe(true);
+		expect(
+			await ends(
+				editFrontMatter(writeDeps, id, "attendees", change, {
+					kind: "anonymous",
+				}),
+				401,
+			),
+		).toBe(true);
+		expect(
+			await ends(
+				editFrontMatter(writeDeps, id, "attendees", change, { kind: "user" }),
+				403,
+			),
+		).toBe(true);
+		expect(await sourceOf(id)).toBe(before);
+	});
+
 	it("refuses an unknown protocol", async () => {
 		expect(
 			await ends(
@@ -275,5 +306,17 @@ describe("editing a front-matter key", () => {
 		});
 		expect(await sourceOf(id)).toContain("- anna");
 		expect(await sourceOf(id)).toContain("guest: Max");
+	});
+});
+
+describe("frontMatterWriter", () => {
+	it("is the plugin's write with this instance's registry and collaboration append", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "## Opening\n\nWelcome.\n");
+		const write = frontMatterWriter(readDeps, () => registry, store.appendIn);
+		expect(
+			await write(id, "attendees", () => ["anna"], { kind: "system" }),
+		).toEqual({ changed: true });
+		expect(await sourceOf(id)).toMatch(/^---\nattendees:\n {2}- anna\n---/);
 	});
 });

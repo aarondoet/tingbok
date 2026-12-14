@@ -48,11 +48,9 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
-import { liveSyntaxRegistry } from "./syntax.ts";
+import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn } from "../server/collab/index.ts";
-import { editFrontMatter } from "../server/protocol-access/front-matter-write.ts";
-import { parse } from "#lib/syntax/parse.ts";
-import { indexableTree } from "../server/indexer/project.ts";
+import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -349,22 +347,8 @@ function contextFor(
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		protocols: protocolReader(
 			protocols,
-			(text) => {
-				const registry = liveSyntaxRegistry();
-				return indexableTree(parse(text, registry.parseOptions), registry);
-			},
-			(protocolId, key, change, actor) =>
-				editFrontMatter(
-					{
-						...protocols,
-						registry: liveSyntaxRegistry,
-						appendIn: appendUpdateIn,
-					},
-					protocolId,
-					key,
-					change,
-					actor,
-				),
+			parsedTreeOf,
+			frontMatterWriter(protocols, liveSyntaxRegistry, appendUpdateIn),
 		),
 		access: accessChecker(protocols),
 	});

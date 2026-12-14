@@ -55,6 +55,18 @@ function refOf(row: ProtocolRow): ProtocolRef {
 	};
 }
 
+/**
+ * A protocol's reference for the permission policy, or `undefined` when there is no such protocol. A
+ * protocol action checks its permission against this reference (see `callAction`).
+ */
+export async function protocolRefOf(
+	database: Database,
+	protocolId: string,
+): Promise<ProtocolRef | undefined> {
+	const row = await protocolRow(database, protocolId);
+	return row === undefined ? undefined : refOf(row);
+}
+
 async function protocolRow(
 	database: Database,
 	protocolId: string,

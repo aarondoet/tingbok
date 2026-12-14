@@ -25,7 +25,8 @@ vi.mock("./bundled.ts", () => ({
 	],
 }));
 
-const { liveSyntaxRegistry, registrationsOf } = await import("./syntax.ts");
+const { liveSyntaxRegistry, parsedTreeOf, registrationsOf } =
+	await import("./syntax.ts");
 
 describe("the live syntax registry", () => {
 	beforeEach(() => {
@@ -82,6 +83,26 @@ describe("the live syntax registry", () => {
 		expect(await fallback?.(request as never)).toBeUndefined();
 		expect(manifestAssign).toHaveBeenCalledWith(request);
 
+		// A plugin that contributes syntax without an identity has nothing to answer the ID pass with.
+		expect(
+			registrationsOf(
+				["builtin:plain"],
+				[
+					{
+						id: "builtin:plain",
+						sourceId: 2,
+						manifest: { syntax: {} },
+					} as never,
+				],
+			)[0]?.contribution,
+		).toEqual({});
+
+		// Without a server handler argument, the bundled manifests answer.
+		const bundledOnly = registrationsOf(["builtin:people"]);
+		expect(
+			await bundledOnly[0]?.contribution.identity?.assign(request as never),
+		).toBeUndefined();
+
 		const served = registrationsOf(
 			["builtin:people"],
 			[
@@ -107,5 +128,13 @@ describe("the live syntax registry", () => {
 		state.handlers.set("builtin:people", async () => "P-7");
 		const owner = registry.registrations[0]?.contribution.identity;
 		expect(await owner?.assign({ namespace: "P" } as never)).toBe("P-7");
+	});
+});
+
+describe("the parsed tree of a protocol", () => {
+	it("is the indexable tree of the text, parsed with the live registry", () => {
+		const tree = parsedTreeOf("---\nattendees:\n  - anna\n---\n\n## Opening\n");
+		expect(tree.type).toBe("root");
+		expect(tree.children[0]).toMatchObject({ type: "yaml" });
 	});
 });

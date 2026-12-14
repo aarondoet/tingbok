@@ -18,6 +18,7 @@ import {
 	attributionOf,
 	canReadInternal,
 	protocolReader,
+	protocolRefOf,
 	readProtocolText,
 	type ProtocolAccessDeps,
 } from "./access.ts";
@@ -332,6 +333,17 @@ describe("accessChecker", () => {
 describe("protocolReader", () => {
 	const reader = protocolReader(deps, parseFor, notWired);
 
+	it("reads the parsed tree of a protocol, and none of a missing one", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "## Opening\n\nWelcome.\n");
+		expect(await reader.readTree(id, { version: "internal" })).toMatchObject({
+			type: "root",
+		});
+		expect(
+			await reader.readTree(MISSING, { version: "public" }),
+		).toBeUndefined();
+	});
+
 	it("summarises a protocol, its date taken from the start or from the slug", async () => {
 		const planned = await newProtocol();
 		expect(await reader.get(planned)).toMatchObject({
@@ -388,6 +400,27 @@ describe("protocolReader", () => {
 		const [first] = ids;
 		const rest = await reader.listIds({ after: first!, limit: 1000 });
 		expect(rest).toEqual(ids.slice(1));
+	});
+});
+
+describe("protocolRefOf", () => {
+	it("gives the policy the protocol's type and whether its text is frozen, and nothing for a missing one", async () => {
+		const planned = await newProtocol(boardId);
+		const published = await newProtocol(boardId, {
+			status: "published",
+			publishedMarkdown: "# Full",
+			publishedMarkdownPublic: "# Public",
+		});
+		expect(await protocolRefOf(db, planned)).toEqual({
+			kind: "protocol",
+			id: planned,
+			typeId: boardId,
+			published: false,
+		});
+		expect(await protocolRefOf(db, published)).toMatchObject({
+			published: true,
+		});
+		expect(await protocolRefOf(db, MISSING)).toBeUndefined();
 	});
 });
 

@@ -14,6 +14,8 @@ import type {
 	PluginId,
 } from "@tingbok/plugin-sdk";
 import { bundled } from "./bundled.ts";
+import { parse } from "#lib/syntax/parse.ts";
+import { indexableTree } from "../server/indexer/project.ts";
 import { activePluginIds, registrations } from "./instance.ts";
 
 let cached: { key: string; registry: SyntaxRegistry } | undefined;
@@ -43,6 +45,12 @@ export function registrationsOf(
 			{ pluginId: id, contribution: { ...contribution, identity: withServer } },
 		];
 	});
+}
+
+/** A protocol's text as the parsed tree the plugin reader gives, parsed with the live registry. */
+export function parsedTreeOf(text: string) {
+	const registry = liveSyntaxRegistry();
+	return indexableTree(parse(text, registry.parseOptions), registry);
 }
 
 /** The live registry: core alone when no plugin contributes syntax, otherwise core plus the running plugins. */

@@ -76,6 +76,12 @@ export interface ActionDef<I extends GenericSchema, O extends GenericSchema> {
 	input: I;
 	output?: O;
 	permission: PermissionId;
+	/**
+	 * The name of the input field that holds a protocol id. The host then checks `permission` against
+	 * that protocol (a type-scoped permission, such as `core:protocol.edit`) before the handler runs; a
+	 * protocol that does not exist is refused exactly as one the caller may not use.
+	 */
+	protocol?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(
@@ -106,6 +112,8 @@ export type ActionDefinition<D extends ActionSchemas> = {
 	input: D["input"];
 	output?: D["output"];
 	permission: PermissionId;
+	/** The input field that holds a protocol id; the host checks `permission` against that protocol. */
+	protocol?: string;
 	/** Writes an audit entry for each call. */
 	audit?: boolean;
 	handler(
@@ -267,14 +275,15 @@ export interface ProtocolReader {
 	 * Changes one key of the protocol's leading front matter. `change` gets the key's current value and
 	 * returns the new one (`undefined` removes it); it runs inside the write, so it must be pure and quick.
 	 * A user actor is checked with `core:protocol.edit` and their current groups; the author of the update
-	 * is that user. A publishing or published protocol is refused. Returns whether the text changed: an
-	 * unchanged value writes nothing.
+	 * is that user. A publishing or published protocol is refused, and so are tokens (an update cannot name
+	 * a token as its author) and anonymous callers. Returns whether the text changed: an unchanged value
+	 * writes nothing.
 	 */
 	editFrontMatter(
 		protocolId: string,
 		key: string,
 		change: (current: unknown) => unknown,
-		actor: { kind: "user"; id: string } | { kind: "system" },
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 	): Promise<{ changed: boolean }>;
 	/**
 	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for

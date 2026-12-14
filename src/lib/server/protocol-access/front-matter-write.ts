@@ -25,9 +25,14 @@ import type { UpdateAuthor } from "../collab/store.ts";
 import { lockProtocolShared, readDocument, SOURCE_TEXT } from "./document.ts";
 import type { AppendIn } from "./history.ts";
 
-/** Who asks for the write: a user (checked with their groups) or the system. */
-export type FrontMatterActor =
-	{ kind: "user"; id: string } | { kind: "system" };
+/**
+ * Who asks for the write: a user (checked with their groups) or the system. Tokens are refused: an update
+ * names a user as its author, and a token has no user of its own here. Anonymous callers are refused.
+ */
+export type FrontMatterActor = {
+	kind: "user" | "token" | "system" | "anonymous";
+	id?: string;
+};
 
 /** The new value of a key from its current one; `undefined` removes the key. */
 export type FrontMatterChange = (current: unknown) => unknown;
@@ -86,14 +91,15 @@ export async function editFrontMatter(
 	change: FrontMatterChange,
 	actor: FrontMatterActor,
 ): Promise<{ changed: boolean }> {
-	const author: UpdateAuthor =
-		actor.kind === "system"
-			? { kind: "system" }
-			: { kind: "user", userId: actor.id };
+	if (actor.kind === "anonymous") raise("unauthenticated");
+	if (actor.kind === "token") raise("forbidden");
+	let author: UpdateAuthor = { kind: "system" };
 	let policyActor: Actor = { kind: "system" };
 	if (actor.kind === "user") {
+		if (actor.id === undefined) raise("forbidden");
 		const groups = await deps.groups.current(actor.id);
 		if (groups.kind !== "groups") raise("forbidden");
+		author = { kind: "user", userId: actor.id };
 		policyActor = { kind: "user", id: actor.id, groups: groups.groups };
 	}
 	const policy = await deps.loadPolicy();
@@ -143,4 +149,28 @@ export async function editFrontMatter(
 		);
 		return { changed: true };
 	});
+}
+
+/**
+ * The write as the plugin reader takes it: the same dependencies, with this instance's syntax registry
+ * and the collaboration append.
+ */
+export function frontMatterWriter(
+	deps: Omit<FrontMatterWriteDeps, "registry" | "appendIn">,
+	registry: () => SyntaxRegistry,
+	appendIn: AppendIn,
+): (
+	protocolId: string,
+	key: string,
+	change: FrontMatterChange,
+	actor: FrontMatterActor,
+) => Promise<{ changed: boolean }> {
+	return (protocolId, key, change, actor) =>
+		editFrontMatter(
+			{ ...deps, registry, appendIn },
+			protocolId,
+			key,
+			change,
+			actor,
+		);
 }

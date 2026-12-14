@@ -99,6 +99,14 @@ plugin.routes.add("POST", "/hook", {
 	auth: "token",
 	handler: async () => undefined,
 } as never);
+// A protocol action: the host checks the permission against the protocol the input names.
+plugin.actions.define("touch", {
+	input: v.object({ protocolId: v.string() }),
+	output: v.object({ ok: v.boolean() }),
+	permission: "core:protocol.edit",
+	protocol: "protocolId",
+	handler: async () => ({ ok: true }),
+} as never);
 setActivePlugins([TODOS]);
 
 const mount = (method: "GET" | "POST", path: string, locals = ANON) => {
@@ -131,6 +139,27 @@ describe("callPluginAction", () => {
 			`SELECT label FROM "${SCHEMA}".items`,
 		);
 		expect(rows.map((row) => row.label)).toEqual(["milk"]);
+	});
+
+	it("refuses a protocol action on a protocol that does not exist, before its handler runs", async () => {
+		await expect(
+			callRemote(
+				callPluginAction,
+				{
+					plugin: TODOS,
+					name: "touch",
+					input: { protocolId: "00000000-0000-4000-8000-000000000000" },
+				},
+				{ locals: SIGNED_IN },
+			),
+		).rejects.toMatchObject({ status: 403 });
+		await expect(
+			callRemote(callPluginAction, {
+				plugin: TODOS,
+				name: "touch",
+				input: { protocolId: "00000000-0000-4000-8000-000000000000" },
+			}),
+		).rejects.toMatchObject({ status: 401 });
 	});
 
 	it("checks the action's permission before it runs", async () => {
