@@ -5,6 +5,7 @@ import {
 	create,
 	remove,
 	saveAccessLists,
+	saveRules,
 	saveSettings,
 } from "./meeting-types.remote.ts";
 
@@ -50,6 +51,7 @@ vi.mock("#lib/server/meeting-types/admin.ts", () => ({
 	createMeetingType: async () => "00000000-0000-4000-8000-0000000000d1",
 	updateMeetingType: async () => outcomes.found,
 	replaceAccessLists: async () => outcomes.found,
+	replaceRules: async () => outcomes.found,
 	deleteMeetingType: async () => outcomes.deleted,
 }));
 
@@ -110,6 +112,14 @@ describe("the meeting type remote functions", () => {
 		outcomes.found = false;
 		expect(
 			await thrownBy(() => callOf(saveSettings)({ id }, issue)),
+		).toMatchObject({ status: 404, body: { code: "meeting-type-not-found" } });
+		outcomes.found = true;
+	});
+
+	it("answers a rules save for a type that has gone with not found", async () => {
+		outcomes.found = false;
+		expect(
+			await thrownBy(() => callOf(saveRules)({ id, rules: [] }, issue)),
 		).toMatchObject({ status: 404, body: { code: "meeting-type-not-found" } });
 		outcomes.found = true;
 	});

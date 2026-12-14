@@ -138,7 +138,8 @@ it("a settings change made on one instance is shown by the other, and an access 
 	// first instance takes the chair away.
 	const access = (lists: string) => async () => {
 		const current = await page(first, path, adminCookies, "198.51.100.11");
-		const form = formOf(current.html, "id", 1);
+		// The forms with an `id` are the settings, the rules and then the access lists.
+		const form = formOf(current.html, "id", 2);
 		await send(first, `${path}${form.action}`, {
 			cookies: adminCookies,
 			address: "198.51.100.11",

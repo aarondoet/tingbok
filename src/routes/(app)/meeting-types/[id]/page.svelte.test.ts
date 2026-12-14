@@ -8,6 +8,7 @@ import { m } from "#lib/i18n/generated/messages.js";
 import {
 	remove,
 	saveAccessLists,
+	saveRules,
 	saveSettings,
 } from "#lib/remote/meeting-types.remote.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -24,18 +25,37 @@ vi.mock("#lib/remote/meeting-types.remote.ts", () => {
 	// A remote form as the page uses it: `fields` and the methods are not enumerable, so the page's
 	// spread onto the <form> carries only the attributes.
 	const remoteForm = (name: string) => {
+		// Every issue stored under `${name}.` with its path, as the form reports them (`rules.0.minutes`).
+		const allIssues = () => {
+			const prefix = `${name}.`;
+			const issues = Object.entries(state.issues)
+				.filter(([key]) => key.startsWith(prefix))
+				.flatMap(([key, list]) =>
+					list.map((issue) => ({
+						message: issue.message,
+						path: key
+							.slice(prefix.length)
+							.split(".")
+							.map((part) => (/^\d+$/.test(part) ? Number(part) : part)),
+					})),
+				);
+			return issues.length > 0 ? issues : undefined;
+		};
 		const fields = new Proxy(
 			{},
 			{
-				get: (_target, field: string) => ({
-					as: (type: string, value?: unknown, checked?: boolean) => ({
-						type,
-						name: field,
-						value: value ?? "",
-						checked,
-					}),
-					issues: () => state.issues[`${name}.${field}`],
-				}),
+				get: (_target, field: string) =>
+					field === "allIssues"
+						? allIssues
+						: {
+								as: (type: string, value?: unknown, checked?: boolean) => ({
+									type,
+									name: field,
+									value: value ?? "",
+									checked,
+								}),
+								issues: () => state.issues[`${name}.${field}`],
+							},
 			},
 		);
 		const form = {
@@ -72,6 +92,7 @@ vi.mock("#lib/remote/meeting-types.remote.ts", () => {
 	return {
 		saveSettings: remoteForm("saveSettings"),
 		saveAccessLists: remoteForm("saveAccessLists"),
+		saveRules: remoteForm("saveRules"),
 		remove: remoteForm("remove"),
 	};
 });
@@ -85,10 +106,12 @@ useLocale("en");
 const id = "5c7e4d2a-0000-4000-8000-000000000002";
 
 // The mocked forms, whose results a test sets to show what the server answered.
-const forms = { saveSettings, saveAccessLists, remove } as unknown as Record<
-	string,
-	{ result: unknown }
->;
+const forms = {
+	saveSettings,
+	saveAccessLists,
+	saveRules,
+	remove,
+} as unknown as Record<string, { result: unknown }>;
 
 afterEach(() => {
 	state.issues = {};
@@ -153,6 +176,7 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 		],
 		languages: [{ tag: "en", label: "English" }],
 		instanceIndexing: "index",
+		rules: [],
 		templates: [
 			{ id: "t-1", name: "Plain" },
 			{ id: "t-2", name: "Letterhead" },
@@ -247,6 +271,69 @@ describe("the meeting type settings page", () => {
 		await expect
 			.element(screen.getByText(m.meeting_type_saved(), { exact: true }))
 			.toBeVisible();
+	});
+
+	it("says the rules are saved after a save, and shows the rules of the type", async () => {
+		forms.saveRules!.result = { saved: true };
+		const screen = await render(Page, {
+			data: dataOf({
+				rules: [
+					{
+						id: "rule-1",
+						enabled: true,
+						kind: "before-start",
+						minutes: 15,
+						action: "core/lock-agenda",
+					},
+				],
+			}),
+		} as never);
+		await expect
+			.element(screen.getByText("Rules saved.", { exact: true }))
+			.toBeVisible();
+		expect(
+			screen.container.querySelector<HTMLInputElement>(
+				"input[name='rules[0].minutes']",
+			)?.value,
+		).toBe("15");
+	});
+
+	it("shows the problems of a rule on its own field, and not on the other rules", async () => {
+		state.issues["saveRules.rules.0.minutes"] = [
+			{ message: "Whole minutes only." },
+		];
+		state.issues["saveRules.rules.1.action"] = [
+			{ message: "Choose an action." },
+		];
+		const rule = {
+			enabled: true,
+			kind: "before-start" as const,
+			minutes: 15,
+			action: "core/lock-agenda",
+		};
+		const screen = await render(Page, {
+			data: dataOf({
+				rules: [
+					{ ...rule, id: "rule-1" },
+					{ ...rule, id: "rule-2" },
+				],
+			}),
+		} as never);
+		const minutes = screen.container.querySelector(
+			"input[name='rules[0].minutes']",
+		);
+		expect(minutes?.getAttribute("aria-invalid")).toBe("true");
+		await expect
+			.element(screen.getByText("Whole minutes only.", { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("Choose an action.", { exact: true }))
+			.toBeVisible();
+		expect(
+			screen.container
+				.querySelector("select[name='rules[0].action']")
+				?.getAttribute("aria-invalid"),
+		).toBeNull();
 	});
 
 	it("shows the problems the server reports for each setting", async () => {

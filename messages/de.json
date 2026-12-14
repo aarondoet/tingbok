@@ -1283,5 +1283,28 @@
 	"settings_nav_preferences": {
 		"message": "Voreinstellungen",
 		"description": "Eintrag der Seitenleiste der Einstellungen für die Seite mit der Sprache und weiteren persönlichen Wahlen"
-	}
+	},
+	"meeting_type_rules_heading": "Regeln",
+	"meeting_type_rules_hint": "Eine Regel führt eine Aktion für jedes Protokoll zu einem festen Zeitpunkt aus: vor oder nach dem Beginn, nach der Veröffentlichung oder bei der Anlage.",
+	"meeting_type_rules_saved": "Regeln gespeichert.",
+	"meeting_type_rules_save": "Regeln speichern",
+	"meeting_type_rules_empty": "Noch keine Regeln.",
+	"meeting_type_rules_add": "Regel hinzufügen",
+	"meeting_type_rules_legend": "Regeln dieser Art",
+	"meeting_type_rule_enabled": "Aktiv",
+	"meeting_type_rule_kind": "Wann sie läuft",
+	"meeting_type_rule_offset": "Abstand in Minuten",
+	"meeting_type_rule_offset_hint": "Null für keinen. Vor oder nach dem Beginn, oder nach der Veröffentlichung beziehungsweise der Anlage.",
+	"meeting_type_rule_action": "Aktion",
+	"meeting_type_rule_remove": "Diese Regel entfernen",
+	"meeting_type_rule_position": "Regel {$position}",
+	"meeting_type_rule_trigger_before_start": "Vor dem Beginn",
+	"meeting_type_rule_trigger_after_start": "Nach dem Beginn",
+	"meeting_type_rule_trigger_after_publish": "Nach der Veröffentlichung",
+	"meeting_type_rule_trigger_on_create": "Bei der Anlage",
+	"meeting_type_rule_action_core_lock_agenda": "Tagesordnung sperren",
+	"meeting_type_error_rule_kind": "Wähle, wann die Regel läuft.",
+	"meeting_type_error_rule_offset": "Der Abstand ist eine ganze Zahl von Minuten, höchstens 100000.",
+	"meeting_type_error_rule_action": "Wähle eine Aktion.",
+	"meeting_type_error_rule_duplicate": "Zwei Regeln haben dieselbe Kennung. Bitte erneut speichern."
 }

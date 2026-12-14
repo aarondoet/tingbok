@@ -10,6 +10,7 @@ import {
 	createMeetingType,
 	deleteMeetingType,
 	replaceAccessLists,
+	replaceRules,
 	updateMeetingType,
 } from "#lib/server/meeting-types/admin.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
@@ -22,6 +23,7 @@ import {
 	MeetingTypeRef,
 	SaveAccessLists,
 	SaveMeetingTypeSettings,
+	SaveRules,
 } from "./meeting-types.schema.ts";
 
 /** The audit actor of the signed-in user who calls (the permission check has signed them in). */
@@ -80,6 +82,28 @@ export const saveSettings = remoteForm(
 			invalid(issue.shortName(m.meeting_type_error_short_name_taken()));
 		}
 		const found = await updateMeetingType(tx, input.id, input, {
+			hooks: hookEngine.core,
+			actor: userOf(event.locals.user),
+			request: auditRequestOf(event),
+		});
+		if (!found) raise("meeting-type-not-found");
+		return { saved: true as const };
+	},
+);
+
+/**
+ * Replaces a type's rules (`core:meeting-type.manage` on the type): one transaction, audited with the rules before
+ * and after. The scheduler picks up the change on its next reconcile.
+ */
+export const saveRules = remoteForm(
+	SaveRules,
+	{
+		permission: "core:meeting-type.manage",
+		resource: ({ id }) => ({ kind: "type", id }),
+		write: true,
+	},
+	async ({ id, rules }, { tx, event }) => {
+		const found = await replaceRules(tx, id, rules, {
 			hooks: hookEngine.core,
 			actor: userOf(event.locals.user),
 			request: auditRequestOf(event),

@@ -1,3 +1,4 @@
+import { Temporal } from "#lib/time/temporal.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../config.ts";
 
@@ -27,6 +28,8 @@ const mocks = vi.hoisted(() => {
 		rateLimitJobs: vi.fn(async () => [{ name: "core:ratelimit/test" }]),
 		outboxJobs: vi.fn(async () => [{ name: "core:outbox/test" }]),
 		pluginDbJobs: vi.fn(async () => [{ name: "core:plugin-db/test" }]),
+		rulesJobs: vi.fn(async () => [{ name: "core:rules/fire" }]),
+		registerRuleHandlers: vi.fn(),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -57,6 +60,10 @@ vi.mock("../ratelimit/jobs.ts", () => ({ rateLimitJobs: mocks.rateLimitJobs }));
 vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
 vi.mock("../../plugin-runtime/db.ts", () => ({
 	pluginDbJobs: mocks.pluginDbJobs,
+}));
+vi.mock("../rules/jobs.ts", () => ({
+	rulesJobs: mocks.rulesJobs,
+	registerRuleHandlers: mocks.registerRuleHandlers,
 }));
 vi.mock("../outbox/registry.ts", () => ({
 	outboxHandlers: { marker: "handlers" },
@@ -137,6 +144,7 @@ describe("startJobs", () => {
 				{ name: "core:indexer/compile" },
 				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
+				{ name: "core:rules/fire" },
 				{ name: "core:auth/test" },
 			],
 			log,
@@ -162,6 +170,10 @@ describe("startJobs", () => {
 		)[0]![1];
 		expect(lazyJobs()).toBe(mocks.jobs);
 		expect(mocks.rateLimitJobs).toHaveBeenCalledWith({ database: "app-pool" });
+		expect(mocks.rulesJobs).toHaveBeenCalled();
+		expect(mocks.registerRuleHandlers).toHaveBeenCalledWith(
+			expect.any(Function),
+		);
 		expect(mocks.outboxJobs).toHaveBeenCalledWith({
 			database: "app-pool",
 			handlers: { marker: "handlers" },
@@ -186,6 +198,7 @@ describe("startJobs", () => {
 				{ name: "core:indexer/compile" },
 				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
+				{ name: "core:rules/fire" },
 				{ name: "core:auth/test" },
 			],
 			log,
@@ -248,5 +261,29 @@ describe("stopJobs", () => {
 	it("does nothing when the queue never started", async () => {
 		await stopJobs();
 		expect(mocks.jobs.stop).not.toHaveBeenCalled();
+	});
+});
+
+describe("the rules' dependencies", () => {
+	it("are read from the instance when a rule job runs: its database, hooks and queue", async () => {
+		await startJobs(config("all"), { log });
+		const [get] = mocks.rulesJobs.mock.calls.at(-1) as unknown as [
+			() => Record<string, unknown>,
+		];
+		const deps = get();
+		expect(deps).toMatchObject({
+			database: "app-pool",
+			hooks: "core-hooks",
+			jobs: mocks.jobs,
+		});
+		expect(deps.log).toBeDefined();
+		// The outbox handler takes the queue the same way, when it runs.
+		const [lazyJobs] = mocks.registerRuleHandlers.mock.calls.at(
+			-1,
+		) as unknown as [() => unknown];
+		expect(lazyJobs()).toBe(mocks.jobs);
+		expect(deps.clock).toBeTypeOf("function");
+		expect((deps.clock as () => unknown)()).toBeInstanceOf(Temporal.Instant);
+		expect(deps.zone).toBeTypeOf("function");
 	});
 });

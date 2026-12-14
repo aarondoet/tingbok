@@ -130,9 +130,13 @@ export interface CoreHookPoints {
 		ProtocolRefPayload & { upToId: number },
 		"after"
 	>;
-	"agenda.lock": HookSpec<ProtocolRefPayload & { itemId: string }, "before">;
+	/** Runs before a rule locks the protocol's agenda (`agenda_locked_at`); a handler may veto the lock. */
+	"agenda.lock": HookSpec<ProtocolRefPayload, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
-	"rule.fire": HookSpec<{ ruleId: string; typeId: string }, "before" | "after">;
+	"rule.fire": HookSpec<
+		ProtocolRefPayload & { ruleId: string },
+		"before" | "after"
+	>;
 	/**
 	 * Adds template variables for a PDF export: a handler returns `{ variables: { ...payload.variables,
 	 * name: value } }`. Values are plain data (strings, numbers, booleans, arrays and objects of them);

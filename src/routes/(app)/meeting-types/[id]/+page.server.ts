@@ -5,6 +5,7 @@ import { requirePermission } from "#lib/server/permissions/request.ts";
 import { permissionsOverview } from "#lib/server/permissions/index.ts";
 import { languageOptions } from "#lib/server/i18n.ts";
 import { recurrenceOf, settingsOf } from "#lib/server/meeting-types/view.ts";
+import { ruleRowsOf } from "#lib/rules/form.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { instanceIndexing } from "#lib/server/seo/index.ts";
@@ -50,6 +51,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		name: row.name,
 		shortName: row.shortName,
 		settings: settingsOf(row),
+		// The rules as the editor's rows (managers edit them, see `saveRules`).
+		rules: ruleRowsOf(row.rules),
 		recurrence: recurrenceOf(row, today),
 		today,
 		admin,
