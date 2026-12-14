@@ -17,7 +17,7 @@ import type {
 	ServerContext,
 } from "../plugin/context.ts";
 import type { Temporal } from "../time/index.ts";
-import type { AccessChecker } from "../syntax/types.ts";
+import type { AccessChecker, IdentityAssign } from "../syntax/types.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -44,6 +44,7 @@ export type ContextRegistrations = Pick<
 	"actions" | "routes" | "events"
 > & {
 	sitemap: { register(source: SitemapSource): void };
+	identity: { assign(handler: IdentityAssign): void };
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(
@@ -158,6 +159,10 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"getType",
 				"listIds",
 			]),
+		identity: {
+			assign: (handler: IdentityAssign) =>
+				registrations.identity.assign(handler),
+		},
 		seo: {
 			indexing: services.indexing ?? unavailable("seo", ["indexing"]).indexing,
 			registerSitemapSource: (source: SitemapSource) =>

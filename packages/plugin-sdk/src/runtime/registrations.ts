@@ -24,6 +24,7 @@ import {
 	type JobDefinition,
 	type JobName,
 } from "./jobs.ts";
+import type { IdentityAssign } from "../syntax/types.ts";
 import { OUTBOX_NAME_PATTERN } from "./outbox.ts";
 import { OUTBOX_TABLE, pluginSchemaName } from "./database.ts";
 
@@ -125,6 +126,7 @@ export type PluginRegistrations = {
 		): EventHandle<v.InferOutput<S>>;
 	};
 	sitemap: { register(source: SitemapSource): void };
+	identity: { assign(handler: IdentityAssign): void };
 };
 
 export type Registrations = {
@@ -155,6 +157,8 @@ export type Registrations = {
 	sitemapSources(): RegisteredSitemapSource[];
 	/** The job handlers of every registered plugin job, for the queue's definitions at startup. */
 	jobDefinitions(): JobDefinition[];
+	/** The server part of an identity owner or attach of an active plugin, if it registered one. */
+	identityAssignOf(plugin: PluginId): IdentityAssign | undefined;
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
 	forget(plugin: PluginId): void;
 };
@@ -218,6 +222,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const jobs = new Map<string, RegisteredJob>();
 	const events = new Set<string>();
 	const sitemaps: RegisteredSitemapSource[] = [];
+	const identities = new Map<PluginId, IdentityAssign>();
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -333,6 +338,16 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					sitemaps.push({ plugin, source });
 				},
 			},
+			identity: {
+				assign(handler) {
+					if (identities.has(plugin)) {
+						throw new RegistrationError(
+							`${plugin} registered its identity handler twice`,
+						);
+					}
+					identities.set(plugin, handler);
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -394,6 +409,8 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			};
 		},
 		sitemapSources: () => sitemaps.filter((entry) => active(entry.plugin)),
+		identityAssignOf: (plugin) =>
+			active(plugin) ? identities.get(plugin) : undefined,
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {
 			for (const key of [...actions.keys()]) {
@@ -411,6 +428,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			for (let i = routes.length - 1; i >= 0; i--) {
 				if (routes[i]!.plugin === plugin) routes.splice(i, 1);
 			}
+			identities.delete(plugin);
 		},
 	};
 }

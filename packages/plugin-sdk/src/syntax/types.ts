@@ -179,6 +179,26 @@ export interface SaveContext extends Context {
 	protocolId: string;
 }
 
+/**
+ * What the ID pass asks an identity owner for a node without an ID: the node's kind and, for a
+ * front-matter entry, the list key and the entry's data (a person entry and a guest entry differ).
+ */
+export interface IdentityRequest extends SaveContext {
+	readonly namespace: string;
+	readonly kind: "block" | "taskline" | "entry";
+	/** The block's `lang`, for a block. */
+	readonly lang?: string;
+	/** The front-matter key of the list, for an entry. */
+	readonly key?: string;
+	/** The entry's data, for an entry. */
+	readonly entry?: Readonly<Record<string, unknown>>;
+}
+
+/** The server part of an identity: answers the ID pass for the nodes of its namespace (see `ctx.identity`). */
+export type IdentityAssign = (
+	request: IdentityRequest,
+) => Promise<string | undefined>;
+
 /** `<pluginId>/<lang>` for a block type; `core/internal` for internal parts; `*` for any kind. */
 export type NodeKind = string;
 

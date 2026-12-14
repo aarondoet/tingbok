@@ -18,6 +18,7 @@ import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
 import type {
 	AccessChecker,
+	IdentityAssign,
 	ProtocolStatus,
 	SyntaxRoot,
 } from "../syntax/types.ts";
@@ -330,6 +331,12 @@ export interface ServerContext<
 	storage: Storage;
 	/** Version-aware access to other plugins' exports. */
 	plugins: PluginAccess<PluginExports>;
+	/**
+	 * The server part of this plugin's identity contribution (its manifest `syntax.identity`): the ID
+	 * pass calls the handler for nodes without an ID, and the manifest's `assign` is the fallback.
+	 * Registered during `setup`; one handler per plugin.
+	 */
+	identity: { assign(handler: IdentityAssign): void };
 	permissions: Permissions;
 	auth: Auth;
 	users: Users;
