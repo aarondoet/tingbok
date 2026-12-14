@@ -128,6 +128,39 @@ describe("StatisticsPage", () => {
 			.toBeVisible();
 	});
 
+	it("sends the chosen period with the statistics", async () => {
+		const { calls, screen } = await show();
+		await screen.getByLabelText("From").fill("2026-01-01");
+		await screen.getByLabelText("To").fill("2026-06-30");
+		await screen.getByRole("button", { name: "Show statistics" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("statistics"),
+		);
+		expect(calls.find((call) => call.action === "statistics")!.input).toEqual({
+			meetingType: "t-1",
+			from: "2026-01-01",
+			to: "2026-06-30",
+		});
+	});
+
+	it("offers every readable type and asks the statistics of the one chosen", async () => {
+		const council = { id: "t-2", name: "Council", shortName: "co" };
+		const { calls, screen } = await show({ types: [board, council] });
+		await expect
+			.element(screen.getByRole("combobox", { name: "Meeting type" }))
+			.toBeVisible();
+		await screen
+			.getByRole("combobox", { name: "Meeting type" })
+			.selectOptions("t-2");
+		await screen.getByRole("button", { name: "Show statistics" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("statistics"),
+		);
+		expect(calls.find((call) => call.action === "statistics")!.input).toEqual({
+			meetingType: "t-2",
+		});
+	});
+
 	it("says so when no meeting type is open to the caller", async () => {
 		const { screen } = await show({ types: [] });
 		await expect

@@ -46,6 +46,7 @@ type Entry = {
 function fakeServer(
 	view: { entries: Entry[]; expected: unknown[] },
 	refuse: string[] = [],
+	picks: { people: unknown[]; groups: unknown[] } = { people: [], groups: [] },
 ) {
 	const calls: { action: string; input: unknown }[] = [];
 	const call = vi.fn(
@@ -54,7 +55,7 @@ function fakeServer(
 			if (refuse.includes(action)) throw new Error("refused");
 			if (action === "listAttendance") return view;
 			if (action === "addGuest") return { personId: "P-9", changed: true };
-			if (action === "pickPeople") return [];
+			if (action === "pickPeople") return picks;
 			return { changed: true };
 		},
 	);
@@ -75,41 +76,48 @@ const expected = [
 ];
 
 /** The runtime with the attendance entry and the people plugin's picker, answering through `call`. */
-function runtimeWith(call: ReturnType<typeof fakeServer>["call"]) {
+function runtimeWith(
+	call: ReturnType<typeof fakeServer>["call"],
+	withPeople = true,
+) {
+	const attendance = {
+		id: "builtin:attendance",
+		version: "0.1.0",
+		manifest: {
+			id: "builtin:attendance",
+			version: "0.1.0",
+			dependencies: { required: { "builtin:people": "^0.2.0" } },
+		} as never,
+		entry: client as never,
+	};
+	const people = {
+		id: "builtin:people",
+		version: "0.2.0",
+		manifest: { id: "builtin:people", version: "0.2.0" } as never,
+		entry: {
+			kind: "client",
+			setup: () => ({ PersonPicker }),
+		} as never,
+	};
 	return new ClientRuntime(
-		[
-			{
-				id: "builtin:attendance",
-				version: "0.1.0",
-				manifest: {
-					id: "builtin:attendance",
-					version: "0.1.0",
-					dependencies: { required: { "builtin:people": "^0.2.0" } },
-				} as never,
-				entry: client as never,
-			},
-			{
-				id: "builtin:people",
-				version: "0.2.0",
-				manifest: { id: "builtin:people", version: "0.2.0" } as never,
-				entry: {
-					kind: "client",
-					setup: () => ({ PersonPicker }),
-				} as never,
-			},
-		],
+		(withPeople ? [attendance, people] : [attendance]) as never,
 		call as never,
 	);
 }
 
 async function show(
 	view: { entries: Entry[]; expected: unknown[] },
-	options: { canEdit?: boolean; refuse?: string[] } = {},
+	options: {
+		canEdit?: boolean;
+		refuse?: string[];
+		picks?: { people: unknown[]; groups: unknown[] };
+		withPeople?: boolean;
+	} = {},
 ) {
-	const server = fakeServer(view, options.refuse);
+	const server = fakeServer(view, options.refuse, options.picks);
 	const screen = await render(Provide, {
 		props: {
-			runtime: runtimeWith(server.call),
+			runtime: runtimeWith(server.call, options.withPeople ?? true),
 			scope: "builtin:attendance",
 			target: AttendancePanel as never,
 			props: {
@@ -163,6 +171,22 @@ describe("AttendancePanel", () => {
 			protocolId: "proto-1",
 			personId: "P-1",
 			present: false,
+		});
+	});
+
+	it("saves the arrival and departure times that an editor types in", async () => {
+		const { calls, screen } = await show({ entries: [anna], expected: [] });
+		await screen.getByLabelText("Arrived").fill("08:45");
+		await screen.getByLabelText("Left").fill("11:15");
+		await screen.getByRole("button", { name: "Save times for Anna" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("setTimes"),
+		);
+		expect(calls.find((call) => call.action === "setTimes")!.input).toEqual({
+			protocolId: "proto-1",
+			personId: "P-1",
+			from: "08:45",
+			until: "11:15",
 		});
 	});
 
@@ -233,6 +257,146 @@ describe("AttendancePanel", () => {
 		expect(
 			screen.getByRole("button", { name: "Add guest" }).elements(),
 		).toEqual([]);
+	});
+
+	it("lists a guest of the expected list with its guest badge", async () => {
+		const { screen } = await show({
+			entries: [],
+			expected: [
+				{ personId: "P-4", displayName: "Eva", kind: "guest", present: false },
+			],
+		});
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Eva" }))
+			.not.toBeChecked();
+		await expect.element(screen.getByText("Guest")).toBeVisible();
+	});
+
+	it("shows an alert when the attendance cannot be read on load", async () => {
+		const { screen } = await show(
+			{ entries: [], expected: [] },
+			{ refuse: ["listAttendance"] },
+		);
+		await expect
+			.element(screen.getByText("Attendance could not be saved.").first())
+			.toBeVisible();
+	});
+
+	it("adds the person chosen from the registry to the attendance", async () => {
+		const { calls, screen } = await show(
+			{ entries: [], expected: [] },
+			{
+				picks: {
+					people: [{ personId: "P-3", displayName: "Bo", handle: undefined }],
+					groups: [],
+				},
+			},
+		);
+		await screen
+			.getByRole("combobox", { name: "Add a person from the registry" })
+			.fill("Bo");
+		await screen.getByRole("option", { name: "Bo" }).click();
+		await screen.getByRole("button", { name: "Add to attendance" }).click();
+		await vi.waitFor(() =>
+			expect(calls.map((call) => call.action)).toContain("setPresent"),
+		);
+		expect(calls.find((call) => call.action === "setPresent")!.input).toEqual({
+			protocolId: "proto-1",
+			personId: "P-3",
+			present: true,
+		});
+	});
+
+	it("shows a dash for the arrival and departure an attendee has no time for, to a reader", async () => {
+		const { screen } = await show(
+			{ entries: [carl], expected: [] },
+			{ canEdit: false },
+		);
+		await expect
+			.element(screen.getByText(/Arrived: – · Left: –/))
+			.toBeVisible();
+	});
+
+	it("keeps the chosen person when the add is refused", async () => {
+		const { screen } = await show(
+			{ entries: [], expected: [] },
+			{
+				refuse: ["setPresent"],
+				picks: {
+					people: [{ personId: "P-3", displayName: "Bo", handle: undefined }],
+					groups: [],
+				},
+			},
+		);
+		await screen
+			.getByRole("combobox", { name: "Add a person from the registry" })
+			.fill("Bo");
+		await screen.getByRole("option", { name: "Bo" }).click();
+		await screen.getByRole("button", { name: "Add to attendance" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: "Add to attendance" }))
+			.toBeVisible();
+	});
+
+	it("keeps the guest's name when the add is refused", async () => {
+		const { screen } = await show(
+			{ entries: [], expected: [] },
+			{ refuse: ["addGuest"] },
+		);
+		await screen.getByLabelText("Guest name").fill("Dora");
+		await screen.getByRole("button", { name: "Add guest" }).click();
+		await expect
+			.element(screen.getByText("Attendance could not be saved.").first())
+			.toBeVisible();
+		await expect
+			.element(screen.getByLabelText("Guest name"))
+			.toHaveValue("Dora");
+	});
+
+	it("offers the guest form without the registry picker when the people plugin is not running", async () => {
+		const { screen } = await show(
+			{ entries: [], expected: [] },
+			{ withPeople: false },
+		);
+		await expect.element(screen.getByLabelText("Guest name")).toBeVisible();
+		expect(
+			screen
+				.getByRole("combobox", { name: "Add a person from the registry" })
+				.elements(),
+		).toEqual([]);
+	});
+
+	it("shows an attendee's arrival and departure to a reader", async () => {
+		const { screen } = await show(
+			{
+				entries: [{ ...anna, until: "10:30" }],
+				expected: [],
+			},
+			{ canEdit: false },
+		);
+		await expect
+			.element(screen.getByText(/Arrived: 09:00 · Left: 10:30/))
+			.toBeVisible();
+	});
+
+	it("shows a departure without an arrival to a reader, with a dash for the arrival", async () => {
+		const { screen } = await show(
+			{
+				entries: [
+					{
+						personId: "P-5",
+						displayName: "Dee",
+						kind: "member",
+						until: "10:30",
+					},
+				],
+				expected: [],
+			},
+			{ canEdit: false },
+		);
+		await expect
+			.element(screen.getByText(/Arrived: – · Left: 10:30/))
+			.toBeVisible();
 	});
 
 	it("says so when nobody is recorded yet", async () => {

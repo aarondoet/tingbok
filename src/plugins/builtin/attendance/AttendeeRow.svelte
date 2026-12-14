@@ -9,6 +9,9 @@
 	import { Badge, Button, Field, TimePicker } from "@tingbok/plugin-sdk/ui";
 	import { m } from "./i18n.gen.js";
 
+	/** A time for display, or a dash when the entry gives none. */
+	const shown = (time: string | undefined): string => time ?? "–";
+
 	type Entry = {
 		personId: string;
 		displayName: string;
@@ -68,8 +71,9 @@
 		</div>
 	{:else}
 		<p class="text-sm">
-			{m.panel_arrived()}: {entry.from ?? "–"} · {m.panel_left()}: {entry.until ??
-				"–"}
+			{m.panel_arrived()}: {shown(entry.from)} · {m.panel_left()}: {shown(
+				entry.until,
+			)}
 		</p>
 	{/if}
 </div>

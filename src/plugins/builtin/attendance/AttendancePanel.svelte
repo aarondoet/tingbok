@@ -74,9 +74,11 @@
 			: undefined;
 	}
 
-	async function addChosen(): Promise<void> {
-		const personId = personOf(chosen[0]);
-		if (personId !== undefined && (await setPresent(personId, true))) {
+	/** The person the picker has chosen; the add button is offered only while there is one. */
+	const chosenPerson = $derived(personOf(chosen[0]));
+
+	async function addChosen(personId: string): Promise<void> {
+		if (await setPresent(personId, true)) {
 			chosen = [];
 		}
 	}
@@ -161,13 +163,11 @@
 				<Field label={m.panel_add_person()}>
 					<Picker bind:selected={chosen} />
 				</Field>
-				<Button
-					color="secondary"
-					disabled={personOf(chosen[0]) === undefined}
-					onclick={addChosen}
-				>
-					{m.panel_add_person_button()}
-				</Button>
+				{#if chosenPerson !== undefined}
+					<Button color="secondary" onclick={() => addChosen(chosenPerson)}>
+						{m.panel_add_person_button()}
+					</Button>
+				{/if}
 			{/if}
 
 			<Heading level={3}>{m.panel_guests_heading()}</Heading>
