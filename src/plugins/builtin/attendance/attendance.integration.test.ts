@@ -1,4 +1,5 @@
 import type { PluginId, SyntaxRoot } from "@tingbok/plugin-sdk";
+import { eq } from "drizzle-orm";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -11,7 +12,7 @@ import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import en from "./messages/en.json" with { type: "json" };
 import { attendance } from "./schema.ts";
 import type { People } from "./service.ts";
-import { rebuildProtocol } from "./service.ts";
+import { rebuildProtocol, statisticsOf } from "./service.ts";
 import type { AttendanceExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -46,6 +47,14 @@ beforeAll(async () => {
 			},
 		],
 		database: databaseFromEnv(database.env),
+		users: [
+			{
+				id: "u-ada",
+				name: "Ada Lovelace",
+				email: "ada@example.org",
+				locale: "en",
+			},
+		],
 	});
 	return async () => host.close();
 });
@@ -53,6 +62,19 @@ beforeAll(async () => {
 /** The people registry as the attendance plugin reaches it. */
 const peopleAccess = () => host.exportsOf(PEOPLE) as People;
 const attendanceExports = () => host.exportsOf(ATTENDANCE) as AttendanceExports;
+
+/** Runs a people action as the admin would: its result, `{ ok, value }` or `{ ok: false, error }`. */
+async function runPeople<T = unknown>(
+	name: string,
+	input: Record<string, unknown>,
+): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+	const action = host.action(PEOPLE, name)!;
+	return (await host
+		.db(PEOPLE)
+		.transaction(async (tx) =>
+			action.def.handler(input as never, { db: tx, actor: MANAGER }),
+		)) as never;
+}
 
 /** Creates a person through the people plugin's action, as the admin would. */
 async function createPerson(input: Record<string, unknown>): Promise<string> {
@@ -232,5 +254,157 @@ describe("the attendance manifest", () => {
 		expect(
 			await manifest.syntax?.identity?.assign({} as never),
 		).toBeUndefined();
+	});
+});
+
+describe("the registry's view of the list", () => {
+	it("counts members in members, and guests and contacts in guests, by the kind the registry has now", async () => {
+		const contact = await createPerson({
+			displayName: "Cora",
+			kind: "contact",
+		});
+		const guest = await createPerson({ displayName: "Dev", kind: "guest" });
+		const linked = await createPerson({ displayName: "Ada", kind: "guest" });
+		expect(
+			await runPeople("linkPerson", { personId: linked, userId: "u-ada" }),
+		).toEqual({ ok: true, value: null });
+		await index(
+			"p-kinds",
+			`attendees:\n  - { guest: Cora, id: ${contact} }\n  - { guest: Dev, id: ${guest} }\n  - { guest: Ada, id: ${linked} }`,
+		);
+		expect(await attendanceExports().headcount("p-kinds")).toEqual({
+			members: 1,
+			guests: 2,
+			total: 3,
+		});
+		expect(
+			(await attendanceExports().attendanceAt("p-kinds")).map((e) => e.kind),
+		).toEqual(["contact", "guest", "member"]);
+	});
+
+	it("counts an archived person's entry in the history, and keeps it resolvable", async () => {
+		const bo = await createPerson({
+			displayName: "Bo Retired",
+			kind: "contact",
+			handle: "bo-retired",
+		});
+		await index("p-archived-1", "attendees:\n  - bo-retired\n");
+		expect(await runPeople("archivePerson", { personId: bo })).toEqual({
+			ok: true,
+			value: null,
+		});
+		await index("p-archived-2", "attendees:\n  - bo-retired\n");
+		expect(await attendanceExports().headcount("p-archived-1")).toMatchObject({
+			total: 1,
+		});
+		expect(await attendanceExports().headcount("p-archived-2")).toMatchObject({
+			total: 1,
+		});
+		expect(
+			await attendanceExports().wasPresent(
+				"p-archived-2",
+				{ personId: bo },
+				"12:00",
+			),
+		).toBe(true);
+	});
+
+	it("exports neither email nor note, whatever the person carries", async () => {
+		const dana = await createPerson({
+			displayName: "Dana Private",
+			kind: "contact",
+			handle: "dana-private",
+			email: "dana.private@example.org",
+			note: "Secret note about Dana",
+		});
+		await index("p-private", "attendees:\n  - dana-private\n");
+		const exported = JSON.stringify([
+			await attendanceExports().attendanceAt("p-private"),
+			await attendanceExports().headcount("p-private"),
+			await attendanceExports().wasPresent("p-private", { personId: dana }),
+		]);
+		expect(exported).toContain("Dana Private");
+		expect(exported).not.toContain("dana.private@example.org");
+		expect(exported).not.toContain("Secret note");
+	});
+
+	it("aggregates a merged person's attendance under the root, and changes no document", async () => {
+		const dan = await createPerson({ displayName: "Dan Old", kind: "guest" });
+		const ben = await createPerson({ displayName: "Ben New", kind: "guest" });
+		await index("p-merge-1", `attendees:\n  - { guest: Dan, id: ${dan} }`);
+		await index("p-merge-2", `attendees:\n  - { guest: Ben, id: ${ben} }`);
+		expect(
+			await runPeople("mergePeople", { fromPersonId: dan, intoPersonId: ben }),
+		).toEqual({ ok: true, value: { personId: ben } });
+
+		// The document still names the merged person's id; the rows answer for the root.
+		const stored = await host
+			.db(ATTENDANCE)
+			.select({ personId: attendance.personId })
+			.from(attendance)
+			.where(eq(attendance.protocolId, "p-merge-1"));
+		expect(stored).toEqual([{ personId: dan }]);
+		expect(
+			(await attendanceExports().attendanceAt("p-merge-1"))[0]!.person.personId,
+		).toBe(ben);
+
+		const statistics = await statisticsOf(
+			{
+				db: () => host.db(ATTENDANCE),
+				people: peopleAccess(),
+				protocol: async (protocolId) =>
+					protocolId === "p-merge-1"
+						? { typeId: "type-merge", date: "2026-03-02" }
+						: protocolId === "p-merge-2"
+							? { typeId: "type-merge", date: "2026-03-09" }
+							: undefined,
+			},
+			"type-merge",
+			{},
+		);
+		expect(statistics).toEqual({
+			protocols: 2,
+			people: [
+				{
+					personId: ben,
+					displayName: "Ben New",
+					kind: "guest",
+					attended: 2,
+					rate: 1,
+					firstAppearance: "2026-03-02",
+				},
+			],
+		});
+	});
+
+	it("keeps two guests with the same name apart in the statistics", async () => {
+		const first = await createPerson({
+			displayName: "Eva Twin",
+			kind: "guest",
+		});
+		const second = await createPerson({
+			displayName: "Eva Twin",
+			kind: "guest",
+		});
+		await index(
+			"p-twins",
+			`attendees:\n  - { guest: Eva Twin, id: ${first} }\n  - { guest: Eva Twin, id: ${second} }`,
+		);
+		const statistics = await statisticsOf(
+			{
+				db: () => host.db(ATTENDANCE),
+				people: peopleAccess(),
+				protocol: async (protocolId) =>
+					protocolId === "p-twins"
+						? { typeId: "type-twins", date: "2026-04-01" }
+						: undefined,
+			},
+			"type-twins",
+			{},
+		);
+		expect(statistics.people.map((line) => line.personId).sort()).toEqual(
+			[first, second].sort(),
+		);
+		expect(statistics.people.every((line) => line.attended === 1)).toBe(true);
 	});
 });
