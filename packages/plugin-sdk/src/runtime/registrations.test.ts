@@ -151,6 +151,23 @@ describe("declared actions", () => {
 			[],
 		);
 	});
+
+	it("refuses an action that names both a protocol and a meeting type", () => {
+		const registrations = createRegistrations({
+			isActive: () => true,
+			subscribeEvent: vi.fn(),
+			enqueue: vi.fn(async () => null),
+		});
+		const todos = registrations.registrar(TODOS, ["both"]);
+		expect(() =>
+			todos.actions.define(
+				"both",
+				action({ protocol: "protocolId", meetingType: "typeId" }) as never,
+			),
+		).toThrow(
+			'"both" of builtin:todos names both a protocol and a meeting type',
+		);
+	});
 });
 
 describe("events", () => {

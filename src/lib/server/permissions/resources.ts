@@ -29,3 +29,12 @@ export async function protocolRefById(
 	if (!UUID.test(protocolId)) return undefined;
 	return protocolRefOf(database, protocolId);
 }
+
+/** The loaders a plugin action's resource check uses, on the instance's database. */
+export function resourceRefsOf(database: () => Database) {
+	return {
+		protocolRef: (protocolId: string) =>
+			protocolRefById(database(), protocolId),
+		meetingTypeRef: (typeId: string) => typeRefById(database(), typeId),
+	};
+}

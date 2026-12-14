@@ -4,7 +4,7 @@ import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
-import { protocolRefById, typeRefById } from "./resources.ts";
+import { protocolRefById, resourceRefsOf, typeRefById } from "./resources.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -42,5 +42,21 @@ describe("protocolRefById", () => {
 		});
 		expect(await protocolRefById(db, MISSING)).toBeUndefined();
 		expect(await protocolRefById(db, "not-a-uuid")).toBeUndefined();
+	});
+});
+
+describe("resourceRefsOf", () => {
+	it("loads the protocol and the meeting type a plugin action names, on the database", async () => {
+		const refs = resourceRefsOf(() => db);
+		expect(await refs.protocolRef(protocolId)).toMatchObject({
+			kind: "protocol",
+			id: protocolId,
+		});
+		expect(await refs.protocolRef(MISSING)).toBeUndefined();
+		expect(await refs.meetingTypeRef(boardId)).toEqual({
+			kind: "type",
+			id: boardId,
+		});
+		expect(await refs.meetingTypeRef(MISSING)).toBeUndefined();
 	});
 });

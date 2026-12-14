@@ -353,7 +353,7 @@ function contextFor(
 		),
 		access: accessChecker(protocols),
 		types: typeReaderOf({
-			database: () => db(),
+			database: db,
 			groups: protocols.groups,
 			policy: protocols.loadPolicy,
 		}),
