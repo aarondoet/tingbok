@@ -11,6 +11,7 @@ import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
 import type {
 	ActionDeclarations,
 	ProtocolReader,
+	ServerContext,
 	SettingsSchemas,
 	UserRecord,
 	Users,
@@ -184,13 +185,44 @@ function fakeProtocolReader(
 		editFrontMatter: async () => ({ changed: false }),
 		listAttachments: async () => [],
 		getType: async () => undefined,
-		// The testkit renders no PDF: a plugin's export of a fake protocol finds none.
-		exportPdf: async () => undefined,
+		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
+		// only to the system actor (the same rule as the host's reader).
+		exportPdf: async (id, { version, blockRef }, actor) => {
+			const found = find(id);
+			if (!found) return undefined;
+			if (version === "internal" && actor.kind !== "system") {
+				throw new Error("forbidden: the internal version needs read-internal");
+			}
+			const suffix = blockRef === undefined ? "" : `-${blockRef}`;
+			return {
+				bytes: new TextEncoder().encode(
+					`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
+				),
+				filename: `${found.slug ?? id}${suffix}.pdf`,
+			};
+		},
 		listIds: async ({ after, limit }) =>
 			protocols
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+	};
+}
+
+/**
+ * `ctx.storage` of one plugin, in memory: the bytes of each key. A test restarts with an empty store, as
+ * a process restart would not keep one either.
+ */
+function fakeStorage(): ServerContext["storage"] {
+	const files = new Map<string, Uint8Array>();
+	return {
+		put: async (key, data) => {
+			files.set(key, new Uint8Array(data));
+		},
+		get: async (key) => files.get(key),
+		delete: async (key) => {
+			files.delete(key);
+		},
 	};
 }
 
@@ -509,6 +541,7 @@ export async function createTestHost(
 				plugins: access,
 				localeOf: async () => "en",
 				users: fakeUsers(options.users ?? []),
+				storage: fakeStorage(),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {
