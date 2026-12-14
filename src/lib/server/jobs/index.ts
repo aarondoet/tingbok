@@ -17,6 +17,7 @@ import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
 import { publishJobs } from "../protocols/publish.ts";
+import { registerRuleHandlers, rulesJobs } from "../rules/jobs.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { rateLimitJobs } from "../ratelimit/jobs.ts";
@@ -66,6 +67,8 @@ export async function startJobs(
 	// The background refresh of the groups (P2-16) enqueues through this instance's queue and
 	// refreshes through its authentication, both only when a job runs (after startup).
 	const indexerDeps = definitions ? undefined : await instanceIndexerDeps();
+	// The rules' outbox handler (on-create and after-publish rules) is static configuration, like the indexer's.
+	registerRuleHandlers(() => jobs());
 	const registered = definitions ?? [
 		...pluginJobs,
 		...(await coreJobs(config, { log })),
@@ -90,6 +93,14 @@ export async function startJobs(
 			config: config.storage,
 			log,
 		})),
+		...(await rulesJobs(() => ({
+			database: db(),
+			hooks: hookEngine.core,
+			jobs: jobs(),
+			clock: () => Temporal.Now.instant(),
+			zone: getTimezone,
+			log: logger,
+		}))),
 		...(await backgroundRefreshJobs({
 			db,
 			interval: Temporal.Duration.from({
