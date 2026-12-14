@@ -65,6 +65,8 @@ test("typing @ in a protocol offers the directory's handles, and Enter accepts o
 		name: /Completions|Vervollständigungen/,
 	});
 	await expect(list).toContainText(`@${handle}`);
+	// Enter accepts the selected option, so wait until the group is the selected one.
+	await expect(list.locator('[aria-selected="true"]')).toContainText(handle);
 	await source.press("Enter");
 	await expect(source).toContainText(`Ask @${handle}`);
 });
