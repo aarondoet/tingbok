@@ -29,7 +29,12 @@ const fieldsOf = () => ({
 		["url", "events", "enabled", "endpointId", "deliveryId"].map((name) => [
 			name,
 			{
-				as: (type: string, value?: unknown) => ({ name, type, value }),
+				// A single checkbox takes its ticked state as the value argument; a choice of a list as the
+				// third argument.
+				as: (type: string, value?: unknown, checked?: boolean) => {
+					if (name === "enabled") return { name, type, checked: value };
+					return { name, type, value, checked };
+				},
 				issues: () => remote.issues[name],
 			},
 		]),

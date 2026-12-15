@@ -36,9 +36,10 @@ test("an admin adds an endpoint, sees its secret once, and deletes it after conf
 	const address = `https://93.184.216.34/${randomUUID().slice(0, 8)}`;
 	await page.getByRole("textbox", { name: /^HTTPS address/ }).fill(address);
 	await page.getByRole("checkbox", { name: "protocol.created" }).check();
-	await page
-		.getByRole("checkbox", { name: "Send events to this endpoint" })
-		.check();
+	// A new endpoint starts on: the switch is ticked before anyone touches it.
+	await expect(
+		page.getByRole("checkbox", { name: "Send events to this endpoint" }),
+	).toBeChecked();
 	await page.getByRole("button", { name: "Add endpoint" }).click();
 
 	// The secret is shown in the result, once; the list shows the endpoint without it.
@@ -65,6 +66,30 @@ test("an admin adds an endpoint, sees its secret once, and deletes it after conf
 	await row.getByRole("button", { name: "Delete", exact: true }).click();
 	await dialog.getByRole("button", { name: "Delete endpoint" }).click();
 	await expect(row).toHaveCount(0);
+});
+
+test("a refused endpoint keeps the switch as the admin left it", async ({
+	page,
+	gotoHydrated,
+}) => {
+	await signInWithGroups(page, "Ida Invalid", ["admin"]);
+	await gotoHydrated("/admin/webhooks");
+
+	// An address without https is refused; the switch, unticked by the admin, must stay unticked.
+	await page
+		.getByRole("textbox", { name: /^HTTPS address/ })
+		.fill(`http://93.184.216.34/${randomUUID().slice(0, 8)}`);
+	await page.getByRole("checkbox", { name: "protocol.created" }).check();
+	const enabled = page.getByRole("checkbox", {
+		name: "Send events to this endpoint",
+	});
+	await enabled.uncheck();
+	await page.getByRole("button", { name: "Add endpoint" }).click();
+
+	await expect(
+		page.getByText("The address must start with https://."),
+	).toBeVisible();
+	await expect(enabled).not.toBeChecked();
 });
 
 test("a signed-in member is refused the webhooks page", async ({ page }) => {

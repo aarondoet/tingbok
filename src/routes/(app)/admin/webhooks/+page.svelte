@@ -169,12 +169,18 @@
 				error={messages(edit.fields.events.issues())}
 			>
 				{#each choices as choice (choice)}
-					<Checkbox {...edit.fields.events.as("checkbox", choice)}>
+					<Checkbox
+						{...edit.fields.events.as(
+							"checkbox",
+							choice,
+							endpoint.events.includes(choice),
+						)}
+					>
 						{choice}
 					</Checkbox>
 				{/each}
 			</Field>
-			<Checkbox {...edit.fields.enabled.as("checkbox")}>
+			<Checkbox {...edit.fields.enabled.as("checkbox", endpoint.enabled)}>
 				{m.webhooks_form_enabled()}
 			</Checkbox>
 			<div>
@@ -206,7 +212,7 @@
 			</Checkbox>
 		{/each}
 	</Field>
-	<Checkbox {...fields.enabled.as("checkbox")}>
+	<Checkbox {...fields.enabled.as("checkbox", true)}>
 		{m.webhooks_form_enabled()}
 	</Checkbox>
 	<div>

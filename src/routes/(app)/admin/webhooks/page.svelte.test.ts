@@ -124,6 +124,31 @@ describe("the webhooks page in English", () => {
 			.toBeVisible();
 	});
 
+	it("starts a new endpoint on: its switch is ticked before anyone touches it", async () => {
+		const screen = await render(Page);
+		await expect
+			.element(
+				screen.getByRole("checkbox", { name: "Send events to this endpoint" }),
+			)
+			.toBeChecked();
+	});
+
+	it("opens an endpoint's edit form with its saved events and switch", async () => {
+		remote.endpoints = [endpoint("a", { enabled: false })];
+		remote.saved = { a: { saved: true } };
+		const screen = await render(Page);
+		const input = (selector: string) =>
+			screen.container.querySelector<HTMLInputElement>(`details ${selector}`);
+		await expect.poll(() => input('input[name="enabled"]')).not.toBeNull();
+		expect(input('input[name="events"][value="agenda.locked"]')?.checked).toBe(
+			true,
+		);
+		expect(
+			input('input[name="events"][value="protocol.created"]')?.checked,
+		).toBe(true);
+		expect(input('input[name="enabled"]')?.checked).toBe(false);
+	});
+
 	it("summarises each endpoint's edit form by its address", async () => {
 		remote.endpoints = [endpoint("a")];
 		const screen = await render(Page);
