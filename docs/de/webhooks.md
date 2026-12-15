@@ -42,7 +42,7 @@ Ein Empfänger sollte die Signatur nachrechnen, zeitkonstant vergleichen und ein
 
 ## Zustellungen und Wiederholungen
 
-Ein fehlgeschlagener Versuch wird bis zu achtmal wiederholt, mit wachsenden Pausen von höchstens einer Stunde. Nach dem letzten Versuch ist die Zustellung **fehlgeschlagen**. Das Zustellprotokoll jedes Endpunkts zeigt die neuesten Zustellungen mit Status, Anzahl der Versuche, der letzten Antwort und dem letzten Fehler des Empfängers. Jede noch nicht zugestellte Zustellung lässt sich aus dem Protokoll erneut senden. Eine Zustellung bleibt 90 Tage im Protokoll.
+Ein fehlgeschlagener Versuch wird bis zu achtmal wiederholt, mit wachsenden Pausen von höchstens einer Stunde. Nach dem letzten Versuch ist die Zustellung **fehlgeschlagen**. Das Zustellprotokoll jedes Endpunkts zeigt die neuesten Zustellungen mit Status, Anzahl der Versuche, der letzten Antwort und dem letzten Fehler des Empfängers. Eine fehlgeschlagene oder verhinderte Zustellung lässt sich aus dem Protokoll erneut senden. Eine Zustellung bleibt 90 Tage im Protokoll.
 
 Eine Zustellung ist **verhindert**, wenn ein installiertes Plugin ihre Versendung ablehnt; sie wird dann nicht wiederholt.
 
