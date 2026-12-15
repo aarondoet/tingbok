@@ -121,8 +121,31 @@ export async function setupRegistrations(
 }
 
 /**
+ * The name the checker gives the symbol key of a per-caller export (`CallerExports` in the SDK's exports module):
+ * `__@CALLER_EXPORTS@<id>`. The id differs between builds, so the prefix is what is matched.
+ */
+const CALLER_KEY = "__@CALLER_EXPORTS";
+
+/**
+ * The API a part of a setup's return type stands for. A per-caller export is a factory of the API each caller
+ * sees, so the factory's return type is the API; any other part is its own API.
+ */
+function apiOf(checker: ts.TypeChecker, part: ts.Type): ts.Type {
+	const factory = checker
+		.getPropertiesOfType(part)
+		.find((property) => property.name.startsWith(CALLER_KEY));
+	if (factory === undefined) return part;
+	const [call] = checker.getSignaturesOfType(
+		checker.getTypeOfSymbol(factory),
+		ts.SignatureKind.Call,
+	);
+	return checker.getReturnTypeOfSignature(call as ts.Signature);
+}
+
+/**
  * The members of the value a default-exported entry's `setup` returns, by name and type. A promise is
  * awaited; `void` and `undefined` add nothing; a value that is not an object is one member, `(value)`.
+ * A per-caller export contributes the API its factory builds.
  */
 export function exportMembers(
 	program: ts.Program,
@@ -152,10 +175,11 @@ export function exportMembers(
 		checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation);
 	const members: Record<string, string> = {};
 	for (const part of awaited.isUnion() ? awaited.types : [awaited]) {
-		if (part.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) continue;
-		const properties = checker.getPropertiesOfType(part);
+		const api = apiOf(checker, part);
+		if (api.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) continue;
+		const properties = checker.getPropertiesOfType(api);
 		if (properties.length === 0) {
-			members["(value)"] = print(part);
+			members["(value)"] = print(api);
 			continue;
 		}
 		for (const property of properties) {

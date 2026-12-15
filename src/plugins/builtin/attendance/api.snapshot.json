@@ -10,11 +10,7 @@
 		},
 		"events": {},
 		"exports": {
-			"client": {
-				"GroupPicker": "Component<any, {}, string>",
-				"PersonChip": "Component<any, {}, string>",
-				"PersonPicker": "Component<any, {}, string>"
-			},
+			"client": {},
 			"server": {
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",

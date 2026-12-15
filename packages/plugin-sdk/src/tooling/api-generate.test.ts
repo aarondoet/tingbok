@@ -165,6 +165,21 @@ describe("exportMembers", () => {
 		expect(exportMembers(program, paths[1]!)).toEqual({ pick: "string" });
 	});
 
+	it("reads the API a per-caller export builds, not the factory", () => {
+		const { paths, program } = programOf({
+			"caller.ts": `
+declare const CALLER_EXPORTS: unique symbol;
+export default {
+	setup: (): { readonly [CALLER_EXPORTS]: (caller: string) => { greet: () => string } } => ({
+		[CALLER_EXPORTS]: (caller: string) => ({ greet: () => caller }),
+	}),
+};`,
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({
+			greet: "() => string",
+		});
+	});
+
 	it("reads a generic return type as a value", () => {
 		const { paths, program } = programOf({
 			"generic.ts": "export default { setup: <T,>(value: T) => value };",

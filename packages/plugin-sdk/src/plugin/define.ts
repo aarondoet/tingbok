@@ -80,9 +80,10 @@ export interface ClientEntry<E> {
 	readonly setup: Setup<ClientContext, E>;
 }
 
-export function defineClient<
-	E extends PluginClientExports[keyof PluginClientExports] | undefined =
-		undefined,
->(setup: Setup<ClientContext, E>): ClientEntry<E> {
+// No constraint on `E`: a setup that returns nothing must infer `void`, not the union of every plugin's client
+// exports (the constraint's fallback, which would leak into every plugin's API snapshot).
+export function defineClient<E = undefined>(
+	setup: Setup<ClientContext, E>,
+): ClientEntry<E> {
 	return { kind: "client", setup };
 }

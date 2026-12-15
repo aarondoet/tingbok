@@ -9,11 +9,7 @@
 		},
 		"events": {},
 		"exports": {
-			"client": {
-				"GroupPicker": "Component<any, {}, string>",
-				"PersonChip": "Component<any, {}, string>",
-				"PersonPicker": "Component<any, {}, string>"
-			},
+			"client": {},
 			"server": {
 				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>"
 			}
