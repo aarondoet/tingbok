@@ -27,13 +27,13 @@ Unter **Einstellungen → Kalender** können Administrierende **gemeinsame Konte
 Administrierende legen außerdem fest:
 
 - **Wenn ein Termin entfernt wird**: aus den Kalendern löschen, oder behalten und als abgesagt markieren (`STATUS:CANCELLED`). Das Behalten lässt eine Spur des Termins bei den Personen, die ihn erhalten haben.
-- **Gemeinsamer Kalender**: der Team-Kalender, der die Termine für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt.
+- **Gemeinsamer Kalender** eines Besprechungstyps (in den Einstellungen des Besprechungstyps): der Team-Kalender, der die Termine dieses Typs für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt. Ein Besprechungstyp ohne einen solchen Kalender sendet nichts an einen gemeinsamen Kalender.
 
 ## So bleiben Termine aktuell
 
 Ein Termin, den die App sendet, wird pro Kalender einmal geschrieben und danach an Ort und Stelle aktualisiert; eine Änderung ersetzt also denselben Kalendereintrag und erzeugt keine Dublette. Ändert die App einen Termin, überschreibt sie jede Bearbeitung, die jemand in einer Kalender-App an diesem Eintrag vorgenommen hat. Bearbeitungen in einer Kalender-App ändern nie die Sitzung oder die Aufgabe, aus der der Termin stammt.
 
-Hat jemand einen Eintrag in einer Kalender-App geändert, ersetzt die Fassung der App diese Änderung beim nächsten Schreiben des Termins durch die App. Ein Eintrag, der auf dem Server entfernt wurde, wird bei der nächsten Änderung neu geschrieben.
+Hat jemand einen Eintrag in einer Kalender-App geändert, ersetzt die Fassung der App diese Änderung, und der Termin ist bis zum nächsten Schreiben des Termins als *Im Kalender geändert* markiert. Ein Eintrag, der auf dem Server entfernt wurde, wird bei der nächsten Änderung neu geschrieben.
 
 **Alle erneut senden** (Administrierende) sendet jeden Termin noch einmal, etwa nachdem ein Server ersetzt wurde.
 

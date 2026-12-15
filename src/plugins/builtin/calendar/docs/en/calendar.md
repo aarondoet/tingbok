@@ -27,13 +27,13 @@ Under **Settings → Calendars** an administrator can add **shared accounts** fo
 An administrator also chooses:
 
 - **When an event is removed**: delete it from the calendars, or keep it and mark it as cancelled (`STATUS:CANCELLED`). Keeping it leaves a record of the event for the people who received it.
-- **Shared calendar**: the team calendar that receives the events meant for everyone who shares it. Only a calendar of a shared account that receives events can be chosen.
+- **Shared calendar** of a meeting type (in the meeting type's settings): the team calendar that receives the events of that type meant for everyone who shares it. Only a calendar of a shared account that receives events can be chosen. A meeting type without one sends nothing to a shared calendar.
 
 ## How events are kept up to date
 
 An event the app sends is written to each calendar once and then updated in place, so a change to the event replaces the same calendar entry and does not create a duplicate. When the app changes an event, it overwrites any edit someone made to that entry in a calendar app. Edits made in a calendar app never change the meeting or the todo the event came from.
 
-If someone changed an entry in a calendar app, the app's version replaces that change at the app's next write for the event. An entry that was removed from the server is written again on the next change.
+If someone changed an entry in a calendar app, the app's version replaces that change, and the event is flagged *Changed in the calendar* until the next write of the event. An entry that was removed from the server is written again on the next change.
 
 Use **Resync all** (administrators) to send every event again, for example after a server was replaced.
 
