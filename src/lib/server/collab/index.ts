@@ -16,6 +16,7 @@ import { rateLimit } from "../ratelimit/index.ts";
 import { createCollabServer, type CollabServer } from "./server.ts";
 import { COLLAB_LIMITS } from "./limits.ts";
 import { recordAttribution } from "./attribution.ts";
+import { auditAgendaRestructured } from "../audit/core.ts";
 import { type BeforeStore, createCollabStore } from "./store.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import type { AppendIn } from "../protocol-access/history.ts";
@@ -52,6 +53,7 @@ export const appendUpdateIn: AppendIn = (
 		bus: bus(),
 		jobs: jobs(),
 		recordAttribution,
+		recordAgendaRestructured: auditAgendaRestructured,
 		beforeStore,
 	}).appendIn(tx, protocolId, update, author, guard);
 
@@ -64,6 +66,7 @@ export function startCollab(config: Config): void {
 		bus: messages,
 		jobs: jobs(),
 		recordAttribution,
+		recordAgendaRestructured: auditAgendaRestructured,
 		beforeStore,
 	});
 	current = createCollabServer({

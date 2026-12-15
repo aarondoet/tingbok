@@ -20,10 +20,12 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { auditVersionNamed, auditVersionRestored } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { blameOf, spansOf } from "../collab/attribution.ts";
+import { isFrozen } from "../collab/access.ts";
 import type { AgendaGuard, UpdateAuthor } from "../collab/store.ts";
 import type { Transaction } from "../db/client.ts";
 import type { VersionSpan } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
+import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 import {
@@ -328,6 +330,32 @@ export async function nameVersion(
 		...(change.request ? { request: change.request } : {}),
 	});
 	return versionId;
+}
+
+/**
+ * The agenda check of a restore (SPEC §6.6): `audit` for a user who may override a locked agenda, so
+ * that a change to its headings is recorded; `enforce` for everyone else.
+ */
+export async function agendaGuardOf(
+	reader: Reader,
+	actor: Actor,
+	policy: Policy,
+	protocolId: string,
+): Promise<AgendaGuard> {
+	const row = await reader.query.protocol.findFirst({
+		columns: { id: true, typeId: true, status: true },
+		where: { id: protocolId },
+	});
+	if (!row) raise("protocol-not-found");
+	const ref: ProtocolRef = {
+		kind: "protocol",
+		id: row.id,
+		typeId: row.typeId,
+		published: isFrozen(row.status),
+	};
+	return policy.can(actor, "core:protocol.agenda.override", ref)
+		? "audit"
+		: "enforce";
 }
 
 /** Appends an update in the caller's transaction (the collaboration store's `appendIn`). */

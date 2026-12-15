@@ -27,7 +27,7 @@ import {
 	type VersionInput,
 } from "../protocol-access/document.ts";
 import { agendaOutline, sameOutline } from "../../syntax/outline.ts";
-import { auditAgendaRestructured } from "../audit/core.ts";
+import type { AuditActor } from "../audit/log.ts";
 import { recordAttribution } from "./attribution.ts";
 import {
 	CATCH_UP_OVERLAP,
@@ -117,11 +117,25 @@ export type BeforeStore = {
 	}): Promise<string>;
 };
 
+/**
+ * Records that a user with the override changed the outline of a locked agenda, in the transaction
+ * that stores the change (`core:protocol.agenda-restructured`).
+ */
+export type RecordAgendaRestructured = (
+	tx: Transaction,
+	change: { protocolId: string; actor: AuditActor },
+) => Promise<unknown>;
+
 export type CollabStoreDeps = {
 	database: Database;
 	bus: Pick<Bus, "publish">;
 	jobs: Pick<Jobs, "enqueue">;
 	recordAttribution: RecordAttribution;
+	/**
+	 * Audits an override's change to a locked agenda. Required once such a change can happen; a store
+	 * without it refuses the change rather than leave it unrecorded.
+	 */
+	recordAgendaRestructured?: RecordAgendaRestructured;
 	/** `document.before-store`: checked for each update a person sends (not for the server's own edits). */
 	beforeStore?: BeforeStore;
 	/** The update count at which a compaction job is queued (default `COMPACT_AFTER_UPDATES`). */
@@ -164,6 +178,7 @@ export function createCollabStore({
 	bus,
 	jobs,
 	recordAttribution,
+	recordAgendaRestructured,
 	beforeStore,
 	compactAfter = COMPACT_AFTER_UPDATES,
 }: CollabStoreDeps): CollabStore {
@@ -249,9 +264,14 @@ export function createCollabStore({
 		if (patch) Y.applyUpdate(doc, patch);
 		if (sameOutline(before, agendaOutline(textOf(doc)))) return;
 		if (guard === "enforce") throw new AgendaLocked();
-		await auditAgendaRestructured(tx, {
-			actor: { kind: "user", id: userId },
+		if (recordAgendaRestructured === undefined) {
+			throw new Error(
+				"An override change to a locked agenda needs an audit recorder.",
+			);
+		}
+		await recordAgendaRestructured(tx, {
 			protocolId,
+			actor: { kind: "user", id: userId },
 		});
 	}
 
@@ -267,7 +287,7 @@ export function createCollabStore({
 			tx,
 			protocolId,
 		);
-		// The lock is read before any hook runs, so a retry for the exclusive lock repeats nothing.
+		// The lock is read before any hook runs: a retry under the exclusive lock then runs no hook twice.
 		const lockGuard =
 			guard !== undefined && author.kind === "user"
 				? { guard, userId: author.userId }

@@ -4,6 +4,7 @@ import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
+import { auditAgendaRestructured } from "../audit/core.ts";
 import { documentUpdate } from "../db/schema/index.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import type { Jobs } from "../jobs/types.ts";
@@ -77,6 +78,7 @@ function recorder() {
 			recordAttribution: async (_tx, record) => {
 				attributions.push(record);
 			},
+			recordAgendaRestructured: auditAgendaRestructured,
 			...extra,
 		});
 	return { attributions, published, bus, jobs, store };
@@ -410,6 +412,8 @@ describe("the log's constraints", () => {
 
 describe("the agenda lock", () => {
 	const BODY = "## One\n\nbody\n\n## Two\n\nmore\n";
+	/** The offset where the last line of `BODY` ends, after its line ending. */
+	const TEXT_END = BODY.length;
 
 	/** Applies an edit to the shared source text of `doc` and returns just that edit. */
 	function sourceEdit(doc: Y.Doc, change: (text: Y.Node) => void): Uint8Array {
@@ -513,6 +517,65 @@ describe("the agenda lock", () => {
 				"enforce",
 			),
 		).resolves.toBeGreaterThan(0);
+	});
+
+	it("refuses a change that a before-store handler turns into a change of the structure", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const content = sourceEdit(copyOf(doc), (text) =>
+			text.insert(TEXT_END, "more"),
+		);
+		const handler = {
+			active: () => true,
+			run: async ({ text }: { text: string }) =>
+				text.startsWith("## Zero") ? text : `## Zero\n\n${text}`,
+		};
+
+		await expect(
+			store({ beforeStore: handler }).append(
+				protocolId,
+				content,
+				{ kind: "user", userId },
+				"enforce",
+			),
+		).rejects.toBeInstanceOf(AgendaLocked);
+	});
+
+	it("passes an error from the first attempt on, without retrying it under the exclusive lock", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(false);
+		const content = sourceEdit(copyOf(doc), (text) =>
+			text.insert(TEXT_END, "more"),
+		);
+		const failing = {
+			active: () => true,
+			run: async () => {
+				throw new Error("the handler failed");
+			},
+		};
+
+		await expect(
+			store({ beforeStore: failing }).append(
+				protocolId,
+				content,
+				{ kind: "user", userId },
+				"enforce",
+			),
+		).rejects.toThrow("the handler failed");
+	});
+
+	it("refuses an override's change when no audit recorder is configured, rather than leave it unrecorded", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const structural = sourceEdit(copyOf(doc), (text) =>
+			text.insert(0, "## Zero\n\n"),
+		);
+
+		await expect(
+			store({ recordAgendaRestructured: undefined }).append(
+				protocolId,
+				structural,
+				{ kind: "user", userId },
+				"audit",
+			),
+		).rejects.toThrow("audit recorder");
 	});
 
 	it("refuses an outline change in the caller's transaction on a locked agenda", async () => {

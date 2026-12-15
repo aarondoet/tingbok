@@ -381,15 +381,7 @@ export function auditAgendaLocked(
  */
 export function auditAgendaRestructured(
 	tx: Transaction,
-	{
-		actor,
-		protocolId,
-		request,
-	}: {
-		actor: AuditActor;
-		protocolId: string;
-		request?: AuditRequest;
-	},
+	{ actor, protocolId }: { actor: AuditActor; protocolId: string },
 	clock?: Clock,
 ) {
 	return appendAudit(
@@ -398,7 +390,6 @@ export function auditAgendaRestructured(
 			action: "core:protocol.agenda-restructured",
 			actor,
 			target: { kind: "protocol", id: protocolId },
-			...(request ? { request } : {}),
 		},
 		clock,
 	);

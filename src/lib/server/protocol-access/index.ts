@@ -19,6 +19,7 @@ export {
 	type TextVersion,
 } from "./access.ts";
 export {
+	agendaGuardOf,
 	compareVersions,
 	CURRENT,
 	listVersions,
