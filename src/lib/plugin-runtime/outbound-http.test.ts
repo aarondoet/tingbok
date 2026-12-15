@@ -135,4 +135,14 @@ describe("a plugin's outgoing request", () => {
 			}),
 		).rejects.toMatchObject({ problem: "private-address" });
 	});
+
+	it("sends by default through the pinned request, which fails fast on an unanswered address", async () => {
+		const http = pluginOutboundHttp({
+			allowPrivate: true,
+			resolve: async () => [{ address: "127.0.0.1", family: 4 }],
+		});
+		await expect(
+			http.fetch("https://dav.example.org:9/", { timeoutMs: 1 }),
+		).rejects.toThrow();
+	});
 });

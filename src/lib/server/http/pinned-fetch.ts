@@ -86,11 +86,12 @@ export function fetchPinned(
 				res.on("end", () => {
 					const status = Number(res.statusCode);
 					const headersOut = new Headers();
-					for (const [name, value] of Object.entries(res.headers)) {
-						if (value === undefined) continue;
-						for (const item of Array.isArray(value) ? value : [value]) {
-							headersOut.append(name, item);
-						}
+					// The raw list keeps every header in order, repeated ones included (`Set-Cookie`).
+					for (let i = 0; i < res.rawHeaders.length; i += 2) {
+						headersOut.append(
+							String(res.rawHeaders[i]),
+							String(res.rawHeaders[i + 1]),
+						);
 					}
 					const bytes = Buffer.concat(chunks);
 					resolve(

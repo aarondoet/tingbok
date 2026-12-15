@@ -58,6 +58,14 @@ beforeAll(async () => {
 				return;
 			}
 			if (req.url === "/slow") return;
+			if (req.url === "/cookies") {
+				res.writeHead(200, [
+					["Set-Cookie", "a=1"],
+					["Set-Cookie", "b=2"],
+				]);
+				res.end("ok");
+				return;
+			}
 			res.writeHead(200);
 			res.end("ok");
 		});
@@ -135,6 +143,11 @@ describe("the pinned request", () => {
 		).rejects.toThrow();
 	});
 
+	it("keeps a header the answer repeats, in order", async () => {
+		const response = await fetchPinned(target("/cookies"), {}, { ca: cert });
+		expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"]);
+	});
+
 	it("refuses an answer larger than the limit", async () => {
 		await expect(
 			fetchPinned(target("/big"), {}, { ca: cert }),
@@ -145,5 +158,16 @@ describe("the pinned request", () => {
 		await expect(
 			fetchPinned(target("/slow"), {}, { timeoutMs: 100, ca: cert }),
 		).rejects.toThrow("did not answer in time");
+	});
+
+	it("uses the default HTTPS port when the address has none", async () => {
+		// Nothing listens on port 443 here, so the connection is refused (no real request leaves the machine).
+		await expect(
+			fetchPinned(
+				{ url: new URL("https://localhost/"), address: "127.0.0.1", family: 4 },
+				{},
+				{ timeoutMs: 2000, ca: cert },
+			),
+		).rejects.toThrow();
 	});
 });

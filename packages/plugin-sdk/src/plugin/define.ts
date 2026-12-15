@@ -8,11 +8,7 @@ import type {
 	ServerContext,
 	SettingsSchemas,
 } from "./context.ts";
-import type {
-	CallerExports,
-	PluginClientExports,
-	PluginExports,
-} from "./exports.ts";
+import type { CallerExports, PluginExports } from "./exports.ts";
 import { type PluginManifest, validateManifest } from "./manifest.ts";
 
 /** Validates the manifest (an invalid one is a `ManifestValidationError`) and returns it typed. */
