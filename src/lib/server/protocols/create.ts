@@ -4,7 +4,8 @@
  */
 import { sql } from "drizzle-orm";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
-import { auditProtocolCreated } from "../audit/core.ts";
+import { auditProtocolCreated } from "../audit/core.ts";import { emit } from "../outbox/index.ts";
+
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import { seedDocument } from "../collab/store.ts";
@@ -99,6 +100,16 @@ export async function createProtocol(
 			date: date.toString(),
 		},
 		request: change.request,
+	});
+	await emit(tx, {
+		name: "core:protocol.created",
+		payload: {
+			protocolId: id,
+			slug,
+			typeId: type.id,
+			typeName: type.name,
+			date: date.toString(),
+		},
 	});
 	await change.hooks.run(
 		"protocol.create",

@@ -28,6 +28,7 @@ import {
 } from "../storage/stored-file.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
 import { type CoreHooks, runBefore } from "../hook-points.ts";
+import { emit } from "../outbox/index.ts";
 
 export type AttachmentAccess = (typeof ACCESS_VALUES)[number];
 
@@ -164,6 +165,14 @@ export async function uploadAttachment(
 				.onConflictDoNothing()
 				.returning({ id: protocolAttachment.id });
 			if (!row) throw new AttachmentRefusedError("name-taken");
+			await emit(tx, {
+				name: "core:attachment.added",
+				payload: {
+					protocolId: input.protocolId,
+					attachmentId: row.id,
+					access: input.access,
+				},
+			});
 			await appendAudit(
 				tx,
 				{

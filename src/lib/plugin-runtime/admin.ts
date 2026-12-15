@@ -9,6 +9,7 @@
 import { eq, sql } from "drizzle-orm";
 import { PLUGIN_ID_PATTERN, type PluginId } from "@tingbok/plugin-sdk";
 import { auditPluginEnablement } from "../server/audit/core.ts";
+import { emit } from "../server/outbox/index.ts";
 import type { AuditActor, AuditRequest } from "../server/audit/log.ts";
 import type { Database, Transaction } from "../server/db/client.ts";
 import { pluginActivation, pluginState } from "../server/db/schema/index.ts";
@@ -154,6 +155,10 @@ export async function enablePlugin(
 				},
 			});
 		await deps.hook("plugin.enable", pluginId, tx);
+		await emit(tx, {
+			name: "core:plugin.enabled",
+			payload: { pluginId, version: bundled.version },
+		});
 		await auditPluginEnablement(
 			tx,
 			{

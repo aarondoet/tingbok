@@ -1,3 +1,4 @@
+vi.mock("../jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
 import * as Y from "@y/y";
 import * as v from "valibot";
 import { afterAll, describe, expect, it, vi } from "vitest";
