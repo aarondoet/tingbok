@@ -23,6 +23,10 @@ vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_calendar_", Object.keys(en)),
 );
 
+/** A message reference of the test: called, it gives its text (as a compiled `m.key` does). */
+const message = (text: string) =>
+	Object.assign(() => text, { key: text, parts: () => [text] }) as never;
+
 const CAL = "builtin:calendar" as PluginId;
 const CONSUMER = "example:meetings" as PluginId;
 const OTHER = "example:other" as PluginId;
@@ -349,12 +353,12 @@ describe("settings and source kinds", () => {
 		const meetings = api();
 		meetings.registerSourceKind({
 			id: "meeting",
-			label: "Meeting" as never,
+			label: message("Meeting"),
 			defaultEnabled: true,
 		});
 		meetings.registerSourceKind({
 			id: "deadline",
-			label: "Deadline" as never,
+			label: message("Deadline"),
 			defaultEnabled: false,
 		});
 		const kinds = await act<{ key: string; enabled: boolean }[]>(
@@ -363,6 +367,7 @@ describe("settings and source kinds", () => {
 		);
 		expect(kinds.find((item) => item.key === KIND)).toMatchObject({
 			enabled: true,
+			label: "Meeting",
 		});
 		expect(
 			kinds.find((item) => item.key === "example:meetings/deadline"),
@@ -549,7 +554,7 @@ describe("events", () => {
 	it("resyncs every event, page by page", async () => {
 		api().registerSourceKind({
 			id: "bulk",
-			label: "Bulk" as never,
+			label: message("Bulk"),
 			defaultEnabled: true,
 		});
 		for (let n = 0; n < 100; n += 1) {

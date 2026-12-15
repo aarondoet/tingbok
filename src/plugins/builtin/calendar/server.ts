@@ -555,7 +555,7 @@ export default defineServer({
 					(choice) => ({
 						key: choice.key,
 						pluginId: choice.pluginId,
-						label: String(choice.label),
+						label: choice.label(),
 						defaultEnabled: choice.defaultEnabled,
 						enabled: choice.enabled,
 						...(choice.calendarId === undefined
