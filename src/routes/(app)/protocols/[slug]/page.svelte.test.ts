@@ -367,6 +367,32 @@ describe("the protocol page", () => {
 		expect(source.toString()).toContain("## Welcome");
 	});
 
+	it("says since when the agenda is locked, to the editors and the readers alike", async () => {
+		const locked = Temporal.Instant.from("2026-12-20T09:00:00Z");
+		const reader = await render(Page, {
+			data: { ...base, agendaLockedAt: locked, canOverrideAgenda: false },
+		} as never);
+		await expect
+			.element(reader.getByText(/The agenda has been locked since/))
+			.toBeInTheDocument();
+		reader.unmount();
+		const editor = await render(Page, {
+			data: {
+				...base,
+				status: "planned",
+				canInternal: true,
+				canEdit: true,
+				openEditors: true,
+				agendaLockedAt: locked,
+				canOverrideAgenda: true,
+			},
+		} as never);
+		await expect
+			.element(editor.getByText(/you can override the lock/))
+			.toBeInTheDocument();
+		editor.unmount();
+	});
+
 	it("says a protocol without text has no text yet", async () => {
 		const screen = await render(Page, {
 			data: { ...base, outline: [] },

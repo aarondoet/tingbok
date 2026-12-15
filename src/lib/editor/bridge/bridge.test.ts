@@ -528,6 +528,14 @@ describe("VisualBridge with an agenda lock", () => {
 		expectInSync(bridge);
 	});
 
+	it("refuses a deletion from a heading of a locked agenda", () => {
+		const { bridge } = client(AGENDA);
+		bridge.setAgendaLock(LOCKED);
+		bridge.deleteSource(0, 3);
+		expect(bridge.source).toBe(AGENDA);
+		expectInSync(bridge);
+	});
+
 	it("refuses to move an agenda item", () => {
 		const { bridge } = client(AGENDA);
 		bridge.setAgendaLock(LOCKED);
