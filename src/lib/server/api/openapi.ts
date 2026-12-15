@@ -152,14 +152,24 @@ function coreOperation(op: ApiOperation): OperationObject {
 					},
 				},
 			};
+	// A write needs an API key: a session or a visitor cannot write (no cookie-authenticated POST).
+	const write = op.method === "POST";
 	return {
 		operationId: operationIdOf(op.method, op.path),
 		tags: [op.tag],
 		summary: op.summary,
-		description: `Requires the permission \`${op.permission}\`. An API key needs that permission among its scopes.`,
+		description: `Requires the permission \`${op.permission}\`. An API key needs that permission among its scopes.${write ? " Writes need an API key: a session cookie is refused." : ""}`,
 		"x-permission": op.permission,
 		parameters: [...pathParameters(names), ...parametersOf(op.query, "query")],
-		security: SECURITY_ANY,
+		...(op.body
+			? {
+					requestBody: {
+						required: true,
+						content: { "application/json": { schema: jsonSchemaOf(op.body) } },
+					},
+				}
+			: {}),
+		security: write ? [{ bearerAuth: [] }] : SECURITY_ANY,
 		responses: { 200: success, ...errorResponses() },
 	};
 }

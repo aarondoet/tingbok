@@ -8,6 +8,14 @@ const rateLimit = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const loadPolicy = vi.hoisted(() => vi.fn(async () => "policy"));
 const protocolAccessDeps = vi.hoisted(() => vi.fn(() => ({ database: "db" })));
 
+const appendToAgendaItem = vi.hoisted(() =>
+	vi.fn(async () => ({ anchor: "one" })),
+);
+const notifyOpenRooms = vi.hoisted(() => vi.fn());
+const instancePublishDeps = vi.hoisted(() => vi.fn());
+const publishProtocol = vi.hoisted(() => vi.fn(async () => {}));
+const liveSyntaxRegistry = vi.hoisted(() => vi.fn(() => "registry"));
+
 const hookRun = vi.hoisted(() => vi.fn(async () => [[{ name: "anna" }]]));
 const lintDirectoryFrom = vi.hoisted(() =>
 	vi.fn(async (run: (point: string, payload: object) => Promise<unknown>) => {
@@ -25,6 +33,15 @@ vi.mock("#lib/plugin-runtime/directory.ts", () => ({ lintDirectoryFrom }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit }));
 vi.mock("../permissions/index.ts", () => ({ loadPolicy }));
 vi.mock("../protocol-access/index.ts", () => ({ protocolAccessDeps }));
+vi.mock("../protocol-access/append.ts", () => ({ appendToAgendaItem }));
+vi.mock("../collab/index.ts", () => ({
+	appendUpdateIn: "append-in",
+	notifyOpenRooms,
+}));
+vi.mock("../db/index.ts", () => ({ db: () => "db" }));
+vi.mock("../protocols/publish-instance.ts", () => ({ instancePublishDeps }));
+vi.mock("#lib/plugin-runtime/syntax.ts", () => ({ liveSyntaxRegistry }));
+vi.mock("../protocols/publish.ts", () => ({ publishProtocol }));
 
 import { API_VERSION, apiDocument, apiEnv } from "./instance.ts";
 
@@ -62,5 +79,46 @@ describe("the API wired to the instance", () => {
 		// The directory is asked from the core hooks, only when an operation needs it.
 		expect(await env.directory()).toEqual([{ name: "anna" }]);
 		expect(hookRun).toHaveBeenCalledWith("lint.directory", {});
+	});
+
+	it("runs the writes through their owning modules, with the instance's database, syntax and rooms", async () => {
+		const env = apiEnv();
+		const actor = { kind: "token", id: "key-1", scopes: new Set() } as never;
+		expect(
+			await env.writes.appendToItem({
+				protocolId: "p1",
+				anchor: "one",
+				markdown: "Text.",
+				actor,
+			}),
+		).toEqual({ anchor: "one" });
+		expect(appendToAgendaItem).toHaveBeenCalledWith(
+			{
+				database: "db",
+				loadPolicy,
+				registry: liveSyntaxRegistry,
+				appendIn: "append-in",
+				afterCommit: notifyOpenRooms,
+			},
+			{ protocolId: "p1", anchor: "one", markdown: "Text.", actor },
+		);
+		// The publish flow gets the instance's publish dependencies for the request's locale.
+		instancePublishDeps.mockResolvedValueOnce({ publish: true });
+		await env.writes.publish({
+			protocolId: "p1",
+			version: 1,
+			actor,
+			auditRequest: { ip: "203.0.113.1" },
+			locale: "de",
+		});
+		expect(instancePublishDeps).toHaveBeenCalledWith("de");
+		expect(publishProtocol).toHaveBeenCalledWith(
+			{ publish: true },
+			"p1",
+			expect.objectContaining({
+				actor: { kind: "token", id: "key-1" },
+				expectedVersion: 1,
+			}),
+		);
 	});
 });

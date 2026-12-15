@@ -20,6 +20,7 @@ registerPermission({
 		"src/lib/server/attachments/service.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
+		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocols/list.ts",
 		"src/lib/server/protocols/public.ts",
 		"src/routes/(app)/+page.server.ts",
@@ -89,7 +90,9 @@ registerPermission({
 	uses: [
 		"src/lib/remote/history.remote.ts",
 		"src/lib/remote/protocols.remote.ts",
+		"src/lib/server/api/operations.ts",
 		"src/lib/server/collab/access.ts",
+		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocol-access/front-matter-write.ts",
 		"src/plugins/builtin/attendance/server.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
@@ -103,6 +106,7 @@ registerPermission({
 	label: m.permission_protocol_publish,
 	uses: [
 		"src/lib/remote/protocols.remote.ts",
+		"src/lib/server/api/operations.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 	],
 });
