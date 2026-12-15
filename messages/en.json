@@ -1678,6 +1678,7 @@
 	"history_text_label": "Text with authorship",
 	"history_author_system": "The system",
 	"history_author_unknown": "Unknown author",
+	"history_author_api": "An API key",
 	"history_author_deleted": "A deleted user",
 	"history_written_by": "Written by {$author} at {$at :datetime}",
 	"history_named": "The named version was saved.",
@@ -1897,6 +1898,8 @@
 	"publish_indexing_change": "You can change this under “Search engines” on the protocol page, also after publishing.",
 	"publish_indexing_link": "Go to the “Search engines” choice on this page",
 	"error_code_seo_settings_changed": "Someone else changed these settings first. Reload the page and try again.",
+	"error_code_agenda_item_not_found": "The protocol has no agenda item with that anchor.",
+	"error_code_append_changes_agenda": "The text would add, remove or move an agenda item, so it was not appended. Append text that keeps the agenda as it is.",
 	"seo_admin_title": {
 		"message": "Search engines and sharing",
 		"description": "The title of the admin page for the site name, descriptions, share image and favicon"
