@@ -2390,6 +2390,10 @@
 		"message": "Send again",
 		"description": "Button that queues a delivery again"
 	},
+	"webhooks_redeliver_refused": {
+		"message": "This delivery is already waiting to be sent.",
+		"description": "Status after a redelivery that was not queued, because the delivery is already waiting"
+	},
 	"webhooks_redelivered": {
 		"message": "Queued again.",
 		"description": "Status after a delivery is queued again"
@@ -2405,10 +2409,6 @@
 	"webhooks_error_credentials": {
 		"message": "The address must not contain a user name or password.",
 		"description": "Refusal: the URL carries credentials"
-	},
-	"webhooks_error_no_host": {
-		"message": "The address has no host name.",
-		"description": "Refusal: the URL has no host"
 	},
 	"webhooks_error_private_address": {
 		"message": "The address points into a private network, which this instance does not allow.",

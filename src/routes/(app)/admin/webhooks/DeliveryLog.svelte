@@ -15,6 +15,7 @@
 		TableHeaderCell,
 		TableRow,
 		Button,
+		P,
 	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import {
@@ -41,7 +42,7 @@
 	} as const;
 </script>
 
-<Heading level={3}>{m.webhooks_log_heading()}</Heading>
+<Heading level={2}>{m.webhooks_log_heading()}</Heading>
 <Table>
 	<TableCaption class="sr-only">{m.webhooks_log_caption()}</TableCaption>
 	<TableHead>
@@ -70,12 +71,19 @@
 				<TableCell>{delivery.lastStatus ?? "—"}</TableCell>
 				<TableCell>{delivery.lastError ?? "—"}</TableCell>
 				<TableCell>
-					{#if delivery.state !== "delivered"}
+					{#if delivery.state === "dead" || delivery.state === "vetoed"}
 						<Form form={again.preflight(DeliveryRef)}>
 							<input {...again.fields.endpointId.as("hidden", endpointId)} />
 							<input {...again.fields.deliveryId.as("hidden", delivery.id)} />
 							<Button>{m.webhooks_redeliver()}</Button>
 						</Form>
+					{/if}
+					{#if again.result}
+						<P role="status">
+							{again.result.queued
+								? m.webhooks_redelivered()
+								: m.webhooks_redeliver_refused()}
+						</P>
 					{/if}
 				</TableCell>
 			</TableRow>

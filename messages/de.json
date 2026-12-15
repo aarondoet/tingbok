@@ -1565,6 +1565,10 @@
 		"message": "Erneut senden",
 		"description": "Schaltfläche zum erneuten Einreihen einer Zustellung"
 	},
+	"webhooks_redeliver_refused": {
+		"message": "Diese Zustellung wartet bereits auf den Versand.",
+		"description": "Status after a redelivery that was not queued, because the delivery is already waiting"
+	},
 	"webhooks_redelivered": {
 		"message": "Erneut eingereiht.",
 		"description": "Status nach dem erneuten Einreihen einer Zustellung"
@@ -1580,10 +1584,6 @@
 	"webhooks_error_credentials": {
 		"message": "Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.",
 		"description": "Ablehnung: die URL enthält Zugangsdaten"
-	},
-	"webhooks_error_no_host": {
-		"message": "Die Adresse hat keinen Rechnernamen.",
-		"description": "Ablehnung: die URL hat keinen Rechner"
 	},
 	"webhooks_error_private_address": {
 		"message": "Die Adresse zeigt in ein privates Netz, das diese Instanz nicht erlaubt.",

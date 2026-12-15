@@ -145,7 +145,10 @@
 
 {#each list as endpoint (endpoint.id)}
 	{@const edit = updateWebhook.for(endpoint.id)}
-	<details class="mt-2">
+	<details
+		class="mt-2"
+		open={edit.result !== undefined || Boolean(edit.fields.allIssues()?.length)}
+	>
 		<summary>{m.webhooks_edit_summary({ url: endpoint.url })}</summary>
 		{#if edit.result}
 			<P role="status">{m.webhooks_saved()}</P>
