@@ -54,7 +54,10 @@ export type WebhookDeps = {
 	/** The public base URL (`PUBLIC_URL`), for the links the payloads carry. */
 	publicUrl: string;
 	/** Sends one request; a test replaces it. The production request connects to the approved address. */
-	post?: (target: WebhookTarget, options: Parameters<typeof postPinned>[1]) => Promise<PinnedResponse>;
+	post?: (
+		target: WebhookTarget,
+		options: Parameters<typeof postPinned>[1],
+	) => Promise<PinnedResponse>;
 	resolve?: Resolver;
 };
 
@@ -68,7 +71,10 @@ export type WebhookBody = {
 
 /** The key that seals the endpoint secrets, derived from the settings key (never the key itself). */
 export function secretKeyOf(settingsKey: Uint8Array): Uint8Array {
-	return Buffer.from(deriveKeyText(settingsKey, "tingbok/webhook-secret"), "base64url");
+	return Buffer.from(
+		deriveKeyText(settingsKey, "tingbok/webhook-secret"),
+		"base64url",
+	);
 }
 
 /** Whether a receiver answered with a success status. */
@@ -115,10 +121,14 @@ export async function fanOut(
 				.returning({ id: webhookDelivery.id });
 			if (!row) continue;
 			created += 1;
-			await jobs.enqueue(DELIVER_JOB, { deliveryId: row.id }, {
-				tx,
-				singletonKey: row.id,
-			});
+			await jobs.enqueue(
+				DELIVER_JOB,
+				{ deliveryId: row.id },
+				{
+					tx,
+					singletonKey: row.id,
+				},
+			);
 		}
 		return created;
 	});
@@ -246,10 +256,14 @@ export async function redeliverIn(
 		)
 		.returning({ id: webhookDelivery.id });
 	if (rows.length === 0) return false;
-	await jobs.enqueue(DELIVER_JOB, { deliveryId }, {
-		tx,
-		singletonKey: deliveryId,
-	});
+	await jobs.enqueue(
+		DELIVER_JOB,
+		{ deliveryId },
+		{
+			tx,
+			singletonKey: deliveryId,
+		},
+	);
 	return true;
 }
 

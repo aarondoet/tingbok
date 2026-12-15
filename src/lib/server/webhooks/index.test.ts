@@ -28,7 +28,9 @@ function deps(): WebhookDeps {
 			},
 		} as unknown as WebhookDeps["database"],
 		jobs: { enqueue: vi.fn(async () => "job") },
-		hooks: { run: vi.fn(async () => undefined) } as unknown as WebhookDeps["hooks"],
+		hooks: {
+			run: vi.fn(async () => undefined),
+		} as unknown as WebhookDeps["hooks"],
 		clock: () => ({}) as never,
 		settingsKey: new Uint8Array(32),
 		allowPrivate: false,
@@ -61,18 +63,17 @@ describe("the webhook handler", () => {
 
 	it("refuses to run before the dependencies are registered", async () => {
 		registerWebhookDeps(undefined as never);
-		await expect(webhookHandler.handle(event("core:protocol.created", facts), { attempt: 0 })).rejects.toThrow(
-			/not registered/,
-		);
+		await expect(
+			webhookHandler.handle(event("core:protocol.created", facts), {
+				attempt: 0,
+			}),
+		).rejects.toThrow(/not registered/);
 	});
 });
 
 describe("the data of an event", () => {
 	it("builds a protocol's data from the facts its change carried", async () => {
-		const data = await dataOf(
-			event("core:protocol.created", facts),
-			deps(),
-		);
+		const data = await dataOf(event("core:protocol.created", facts), deps());
 		expect(data).toEqual({
 			protocolId: facts.protocolId,
 			typeId: facts.typeId,
@@ -84,7 +85,11 @@ describe("the data of an event", () => {
 
 	it("adds the status change to a status event", async () => {
 		const data = await dataOf(
-			event("core:protocol.status-change", { ...facts, from: "planned", to: "draft" }),
+			event("core:protocol.status-change", {
+				...facts,
+				from: "planned",
+				to: "draft",
+			}),
 			deps(),
 		);
 		expect(data).toMatchObject({ from: "planned", to: "draft" });
@@ -106,20 +111,26 @@ describe("the data of an event", () => {
 				}),
 				deps(),
 			),
-		).toMatchObject({ attachmentId: "0194f0a0-0000-7000-8000-000000000009", access: "public" });
+		).toMatchObject({
+			attachmentId: "0194f0a0-0000-7000-8000-000000000009",
+			access: "public",
+		});
 	});
 
 	it("passes a plugin's data through unchanged", async () => {
 		const payload = { taskId: "t1" };
-		expect(await dataOf(event("builtin:todos/task-done", payload), deps())).toBe(
-			payload,
-		);
+		expect(
+			await dataOf(event("builtin:todos/task-done", payload), deps()),
+		).toBe(payload);
 	});
 
 	it("takes the plugin.enabled data as it is, checked by its schema", async () => {
 		expect(
 			await dataOf(
-				event("core:plugin.enabled", { pluginId: "builtin:todos", version: "1.0.0" }),
+				event("core:plugin.enabled", {
+					pluginId: "builtin:todos",
+					version: "1.0.0",
+				}),
 				deps(),
 			),
 		).toEqual({ pluginId: "builtin:todos", version: "1.0.0" });

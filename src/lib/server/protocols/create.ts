@@ -4,7 +4,8 @@
  */
 import { sql } from "drizzle-orm";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
-import { auditProtocolCreated } from "../audit/core.ts";import { emit } from "../outbox/index.ts";
+import { auditProtocolCreated } from "../audit/core.ts";
+import { emit } from "../outbox/index.ts";
 
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";

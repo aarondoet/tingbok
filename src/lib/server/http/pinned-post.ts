@@ -26,12 +26,7 @@ export type PinnedPostOptions = {
 /** Sends the body to the approved address; resolves with the status and the answer's start. */
 export function postPinned(
 	{ url, address, family }: WebhookTarget,
-	{
-		headers,
-		body,
-		timeoutMs = DELIVERY_TIMEOUT_MS,
-		ca,
-	}: PinnedPostOptions,
+	{ headers, body, timeoutMs = DELIVERY_TIMEOUT_MS, ca }: PinnedPostOptions,
 ): Promise<PinnedResponse> {
 	return new Promise((resolve, reject) => {
 		const req = request(

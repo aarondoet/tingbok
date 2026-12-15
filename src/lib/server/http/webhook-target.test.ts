@@ -37,7 +37,9 @@ describe("the webhook target check", () => {
 
 	it("refuses plain HTTP, a missing or malformed URL, and credentials", async () => {
 		const options = { allowPrivate: false, resolve: publicResolver };
-		expect(await refusal("http://hooks.example.org/", options)).toBe("not-https");
+		expect(await refusal("http://hooks.example.org/", options)).toBe(
+			"not-https",
+		);
 		expect(await refusal("not a url", options)).toBe("not-a-url");
 		expect(await refusal("https://user:pw@hooks.example.org/", options)).toBe(
 			"credentials",
@@ -55,7 +57,9 @@ describe("the webhook target check", () => {
 
 	it("refuses a private IP literal, and an IPv6 literal in brackets", async () => {
 		const options = { allowPrivate: false };
-		expect(await refusal("https://127.0.0.1/", options)).toBe("private-address");
+		expect(await refusal("https://127.0.0.1/", options)).toBe(
+			"private-address",
+		);
 		expect(await refusal("https://[::1]/", options)).toBe("private-address");
 		expect(
 			await refusal("https://[2606:4700:4700::1111]/", {
@@ -103,8 +107,8 @@ describe("the webhook target check", () => {
 	});
 
 	it("uses the system resolver when none is given", async () => {
-		expect(
-			await refusal("https://localhost/", { allowPrivate: false }),
-		).toBe("private-address");
+		expect(await refusal("https://localhost/", { allowPrivate: false })).toBe(
+			"private-address",
+		);
 	});
 });

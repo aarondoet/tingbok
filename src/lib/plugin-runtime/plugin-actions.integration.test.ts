@@ -1,4 +1,6 @@
-vi.mock("../server/jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
+vi.mock("../server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 /*
  * A plugin's actions, routes and events against PostgreSQL, through the instance's own registrations:
  * the remote function `callPluginAction`, the catch-all route and the outbox (the plugin's event reaches

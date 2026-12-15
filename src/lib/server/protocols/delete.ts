@@ -6,7 +6,8 @@
  */
 import { eq } from "drizzle-orm";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
-import { auditProtocolDeleted } from "../audit/core.ts";import { emit } from "../outbox/index.ts";
+import { auditProtocolDeleted } from "../audit/core.ts";
+import { emit } from "../outbox/index.ts";
 
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
@@ -55,7 +56,9 @@ export async function deleteProtocol(
 			slug: row.slug,
 			typeId: row.typeId,
 			typeName: type!.name,
-			date: row.startsAtLocal ? row.startsAtLocal.toPlainDate().toString() : null,
+			date: row.startsAtLocal
+				? row.startsAtLocal.toPlainDate().toString()
+				: null,
 		},
 	});
 	await change.hooks.run(

@@ -1,4 +1,6 @@
-vi.mock("../jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
+vi.mock("../jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 import * as Y from "@y/y";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

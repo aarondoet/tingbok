@@ -3,7 +3,10 @@
  * bound to the endpoint's id, so a sealed secret copied to another endpoint does not open. The secret
  * is never returned after it was shown once.
  */
-import { openSecret, sealSecret } from "../../plugin-runtime/settings-secrets.ts";
+import {
+	openSecret,
+	sealSecret,
+} from "../../plugin-runtime/settings-secrets.ts";
 
 function place(endpointId: string): string {
 	return `webhook:${endpointId}`;

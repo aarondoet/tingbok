@@ -18,17 +18,19 @@ import {
 	type WebhookTargetProblem,
 } from "../http/webhook-target.ts";
 import { knownEventTypes } from "./events.ts";
-import { redeliverIn, secretKeyOf, type WebhookBody, type WebhookDeps } from "./deliver.ts";
+import {
+	redeliverIn,
+	secretKeyOf,
+	type WebhookBody,
+	type WebhookDeps,
+} from "./deliver.ts";
 import { sealWebhookSecret } from "./secret.ts";
 import { generateWebhookSecret } from "./sign.ts";
 import type { WebhookDeliveryState } from "./states.ts";
 
 /** Refusals of the endpoint forms, with codes the UI shows. */
 export type EndpointProblem =
-	| "no-events"
-	| "unknown-event"
-	| "not-found"
-	| WebhookTargetProblem;
+	"no-events" | "unknown-event" | "not-found" | WebhookTargetProblem;
 
 export class WebhookEndpointError extends Error {
 	constructor(readonly problem: EndpointProblem) {
@@ -123,7 +125,11 @@ export async function createEndpoint(
 		await tx.insert(webhookEndpoint).values({
 			id,
 			url: target.url.toString(),
-			secretSealed: sealWebhookSecret(secretKeyOf(deps.settingsKey), id, secret),
+			secretSealed: sealWebhookSecret(
+				secretKeyOf(deps.settingsKey),
+				id,
+				secret,
+			),
 			events,
 			enabled: input.enabled,
 		});
@@ -190,7 +196,11 @@ export async function rotateSecret(
 		const rows = await tx
 			.update(webhookEndpoint)
 			.set({
-				secretSealed: sealWebhookSecret(secretKeyOf(deps.settingsKey), id, secret),
+				secretSealed: sealWebhookSecret(
+					secretKeyOf(deps.settingsKey),
+					id,
+					secret,
+				),
 				updatedAt: deps.clock(),
 			})
 			.where(eq(webhookEndpoint.id, id))
@@ -219,7 +229,10 @@ export async function rotateSecret(
 }
 
 /** Deletes an endpoint and its delivery log. */
-export async function deleteEndpoint(deps: EndpointDeps, id: string): Promise<void> {
+export async function deleteEndpoint(
+	deps: EndpointDeps,
+	id: string,
+): Promise<void> {
 	await deps.database.transaction(async (tx: Transaction) => {
 		const rows = await tx
 			.delete(webhookEndpoint)
@@ -248,7 +261,9 @@ export async function deleteEndpoint(deps: EndpointDeps, id: string): Promise<vo
 }
 
 /** Every endpoint, newest first, with how many of its deliveries are dead and pending. */
-export async function listEndpoints(database: Database): Promise<EndpointSummary[]> {
+export async function listEndpoints(
+	database: Database,
+): Promise<EndpointSummary[]> {
 	const endpoints = await database.query.webhookEndpoint.findMany({
 		orderBy: { createdAt: "desc" },
 	});
@@ -262,8 +277,9 @@ export async function listEndpoints(database: Database): Promise<EndpointSummary
 		.groupBy(webhookDelivery.endpointId, webhookDelivery.state);
 	return endpoints.map((endpoint) => {
 		const of = (state: WebhookDeliveryState) =>
-			counts.find((row) => row.endpointId === endpoint.id && row.state === state)
-				?.total ?? 0;
+			counts.find(
+				(row) => row.endpointId === endpoint.id && row.state === state,
+			)?.total ?? 0;
 		return {
 			id: endpoint.id,
 			url: endpoint.url,

@@ -34,7 +34,10 @@ export function protocolTitle({ typeName, date }: ProtocolFacts): string {
 }
 
 /** The data of a protocol event, as the receiver gets it. */
-export function protocolData(facts: ProtocolFacts, publicUrl: string): ProtocolData {
+export function protocolData(
+	facts: ProtocolFacts,
+	publicUrl: string,
+): ProtocolData {
 	return {
 		protocolId: facts.protocolId,
 		typeId: facts.typeId,

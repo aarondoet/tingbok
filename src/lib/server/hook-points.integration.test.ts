@@ -1,4 +1,6 @@
-vi.mock("./jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
+vi.mock("./jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 /**
  * The core hook emitters (P6-8), each driven by a test plugin that patches, vetoes or resolves.
  * The engine is the real one on a real database and the real outbox logic: an `after` handler runs
@@ -9,7 +11,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "@y/y";
 import { isHttpError } from "@sveltejs/kit";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { HookAbort, type PluginId } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone, setTimezoneResolver } from "#lib/time/timezone.ts";

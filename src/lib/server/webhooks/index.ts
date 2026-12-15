@@ -53,7 +53,10 @@ async function factsOf(
 	payload: Record<string, unknown>,
 	deps: WebhookDeps,
 ): Promise<ProtocolFacts> {
-	if (typeof payload.slug === "string" && typeof payload.typeName === "string") {
+	if (
+		typeof payload.slug === "string" &&
+		typeof payload.typeName === "string"
+	) {
 		return {
 			protocolId: String(payload.protocolId),
 			slug: payload.slug,
@@ -74,7 +77,8 @@ async function factsOf(
 		.innerJoin(meetingType, eq(meetingType.id, protocol.typeId))
 		.where(eq(protocol.id, String(payload.protocolId)))
 		.then((rows) => rows[0]);
-	if (!row) throw new Error(`The protocol ${String(payload.protocolId)} is not there`);
+	if (!row)
+		throw new Error(`The protocol ${String(payload.protocolId)} is not there`);
 	return {
 		protocolId: row.id,
 		slug: row.slug,
@@ -156,7 +160,12 @@ export async function webhookJobs(): Promise<JobDefinition[]> {
 		},
 		{
 			name: PURGE_JOB,
-			retry: { limit: 5, delaySeconds: 60, backoff: true, maxDelaySeconds: 3600 },
+			retry: {
+				limit: 5,
+				delaySeconds: 60,
+				backoff: true,
+				maxDelaySeconds: 3600,
+			},
 			handler: async () => {
 				const deps = depsOrThrow();
 				await purgeOld(deps.database, deps.clock);

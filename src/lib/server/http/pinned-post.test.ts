@@ -28,7 +28,12 @@ beforeAll(async () => {
 			body += chunk.toString("utf8");
 		});
 		req.on("end", () => {
-			seen.push({ method: req.method, url: req.url, body, headers: req.headers });
+			seen.push({
+				method: req.method,
+				url: req.url,
+				body,
+				headers: req.headers,
+			});
 			if (req.url === "/redirect") {
 				res.writeHead(302, { location: "/elsewhere" });
 				res.end("moved");
@@ -115,7 +120,12 @@ describe("the pinned webhook request", () => {
 
 	it("gives up when the receiver does not answer in time", async () => {
 		await expect(
-			postPinned(target("/slow"), { headers: {}, body: "", timeoutMs: 200, ca }),
+			postPinned(target("/slow"), {
+				headers: {},
+				body: "",
+				timeoutMs: 200,
+				ca,
+			}),
 		).rejects.toThrow(/did not answer/);
 	});
 

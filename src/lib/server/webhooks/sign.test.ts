@@ -26,8 +26,12 @@ describe("the webhook signature", () => {
 	it("signs the timestamp and the exact body", () => {
 		expect(signBody(secret, now, body)).toMatch(/^sha256=[0-9a-f]{64}$/);
 		expect(signBody(secret, now, body)).toBe(signBody(secret, now, body));
-		expect(signBody(secret, now, body)).not.toBe(signBody(secret, now + 1, body));
-		expect(signBody(secret, now, body)).not.toBe(signBody(secret, now, `${body} `));
+		expect(signBody(secret, now, body)).not.toBe(
+			signBody(secret, now + 1, body),
+		);
+		expect(signBody(secret, now, body)).not.toBe(
+			signBody(secret, now, `${body} `),
+		);
 		expect(signBody("other", now, body)).not.toBe(signBody(secret, now, body));
 	});
 
@@ -82,7 +86,9 @@ describe("the webhook signature", () => {
 	it("refuses a malformed timestamp or signature without throwing", () => {
 		expect(verifySignature({ ...received(), timestamp: "12a" })).toBe(false);
 		expect(verifySignature({ ...received(), timestamp: "" })).toBe(false);
-		expect(verifySignature({ ...received(), signature: "sha256=00" })).toBe(false);
+		expect(verifySignature({ ...received(), signature: "sha256=00" })).toBe(
+			false,
+		);
 	});
 
 	it("generates secrets with the prefix and enough entropy", () => {

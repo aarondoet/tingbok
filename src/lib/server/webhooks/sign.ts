@@ -18,7 +18,11 @@ export function generateWebhookSecret(): string {
 }
 
 /** The `X-Signature` value for a body sent at `timestamp` (Unix seconds). */
-export function signBody(secret: string, timestamp: number, body: string): string {
+export function signBody(
+	secret: string,
+	timestamp: number,
+	body: string,
+): string {
 	const mac = createHmac("sha256", secret)
 		.update(`${timestamp}.${body}`)
 		.digest("hex");

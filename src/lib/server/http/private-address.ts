@@ -30,7 +30,10 @@ function ipv4ToInt(address: string): number {
 		.reduce((acc, octet) => acc * 256 + Number(octet), 0);
 }
 
-function inV4Range(address: number, [first, bits]: readonly [string, number]): boolean {
+function inV4Range(
+	address: number,
+	[first, bits]: readonly [string, number],
+): boolean {
 	const size = 2 ** (32 - bits);
 	const start = Math.floor(ipv4ToInt(first) / size) * size;
 	return address >= start && address < start + size;
@@ -61,7 +64,11 @@ function ipv6Groups(address: string): number[] {
 	if (tail === undefined) return parse(head);
 	const left = parse(head);
 	const right = parse(tail);
-	return [...left, ...new Array<number>(8 - left.length - right.length).fill(0), ...right];
+	return [
+		...left,
+		...new Array<number>(8 - left.length - right.length).fill(0),
+		...right,
+	];
 }
 
 /**
@@ -74,7 +81,8 @@ export function isPrivateAddress(address: string): boolean {
 	if (family === 4) return isPrivateIPv4(address);
 	if (family !== 6) return true;
 	const groups = ipv6Groups(address);
-	const mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
+	const mapped =
+		groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
 	if (mapped) {
 		const v4 = groups[6]! * 65536 + groups[7]!;
 		return isPrivateIPv4(

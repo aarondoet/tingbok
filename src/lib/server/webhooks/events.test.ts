@@ -80,8 +80,12 @@ describe("the core event schemas", () => {
 
 	it("refuses a protocol event that carries a non-date or a non-link", () => {
 		const schema = CORE_WEBHOOK_EVENTS[0]!.schema;
-		expect(v.safeParse(schema, { ...data, date: "15.12.2026" }).success).toBe(false);
-		expect(v.safeParse(schema, { ...data, url: "not a url" }).success).toBe(false);
+		expect(v.safeParse(schema, { ...data, date: "15.12.2026" }).success).toBe(
+			false,
+		);
+		expect(v.safeParse(schema, { ...data, url: "not a url" }).success).toBe(
+			false,
+		);
 	});
 
 	it("maps an outbox name to its receiver type", () => {

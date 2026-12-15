@@ -1,4 +1,6 @@
-vi.mock("../jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
+vi.mock("../jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";

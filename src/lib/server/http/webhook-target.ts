@@ -66,7 +66,10 @@ export async function resolveWebhookTarget(
 					throw new WebhookTargetError("unresolved");
 				});
 	if (answers.length === 0) throw new WebhookTargetError("unresolved");
-	if (!allowPrivate && answers.some((answer) => isPrivateAddress(answer.address))) {
+	if (
+		!allowPrivate &&
+		answers.some((answer) => isPrivateAddress(answer.address))
+	) {
 		throw new WebhookTargetError("private-address");
 	}
 	const first = answers[0]!;

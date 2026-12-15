@@ -68,13 +68,11 @@ const protocolFacts = {
 	url: "https://example.org/protocols/board-2026-01-05",
 };
 
-function setup(
-	overrides: Partial<WebhookDeps> = {},
-) {
+function setup(overrides: Partial<WebhookDeps> = {}) {
 	const clock = new FakeClock("2026-01-05T09:00:00Z");
 	const enqueue = vi.fn<Jobs["enqueue"]>(async () => "job");
 	const post = vi.fn(async () => ({ status: 204, snippet: "" }));
-	const run = vi.fn(async (_point: string, _payload: unknown) => undefined);
+	const run = vi.fn(async () => undefined);
 	const deps: WebhookDeps = {
 		database: db,
 		jobs: { enqueue },
@@ -90,9 +88,20 @@ function setup(
 	return { deps, clock, enqueue, post, hooks: run };
 }
 
-async function pendingDelivery(endpointId: string, eventName = "core:protocol.created") {
+async function pendingDelivery(
+	endpointId: string,
+	eventName = "core:protocol.created",
+) {
 	const event = eventOf(eventName);
-	await fanOut({ database: db, jobs: { enqueue: vi.fn(async () => "j") }, clock: () => event.createdAt }, event, protocolFacts);
+	await fanOut(
+		{
+			database: db,
+			jobs: { enqueue: vi.fn(async () => "j") },
+			clock: () => event.createdAt,
+		},
+		event,
+		protocolFacts,
+	);
 	const row = await db.query.webhookDelivery.findFirst({
 		where: { endpointId, eventId: event.id },
 	});
@@ -145,7 +154,11 @@ describe("the fan-out", () => {
 		await endpoint(["protocol.created"]);
 		const enqueue = vi.fn<Jobs["enqueue"]>(async () => "job");
 		const event = eventOf("core:protocol.created");
-		const deps = { database: db, jobs: { enqueue }, clock: () => event.createdAt };
+		const deps = {
+			database: db,
+			jobs: { enqueue },
+			clock: () => event.createdAt,
+		};
 		expect(await fanOut(deps, event, protocolFacts)).toBe(1);
 		expect(await fanOut(deps, event, protocolFacts)).toBe(0);
 		expect(enqueue).toHaveBeenCalledTimes(1);
@@ -156,13 +169,19 @@ describe("the fan-out", () => {
 		const event = eventOf("builtin:todos/task-done");
 		expect(
 			await fanOut(
-				{ database: db, jobs: { enqueue: vi.fn(async () => "j") }, clock: () => event.createdAt },
+				{
+					database: db,
+					jobs: { enqueue: vi.fn(async () => "j") },
+					clock: () => event.createdAt,
+				},
 				event,
 				{ taskId: "t1" },
 			),
 		).toBe(1);
 		const [row] = await db.query.webhookDelivery.findMany();
-		expect((row!.payload as { type: string }).type).toBe("builtin:todos/task-done");
+		expect((row!.payload as { type: string }).type).toBe(
+			"builtin:todos/task-done",
+		);
 	});
 });
 
@@ -172,7 +191,9 @@ describe("a delivery attempt", () => {
 		const row = await pendingDelivery(endpointId);
 		const { deps, post, clock } = setup();
 
-		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe("delivered");
+		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe(
+			"delivered",
+		);
 
 		expect(post).toHaveBeenCalledTimes(1);
 		const [target, options] = post.mock.calls[0] as unknown as [
@@ -181,7 +202,9 @@ describe("a delivery attempt", () => {
 		];
 		expect(target.address).toBe(PUBLIC_ADDRESS);
 		expect(options.headers["x-event-id"]).toBe(row.eventId);
-		expect(options.headers["x-timestamp"]).toBe(String(Math.floor(clock.now().epochMilliseconds / 1000)));
+		expect(options.headers["x-timestamp"]).toBe(
+			String(Math.floor(clock.now().epochMilliseconds / 1000)),
+		);
 		expect(
 			verifySignature({
 				secret: SECRET,
@@ -191,9 +214,14 @@ describe("a delivery attempt", () => {
 				now: Math.floor(clock.now().epochMilliseconds / 1000),
 			}),
 		).toBe(true);
-		expect(JSON.parse(options.body)).toMatchObject({ id: row.eventId, type: "protocol.created" });
+		expect(JSON.parse(options.body)).toMatchObject({
+			id: row.eventId,
+			type: "protocol.created",
+		});
 
-		const after = await db.query.webhookDelivery.findFirst({ where: { id: row.id } });
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
 		expect(after).toMatchObject({
 			state: "delivered",
 			lastStatus: 204,
@@ -209,9 +237,13 @@ describe("a delivery attempt", () => {
 		const { deps, post } = setup();
 		await deliverOne(deps, row.id, { attempt: 0, final: false });
 		post.mockClear();
-		expect(await deliverOne(deps, row.id, { attempt: 1, final: false })).toBe("skipped");
+		expect(await deliverOne(deps, row.id, { attempt: 1, final: false })).toBe(
+			"skipped",
+		);
 		expect(post).not.toHaveBeenCalled();
-		expect(await deliverOne(deps, uuidv7(), { attempt: 0, final: false })).toBe("skipped");
+		expect(await deliverOne(deps, uuidv7(), { attempt: 0, final: false })).toBe(
+			"skipped",
+		);
 	});
 
 	it("records a receiver's refusal and rethrows so the job retries", async () => {
@@ -220,10 +252,12 @@ describe("a delivery attempt", () => {
 		const { deps } = setup({
 			post: async () => ({ status: 500, snippet: "boom" }),
 		});
-		await expect(deliverOne(deps, row.id, { attempt: 0, final: false })).rejects.toThrow(
-			"The receiver answered 500",
-		);
-		const after = await db.query.webhookDelivery.findFirst({ where: { id: row.id } });
+		await expect(
+			deliverOne(deps, row.id, { attempt: 0, final: false }),
+		).rejects.toThrow("The receiver answered 500");
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
 		expect(after).toMatchObject({
 			state: "pending",
 			attempts: 1,
@@ -235,12 +269,21 @@ describe("a delivery attempt", () => {
 	it("marks the last attempt dead", async () => {
 		const endpointId = await endpoint(["protocol.created"]);
 		const row = await pendingDelivery(endpointId);
-		const { deps } = setup({ post: async () => { throw new Error("connection reset"); } });
-		await expect(deliverOne(deps, row.id, { attempt: 7, final: true })).rejects.toThrow(
-			"connection reset",
-		);
-		const after = await db.query.webhookDelivery.findFirst({ where: { id: row.id } });
-		expect(after).toMatchObject({ state: "dead", lastError: "connection reset" });
+		const { deps } = setup({
+			post: async () => {
+				throw new Error("connection reset");
+			},
+		});
+		await expect(
+			deliverOne(deps, row.id, { attempt: 7, final: true }),
+		).rejects.toThrow("connection reset");
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
+		expect(after).toMatchObject({
+			state: "dead",
+			lastError: "connection reset",
+		});
 	});
 
 	it("refuses a target that resolves to a private address, unless private targets are allowed", async () => {
@@ -260,9 +303,9 @@ describe("a delivery attempt", () => {
 			allowPrivate: true,
 			resolve: async () => [{ address: "10.0.0.7", family: 4 }],
 		});
-		expect(await deliverOne(allowed.deps, row.id, { attempt: 0, final: false })).toBe(
-			"delivered",
-		);
+		expect(
+			await deliverOne(allowed.deps, row.id, { attempt: 0, final: false }),
+		).toBe("delivered");
 		expect(allowed.post).toHaveBeenCalledTimes(1);
 	});
 
@@ -273,10 +316,17 @@ describe("a delivery attempt", () => {
 		hooks.mockRejectedValueOnce(
 			new HookAbort({ key: "plugin.vetoed" } as never),
 		);
-		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe("vetoed");
+		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe(
+			"vetoed",
+		);
 		expect(post).not.toHaveBeenCalled();
-		const after = await db.query.webhookDelivery.findFirst({ where: { id: row.id } });
-		expect(after).toMatchObject({ state: "vetoed", lastError: "plugin.vetoed" });
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
+		expect(after).toMatchObject({
+			state: "vetoed",
+			lastError: "plugin.vetoed",
+		});
 	});
 
 	it("passes the endpoint and the event type to the webhook.dispatch hook", async () => {
@@ -295,9 +345,9 @@ describe("a delivery attempt", () => {
 		const row = await pendingDelivery(endpointId);
 		const { deps, hooks } = setup();
 		hooks.mockRejectedValueOnce(new Error("hook crashed"));
-		await expect(deliverOne(deps, row.id, { attempt: 0, final: false })).rejects.toThrow(
-			"hook crashed",
-		);
+		await expect(
+			deliverOne(deps, row.id, { attempt: 0, final: false }),
+		).rejects.toThrow("hook crashed");
 	});
 });
 
@@ -312,27 +362,52 @@ describe("redelivery and the purge", () => {
 		const enqueue = vi.fn<Jobs["enqueue"]>(async () => "job");
 		const clock = new FakeClock("2026-01-06T00:00:00Z");
 
-		expect(await redeliverOne({ database: db, jobs: { enqueue }, clock: clock.now }, row.id)).toBe(true);
+		expect(
+			await redeliverOne(
+				{ database: db, jobs: { enqueue }, clock: clock.now },
+				row.id,
+			),
+		).toBe(true);
 
-		const after = await db.query.webhookDelivery.findFirst({ where: { id: row.id } });
-		expect(after).toMatchObject({ state: "pending", attempts: 0, lastError: null });
-		expect(enqueue).toHaveBeenCalledWith(DELIVER_JOB, { deliveryId: row.id }, expect.anything());
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
+		expect(after).toMatchObject({
+			state: "pending",
+			attempts: 0,
+			lastError: null,
+		});
+		expect(enqueue).toHaveBeenCalledWith(
+			DELIVER_JOB,
+			{ deliveryId: row.id },
+			expect.anything(),
+		);
 	});
 
 	it("refuses to redeliver a pending delivery, an unknown one, or one of another endpoint", async () => {
 		const endpointId = await endpoint(["protocol.created"]);
 		const row = await pendingDelivery(endpointId);
 		const enqueue = vi.fn<Jobs["enqueue"]>(async () => "job");
-		const deps = { database: db, jobs: { enqueue }, clock: new FakeClock().now };
+		const deps = {
+			database: db,
+			jobs: { enqueue },
+			clock: new FakeClock().now,
+		};
 		expect(await redeliverOne(deps, row.id)).toBe(false);
 		expect(await redeliverOne(deps, uuidv7())).toBe(false);
-		await db.update(webhookDelivery).set({ state: "delivered", deliveredAt: new FakeClock().now() }).where((await import("drizzle-orm")).eq(webhookDelivery.id, row.id));
+		await db
+			.update(webhookDelivery)
+			.set({ state: "delivered", deliveredAt: new FakeClock().now() })
+			.where((await import("drizzle-orm")).eq(webhookDelivery.id, row.id));
 		expect(await redeliverOne(deps, row.id, uuidv7())).toBe(false);
 		expect(enqueue).not.toHaveBeenCalled();
 	});
 
 	it("removes deliveries older than the retention and keeps the rest", async () => {
-		const endpointId = await endpoint(["protocol.created", "protocol.published"]);
+		const endpointId = await endpoint([
+			"protocol.created",
+			"protocol.published",
+		]);
 		const old = await pendingDelivery(endpointId, "core:protocol.created");
 		await db
 			.update(webhookDelivery)

@@ -1,4 +1,6 @@
-vi.mock("../../../../lib/server/jobs/index.ts", () => ({ jobs: () => ({ enqueue: async () => "job" }) }));
+vi.mock("../../../../lib/server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";

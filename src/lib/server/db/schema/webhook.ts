@@ -84,7 +84,10 @@ export const webhookDelivery = pgTable(
 		deliveredAt: instantTz("delivered_at"),
 	},
 	(table) => [
-		unique("webhook_delivery_endpoint_event").on(table.endpointId, table.eventId),
+		unique("webhook_delivery_endpoint_event").on(
+			table.endpointId,
+			table.eventId,
+		),
 		index("webhook_delivery_state_idx").on(table.state),
 		index("webhook_delivery_created_at_idx").on(table.createdAt),
 		check(
