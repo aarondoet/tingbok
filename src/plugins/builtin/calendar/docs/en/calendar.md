@@ -1,0 +1,52 @@
+# Calendar
+
+The **Calendar** plugin connects CalDAV calendar accounts, sends the app's events (such as meeting dates and todo deadlines) to them, and lets each person choose which events they receive. Other plugins use it to send events; nothing else in the app talks to calendar servers.
+
+## Your calendar accounts
+
+Open **Settings → Calendars** to add an account:
+
+- **Name**, **Server address** (an `https://` address of a CalDAV server), **User name** and **Password**. The password is stored encrypted and is never shown again; leave it empty when you edit an account to keep the stored one.
+- **Test connection** signs in and lists the calendars the account can reach, so you can check the settings before you save.
+
+Each calendar of an account has two switches:
+
+- **Show events from this calendar** marks a calendar whose events the app may read. Reading them in the app's lists comes in a later release; the setting is kept now.
+- **Send events here** lets the app write events into the calendar.
+
+One calendar is your **default**. It must receive events.
+
+## What you receive
+
+Under **What you receive** you see each kind of event the app can send, such as meeting dates or todo deadlines. Switch a kind on or off, and choose the calendar it goes to: **My default calendar**, or any calendar that receives events. Each kind starts switched on or off as the app defines it.
+
+## Shared calendars (administrators)
+
+Under **Settings → Calendars** an administrator can add **shared accounts** for team calendars, with the same settings as a personal account, and mark their calendars as receiving events.
+
+An administrator also chooses:
+
+- **When an event is removed**: delete it from the calendars, or keep it and mark it as cancelled (`STATUS:CANCELLED`). Keeping it leaves a record of the event for the people who received it.
+- **Shared calendar** of a meeting type (in the meeting type's settings): the team calendar that receives the events of that type meant for everyone who shares it. Only a calendar of a shared account that receives events can be chosen. A meeting type without one sends nothing to a shared calendar.
+
+## How events are kept up to date
+
+An event the app sends is written to each calendar once and then updated in place, so a change to the event replaces the same calendar entry and does not create a duplicate. When the app changes an event, it overwrites any edit someone made to that entry in a calendar app. Edits made in a calendar app never change the meeting or the todo the event came from.
+
+If someone changed an entry in a calendar app, the app's version replaces that change, and the event is flagged *Changed in the calendar* until the next write of the event. An entry that was removed from the server is written again on the next change.
+
+Use **Resync all** (administrators) to send every event again, for example after a server was replaced.
+
+## Server addresses
+
+A calendar server address must be an `https://` address without a user name in it, and its host must resolve to public addresses only. This protects the instance from being used to reach its own internal network. An instance administrator can allow private addresses, for example a calendar server on the local network, by setting `CALDAV_ALLOW_PRIVATE=1`. Plain `http://` addresses are not accepted.
+
+## For other plugins
+
+Plugins write events through the exports of `builtin:calendar`:
+
+- `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose.
+- `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, and its audience: users, groups, everyone, or the shared calendar. Writing the same event again updates it.
+- `removeEvent` removes an event by its source key.
+
+The `CalendarPicker` component lets a plugin offer a calendar choice; the `EventForm`, `EventList` and `CalendarBadge` components show events and create them. These components need the Calendar plugin; without it, the plugin that uses them should hide them.

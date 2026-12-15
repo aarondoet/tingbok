@@ -64,6 +64,8 @@ import {
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
+import { pluginOutboundHttp } from "./outbound-http.ts";
+import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
 import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
@@ -425,6 +427,10 @@ function contextFor(
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
+		secrets: pluginSecrets(id, startupConfig().settingsEncryptionKey.reveal()),
+		http: pluginOutboundHttp({
+			allowPrivate: startupConfig().caldav.allowPrivate,
+		}),
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,

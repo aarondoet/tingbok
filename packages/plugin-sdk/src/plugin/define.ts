@@ -8,7 +8,7 @@ import type {
 	ServerContext,
 	SettingsSchemas,
 } from "./context.ts";
-import type { PluginClientExports, PluginExports } from "./exports.ts";
+import type { CallerExports, PluginExports } from "./exports.ts";
 import { type PluginManifest, validateManifest } from "./manifest.ts";
 
 /** Validates the manifest (an invalid one is a `ManifestValidationError`) and returns it typed. */
@@ -21,7 +21,11 @@ export function definePlugin<S extends SettingsSchemas>(
 /** What `setup` may return: the plugin's public API, or nothing. */
 type Setup<Ctx, Exports> = (
 	ctx: Ctx,
-) => Exports | void | Promise<Exports | void>;
+) =>
+	| Exports
+	| CallerExports<Exports>
+	| void
+	| Promise<Exports | CallerExports<Exports> | void>;
 
 /** The actions of a server entry that declares none. */
 export type NoActions = Record<never, never>;
@@ -72,9 +76,10 @@ export interface ClientEntry<E> {
 	readonly setup: Setup<ClientContext, E>;
 }
 
-export function defineClient<
-	E extends PluginClientExports[keyof PluginClientExports] | undefined =
-		undefined,
->(setup: Setup<ClientContext, E>): ClientEntry<E> {
+// No constraint on `E`: a setup that returns nothing must infer `void`, not the union of every plugin's client
+// exports (the constraint's fallback, which would leak into every plugin's API snapshot).
+export function defineClient<E = undefined>(
+	setup: Setup<ClientContext, E>,
+): ClientEntry<E> {
 	return { kind: "client", setup };
 }

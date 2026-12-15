@@ -1,0 +1,160 @@
+import ICAL from "ical.js";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { describe, expect, it } from "vitest";
+import { buildIcs, type IcsEvent } from "./ics.ts";
+import { instantOf, wallClockOf, wallClockText } from "./values.ts";
+
+const STAMP = Temporal.Instant.from("2026-12-01T10:00:00Z");
+
+function event(overrides: Partial<IcsEvent> = {}): IcsEvent {
+	return {
+		uid: "u-1@example.org",
+		stamp: STAMP,
+		title: "Board meeting",
+		start: Temporal.PlainDateTime.from("2026-12-12T18:00:00"),
+		end: Temporal.PlainDateTime.from("2026-12-12T19:30:00"),
+		status: "CONFIRMED",
+		...overrides,
+	};
+}
+
+function parsedEvent(text: string): ICAL.Component {
+	const root = new ICAL.Component(ICAL.parse(text));
+	return root.getFirstSubcomponent("vevent") as ICAL.Component;
+}
+
+describe("values", () => {
+	it("round-trips wall-clock text for dates and date-times", () => {
+		const date = Temporal.PlainDate.from("2026-12-12");
+		const time = Temporal.PlainDateTime.from("2026-12-12T18:00:00");
+		expect(wallClockText(date)).toBe("2026-12-12");
+		expect(wallClockText(time)).toBe("2026-12-12T18:00:00");
+		expect(wallClockOf("2026-12-12")).toEqual(date);
+		expect(wallClockOf("2026-12-12T18:00:00")).toEqual(time);
+	});
+
+	it("derives the UTC instant in the zone, including summer time", () => {
+		const winter = Temporal.PlainDateTime.from("2026-12-12T18:00:00");
+		const summer = Temporal.PlainDateTime.from("2026-07-12T18:00:00");
+		expect(instantOf(winter, "Europe/Berlin").toString()).toBe(
+			"2026-12-12T17:00:00Z",
+		);
+		expect(instantOf(summer, "Europe/Berlin").toString()).toBe(
+			"2026-07-12T16:00:00Z",
+		);
+	});
+
+	it("takes the later time for a wall-clock value inside a DST gap", () => {
+		// 2026-03-29 02:30 does not exist in Europe/Berlin; compatible disambiguation shifts it forward.
+		const gap = Temporal.PlainDateTime.from("2026-03-29T02:30:00");
+		expect(instantOf(gap, "Europe/Berlin").toString()).toBe(
+			"2026-03-29T01:30:00Z",
+		);
+	});
+});
+
+describe("ics", () => {
+	it("writes a timed event in UTC with CRLF endings and a stable stamp", () => {
+		const text = buildIcs(event(), "Europe/Berlin");
+		expect(text.endsWith("\r\n")).toBe(true);
+		expect(text).toContain("DTSTART:20261212T170000Z\r\n");
+		expect(text).toContain("DTEND:20261212T183000Z\r\n");
+		expect(text).toContain("DTSTAMP:20261201T100000Z\r\n");
+		expect(buildIcs(event(), "Europe/Berlin")).toBe(text);
+	});
+
+	it("parses back with ical.js to the same UID, summary, status and times", () => {
+		const parsed = parsedEvent(buildIcs(event(), "Europe/Berlin"));
+		expect(parsed.getFirstPropertyValue("uid")).toBe("u-1@example.org");
+		expect(parsed.getFirstPropertyValue("summary")).toBe("Board meeting");
+		expect(parsed.getFirstPropertyValue("status")).toBe("CONFIRMED");
+		const start = parsed.getFirstPropertyValue("dtstart") as ICAL.Time;
+		expect(start.toICALString()).toBe("20261212T170000Z");
+	});
+
+	it("omits DTEND for a timed event without an end", () => {
+		const text = buildIcs(event({ end: undefined }), "UTC");
+		expect(text).not.toContain("DTEND");
+	});
+
+	it("writes an all-day event as VALUE=DATE with an exclusive end", () => {
+		const text = buildIcs(
+			event({
+				start: Temporal.PlainDate.from("2026-12-12"),
+				end: Temporal.PlainDate.from("2026-12-13"),
+			}),
+			"Europe/Berlin",
+		);
+		expect(text).toContain("DTSTART;VALUE=DATE:20261212\r\n");
+		expect(text).toContain("DTEND;VALUE=DATE:20261214\r\n");
+		const start = parsedEvent(text).getFirstPropertyValue(
+			"dtstart",
+		) as ICAL.Time;
+		expect(start.isDate).toBe(true);
+	});
+
+	it("writes an all-day event without an end and no DTEND", () => {
+		const text = buildIcs(
+			event({ start: Temporal.PlainDate.from("2026-12-12"), end: undefined }),
+			"UTC",
+		);
+		expect(text).toContain("DTSTART;VALUE=DATE:20261212\r\n");
+		expect(text).not.toContain("DTEND");
+	});
+
+	it("rejects mixed wall-clock kinds", () => {
+		expect(() =>
+			buildIcs(event({ start: Temporal.PlainDate.from("2026-12-12") }), "UTC"),
+		).toThrow(RangeError);
+		expect(() =>
+			buildIcs(event({ end: Temporal.PlainDate.from("2026-12-12") }), "UTC"),
+		).toThrow(RangeError);
+	});
+
+	it("escapes text values and keeps description, location and url", () => {
+		const text = buildIcs(
+			event({
+				title: "Budget; review, final\\draft",
+				description: "line one\nline two",
+				location: "Room 4",
+				url: "https://example.org/meeting",
+			}),
+			"UTC",
+		);
+		const parsed = parsedEvent(text);
+		expect(parsed.getFirstPropertyValue("summary")).toBe(
+			"Budget; review, final\\draft",
+		);
+		expect(parsed.getFirstPropertyValue("description")).toBe(
+			"line one\nline two",
+		);
+		expect(parsed.getFirstPropertyValue("location")).toBe("Room 4");
+		expect(parsed.getFirstPropertyValue("url")).toBe(
+			"https://example.org/meeting",
+		);
+	});
+
+	it("omits empty optional text", () => {
+		const text = buildIcs(
+			event({ description: "", location: "", url: "" }),
+			"UTC",
+		);
+		expect(text).not.toContain("DESCRIPTION");
+		expect(text).not.toContain("LOCATION");
+		expect(text).not.toContain("URL");
+	});
+
+	it("writes a tentative event as STATUS:TENTATIVE", () => {
+		const parsed = parsedEvent(buildIcs(event({ status: "TENTATIVE" }), "UTC"));
+		expect(parsed.getFirstPropertyValue("status")).toBe("TENTATIVE");
+	});
+
+	it("folds long lines at 75 octets, never inside a multi-byte character", () => {
+		const title = "ä".repeat(120);
+		const text = buildIcs(event({ title }), "UTC");
+		for (const line of text.split("\r\n")) {
+			expect(new TextEncoder().encode(line).byteLength).toBeLessThanOrEqual(75);
+		}
+		expect(parsedEvent(text).getFirstPropertyValue("summary")).toBe(title);
+	});
+});

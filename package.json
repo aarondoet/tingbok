@@ -6,7 +6,8 @@
 		".",
 		"packages/*",
 		"tools/*",
-		"src/plugins/builtin/mail"
+		"src/plugins/builtin/mail",
+		"src/plugins/builtin/calendar"
 	],
 	"engines": {
 		"node": "^26.14.0"

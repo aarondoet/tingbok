@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { db, startDatabase, stopDatabase } from "../db/index.ts";
-import { user } from "../db/schema/index.ts";
+import { group, user, userGroup } from "../db/schema/index.ts";
 import { MAX_USER_SEARCH, userDirectory } from "./directory.ts";
 
 const testDatabase = await useTestDatabase();
@@ -106,5 +106,38 @@ describe("the user directory", () => {
 			await userDirectory().search("many.example", { limit: 1000 }),
 		).toHaveLength(12);
 		expect(MAX_USER_SEARCH).toBe(50);
+	});
+
+	it("lists the accounts in any of the given groups, each once, and none for no groups", async () => {
+		const board = await addUser({
+			name: "Gina Board",
+			email: "gina@grp.example",
+		});
+		const staff = await addUser({
+			name: "Hal Staff",
+			email: "hal@grp.example",
+		});
+		await addUser({ name: "Ivo Nobody", email: "ivo@grp.example" });
+		const [boardGroup] = await db()
+			.insert(group)
+			.values({ name: "board-grp" })
+			.returning({ id: group.id });
+		const [staffGroup] = await db()
+			.insert(group)
+			.values({ name: "staff-grp" })
+			.returning({ id: group.id });
+		await db()
+			.insert(userGroup)
+			.values([
+				{ userId: board, groupId: boardGroup!.id },
+				{ userId: board, groupId: staffGroup!.id },
+				{ userId: staff, groupId: staffGroup!.id },
+			]);
+		const directory = userDirectory();
+		const found = await directory.withGroups(["board-grp", "staff-grp"]);
+		expect(found).toEqual([board, staff].sort());
+		expect(await directory.withGroups(["board-grp"])).toEqual([board]);
+		expect(await directory.withGroups(["unknown-grp"])).toEqual([]);
+		expect(await directory.withGroups([])).toEqual([]);
 	});
 });

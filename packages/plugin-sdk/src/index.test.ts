@@ -16,6 +16,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"defineClient",
 			"definePlugin",
 			"defineServer",
+			"exportsFor",
 			"isPluginId",
 			"isValidRange",
 			"isValidVersion",

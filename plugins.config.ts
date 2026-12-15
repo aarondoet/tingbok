@@ -8,4 +8,5 @@ export const plugins: readonly string[] = [
 	"src/plugins/builtin/attendance",
 	"src/plugins/builtin/printer",
 	"src/plugins/builtin/mail",
+	"src/plugins/builtin/calendar",
 ];

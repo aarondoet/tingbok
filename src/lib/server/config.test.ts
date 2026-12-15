@@ -920,6 +920,7 @@ describe("describeSources", () => {
 			BUS_HEARTBEAT_INTERVAL_SECONDS: "default",
 			BUS_HEARTBEAT_TIMEOUT_SECONDS: "default",
 			BUS_QUEUE_USAGE_WARN: "default",
+			CALDAV_ALLOW_PRIVATE: "unset",
 			WEBHOOK_ALLOW_PRIVATE: "unset",
 			WORKER_ONLY: "unset",
 			WORKER_DISABLED: "unset",

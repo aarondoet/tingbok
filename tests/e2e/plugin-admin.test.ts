@@ -52,7 +52,7 @@ for (const { locale, browser, disable, settings, field } of [
 				await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 				await expect(page.getByRole("button", { name: disable })).toBeVisible();
 				await expect(
-					page.getByRole("heading", { level: 2, name: settings }),
+					page.getByRole("heading", { level: 2, name: settings, exact: true }),
 				).toBeVisible();
 				// The people plugin has settings; the sample plugin has none and shows no form.
 				await expect(page.getByText(field, { exact: true })).toBeVisible();

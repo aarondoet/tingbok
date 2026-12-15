@@ -1,0 +1,316 @@
+{
+	"title": "Kalender",
+	"description": "CalDAV-Kalenderkonten verbinden, die Termine der App (Besprechungen, Fristen) dorthin senden und festlegen lassen, was jede Person erhält.",
+	"permission_read": {
+		"message": "Kalender nutzen",
+		"description": "Label of the permission to connect your own calendar accounts and choose what they receive."
+	},
+	"permission_create_event": {
+		"message": "Kalendertermine anlegen",
+		"description": "Label of the permission to create events in writable calendars."
+	},
+	"permission_manage": {
+		"message": "Gemeinsame Kalender verwalten",
+		"description": "Label of the permission to configure shared calendar accounts and the instance's calendar settings."
+	},
+	"scope_own": {
+		"message": "Dein Kalender",
+		"description": "Scope label of a calendar that belongs to the signed-in user's own account."
+	},
+	"scope_shared": {
+		"message": "Gemeinsam",
+		"description": "Scope label of a calendar of the instance's shared account."
+	},
+	"picker_label": {
+		"message": "Kalender",
+		"description": "Label of the calendar picker field."
+	},
+	"picker_none": {
+		"message": "Noch steht kein Kalender zur Verfügung. Verbinde zuerst ein Kalenderkonto.",
+		"description": "Shown in the calendar picker when the user has no calendar to write to."
+	},
+	"load_failed": {
+		"message": "Die Kalender konnten nicht geladen werden.",
+		"description": "Shown when the calendar list cannot be fetched."
+	},
+	"event_all_day": {
+		"message": "Ganztägig",
+		"description": "Shown for an all-day event in place of its times."
+	},
+	"event_flagged": {
+		"message": "Im Kalender geändert. Die Fassung der App hat die Änderung ersetzt.",
+		"description": "Wird bei einem Termin angezeigt, dessen Kalenderfassung jemand anderes geändert hat und die App überschrieben hat."
+	},
+	"setting_shared_calendar": {
+		"message": "Gemeinsamer Kalender",
+		"description": "Bezeichnung der Einstellung eines Besprechungstyps, die den gemeinsamen Kalender für dessen Termine nennt."
+	},
+	"events_empty": {
+		"message": "Keine Termine.",
+		"description": "Shown in the event list when there are no events."
+	},
+	"event_starts": {
+		"message": "Beginnt {$when}",
+		"description": "Text of an event's start time; {$when} is the start."
+	},
+	"event_ends": {
+		"message": "Endet {$when}",
+		"description": "Text of an event's end time; {$when} is the end."
+	},
+	"form_title": {
+		"message": "Titel",
+		"description": "Label of the event title field."
+	},
+	"form_all_day": {
+		"message": "Ganztägig",
+		"description": "Label of the checkbox that makes an event last all day."
+	},
+	"form_start": {
+		"message": "Beginn",
+		"description": "Label of the event start field."
+	},
+	"form_start_hint": {
+		"message": "Datum als JJJJ-MM-TT oder Datum und Uhrzeit als JJJJ-MM-TTThh:mm",
+		"description": "Hint under the start field: the accepted formats."
+	},
+	"form_end": {
+		"message": "Ende (optional)",
+		"description": "Label of the optional event end field."
+	},
+	"form_location": {
+		"message": "Ort (optional)",
+		"description": "Label of the optional location field."
+	},
+	"form_description": {
+		"message": "Beschreibung (optional)",
+		"description": "Label of the optional description field."
+	},
+	"form_submit": {
+		"message": "Termin anlegen",
+		"description": "Button that creates the event in the chosen calendar."
+	},
+	"form_created": {
+		"message": "Der Termin wurde angelegt.",
+		"description": "Announced after an event was created."
+	},
+	"form_title_required": {
+		"message": "Gib einen Titel ein.",
+		"description": "Error shown when the event title is empty."
+	},
+	"accounts_heading": {
+		"message": "Kalenderkonten",
+		"description": "Heading of the user's own CalDAV accounts."
+	},
+	"accounts_none": {
+		"message": "Du hast noch keine Kalenderkonten.",
+		"description": "Shown when the user has no CalDAV account."
+	},
+	"account_add": {
+		"message": "Konto hinzufügen",
+		"description": "Heading of the form that adds a CalDAV account."
+	},
+	"account_edit": {
+		"message": "Konto {$label} bearbeiten",
+		"description": "Heading of the form that edits an existing account; {$label} is its name."
+	},
+	"account_label": {
+		"message": "Name",
+		"description": "Label of the account name field."
+	},
+	"account_server": {
+		"message": "Serveradresse",
+		"description": "Label of the CalDAV server address field."
+	},
+	"account_server_hint": {
+		"message": "Eine https://-Adresse eines CalDAV-Servers.",
+		"description": "Hint under the server address field."
+	},
+	"account_username": {
+		"message": "Benutzername",
+		"description": "Label of the CalDAV user name field."
+	},
+	"account_password": {
+		"message": "Passwort",
+		"description": "Label of the CalDAV password field."
+	},
+	"account_password_keep": {
+		"message": "Leer lassen, um das gespeicherte Passwort zu behalten.",
+		"description": "Hint under the password field when editing an account."
+	},
+	"account_test": {
+		"message": "Verbindung testen",
+		"description": "Button that checks the account and lists its calendars."
+	},
+	"account_save": {
+		"message": "Konto speichern",
+		"description": "Button that saves a CalDAV account."
+	},
+	"account_delete": {
+		"message": "Konto entfernen",
+		"description": "Button that removes a CalDAV account."
+	},
+	"account_delete_title": {
+		"message": "Dieses Konto entfernen?",
+		"description": "Title of the confirmation before an account is removed."
+	},
+	"account_delete_body": {
+		"message": "Seine Kalender werden nicht mehr genutzt. Termine, die dorthin geschrieben wurden, bleiben, bis sie entfernt werden.",
+		"description": "Explains what removing an account does to its calendars and events."
+	},
+	"account_delete_confirm": {
+		"message": "Konto entfernen",
+		"description": "Confirm button of the account removal dialog."
+	},
+	"account_tested": {
+		"message": "Verbunden. {$count} Kalender gefunden.",
+		"description": "Announced after a successful connection test; {$count} is the number of calendars."
+	},
+	"account_saved": {
+		"message": "Das Konto wurde gespeichert.",
+		"description": "Announced after an account was saved."
+	},
+	"account_removed": {
+		"message": "Das Konto wurde entfernt.",
+		"description": "Announced after an account was removed."
+	},
+	"calendar_pull": {
+		"message": "Termine aus diesem Kalender anzeigen",
+		"description": "Checkbox label: the app reads this calendar (reserved for later)."
+	},
+	"calendar_push": {
+		"message": "Termine hierhin senden",
+		"description": "Checkbox label: the app writes events to this calendar."
+	},
+	"calendar_default": {
+		"message": "Standard",
+		"description": "Label showing which calendar receives the events by default."
+	},
+	"calendar_make_default": {
+		"message": "Als Standard festlegen",
+		"description": "Button that makes a calendar the default for events."
+	},
+	"calendar_saved": {
+		"message": "Die Kalendereinstellungen wurden gespeichert.",
+		"description": "Announced after a calendar's flags were saved."
+	},
+	"kinds_heading": {
+		"message": "Was du erhältst",
+		"description": "Heading of the list of event kinds the user may receive."
+	},
+	"kinds_none": {
+		"message": "Noch werden keine Termine gesendet.",
+		"description": "Shown when no plugin has registered an event kind."
+	},
+	"kind_enabled": {
+		"message": "{$kind} erhalten",
+		"description": "Checkbox label to receive an event kind; {$kind} is the kind's name."
+	},
+	"kind_target": {
+		"message": "Kalender für {$kind}",
+		"description": "Label of the calendar picker for one event kind; {$kind} is its name."
+	},
+	"kind_target_default": {
+		"message": "Mein Standardkalender",
+		"description": "Option that sends an event kind to the user's default calendar."
+	},
+	"kind_saved": {
+		"message": "Deine Auswahl wurde gespeichert.",
+		"description": "Announced after an event kind choice was saved."
+	},
+	"kind_save": {
+		"message": "Speichern",
+		"description": "Button that saves the choice for one event kind."
+	},
+	"admin_heading": {
+		"message": "Kalendereinstellungen",
+		"description": "Heading of the instance's calendar settings."
+	},
+	"admin_remove_mode": {
+		"message": "Wenn ein Termin entfernt wird",
+		"description": "Label of the setting that says what happens to an event's calendar copies when the event is removed."
+	},
+	"admin_remove_delete": {
+		"message": "Aus den Kalendern löschen",
+		"description": "Option: removing an event deletes its calendar copies."
+	},
+	"admin_remove_cancel": {
+		"message": "Behalten, als abgesagt markiert",
+		"description": "Option: removing an event marks its calendar copies as cancelled."
+	},
+	"admin_shared_none": {
+		"message": "Kein gemeinsamer Kalender. Lege zuerst ein gemeinsames Konto an.",
+		"description": "Shown when no shared calendar can receive events."
+	},
+	"admin_shared_calendar_none": {
+		"message": "Keiner",
+		"description": "Option that sets no shared calendar."
+	},
+	"admin_settings_saved": {
+		"message": "Die Kalendereinstellungen wurden gespeichert.",
+		"description": "Announced after the instance's calendar settings were saved."
+	},
+	"admin_shared_heading": {
+		"message": "Gemeinsame Konten",
+		"description": "Heading of the instance's shared CalDAV accounts."
+	},
+	"admin_shared_none_accounts": {
+		"message": "Es gibt noch keine gemeinsamen Konten.",
+		"description": "Shown when the instance has no shared CalDAV account."
+	},
+	"admin_shared_add": {
+		"message": "Gemeinsames Konto hinzufügen",
+		"description": "Heading of the form that adds a shared CalDAV account."
+	},
+	"admin_shared_calendar_push": {
+		"message": "Termine hierhin senden",
+		"description": "Checkbox label for a shared calendar: the app writes events to it."
+	},
+	"admin_shared_saved": {
+		"message": "Das gemeinsame Konto wurde gespeichert.",
+		"description": "Announced after a shared account was saved."
+	},
+	"admin_shared_removed": {
+		"message": "Das gemeinsame Konto wurde entfernt.",
+		"description": "Announced after a shared account was removed."
+	},
+	"save_settings": {
+		"message": "Einstellungen speichern",
+		"description": "Button that saves the instance's calendar settings."
+	},
+	"error_generic": {
+		"message": "Etwas ist schiefgegangen. Versuche es erneut.",
+		"description": "Fallback error message for a calendar action."
+	},
+	"error_sign_in_required": {
+		"message": "Melde dich an, um deine Kalender zu nutzen.",
+		"description": "Error: the action needs a signed-in user."
+	},
+	"error_account_unreachable": {
+		"message": "Der Server ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen.",
+		"description": "Error: the CalDAV server is unreachable or refused the login."
+	},
+	"error_account_address_refused": {
+		"message": "Diese Serveradresse ist nicht erlaubt. Verwende eine https://-Adresse eines öffentlichen Servers.",
+		"description": "Error: the account address is refused by the address rules."
+	},
+	"error_password_required": {
+		"message": "Gib das Passwort ein.",
+		"description": "Error: a password is needed and none is stored."
+	},
+	"error_calendar_not_found": {
+		"message": "Dieser Kalender steht dir nicht zur Verfügung.",
+		"description": "Error: the calendar does not exist or the user may not use it."
+	},
+	"error_default_needs_push": {
+		"message": "Ein Standardkalender muss Termine empfangen.",
+		"description": "Error: the default calendar must be one that receives events."
+	},
+	"error_source_kind_unknown": {
+		"message": "Diese Art von Termin ist nicht bekannt.",
+		"description": "Error: the event kind is not registered."
+	},
+	"error_account_not_found": {
+		"message": "Dieses Konto gibt es nicht mehr.",
+		"description": "Error: the account was removed."
+	}
+}

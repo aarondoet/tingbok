@@ -132,6 +132,16 @@ export function requiredBump(changes: readonly ApiChange[]): Bump {
 	return changes.length > 0 ? "minor" : "none";
 }
 
+/**
+ * The lowest version that satisfies a bump. Before 1.0 every update may break, so any change to a 0.x
+ * plugin takes a minor bump (0.2.0 to 0.3.0), as the owner decided for the plugin versions (decisions log, 2026-12-15).
+ */
+function minimumVersion(base: string, required: Bump): string {
+	if (required === "none") return base;
+	if (base.startsWith("0.")) return bumpVersion(base, "minor");
+	return bumpVersion(base, required);
+}
+
 export type VersionCheck = {
 	ok: boolean;
 	required: Bump;
@@ -169,8 +179,7 @@ export function checkApiVersion(
 	}
 	const changes = apiChanges(base.api, head.api);
 	const required = requiredBump(changes);
-	const minimum =
-		required === "none" ? base.version : bumpVersion(base.version, required);
+	const minimum = minimumVersion(base.version, required);
 	if (compareVersions(head.version, minimum) >= 0) {
 		return {
 			ok: true,

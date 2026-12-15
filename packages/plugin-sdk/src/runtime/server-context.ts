@@ -108,6 +108,10 @@ export type ContextServices = {
 	storage?: ServerContext["storage"];
 	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
 	rateLimit?: ServerContext["rateLimit"];
+	/** The sealing of plugin secrets (`ctx.secrets`); unavailable when the host does not provide one. */
+	secrets?: ServerContext["secrets"];
+	/** The guarded outgoing HTTP client (`ctx.http`); unavailable when the host does not provide one. */
+	http?: ServerContext["http"];
 	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
 	/** The actor-aware permission check (`ctx.permissions.allows`); when absent, every check is refused. */
@@ -139,7 +143,9 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		events: registrations.events,
 		plugins: services.plugins,
 		auth: { localeOf: services.localeOf },
-		users: services.users ?? unavailable("users", ["get", "list", "search"]),
+		users:
+			services.users ??
+			unavailable("users", ["get", "list", "search", "withGroups"]),
 		time: { getTimezone: services.timeZone },
 		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
 		permissions: {
@@ -163,6 +169,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		storage:
 			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
+		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
+		http: services.http ?? unavailable("http", ["fetch"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
 		types: services.types ?? unavailable("types", ["readableBy"]),
 		protocols:

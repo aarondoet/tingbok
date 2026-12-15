@@ -19,7 +19,7 @@ const columns = {
 	locale: true,
 } as const;
 
-/** The user directory plugins reach as `ctx.users`: accounts by id and by a text search. */
+/** The user directory plugins reach as `ctx.users`: accounts by id, by group and by a text search. */
 export function userDirectory(): Users {
 	return {
 		async get(userId) {
@@ -28,6 +28,16 @@ export function userDirectory(): Users {
 				columns,
 			});
 			return found ? present(found) : undefined;
+		},
+		async withGroups(groups) {
+			const names = [...new Set(groups)];
+			if (names.length === 0) return [];
+			const rows = await db().query.user.findMany({
+				where: { groups: { name: { in: names } } },
+				columns: { id: true },
+				orderBy: { id: "asc" },
+			});
+			return rows.map((row) => row.id);
 		},
 		async list({ after, limit }) {
 			const rows = await db().query.user.findMany({

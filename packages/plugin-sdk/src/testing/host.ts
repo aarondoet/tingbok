@@ -10,7 +10,9 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
 import type {
 	ActionDeclarations,
+	OutboundHttp,
 	ProtocolReader,
+	Secrets,
 	ServerContext,
 	SettingsSchemas,
 	UserRecord,
@@ -103,6 +105,14 @@ export interface TestHostOptions {
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
 	 */
 	protocols?: readonly TestProtocol[];
+	/**
+	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
+	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
+	 */
+	permits?: (
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+		permission: string,
+	) => boolean;
 }
 
 /** A protocol of the testkit: its public text and its full text (the internal version). */
@@ -154,6 +164,8 @@ export interface TestHost {
 	readonly clock: FakeClock;
 	/** Exports of a plugin whose setup ran (undefined when it is not running). */
 	exportsOf(id: PluginId): unknown;
+	/** The settings store of a plugin whose setup ran, so a test can set a meeting type's values (`type(id).set`). */
+	settingsOf(id: PluginId): SettingsStore | undefined;
 	/** A registered action of a running plugin. */
 	action(id: PluginId, name: string): RegisteredAction | undefined;
 	/** The actions and routes a running plugin registered. */
@@ -290,12 +302,14 @@ function fakeRateLimit(
  */
 function fakePermissionsAllows(
 	userGroups: Readonly<Record<string, readonly string[]>>,
+	permits: TestHostOptions["permits"],
 ): (
 	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 	permission: string,
 	options?: { groups?: readonly string[] },
 ) => Promise<boolean> {
-	return async (actor, _permission, options = {}) => {
+	return async (actor, permission, options = {}) => {
+		if (permits !== undefined && !permits(actor, permission)) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
 		const groups = options.groups ?? [];
@@ -305,10 +319,50 @@ function fakePermissionsAllows(
 	};
 }
 
-/** `ctx.users` over fixed accounts: by id, and a case-insensitive text search ordered by name. */
-function fakeUsers(users: readonly UserRecord[]): Users {
+/**
+ * `ctx.secrets` in the testkit: a text form bound to the plugin and the scope. It is not encrypted (the
+ * testkit has no instance key); it refuses a value sealed for another place, as the host does.
+ */
+function fakeSecrets(id: string): Secrets {
+	const head = (scope: string) => `fake-secret:${id}:${scope}:`;
+	return {
+		seal: (plaintext, scope) =>
+			`${head(scope)}${Buffer.from(plaintext, "utf8").toString("base64url")}`,
+		open: (sealed, scope) => {
+			if (!sealed.startsWith(head(scope))) {
+				throw new Error("A sealed value does not open in this place");
+			}
+			return Buffer.from(
+				sealed.slice(head(scope).length),
+				"base64url",
+			).toString("utf8");
+		},
+	};
+}
+
+/** `ctx.http` in the testkit: the global `fetch` with the default timeout (tests reach local servers). */
+function fakeHttp(): OutboundHttp {
+	return {
+		fetch: (url, init = {}) => {
+			const { timeoutMs = 10_000, ...rest } = init;
+			return fetch(url, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
+		},
+	};
+}
+
+/** `ctx.users` over fixed accounts: by id, by group, and a case-insensitive text search ordered by name. */
+function fakeUsers(
+	users: readonly UserRecord[],
+	userGroups: Readonly<Record<string, readonly string[]>>,
+): Users {
 	return {
 		get: async (id) => users.find((user) => user.id === id),
+		withGroups: async (wanted) => {
+			const names = new Set(wanted);
+			return Object.entries(userGroups)
+				.filter(([, memberOf]) => memberOf.some((name) => names.has(name)))
+				.map(([id]) => id);
+		},
 		list: async ({ after, limit }) =>
 			users
 				.filter((user) => after === undefined || user.id > after)
@@ -522,6 +576,8 @@ export async function createTestHost(
 		}
 	>();
 	let eventSeq = 0;
+	/** The events whose after handlers have run: each event is delivered once. */
+	const delivered = new Set<string>();
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
 		pluginPointModes: pointModesFrom(() =>
@@ -557,8 +613,16 @@ export async function createTestHost(
 		pluginClients.set(id, { db });
 		return db;
 	};
-	const settingsFor = (id: PluginId): SettingsStore =>
-		memorySettings(id, byId.get(id)!.manifest, options.settings?.[id] ?? {});
+	const settingsStores = new Map<PluginId, SettingsStore>();
+	const settingsFor = (id: PluginId): SettingsStore => {
+		const store = memorySettings(
+			id,
+			byId.get(id)!.manifest,
+			options.settings?.[id] ?? {},
+		);
+		settingsStores.set(id, store);
+		return store;
+	};
 
 	// Server setup: registrations, then each running plugin's setup, in dependency order.
 	const serverPlugins = new ServerPlugins({
@@ -619,10 +683,15 @@ export async function createTestHost(
 				registrations: registered,
 				plugins: access,
 				localeOf: async () => "en",
-				users: fakeUsers(options.users ?? []),
-				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
+				users: fakeUsers(options.users ?? [], options.userGroups ?? {}),
+				permissionsAllows: fakePermissionsAllows(
+					options.userGroups ?? {},
+					options.permits,
+				),
 				storage: fakeStorage(),
 				rateLimit: fakeRateLimit(clock.now),
+				secrets: fakeSecrets(entry.id),
+				http: fakeHttp(),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {
@@ -651,6 +720,7 @@ export async function createTestHost(
 		clock,
 		// A plugin reads its own exports, which is never an undeclared read.
 		exportsOf: (id) => serverPlugins.access(id).get(id),
+		settingsOf: (id) => settingsStores.get(id),
 		action: (id, name) => registrations.action(id, name),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
@@ -667,11 +737,13 @@ export async function createTestHost(
 		},
 		async deliverEvents() {
 			for (const event of [...events]) {
+				if (delivered.has(event.id)) continue;
 				for (const [, handler] of afterHandlers) {
 					if (handler.event === event.name) {
 						await handler.deliver(event.payload, 0);
 					}
 				}
+				delivered.add(event.id);
 			}
 		},
 		async close() {

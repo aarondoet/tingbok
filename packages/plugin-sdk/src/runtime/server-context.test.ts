@@ -106,7 +106,9 @@ describe("the server context", () => {
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing"],
 			types: ["readableBy"],
-			users: ["get", "list", "search"],
+			users: ["get", "list", "search", "withGroups"],
+			secrets: ["seal", "open"],
+			http: ["fetch"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
 			for (const method of methods) {
@@ -154,6 +156,7 @@ describe("the server context", () => {
 			get: vi.fn(async () => user),
 			list: vi.fn(async () => [user]),
 			search: vi.fn(async () => [user]),
+			withGroups: vi.fn(async () => ["u1"]),
 		};
 		const ctx = buildServerContext(services({ users }));
 		await expect(ctx.users.get("u1")).resolves.toEqual(user);

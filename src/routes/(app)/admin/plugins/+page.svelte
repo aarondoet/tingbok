@@ -410,5 +410,10 @@
 				{/each}
 			</div>
 		{/if}
+		<!-- The admin panels of plugins (for example the calendar's shared accounts): they need JavaScript. -->
+		<noscript>
+			<P>{m.admin_plugins_panels_noscript()}</P>
+		</noscript>
+		<Slot name="settings.admin" />
 	</section>
 </div>

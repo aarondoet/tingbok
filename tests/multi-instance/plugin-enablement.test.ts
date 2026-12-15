@@ -31,6 +31,7 @@ type State = {
 /** The built-in plugins: enabled on the first start, and kept enabled by every test. */
 const BUILT_IN = [
 	"builtin:attendance",
+	"builtin:calendar",
 	"builtin:mail",
 	"builtin:people",
 	"builtin:printer",

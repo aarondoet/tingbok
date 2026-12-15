@@ -1147,6 +1147,10 @@
 		"message": "The settings were saved.",
 		"description": "Confirmation after saving a plugin's settings"
 	},
+	"admin_plugins_panels_noscript": {
+		"message": "The admin screens of some plugins need JavaScript. Without it, they cannot be used here.",
+		"description": "Shown on the plugin admin page without JavaScript, where the plugins' own admin panels are not rendered."
+	},
 	"admin_plugins_settings_noscript": {
 		"message": "The settings form needs JavaScript. Without it, the settings of the plugins cannot be changed here.",
 		"description": "Shown without JavaScript in place of a plugin's settings form"

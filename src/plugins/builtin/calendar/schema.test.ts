@@ -1,0 +1,39 @@
+import { getTableConfig } from "drizzle-orm/pg-core";
+import { describe, expect, it } from "vitest";
+import {
+	account,
+	calendar,
+	kindSetting,
+	link,
+	sourceEvent,
+	task,
+} from "./schema.ts";
+
+describe("the calendar schema", () => {
+	it("declares the indexes, checks and references of every table", () => {
+		const tables = [account, calendar, sourceEvent, link, task, kindSetting];
+		for (const table of tables) {
+			const config = getTableConfig(table);
+			expect(config.columns.length).toBeGreaterThan(0);
+			for (const index of config.indexes)
+				expect(index.config.name).toBeTruthy();
+			for (const check of config.checks) expect(check.name).toBeTruthy();
+			for (const key of config.foreignKeys) {
+				expect(key.reference().columns.length).toBeGreaterThan(0);
+			}
+		}
+		expect(getTableConfig(account).checks.map((c) => c.name)).toContain(
+			"calendar_account_scope",
+		);
+		expect(getTableConfig(task).checks.map((c) => c.name)).toContain(
+			"calendar_task_kind",
+		);
+		expect(getTableConfig(calendar).indexes.map((i) => i.config.name)).toEqual(
+			expect.arrayContaining(["calendar_href_idx", "calendar_default_idx"]),
+		);
+		expect(getTableConfig(sourceEvent).indexes).toHaveLength(1);
+		expect(getTableConfig(kindSetting).primaryKeys).toHaveLength(1);
+		expect(getTableConfig(link).foreignKeys).toHaveLength(2);
+		expect(getTableConfig(task).foreignKeys).toHaveLength(2);
+	});
+});

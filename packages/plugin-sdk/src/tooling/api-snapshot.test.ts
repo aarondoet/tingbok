@@ -197,6 +197,35 @@ describe("checkApiVersion", () => {
 		expect(checkApiVersion(base, { ...head, version: "2.0.0" }).ok).toBe(true);
 	});
 
+	it("takes a minor bump for any change to a 0.x plugin, a removal included", () => {
+		const zero = snapshot("0.2.0", {
+			events: { saved: "event", deleted: "event" },
+		});
+		const added = checkApiVersion(
+			zero,
+			snapshot("0.2.0", {
+				events: { saved: "event", deleted: "event", archived: "event" },
+			}),
+		);
+		expect(added.required).toBe("minor");
+		expect(added.message).toBe(
+			"builtin:test: the public API changed (events.archived added) and needs at least 0.3.0; found 0.2.0",
+		);
+		const removed = snapshot("0.2.1", { events: { saved: "event" } });
+		const result = checkApiVersion(zero, removed);
+		expect(result.ok).toBe(false);
+		expect(result.required).toBe("major");
+		expect(result.message).toBe(
+			"builtin:test: the public API changed (events.deleted removed) and needs at least 0.3.0; found 0.2.1",
+		);
+		expect(checkApiVersion(zero, { ...removed, version: "0.3.0" }).ok).toBe(
+			true,
+		);
+		expect(checkApiVersion(zero, { ...removed, version: "1.0.0" }).ok).toBe(
+			true,
+		);
+	});
+
 	it("summarises long change lists", () => {
 		const many = Object.fromEntries(
 			Array.from({ length: 7 }, (_, i) => [`e${i}`, "event"]),

@@ -1,0 +1,1374 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "4bb34f77-2323-4244-85c6-5445050c12fb",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_calendar"],
+			"writes": [
+				"s|sch|plugin_builtin_calendar",
+				"n|sch|plugin_builtin_calendar",
+				"e|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "account"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.account",
+				"n|tbl|plugin_builtin_calendar.account",
+				"e|tbl|plugin_builtin_calendar.account",
+				"n|rel|plugin_builtin_calendar.account",
+				"n|type|plugin_builtin_calendar.account",
+				"n|rel|plugin_builtin_calendar.account_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "calendar"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.calendar",
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"e|tbl|plugin_builtin_calendar.calendar",
+				"n|rel|plugin_builtin_calendar.calendar",
+				"n|type|plugin_builtin_calendar.calendar",
+				"n|rel|plugin_builtin_calendar.calendar_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "kind_setting"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.kind_setting",
+				"n|tbl|plugin_builtin_calendar.kind_setting",
+				"e|tbl|plugin_builtin_calendar.kind_setting",
+				"n|rel|plugin_builtin_calendar.kind_setting",
+				"n|type|plugin_builtin_calendar.kind_setting",
+				"n|rel|plugin_builtin_calendar.kind_setting_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "link"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.link",
+				"n|tbl|plugin_builtin_calendar.link",
+				"e|tbl|plugin_builtin_calendar.link",
+				"n|rel|plugin_builtin_calendar.link",
+				"n|type|plugin_builtin_calendar.link",
+				"n|rel|plugin_builtin_calendar.link_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "source_event"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.source_event",
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"e|tbl|plugin_builtin_calendar.source_event",
+				"n|rel|plugin_builtin_calendar.source_event",
+				"n|type|plugin_builtin_calendar.source_event",
+				"n|rel|plugin_builtin_calendar.source_event_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_calendar", "task"],
+			"writes": [
+				"s|tbl|plugin_builtin_calendar.task",
+				"n|tbl|plugin_builtin_calendar.task",
+				"e|tbl|plugin_builtin_calendar.task",
+				"n|rel|plugin_builtin_calendar.task",
+				"n|type|plugin_builtin_calendar.task",
+				"n|rel|plugin_builtin_calendar.task_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_calendar"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"account",
+				"calendar_account_owner_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_account_owner_idx",
+				"n|idx|plugin_builtin_calendar.calendar_account_owner_idx",
+				"e|idx|plugin_builtin_calendar.calendar_account_owner_idx",
+				"n|rel|plugin_builtin_calendar.calendar_account_owner_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.account.owner_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"calendar",
+				"calendar_href_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_href_idx",
+				"n|idx|plugin_builtin_calendar.calendar_href_idx",
+				"e|idx|plugin_builtin_calendar.calendar_href_idx",
+				"n|rel|plugin_builtin_calendar.calendar_href_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.calendar.account_id",
+				"n|col|plugin_builtin_calendar.calendar.href"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"calendar",
+				"calendar_default_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_default_idx",
+				"n|idx|plugin_builtin_calendar.calendar_default_idx",
+				"e|idx|plugin_builtin_calendar.calendar_default_idx",
+				"n|rel|plugin_builtin_calendar.calendar_default_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.calendar.owner_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"link",
+				"calendar_link_target_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_link_target_idx",
+				"n|idx|plugin_builtin_calendar.calendar_link_target_idx",
+				"e|idx|plugin_builtin_calendar.calendar_link_target_idx",
+				"n|rel|plugin_builtin_calendar.calendar_link_target_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.link",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.link.source_key",
+				"n|col|plugin_builtin_calendar.link.calendar_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"source_event",
+				"calendar_source_kind_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_source_kind_idx",
+				"n|idx|plugin_builtin_calendar.calendar_source_kind_idx",
+				"e|idx|plugin_builtin_calendar.calendar_source_kind_idx",
+				"n|rel|plugin_builtin_calendar.calendar_source_kind_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.source_event.plugin_id",
+				"n|col|plugin_builtin_calendar.source_event.kind"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_calendar",
+				"task",
+				"calendar_task_target_idx"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_calendar.calendar_task_target_idx",
+				"n|idx|plugin_builtin_calendar.calendar_task_target_idx",
+				"e|idx|plugin_builtin_calendar.calendar_task_target_idx",
+				"n|rel|plugin_builtin_calendar.calendar_task_target_idx"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.task",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.task.source_key",
+				"n|col|plugin_builtin_calendar.task.calendar_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "calendar"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.calendar.calendar_account_id_account_id_fkey",
+				"n|fk|plugin_builtin_calendar.calendar.calendar_account_id_account_id_fkey",
+				"e|fk|plugin_builtin_calendar.calendar.calendar_account_id_account_id_fkey",
+				"n|con|plugin_builtin_calendar.calendar.calendar_account_id_account_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.calendar.account_id",
+				"n|col|plugin_builtin_calendar.account.id",
+				"e|uniqueness|plugin_builtin_calendar.account.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "kind_setting"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.kind_setting.kind_setting_calendar_id_calendar_id_fkey",
+				"n|fk|plugin_builtin_calendar.kind_setting.kind_setting_calendar_id_calendar_id_fkey",
+				"e|fk|plugin_builtin_calendar.kind_setting.kind_setting_calendar_id_calendar_id_fkey",
+				"n|con|plugin_builtin_calendar.kind_setting.kind_setting_calendar_id_calendar_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.kind_setting",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.kind_setting.calendar_id",
+				"n|col|plugin_builtin_calendar.calendar.id",
+				"e|uniqueness|plugin_builtin_calendar.calendar.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "link"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.link.link_source_key_source_event_source_key_fkey",
+				"n|fk|plugin_builtin_calendar.link.link_source_key_source_event_source_key_fkey",
+				"e|fk|plugin_builtin_calendar.link.link_source_key_source_event_source_key_fkey",
+				"n|con|plugin_builtin_calendar.link.link_source_key_source_event_source_key_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.link",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.link.source_key",
+				"n|col|plugin_builtin_calendar.source_event.source_key",
+				"e|uniqueness|plugin_builtin_calendar.source_event.source_key"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "link"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.link.link_calendar_id_calendar_id_fkey",
+				"n|fk|plugin_builtin_calendar.link.link_calendar_id_calendar_id_fkey",
+				"e|fk|plugin_builtin_calendar.link.link_calendar_id_calendar_id_fkey",
+				"n|con|plugin_builtin_calendar.link.link_calendar_id_calendar_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.link",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.link.calendar_id",
+				"n|col|plugin_builtin_calendar.calendar.id",
+				"e|uniqueness|plugin_builtin_calendar.calendar.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "task"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.task.task_source_key_source_event_source_key_fkey",
+				"n|fk|plugin_builtin_calendar.task.task_source_key_source_event_source_key_fkey",
+				"e|fk|plugin_builtin_calendar.task.task_source_key_source_event_source_key_fkey",
+				"n|con|plugin_builtin_calendar.task.task_source_key_source_event_source_key_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.task",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.task.source_key",
+				"n|col|plugin_builtin_calendar.source_event.source_key",
+				"e|uniqueness|plugin_builtin_calendar.source_event.source_key"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_builtin_calendar", "task"],
+			"writes": [
+				"s|fk|plugin_builtin_calendar.task.task_calendar_id_calendar_id_fkey",
+				"n|fk|plugin_builtin_calendar.task.task_calendar_id_calendar_id_fkey",
+				"e|fk|plugin_builtin_calendar.task.task_calendar_id_calendar_id_fkey",
+				"n|con|plugin_builtin_calendar.task.task_calendar_id_calendar_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.task",
+				"n|sch|plugin_builtin_calendar",
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.task.calendar_id",
+				"n|col|plugin_builtin_calendar.calendar.id",
+				"e|uniqueness|plugin_builtin_calendar.calendar.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_calendar",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "account",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "calendar",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "kind_setting",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "link",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "source_event",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"name": "task",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "scope",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "owner_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "label",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "server_url",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "username",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "sealed_password",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "account_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "owner_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "href",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "display_name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "ctag",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "pull",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "push",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "is_default",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "user_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "kind_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "enabled",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "calendar_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "source_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "calendar_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "uid",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "href",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "etag",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "last_pushed_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "state",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "'synced'",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "source_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "plugin_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "payload",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "audience",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "context",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "payload_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "removed",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "source_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "calendar_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "version",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "1",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "attempts",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "last_error",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "calendar_account_owner_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "owner_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "calendar_href_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "account_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "href",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "calendar_default_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "owner_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": "\"is_default\"",
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "calendar_link_target_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "source_key",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "calendar_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "calendar_source_kind_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "plugin_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "kind",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "calendar_task_target_idx",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "source_key",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "calendar_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "calendar_account_id_account_id_fkey",
+			"nameExplicit": false,
+			"columns": ["account_id"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "account",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "kind_setting_calendar_id_calendar_id_fkey",
+			"nameExplicit": false,
+			"columns": ["calendar_id"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "calendar",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "link_source_key_source_event_source_key_fkey",
+			"nameExplicit": false,
+			"columns": ["source_key"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "source_event",
+			"columnsTo": ["source_key"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "NO ACTION",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "link_calendar_id_calendar_id_fkey",
+			"nameExplicit": false,
+			"columns": ["calendar_id"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "calendar",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "task_source_key_source_event_source_key_fkey",
+			"nameExplicit": false,
+			"columns": ["source_key"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "source_event",
+			"columnsTo": ["source_key"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "NO ACTION",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "task_calendar_id_calendar_id_fkey",
+			"nameExplicit": false,
+			"columns": ["calendar_id"],
+			"schemaTo": "plugin_builtin_calendar",
+			"tableTo": "calendar",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "kind_setting",
+			"name": "kind_setting_pkey",
+			"columns": ["user_id", "kind_key"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "account_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "calendar_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "link_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "source_event",
+			"name": "source_event_pkey",
+			"columns": ["source_key"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "task_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "calendar_account_scope",
+			"value": "\"scope\" IN ('user', 'shared')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "account",
+			"name": "calendar_account_owner",
+			"value": "(\"scope\" = 'user') = (\"owner_id\" IS NOT NULL)",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "calendar",
+			"name": "calendar_default_push",
+			"value": "NOT \"is_default\" OR (\"push\" AND \"owner_id\" IS NOT NULL)",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "link",
+			"name": "calendar_link_state",
+			"value": "\"state\" IN ('synced', 'externally_modified', 'cancelled')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_builtin_calendar",
+			"table": "task",
+			"name": "calendar_task_kind",
+			"value": "\"kind\" IN ('put', 'delete')",
+			"entityType": "checks"
+		}
+	]
+}

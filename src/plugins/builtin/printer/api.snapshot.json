@@ -15,11 +15,7 @@
 			"job.failed": "event"
 		},
 		"exports": {
-			"client": {
-				"GroupPicker": "Component<any, {}, string>",
-				"PersonChip": "Component<any, {}, string>",
-				"PersonPicker": "Component<any, {}, string>"
-			},
+			"client": {},
 			"server": {
 				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
 				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
@@ -199,5 +195,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:printer",
-	"version": "0.1.0"
+	"version": "0.2.0"
 }
