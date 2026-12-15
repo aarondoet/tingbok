@@ -18,6 +18,13 @@ function event(overrides: Partial<IcsEvent> = {}): IcsEvent {
 	};
 }
 
+/** The start of an event as the iCalendar text writes it (`20261212T170000Z`). */
+function startOf(component: ICAL.Component): string {
+	return (
+		component.getFirstPropertyValue("dtstart") as ICAL.Time
+	).toICALString();
+}
+
 function parsedEvent(text: string): ICAL.Component {
 	const root = new ICAL.Component(ICAL.parse(text));
 	return root.getFirstSubcomponent("vevent") as ICAL.Component;
@@ -184,9 +191,7 @@ describe("buildICS (a feed of several events)", () => {
 		]);
 		const [timed, allDay] = events;
 		// 18:00 in Berlin in winter is 17:00 UTC.
-		expect(timed!.getFirstPropertyValue("dtstart").toICALString()).toBe(
-			"20261212T170000Z",
-		);
+		expect(startOf(timed!)).toBe("20261212T170000Z");
 		// The all-day event ends on its last day: the format's end is the day after, written as a date.
 		expect(text).toContain("DTEND;VALUE=DATE:20261227\r\n");
 		expect(allDay!.getFirstPropertyValue("status")).toBe("CANCELLED");

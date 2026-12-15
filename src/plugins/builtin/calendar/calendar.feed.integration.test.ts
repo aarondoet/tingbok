@@ -128,6 +128,13 @@ function eventsOf(text: string): { uid: string; summary: string }[] {
 	}));
 }
 
+/** The start of an event as the iCalendar text writes it. */
+function startOf(component: ICAL.Component): string {
+	return (
+		component.getFirstPropertyValue("dtstart") as ICAL.Time
+	).toICALString();
+}
+
 const uidOf = (sourceKey: string) => `${sourceKey}@tingbok.example.org`;
 const KEY = (n: number) => `${CONSUMER}/meeting:${n}`;
 
@@ -198,9 +205,7 @@ describe("the feed token", () => {
 		// Timed values are UTC instants; the all-day value is a date.
 		const root = new ICAL.Component(ICAL.parse(text));
 		const [plan] = root.getAllSubcomponents("vevent");
-		expect(plan!.getFirstPropertyValue("dtstart").toICALString()).toBe(
-			"20261212T180000Z",
-		);
+		expect(startOf(plan!)).toBe("20261212T180000Z");
 		expect(text).toContain("DTSTAMP:");
 	});
 
@@ -393,7 +398,7 @@ describe("the feed's times", () => {
 				.getAllSubcomponents("vevent")
 				.map((event) => [
 					event.getFirstPropertyValue("summary"),
-					event.getFirstPropertyValue("dtstart").toICALString(),
+					startOf(event),
 				]),
 		);
 		expect(starts["Berlin board"]).toBe("20261212T170000Z");
