@@ -27,6 +27,13 @@ const EVENTS = [
 		calendar: { name: "Work", scope: "user" },
 	},
 	{ id: "e2", title: "Office closed", start: "2026-12-24", allDay: true },
+	{
+		id: "e3",
+		title: "Open house",
+		start: "2026-12-13T09:00:00",
+		allDay: false,
+		calendar: { name: "Office", scope: "shared" },
+	},
 ];
 
 function mount(events: unknown[], props: Record<string, unknown> = {}) {
@@ -54,6 +61,12 @@ describe("EventList", () => {
 			.element(screen.getByText("Work · Your calendar"))
 			.toBeInTheDocument();
 		await expect.element(screen.getByText("All day")).toBeInTheDocument();
+		await expect
+			.element(screen.getByText("Office · Shared"))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText("Starts 2026-12-13T09:00:00"))
+			.toBeInTheDocument();
 		await expectNoAxeViolations(screen.container);
 	});
 

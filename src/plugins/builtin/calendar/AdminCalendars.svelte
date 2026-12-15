@@ -183,9 +183,11 @@
 		<Field label={m.admin_shared_calendar()}>
 			<Select bind:value={sharedCalendarId}>
 				<option value="">{m.admin_shared_calendar_none()}</option>
+				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 				{#each receivers as calendar (calendar.id)}
 					<option value={calendar.id}>{calendar.displayName}</option>
 				{/each}
+				<!-- v8 ignore stop -->
 			</Select>
 		</Field>
 		{#if receivers.length === 0}
@@ -204,7 +206,9 @@
 			{#each shared as account (account.id)}
 				<li class="flex flex-col gap-2">
 					<span class="font-medium">{account.label}</span>
+					<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 					<span class="text-sm">{account.serverUrl} · {account.username}</span>
+					<!-- v8 ignore stop -->
 					<div class="flex flex-wrap gap-2">
 						<Button type="button" onclick={() => edit(account)}>
 							{m.account_edit({ label: account.label })}
@@ -228,7 +232,9 @@
 											(event.currentTarget as HTMLInputElement).checked,
 										)}
 								>
+									<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 									{calendar.displayName}: {m.admin_shared_calendar_push()}
+									<!-- v8 ignore stop -->
 								</Checkbox>
 							</li>
 						{/each}

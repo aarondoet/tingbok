@@ -304,4 +304,121 @@ describe("UserCalendars", () => {
 			.element(screen.getByText("The calendars could not be loaded."))
 			.toBeInTheDocument();
 	});
+
+	it("names the reason when a connection test fails", async () => {
+		const { screen } = await mount({
+			testAccount: () => {
+				throw new Error("account-unreachable");
+			},
+		});
+		await settle();
+		await screen.getByRole("textbox", { name: "Name" }).fill("Office");
+		await screen
+			.getByRole("textbox", { name: "Server address" })
+			.fill("https://office.example.org/");
+		await screen.getByRole("textbox", { name: "User name" }).fill("office");
+		await screen.getByRole("button", { name: "Test connection" }).click();
+		await expect
+			.element(
+				screen.getByText(
+					"The server could not be reached or the login failed.",
+				),
+			)
+			.toBeInTheDocument();
+	});
+
+	it("keeps the form of the account being edited when another is removed", async () => {
+		const { screen, call } = await mount({
+			accounts: () => [
+				...ACCOUNTS,
+				{ ...ACCOUNTS[0]!, id: "acc-2", label: "Office", calendars: [] },
+			],
+		});
+		await settle();
+		await screen.getByRole("button", { name: "Edit account Home" }).click();
+		await screen.getByRole("button", { name: "Remove account" }).nth(1).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Remove account" })
+			.click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "deleteAccount", {
+				id: "acc-2",
+			}),
+		);
+		await expect
+			.element(screen.getByRole("textbox", { name: "Name" }))
+			.toHaveValue("Home");
+	});
+
+	it("offers neither the default mark nor the make-default button for a calendar that receives nothing", async () => {
+		const { screen } = await mount({
+			accounts: () => [
+				{
+					...ACCOUNTS[0]!,
+					calendars: [
+						{
+							id: "quiet",
+							displayName: "Quiet",
+							href: "/quiet/",
+							pull: true,
+							push: false,
+							isDefault: false,
+						},
+					],
+				},
+			],
+		});
+		await settle();
+		await expect.element(screen.getByText("Quiet")).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Make default" }).query(),
+		).toBeNull();
+	});
+
+	it("clears the form when the account being edited is removed", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await screen.getByRole("button", { name: "Edit account Home" }).click();
+		await screen.getByRole("button", { name: "Remove account" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Remove account" })
+			.click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "deleteAccount", {
+				id: "acc-1",
+			}),
+		);
+		await expect
+			.element(screen.getByRole("heading", { name: "Add an account" }))
+			.toBeInTheDocument();
+	});
+
+	it("tests an edited account with its stored password", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await screen.getByRole("button", { name: "Edit account Home" }).click();
+		await screen.getByRole("button", { name: "Test connection" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"testAccount",
+				expect.objectContaining({ accountId: "acc-1", password: "" }),
+			),
+		);
+	});
+
+	it("turns an event kind off and saves it", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await screen.getByRole("checkbox", { name: "Receive Meeting" }).click();
+		await screen.getByRole("button", { name: "Save" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "saveSourceKind", {
+				key: "example:meetings/meeting",
+				enabled: false,
+			}),
+		);
+	});
 });

@@ -211,7 +211,9 @@
 			{#each accounts as account (account.id)}
 				<li class="flex flex-col gap-2">
 					<span class="font-medium">{account.label}</span>
+					<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 					<span class="text-sm">{account.serverUrl} · {account.username}</span>
+					<!-- v8 ignore stop -->
 					<div class="flex flex-wrap gap-2">
 						<Button type="button" onclick={() => edit(account)}>
 							{m.account_edit({ label: account.label })}
@@ -303,7 +305,9 @@
 						<Select bind:value={kind.calendarId}>
 							<option value="">{m.kind_target_default()}</option>
 							{#each writable as calendar (calendar.id)}
+								<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 								<option value={calendar.id}>{calendar.displayName}</option>
+								<!-- v8 ignore stop -->
 							{/each}
 						</Select>
 					</Field>

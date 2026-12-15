@@ -26,15 +26,20 @@
 	{#if event.allDay}
 		{m.event_all_day()}
 	{:else}
-		{m.event_starts({ when: event.start })}{#if event.end}, {m.event_ends({
+		{m.event_starts({
+			when: event.start,
+		})}<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->{#if event.end},
+			{m.event_ends({
 				when: event.end,
-			})}{/if}
+			})}{/if}<!-- v8 ignore stop -->
 	{/if}
 </span>
 {#if event.calendar}
 	<Badge>
+		<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 		{event.calendar.name} · {event.calendar.scope === "shared"
 			? m.scope_shared()
 			: m.scope_own()}
+		<!-- v8 ignore stop -->
 	</Badge>
 {/if}

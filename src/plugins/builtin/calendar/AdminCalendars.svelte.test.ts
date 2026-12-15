@@ -202,4 +202,128 @@ describe("AdminCalendars", () => {
 			.element(screen.getByText("The calendars could not be loaded."))
 			.toBeInTheDocument();
 	});
+
+	it("keeps the shared account form as typed when the server refuses it", async () => {
+		const { screen } = await mount({
+			saveSharedAccount: () => {
+				throw new Error("account-unreachable");
+			},
+		});
+		await settle();
+		await screen.getByRole("textbox", { name: "Name" }).fill("Books");
+		await screen
+			.getByRole("textbox", { name: "Server address" })
+			.fill("https://books.example.org/");
+		await screen.getByRole("textbox", { name: "User name" }).fill("books");
+		await screen.getByRole("button", { name: "Save account" }).click();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Name" }))
+			.toHaveValue("Books");
+		await expect
+			.element(
+				screen.getByText(
+					"The server could not be reached or the login failed.",
+				),
+			)
+			.toBeInTheDocument();
+	});
+
+	it("keeps the form when a different shared account is removed", async () => {
+		const { screen } = await mount({
+			sharedAccounts: () => [
+				...SHARED,
+				{
+					id: "shared-2",
+					label: "Books",
+					serverUrl: "https://books.example.org/",
+					username: "books",
+					calendars: [],
+				},
+			],
+		});
+		await settle();
+		await screen.getByRole("button", { name: "Edit account Office" }).click();
+		await screen.getByRole("button", { name: "Remove account" }).nth(1).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Remove account" })
+			.click();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Name" }))
+			.toHaveValue("Office");
+	});
+
+	it("keeps a shared account when its removal is cancelled", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await screen.getByRole("button", { name: "Remove account" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Cancel" })
+			.click();
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Remove account" }))
+			.toBeInTheDocument();
+		expect(call).not.toHaveBeenCalledWith(
+			"builtin:calendar",
+			"deleteSharedAccount",
+			expect.anything(),
+		);
+	});
+
+	it("lists only the shared calendars that receive events as the shared calendar choices", async () => {
+		const { screen } = await mount({
+			calendars: () => [
+				...CALENDARS,
+				{
+					id: "family",
+					displayName: "Family",
+					scope: "user",
+					push: true,
+					isDefault: true,
+				},
+				{
+					id: "quiet",
+					displayName: "Quiet",
+					scope: "shared",
+					push: false,
+					isDefault: false,
+				},
+			],
+			sharedAccounts: () => [
+				{
+					...SHARED[0]!,
+					calendars: [
+						{ id: "office", displayName: "Office", push: true },
+						{ id: "quiet", displayName: "Quiet", push: false },
+					],
+				},
+			],
+		});
+		await settle();
+		await expect
+			.element(screen.getByRole("option", { name: "Office" }))
+			.toBeInTheDocument();
+		expect(screen.getByRole("option", { name: "Quiet" }).query()).toBeNull();
+		await expect
+			.element(
+				screen.getByRole("checkbox", { name: "Quiet: Send events here" }),
+			)
+			.not.toBeChecked();
+	});
+
+	it("saves an edited shared account under its id", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await screen.getByRole("button", { name: "Edit account Office" }).click();
+		await screen.getByRole("button", { name: "Save account" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"saveSharedAccount",
+				expect.objectContaining({ id: "shared-1", label: "Office" }),
+			),
+		);
+	});
 });

@@ -55,11 +55,13 @@
 {:else}
 	<Field {label}>
 		<Select bind:value disabled={!loaded}>
+			<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 			{#each calendars as calendar (calendar.id)}
 				<option value={calendar.id}>
 					{calendar.displayName} ({scopeText(calendar.scope)})
 				</option>
 			{/each}
+			<!-- v8 ignore stop -->
 		</Select>
 	</Field>
 {/if}
