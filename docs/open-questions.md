@@ -2,34 +2,6 @@
 
 Decisions that are still open. Each one is asked when the first task that depends on it is reached, with the recommendation below as the proposed answer, and never decided silently. Once answered, it moves to `docs/decisions.md` (and an ADR when it is architectural), and is removed from this file.
 
-## Q12: calendar providers beyond CalDAV
-
-- **Blocks:** the calendar plugin (P8-2 to P8-4).
-- **Context:** the calendar plugin pulls events (for the "Upcoming" block) and pushes the app's events (meetings, todo deadlines). CalDAV covers Nextcloud, Radicale, iCloud, Fastmail and many others. Google Calendar and Microsoft 365 need their own APIs, OAuth app registrations and review processes.
-- **Options:**
-  1. CalDAV only (plus the read-only `webcal://` feed, which every calendar app can subscribe to).
-  2. CalDAV plus Google Calendar API.
-  3. CalDAV plus Google and Microsoft Graph.
-- **Recommendation:** option 1. The feed already reaches Google and Microsoft calendars read-only, and native APIs can come later as separate plugins.
-
-## Q18: the "Upcoming" block at publishing
-
-- **Blocks:** the calendar plugin's pull and "Upcoming" block (P8-4).
-- **Context:** an "Upcoming" agenda item can list upcoming events from connected calendars. A published protocol is a fixed record; live calendar data would change it after the fact.
-- **Options:**
-  1. Capture the events into the document at publishing (a system edit), so the published protocol shows what was upcoming at that time.
-  2. Always show live calendar data, also in published protocols.
-- **Recommendation:** option 1. A published record must not change.
-
-## Q19: calendar-side changes to events the app pushed
-
-- **Blocks:** the calendar plugin's push (P8-2).
-- **Context:** the app pushes its events (meetings, deadlines) to CalDAV calendars and keeps them updated. People may edit those events in their calendar app. Calendar changes are never written back into protocols or todos.
-- **Options:**
-  1. Overwrite the calendar-side change at the next app-side change, and flag the event in the app's UI meanwhile.
-  2. Leave calendar-side changes alone and only flag them; the app stops updating that event.
-- **Recommendation:** option 1. The app stays the source of truth, and the flag tells users their change will not last.
-
 ## Q23: the majority placeholder `M` in motion votes
 
 - **Blocks:** the motions plugin (P8-6).
