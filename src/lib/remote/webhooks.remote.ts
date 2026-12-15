@@ -44,7 +44,9 @@ const refusalMessages = {
 } as const;
 
 /** The services' dependencies for the request: the instance's settings, the queue and the actor. */
-function depsOf(event: RequestEvent): EndpointDeps & ReturnType<typeof webhookDeps> {
+function depsOf(
+	event: RequestEvent,
+): EndpointDeps & ReturnType<typeof webhookDeps> {
 	return {
 		...webhookDeps(),
 		database: db(),
@@ -55,7 +57,11 @@ function depsOf(event: RequestEvent): EndpointDeps & ReturnType<typeof webhookDe
 }
 
 /** The endpoint form's values for the services. */
-function inputOf(form: { url: string; events: string[]; enabled: boolean }): EndpointInput {
+function inputOf(form: {
+	url: string;
+	events: string[];
+	enabled: boolean;
+}): EndpointInput {
 	return { url: form.url, events: form.events, enabled: form.enabled };
 }
 
@@ -67,8 +73,12 @@ function refuse(
 	error: unknown,
 	issue: { url(message: string): unknown; events(message: string): unknown },
 ): never {
-	if (error instanceof WebhookTargetError || error instanceof WebhookEndpointError) {
-		const message = refusalMessages[error.problem as keyof typeof refusalMessages]?.();
+	if (
+		error instanceof WebhookTargetError ||
+		error instanceof WebhookEndpointError
+	) {
+		const message =
+			refusalMessages[error.problem as keyof typeof refusalMessages]?.();
 		if (message !== undefined && error.problem === "no-events") {
 			invalid(issue.events(message) as never);
 		}
@@ -119,6 +129,7 @@ export const updateWebhook = remoteForm(
 	async (input, { event }, issue) => {
 		try {
 			await updateEndpoint(depsOf(event), input.endpointId, inputOf(input));
+			return { saved: true };
 		} catch (error) {
 			refuse(error, issue);
 		}

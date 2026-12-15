@@ -2425,5 +2425,9 @@
 	"webhooks_error_unknown_event": {
 		"message": "One of the chosen events does not exist.",
 		"description": "Refusal: an event name is unknown"
+	},
+	"webhooks_edit_summary": {
+		"message": "Change {$url}",
+		"description": "Summary of the edit form of an endpoint (the endpoint's address)"
 	}
 }

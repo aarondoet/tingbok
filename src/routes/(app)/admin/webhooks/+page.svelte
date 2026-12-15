@@ -147,6 +147,9 @@
 	{@const edit = updateWebhook.for(endpoint.id)}
 	<details class="mt-2">
 		<summary>{m.webhooks_edit_summary({ url: endpoint.url })}</summary>
+		{#if edit.result}
+			<P role="status">{m.webhooks_saved()}</P>
+		{/if}
 		<Form form={edit.preflight(EndpointEditForm)}>
 			<input {...edit.fields.endpointId.as("hidden", endpoint.id)} />
 			<Field

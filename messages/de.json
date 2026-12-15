@@ -1600,5 +1600,9 @@
 	"webhooks_error_unknown_event": {
 		"message": "Eines der gewählten Ereignisse gibt es nicht.",
 		"description": "Ablehnung: ein Ereignisname ist unbekannt"
+	},
+	"webhooks_edit_summary": {
+		"message": "{$url} ändern",
+		"description": "Zusammenfassung des Bearbeitungsformulars eines Endpunkts (seine Adresse)"
 	}
 }
