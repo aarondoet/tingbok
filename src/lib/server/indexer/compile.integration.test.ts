@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import * as v from "valibot";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type { SyntaxNode } from "@tingbok/plugin-sdk";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
@@ -139,18 +139,20 @@ const registry = createSyntaxRegistry([
 ]);
 
 const events: unknown[] = [];
-function deps(): IndexerDeps {
+function deps(overrides: Partial<IndexerDeps> = {}): IndexerDeps {
 	return {
 		database: db,
 		registry: () => registry,
 		appendIn: (tx, protocolId, update, author) =>
 			store.appendIn(tx, protocolId, update, author),
+		afterCommit: () => {},
 		hooks: {
 			run: async (point: string, payload: unknown) => {
 				events.push({ point, payload });
 			},
 		} as IndexerDeps["hooks"],
 		context: async () => ({ locale: "en", timeZone: "Europe/Berlin" }),
+		...overrides,
 	};
 }
 
@@ -186,6 +188,15 @@ describe("compiling a protocol", () => {
 			where: { targetId: id, action: "core:protocol.compiled" },
 		});
 		expect(audit).toBeTruthy();
+	});
+
+	it("tells this instance's open rooms only about a compile that assigned IDs", async () => {
+		const id = await newProtocol(TEXT);
+		const afterCommit = vi.fn();
+		await compileProtocol(deps({ afterCommit }), id);
+		expect(afterCommit).toHaveBeenCalledExactlyOnceWith(id);
+		await compileProtocol(deps({ afterCommit }), id);
+		expect(afterCommit).toHaveBeenCalledOnce();
 	});
 
 	it("updates the items at a recompile and drops the removed ones", async () => {

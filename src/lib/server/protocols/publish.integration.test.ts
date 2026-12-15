@@ -91,6 +91,7 @@ function deps(overrides: Partial<PublishDeps> = {}): PublishDeps {
 			registry: () => coreRegistry(),
 			appendIn: (tx, id, update, author) =>
 				store.appendIn(tx, id, update, author),
+			afterCommit: () => {},
 			hooks: noHooks,
 			context: async () => ({ locale: "en", timeZone: "UTC" }),
 		},
