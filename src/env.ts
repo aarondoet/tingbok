@@ -428,6 +428,12 @@ export const variables = defineEnvVars({
 		),
 	},
 	/**
+	 * Lets webhooks reach private, loopback and link-local addresses (§10.7). Off by default: a
+	 * webhook URL an administrator types must not reach the instance's own network. Plain HTTP is
+	 * refused either way.
+	 */
+	WEBHOOK_ALLOW_PRIVATE: { schema: flag("WEBHOOK_ALLOW_PRIVATE") },
+	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.
 	 */
