@@ -32,7 +32,7 @@
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
-				"upsertEvent": "(input: CalendarEventInput, context?: unknown) => Promise<void>"
+				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>"
 			}
 		},
 		"frontmatter": {},
@@ -70,7 +70,12 @@
 							],
 							"schema": "picklist"
 						}
-					},
+					}
+				},
+				"schema": "object"
+			},
+			"meetingType": {
+				"entries": {
 					"sharedCalendarId": {
 						"schema": "optional",
 						"wrapped": {

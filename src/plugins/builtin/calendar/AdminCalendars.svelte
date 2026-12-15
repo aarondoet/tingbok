@@ -1,7 +1,7 @@
 <!--
 	The instance's calendar settings, in the admin settings: what happens to an event's calendar copies when the
-	event is removed, the shared calendar that receives events for everyone, and the shared CalDAV accounts (added,
-	edited, removed) with the calendars that receive events. A removal is confirmed. Needs JavaScript.
+	event is removed, and the shared CalDAV accounts (added, edited, removed) with the calendars that receive
+	events. The shared calendar itself is chosen per meeting type. A removal is confirmed. Needs JavaScript.
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
@@ -32,9 +32,7 @@
 	};
 
 	let removeMode = $state<"delete" | "cancel">("delete");
-	let sharedCalendarId = $state("");
 	let shared = $state<SharedAccount[]>([]);
-	let receivers = $state<{ id: string; displayName: string }[]>([]);
 	let loaded = $state(false);
 	let failed = $state(false);
 	let notice = $state("");
@@ -48,28 +46,12 @@
 	let confirmRemove = $state<string | undefined>(undefined);
 
 	async function load(): Promise<void> {
-		const [settings, accounts, calendars] = await Promise.all([
+		const [settings, accounts] = await Promise.all([
 			actions.settings({}),
 			actions.sharedAccounts({}),
-			actions.calendars({}),
 		]);
-		const current = settings as {
-			removeMode: "delete" | "cancel";
-			sharedCalendarId?: string;
-		};
-		removeMode = current.removeMode;
-		sharedCalendarId = current.sharedCalendarId ?? "";
+		removeMode = (settings as { removeMode: "delete" | "cancel" }).removeMode;
 		shared = accounts as SharedAccount[];
-		receivers = (
-			calendars as {
-				id: string;
-				displayName: string;
-				scope: string;
-				push: boolean;
-			}[]
-		)
-			.filter((item) => item.scope === "shared" && item.push)
-			.map((item) => ({ id: item.id, displayName: item.displayName }));
 	}
 
 	onMount(async () => {
@@ -100,11 +82,7 @@
 
 	async function saveSettings(): Promise<void> {
 		await change(
-			() =>
-				actions.saveSettings({
-					removeMode,
-					...(sharedCalendarId === "" ? {} : { sharedCalendarId }),
-				}),
+			() => actions.saveSettings({ removeMode }),
 			m.admin_settings_saved(),
 		);
 	}
@@ -180,19 +158,6 @@
 				<option value="cancel">{m.admin_remove_cancel()}</option>
 			</Select>
 		</Field>
-		<Field label={m.admin_shared_calendar()}>
-			<Select bind:value={sharedCalendarId}>
-				<option value="">{m.admin_shared_calendar_none()}</option>
-				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
-				{#each receivers as calendar (calendar.id)}
-					<option value={calendar.id}>{calendar.displayName}</option>
-				{/each}
-				<!-- v8 ignore stop -->
-			</Select>
-		</Field>
-		{#if receivers.length === 0}
-			<P>{m.admin_shared_none()}</P>
-		{/if}
 		<div>
 			<Button type="submit" color="primary">{m.save_settings()}</Button>
 		</div>

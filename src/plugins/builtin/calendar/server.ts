@@ -17,7 +17,7 @@ import {
 } from "./dav.ts";
 import { buildIcs } from "./ics.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
-import { globalSettings, REMOVE_MODES } from "./manifest.ts";
+import { globalSettings, REMOVE_MODES, typeSettings } from "./manifest.ts";
 import { account, calendar, kindSetting, link, sourceEvent } from "./schema.ts";
 import { filenameFor, putEvent, runPush } from "./push.ts";
 import {
@@ -28,7 +28,11 @@ import {
 	type SourceEnv,
 	upsertSource,
 } from "./source.ts";
-import type { CalendarEventInput, CalendarExports } from "./types.ts";
+import type {
+	CalendarEventInput,
+	CalendarExports,
+	TimezoneContext,
+} from "./types.ts";
 
 /** The actor the host passes to an action or a job's caller (a user, a token, the system or nobody). */
 type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
@@ -139,13 +143,11 @@ const declared = {
 		input: v.object({}),
 		output: v.object({
 			removeMode: v.picklist(REMOVE_MODES),
-			sharedCalendarId: v.optional(v.string()),
 		}),
 	},
 	saveSettings: {
 		input: v.object({
 			removeMode: v.picklist(REMOVE_MODES),
-			sharedCalendarId: v.optional(id),
 		}),
 		output: v.object({}),
 	},
@@ -188,6 +190,12 @@ const declared = {
 	},
 };
 
+/** The meeting type a time zone context names, if it names one. */
+function typeIdOf(context: unknown): string | undefined {
+	const typeId = (context as { typeId?: unknown } | null | undefined)?.typeId;
+	return typeof typeId === "string" ? typeId : undefined;
+}
+
 /** The time zone-free instant of now, as the job and the rows store it. */
 const nowInstant = () => Temporal.Now.instant();
 
@@ -198,6 +206,16 @@ export default defineServer({
 		const settings = ctx.settings.global;
 		const readGlobal = async () =>
 			v.parse(globalSettings, await settings.get());
+		// The shared calendar of the meeting type a source event names in its time zone context, if one is set.
+		const sharedCalendarOf = async (context: unknown) => {
+			const typeId = typeIdOf(context);
+			if (typeId === undefined) return undefined;
+			const values = v.parse(
+				typeSettings,
+				await ctx.settings.type(typeId).get(),
+			);
+			return values.sharedCalendarId;
+		};
 
 		/** A check that a kind is registered (events of an unknown kind are refused). */
 		const kindKnown = (key: string) => registry.get(key) !== undefined;
@@ -244,7 +262,7 @@ export default defineServer({
 			now: nowInstant,
 			baseUrl: ctx.config.baseUrl,
 			users: ctx.users,
-			sharedCalendarId: async () => (await readGlobal()).sharedCalendarId,
+			sharedCalendarOf: sharedCalendarOf,
 			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
 			queued: async (tx, target) => {
 				await ctx.hooks.run(queuedPoint, target, { tx });
@@ -519,12 +537,7 @@ export default defineServer({
 			permission: PERMISSION_MANAGE,
 			handler: async () => {
 				const current = await readGlobal();
-				return {
-					removeMode: current.removeMode,
-					...(current.sharedCalendarId === undefined
-						? {}
-						: { sharedCalendarId: current.sharedCalendarId }),
-				};
+				return { removeMode: current.removeMode };
 			},
 		});
 
@@ -532,21 +545,7 @@ export default defineServer({
 			...declared.saveSettings,
 			permission: PERMISSION_MANAGE,
 			handler: async (input) => {
-				if (input.sharedCalendarId !== undefined) {
-					const [row] = await ctx.db
-						.select({ ownerId: calendar.ownerId, push: calendar.push })
-						.from(calendar)
-						.where(eq(calendar.id, input.sharedCalendarId));
-					if (row === undefined || row.ownerId !== null || !row.push) {
-						throw new Error("calendar-not-found");
-					}
-				}
-				await settings.set({
-					removeMode: input.removeMode,
-					...(input.sharedCalendarId === undefined
-						? {}
-						: { sharedCalendarId: input.sharedCalendarId }),
-				});
+				await settings.set({ removeMode: input.removeMode });
 				return {};
 			},
 		});
@@ -673,7 +672,10 @@ export default defineServer({
 
 		// The exports depend on the caller: a plugin writes events and registers kinds under its own id only.
 		return exportsFor((caller): CalendarExports => ({
-			upsertEvent: async (input: CalendarEventInput, context?: unknown) => {
+			upsertEvent: async (
+				input: CalendarEventInput,
+				context?: TimezoneContext,
+			) => {
 				await upsertSource(
 					ctx.db,
 					sourceEnvWith(),

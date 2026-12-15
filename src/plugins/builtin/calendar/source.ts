@@ -21,8 +21,8 @@ export interface SourceEnv {
 		withGroups(groups: readonly string[]): Promise<string[]>;
 		list(options: { after?: string; limit: number }): Promise<{ id: string }[]>;
 	};
-	/** The shared calendar the instance sends `sharedCalendar` events to, if one is set. */
-	sharedCalendarId(): Promise<string | undefined>;
+	/** The shared calendar that `sharedCalendar` events of a source go to: the one its meeting type names, if any. */
+	sharedCalendarOf(context: unknown): Promise<string | undefined>;
 	/** The registered default of a source kind (`<plugin>/<kind>`), or false when it is not registered. */
 	kindDefault(kindKey: string): boolean;
 	/** Records the task's outbox point in the transaction; its after handler starts the push. */
@@ -39,6 +39,7 @@ export interface SourceRow {
 	kind: string;
 	payload: unknown;
 	audience: unknown;
+	context: unknown;
 	removed: boolean;
 	updatedAt: string;
 }
@@ -249,7 +250,7 @@ export async function targetsOf(
 		}
 	}
 	if (audience.sharedCalendar === true) {
-		const shared = await env.sharedCalendarId();
+		const shared = await env.sharedCalendarOf(row.context);
 		if (shared !== undefined) {
 			const found = await tx
 				.select({ id: calendar.id })
@@ -347,6 +348,7 @@ function toRow(found: typeof sourceEvent.$inferSelect): SourceRow {
 		kind: found.kind,
 		payload: found.payload,
 		audience: found.audience,
+		context: found.context,
 		removed: found.removed,
 		updatedAt: found.updatedAt,
 	};

@@ -41,7 +41,7 @@ const CALENDARS = [
 
 function answers(overrides: Record<string, (input: unknown) => unknown> = {}) {
 	return {
-		settings: () => ({ removeMode: "delete", sharedCalendarId: "office" }),
+		settings: () => ({ removeMode: "delete" }),
 		sharedAccounts: () => SHARED,
 		calendars: () => CALENDARS,
 		saveSettings: () => ({}),
@@ -70,9 +70,6 @@ describe("AdminCalendars", () => {
 			)
 			.toHaveValue("delete");
 		await expect
-			.element(screen.getByRole("combobox", { name: "Shared calendar" }))
-			.toHaveValue("office");
-		await expect
 			.element(
 				screen.getByRole("checkbox", { name: "Office: Send events here" }),
 			)
@@ -80,7 +77,7 @@ describe("AdminCalendars", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
-	it("saves the remove mode and the shared calendar", async () => {
+	it("saves the remove mode", async () => {
 		const { screen, call } = await mount();
 		await settle();
 		await screen
@@ -90,26 +87,11 @@ describe("AdminCalendars", () => {
 		await vi.waitFor(() =>
 			expect(call).toHaveBeenCalledWith("builtin:calendar", "saveSettings", {
 				removeMode: "cancel",
-				sharedCalendarId: "office",
 			}),
 		);
 		await expect
 			.element(screen.getByRole("status"))
 			.toHaveTextContent("The calendar settings were saved.");
-	});
-
-	it("saves the settings without a shared calendar when none is chosen", async () => {
-		const { screen, call } = await mount();
-		await settle();
-		await screen
-			.getByRole("combobox", { name: "Shared calendar" })
-			.selectOptions("");
-		await screen.getByRole("button", { name: "Save settings" }).click();
-		await vi.waitFor(() =>
-			expect(call).toHaveBeenCalledWith("builtin:calendar", "saveSettings", {
-				removeMode: "delete",
-			}),
-		);
 	});
 
 	it("sends a shared calendar's flag when it is changed", async () => {
@@ -163,19 +145,13 @@ describe("AdminCalendars", () => {
 		);
 	});
 
-	it("says there is no shared account and no shared calendar yet", async () => {
+	it("says there is no shared account yet", async () => {
 		const { screen } = await mount({
 			settings: () => ({ removeMode: "cancel" }),
 			sharedAccounts: () => [],
-			calendars: () => [],
 		});
 		await expect
 			.element(screen.getByText("There are no shared accounts yet."))
-			.toBeInTheDocument();
-		await expect
-			.element(
-				screen.getByText("No shared calendar. Add a shared account first."),
-			)
 			.toBeInTheDocument();
 	});
 
@@ -272,7 +248,7 @@ describe("AdminCalendars", () => {
 		);
 	});
 
-	it("lists only the shared calendars that receive events as the shared calendar choices", async () => {
+	it("shows a shared calendar that does not receive events with its switch off", async () => {
 		const { screen } = await mount({
 			calendars: () => [
 				...CALENDARS,
@@ -302,10 +278,6 @@ describe("AdminCalendars", () => {
 			],
 		});
 		await settle();
-		await expect
-			.element(screen.getByRole("option", { name: "Office" }))
-			.toBeInTheDocument();
-		expect(screen.getByRole("option", { name: "Quiet" }).query()).toBeNull();
 		await expect
 			.element(
 				screen.getByRole("checkbox", { name: "Quiet: Send events here" }),

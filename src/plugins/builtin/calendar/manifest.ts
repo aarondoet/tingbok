@@ -8,10 +8,18 @@ import { m } from "./i18n.gen.js";
  */
 export const REMOVE_MODES = ["delete", "cancel"] as const;
 
-/** The instance settings: how removals are written, and the shared calendar events go to. */
+/** The instance settings: how removals are written. */
 export const globalSettings = v.object({
 	removeMode: v.optional(v.picklist(REMOVE_MODES), "delete"),
-	sharedCalendarId: v.optional(v.string()),
+});
+
+/** The settings of one meeting type: the shared calendar that receives its `sharedCalendar` events. */
+export const typeSettings = v.object({
+	sharedCalendarId: v.pipe(
+		v.optional(v.string()),
+		v.metadata({ widget: "calendar-shared" }),
+		v.title("plugin_builtin_calendar_setting_shared_calendar"),
+	),
 });
 
 export default definePlugin({
@@ -42,5 +50,6 @@ export default definePlugin({
 	],
 	settings: {
 		global: globalSettings,
+		meetingType: typeSettings,
 	},
 });

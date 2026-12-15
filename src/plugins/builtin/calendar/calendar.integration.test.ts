@@ -151,6 +151,39 @@ function putCount(): number {
 		.filter((request) => request.method === "PUT").length;
 }
 
+/** The meeting type of the test events, and the shared calendar it sends its events to. */
+const BOARD = { typeId: "type-board" };
+
+/** Makes the office calendar (created here when no test has) the board's shared calendar, pushable. */
+async function shareOfficeWithBoard(): Promise<void> {
+	type Shared = { calendars: { id: string; push: boolean }[] }[];
+	let [office] = await act<Shared>("sharedAccounts", {}, SYSTEM);
+	if (office === undefined) {
+		await act(
+			"saveSharedAccount",
+			{
+				label: "Office",
+				serverUrl: officeServer.url,
+				username: "office",
+				password: "pw-office",
+			},
+			SYSTEM,
+		);
+		[office] = await act<Shared>("sharedAccounts", {}, SYSTEM);
+	}
+	const calendarOf = office!.calendars[0]!;
+	if (!calendarOf.push) {
+		await act("setCalendar", { calendarId: calendarOf.id, push: true }, BEN);
+	}
+	await host
+		.settingsOf(CAL)!
+		.type(BOARD.typeId)
+		.set(
+			{ sharedCalendarId: calendarOf.id },
+			{ actor: { kind: "plugin", id: CAL } },
+		);
+}
+
 const MEETING = (
 	n: number,
 	title: string,
@@ -324,29 +357,9 @@ describe("accounts", () => {
 });
 
 describe("settings and source kinds", () => {
-	it("saves the shared calendar and the remove mode, which must be a shared pushable calendar", async () => {
-		const [office] = await act<{ calendars: { id: string }[] }[]>(
-			"sharedAccounts",
-			{},
-			SYSTEM,
-		);
-		const officeCalendar = office!.calendars[0]!.id;
-		await expect(
-			act(
-				"saveSettings",
-				{ removeMode: "delete", sharedCalendarId: "nope" },
-				SYSTEM,
-			),
-		).rejects.toThrow("calendar-not-found");
-		await act(
-			"saveSettings",
-			{ removeMode: "delete", sharedCalendarId: officeCalendar },
-			SYSTEM,
-		);
-		expect(await act("settings", {}, SYSTEM)).toEqual({
-			removeMode: "delete",
-			sharedCalendarId: officeCalendar,
-		});
+	it("saves the remove mode, and the instance settings hold no shared calendar", async () => {
+		await act("saveSettings", { removeMode: "delete" }, SYSTEM);
+		expect(await act("settings", {}, SYSTEM)).toEqual({ removeMode: "delete" });
 	});
 
 	it("lists the kinds other plugins registered, with the user's choice", async () => {
@@ -410,8 +423,10 @@ describe("settings and source kinds", () => {
 
 describe("events", () => {
 	it("writes an event for a user into the default calendar, once", async () => {
+		await shareOfficeWithBoard();
 		await api().upsertEvent(
 			MEETING(1, "Board meeting", { users: ["u-ana"], sharedCalendar: true }),
+			BOARD,
 		);
 		await runQueued();
 		const uid = `${CONSUMER}/meeting:1@localhost`;
@@ -428,6 +443,7 @@ describe("events", () => {
 		const before = putCount();
 		await api().upsertEvent(
 			MEETING(1, "Board meeting", { users: ["u-ana"], sharedCalendar: true }),
+			BOARD,
 		);
 		await runQueued();
 		expect(putCount()).toBe(before);
@@ -436,6 +452,7 @@ describe("events", () => {
 				users: ["u-ana"],
 				sharedCalendar: true,
 			}),
+			BOARD,
 		);
 		await runQueued();
 		expect(pathsIn(anaServer, "work")).toEqual([workPath]);

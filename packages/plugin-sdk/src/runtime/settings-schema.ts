@@ -66,8 +66,17 @@ export type Field =
 export type Values = Record<string, unknown>;
 
 const WRAPPERS = new Set(["optional", "nullable", "nullish"]);
-/** `people-group` stores a group id; the form shows the control `builtin:people` provides for it. */
-const TEXT_WIDGETS = new Set(["text", "textarea", "password", "people-group"]);
+/**
+ * `people-group` stores a group id and `calendar-shared` a calendar id; the form shows the control the plugin
+ * that owns the name provides for it (`builtin:people`, `builtin:calendar`).
+ */
+const TEXT_WIDGETS = new Set([
+	"text",
+	"textarea",
+	"password",
+	"people-group",
+	"calendar-shared",
+]);
 const BOOLEAN_WIDGETS = new Set(["switch", "checkbox"]);
 const CHOICE_WIDGETS = new Set(["select", "radio"]);
 const TEXT_ACTIONS = new Set(["email", "url", "min_length", "max_length"]);

@@ -164,6 +164,8 @@ export interface TestHost {
 	readonly clock: FakeClock;
 	/** Exports of a plugin whose setup ran (undefined when it is not running). */
 	exportsOf(id: PluginId): unknown;
+	/** The settings store of a plugin whose setup ran, so a test can set a meeting type's values (`type(id).set`). */
+	settingsOf(id: PluginId): SettingsStore | undefined;
 	/** A registered action of a running plugin. */
 	action(id: PluginId, name: string): RegisteredAction | undefined;
 	/** The actions and routes a running plugin registered. */
@@ -611,8 +613,16 @@ export async function createTestHost(
 		pluginClients.set(id, { db });
 		return db;
 	};
-	const settingsFor = (id: PluginId): SettingsStore =>
-		memorySettings(id, byId.get(id)!.manifest, options.settings?.[id] ?? {});
+	const settingsStores = new Map<PluginId, SettingsStore>();
+	const settingsFor = (id: PluginId): SettingsStore => {
+		const store = memorySettings(
+			id,
+			byId.get(id)!.manifest,
+			options.settings?.[id] ?? {},
+		);
+		settingsStores.set(id, store);
+		return store;
+	};
 
 	// Server setup: registrations, then each running plugin's setup, in dependency order.
 	const serverPlugins = new ServerPlugins({
@@ -710,6 +720,7 @@ export async function createTestHost(
 		clock,
 		// A plugin reads its own exports, which is never an undeclared read.
 		exportsOf: (id) => serverPlugins.access(id).get(id),
+		settingsOf: (id) => settingsStores.get(id),
 		action: (id, name) => registrations.action(id, name),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),

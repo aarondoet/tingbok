@@ -5,6 +5,7 @@ import CalendarPicker from "./CalendarPicker.svelte";
 import EventForm from "./EventForm.svelte";
 import EventList from "./EventList.svelte";
 import EventRow from "./EventRow.svelte";
+import SharedCalendarWidget from "./SharedCalendarWidget.svelte";
 import UserCalendars from "./UserCalendars.svelte";
 
 // The components other plugins mount (`CalendarPicker`, `EventForm`, `EventList` and its `EventRow`,
@@ -12,5 +13,6 @@ import UserCalendars from "./UserCalendars.svelte";
 export default defineClient(({ ui }) => {
 	ui.settingsPanel("user", UserCalendars);
 	ui.settingsPanel("admin", AdminCalendars);
+	ui.settingWidget("calendar-shared", SharedCalendarWidget);
 	return { CalendarPicker, CalendarBadge, EventForm, EventList, EventRow };
 });

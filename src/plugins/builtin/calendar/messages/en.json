@@ -41,6 +41,10 @@
 		"message": "Changed in the calendar. The app's version replaced the change.",
 		"description": "Shown on an event whose calendar copy was changed by someone else and overwritten by the app."
 	},
+	"setting_shared_calendar": {
+		"message": "Shared calendar",
+		"description": "Label of the meeting type setting that names the shared calendar for its events."
+	},
 	"events_empty": {
 		"message": "No events.",
 		"description": "Shown in the event list when there are no events."
@@ -232,10 +236,6 @@
 	"admin_remove_cancel": {
 		"message": "Keep it, marked as cancelled",
 		"description": "Option: removing an event marks its calendar copies as cancelled."
-	},
-	"admin_shared_calendar": {
-		"message": "Shared calendar",
-		"description": "Label of the calendar that receives events for everyone (the shared calendar audience)."
 	},
 	"admin_shared_none": {
 		"message": "No shared calendar. Add a shared account first.",

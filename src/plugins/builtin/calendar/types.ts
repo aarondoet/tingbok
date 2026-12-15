@@ -55,9 +55,19 @@ export interface CalendarRef {
 }
 
 /** The exports of `builtin:calendar`, for other plugins (`ctx.plugins.get("builtin:calendar")`). */
+/** The time zone context of an event: the protocol, meeting type or user its wall-clock times belong to. */
+export type TimezoneContext = {
+	protocolId?: string;
+	typeId?: string;
+	userId?: string;
+};
+
 export interface CalendarExports {
 	/** Writes an event for everyone its audience names. Idempotent: the same source key updates the same event. */
-	upsertEvent(input: CalendarEventInput, context?: unknown): Promise<void>;
+	upsertEvent(
+		input: CalendarEventInput,
+		context?: TimezoneContext,
+	): Promise<void>;
 	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
 	flaggedSourceKeys(sourceKeys: string[]): Promise<string[]>;
 	/** Removes an event from every calendar it was written to (or cancels it, per the instance setting). */

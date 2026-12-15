@@ -348,24 +348,28 @@ describe("calendars and settings at their edges", () => {
 		expect(await exports.getDefaultCalendar("u-nobody")).toBeUndefined();
 	});
 
-	it("stores the shared calendar and removes events as cancelled when the settings say so", async () => {
+	it("removes events as cancelled when the settings say so, and a meeting type names its shared calendar", async () => {
 		const [office] = await act<{ calendars: { id: string }[] }[]>(
 			"sharedAccounts",
 			{},
 			SYSTEM,
 		);
 		const officeCalendar = office!.calendars[0]!.id;
-		// A shared calendar is set only when it may be pushed to.
+		// A shared calendar receives a type's events only while it may be pushed to.
 		await act("setCalendar", { calendarId: officeCalendar, push: true }, BEN);
-		await act(
-			"saveSettings",
-			{ removeMode: "cancel", sharedCalendarId: officeCalendar },
-			SYSTEM,
-		);
-		expect(await act("settings", {}, SYSTEM)).toEqual({
-			removeMode: "cancel",
+		await act("saveSettings", { removeMode: "cancel" }, SYSTEM);
+		expect(await act("settings", {}, SYSTEM)).toEqual({ removeMode: "cancel" });
+		await host
+			.settingsOf(CAL)!
+			.type("type-edges")
+			.set(
+				{ sharedCalendarId: officeCalendar },
+				{ actor: { kind: "plugin", id: CAL } },
+			);
+		expect(await host.settingsOf(CAL)!.type("type-edges").get()).toEqual({
 			sharedCalendarId: officeCalendar,
 		});
+		await act("saveSettings", { removeMode: "delete" }, SYSTEM);
 	});
 
 	it("saves the flags of a shared calendar only for a manager", async () => {
@@ -461,12 +465,17 @@ describe("events at their edges", () => {
 			{},
 			SYSTEM,
 		);
-		await act(
-			"saveSettings",
-			{ removeMode: "cancel", sharedCalendarId: shared!.calendars[0]!.id },
-			SYSTEM,
-		);
-		await api().upsertEvent(MEETING(61, { sharedCalendar: true }, "Shared"));
+		await act("saveSettings", { removeMode: "cancel" }, SYSTEM);
+		await host
+			.settingsOf(CAL)!
+			.type("type-edges")
+			.set(
+				{ sharedCalendarId: shared!.calendars[0]!.id },
+				{ actor: { kind: "plugin", id: CAL } },
+			);
+		await api().upsertEvent(MEETING(61, { sharedCalendar: true }, "Shared"), {
+			typeId: "type-edges",
+		});
 		await runQueued();
 		expect(
 			objectsIn(officeServer, "office").some((data) => data.includes("Shared")),
@@ -476,7 +485,9 @@ describe("events at their edges", () => {
 			{ calendarId: shared!.calendars[0]!.id, push: false },
 			BEN,
 		);
-		await api().upsertEvent(MEETING(62, { sharedCalendar: true }, "Unpushed"));
+		await api().upsertEvent(MEETING(62, { sharedCalendar: true }, "Unpushed"), {
+			typeId: "type-edges",
+		});
 		await runQueued();
 		expect(
 			objectsIn(officeServer, "office").some((data) =>
@@ -486,21 +497,24 @@ describe("events at their edges", () => {
 	});
 
 	it("cancels an event instead of deleting it when the setting says so, once", async () => {
-		await act(
-			"setCalendar",
-			{
-				calendarId: (
-					await act<{ calendars: { id: string }[] }[]>(
-						"sharedAccounts",
-						{},
-						SYSTEM,
-					)
-				)[0]!.calendars[0]!.id,
-				push: true,
-			},
-			BEN,
+		const [shared] = await act<{ calendars: { id: string }[] }[]>(
+			"sharedAccounts",
+			{},
+			SYSTEM,
 		);
-		await api().upsertEvent(MEETING(63, { sharedCalendar: true }, "Cancelled"));
+		const officeId = shared!.calendars[0]!.id;
+		await act("setCalendar", { calendarId: officeId, push: true }, BEN);
+		await host
+			.settingsOf(CAL)!
+			.type("type-edges")
+			.set(
+				{ sharedCalendarId: officeId },
+				{ actor: { kind: "plugin", id: CAL } },
+			);
+		await api().upsertEvent(
+			MEETING(63, { sharedCalendar: true }, "Cancelled"),
+			{ typeId: "type-edges" },
+		);
 		await runQueued();
 		await api().removeEvent(`${CONSUMER}/meeting:63`);
 		await runQueued();

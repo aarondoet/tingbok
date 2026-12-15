@@ -41,6 +41,10 @@
 		"message": "Im Kalender geändert. Die Fassung der App hat die Änderung ersetzt.",
 		"description": "Wird bei einem Termin angezeigt, dessen Kalenderfassung jemand anderes geändert hat und die App überschrieben hat."
 	},
+	"setting_shared_calendar": {
+		"message": "Gemeinsamer Kalender",
+		"description": "Bezeichnung der Einstellung eines Besprechungstyps, die den gemeinsamen Kalender für dessen Termine nennt."
+	},
 	"events_empty": {
 		"message": "Keine Termine.",
 		"description": "Shown in the event list when there are no events."
@@ -232,10 +236,6 @@
 	"admin_remove_cancel": {
 		"message": "Behalten, als abgesagt markiert",
 		"description": "Option: removing an event marks its calendar copies as cancelled."
-	},
-	"admin_shared_calendar": {
-		"message": "Gemeinsamer Kalender",
-		"description": "Label of the calendar that receives events for everyone (the shared calendar audience)."
 	},
 	"admin_shared_none": {
 		"message": "Kein gemeinsamer Kalender. Lege zuerst ein gemeinsames Konto an.",
