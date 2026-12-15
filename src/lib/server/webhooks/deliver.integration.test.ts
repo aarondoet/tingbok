@@ -74,11 +74,12 @@ function setup(
 	const clock = new FakeClock("2026-01-05T09:00:00Z");
 	const enqueue = vi.fn<Jobs["enqueue"]>(async () => "job");
 	const post = vi.fn(async () => ({ status: 204, snippet: "" }));
-	const hooks = { run: vi.fn(async () => undefined) };
+	const run = vi.fn(async (_point: string, _payload: unknown) => undefined);
 	const deps: WebhookDeps = {
 		database: db,
 		jobs: { enqueue },
-		hooks,
+		publicUrl: "https://example.org",
+		hooks: { run } as unknown as WebhookDeps["hooks"],
 		clock: clock.now,
 		settingsKey: SETTINGS_KEY,
 		allowPrivate: false,
@@ -86,7 +87,7 @@ function setup(
 		resolve: async () => [{ address: PUBLIC_ADDRESS, family: 4 }],
 		...overrides,
 	};
-	return { deps, clock, enqueue, post, hooks };
+	return { deps, clock, enqueue, post, hooks: run };
 }
 
 async function pendingDelivery(endpointId: string, eventName = "core:protocol.created") {
@@ -269,7 +270,7 @@ describe("a delivery attempt", () => {
 		const endpointId = await endpoint(["protocol.created"]);
 		const row = await pendingDelivery(endpointId);
 		const { deps, post, hooks } = setup();
-		hooks.run.mockRejectedValueOnce(
+		hooks.mockRejectedValueOnce(
 			new HookAbort({ key: "plugin.vetoed" } as never),
 		);
 		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe("vetoed");
@@ -283,7 +284,7 @@ describe("a delivery attempt", () => {
 		const row = await pendingDelivery(endpointId);
 		const { deps, hooks } = setup();
 		await deliverOne(deps, row.id, { attempt: 0, final: false });
-		expect(hooks.run).toHaveBeenCalledWith("webhook.dispatch", {
+		expect(hooks).toHaveBeenCalledWith("webhook.dispatch", {
 			event: "protocol.created",
 			webhookId: endpointId,
 		});
@@ -293,7 +294,7 @@ describe("a delivery attempt", () => {
 		const endpointId = await endpoint(["protocol.created"]);
 		const row = await pendingDelivery(endpointId);
 		const { deps, hooks } = setup();
-		hooks.run.mockRejectedValueOnce(new Error("hook crashed"));
+		hooks.mockRejectedValueOnce(new Error("hook crashed"));
 		await expect(deliverOne(deps, row.id, { attempt: 0, final: false })).rejects.toThrow(
 			"hook crashed",
 		);

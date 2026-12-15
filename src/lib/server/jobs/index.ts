@@ -19,6 +19,7 @@ import { outboxHandlers } from "../outbox/registry.ts";
 import { publishJobs } from "../protocols/publish.ts";
 import { pluginRunning } from "#lib/plugin-runtime/live.ts";
 import { registerRuleHandlers, rulesJobs } from "../rules/jobs.ts";
+import { registerWebhookDeps, webhookJobs } from "../webhooks/index.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { rateLimitJobs } from "../ratelimit/jobs.ts";
@@ -70,6 +71,16 @@ export async function startJobs(
 	const indexerDeps = definitions ? undefined : await instanceIndexerDeps();
 	// The rules' outbox handler (on-create and after-publish rules) is static configuration, like the indexer's.
 	registerRuleHandlers(() => jobs());
+	// The webhooks' handler and jobs need the same dependencies, resolved when they run (after startup).
+	registerWebhookDeps(() => ({
+		database: db(),
+		jobs: jobs(),
+		hooks: hookEngine.core,
+		clock: () => Temporal.Now.instant(),
+		settingsKey: config.settingsEncryptionKey.reveal(),
+		allowPrivate: config.webhooks.allowPrivate,
+		publicUrl: config.publicUrl,
+	}));
 	const registered = definitions ?? [
 		...pluginJobs,
 		...(await coreJobs(config, { log })),
@@ -81,6 +92,7 @@ export async function startJobs(
 			log,
 		})),
 		...(await pluginDbJobs()),
+		...(await webhookJobs()),
 		...collabJobs({ database: db() }),
 		...(await indexerJobs(indexerDeps!, () => jobs())),
 		...compileJobs(indexerDeps!),

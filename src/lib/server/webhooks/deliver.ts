@@ -51,6 +51,8 @@ export type WebhookDeps = {
 	/** The instance's settings key (`SETTINGS_ENCRYPTION_KEY`), from which the secret key is derived. */
 	settingsKey: Uint8Array;
 	allowPrivate: boolean;
+	/** The public base URL (`PUBLIC_URL`), for the links the payloads carry. */
+	publicUrl: string;
 	/** Sends one request; a test replaces it. The production request connects to the approved address. */
 	post?: (target: WebhookTarget, options: Parameters<typeof postPinned>[1]) => Promise<PinnedResponse>;
 	resolve?: Resolver;
