@@ -69,6 +69,7 @@
 	} from "./folding.ts";
 	import { type FoldStore, createFoldStore } from "../fold.svelte.ts";
 	import { labelsOf } from "../fold-summary.ts";
+	import { type AgendaLock, structureLocked } from "../agenda-lock.ts";
 
 	type Props = {
 		/** The protocol's Yjs text. */
@@ -104,6 +105,12 @@
 		 */
 		readOnly?: boolean;
 		/**
+		 * The agenda lock of this user. While the agenda is locked and the user may not override it, the
+		 * agenda's order cannot change here: the move controls are disabled and the changes are refused.
+		 * Read when the editor is created and whenever it changes.
+		 */
+		agendaLock?: AgendaLock;
+		/**
 		 * The protocol's lint options. With them the editor marks every diagnostic at the end of its line;
 		 * activating a marker opens the diagnostic with its actions. Without them there are no markers.
 		 */
@@ -135,6 +142,7 @@
 		undoManager,
 		frontMatterSchema,
 		readOnly = false,
+		agendaLock,
 		lint,
 		quickFixes,
 		goTo,
@@ -574,6 +582,14 @@
 		mounted.view.setProps({});
 	});
 
+	// The agenda lock is the bridge's too: it refuses the changes of the structure while it holds.
+	$effect(() => {
+		const mounted = live;
+		if (mounted === undefined) return;
+		mounted.bridge.setAgendaLock(agendaLock);
+		mounted.view.setProps({});
+	});
+
 	/** Lints the text and redraws the markers; the open popover follows its diagnostic. */
 	function relint(mounted: Mounted): void {
 		if (lint === undefined) return;
@@ -793,6 +809,7 @@
 			nodeViews: nodeViewsFor({
 				registry,
 				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
+				structureLocked: () => structureLocked(agendaLock),
 				editFrontMatter: (index, expected, key, value) =>
 					connected.editFrontMatter(index, expected, key, value),
 				fold,

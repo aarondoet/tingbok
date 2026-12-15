@@ -34,6 +34,11 @@ import { applyStructuredEdit, minimalPatch } from "#lib/syntax/edit.ts";
 import { frontMatterEdit } from "#lib/syntax/frontmatter-edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { createSessionUndo } from "../undo.ts";
+import {
+	type AgendaLock,
+	refusesAgendaChange,
+	structureLocked,
+} from "../agenda-lock.ts";
 import { positionOf, textOffsetOf } from "../visual/positions.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { CORE_REGISTRY, visualSchemaFor } from "./schema.ts";
@@ -77,6 +82,8 @@ export class VisualBridge {
 	readonly undoManager: UndoManager;
 	/** While set, no change of this client reaches the text (the collaborators' changes still arrive). */
 	private readOnly = false;
+	/** The agenda lock of this user: a change of a locked agenda's outline is refused (see `agenda-lock.ts`). */
+	private agendaLock: AgendaLock | undefined;
 
 	/**
 	 * `undo` is the session's undo manager, which the source editor shares; without one the bridge
@@ -259,6 +266,25 @@ export class VisualBridge {
 		this.readOnly = readOnly;
 	}
 
+	/**
+	 * Sets the agenda lock of this user. A change that would alter the agenda's headings or their order
+	 * is then refused; the view is re-projected from the unchanged text.
+	 */
+	setAgendaLock(lock: AgendaLock | undefined): void {
+		this.agendaLock = lock;
+	}
+
+	/** Whether a change that gives `next` for the text `from`-wise would be refused by the agenda lock. */
+	private refusesText(
+		from: number,
+		deleteCount: number,
+		insert: string,
+	): boolean {
+		const text = this.text.toString();
+		const next = text.slice(0, from) + insert + text.slice(from + deleteCount);
+		return refusesAgendaChange(this.agendaLock, text, next);
+	}
+
 	undo(): void {
 		if (this.readOnly) return;
 		this.undoManager.undo();
@@ -272,6 +298,7 @@ export class VisualBridge {
 
 	/** Inserts text into the source at a position, as the source editor does. */
 	insertSource(position: number, text: string): void {
+		if (this.refusesText(position, 0, text)) return;
 		this.transact(() => {
 			this.text.insert(position, text);
 		});
@@ -279,6 +306,7 @@ export class VisualBridge {
 
 	/** Deletes a range of the source, as the source editor does. */
 	deleteSource(position: number, length: number): void {
+		if (this.refusesText(position, length, "")) return;
 		this.transact(() => {
 			this.text.delete(position, length);
 		});
@@ -362,7 +390,7 @@ export class VisualBridge {
 	 * items is kept. Returns false (and changes no text) when the move is not possible.
 	 */
 	moveAgendaItemTo(index: number, to: number): boolean {
-		if (this.readOnly) return false;
+		if (this.readOnly || structureLocked(this.agendaLock)) return false;
 		const current = parse(this.text.toString(), this.registry.parseOptions);
 		if (!agendaMove(current.children, index, to)) {
 			return false;
@@ -438,6 +466,9 @@ export class VisualBridge {
 		// re-projected from the unchanged text.
 		const patch = minimalPatch(oldText, newText);
 		if (patch === undefined) {
+			return;
+		}
+		if (this.refusesText(from + patch.start, patch.deleteCount, patch.insert)) {
 			return;
 		}
 		this.transact(() => {

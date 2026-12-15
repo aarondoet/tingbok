@@ -597,6 +597,29 @@ describe("node views built directly", () => {
 		view.destroy();
 	});
 
+	it("disables the drag handle and the move buttons of an agenda item while the agenda is locked", () => {
+		const schema = visualSchemaFor(registry).schema;
+		const doc = nodeType("doc").create(null, [
+			nodeType("heading").create({ level: 2 }, schema.text("One")),
+			nodeType("heading").create({ level: 2 }, schema.text("Two")),
+		]);
+		const view = editorOn(doc);
+		const factory = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
+			fold: noFold,
+			structureLocked: () => true,
+		}).heading;
+		const item = factory?.(doc.child(1), view, () => 1) as NodeView;
+		for (const control of item.dom.querySelectorAll<HTMLButtonElement>(
+			".visual-drag, .visual-move",
+		)) {
+			expect(control.disabled).toBe(true);
+		}
+		view.destroy();
+	});
+
 	it("gives a view to each registered block type, and to no registration without one", () => {
 		const views = nodeViewsFor({
 			registry,
