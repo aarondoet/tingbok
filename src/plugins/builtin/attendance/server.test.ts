@@ -162,7 +162,7 @@ describe("the attendance server entry", () => {
 		expect(
 			await actions.statistics!.handler(
 				{ meetingType: "T", from: "2026-01-01", to: "2026-12-31" } as never,
-				{} as never,
+				{ db: ctx.db } as never,
 			),
 		).toEqual({
 			protocols: 1,
@@ -198,7 +198,7 @@ describe("the attendance server entry", () => {
 		})) as never;
 		const result = await actions.statistics!.handler(
 			{ meetingType: "T" } as never,
-			{} as never,
+			{ db: ctx.db } as never,
 		);
 		expect(result).toMatchObject({ protocols: 1, people: [{ attended: 1 }] });
 	});

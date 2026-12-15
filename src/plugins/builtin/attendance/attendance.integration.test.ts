@@ -408,3 +408,44 @@ describe("the registry's view of the list", () => {
 		expect(statistics.people.every((line) => line.attended === 1)).toBe(true);
 	});
 });
+
+describe("actions on the plugin's connection", () => {
+	it("finishes several statistics calls at once on the two-connection pool", async () => {
+		// The host runs each action in one transaction on the plugin's connection (`callAction`), and the
+		// pool has two connections. A handler that queried the pool instead of its transaction would wait
+		// for a second connection that the other calls hold, and none of them would finish.
+		const action = host.action(ATTENDANCE, "statistics");
+		if (action === undefined) throw new Error("no action statistics");
+		// The earlier tests leave rows behind; without rows the statistics read only the table, so the
+		// test needs no protocol reader (the testkit serves none here).
+		await host.db(ATTENDANCE).delete(attendance);
+		const inTransaction = (meetingType: string) =>
+			host
+				.db(ATTENDANCE)
+				.transaction(async (tx) =>
+					action.def.handler(
+						{ meetingType } as never,
+						{ db: tx, actor: MANAGER } as never,
+					),
+				);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const stuck = new Promise<never>((_, reject) => {
+			timer = setTimeout(
+				() => reject(new Error("the calls did not finish")),
+				5000,
+			);
+		});
+		try {
+			await Promise.race([
+				Promise.all([
+					inTransaction("type-pool-a"),
+					inTransaction("type-pool-b"),
+					inTransaction("type-pool-c"),
+				]),
+				stuck,
+			]);
+		} finally {
+			clearTimeout(timer);
+		}
+	});
+});
