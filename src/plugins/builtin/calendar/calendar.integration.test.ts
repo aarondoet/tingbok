@@ -686,3 +686,39 @@ describe("core events", () => {
 		expect(benChoices).toHaveLength(0);
 	});
 });
+
+describe("actions on the plugin's connection", () => {
+	it("finishes several calls at once on the two-connection pool", async () => {
+		// The host runs each action in one transaction on the plugin's connection (`callAction`), and the
+		// pool has two connections. A handler that queried the pool instead of its transaction would wait
+		// for a second connection that the other calls hold, and none of them would finish.
+		const inTransaction = (name: string, input: Record<string, unknown>) => {
+			const action = host.action(CAL, name);
+			if (action === undefined) throw new Error(`no action ${name}`);
+			return host
+				.db(CAL)
+				.transaction(async (tx) =>
+					action.def.handler(input as never, { db: tx, actor: ANA } as never),
+				);
+		};
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const stuck = new Promise<never>((_, reject) => {
+			timer = setTimeout(
+				() => reject(new Error("the calls did not finish")),
+				5000,
+			);
+		});
+		try {
+			await Promise.race([
+				Promise.all([
+					inTransaction("accounts", {}),
+					inTransaction("calendars", {}),
+					inTransaction("sourceKinds", {}),
+				]),
+				stuck,
+			]);
+		} finally {
+			clearTimeout(timer);
+		}
+	});
+});

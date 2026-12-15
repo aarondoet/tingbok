@@ -402,24 +402,24 @@ export default defineServer({
 		ctx.actions.define("calendars", {
 			...declared.calendars,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor }) => calendarsFor(ctx.db, userOf(actor)),
+			handler: async (_input, { actor, db }) => calendarsFor(db, userOf(actor)),
 		});
 
 		ctx.actions.define("accounts", {
 			...declared.accounts,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor }) =>
-				listAccounts(ctx.db, { scope: "user", ownerId: userOf(actor) }),
+			handler: async (_input, { actor, db }) =>
+				listAccounts(db, { scope: "user", ownerId: userOf(actor) }),
 		});
 
 		ctx.actions.define("testAccount", {
 			...declared.testAccount,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
 				let secret = input.password ?? "";
 				if (secret === "") {
-					const [owned] = await ctx.db
+					const [owned] = await db
 						.select()
 						.from(account)
 						.where(
@@ -452,11 +452,11 @@ export default defineServer({
 		ctx.actions.define("saveAccount", {
 			...declared.saveAccount,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
 				const { id: accountId, ...fields } = input;
 				return saveAccount(
-					ctx.db,
+					db,
 					accountEnv,
 					{ scope: "user", ownerId: userId },
 					accountId,
@@ -468,9 +468,9 @@ export default defineServer({
 		ctx.actions.define("deleteAccount", {
 			...declared.deleteAccount,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				await deleteAccount(
-					ctx.db,
+					db,
 					{ scope: "user", ownerId: userOf(actor) },
 					input.id,
 				);
@@ -481,9 +481,9 @@ export default defineServer({
 		ctx.actions.define("setCalendar", {
 			...declared.setCalendar,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
-				const [row] = await ctx.db
+				const [row] = await db
 					.select({ ownerId: calendar.ownerId })
 					.from(calendar)
 					.where(eq(calendar.id, input.calendarId));
@@ -493,7 +493,7 @@ export default defineServer({
 				}
 				const { calendarId, ...flags } = input;
 				return setCalendarFlags(
-					ctx.db,
+					db,
 					{ now: () => nowInstant().toString() },
 					calendarId,
 					{ ownerId: userId, shared },
@@ -505,16 +505,16 @@ export default defineServer({
 		ctx.actions.define("sharedAccounts", {
 			...declared.sharedAccounts,
 			permission: PERMISSION_MANAGE,
-			handler: async () => listAccounts(ctx.db, { scope: "shared" }),
+			handler: async (_input, { db }) => listAccounts(db, { scope: "shared" }),
 		});
 
 		ctx.actions.define("saveSharedAccount", {
 			...declared.saveSharedAccount,
 			permission: PERMISSION_MANAGE,
-			handler: async (input) => {
+			handler: async (input, { db }) => {
 				const { id: accountId, ...fields } = input;
 				return saveAccount(
-					ctx.db,
+					db,
 					accountEnv,
 					{ scope: "shared" },
 					accountId,
@@ -526,8 +526,8 @@ export default defineServer({
 		ctx.actions.define("deleteSharedAccount", {
 			...declared.deleteSharedAccount,
 			permission: PERMISSION_MANAGE,
-			handler: async (input) => {
-				await deleteAccount(ctx.db, { scope: "shared" }, input.id);
+			handler: async (input, { db }) => {
+				await deleteAccount(db, { scope: "shared" }, input.id);
 				return {};
 			},
 		});
@@ -553,36 +553,34 @@ export default defineServer({
 		ctx.actions.define("sourceKinds", {
 			...declared.sourceKinds,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor }) =>
-				(await kindChoicesOf(ctx.db, registry, userOf(actor))).map(
-					(choice) => ({
-						key: choice.key,
-						pluginId: choice.pluginId,
-						label: choice.label(),
-						defaultEnabled: choice.defaultEnabled,
-						enabled: choice.enabled,
-						...(choice.calendarId === undefined
-							? {}
-							: { calendarId: choice.calendarId }),
-					}),
-				),
+			handler: async (_input, { actor, db }) =>
+				(await kindChoicesOf(db, registry, userOf(actor))).map((choice) => ({
+					key: choice.key,
+					pluginId: choice.pluginId,
+					label: choice.label(),
+					defaultEnabled: choice.defaultEnabled,
+					enabled: choice.enabled,
+					...(choice.calendarId === undefined
+						? {}
+						: { calendarId: choice.calendarId }),
+				})),
 		});
 
 		ctx.actions.define("saveSourceKind", {
 			...declared.saveSourceKind,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
 				if (!kindKnown(input.key)) throw new Error("source-kind-unknown");
 				if (
 					input.calendarId !== undefined &&
-					!(await calendarsFor(ctx.db, userId, { writable: true })).some(
+					!(await calendarsFor(db, userId, { writable: true })).some(
 						(item) => item.id === input.calendarId,
 					)
 				) {
 					throw new Error("calendar-not-found");
 				}
-				await ctx.db.transaction(async (tx) => {
+				await db.transaction(async (tx) => {
 					await saveKindChoice(
 						tx,
 						userId,
@@ -608,15 +606,15 @@ export default defineServer({
 		ctx.actions.define("createEvent", {
 			...declared.createEvent,
 			permission: PERMISSION_CREATE,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
-				const [found] = await ctx.db
+				const [found] = await db
 					.select({ target: calendar, owner: account })
 					.from(calendar)
 					.innerJoin(account, eq(account.id, calendar.accountId))
 					.where(eq(calendar.id, input.calendarId));
 				const writable = (
-					await calendarsFor(ctx.db, userId, { writable: true })
+					await calendarsFor(db, userId, { writable: true })
 				).some((item) => item.id === input.calendarId);
 				if (found === undefined || !found.target.push || !writable) {
 					throw new Error("calendar-not-found");
