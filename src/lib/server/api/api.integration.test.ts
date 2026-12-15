@@ -6,7 +6,7 @@
 import * as Y from "@y/y";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -20,6 +20,8 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { consumeRateLimit } from "../ratelimit/limiter.ts";
+import { startBus, stopBus } from "../bus/index.ts";
+import { startDatabase, stopDatabase } from "../db/index.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { recordAttribution } from "../collab/attribution.ts";
@@ -44,7 +46,17 @@ const database = await useTestDatabase();
 const config = configFor(database);
 await migrateDatabase(config.db);
 const { db, close } = connect(dbConnectionOptions(config.db), 4);
-afterAll(close);
+// The front-matter schemas that the diagnostics check against are cached on the bus.
+const silent = { info() {}, warn() {}, error() {}, fatal() {} };
+beforeAll(async () => {
+	await startDatabase(config, { log: silent as never });
+	await startBus(config, { log: silent as never });
+});
+afterAll(async () => {
+	await stopBus();
+	await stopDatabase();
+	await close();
+});
 
 const noop = async () => {};
 // Users are rows with UUID ids, as the attribution and the history name them.
@@ -109,25 +121,29 @@ const board: Actor = {
 };
 const anonymous: Actor = { kind: "anonymous" };
 
+/** The people directory: `anna` has left, so a mention of her is an archived reference. */
+const DIRECTORY = [{ name: "anna", archived: true }];
+
 let counter = 0;
 /** A protocol with the fixture text, and with frozen copies when it is published. */
 async function fixtureProtocol(
-	options: { published?: boolean; type?: string } = {},
+	options: { published?: boolean; type?: string; text?: string } = {},
 ): Promise<string> {
 	counter += 1;
 	const protocolType = options.type ?? typeId;
+	const text = options.text ?? SOURCE_FIXTURE;
 	// raw-sql: a protocol row whose frozen copies follow the publishing rules.
 	const [row] = await database.sql`
 		INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown, published_markdown_public, has_internal)
 		VALUES (${`bm-2026-12-0${(counter % 9) + 1}-${counter}`}, ${protocolType},
 			${options.published ? "published" : "draft"}, now(),
 			${options.published ? "2026-12-01T10:00:00Z" : null},
-			${options.published ? SOURCE_FIXTURE : null},
-			${options.published ? redactInternal(SOURCE_FIXTURE) : null}, true)
+			${options.published ? text : null},
+			${options.published ? redactInternal(text) : null}, true)
 		RETURNING id`;
 	const id = row!.id as string;
 	const doc = new Y.Doc();
-	doc.get("source").insert(0, SOURCE_FIXTURE);
+	doc.get("source").insert(0, text);
 	await store.append(id, Y.encodeStateAsUpdate(doc), { kind: "system" });
 	return id;
 }
@@ -137,6 +153,7 @@ type Call = {
 	scopes?: PermissionId[];
 	verifyRefuses?: boolean;
 	verifyLimited?: boolean;
+	locale?: string;
 };
 
 /** Runs one GET through the router. With `scopes`, the request carries an API key holding exactly them. */
@@ -164,6 +181,7 @@ async function get(path: string, call: Call = {}) {
 				clock: () => Temporal.Now.instant(),
 			}),
 		document: () => ({}),
+		directory: async () => DIRECTORY,
 	};
 	const apiCall: ApiCall = {
 		method: "GET",
@@ -171,6 +189,7 @@ async function get(path: string, call: Call = {}) {
 		request,
 		actor: call.actor ?? anonymous,
 		ip: `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
+		locale: call.locale ?? "en",
 		auditRequest: { ip: "198.51.100.1" },
 	};
 	const response = await handleApi(apiCall, env);
@@ -328,11 +347,14 @@ describe("the protocol's text", () => {
 		});
 		expect(publicText.status).toBe(200);
 		expectNoMarkers(publicText.body);
-		const internal = await get(`/protocols/${id}/markdown?version=internal`, {
-			actor: member,
-		});
-		expect(internal.status).toBe(403);
-		expect(internal.body).toMatchObject({ code: "forbidden" });
+		const internalBoard = await get(
+			`/protocols/${id}/markdown?version=internal`,
+			{
+				actor: member,
+			},
+		);
+		expect(internalBoard.status).toBe(403);
+		expect(internalBoard.body).toMatchObject({ code: "forbidden" });
 		const visitor = await get(`/protocols/${id}/markdown?version=internal`);
 		expect(visitor.status).toBe(401);
 		const internalKey = await get(
@@ -476,6 +498,160 @@ describe("the history and attribution", () => {
 	});
 });
 
+describe("the protocol's diagnostics", () => {
+	/** A marker only the internal text carries: the diagnostics of the public version must never show it. */
+	const INTERNAL_IMAGE = "MARKER-internal-image-6b1d";
+	const TEXT = `## Welcome
+
+Thanks to @nobody and @anna for the input.
+
+![](https://example.test/logo.png) <!-- lint-ignore core/image-alt reason="approved" -->
+
+![](https://example.test/plain.png)
+
+![](https://example.test/none.png) <!-- lint-ignore core/image-alt -->
+
+## Salary review {internal title="Personnel"}
+
+Ask @ghost about the matter.
+
+![](https://example.test/${INTERNAL_IMAGE}.png)
+`;
+	const publicText = redactInternal(TEXT);
+	/** The 1-based line of the first line of `text` that holds `needle`. */
+	const lineOf = (text: string, needle: string) =>
+		text.split("\n").findIndex((line) => line.includes(needle)) + 1;
+	type Item = {
+		ruleId: string;
+		level: string;
+		key: string;
+		message: string;
+		location: {
+			startLine: number;
+			endLine: number;
+			offsets: { start: number; end: number };
+		};
+		suppressed: boolean;
+		scope: string | null;
+		reason: string | null;
+	};
+	/** The item of the image-alt rule on the line that holds `needle`. */
+	const imageAlt = (items: Item[], needle: string, text: string) =>
+		items.find(
+			(item) =>
+				item.ruleId === "core/image-alt" &&
+				item.location.startLine === lineOf(text, needle),
+		);
+
+	it("lists a public reader the public version's diagnostics, with lines of the public text and no internal text", async () => {
+		const id = await fixtureProtocol({ published: true, text: TEXT });
+		const visitor = await get(`/protocols/${id}/diagnostics`);
+		expect(visitor.status).toBe(200);
+		const items: Item[] = visitor.body.items;
+		expect(JSON.stringify(visitor.body)).not.toContain(INTERNAL_IMAGE);
+		expect(JSON.stringify(visitor.body)).not.toContain("Personnel");
+		expect(JSON.stringify(visitor.body)).not.toContain("ghost");
+		expect(imageAlt(items, "plain.png", publicText)).toMatchObject({
+			level: "warn",
+			suppressed: false,
+		});
+		// The directory's rules are left out for a reader of the public text.
+		const ruleIds = items.map((item) => item.ruleId);
+		expect(ruleIds).not.toContain("core/unresolved-mention");
+		expect(ruleIds).not.toContain("core/archived-reference");
+	});
+
+	it("gives the internal version to a reader who may read it, with the directory's rules, and refuses it to the rest", async () => {
+		const id = await fixtureProtocol({ text: TEXT });
+		const boardDefault = await get(`/protocols/${id}/diagnostics`, {
+			actor: board,
+		});
+		expect(boardDefault.status).toBe(200);
+		// The default is the public version, which the board reads too.
+		expect(boardDefault.body.items.map((i: Item) => i.ruleId)).not.toContain(
+			"core/unresolved-mention",
+		);
+		const internalBoard = await get(
+			`/protocols/${id}/diagnostics?version=internal`,
+			{ actor: board },
+		);
+		expect(internalBoard.status).toBe(200);
+		const items: Item[] = internalBoard.body.items;
+		// Both unknown handles are reported: the public paragraph's and the internal one's.
+		const unresolved = items
+			.filter((item) => item.ruleId === "core/unresolved-mention")
+			.map((item) => item.location.startLine);
+		expect(unresolved).toEqual([
+			lineOf(TEXT, "@nobody"),
+			lineOf(TEXT, "@ghost"),
+		]);
+		expect(
+			items.find((item) => item.ruleId === "core/archived-reference")?.location
+				.startLine,
+		).toBe(lineOf(TEXT, "@anna"));
+		expect(imageAlt(items, INTERNAL_IMAGE, TEXT)).toBeDefined();
+		// Refused without the internal read: a member, and a key that holds only the protocol scope.
+		const memberInternal = await get(
+			`/protocols/${id}/diagnostics?version=internal`,
+			{
+				actor: member,
+			},
+		);
+		expect(memberInternal.status).toBe(403);
+		expect(JSON.stringify(memberInternal.body)).not.toContain(INTERNAL_IMAGE);
+		const scoped = await get(`/protocols/${id}/diagnostics?version=internal`, {
+			scopes: ["core:protocol.read"],
+		});
+		expect(scoped.status).toBe(403);
+		const withInternal = await get(
+			`/protocols/${id}/diagnostics?version=internal`,
+			{ scopes: ["core:protocol.read", "core:protocol.read-internal"] },
+		);
+		expect(withInternal.status).toBe(200);
+	});
+
+	it("says which diagnostics a suppression ignores, its scope and its reason, and keeps them listed", async () => {
+		const id = await fixtureProtocol({ published: true, text: TEXT });
+		const { body } = await get(`/protocols/${id}/diagnostics`);
+		const items: Item[] = body.items;
+		expect(imageAlt(items, "logo.png", publicText)).toMatchObject({
+			suppressed: true,
+			scope: "instance",
+			reason: "approved",
+		});
+		expect(imageAlt(items, "none.png", publicText)).toMatchObject({
+			suppressed: true,
+			scope: "instance",
+			reason: null,
+		});
+		expect(imageAlt(items, "plain.png", publicText)).toMatchObject({
+			suppressed: false,
+			scope: null,
+			reason: null,
+		});
+	});
+
+	it("gives each message in the requester's language and its key", async () => {
+		const id = await fixtureProtocol({ published: true, text: TEXT });
+		const english = await get(`/protocols/${id}/diagnostics`);
+		const german = await get(`/protocols/${id}/diagnostics`, { locale: "de" });
+		const en = imageAlt(english.body.items, "plain.png", publicText)!;
+		const de = imageAlt(german.body.items, "plain.png", publicText)!;
+		expect(de.key).toBe(en.key);
+		expect(en.message).not.toBe("");
+		expect(de.message).not.toBe(en.message);
+	});
+
+	it("is missing for an unknown protocol, and a visitor is told to sign in for a draft", async () => {
+		expect(
+			(await get(`/protocols/${randomUUID()}/diagnostics`, { actor: board }))
+				.status,
+		).toBe(404);
+		const draft = await fixtureProtocol({ text: TEXT });
+		expect((await get(`/protocols/${draft}/diagnostics`)).status).toBe(401);
+	});
+});
+
 describe("API keys and the budget of visitors", () => {
 	it("answers 401 for a refused key and 429 for a limited one", async () => {
 		expect(
@@ -502,6 +678,7 @@ describe("API keys and the budget of visitors", () => {
 					clock: () => Temporal.Now.instant(),
 				}),
 			document: () => ({}),
+			directory: async () => DIRECTORY,
 		};
 		const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
 		const send = () =>
@@ -512,6 +689,7 @@ describe("API keys and the budget of visitors", () => {
 					request: new Request(url),
 					actor: anonymous,
 					ip,
+					locale: "en",
 					auditRequest: { ip },
 				},
 				env,

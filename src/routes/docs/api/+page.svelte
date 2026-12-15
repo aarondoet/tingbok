@@ -33,6 +33,7 @@
 		<Heading level={1}>{m.api_docs_title()}</Heading>
 		<P>{m.api_docs_intro()}</P>
 		<P>{m.api_docs_version()}</P>
+		<P>{m.api_docs_diagnostics()}</P>
 		<P>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a raw API document, not a page route -->
 			<a class="underline" href="/api/v1/openapi.json">

@@ -17,6 +17,7 @@ async function handle(event: RequestEvent) {
 			request: event.request,
 			actor: actorOf(event.locals),
 			ip: event.getClientAddress(),
+			locale: event.locals.i18n.locale,
 			auditRequest: auditRequestOf(event),
 		},
 		apiEnv(),

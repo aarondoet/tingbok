@@ -5,6 +5,7 @@
  * and writes the answer. Plugin routes are dispatched by their own route file.
  */
 import { isHttpError } from "@sveltejs/kit";
+import type { DirectoryEntry } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import type { AuditRequest } from "../audit/log.ts";
 import type { KeyCheck } from "../api-keys/service.ts";
@@ -30,6 +31,8 @@ export type ApiEnv = {
 	limit: (rule: RateLimitRule) => Promise<RateLimitDecision>;
 	/** The OpenAPI document, built for this request. */
 	document: () => Record<string, unknown>;
+	/** The people directory the lint checks mentions against; loaded only when an operation asks for it. */
+	directory: () => Promise<readonly DirectoryEntry[]>;
 };
 
 /** One request as the router sees it. */
@@ -41,6 +44,8 @@ export type ApiCall = {
 	actor: Actor;
 	/** The address the request came from, for the anonymous budget and the audit trail. */
 	ip: string;
+	/** The language the request asks for; messages (diagnostics) are rendered in it. */
+	locale: string;
 	auditRequest: AuditRequest;
 };
 
@@ -159,6 +164,8 @@ async function runOperation(
 		actor,
 		policy: await env.loadPolicy(),
 		deps: env.deps,
+		locale: call.locale,
+		directory: env.directory,
 	};
 	let body: unknown;
 	try {

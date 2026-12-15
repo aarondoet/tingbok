@@ -3,7 +3,12 @@
  * Built per request; nothing in it outlives the request except the database and the bus.
  */
 import { loadPolicy } from "../permissions/index.ts";
-import { registrations, verifyApiToken } from "#lib/plugin-runtime/instance.ts";
+import {
+	hookEngine,
+	registrations,
+	verifyApiToken,
+} from "#lib/plugin-runtime/instance.ts";
+import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
 import { protocolAccessDeps } from "../protocol-access/index.ts";
 import { rateLimit } from "../ratelimit/index.ts";
 import type { ApiEnv } from "./router.ts";
@@ -31,5 +36,9 @@ export function apiEnv(): ApiEnv {
 		verifyKey: (secret, request) => verifyApiToken(secret, request),
 		limit: rateLimit,
 		document: apiDocument,
+		directory: () =>
+			lintDirectoryFrom((point, payload) =>
+				hookEngine.core.run(point, payload),
+			),
 	};
 }

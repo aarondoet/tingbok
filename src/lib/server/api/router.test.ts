@@ -52,6 +52,7 @@ function env(
 		verifyKey: vi.fn(async () => ({ kind: "refused" as const })),
 		limit: vi.fn(async () => ALLOWED),
 		document: () => ({ openapi: "3.1.0" }),
+		directory: async () => [],
 		...overrides,
 	};
 }
@@ -65,6 +66,7 @@ function call(path: string, overrides: Partial<ApiCall> = {}): ApiCall {
 		request: new Request(url, { headers, method: overrides.method ?? "GET" }),
 		actor: USER,
 		ip: "203.0.113.7",
+		locale: "en",
 		auditRequest: { ip: "203.0.113.7" },
 		...overrides,
 	};

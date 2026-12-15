@@ -1380,5 +1380,6 @@
 	"api_docs_accepts_key": "einen API-Schlüssel",
 	"api_docs_accepts_session": "eine angemeldete Sitzung",
 	"api_docs_accepts_both": "einen API-Schlüssel oder eine angemeldete Sitzung",
+	"api_docs_diagnostics": "Die Diagnosen eines Protokolls listen seine Warnungen und Fehler, so wie die Editoren sie zeigen. Eine ignorierte Diagnose bleibt in der Liste und nennt, ob eine Unterdrückung sie ignoriert, deren Geltungsbereich und Begründung. Die öffentliche Fassung listet die Diagnosen des öffentlichen Textes; die interne Fassung braucht die interne Berechtigung.",
 	"api_docs_empty": "Auf dieser Instanz sind keine Vorgänge verfügbar."
 }
