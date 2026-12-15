@@ -37,6 +37,10 @@
 		"message": "Ganztägig",
 		"description": "Shown for an all-day event in place of its times."
 	},
+	"event_flagged": {
+		"message": "Im Kalender geändert. Die Fassung der App hat die Änderung ersetzt.",
+		"description": "Wird bei einem Termin angezeigt, dessen Kalenderfassung jemand anderes geändert hat und die App überschrieben hat."
+	},
 	"events_empty": {
 		"message": "Keine Termine.",
 		"description": "Shown in the event list when there are no events."

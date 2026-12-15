@@ -11,6 +11,8 @@
 		end?: string;
 		allDay: boolean;
 		calendar?: { name: string; scope: "user" | "shared" };
+		/** Changed in the calendar and overwritten by the app. */
+		flagged?: boolean;
 	};
 </script>
 
@@ -42,4 +44,7 @@
 			: m.scope_own()}
 		<!-- v8 ignore stop -->
 	</Badge>
+{/if}
+{#if event.flagged}
+	<Badge>{m.event_flagged()}</Badge>
 {/if}

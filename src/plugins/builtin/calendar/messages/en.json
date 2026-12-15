@@ -37,6 +37,10 @@
 		"message": "All day",
 		"description": "Shown for an all-day event in place of its times."
 	},
+	"event_flagged": {
+		"message": "Changed in the calendar. The app's version replaced the change.",
+		"description": "Shown on an event whose calendar copy was changed by someone else and overwritten by the app."
+	},
 	"events_empty": {
 		"message": "No events.",
 		"description": "Shown in the event list when there are no events."

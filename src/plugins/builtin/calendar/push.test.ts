@@ -73,6 +73,8 @@ describe("writing an event", () => {
 		);
 		expect(written.href).toBe(created.href);
 		expect(written.etag).toBeDefined();
+		// The server's copy had changed under the stale ETag, so it was overwritten.
+		expect(written.overwritten).toBe(true);
 		expect(server.objects.get(new URL(created.href).pathname)?.data).toContain(
 			"X-NOTE:second",
 		);
@@ -112,6 +114,7 @@ describe("writing an event", () => {
 			ICS,
 		);
 		expect(written.href).toBe(`${work}gone.ics`);
+		expect(written.overwritten).toBe(false);
 		expect(server.objects.has(new URL(`${work}gone.ics`).pathname)).toBe(true);
 	});
 

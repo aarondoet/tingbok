@@ -70,6 +70,18 @@ describe("EventList", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("flags an event that was changed in its calendar and overwritten, in text", async () => {
+		const { screen } = await mount([{ ...EVENTS[1], flagged: true }]);
+		await expect
+			.element(
+				screen.getByText(
+					"Changed in the calendar. The app's version replaced the change.",
+				),
+			)
+			.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("says so when there are no events", async () => {
 		const { screen } = await mount([]);
 		await expect.element(screen.getByText("No events.")).toBeInTheDocument();

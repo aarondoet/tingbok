@@ -85,7 +85,8 @@ export function filenameFor(uid: string): string {
 /**
  * Writes the calendar text: updates the object when the link knows it (refetching the ETag on a conflict and
  * overwriting), and creates it otherwise (if it turns out to exist, the same update runs). Returns the object's
- * address and ETag.
+ * address and ETag, and whether a copy changed in the calendar was overwritten (a conflict on the update or the
+ * create).
  */
 export async function putEvent(
 	connection: DavConnection,
@@ -96,7 +97,7 @@ export async function putEvent(
 		etag?: string | null;
 	},
 	iCalString: string,
-): Promise<{ href: string; etag: string | null }> {
+): Promise<{ href: string; etag: string | null; overwritten: boolean }> {
 	if (target.href) {
 		const known = target.href;
 		const first =
@@ -104,7 +105,7 @@ export async function putEvent(
 				? await updateObject(connection, known, target.etag, iCalString)
 				: undefined;
 		if (first !== undefined && succeeded(first.status)) {
-			return { href: known, etag: first.etag };
+			return { href: known, etag: first.etag, overwritten: false };
 		}
 		if (first === undefined || first.status === 412 || first.status === 404) {
 			const current = await currentEtag(connection, known);
@@ -116,7 +117,11 @@ export async function putEvent(
 					iCalString,
 				);
 				if (succeeded(again.status)) {
-					return { href: known, etag: again.etag };
+					return {
+						href: known,
+						etag: again.etag,
+						overwritten: first?.status === 412,
+					};
 				}
 			}
 		} else {
@@ -130,7 +135,7 @@ export async function putEvent(
 		iCalString,
 	);
 	if (succeeded(created.status)) {
-		return { href: created.href, etag: created.etag };
+		return { href: created.href, etag: created.etag, overwritten: false };
 	}
 	if (created.status === 412) {
 		const current = await currentEtag(connection, created.href);
@@ -142,7 +147,11 @@ export async function putEvent(
 				iCalString,
 			);
 			if (succeeded(updated.status)) {
-				return { href: created.href, etag: updated.etag };
+				return {
+					href: created.href,
+					etag: updated.etag,
+					overwritten: true,
+				};
 			}
 		}
 	}
@@ -302,7 +311,12 @@ async function converge(
 		href: written.href,
 		etag: written.etag,
 		lastPushedHash: hash,
-		state: removing ? "cancelled" : "synced",
+		// A copy changed in the calendar was overwritten: the event stays flagged until the next write.
+		state: removing
+			? "cancelled"
+			: written.overwritten
+				? "externally_modified"
+				: "synced",
 		updatedAt: at,
 	};
 	// Reconciling creates the link before the push; the upsert also covers a link that was removed meanwhile.

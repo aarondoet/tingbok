@@ -58,6 +58,8 @@ export interface CalendarRef {
 export interface CalendarExports {
 	/** Writes an event for everyone its audience names. Idempotent: the same source key updates the same event. */
 	upsertEvent(input: CalendarEventInput, context?: unknown): Promise<void>;
+	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
+	flaggedSourceKeys(sourceKeys: string[]): Promise<string[]>;
 	/** Removes an event from every calendar it was written to (or cancels it, per the instance setting). */
 	removeEvent(sourceKey: string): Promise<void>;
 	/** Registers a source kind of the calling plugin. Call it from the plugin's setup. */

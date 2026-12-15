@@ -1,6 +1,6 @@
 import { defineServer, exportsFor } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	calendarsFor,
@@ -18,7 +18,7 @@ import {
 import { buildIcs } from "./ics.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
 import { globalSettings, REMOVE_MODES } from "./manifest.ts";
-import { account, calendar, kindSetting, sourceEvent } from "./schema.ts";
+import { account, calendar, kindSetting, link, sourceEvent } from "./schema.ts";
 import { filenameFor, putEvent, runPush } from "./push.ts";
 import {
 	newId,
@@ -689,6 +689,19 @@ export default defineServer({
 			},
 			registerSourceKind: (kind) => {
 				registry.register(caller, kind);
+			},
+			flaggedSourceKeys: async (sourceKeys) => {
+				if (sourceKeys.length === 0) return [];
+				const rows = await ctx.db
+					.select({ sourceKey: link.sourceKey })
+					.from(link)
+					.where(
+						and(
+							inArray(link.sourceKey, sourceKeys),
+							eq(link.state, "externally_modified"),
+						),
+					);
+				return [...new Set(rows.map((row) => row.sourceKey))];
 			},
 			listCalendars: async (userId, options) =>
 				calendarsFor(ctx.db, userId, options),

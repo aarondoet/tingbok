@@ -596,6 +596,29 @@ describe("events at their edges", () => {
 		).toHaveLength(1);
 	});
 
+	it("flags an event whose calendar copy was changed, until the next write", async () => {
+		const key = `${CONSUMER}/meeting:73`;
+		await api().upsertEvent(MEETING(73, { users: ["u-ana"] }, "Flagged"));
+		await runQueued();
+		const path = [...anaServer.objects.entries()].find(([, object]) =>
+			object.data.includes("Flagged"),
+		)![0];
+		// Someone edits the entry in a calendar app: the app's next write has a stale ETag.
+		anaServer.externalWrite(path, anaServer.objects.get(path)!.data);
+		await api().upsertEvent(MEETING(73, { users: ["u-ana"] }, "Flagged again"));
+		await runQueued();
+		expect(
+			await api().flaggedSourceKeys([key, `${CONSUMER}/meeting:999`]),
+		).toEqual([key]);
+		expect(await api().flaggedSourceKeys([])).toEqual([]);
+		// The next write that finds the copy unchanged clears the flag.
+		await api().upsertEvent(
+			MEETING(73, { users: ["u-ana"] }, "Flagged a third time"),
+		);
+		await runQueued();
+		expect(await api().flaggedSourceKeys([key])).toEqual([]);
+	});
+
 	it("removes a lost link without writing, and finishes its task", async () => {
 		await api().upsertEvent(
 			MEETING(73, { users: ["u-ana"] }, "Lost and removed"),
