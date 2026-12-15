@@ -19,13 +19,16 @@ export type StatusKey =
 	| "read-only-locked"
 	| "read-only-refused"
 	| "refused-too-large"
-	| "refused-room-full";
+	| "refused-room-full"
+	| "refused-agenda-locked";
 
 /** The key of the state that the status region shows. */
 export function statusKey(state: RoomState): StatusKey {
 	if (state.status === "closed") {
 		return state.unsaved ? "access-ended-unsaved" : "access-ended";
 	}
+	// The agenda refusal is shown before the read-only state it causes: it says why editing stopped.
+	if (state.refusal === "agenda-locked") return "refused-agenda-locked";
 	if (state.readOnly === "permission") return "read-only-permission";
 	if (state.readOnly === "locked") return "read-only-locked";
 	if (state.readOnly === "refused") return "read-only-refused";
@@ -71,5 +74,7 @@ export function statusText(key: StatusKey | "live"): string {
 			return m.connection_refused_too_large();
 		case "refused-room-full":
 			return m.connection_refused_room_full();
+		case "refused-agenda-locked":
+			return m.connection_refused_agenda_locked();
 	}
 }

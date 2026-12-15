@@ -54,6 +54,11 @@ describe("statusKey", () => {
 			{ refusal: "room-full", unsaved: true },
 			"refused-room-full",
 		],
+		[
+			"a locked agenda",
+			{ refusal: "agenda-locked", readOnly: "refused", unsaved: true },
+			"refused-agenda-locked",
+		],
 	])("shows %s", (_name, change, key) => {
 		expect(statusKey({ ...base, ...change })).toBe(key);
 	});
@@ -94,6 +99,7 @@ describe("statusText", () => {
 			"read-only-refused",
 			"refused-too-large",
 			"refused-room-full",
+			"refused-agenda-locked",
 		];
 		for (const key of keys) expect(statusText(key)).not.toBe("");
 		expect(statusText("live-saved")).toBe("Connected. All changes are saved.");

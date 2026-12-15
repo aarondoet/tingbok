@@ -238,6 +238,16 @@ describe("RoomConnection", () => {
 		expect(room.state.unsaved).toBe(true);
 	});
 
+	it("keeps an agenda refusal as the reason, and stops the room from sending more changes", () => {
+		const { doc, socket, room } = setup();
+		socket().onopen?.({});
+		doc.get("source").insert(0, "## Zero\n\n");
+		socket().deliver(refusal("agenda-locked"));
+		expect(room.state.refusal).toBe("agenda-locked");
+		expect(room.state.unsaved).toBe(true);
+		expect(room.state.readOnly).toBe("refused");
+	});
+
 	it("restarts the connection after a rate-limited message", () => {
 		const { socket, sockets, room, scheduled, fire } = setup();
 		socket().onopen?.({});
