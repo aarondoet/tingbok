@@ -86,6 +86,11 @@ function adminPage(id: AdminSectionId): Link {
 				label: m.admin_attachments_title(),
 				href: resolve("/(app)/admin/attachments"),
 			};
+		case "api-keys":
+			return {
+				label: m.api_keys_title(),
+				href: resolve("/(app)/admin/api-keys"),
+			};
 	}
 }
 

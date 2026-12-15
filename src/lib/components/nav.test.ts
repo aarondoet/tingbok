@@ -53,6 +53,7 @@ it("opens the administration pages in sidebar order, each with its title", () =>
 		{ label: "Search engines and sharing", href: "/admin/seo", current: false },
 		{ label: "PDF templates", href: "/admin/templates", current: false },
 		{ label: "Attachments", href: "/admin/attachments", current: false },
+		{ label: "API keys", href: "/admin/api-keys", current: false },
 	]);
 });
 
