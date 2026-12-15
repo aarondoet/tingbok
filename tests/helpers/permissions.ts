@@ -39,14 +39,9 @@ export function user(...groups: string[]): Actor {
 	return { kind: "user", id: "user-1", groups: new Set(groups) };
 }
 
-export function token(groups: string[], scopes: PermissionId[]): Actor {
-	return {
-		kind: "token",
-		id: "token-1",
-		ownerId: "user-1",
-		ownerGroups: new Set(groups),
-		scopes: new Set(scopes),
-	};
+/** A system API key holding `scopes` on every meeting type (it has no groups). */
+export function token(scopes: PermissionId[]): Actor {
+	return { kind: "token", id: "token-1", scopes: new Set(scopes) };
 }
 
 export const system: Actor = { kind: "system" };

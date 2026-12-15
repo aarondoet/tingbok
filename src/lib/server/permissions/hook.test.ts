@@ -62,8 +62,6 @@ describe("permissionCheckFrom", () => {
 			{
 				kind: "token",
 				id: "tok",
-				ownerId: "u9",
-				ownerGroups: new Set(),
 				scopes: new Set(),
 			},
 			"p" as never,

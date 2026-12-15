@@ -65,8 +65,8 @@ const ACTORS: {
 	name: string;
 	actor: Actor;
 	/** Its level on `t` (`none` below public), or `admin`/`system`/`anonymous`. */
-	holds: Level | "none" | "admin" | "system" | "anonymous";
-	/** For tokens: the permissions its scopes cover, closed under implications. */
+	holds: Level | "none" | "admin" | "system" | "anonymous" | "key";
+	/** For system keys: the permissions its scopes cover, closed under implications. */
 	scopes?: PermissionId[];
 }[] = [
 	{ name: "user without a level", actor: user("outsider"), holds: "none" },
@@ -76,9 +76,9 @@ const ACTORS: {
 	{ name: "user at manage", actor: user("chair", "member"), holds: "manage" },
 	{ name: "admin", actor: user("admin"), holds: "admin" },
 	{
-		name: "token of a manager scoped to edit",
-		actor: token(["chair"], ["core:protocol.edit"]),
-		holds: "manage",
+		name: "system key scoped to edit",
+		actor: token(["core:protocol.edit"]),
+		holds: "key",
 		scopes: [
 			"core:protocol.edit",
 			"core:protocol.read-internal",
@@ -86,33 +86,29 @@ const ACTORS: {
 		],
 	},
 	{
-		name: "token of a member scoped to edit",
-		actor: token(["member"], ["core:protocol.edit"]),
-		holds: "public",
-		scopes: [
-			"core:protocol.edit",
-			"core:protocol.read-internal",
-			"core:protocol.read",
-		],
+		name: "system key scoped to read",
+		actor: token(["core:protocol.read"]),
+		holds: "key",
+		scopes: ["core:protocol.read"],
 	},
 	{
-		name: "token of an admin scoped to token.manage",
-		actor: token(["admin"], ["core:token.manage"]),
-		holds: "admin",
+		name: "system key scoped to token.manage",
+		actor: token(["core:token.manage"]),
+		holds: "key",
 		scopes: ["core:token.manage", "core:token.create"],
 	},
 	{ name: "system", actor: system, holds: "system" },
 	{ name: "anonymous", actor: anonymous, holds: "anonymous" },
 ];
 
-/** Whether the actor's groups, ignoring a token's scopes, satisfy the requirement on `t`. */
+/** Whether the actor's groups satisfy the requirement on `t`. A system key has no groups. */
 function byGroups(
 	holds: (typeof ACTORS)[number]["holds"],
 	requirement: Requirement,
 ): boolean {
 	if (holds === "admin" || holds === "system") return true;
 	if (requirement === "anyone") return true;
-	if (holds === "anonymous") return false;
+	if (holds === "anonymous" || holds === "key") return false;
 	if (requirement === "authenticated") return true;
 	if (requirement === "admin") return false;
 	return holds !== "none" && ORDER.indexOf(holds) >= ORDER.indexOf(requirement);
@@ -170,6 +166,8 @@ describe("the v1 permission matrix", () => {
 					resource.published
 				);
 			}
+			// A system key holds its scopes on every type, whatever the requirement.
+			if (holds === "key") return scopes!.includes(permission);
 			if (scopes && !scopes.includes(permission)) return false;
 			return byGroups(holds, requirement);
 		};
@@ -190,10 +188,12 @@ describe("the v1 permission matrix", () => {
 				expect(filterAllows(filter, resource), name).toBe(allowed);
 			}
 			// Nobody but admins and the system has a level on the closed type.
-			const closed = byGroups(
-				holds === "admin" || holds === "system" ? holds : "none",
-				requirement,
-			);
+			const closed =
+				holds === "key" ||
+				byGroups(
+					holds === "admin" || holds === "system" ? holds : "none",
+					requirement,
+				);
 			const allowedOnClosed =
 				closed && (!scopes || scopes.includes(permission));
 			expect(policy.can(actor, permission, typeRef("closed"))).toBe(
