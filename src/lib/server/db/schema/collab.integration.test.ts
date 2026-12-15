@@ -1,6 +1,7 @@
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { user } from "./auth.ts";
+import { apiKey } from "./api-key.ts";
 import {
 	documentAttribution,
 	documentState,
@@ -30,6 +31,7 @@ describe("the collaboration log's schema", () => {
 		).toEqual([
 			[protocol, "cascade"],
 			[user, "set null"],
+			[apiKey, "no action"],
 		]);
 		expect(
 			getTableConfig(documentVersion).foreignKeys.map((key) => [
@@ -46,7 +48,7 @@ describe("the collaboration log's schema", () => {
 	it("names the check constraints of the actor and the version kind", () => {
 		expect(
 			getTableConfig(documentUpdate).checks.map((check) => check.name),
-		).toEqual(["document_update_actor"]);
+		).toEqual(["document_update_actor", "document_update_api_key"]);
 		expect(
 			getTableConfig(documentVersion).checks.map((check) => check.name),
 		).toEqual(["document_version_kind"]);
@@ -62,9 +64,11 @@ describe("the collaboration log's schema", () => {
 		).toEqual([
 			[protocol, "cascade"],
 			[user, "set null"],
+			[apiKey, "no action"],
 		]);
 		expect(attribution.checks.map((check) => check.name)).toEqual([
 			"document_attribution_actor",
+			"document_attribution_api_key",
 		]);
 		expect(
 			attribution.primaryKeys[0]?.columns.map((column) => column.name),

@@ -1024,6 +1024,7 @@
 	"history_text_label": "Text mit Urheberschaft",
 	"history_author_system": "Das System",
 	"history_author_unknown": "Unbekannter Autor",
+	"history_author_api": "Ein API-Schlüssel",
 	"history_author_deleted": "Ein gelöschter Benutzer",
 	"history_written_by": "Geschrieben von {$author} am {$at :datetime}",
 	"history_named": "Die benannte Version wurde gespeichert.",
@@ -1231,6 +1232,8 @@
 	"publish_indexing_change": "Das lässt sich unter „Suchmaschinen“ auf der Protokollseite ändern, auch nach der Veröffentlichung.",
 	"publish_indexing_link": "Zur Auswahl „Suchmaschinen“ auf dieser Seite",
 	"error_code_seo_settings_changed": "Jemand anderes hat diese Einstellungen zuerst geändert. Lade die Seite neu und versuche es noch einmal.",
+	"error_code_agenda_item_not_found": "Das Protokoll hat keinen Tagesordnungspunkt mit diesem Anker.",
+	"error_code_append_changes_agenda": "Der Text würde einen Tagesordnungspunkt hinzufügen, entfernen oder verschieben, deshalb wurde er nicht angehängt. Hänge Text an, der die Tagesordnung unverändert lässt.",
 	"seo_admin_title": {
 		"message": "Suchmaschinen und Teilen",
 		"description": "Der Titel der Admin-Seite für Seitenname, Beschreibungen, Vorschaubild und Favicon"

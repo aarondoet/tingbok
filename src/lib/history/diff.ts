@@ -12,10 +12,11 @@ import type { VersionSpan } from "#lib/server/db/schema/collab.ts";
 /** A version's text with the author of each of its runs; `spans` is null for a version without them. */
 export type DiffSide = { markdown: string; spans: VersionSpan[] | null };
 
-/** The author of a piece: a person by id, the server, or nobody known. */
+/** The author of a piece: a person by id, a system API key by id, the server, or nobody known. */
 export type DiffAuthor =
 	| { kind: "user"; userId: string | null }
 	| { kind: "system" }
+	| { kind: "api"; keyId: string | null }
 	| { kind: "unknown" };
 
 export type DiffSegment = {
@@ -29,9 +30,9 @@ export type DiffSegment = {
 /** The author a span records. */
 function authorOf(span: VersionSpan | undefined): DiffAuthor {
 	if (!span || span.author === "unknown") return { kind: "unknown" };
-	return span.author === "system"
-		? { kind: "system" }
-		: { kind: "user", userId: span.userId };
+	if (span.author === "system") return { kind: "system" };
+	if (span.author === "api") return { kind: "api", keyId: span.keyId };
+	return { kind: "user", userId: span.userId };
 }
 
 /** The segments of `text[from, from + length)`, split at the span boundaries. */

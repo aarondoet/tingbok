@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import type { DocumentAttributionRow } from "../db/schema/index.ts";
-import { authorMap, blame, recordAttribution } from "./attribution.ts";
+import { authorMap, blame, recordAttribution, spansOf } from "./attribution.ts";
 
 const at = (iso: string) => Temporal.Instant.from(iso);
 const ADA = "00000000-0000-4000-8000-00000000000a";
@@ -29,7 +29,8 @@ function row(
 	fields: {
 		updateId: number;
 		userId?: string | null;
-		actorKind?: "user" | "system";
+		actorKind?: "user" | "system" | "api";
+		apiKeyId?: string | null;
 		createdAt?: Temporal.Instant;
 	},
 ): DocumentAttributionRow {
@@ -38,6 +39,7 @@ function row(
 		protocolId: "00000000-0000-4000-8000-0000000000aa",
 		updateId: fields.updateId,
 		userId: fields.userId === undefined ? ADA : fields.userId,
+		apiKeyId: fields.apiKeyId ?? null,
 		actorKind: fields.actorKind ?? "user",
 		inserts: Y.encodeIdSet(ids.inserts),
 		deletes: Y.encodeIdSet(ids.deletes),
@@ -79,6 +81,7 @@ describe("recordAttribution", () => {
 			protocolId: "p",
 			updateId: 3,
 			userId: ADA,
+			apiKeyId: null,
 			actor: "user",
 			update,
 		});
@@ -215,5 +218,21 @@ describe("authorMap and blame", () => {
 	it("maps no rows to an empty author map", () => {
 		const map = authorMap([]);
 		expect(map.inserts.clients.size).toBe(0);
+	});
+});
+
+describe("the spans of a saved version", () => {
+	it("records the key of an API segment and no key for any other author", () => {
+		expect(
+			spansOf([
+				{ text: "a", author: { kind: "api", keyId: "key-1" }, at: null },
+				{ text: "b", author: { kind: "user", userId: ADA }, at: null },
+				{ text: "c", author: { kind: "unknown" }, at: null },
+			]),
+		).toEqual([
+			{ length: 1, author: "api", userId: null, keyId: "key-1", at: null },
+			{ length: 1, author: "user", userId: ADA, keyId: null, at: null },
+			{ length: 1, author: "unknown", userId: null, keyId: null, at: null },
+		]);
 	});
 });

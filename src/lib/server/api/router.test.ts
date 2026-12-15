@@ -53,6 +53,10 @@ function env(
 		limit: vi.fn(async () => ALLOWED),
 		document: () => ({ openapi: "3.1.0" }),
 		directory: async () => [],
+		writes: {
+			appendToItem: async () => ({ anchor: "unused" }),
+			publish: async () => {},
+		},
 		...overrides,
 	};
 }
@@ -314,5 +318,90 @@ describe("running an operation", () => {
 		await expect(
 			handleApi(call("/api/v1/things/1"), env({}, [wrong])),
 		).rejects.toThrow();
+	});
+});
+
+describe("writes", () => {
+	const write = (
+		actor: Actor,
+		body: unknown,
+		init: { raw?: string } = {},
+	): ApiCall => {
+		const url = new URL("http://tingbok.test/api/v1/things/1");
+		return {
+			method: "POST",
+			url,
+			request: new Request(url, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: init.raw ?? JSON.stringify(body),
+			}),
+			actor,
+			ip: "203.0.113.7",
+			locale: "en",
+			auditRequest: { ip: "203.0.113.7" },
+		};
+	};
+	const writeOp = (run = vi.fn(async () => ({ ok: true }))) =>
+		op({
+			method: "POST",
+			body: v.object({ n: v.number() }),
+			response: v.object({ ok: v.boolean() }),
+			run: run as never,
+		});
+
+	it("needs an API key: a signed-in user, or a visitor, gets 401", async () => {
+		const run = vi.fn(async () => ({ ok: true }));
+		for (const actor of [USER, { kind: "anonymous" } as Actor]) {
+			const response = await handleApi(
+				write(actor, { n: 1 }),
+				env({}, [writeOp(run)]),
+			);
+			expect(response.status).toBe(401);
+			expect(response.headers.get("www-authenticate")).toContain("Bearer");
+		}
+		expect(run).not.toHaveBeenCalled();
+	});
+
+	it("passes the validated body and the key's actor to the operation", async () => {
+		const run = vi.fn(async () => ({ ok: true }));
+		const response = await handleApi(
+			write(TOKEN, { n: 4 }),
+			env({}, [writeOp(run)]),
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ ok: true });
+		expect(run).toHaveBeenCalledWith(
+			expect.objectContaining({ body: { n: 4 } }),
+			expect.objectContaining({ actor: TOKEN }),
+		);
+	});
+
+	it("answers 400 for a body that is not JSON or does not match its schema", async () => {
+		const run = vi.fn(async () => ({ ok: true }));
+		for (const raw of ["not json", JSON.stringify({ n: "four" })]) {
+			const response = await handleApi(
+				write(TOKEN, undefined, { raw }),
+				env({}, [writeOp(run)]),
+			);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ code: "invalid-input" });
+		}
+		expect(run).not.toHaveBeenCalled();
+	});
+
+	it("gives the operation the request's audit data and the writes of the instance", async () => {
+		const writes = { appendToItem: vi.fn(), publish: vi.fn() };
+		let seen: unknown;
+		const operation = writeOp(vi.fn(async () => ({ ok: true })) as never);
+		operation.run = async (_input, ctx) => {
+			seen = { auditRequest: ctx.auditRequest, writes: ctx.writes };
+			return { ok: true };
+		};
+		await handleApi(write(TOKEN, { n: 1 }), env({ writes }, [operation]));
+		expect(seen).toEqual({
+			auditRequest: { ip: "203.0.113.7" },
+			writes,
+		});
 	});
 });

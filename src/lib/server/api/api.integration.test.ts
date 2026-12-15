@@ -182,6 +182,10 @@ async function get(path: string, call: Call = {}) {
 			}),
 		document: () => ({}),
 		directory: async () => DIRECTORY,
+		writes: {
+			appendToItem: async () => ({ anchor: "unused" }),
+			publish: async () => {},
+		},
 	};
 	const apiCall: ApiCall = {
 		method: "GET",
@@ -444,7 +448,7 @@ describe("the history and attribution", () => {
 		expect(response.body.items).toContainEqual(
 			expect.objectContaining({
 				at: null,
-				author: { kind: "unknown", userId: null },
+				author: { kind: "unknown", userId: null, keyId: null },
 			}),
 		);
 	});
@@ -482,10 +486,14 @@ describe("the history and attribution", () => {
 		expect(attribution.status).toBe(200);
 		expect(attribution.body.items.length).toBeGreaterThan(0);
 		expect(attribution.body.items).toContainEqual(
-			expect.objectContaining({ author: { kind: "user", userId: BOARD_ID } }),
+			expect.objectContaining({
+				author: { kind: "user", userId: BOARD_ID, keyId: null },
+			}),
 		);
 		expect(attribution.body.items).toContainEqual(
-			expect.objectContaining({ author: { kind: "system", userId: null } }),
+			expect.objectContaining({
+				author: { kind: "system", userId: null, keyId: null },
+			}),
 		);
 		expect(
 			(await get(`/protocols/${id}/attribution`, { actor: member })).status,
@@ -679,6 +687,10 @@ describe("API keys and the budget of visitors", () => {
 				}),
 			document: () => ({}),
 			directory: async () => DIRECTORY,
+			writes: {
+				appendToItem: async () => ({ anchor: "unused" }),
+				publish: async () => {},
+			},
 		};
 		const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
 		const send = () =>

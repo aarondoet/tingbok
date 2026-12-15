@@ -42,6 +42,7 @@ const {
 	beforeStore,
 	collabConnections,
 	handleCollabUpgrade,
+	notifyOpenRooms,
 	startCollab,
 	stopCollab,
 } = await import("./index.ts");
@@ -56,10 +57,12 @@ describe("the collaboration server of the instance", () => {
 		handleUpgrade: ReturnType<typeof vi.fn>;
 		count: ReturnType<typeof vi.fn>;
 		drain: ReturnType<typeof vi.fn>;
+		notifyRooms: ReturnType<typeof vi.fn>;
 	};
 
 	it("has no server, connections or upgrades before it starts", async () => {
 		expect(collabConnections()).toBe(0);
+		expect(() => notifyOpenRooms("p-0")).not.toThrow();
 		expect(handleCollabUpgrade({} as never, {} as never, Buffer.alloc(0))).toBe(
 			false,
 		);
@@ -71,6 +74,7 @@ describe("the collaboration server of the instance", () => {
 			handleUpgrade: vi.fn(() => true),
 			count: vi.fn(() => 3),
 			drain: vi.fn(async () => undefined),
+			notifyRooms: vi.fn(),
 		};
 		mocks.createCollabServer.mockReturnValue(server);
 		startCollab(config);
@@ -118,6 +122,12 @@ describe("the collaboration server of the instance", () => {
 			expect.any(Buffer),
 		);
 		expect(collabConnections()).toBe(3);
+	});
+
+	it("tells the open rooms of a protocol about a write of this instance, once the server runs", async () => {
+		server.notifyRooms = vi.fn();
+		notifyOpenRooms("p-1");
+		expect(server.notifyRooms).toHaveBeenCalledWith("p-1");
 	});
 
 	it("drains the server once, when the instance stops", async () => {

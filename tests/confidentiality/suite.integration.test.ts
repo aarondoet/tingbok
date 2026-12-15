@@ -324,6 +324,10 @@ describe("the REST API's protocol text", () => {
 		limit: async () => limitOk,
 		document: () => ({}),
 		directory: async () => [{ name: "anna", archived: true }],
+		writes: {
+			appendToItem: async () => ({ anchor: "unused" }),
+			publish: async () => {},
+		},
 	};
 
 	/** The answer of one GET through the router, as the given actor. */

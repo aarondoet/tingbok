@@ -15,6 +15,7 @@ import {
 import { id } from "../columns.ts";
 import { instantTz } from "../types.ts";
 import { user } from "./auth.ts";
+import { apiKey } from "./api-key.ts";
 import { protocol } from "./protocol.ts";
 
 /*
@@ -31,8 +32,11 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 		new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
 });
 
-/** Who produced an update: an authenticated user, or the server itself (a system edit). */
-export const DOCUMENT_UPDATE_ACTORS = ["user", "system"] as const;
+/**
+ * Who produced an update: an authenticated user, the server itself (a system edit), or a system API key
+ * (SPEC §10.7: an `api` update names its key, and no user).
+ */
+export const DOCUMENT_UPDATE_ACTORS = ["user", "system", "api"] as const;
 
 /** `auto`: written by the server; `named`: saved by a person; `publish`: written at publishing. */
 export const DOCUMENT_VERSION_KINDS = ["auto", "named", "publish"] as const;
@@ -53,6 +57,8 @@ export const documentUpdate = pgTable(
 		update: bytea("update").notNull(),
 		/** The authenticated user of the connection; null for system edits and once the user is deleted. */
 		userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+		/** The API key that sent an `api` update; null for every other kind of update. */
+		apiKeyId: uuid("api_key_id").references(() => apiKey.id),
 		actorKind: text("actor_kind", { enum: DOCUMENT_UPDATE_ACTORS }).notNull(),
 		createdAt: instantTz("created_at")
 			.notNull()
@@ -62,7 +68,11 @@ export const documentUpdate = pgTable(
 		index("document_update_protocol_idx").on(table.protocolId, table.id),
 		check(
 			"document_update_actor",
-			sql`${table.actorKind} IN ('user', 'system')`,
+			sql`${table.actorKind} IN ('user', 'system', 'api')`,
+		),
+		check(
+			"document_update_api_key",
+			sql`(${table.actorKind} = 'api') = (${table.apiKeyId} IS NOT NULL)`,
 		),
 	],
 );
@@ -87,8 +97,10 @@ export const documentState = pgTable("document_state", {
  */
 export type VersionSpan = {
 	length: number;
-	author: "user" | "system" | "unknown";
+	author: "user" | "system" | "api" | "unknown";
 	userId: string | null;
+	/** The API key of an `api` author; null for every other author. */
+	keyId: string | null;
 	at: string | null;
 };
 
@@ -148,6 +160,8 @@ export const documentAttribution = pgTable(
 		/** The `document_update` id this row describes; a plain number, since the log rows get deleted. */
 		updateId: bigint("update_id", { mode: "number" }).notNull(),
 		userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+		/** The API key of an `api` update; null for every other kind. */
+		apiKeyId: uuid("api_key_id").references(() => apiKey.id),
 		actorKind: text("actor_kind", { enum: DOCUMENT_UPDATE_ACTORS }).notNull(),
 		/** The Yjs id set of the content the update inserted. */
 		inserts: bytea("inserts").notNull(),
@@ -161,7 +175,11 @@ export const documentAttribution = pgTable(
 		primaryKey({ columns: [table.protocolId, table.updateId] }),
 		check(
 			"document_attribution_actor",
-			sql`${table.actorKind} IN ('user', 'system')`,
+			sql`${table.actorKind} IN ('user', 'system', 'api')`,
+		),
+		check(
+			"document_attribution_api_key",
+			sql`(${table.actorKind} = 'api') = (${table.apiKeyId} IS NOT NULL)`,
 		),
 	],
 );

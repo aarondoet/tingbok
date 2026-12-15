@@ -8,12 +8,18 @@ import {
 	registrations,
 	verifyApiToken,
 } from "#lib/plugin-runtime/instance.ts";
+import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
 import { protocolAccessDeps } from "../protocol-access/index.ts";
+import { appendToAgendaItem } from "../protocol-access/append.ts";
+import { appendUpdateIn, notifyOpenRooms } from "../collab/index.ts";
+import { db } from "../db/index.ts";
+import { instancePublishDeps } from "../protocols/publish-instance.ts";
 import { rateLimit } from "../ratelimit/index.ts";
 import type { ApiEnv } from "./router.ts";
 import { buildOpenApiDocument } from "./openapi.ts";
 import { CORE_OPERATIONS } from "./operations.ts";
+import { apiWrites } from "./writes.ts";
 
 /** The API version the document declares. */
 export const API_VERSION = "1";
@@ -40,5 +46,19 @@ export function apiEnv(): ApiEnv {
 			lintDirectoryFrom((point, payload) =>
 				hookEngine.core.run(point, payload),
 			),
+		writes: apiWrites({
+			publishDeps: instancePublishDeps,
+			appendToItem: (input) =>
+				appendToAgendaItem(
+					{
+						database: db(),
+						loadPolicy,
+						registry: liveSyntaxRegistry,
+						appendIn: appendUpdateIn,
+						afterCommit: notifyOpenRooms,
+					},
+					input,
+				),
+		}),
 	};
 }

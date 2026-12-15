@@ -179,7 +179,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P9-4 | REST API and OpenAPI 3.1 | in progress | Decided 2026-12-15 in `docs/decisions.md` (reads only, per-key and per-address budgets, server-rendered `/docs/api`, `@scalar/openapi-parser` in the contract test). Built: meeting types, protocol list and metadata, `GET …/markdown?version=`, history, attribution, the OpenAPI 3.1 document with plugin routes, `/docs/api`, the anonymous budget shared across instances (multi-instance tests). Open: agenda, attachments and audit read (the owner decided reads include them); `POST /append` is P9-7; `POST /publish` and diagnostics are deferred. ADR 0056. |
 | P9-5 | API tokens | done | System API keys: admins create named keys with their own scopes (held on every meeting type), an optional expiry (presets or a date), revocation, and a single audited verification that refuses revoked or expired keys on every instance. ADR 0055. User-owned keys are deferred (owner), and keys are not rate limited yet (a shared limiter is a separate task). |
 | P9-6 | Webhooks | open |  |
-| P9-7 | Append endpoint | open |  |
+| P9-7 | Append endpoint and API publish | done | Decided 2026-12-15 in `docs/decisions.md`: writes are attributed to the API key (an `api` update, never a user), the item is addressed by its anchor, `POST /publish` joins the task with the UI's lint gate, and only keys may write. Built: `POST …/agenda/{anchor}/append` (the outline must not change), `POST …/publish`, the update log and attribution with the key id, and the local notify after commit. ADR 0057. |
 
 ## Phase 10: documentation, hardening, release
 

@@ -20,6 +20,8 @@ import {
 	type ProtocolAccessDeps,
 } from "../protocol-access/index.ts";
 import { protocolRefOf } from "../protocol-access/access.ts";
+import { raise } from "../errors.ts";
+import type { AuditRequest } from "../audit/log.ts";
 import { listAttachments } from "../attachments/index.ts";
 import { protocolLintOptions } from "../protocols/lint-options.ts";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
@@ -35,6 +37,28 @@ import { Temporal } from "#lib/time/temporal.ts";
 export const UUID =
 	/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+/**
+ * The writes of the API (SPEC §10.7). The instance supplies them, so the operations only check the
+ * request and the permission: each write runs through the module that owns it, with the key as actor.
+ */
+export type ApiWrites = {
+	/** Appends Markdown to the end of an agenda item of a protocol (`protocol-access/append.ts`). */
+	appendToItem(input: {
+		protocolId: string;
+		anchor: string;
+		markdown: string;
+		actor: Actor;
+	}): Promise<{ anchor: string }>;
+	/** Publishes a draft at the version the caller names (the publish flow of SPEC §10.5). */
+	publish(input: {
+		protocolId: string;
+		version: number;
+		actor: Actor;
+		auditRequest: AuditRequest;
+		locale: string;
+	}): Promise<void>;
+};
+
 /** What an operation's handler gets: the caller, the policy and the protocol module's dependencies. */
 export type OperationContext = {
 	actor: Actor;
@@ -44,14 +68,18 @@ export type OperationContext = {
 	locale: string;
 	/** The people directory, loaded on demand. */
 	directory: () => Promise<readonly DirectoryEntry[]>;
+	writes: ApiWrites;
+	/** The request's audit data (its address and agent), for the audit entries a write makes. */
+	auditRequest: AuditRequest;
 };
 
 /**
  * One operation. `run` returns the body (or `undefined` when the resource does not exist or the caller
- * may not see it). A `text` operation answers its body as `text/markdown`.
+ * may not see it). A `text` operation answers its body as `text/markdown`. A `POST` operation is a
+ * write: it needs an API key (`body` is its JSON request body, validated before `run`).
  */
 export type ApiOperation = {
-	method: "GET";
+	method: "GET" | "POST";
 	/** The path below `/api/v1`, with `{name}` for each parameter. */
 	path: string;
 	/** The OpenAPI tag: the resource the operation belongs to. */
@@ -62,11 +90,17 @@ export type ApiOperation = {
 	/** The schema of the path parameters and of the query string (objects). */
 	params: GenericSchema;
 	query: GenericSchema;
+	/** The schema of the JSON request body of a `POST`. */
+	body?: GenericSchema;
 	/** The schema of the body of a JSON answer. Omitted for `text` operations. */
 	response?: GenericSchema;
 	text?: true;
 	run(
-		input: { params: Record<string, string>; query: Record<string, unknown> },
+		input: {
+			params: Record<string, string>;
+			query: Record<string, unknown>;
+			body: unknown;
+		},
 		ctx: OperationContext,
 	): Promise<unknown>;
 };
@@ -106,8 +140,10 @@ const HistoryItem = v.object({
 const AttributionItem = v.object({
 	text: v.string(),
 	author: v.object({
-		kind: v.picklist(["user", "system", "unknown"]),
+		kind: v.picklist(["user", "system", "api", "unknown"]),
 		userId: v.nullable(v.string()),
+		/** The API key of an `api` author. */
+		keyId: v.nullable(v.string()),
 	}),
 	/** ISO 8601 instant, or null for text that predates attribution. */
 	at: v.nullable(v.string()),
@@ -303,6 +339,7 @@ const getAttribution: ApiOperation = {
 				author: {
 					kind: segment.author.kind,
 					userId: segment.author.kind === "user" ? segment.author.userId : null,
+					keyId: segment.author.kind === "api" ? segment.author.keyId : null,
 				},
 				at: segment.at ? segment.at.toString() : null,
 			})),
@@ -399,6 +436,90 @@ const getDiagnostics: ApiOperation = {
 };
 
 /** Every core operation, in the order the document lists them. */
+/** The body of an append: the Markdown to add to the end of the agenda item. */
+const AppendBody = v.object({
+	markdown: v.string(),
+});
+
+/** The body of a publish: the protocol version the caller publishes (the optimistic check of the UI). */
+const PublishBody = v.object({
+	version: v.pipe(v.number(), v.integer(), v.minValue(1)),
+});
+
+const itemParams = v.object({
+	id,
+	anchor: v.pipe(v.string(), v.minLength(1)),
+});
+
+const AppendAnswer = v.object({ anchor: v.string() });
+const PublishAnswer = v.object({
+	id: v.string(),
+	status: v.picklist(PROTOCOL_STATUSES),
+	version: v.number(),
+});
+
+/**
+ * Appends Markdown to the end of an agenda item (`core:protocol.edit`, a key only). The text is an `api`
+ * update through the collaboration write path, so it reaches open editors live, and the item's outline
+ * is kept (see `protocol-access/append.ts`).
+ */
+const appendToItemOp: ApiOperation = {
+	method: "POST",
+	path: "/protocols/{id}/agenda/{anchor}/append",
+	tag: "protocols",
+	summary: "Append Markdown to the end of an agenda item",
+	permission: "core:protocol.edit",
+	params: itemParams,
+	query: noQuery,
+	body: AppendBody,
+	response: AppendAnswer,
+	async run(input, ctx) {
+		const body = input.body as v.InferOutput<typeof AppendBody>;
+		return ctx.writes.appendToItem({
+			protocolId: input.params.id!,
+			anchor: input.params.anchor!,
+			markdown: body.markdown,
+			actor: ctx.actor,
+		});
+	},
+};
+
+/**
+ * Publishes a draft (`core:protocol.publish`, a key only), with the same flow and lint gate as the publish
+ * dialog: errors that block publishing refuse the request. The body names the version it publishes.
+ */
+const publishOp: ApiOperation = {
+	method: "POST",
+	path: "/protocols/{id}/publish",
+	tag: "protocols",
+	summary: "Publish a draft protocol at the version named in the body",
+	permission: "core:protocol.publish",
+	params: idParams,
+	query: noQuery,
+	body: PublishBody,
+	response: PublishAnswer,
+	async run(input, ctx) {
+		const ref = await protocolRefOf(ctx.deps.database, input.params.id!);
+		if (!ref) return undefined;
+		if (!ctx.policy.can(ctx.actor, "core:protocol.publish", ref)) {
+			raise("forbidden");
+		}
+		const body = input.body as v.InferOutput<typeof PublishBody>;
+		await ctx.writes.publish({
+			protocolId: ref.id,
+			version: body.version,
+			actor: ctx.actor,
+			auditRequest: ctx.auditRequest,
+			locale: ctx.locale,
+		});
+		const row = (await ctx.deps.database.query.protocol.findFirst({
+			columns: { id: true, status: true, version: true },
+			where: { id: ref.id },
+		}))!;
+		return { id: row.id, status: row.status, version: row.version };
+	},
+};
+
 export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	listMeetingTypes,
 	listProtocolsOp,
@@ -407,4 +528,6 @@ export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	listHistory,
 	getAttribution,
 	getDiagnostics,
+	appendToItemOp,
+	publishOp,
 ];

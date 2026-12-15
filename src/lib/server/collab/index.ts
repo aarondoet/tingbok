@@ -97,6 +97,14 @@ export function startCollab(config: Config): void {
 	});
 }
 
+/**
+ * Brings this instance's open rooms of a protocol up to date with the log, after a write of this instance
+ * has committed (see `CollabServer.notifyRooms`). Other instances hear of the write over the bus.
+ */
+export function notifyOpenRooms(protocolId: string): void {
+	current?.notifyRooms(protocolId);
+}
+
 /** Closes the instance's collaboration connections (the drain: clients reconnect elsewhere). */
 export async function stopCollab(): Promise<void> {
 	const server = current;
