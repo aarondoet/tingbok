@@ -84,6 +84,14 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Keyboard only: Tab moves between the fields, and a value is written when its field is left (Enter in a text field writes it too). Check that the form and the text area show the same value afterwards, and that Mod-Z undoes the change.
 - The form's check in both themes: the required mark is text, not colour, and the focus ring is visible on every control.
 
+## Agenda lock (`src/lib/protocols/AgendaLockBanner.svelte`, `src/lib/editor/agenda-lock.ts`, both editors)
+
+- The notice above the editors says since when the agenda is locked and, for a user with the override, that the headings may still change. It is a static note, read when the page loads, and its state is in words, not colour.
+- While the lock holds for a user without the override, the move controls of each agenda item (the drag handle and the move up and down buttons) are disabled. A disabled control leaves the tab order, so the notice is the explanation. Check that focus does not get stuck when the item is reached by the keyboard.
+- In the source editor a typed change of a heading or of the order of the items is refused, and the live region says so ("The agenda is locked: …"). Typing into the text under a heading still works. Check that the refusal is announced once per keystroke, not with each repeated refusal in a row, and that the caret stays where it was.
+- A change the server refuses (a second window, or an editor that has not seen the lock yet) is shown in the connection status as "Not saved: the agenda is locked …", and the editors become read-only. The status is the only place that says so; check that it is announced once with the connection state.
+- Check in both themes and at 200 % zoom: the notice and the disabled controls keep their contrast, and the focus ring is visible on the toolbar and the items that stay enabled.
+
 ## Connection status (`src/lib/editor/connection/`)
 
 Automated: the component tests run axe on the status in both themes; the end-to-end journey runs the page's axe check after a dropped connection and restore. The journey asserts the words of the live region, so the spoken text is tested as well as the visible one.

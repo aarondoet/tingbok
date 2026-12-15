@@ -17,6 +17,7 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
+	import AgendaLockBanner from "#lib/protocols/AgendaLockBanner.svelte";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";
@@ -155,6 +156,13 @@
 		<P>{m.protocol_view_read_only()}</P>
 	{/if}
 
+	{#if data.agendaLockedAt}
+		<AgendaLockBanner
+			lockedAt={data.agendaLockedAt}
+			override={data.canOverrideAgenda}
+		/>
+	{/if}
+
 	<ProtocolToolbar
 		protocolId={data.id}
 		hasInternal={data.hasInternal}
@@ -176,6 +184,8 @@
 					planned={data.planned}
 					status={data.status}
 					draftedAt={data.draftedAt}
+					agendaLockedAt={data.agendaLockedAt}
+					canOverrideAgenda={data.canOverrideAgenda}
 					protocolDate={data.protocolDate}
 					pluginRules={data.pluginRules}
 					layout={data.layout}

@@ -94,6 +94,9 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		status: row.status,
 		version: row.version,
 		draftedAt: row.draftedAt,
+		/** When the agenda was locked, once it is (SPEC §6.6); the page and the editors show the lock. */
+		agendaLockedAt: row.agendaLockedAt,
+		canOverrideAgenda: policy.can(actor, "core:protocol.agenda.override", ref),
 		/** The protocol's date, which the lint rules see; the editors' lint and quick fixes use it. */
 		protocolDate: dateOf(row),
 		/** The lint's type and plugin settings; only editors get the settings. */
