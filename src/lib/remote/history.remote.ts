@@ -6,7 +6,7 @@
  */
 import { redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
-import { appendUpdateIn } from "#lib/server/collab/index.ts";
+import { appendUpdateIn, notifyOpenRooms } from "#lib/server/collab/index.ts";
 import { db, transaction } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
 import {
@@ -103,6 +103,8 @@ export const restore = remoteForm(
 				request: auditRequestOf(event),
 			}),
 		);
+		// The bus does not deliver this instance's own writes, so its open rooms are refreshed here.
+		if (result.changed) notifyOpenRooms(input.protocolId);
 		redirect(
 			303,
 			await historyPath(
