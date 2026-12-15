@@ -476,6 +476,51 @@ describe("SourceEditor, read-only", () => {
 		screen.unmount();
 	});
 
+	it("refuses a typed change of a locked agenda's headings and says so, keeps typing in the items, and shows the collaborators' changes", async () => {
+		const { ytext, awareness } = room("## One\n\nbody\n");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user,
+			agendaLock: { locked: true, override: false },
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{Home}#");
+		expect(ytext.toString()).toBe("## One\n\nbody\n");
+		await expect
+			.element(screen.getByText(m.agenda_lock_refused()))
+			.toBeInTheDocument();
+
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{End}more");
+		expect(ytext.toString()).toBe("## One\n\nbodymore\n");
+
+		// A change of the structure from a collaborator is kept whatever it is: the server checked it.
+		ytext.doc!.transact(() => ytext.insert(0, "## Zero\n\n"));
+		await vi.waitFor(() =>
+			expect(ytext.toString()).toMatch(/^## Zero\n\n## One/),
+		);
+		screen.unmount();
+	});
+
+	it("follows a change of the agenda lock while the editor is open", async () => {
+		const { ytext, awareness } = room("## One\n");
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user,
+			agendaLock: { locked: true, override: false },
+		});
+		await screen.rerender({ agendaLock: { locked: true, override: true } });
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("{ArrowUp}{Home}#");
+		expect(ytext.toString()).toBe("### One\n");
+		screen.unmount();
+	});
+
 	it("is writable again when the page turns read-only off", async () => {
 		const { ytext, awareness } = room();
 		const screen = await render(SourceEditor, {

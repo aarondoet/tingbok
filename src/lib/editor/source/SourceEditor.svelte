@@ -15,6 +15,7 @@
 	import type { LintOptions } from "#lib/syntax/lint.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 	import type { FoldStore } from "../fold.svelte.ts";
+	import type { AgendaLock } from "../agenda-lock.ts";
 	import { type AuthorSpan, authorLegend } from "./authorship.ts";
 	import {
 		createSourceEditor,
@@ -43,6 +44,11 @@
 		folds?: FoldStore;
 		/** The text cannot be changed here (the user may only read, or the protocol is published). */
 		readOnly?: boolean;
+		/**
+		 * The agenda lock of this user: while the agenda is locked and the user may not override it, a typed
+		 * change of its headings or their order is refused. Changed whenever it changes.
+		 */
+		agendaLock?: AgendaLock;
 		/** Stores pasted or dropped images and answers the Markdown that refers to them. */
 		onImageFiles?: (files: File[]) => Promise<string | undefined>;
 		/**
@@ -64,6 +70,7 @@
 		undoManager,
 		folds,
 		readOnly = false,
+		agendaLock,
 		onImageFiles,
 		goTo,
 	}: Props = $props();
@@ -94,6 +101,7 @@
 			undoManager,
 			folds,
 			readOnly,
+			agendaLock,
 			onImageFiles,
 			foldIdPrefix: `${uid}-source-fold`,
 			announce: (message) => {
@@ -116,6 +124,10 @@
 	// The read-only state follows the room: a publish elsewhere or a refused change makes the text read-only.
 	$effect(() => {
 		editor?.setReadOnly(readOnly);
+	});
+
+	$effect(() => {
+		editor?.setAgendaLock(agendaLock);
 	});
 
 	/** Shows the authorship of the text, or hides it when it is shown. */
