@@ -4,7 +4,7 @@ import {
 	startFakeCaldav,
 } from "../../../../tests/helpers/fake-caldav.ts";
 import type { DavConnection } from "./dav.ts";
-import { createObject } from "./dav.ts";
+import { createObject, updateObject } from "./dav.ts";
 import { filenameFor, PushError, putEvent, removeObject } from "./push.ts";
 
 let server: FakeCaldav;
@@ -75,6 +75,27 @@ describe("writing an event", () => {
 		expect(written.etag).toBeDefined();
 		// The server's copy had changed under the stale ETag, so it was overwritten.
 		expect(written.overwritten).toBe(true);
+		expect(server.objects.get(new URL(created.href).pathname)?.data).toContain(
+			"X-NOTE:second",
+		);
+	});
+
+	it("does not flag a conflict that an earlier attempt of the same push caused", async () => {
+		const work = server.calendarUrl("work");
+		const created = await createObject(connectionFor(), work, "retry.ics", ICS);
+		// The earlier attempt wrote ICS2 and stopped before it stored the new ETag: the link still has the old one.
+		await updateObject(connectionFor(), created.href, created.etag!, ICS2);
+		const written = await putEvent(
+			connectionFor(),
+			{
+				calendarHref: work,
+				filename: "retry.ics",
+				href: created.href,
+				etag: created.etag,
+			},
+			ICS2,
+		);
+		expect(written.overwritten).toBe(false);
 		expect(server.objects.get(new URL(created.href).pathname)?.data).toContain(
 			"X-NOTE:second",
 		);

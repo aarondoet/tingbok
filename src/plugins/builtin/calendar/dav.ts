@@ -122,6 +122,18 @@ export async function currentEtag(
 	return typeof etag === "string" ? etag : null;
 }
 
+/** The text an object holds on the server, or null when it cannot be read (for example when it is gone). */
+export async function currentCopy(
+	connection: DavConnection,
+	href: string,
+): Promise<string | null> {
+	const answer = await fetchOf(connection)(href, {
+		method: "GET",
+		headers: authOf(connection),
+	});
+	return answer.status === 200 ? await answer.text() : null;
+}
+
 /** The answer of a write, with its ETag (read back when the answer carries none). */
 async function answerOf(
 	connection: DavConnection,

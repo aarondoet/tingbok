@@ -12,6 +12,7 @@ import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import {
 	createObject,
+	currentCopy,
 	currentEtag,
 	type DavConnection,
 	deleteObject,
@@ -108,6 +109,11 @@ export async function putEvent(
 			return { href: known, etag: first.etag, overwritten: false };
 		}
 		if (first === undefined || first.status === 412 || first.status === 404) {
+			// A conflict means the copy changed since the link was written, unless it already holds this text (an
+			// earlier attempt of this push wrote it and then stopped before it stored the new ETag).
+			const changed =
+				first?.status === 412 &&
+				(await currentCopy(connection, known)) !== iCalString;
 			const current = await currentEtag(connection, known);
 			if (current !== null) {
 				const again = await updateObject(
@@ -117,11 +123,7 @@ export async function putEvent(
 					iCalString,
 				);
 				if (succeeded(again.status)) {
-					return {
-						href: known,
-						etag: again.etag,
-						overwritten: first?.status === 412,
-					};
+					return { href: known, etag: again.etag, overwritten: changed };
 				}
 			}
 		} else {
@@ -138,6 +140,8 @@ export async function putEvent(
 		return { href: created.href, etag: created.etag, overwritten: false };
 	}
 	if (created.status === 412) {
+		const changed =
+			(await currentCopy(connection, created.href)) !== iCalString;
 		const current = await currentEtag(connection, created.href);
 		if (current !== null) {
 			const updated = await updateObject(
@@ -150,7 +154,7 @@ export async function putEvent(
 				return {
 					href: created.href,
 					etag: updated.etag,
-					overwritten: true,
+					overwritten: changed,
 				};
 			}
 		}
