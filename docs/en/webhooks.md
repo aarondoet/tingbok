@@ -42,7 +42,7 @@ A receiver should recompute the signature, compare it in constant time, and refu
 
 ## Deliveries and retries
 
-A failed attempt is retried up to eight times with growing pauses, up to an hour apart. After the last retry the delivery is marked **Failed**. The delivery log of each endpoint shows the newest deliveries with their state, number of attempts, the receiver's last answer and last error. A failed or vetoed delivery can be sent again from the log. A delivery stays in the log for 90 days.
+A failed delivery is tried again up to eight times, with growing pauses of up to an hour, so it is attempted nine times in total. After the last attempt the delivery is marked **Failed**. The delivery log of each endpoint shows the newest deliveries with their state, number of attempts, the receiver's last answer and last error. A failed or vetoed delivery can be sent again from the log. A delivery stays in the log for 90 days.
 
 A delivery is marked **Vetoed** when an installed plugin refuses to send it; it is not retried.
 
