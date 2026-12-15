@@ -40,6 +40,12 @@ export const relations = defineRelations(schema, (r) => ({
 	pdfTemplate: {
 		versions: r.many.pdfTemplateVersion(),
 	},
+	apiKey: {
+		creator: r.one.user({
+			from: r.apiKey.createdById,
+			to: r.user.id,
+		}),
+	},
 	pdfTemplateVersion: {
 		template: r.one.pdfTemplate({
 			from: r.pdfTemplateVersion.templateId,
