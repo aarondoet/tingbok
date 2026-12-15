@@ -43,6 +43,8 @@ export type FrontMatterWriteDeps = {
 	groups: { current(userId: string): Promise<CurrentGroups> };
 	registry(): SyntaxRegistry;
 	appendIn: AppendIn;
+	/** Called after a changed write commits, so the open rooms of this instance send it to their editors. */
+	afterCommit(protocolId: string): void;
 };
 
 /** A protocol whose text is frozen: publishing or published. */
@@ -103,7 +105,7 @@ export async function editFrontMatter(
 		policyActor = { kind: "user", id: actor.id, groups: groups.groups };
 	}
 	const policy = await deps.loadPolicy();
-	return deps.database.transaction(async (tx) => {
+	const result = await deps.database.transaction(async (tx) => {
 		const row = await tx.query.protocol.findFirst({
 			where: { id: protocolId },
 		});
@@ -149,16 +151,19 @@ export async function editFrontMatter(
 		);
 		return { changed: true };
 	});
+	if (result.changed) deps.afterCommit(protocolId);
+	return result;
 }
 
 /**
- * The write as the plugin reader takes it: the same dependencies, with this instance's syntax registry
- * and the collaboration append.
+ * The write as the plugin reader takes it: the same dependencies, with this instance's syntax registry,
+ * the collaboration append and the refresh of this instance's open rooms after a commit.
  */
 export function frontMatterWriter(
-	deps: Omit<FrontMatterWriteDeps, "registry" | "appendIn">,
+	deps: Omit<FrontMatterWriteDeps, "registry" | "appendIn" | "afterCommit">,
 	registry: () => SyntaxRegistry,
 	appendIn: AppendIn,
+	afterCommit: (protocolId: string) => void,
 ): (
 	protocolId: string,
 	key: string,
@@ -167,7 +172,7 @@ export function frontMatterWriter(
 ) => Promise<{ changed: boolean }> {
 	return (protocolId, key, change, actor) =>
 		editFrontMatter(
-			{ ...deps, registry, appendIn },
+			{ ...deps, registry, appendIn, afterCommit },
 			protocolId,
 			key,
 			change,

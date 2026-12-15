@@ -65,7 +65,7 @@ import {
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
-import { appendUpdateIn } from "../server/collab/index.ts";
+import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
 import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
@@ -428,7 +428,12 @@ function contextFor(
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,
-			frontMatterWriter(protocols, liveSyntaxRegistry, appendUpdateIn),
+			frontMatterWriter(
+				protocols,
+				liveSyntaxRegistry,
+				appendUpdateIn,
+				notifyOpenRooms,
+			),
 			livePluginExportPdf,
 		),
 		access: accessChecker(protocols),

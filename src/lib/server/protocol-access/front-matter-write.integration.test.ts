@@ -1,7 +1,7 @@
 import * as Y from "@y/y";
 import { isHttpError } from "@sveltejs/kit";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -80,6 +80,7 @@ const writeDeps = {
 	...readDeps,
 	registry: () => registry,
 	appendIn: store.appendIn,
+	afterCommit: () => {},
 };
 
 let counter = 0;
@@ -310,13 +311,54 @@ describe("editing a front-matter key", () => {
 });
 
 describe("frontMatterWriter", () => {
-	it("is the plugin's write with this instance's registry and collaboration append", async () => {
+	it("is the plugin's write with this instance's registry, collaboration append and room refresh", async () => {
 		const id = await newProtocol();
 		await writeSource(id, "## Opening\n\nWelcome.\n");
-		const write = frontMatterWriter(readDeps, () => registry, store.appendIn);
+		const afterCommit = vi.fn();
+		const write = frontMatterWriter(
+			readDeps,
+			() => registry,
+			store.appendIn,
+			afterCommit,
+		);
 		expect(
 			await write(id, "attendees", () => ["anna"], { kind: "system" }),
 		).toEqual({ changed: true });
 		expect(await sourceOf(id)).toMatch(/^---\nattendees:\n {2}- anna\n---/);
+		expect(afterCommit).toHaveBeenCalledTimes(1);
+		expect(afterCommit).toHaveBeenCalledWith(id);
+	});
+});
+
+describe("refreshing this instance's open rooms", () => {
+	it("is told about a committed change, and not about an unchanged value", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "## Opening\n\nWelcome.\n");
+		const afterCommit = vi.fn();
+		const deps = { ...writeDeps, afterCommit };
+		await editFrontMatter(deps, id, "attendees", () => ["anna"], {
+			kind: "system",
+		});
+		expect(afterCommit).toHaveBeenCalledTimes(1);
+		expect(afterCommit).toHaveBeenLastCalledWith(id);
+		await editFrontMatter(deps, id, "attendees", () => ["anna"], {
+			kind: "system",
+		});
+		expect(afterCommit).toHaveBeenCalledTimes(1);
+	});
+
+	it("is not told about a refused write", async () => {
+		const id = await newProtocol("published");
+		const afterCommit = vi.fn();
+		await expect(
+			editFrontMatter(
+				{ ...writeDeps, afterCommit },
+				id,
+				"attendees",
+				() => ["anna"],
+				{ kind: "system" },
+			),
+		).rejects.toThrow();
+		expect(afterCommit).not.toHaveBeenCalled();
 	});
 });
