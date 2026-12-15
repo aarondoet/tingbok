@@ -191,6 +191,17 @@ describe("the feed token", () => {
 			start: Temporal.PlainDateTime.from("2026-12-15T09:00:00"),
 			audience: { sharedCalendar: true },
 		});
+		// A second event for the Board, with its optional fields: the group is read once for both.
+		await exportsOf(first).upsertEvent({
+			sourceKey: KEY(5),
+			title: "Board minutes",
+			start: Temporal.PlainDateTime.from("2026-12-20T10:00:00"),
+			end: Temporal.PlainDateTime.from("2026-12-20T11:00:00"),
+			description: "Agenda attached",
+			location: "Room 2",
+			url: "https://example.org/minutes",
+			audience: { groups: ["Board"] },
+		});
 
 		const response = await getFeed(first, "/feed/:file", fileOf(token));
 		expect(response.status).toBe(200);
@@ -219,7 +230,12 @@ describe("the feed token", () => {
 		expect(eventsOf(text)).toEqual([
 			{ uid: uidOf(KEY(2)), summary: "Board dinner" },
 			{ uid: uidOf(KEY(3)), summary: "Team lunch" },
+			{ uid: uidOf(KEY(5)), summary: "Board minutes" },
 		]);
+		// The optional fields of an event reach the text.
+		expect(text).toContain("LOCATION:Room 2");
+		expect(text).toContain("DESCRIPTION:Agenda attached");
+		expect(text).toContain("URL;VALUE=URI:https://example.org/minutes");
 	});
 
 	it("answers 304 to the current entity tag and the whole feed to a new one", async () => {
@@ -364,6 +380,24 @@ describe("the feed token", () => {
 });
 
 describe("the feed's times", () => {
+	it("exports the calendar text of a list of events as its own writer does", () => {
+		const text = exportsOf(first).buildICS([
+			{
+				event: {
+					uid: "one@example.org",
+					stamp: Temporal.Instant.from("2026-12-01T10:00:00Z"),
+					title: "Exported",
+					start: Temporal.PlainDateTime.from("2026-12-12T18:00:00"),
+					status: "TENTATIVE",
+				},
+				zone: "UTC",
+			},
+		]);
+		expect(eventsOf(text)).toEqual([
+			{ uid: "one@example.org", summary: "Exported" },
+		]);
+	});
+
 	it("writes each event in the zone its time zone context resolves to", async () => {
 		await exportsOf(first).upsertEvent(
 			{
