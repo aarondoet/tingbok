@@ -2210,6 +2210,42 @@
 		"message": "No operations are available on this instance.",
 		"description": "Shown when the REST API documentation lists no operations"
 	},
+	"api_docs_receiver_heading": {
+		"message": "Receiving webhooks",
+		"description": "Heading of the section on receiving webhooks in the REST API documentation"
+	},
+	"api_docs_receiver_intro": {
+		"message": "Webhooks are not operations of this API. Tingbok sends them to an address that an administrator sets up. This section is for the people who write the receiving end.",
+		"description": "Introduction of the webhook receiver section of the REST API documentation"
+	},
+	"api_docs_receiver_request": {
+		"message": "Each event is a POST request with a JSON body that has the fields id, type, at and data. The body carries metadata and links only, never the text of a protocol.",
+		"description": "Describes the request a webhook receiver gets"
+	},
+	"api_docs_receiver_headers": {
+		"message": "Each request carries X-Event-Id, the same for every endpoint and every attempt; X-Timestamp, the time of the attempt in Unix seconds; and X-Signature.",
+		"description": "Names the headers a webhook receiver gets"
+	},
+	"api_docs_receiver_verify": {
+		"message": "X-Signature is sha256= followed by the HMAC-SHA256 of the timestamp, a dot and the exact bytes of the body, keyed with the endpoint's secret (it starts with whsec_). Compare the values in constant time, and refuse the request when they differ.",
+		"description": "Explains how a webhook receiver checks the signature"
+	},
+	"api_docs_receiver_tolerance": {
+		"message": "Refuse a request whose timestamp differs from your clock by more than 300 seconds. This limits how long a captured request can be replayed.",
+		"description": "Explains the timestamp tolerance a webhook receiver applies"
+	},
+	"api_docs_receiver_answer": {
+		"message": "Answer with a 2xx status within 10 seconds. Any other status, a redirect (redirects are not followed) or no answer in time counts as a failed attempt.",
+		"description": "Explains what a webhook receiver must answer"
+	},
+	"api_docs_receiver_retries": {
+		"message": "A failed attempt is retried after growing pauses, starting at 30 seconds and capped at one hour, up to nine attempts in total. After the last one the delivery is marked failed, and an administrator can send it again.",
+		"description": "Explains how often a failed webhook delivery is retried"
+	},
+	"api_docs_receiver_duplicates": {
+		"message": "Delivery is at least once: the same event can arrive more than once, and events do not arrive in a guaranteed order. Deduplicate on X-Event-Id and process each event once.",
+		"description": "Explains that a webhook receiver must tolerate duplicates and reordering"
+	},
 	"webhooks_title": {
 		"message": "Webhooks",
 		"description": "Title of the webhooks admin page and its sidebar entry"

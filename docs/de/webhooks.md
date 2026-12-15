@@ -9,7 +9,7 @@ Ein Webhook sendet eine signierte Nachricht an eine Adresse, die Sie einrichten,
 
 ## Einen Endpunkt hinzufügen
 
-Geben Sie eine Adresse ein, die mit `https://` beginnt. Kreuzen Sie die Ereignisse an, die der Endpunkt erhalten soll, und lassen Sie den Schalter eingeschaltet. Beim Hinzufügen zeigt die Seite das **Geheimnis** des Endpunkts einmal an. Kopieren Sie es jetzt: Es wird nicht erneut angezeigt. Wenn Sie es verlieren, ersetzen Sie das Geheimnis; die Empfänger brauchen dann das neue.
+Geben Sie eine Adresse ein, die mit `https://` beginnt. Kreuzen Sie die Ereignisse an, die der Endpunkt erhalten soll. Der Schalter **Ereignisse an diesen Endpunkt senden** ist bei einem neuen Endpunkt eingeschaltet, sodass er sofort sendet; schalten Sie ihn aus, um den Endpunkt ohne Versand hinzuzufügen, und wieder ein, um später zu beginnen. Beim Hinzufügen zeigt die Seite das **Geheimnis** des Endpunkts einmal an. Kopieren Sie es jetzt: Es wird nicht erneut angezeigt. Wenn Sie es verlieren, ersetzen Sie das Geheimnis; die Empfänger brauchen dann das neue.
 
 Adressen in privaten Netzen, auf der Loopback-Schnittstelle oder in Link-Local-Bereichen werden standardmäßig abgelehnt, damit eine eingetippte Adresse das eigene Netz der Instanz nicht erreichen kann. Ein Betreiber kann sie mit `WEBHOOK_ALLOW_PRIVATE=1` erlauben. Adressen mit `http://` werden immer abgelehnt.
 

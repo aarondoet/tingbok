@@ -83,6 +83,19 @@ describe("the REST API documentation in English", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("explains to webhook receivers how to verify, answer and deduplicate", async () => {
+		const screen = await render(ApiDocsPage, { data: { groups: [] } } as never);
+		const section = screen.getByRole("region", { name: "Receiving webhooks" });
+		await expect
+			.element(section.getByRole("heading", { level: 2 }))
+			.toHaveTextContent("Receiving webhooks");
+		const text = section.element().textContent ?? "";
+		expect(text).toContain("Refuse a request whose timestamp differs");
+		expect(text).toContain("Answer with a 2xx status within 10 seconds");
+		expect(text).toContain("Deduplicate on X-Event-Id");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("says so when the instance has no operations", async () => {
 		const screen = await render(ApiDocsPage, { data: { groups: [] } } as never);
 		await expect
@@ -100,6 +113,11 @@ describe("the REST API documentation in German", () => {
 		const screen = await render(ApiDocsPage, { data: { groups: [] } } as never);
 		await expect
 			.element(screen.getByRole("heading", { level: 1, name: "REST-API" }))
+			.toBeVisible();
+		await expect
+			.element(
+				screen.getByRole("heading", { level: 2, name: "Webhooks empfangen" }),
+			)
 			.toBeVisible();
 	});
 });
