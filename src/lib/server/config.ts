@@ -195,6 +195,8 @@ export type Config = {
 	seoNoindex: boolean | undefined;
 	/** `WEBHOOK_ALLOW_PRIVATE`: whether webhook targets may be private addresses (§12.3). */
 	webhooks: { allowPrivate: boolean };
+	/** `CALDAV_ALLOW_PRIVATE`: whether a plugin's outgoing requests may reach private addresses. */
+	caldav: { allowPrivate: boolean };
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
 	settingsEncryptionKey: Secret<Uint8Array>;
 	/** Where each secret came from, for `config:check` (never the value). */
@@ -452,6 +454,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		logLevel: values.LOG_LEVEL,
 		seoNoindex: values.SEO_NOINDEX,
 		webhooks: { allowPrivate: values.WEBHOOK_ALLOW_PRIVATE },
+		caldav: { allowPrivate: values.CALDAV_ALLOW_PRIVATE },
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,

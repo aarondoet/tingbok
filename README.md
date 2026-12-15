@@ -96,6 +96,7 @@ The app reads its configuration from environment variables. [`.env.example`](.en
 | `NODE_ENV` | unset (`production` in the image) | With `production`, development-only commands such as `npm run seed` refuse to run. |
 | `LOG_LEVEL` | `info` | The lowest level logged: `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Logs are JSON lines on stdout (error and fatal on stderr). |
 | `WEBHOOK_ALLOW_PRIVATE` | unset (off) | `1` lets webhook endpoints point at private, loopback and link-local addresses. Off by default, so a URL an administrator types cannot reach the instance's own network. Plain HTTP is refused either way. |
+| `CALDAV_ALLOW_PRIVATE` | unset (off) | `1` lets a plugin's outgoing requests, such as the CalDAV servers of calendar accounts, reach private, loopback and link-local addresses. Off by default, as for webhooks. Plain HTTP is refused either way. |
 | `SEO_NOINDEX` | unset (indexable) | `true` or `1` hides public pages from search engines by default (noindex); `false` or `0` allows indexing. Meeting types and protocols can override it. Give every instance the same value. |
 | `INSTANCE_ID` | a new random name at each start | The name this instance uses in its log lines: letters, digits, `.`, `_` and `-`, at most 64 characters. Give every instance its own. |
 | `SECRETS_DIR` | `/run/secrets` | Where Docker and Kubernetes secrets are mounted. |

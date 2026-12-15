@@ -12,10 +12,14 @@ import { SECRET_NAMES } from "../../src/lib/server/config.ts";
 const LOOKS_SECRET =
 	/PASSWORD|PASSPHRASE|SECRET|TOKEN|CREDENTIAL|PRIVATE|_KEY$|_CA$|API_KEY/;
 /**
- * Variables that only look secret: the directory of the secret files, and the switch that allows
- * webhook targets on private networks (a flag, not a credential).
+ * Variables that only look secret: the directory of the secret files, and the switches that allow
+ * webhook targets and plugins' outgoing requests on private networks (flags, not credentials).
  */
-const NOT_SECRET = new Set(["SECRETS_DIR", "WEBHOOK_ALLOW_PRIVATE"]);
+const NOT_SECRET = new Set([
+	"SECRETS_DIR",
+	"WEBHOOK_ALLOW_PRIVATE",
+	"CALDAV_ALLOW_PRIVATE",
+]);
 
 const declared = Object.keys(variables);
 const secrets: readonly string[] = SECRET_NAMES;

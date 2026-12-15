@@ -434,6 +434,11 @@ export const variables = defineEnvVars({
 	 */
 	WEBHOOK_ALLOW_PRIVATE: { schema: flag("WEBHOOK_ALLOW_PRIVATE") },
 	/**
+	 * Lets the plugins' outgoing requests (the calendar accounts' CalDAV servers) reach private, loopback and
+	 * link-local addresses. Off by default, as for webhooks. Plain HTTP is refused either way.
+	 */
+	CALDAV_ALLOW_PRIVATE: { schema: flag("CALDAV_ALLOW_PRIVATE") },
+	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.
 	 */
