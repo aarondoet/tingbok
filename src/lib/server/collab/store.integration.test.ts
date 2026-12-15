@@ -10,6 +10,7 @@ import type { Jobs } from "../jobs/types.ts";
 import { compactProtocol } from "./compaction.ts";
 import { AUTO_VERSION_DELAY, AUTO_VERSION_JOB, COMPACT_JOB } from "./keys.ts";
 import {
+	AgendaLocked,
 	createCollabStore,
 	type AttributionRecord,
 	type CollabStore,
@@ -404,5 +405,132 @@ describe("the log's constraints", () => {
 		expect(
 			await db.query.documentVersion.findMany({ where: { protocolId } }),
 		).toEqual([]);
+	});
+});
+
+describe("the agenda lock", () => {
+	const BODY = "## One\n\nbody\n\n## Two\n\nmore\n";
+
+	/** Applies an edit to the shared source text of `doc` and returns just that edit. */
+	function sourceEdit(doc: Y.Doc, change: (text: Y.Node) => void): Uint8Array {
+		const before = Y.encodeStateVector(doc);
+		doc.transact(() => change(doc.get("source") as Y.Node));
+		return Y.encodeStateAsUpdate(doc, before);
+	}
+
+	/** A protocol whose agenda holds two items, written by a user, and a copy of its document. */
+	async function lockedProtocol(locked: boolean) {
+		const protocolId = await newProtocol();
+		const doc = new Y.Doc();
+		const seed = sourceEdit(doc, (text) => text.insert(0, BODY));
+		const { store } = recorder();
+		await store().append(protocolId, seed, {
+			kind: "user",
+			userId: await newUser(),
+		});
+		if (locked) {
+			// raw-sql: the rules engine sets this column; the test sets it directly.
+			await database.sql`UPDATE protocol SET agenda_locked_at = now() WHERE id = ${protocolId}`;
+		}
+		return { protocolId, doc, store, userId: await newUser() };
+	}
+
+	/** A copy of the stored document, so an edit made on it applies to what the room holds. */
+	function copyOf(doc: Y.Doc): Y.Doc {
+		const copy = new Y.Doc();
+		Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+		return copy;
+	}
+
+	it("refuses an outline change from a user without the override and stores nothing", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const structural = sourceEdit(copyOf(doc), (text) =>
+			text.insert(0, "## Zero\n\n"),
+		);
+
+		await expect(
+			store().append(
+				protocolId,
+				structural,
+				{ kind: "user", userId },
+				"enforce",
+			),
+		).rejects.toBeInstanceOf(AgendaLocked);
+		const rows = await db.query.documentUpdate.findMany({
+			where: { protocolId },
+		});
+		expect(rows).toHaveLength(1);
+	});
+
+	it("accepts a content change to the agenda items on a locked agenda", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const content = sourceEdit(copyOf(doc), (text) =>
+			text.insert(BODY.indexOf("more") + 4, "even "),
+		);
+
+		const id = await store().append(
+			protocolId,
+			content,
+			{ kind: "user", userId },
+			"enforce",
+		);
+		expect(id).toBeGreaterThan(0);
+	});
+
+	it("lets an override user change the outline of a locked agenda and records the change", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const structural = sourceEdit(copyOf(doc), (text) =>
+			text.insert(0, "## Zero\n\n"),
+		);
+
+		await store().append(
+			protocolId,
+			structural,
+			{ kind: "user", userId },
+			"audit",
+		);
+		const entries = await db.query.auditLog.findMany({
+			where: {
+				action: "core:protocol.agenda-restructured",
+				targetId: protocolId,
+			},
+		});
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({ actorId: userId });
+	});
+
+	it("does not check an agenda that is not locked", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(false);
+		const structural = sourceEdit(copyOf(doc), (text) =>
+			text.insert(0, "## Zero\n\n"),
+		);
+
+		await expect(
+			store().append(
+				protocolId,
+				structural,
+				{ kind: "user", userId },
+				"enforce",
+			),
+		).resolves.toBeGreaterThan(0);
+	});
+
+	it("refuses an outline change in the caller's transaction on a locked agenda", async () => {
+		const { protocolId, doc, store, userId } = await lockedProtocol(true);
+		const structural = sourceEdit(copyOf(doc), (text) =>
+			text.insert(0, "## Zero\n\n"),
+		);
+
+		await expect(
+			db.transaction((tx) =>
+				store().appendIn(
+					tx,
+					protocolId,
+					structural,
+					{ kind: "user", userId },
+					"enforce",
+				),
+			),
+		).rejects.toBeInstanceOf(AgendaLocked);
 	});
 });

@@ -9,6 +9,7 @@ import { auditAgendaLocked } from "../audit/core.ts";
 import type { CoreHooks } from "../hook-points.ts";
 import type { Transaction } from "../db/index.ts";
 import { protocol } from "../db/schema/index.ts";
+import { lockProtocolExclusive } from "../protocol-access/document.ts";
 import { emit } from "../outbox/index.ts";
 
 /** What a core action learns about the run it serves. */
@@ -31,6 +32,9 @@ export const coreActionHandlers: Record<
 	(run: ActionRun) => Promise<void>
 > = {
 	"core/lock-agenda": async ({ tx, protocolId, typeId, rule, now, hooks }) => {
+		// Exclusive, so no update that is being checked against the unlocked agenda can commit after
+		// the lock (the collaboration store checks the agenda under this same lock).
+		await lockProtocolExclusive(tx, protocolId);
 		const current = await tx.query.protocol.findFirst({
 			columns: { agendaLockedAt: true },
 			where: { id: protocolId },

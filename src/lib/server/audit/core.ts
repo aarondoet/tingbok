@@ -375,6 +375,35 @@ export function auditAgendaLocked(
 	);
 }
 
+/**
+ * A user with `core:protocol.agenda.override` changed the outline of a locked agenda
+ * (`core:protocol.agenda-restructured`), in the transaction that stores the change.
+ */
+export function auditAgendaRestructured(
+	tx: Transaction,
+	{
+		actor,
+		protocolId,
+		request,
+	}: {
+		actor: AuditActor;
+		protocolId: string;
+		request?: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.agenda-restructured",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+			...(request ? { request } : {}),
+		},
+		clock,
+	);
+}
+
 /** A protocol's text was compiled (`core:protocol.compiled`): how far the compile read. */
 export function auditProtocolCompiled(
 	tx: Transaction,
