@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	agendaLockOf,
 	refusesAgendaChange,
 	structureLocked,
 	type AgendaLock,
@@ -40,5 +41,29 @@ describe("refusesAgendaChange", () => {
 			refusesAgendaChange({ locked: false, override: false }, TEXT, changed),
 		).toBe(false);
 		expect(refusesAgendaChange(undefined, TEXT, changed)).toBe(false);
+	});
+});
+
+describe("agendaLockOf", () => {
+	it("is locked when the page loaded the agenda locked, or when the server refused a change of it", () => {
+		expect(
+			agendaLockOf({ lockedAt: true, refusal: undefined, override: false }),
+		).toEqual(LOCKED);
+		expect(
+			agendaLockOf({
+				lockedAt: false,
+				refusal: "agenda-locked",
+				override: false,
+			}),
+		).toEqual(LOCKED);
+	});
+
+	it("is not locked for another refusal or an unlocked agenda", () => {
+		expect(
+			agendaLockOf({ lockedAt: false, refusal: undefined, override: false }),
+		).toEqual({ locked: false, override: false });
+		expect(
+			agendaLockOf({ lockedAt: false, refusal: "room-full", override: true }),
+		).toEqual({ locked: false, override: true });
 	});
 });

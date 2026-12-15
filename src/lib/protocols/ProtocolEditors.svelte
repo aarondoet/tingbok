@@ -29,7 +29,7 @@
 	import { Temporal } from "#lib/time/temporal.ts";
 	import { attachmentsUrl } from "#lib/attachments.ts";
 	import PublishDialog from "./PublishDialog.svelte";
-	import type { AgendaLock } from "#lib/editor/agenda-lock.ts";
+	import { agendaLockOf, type AgendaLock } from "#lib/editor/agenda-lock.ts";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 	import type { MeetingTypeDefinition } from "#lib/syntax/frontmatter.ts";
@@ -112,10 +112,6 @@
 		canOverrideAgenda = false,
 	}: Props = $props();
 
-	const agendaLock = $derived<AgendaLock>({
-		locked: agendaLockedAt !== null,
-		override: canOverrideAgenda,
-	});
 	let publishOpen = $state(false);
 	/** The latest "Go to text" request from the publish dialog; each one is a new object. */
 	let goTo = $state.raw<{ offset: number } | undefined>();
@@ -207,6 +203,14 @@
 	let connectionState = $state.raw<RoomState | undefined>();
 	const readOnly = $derived(
 		!canEdit || connectionState?.readOnly !== undefined,
+	);
+	// Locked when the page loaded it locked, and at once when the server refuses a change of the agenda.
+	const agendaLock = $derived<AgendaLock>(
+		agendaLockOf({
+			lockedAt: agendaLockedAt !== null,
+			refusal: connectionState?.refusal,
+			override: canOverrideAgenda,
+		}),
 	);
 	const publicFolds = createPublicFolds();
 	let connection = $state.raw<RoomConnection | undefined>();

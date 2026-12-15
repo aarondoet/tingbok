@@ -26,3 +26,18 @@ export function refusesAgendaChange(
 		!sameOutline(agendaOutline(before), agendaOutline(after))
 	);
 }
+
+/**
+ * The lock an editor shows: the agenda is locked when the page loaded it locked, or when the server
+ * has just refused a change of the agenda (the lock is then known to the page before any reload).
+ */
+export function agendaLockOf(state: {
+	lockedAt: boolean;
+	refusal: "too-large" | "room-full" | "agenda-locked" | undefined;
+	override: boolean;
+}): AgendaLock {
+	return {
+		locked: state.lockedAt || state.refusal === "agenda-locked",
+		override: state.override,
+	};
+}
