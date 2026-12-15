@@ -70,6 +70,7 @@
 	import { type FoldStore, createFoldStore } from "../fold.svelte.ts";
 	import { labelsOf } from "../fold-summary.ts";
 	import { type AgendaLock, structureLocked } from "../agenda-lock.ts";
+	import { SvelteSet } from "svelte/reactivity";
 
 	type Props = {
 		/** The protocol's Yjs text. */
@@ -587,8 +588,12 @@
 		const mounted = live;
 		if (mounted === undefined) return;
 		mounted.bridge.setAgendaLock(agendaLock);
+		for (const listener of lockListeners) listener();
 		mounted.view.setProps({});
 	});
+
+	/** The heading views that read the agenda lock for their move controls; told when it changes. */
+	const lockListeners = new SvelteSet<() => void>();
 
 	/** Lints the text and redraws the markers; the open popover follows its diagnostic. */
 	function relint(mounted: Mounted): void {
@@ -810,6 +815,12 @@
 				registry,
 				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
 				structureLocked: () => structureLocked(agendaLock),
+				subscribeLock: (listener) => {
+					lockListeners.add(listener);
+					return () => {
+						lockListeners.delete(listener);
+					};
+				},
 				editFrontMatter: (index, expected, key, value) =>
 					connected.editFrontMatter(index, expected, key, value),
 				fold,
