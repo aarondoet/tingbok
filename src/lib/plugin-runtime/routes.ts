@@ -132,8 +132,15 @@ export async function handleRoute(
 	}
 
 	const output = await deps.transact(plugin, async (tx) =>
-		route.handler(input, { db: tx, actor: actionActorOf(actor) }),
+		route.handler(input, {
+			db: tx,
+			actor: actionActorOf(actor),
+			params: match.params,
+			headers: request.headers,
+		}),
 	);
+	// A handler that built its own response (a text file, a 304) is answered as it is.
+	if (output instanceof Response) return output;
 	if (output === undefined) return new Response(null, { status: 204 });
 	return json(200, route.output ? v.parse(route.output, output) : output);
 }
