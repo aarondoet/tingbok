@@ -46,7 +46,8 @@
 		"plugin:actions": "node scripts/plugin-actions.ts",
 		"plugin:api": "node scripts/plugin-versions.ts --write",
 		"plugin:versions": "node scripts/plugin-versions.ts",
-		"cli": "npm run --silent i18n:gen > /dev/null && node scripts/cli.ts"
+		"cli": "npm run --silent i18n:gen > /dev/null && node scripts/cli.ts",
+		"docs:rules": "node scripts/docs-rules.ts"
 	},
 	"devDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
