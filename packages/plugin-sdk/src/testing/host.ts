@@ -105,6 +105,14 @@ export interface TestHostOptions {
 	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
 	 */
 	protocols?: readonly TestProtocol[];
+	/**
+	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
+	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
+	 */
+	permits?: (
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+		permission: string,
+	) => boolean;
 }
 
 /** A protocol of the testkit: its public text and its full text (the internal version). */
@@ -292,12 +300,14 @@ function fakeRateLimit(
  */
 function fakePermissionsAllows(
 	userGroups: Readonly<Record<string, readonly string[]>>,
+	permits: TestHostOptions["permits"],
 ): (
 	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 	permission: string,
 	options?: { groups?: readonly string[] },
 ) => Promise<boolean> {
-	return async (actor, _permission, options = {}) => {
+	return async (actor, permission, options = {}) => {
+		if (permits !== undefined && !permits(actor, permission)) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
 		const groups = options.groups ?? [];
@@ -564,6 +574,8 @@ export async function createTestHost(
 		}
 	>();
 	let eventSeq = 0;
+	/** The events whose after handlers have run: each event is delivered once. */
+	const delivered = new Set<string>();
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
 		pluginPointModes: pointModesFrom(() =>
@@ -662,7 +674,10 @@ export async function createTestHost(
 				plugins: access,
 				localeOf: async () => "en",
 				users: fakeUsers(options.users ?? [], options.userGroups ?? {}),
-				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
+				permissionsAllows: fakePermissionsAllows(
+					options.userGroups ?? {},
+					options.permits,
+				),
 				storage: fakeStorage(),
 				rateLimit: fakeRateLimit(clock.now),
 				secrets: fakeSecrets(entry.id),
@@ -711,11 +726,13 @@ export async function createTestHost(
 		},
 		async deliverEvents() {
 			for (const event of [...events]) {
+				if (delivered.has(event.id)) continue;
 				for (const [, handler] of afterHandlers) {
 					if (handler.event === event.name) {
 						await handler.deliver(event.payload, 0);
 					}
 				}
+				delivered.add(event.id);
 			}
 		},
 		async close() {
