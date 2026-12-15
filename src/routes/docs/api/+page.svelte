@@ -73,5 +73,23 @@
 				</ul>
 			</section>
 		{/each}
+		<section
+			aria-labelledby="api-webhook-receivers"
+			class="flex flex-col gap-2"
+		>
+			<h2 id="api-webhook-receivers" class="text-lg font-semibold">
+				{m.api_docs_receiver_heading()}
+			</h2>
+			<P>{m.api_docs_receiver_intro()}</P>
+			<ul class="flex list-disc flex-col gap-2 pl-5">
+				<li>{m.api_docs_receiver_request()}</li>
+				<li>{m.api_docs_receiver_headers()}</li>
+				<li>{m.api_docs_receiver_verify()}</li>
+				<li>{m.api_docs_receiver_tolerance()}</li>
+				<li>{m.api_docs_receiver_answer()}</li>
+				<li>{m.api_docs_receiver_retries()}</li>
+				<li>{m.api_docs_receiver_duplicates()}</li>
+			</ul>
+		</section>
 	</div>
 </AppFrame>
