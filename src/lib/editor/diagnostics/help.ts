@@ -1,9 +1,10 @@
 /*
- * Where the documentation of a lint rule is. The page is written with the rule documentation (P4-20);
- * until then the link leads to the docs route for the rule's ID.
+ * Where the documentation of a lint rule is: one page, `/docs/diagnostics`, with one anchor per rule.
+ * The page and its anchors are generated from the core catalogue (`docs/<locale>/diagnostics.md`).
  */
+import { ruleAnchor } from "#lib/syntax/rule-docs.ts";
 
-/** The path of a rule's documentation: `core/image-alt` is `/docs/rules/core-image-alt`. */
+/** The address of a rule's documentation: `core/image-alt` is `/docs/diagnostics#core-image-alt`. */
 export function ruleHelpHref(ruleId: string): string {
-	return `/docs/rules/${ruleId.replace(/[/:]/gu, "-")}`;
+	return `/docs/diagnostics#${ruleAnchor(ruleId)}`;
 }

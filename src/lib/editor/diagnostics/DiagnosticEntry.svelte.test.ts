@@ -139,7 +139,7 @@ describe("DiagnosticEntry", () => {
 		);
 		const link = screen.getByRole("link", { name: /Read about this rule/ });
 		expect(link.element().getAttribute("href")).toBe(
-			"/docs/rules/core-external-image",
+			"/docs/diagnostics#core-external-image",
 		);
 		await expect
 			.element(screen.getByRole("button", { name: /^Go to text/ }))

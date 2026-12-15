@@ -250,6 +250,44 @@ describe("the protocol page", () => {
 		expect(JSON.stringify(data.outline)).toContain("Internal words");
 	});
 
+	it("gives a reader without internal access the public text and none of the editors' lint data", async () => {
+		const pboard = await db().query.meetingType.findFirst({
+			where: { shortName: "Pboard" },
+		});
+		const made = await transaction((tx) =>
+			createProtocol(
+				tx,
+				{
+					typeId: pboard!.id,
+					date: Temporal.PlainDate.from("2026-12-26"),
+					startNow: false,
+				},
+				{ hooks: noHooks, actor: { kind: "system" } },
+			),
+		);
+		await db()
+			.update(protocol)
+			.set({
+				status: "published",
+				draftedAt: Temporal.Instant.from("2026-12-26T10:00:00Z"),
+				publishedAt: Temporal.Instant.from("2026-12-26T11:00:00Z"),
+				publishedMarkdown: "## Frozen\n\nInternal words\n",
+				publishedMarkdownPublic: "## Frozen\n\nPublic words\n",
+			})
+			.where(eq(protocol.id, made!.id));
+		const data = await loadFor(member, made!.slug);
+		expect(data).toMatchObject({
+			canInternal: false,
+			canEdit: false,
+			directory: [],
+			pluginRules: { settings: {} },
+			actions: [],
+		});
+		const payload = JSON.stringify(data);
+		expect(payload).toContain("Public words");
+		expect(payload).not.toContain("Internal words");
+	});
+
 	it("shows the public version when asked for it", async () => {
 		const data = await loadFor(editor, slug, "?version=public");
 		expect(data.showPublic).toBe(true);
