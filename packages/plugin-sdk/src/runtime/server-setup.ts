@@ -9,7 +9,11 @@ import type { Logger } from "../log/index.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
-import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import {
+	exportsSeenBy,
+	type PluginAccess,
+	type PluginExports,
+} from "../plugin/exports.ts";
 import { satisfiesRange } from "../plugin/version.ts";
 
 /**
@@ -116,7 +120,9 @@ export class ServerPlugins {
 					range === "*" ||
 					satisfiesRange(current, range);
 				return accepted
-					? (this.#exports.get(id) as ReturnType<PluginAccess["get"]>)
+					? (exportsSeenBy(this.#exports.get(id), consumer) as ReturnType<
+							PluginAccess["get"]
+						>)
 					: undefined;
 			},
 			version,

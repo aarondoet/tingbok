@@ -52,3 +52,43 @@ export interface PluginAccess<E = PluginExports> {
 	/** Whether the installed and enabled version satisfies `range`. */
 	satisfies(id: PluginId, range: string): boolean;
 }
+
+const CALLER_EXPORTS = Symbol("tingbok.callerExports");
+
+/**
+ * Exports that depend on the plugin reading them. A setup returns `exportsFor((caller) => api)` instead of a
+ * plain object: the host calls `factory` once per consumer (`ctx.plugins.get` in the consumer's context) and
+ * keeps the result, so the API can check who is calling (an owner writes only its own records).
+ */
+export interface CallerExports<E> {
+	readonly [CALLER_EXPORTS]: (caller: PluginId) => E;
+}
+
+/** Exports built per consumer: `factory` receives the id of the plugin that reads them. */
+export function exportsFor<E>(
+	factory: (caller: PluginId) => E,
+): CallerExports<E> {
+	const views = new Map<PluginId, E>();
+	return {
+		[CALLER_EXPORTS]: (caller) => {
+			let view = views.get(caller);
+			if (view === undefined) {
+				view = factory(caller);
+				views.set(caller, view);
+			}
+			return view;
+		},
+	};
+}
+
+/** The exports a consumer sees: a per-consumer export resolves for `caller`, anything else is returned as is. */
+export function exportsSeenBy(stored: unknown, caller: PluginId): unknown {
+	if (
+		typeof stored === "object" &&
+		stored !== null &&
+		CALLER_EXPORTS in stored
+	) {
+		return (stored as CallerExports<unknown>)[CALLER_EXPORTS](caller);
+	}
+	return stored;
+}

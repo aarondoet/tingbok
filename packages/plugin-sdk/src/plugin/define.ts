@@ -8,7 +8,11 @@ import type {
 	ServerContext,
 	SettingsSchemas,
 } from "./context.ts";
-import type { PluginClientExports, PluginExports } from "./exports.ts";
+import type {
+	CallerExports,
+	PluginClientExports,
+	PluginExports,
+} from "./exports.ts";
 import { type PluginManifest, validateManifest } from "./manifest.ts";
 
 /** Validates the manifest (an invalid one is a `ManifestValidationError`) and returns it typed. */
@@ -21,7 +25,11 @@ export function definePlugin<S extends SettingsSchemas>(
 /** What `setup` may return: the plugin's public API, or nothing. */
 type Setup<Ctx, Exports> = (
 	ctx: Ctx,
-) => Exports | void | Promise<Exports | void>;
+) =>
+	| Exports
+	| CallerExports<Exports>
+	| void
+	| Promise<Exports | CallerExports<Exports> | void>;
 
 /** The actions of a server entry that declares none. */
 export type NoActions = Record<never, never>;
