@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import * as v from "valibot";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type { SyntaxNode } from "@tingbok/plugin-sdk";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -120,6 +120,7 @@ function deps(overrides: Partial<IndexerDeps> = {}): IndexerDeps {
 		registry: () => coreRegistry(),
 		appendIn: (tx, protocolId, update, author) =>
 			store.appendIn(tx, protocolId, update, author),
+		afterCommit: () => {},
 		hooks: {
 			run: async (point: string, payload: unknown) => {
 				events.push({ name: `core:${point}`, payload });
@@ -228,9 +229,14 @@ describe("indexing a protocol", () => {
 		const id = await newProtocol("## A\n\n- [ ] Send minutes\n");
 		await indexProtocol(deps({ registry: () => registry }), id);
 		const first = await read(id);
-		const again = await indexProtocol(deps({ registry: () => registry }), id);
+		const afterCommit = vi.fn();
+		const again = await indexProtocol(
+			deps({ registry: () => registry, afterCommit }),
+			id,
+		);
 		expect(again).toMatchObject({ idsAssigned: 0 });
 		expect((await read(id))?.indexedUpToId).toBe(first?.indexedUpToId);
+		expect(afterCommit).not.toHaveBeenCalled();
 	});
 });
 
@@ -239,9 +245,15 @@ describe("assigning IDs", () => {
 		const id = await newProtocol("## A\n\n- [ ] Send minutes\n");
 		enqueued.length = 0;
 
-		const result = await indexProtocol(deps({ registry: () => registry }), id);
+		const afterCommit = vi.fn();
+		const result = await indexProtocol(
+			deps({ registry: () => registry, afterCommit }),
+			id,
+		);
 
 		expect(result).toMatchObject({ idsAssigned: 1 });
+		// The ID edit is in the log, so this instance's open rooms are told about it after the commit.
+		expect(afterCommit).toHaveBeenCalledExactlyOnceWith(id);
 		expect(await currentSource(db, id)).toMatch(
 			/- \[ \] Send minutes \{#T-\d+\}/,
 		);

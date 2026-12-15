@@ -38,6 +38,12 @@ vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 vi.mock("../server/jobs/index.ts", () => ({
 	jobs: () => ({ enqueue: async () => null }),
 }));
+// Only the room refresh is replaced: the append itself is the real one.
+const { notifyOpenRooms } = vi.hoisted(() => ({ notifyOpenRooms: vi.fn() }));
+vi.mock("../server/collab/index.ts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../server/collab/index.ts")>()),
+	notifyOpenRooms,
+}));
 
 useLocale("en");
 
@@ -258,6 +264,7 @@ describe("the restore form", () => {
 		).length;
 		await editText(protocolId, (text) => text.insert(0, "EDITED\n"));
 		const fields = { protocolId, versionId: named!.id };
+		notifyOpenRooms.mockClear();
 		expect(
 			await redirectOf(
 				submitForm(restore, fields, { locals: editor as never }),
@@ -267,11 +274,15 @@ describe("the restore form", () => {
 			(await db().query.documentVersion.findMany({ where: { protocolId } }))
 				.length,
 		).toBe(before + 1);
+		// This instance's open rooms are told about the committed restore.
+		expect(notifyOpenRooms).toHaveBeenCalledTimes(1);
+		expect(notifyOpenRooms).toHaveBeenCalledWith(protocolId);
 		expect(
 			await redirectOf(
 				submitForm(restore, fields, { locals: editor as never }),
 			),
 		).toBe(`/protocols/${slug}/history?notice=unchanged`);
+		expect(notifyOpenRooms).toHaveBeenCalledTimes(1);
 	});
 });
 

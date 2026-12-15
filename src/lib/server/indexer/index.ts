@@ -48,6 +48,8 @@ export type IndexerDeps = {
 	registry: () => SyntaxRegistry | Promise<SyntaxRegistry>;
 	/** Appends an update in the caller's transaction, as the collaboration store does. */
 	appendIn: AppendIn;
+	/** Called after a transaction that assigned IDs to the text commits, so this instance's open rooms send it on. */
+	afterCommit(protocolId: string): void;
 	/** Fires `document.indexed` and `protocol.update-meta` (after) in the indexing transaction. */
 	hooks: CoreHooks;
 	/** The locale and time zone the plugins' handlers run with. */
@@ -102,11 +104,11 @@ export function indexLockKey(protocolId: string): string {
  * Indexes one protocol in one transaction, under its advisory lock. Idempotent: running it on an
  * unchanged text rewrites the same rows and assigns no ID.
  */
-export function indexProtocol(
+export async function indexProtocol(
 	deps: IndexerDeps,
 	protocolId: string,
 ): Promise<IndexResult> {
-	return deps.database.transaction(async (tx) => {
+	const result = await deps.database.transaction<IndexResult>(async (tx) => {
 		// raw-sql: the protocol's indexing lock; Drizzle has no helper for pg_advisory_xact_lock.
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtextextended(${indexLockKey(protocolId)}, 0))`,
@@ -207,6 +209,10 @@ export function indexProtocol(
 		);
 		return { status: "indexed", upToId, idsAssigned };
 	});
+	if (result.status === "indexed" && result.idsAssigned > 0) {
+		deps.afterCommit(protocolId);
+	}
+	return result;
 }
 
 const RETRY = {
@@ -257,7 +263,7 @@ export function coreRegistry(): SyntaxRegistry {
 
 /** The instance's dependencies, resolved when a job runs. */
 export async function instanceIndexerDeps(): Promise<IndexerDeps> {
-	const [{ db }, { appendUpdateIn }] = await Promise.all([
+	const [{ db }, { appendUpdateIn, notifyOpenRooms }] = await Promise.all([
 		import("../db/index.ts"),
 		import("../collab/index.ts"),
 	]);
@@ -265,6 +271,7 @@ export async function instanceIndexerDeps(): Promise<IndexerDeps> {
 		database: db(),
 		registry: () => liveSyntaxRegistry(),
 		appendIn: appendUpdateIn,
+		afterCommit: notifyOpenRooms,
 		hooks: hookEngine.core,
 		context: async () => ({ locale: "en", timeZone: await getTimezone() }),
 	};

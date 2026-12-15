@@ -75,12 +75,12 @@ async function reconcile(
  * Compiles one protocol in its own transaction. Idempotent: on an unchanged text it assigns no ID and
  * reconciles to the same items. Protocols that are missing or not in a compilable status are skipped.
  */
-export function compileProtocol(
+export async function compileProtocol(
 	deps: IndexerDeps,
 	protocolId: string,
 	options: CompileOptions = {},
 ): Promise<CompileResult> {
-	return deps.database.transaction(async (tx) => {
+	const result = await deps.database.transaction<CompileResult>(async (tx) => {
 		await lockIndexing(tx, protocolId);
 		const row = await tx.query.protocol.findFirst({
 			columns: { id: true, status: true },
@@ -131,6 +131,10 @@ export function compileProtocol(
 		);
 		return { status: "compiled", upToId, idsAssigned };
 	});
+	if (result.status === "compiled" && result.idsAssigned > 0) {
+		deps.afterCommit(protocolId);
+	}
+	return result;
 }
 
 /**

@@ -393,6 +393,7 @@ describe("document.indexed and protocol.update-meta", () => {
 			database: db,
 			registry: () => coreRegistry(),
 			appendIn: store.appendIn,
+			afterCommit: () => {},
 			hooks: harness.hooks,
 			context: async () => ({ locale: "en", timeZone: "UTC" }),
 		};
@@ -421,6 +422,7 @@ describe("document.indexed and protocol.update-meta", () => {
 			database: db,
 			registry: () => coreRegistry(),
 			appendIn: store.appendIn,
+			afterCommit: () => {},
 			hooks: harness.hooks,
 			context: async () => ({ locale: "en", timeZone: "UTC" }),
 		};
@@ -465,6 +467,7 @@ describe("document.indexed and protocol.update-meta", () => {
 				database: db,
 				registry: () => coreRegistry(),
 				appendIn: store.appendIn,
+				afterCommit: () => {},
 				hooks: harness.hooks,
 				context: async () => ({ locale: "en", timeZone: "UTC" }),
 			},
