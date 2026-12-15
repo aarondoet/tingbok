@@ -33,7 +33,10 @@
 		webhookEndpoints,
 		webhookEventChoices,
 	} from "#lib/remote/webhooks.remote.ts";
-	import { EndpointRef } from "#lib/remote/webhooks.schema.ts";
+	import {
+		EndpointEditForm,
+		EndpointRef,
+	} from "#lib/remote/webhooks.schema.ts";
 	import DeliveryLog from "./DeliveryLog.svelte";
 
 	const list = $derived(await webhookEndpoints());
@@ -83,7 +86,9 @@
 			{@const remove = deleteWebhook.for(endpoint.id)}
 			<TableRow>
 				<TableCell><span class="break-all">{endpoint.url}</span></TableCell>
-				<TableCell><span class="break-words">{endpoint.events.join(", ")}</span></TableCell>
+				<TableCell>
+					<span class="break-words">{endpoint.events.join(", ")}</span>
+				</TableCell>
 				<TableCell>
 					<Badge color={endpoint.enabled ? "success" : "neutral"}>
 						{endpoint.enabled
@@ -92,7 +97,10 @@
 					</Badge>
 				</TableCell>
 				<TableCell>
-					{m.webhooks_counts({ pending: String(endpoint.pendingCount), dead: String(endpoint.deadCount) })}
+					{m.webhooks_counts({
+						pending: String(endpoint.pendingCount),
+						dead: String(endpoint.deadCount),
+					})}
 				</TableCell>
 				<TableCell>
 					<Form form={rotate.preflight(EndpointRef)}>
@@ -136,6 +144,38 @@
 </Table>
 
 {#each list as endpoint (endpoint.id)}
+	{@const edit = updateWebhook.for(endpoint.id)}
+	<details class="mt-2">
+		<summary>{m.webhooks_edit_summary({ url: endpoint.url })}</summary>
+		<Form form={edit.preflight(EndpointEditForm)}>
+			<input {...edit.fields.endpointId.as("hidden", endpoint.id)} />
+			<Field
+				label={m.webhooks_form_url()}
+				hint={m.webhooks_form_url_help()}
+				error={messages(edit.fields.url.issues())}
+				required
+			>
+				<Input {...edit.fields.url.as("url", endpoint.url)} />
+			</Field>
+			<Field
+				label={m.webhooks_form_events()}
+				group
+				error={messages(edit.fields.events.issues())}
+			>
+				{#each choices as choice (choice)}
+					<Checkbox {...edit.fields.events.as("checkbox", choice)}>
+						{choice}
+					</Checkbox>
+				{/each}
+			</Field>
+			<Checkbox {...edit.fields.enabled.as("checkbox")}>
+				{m.webhooks_form_enabled()}
+			</Checkbox>
+			<div>
+				<Button>{m.webhooks_form_save()}</Button>
+			</div>
+		</Form>
+	</details>
 	<DeliveryLog endpointId={endpoint.id} />
 {/each}
 
