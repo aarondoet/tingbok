@@ -1,0 +1,277 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b133963d-d5d4-4ff9-bba8-469c95cbdc1f",
+  "prevIds": [
+    "3908066e-dbc0-4354-b5a3-3c4dfbf3f990"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "document_attribution",
+        "api_key_id"
+      ],
+      "writes": [
+        "s|col|public.document_attribution.api_key_id",
+        "n|col|public.document_attribution.api_key_id",
+        "e|col|public.document_attribution.api_key_id"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "document_update",
+        "api_key_id"
+      ],
+      "writes": [
+        "s|col|public.document_update.api_key_id",
+        "n|col|public.document_update.api_key_id",
+        "e|col|public.document_update.api_key_id"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|fk|public.document_attribution.document_attribution_api_key_id_api_key_id_fkey",
+        "n|fk|public.document_attribution.document_attribution_api_key_id_api_key_id_fkey",
+        "e|fk|public.document_attribution.document_attribution_api_key_id_api_key_id_fkey",
+        "n|con|public.document_attribution.document_attribution_api_key_id_api_key_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public",
+        "n|tbl|public.api_key",
+        "n|sch|public",
+        "n|col|public.document_attribution.api_key_id",
+        "n|col|public.api_key.id",
+        "e|uniqueness|public.api_key.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|fk|public.document_update.document_update_api_key_id_api_key_id_fkey",
+        "n|fk|public.document_update.document_update_api_key_id_api_key_id_fkey",
+        "e|fk|public.document_update.document_update_api_key_id_api_key_id_fkey",
+        "n|con|public.document_update.document_update_api_key_id_api_key_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|tbl|public.api_key",
+        "n|sch|public",
+        "n|col|public.document_update.api_key_id",
+        "n|col|public.api_key.id",
+        "e|uniqueness|public.api_key.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|ck|public.document_attribution.document_attribution_api_key",
+        "n|ck|public.document_attribution.document_attribution_api_key",
+        "e|ck|public.document_attribution.document_attribution_api_key",
+        "n|con|public.document_attribution.document_attribution_api_key"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public",
+        "n|col|public.document_attribution.actor_kind",
+        "n|col|public.document_attribution.api_key_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|ck|public.document_update.document_update_api_key",
+        "n|ck|public.document_update.document_update_api_key",
+        "e|ck|public.document_update.document_update_api_key",
+        "n|con|public.document_update.document_update_api_key"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|col|public.document_update.actor_kind",
+        "n|col|public.document_update.api_key_id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_update"
+      ],
+      "writes": [
+        "s|ck|public.document_update.document_update_actor"
+      ],
+      "reads": [
+        "n|tbl|public.document_update",
+        "n|sch|public",
+        "n|col|public.document_update.actor_kind",
+        "e|col|public.document_update.actor_kind"
+      ],
+      "sqlHash": "694764f886a6fed4"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "document_attribution"
+      ],
+      "writes": [
+        "s|ck|public.document_attribution.document_attribution_actor"
+      ],
+      "reads": [
+        "n|tbl|public.document_attribution",
+        "n|sch|public",
+        "n|col|public.document_attribution.actor_kind",
+        "e|col|public.document_attribution.actor_kind"
+      ],
+      "sqlHash": "606bba030a9a0ca3"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "api_key_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "api_key_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_api_key_id_api_key_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "api_key_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "api_key",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_api_key_id_api_key_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "api_key_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "api_key",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_attribution",
+        "name": "document_attribution_api_key",
+        "value": "(\"actor_kind\" = 'api') = (\"api_key_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "document_update",
+        "name": "document_update_api_key",
+        "value": "(\"actor_kind\" = 'api') = (\"api_key_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"document_update\",\"document_update_actor\"]",
+      "set": {
+        "value": "\"actor_kind\" IN ('user', 'system', 'api')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"document_attribution\",\"document_attribution_actor\"]",
+      "set": {
+        "value": "\"actor_kind\" IN ('user', 'system', 'api')"
+      }
+    }
+  ]
+}
