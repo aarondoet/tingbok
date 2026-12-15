@@ -7,6 +7,8 @@
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { setTimezoneResolver } from "#lib/time/timezone.ts";
 import { auditHookFailed } from "../server/audit/core.ts";
+import type { AuditRequest } from "../server/audit/log.ts";
+import { verifyApiKey } from "../server/api-keys/service.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
@@ -115,7 +117,10 @@ export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
 	pluginDb(config(), plugin).transaction(fn);
 
 /**
- * Resolves a bearer token for plugin routes. API tokens arrive with P9-5; until then no token is valid,
- * so every token route answers 401.
+ * Resolves a bearer token for plugin routes: the actor of an API key that is active now, or undefined
+ * (unknown, revoked or expired keys answer 401). The use is audited with the request's address.
  */
-export const verifyApiToken = async (): Promise<Actor | undefined> => undefined;
+export const verifyApiToken = (
+	token: string,
+	request: AuditRequest,
+): Promise<Actor | undefined> => verifyApiKey(db(), token, request);
