@@ -2,7 +2,7 @@
  * The data of the events whose change carried only ids (a status change, an agenda lock): the facts
  * are read from the database, so the receiver gets the label and the date of the protocol.
  */
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -10,7 +10,8 @@ import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { meetingType, protocol } from "../db/schema/index.ts";
-import { dataOf } from "./index.ts";
+import { dataOf, registerWebhookDeps, webhookHandler, webhookJobs } from "./index.ts";
+import { DELIVER_JOB, PURGE_JOB, PURGE_CRON } from "./deliver.ts";
 import type { WebhookDeps } from "./deliver.ts";
 
 const database = await useTestDatabase();
@@ -58,10 +59,21 @@ describe("the data of a status change and an agenda lock", () => {
 		});
 
 		const lock = await dataOf(
-			{ ...event, name: "core:agenda.lock", payload: { protocolId: row!.id, typeId: type!.id, at: "2026-01-05T10:00:00Z" } },
+			{
+				...event,
+				name: "core:agenda.lock",
+				payload: {
+					protocolId: row!.id,
+					typeId: type!.id,
+					at: "2026-01-05T10:00:00Z",
+				},
+			},
 			deps,
 		);
-		expect(lock).toMatchObject({ lockedAt: "2026-01-05T10:00:00Z", date: "2026-01-05" });
+		expect(lock).toMatchObject({
+			lockedAt: "2026-01-05T10:00:00Z",
+			date: "2026-01-05",
+		});
 	});
 
 	it("gives a protocol whose start is not indexed yet no date in its label", async () => {
@@ -92,11 +104,51 @@ describe("the data of a status change and an agenda lock", () => {
 				{
 					id: "0194f0a0-0000-7000-8000-0000000000cc",
 					name: "core:protocol.status-change",
-					payload: { protocolId: "0194f0a0-0000-7000-8000-0000000000dd", from: "a", to: "b" },
+					payload: {
+						protocolId: "0194f0a0-0000-7000-8000-0000000000dd",
+						from: "a",
+						to: "b",
+					},
 					createdAt: Temporal.Now.instant(),
 				},
 				deps,
 			),
 		).rejects.toThrow(/is not there/);
+	});
+
+	it("hands the handler's event to the fan-out, and runs the delivery and purge jobs", async () => {
+		const enqueue = vi.fn(async () => "job");
+		registerWebhookDeps(() => ({
+			database: connection.db,
+			jobs: { enqueue },
+			hooks: { run: async () => undefined } as unknown as WebhookDeps["hooks"],
+			clock: () => Temporal.Now.instant(),
+			settingsKey: new Uint8Array(32),
+			allowPrivate: false,
+			publicUrl: "https://example.org",
+		}));
+		// No endpoint subscribes to the event: the handler acknowledges it and queues nothing.
+		await webhookHandler.handle(
+			{
+				id: "0194f0a0-0000-7000-8000-0000000000ee",
+				name: "builtin:todos/task-done",
+				payload: { taskId: "t1" },
+				createdAt: Temporal.Now.instant(),
+			},
+			{ attempt: 0 },
+		);
+		expect(enqueue).not.toHaveBeenCalled();
+
+		const jobs = await webhookJobs();
+		const deliver = jobs.find((job) => job.name === DELIVER_JOB)!;
+		expect(deliver.retry).toMatchObject({ limit: 8 });
+		// An unknown delivery is skipped by the job, without an error.
+		await deliver.handler(
+			{ deliveryId: "0194f0a0-0000-7000-8000-0000000000ef" },
+			{ attempt: 0 } as never,
+		);
+		const purge = jobs.find((job) => job.name === PURGE_JOB)!;
+		expect(purge.schedule).toMatchObject({ cron: PURGE_CRON });
+		await purge.handler({} as never, {} as never);
 	});
 });
