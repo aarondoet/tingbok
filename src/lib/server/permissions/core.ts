@@ -16,6 +16,7 @@ registerPermission({
 	label: m.permission_protocol_read,
 	impliedBy: ["core:protocol.read-internal"],
 	uses: [
+		"src/lib/server/api/operations.ts",
 		"src/lib/server/attachments/service.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
@@ -31,6 +32,7 @@ registerPermission({
 	rule: { level: "public" },
 	label: m.permission_meeting_type_read,
 	uses: [
+		"src/lib/server/api/operations.ts",
 		"src/routes/(app)/meeting-types/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 		"src/routes/(app)/protocols/new/+page.server.ts",
@@ -63,6 +65,7 @@ registerPermission({
 	rule: { level: "internal" },
 	label: m.permission_history_read,
 	uses: [
+		"src/lib/server/api/operations.ts",
 		"src/lib/server/protocol-access/history.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",
 	],

@@ -182,6 +182,11 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "plugin",
 		gate: "client pages of plugins; no protocol text is served here by the host",
 	},
+	"src/routes/api/v1/[...path]/+server.ts": {
+		returns: "text",
+		gate: "the core operations read protocol text through readProtocolText with the caller's actor (src/lib/server/api/operations.ts): the public version unless the caller may read internal parts, a 403 for the internal version without it, and a visitor sees only published protocols of open types; the confidentiality suite covers the path",
+	},
+	"src/routes/docs/api/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/api/v1/plugins/[...path]/+server.ts": {
 		returns: "plugin",
 		gate: "dispatches to plugin routes; the host adds no protocol data",
