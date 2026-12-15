@@ -41,15 +41,21 @@ import {
 
 export type UpdateActor = (typeof DOCUMENT_UPDATE_ACTORS)[number];
 
-/** Who sent an update: a user through an authenticated connection, or the server itself. */
+/**
+ * Who sent an update: a user through an authenticated connection, the server itself, or a system API
+ * key (SPEC §10.7). An API update names its key; it never names a user.
+ */
 export type UpdateAuthor =
-	{ kind: "user"; userId: string } | { kind: "system" };
+	| { kind: "user"; userId: string }
+	| { kind: "system" }
+	| { kind: "api"; keyId: string };
 
 /** What the attribution store records for one appended update. */
 export type AttributionRecord = {
 	protocolId: string;
 	updateId: number;
 	userId: string | null;
+	apiKeyId: string | null;
 	actor: UpdateActor;
 	update: Uint8Array;
 };
@@ -141,6 +147,18 @@ export type CollabStoreDeps = {
 	/** The update count at which a compaction job is queued (default `COMPACT_AFTER_UPDATES`). */
 	compactAfter?: number;
 };
+
+/**
+ * The audit actor of a person's or a key's update, for the agenda lock's override record. The server's
+ * own edits are never checked against the lock, so they have no such actor.
+ */
+function auditActorOf(
+	author: Exclude<UpdateAuthor, { kind: "system" }>,
+): AuditActor {
+	return author.kind === "user"
+		? { kind: "user", id: author.userId }
+		: { kind: "token", id: author.keyId };
+}
 
 export type CollabStore = {
 	/**
@@ -256,7 +274,7 @@ export function createCollabStore({
 		protocolId: string,
 		update: Uint8Array,
 		patch: Uint8Array | undefined,
-		{ guard, userId }: { guard: AgendaGuard; userId: string },
+		{ guard, actor }: { guard: AgendaGuard; actor: AuditActor },
 	): Promise<void> {
 		const { doc } = await readDocument(tx, protocolId);
 		const before = agendaOutline(textOf(doc));
@@ -269,10 +287,7 @@ export function createCollabStore({
 				"An override change to a locked agenda needs an audit recorder.",
 			);
 		}
-		await recordAgendaRestructured(tx, {
-			protocolId,
-			actor: { kind: "user", id: userId },
-		});
+		await recordAgendaRestructured(tx, { protocolId, actor });
 	}
 
 	async function appendLocked(
@@ -289,14 +304,14 @@ export function createCollabStore({
 		);
 		// The lock is read before any hook runs: a retry under the exclusive lock then runs no hook twice.
 		const lockGuard =
-			guard !== undefined && author.kind === "user"
-				? { guard, userId: author.userId }
+			guard !== undefined && author.kind !== "system"
+				? { guard, actor: auditActorOf(author) }
 				: undefined;
 		const locked =
 			lockGuard !== undefined && (await isAgendaLocked(tx, protocolId));
 		if (locked && !exclusive) throw new NeedsExclusive();
 		const patch =
-			beforeStore?.active() && author.kind === "user"
+			beforeStore?.active() && author.kind !== "system"
 				? await patchFor(tx, protocolId, update)
 				: undefined;
 		if (locked && lockGuard) {
@@ -319,6 +334,7 @@ export function createCollabStore({
 				protocolId,
 				update,
 				userId: author.kind === "user" ? author.userId : null,
+				apiKeyId: author.kind === "api" ? author.keyId : null,
 				actorKind: author.kind,
 			})
 			.returning({ id: documentUpdate.id });
@@ -328,6 +344,7 @@ export function createCollabStore({
 			protocolId,
 			updateId,
 			userId: author.kind === "user" ? author.userId : null,
+			apiKeyId: author.kind === "api" ? author.keyId : null,
 			actor: author.kind,
 			update,
 		});
@@ -440,7 +457,13 @@ export async function seedDocument(
 	const update = Y.encodeStateAsUpdate(doc);
 	const [row] = await tx
 		.insert(documentUpdate)
-		.values({ protocolId, update, userId: null, actorKind: "system" })
+		.values({
+			protocolId,
+			update,
+			userId: null,
+			apiKeyId: null,
+			actorKind: "system",
+		})
 		.returning({ id: documentUpdate.id });
 	// A one-row insert with RETURNING always returns that row.
 	const updateId = row!.id;
@@ -448,6 +471,7 @@ export async function seedDocument(
 		protocolId,
 		updateId,
 		userId: null,
+		apiKeyId: null,
 		actor: "system",
 		update,
 	});

@@ -190,6 +190,18 @@ describe("the collaboration server's admission", () => {
 		await new Promise<void>((resolve) => h.http.close(() => resolve()));
 	});
 
+	it("tells the open room of a protocol that its log grew, and ignores a protocol with no room", async () => {
+		const result = await connect(base, `/collab/${PROTOCOL}`, COOKIE);
+		if (!("socket" in result)) throw new Error("the reader was refused");
+		sockets.push(result.socket);
+		h.server.notifyRooms(PROTOCOL);
+		await vi.waitFor(() => expect(h.store.readSince).toHaveBeenCalled());
+		const calls = h.store.readSince.mock.calls.length;
+		h.server.notifyRooms("00000000-0000-4000-8000-0000000000aa");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(h.store.readSince.mock.calls.length).toBe(calls);
+	});
+
 	it("leaves paths that are not its own to other handlers", () => {
 		const req = { url: "/healthz", headers: {} } as never;
 		expect(h.server.handleUpgrade(req, {} as never, Buffer.alloc(0))).toBe(

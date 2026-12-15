@@ -51,6 +51,11 @@ export type CollabServer = {
 	drain(): Promise<void>;
 	/** The number of open connections on this instance. */
 	count(): number;
+	/**
+	 * Tells this instance's open rooms of a protocol that its log has grown. The bus does not deliver an
+	 * instance's own messages here, so a write made on this instance calls this after its commit.
+	 */
+	notifyRooms(protocolId: string): void;
 };
 
 const PROTOCOL_PATH = /^\/collab\/([^/]+)$/;
@@ -168,6 +173,7 @@ export function createCollabServer(deps: CollabServerDeps): CollabServer {
 			rooms.close();
 		},
 		count: () => connections.size,
+		notifyRooms: (protocolId) => rooms.notify(protocolId),
 	};
 }
 

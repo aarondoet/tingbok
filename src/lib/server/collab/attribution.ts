@@ -24,10 +24,14 @@ import type { Reader } from "../protocol-access/document.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { LoadedDocument, RecordAttribution } from "./store.ts";
 
-/** Who wrote a piece of text. `user` with a null `userId` means the user has since been deleted. */
+/**
+ * Who wrote a piece of text. `user` with a null `userId` means the user has since been deleted. `api`
+ * is a system API key's update (SPEC §10.7): it names the key, never a user.
+ */
 export type Author =
 	| { kind: "user"; userId: string | null }
 	| { kind: "system" }
+	| { kind: "api"; keyId: string | null }
 	| { kind: "unknown" };
 
 /** A run of the current text with its author and the time its update was accepted. */
@@ -51,6 +55,7 @@ export const recordAttribution: RecordAttribution = async (
 		protocolId: record.protocolId,
 		updateId: record.updateId,
 		userId: record.userId,
+		apiKeyId: record.apiKeyId,
 		actorKind: record.actor,
 		inserts: Y.encodeIdSet(ids.inserts),
 		deletes: Y.encodeIdSet(ids.deletes),
@@ -61,7 +66,9 @@ function attributionOf(row: DocumentAttributionRow): Attribution {
 	const author: Author =
 		row.actorKind === "system"
 			? { kind: "system" }
-			: { kind: "user", userId: row.userId };
+			: row.actorKind === "api"
+				? { kind: "api", keyId: row.apiKeyId }
+				: { kind: "user", userId: row.userId };
 	return { author, at: row.createdAt };
 }
 
@@ -120,6 +127,7 @@ export function spansOf(segments: readonly BlameSegment[]): VersionSpan[] {
 		length: segment.text.length,
 		author: segment.author.kind,
 		userId: segment.author.kind === "user" ? segment.author.userId : null,
+		keyId: segment.author.kind === "api" ? segment.author.keyId : null,
 		at: segment.at?.toString() ?? null,
 	}));
 }
