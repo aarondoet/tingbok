@@ -132,4 +132,14 @@ export const relations = defineRelations(schema, (r) => ({
 			optional: false,
 		}),
 	},
+	webhookEndpoint: {
+		deliveries: r.many.webhookDelivery(),
+	},
+	webhookDelivery: {
+		endpoint: r.one.webhookEndpoint({
+			from: r.webhookDelivery.endpointId,
+			to: r.webhookEndpoint.id,
+			optional: false,
+		}),
+	},
 }));
