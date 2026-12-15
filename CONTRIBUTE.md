@@ -32,6 +32,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
 | `npm run screenshots` (`-- --page <id>[,<id>]`) | Regenerate the README screenshots in `docs/screenshots/` (WebP) from the demo seed; see "Screenshots" |
 | `npm run docs:screenshots-check` | Every page of the screenshot manifest has an image and the README shows it and references no missing file (a step of the `lint` job) |
+| `npm run docs:rules` | Regenerate the rule section of `docs/en/diagnostics.md` and `docs/de/diagnostics.md` from the core catalogue; see "Documentation of the core rules" |
 | `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
 | `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
 | `npm run cli -- lint <file>` | Lint one protocol with the core rules and print its diagnostics (`--json`, `--meeting-type <file.json>`); exit 1 on an error or critical diagnostic, 2 on a usage or read error. Generates the message modules first |
@@ -96,6 +97,10 @@ The details live in `.claude/rules/`; the essentials:
 | A changelog entry | `.claude/skills/add-changeset` |
 | Tests | `.claude/skills/write-tests`, `.claude/skills/multi-instance-test` |
 | An architectural decision | `.claude/skills/write-adr` |
+
+### Documentation of the core rules
+
+The core lint rules are documented on the diagnostics page of each locale (`docs/en/diagnostics.md`, `docs/de/diagnostics.md`), one heading per rule ID. The headings between the `rules:begin` and `rules:end` markers are generated from the core catalogue (`src/lib/syntax/rules.ts`), its messages and the quick-fix table: after adding or changing a core rule, run `npm run docs:rules` and commit the two pages. The unit test `src/lib/syntax/rule-docs.test.ts` fails while a committed page is stale, and when a rule lacks its heading in either locale. The prose around the generated section is written by hand. A plugin's rules are documented in the plugin's own guide.
 
 A plugin outside this repository has its own guide, [`docs/developer/plugins.md`](docs/developer/plugins.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/hosting/plugins.md`](docs/hosting/plugins.md) describes.
 
