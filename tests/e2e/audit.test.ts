@@ -52,14 +52,29 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 			exact: true,
 		})
 		.fill("member");
-	await page.keyboard.press("Enter");
+	// A click chooses the typed name (its "Add" entry). Enter is not reliably delivered under load.
+	await page
+		.getByRole("listbox", {
+			name: "Public (may read published protocols)",
+			exact: true,
+		})
+		.getByRole("option")
+		.first()
+		.click();
 	await page
 		.getByRole("combobox", {
 			name: "Manage (may change this type)",
 			exact: true,
 		})
 		.fill("chair");
-	await page.keyboard.press("Enter");
+	await page
+		.getByRole("listbox", {
+			name: "Manage (may change this type)",
+			exact: true,
+		})
+		.getByRole("option")
+		.first()
+		.click();
 	await page.getByRole("button", { name: "Save access lists" }).click();
 	await expect(page.getByText("The access lists are saved.")).toBeVisible();
 
