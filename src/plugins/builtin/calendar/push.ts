@@ -6,6 +6,7 @@
  * the object. The link records what was written only after the server answered, so a crash in between is
  * simply repeated.
  */
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -72,9 +73,13 @@ function succeeded(status: number): boolean {
 	return status >= 200 && status < 300;
 }
 
-/** The file name of a new object: its UID, percent-encoded, as `.ics`. */
+/**
+ * The file name of a new object: the SHA-256 of its UID, as `.ics`. A UID holds a source key, which has `/` and
+ * `:`; a server reads an encoded `/` (`%2F`) as a path separator and refuses the write, so the name is a hash.
+ * It is the same for every write of the UID, so one event has one object.
+ */
 export function filenameFor(uid: string): string {
-	return `${encodeURIComponent(uid)}.ics`;
+	return `${createHash("sha256").update(uid, "utf8").digest("hex")}.ics`;
 }
 
 /**
