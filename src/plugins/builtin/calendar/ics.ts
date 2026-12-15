@@ -26,6 +26,12 @@ export interface IcsEvent {
 	status: IcsStatus;
 }
 
+/** One event of a calendar text, with the zone its wall-clock times are in. */
+export interface IcsEntry {
+	event: IcsEvent;
+	zone: string;
+}
+
 /** The start and end of an event as the library takes them: instants for timed events, dates for all-day ones. */
 function timesOf(
 	event: IcsEvent,
@@ -55,20 +61,27 @@ function timesOf(
 }
 
 /** The complete calendar text (CRLF line endings) of one event, with its timed values in `zone`. */
-export function buildIcs(event: IcsEvent, zone: string): string {
+export function buildICS(entries: readonly IcsEntry[]): string {
 	const calendar = ical({
 		prodId: { company: "Tingbok", product: "Calendar", language: "EN" },
 	});
-	calendar.createEvent({
-		id: event.uid,
-		stamp: event.stamp,
-		summary: event.title,
-		status: event.status as ICalEventStatus,
-		...timesOf(event, zone),
-		...(event.description ? { description: event.description } : {}),
-		...(event.location ? { location: event.location } : {}),
-		...(event.url ? { url: event.url } : {}),
-	});
+	for (const { event, zone } of entries) {
+		calendar.createEvent({
+			id: event.uid,
+			stamp: event.stamp,
+			summary: event.title,
+			status: event.status as ICalEventStatus,
+			...timesOf(event, zone),
+			...(event.description ? { description: event.description } : {}),
+			...(event.location ? { location: event.location } : {}),
+			...(event.url ? { url: event.url } : {}),
+		});
+	}
 	// The library ends the text at END:VCALENDAR; RFC 5545 ends every content line with CRLF.
 	return `${calendar.toString()}\r\n`;
+}
+
+/** The complete calendar text of one event, as a CalDAV object holds it (one VEVENT). */
+export function buildIcs(event: IcsEvent, zone: string): string {
+	return buildICS([{ event, zone }]);
 }

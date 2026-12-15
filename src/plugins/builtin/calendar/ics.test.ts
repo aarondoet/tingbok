@@ -1,7 +1,7 @@
 import ICAL from "ical.js";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
-import { buildIcs, type IcsEvent } from "./ics.ts";
+import { buildICS, buildIcs, type IcsEvent } from "./ics.ts";
 import { instantOf, wallClockOf, wallClockText } from "./values.ts";
 
 const STAMP = Temporal.Instant.from("2026-12-01T10:00:00Z");
@@ -156,5 +156,53 @@ describe("ics", () => {
 			expect(new TextEncoder().encode(line).byteLength).toBeLessThanOrEqual(75);
 		}
 		expect(parsedEvent(text).getFirstPropertyValue("summary")).toBe(title);
+	});
+});
+
+describe("buildICS (a feed of several events)", () => {
+	it("writes one VEVENT per entry, in order, each in its own zone", () => {
+		const text = buildICS([
+			{
+				event: event({ uid: "a@example.org" }),
+				zone: "Europe/Berlin",
+			},
+			{
+				event: event({
+					uid: "b@example.org",
+					start: Temporal.PlainDate.from("2026-12-24"),
+					end: Temporal.PlainDate.from("2026-12-26"),
+					status: "CANCELLED",
+				}),
+				zone: "UTC",
+			},
+		]);
+		const root = new ICAL.Component(ICAL.parse(text));
+		const events = root.getAllSubcomponents("vevent");
+		expect(events.map((item) => item.getFirstPropertyValue("uid"))).toEqual([
+			"a@example.org",
+			"b@example.org",
+		]);
+		const [timed, allDay] = events;
+		// 18:00 in Berlin in winter is 17:00 UTC.
+		expect(timed!.getFirstPropertyValue("dtstart").toICALString()).toBe(
+			"20261212T170000Z",
+		);
+		// The all-day event ends on its last day: the format's end is the day after, written as a date.
+		expect(text).toContain("DTEND;VALUE=DATE:20261227\r\n");
+		expect(allDay!.getFirstPropertyValue("status")).toBe("CANCELLED");
+	});
+
+	it("writes a calendar with no events as a valid, empty calendar", () => {
+		const text = buildICS([]);
+		const root = new ICAL.Component(ICAL.parse(text));
+		expect(root.name).toBe("vcalendar");
+		expect(root.getAllSubcomponents("vevent")).toEqual([]);
+	});
+
+	it("keeps buildIcs as the one-event form of the same writer", () => {
+		const single = event();
+		expect(buildIcs(single, "UTC")).toBe(
+			buildICS([{ event: single, zone: "UTC" }]),
+		);
 	});
 });
