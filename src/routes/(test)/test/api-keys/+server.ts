@@ -1,6 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import {
 	createApiKey,
+	type KeyCheck,
 	revokeApiKey,
 	verifyApiKey,
 } from "#lib/server/api-keys/service.ts";
@@ -41,13 +42,21 @@ async function handle(url: URL, request: Request) {
 			const bearer = /^bearer +(\S+)$/i.exec(
 				request.headers.get("authorization") ?? "",
 			)?.[1];
-			const actor =
+			const check: KeyCheck =
 				bearer === undefined
-					? undefined
+					? { kind: "refused" }
 					: await verifyApiKey(db(), bearer, REQUEST);
+			if (check.kind === "limited")
+				return json(
+					{ accepted: false, limited: true, marker: MARKER },
+					{
+						status: 429,
+						headers: { "retry-after": String(check.retryAfterSeconds) },
+					},
+				);
 			return json(
-				{ accepted: actor !== undefined, marker: MARKER },
-				{ status: actor === undefined ? 401 : 200 },
+				{ accepted: check.kind === "accepted", marker: MARKER },
+				{ status: check.kind === "accepted" ? 200 : 401 },
 			);
 		}
 		case "revoke": {

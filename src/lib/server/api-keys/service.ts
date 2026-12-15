@@ -13,6 +13,7 @@ import {
 import type { AuditRequest } from "../audit/log.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { apiKey } from "../db/schema/index.ts";
+import { consumeRateLimit } from "../ratelimit/limiter.ts";
 import type { PermissionRegistry } from "@tingbok/plugin-sdk/runtime";
 import type { Actor, PermissionId } from "../permissions/types.ts";
 import {
@@ -24,6 +25,16 @@ import {
 } from "./keys.ts";
 
 export type ApiKeyStatus = "active" | "expired" | "revoked";
+
+/** The requests one key may make per minute, on every instance together (decided by the owner). */
+export const KEY_REQUESTS_PER_MINUTE = 120;
+const KEY_WINDOW_SECONDS = 60;
+
+/** The outcome of presenting a secret: accepted with its actor, refused, or over the key's budget. */
+export type KeyCheck =
+	| { kind: "accepted"; actor: Actor }
+	| { kind: "refused" }
+	| { kind: "limited"; retryAfterSeconds: number };
 
 /** One key as the admin list shows it (never the secret). */
 export type ApiKeySummary = {
@@ -142,22 +153,35 @@ export async function revokeApiKey(
 }
 
 /**
- * The actor of a request that presents `secret`, or undefined when the key is unknown, revoked or
- * expired. A key that works records its use (`lastUsedAt`, `core:token.used`) in one transaction. The
- * revocation check is repeated in that write, so a key revoked a moment ago is refused.
+ * Checks the secret of a request. A known, active key within its budget is accepted with its actor and
+ * records its use (`lastUsedAt`, `core:token.used`) in one transaction; the revocation check is repeated
+ * in that write, so a key revoked a moment ago is refused. Unknown, revoked and expired keys are refused,
+ * and a key over its budget is answered with the seconds until its window ends.
  */
 export async function verifyApiKey(
 	database: Database,
 	secret: string,
 	request: AuditRequest,
 	clock: Clock = realClock,
-): Promise<Actor | undefined> {
+): Promise<KeyCheck> {
 	const row = await database.query.apiKey.findFirst({
 		where: { keyHash: await hashSecret(secret) },
 	});
-	if (!row) return undefined;
+	if (!row) return { kind: "refused" };
 	const now = clock();
-	if (statusOf(row, now) !== "active") return undefined;
+	if (statusOf(row, now) !== "active") return { kind: "refused" };
+	// Only a known, active key uses up its budget, so a guessed secret cannot exhaust a real key.
+	// A refused request is not a use and is not audited.
+	const decision = await consumeRateLimit(
+		{
+			key: `api-key:${row.id}`,
+			limit: KEY_REQUESTS_PER_MINUTE,
+			windowSeconds: KEY_WINDOW_SECONDS,
+		},
+		{ database, clock },
+	);
+	if (!decision.allowed)
+		return { kind: "limited", retryAfterSeconds: decision.retryAfterSeconds };
 	const used = await database.transaction(async (tx) => {
 		const updated = await tx
 			.update(apiKey)
@@ -168,11 +192,14 @@ export async function verifyApiKey(
 		await auditApiKeyUsed(tx, { keyId: row.id, request }, clock);
 		return true;
 	});
-	if (!used) return undefined;
+	if (!used) return { kind: "refused" };
 	return {
-		kind: "token",
-		id: row.id,
-		scopes: new Set(row.scopes as PermissionId[]),
+		kind: "accepted",
+		actor: {
+			kind: "token",
+			id: row.id,
+			scopes: new Set(row.scopes as PermissionId[]),
+		},
 	};
 }
 

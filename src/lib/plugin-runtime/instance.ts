@@ -8,7 +8,7 @@ import type { PluginId } from "@tingbok/plugin-sdk";
 import { setTimezoneResolver } from "#lib/time/timezone.ts";
 import { auditHookFailed } from "../server/audit/core.ts";
 import type { AuditRequest } from "../server/audit/log.ts";
-import { verifyApiKey } from "../server/api-keys/service.ts";
+import { type KeyCheck, verifyApiKey } from "../server/api-keys/service.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
@@ -22,7 +22,6 @@ import { bundled } from "./bundled.ts";
 import type { Transaction } from "../server/db/client.ts";
 import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
 import { config } from "../server/startup.ts";
-import type { Actor } from "../server/permissions/types.ts";
 import { subscribeWebhooks } from "../server/webhooks/index.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
@@ -117,10 +116,11 @@ export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
 	pluginDb(config(), plugin).transaction(fn);
 
 /**
- * Resolves a bearer token for plugin routes: the actor of an API key that is active now, or undefined
- * (unknown, revoked or expired keys answer 401). The use is audited with the request's address.
+ * Checks a bearer token for plugin routes: accepted with the actor of an API key that is active now
+ * and within its budget; refused for an unknown, revoked or expired key (401); limited when the key is
+ * over its budget (429). An accepted use is audited with the request's address.
  */
 export const verifyApiToken = (
 	token: string,
 	request: AuditRequest,
-): Promise<Actor | undefined> => verifyApiKey(db(), token, request);
+): Promise<KeyCheck> => verifyApiKey(db(), token, request);

@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { KEY_REQUESTS_PER_MINUTE } from "../../src/lib/server/api-keys/service.ts";
+import { Temporal } from "../../src/lib/time/temporal.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
@@ -6,7 +8,8 @@ import { PUBLIC_URL } from "./session.ts";
 /*
  * System API keys on two instances that share one database: a key created on one instance works
  * on the other, a revoked key is refused by both at once, and a key that has expired is refused
- * while its row stays in the list. Every use is audited once, whichever instance served it.
+ * while its row stays in the list. Every use is audited once, whichever instance served it, and the
+ * per-minute budget of a key is counted across both instances.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -81,3 +84,25 @@ it("audits each accepted use once, whichever instance served it", async () => {
 		WHERE action = 'core:token.used' AND target_id = ${key.id}`;
 	expect(uses[0]!.count).toBe(2);
 });
+
+it("counts a key's requests together across both instances, and answers 429 once the budget is spent", async () => {
+	// The budget is per minute on the clock, so the test starts early in a window to finish inside it.
+	const secondsLeft =
+		60 - (Math.floor(Temporal.Now.instant().epochMilliseconds / 1000) % 60);
+	if (secondsLeft < 30)
+		await new Promise((done) => setTimeout(done, (secondsLeft + 1) * 1000));
+
+	const key = await create(a!.url);
+	for (let i = 0; i < KEY_REQUESTS_PER_MINUTE; i++) {
+		expect(await verify(i % 2 === 0 ? a!.url : b!.url, key.secret)).toBe(200);
+	}
+	for (const url of [a!.url, b!.url]) {
+		const response = await fetch(`${url}/test/api-keys?op=verify`, {
+			headers: { authorization: `Bearer ${key.secret}` },
+		});
+		expect(response.status).toBe(429);
+		const retryAfter = Number(response.headers.get("retry-after"));
+		expect(retryAfter).toBeGreaterThanOrEqual(1);
+		expect(retryAfter).toBeLessThanOrEqual(60);
+	}
+}, 60_000);

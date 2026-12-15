@@ -1,6 +1,7 @@
 import type { PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
+import type { KeyCheck } from "../server/api-keys/service.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
 import { handleRoute, type RouteDeps } from "./routes.ts";
@@ -31,7 +32,7 @@ const SIGNED_IN = {
 } as unknown as App.Locals;
 const ANON = {} as App.Locals;
 
-function fixture(verified?: Actor) {
+function fixture(verified: KeyCheck = { kind: "refused" }) {
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
@@ -162,7 +163,7 @@ describe("plugin routes", () => {
 			id: "t1",
 			scopes: new Set(),
 		};
-		const good = fixture(verified);
+		const good = fixture({ kind: "accepted", actor: verified });
 		const ok = await good.call("GET", "/token", { token: "abc" });
 		expect(ok!.status).toBe(200);
 		expect(good.seen.actor).toEqual({ kind: "token", id: "t1" });
@@ -172,9 +173,18 @@ describe("plugin routes", () => {
 		expect(none!.status).toBe(401);
 		expect(none!.headers.get("www-authenticate")).toBe('Bearer realm="api"');
 
-		const unknown = fixture(undefined);
+		const unknown = fixture({ kind: "refused" });
 		const rejected = await unknown.call("GET", "/token", { token: "abc" });
 		expect(rejected!.status).toBe(401);
 		expect(unknown.handler).not.toHaveBeenCalled();
+	});
+
+	it("answers 429 with the seconds until the window ends when a token is over its budget", async () => {
+		const limited = fixture({ kind: "limited", retryAfterSeconds: 42 });
+		const response = await limited.call("GET", "/token", { token: "abc" });
+		expect(response!.status).toBe(429);
+		expect(response!.headers.get("retry-after")).toBe("42");
+		await expect(response!.json()).resolves.toEqual({ code: "rate-limited" });
+		expect(limited.handler).not.toHaveBeenCalled();
 	});
 });
