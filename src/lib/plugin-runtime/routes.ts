@@ -7,6 +7,7 @@
  */
 import type { HttpMethod, PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
+import type { KeyCheck } from "../server/api-keys/service.ts";
 import { actorOf, requirePermission } from "../server/permissions/request.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { actionActorOf, type PluginTransaction } from "./actions.ts";
@@ -18,8 +19,8 @@ import type {
 export type RouteDeps = {
 	registrations: Registrations;
 	transact: PluginTransaction;
-	/** Resolves a bearer token to its actor; undefined when the token is unknown, expired or revoked. */
-	verifyToken(token: string): Promise<Actor | undefined>;
+	/** Checks a bearer token: accepted with its actor, refused (unknown, expired or revoked), or limited. */
+	verifyToken(token: string): Promise<KeyCheck>;
 };
 
 export type RouteRequest = {
@@ -56,23 +57,38 @@ async function inputOf(
 }
 
 /**
- * The actor a route admits: the permission's holder, the verified token's actor, or the visitor. Undefined
- * when a token route gets no valid token.
+ * Who a route admits: an actor, or a token over its budget (`retryAfterSeconds`). Undefined when a token
+ * route gets no valid token.
  */
-async function actorOfRoute(
+type Caller = { actor: Actor } | { retryAfterSeconds: number };
+
+/**
+ * The caller of a route: the permission's holder, the verified token's actor, or the visitor.
+ */
+async function callerOf(
 	route: RegisteredRoute["route"],
 	request: Request,
 	locals: App.Locals,
 	deps: RouteDeps,
-): Promise<Actor | undefined> {
+): Promise<Caller | undefined> {
 	if (route.permission !== undefined) {
-		return (await requirePermission(route.permission, undefined, locals)).actor;
+		const { actor } = await requirePermission(
+			route.permission,
+			undefined,
+			locals,
+		);
+		return { actor };
 	}
 	if (route.auth === "token") {
 		const token = bearerToken(request);
-		return token === undefined ? undefined : deps.verifyToken(token);
+		if (token === undefined) return undefined;
+		const check = await deps.verifyToken(token);
+		if (check.kind === "accepted") return { actor: check.actor };
+		if (check.kind === "limited")
+			return { retryAfterSeconds: check.retryAfterSeconds };
+		return undefined;
 	}
-	return actorOf(locals);
+	return { actor: actorOf(locals) };
 }
 
 /**
@@ -87,13 +103,20 @@ export async function handleRoute(
 	if (!match) return undefined;
 	const { route } = match.route;
 
-	const actor = await actorOfRoute(route, request, locals, deps);
-	if (actor === undefined)
+	const caller = await callerOf(route, request, locals, deps);
+	if (caller === undefined)
 		return json(
 			401,
 			{ code: "unauthenticated" },
 			{ "www-authenticate": 'Bearer realm="api"' },
 		);
+	if ("retryAfterSeconds" in caller)
+		return json(
+			429,
+			{ code: "rate-limited" },
+			{ "retry-after": String(caller.retryAfterSeconds) },
+		);
+	const { actor } = caller;
 
 	let raw: unknown;
 	try {
