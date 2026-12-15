@@ -517,3 +517,79 @@ export function auditVersionRestored(
 		clock,
 	);
 }
+
+/**
+ * `core:token.created`: an admin created an API key. The secret is never recorded; the key's name,
+ * scopes and expiry are.
+ */
+export function auditApiKeyCreated(
+	tx: Transaction,
+	{
+		keyId,
+		name,
+		scopes,
+		expiresAt,
+		userId,
+		request,
+	}: {
+		keyId: string;
+		name: string;
+		scopes: string[];
+		expiresAt: string | null;
+		userId: string;
+		request: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:token.created",
+			actor: { kind: "user", id: userId },
+			target: { kind: "token", id: keyId },
+			metadata: { name, scopes: [...scopes].sort(), expiresAt },
+			request,
+		},
+		clock,
+	);
+}
+
+/** `core:token.revoked`: an admin revoked an API key, which never works again. */
+export function auditApiKeyRevoked(
+	tx: Transaction,
+	{
+		keyId,
+		userId,
+		request,
+	}: { keyId: string; userId: string; request: AuditRequest },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:token.revoked",
+			actor: { kind: "user", id: userId },
+			target: { kind: "token", id: keyId },
+			request,
+		},
+		clock,
+	);
+}
+
+/** `core:token.used`: a request authenticated with an API key. */
+export function auditApiKeyUsed(
+	writer: AuditWriter,
+	{ keyId, request }: { keyId: string; request: AuditRequest },
+	clock?: Clock,
+) {
+	return appendAudit(
+		writer,
+		{
+			action: "core:token.used",
+			actor: { kind: "token", id: keyId },
+			target: { kind: "token", id: keyId },
+			request,
+		},
+		clock,
+	);
+}
