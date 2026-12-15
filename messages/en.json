@@ -2209,5 +2209,225 @@
 	"api_docs_empty": {
 		"message": "No operations are available on this instance.",
 		"description": "Shown when the REST API documentation lists no operations"
+	},
+	"webhooks_title": {
+		"message": "Webhooks",
+		"description": "Title of the webhooks admin page and its sidebar entry"
+	},
+	"webhooks_intro": {
+		"message": "Webhooks send signed events to the URLs you configure. Each request carries an X-Signature header (HMAC-SHA256 with the endpoint's secret) and an X-Timestamp header; receivers should reject requests older than five minutes and deduplicate on X-Event-Id. The secret is shown once, when the endpoint is created or its secret is replaced.",
+		"description": "Introduction on the webhooks page"
+	},
+	"webhooks_caption": {
+		"message": "Webhook endpoints with their events, state and delivery counts",
+		"description": "Table caption of the endpoint list (screen readers)"
+	},
+	"webhooks_none": {
+		"message": "No webhook endpoints yet.",
+		"description": "Shown when no endpoint exists"
+	},
+	"webhooks_column_url": {
+		"message": "Address",
+		"description": "Column header: the endpoint's URL"
+	},
+	"webhooks_column_events": {
+		"message": "Events",
+		"description": "Column header: the events an endpoint receives"
+	},
+	"webhooks_column_state": {
+		"message": "State",
+		"description": "Column header: whether the endpoint is on"
+	},
+	"webhooks_column_deliveries": {
+		"message": "Deliveries",
+		"description": "Column header: pending and failed deliveries"
+	},
+	"webhooks_column_actions": {
+		"message": "Actions",
+		"description": "Column header: the row's buttons"
+	},
+	"webhooks_state_enabled": {
+		"message": "On",
+		"description": "The endpoint receives events"
+	},
+	"webhooks_state_disabled": {
+		"message": "Off",
+		"description": "The endpoint receives no new events"
+	},
+	"webhooks_counts": {
+		"message": "{$pending} pending, {$dead} failed",
+		"description": "Delivery counts of an endpoint: pending and dead deliveries"
+	},
+	"webhooks_create_heading": {
+		"message": "Add an endpoint",
+		"description": "Heading of the form that creates an endpoint"
+	},
+	"webhooks_form_url": {
+		"message": "HTTPS address",
+		"description": "Label of the URL field"
+	},
+	"webhooks_form_url_help": {
+		"message": "Only https:// addresses are accepted. Private addresses are refused unless the instance allows them.",
+		"description": "Help text of the URL field"
+	},
+	"webhooks_form_events": {
+		"message": "Events",
+		"description": "Legend of the event checkboxes"
+	},
+	"webhooks_form_enabled": {
+		"message": "Send events to this endpoint",
+		"description": "Label of the switch that turns an endpoint on"
+	},
+	"webhooks_form_create": {
+		"message": "Add endpoint",
+		"description": "Button that creates an endpoint"
+	},
+	"webhooks_form_save": {
+		"message": "Save endpoint",
+		"description": "Button that saves an endpoint's changes"
+	},
+	"webhooks_created_title": {
+		"message": "Endpoint added",
+		"description": "Title of the message after an endpoint is created"
+	},
+	"webhooks_created_intro": {
+		"message": "Copy the secret now. It is not shown again. Use it to verify X-Signature.",
+		"description": "Explains the one-time secret"
+	},
+	"webhooks_secret_label": {
+		"message": "Secret",
+		"description": "Label of the secret shown once"
+	},
+	"webhooks_rotate": {
+		"message": "Replace secret",
+		"description": "Button that replaces an endpoint's secret"
+	},
+	"webhooks_rotate_title": {
+		"message": "Replace the secret of this endpoint?",
+		"description": "Title of the confirmation before a secret is replaced"
+	},
+	"webhooks_rotate_consequence": {
+		"message": "The receiver must be given the new secret, or it will reject every event until it is.",
+		"description": "Consequence shown before a secret is replaced"
+	},
+	"webhooks_rotate_confirm": {
+		"message": "Replace secret",
+		"description": "Confirm button of the secret replacement"
+	},
+	"webhooks_delete": {
+		"message": "Delete",
+		"description": "Button that deletes an endpoint"
+	},
+	"webhooks_delete_title": {
+		"message": "Delete this endpoint?",
+		"description": "Title of the confirmation before an endpoint is deleted"
+	},
+	"webhooks_delete_consequence": {
+		"message": "Its delivery log is deleted too. Events already queued for it are dropped.",
+		"description": "Consequence shown before an endpoint is deleted"
+	},
+	"webhooks_delete_confirm": {
+		"message": "Delete endpoint",
+		"description": "Confirm button of the endpoint deletion"
+	},
+	"webhooks_saved": {
+		"message": "Saved.",
+		"description": "Status after an endpoint is saved"
+	},
+	"webhooks_log_heading": {
+		"message": "Deliveries",
+		"description": "Heading of an endpoint's delivery log"
+	},
+	"webhooks_log_caption": {
+		"message": "Recent deliveries of this endpoint with their state and last answer",
+		"description": "Table caption of the delivery log (screen readers)"
+	},
+	"webhooks_log_none": {
+		"message": "No deliveries yet.",
+		"description": "Shown when an endpoint has no deliveries"
+	},
+	"webhooks_log_column_event": {
+		"message": "Event",
+		"description": "Column header: the event type"
+	},
+	"webhooks_log_column_state": {
+		"message": "State",
+		"description": "Column header: a delivery's state"
+	},
+	"webhooks_log_column_attempts": {
+		"message": "Attempts",
+		"description": "Column header: failed attempts so far"
+	},
+	"webhooks_log_column_answer": {
+		"message": "Last answer",
+		"description": "Column header: the receiver's last HTTP status"
+	},
+	"webhooks_log_column_error": {
+		"message": "Last error",
+		"description": "Column header: the last error of a delivery"
+	},
+	"webhooks_log_column_time": {
+		"message": "Created",
+		"description": "Column header: when the event was recorded"
+	},
+	"webhooks_state_pending": {
+		"message": "Waiting",
+		"description": "A delivery waiting for its next attempt"
+	},
+	"webhooks_state_delivered": {
+		"message": "Delivered",
+		"description": "A delivery the receiver accepted"
+	},
+	"webhooks_state_dead": {
+		"message": "Failed",
+		"description": "A delivery that failed after its last retry"
+	},
+	"webhooks_state_vetoed": {
+		"message": "Vetoed",
+		"description": "A delivery a plugin refused to send"
+	},
+	"webhooks_redeliver": {
+		"message": "Send again",
+		"description": "Button that queues a delivery again"
+	},
+	"webhooks_redeliver_refused": {
+		"message": "This delivery is already waiting to be sent.",
+		"description": "Status after a redelivery that was not queued, because the delivery is already waiting"
+	},
+	"webhooks_redelivered": {
+		"message": "Queued again.",
+		"description": "Status after a delivery is queued again"
+	},
+	"webhooks_error_not_a_url": {
+		"message": "Enter a complete address.",
+		"description": "Refusal: the URL does not parse"
+	},
+	"webhooks_error_not_https": {
+		"message": "The address must start with https://.",
+		"description": "Refusal: the URL is not HTTPS"
+	},
+	"webhooks_error_credentials": {
+		"message": "The address must not contain a user name or password.",
+		"description": "Refusal: the URL carries credentials"
+	},
+	"webhooks_error_private_address": {
+		"message": "The address points into a private network, which this instance does not allow.",
+		"description": "Refusal: the host resolves to a private address"
+	},
+	"webhooks_error_unresolved": {
+		"message": "The host name does not resolve.",
+		"description": "Refusal: the host name cannot be looked up"
+	},
+	"webhooks_error_no_events": {
+		"message": "Choose at least one event.",
+		"description": "Refusal: no event is ticked"
+	},
+	"webhooks_error_unknown_event": {
+		"message": "One of the chosen events does not exist.",
+		"description": "Refusal: an event name is unknown"
+	},
+	"webhooks_edit_summary": {
+		"message": "Change {$url}",
+		"description": "Summary of the edit form of an endpoint (the endpoint's address)"
 	}
 }

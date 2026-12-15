@@ -15,6 +15,8 @@ import { blocksPublish } from "#lib/syntax/diagnostics.ts";
 import type { ParseOptions } from "#lib/syntax/parse.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { auditProtocolStatusChanged } from "../audit/core.ts";
+import { emit } from "../outbox/index.ts";
+
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { protocol, protocolExport } from "../db/schema/index.ts";
@@ -273,6 +275,10 @@ async function freeze(
 			},
 			deps.clock,
 		);
+		await emit(tx, {
+			name: "core:protocol.published",
+			payload: { protocolId: row.id },
+		});
 		await deps.hooks.run(
 			"protocol.publish",
 			{ protocolId: row.id, typeId: row.typeId },
@@ -412,6 +418,10 @@ export async function unpublishProtocol(
 		},
 		change.clock,
 	);
+	await emit(tx, {
+		name: "core:protocol.unpublished",
+		payload: { protocolId },
+	});
 	await change.hooks.run(
 		"protocol.unpublish",
 		{ protocolId, typeId: row.typeId },

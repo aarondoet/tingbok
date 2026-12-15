@@ -91,6 +91,11 @@ function adminPage(id: AdminSectionId): Link {
 				label: m.api_keys_title(),
 				href: resolve("/(app)/admin/api-keys"),
 			};
+		case "webhooks":
+			return {
+				label: m.webhooks_title(),
+				href: resolve("/(app)/admin/webhooks"),
+			};
 	}
 }
 

@@ -1,3 +1,6 @@
+vi.mock("../server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 /*
  * A plugin's actions, routes and events against PostgreSQL, through the instance's own registrations:
  * the remote function `callPluginAction`, the catch-all route and the outbox (the plugin's event reaches
@@ -24,6 +27,7 @@ import {
 	relayEvent,
 } from "../server/outbox/core.ts";
 import { outboxHandlers } from "../server/outbox/registry.ts";
+import { registerWebhookDeps } from "../server/webhooks/index.ts";
 import {
 	startPermissions,
 	stopPermissions,
@@ -238,7 +242,7 @@ describe("plugin routes", () => {
 });
 
 describe("plugin events", () => {
-	it("reach the webhook stub through the relay and the dispatcher", async () => {
+	it("reach the webhook handler through the relay and the dispatcher, which acknowledges them without an endpoint", async () => {
 		await callRemote(
 			callPluginAction,
 			{ plugin: TODOS, name: "add", input: { label: "bread" } },
@@ -247,6 +251,15 @@ describe("plugin events", () => {
 		const jobs = { enqueue: async () => null } as unknown as EnqueueJobs;
 		const clock = () => Temporal.Now.instant();
 		const record: RecordEvent = (tx, event) => relayEvent(tx, event, jobs);
+		registerWebhookDeps(() => ({
+			database: db(),
+			jobs,
+			hooks: { run: async () => undefined } as never,
+			clock,
+			settingsKey: new Uint8Array(32),
+			allowPrivate: false,
+			publicUrl: "https://example.org",
+		}));
 		await relayPluginEvents(db(), record);
 		await dispatchEvents({
 			database: db(),

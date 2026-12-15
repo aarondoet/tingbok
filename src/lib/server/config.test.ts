@@ -87,6 +87,13 @@ describe("resolveConfig", () => {
 		expect(config.warnings).toEqual([]);
 	});
 
+	it("reads WEBHOOK_ALLOW_PRIVATE as a switch that is off by default", () => {
+		expect(configFrom(base).webhooks).toEqual({ allowPrivate: false });
+		expect(
+			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "1" }).webhooks,
+		).toEqual({ allowPrivate: true });
+	});
+
 	it("reads SEO_NOINDEX as an optional boolean", () => {
 		expect(configFrom(base).seoNoindex).toBeUndefined();
 		expect(configFrom({ ...base, SEO_NOINDEX: "true" }).seoNoindex).toBe(true);
@@ -913,6 +920,7 @@ describe("describeSources", () => {
 			BUS_HEARTBEAT_INTERVAL_SECONDS: "default",
 			BUS_HEARTBEAT_TIMEOUT_SECONDS: "default",
 			BUS_QUEUE_USAGE_WARN: "default",
+			WEBHOOK_ALLOW_PRIVATE: "unset",
 			WORKER_ONLY: "unset",
 			WORKER_DISABLED: "unset",
 			OIDC_ISSUER: "environment",

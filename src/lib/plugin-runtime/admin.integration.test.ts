@@ -1,3 +1,6 @@
+vi.mock("../server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

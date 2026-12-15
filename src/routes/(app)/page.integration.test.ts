@@ -1,3 +1,6 @@
+vi.mock("../../lib/server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";

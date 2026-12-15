@@ -58,6 +58,7 @@ useLocale("en");
 import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
 import { parse } from "../../src/lib/syntax/parse.ts";
 import { indexableTree } from "../../src/lib/server/indexer/project.ts";
+import { dataOf } from "../../src/lib/server/webhooks/index.ts";
 
 const parseRegistry = createSyntaxRegistry([]);
 /** The front-matter write is not used by these reads. */
@@ -400,5 +401,32 @@ describe("the REST API's protocol text", () => {
 		);
 		expect(refused.status).toBe(403);
 		expectNoMarkers(refused.text);
+	});
+});
+
+describe("confidentiality of webhook payloads", () => {
+	it("a protocol event's data carries no document text and no internal marker", async () => {
+		const id = await fixtureProtocol(true);
+		const deps = {
+			database: db,
+			jobs: { enqueue: noop },
+			hooks: noHooks,
+			clock: () => Temporal.Now.instant(),
+			settingsKey: new Uint8Array(32),
+			allowPrivate: false,
+			publicUrl: "https://tingbok.example",
+		} as never;
+		const data = await dataOf(
+			{
+				id: "0194f0a0-0000-7000-8000-0000000000ff",
+				name: "core:protocol.published",
+				payload: { protocolId: id },
+				createdAt: {} as never,
+			},
+			deps,
+		);
+		expectNoMarkers(data);
+		expect(data).toMatchObject({ protocolId: id });
+		expect(data).toHaveProperty("title", expect.stringMatching(/^Board/));
 	});
 });

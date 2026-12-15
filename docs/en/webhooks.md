@@ -1,0 +1,51 @@
+---
+title: Webhooks
+audience: admin
+---
+
+# Webhooks
+
+A webhook sends a signed message to an address you configure whenever something happens in Tingbok, such as a protocol being published or an agenda being locked. Administrators with the webhook permission manage them under **Webhooks** in the administration area.
+
+## Adding an endpoint
+
+Enter an address that starts with `https://`. Tick the events the endpoint should receive and keep the switch on. When you add the endpoint, the page shows its **secret** once. Copy it now: it is not shown again. If you lose it, replace the secret; receivers then need the new one.
+
+Addresses in private networks, on the loopback interface or in link-local ranges are refused by default, so a typed address cannot reach the instance's own network. An operator can allow them with `WEBHOOK_ALLOW_PRIVATE=1`. Plain `http://` addresses are always refused.
+
+## Events
+
+| Event | When it is sent |
+| --- | --- |
+| `protocol.created` | A protocol is created. |
+| `protocol.status-changed` | A protocol moves to another status (for example from draft to published). |
+| `protocol.published` | A protocol is published. |
+| `protocol.unpublished` | A published protocol is unpublished. |
+| `protocol.deleted` | A protocol is deleted. |
+| `agenda.locked` | An agenda is locked. |
+| `attachment.added` | An attachment is uploaded to a protocol. |
+| `plugin.enabled` | A plugin is enabled. |
+
+Plugins can add their own events; they are listed with the core events when they are enabled.
+
+Event data carries metadata and links only: ids, the meeting type's name with the date as a label, the date, an absolute link to the protocol and the change itself. Document text and internal titles are never sent.
+
+## What a receiver gets
+
+Each event is a `POST` with a JSON body `{ "id", "type", "at", "data" }` and these headers:
+
+- `X-Event-Id`: the same for every endpoint and every attempt. Deduplicate on it.
+- `X-Timestamp`: the time of the attempt, in Unix seconds.
+- `X-Signature`: `sha256=` followed by the HMAC-SHA256, with the endpoint's secret, of the timestamp, a dot and the exact body bytes.
+
+A receiver should recompute the signature, compare it in constant time, and refuse a timestamp more than five minutes away from its own clock. The receiver must answer with a status from 200 to 299 within ten seconds; anything else counts as a failed attempt.
+
+## Deliveries and retries
+
+A failed delivery is tried again up to eight times, with growing pauses of up to an hour, so it is attempted nine times in total. After the last attempt the delivery is marked **Failed**. The delivery log of each endpoint shows the newest deliveries with their state, number of attempts, the receiver's last answer and last error. A failed or vetoed delivery can be sent again from the log. A delivery stays in the log for 90 days.
+
+A delivery is marked **Vetoed** when an installed plugin refuses to send it; it is not retried.
+
+## Disabling and deleting
+
+Switching an endpoint off stops new events, but deliveries already waiting are still attempted. Deleting an endpoint removes its delivery log; events already waiting for it are dropped.

@@ -11,8 +11,11 @@ import { SECRET_NAMES } from "../../src/lib/server/config.ts";
 /** Names that hold something confidential: a variable named like this must be a secret. */
 const LOOKS_SECRET =
 	/PASSWORD|PASSPHRASE|SECRET|TOKEN|CREDENTIAL|PRIVATE|_KEY$|_CA$|API_KEY/;
-/** Variables that only look secret. */
-const NOT_SECRET = new Set(["SECRETS_DIR"]);
+/**
+ * Variables that only look secret: the directory of the secret files, and the switch that allows
+ * webhook targets on private networks (a flag, not a credential).
+ */
+const NOT_SECRET = new Set(["SECRETS_DIR", "WEBHOOK_ALLOW_PRIVATE"]);
 
 const declared = Object.keys(variables);
 const secrets: readonly string[] = SECRET_NAMES;

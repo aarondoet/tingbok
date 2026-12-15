@@ -1,4 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+vi.mock("../jobs/index.ts", () => ({
+	jobs: () => ({ enqueue: async () => "job" }),
+}));
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";

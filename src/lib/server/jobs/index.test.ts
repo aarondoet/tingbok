@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => {
 		pluginDbJobs: vi.fn(async () => [{ name: "core:plugin-db/test" }]),
 		rulesJobs: vi.fn(async () => [{ name: "core:rules/fire" }]),
 		registerRuleHandlers: vi.fn(),
+		registerWebhookDeps: vi.fn(),
+		webhookJobs: vi.fn(async () => [{ name: "core:webhooks/deliver" }]),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -65,6 +67,10 @@ vi.mock("../rules/jobs.ts", () => ({
 	rulesJobs: mocks.rulesJobs,
 	registerRuleHandlers: mocks.registerRuleHandlers,
 }));
+vi.mock("../webhooks/index.ts", () => ({
+	registerWebhookDeps: mocks.registerWebhookDeps,
+	webhookJobs: mocks.webhookJobs,
+}));
 vi.mock("../outbox/registry.ts", () => ({
 	outboxHandlers: { marker: "handlers" },
 }));
@@ -81,6 +87,9 @@ function config(mode: "all" | "only" | "disabled"): Config {
 		workers: { mode },
 		storage: { marker: "storage" },
 		auth: { groups: { backgroundRefreshIntervalSeconds: 14400 } },
+		webhooks: { allowPrivate: true },
+		publicUrl: "https://tingbok.example",
+		settingsEncryptionKey: { reveal: () => new Uint8Array([1, 2, 3]) },
 	} as unknown as Config;
 }
 
@@ -139,6 +148,7 @@ describe("startJobs", () => {
 				{ name: "core:ratelimit/test" },
 				{ name: "core:outbox/test" },
 				{ name: "core:plugin-db/test" },
+				{ name: "core:webhooks/deliver" },
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
 				{ name: "core:indexer/compile" },
@@ -174,6 +184,21 @@ describe("startJobs", () => {
 		expect(mocks.registerRuleHandlers).toHaveBeenCalledWith(
 			expect.any(Function),
 		);
+		// The webhooks' dependencies are wired from the same instance, resolved when they run.
+		const [getWebhookDeps] = mocks.registerWebhookDeps.mock.calls.at(
+			-1,
+		) as unknown as [() => Record<string, unknown>];
+		const webhookDeps = getWebhookDeps();
+		expect(webhookDeps).toMatchObject({
+			database: "app-pool",
+			jobs: mocks.jobs,
+			hooks: "core-hooks",
+			allowPrivate: true,
+			publicUrl: "https://tingbok.example",
+		});
+		expect((webhookDeps.clock as () => Temporal.Instant)()).toBeInstanceOf(
+			Temporal.Instant,
+		);
 		expect(mocks.outboxJobs).toHaveBeenCalledWith({
 			database: "app-pool",
 			handlers: { marker: "handlers" },
@@ -193,6 +218,7 @@ describe("startJobs", () => {
 				{ name: "core:ratelimit/test" },
 				{ name: "core:outbox/test" },
 				{ name: "core:plugin-db/test" },
+				{ name: "core:webhooks/deliver" },
 				{ name: "core:collab/compact" },
 				{ name: "core:indexer/index" },
 				{ name: "core:indexer/compile" },

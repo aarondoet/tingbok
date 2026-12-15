@@ -7,6 +7,8 @@
 import { eq } from "drizzle-orm";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { auditProtocolDeleted } from "../audit/core.ts";
+import { emit } from "../outbox/index.ts";
+
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import { type CoreHooks, runBefore } from "../hook-points.ts";
@@ -42,6 +44,22 @@ export async function deleteProtocol(
 		protocolId,
 		before: { typeId: row.typeId, slug: row.slug, status: row.status },
 		request: change.request,
+	});
+	const type = await tx.query.meetingType.findFirst({
+		where: { id: row.typeId },
+	});
+	// The row is gone when the event is delivered, so the event carries the facts its receiver needs.
+	await emit(tx, {
+		name: "core:protocol.deleted",
+		payload: {
+			protocolId,
+			slug: row.slug,
+			typeId: row.typeId,
+			typeName: type!.name,
+			date: row.startsAtLocal
+				? row.startsAtLocal.toPlainDate().toString()
+				: null,
+		},
 	});
 	await change.hooks.run(
 		"protocol.delete",
