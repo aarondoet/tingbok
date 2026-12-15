@@ -1,4 +1,4 @@
-import { defineServer, exportsFor } from "@tingbok/plugin-sdk";
+import { defineServer, exportsFor, type PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import * as v from "valibot";
@@ -15,7 +15,19 @@ import {
 	discoverCalendars,
 	connectionFailure,
 } from "./dav.ts";
-import { buildIcs } from "./ics.ts";
+import { buildICS, buildIcs } from "./ics.ts";
+import {
+	type FeedEnv,
+	feedBody,
+	feedStatusOf,
+	feedUrlsOf,
+	matchesEtag,
+	rotateFeedToken,
+	sourceKeyOfPath,
+	tokenOfFile,
+	turnOffFeedToken,
+	userOfToken,
+} from "./feed.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
 import { globalSettings, REMOVE_MODES, typeSettings } from "./manifest.ts";
 import { account, calendar, kindSetting, link, sourceEvent } from "./schema.ts";
@@ -185,6 +197,22 @@ const declared = {
 		output: v.object({ href: v.string() }),
 	},
 	resyncAll: {
+		input: v.object({}),
+		output: v.object({}),
+	},
+	feedStatus: {
+		input: v.object({}),
+		output: v.object({
+			active: v.boolean(),
+			createdAt: v.optional(v.string()),
+		}),
+	},
+	rotateFeed: {
+		input: v.object({}),
+		// The token is shown once: these are the only answers that carry it.
+		output: v.object({ url: v.string(), webcalUrl: v.string() }),
+	},
+	turnOffFeed: {
 		input: v.object({}),
 		output: v.object({}),
 	},
@@ -653,6 +681,112 @@ export default defineServer({
 			},
 		});
 
+		// -- Feed -----------------------------------------------------------------------------------
+
+		/** The environment of the feed: the removal mode, time zones, group members and kind defaults. */
+		const feedEnv = (): FeedEnv => ({
+			baseUrl: ctx.config.baseUrl,
+			removeMode: async () => (await readGlobal()).removeMode,
+			zoneOf: (context: unknown) => ctx.time.getTimezone(context),
+			withGroups: (groups) => ctx.users.withGroups(groups),
+			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
+		});
+
+		ctx.actions.define("feedStatus", {
+			...declared.feedStatus,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, db }) => feedStatusOf(db, userOf(actor)),
+		});
+
+		ctx.actions.define("rotateFeed", {
+			...declared.rotateFeed,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, db }) => {
+				const userId = userOf(actor);
+				const token = await rotateFeedToken(
+					db,
+					userId,
+					nowInstant().toString(),
+				);
+				await ctx.audit.write(db, {
+					action: "feed.rotated",
+					subject: userId,
+					actor,
+				});
+				return feedUrlsOf(ctx.config.baseUrl, token);
+			},
+		});
+
+		ctx.actions.define("turnOffFeed", {
+			...declared.turnOffFeed,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, db }) => {
+				const userId = userOf(actor);
+				await turnOffFeedToken(db, userId);
+				await ctx.audit.write(db, {
+					action: "feed.turned-off",
+					subject: userId,
+					actor,
+				});
+				return {};
+			},
+		});
+
+		/**
+		 * Answers a feed: the user's whole feed, or one source's entry. An unknown token, or a source the user does
+		 * not receive, is 404; a request with the current entity tag is 304.
+		 */
+		const feedAnswer = async (
+			db: PluginDb,
+			file: string,
+			headers: Headers,
+			sourceKey?: string,
+		): Promise<Response> => {
+			const token = tokenOfFile(file);
+			const userId =
+				token === undefined ? undefined : await userOfToken(db, token);
+			if (userId === undefined) return new Response(null, { status: 404 });
+			const { body, etag, empty } = await feedBody(
+				db,
+				feedEnv(),
+				userId,
+				sourceKey,
+			);
+			if (sourceKey !== undefined && empty) {
+				return new Response(null, { status: 404 });
+			}
+			const cacheHeaders = { etag, "cache-control": "private, no-cache" };
+			if (matchesEtag(headers.get("if-none-match"), etag)) {
+				return new Response(null, { status: 304, headers: cacheHeaders });
+			}
+			return new Response(body, {
+				status: 200,
+				headers: {
+					...cacheHeaders,
+					"content-type": "text/calendar; charset=utf-8",
+				},
+			});
+		};
+
+		// The feed routes carry their token in the path, so they need no session or permission: the token is the
+		// credential, and an unknown one is answered exactly like a missing feed.
+		ctx.routes.add("GET", "/feed/:file", {
+			auth: "public",
+			handler: async (_input, { db, params, headers }) =>
+				feedAnswer(db, params["file"] ?? "", headers),
+		});
+		ctx.routes.add("GET", "/feed/:file/source/:plugin/:entity", {
+			auth: "public",
+			handler: async (_input, { db, params, headers }) => {
+				const sourceKey = sourceKeyOfPath(
+					params["plugin"] ?? "",
+					params["entity"] ?? "",
+				);
+				if (sourceKey === undefined) return new Response(null, { status: 404 });
+				return feedAnswer(db, params["file"] ?? "", headers, sourceKey);
+			},
+		});
+
 		ctx.actions.define("resyncAll", {
 			...declared.resyncAll,
 			permission: PERMISSION_MANAGE,
@@ -703,6 +837,7 @@ export default defineServer({
 					);
 				return [...new Set(rows.map((row) => row.sourceKey))];
 			},
+			buildICS: (entries) => buildICS(entries),
 			listCalendars: async (userId, options) =>
 				calendarsFor(ctx.db, userId, options),
 			getDefaultCalendar: async (userId) => {

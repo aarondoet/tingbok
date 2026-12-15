@@ -5,6 +5,7 @@ import type { I18nKey } from "@tingbok/plugin-sdk";
 import type { Component } from "svelte";
 import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
+import type { IcsEntry } from "./ics.ts";
 
 /**
  * Who receives an event. `users` and the members of `groups` (SSO group names) get it when they enabled its
@@ -68,6 +69,8 @@ export interface CalendarExports {
 		input: CalendarEventInput,
 		context?: TimezoneContext,
 	): Promise<void>;
+	/** The complete iCalendar text of the given events (one VEVENT each), as the subscription feed writes it. */
+	buildICS(entries: IcsEntry[]): string;
 	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
 	flaggedSourceKeys(sourceKeys: string[]): Promise<string[]>;
 	/** Removes an event from every calendar it was written to (or cancels it, per the instance setting). */

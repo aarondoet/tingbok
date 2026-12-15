@@ -210,3 +210,17 @@ export const kindSetting = calendarSchema.table(
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.kindKey] })],
 );
+
+/**
+ * A user's feed token: the SHA-256 of the token, never the token itself (it is shown once, when it is created
+ * or rotated). One row per user; rotating replaces the row, turning the feed off deletes it.
+ */
+export const feedToken = calendarSchema.table(
+	"feed_token",
+	{
+		userId: text("user_id").primaryKey(),
+		tokenHash: text("token_hash").notNull(),
+		createdAt: text("created_at").notNull(),
+	},
+	(table) => [uniqueIndex("calendar_feed_token_hash_idx").on(table.tokenHash)],
+);
