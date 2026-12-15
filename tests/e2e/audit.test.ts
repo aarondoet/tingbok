@@ -44,6 +44,8 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 		.fill(`a${suffix.slice(0, 6)}`);
 	await page.getByRole("button", { name: "Create meeting type" }).click();
 	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	// Other tests save access lists in parallel, so the entry is the one for this meeting type.
+	const typeId = new URL(page.url()).pathname.split("/").pop()!;
 	await page
 		.getByRole("combobox", {
 			name: "Public (may read published protocols)",
@@ -68,15 +70,15 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 	await page.getByRole("button", { name: "Show entries" }).click();
 	await expect(page).toHaveURL(/action=core/);
 	const table = page.getByRole("table", { name: TABLE });
-	await expect(
-		table.getByRole("row").filter({ hasText: ACCESS_CHANGED }).first(),
-	).toBeVisible();
+	const ownRow = table
+		.getByRole("row")
+		.filter({ hasText: ACCESS_CHANGED })
+		.filter({ hasText: typeId })
+		.first();
+	await expect(ownRow).toBeVisible();
 
 	// The drawer shows the lists before and after the change.
-	await page
-		.getByRole("link", { name: /^Details of entry/ })
-		.first()
-		.click();
+	await ownRow.getByRole("link", { name: /^Details of entry/ }).click();
 	const drawer = page.getByRole("dialog");
 	await expect(drawer).toBeVisible();
 	await expect(drawer).toContainText(ACCESS_CHANGED);
