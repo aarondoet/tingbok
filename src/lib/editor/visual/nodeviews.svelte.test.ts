@@ -658,6 +658,42 @@ describe("node views built directly", () => {
 		view.destroy();
 	});
 
+	it("leaves the controls alone when the lock changes after the item is removed, or has no node at its position", () => {
+		const schema = visualSchemaFor(registry).schema;
+		const doc = nodeType("doc").create(null, [
+			nodeType("heading").create({ level: 2 }, schema.text("One")),
+		]);
+		const view = editorOn(doc);
+		let listener: (() => void) | undefined;
+		let position: number | undefined = 0;
+		let locked = false;
+		const factory = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
+			fold: noFold,
+			structureLocked: () => locked,
+			subscribeLock: (next) => {
+				listener = next;
+				return () => {};
+			},
+		}).heading;
+		const item = factory?.(doc.child(0), view, () => position) as NodeView;
+		const handle = item.dom.querySelector<HTMLButtonElement>(".visual-drag");
+
+		// Removed from the document: its position is gone, so the change is not read.
+		position = undefined;
+		locked = true;
+		listener?.();
+		expect(handle?.disabled).toBe(false);
+
+		// A position with no node there: the view keeps the node it was given.
+		position = doc.content.size;
+		listener?.();
+		expect(handle?.disabled).toBe(true);
+		view.destroy();
+	});
+
 	it("gives a view to each registered block type, and to no registration without one", () => {
 		const views = nodeViewsFor({
 			registry,
