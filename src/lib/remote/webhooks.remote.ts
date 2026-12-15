@@ -3,11 +3,11 @@
  * and deleting an endpoint, its delivery log and redelivery. All need `core:webhook.manage`. Each
  * service call runs in its own transaction, with its audit entry (`webhooks/endpoints.ts`).
  */
-import { invalid } from "@sveltejs/kit";
+import { invalid, type RequestEvent } from "@sveltejs/kit";
 import { m } from "#lib/i18n/generated/messages.js";
 import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { db } from "#lib/server/db/index.ts";
-import { remoteCommand, remoteForm, remoteQuery } from "#lib/server/remote-functions.ts";
+import { remoteForm, remoteQuery } from "#lib/server/remote-functions.ts";
 import { WebhookTargetError } from "#lib/server/http/webhook-target.ts";
 import {
 	createEndpoint,
@@ -44,7 +44,7 @@ const refusalMessages = {
 } as const;
 
 /** The services' dependencies for the request: the instance's settings, the queue and the actor. */
-function depsOf(event: Parameters<typeof auditRequestOf>[0]): EndpointDeps & ReturnType<typeof webhookDeps> {
+function depsOf(event: RequestEvent): EndpointDeps & ReturnType<typeof webhookDeps> {
 	return {
 		...webhookDeps(),
 		database: db(),
@@ -55,8 +55,8 @@ function depsOf(event: Parameters<typeof auditRequestOf>[0]): EndpointDeps & Ret
 }
 
 /** The endpoint form's values for the services. */
-function inputOf(form: { url: string; events: string[]; enabled?: "on" }): EndpointInput {
-	return { url: form.url, events: form.events, enabled: form.enabled === "on" };
+function inputOf(form: { url: string; events: string[]; enabled: boolean }): EndpointInput {
+	return { url: form.url, events: form.events, enabled: form.enabled };
 }
 
 /**
@@ -126,22 +126,24 @@ export const updateWebhook = remoteForm(
 );
 
 /** Replaces an endpoint's secret. The result carries the new secret, which the page shows once. */
-export const rotateWebhookSecret = remoteCommand(
+export const rotateWebhookSecret = remoteForm(
 	EndpointRef,
 	{ permission: "core:webhook.manage", write: false },
 	(input, { event }) => rotateSecret(depsOf(event), input.endpointId),
 );
 
 /** Deletes an endpoint and its log. The page confirms first. */
-export const deleteWebhook = remoteCommand(
+export const deleteWebhook = remoteForm(
 	EndpointRef,
 	{ permission: "core:webhook.manage", write: false },
 	(input, { event }) => deleteEndpoint(depsOf(event), input.endpointId),
 );
 
 /** Queues a delivery of an endpoint again. Returns false when it is already pending. */
-export const redeliverWebhook = remoteCommand(
+export const redeliverWebhook = remoteForm(
 	DeliveryRef,
 	{ permission: "core:webhook.manage", write: false },
-	(input, { event }) => redeliver(depsOf(event), input.endpointId, input.deliveryId),
+	async (input, { event }) => ({
+		queued: await redeliver(depsOf(event), input.endpointId, input.deliveryId),
+	}),
 );

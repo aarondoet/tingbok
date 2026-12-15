@@ -9,7 +9,7 @@ import * as v from "valibot";
 export const EndpointForm = v.object({
 	url: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(2000)),
 	events: v.optional(v.array(v.string()), []),
-	enabled: v.optional(v.picklist(["on"])),
+	enabled: v.optional(v.boolean(), false),
 });
 export type EndpointForm = v.InferOutput<typeof EndpointForm>;
 

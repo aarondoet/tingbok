@@ -1384,5 +1384,221 @@
 	"api_docs_accepts_session": "eine angemeldete Sitzung",
 	"api_docs_accepts_both": "einen API-Schlüssel oder eine angemeldete Sitzung",
 	"api_docs_diagnostics": "Die Diagnosen eines Protokolls listen seine Warnungen und Fehler, so wie die Editoren sie zeigen. Eine ignorierte Diagnose bleibt in der Liste und nennt, ob eine Unterdrückung sie ignoriert, deren Geltungsbereich und Begründung. Die öffentliche Fassung listet die Diagnosen des öffentlichen Textes; die interne Fassung braucht die interne Berechtigung.",
-	"api_docs_empty": "Auf dieser Instanz sind keine Vorgänge verfügbar."
+	"api_docs_empty": "Auf dieser Instanz sind keine Vorgänge verfügbar.",
+	"webhooks_title": {
+		"message": "Webhooks",
+		"description": "Titel der Webhook-Verwaltungsseite und ihres Menüeintrags"
+	},
+	"webhooks_intro": {
+		"message": "Webhooks senden signierte Ereignisse an die URLs, die Sie einrichten. Jede Anfrage trägt einen X-Signature-Header (HMAC-SHA256 mit dem Geheimnis des Endpunkts) und einen X-Timestamp-Header. Empfänger sollten Anfragen ablehnen, die älter als fünf Minuten sind, und über X-Event-Id Duplikate erkennen. Das Geheimnis wird nur einmal angezeigt, wenn der Endpunkt angelegt oder sein Geheimnis ersetzt wird.",
+		"description": "Einleitung der Webhook-Seite"
+	},
+	"webhooks_caption": {
+		"message": "Webhook-Endpunkte mit ihren Ereignissen, Status und Zustellzahlen",
+		"description": "Tabellenbeschriftung der Endpunktliste (Bildschirmleser)"
+	},
+	"webhooks_none": {
+		"message": "Noch keine Webhook-Endpunkte.",
+		"description": "Wird angezeigt, wenn kein Endpunkt existiert"
+	},
+	"webhooks_column_url": {
+		"message": "Adresse",
+		"description": "Spaltenkopf: die URL des Endpunkts"
+	},
+	"webhooks_column_events": {
+		"message": "Ereignisse",
+		"description": "Spaltenkopf: die Ereignisse, die ein Endpunkt erhält"
+	},
+	"webhooks_column_state": {
+		"message": "Status",
+		"description": "Spaltenkopf: ob der Endpunkt eingeschaltet ist"
+	},
+	"webhooks_column_deliveries": {
+		"message": "Zustellungen",
+		"description": "Spaltenkopf: ausstehende und fehlgeschlagene Zustellungen"
+	},
+	"webhooks_column_actions": {
+		"message": "Aktionen",
+		"description": "Spaltenkopf: die Schaltflächen der Zeile"
+	},
+	"webhooks_state_enabled": {
+		"message": "Ein",
+		"description": "Der Endpunkt erhält Ereignisse"
+	},
+	"webhooks_state_disabled": {
+		"message": "Aus",
+		"description": "Der Endpunkt erhält keine neuen Ereignisse"
+	},
+	"webhooks_counts": {
+		"message": "{$pending} ausstehend, {$dead} fehlgeschlagen",
+		"description": "Zustellzahlen eines Endpunkts: ausstehende und fehlgeschlagene"
+	},
+	"webhooks_create_heading": {
+		"message": "Endpunkt hinzufügen",
+		"description": "Überschrift des Formulars zum Anlegen eines Endpunkts"
+	},
+	"webhooks_form_url": {
+		"message": "HTTPS-Adresse",
+		"description": "Beschriftung des URL-Feldes"
+	},
+	"webhooks_form_url_help": {
+		"message": "Nur https://-Adressen werden akzeptiert. Private Adressen werden abgelehnt, sofern die Instanz sie nicht erlaubt.",
+		"description": "Hilfetext des URL-Feldes"
+	},
+	"webhooks_form_events": {
+		"message": "Ereignisse",
+		"description": "Legende der Ereignis-Auswahlfelder"
+	},
+	"webhooks_form_enabled": {
+		"message": "Ereignisse an diesen Endpunkt senden",
+		"description": "Beschriftung des Schalters, der einen Endpunkt einschaltet"
+	},
+	"webhooks_form_create": {
+		"message": "Endpunkt hinzufügen",
+		"description": "Schaltfläche zum Anlegen eines Endpunkts"
+	},
+	"webhooks_form_save": {
+		"message": "Endpunkt speichern",
+		"description": "Schaltfläche zum Speichern der Änderungen eines Endpunkts"
+	},
+	"webhooks_created_title": {
+		"message": "Endpunkt hinzugefügt",
+		"description": "Titel der Meldung nach dem Anlegen eines Endpunkts"
+	},
+	"webhooks_created_intro": {
+		"message": "Kopieren Sie das Geheimnis jetzt. Es wird nicht erneut angezeigt. Damit prüfen Sie X-Signature.",
+		"description": "Erklärt das einmalig angezeigte Geheimnis"
+	},
+	"webhooks_secret_label": {
+		"message": "Geheimnis",
+		"description": "Beschriftung des einmalig angezeigten Geheimnisses"
+	},
+	"webhooks_rotate": {
+		"message": "Geheimnis ersetzen",
+		"description": "Schaltfläche zum Ersetzen des Geheimnisses"
+	},
+	"webhooks_rotate_title": {
+		"message": "Geheimnis dieses Endpunkts ersetzen?",
+		"description": "Titel der Bestätigung vor dem Ersetzen eines Geheimnisses"
+	},
+	"webhooks_rotate_consequence": {
+		"message": "Der Empfänger muss das neue Geheimnis erhalten, sonst weist er jedes Ereignis zurück.",
+		"description": "Folge, die vor dem Ersetzen eines Geheimnisses gezeigt wird"
+	},
+	"webhooks_rotate_confirm": {
+		"message": "Geheimnis ersetzen",
+		"description": "Bestätigungsschaltfläche des Ersetzens"
+	},
+	"webhooks_delete": {
+		"message": "Löschen",
+		"description": "Schaltfläche zum Löschen eines Endpunkts"
+	},
+	"webhooks_delete_title": {
+		"message": "Diesen Endpunkt löschen?",
+		"description": "Titel der Bestätigung vor dem Löschen eines Endpunkts"
+	},
+	"webhooks_delete_consequence": {
+		"message": "Sein Zustellprotokoll wird ebenfalls gelöscht. Bereits eingereihte Ereignisse für ihn werden verworfen.",
+		"description": "Folge, die vor dem Löschen eines Endpunkts gezeigt wird"
+	},
+	"webhooks_delete_confirm": {
+		"message": "Endpunkt löschen",
+		"description": "Bestätigungsschaltfläche des Löschens"
+	},
+	"webhooks_saved": {
+		"message": "Gespeichert.",
+		"description": "Status nach dem Speichern eines Endpunkts"
+	},
+	"webhooks_log_heading": {
+		"message": "Zustellungen",
+		"description": "Überschrift des Zustellprotokolls eines Endpunkts"
+	},
+	"webhooks_log_caption": {
+		"message": "Letzte Zustellungen dieses Endpunkts mit Status und letzter Antwort",
+		"description": "Tabellenbeschriftung des Zustellprotokolls (Bildschirmleser)"
+	},
+	"webhooks_log_none": {
+		"message": "Noch keine Zustellungen.",
+		"description": "Wird angezeigt, wenn ein Endpunkt keine Zustellungen hat"
+	},
+	"webhooks_log_column_event": {
+		"message": "Ereignis",
+		"description": "Spaltenkopf: der Ereignistyp"
+	},
+	"webhooks_log_column_state": {
+		"message": "Status",
+		"description": "Spaltenkopf: der Status einer Zustellung"
+	},
+	"webhooks_log_column_attempts": {
+		"message": "Versuche",
+		"description": "Spaltenkopf: bisherige fehlgeschlagene Versuche"
+	},
+	"webhooks_log_column_answer": {
+		"message": "Letzte Antwort",
+		"description": "Spaltenkopf: die letzte HTTP-Antwort des Empfängers"
+	},
+	"webhooks_log_column_error": {
+		"message": "Letzter Fehler",
+		"description": "Spaltenkopf: der letzte Fehler einer Zustellung"
+	},
+	"webhooks_log_column_time": {
+		"message": "Erstellt",
+		"description": "Spaltenkopf: wann das Ereignis erfasst wurde"
+	},
+	"webhooks_state_pending": {
+		"message": "Wartet",
+		"description": "Eine Zustellung, die auf ihren nächsten Versuch wartet"
+	},
+	"webhooks_state_delivered": {
+		"message": "Zugestellt",
+		"description": "Eine Zustellung, die der Empfänger angenommen hat"
+	},
+	"webhooks_state_dead": {
+		"message": "Fehlgeschlagen",
+		"description": "Eine Zustellung, die nach dem letzten Versuch fehlgeschlagen ist"
+	},
+	"webhooks_state_vetoed": {
+		"message": "Verhindert",
+		"description": "Eine Zustellung, die ein Plugin nicht senden ließ"
+	},
+	"webhooks_redeliver": {
+		"message": "Erneut senden",
+		"description": "Schaltfläche zum erneuten Einreihen einer Zustellung"
+	},
+	"webhooks_redelivered": {
+		"message": "Erneut eingereiht.",
+		"description": "Status nach dem erneuten Einreihen einer Zustellung"
+	},
+	"webhooks_error_not_a_url": {
+		"message": "Geben Sie eine vollständige Adresse ein.",
+		"description": "Ablehnung: die URL ist nicht lesbar"
+	},
+	"webhooks_error_not_https": {
+		"message": "Die Adresse muss mit https:// beginnen.",
+		"description": "Ablehnung: die URL ist nicht HTTPS"
+	},
+	"webhooks_error_credentials": {
+		"message": "Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.",
+		"description": "Ablehnung: die URL enthält Zugangsdaten"
+	},
+	"webhooks_error_no_host": {
+		"message": "Die Adresse hat keinen Rechnernamen.",
+		"description": "Ablehnung: die URL hat keinen Rechner"
+	},
+	"webhooks_error_private_address": {
+		"message": "Die Adresse zeigt in ein privates Netz, das diese Instanz nicht erlaubt.",
+		"description": "Ablehnung: der Rechner löst zu einer privaten Adresse auf"
+	},
+	"webhooks_error_unresolved": {
+		"message": "Der Rechnername lässt sich nicht auflösen.",
+		"description": "Ablehnung: der Rechnername kann nicht nachgeschlagen werden"
+	},
+	"webhooks_error_no_events": {
+		"message": "Wählen Sie mindestens ein Ereignis.",
+		"description": "Ablehnung: kein Ereignis ist angekreuzt"
+	},
+	"webhooks_error_unknown_event": {
+		"message": "Eines der gewählten Ereignisse gibt es nicht.",
+		"description": "Ablehnung: ein Ereignisname ist unbekannt"
+	}
 }
