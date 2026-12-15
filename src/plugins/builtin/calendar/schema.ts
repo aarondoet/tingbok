@@ -1,0 +1,212 @@
+import { sql } from "drizzle-orm";
+import {
+	boolean,
+	check,
+	index,
+	integer,
+	jsonb,
+	pgSchema,
+	primaryKey,
+	text,
+	uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/*
+ * The tables of `builtin:calendar`, in the plugin's own schema.
+ *
+ * - `account` is a CalDAV account: one per user (`scope` user, with an owner) or one shared by the instance
+ *   (`scope` shared). Its password is sealed with `ctx.secrets`; the column never holds the plain text.
+ * - `calendar` is a collection the server reported for an account. `pull` and `push` say what the app may
+ *   do with it; the default calendar of a user is the one with `is_default` (owner set, push on).
+ * - `source_event` holds what other plugins registered through `upsertEvent`, with the audience and the
+ *   time zone context the caller gave. It is a tombstone (`removed`) once `removeEvent` ran.
+ * - `link` is one event in one calendar: the object's href and ETag, and the hash of what was last pushed.
+ * - `task` is the outbox of the pushes: one row per link that must change, written in the transaction of
+ *   the change and removed by the push job once it converged. `version` counts the changes, so a newer
+ *   change is never removed by an older job.
+ * - `kind_setting` is a user's choice for a source kind: on or off, and the calendar its events go to.
+ *
+ * Timestamps are ISO instants (UTC, milliseconds) and wall-clock values are ISO text, as in the other
+ * built-in plugins.
+ */
+
+/** The plugin's schema (`plugin_<ns>_<name>`, see `pluginSchemaName` in the SDK). */
+export const calendarSchema = pgSchema("plugin_builtin_calendar");
+
+/** The scopes of an account. */
+export const ACCOUNT_SCOPES = ["user", "shared"] as const;
+export type AccountScope = (typeof ACCOUNT_SCOPES)[number];
+
+/** The states of a link. */
+export const LINK_STATES = [
+	"synced",
+	"externally_modified",
+	"cancelled",
+] as const;
+export type LinkState = (typeof LINK_STATES)[number];
+
+/** The kinds of a task: write the event, or remove it (or cancel it). */
+export const TASK_KINDS = ["put", "delete"] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+
+export const account = calendarSchema.table(
+	"account",
+	{
+		id: text("id").primaryKey(),
+		scope: text("scope").notNull(),
+		/** The user an account belongs to; absent for a shared account. */
+		ownerId: text("owner_id"),
+		label: text("label").notNull(),
+		serverUrl: text("server_url").notNull(),
+		username: text("username").notNull(),
+		/** The password sealed with `ctx.secrets` (scope `account:<id>`). */
+		sealedPassword: text("sealed_password").notNull(),
+		createdAt: text("created_at").notNull(),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [
+		index("calendar_account_owner_idx").on(table.ownerId),
+		check(
+			"calendar_account_scope",
+			// raw-sql: a check constraint names the scope values, which Drizzle has no helper for.
+			sql`${table.scope} IN ('user', 'shared')`,
+		),
+		check(
+			"calendar_account_owner",
+			// raw-sql: an owner is present exactly for a user's account; Drizzle has no helper for that rule.
+			sql`(${table.scope} = 'user') = (${table.ownerId} IS NOT NULL)`,
+		),
+	],
+);
+
+export const calendar = calendarSchema.table(
+	"calendar",
+	{
+		id: text("id").primaryKey(),
+		accountId: text("account_id")
+			.notNull()
+			.references(() => account.id, { onDelete: "cascade" }),
+		/** The owner of the account (copied here so a user has at most one default calendar). */
+		ownerId: text("owner_id"),
+		href: text("href").notNull(),
+		displayName: text("display_name").notNull(),
+		ctag: text("ctag"),
+		pull: boolean("pull").notNull().default(false),
+		push: boolean("push").notNull().default(false),
+		isDefault: boolean("is_default").notNull().default(false),
+		createdAt: text("created_at").notNull(),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("calendar_href_idx").on(table.accountId, table.href),
+		uniqueIndex("calendar_default_idx")
+			.on(table.ownerId)
+			.where(
+				// raw-sql: a partial index names its predicate in SQL, which Drizzle takes only as a fragment.
+				sql`${table.isDefault}`,
+			),
+		check(
+			"calendar_default_push",
+			// raw-sql: a default calendar is a user's writable one; Drizzle has no helper for that rule.
+			sql`NOT ${table.isDefault} OR (${table.push} AND ${table.ownerId} IS NOT NULL)`,
+		),
+	],
+);
+
+export const sourceEvent = calendarSchema.table(
+	"source_event",
+	{
+		sourceKey: text("source_key").primaryKey(),
+		/** The plugin and kind the key names (`<plugin>/<kind>:<id>`). */
+		pluginId: text("plugin_id").notNull(),
+		kind: text("kind").notNull(),
+		/** The event as the caller gave it: wall-clock values as ISO text, no instants. */
+		payload: jsonb("payload").notNull(),
+		/** The audience (`{ users, groups, everyone, sharedCalendar }`). */
+		audience: jsonb("audience").notNull(),
+		/** The time zone context the caller passed, sent to `ctx.time.getTimezone` when the event is written. */
+		context: jsonb("context"),
+		payloadHash: text("payload_hash").notNull(),
+		removed: boolean("removed").notNull().default(false),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [index("calendar_source_kind_idx").on(table.pluginId, table.kind)],
+);
+
+export const link = calendarSchema.table(
+	"link",
+	{
+		id: text("id").primaryKey(),
+		sourceKey: text("source_key")
+			.notNull()
+			.references(() => sourceEvent.sourceKey),
+		calendarId: text("calendar_id")
+			.notNull()
+			.references(() => calendar.id, { onDelete: "cascade" }),
+		uid: text("uid").notNull(),
+		href: text("href"),
+		etag: text("etag"),
+		/** The hash of the calendar text last written, so an unchanged event is not written again. */
+		lastPushedHash: text("last_pushed_hash"),
+		state: text("state").notNull().default("synced"),
+		createdAt: text("created_at").notNull(),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("calendar_link_target_idx").on(
+			table.sourceKey,
+			table.calendarId,
+		),
+		check(
+			"calendar_link_state",
+			// raw-sql: a check constraint names the state values, which Drizzle has no helper for.
+			sql`${table.state} IN ('synced', 'externally_modified', 'cancelled')`,
+		),
+	],
+);
+
+export const task = calendarSchema.table(
+	"task",
+	{
+		id: text("id").primaryKey(),
+		sourceKey: text("source_key")
+			.notNull()
+			.references(() => sourceEvent.sourceKey),
+		calendarId: text("calendar_id")
+			.notNull()
+			.references(() => calendar.id, { onDelete: "cascade" }),
+		kind: text("kind").notNull(),
+		/** Counts the changes of this target; the job removes the row only if it still has the version it did.  */
+		version: integer("version").notNull().default(1),
+		attempts: integer("attempts").notNull().default(0),
+		lastError: text("last_error"),
+		createdAt: text("created_at").notNull(),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("calendar_task_target_idx").on(
+			table.sourceKey,
+			table.calendarId,
+		),
+		check(
+			"calendar_task_kind",
+			// raw-sql: a check constraint names the kinds, which Drizzle has no helper for.
+			sql`${table.kind} IN ('put', 'delete')`,
+		),
+	],
+);
+
+export const kindSetting = calendarSchema.table(
+	"kind_setting",
+	{
+		userId: text("user_id").notNull(),
+		/** The source kind's key (`<plugin>/<kind>`). */
+		kindKey: text("kind_key").notNull(),
+		enabled: boolean("enabled").notNull(),
+		calendarId: text("calendar_id").references(() => calendar.id, {
+			onDelete: "set null",
+		}),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.kindKey] })],
+);

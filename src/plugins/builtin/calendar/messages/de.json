@@ -1,0 +1,16 @@
+{
+	"title": "Kalender",
+	"description": "CalDAV-Kalenderkonten verbinden, die Termine der App (Sitzungen, Fristen) dorthin senden und den Personen überlassen, was sie erhalten.",
+	"permission_read": {
+		"message": "Kalender nutzen",
+		"description": "Bezeichnung der Berechtigung, eigene Kalenderkonten zu verbinden und zu wählen, was sie erhalten."
+	},
+	"permission_create_event": {
+		"message": "Kalendertermine anlegen",
+		"description": "Bezeichnung der Berechtigung, Termine in beschreibbaren Kalendern anzulegen."
+	},
+	"permission_manage": {
+		"message": "Gemeinsame Kalender verwalten",
+		"description": "Bezeichnung der Berechtigung, gemeinsame Kalenderkonten und die Kalendereinstellungen der Instanz zu verwalten."
+	}
+}

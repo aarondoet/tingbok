@@ -1,0 +1,16 @@
+{
+	"title": "Calendars",
+	"description": "Connect CalDAV calendar accounts, send the app's events (meetings, deadlines) to them and let people choose what they receive.",
+	"permission_read": {
+		"message": "Use calendars",
+		"description": "Label of the permission to connect your own calendar accounts and choose what they receive."
+	},
+	"permission_create_event": {
+		"message": "Create calendar events",
+		"description": "Label of the permission to create events in writable calendars."
+	},
+	"permission_manage": {
+		"message": "Manage shared calendars",
+		"description": "Label of the permission to configure shared calendar accounts and the instance's calendar settings."
+	}
+}

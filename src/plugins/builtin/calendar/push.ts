@@ -1,0 +1,317 @@
+/*
+ * The push worker: writes one event to one calendar, or removes it (or cancels it), for one task. It is
+ * idempotent and converges on retry: the calendar text is compared with the hash of the last write, a create
+ * that finds the object refetches its ETag and updates it, an update that fails its ETag check overwrites the
+ * newer calendar-side version (Q19: the app's version wins at its next change), and a 404 on update recreates
+ * the object. The link records what was written only after the server answered, so a crash in between is
+ * simply repeated.
+ */
+import { and, eq } from "drizzle-orm";
+import type { PluginDb } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import {
+	createObject,
+	currentEtag,
+	type DavConnection,
+	deleteObject,
+	updateObject,
+} from "./dav.ts";
+import { buildIcs, type IcsStatus } from "./ics.ts";
+import {
+	hashOf,
+	type StoredPayload,
+	uidOf,
+	wallClocksOf,
+	newId,
+} from "./source.ts";
+import { calendar, account, link, sourceEvent, task } from "./schema.ts";
+
+/** The services a push needs from the plugin. */
+export interface PushEnv {
+	now(): Temporal.Instant;
+	baseUrl: string;
+	/** `delete` removes events from calendars, `cancel` marks them cancelled (the instance setting). */
+	removeMode(): Promise<"delete" | "cancel">;
+	/** The time zone of an event's context (`ctx.time.getTimezone`). */
+	zoneOf(context: unknown): Promise<string>;
+	/** The connection of an account: its server, its user and its password (opened here). */
+	connectionOf(accountRow: {
+		id: string;
+		serverUrl: string;
+		username: string;
+		sealedPassword: string;
+	}): DavConnection;
+}
+
+/** The job a push runs for: one target of one event, at the version the job was queued for. */
+export interface PushJob {
+	sourceKey: string;
+	calendarId: string;
+	version: number;
+}
+
+/** A write the server refused (its status is in the message). */
+export class PushError extends Error {
+	override name = "PushError";
+	readonly status: number;
+
+	constructor(status: number, action: string) {
+		super(`The calendar server refused the ${action} (HTTP ${status})`);
+		this.status = status;
+	}
+}
+
+const STATUS: Record<"confirmed" | "tentative" | "cancelled", IcsStatus> = {
+	confirmed: "CONFIRMED",
+	tentative: "TENTATIVE",
+	cancelled: "CANCELLED",
+};
+
+/** A status of the 2xx range. */
+function succeeded(status: number): boolean {
+	return status >= 200 && status < 300;
+}
+
+/** The file name of a new object: its UID, percent-encoded, as `.ics`. */
+export function filenameFor(uid: string): string {
+	return `${encodeURIComponent(uid)}.ics`;
+}
+
+/**
+ * Writes the calendar text: updates the object when the link knows it (refetching the ETag on a conflict and
+ * overwriting), and creates it otherwise (if it turns out to exist, the same update runs). Returns the object's
+ * address and ETag.
+ */
+export async function putEvent(
+	connection: DavConnection,
+	target: {
+		calendarHref: string;
+		filename: string;
+		href?: string | null;
+		etag?: string | null;
+	},
+	iCalString: string,
+): Promise<{ href: string; etag?: string }> {
+	if (target.href) {
+		const known = target.href;
+		const first =
+			target.etag !== undefined && target.etag !== null
+				? await updateObject(connection, known, target.etag, iCalString)
+				: undefined;
+		if (first !== undefined && succeeded(first.status)) {
+			return {
+				href: known,
+				...(first.etag === undefined ? {} : { etag: first.etag }),
+			};
+		}
+		if (first === undefined || first.status === 412 || first.status === 404) {
+			const current = await currentEtag(connection, known);
+			if (current !== undefined) {
+				const again = await updateObject(
+					connection,
+					known,
+					current,
+					iCalString,
+				);
+				if (succeeded(again.status)) {
+					return {
+						href: known,
+						...(again.etag === undefined ? {} : { etag: again.etag }),
+					};
+				}
+			}
+		} else {
+			throw new PushError(first.status, "update");
+		}
+	}
+	const created = await createObject(
+		connection,
+		target.calendarHref,
+		target.filename,
+		iCalString,
+	);
+	if (succeeded(created.status)) {
+		return {
+			href: created.href,
+			...(created.etag === undefined ? {} : { etag: created.etag }),
+		};
+	}
+	if (created.status === 412) {
+		const current = await currentEtag(connection, created.href);
+		if (current !== undefined) {
+			const updated = await updateObject(
+				connection,
+				created.href,
+				current,
+				iCalString,
+			);
+			if (succeeded(updated.status)) {
+				return {
+					href: created.href,
+					...(updated.etag === undefined ? {} : { etag: updated.etag }),
+				};
+			}
+		}
+	}
+	throw new PushError(created.status, "create");
+}
+
+/** Removes an object: with its ETag, and again without it when the server reports a conflict. */
+async function removeObject(
+	connection: DavConnection,
+	href: string,
+	etag: string | null,
+): Promise<void> {
+	let answer = await deleteObject(connection, href, etag ?? undefined);
+	if (answer.status === 412) {
+		const current = await currentEtag(connection, href);
+		if (current === undefined) return;
+		answer = await deleteObject(connection, href, current);
+	}
+	if (!succeeded(answer.status) && answer.status !== 404) {
+		throw new PushError(answer.status, "delete");
+	}
+}
+
+/** Runs one push job: brings one target in line with its event, then removes the task it was for. */
+export async function runPush(
+	db: PluginDb,
+	env: PushEnv,
+	job: PushJob,
+): Promise<void> {
+	const [current] = await db
+		.select()
+		.from(task)
+		.where(
+			and(
+				eq(task.sourceKey, job.sourceKey),
+				eq(task.calendarId, job.calendarId),
+			),
+		);
+	if (current === undefined) return;
+	try {
+		// A `delete` task removes the target: its event is gone for it (the source was removed, or the target is
+		// no longer wanted, as when a user disables the kind).
+		await converge(db, env, job, current.kind === "delete");
+	} catch (error) {
+		await db
+			.update(task)
+			.set({
+				attempts: current.attempts + 1,
+				lastError: error instanceof Error ? error.message : String(error),
+				updatedAt: env.now().toString(),
+			})
+			.where(eq(task.id, current.id));
+		throw error;
+	}
+	// A newer change of the same target bumped the version: its own job finishes it.
+	await db
+		.delete(task)
+		.where(and(eq(task.id, current.id), eq(task.version, current.version)));
+}
+
+/** Writes or removes the target as the event says now. */
+async function converge(
+	db: PluginDb,
+	env: PushEnv,
+	job: PushJob,
+	unwanted: boolean,
+): Promise<void> {
+	const [source] = await db
+		.select()
+		.from(sourceEvent)
+		.where(eq(sourceEvent.sourceKey, job.sourceKey));
+	const [target] = await db
+		.select()
+		.from(calendar)
+		.where(eq(calendar.id, job.calendarId));
+	if (source === undefined || target === undefined) return;
+	const [owner] = await db
+		.select()
+		.from(account)
+		.where(eq(account.id, target.accountId));
+	if (owner === undefined) return;
+	const [existing] = await db
+		.select()
+		.from(link)
+		.where(
+			and(
+				eq(link.sourceKey, job.sourceKey),
+				eq(link.calendarId, job.calendarId),
+			),
+		);
+	const connection = env.connectionOf(owner);
+	const uid = existing?.uid ?? uidOf(job.sourceKey, env.baseUrl);
+	const payload = source.payload as StoredPayload;
+	const removing = source.removed || unwanted;
+	const mode = await env.removeMode();
+	const stamp = env.now();
+
+	if (removing && (mode === "delete" || existing === undefined)) {
+		if (existing === undefined) return;
+		if (existing.href)
+			await removeObject(connection, existing.href, existing.etag);
+		await db.delete(link).where(eq(link.id, existing.id));
+		return;
+	}
+	if (removing && existing?.state === "cancelled") return;
+
+	const status = removing ? STATUS.cancelled : STATUS[payload.status];
+	const { start, end } = wallClocksOf(payload);
+	const zone = await env.zoneOf(source.context);
+	const ics = buildIcs(
+		{
+			uid,
+			stamp: removing ? stamp : Temporal.Instant.from(source.updatedAt),
+			title: payload.title,
+			start,
+			...(end === undefined ? {} : { end }),
+			...(payload.description === undefined
+				? {}
+				: { description: payload.description }),
+			...(payload.location === undefined ? {} : { location: payload.location }),
+			...(payload.url === undefined ? {} : { url: payload.url }),
+			status,
+		},
+		zone,
+	);
+	const hash = hashOf(ics);
+	if (
+		existing !== undefined &&
+		existing.href &&
+		existing.lastPushedHash === hash &&
+		existing.state === (removing ? "cancelled" : "synced")
+	) {
+		return;
+	}
+	const written = await putEvent(
+		connection,
+		{
+			calendarHref: target.href,
+			filename: filenameFor(uid),
+			href: existing?.href ?? null,
+			etag: existing?.etag ?? null,
+		},
+		ics,
+	);
+	const at = stamp.toString();
+	const values = {
+		href: written.href,
+		etag: written.etag ?? null,
+		lastPushedHash: hash,
+		state: removing ? "cancelled" : "synced",
+		updatedAt: at,
+	};
+	if (existing === undefined) {
+		await db.insert(link).values({
+			id: newId(),
+			sourceKey: job.sourceKey,
+			calendarId: job.calendarId,
+			uid,
+			...values,
+			createdAt: at,
+		});
+	} else {
+		await db.update(link).set(values).where(eq(link.id, existing.id));
+	}
+}

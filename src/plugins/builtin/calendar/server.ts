@@ -1,0 +1,718 @@
+import { defineServer, exportsFor } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { and, eq, gt } from "drizzle-orm";
+import * as v from "valibot";
+import {
+	calendarsFor,
+	deleteAccount,
+	listAccounts,
+	passwordScope,
+	saveAccount,
+	setCalendarFlags,
+} from "./accounts.ts";
+import { type DavConnection, discoverCalendars } from "./dav.ts";
+import { buildIcs } from "./ics.ts";
+import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
+import { globalSettings, REMOVE_MODES } from "./manifest.ts";
+import { account, calendar, kindSetting, sourceEvent } from "./schema.ts";
+import { filenameFor, putEvent, runPush } from "./push.ts";
+import {
+	newId,
+	parseSourceKey,
+	reconcileSource,
+	removeSource,
+	type SourceEnv,
+	upsertSource,
+} from "./source.ts";
+import type { CalendarEventInput, CalendarExports } from "./types.ts";
+
+/** The actor the host passes to an action or a job's caller (a user, a token, the system or nobody). */
+type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+
+const PERMISSION_READ = "builtin:calendar.read";
+const PERMISSION_CREATE = "builtin:calendar.create-event";
+const PERMISSION_MANAGE = "builtin:calendar.manage";
+
+const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
+const serverUrl = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(8),
+	v.maxLength(2048),
+);
+const username = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200));
+const password = v.optional(v.pipe(v.string(), v.maxLength(500)));
+const kindKey = v.pipe(v.string(), v.regex(/^[^/]+\/[a-z][a-z0-9_-]*$/));
+
+const calendarView = v.object({
+	id: v.string(),
+	displayName: v.string(),
+	href: v.string(),
+	pull: v.boolean(),
+	push: v.boolean(),
+	isDefault: v.boolean(),
+});
+
+const accountViewSchema = v.object({
+	id: v.string(),
+	scope: v.picklist(["user", "shared"]),
+	label: v.string(),
+	serverUrl: v.string(),
+	username: v.string(),
+	calendars: v.array(calendarView),
+});
+
+const accountInput = v.object({
+	label,
+	serverUrl,
+	username,
+	password,
+});
+
+const declared = {
+	calendars: {
+		input: v.object({}),
+		output: v.array(
+			v.object({
+				id: v.string(),
+				accountId: v.string(),
+				displayName: v.string(),
+				scope: v.picklist(["user", "shared"]),
+				pull: v.boolean(),
+				push: v.boolean(),
+				isDefault: v.boolean(),
+			}),
+		),
+	},
+	accounts: {
+		input: v.object({}),
+		output: v.array(accountViewSchema),
+	},
+	testAccount: {
+		input: v.object({
+			serverUrl,
+			username,
+			password,
+			accountId: v.optional(id),
+		}),
+		output: v.object({
+			calendars: v.array(
+				v.object({ href: v.string(), displayName: v.string() }),
+			),
+		}),
+	},
+	saveAccount: {
+		input: v.object({ id: v.optional(id), ...accountInput.entries }),
+		output: accountViewSchema,
+	},
+	deleteAccount: {
+		input: v.object({ id }),
+		output: v.object({}),
+	},
+	setCalendar: {
+		input: v.object({
+			calendarId: id,
+			pull: v.optional(v.boolean()),
+			push: v.optional(v.boolean()),
+			isDefault: v.optional(v.boolean()),
+		}),
+		output: calendarView,
+	},
+	sharedAccounts: {
+		input: v.object({}),
+		output: v.array(accountViewSchema),
+	},
+	saveSharedAccount: {
+		input: v.object({ id: v.optional(id), ...accountInput.entries }),
+		output: accountViewSchema,
+	},
+	deleteSharedAccount: {
+		input: v.object({ id }),
+		output: v.object({}),
+	},
+	settings: {
+		input: v.object({}),
+		output: v.object({
+			removeMode: v.picklist(REMOVE_MODES),
+			sharedCalendarId: v.optional(v.string()),
+		}),
+	},
+	saveSettings: {
+		input: v.object({
+			removeMode: v.picklist(REMOVE_MODES),
+			sharedCalendarId: v.optional(id),
+		}),
+		output: v.object({}),
+	},
+	sourceKinds: {
+		input: v.object({}),
+		output: v.array(
+			v.object({
+				key: v.string(),
+				pluginId: v.string(),
+				label: v.string(),
+				defaultEnabled: v.boolean(),
+				enabled: v.boolean(),
+				calendarId: v.optional(v.string()),
+			}),
+		),
+	},
+	saveSourceKind: {
+		input: v.object({
+			key: kindKey,
+			enabled: v.boolean(),
+			calendarId: v.optional(id),
+		}),
+		output: v.object({}),
+	},
+	createEvent: {
+		input: v.object({
+			calendarId: id,
+			title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
+			start: v.pipe(v.string(), v.minLength(10), v.maxLength(19)),
+			end: v.optional(v.pipe(v.string(), v.minLength(10), v.maxLength(19))),
+			allDay: v.boolean(),
+			location: v.optional(v.pipe(v.string(), v.maxLength(300))),
+			description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
+		}),
+		output: v.object({ href: v.string() }),
+	},
+	resyncAll: {
+		input: v.object({}),
+		output: v.object({}),
+	},
+};
+
+/** The time zone-free instant of now, as the job and the rows store it. */
+const nowInstant = () => Temporal.Now.instant();
+
+export default defineServer({
+	actions: declared,
+	setup: (ctx) => {
+		const registry = createKindRegistry();
+		const settings = ctx.settings.global;
+		const readGlobal = async () =>
+			v.parse(globalSettings, await settings.get());
+
+		/** A check that a kind is registered (events of an unknown kind are refused). */
+		const kindKnown = (key: string) => registry.get(key) !== undefined;
+
+		/** The connection of an account, with its password opened for one request. */
+		const connectionOf = (row: {
+			id: string;
+			serverUrl: string;
+			username: string;
+			sealedPassword: string;
+		}): DavConnection => ({
+			serverUrl: row.serverUrl,
+			username: row.username,
+			password: ctx.secrets.open(row.sealedPassword, passwordScope(row.id)),
+			fetch: (url, init) => ctx.http.fetch(url, init),
+		});
+
+		/** Discovers the calendars of a server; a refused address or a failed login is named by a code. */
+		const discover = async (input: {
+			serverUrl: string;
+			username: string;
+			password: string;
+		}) => {
+			try {
+				return await discoverCalendars({
+					...input,
+					fetch: (url, init) => ctx.http.fetch(url, init),
+				});
+			} catch (error) {
+				if (typeof (error as { problem?: unknown }).problem === "string") {
+					throw new Error("account-address-refused", { cause: error });
+				}
+				throw new Error("account-unreachable", { cause: error });
+			}
+		};
+
+		const accountEnv = {
+			now: () => nowInstant().toString(),
+			seal: (plaintext: string, scope: string) =>
+				ctx.secrets.seal(plaintext, scope),
+			open: (sealed: string, scope: string) => ctx.secrets.open(sealed, scope),
+			discover,
+		};
+
+		const sourceEnvWith = (): SourceEnv => ({
+			now: nowInstant,
+			baseUrl: ctx.config.baseUrl,
+			users: ctx.users,
+			sharedCalendarId: async () => (await readGlobal()).sharedCalendarId,
+			kindDefault: (key) => registry.get(key)?.defaultEnabled,
+			queued: async (tx, target) => {
+				await ctx.hooks.run(queuedPoint, target, { tx });
+			},
+		});
+
+		const pushEnv = () => ({
+			now: nowInstant,
+			baseUrl: ctx.config.baseUrl,
+			removeMode: async () => (await readGlobal()).removeMode,
+			zoneOf: (context: unknown) => ctx.time.getTimezone(context),
+			connectionOf,
+		});
+
+		// The outbox point of a task: written in the transaction that queues it; its after handler starts the push.
+		const queuedPoint = ctx.hooks.defineHook(
+			"task.queued",
+			v.object({
+				sourceKey: v.string(),
+				calendarId: v.string(),
+				version: v.number(),
+			}),
+		);
+		ctx.hooks.after(queuedPoint, async (target) => {
+			await ctx.jobs.enqueue("push", target, {
+				key: `push:${target.sourceKey}:${target.calendarId}:${target.version}`,
+			});
+		});
+
+		// Jobs.
+		ctx.jobs.define<{ sourceKey: string; calendarId: string; version: number }>(
+			"push",
+			async (job) => {
+				await runPush(ctx.db, pushEnv(), job);
+			},
+		);
+
+		type ResyncJob = {
+			after?: string;
+			kindKey?: string;
+			everyone?: boolean;
+			groups?: string[];
+		};
+		/**
+		 * Reconciles the stored events one page at a time: all of them, or those of one kind, or those whose
+		 * audience names a group or everyone. Each event is reconciled in its own transaction.
+		 */
+		ctx.jobs.define<ResyncJob>("resync", async (job) => {
+			const pageSize = 100;
+			const filtered =
+				job.kindKey !== undefined ||
+				job.everyone === true ||
+				job.groups !== undefined;
+			const rows = await ctx.db
+				.select({
+					sourceKey: sourceEvent.sourceKey,
+					audience: sourceEvent.audience,
+					pluginId: sourceEvent.pluginId,
+					kind: sourceEvent.kind,
+				})
+				.from(sourceEvent)
+				.where(
+					job.after === undefined
+						? undefined
+						: gt(sourceEvent.sourceKey, job.after),
+				)
+				.orderBy(sourceEvent.sourceKey)
+				.limit(pageSize);
+			for (const row of rows) {
+				const audience = row.audience as {
+					everyone?: boolean;
+					groups?: string[];
+				};
+				const matches =
+					!filtered ||
+					(job.kindKey !== undefined &&
+						`${row.pluginId}/${row.kind}` === job.kindKey) ||
+					(job.everyone === true && audience.everyone === true) ||
+					(job.groups !== undefined &&
+						(audience.groups ?? []).some((group) =>
+							job.groups!.includes(group),
+						));
+				if (matches)
+					await reconcileSource(ctx.db, sourceEnvWith(), row.sourceKey);
+			}
+			if (rows.length === pageSize) {
+				const last = rows[rows.length - 1]!.sourceKey;
+				await ctx.jobs.enqueue(
+					"resync",
+					{ ...job, after: last },
+					{ key: `resync:${last}:${JSON.stringify(job)}` },
+				);
+			}
+		});
+
+		// Core events: a user's groups, accounts and sign-in change who receives what.
+		ctx.hooks.after("group.changed", async ({ added, removed }) => {
+			const changed = [...added, ...removed];
+			if (changed.length === 0) return;
+			await ctx.jobs.enqueue(
+				"resync",
+				{ groups: changed },
+				{
+					key: `resync-groups:${changed.sort().join(",")}:${nowInstant().toString()}`,
+				},
+			);
+		});
+		ctx.hooks.after("user.created", async () => {
+			await ctx.jobs.enqueue(
+				"resync",
+				{ everyone: true },
+				{ key: `resync-everyone:${nowInstant().toString()}` },
+			);
+		});
+		ctx.hooks.after("user.deleted", async ({ userId }) => {
+			await ctx.db.transaction(async (tx) => {
+				await tx
+					.delete(account)
+					.where(and(eq(account.scope, "user"), eq(account.ownerId, userId)));
+				await tx.delete(kindSetting).where(eq(kindSetting.userId, userId));
+			});
+		});
+
+		// -- Actions --------------------------------------------------------------------------------
+
+		/** The user an action acts for; a request without a signed-in user is refused. */
+		const userOf = (actor: Actor): string => {
+			if (actor.kind !== "user" || actor.id === undefined) {
+				throw new Error("sign-in-required");
+			}
+			return actor.id;
+		};
+
+		const isAdmin = (actor: Actor) =>
+			ctx.permissions.allows(actor, PERMISSION_MANAGE);
+
+		ctx.actions.define("calendars", {
+			...declared.calendars,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor }) => calendarsFor(ctx.db, userOf(actor)),
+		});
+
+		ctx.actions.define("accounts", {
+			...declared.accounts,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor }) =>
+				listAccounts(ctx.db, "user", userOf(actor)),
+		});
+
+		ctx.actions.define("testAccount", {
+			...declared.testAccount,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const userId = userOf(actor);
+				let secret = input.password ?? "";
+				if (secret === "") {
+					const [owned] = await ctx.db
+						.select()
+						.from(account)
+						.where(
+							and(
+								eq(account.id, input.accountId ?? ""),
+								eq(account.scope, "user"),
+								eq(account.ownerId, userId),
+							),
+						);
+					if (owned === undefined) throw new Error("password-required");
+					secret = ctx.secrets.open(
+						owned.sealedPassword,
+						passwordScope(owned.id),
+					);
+				}
+				const found = await discover({
+					serverUrl: input.serverUrl,
+					username: input.username,
+					password: secret,
+				});
+				return {
+					calendars: found.map((item) => ({
+						href: item.href,
+						displayName: item.displayName,
+					})),
+				};
+			},
+		});
+
+		ctx.actions.define("saveAccount", {
+			...declared.saveAccount,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const userId = userOf(actor);
+				const { id: accountId, ...fields } = input;
+				return saveAccount(
+					ctx.db,
+					accountEnv,
+					"user",
+					userId,
+					accountId,
+					fields,
+				);
+			},
+		});
+
+		ctx.actions.define("deleteAccount", {
+			...declared.deleteAccount,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				await deleteAccount(ctx.db, "user", userOf(actor), input.id);
+				return {};
+			},
+		});
+
+		ctx.actions.define("setCalendar", {
+			...declared.setCalendar,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const userId = userOf(actor);
+				const [row] = await ctx.db
+					.select({ ownerId: calendar.ownerId })
+					.from(calendar)
+					.where(eq(calendar.id, input.calendarId));
+				const shared = row !== undefined && row.ownerId === null;
+				if (shared && !(await isAdmin(actor))) {
+					throw new Error("calendar-not-found");
+				}
+				const { calendarId, ...flags } = input;
+				return setCalendarFlags(
+					ctx.db,
+					{ now: () => nowInstant().toString() },
+					calendarId,
+					{ ownerId: userId, shared },
+					flags,
+				);
+			},
+		});
+
+		ctx.actions.define("sharedAccounts", {
+			...declared.sharedAccounts,
+			permission: PERMISSION_MANAGE,
+			handler: async () => listAccounts(ctx.db, "shared"),
+		});
+
+		ctx.actions.define("saveSharedAccount", {
+			...declared.saveSharedAccount,
+			permission: PERMISSION_MANAGE,
+			handler: async (input) => {
+				const { id: accountId, ...fields } = input;
+				return saveAccount(
+					ctx.db,
+					accountEnv,
+					"shared",
+					undefined,
+					accountId,
+					fields,
+				);
+			},
+		});
+
+		ctx.actions.define("deleteSharedAccount", {
+			...declared.deleteSharedAccount,
+			permission: PERMISSION_MANAGE,
+			handler: async (input) => {
+				await deleteAccount(ctx.db, "shared", undefined, input.id);
+				return {};
+			},
+		});
+
+		ctx.actions.define("settings", {
+			...declared.settings,
+			permission: PERMISSION_MANAGE,
+			handler: async () => {
+				const current = await readGlobal();
+				return {
+					removeMode: current.removeMode,
+					...(current.sharedCalendarId === undefined
+						? {}
+						: { sharedCalendarId: current.sharedCalendarId }),
+				};
+			},
+		});
+
+		ctx.actions.define("saveSettings", {
+			...declared.saveSettings,
+			permission: PERMISSION_MANAGE,
+			handler: async (input) => {
+				if (input.sharedCalendarId !== undefined) {
+					const [row] = await ctx.db
+						.select({ ownerId: calendar.ownerId, push: calendar.push })
+						.from(calendar)
+						.where(eq(calendar.id, input.sharedCalendarId));
+					if (row === undefined || row.ownerId !== null || !row.push) {
+						throw new Error("calendar-not-found");
+					}
+				}
+				await settings.set({
+					removeMode: input.removeMode,
+					...(input.sharedCalendarId === undefined
+						? {}
+						: { sharedCalendarId: input.sharedCalendarId }),
+				});
+				return {};
+			},
+		});
+
+		ctx.actions.define("sourceKinds", {
+			...declared.sourceKinds,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor }) =>
+				(await kindChoicesOf(ctx.db, registry, userOf(actor))).map(
+					(choice) => ({
+						key: choice.key,
+						pluginId: choice.pluginId,
+						label: String(choice.label),
+						defaultEnabled: choice.defaultEnabled,
+						enabled: choice.enabled,
+						...(choice.calendarId === undefined
+							? {}
+							: { calendarId: choice.calendarId }),
+					}),
+				),
+		});
+
+		ctx.actions.define("saveSourceKind", {
+			...declared.saveSourceKind,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const userId = userOf(actor);
+				if (!kindKnown(input.key)) throw new Error("source-kind-unknown");
+				if (
+					input.calendarId !== undefined &&
+					!(await calendarsFor(ctx.db, userId, { writable: true })).some(
+						(item) => item.id === input.calendarId,
+					)
+				) {
+					throw new Error("calendar-not-found");
+				}
+				await ctx.db.transaction(async (tx) => {
+					await saveKindChoice(
+						tx,
+						userId,
+						input.key,
+						{
+							enabled: input.enabled,
+							...(input.calendarId === undefined
+								? {}
+								: { calendarId: input.calendarId }),
+						},
+						nowInstant().toString(),
+					);
+				});
+				await ctx.jobs.enqueue(
+					"resync",
+					{ kindKey: input.key },
+					{ key: `resync-kind:${input.key}:${nowInstant().toString()}` },
+				);
+				return {};
+			},
+		});
+
+		ctx.actions.define("createEvent", {
+			...declared.createEvent,
+			permission: PERMISSION_CREATE,
+			handler: async (input, { actor }) => {
+				const userId = userOf(actor);
+				const [target] = await ctx.db
+					.select()
+					.from(calendar)
+					.where(eq(calendar.id, input.calendarId));
+				const writable = (
+					await calendarsFor(ctx.db, userId, { writable: true })
+				).some((item) => item.id === input.calendarId);
+				if (target === undefined || !target.push || !writable) {
+					throw new Error("calendar-not-found");
+				}
+				const [owner] = await ctx.db
+					.select()
+					.from(account)
+					.where(eq(account.id, target.accountId));
+				if (owner === undefined) throw new Error("calendar-not-found");
+				const start = input.allDay
+					? Temporal.PlainDate.from(input.start.slice(0, 10))
+					: Temporal.PlainDateTime.from(input.start);
+				const end =
+					input.end === undefined
+						? undefined
+						: input.allDay
+							? Temporal.PlainDate.from(input.end.slice(0, 10))
+							: Temporal.PlainDateTime.from(input.end);
+				const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
+				const zone = await ctx.time.getTimezone({ userId });
+				const ics = buildIcs(
+					{
+						uid,
+						stamp: nowInstant(),
+						title: input.title,
+						start,
+						...(end === undefined ? {} : { end }),
+						...(input.location ? { location: input.location } : {}),
+						...(input.description ? { description: input.description } : {}),
+						status: "CONFIRMED",
+					},
+					zone,
+				);
+				const written = await putEvent(
+					connectionOf(owner),
+					{ calendarHref: target.href, filename: filenameFor(uid) },
+					ics,
+				);
+				return { href: written.href };
+			},
+		});
+
+		ctx.actions.define("resyncAll", {
+			...declared.resyncAll,
+			permission: PERMISSION_MANAGE,
+			handler: async () => {
+				await ctx.jobs.enqueue(
+					"resync",
+					{},
+					{ key: `resync-all:${nowInstant().toString()}` },
+				);
+				return {};
+			},
+		});
+
+		// -- Exports ----------------------------------------------------------------------------------
+
+		// The exports depend on the caller: a plugin writes events and registers kinds under its own id only.
+		return exportsFor((caller): CalendarExports => ({
+			upsertEvent: async (input: CalendarEventInput, context?: unknown) => {
+				await upsertSource(
+					ctx.db,
+					sourceEnvWith(),
+					input,
+					context,
+					caller,
+					kindKnown,
+				);
+			},
+			removeEvent: async (sourceKey: string) => {
+				parseSourceKey(sourceKey, caller);
+				await removeSource(ctx.db, sourceEnvWith(), sourceKey);
+			},
+			registerSourceKind: (kind) => {
+				registry.register(caller, kind);
+			},
+			listCalendars: async (userId, options) =>
+				calendarsFor(ctx.db, userId, options),
+			getDefaultCalendar: async (userId) => {
+				const [row] = await ctx.db
+					.select()
+					.from(calendar)
+					.where(
+						and(eq(calendar.ownerId, userId), eq(calendar.isDefault, true)),
+					);
+				if (row === undefined) return undefined;
+				const [owner] = await ctx.db
+					.select({ scope: account.scope })
+					.from(account)
+					.where(eq(account.id, row.accountId));
+				return {
+					id: row.id,
+					accountId: row.accountId,
+					displayName: row.displayName,
+					scope: (owner?.scope ?? "user") as "user" | "shared",
+					pull: row.pull,
+					push: row.push,
+					isDefault: row.isDefault,
+				};
+			},
+		}));
+	},
+});
