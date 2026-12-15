@@ -8,7 +8,7 @@ const span = (
 	author: VersionSpan["author"],
 	userId: string | null = null,
 	at: string | null = "2026-12-01T10:00:00Z",
-): VersionSpan => ({ length, author, userId, at });
+): VersionSpan => ({ length, author, userId, keyId: null, at });
 
 describe("authoredSegments", () => {
 	it("splits the text at the span boundaries", () => {
@@ -21,6 +21,14 @@ describe("authoredSegments", () => {
 			["cdef", "system"],
 		]);
 		expect(segments[0]!.author).toEqual({ kind: "user", userId: "u1" });
+	});
+
+	it("names the API key of an API span, and never a user", () => {
+		const segments = authoredSegments({
+			markdown: "abc",
+			spans: [{ ...span(3, "api"), keyId: "key-1" }],
+		});
+		expect(segments[0]!.author).toEqual({ kind: "api", keyId: "key-1" });
 	});
 
 	it("gives text without spans an unknown author", () => {
@@ -107,6 +115,8 @@ describe("author styles", () => {
 		expect(authorKeyOf({ kind: "user", userId: "u1" })).toBe("user:u1");
 		expect(authorKeyOf({ kind: "user", userId: null })).toBe("user:deleted");
 		expect(authorKeyOf({ kind: "system" })).toBe("system");
+		expect(authorKeyOf({ kind: "api", keyId: "k1" })).toBe("api:k1");
+		expect(authorKeyOf({ kind: "api", keyId: null })).toBe("api:deleted");
 		expect(authorKeyOf({ kind: "unknown" })).toBe("unknown");
 	});
 

@@ -84,4 +84,25 @@ describe("HistoryText", () => {
 		expect(screen.container.querySelector("ul")).toBeNull();
 		expect(screen.container.querySelector("pre")?.textContent).toBe("");
 	});
+
+	it("names an API key's writes as the API key, never by a user name", async () => {
+		const screen = await render(HistoryText, {
+			segments: [
+				{
+					change: "added",
+					text: "via api\n",
+					author: { kind: "api", keyId: "key-1" },
+					at,
+				},
+			] satisfies DiffSegment[],
+			users,
+		} as never);
+		expect(screen.container.querySelector("ul")?.textContent).toContain(
+			"An API key",
+		);
+		expect(
+			screen.container.querySelector("ins")?.getAttribute("title"),
+		).toContain("Written by An API key");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
 });

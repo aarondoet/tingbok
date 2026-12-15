@@ -21,6 +21,7 @@
 	function nameOf(author: DiffSegment["author"]): string {
 		if (author.kind === "system") return m.history_author_system();
 		if (author.kind === "unknown") return m.history_author_unknown();
+		if (author.kind === "api") return m.history_author_api();
 		return (
 			users.find((user) => user.id === author.userId)?.name ??
 			m.history_author_deleted()
