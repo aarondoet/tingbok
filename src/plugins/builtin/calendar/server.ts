@@ -773,17 +773,17 @@ export default defineServer({
 		ctx.routes.add("GET", "/feed/:file", {
 			auth: "public",
 			handler: async (_input, { db, params, headers }) =>
-				feedAnswer(db, params["file"] ?? "", headers),
+				feedAnswer(db, params["file"] as string, headers),
 		});
 		ctx.routes.add("GET", "/feed/:file/source/:plugin/:entity", {
 			auth: "public",
 			handler: async (_input, { db, params, headers }) => {
 				const sourceKey = sourceKeyOfPath(
-					params["plugin"] ?? "",
-					params["entity"] ?? "",
+					params["plugin"] as string,
+					params["entity"] as string,
 				);
 				if (sourceKey === undefined) return new Response(null, { status: 404 });
-				return feedAnswer(db, params["file"] ?? "", headers, sourceKey);
+				return feedAnswer(db, params["file"] as string, headers, sourceKey);
 			},
 		});
 
