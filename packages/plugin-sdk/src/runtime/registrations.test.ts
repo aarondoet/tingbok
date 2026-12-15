@@ -340,3 +340,14 @@ describe("identity handlers", () => {
 		expect(registrations.identityAssignOf(TODOS)).toBeUndefined();
 	});
 });
+
+describe("active routes", () => {
+	it("lists the routes of the active plugins only", () => {
+		const { registrations, todos } = setup([TODOS]);
+		todos.routes.add("GET", "/items/:id", route() as never);
+		registrations
+			.registrar(OTHER)
+			.routes.add("GET", "/items", route() as never);
+		expect(registrations.activeRoutes().map((r) => r.plugin)).toEqual([TODOS]);
+	});
+});

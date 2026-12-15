@@ -155,6 +155,8 @@ export type Registrations = {
 	};
 	/** The sitemap sources of the active plugins. */
 	sitemapSources(): RegisteredSitemapSource[];
+	/** The routes of the active plugins, for the REST API's OpenAPI document. */
+	activeRoutes(): RegisteredRoute[];
 	/** The job handlers of every registered plugin job, for the queue's definitions at startup. */
 	jobDefinitions(): JobDefinition[];
 	/** The server part of an identity owner or attach of an active plugin, if it registered one. */
@@ -414,6 +416,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			};
 		},
 		sitemapSources: () => sitemaps.filter((entry) => active(entry.plugin)),
+		activeRoutes: () => routes.filter((entry) => active(entry.plugin)),
 		identityAssignOf: (plugin) =>
 			active(plugin) ? identities.get(plugin) : undefined,
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),

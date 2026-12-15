@@ -2154,5 +2154,53 @@
 	"api_keys_field_until_hint": {
 		"message": "A date, such as 2027-06-30.",
 		"description": "Hint under the valid-through date field"
+	},
+	"api_docs_title": {
+		"message": "REST API",
+		"description": "Heading and title of the REST API documentation page"
+	},
+	"api_docs_intro": {
+		"message": "Every operation is served under /api/v1 and answers JSON, except the protocol texts, which answer Markdown. Each operation names the permission it needs. Authenticate with an API key in the Authorization header (Bearer) or with a signed-in session.",
+		"description": "Introduction of the REST API documentation page"
+	},
+	"api_docs_version": {
+		"message": "This is version 1 of the API. Changes that break existing clients come with a new version prefix; additions do not.",
+		"description": "Versioning note of the REST API documentation page"
+	},
+	"api_docs_openapi": {
+		"message": "OpenAPI 3.1 document (JSON)",
+		"description": "Link to the generated OpenAPI document on the REST API documentation page"
+	},
+	"api_docs_permission": {
+		"message": "Permission",
+		"description": "Label of the permission an operation needs"
+	},
+	"api_docs_permission_none": {
+		"message": "none",
+		"description": "Shown when an operation needs no permission"
+	},
+	"api_docs_accepts": {
+		"message": "Accepts",
+		"description": "Label of the callers an operation accepts"
+	},
+	"api_docs_accepts_anyone": {
+		"message": "anyone",
+		"description": "An operation that anyone may call, within its permission"
+	},
+	"api_docs_accepts_key": {
+		"message": "an API key",
+		"description": "An operation that accepts an API key only"
+	},
+	"api_docs_accepts_session": {
+		"message": "a signed-in session",
+		"description": "An operation that accepts a signed-in session only"
+	},
+	"api_docs_accepts_both": {
+		"message": "an API key or a signed-in session",
+		"description": "An operation that accepts an API key or a signed-in session"
+	},
+	"api_docs_empty": {
+		"message": "No operations are available on this instance.",
+		"description": "Shown when the REST API documentation lists no operations"
 	}
 }

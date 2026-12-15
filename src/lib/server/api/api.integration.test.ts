@@ -1,0 +1,526 @@
+/*
+ * The REST API against a real database and the real policy: every core operation, the caller's
+ * scopes (an API key holds exactly its scopes), what an anonymous visitor and a signed-in member see,
+ * and the shared budget of anonymous visitors.
+ */
+import * as Y from "@y/y";
+import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
+import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it } from "vitest";
+import { configFor } from "../../../../tests/helpers/db.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import {
+	ALL_INTERNAL_MARKERS,
+	INTERNAL_MARKERS,
+	PUBLIC_MARKER,
+	SOURCE_FIXTURE,
+} from "../../../../tests/confidentiality/fixtures.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { redactInternal } from "#lib/syntax/access.ts";
+import { dbConnectionOptions } from "../config.ts";
+import { consumeRateLimit } from "../ratelimit/limiter.ts";
+import { connect } from "../db/client.ts";
+import { migrateDatabase } from "../db/migrate.ts";
+import { recordAttribution } from "../collab/attribution.ts";
+import { createCollabStore } from "../collab/store.ts";
+import { corePermissions } from "../permissions/core.ts";
+import { createPolicy } from "../permissions/policy.ts";
+import { loadTypeAccess } from "../permissions/type-access.ts";
+import type { Actor, PermissionId } from "../permissions/types.ts";
+import type { ProtocolAccessDeps } from "../protocol-access/access.ts";
+import { saveCurrentVersion } from "../protocol-access/history.ts";
+import {
+	ANONYMOUS_REQUESTS_PER_MINUTE,
+	handleApi,
+	type ApiCall,
+	type ApiEnv,
+} from "./router.ts";
+import { CORE_OPERATIONS } from "./operations.ts";
+
+useLocale("en");
+
+const database = await useTestDatabase();
+const config = configFor(database);
+await migrateDatabase(config.db);
+const { db, close } = connect(dbConnectionOptions(config.db), 4);
+afterAll(close);
+
+const noop = async () => {};
+// Users are rows with UUID ids, as the attribution and the history name them.
+const MEMBER_ID = randomUUID();
+const BOARD_ID = randomUUID();
+// raw-sql: the two users the fixtures act as.
+await database.sql`
+	INSERT INTO "user" (id, name, email, locale) VALUES
+		(${MEMBER_ID}, 'Member', 'member@example.test', 'en'),
+		(${BOARD_ID}, 'Board member', 'board@example.test', 'en')`;
+const GROUPS: Record<string, string[]> = {
+	[MEMBER_ID]: ["member"],
+	[BOARD_ID]: ["member", "board"],
+};
+
+// raw-sql: the test's fixtures are written as an admin would: a meeting type with its access lists, and
+// a second type nobody but admins may read.
+const [type] = await database.sql`
+	INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Board', 'BM', true) RETURNING id`;
+const typeId = type!.id as string;
+const [hidden] = await database.sql`
+	INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Hidden', 'HD', false) RETURNING id`;
+const hiddenTypeId = hidden!.id as string;
+await database.sql`
+	INSERT INTO meeting_type_access (type_id, level, group_name) VALUES
+		(${typeId}, 'public', 'member'),
+		(${typeId}, 'internal', 'board'),
+		(${hiddenTypeId}, 'public', 'admin')`;
+
+const policy = createPolicy({
+	registry: buildRegistry([corePermissions]),
+	types: await loadTypeAccess(db),
+	adminGroup: "admin",
+});
+const groups = {
+	current: async (userId: string) => ({
+		kind: "groups" as const,
+		groups: new Set(GROUPS[userId] ?? []),
+	}),
+};
+const deps: ProtocolAccessDeps = {
+	database: db,
+	loadPolicy: async () => policy,
+	groups,
+};
+const store = createCollabStore({
+	database: db,
+	bus: { publish: noop } as never,
+	jobs: { enqueue: noop } as never,
+	recordAttribution,
+});
+
+const member: Actor = {
+	kind: "user",
+	id: MEMBER_ID,
+	groups: new Set(["member"]),
+};
+const board: Actor = {
+	kind: "user",
+	id: BOARD_ID,
+	groups: new Set(["member", "board"]),
+};
+const anonymous: Actor = { kind: "anonymous" };
+
+let counter = 0;
+/** A protocol with the fixture text, and with frozen copies when it is published. */
+async function fixtureProtocol(
+	options: { published?: boolean; type?: string } = {},
+): Promise<string> {
+	counter += 1;
+	const protocolType = options.type ?? typeId;
+	// raw-sql: a protocol row whose frozen copies follow the publishing rules.
+	const [row] = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown, published_markdown_public, has_internal)
+		VALUES (${`bm-2026-12-0${(counter % 9) + 1}-${counter}`}, ${protocolType},
+			${options.published ? "published" : "draft"}, now(),
+			${options.published ? "2026-12-01T10:00:00Z" : null},
+			${options.published ? SOURCE_FIXTURE : null},
+			${options.published ? redactInternal(SOURCE_FIXTURE) : null}, true)
+		RETURNING id`;
+	const id = row!.id as string;
+	const doc = new Y.Doc();
+	doc.get("source").insert(0, SOURCE_FIXTURE);
+	await store.append(id, Y.encodeStateAsUpdate(doc), { kind: "system" });
+	return id;
+}
+
+type Call = {
+	actor?: Actor;
+	scopes?: PermissionId[];
+	verifyRefuses?: boolean;
+	verifyLimited?: boolean;
+};
+
+/** Runs one GET through the router. With `scopes`, the request carries an API key holding exactly them. */
+async function get(path: string, call: Call = {}) {
+	const url = new URL(`http://tingbok.test/api/v1${path}`);
+	const headers: Record<string, string> = call.scopes
+		? { authorization: "Bearer tbk_test" }
+		: {};
+	const request = new Request(url, { headers });
+	const env: ApiEnv = {
+		operations: CORE_OPERATIONS,
+		deps,
+		loadPolicy: async () => policy,
+		verifyKey: async () => {
+			if (call.verifyRefuses) return { kind: "refused" };
+			if (call.verifyLimited) return { kind: "limited", retryAfterSeconds: 7 };
+			return {
+				kind: "accepted",
+				actor: { kind: "token", id: "key", scopes: new Set(call.scopes ?? []) },
+			};
+		},
+		limit: (rule) =>
+			consumeRateLimit(rule, {
+				database: db,
+				clock: () => Temporal.Now.instant(),
+			}),
+		document: () => ({}),
+	};
+	const apiCall: ApiCall = {
+		method: "GET",
+		url,
+		request,
+		actor: call.actor ?? anonymous,
+		ip: `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
+		auditRequest: { ip: "198.51.100.1" },
+	};
+	const response = await handleApi(apiCall, env);
+	const contentType = response.headers.get("content-type") ?? "";
+	const body = contentType.includes("json")
+		? await response.json()
+		: await response.text();
+	return { status: response.status, body, headers: response.headers };
+}
+
+function expectNoMarkers(text: string) {
+	for (const marker of ALL_INTERNAL_MARKERS)
+		expect(text, marker).not.toContain(marker);
+}
+
+describe("the meeting types", () => {
+	it("lists the types the caller may read, and none for a key without the scope", async () => {
+		// A visitor reads no meeting type: the policy opens only the published protocols of open types.
+		const visitor = await get("/meeting-types");
+		expect(visitor.status).toBe(200);
+		expect(visitor.body).toEqual({ items: [] });
+		const signedIn = await get("/meeting-types", { actor: member });
+		expect(
+			signedIn.body.items.map((item: { id: string }) => item.id),
+		).toContain(typeId);
+		const withScope = await get("/meeting-types", {
+			scopes: ["core:meeting-type.read"],
+		});
+		expect(
+			withScope.body.items.map((item: { id: string }) => item.id),
+		).toContain(typeId);
+		const withoutScope = await get("/meeting-types", {
+			scopes: ["core:protocol.read"],
+		});
+		expect(withoutScope.body).toEqual({ items: [] });
+	});
+});
+
+describe("the protocol list", () => {
+	it("lists the protocols the caller may read, with filters and pages", async () => {
+		const id = await fixtureProtocol();
+		const all = await get("/protocols", { actor: board });
+		expect(all.status).toBe(200);
+		expect(all.body).toMatchObject({
+			page: 1,
+			pages: expect.any(Number),
+			total: expect.any(Number),
+		});
+		expect(all.body.items.map((item: { id: string }) => item.id)).toContain(id);
+		const filtered = await get(
+			`/protocols?type=${typeId}&status=draft&from=2000-01-01&to=2100-01-01&page=1`,
+			{ actor: board },
+		);
+		expect(filtered.status).toBe(200);
+		expect(
+			filtered.body.items.map((item: { id: string }) => item.id),
+		).toContain(id);
+		const beyond = await get("/protocols?page=99", { actor: board });
+		expect(beyond.body.items).toEqual([]);
+	});
+
+	it("answers 400 for a filter value that does not validate", async () => {
+		expect((await get("/protocols?status=nope", { actor: board })).status).toBe(
+			400,
+		);
+		expect(
+			(await get("/protocols?type=not-a-uuid", { actor: board })).status,
+		).toBe(400);
+		expect(
+			(await get("/protocols?from=2026-13-40", { actor: board })).status,
+		).toBe(400);
+		expect((await get("/protocols?page=0", { actor: board })).status).toBe(400);
+	});
+
+	it("is empty for a key without the protocol scope", async () => {
+		const response = await get("/protocols", {
+			scopes: ["core:meeting-type.read"],
+		});
+		expect(response.body.items).toEqual([]);
+	});
+});
+
+describe("one protocol", () => {
+	it("gives its metadata to a reader and is missing to one who may not read it", async () => {
+		const id = await fixtureProtocol();
+		const found = await get(`/protocols/${id}`, { actor: member });
+		expect(found.status).toBe(200);
+		expect(found.body).toMatchObject({
+			id,
+			typeName: "Board",
+			typeShortName: "BM",
+			hasInternal: true,
+		});
+		expect(found.body.date).toMatch(/^2026-12-0\d$/);
+		const hiddenId = await fixtureProtocol({ type: hiddenTypeId });
+		expect(
+			(await get(`/protocols/${hiddenId}`, { actor: member })).status,
+		).toBe(404);
+		expect((await get(`/protocols/${hiddenId}`)).status).toBe(401);
+	});
+
+	it("is missing for an unknown id (401 to a visitor), and a malformed id is a 400", async () => {
+		const unknown = randomUUID();
+		expect((await get(`/protocols/${unknown}`, { actor: board })).status).toBe(
+			404,
+		);
+		expect((await get(`/protocols/${unknown}`)).status).toBe(401);
+		expect((await get("/protocols/nope", { actor: board })).status).toBe(400);
+	});
+
+	it("is not visible to a key without the protocol scope", async () => {
+		const id = await fixtureProtocol();
+		expect(
+			(await get(`/protocols/${id}`, { scopes: ["core:meeting-type.read"] }))
+				.status,
+		).toBe(404);
+	});
+});
+
+describe("the protocol's text", () => {
+	it("gives a visitor and a member the public version, and a board member the internal one", async () => {
+		const id = await fixtureProtocol();
+		const visitorDraft = await get(`/protocols/${id}/markdown`);
+		expect(visitorDraft.status).toBe(401);
+		const published = await fixtureProtocol({ published: true });
+		const visitor = await get(`/protocols/${published}/markdown`);
+		expect(visitor.status).toBe(200);
+		expect(visitor.headers.get("content-type")).toBe(
+			"text/markdown; charset=utf-8",
+		);
+		expect(visitor.body).toContain(PUBLIC_MARKER);
+		expectNoMarkers(visitor.body);
+		const memberText = await get(`/protocols/${id}/markdown`, {
+			actor: member,
+		});
+		expect(memberText.status).toBe(200);
+		expectNoMarkers(memberText.body);
+		// Without `version` the answer is the public one (SPEC §10.7), even for a reader of the internal text.
+		const boardDefault = await get(`/protocols/${id}/markdown`, {
+			actor: board,
+		});
+		expectNoMarkers(boardDefault.body);
+		const boardText = await get(`/protocols/${id}/markdown?version=internal`, {
+			actor: board,
+		});
+		expect(boardText.status).toBe(200);
+		for (const marker of Object.values(INTERNAL_MARKERS))
+			expect(boardText.body).toContain(marker);
+	});
+
+	it("gives the public version when asked for it, and refuses the internal one to a reader without it", async () => {
+		const id = await fixtureProtocol();
+		const publicText = await get(`/protocols/${id}/markdown?version=public`, {
+			actor: board,
+		});
+		expect(publicText.status).toBe(200);
+		expectNoMarkers(publicText.body);
+		const internal = await get(`/protocols/${id}/markdown?version=internal`, {
+			actor: member,
+		});
+		expect(internal.status).toBe(403);
+		expect(internal.body).toMatchObject({ code: "forbidden" });
+		const visitor = await get(`/protocols/${id}/markdown?version=internal`);
+		expect(visitor.status).toBe(401);
+		const internalKey = await get(
+			`/protocols/${id}/markdown?version=internal`,
+			{ scopes: ["core:protocol.read"] },
+		);
+		expect(internalKey.status).toBe(403);
+	});
+
+	it("gives the internal version to a key that holds the internal scope", async () => {
+		const id = await fixtureProtocol();
+		const response = await get(`/protocols/${id}/markdown?version=internal`, {
+			scopes: ["core:protocol.read", "core:protocol.read-internal"],
+		});
+		expect(response.status).toBe(200);
+		expect(response.body).toContain(INTERNAL_MARKERS.heading);
+	});
+
+	it("serves the frozen public copy of a published protocol to a visitor", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const response = await get(`/protocols/${id}/markdown`);
+		expect(response.body).toContain(PUBLIC_MARKER);
+		expectNoMarkers(response.body);
+	});
+
+	it("is missing for an unknown protocol, and rejects an unknown version", async () => {
+		expect(
+			(await get(`/protocols/${randomUUID()}/markdown`, { actor: board }))
+				.status,
+		).toBe(404);
+		expect((await get(`/protocols/${randomUUID()}/markdown`)).status).toBe(401);
+		expect(
+			(
+				await get(`/protocols/${randomUUID()}/markdown?version=draft`, {
+					actor: board,
+				})
+			).status,
+		).toBe(400);
+	});
+});
+
+describe("the history and attribution", () => {
+	it("lists the saved versions, newest first, to a reader of the history", async () => {
+		const id = await fixtureProtocol();
+		const empty = await get(`/protocols/${id}/history`, { actor: board });
+		expect(empty.body).toEqual({ items: [] });
+		await saveCurrentVersion(db, {
+			protocolId: id,
+			kind: "named",
+			label: "First",
+			createdBy: BOARD_ID,
+		});
+		await saveCurrentVersion(db, { protocolId: id, kind: "auto" });
+		const history = await get(`/protocols/${id}/history`, { actor: board });
+		expect(history.status).toBe(200);
+		expect(history.body.items).toHaveLength(2);
+		const [newest, oldest] = history.body.items;
+		expect(newest).toMatchObject({
+			kind: "auto",
+			label: null,
+			createdBy: null,
+			restoredFromId: null,
+		});
+		expect(oldest).toMatchObject({
+			kind: "named",
+			label: "First",
+			createdBy: { id: BOARD_ID, name: "Board member" },
+		});
+		expect(typeof oldest.createdAt).toBe("string");
+	});
+
+	it("marks text that no recorded update inserted as undated, with no known author", async () => {
+		// A store that records no attribution: the text predates attribution, so its segments carry no time.
+		const unrecorded = createCollabStore({
+			database: db,
+			bus: { publish: noop } as never,
+			jobs: { enqueue: noop } as never,
+			recordAttribution: noop,
+		});
+		const id = await fixtureProtocol();
+		const doc = new Y.Doc();
+		doc.get("source").insert(0, "\n\nUntracked text.\n");
+		await unrecorded.append(id, Y.encodeStateAsUpdate(doc), { kind: "system" });
+		const response = await get(`/protocols/${id}/attribution`, {
+			actor: board,
+		});
+		expect(response.body.items).toContainEqual(
+			expect.objectContaining({
+				at: null,
+				author: { kind: "unknown", userId: null },
+			}),
+		);
+	});
+
+	it("is refused to a reader without the history permission, and missing to a visitor", async () => {
+		const id = await fixtureProtocol();
+		expect(
+			(await get(`/protocols/${id}/history`, { actor: member })).status,
+		).toBe(403);
+		expect((await get(`/protocols/${id}/history`)).status).toBe(401);
+		expect(
+			(await get(`/protocols/${randomUUID()}/history`, { actor: board }))
+				.status,
+		).toBe(404);
+		expect(
+			(
+				await get(`/protocols/${id}/history`, {
+					scopes: ["core:protocol.read"],
+				})
+			).status,
+		).toBe(403);
+	});
+
+	it("tells who wrote each piece of the text, and needs the internal scope", async () => {
+		const id = await fixtureProtocol();
+		const doc = new Y.Doc();
+		doc.get("source").insert(0, "\n\nA sentence written by a person.\n");
+		await store.append(id, Y.encodeStateAsUpdate(doc), {
+			kind: "user",
+			userId: BOARD_ID,
+		});
+		const attribution = await get(`/protocols/${id}/attribution`, {
+			actor: board,
+		});
+		expect(attribution.status).toBe(200);
+		expect(attribution.body.items.length).toBeGreaterThan(0);
+		expect(attribution.body.items).toContainEqual(
+			expect.objectContaining({ author: { kind: "user", userId: BOARD_ID } }),
+		);
+		expect(attribution.body.items).toContainEqual(
+			expect.objectContaining({ author: { kind: "system", userId: null } }),
+		);
+		expect(
+			(await get(`/protocols/${id}/attribution`, { actor: member })).status,
+		).toBe(403);
+		expect((await get(`/protocols/${id}/attribution`)).status).toBe(401);
+		expect(
+			(await get(`/protocols/${randomUUID()}/attribution`, { actor: board }))
+				.status,
+		).toBe(404);
+	});
+});
+
+describe("API keys and the budget of visitors", () => {
+	it("answers 401 for a refused key and 429 for a limited one", async () => {
+		expect(
+			(await get("/meeting-types", { scopes: [], verifyRefuses: true })).status,
+		).toBe(401);
+		const limited = await get("/meeting-types", {
+			scopes: [],
+			verifyLimited: true,
+		});
+		expect(limited.status).toBe(429);
+		expect(limited.headers.get("retry-after")).toBe("7");
+	});
+
+	it("spends a visitor's budget from one address until it is used up", async () => {
+		const url = new URL("http://tingbok.test/api/v1/meeting-types");
+		const env: ApiEnv = {
+			operations: CORE_OPERATIONS,
+			deps,
+			loadPolicy: async () => policy,
+			verifyKey: async () => ({ kind: "refused" }),
+			limit: (rule) =>
+				consumeRateLimit(rule, {
+					database: db,
+					clock: () => Temporal.Now.instant(),
+				}),
+			document: () => ({}),
+		};
+		const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+		const send = () =>
+			handleApi(
+				{
+					method: "GET",
+					url,
+					request: new Request(url),
+					actor: anonymous,
+					ip,
+					auditRequest: { ip },
+				},
+				env,
+			);
+		for (let i = 0; i < ANONYMOUS_REQUESTS_PER_MINUTE; i++) {
+			expect((await send()).status).toBe(200);
+		}
+		const over = await send();
+		expect(over.status).toBe(429);
+		expect(Number(over.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+	});
+});

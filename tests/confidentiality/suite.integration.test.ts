@@ -36,6 +36,8 @@ import { createPolicy } from "../../src/lib/server/permissions/policy.ts";
 import { loadTypeAccess } from "../../src/lib/server/permissions/type-access.ts";
 import type { Actor } from "../../src/lib/server/permissions/types.ts";
 import { redactInternal } from "../../src/lib/syntax/access.ts";
+import { handleApi, type ApiEnv } from "../../src/lib/server/api/router.ts";
+import { CORE_OPERATIONS } from "../../src/lib/server/api/operations.ts";
 import {
 	pluginPdf,
 	type PluginPdfDeps,
@@ -290,5 +292,74 @@ describe("confidentiality of internal parts", () => {
 		expect(memberAccess).toMatchObject({ kind: "granted", read: false });
 		const boardAccess = await accessOf(collabAccess, "board", id);
 		expect(boardAccess).toMatchObject({ kind: "granted", read: true });
+	});
+});
+
+describe("the REST API's protocol text", () => {
+	const limitOk = {
+		allowed: true,
+		count: 1,
+		limit: 1000,
+		remaining: 999,
+		resetAt: Temporal.Now.instant(),
+		retryAfterSeconds: 60,
+	};
+	const api: ApiEnv = {
+		operations: CORE_OPERATIONS,
+		deps: access,
+		loadPolicy: async () => policy,
+		verifyKey: async () => ({ kind: "refused" }),
+		limit: async () => limitOk,
+		document: () => ({}),
+	};
+
+	/** The markdown of a protocol through the router, as the given actor. */
+	async function markdown(id: string, actor: Actor, query = "") {
+		const url = new URL(
+			`http://tingbok.test/api/v1/protocols/${id}/markdown${query}`,
+		);
+		const response = await handleApi(
+			{
+				method: "GET",
+				url,
+				request: new Request(url),
+				actor,
+				ip: "192.0.2.1",
+				auditRequest: { ip: "192.0.2.1" },
+			},
+			api,
+		);
+		return { status: response.status, text: await response.text() };
+	}
+
+	it("gives a visitor and a member only the public version of a published protocol", async () => {
+		const id = await fixtureProtocol(true);
+		for (const actor of [anonymous, member]) {
+			const { status, text } = await markdown(id, actor);
+			expect(status).toBe(200);
+			expect(text).toContain(PUBLIC_MARKER);
+			expectNoMarkers(text);
+		}
+	});
+
+	it("gives no visitor the text of a draft, and a member the public version by default", async () => {
+		const id = await fixtureProtocol();
+		expect((await markdown(id, anonymous)).status).toBe(401);
+		const { text } = await markdown(id, member);
+		expectNoMarkers(text);
+	});
+
+	it("gives the internal version only to a reader who may read it, and refuses it to the rest", async () => {
+		const id = await fixtureProtocol();
+		const internal = await markdown(id, board, "?version=internal");
+		expect(internal.status).toBe(200);
+		for (const marker of ALL_INTERNAL_MARKERS)
+			expect(internal.text).toContain(marker);
+		const refused = await markdown(id, member, "?version=internal");
+		expect(refused.status).toBe(403);
+		expectNoMarkers(refused.text);
+		expect((await markdown(id, board)).text).not.toContain(
+			INTERNAL_MARKERS.heading,
+		);
 	});
 });

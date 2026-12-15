@@ -1368,5 +1368,17 @@
 	"api_keys_secret_label": "Geheimnis",
 	"api_keys_error_scopes": "Wähle mindestens eine Berechtigung.",
 	"api_keys_error_until": "Wähle ein Datum nach heute.",
-	"api_keys_field_until_hint": "Ein Datum, z. B. 2027-06-30."
+	"api_keys_field_until_hint": "Ein Datum, z. B. 2027-06-30.",
+	"api_docs_title": "REST-API",
+	"api_docs_intro": "Jeder Vorgang liegt unter /api/v1 und antwortet mit JSON; die Texte der Protokolle antworten mit Markdown. Jeder Vorgang nennt die Berechtigung, die er braucht. Melden Sie sich mit einem API-Schlüssel im Authorization-Header (Bearer) oder mit einer angemeldeten Sitzung an.",
+	"api_docs_version": "Dies ist Version 1 der API. Änderungen, die bestehende Clients brechen, bekommen ein neues Versionspräfix; Ergänzungen nicht.",
+	"api_docs_openapi": "OpenAPI-3.1-Dokument (JSON)",
+	"api_docs_permission": "Berechtigung",
+	"api_docs_permission_none": "keine",
+	"api_docs_accepts": "Akzeptiert",
+	"api_docs_accepts_anyone": "jeden",
+	"api_docs_accepts_key": "einen API-Schlüssel",
+	"api_docs_accepts_session": "eine angemeldete Sitzung",
+	"api_docs_accepts_both": "einen API-Schlüssel oder eine angemeldete Sitzung",
+	"api_docs_empty": "Auf dieser Instanz sind keine Vorgänge verfügbar."
 }
