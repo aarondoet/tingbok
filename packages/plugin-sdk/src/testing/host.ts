@@ -10,7 +10,9 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
 import type {
 	ActionDeclarations,
+	OutboundHttp,
 	ProtocolReader,
+	Secrets,
 	ServerContext,
 	SettingsSchemas,
 	UserRecord,
@@ -305,10 +307,50 @@ function fakePermissionsAllows(
 	};
 }
 
-/** `ctx.users` over fixed accounts: by id, and a case-insensitive text search ordered by name. */
-function fakeUsers(users: readonly UserRecord[]): Users {
+/**
+ * `ctx.secrets` in the testkit: a text form bound to the plugin and the scope. It is not encrypted (the
+ * testkit has no instance key); it refuses a value sealed for another place, as the host does.
+ */
+function fakeSecrets(id: string): Secrets {
+	const head = (scope: string) => `fake-secret:${id}:${scope}:`;
+	return {
+		seal: (plaintext, scope) =>
+			`${head(scope)}${Buffer.from(plaintext, "utf8").toString("base64url")}`,
+		open: (sealed, scope) => {
+			if (!sealed.startsWith(head(scope))) {
+				throw new Error("A sealed value does not open in this place");
+			}
+			return Buffer.from(
+				sealed.slice(head(scope).length),
+				"base64url",
+			).toString("utf8");
+		},
+	};
+}
+
+/** `ctx.http` in the testkit: the global `fetch` with the default timeout (tests reach local servers). */
+function fakeHttp(): OutboundHttp {
+	return {
+		fetch: (url, init = {}) => {
+			const { timeoutMs = 10_000, ...rest } = init;
+			return fetch(url, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
+		},
+	};
+}
+
+/** `ctx.users` over fixed accounts: by id, by group, and a case-insensitive text search ordered by name. */
+function fakeUsers(
+	users: readonly UserRecord[],
+	userGroups: Readonly<Record<string, readonly string[]>>,
+): Users {
 	return {
 		get: async (id) => users.find((user) => user.id === id),
+		withGroups: async (wanted) => {
+			const names = new Set(wanted);
+			return Object.entries(userGroups)
+				.filter(([, memberOf]) => memberOf.some((name) => names.has(name)))
+				.map(([id]) => id);
+		},
 		list: async ({ after, limit }) =>
 			users
 				.filter((user) => after === undefined || user.id > after)
@@ -619,10 +661,12 @@ export async function createTestHost(
 				registrations: registered,
 				plugins: access,
 				localeOf: async () => "en",
-				users: fakeUsers(options.users ?? []),
+				users: fakeUsers(options.users ?? [], options.userGroups ?? {}),
 				permissionsAllows: fakePermissionsAllows(options.userGroups ?? {}),
 				storage: fakeStorage(),
 				rateLimit: fakeRateLimit(clock.now),
+				secrets: fakeSecrets(entry.id),
+				http: fakeHttp(),
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {

@@ -396,3 +396,43 @@ describe("the testkit's rate limit", () => {
 		}
 	});
 });
+
+describe("the testkit's secrets, outgoing requests and group members", () => {
+	const database = useTestDatabase();
+	it("seals a value for one plugin and scope, finds the members of a group and sends requests", async () => {
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const hello = await load("example-hello");
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			users: [
+				{ id: "u1", name: "Ana", email: "u1@example.org", locale: "en" },
+				{ id: "u2", name: "Bo", email: "u2@example.org", locale: "en" },
+			],
+			userGroups: { u1: ["board"], u2: ["staff"] },
+		});
+		try {
+			const sealed = captured!.secrets.seal("hunter2", "account:a1");
+			expect(sealed).not.toContain("hunter2");
+			expect(captured!.secrets.open(sealed, "account:a1")).toBe("hunter2");
+			expect(() => captured!.secrets.open(sealed, "account:a2")).toThrow(
+				"does not open",
+			);
+			await expect(captured!.users.withGroups(["board"])).resolves.toEqual([
+				"u1",
+			]);
+			await expect(captured!.users.withGroups(["none"])).resolves.toEqual([]);
+			await expect(
+				captured!.http.fetch("http://127.0.0.1:1/", { timeoutMs: 500 }),
+			).rejects.toThrow();
+		} finally {
+			await host.close();
+		}
+	});
+});

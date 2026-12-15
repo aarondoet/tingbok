@@ -266,6 +266,11 @@ export interface UserRecord {
  */
 export interface Users {
 	get(userId: string): Promise<UserRecord | undefined>;
+	/**
+	 * The ids of the accounts in any of the given groups (SSO group names), read at call time. An empty list
+	 * of groups matches nobody. A plugin uses it to expand an audience; it never reads the groups of a user.
+	 */
+	withGroups(groups: readonly string[]): Promise<string[]>;
 	/** Accounts in id order, `limit` at most, after the account `after` (for a backfill that visits every account). */
 	list(options: { after?: string; limit: number }): Promise<UserRecord[]>;
 	/** Accounts whose name, username or email contains `query` (case-insensitive), best first. */
@@ -293,6 +298,33 @@ export interface Permissions {
 		permission: PermissionId,
 		options?: { groups?: readonly string[] },
 	): Promise<boolean>;
+}
+
+// ---- Secrets and outgoing requests ----------------------------------------------------------
+
+/**
+ * `ctx.secrets`: encrypts a value the plugin keeps in its own tables, such as an account password (a
+ * setting cannot hold a secret inside a list). The host seals with the instance key and binds each value to
+ * the plugin and to `scope`, so a value sealed for one place does not open in another. A sealed value is
+ * text. Never log or return the plaintext.
+ */
+export interface Secrets {
+	seal(plaintext: string, scope: string): string;
+	/** Throws when the value does not open: a wrong key, scope or text. */
+	open(sealed: string, scope: string): string;
+}
+
+/** The options of `ctx.http.fetch`: the request's own init and a timeout (default ten seconds). */
+export type OutboundInit = RequestInit & { timeoutMs?: number };
+
+/**
+ * `ctx.http`: the one way a plugin makes an outgoing request. Only `https:` URLs without credentials are
+ * sent, to hosts whose addresses are public unless the instance allows private addresses. The request
+ * connects to the address that was checked, never redirects (a 3xx answer is returned as it is) and reads a
+ * bounded body.
+ */
+export interface OutboundHttp {
+	fetch(url: string | URL, init?: OutboundInit): Promise<Response>;
 }
 
 // ---- Meeting type reader -------------------------------------------------------------------
@@ -435,6 +467,10 @@ export interface ServerContext<
 	storage: Storage;
 	/** Database-backed rate limits, counted across every instance (see `RateLimit`). */
 	rateLimit: RateLimit;
+	/** Encrypts values the plugin stores in its own tables (see `Secrets`). */
+	secrets: Secrets;
+	/** The one outgoing HTTP client (see `OutboundHttp`). */
+	http: OutboundHttp;
 	/** Version-aware access to other plugins' exports. */
 	plugins: PluginAccess<PluginExports>;
 	/**
