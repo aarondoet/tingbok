@@ -7,6 +7,7 @@ import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import {
 	createApiKey,
+	KEY_REQUESTS_PER_MINUTE,
 	listApiKeys,
 	revokeApiKey,
 	verifyApiKey,
@@ -164,9 +165,12 @@ describe("verifying a secret", () => {
 			clockAt(T0.add({ minutes: 1 })),
 		);
 		expect(actor).toEqual({
-			kind: "token",
-			id: created.id,
-			scopes: new Set(["core:protocol.read"]),
+			kind: "accepted",
+			actor: {
+				kind: "token",
+				id: created.id,
+				scopes: new Set(["core:protocol.read"]),
+			},
 		});
 		const row = await db.query.apiKey.findFirst({
 			where: { id: created.id },
@@ -183,7 +187,7 @@ describe("verifying a secret", () => {
 		const before = (await auditOf("core:token.used")).length;
 		expect(
 			await verifyApiKey(db, "tbk_unknown-secret", request, clockAt(T0)),
-		).toBeUndefined();
+		).toEqual({ kind: "refused" });
 
 		const revoked = await db.transaction((tx) =>
 			createApiKey(
@@ -207,7 +211,7 @@ describe("verifying a secret", () => {
 		);
 		expect(
 			await verifyApiKey(db, revoked.secret, request, clockAt(T0)),
-		).toBeUndefined();
+		).toEqual({ kind: "refused" });
 
 		const expired = await db.transaction((tx) =>
 			createApiKey(
@@ -229,7 +233,7 @@ describe("verifying a secret", () => {
 				request,
 				clockAt(T0.add({ minutes: 1 })),
 			),
-		).toBeUndefined();
+		).toEqual({ kind: "refused" });
 		// The expired key is kept (it is listed as expired), not deleted.
 		expect(
 			await db.query.apiKey.findFirst({ where: { id: expired.id } }),
@@ -253,6 +257,7 @@ describe("verifying a secret", () => {
 		);
 		// The lookup sees the key active; an admin revokes it before the use is written.
 		const racing = {
+			insert: db.insert.bind(db),
 			query: {
 				apiKey: {
 					findFirst: async (
@@ -274,10 +279,68 @@ describe("verifying a secret", () => {
 		} as unknown as Parameters<typeof verifyApiKey>[0];
 		expect(
 			await verifyApiKey(racing, created.secret, request, clockAt(T0)),
-		).toBeUndefined();
+		).toEqual({ kind: "refused" });
 		const audit = (await auditOf("core:token.used")).filter(
 			(entry) => entry.targetId === created.id,
 		);
 		expect(audit).toHaveLength(0);
+	});
+	it("lets a key make its requests per minute, refuses the rest until its window ends, and leaves other keys alone", async () => {
+		const busy = await db.transaction((tx) =>
+			createApiKey(
+				tx,
+				{
+					name: "Busy",
+					scopes: ["core:protocol.read"],
+					expiresAt: null,
+					userId: adminId,
+					request,
+				},
+				clockAt(T0),
+			),
+		);
+		const other = await db.transaction((tx) =>
+			createApiKey(
+				tx,
+				{
+					name: "Other",
+					scopes: ["core:protocol.read"],
+					expiresAt: null,
+					userId: adminId,
+					request,
+				},
+				clockAt(T0),
+			),
+		);
+		// T0 starts a window, so the window ends a minute later.
+		for (let i = 0; i < KEY_REQUESTS_PER_MINUTE; i++) {
+			expect(
+				(await verifyApiKey(db, busy.secret, request, clockAt(T0))).kind,
+			).toBe("accepted");
+		}
+		expect(await verifyApiKey(db, busy.secret, request, clockAt(T0))).toEqual({
+			kind: "limited",
+			retryAfterSeconds: 60,
+		});
+		// The limit is per key: another key is accepted in the same window.
+		expect(
+			(await verifyApiKey(db, other.secret, request, clockAt(T0))).kind,
+		).toBe("accepted");
+		// The next window starts the count again.
+		expect(
+			(
+				await verifyApiKey(
+					db,
+					busy.secret,
+					request,
+					clockAt(T0.add({ minutes: 1 })),
+				)
+			).kind,
+		).toBe("accepted");
+		// Only accepted requests are uses: the refused one is not audited.
+		const uses = (await auditOf("core:token.used")).filter(
+			(entry) => entry.targetId === busy.id,
+		);
+		expect(uses).toHaveLength(KEY_REQUESTS_PER_MINUTE + 1);
 	});
 });
