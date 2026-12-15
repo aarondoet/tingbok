@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
-import { db, startDatabase, stopDatabase } from "#lib/server/db/index.ts";
+import { startDatabase, stopDatabase } from "#lib/server/db/index.ts";
 import {
 	startPermissions,
 	stopPermissions,
