@@ -33,3 +33,7 @@ The project already evaluates plugin manifests through Vite's module runner at b
 - Routes are not covered yet. A change to an external route is not detected by this check and must be handled by review until it is added.
 - The SDK's `PluginServiceUnavailable` declares its field explicitly instead of as a constructor parameter property, so Node's type stripping can load the runtime that the script uses. The class's public shape is unchanged.
 - The generator runs `setup` with stub services. A `setup` that uses a service at definition time, instead of registering something, fails with the stub's error and must be fixed in the plugin, since the host runs the same `setup` at startup.
+
+## Amendment: 0.x plugins (2026-12-15)
+
+Before 1.0 every change to a plugin's API may break its dependents, so a change of any kind to a plugin whose version starts with `0.` requires a minor bump (for example 0.2.0 to 0.3.0). The rule in decision 3 applies after 1.0. The owner decided this for the built-in plugins of the calendar task (P8-2); `checkApiVersion` implements it and its unit tests cover it.
