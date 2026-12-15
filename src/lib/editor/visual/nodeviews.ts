@@ -43,6 +43,13 @@ export interface NodeViewActions {
 	editFrontMatter: WriteFrontMatter;
 	/** The schema of the protocol's own front matter; without one its form has no fields. */
 	readonly protocolSchema?: GenericSchema;
+	/** Whether the agenda's order is locked for this user: its move controls are then disabled. */
+	structureLocked?(): boolean;
+	/**
+	 * Calls `listener` when the agenda lock changes: a node view is not updated for a change of the
+	 * lock alone, so the move controls read it again then. Returns the unsubscribe.
+	 */
+	subscribeLock?(listener: () => void): () => void;
 }
 
 const LOCK = `<svg class="visual-lock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z"/></svg>`;
@@ -284,11 +291,21 @@ export function nodeViewsFor(
 							view.state.doc.resolve(position).index(0),
 						)
 					: undefined;
-				up.disabled = at === undefined || at === 0;
+				// The move controls are disabled while the agenda is locked for this user (SPEC §6.6).
+				const locked = actions.structureLocked?.() ?? false;
+				handle.disabled = locked;
+				up.disabled = locked || at === undefined || at === 0;
 				down.disabled =
-					at === undefined || at === agendaCount(view.state.doc) - 1;
+					locked || at === undefined || at === agendaCount(view.state.doc) - 1;
 			};
 			sync(node, getPos());
+			// A change of the agenda lock alone does not update this view: it reads the lock again.
+			const unsubscribeLock = actions.subscribeLock?.(() => {
+				const position = getPos();
+				if (position !== undefined) {
+					sync(view.state.doc.nodeAt(position) ?? node, position);
+				}
+			});
 			paintToggle();
 			return {
 				dom,
@@ -319,6 +336,7 @@ export function nodeViewsFor(
 				},
 				destroy() {
 					unsubscribeFold();
+					unsubscribeLock?.();
 				},
 			};
 		},

@@ -29,6 +29,7 @@
 	import { Temporal } from "#lib/time/temporal.ts";
 	import { attachmentsUrl } from "#lib/attachments.ts";
 	import PublishDialog from "./PublishDialog.svelte";
+	import { agendaLockOf, type AgendaLock } from "#lib/editor/agenda-lock.ts";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 	import type { MeetingTypeDefinition } from "#lib/syntax/frontmatter.ts";
@@ -79,6 +80,10 @@
 		title?: string;
 		/** The user may change the search engine choice; the publish dialog links to it. */
 		canChangeIndexing?: boolean;
+		/** When the agenda was locked, once it is; the editors then keep its headings and their order (the page shows the notice). */
+		agendaLockedAt?: Temporal.Instant | null;
+		/** The user may change a locked agenda's headings and their order (`core:protocol.agenda.override`). */
+		canOverrideAgenda?: boolean;
 	};
 	let {
 		protocolId,
@@ -103,7 +108,10 @@
 		hasInternal = false,
 		title = "",
 		canChangeIndexing = false,
+		agendaLockedAt = null,
+		canOverrideAgenda = false,
 	}: Props = $props();
+
 	let publishOpen = $state(false);
 	/** The latest "Go to text" request from the publish dialog; each one is a new object. */
 	let goTo = $state.raw<{ offset: number } | undefined>();
@@ -195,6 +203,14 @@
 	let connectionState = $state.raw<RoomState | undefined>();
 	const readOnly = $derived(
 		!canEdit || connectionState?.readOnly !== undefined,
+	);
+	// Locked when the page loaded it locked, and at once when the server refuses a change of the agenda.
+	const agendaLock = $derived<AgendaLock>(
+		agendaLockOf({
+			lockedAt: agendaLockedAt !== null,
+			refusal: connectionState?.refusal,
+			override: canOverrideAgenda,
+		}),
 	);
 	const publicFolds = createPublicFolds();
 	let connection = $state.raw<RoomConnection | undefined>();
@@ -326,6 +342,7 @@
 				{timeZone}
 				{folds}
 				{readOnly}
+				{agendaLock}
 				{lint}
 				{quickFixes}
 				{goTo}
@@ -343,6 +360,7 @@
 				{user}
 				{folds}
 				{readOnly}
+				{agendaLock}
 				onImageFiles={canUpload && !readOnly ? uploadImages : undefined}
 				{goTo}
 				{completionSources}

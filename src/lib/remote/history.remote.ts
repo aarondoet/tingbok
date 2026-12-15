@@ -10,6 +10,7 @@ import { appendUpdateIn } from "#lib/server/collab/index.ts";
 import { db, transaction } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
 import {
+	agendaGuardOf,
 	nameVersion,
 	restoreVersion,
 } from "#lib/server/protocol-access/index.ts";
@@ -83,15 +84,22 @@ export const restore = remoteForm(
 		resource: protocolResource,
 		write: false,
 	},
-	async (input, { event }) => {
+	async (input, { event, actor: policyActor, policy }) => {
 		const userId = event.locals.user!.id;
 		const actor: AuditActor = { kind: "user", id: userId };
+		const agendaGuard = await agendaGuardOf(
+			db(),
+			policyActor,
+			policy,
+			input.protocolId,
+		);
 		const result = await transaction((tx) =>
 			restoreVersion(tx, appendUpdateIn, {
 				protocolId: input.protocolId,
 				versionId: input.versionId,
 				userId,
 				actor,
+				agendaGuard,
 				request: auditRequestOf(event),
 			}),
 		);

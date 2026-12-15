@@ -255,6 +255,23 @@ describe("the protocol page", () => {
 		expect(data.showPublic).toBe(true);
 	});
 
+	it("passes an agenda lock to the page, and tells whether the reader may override it", async () => {
+		const locked = Temporal.Instant.from("2026-12-20T09:00:00Z");
+		await db()
+			.update(protocol)
+			.set({ agendaLockedAt: locked })
+			.where(eq(protocol.slug, slug));
+		const data = await loadFor(editor, slug);
+		expect(data.agendaLockedAt?.toString()).toBe(locked.toString());
+		// The editors group holds the manage level, which carries the override.
+		expect(data.canOverrideAgenda).toBe(true);
+		await db()
+			.update(protocol)
+			.set({ agendaLockedAt: null })
+			.where(eq(protocol.slug, slug));
+		expect((await loadFor(editor, slug)).agendaLockedAt).toBeNull();
+	});
+
 	it("offers a draft's actions and flags text that changed since the last compile", async () => {
 		const pboard = await db().query.meetingType.findFirst({
 			where: { shortName: "Pboard" },

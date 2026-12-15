@@ -90,6 +90,20 @@ export async function lockProtocolShared(
 }
 
 /**
+ * The exclusive lock of a protocol's log: taken by a change that must see the log as it stands and
+ * must not run beside another append (the agenda lock's check and its lock). Compaction takes it too.
+ */
+export async function lockProtocolExclusive(
+	tx: Transaction,
+	protocolId: string,
+): Promise<void> {
+	// raw-sql: a per-protocol advisory lock; Drizzle has no helper for pg_advisory_xact_lock.
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${protocolLockKey(protocolId)}, 0))`,
+	);
+}
+
+/**
  * The last update id merged into the compacted state, or `undefined` when nothing has been merged.
  * A room whose watermark is below it has to reload, because the updates it needs are gone.
  */

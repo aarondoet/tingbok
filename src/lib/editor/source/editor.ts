@@ -21,7 +21,7 @@ import {
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { forceLinting, linter, lintGutter } from "@codemirror/lint";
-import { yCollab, yUndoManagerKeymap } from "@y/codemirror";
+import { yCollab, yUndoManagerKeymap, ySyncAnnotation } from "@y/codemirror";
 import * as Y from "@y/y";
 import type { Awareness } from "@y/protocols/awareness";
 import type { LintOptions } from "#lib/syntax/lint.ts";
@@ -44,6 +44,8 @@ import { shorthandExtension } from "./shorthand-view.ts";
 import { foldExtension } from "./folding.ts";
 import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
 import { labelsOf } from "../fold-summary.ts";
+import { type AgendaLock, refusesAgendaChange } from "../agenda-lock.ts";
+import { m } from "#lib/i18n/generated/messages.js";
 
 /** The Yjs text of a protocol (the room's `source` text) and its awareness. */
 export type SourceText = Y.Node;
@@ -89,6 +91,8 @@ export type SourceEditorOptions = {
 	 * arrive. Changed later with `setReadOnly`.
 	 */
 	readOnly?: boolean;
+	/** The agenda lock of this user: a change of a locked agenda's headings or their order is refused here. */
+	agendaLock?: AgendaLock;
 	/**
 	 * Called with the image files of a paste or a drop. It stores them and answers the Markdown to
 	 * insert at the cursor (`![](name)` lines), or nothing when the upload failed. Without it, files are
@@ -108,6 +112,8 @@ export type SourceEditor = {
 	goTo(offset: number): void;
 	/** Makes the text read-only, or writable again. */
 	setReadOnly(readOnly: boolean): void;
+	/** Sets the agenda lock of this user (see `agendaLock`). */
+	setAgendaLock(lock: AgendaLock | undefined): void;
 	destroy(): void;
 };
 
@@ -184,6 +190,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	awareness.setLocalStateField("user", options.user);
 	const readOnlyState = new Compartment();
 	let readOnlyNow = options.readOnly ?? false;
+	let agendaLockNow = options.agendaLock;
 	let lastItems: ReturnType<typeof diagnosticItems> = [];
 	const entries = createEntryRenderer({
 		view: () => view,
@@ -200,6 +207,21 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			extensions: [
 				yCollab(ytext, awareness, { undoManager }),
 				readOnlyState.of(readOnlyExtensions(options.readOnly ?? false)),
+				// A typed change of a locked agenda's structure is refused and said. Changes from the
+				// collaborators are kept whatever they do: the server has already checked them.
+				EditorState.transactionFilter.of((tr) => {
+					if (!tr.docChanged || tr.annotation(ySyncAnnotation) !== undefined) {
+						return tr;
+					}
+					const refused = refusesAgendaChange(
+						agendaLockNow,
+						tr.startState.doc.toString(),
+						tr.newDoc.toString(),
+					);
+					if (!refused) return tr;
+					options.announce(m.agenda_lock_refused());
+					return [];
+				}),
 				keymap.of(undoKeys()),
 				keymap.of(defaultKeymap),
 				keymap.of([
@@ -294,6 +316,9 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				scrollIntoView: true,
 			});
 			view.focus();
+		},
+		setAgendaLock(lock) {
+			agendaLockNow = lock;
 		},
 		setReadOnly(readOnly) {
 			const changed = readOnly !== readOnlyNow;

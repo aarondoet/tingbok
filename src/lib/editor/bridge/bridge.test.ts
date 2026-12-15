@@ -506,3 +506,66 @@ describe("VisualBridge read-only", () => {
 		expect(bridge.source).toBe("Ben: Body");
 	});
 });
+
+describe("VisualBridge with an agenda lock", () => {
+	const AGENDA = "## One\n\nbody\n\n## Two\n\nmore\n";
+	const LOCKED = { locked: true, override: false };
+
+	it("refuses a new agenda item, a level change and a source insert, and keeps the view in step", () => {
+		const { bridge } = client(AGENDA);
+		bridge.setAgendaLock(LOCKED);
+
+		bridge.insertBlock(0, "## Zero");
+		expect(bridge.source).toBe(AGENDA);
+		expectInSync(bridge);
+
+		bridge.applyVisual({ kind: "level", block: 0, level: 3 });
+		expect(bridge.source).toBe(AGENDA);
+		expectInSync(bridge);
+
+		bridge.insertSource(0, "## Zero\n\n");
+		expect(bridge.source).toBe(AGENDA);
+		expectInSync(bridge);
+	});
+
+	it("refuses a deletion from a heading of a locked agenda", () => {
+		const { bridge } = client(AGENDA);
+		bridge.setAgendaLock(LOCKED);
+		bridge.deleteSource(0, 3);
+		expect(bridge.source).toBe(AGENDA);
+		expectInSync(bridge);
+	});
+
+	it("refuses to move an agenda item", () => {
+		const { bridge } = client(AGENDA);
+		bridge.setAgendaLock(LOCKED);
+		expect(bridge.moveAgendaItemTo(0, 1)).toBe(false);
+		expect(bridge.moveAgendaItem(2, -1)).toBe(false);
+		expect(bridge.source).toBe(AGENDA);
+	});
+
+	it("keeps the content of the items editable", () => {
+		const { bridge } = client(AGENDA);
+		bridge.setAgendaLock(LOCKED);
+		bridge.applyVisual({ kind: "insert", block: 1, offset: 0, text: "x" });
+		expect(bridge.source).toBe("## One\n\nxbody\n\n## Two\n\nmore\n");
+		expectInSync(bridge);
+	});
+
+	it("allows the structure to change for a user with the override, and when the agenda is not locked", () => {
+		const overriding = client(AGENDA);
+		overriding.bridge.setAgendaLock({ locked: true, override: true });
+		overriding.bridge.insertBlock(0, "## Zero");
+		expect(overriding.bridge.source.startsWith("## Zero\n")).toBe(true);
+
+		const unlocked = client(AGENDA);
+		unlocked.bridge.setAgendaLock({ locked: false, override: false });
+		expect(unlocked.bridge.moveAgendaItemTo(0, 1)).toBe(true);
+
+		const cleared = client(AGENDA);
+		cleared.bridge.setAgendaLock(LOCKED);
+		cleared.bridge.setAgendaLock(undefined);
+		cleared.bridge.insertBlock(0, "## Zero");
+		expect(cleared.bridge.source.startsWith("## Zero\n")).toBe(true);
+	});
+});

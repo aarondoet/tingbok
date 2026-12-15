@@ -597,6 +597,103 @@ describe("node views built directly", () => {
 		view.destroy();
 	});
 
+	it("disables the drag handle and the move buttons of an agenda item while the agenda is locked", () => {
+		const schema = visualSchemaFor(registry).schema;
+		const doc = nodeType("doc").create(null, [
+			nodeType("heading").create({ level: 2 }, schema.text("One")),
+			nodeType("heading").create({ level: 2 }, schema.text("Two")),
+		]);
+		const view = editorOn(doc);
+		const factory = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
+			fold: noFold,
+			structureLocked: () => true,
+		}).heading;
+		const item = factory?.(doc.child(1), view, () => 1) as NodeView;
+		for (const control of item.dom.querySelectorAll<HTMLButtonElement>(
+			".visual-drag, .visual-move",
+		)) {
+			expect(control.disabled).toBe(true);
+		}
+		view.destroy();
+	});
+
+	it("disables the move controls of an open agenda item when the lock changes, and unsubscribes when it is destroyed", () => {
+		const schema = visualSchemaFor(registry).schema;
+		const doc = nodeType("doc").create(null, [
+			nodeType("heading").create({ level: 2 }, schema.text("One")),
+			nodeType("heading").create({ level: 2 }, schema.text("Two")),
+		]);
+		const view = editorOn(doc);
+		let locked = false;
+		let listener: (() => void) | undefined;
+		const factory = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
+			fold: noFold,
+			structureLocked: () => locked,
+			subscribeLock: (next) => {
+				listener = next;
+				return () => {
+					listener = undefined;
+				};
+			},
+		}).heading;
+		const item = factory?.(doc.child(0), view, () => 0) as NodeView;
+		const handle = item.dom.querySelector<HTMLButtonElement>(".visual-drag");
+		const up = item.dom.querySelector<HTMLButtonElement>(".visual-move");
+		expect(handle?.disabled).toBe(false);
+		expect(up?.disabled).toBe(true);
+
+		// The lock is set while the item is open: the next reading disables its handle.
+		locked = true;
+		listener?.();
+		expect(handle?.disabled).toBe(true);
+
+		item.destroy?.();
+		expect(listener).toBeUndefined();
+		view.destroy();
+	});
+
+	it("leaves the controls alone when the lock changes after the item is removed, or has no node at its position", () => {
+		const schema = visualSchemaFor(registry).schema;
+		const doc = nodeType("doc").create(null, [
+			nodeType("heading").create({ level: 2 }, schema.text("One")),
+		]);
+		const view = editorOn(doc);
+		let listener: (() => void) | undefined;
+		let position: number | undefined = 0;
+		let locked = false;
+		const factory = nodeViewsFor({
+			registry,
+			moveAgendaItem: () => {},
+			editFrontMatter: recordWrite,
+			fold: noFold,
+			structureLocked: () => locked,
+			subscribeLock: (next) => {
+				listener = next;
+				return () => {};
+			},
+		}).heading;
+		const item = factory?.(doc.child(0), view, () => position) as NodeView;
+		const handle = item.dom.querySelector<HTMLButtonElement>(".visual-drag");
+
+		// Removed from the document: its position is gone, so the change is not read.
+		position = undefined;
+		locked = true;
+		listener?.();
+		expect(handle?.disabled).toBe(false);
+
+		// A position with no node there: the view keeps the node it was given.
+		position = doc.content.size;
+		listener?.();
+		expect(handle?.disabled).toBe(true);
+		view.destroy();
+	});
+
 	it("gives a view to each registered block type, and to no registration without one", () => {
 		const views = nodeViewsFor({
 			registry,

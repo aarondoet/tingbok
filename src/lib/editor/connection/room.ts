@@ -12,7 +12,9 @@
  *
  * Refusals: `read-only` makes the room read-only for the rest of the page's life, `too-large` and
  * `room-full` are kept as the reason the last change is not saved, and `rate-limited` restarts the
- * connection with backoff (the handshake sends the unsaved changes again).
+ * connection with backoff (the handshake sends the unsaved changes again). `agenda-locked` is kept as
+ * the reason and makes the room read-only too: the change can never be saved, so this page stops
+ * sending and asks for a reload, which shows the agenda as it is.
  */
 import type { Awareness } from "@y/protocols/awareness";
 import type * as Y from "@y/y";
@@ -32,7 +34,7 @@ export type ReadOnlyReason =
 	"permission" | "locked" | "refused" | "access-ended";
 
 /** Why the last change could not be saved; the server refuses it on every retry. */
-export type RefusalReason = "too-large" | "room-full";
+export type RefusalReason = "too-large" | "room-full" | "agenda-locked";
 
 export type RoomState = {
 	readonly status: RoomStatus;
@@ -194,6 +196,9 @@ export class RoomConnection {
 		if (code === "read-only") {
 			this.#refused = true;
 		} else if (code === "too-large" || code === "room-full") {
+			this.#refusal = code;
+		} else if (code === "agenda-locked") {
+			this.#refused = true;
 			this.#refusal = code;
 		} else {
 			// `awareness-too-large` and codes from a newer server: nothing for the room to do.

@@ -162,6 +162,14 @@ registerPermission({
 	scope: "type",
 	rule: { level: "manage" },
 	label: m.permission_protocol_agenda_override,
+	uses: [
+		"src/lib/protocols/ProtocolEditors.svelte",
+		"src/lib/server/audit/core.ts",
+		"src/lib/server/collab/access.ts",
+		"src/lib/server/collab/store.ts",
+		"src/lib/server/protocol-access/history.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:meeting-type.manage",

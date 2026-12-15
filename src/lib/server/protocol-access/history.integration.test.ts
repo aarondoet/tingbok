@@ -11,12 +11,14 @@ import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { corePermissions } from "../permissions/core.ts";
+import type { Policy } from "../permissions/policy.ts";
 import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 import { saveVersion } from "./document.ts";
 import {
+	agendaGuardOf,
 	compareVersions,
 	CURRENT,
 	listVersions,
@@ -308,6 +310,7 @@ describe("restoring a version", () => {
 				versionId: old,
 				userId: ana,
 				actor,
+				agendaGuard: "enforce",
 			}),
 		);
 		expect(result.changed).toBe(true);
@@ -342,6 +345,7 @@ describe("restoring a version", () => {
 				versionId: old,
 				userId: ana,
 				actor,
+				agendaGuard: "enforce",
 			}),
 		);
 		expect(result).toEqual({ changed: false });
@@ -363,6 +367,7 @@ describe("restoring a version", () => {
 					versionId: old,
 					userId: ana,
 					actor,
+					agendaGuard: "enforce",
 				});
 				throw new Error("later step failed");
 			}),
@@ -384,6 +389,7 @@ describe("restoring a version", () => {
 					versionId,
 					userId: ana,
 					actor,
+					agendaGuard: "enforce",
 				}),
 			);
 		expect(await refused(run(id, MISSING), 404)).toBe(true);
@@ -395,5 +401,27 @@ describe("restoring a version", () => {
 			kind: "auto",
 		});
 		expect(await refused(run(done, doneVersion), 409)).toBe(true);
+	});
+});
+
+describe("the agenda guard of a restore", () => {
+	const answering = (allowed: boolean) =>
+		({
+			can: (_actor: Actor, permission: string) =>
+				allowed && permission === "core:protocol.agenda.override",
+		}) as unknown as Policy;
+
+	it("audits a user who may override a locked agenda, and enforces the lock for anyone else", async () => {
+		const id = await newProtocol("## One\n", ana);
+		expect(await agendaGuardOf(db, board, answering(true), id)).toBe("audit");
+		expect(await agendaGuardOf(db, board, answering(false), id)).toBe(
+			"enforce",
+		);
+	});
+
+	it("refuses a missing protocol", async () => {
+		expect(
+			await refused(agendaGuardOf(db, board, answering(true), MISSING), 404),
+		).toBe(true);
 	});
 });

@@ -17,6 +17,7 @@ import type { Bus } from "../bus/types.ts";
 import type { Jobs } from "../jobs/types.ts";
 import {
 	loadDocument,
+	lockProtocolExclusive,
 	lockProtocolShared,
 	mergedUpTo,
 	readDocument,
@@ -25,6 +26,8 @@ import {
 	type LoadedDocument,
 	type VersionInput,
 } from "../protocol-access/document.ts";
+import { agendaOutline, sameOutline } from "../../syntax/outline.ts";
+import type { AuditActor } from "../audit/log.ts";
 import { recordAttribution } from "./attribution.ts";
 import {
 	CATCH_UP_OVERLAP,
@@ -62,6 +65,37 @@ export type RecordAttribution = (
 
 export type { LoadedDocument, VersionInput };
 
+/**
+ * The agenda lock's check of one user's update (SPEC §6.6). `enforce` refuses an update that
+ * changes the agenda outline (its headings and their order) of a locked protocol; `audit` is for a
+ * user with `core:protocol.agenda.override`, who may change it, and the change is recorded.
+ */
+export type AgendaGuard = "enforce" | "audit";
+
+/** An update refused because it would change the outline of a locked agenda. */
+export class AgendaLocked extends Error {
+	constructor() {
+		super("The agenda is locked: its structure cannot change.");
+		this.name = "AgendaLocked";
+	}
+}
+
+/**
+ * Raised inside the shared-lock attempt when the protocol turns out to be locked: the check needs
+ * the exclusive lock, so `append` retries the transaction with it.
+ */
+class NeedsExclusive extends Error {
+	constructor() {
+		super("The agenda check needs the exclusive lock.");
+		this.name = "NeedsExclusive";
+	}
+}
+
+/** The protocol text (the shared source text) of a document. */
+function textOf(doc: Y.Doc): string {
+	return (doc.get(SOURCE_TEXT) as Y.Node).toString();
+}
+
 export type CatchUpUpdate = { id: number; update: Uint8Array };
 
 export type CatchUp =
@@ -83,11 +117,25 @@ export type BeforeStore = {
 	}): Promise<string>;
 };
 
+/**
+ * Records that a user with the override changed the outline of a locked agenda, in the transaction
+ * that stores the change (`core:protocol.agenda-restructured`).
+ */
+export type RecordAgendaRestructured = (
+	tx: Transaction,
+	change: { protocolId: string; actor: AuditActor },
+) => Promise<unknown>;
+
 export type CollabStoreDeps = {
 	database: Database;
 	bus: Pick<Bus, "publish">;
 	jobs: Pick<Jobs, "enqueue">;
 	recordAttribution: RecordAttribution;
+	/**
+	 * Audits an override's change to a locked agenda. Required once such a change can happen; a store
+	 * without it refuses the change rather than leave it unrecorded.
+	 */
+	recordAgendaRestructured?: RecordAgendaRestructured;
 	/** `document.before-store`: checked for each update a person sends (not for the server's own edits). */
 	beforeStore?: BeforeStore;
 	/** The update count at which a compaction job is queued (default `COMPACT_AFTER_UPDATES`). */
@@ -95,18 +143,27 @@ export type CollabStoreDeps = {
 };
 
 export type CollabStore = {
-	/** Appends one accepted update. Resolves with its id, after the commit. */
+	/**
+	 * Appends one accepted update. Resolves with its id, after the commit. A `guard` checks the agenda
+	 * lock of a user's update (see `AgendaGuard`); without one, no lock is checked.
+	 */
 	append(
 		protocolId: string,
 		update: Uint8Array,
 		author: UpdateAuthor,
+		guard?: AgendaGuard,
 	): Promise<number>;
-	/** Appends one accepted update in the caller's transaction; the bus message goes out on its commit. */
+	/**
+	 * Appends one accepted update in the caller's transaction; the bus message goes out on its commit.
+	 * With a `guard` the protocol's log is locked exclusively for the check, as the caller's
+	 * transaction cannot be retried.
+	 */
 	appendIn(
 		tx: Transaction,
 		protocolId: string,
 		update: Uint8Array,
 		author: UpdateAuthor,
+		guard?: AgendaGuard,
 	): Promise<number>;
 	/** Rebuilds the document of a protocol from its compacted state and the newer updates. */
 	load(protocolId: string): Promise<LoadedDocument>;
@@ -121,6 +178,7 @@ export function createCollabStore({
 	bus,
 	jobs,
 	recordAttribution,
+	recordAgendaRestructured,
 	beforeStore,
 	compactAfter = COMPACT_AFTER_UPDATES,
 }: CollabStoreDeps): CollabStore {
@@ -173,17 +231,77 @@ export function createCollabStore({
 		return Y.encodeStateAsUpdate(doc, before);
 	}
 
-	async function appendIn(
+	/**
+	 * Whether the protocol's agenda is locked, read in `tx`. Under the shared lock the answer is
+	 * stable: the lock is set under the exclusive lock, which waits for every shared holder.
+	 */
+	async function isAgendaLocked(
+		tx: Transaction,
+		protocolId: string,
+	): Promise<boolean> {
+		const row = await tx.query.protocol.findFirst({
+			columns: { agendaLockedAt: true },
+			where: { id: protocolId },
+		});
+		return row?.agendaLockedAt != null;
+	}
+
+	/**
+	 * The agenda check of a locked protocol: the outline the text has after the update (and the
+	 * before-store patch) must equal the outline it had before. `enforce` refuses a change; `audit`
+	 * lets it through and records it.
+	 */
+	async function checkAgenda(
+		tx: Transaction,
+		protocolId: string,
+		update: Uint8Array,
+		patch: Uint8Array | undefined,
+		{ guard, userId }: { guard: AgendaGuard; userId: string },
+	): Promise<void> {
+		const { doc } = await readDocument(tx, protocolId);
+		const before = agendaOutline(textOf(doc));
+		Y.applyUpdate(doc, update);
+		if (patch) Y.applyUpdate(doc, patch);
+		if (sameOutline(before, agendaOutline(textOf(doc)))) return;
+		if (guard === "enforce") throw new AgendaLocked();
+		if (recordAgendaRestructured === undefined) {
+			throw new Error(
+				"An override change to a locked agenda needs an audit recorder.",
+			);
+		}
+		await recordAgendaRestructured(tx, {
+			protocolId,
+			actor: { kind: "user", id: userId },
+		});
+	}
+
+	async function appendLocked(
 		tx: Transaction,
 		protocolId: string,
 		update: Uint8Array,
 		author: UpdateAuthor,
+		guard: AgendaGuard | undefined,
+		exclusive: boolean,
 	): Promise<number> {
-		await lockProtocolShared(tx, protocolId);
+		await (exclusive ? lockProtocolExclusive : lockProtocolShared)(
+			tx,
+			protocolId,
+		);
+		// The lock is read before any hook runs: a retry under the exclusive lock then runs no hook twice.
+		const lockGuard =
+			guard !== undefined && author.kind === "user"
+				? { guard, userId: author.userId }
+				: undefined;
+		const locked =
+			lockGuard !== undefined && (await isAgendaLocked(tx, protocolId));
+		if (locked && !exclusive) throw new NeedsExclusive();
 		const patch =
 			beforeStore?.active() && author.kind === "user"
 				? await patchFor(tx, protocolId, update)
 				: undefined;
+		if (locked && lockGuard) {
+			await checkAgenda(tx, protocolId, update, patch, lockGuard);
+		}
 		const id = await insertUpdate(tx, protocolId, update, author);
 		// A handler's change is stored as the server's own edit after the person's update.
 		return patch ? insertUpdate(tx, protocolId, patch, { kind: "system" }) : id;
@@ -245,12 +363,35 @@ export function createCollabStore({
 	}
 
 	return {
-		appendIn,
-
-		append(protocolId, update, author) {
-			return database.transaction((tx) =>
-				appendIn(tx, protocolId, update, author),
+		appendIn(tx, protocolId, update, author, guard) {
+			// A caller's transaction cannot be retried, so a guarded append takes the exclusive lock.
+			return appendLocked(
+				tx,
+				protocolId,
+				update,
+				author,
+				guard,
+				guard !== undefined,
 			);
+		},
+
+		async append(protocolId, update, author, guard) {
+			if (guard === undefined) {
+				return database.transaction((tx) =>
+					appendLocked(tx, protocolId, update, author, undefined, false),
+				);
+			}
+			try {
+				return await database.transaction((tx) =>
+					appendLocked(tx, protocolId, update, author, guard, false),
+				);
+			} catch (error) {
+				if (!(error instanceof NeedsExclusive)) throw error;
+				// The protocol was locked: the check runs again under the exclusive lock.
+				return database.transaction((tx) =>
+					appendLocked(tx, protocolId, update, author, guard, true),
+				);
+			}
 		},
 
 		load(protocolId) {
