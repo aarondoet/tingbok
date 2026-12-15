@@ -1,13 +1,11 @@
 import { expect, it } from "vitest";
-import { ANONYMOUS_REQUESTS_PER_MINUTE } from "../../src/lib/server/api/router.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { startInstances } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
- * The REST API on two instances that share one database: the budget of anonymous visitors is counted
- * in PostgreSQL, so requests alternating between the instances share one limit, and the OpenAPI document
- * is the same on both.
+ * The REST API on two instances that share one database: the OpenAPI document is the same on both.
+ * The shared visitor budget has its own test in rest-api-budget.test.ts, on a fresh database.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
