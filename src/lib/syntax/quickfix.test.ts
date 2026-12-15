@@ -6,9 +6,12 @@
  */
 import * as Y from "@y/y";
 import type { Diagnostic, ProtocolTree, QuickFix } from "@tingbok/plugin-sdk";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { markRewritten } from "./edit.ts";
 import type { LintContext, LintOptions } from "./lint.ts";
+import { lintRoot } from "./lint.ts";
+import { parse } from "./parse.ts";
 import {
 	applyQuickFix,
 	quickFixesOf,
@@ -314,5 +317,86 @@ describe("applyQuickFix", () => {
 		});
 		expect(outcome).toEqual({ status: "applied" });
 		expect(ytext.toString()).toBe("- Item {intrnal}\n- Item {internal}\n");
+	});
+});
+
+describe("applying a fix, over generated documents", () => {
+	const typos = ["intrnal", "internl", "interal", "internall", "internnal"];
+	const before = fc.constantFrom("", "Intro text.\n\n", "- item\n\n");
+	const after = fc.constantFrom("", "\nTrailing text.\n");
+	const unknownFlags = (text: string) =>
+		lintRoot(parse(text, registry.parseOptions), text, lint).filter(
+			(diagnostic) => diagnostic.ruleId === "core/unknown-flag",
+		);
+
+	it("changes only its line, removes its diagnostic and is one undo step", () => {
+		fc.assert(
+			fc.property(
+				before,
+				fc.constantFrom(...typos),
+				after,
+				(pre, typo, post) => {
+					const line = `## One {${typo}}`;
+					const text = `${pre}${line}\n${post}`;
+					const ytext = protocol(text);
+					const undo = new Y.UndoManager(ytext, {
+						trackedOrigins: new Set(["user"]),
+						captureTimeout: 0,
+					});
+					const [diagnostic] = unknownFlags(text);
+					expect(diagnostic).toBeDefined();
+					const outcome = applyQuickFix({
+						ytext,
+						origin: "user",
+						registry,
+						lint,
+						providerFor: providers,
+						context: fixContext,
+						snapshot: {
+							ruleId: "core/unknown-flag",
+							anchorText: line,
+						},
+						fixId: "replace:internal",
+					});
+					expect(outcome).toEqual({ status: "applied" });
+					// Only the flag of the heading changed; the text around it is byte for byte the same.
+					expect(ytext.toString()).toBe(`${pre}## One {internal}\n${post}`);
+					expect(unknownFlags(ytext.toString())).toHaveLength(0);
+					// The fix is one undo step.
+					undo.undo();
+					expect(ytext.toString()).toBe(text);
+				},
+			),
+			{ numRuns: 100, seed: 20261215 },
+		);
+	});
+
+	it("changes nothing when the problem has changed since the menu opened", () => {
+		fc.assert(
+			fc.property(
+				before,
+				fc.constantFrom(...typos),
+				after,
+				(pre, typo, post) => {
+					const line = `## One {${typo}}`;
+					// The flag is already fixed by someone else: the diagnostic and its fix are gone.
+					const text = `${pre}## One {internal}\n${post}`;
+					const ytext = protocol(text);
+					const outcome = applyQuickFix({
+						ytext,
+						origin: "user",
+						registry,
+						lint,
+						providerFor: providers,
+						context: fixContext,
+						snapshot: { ruleId: "core/unknown-flag", anchorText: line },
+						fixId: "replace:internal",
+					});
+					expect(outcome).toEqual({ status: "changed" });
+					expect(ytext.toString()).toBe(text);
+				},
+			),
+			{ numRuns: 100, seed: 20261215 },
+		);
 	});
 });
