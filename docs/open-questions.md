@@ -12,16 +12,6 @@ Decisions that are still open. Each one is asked when the first task that depend
   3. CalDAV plus Google and Microsoft Graph.
 - **Recommendation:** option 1. The feed already reaches Google and Microsoft calendars read-only, and native APIs can come later as separate plugins.
 
-## Q14: agenda-lock strictness in v1
-
-- **Blocks:** the agenda lock (P9-3).
-- **Context:** some time before a meeting, the agenda (the `##` headings and their order) is locked: users without the override permission can no longer change its structure, while the content under the headings stays editable. Enforcing this inside live collaborative editing means rejecting or reverting structural edits in the collaboration server.
-- **Options:**
-  1. A soft lock first (the editors prevent structural changes and show the lock; the server flags violations), then server-side enforcement in the same phase.
-  2. Server-side enforcement from the start.
-  3. A soft lock only.
-- **Recommendation:** option 1. The soft lock gives users the behaviour early; enforcement follows before the phase ends.
-
 ## Q18: the "Upcoming" block at publishing
 
 - **Blocks:** the calendar plugin's pull and "Upcoming" block (P8-4).
