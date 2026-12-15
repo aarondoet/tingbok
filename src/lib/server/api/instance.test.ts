@@ -8,10 +8,20 @@ const rateLimit = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const loadPolicy = vi.hoisted(() => vi.fn(async () => "policy"));
 const protocolAccessDeps = vi.hoisted(() => vi.fn(() => ({ database: "db" })));
 
+const hookRun = vi.hoisted(() => vi.fn(async () => [[{ name: "anna" }]]));
+const lintDirectoryFrom = vi.hoisted(() =>
+	vi.fn(async (run: (point: string, payload: object) => Promise<unknown>) => {
+		await run("lint.directory", {});
+		return [{ name: "anna" }];
+	}),
+);
+
 vi.mock("#lib/plugin-runtime/instance.ts", () => ({
 	registrations,
 	verifyApiToken,
+	hookEngine: { core: { run: hookRun } },
 }));
+vi.mock("#lib/plugin-runtime/directory.ts", () => ({ lintDirectoryFrom }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit }));
 vi.mock("../permissions/index.ts", () => ({ loadPolicy }));
 vi.mock("../protocol-access/index.ts", () => ({ protocolAccessDeps }));
@@ -49,5 +59,8 @@ describe("the API wired to the instance", () => {
 		});
 		expect(env.document()).toMatchObject({ openapi: "3.1.0" });
 		expect(env.operations.length).toBeGreaterThan(0);
+		// The directory is asked from the core hooks, only when an operation needs it.
+		expect(await env.directory()).toEqual([{ name: "anna" }]);
+		expect(hookRun).toHaveBeenCalledWith("lint.directory", {});
 	});
 });

@@ -5,7 +5,7 @@
  */
 import * as Y from "@y/y";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configFor } from "../helpers/db.ts";
 import { useLocale } from "../helpers/i18n.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
@@ -37,6 +37,8 @@ import { loadTypeAccess } from "../../src/lib/server/permissions/type-access.ts"
 import type { Actor } from "../../src/lib/server/permissions/types.ts";
 import { redactInternal } from "../../src/lib/syntax/access.ts";
 import { handleApi, type ApiEnv } from "../../src/lib/server/api/router.ts";
+import { startBus, stopBus } from "../../src/lib/server/bus/index.ts";
+import { startDatabase, stopDatabase } from "../../src/lib/server/db/index.ts";
 import { CORE_OPERATIONS } from "../../src/lib/server/api/operations.ts";
 import {
 	pluginPdf,
@@ -71,6 +73,16 @@ const config = configFor(database);
 await migrateDatabase(config.db);
 const { db, close } = connect(dbConnectionOptions(config.db), 4);
 afterAll(close);
+// The diagnostics check against the front-matter schemas, cached on the bus.
+const silent = { info() {}, warn() {}, error() {}, fatal() {} };
+beforeAll(async () => {
+	await startDatabase(config, { log: silent as never });
+	await startBus(config, { log: silent as never });
+});
+afterAll(async () => {
+	await stopBus();
+	await stopDatabase();
+});
 
 // raw-sql: a meeting type with its access lists, written as an admin would.
 const [type] = await database.sql`
@@ -311,13 +323,12 @@ describe("the REST API's protocol text", () => {
 		verifyKey: async () => ({ kind: "refused" }),
 		limit: async () => limitOk,
 		document: () => ({}),
+		directory: async () => [{ name: "anna", archived: true }],
 	};
 
-	/** The markdown of a protocol through the router, as the given actor. */
-	async function markdown(id: string, actor: Actor, query = "") {
-		const url = new URL(
-			`http://tingbok.test/api/v1/protocols/${id}/markdown${query}`,
-		);
+	/** The answer of one GET through the router, as the given actor. */
+	async function call(path: string, actor: Actor) {
+		const url = new URL(`http://tingbok.test/api/v1${path}`);
 		const response = await handleApi(
 			{
 				method: "GET",
@@ -325,11 +336,17 @@ describe("the REST API's protocol text", () => {
 				request: new Request(url),
 				actor,
 				ip: "192.0.2.1",
+				locale: "en",
 				auditRequest: { ip: "192.0.2.1" },
 			},
 			api,
 		);
 		return { status: response.status, text: await response.text() };
+	}
+
+	/** The markdown of a protocol through the router, as the given actor. */
+	async function markdown(id: string, actor: Actor, query = "") {
+		return call(`/protocols/${id}/markdown${query}`, actor);
 	}
 
 	it("gives a visitor and a member only the public version of a published protocol", async () => {
@@ -361,5 +378,23 @@ describe("the REST API's protocol text", () => {
 		expect((await markdown(id, board)).text).not.toContain(
 			INTERNAL_MARKERS.heading,
 		);
+	});
+
+	it("gives a visitor and a member no internal text in the diagnostics, in either version asked for publicly", async () => {
+		const id = await fixtureProtocol(true);
+		for (const actor of [anonymous, member]) {
+			const { status, text } = await call(
+				`/protocols/${id}/diagnostics`,
+				actor,
+			);
+			expect(status).toBe(200);
+			expectNoMarkers(text);
+		}
+		const refused = await call(
+			`/protocols/${id}/diagnostics?version=internal`,
+			member,
+		);
+		expect(refused.status).toBe(403);
+		expectNoMarkers(refused.text);
 	});
 });

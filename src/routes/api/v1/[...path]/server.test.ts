@@ -22,7 +22,7 @@ function event(method: string, path: string) {
 	return {
 		request: new Request(url, { method }),
 		url,
-		locals: {},
+		locals: { i18n: { locale: "de" } },
 		getClientAddress: () => "198.51.100.2",
 	} as unknown as RequestEvent<Record<string, string>, "/api/v1/[...path]">;
 }
@@ -44,6 +44,7 @@ describe("the core API route", () => {
 					request: expect.any(Request),
 					actor: { kind: "anonymous" },
 					ip: "198.51.100.2",
+					locale: "de",
 					auditRequest: { ip: "198.51.100.2" },
 				},
 				{ env: "instance" },

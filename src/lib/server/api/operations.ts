@@ -8,6 +8,7 @@
  */
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
+import type { DirectoryEntry } from "@tingbok/plugin-sdk";
 import { filterCondition } from "../permissions/filter.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, PermissionId } from "../permissions/types.ts";
@@ -19,6 +20,12 @@ import {
 	type ProtocolAccessDeps,
 } from "../protocol-access/index.ts";
 import { protocolRefOf } from "../protocol-access/access.ts";
+import { listAttachments } from "../attachments/index.ts";
+import { protocolLintOptions } from "../protocols/lint-options.ts";
+import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { messageText } from "#lib/editor/source/messages.ts";
+import { lintRoot } from "#lib/syntax/lint.ts";
+import { parse } from "#lib/syntax/parse.ts";
 import { dateTextOf, listProtocols } from "../protocols/list.ts";
 import { listFiltersOf } from "../protocols/filters.ts";
 import { vPlainDate } from "#lib/time/valibot.ts";
@@ -33,6 +40,10 @@ export type OperationContext = {
 	actor: Actor;
 	policy: Policy;
 	deps: ProtocolAccessDeps;
+	/** The language of the request, for messages the answer carries. */
+	locale: string;
+	/** The people directory, loaded on demand. */
+	directory: () => Promise<readonly DirectoryEntry[]>;
 };
 
 /**
@@ -299,6 +310,94 @@ const getAttribution: ApiOperation = {
 	},
 };
 
+/**
+ * The rules that read the people directory. The directory is internal data, so the diagnostics of the
+ * public version leave these rules out (a reader could learn a person's archived status from them).
+ */
+export const DIRECTORY_RULES: ReadonlySet<string> = new Set([
+	"core/unresolved-mention",
+	"core/archived-reference",
+]);
+
+const DiagnosticItem = v.object({
+	ruleId: v.string(),
+	level: v.picklist(["info", "warn", "error", "critical"]),
+	/** The message key, and the message in the requester's language. */
+	key: v.string(),
+	message: v.string(),
+	location: v.object({
+		startLine: v.number(),
+		endLine: v.number(),
+		offsets: v.object({ start: v.number(), end: v.number() }),
+	}),
+	/** Whether a suppression ignores the diagnostic; it is listed either way. */
+	suppressed: v.boolean(),
+	scope: v.nullable(v.picklist(["instance", "agenda-item", "node", "block"])),
+	reason: v.nullable(v.string()),
+});
+
+/**
+ * The protocol's diagnostics after the suppression pass, computed from the text of the version asked for:
+ * the public version for readers of the public text, the internal one (403 without internal read). Never stored.
+ */
+const getDiagnostics: ApiOperation = {
+	method: "GET",
+	path: "/protocols/{id}/diagnostics",
+	tag: "protocols",
+	summary:
+		"List the protocol's diagnostics (warnings and errors), with whether each is ignored",
+	permission: "core:protocol.read",
+	params: idParams,
+	query: versionQuery,
+	response: v.object({ items: v.array(DiagnosticItem) }),
+	async run(input, ctx) {
+		const id = input.params.id!;
+		const version =
+			(input.query.version as "public" | "internal" | undefined) ?? "public";
+		// The text comes through the reader: a missing or unreadable protocol is undefined, and the internal
+		// version is refused (403) to a reader without internal read.
+		const text = await readProtocolText(ctx.deps, id, ctx.actor, { version });
+		if (text === undefined) return undefined;
+		const internal = version === "internal";
+		const options = await protocolLintOptions(ctx.deps.database, id, {
+			locale: ctx.locale,
+			directory: internal ? await ctx.directory() : [],
+			attachments: await listAttachments(ctx.deps.database, id, { internal }),
+		});
+		const messageContext = {
+			locale: ctx.locale,
+			timeZone: options.context.timeZone,
+		};
+		return {
+			items: lintRoot(parse(text, CORE_REGISTRY.parseOptions), text, options)
+				.filter(
+					(diagnostic) => internal || !DIRECTORY_RULES.has(diagnostic.ruleId),
+				)
+				.map((diagnostic) => ({
+					ruleId: diagnostic.ruleId,
+					level: diagnostic.level,
+					key: diagnostic.message.key,
+					message: messageText(
+						diagnostic.message.key,
+						messageContext,
+						diagnostic.message.inputs,
+					),
+					location: {
+						startLine: diagnostic.anchor.startLine,
+						endLine: diagnostic.anchor.endLine,
+						offsets: {
+							start: diagnostic.anchor.offsets.start,
+							end: diagnostic.anchor.offsets.end,
+						},
+					},
+					suppressed: diagnostic.suppression !== undefined,
+					scope: diagnostic.suppression?.scope ?? null,
+					reason: diagnostic.suppression?.reason ?? null,
+				})),
+		};
+	},
+};
+
 /** Every core operation, in the order the document lists them. */
 export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	listMeetingTypes,
@@ -307,4 +406,5 @@ export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	getMarkdown,
 	listHistory,
 	getAttribution,
+	getDiagnostics,
 ];
