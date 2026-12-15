@@ -16,7 +16,7 @@ import { encodeAwarenessUpdate } from "@y/protocols/awareness";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import type { Temporal } from "#lib/time/temporal.ts";
 import type { Logger } from "../log.ts";
-import type { CollabStore } from "./store.ts";
+import { AgendaLocked, type CollabStore } from "./store.ts";
 import { accessOf, type Access, type AccessDeps } from "./access.ts";
 import type { CollabLimits } from "./limits.ts";
 import type { Peer, Room, Rooms } from "./rooms.ts";
@@ -241,12 +241,16 @@ export class Connection implements Peer {
 		}
 		let id: number;
 		try {
-			id = await this.deps.store.append(this.protocolId, update, {
-				kind: "user",
-				userId: this.userId,
-			});
+			id = await this.deps.store.append(
+				this.protocolId,
+				update,
+				{ kind: "user", userId: this.userId },
+				// After the agenda is locked, a user without the override may not change its outline.
+				this.access.overrideAgenda ? "audit" : "enforce",
+			);
 		} catch (error) {
 			if (error instanceof HookAbort) return this.refuse("vetoed");
+			if (error instanceof AgendaLocked) return this.refuse("agenda-locked");
 			throw error;
 		}
 		this.deps.rooms.commit(this.room, update, id, this);

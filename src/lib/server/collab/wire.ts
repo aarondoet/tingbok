@@ -31,6 +31,8 @@ export const ERROR_CODES = [
 	"awareness-too-large",
 	/** A `document.before-store` handler vetoed the update. */
 	"vetoed",
+	/** The agenda is locked and the update changes its outline (SPEC §6.6). */
+	"agenda-locked",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

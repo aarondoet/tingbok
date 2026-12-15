@@ -308,6 +308,7 @@ describe("restoring a version", () => {
 				versionId: old,
 				userId: ana,
 				actor,
+				agendaGuard: "enforce",
 			}),
 		);
 		expect(result.changed).toBe(true);
@@ -342,6 +343,7 @@ describe("restoring a version", () => {
 				versionId: old,
 				userId: ana,
 				actor,
+				agendaGuard: "enforce",
 			}),
 		);
 		expect(result).toEqual({ changed: false });
@@ -363,6 +365,7 @@ describe("restoring a version", () => {
 					versionId: old,
 					userId: ana,
 					actor,
+					agendaGuard: "enforce",
 				});
 				throw new Error("later step failed");
 			}),
@@ -384,6 +387,7 @@ describe("restoring a version", () => {
 					versionId,
 					userId: ana,
 					actor,
+					agendaGuard: "enforce",
 				}),
 			);
 		expect(await refused(run(id, MISSING), 404)).toBe(true);

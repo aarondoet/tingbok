@@ -7,6 +7,10 @@
 import { redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { appendUpdateIn } from "#lib/server/collab/index.ts";
+import type { AgendaGuard } from "#lib/server/collab/store.ts";
+import { isFrozen } from "#lib/server/collab/access.ts";
+import type { Policy } from "#lib/server/permissions/policy.ts";
+import type { Actor, ProtocolRef } from "#lib/server/permissions/types.ts";
 import { db, transaction } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
 import {
@@ -73,6 +77,31 @@ export const name = remoteForm(
 );
 
 /**
+ * The agenda check of a restore: a user with `core:protocol.agenda.override` may change a locked
+ * agenda's outline (audited); anyone else may not.
+ */
+async function agendaGuardOf(
+	protocolId: string,
+	actor: Actor,
+	policy: Policy,
+): Promise<AgendaGuard> {
+	const row = await db().query.protocol.findFirst({
+		columns: { id: true, typeId: true, status: true },
+		where: { id: protocolId },
+	});
+	if (!row) raise("protocol-not-found");
+	const ref: ProtocolRef = {
+		kind: "protocol",
+		id: row.id,
+		typeId: row.typeId,
+		published: isFrozen(row.status),
+	};
+	return policy.can(actor, "core:protocol.agenda.override", ref)
+		? "audit"
+		: "enforce";
+}
+
+/**
  * Restores an earlier version (`core:protocol.edit`): a new update makes the text equal to it and a
  * version records the result. History is kept. Shows the timeline afterwards.
  */
@@ -83,15 +112,21 @@ export const restore = remoteForm(
 		resource: protocolResource,
 		write: false,
 	},
-	async (input, { event }) => {
+	async (input, { event, actor: policyActor, policy }) => {
 		const userId = event.locals.user!.id;
 		const actor: AuditActor = { kind: "user", id: userId };
+		const agendaGuard = await agendaGuardOf(
+			input.protocolId,
+			policyActor,
+			policy,
+		);
 		const result = await transaction((tx) =>
 			restoreVersion(tx, appendUpdateIn, {
 				protocolId: input.protocolId,
 				versionId: input.versionId,
 				userId,
 				actor,
+				agendaGuard,
 				request: auditRequestOf(event),
 			}),
 		);

@@ -6,6 +6,7 @@ import { Awareness, encodeAwarenessUpdate } from "@y/protocols/awareness";
 import { describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { HookAbort } from "@tingbok/plugin-sdk";
+import { AgendaLocked } from "./store.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { CurrentGroups } from "../auth/groups.ts";
@@ -101,6 +102,8 @@ type Options = {
 	protocol?: ProtocolRow | undefined;
 	/** Whether the policy lets the user edit the protocol (reading is always granted). */
 	editable?: boolean;
+	/** Whether the user may change a locked agenda (`core:protocol.agenda.override`). */
+	override?: boolean;
 };
 
 /**
@@ -122,9 +125,10 @@ function world(options: Options = {}) {
 	const current = vi.fn<
 		(userId: string, within?: Temporal.Duration) => Promise<CurrentGroups>
 	>(async () => ({ kind: "groups", groups: new Set() }));
-	const can = vi.fn(
-		(...args: unknown[]) =>
-			args[1] !== "core:protocol.edit" || (options.editable ?? true),
+	const can = vi.fn((...args: unknown[]) =>
+		args[1] === "core:protocol.agenda.override"
+			? (options.override ?? false)
+			: args[1] !== "core:protocol.edit" || (options.editable ?? true),
 	);
 	const protocol: ProtocolRow | undefined =
 		"protocol" in options
@@ -160,6 +164,7 @@ function world(options: Options = {}) {
 				read: true,
 				write: true,
 				published: false,
+				overrideAgenda: false,
 				actor: { kind: "user", id: "user-1", groups: new Set() },
 				ref: { kind: "protocol", id: PROTOCOL, typeId: "t", published: false },
 				...granted,
@@ -221,10 +226,12 @@ describe("a collaboration connection", () => {
 		const update = textUpdate("hi");
 		writer.socket.emit("message", clientSync(2, update), true);
 		await settle();
-		expect(w.store.append).toHaveBeenCalledWith(PROTOCOL, update, {
-			kind: "user",
-			userId: "user-1",
-		});
+		expect(w.store.append).toHaveBeenCalledWith(
+			PROTOCOL,
+			update,
+			{ kind: "user", userId: "user-1" },
+			"enforce",
+		);
 		expect(writer.room.doc.get("t").toString()).toBe("hi");
 		expect(writer.socket.sent).toContainEqual(ackFrame(7));
 		expect(reader.socket.sent).toContainEqual(updateFrame(update));
@@ -267,6 +274,29 @@ describe("a collaboration connection", () => {
 		socket.emit("message", clientSync(2, textUpdate("x")), true);
 		await settle();
 		expect(socket.sent).toContainEqual(errorFrame("vetoed"));
+		expect(socket.sent).not.toContainEqual(ackFrame(7));
+		expect(socket.closes).toEqual([]);
+	});
+
+	it("audits a user's change to a locked agenda instead of refusing it when the user may override the lock", async () => {
+		const w = world({ override: true });
+		const { socket } = await w.attach();
+		socket.emit("message", clientSync(2, textUpdate("b")), true);
+		await settle();
+		expect(w.store.append).toHaveBeenCalledWith(
+			PROTOCOL,
+			expect.anything(),
+			{ kind: "user", userId: "user-1" },
+			"audit",
+		);
+	});
+
+	it("refuses a structural change to a locked agenda with agenda-locked, and keeps the connection", async () => {
+		const w = world({ appendError: new AgendaLocked() });
+		const { socket } = await w.attach();
+		socket.emit("message", clientSync(2, textUpdate("x")), true);
+		await settle();
+		expect(socket.sent).toContainEqual(errorFrame("agenda-locked"));
 		expect(socket.sent).not.toContainEqual(ackFrame(7));
 		expect(socket.closes).toEqual([]);
 	});
@@ -567,6 +597,7 @@ describe("a collaboration connection", () => {
 				read: true,
 				write: true,
 				published: false,
+				overrideAgenda: false,
 				actor: { kind: "user", id: "user-1", groups: new Set() },
 				ref: { kind: "protocol", id: PROTOCOL, typeId: "t", published: false },
 			},

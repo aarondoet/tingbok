@@ -33,6 +33,11 @@ export type Access =
 			write: boolean;
 			/** The protocol is published or publishing, so it is read-only for everyone. */
 			published: boolean;
+			/**
+			 * May change the agenda's outline after the agenda is locked (`core:protocol.agenda.override`);
+			 * everyone else's structural change is refused.
+			 */
+			overrideAgenda: boolean;
 			actor: Actor;
 			ref: ProtocolRef;
 	  }
@@ -71,11 +76,17 @@ export async function accessOf(
 	const policy = await deps.loadPolicy();
 	const edit = policy.can(actor, "core:protocol.edit", ref);
 	const read = edit || policy.can(actor, "core:protocol.read-internal", ref);
+	const overrideAgenda = policy.can(
+		actor,
+		"core:protocol.agenda.override",
+		ref,
+	);
 	return {
 		kind: "granted",
 		read,
 		write: edit && !published,
 		published,
+		overrideAgenda,
 		actor,
 		ref,
 	};

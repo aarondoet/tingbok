@@ -40,14 +40,20 @@ let current: CollabServer | undefined;
  * Appends an update in the caller's transaction, as the collaboration store does for a connection
  * (restore uses it): the attribution is recorded with it and the bus message goes out on the commit.
  */
-export const appendUpdateIn: AppendIn = (tx, protocolId, update, author) =>
+export const appendUpdateIn: AppendIn = (
+	tx,
+	protocolId,
+	update,
+	author,
+	guard,
+) =>
 	createCollabStore({
 		database: db(),
 		bus: bus(),
 		jobs: jobs(),
 		recordAttribution,
 		beforeStore,
-	}).appendIn(tx, protocolId, update, author);
+	}).appendIn(tx, protocolId, update, author, guard);
 
 /** Starts the instance's collaboration server. */
 export function startCollab(config: Config): void {

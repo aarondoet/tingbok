@@ -20,7 +20,7 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { auditVersionNamed, auditVersionRestored } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { blameOf, spansOf } from "../collab/attribution.ts";
-import type { UpdateAuthor } from "../collab/store.ts";
+import type { AgendaGuard, UpdateAuthor } from "../collab/store.ts";
 import type { Transaction } from "../db/client.ts";
 import type { VersionSpan } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
@@ -336,6 +336,7 @@ export type AppendIn = (
 	protocolId: string,
 	update: Uint8Array,
 	author: UpdateAuthor,
+	guard?: AgendaGuard,
 ) => Promise<number>;
 
 export type RestoreChange = {
@@ -343,6 +344,8 @@ export type RestoreChange = {
 	versionId: string;
 	userId: string;
 	actor: AuditActor;
+	/** The agenda check of the restore: `audit` for a user who may override a locked agenda. */
+	agendaGuard: AgendaGuard;
 	request?: AuditRequest;
 };
 
@@ -392,10 +395,13 @@ export async function restoreVersion(
 			if (edit.insert) text.insert(edit.at, edit.insert);
 		}
 	});
-	await appendIn(tx, change.protocolId, Y.encodeStateAsUpdate(doc, before), {
-		kind: "user",
-		userId: change.userId,
-	});
+	await appendIn(
+		tx,
+		change.protocolId,
+		Y.encodeStateAsUpdate(doc, before),
+		{ kind: "user", userId: change.userId },
+		change.agendaGuard,
+	);
 	const versionId = await saveCurrentVersion(tx, {
 		protocolId: change.protocolId,
 		kind: "auto",
