@@ -267,10 +267,12 @@ export default defineServer({
 			...declared.statistics,
 			permission: "core:protocol.read-internal",
 			meetingType: "meetingType",
-			handler: (input) =>
+			// The handler reads through the transaction it is given: the plugin pool has two connections, and
+			// a query on it would wait for one the other calls hold.
+			handler: (input, { db }) =>
 				statisticsOf(
 					{
-						db: () => ctx.db,
+						db: () => db,
 						people,
 						protocol: async (protocolId) => {
 							const protocol = await ctx.protocols.get(protocolId);
