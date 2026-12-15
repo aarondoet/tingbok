@@ -19,3 +19,4 @@ export * from "./collab.ts";
 export * from "./user-setting.ts";
 export * from "./pdf-template.ts";
 export * from "./plugin-file.ts";
+export * from "./api-key.ts";

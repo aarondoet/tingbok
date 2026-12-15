@@ -55,21 +55,21 @@ function plugin(...permissions: PermissionDef[]): PermissionSet {
 const policy = policyOf();
 
 describe("groups", () => {
-	it("are a user's snapshot or a token owner's live groups; nobody else has any", () => {
+	it("are a user's snapshot; a system key, the system and anonymous visitors have none", () => {
 		const member = user("member", "admin");
 		expect([...policy.groupsOf(member)]).toEqual(["member", "admin"]);
 		expect(policy.hasGroup(member, "member")).toBe(true);
 		expect(policy.hasGroup(member, "Member")).toBe(false);
-		expect([...policy.groupsOf(token(["chair"], []))]).toEqual(["chair"]);
+		expect(policy.groupsOf(token(["core:protocol.read"])).size).toBe(0);
 		expect(policy.groupsOf(system).size).toBe(0);
 		expect(policy.groupsOf(anonymous).size).toBe(0);
 		expect(policy.hasGroup(anonymous, "member")).toBe(false);
 	});
 
-	it("make admins of the admin group's members, users and tokens alike", () => {
+	it("make admins of the admin group's members only; a system key is never an admin", () => {
 		expect(policy.isAdmin(user("admin"))).toBe(true);
 		expect(policy.isAdmin(user("admins"))).toBe(false);
-		expect(policy.isAdmin(token(["admin"], []))).toBe(true);
+		expect(policy.isAdmin(token([]))).toBe(false);
 		expect(policy.isAdmin(system)).toBe(false);
 		expect(policy.isAdmin(anonymous)).toBe(false);
 	});
@@ -92,7 +92,7 @@ describe("accessLevel", () => {
 		expect(policy.accessLevel(user(), typeRef("open"))).toBe("public");
 		expect(policy.accessLevel(user("chair"), typeRef("open"))).toBe("manage");
 		expect(
-			policy.accessLevel(token([], ["core:protocol.read"]), typeRef("open")),
+			policy.accessLevel(token(["core:protocol.read"]), typeRef("open")),
 		).toBe("public");
 		expect(policy.accessLevel(anonymous, protocolRef("open", true))).toBe(
 			"none",
@@ -119,28 +119,25 @@ describe("accessLevel", () => {
 		);
 	});
 
-	it("caps a token's level by its scopes", () => {
-		const chairWith = (...scopes: PermissionId[]) => token(["chair"], scopes);
-		const at = (actor = chairWith()) => policy.accessLevel(actor, typeRef("t"));
-		expect(at(chairWith("core:meeting-type.manage"))).toBe("manage");
-		expect(at(chairWith("core:protocol.edit"))).toBe("editorial");
-		expect(at(chairWith("core:protocol.read-internal"))).toBe("internal");
-		expect(at(chairWith("core:protocol.read"))).toBe("public");
-		expect(at(chairWith("core:audit.read"))).toBe("none");
-		expect(at(chairWith())).toBe("none");
-		// Never above the owner's level.
+	it("gives a system key the level of its scopes on every type, whatever groups exist", () => {
+		const keyWith = (...scopes: PermissionId[]) => token(scopes);
+		const at = (actor = keyWith()) => policy.accessLevel(actor, typeRef("t"));
+		expect(at(keyWith("core:meeting-type.manage"))).toBe("manage");
+		expect(at(keyWith("core:protocol.edit"))).toBe("editorial");
+		expect(at(keyWith("core:protocol.read-internal"))).toBe("internal");
+		expect(at(keyWith("core:protocol.read"))).toBe("public");
+		expect(at(keyWith("core:audit.read"))).toBe("none");
+		expect(at(keyWith())).toBe("none");
+		// The highest scope decides, on every type alike.
 		expect(
 			policy.accessLevel(
-				token(["member"], ["core:meeting-type.manage", "core:protocol.edit"]),
-				typeRef("t"),
-			),
-		).toBe("public");
-		// An admin's token scoped to the type admin permission manages every type.
-		expect(
-			policy.accessLevel(
-				token(["admin"], ["core:meeting-type.admin"]),
+				token(["core:meeting-type.manage", "core:protocol.edit"]),
 				typeRef("other"),
 			),
+		).toBe("manage");
+		// A key scoped to the type admin permission manages every type.
+		expect(
+			policy.accessLevel(token(["core:meeting-type.admin"]), typeRef("other")),
 		).toBe("manage");
 	});
 });
@@ -227,8 +224,8 @@ describe("can and filter", () => {
 			expect(open.filter(actor, id)).toEqual({ kind: "all" });
 		}
 		// A token still needs it in its scopes.
-		expect(open.can(token(["member"], [id]), id)).toBe(true);
-		expect(open.can(token(["member"], ["core:token.create"]), id)).toBe(false);
+		expect(open.can(token([id]), id)).toBe(true);
+		expect(open.can(token(["core:token.create"]), id)).toBe(false);
 		// Only its own rule opens it to anonymous visitors, not an implication.
 		expect(open.can(user("outsider"), "builtin:x.implied")).toBe(true);
 		expect(open.can(anonymous, "builtin:x.implied")).toBe(false);
@@ -289,7 +286,7 @@ describe("can and filter", () => {
 		expect(anyType.filter(user("chair"), id)).toEqual({ kind: "all" });
 		expect(anyType.can(user("recorder"), id)).toBe(false);
 		expect(anyType.filter(user("recorder"), id)).toEqual({ kind: "none" });
-		expect(anyType.can(token(["chair"], [id]), id)).toBe(true);
+		expect(anyType.can(token([id]), id)).toBe(true);
 		expect(anyType.can(anonymous, id)).toBe(false);
 		expect(
 			policyOf(
@@ -505,11 +502,11 @@ describe("anonymous visitors and tokens", () => {
 		});
 	});
 
-	it("close a token's scopes under implications and ignore unknown scopes", () => {
-		const scoped = token(
-			["chair"],
-			["core:protocol.edit", "core:nothing.here" as PermissionId],
-		);
+	it("close a system key's scopes under implications and ignore unknown scopes", () => {
+		const scoped = token([
+			"core:protocol.edit",
+			"core:nothing.here" as PermissionId,
+		]);
 		expect(policy.can(scoped, "core:protocol.read", typeRef("t"))).toBe(true);
 		expect(
 			policy.can(scoped, "core:protocol.read-internal", typeRef("t")),
@@ -520,26 +517,23 @@ describe("anonymous visitors and tokens", () => {
 		expect(policy.filter(scoped, "core:protocol.delete")).toEqual({
 			kind: "none",
 		});
+		// A key holds its scopes on every type, so its list filter covers all of them.
 		expect(policy.filter(scoped, "core:protocol.read")).toEqual({
-			kind: "types",
-			typeIds: ["open", "other", "t"],
+			kind: "all",
 		});
 		expect(policy.can(scoped, "core:nothing.here" as PermissionId)).toBe(false);
 		// The closure is computed once per scope set.
 		expect(policy.can(scoped, "core:protocol.edit", typeRef("t"))).toBe(true);
 	});
 
-	it("follow the owner's live groups", () => {
-		const scopes: PermissionId[] = ["core:protocol.edit"];
-		expect(
-			policy.can(
-				token(["recorder"], scopes),
-				"core:protocol.edit",
-				typeRef("t"),
-			),
-		).toBe(true);
-		expect(
-			policy.can(token(["member"], scopes), "core:protocol.edit", typeRef("t")),
-		).toBe(false);
+	it("hold their scopes on every type, and only on a known type", () => {
+		const key = token(["core:protocol.edit"]);
+		expect(policy.can(key, "core:protocol.edit", typeRef("t"))).toBe(true);
+		expect(policy.can(key, "core:protocol.edit", typeRef("other"))).toBe(true);
+		expect(policy.can(key, "core:protocol.edit", typeRef("unknown"))).toBe(
+			false,
+		);
+		expect(policy.can(key, "core:protocol.edit")).toBe(false);
+		expect(policy.can(key, "core:audit.read")).toBe(false);
 	});
 });

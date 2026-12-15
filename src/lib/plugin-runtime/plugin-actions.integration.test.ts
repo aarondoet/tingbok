@@ -116,6 +116,7 @@ const mount = (method: "GET" | "POST", path: string, locals = ANON) => {
 		params: { path },
 		url,
 		request: new Request(url, { method }),
+		getClientAddress: () => "203.0.113.7",
 		locals,
 	} as unknown as Parameters<typeof mountPoint.GET>[0];
 };
@@ -199,11 +200,12 @@ describe("plugin routes", () => {
 		});
 	});
 
-	it("requires a token on a token route, which no token satisfies until API tokens exist", async () => {
+	it("requires a token on a token route, and refuses a token that matches no key", async () => {
 		const response = await mountPoint.POST(mount("POST", "builtin/todos/hook"));
 		expect(response.status).toBe(401);
 		const presented = {
 			...mount("POST", "builtin/todos/hook"),
+			getClientAddress: () => "203.0.113.7",
 			request: new Request(
 				"http://localhost/api/v1/plugins/builtin/todos/hook",
 				{

@@ -26,6 +26,10 @@ const TEST_ROUTE: RouteEntry = {
 
 /** Keys are the paths of the files, relative to the repository root. */
 export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
+	"src/lib/remote/api-keys.remote.ts": {
+		returns: "none",
+		gate: "core:token.manage on every function; the keys hold no protocol data, and a key's scopes only widen what it may read through the policy",
+	},
 	"src/lib/remote/attachments.remote.ts": {
 		returns: "metadata",
 		gate: "core:attachment.upload on the protocol's type to remove an attachment, core:attachment.manage (admin) for the limits; the forms redirect and carry no text",
@@ -84,6 +88,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/account/sessions/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/attachments/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/attachments/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/api-keys/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/api-keys/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/templates/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/templates/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/templates/[id]/+page.server.ts": NO_PROTOCOL_DATA,
@@ -203,6 +209,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(test)/test/temporal/temporal.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/auth/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/bus/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/api-keys/+server.ts": {
+		returns: "none",
+		gate: "test builds only (`__TEST_ROUTES__`); creates, verifies and revokes keys for the named user and answers the outcome, no protocol data",
+	},
 	"src/routes/(test)/test/collab/+server.ts": TEST_ROUTE,
 	"src/routes/(test)/test/agenda-lock/+server.ts": {
 		returns: "none",

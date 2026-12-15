@@ -266,6 +266,13 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_token_manage,
+	uses: [
+		"src/lib/admin-sections.ts",
+		"src/lib/remote/api-keys.remote.ts",
+		"src/lib/server/api-keys/keys.ts",
+		"src/lib/server/api-keys/service.ts",
+		"src/routes/(app)/admin/api-keys/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:token.create",
@@ -273,6 +280,7 @@ registerPermission({
 	rule: { authenticated: true },
 	label: m.permission_token_create,
 	impliedBy: ["core:token.manage"],
+	uses: ["src/lib/server/api-keys/keys.ts"],
 });
 
 // The signed-in user's own sessions (listing them, signing out elsewhere).

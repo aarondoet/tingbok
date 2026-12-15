@@ -160,8 +160,6 @@ describe("plugin routes", () => {
 		const verified: Actor = {
 			kind: "token",
 			id: "t1",
-			ownerId: "u1",
-			ownerGroups: new Set(),
 			scopes: new Set(),
 		};
 		const good = fixture(verified);

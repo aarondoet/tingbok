@@ -44,20 +44,37 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 		.fill(`a${suffix.slice(0, 6)}`);
 	await page.getByRole("button", { name: "Create meeting type" }).click();
 	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	// Other tests save access lists in parallel, so the entry is the one for this meeting type.
+	const typeId = new URL(page.url()).pathname.split("/").pop()!;
 	await page
 		.getByRole("combobox", {
 			name: "Public (may read published protocols)",
 			exact: true,
 		})
 		.fill("member");
-	await page.keyboard.press("Enter");
+	// A click chooses the typed name (its "Add" entry). Enter is not reliably delivered under load.
+	await page
+		.getByRole("listbox", {
+			name: "Public (may read published protocols)",
+			exact: true,
+		})
+		.getByRole("option")
+		.first()
+		.click();
 	await page
 		.getByRole("combobox", {
 			name: "Manage (may change this type)",
 			exact: true,
 		})
 		.fill("chair");
-	await page.keyboard.press("Enter");
+	await page
+		.getByRole("listbox", {
+			name: "Manage (may change this type)",
+			exact: true,
+		})
+		.getByRole("option")
+		.first()
+		.click();
 	await page.getByRole("button", { name: "Save access lists" }).click();
 	await expect(page.getByText("The access lists are saved.")).toBeVisible();
 
@@ -68,15 +85,15 @@ test("an access-list change is recorded, filtered, shown in the drawer and verif
 	await page.getByRole("button", { name: "Show entries" }).click();
 	await expect(page).toHaveURL(/action=core/);
 	const table = page.getByRole("table", { name: TABLE });
-	await expect(
-		table.getByRole("row").filter({ hasText: ACCESS_CHANGED }).first(),
-	).toBeVisible();
+	const ownRow = table
+		.getByRole("row")
+		.filter({ hasText: ACCESS_CHANGED })
+		.filter({ hasText: typeId })
+		.first();
+	await expect(ownRow).toBeVisible();
 
 	// The drawer shows the lists before and after the change.
-	await page
-		.getByRole("link", { name: /^Details of entry/ })
-		.first()
-		.click();
+	await ownRow.getByRole("link", { name: /^Details of entry/ }).click();
 	const drawer = page.getByRole("dialog");
 	await expect(drawer).toBeVisible();
 	await expect(drawer).toContainText(ACCESS_CHANGED);

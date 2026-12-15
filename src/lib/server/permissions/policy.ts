@@ -101,18 +101,14 @@ export function createPolicy(options: {
 		ReadonlySet<string>
 	>();
 
-	const groupsOf = (actor: Actor): ReadonlySet<string> => {
-		if (actor.kind === "user") return actor.groups;
-		if (actor.kind === "token") return actor.ownerGroups;
-		return NO_GROUPS;
-	};
+	// A system API key has no groups, so it is never an admin and never has a level from groups.
+	const groupsOf = (actor: Actor): ReadonlySet<string> =>
+		actor.kind === "user" ? actor.groups : NO_GROUPS;
 	const isAdmin = (actor: Actor): boolean =>
-		(actor.kind === "user" || actor.kind === "token") &&
-		groupsOf(actor).has(adminGroup);
-	const signedIn = (actor: Actor): boolean =>
-		actor.kind === "user" || actor.kind === "token";
+		actor.kind === "user" && groupsOf(actor).has(adminGroup);
+	const signedIn = (actor: Actor): boolean => actor.kind === "user";
 
-	/** A token's scopes closed under implications: a scope brings everything it implies. */
+	/** A key's scopes closed under implications: a scope brings everything it implies. */
 	const tokenScopes = (
 		actor: Extract<Actor, { kind: "token" }>,
 	): ReadonlySet<string> => {
@@ -131,7 +127,7 @@ export function createPolicy(options: {
 		return closed;
 	};
 
-	/** The level from the actor's groups (a token's owner's), before any scope cap. */
+	/** The level from the actor's groups, before any scope cap. */
 	const baseLevel = (actor: Actor, target: Resource): AccessLevel => {
 		const type = types.get(typeIdOf(target));
 		if (!type) return "none";
@@ -211,6 +207,24 @@ export function createPolicy(options: {
 		return permission !== undefined && allowsAnyone(permission);
 	};
 
+	/**
+	 * A system key holds a permission when its scopes (closed under implications) contain it: on
+	 * every meeting type for a type-scoped one, which still needs a known type. Its rules do not apply.
+	 */
+	const keyHolds = (
+		actor: Extract<Actor, { kind: "token" }>,
+		permission: PermissionId,
+		resource: Resource | undefined,
+	): boolean => {
+		if (!tokenScopes(actor).has(permission)) return false;
+		// The scope closure holds registered permissions only, so this lookup always finds one.
+		const registered = registry.get(permission)!;
+		if (registered.scope === "global")
+			return check(actor, permission, undefined);
+		if (!resource || !types.has(typeIdOf(resource))) return false;
+		return check(actor, permission, resource);
+	};
+
 	const can = (
 		actor: Actor,
 		permission: PermissionId,
@@ -219,9 +233,7 @@ export function createPolicy(options: {
 		if (actor.kind === "anonymous" && !openToAnonymous(permission)) {
 			return false;
 		}
-		if (actor.kind === "token" && !tokenScopes(actor).has(permission)) {
-			return false;
-		}
+		if (actor.kind === "token") return keyHolds(actor, permission, resource);
 		return holds(actor, permission, resource, new Map());
 	};
 
@@ -264,8 +276,8 @@ export function createPolicy(options: {
 				.sort();
 			return { kind: "published", typeIds };
 		}
-		if (actor.kind === "token" && !tokenScopes(actor).has(id)) {
-			return { kind: "none" };
+		if (actor.kind === "token") {
+			return tokenScopes(actor).has(id) ? { kind: "all" } : { kind: "none" };
 		}
 		if (actor.kind === "system" || isAdmin(actor)) return { kind: "all" };
 		let result: TypeFilter = ruleFilter(actor, permission);

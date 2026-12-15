@@ -12,6 +12,7 @@ export const ADMIN_SECTIONS = [
 	{ id: "seo", permission: "core:seo.manage" },
 	{ id: "templates", permission: "core:template.manage" },
 	{ id: "attachments", permission: "core:attachment.manage" },
+	{ id: "api-keys", permission: "core:token.manage" },
 ] as const satisfies readonly { id: string; permission: PermissionId }[];
 
 export type AdminSectionId = (typeof ADMIN_SECTIONS)[number]["id"];

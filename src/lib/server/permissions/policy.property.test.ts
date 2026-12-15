@@ -138,9 +138,7 @@ const typesArb = fc
 function actorArb(ids: PermissionId[]): fc.Arbitrary<Actor> {
 	return fc.oneof(
 		fc.subarray(GROUPS).map((groups) => user(...groups)),
-		fc
-			.tuple(fc.subarray(GROUPS), fc.subarray(ids))
-			.map(([groups, scopes]) => token(groups, scopes)),
+		fc.subarray(ids).map((scopes) => token(scopes)),
 		fc.constant(system),
 		fc.constant(anonymous),
 	);

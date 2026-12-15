@@ -243,8 +243,6 @@ describe("the actor an action sees", () => {
 			actionActorOf({
 				kind: "token",
 				id: "t1",
-				ownerId: "u1",
-				ownerGroups: new Set(),
 				scopes: new Set(),
 			}),
 		).toEqual({ kind: "token", id: "t1" });

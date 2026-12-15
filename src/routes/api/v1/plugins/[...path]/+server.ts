@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { handleRoute } from "#lib/plugin-runtime/routes.ts";
+import { auditRequestOf } from "#lib/server/audit/log.ts";
 import {
 	registrations,
 	verifyApiToken,
@@ -28,7 +29,7 @@ async function route(event: RequestEvent, method: HttpMethod) {
 		{
 			registrations,
 			transact: runInPluginTransaction,
-			verifyToken: verifyApiToken,
+			verifyToken: (token) => verifyApiToken(token, auditRequestOf(event)),
 		},
 	);
 	if (!response) error(404, "Not found");

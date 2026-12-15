@@ -19,19 +19,14 @@ export type AccessLevel = "none" | Level;
 /**
  * Who acts.
  * - `user`: a signed-in user with their current group snapshot.
- * - `token`: an API token, acting with its owner's live groups, limited to its scopes.
+ * - `token`: a system API key (SPEC §10.7). It belongs to no user and has no groups: it holds exactly
+ *   its scopes (closed under implications) on every meeting type.
  * - `system`: jobs and the indexer; not subject to groups.
  * - `anonymous`: nobody is signed in.
  */
 export type Actor =
 	| { kind: "user"; id: string; groups: ReadonlySet<string> }
-	| {
-			kind: "token";
-			id: string;
-			ownerId: string;
-			ownerGroups: ReadonlySet<string>;
-			scopes: ReadonlySet<PermissionId>;
-	  }
+	| { kind: "token"; id: string; scopes: ReadonlySet<PermissionId> }
 	| { kind: "system" }
 	| { kind: "anonymous" };
 

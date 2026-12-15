@@ -175,7 +175,7 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P9-2 | Invitations | done | Invitation and agenda-lock notice are rule actions of `builtin:mail`, declared in the plugin manifest and run from a keyed outbox event; invitations carry the public agenda and no ICS (until P8-3). Preview and test send use the signed-in admin. The agenda-lock notice fires on the rule trigger "After the agenda is locked". Open: the multi-instance test for rule mails is not added yet. |
 | P9-3 | Agenda lock | done | Decided 2026-12-14 in `docs/decisions.md`: soft lock first, then server enforcement (option 1). The collaboration store refuses an outline change by a user without the override under the exclusive protocol lock, restore is checked the same way, and the override is audited (`core:protocol.agenda-restructured`). The editors refuse the same changes and disable the move controls; the banner shows the lock. A refused client stops sending and asks for a reload. Two-instance test in `tests/multi-instance/agenda-lock.test.ts`. |
 | P9-4 | REST API and OpenAPI 3.1 | open |  |
-| P9-5 | API tokens | open |  |
+| P9-5 | API tokens | done | System API keys: admins create named keys with their own scopes (held on every meeting type), an optional expiry (presets or a date), revocation, and a single audited verification that refuses revoked or expired keys on every instance. ADR 0055. User-owned keys are deferred (owner), and keys are not rate limited yet (a shared limiter is a separate task). |
 | P9-6 | Webhooks | open |  |
 | P9-7 | Append endpoint | open |  |
 
