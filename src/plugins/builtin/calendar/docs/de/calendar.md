@@ -1,0 +1,52 @@
+# Kalender
+
+Das Plugin **Kalender** verbindet CalDAV-Kalenderkonten, sendet die Termine der App (etwa Sitzungstermine und Fristen von Aufgaben) an sie und lässt jede Person wählen, welche Termine sie erhält. Andere Plugins nutzen es, um Termine zu senden; sonst spricht nichts in der App mit Kalenderservern.
+
+## Deine Kalenderkonten
+
+Öffne **Einstellungen → Kalender**, um ein Konto hinzuzufügen:
+
+- **Name**, **Serveradresse** (eine `https://`-Adresse eines CalDAV-Servers), **Benutzername** und **Passwort**. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt; lass das Feld beim Bearbeiten leer, um das gespeicherte Passwort zu behalten.
+- **Verbindung testen** meldet dich an und listet die Kalender, die das Konto erreicht, damit du die Einstellungen vor dem Speichern prüfen kannst.
+
+Jeder Kalender eines Kontos hat zwei Schalter:
+
+- **Termine aus diesem Kalender anzeigen** markiert einen Kalender, dessen Termine die App lesen darf. Das Lesen in den Listen der App kommt in einer späteren Version; die Einstellung wird schon jetzt gespeichert.
+- **Termine hierhin senden** erlaubt der App, Termine in den Kalender zu schreiben.
+
+Ein Kalender ist dein **Standard**. Er muss Termine empfangen.
+
+## Was du erhältst
+
+Unter **Was du erhältst** siehst du jede Art von Terminen, die die App senden kann, etwa Sitzungstermine oder Aufgabenfristen. Schalte eine Art ein oder aus und wähle den Kalender, in den sie geht: **Mein Standardkalender** oder ein beliebiger Kalender, der Termine empfängt. Jede Art beginnt eingeschaltet oder ausgeschaltet, wie die App sie festlegt.
+
+## Gemeinsame Kalender (Administration)
+
+Unter **Einstellungen → Kalender** können Administrierende **gemeinsame Konten** für Team-Kalender hinzufügen, mit denselben Einstellungen wie ein persönliches Konto, und deren Kalender als Empfänger von Terminen markieren.
+
+Administrierende legen außerdem fest:
+
+- **Wenn ein Termin entfernt wird**: aus den Kalendern löschen, oder behalten und als abgesagt markieren (`STATUS:CANCELLED`). Das Behalten lässt eine Spur des Termins bei den Personen, die ihn erhalten haben.
+- **Gemeinsamer Kalender**: der Team-Kalender, der die Termine für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt.
+
+## So bleiben Termine aktuell
+
+Ein Termin, den die App sendet, wird pro Kalender einmal geschrieben und danach an Ort und Stelle aktualisiert; eine Änderung ersetzt also denselben Kalendereintrag und erzeugt keine Dublette. Ändert die App einen Termin, überschreibt sie jede Bearbeitung, die jemand in einer Kalender-App an diesem Eintrag vorgenommen hat. Bearbeitungen in einer Kalender-App ändern nie die Sitzung oder die Aufgabe, aus der der Termin stammt.
+
+Hat jemand einen Eintrag in einer Kalender-App geändert, ersetzt die Fassung der App diese Änderung beim nächsten Schreiben des Termins durch die App. Ein Eintrag, der auf dem Server entfernt wurde, wird bei der nächsten Änderung neu geschrieben.
+
+**Alle erneut senden** (Administrierende) sendet jeden Termin noch einmal, etwa nachdem ein Server ersetzt wurde.
+
+## Serveradressen
+
+Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen sein, und ihr Host darf nur auf öffentliche Adressen auflösen. So kann die Instanz nicht genutzt werden, um ihr eigenes internes Netz zu erreichen. Eine Administrierung kann private Adressen erlauben, etwa einen Kalenderserver im lokalen Netz, indem sie `CALDAV_ALLOW_PRIVATE=1` setzt. Einfache `http://`-Adressen werden nicht angenommen.
+
+## Für andere Plugins
+
+Plugins schreiben Termine über die Exporte von `builtin:calendar`:
+
+- `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können.
+- `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Erneutes Schreiben desselben Termins aktualisiert ihn.
+- `removeEvent` entfernt einen Termin über seinen Quellschlüssel.
+
+Die Komponente `CalendarPicker` bietet einem Plugin eine Kalenderwahl; `EventForm`, `EventList` und `CalendarBadge` zeigen Termine an und legen sie an. Diese Komponenten brauchen das Plugin Kalender; ohne es sollte das nutzende Plugin sie ausblenden.
