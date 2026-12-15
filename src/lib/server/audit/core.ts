@@ -593,3 +593,47 @@ export function auditApiKeyUsed(
 		clock,
 	);
 }
+
+/**
+ * A webhook endpoint change (`core:webhook.created`, `core:webhook.updated`,
+ * `core:webhook.secret-rotated`, `core:webhook.deleted`, `core:webhook.redelivered`). The URL is
+ * recorded as its host only (a URL can carry a token in its path), and the secret never.
+ */
+export function auditWebhookChanged(
+	tx: Transaction,
+	{
+		action,
+		endpointId,
+		host,
+		events,
+		enabled,
+		userId,
+		request,
+	}: {
+		action:
+			| "core:webhook.created"
+			| "core:webhook.updated"
+			| "core:webhook.secret-rotated"
+			| "core:webhook.deleted"
+			| "core:webhook.redelivered";
+		endpointId: string;
+		host: string;
+		events: string[];
+		enabled: boolean;
+		userId: string;
+		request: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action,
+			actor: { kind: "user", id: userId },
+			target: { kind: "webhook", id: endpointId },
+			metadata: { host, events: [...events].sort(), enabled },
+			request,
+		},
+		clock,
+	);
+}

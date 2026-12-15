@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { outboxHandlers } from "../outbox/registry.ts";
-import { CORE_WEBHOOK_EVENTS } from "./events.ts";
+import { CORE_WEBHOOK_EVENTS, knownEventTypes } from "./events.ts";
 import {
 	dataOf,
 	registerWebhookDeps,
@@ -56,6 +56,7 @@ describe("the webhook handler", () => {
 		expect(outboxHandlers.forEvent("builtin:todos/task-done")).toEqual([
 			webhookHandler,
 		]);
+		expect(knownEventTypes()).toContain("builtin:todos/task-done");
 	});
 
 	it("refuses to run before the dependencies are registered", async () => {

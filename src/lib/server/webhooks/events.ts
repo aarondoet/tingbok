@@ -124,3 +124,19 @@ export const CORE_WEBHOOK_EVENTS = [
 export function typeOfCoreEvent(outbox: string): string | undefined {
 	return CORE_WEBHOOK_EVENTS.find((event) => event.outbox === outbox)?.type;
 }
+
+/** The plugin events subscribed at startup (`<plugin>/<event>`), which endpoints may choose. */
+const pluginEventTypes = new Set<string>();
+
+/** Records a plugin event that endpoints may subscribe to. */
+export function registerPluginEventType(name: string): void {
+	pluginEventTypes.add(name);
+}
+
+/** Every event type an endpoint may subscribe to: the core types, then the plugin events. */
+export function knownEventTypes(): string[] {
+	return [
+		...CORE_WEBHOOK_EVENTS.map((event) => event.type),
+		...[...pluginEventTypes].sort(),
+	];
+}

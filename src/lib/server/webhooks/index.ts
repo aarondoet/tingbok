@@ -17,6 +17,7 @@ import {
 	CORE_WEBHOOK_EVENTS,
 	type ProtocolFacts,
 	protocolData,
+	registerPluginEventType,
 } from "./events.ts";
 import {
 	DELIVER_JOB,
@@ -128,6 +129,7 @@ outboxHandlers.register(webhookHandler);
 /** Subscribes the webhook subsystem to an event name (`<ns>:<name>/<event>`, a plugin event). */
 export function subscribeWebhooks(eventName: string): void {
 	outboxHandlers.subscribe(WEBHOOK_HANDLER, eventName);
+	registerPluginEventType(eventName);
 }
 
 /** The delivery job and the daily purge. */

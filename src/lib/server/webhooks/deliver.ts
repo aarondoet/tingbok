@@ -219,39 +219,49 @@ export async function deliverOne(
 }
 
 /**
- * Puts a delivery back to pending with a fresh attempt count and queues its job, in one transaction.
- * Returns false for an unknown delivery or one that is already pending.
+ * Puts a delivery back to pending with a fresh attempt count and queues its job, in the caller's
+ * transaction. Returns false for an unknown delivery or one that is already pending.
  */
-export async function redeliverOne(
-	{ database, jobs, clock }: Pick<WebhookDeps, "database" | "jobs" | "clock">,
+export async function redeliverIn(
+	tx: Transaction,
+	{ jobs, clock }: Pick<WebhookDeps, "jobs" | "clock">,
 	deliveryId: string,
 	endpointId?: string,
 ): Promise<boolean> {
-	return database.transaction(async (tx) => {
-		const rows = await tx
-			.update(webhookDelivery)
-			.set({
-				state: "pending",
-				attempts: 0,
-				lastError: null,
-				deliveredAt: null,
-				updatedAt: clock(),
-			})
-			.where(
-				and(
-					eq(webhookDelivery.id, deliveryId),
-					ne(webhookDelivery.state, "pending"),
-					...(endpointId ? [eq(webhookDelivery.endpointId, endpointId)] : []),
-				),
-			)
-			.returning({ id: webhookDelivery.id });
-		if (rows.length === 0) return false;
-		await jobs.enqueue(DELIVER_JOB, { deliveryId }, {
-			tx,
-			singletonKey: deliveryId,
-		});
-		return true;
+	const rows = await tx
+		.update(webhookDelivery)
+		.set({
+			state: "pending",
+			attempts: 0,
+			lastError: null,
+			deliveredAt: null,
+			updatedAt: clock(),
+		})
+		.where(
+			and(
+				eq(webhookDelivery.id, deliveryId),
+				ne(webhookDelivery.state, "pending"),
+				...(endpointId ? [eq(webhookDelivery.endpointId, endpointId)] : []),
+			),
+		)
+		.returning({ id: webhookDelivery.id });
+	if (rows.length === 0) return false;
+	await jobs.enqueue(DELIVER_JOB, { deliveryId }, {
+		tx,
+		singletonKey: deliveryId,
 	});
+	return true;
+}
+
+/** `redeliverIn` in its own transaction. */
+export function redeliverOne(
+	deps: Pick<WebhookDeps, "database" | "jobs" | "clock">,
+	deliveryId: string,
+	endpointId?: string,
+): Promise<boolean> {
+	return deps.database.transaction((tx) =>
+		redeliverIn(tx, deps, deliveryId, endpointId),
+	);
 }
 
 /** Removes the deliveries older than the retention. Returns how many were removed. */
