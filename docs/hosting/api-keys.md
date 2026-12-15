@@ -14,6 +14,10 @@ An API key lets an integration call Tingbok without a person signed in. Keys bel
 
 Send the secret as a bearer token: `Authorization: Bearer <secret>`. A key is accepted by the plugin routes that take a token; the plugin's own documentation names them. A request with a missing, unknown, revoked or expired key is refused with status 401.
 
+## Limits
+
+A key may make 120 requests a minute, counted together on every instance. A request over that limit is answered with status 429 and a `Retry-After` header giving the seconds until the minute ends. Other keys are not affected. Refused requests are not recorded as uses.
+
 ## Revoke a key
 
 Revoke a key in the list when it is no longer needed or may have leaked. Revocation takes effect on every instance at once and cannot be undone; create a new key instead.
@@ -25,4 +29,4 @@ Creating and revoking a key are recorded in the audit log, with the key's name a
 ## Not yet available
 
 - Keys owned by a user (they would take that user's permissions).
-- Limits on how often a key may be used.
+- A limit that admins can change.
