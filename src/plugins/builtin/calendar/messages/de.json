@@ -221,6 +221,82 @@
 		"message": "Speichern",
 		"description": "Button that saves the choice for one event kind."
 	},
+	"feed_heading": {
+		"message": "Kalender-Feed",
+		"description": "Heading of the section with the subscription link to the user's events."
+	},
+	"feed_intro": {
+		"message": "Abonniere deine Termine mit diesem Link in einer Kalender-App. Er zeigt die Termine, die du erhältst; dafür brauchst du kein eigenes Kalenderkonto.",
+		"description": "Explains the subscription link of the calendar feed."
+	},
+	"feed_create": {
+		"message": "Feed-Link erstellen",
+		"description": "Button that creates the subscription link of the calendar feed."
+	},
+	"feed_rotate": {
+		"message": "Link erneuern",
+		"description": "Button that replaces the subscription link; the old link then stops working."
+	},
+	"feed_turn_off": {
+		"message": "Feed ausschalten",
+		"description": "Button that turns the calendar feed off, so its link stops working."
+	},
+	"feed_active": {
+		"message": "Ein Feed-Link ist aktiv. Aus Sicherheitsgründen wird er nicht erneut angezeigt: Erneuere ihn, um einen neuen zu erhalten.",
+		"description": "Shown while the user has a calendar feed link."
+	},
+	"feed_none": {
+		"message": "Noch kein Feed-Link.",
+		"description": "Shown while the user has no calendar feed link."
+	},
+	"feed_webcal_label": {
+		"message": "Abo-Link (Kalender-App)",
+		"description": "Label of the webcal:// subscription link, which calendar apps open."
+	},
+	"feed_https_label": {
+		"message": "Abo-Link (Webadresse)",
+		"description": "Label of the https:// address of the calendar feed."
+	},
+	"feed_shown_once": {
+		"message": "Kopiere diesen Link jetzt. Er wird nur einmal angezeigt.",
+		"description": "Hint under the new subscription links, which are shown only once."
+	},
+	"feed_created": {
+		"message": "Der Feed-Link wurde erstellt.",
+		"description": "Notice after the calendar feed link is created."
+	},
+	"feed_rotated": {
+		"message": "Der Feed-Link wurde erneuert. Der alte Link funktioniert nicht mehr.",
+		"description": "Notice after the calendar feed link is rotated."
+	},
+	"feed_turned_off": {
+		"message": "Der Kalender-Feed wurde ausgeschaltet.",
+		"description": "Notice after the calendar feed is turned off."
+	},
+	"feed_rotate_title": {
+		"message": "Feed-Link erneuern?",
+		"description": "Title of the confirmation before a feed link is rotated."
+	},
+	"feed_rotate_body": {
+		"message": "Der bisherige Link funktioniert sofort nicht mehr. Kalender-Apps, die ihn abonniert haben, erhalten keine Aktualisierungen, bis der neue Link eingetragen ist.",
+		"description": "Explains what rotating the calendar feed link does."
+	},
+	"feed_rotate_confirm": {
+		"message": "Link erneuern",
+		"description": "Confirm button of the rotation of the calendar feed link."
+	},
+	"feed_turn_off_title": {
+		"message": "Kalender-Feed ausschalten?",
+		"description": "Title of the confirmation before the calendar feed is turned off."
+	},
+	"feed_turn_off_body": {
+		"message": "Der Link funktioniert sofort nicht mehr. Kalender-Apps, die ihn abonniert haben, erhalten keine Aktualisierungen.",
+		"description": "Explains what turning off the calendar feed does."
+	},
+	"feed_turn_off_confirm": {
+		"message": "Feed ausschalten",
+		"description": "Confirm button of turning off the calendar feed."
+	},
 	"admin_heading": {
 		"message": "Kalendereinstellungen",
 		"description": "Heading of the instance's calendar settings."

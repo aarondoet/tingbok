@@ -60,12 +60,21 @@
 	let password = $state("");
 	let confirmRemove = $state<string | undefined>(undefined);
 
+	// The calendar feed: whether a link exists, the new links while they are shown (once), and the confirmation.
+	let feed = $state<{ active: boolean }>({ active: false });
+	let shownLinks = $state<{ url: string; webcalUrl: string } | undefined>(
+		undefined,
+	);
+	let confirmFeed = $state<"rotate" | "off" | undefined>(undefined);
+
 	async function load(): Promise<void> {
-		const [mine, choices, calendars] = await Promise.all([
+		const [mine, choices, calendars, status] = await Promise.all([
 			actions.accounts({}),
 			actions.sourceKinds({}),
 			actions.calendars({}),
+			actions.feedStatus({}),
 		]);
+		feed = status as { active: boolean };
 		accounts = mine as AccountRow[];
 		kinds = (
 			choices as {
@@ -191,6 +200,26 @@
 				}),
 			m.kind_saved(),
 		);
+	}
+	/** Creates the feed link, or rotates it: the new links are shown once, and the old one stops working. */
+	async function newFeedLink(): Promise<void> {
+		confirmFeed = undefined;
+		await change(
+			async () => {
+				shownLinks = (await actions.rotateFeed({})) as {
+					url: string;
+					webcalUrl: string;
+				};
+			},
+			feed.active ? m.feed_rotated() : m.feed_created(),
+		);
+	}
+
+	/** Turns the feed off: its link stops working at once. */
+	async function turnFeedOff(): Promise<void> {
+		confirmFeed = undefined;
+		shownLinks = undefined;
+		await change(() => actions.turnOffFeed({}), m.feed_turned_off());
 	}
 </script>
 
@@ -322,6 +351,54 @@
 	{:else}
 		<Heading level={2}>{m.kinds_heading()}</Heading>
 		<P>{m.kinds_none()}</P>
+	{/if}
+
+	<Heading level={2}>{m.feed_heading()}</Heading>
+	<P>{m.feed_intro()}</P>
+	<P>{feed.active ? m.feed_active() : m.feed_none()}</P>
+	<div class="flex flex-wrap gap-2">
+		{#if feed.active}
+			<Button type="button" onclick={() => (confirmFeed = "rotate")}>
+				{m.feed_rotate()}
+			</Button>
+			<Button
+				type="button"
+				color="danger"
+				onclick={() => (confirmFeed = "off")}
+			>
+				{m.feed_turn_off()}
+			</Button>
+		{:else}
+			<Button type="button" color="primary" onclick={() => void newFeedLink()}>
+				{m.feed_create()}
+			</Button>
+		{/if}
+	</div>
+	{#if shownLinks !== undefined}
+		{@const links = shownLinks}
+		<Field label={m.feed_webcal_label()} hint={m.feed_shown_once()}>
+			<Input readonly value={links.webcalUrl} />
+		</Field>
+		<Field label={m.feed_https_label()}>
+			<Input readonly value={links.url} />
+		</Field>
+	{/if}
+
+	{#if confirmFeed !== undefined}
+		{@const kind = confirmFeed}
+		<ConfirmDialog
+			title={kind === "rotate"
+				? m.feed_rotate_title()
+				: m.feed_turn_off_title()}
+			confirmLabel={kind === "rotate"
+				? m.feed_rotate_confirm()
+				: m.feed_turn_off_confirm()}
+			danger
+			onconfirm={() => void (kind === "rotate" ? newFeedLink() : turnFeedOff())}
+			onabort={() => (confirmFeed = undefined)}
+		>
+			<P>{kind === "rotate" ? m.feed_rotate_body() : m.feed_turn_off_body()}</P>
+		</ConfirmDialog>
 	{/if}
 
 	{#if confirmRemove !== undefined}
