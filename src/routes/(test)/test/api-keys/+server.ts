@@ -18,7 +18,7 @@ const REQUEST = { ip: "192.0.2.9", userAgent: "multi-instance" };
  * actor when the bearer token is an active key, 401 otherwise; `?op=revoke&id=…&userId=…` revokes a
  * key. The multi-instance test uses them to see one database's keys on every instance.
  */
-export const GET: RequestHandler = async ({ url, request }) => {
+async function handle(url: URL, request: Request) {
 	const op = url.searchParams.get("op");
 	switch (op) {
 		case "create": {
@@ -63,4 +63,8 @@ export const GET: RequestHandler = async ({ url, request }) => {
 		default:
 			error(400, "Unknown operation");
 	}
-};
+}
+
+/** `__TEST_ROUTES__` is the constant `false` in other builds, so the bundler drops `handle()` and the marker. */
+export const GET: RequestHandler = ({ url, request }) =>
+	__TEST_ROUTES__ ? handle(url, request) : error(404);
