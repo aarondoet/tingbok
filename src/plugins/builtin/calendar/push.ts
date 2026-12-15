@@ -96,7 +96,7 @@ export async function putEvent(
 		etag?: string | null;
 	},
 	iCalString: string,
-): Promise<{ href: string; etag?: string }> {
+): Promise<{ href: string; etag: string | null }> {
 	if (target.href) {
 		const known = target.href;
 		const first =
@@ -104,14 +104,11 @@ export async function putEvent(
 				? await updateObject(connection, known, target.etag, iCalString)
 				: undefined;
 		if (first !== undefined && succeeded(first.status)) {
-			return {
-				href: known,
-				...(first.etag === undefined ? {} : { etag: first.etag }),
-			};
+			return { href: known, etag: first.etag };
 		}
 		if (first === undefined || first.status === 412 || first.status === 404) {
 			const current = await currentEtag(connection, known);
-			if (current !== undefined) {
+			if (current !== null) {
 				const again = await updateObject(
 					connection,
 					known,
@@ -119,10 +116,7 @@ export async function putEvent(
 					iCalString,
 				);
 				if (succeeded(again.status)) {
-					return {
-						href: known,
-						...(again.etag === undefined ? {} : { etag: again.etag }),
-					};
+					return { href: known, etag: again.etag };
 				}
 			}
 		} else {
@@ -136,14 +130,11 @@ export async function putEvent(
 		iCalString,
 	);
 	if (succeeded(created.status)) {
-		return {
-			href: created.href,
-			...(created.etag === undefined ? {} : { etag: created.etag }),
-		};
+		return { href: created.href, etag: created.etag };
 	}
 	if (created.status === 412) {
 		const current = await currentEtag(connection, created.href);
-		if (current !== undefined) {
+		if (current !== null) {
 			const updated = await updateObject(
 				connection,
 				created.href,
@@ -151,10 +142,7 @@ export async function putEvent(
 				iCalString,
 			);
 			if (succeeded(updated.status)) {
-				return {
-					href: created.href,
-					...(updated.etag === undefined ? {} : { etag: updated.etag }),
-				};
+				return { href: created.href, etag: updated.etag };
 			}
 		}
 	}
@@ -162,15 +150,15 @@ export async function putEvent(
 }
 
 /** Removes an object: with its ETag, and again without it when the server reports a conflict. */
-async function removeObject(
+export async function removeObject(
 	connection: DavConnection,
 	href: string,
 	etag: string | null,
 ): Promise<void> {
-	let answer = await deleteObject(connection, href, etag ?? undefined);
+	let answer = await deleteObject(connection, href, etag);
 	if (answer.status === 412) {
 		const current = await currentEtag(connection, href);
-		if (current === undefined) return;
+		if (current === null) return;
 		answer = await deleteObject(connection, href, current);
 	}
 	if (!succeeded(answer.status) && answer.status !== 404) {
@@ -184,20 +172,31 @@ export async function runPush(
 	env: PushEnv,
 	job: PushJob,
 ): Promise<void> {
-	const [current] = await db
-		.select()
+	// The task with its event and its calendar's account: the foreign keys make them exist together.
+	const [found] = await db
+		.select({ task, source: sourceEvent, target: calendar, owner: account })
 		.from(task)
+		.innerJoin(sourceEvent, eq(sourceEvent.sourceKey, task.sourceKey))
+		.innerJoin(calendar, eq(calendar.id, task.calendarId))
+		.innerJoin(account, eq(account.id, calendar.accountId))
 		.where(
 			and(
 				eq(task.sourceKey, job.sourceKey),
 				eq(task.calendarId, job.calendarId),
 			),
 		);
-	if (current === undefined) return;
+	if (found === undefined) return;
+	const { task: current, source, target, owner } = found;
 	try {
 		// A `delete` task removes the target: its event is gone for it (the source was removed, or the target is
 		// no longer wanted, as when a user disables the kind).
-		await converge(db, env, job, current.kind === "delete");
+		await converge(
+			db,
+			env,
+			job,
+			{ source, target, owner },
+			current.kind === "delete",
+		);
 	} catch (error) {
 		await db
 			.update(task)
@@ -220,22 +219,15 @@ async function converge(
 	db: PluginDb,
 	env: PushEnv,
 	job: PushJob,
+	joined: {
+		source: typeof sourceEvent.$inferSelect;
+		target: typeof calendar.$inferSelect;
+		owner: typeof account.$inferSelect;
+	},
 	unwanted: boolean,
 ): Promise<void> {
-	const [source] = await db
-		.select()
-		.from(sourceEvent)
-		.where(eq(sourceEvent.sourceKey, job.sourceKey));
-	const [target] = await db
-		.select()
-		.from(calendar)
-		.where(eq(calendar.id, job.calendarId));
-	if (source === undefined || target === undefined) return;
-	const [owner] = await db
-		.select()
-		.from(account)
-		.where(eq(account.id, target.accountId));
-	if (owner === undefined) return;
+	const { source, owner } = joined;
+	const targetCalendar = joined.target;
 	const [existing] = await db
 		.select()
 		.from(link)
@@ -252,14 +244,19 @@ async function converge(
 	const mode = await env.removeMode();
 	const stamp = env.now();
 
-	if (removing && (mode === "delete" || existing === undefined)) {
-		if (existing === undefined) return;
-		if (existing.href)
-			await removeObject(connection, existing.href, existing.etag);
-		await db.delete(link).where(eq(link.id, existing.id));
-		return;
+	if (removing) {
+		// Nothing is on the server yet (no object for the link), so there is nothing to cancel either.
+		if (mode === "delete" || existing === undefined || existing.href === null) {
+			if (existing !== undefined) {
+				if (existing.href) {
+					await removeObject(connection, existing.href, existing.etag);
+				}
+				await db.delete(link).where(eq(link.id, existing.id));
+			}
+			return;
+		}
+		if (existing.state === "cancelled") return;
 	}
-	if (removing && existing?.state === "cancelled") return;
 
 	const status = removing ? STATUS.cancelled : STATUS[payload.status];
 	const { start, end } = wallClocksOf(payload);
@@ -281,18 +278,19 @@ async function converge(
 		zone,
 	);
 	const hash = hashOf(ics);
+	// A removal never has the same text as the event it cancels, so an unchanged write is a synced event.
 	if (
 		existing !== undefined &&
 		existing.href &&
 		existing.lastPushedHash === hash &&
-		existing.state === (removing ? "cancelled" : "synced")
+		existing.state === "synced"
 	) {
 		return;
 	}
 	const written = await putEvent(
 		connection,
 		{
-			calendarHref: target.href,
+			calendarHref: targetCalendar.href,
 			filename: filenameFor(uid),
 			href: existing?.href ?? null,
 			etag: existing?.etag ?? null,
@@ -302,21 +300,24 @@ async function converge(
 	const at = stamp.toString();
 	const values = {
 		href: written.href,
-		etag: written.etag ?? null,
+		etag: written.etag,
 		lastPushedHash: hash,
 		state: removing ? "cancelled" : "synced",
 		updatedAt: at,
 	};
-	if (existing === undefined) {
-		await db.insert(link).values({
-			id: newId(),
+	// Reconciling creates the link before the push; the upsert also covers a link that was removed meanwhile.
+	await db
+		.insert(link)
+		.values({
+			id: existing?.id ?? newId(),
 			sourceKey: job.sourceKey,
 			calendarId: job.calendarId,
 			uid,
 			...values,
 			createdAt: at,
+		})
+		.onConflictDoUpdate({
+			target: [link.sourceKey, link.calendarId],
+			set: values,
 		});
-	} else {
-		await db.update(link).set(values).where(eq(link.id, existing.id));
-	}
 }

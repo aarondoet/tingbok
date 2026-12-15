@@ -10,7 +10,11 @@ import {
 	saveAccount,
 	setCalendarFlags,
 } from "./accounts.ts";
-import { type DavConnection, discoverCalendars } from "./dav.ts";
+import {
+	type DavConnection,
+	discoverCalendars,
+	connectionFailure,
+} from "./dav.ts";
 import { buildIcs } from "./ics.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
 import { globalSettings, REMOVE_MODES } from "./manifest.ts";
@@ -223,10 +227,8 @@ export default defineServer({
 					fetch: (url, init) => ctx.http.fetch(url, init),
 				});
 			} catch (error) {
-				if (typeof (error as { problem?: unknown }).problem === "string") {
-					throw new Error("account-address-refused", { cause: error });
-				}
-				throw new Error("account-unreachable", { cause: error });
+				// The guarded fetch names a refused address; the client library may wrap that error.
+				throw new Error(connectionFailure(error), { cause: error });
 			}
 		};
 
@@ -243,7 +245,7 @@ export default defineServer({
 			baseUrl: ctx.config.baseUrl,
 			users: ctx.users,
 			sharedCalendarId: async () => (await readGlobal()).sharedCalendarId,
-			kindDefault: (key) => registry.get(key)?.defaultEnabled,
+			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
 			queued: async (tx, target) => {
 				await ctx.hooks.run(queuedPoint, target, { tx });
 			},
@@ -389,7 +391,7 @@ export default defineServer({
 			...declared.accounts,
 			permission: PERMISSION_READ,
 			handler: async (_input, { actor }) =>
-				listAccounts(ctx.db, "user", userOf(actor)),
+				listAccounts(ctx.db, { scope: "user", ownerId: userOf(actor) }),
 		});
 
 		ctx.actions.define("testAccount", {
@@ -438,8 +440,7 @@ export default defineServer({
 				return saveAccount(
 					ctx.db,
 					accountEnv,
-					"user",
-					userId,
+					{ scope: "user", ownerId: userId },
 					accountId,
 					fields,
 				);
@@ -450,7 +451,11 @@ export default defineServer({
 			...declared.deleteAccount,
 			permission: PERMISSION_READ,
 			handler: async (input, { actor }) => {
-				await deleteAccount(ctx.db, "user", userOf(actor), input.id);
+				await deleteAccount(
+					ctx.db,
+					{ scope: "user", ownerId: userOf(actor) },
+					input.id,
+				);
 				return {};
 			},
 		});
@@ -482,7 +487,7 @@ export default defineServer({
 		ctx.actions.define("sharedAccounts", {
 			...declared.sharedAccounts,
 			permission: PERMISSION_MANAGE,
-			handler: async () => listAccounts(ctx.db, "shared"),
+			handler: async () => listAccounts(ctx.db, { scope: "shared" }),
 		});
 
 		ctx.actions.define("saveSharedAccount", {
@@ -493,8 +498,7 @@ export default defineServer({
 				return saveAccount(
 					ctx.db,
 					accountEnv,
-					"shared",
-					undefined,
+					{ scope: "shared" },
 					accountId,
 					fields,
 				);
@@ -505,7 +509,7 @@ export default defineServer({
 			...declared.deleteSharedAccount,
 			permission: PERMISSION_MANAGE,
 			handler: async (input) => {
-				await deleteAccount(ctx.db, "shared", undefined, input.id);
+				await deleteAccount(ctx.db, { scope: "shared" }, input.id);
 				return {};
 			},
 		});
@@ -607,21 +611,18 @@ export default defineServer({
 			permission: PERMISSION_CREATE,
 			handler: async (input, { actor }) => {
 				const userId = userOf(actor);
-				const [target] = await ctx.db
-					.select()
+				const [found] = await ctx.db
+					.select({ target: calendar, owner: account })
 					.from(calendar)
+					.innerJoin(account, eq(account.id, calendar.accountId))
 					.where(eq(calendar.id, input.calendarId));
 				const writable = (
 					await calendarsFor(ctx.db, userId, { writable: true })
 				).some((item) => item.id === input.calendarId);
-				if (target === undefined || !target.push || !writable) {
+				if (found === undefined || !found.target.push || !writable) {
 					throw new Error("calendar-not-found");
 				}
-				const [owner] = await ctx.db
-					.select()
-					.from(account)
-					.where(eq(account.id, target.accountId));
-				if (owner === undefined) throw new Error("calendar-not-found");
+				const { target, owner } = found;
 				const start = input.allDay
 					? Temporal.PlainDate.from(input.start.slice(0, 10))
 					: Temporal.PlainDateTime.from(input.start);
@@ -692,22 +693,20 @@ export default defineServer({
 			listCalendars: async (userId, options) =>
 				calendarsFor(ctx.db, userId, options),
 			getDefaultCalendar: async (userId) => {
-				const [row] = await ctx.db
-					.select()
+				const [found] = await ctx.db
+					.select({ row: calendar, scope: account.scope })
 					.from(calendar)
+					.innerJoin(account, eq(account.id, calendar.accountId))
 					.where(
 						and(eq(calendar.ownerId, userId), eq(calendar.isDefault, true)),
 					);
-				if (row === undefined) return undefined;
-				const [owner] = await ctx.db
-					.select({ scope: account.scope })
-					.from(account)
-					.where(eq(account.id, row.accountId));
+				if (found === undefined) return undefined;
+				const { row } = found;
 				return {
 					id: row.id,
 					accountId: row.accountId,
 					displayName: row.displayName,
-					scope: (owner?.scope ?? "user") as "user" | "shared",
+					scope: found.scope as "user" | "shared",
 					pull: row.pull,
 					push: row.push,
 					isDefault: row.isDefault,

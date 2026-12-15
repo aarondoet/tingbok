@@ -23,8 +23,8 @@ export interface SourceEnv {
 	};
 	/** The shared calendar the instance sends `sharedCalendar` events to, if one is set. */
 	sharedCalendarId(): Promise<string | undefined>;
-	/** The registered default of a source kind (`<plugin>/<kind>`), or undefined when it is not registered. */
-	kindDefault(kindKey: string): boolean | undefined;
+	/** The registered default of a source kind (`<plugin>/<kind>`), or false when it is not registered. */
+	kindDefault(kindKey: string): boolean;
 	/** Records the task's outbox point in the transaction; its after handler starts the push. */
 	queued(
 		tx: PluginDb,
@@ -89,7 +89,7 @@ export function stableStringify(value: unknown): string {
 	if (value !== null && typeof value === "object") {
 		const entries = Object.entries(value as Record<string, unknown>)
 			.filter(([, item]) => item !== undefined)
-			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+			.sort(([a], [b]) => (a < b ? -1 : 1));
 		return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(",")}}`;
 	}
 	return JSON.stringify(value);
@@ -170,15 +170,15 @@ export async function audienceUsers(
 		for (const id of await env.users.withGroups(audience.groups)) users.add(id);
 	}
 	if (audience.everyone === true) {
-		const pageSize = 500;
+		// Pages until an empty one, so a page size the server caps still reaches every user.
 		let after: string | undefined;
 		for (;;) {
 			const page = await env.users.list({
 				...(after === undefined ? {} : { after }),
-				limit: pageSize,
+				limit: 500,
 			});
+			if (page.length === 0) break;
 			for (const user of page) users.add(user.id);
-			if (page.length < pageSize) break;
 			after = page[page.length - 1]!.id;
 		}
 	}
@@ -202,7 +202,7 @@ export async function targetsOf(
 	const audience = normalizeAudience(row.audience as CalendarAudience);
 	const users = [...(await audienceUsers(env, audience))];
 	const kindKey = `${row.pluginId}/${row.kind}`;
-	const kindDefault = env.kindDefault(kindKey) ?? false;
+	const kindDefault = env.kindDefault(kindKey);
 	if (users.length > 0) {
 		const settings = await tx
 			.select()
@@ -443,8 +443,9 @@ export async function reconcileSource(
 	const now = env.now();
 	await db.transaction(async (tx) => {
 		await lockSource(tx, sourceKey);
-		const row = await rowOf(tx, sourceKey);
-		if (row === undefined) return;
+		// The row is read under the lock, so the reconcile sees the latest audience. Source rows are never deleted
+		// (links and tasks reference them), so it exists.
+		const row = (await rowOf(tx, sourceKey))!;
 		await reconcile(tx, env, row, now);
 	});
 }

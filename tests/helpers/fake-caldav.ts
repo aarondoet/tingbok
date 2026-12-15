@@ -16,7 +16,14 @@ export interface FakeCaldavOptions {
 	username: string;
 	password: string;
 	/** The calendars of the account: their names (the path segment) and display names. */
-	calendars?: { name: string; displayName: string }[];
+	calendars?: {
+		name: string;
+		displayName: string;
+		/** The component kinds the calendar holds (default: events only). */
+		components?: string[];
+		/** Whether the server reports the calendar's change tag (default: yes). */
+		ctag?: boolean;
+	}[];
 }
 
 export interface StoredObject {
@@ -157,7 +164,7 @@ export async function startFakeCaldav(
 					...calendars.map((calendar) =>
 						responseOf(
 							`${home}${calendar.name}/`,
-							`<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>${calendar.displayName}</d:displayname><cs:getctag>ctag-${calendar.name}</cs:getctag><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>`,
+							`<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>${calendar.displayName}</d:displayname>${calendar.ctag === false ? "" : `<cs:getctag>ctag-${calendar.name}</cs:getctag>`}<c:supported-calendar-component-set>${(calendar.components ?? ["VEVENT"]).map((name) => `<c:comp name="${name}"/>`).join("")}</c:supported-calendar-component-set>`,
 						),
 					),
 				];

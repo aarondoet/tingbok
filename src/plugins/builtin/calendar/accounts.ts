@@ -4,7 +4,7 @@
  * the listing the screens and exports use. Passwords are sealed with the plugin's secret service and are
  * never returned.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import type { DiscoveredCalendar } from "./dav.ts";
 import { account, calendar } from "./schema.ts";
@@ -51,6 +51,17 @@ export interface CalendarView {
 	pull: boolean;
 	push: boolean;
 	isDefault: boolean;
+}
+
+/** Whose accounts an operation works on: one user's own accounts, or the instance's shared accounts. */
+export type AccountOwner =
+	{ scope: "user"; ownerId: string } | { scope: "shared" };
+
+/** The rows of the accounts an owner has. */
+function ownedBy(owner: AccountOwner) {
+	return owner.scope === "user"
+		? and(eq(account.scope, "user"), eq(account.ownerId, owner.ownerId))
+		: eq(account.scope, "shared");
 }
 
 /** The account id a sealed password belongs to (its scope in `ctx.secrets`). */
@@ -119,25 +130,17 @@ export async function accountView(
 	};
 }
 
-/** The accounts of a scope (and, for a user's, of that user), with their calendars. */
+/** The accounts of an owner, with their calendars. */
 export async function listAccounts(
 	db: PluginDb,
-	scope: "user" | "shared",
-	ownerId?: string,
+	owner: AccountOwner,
 ): Promise<AccountView[]> {
-	const rows = await db
-		.select()
-		.from(account)
-		.where(
-			scope === "user"
-				? and(eq(account.scope, "user"), eq(account.ownerId, ownerId ?? ""))
-				: eq(account.scope, "shared"),
-		);
+	const rows = await db.select().from(account).where(ownedBy(owner));
 	const views: AccountView[] = [];
 	for (const row of rows) {
 		views.push({
 			id: row.id,
-			scope,
+			scope: owner.scope,
 			label: row.label,
 			serverUrl: row.serverUrl,
 			username: row.username,
@@ -155,8 +158,7 @@ export async function listAccounts(
 export async function saveAccount(
 	db: PluginDb,
 	env: AccountEnv,
-	scope: "user" | "shared",
-	ownerId: string | undefined,
+	owner: AccountOwner,
 	id: string | undefined,
 	input: AccountInput,
 ): Promise<AccountView> {
@@ -167,18 +169,12 @@ export async function saveAccount(
 			: await db
 					.select()
 					.from(account)
-					.where(
-						scope === "user"
-							? and(
-									eq(account.id, id),
-									eq(account.scope, "user"),
-									eq(account.ownerId, ownerId ?? ""),
-								)
-							: and(eq(account.id, id), eq(account.scope, "shared")),
-					);
+					.where(and(eq(account.id, id), ownedBy(owner)));
 	if (id !== undefined && existing === undefined)
 		throw new Error("account-not-found");
 	const accountId = existing?.id ?? newId();
+	// The owner of a user's account is that user; a shared account has none.
+	const calendarOwner = owner.scope === "user" ? owner.ownerId : null;
 	const password =
 		input.password !== undefined && input.password !== ""
 			? input.password
@@ -203,8 +199,8 @@ export async function saveAccount(
 		if (existing === undefined) {
 			await tx.insert(account).values({
 				id: accountId,
-				scope,
-				ownerId: scope === "user" ? (ownerId ?? null) : null,
+				scope: owner.scope,
+				ownerId: calendarOwner,
 				...values,
 				createdAt: stamp,
 			});
@@ -224,13 +220,7 @@ export async function saveAccount(
 		}
 		for (const found of discovered) {
 			const current = stored.find((row) => row.href === found.href);
-			const row = calendarRow(
-				scope === "user" ? (ownerId ?? null) : null,
-				accountId,
-				found,
-				stamp,
-				current,
-			);
+			const row = calendarRow(calendarOwner, accountId, found, stamp, current);
 			if (current === undefined) {
 				await tx.insert(calendar).values(row);
 			} else {
@@ -251,21 +241,12 @@ export async function saveAccount(
 /** Deletes an account, its calendars and their pending pushes (the events stay on the server). */
 export async function deleteAccount(
 	db: PluginDb,
-	scope: "user" | "shared",
-	ownerId: string | undefined,
+	owner: AccountOwner,
 	id: string,
 ): Promise<void> {
 	const deleted = await db
 		.delete(account)
-		.where(
-			scope === "user"
-				? and(
-						eq(account.id, id),
-						eq(account.scope, "user"),
-						eq(account.ownerId, ownerId ?? ""),
-					)
-				: and(eq(account.id, id), eq(account.scope, "shared")),
-		)
+		.where(and(eq(account.id, id), ownedBy(owner)))
 		.returning({ id: account.id });
 	if (deleted.length === 0) throw new Error("account-not-found");
 }
@@ -329,29 +310,23 @@ export async function calendarsFor(
 	userId: string,
 	options: { writable?: boolean } = {},
 ): Promise<CalendarRef[]> {
-	const scopeOf = new Map<string, "user" | "shared">();
-	const own = await db
-		.select({ id: account.id })
-		.from(account)
-		.where(and(eq(account.scope, "user"), eq(account.ownerId, userId)));
-	for (const row of own) scopeOf.set(row.id, "user");
-	const shared = await db
-		.select({ id: account.id })
-		.from(account)
-		.where(eq(account.scope, "shared"));
-	for (const row of shared) scopeOf.set(row.id, "shared");
-	if (scopeOf.size === 0) return [];
 	const rows = await db
-		.select()
+		.select({ row: calendar, scope: account.scope })
 		.from(calendar)
-		.where(inArray(calendar.accountId, [...scopeOf.keys()]));
+		.innerJoin(account, eq(account.id, calendar.accountId))
+		.where(
+			or(
+				and(eq(account.scope, "user"), eq(account.ownerId, userId)),
+				eq(account.scope, "shared"),
+			),
+		);
 	return rows
-		.filter((row) => options.writable !== true || row.push)
-		.map((row) => ({
+		.filter((item) => options.writable !== true || item.row.push)
+		.map(({ row, scope }) => ({
 			id: row.id,
 			accountId: row.accountId,
 			displayName: row.displayName,
-			scope: scopeOf.get(row.accountId) ?? "user",
+			scope: scope as "user" | "shared",
 			pull: row.pull,
 			push: row.push,
 			isDefault: row.isDefault,

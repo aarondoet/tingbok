@@ -5,6 +5,7 @@ import {
 } from "../../../../tests/helpers/fake-caldav.ts";
 import {
 	createObject,
+	connectionFailure,
 	currentEtag,
 	deleteObject,
 	discoverCalendars,
@@ -76,7 +77,7 @@ describe("the CalDAV client", () => {
 
 		const current = await currentEtag(connection, created.href);
 		expect(current).toBe(updated.etag);
-		expect(await currentEtag(connection, `${work}missing.ics`)).toBeUndefined();
+		expect(await currentEtag(connection, `${work}missing.ics`)).toBeNull();
 
 		expect((await deleteObject(connection, created.href, '"old"')).status).toBe(
 			412,
@@ -84,8 +85,105 @@ describe("the CalDAV client", () => {
 		expect((await deleteObject(connection, created.href, current)).status).toBe(
 			204,
 		);
+		expect((await deleteObject(connection, created.href, null)).status).toBe(
+			404,
+		);
+	});
+
+	it("skips calendars that hold no events, and names an unnamed one by its address", async () => {
+		const other = await startFakeCaldav({
+			username: "ana",
+			password: "pw-ana",
+			calendars: [
+				{ name: "tasks", displayName: "Tasks", components: ["VTODO"] },
+				{ name: "plain", displayName: "" },
+			],
+		});
+		try {
+			const found = await discoverCalendars({
+				...connection,
+				serverUrl: other.url,
+			});
+			expect(found).toEqual([
+				{
+					href: other.calendarUrl("plain"),
+					displayName: other.calendarUrl("plain"),
+					ctag: "ctag-plain",
+				},
+			]);
+		} finally {
+			await other.close();
+		}
+	});
+
+	it("reads the ETag of a write the server answers without one", async () => {
+		const bare: DavConnection = {
+			...connection,
+			fetch: async (url, init) => {
+				const response = await fetch(url, init);
+				if (init?.method !== "PUT") return response;
+				return new Response(null, { status: response.status });
+			},
+		};
+		const work = server.calendarUrl("work");
+		const created = await createObject(bare, work, "bare.ics", ICS);
+		expect(created.status).toBe(201);
+		expect(created.etag).toMatch(/"etag-/);
+		const updated = await updateObject(
+			bare,
+			created.href,
+			created.etag!,
+			ICS + "Y",
+		);
+		expect(updated.etag).toMatch(/"etag-/);
+		expect(updated.etag).not.toBe(created.etag);
+		await deleteObject(connection, created.href, null);
+	});
+
+	it("passes on a failure other than a missing object", async () => {
+		const broken: DavConnection = {
+			...connection,
+			fetch: async () => {
+				throw new Error("offline");
+			},
+		};
+		await expect(
+			currentEtag(broken, server.calendarUrl("work")),
+		).rejects.toThrow("offline");
+	});
+
+	it("names a refused address, also when a library wrapped the error, and any other failure as unreachable", () => {
+		const refused = Object.assign(new Error("refused"), {
+			problem: "not-https",
+		});
+		expect(connectionFailure(refused)).toBe("account-address-refused");
+		expect(connectionFailure(new Error("outer", { cause: refused }))).toBe(
+			"account-address-refused",
+		);
 		expect(
-			(await deleteObject(connection, created.href, undefined)).status,
-		).toBe(404);
+			connectionFailure(new Error("outer", { cause: new Error("inner") })),
+		).toBe("account-unreachable");
+		expect(connectionFailure(null)).toBe("account-unreachable");
+		expect(connectionFailure("text")).toBe("account-unreachable");
+	});
+
+	it("discovers a calendar whose server reports no change tag, without one", async () => {
+		const plain = await startFakeCaldav({
+			username: "ana",
+			password: "pw-ana",
+			calendars: [{ name: "old", displayName: "Old", ctag: false }],
+		});
+		try {
+			const [found] = await discoverCalendars({
+				...connection,
+				serverUrl: plain.url,
+			});
+			expect(found).toEqual({
+				href: plain.calendarUrl("old"),
+				displayName: "Old",
+			});
+		} finally {
+			await plain.close();
+		}
 	});
 });

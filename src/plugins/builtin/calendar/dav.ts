@@ -30,19 +30,16 @@ export interface DiscoveredCalendar {
 	ctag?: string;
 }
 
-/** The answer of one write: its status and, when the server sent one, its ETag. */
+/** The answer of one write: its status and the ETag of the object (null when the server gives none). */
 export interface WriteAnswer {
 	status: number;
-	etag?: string;
+	etag: string | null;
 }
 
-/** The request function as the library takes it. */
+/** The request function as the library takes it: it always passes an address, as text or a URL. */
 function fetchOf(connection: DavConnection): typeof fetch {
 	return ((input: RequestInfo | URL, init?: RequestInit) =>
-		connection.fetch(
-			String(input instanceof Request ? input.url : input),
-			init,
-		)) as typeof fetch;
+		connection.fetch(String(input), init)) as typeof fetch;
 }
 
 /** The headers every request carries: the account's basic credentials. */
@@ -90,50 +87,52 @@ export async function discoverCalendars(
 		}));
 }
 
-/** The ETag of an object (or undefined when the object does not exist, or the server sends none). */
+/**
+ * The code of a failed connection: a refused address (the guarded fetch names it with a `problem`, and the client
+ * library may wrap that error), or otherwise an unreachable server or a failed login.
+ */
+export function connectionFailure(
+	error: unknown,
+): "account-address-refused" | "account-unreachable" {
+	for (
+		let item: unknown = error;
+		item !== undefined && item !== null;
+		item = (item as Error).cause
+	) {
+		if (typeof (item as { problem?: unknown }).problem === "string") {
+			return "account-address-refused";
+		}
+	}
+	return "account-unreachable";
+}
+
+/** The ETag of an object (null when the object does not exist, or the server sends none). */
 export async function currentEtag(
 	connection: DavConnection,
 	href: string,
-): Promise<string | undefined> {
-	try {
-		const [response] = await propfind({
-			url: href,
-			props: { getetag: {} },
-			depth: "0",
-			headers: authOf(connection),
-			fetch: fetchOf(connection),
-		});
-		const etag = response?.props?.getetag;
-		return typeof etag === "string" && etag !== "" ? etag : undefined;
-	} catch (error) {
-		if (isNotFound(error)) return undefined;
-		throw error;
-	}
+): Promise<string | null> {
+	const [response] = await propfind({
+		url: href,
+		props: { getetag: {} },
+		depth: "0",
+		headers: authOf(connection),
+		fetch: fetchOf(connection),
+	});
+	const etag = response?.props?.getetag;
+	return typeof etag === "string" ? etag : null;
 }
 
-/** Whether a library error says the object is not there (a 404 answer). */
-function isNotFound(error: unknown): boolean {
-	return (error as { status?: unknown } | undefined)?.status === 404;
-}
-
-/** The answer of a write, with its ETag (asked for when the answer carries none). */
+/** The answer of a write, with its ETag (read back when the answer carries none). */
 async function answerOf(
 	connection: DavConnection,
 	href: string,
 	response: Response,
 ): Promise<WriteAnswer> {
-	const etag = response.headers.get("etag") ?? undefined;
-	if (etag !== undefined || response.status >= 300) {
-		return {
-			status: response.status,
-			...(etag === undefined ? {} : { etag }),
-		};
+	const etag = response.headers.get("etag");
+	if (etag !== null || response.status >= 300) {
+		return { status: response.status, etag };
 	}
-	const fetched = await currentEtag(connection, href);
-	return {
-		status: response.status,
-		...(fetched === undefined ? {} : { etag: fetched }),
-	};
+	return { status: response.status, etag: await currentEtag(connection, href) };
 }
 
 /** Creates an object in a calendar, only if no object of that name exists (`If-None-Match: *`). */
@@ -173,12 +172,12 @@ export async function updateObject(
 export async function deleteObject(
 	connection: DavConnection,
 	href: string,
-	etag: string | undefined,
-): Promise<WriteAnswer> {
+	etag: string | null,
+): Promise<{ status: number }> {
 	const response = await deleteCalendarObject({
 		calendarObject: {
 			url: href,
-			...(etag === undefined ? {} : { etag }),
+			...(etag === null ? {} : { etag }),
 		} as never,
 		headers: authOf(connection),
 		fetch: fetchOf(connection),
