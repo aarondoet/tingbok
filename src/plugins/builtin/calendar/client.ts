@@ -1,4 +1,16 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import AdminCalendars from "./AdminCalendars.svelte";
+import CalendarBadge from "./CalendarBadge.svelte";
+import CalendarPicker from "./CalendarPicker.svelte";
+import EventForm from "./EventForm.svelte";
+import EventList from "./EventList.svelte";
+import EventRow from "./EventRow.svelte";
+import UserCalendars from "./UserCalendars.svelte";
 
-// The screens and components of the calendar plugin are added with the settings and the pickers.
-export default defineClient(() => {});
+// The components other plugins mount (`CalendarPicker`, `EventForm`, `EventList` and its `EventRow`,
+// `CalendarBadge`), and the two settings panels: the user's own calendars, and the instance's (admin).
+export default defineClient(({ ui }) => {
+	ui.settingsPanel("user", UserCalendars);
+	ui.settingsPanel("admin", AdminCalendars);
+	return { CalendarPicker, CalendarBadge, EventForm, EventList, EventRow };
+});

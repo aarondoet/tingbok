@@ -2,6 +2,8 @@
  * The public types of `builtin:calendar`: what other plugins pass to its exports, and what its exports answer.
  */
 import type { I18nKey } from "@tingbok/plugin-sdk";
+import type { Component } from "svelte";
+import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 
 /**
@@ -69,8 +71,32 @@ export interface CalendarExports {
 	getDefaultCalendar(userId: string): Promise<CalendarRef | undefined>;
 }
 
+/** The components and snippets of `builtin:calendar` that other plugins mount in their pages. */
+export interface CalendarClientExports {
+	/** Chooses a calendar the user may use (`writable`: one that receives events). */
+	CalendarPicker: Component<{
+		value?: string;
+		label?: string;
+		writable?: boolean;
+	}>;
+	/** The name of a calendar with its scope, as text. */
+	CalendarBadge: Component<{ name: string; scope: "user" | "shared" }>;
+	/** Creates an event in a calendar the user may write to. */
+	EventForm: Component<{ oncreated?: (href: string) => void }>;
+	/** A list of events, one `EventRow` each (or the row component given). */
+	EventList: Component<{
+		events: EventItem[];
+		row?: Component<{ event: EventItem }>;
+	}>;
+	/** The default row of `EventList`: one event's title, times and calendar. */
+	EventRow: Component<{ event: EventItem }>;
+}
+
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:calendar": CalendarExports;
+	}
+	interface PluginClientExports {
+		"builtin:calendar": CalendarClientExports;
 	}
 }
