@@ -2199,6 +2199,10 @@
 		"message": "an API key or a signed-in session",
 		"description": "An operation that accepts an API key or a signed-in session"
 	},
+	"api_docs_diagnostics": {
+		"message": "A protocol's diagnostics list its warnings and errors, as the editors show them. An ignored diagnostic stays in the list and says whether a suppression ignores it, the scope of the suppression and its reason. The public version lists the diagnostics of the public text; the internal version needs the internal permission.",
+		"description": "Note on the diagnostics endpoint and suppression state in the REST API documentation"
+	},
 	"api_docs_empty": {
 		"message": "No operations are available on this instance.",
 		"description": "Shown when the REST API documentation lists no operations"
