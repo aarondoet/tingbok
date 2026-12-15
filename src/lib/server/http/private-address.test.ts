@@ -39,6 +39,7 @@ describe("the private address check (SSRF guard)", () => {
 		"::ffff:10.0.0.1",
 		"::ffff:127.0.0.1",
 		"64:ff9b::1",
+		"0:0:0:0:0:0:0:1",
 	])("treats IPv6 %s as private", (address) => {
 		expect(isPrivateAddress(address)).toBe(true);
 	});

@@ -10,5 +10,5 @@ it("lists the sections whose permission the user holds, in sidebar order", () =>
 
 it("lists nothing for a user who holds no admin permission", () => {
 	expect(permittedAdminSections(() => false)).toEqual([]);
-	expect(ADMIN_SECTIONS).toHaveLength(7);
+	expect(ADMIN_SECTIONS).toHaveLength(8);
 });

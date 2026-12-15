@@ -101,10 +101,8 @@ async function checkTarget(url: string, deps: EndpointDeps) {
 			...(deps.resolve ? { resolve: deps.resolve } : {}),
 		});
 	} catch (error) {
-		if (error instanceof WebhookTargetError) {
-			throw new WebhookEndpointError(error.problem);
-		}
-		throw error;
+		// The target check refuses only with a WebhookTargetError, so its problem is the form's message.
+		throw new WebhookEndpointError((error as WebhookTargetError).problem);
 	}
 }
 

@@ -10,7 +10,12 @@ import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { meetingType, protocol } from "../db/schema/index.ts";
-import { dataOf, registerWebhookDeps, webhookHandler, webhookJobs } from "./index.ts";
+import {
+	dataOf,
+	registerWebhookDeps,
+	webhookHandler,
+	webhookJobs,
+} from "./index.ts";
 import { DELIVER_JOB, PURGE_JOB, PURGE_CRON } from "./deliver.ts";
 import type { WebhookDeps } from "./deliver.ts";
 

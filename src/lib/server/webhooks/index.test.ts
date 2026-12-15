@@ -47,6 +47,7 @@ const event = (name: string, payload: unknown) => ({
 
 describe("the webhook handler", () => {
 	it("is the core handler, subscribed to every core event", () => {
+		registerWebhookDeps(deps);
 		expect(outboxHandlers.get(WEBHOOK_HANDLER)).toBe(webhookHandler);
 		expect([...webhookHandler.events].sort()).toEqual(
 			CORE_WEBHOOK_EVENTS.map((entry) => entry.outbox).sort(),
@@ -143,5 +144,20 @@ describe("the data of an event", () => {
 				deps(),
 			),
 		).rejects.toBeInstanceOf(v.ValiError);
+	});
+});
+
+describe("a protocol event whose protocol has no date", () => {
+	it("carries a null date, and the type name as its title", async () => {
+		const data = await dataOf(
+			event("core:protocol.created", {
+				protocolId: facts.protocolId,
+				slug: facts.slug,
+				typeId: facts.typeId,
+				typeName: facts.typeName,
+			}),
+			deps(),
+		);
+		expect(data).toMatchObject({ date: null, title: "Board meeting" });
 	});
 });

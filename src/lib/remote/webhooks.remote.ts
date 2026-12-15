@@ -4,11 +4,9 @@
  * service call runs in its own transaction, with its audit entry (`webhooks/endpoints.ts`).
  */
 import { invalid, type RequestEvent } from "@sveltejs/kit";
-import { m } from "#lib/i18n/generated/messages.js";
 import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { db } from "#lib/server/db/index.ts";
 import { remoteForm, remoteQuery } from "#lib/server/remote-functions.ts";
-import { WebhookTargetError } from "#lib/server/http/webhook-target.ts";
 import {
 	createEndpoint,
 	deleteEndpoint,
@@ -19,7 +17,6 @@ import {
 	redeliver,
 	rotateSecret,
 	updateEndpoint,
-	WebhookEndpointError,
 } from "#lib/server/webhooks/endpoints.ts";
 import { knownEventTypes } from "#lib/server/webhooks/events.ts";
 import { webhookDeps } from "#lib/server/webhooks/deps.ts";
@@ -30,18 +27,7 @@ import {
 	EndpointForm,
 	EndpointRef,
 } from "./webhooks.schema.ts";
-
-/** The message of each refusal the endpoint forms can show. */
-const refusalMessages = {
-	"not-a-url": () => m.webhooks_error_not_a_url(),
-	"not-https": () => m.webhooks_error_not_https(),
-	credentials: () => m.webhooks_error_credentials(),
-	"no-host": () => m.webhooks_error_no_host(),
-	"private-address": () => m.webhooks_error_private_address(),
-	unresolved: () => m.webhooks_error_unresolved(),
-	"no-events": () => m.webhooks_error_no_events(),
-	"unknown-event": () => m.webhooks_error_unknown_event(),
-} as const;
+import { formRefusalOf } from "./webhooks.refusals.ts";
 
 /** The services' dependencies for the request: the instance's settings, the queue and the actor. */
 function depsOf(
@@ -73,21 +59,13 @@ function refuse(
 	error: unknown,
 	issue: { url(message: string): unknown; events(message: string): unknown },
 ): never {
-	if (
-		error instanceof WebhookTargetError ||
-		error instanceof WebhookEndpointError
-	) {
-		const message =
-			refusalMessages[error.problem as keyof typeof refusalMessages]?.();
-		if (message !== undefined && error.problem === "no-events") {
-			invalid(issue.events(message) as never);
-		}
-		if (message !== undefined && error.problem === "unknown-event") {
-			invalid(issue.events(message) as never);
-		}
-		if (message !== undefined) invalid(issue.url(message) as never);
-	}
-	throw error;
+	const refusal = formRefusalOf(error);
+	if (refusal === undefined) throw error;
+	invalid(
+		(refusal.field === "events"
+			? issue.events(refusal.message)
+			: issue.url(refusal.message)) as never,
+	);
 }
 
 /** Every endpoint, newest first, with its pending and dead delivery counts. */

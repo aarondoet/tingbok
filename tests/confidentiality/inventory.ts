@@ -35,6 +35,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		gate: "core:attachment.upload on the protocol's type to remove an attachment, core:attachment.manage (admin) for the limits; the forms redirect and carry no text",
 	},
 	"src/lib/remote/audit.remote.ts": NO_PROTOCOL_DATA,
+	"src/lib/remote/webhooks.remote.ts": {
+		returns: "metadata",
+		gate: "core:webhook.manage on every function; endpoints hold addresses and event names, deliveries hold event metadata and links (payloads are built from metadata, never document text or internal titles), and the rotate form returns a new secret once",
+	},
 	"src/lib/remote/templates.remote.ts": {
 		returns: "none",
 		gate: "core:template.manage (admin); the preview renders a fixed sample text, never a protocol",
@@ -95,6 +99,8 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/admin/templates/[id]/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/templates/[id]/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/templates/[id]/assets/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/webhooks/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/webhooks/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/export/+server.ts": {

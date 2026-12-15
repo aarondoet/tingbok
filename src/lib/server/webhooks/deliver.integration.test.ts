@@ -421,3 +421,55 @@ describe("redelivery and the purge", () => {
 		expect(left.map((row) => row.id)).toEqual([recent.id]);
 	});
 });
+
+describe("the attempts without an injected sender", () => {
+	it("sends with the production sender, and records a refused connection", async () => {
+		const endpointId = await endpoint(["protocol.created"], {
+			url: "https://127.0.0.1:1/in",
+		});
+		const row = await pendingDelivery(endpointId);
+		const { deps } = setup({ post: undefined, allowPrivate: true });
+		await expect(
+			deliverOne(deps, row.id, { attempt: 0, final: false }),
+		).rejects.toThrow(/ECONNREFUSED/);
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
+		expect(after).toMatchObject({ state: "pending", attempts: 1 });
+		expect(after?.lastError).toMatch(/ECONNREFUSED/);
+	});
+
+	it("records a failure that is not an Error as its text", async () => {
+		const endpointId = await endpoint(["protocol.created"]);
+		const row = await pendingDelivery(endpointId);
+		const { deps } = setup({
+			post: async () => {
+				throw "a plain failure";
+			},
+		});
+		await expect(
+			deliverOne(deps, row.id, { attempt: 0, final: false }),
+		).rejects.toBe("a plain failure");
+		const after = await db.query.webhookDelivery.findFirst({
+			where: { id: row.id },
+		});
+		expect(after?.lastError).toBe("a plain failure");
+	});
+});
+
+describe("the target without a resolver", () => {
+	it("sends to a literal public address without a lookup", async () => {
+		const endpointId = await endpoint(["protocol.created"], {
+			url: "https://93.184.216.34/in",
+		});
+		const row = await pendingDelivery(endpointId);
+		const { deps, post } = setup({ resolve: undefined });
+		expect(await deliverOne(deps, row.id, { attempt: 0, final: false })).toBe(
+			"delivered",
+		);
+		expect(post).toHaveBeenCalledWith(
+			expect.objectContaining({ address: "93.184.216.34" }),
+			expect.anything(),
+		);
+	});
+});

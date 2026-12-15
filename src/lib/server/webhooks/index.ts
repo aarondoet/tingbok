@@ -38,6 +38,7 @@ let provider: (() => WebhookDeps) | undefined;
 /** Connects the instance's dependencies (database, queue, hooks, settings key, public URL). */
 export function registerWebhookDeps(get: () => WebhookDeps): void {
 	provider = get;
+	ensureWebhookHandler();
 }
 
 function depsOrThrow(): WebhookDeps {
@@ -128,10 +129,15 @@ export const webhookHandler: OutboxHandler = {
 	},
 };
 
-outboxHandlers.register(webhookHandler);
+/** Registers the webhook handler once per process; plugins may subscribe before the jobs start. */
+function ensureWebhookHandler(): void {
+	if (!outboxHandlers.get(WEBHOOK_HANDLER))
+		outboxHandlers.register(webhookHandler);
+}
 
 /** Subscribes the webhook subsystem to an event name (`<ns>:<name>/<event>`, a plugin event). */
 export function subscribeWebhooks(eventName: string): void {
+	ensureWebhookHandler();
 	outboxHandlers.subscribe(WEBHOOK_HANDLER, eventName);
 	registerPluginEventType(eventName);
 }

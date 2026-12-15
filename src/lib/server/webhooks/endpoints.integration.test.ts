@@ -326,3 +326,14 @@ describe("the list, the log and redelivery", () => {
 		);
 	});
 });
+
+describe("a target without a resolver", () => {
+	it("checks a literal public address without a lookup", async () => {
+		const { value } = deps({ resolve: undefined });
+		expect(
+			await refusalOf(
+				createEndpoint(value, form({ url: "https://93.184.216.34/in" })),
+			),
+		).toBe("accepted");
+	});
+});

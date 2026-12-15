@@ -10,12 +10,7 @@ import { isPrivateAddress } from "./private-address.ts";
 
 /** The reasons a URL is refused, as stable codes for the admin UI. */
 export type WebhookTargetProblem =
-	| "not-a-url"
-	| "not-https"
-	| "credentials"
-	| "no-host"
-	| "private-address"
-	| "unresolved";
+	"not-a-url" | "not-https" | "credentials" | "private-address" | "unresolved";
 
 export class WebhookTargetError extends Error {
 	constructor(readonly problem: WebhookTargetProblem) {
@@ -58,7 +53,6 @@ export async function resolveWebhookTarget(
 	}
 	// `URL` keeps the brackets of an IPv6 literal; the resolver wants the bare address.
 	const hostname = url.hostname.replace(/^\[(.*)\]$/, "$1");
-	if (hostname === "") throw new WebhookTargetError("no-host");
 	const answers =
 		isIP(hostname) !== 0
 			? [{ address: hostname, family: isIP(hostname) }]

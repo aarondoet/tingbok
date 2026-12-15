@@ -242,6 +242,12 @@ registerPermission({
 	scope: "global",
 	rule: { admin: true },
 	label: m.permission_webhook_manage,
+	uses: [
+		"src/lib/admin-sections.ts",
+		"src/lib/remote/webhooks.remote.ts",
+		"src/lib/server/webhooks/endpoints.ts",
+		"src/routes/(app)/admin/webhooks/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:template.manage",

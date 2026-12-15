@@ -44,6 +44,20 @@ beforeAll(async () => {
 				res.end("x".repeat(MAX_RESPONSE_BYTES * 3));
 				return;
 			}
+			if (req.url === "/exact") {
+				// The cap is reached in one read, and the next read is past it.
+				res.writeHead(200);
+				res.write("x".repeat(MAX_RESPONSE_BYTES));
+				setTimeout(() => res.end("extra"), 50);
+				return;
+			}
+			if (req.url === "/cut") {
+				// The receiver hangs up halfway through its answer.
+				res.writeHead(200, { "content-length": "100" });
+				res.write("partial");
+				setTimeout(() => res.socket?.destroy(), 50);
+				return;
+			}
 			if (req.url === "/slow") return;
 			res.writeHead(204);
 			res.end("ok");
@@ -105,6 +119,39 @@ describe("the pinned webhook request", () => {
 		});
 		expect(response.status).toBe(302);
 		expect(seen.some((request) => request.url === "/elsewhere")).toBe(false);
+	});
+
+	it("reads no further than the cap when the answer ends past it in a later read", async () => {
+		const response = await postPinned(target("/exact"), {
+			headers: {},
+			body: "",
+			ca,
+		});
+		expect(response.status).toBe(200);
+		expect(response.snippet).toBe("x".repeat(SNIPPET_LENGTH));
+	});
+
+	it("resolves with what arrived when the receiver hangs up mid-answer", async () => {
+		const response = await postPinned(target("/cut"), {
+			headers: {},
+			body: "",
+			ca,
+		});
+		expect(response).toEqual({ status: 200, snippet: "partial" });
+	});
+
+	it("connects to port 443 when the URL names no port", async () => {
+		// Nothing listens on 443 here: the request must fail at the connection or the certificate.
+		await expect(
+			postPinned(
+				{
+					url: new URL("https://localhost/in"),
+					address: "127.0.0.1",
+					family: 4,
+				},
+				{ headers: {}, body: "", timeoutMs: 2000, ca },
+			),
+		).rejects.toThrow();
 	});
 
 	it("keeps only the start of a long answer", async () => {

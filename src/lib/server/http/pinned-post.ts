@@ -44,10 +44,10 @@ export function postPinned(
 				// No pooled connection: the pool is keyed by host name, so a reused socket could reach an
 				// address that was not approved for this delivery.
 				agent: false,
-				lookup: (_host, options, callback) => {
-					// Node asks for every address when it races IPv4 and IPv6; the one checked is the answer.
-					if (options.all) callback(null, [{ address, family }]);
-					else callback(null, address, family);
+				// The approved family: Node then asks the lookup for one address, not for a race of both.
+				family,
+				lookup: (_host, _options, callback) => {
+					callback(null, address, family);
 				},
 				ca,
 			},
@@ -66,7 +66,7 @@ export function postPinned(
 				});
 				const finish = () => {
 					resolve({
-						status: res.statusCode ?? 0,
+						status: Number(res.statusCode),
 						snippet: Buffer.concat(chunks)
 							.toString("utf8")
 							.slice(0, SNIPPET_LENGTH),

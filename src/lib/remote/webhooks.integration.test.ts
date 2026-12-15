@@ -219,3 +219,36 @@ describe("the endpoint forms", () => {
 		expect(missing.result).toEqual({ queued: false });
 	});
 });
+
+describe("saving and missing endpoints", () => {
+	it("reports a saved change, and raises a missing endpoint instead of a field problem", async () => {
+		const created = await submitForm<{ id: string }>(
+			createWebhook,
+			{ url: "https://hooks.example.org/five", events: ["protocol.created"] },
+			adminCall,
+		);
+		const saved = await submitForm(
+			updateWebhook,
+			{
+				endpointId: created.result!.id,
+				url: "https://hooks.example.org/five",
+				events: ["protocol.created"],
+				enabled: true,
+			},
+			adminCall,
+		);
+		expect(saved.result).toEqual({ saved: true });
+		await expect(
+			submitForm(
+				updateWebhook,
+				{
+					endpointId: "0194f0a0-0000-7000-8000-00000000dead",
+					url: "https://hooks.example.org/five",
+					events: ["protocol.created"],
+					enabled: true,
+				},
+				adminCall,
+			),
+		).rejects.toThrow(/not-found/);
+	});
+});
