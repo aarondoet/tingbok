@@ -34,6 +34,7 @@ for (const {
 	removeMode,
 	sharedAccounts,
 	noscript,
+	feed,
 } of [
 	{
 		locale: "en",
@@ -45,6 +46,15 @@ for (const {
 		sharedAccounts: "Shared accounts",
 		noscript:
 			"The admin screens of some plugins need JavaScript. Without it, they cannot be used here.",
+		feed: {
+			heading: "Calendar feed",
+			create: "Create feed link",
+			webcal: "Subscription link (calendar app)",
+			https: "Subscription link (web address)",
+			rotate: "Rotate link",
+			created: "The feed link was created.",
+			rotated: "The feed link was rotated. The old link no longer works.",
+		},
 	},
 	{
 		locale: "de",
@@ -56,10 +66,74 @@ for (const {
 		sharedAccounts: "Gemeinsame Konten",
 		noscript:
 			"Die Verwaltungsbereiche einiger Plugins brauchen JavaScript. Ohne JavaScript lassen sie sich hier nicht nutzen.",
+		feed: {
+			heading: "Kalender-Feed",
+			create: "Feed-Link erstellen",
+			webcal: "Abo-Link (Kalender-App)",
+			https: "Abo-Link (Webadresse)",
+			rotate: "Link erneuern",
+			created: "Der Feed-Link wurde erstellt.",
+			rotated:
+				"Der Feed-Link wurde erneuert. Der alte Link funktioniert nicht mehr.",
+		},
 	},
 ] as const) {
 	test.describe(`the calendar panels in ${locale}`, () => {
 		test.use({ locale: browser });
+
+		test("a member creates a feed link, sees it once and rotates it after a confirmation", async ({
+			page,
+			gotoHydrated,
+			expectAccessible,
+		}) => {
+			await signInAsMember(page, { admin: false });
+			await gotoHydrated("/settings");
+			await expect(
+				page.getByRole("heading", {
+					level: 2,
+					name: feed.heading,
+					exact: true,
+				}),
+			).toBeVisible();
+			await page
+				.getByRole("button", { name: feed.create, exact: true })
+				.click();
+			const webcal = page.getByRole("textbox", {
+				name: feed.webcal,
+				exact: true,
+			});
+			const https = page.getByRole("textbox", {
+				name: feed.https,
+				exact: true,
+			});
+			await expect(webcal).toHaveValue(/^webcal:\/\/.+\/feed\/.+\.ics$/);
+			await expect(page.getByText(feed.created, { exact: true })).toBeVisible();
+
+			// The https address of the same feed answers with the calendar text.
+			const firstHttps = await https.inputValue();
+			const feedResponse = await page.request.get(firstHttps);
+			expect(feedResponse.status()).toBe(200);
+			expect(feedResponse.headers()["content-type"]).toBe(
+				"text/calendar; charset=utf-8",
+			);
+			expect(await feedResponse.text()).toContain("BEGIN:VCALENDAR");
+			await expectAccessible();
+
+			await page
+				.getByRole("button", { name: feed.rotate, exact: true })
+				.click();
+			await page
+				.getByRole("dialog")
+				.getByRole("button", { name: feed.rotate, exact: true })
+				.click();
+			await expect(page.getByText(feed.rotated, { exact: true })).toBeVisible();
+			await expect(https).not.toHaveValue(firstHttps);
+			// The old address no longer answers; the new one does.
+			expect((await page.request.get(firstHttps)).status()).toBe(404);
+			expect((await page.request.get(await https.inputValue())).status()).toBe(
+				200,
+			);
+		});
 
 		for (const theme of ["light", "dark"] as const) {
 			test(`a member sees the calendar settings and is accessible (${theme})`, async ({
