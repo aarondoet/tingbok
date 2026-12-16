@@ -203,3 +203,28 @@ describe("rangeOf", () => {
 		expect(knownZone("Europe/Berlin", "UTC")).toBe("Europe/Berlin");
 	});
 });
+
+describe("parseObject, the less usual cases", () => {
+	it("reads a cancelled event as cancelled, and names an event with no UID or summary empty", () => {
+		const [event] = parseObject(
+			calendarText("DTSTART:20261212T180000Z\nSTATUS:CANCELLED"),
+		);
+		expect(event).toMatchObject({ status: "cancelled", uid: "", summary: "" });
+	});
+
+	it("gives no occurrences for a rule whose object holds only an override", () => {
+		const overrideOnly = calendarText(
+			"UID:o\nRECURRENCE-ID;TZID=Europe/Berlin:20261219T090000\nDTSTART;TZID=Europe/Berlin:20261219T110000\nRRULE:FREQ=DAILY\nSUMMARY:x",
+		);
+		const event = {
+			uid: "o",
+			recurrenceKey: "",
+			summary: "x",
+			status: "confirmed" as const,
+			allDay: false,
+			startWall: "2026-12-19T11:00:00",
+			recurs: true,
+		};
+		expect(occurrencesOf(overrideOnly, event, "2030-01-01")).toEqual([]);
+	});
+});
