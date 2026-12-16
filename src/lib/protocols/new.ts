@@ -89,3 +89,42 @@ export function startingMarkdown(
 	];
 	return `${lines.join("\n").replace(/\n+$/, "")}\n`;
 }
+
+/** The front-matter keys a plugin may claim: a lowercase name, and never the core keys `date` and `end`. */
+const CLAIMED_KEY = /^[a-z][a-zA-Z0-9_-]*$/;
+
+/**
+ * The starting text of a planned protocol a plugin creates (P8-8): the front matter with the date (a date, or a
+ * date and a time) and the claimed keys as YAML strings, the type's agenda before the meeting, the meeting's
+ * agenda items, a free area, and the type's agenda after it. Pure, like `startingMarkdown`.
+ */
+export function plannedMarkdown(
+	type: Pick<StartingType, "agendaStart" | "agendaEnd">,
+	planned: {
+		date: Temporal.PlainDate | Temporal.PlainDateTime;
+		frontMatter: Readonly<Record<string, string>>;
+		agenda: readonly string[];
+	},
+): string {
+	const dateText =
+		planned.date instanceof Temporal.PlainDateTime
+			? planned.date.toString({ smallestUnit: "minute" }).replace("T", " ")
+			: planned.date.toString();
+	const claimed = Object.entries(planned.frontMatter).map(([key, value]) => {
+		if (!CLAIMED_KEY.test(key) || key === "date" || key === "end") {
+			throw new Error(`The front-matter key ${key} cannot be claimed`);
+		}
+		return `${key}: ${JSON.stringify(value)}`;
+	});
+	const lines = [
+		"---",
+		`date: ${dateText}`,
+		...claimed,
+		"---",
+		"",
+		...agendaLines(type.agendaStart),
+		...agendaLines(planned.agenda.map((title) => ({ title }))),
+		...agendaLines(type.agendaEnd),
+	];
+	return `${lines.join("\n").replace(/\n+$/, "")}\n`;
+}

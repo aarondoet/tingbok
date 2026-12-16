@@ -34,6 +34,12 @@ const parseRegistry = createSyntaxRegistry([]);
 const notWired = async () => {
 	throw new Error("the front-matter write is not wired in this test");
 };
+
+/** The planned-protocol operations, for readers that never reach them. */
+const notPlanned = {
+	create: () => Promise.reject(new Error("not wired")),
+	remove: () => Promise.reject(new Error("not wired")),
+};
 /** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
 const parseFor = (text: string) =>
 	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
@@ -331,7 +337,14 @@ describe("accessChecker", () => {
 });
 
 describe("protocolReader", () => {
-	const reader = protocolReader(deps, parseFor, notWired, notWired, notWired);
+	const reader = protocolReader(
+		deps,
+		parseFor,
+		notWired,
+		notWired,
+		notWired,
+		notPlanned,
+	);
 
 	it("reads the parsed tree of a protocol, and none of a missing one", async () => {
 		const id = await newProtocol();

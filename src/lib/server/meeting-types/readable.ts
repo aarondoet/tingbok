@@ -9,6 +9,7 @@ import type { CurrentGroups } from "../auth/groups.ts";
 import type { Database } from "../db/client.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
+import type { StoredRecurrence } from "#lib/time/recurrence.ts";
 
 export interface TypeReaderDeps {
 	database: () => Database;
@@ -29,6 +30,22 @@ async function policyActorOf(
 		: undefined;
 }
 
+/**
+ * A type row as the SDK's summary. The recurrence is present only when the type has one; the stored value
+ * is the same `{ rrule, dtstart, exdates? }` shape.
+ */
+export function typeSummaryOf<
+	T extends {
+		id: string;
+		name: string;
+		shortName: string;
+		recurrence: StoredRecurrence | null;
+	},
+>(row: T): Omit<T, "recurrence"> & { recurrence?: StoredRecurrence } {
+	const { recurrence, ...rest } = row;
+	return recurrence === null ? rest : { ...rest, recurrence };
+}
+
 /** The `ctx.types` reader of the host. */
 export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 	return {
@@ -37,7 +54,7 @@ export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 			if (who === undefined) return [];
 			const policy = await deps.policy();
 			const rows = await deps.database().query.meetingType.findMany({
-				columns: { id: true, name: true, shortName: true },
+				columns: { id: true, name: true, shortName: true, recurrence: true },
 				orderBy: { name: "asc", id: "asc" },
 			});
 			return rows
@@ -47,7 +64,7 @@ export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 						id: row.id,
 					}),
 				)
-				.map(({ id, name, shortName }) => ({ id, name, shortName }));
+				.map(typeSummaryOf);
 		},
 	};
 }

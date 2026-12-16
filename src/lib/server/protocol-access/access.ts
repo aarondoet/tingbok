@@ -21,6 +21,8 @@ import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
+import { typeSummaryOf } from "../meeting-types/readable.ts";
+import type { CreatePlannedInput } from "../protocols/create.ts";
 import { currentSource, loadDocument, SOURCE_TEXT } from "./document.ts";
 
 /** What the functions here need: the database, the policy and the users' group snapshots. */
@@ -226,6 +228,13 @@ export function protocolReader(
 	writeBlocks: ProtocolReader["editBlocks"],
 	/** The PDF of a protocol for an actor (`pdf/plugin-export.ts`). */
 	renderPdf: ProtocolReader["exportPdf"],
+	/** Planned protocols for plugins (`protocols/planned.ts`): creation and the planned-only deletion. */
+	planned: {
+		create: (
+			input: CreatePlannedInput,
+		) => Promise<{ protocolId: string; created: boolean }>;
+		remove: (protocolId: string) => Promise<{ deleted: boolean }>;
+	},
 ): ProtocolReader {
 	const { database } = deps;
 	return {
@@ -251,11 +260,25 @@ export function protocolReader(
 			});
 		},
 		async getType(typeId) {
-			return database.query.meetingType.findFirst({
-				columns: { id: true, name: true, shortName: true, anonymousRead: true },
+			const row = await database.query.meetingType.findFirst({
+				columns: {
+					id: true,
+					name: true,
+					shortName: true,
+					anonymousRead: true,
+					recurrence: true,
+				},
 				where: { id: typeId },
 			});
+			return row && typeSummaryOf(row);
 		},
+		createPlanned: (input) =>
+			planned.create({
+				...input,
+				frontMatter: input.frontMatter ?? {},
+				agenda: input.agenda ?? [],
+			}),
+		deletePlanned: (protocolId) => planned.remove(protocolId),
 		async listIds({ after, limit }) {
 			const rows = await database.query.protocol.findMany({
 				columns: { id: true },

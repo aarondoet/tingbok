@@ -11,7 +11,7 @@ import { migrateDatabase } from "../db/migrate.ts";
 import { meetingType, user } from "../db/schema/index.ts";
 import { currentSource } from "../protocol-access/document.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { createProtocol } from "./create.ts";
+import { createPlanned, createProtocol } from "./create.ts";
 import { noHooks } from "../../../../tests/helpers/hooks.ts";
 
 useLocale("en");
@@ -135,6 +135,111 @@ describe("createProtocol", () => {
 						startNow: false,
 					},
 					{ hooks: noHooks, actor },
+				),
+			),
+		).rejects.toMatchObject({ body: { code: "meeting-type-not-found" } });
+	});
+});
+
+describe("createPlanned", () => {
+	const at = Temporal.PlainDateTime.from("2026-12-24T18:30");
+	const input = (
+		typeId: string,
+		originKey = "builtin:meetings/meeting:N-1",
+	) => ({
+		typeId,
+		originKey,
+		date: at,
+		frontMatter: { location: "Room 2" },
+		agenda: ["Budget"],
+	});
+
+	it("creates a planned protocol with the date and time, the claimed key and the meeting's agenda", async () => {
+		const typeId = await newType("Plan");
+		const created = await db.transaction((tx) =>
+			createPlanned(tx, input(typeId), {
+				hooks: noHooks,
+				actor: { kind: "system" },
+			}),
+		);
+		expect(created).toEqual({ protocolId: expect.any(String), created: true });
+		const row = await db.query.protocol.findFirst({
+			where: { id: created.protocolId },
+		});
+		expect(row?.status).toBe("planned");
+		expect(row?.slug).toBe("plan-2026-12-24");
+		expect(row?.originKey).toBe("builtin:meetings/meeting:N-1");
+		const text = await currentSource(db, created.protocolId);
+		expect(
+			text.startsWith('---\ndate: 2026-12-24 18:30\nlocation: "Room 2"\n---\n'),
+		).toBe(true);
+		expect(text.indexOf("## Welcome")).toBeLessThan(text.indexOf("## Budget"));
+		expect(text.indexOf("## Budget")).toBeLessThan(text.indexOf("## Close"));
+	});
+
+	it("returns the protocol an earlier request with the same origin created, and writes nothing", async () => {
+		const typeId = await newType("Again");
+		const first = await db.transaction((tx) =>
+			createPlanned(tx, input(typeId, "origin-again"), {
+				hooks: noHooks,
+				actor: { kind: "system" },
+			}),
+		);
+		const second = await db.transaction((tx) =>
+			createPlanned(tx, input(typeId, "origin-again"), {
+				hooks: noHooks,
+				actor: { kind: "system" },
+			}),
+		);
+		expect(second).toEqual({ protocolId: first.protocolId, created: false });
+		const rows = await db.query.protocol.findMany({ where: { typeId } });
+		expect(rows).toHaveLength(1);
+	});
+
+	it("creates one protocol for concurrent requests with one origin key", async () => {
+		const typeId = await newType("Burst");
+		const results = await Promise.all(
+			[0, 1, 2].map(() =>
+				db.transaction((tx) =>
+					createPlanned(tx, input(typeId, "origin-burst"), {
+						hooks: noHooks,
+						actor: { kind: "system" },
+					}),
+				),
+			),
+		);
+		expect(results.filter((result) => result.created)).toHaveLength(1);
+		expect(new Set(results.map((result) => result.protocolId)).size).toBe(1);
+		const rows = await db.query.protocol.findMany({ where: { typeId } });
+		expect(rows).toHaveLength(1);
+	});
+
+	it("takes a plain date as the whole meeting, without a time in the front matter", async () => {
+		const typeId = await newType("Daily");
+		const created = await db.transaction((tx) =>
+			createPlanned(
+				tx,
+				{
+					typeId,
+					originKey: "origin-daily",
+					date: DATE,
+					frontMatter: {},
+					agenda: [],
+				},
+				{ hooks: noHooks, actor: { kind: "system" } },
+			),
+		);
+		const text = await currentSource(db, created.protocolId);
+		expect(text.startsWith("---\ndate: 2026-12-24\n---\n")).toBe(true);
+	});
+
+	it("refuses an unknown type with a typed error, without writing anything", async () => {
+		await expect(
+			db.transaction((tx) =>
+				createPlanned(
+					tx,
+					{ ...input("00000000-0000-4000-8000-0000000000ee", "origin-gone") },
+					{ hooks: noHooks, actor: { kind: "system" } },
 				),
 			),
 		).rejects.toMatchObject({ body: { code: "meeting-type-not-found" } });
