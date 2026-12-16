@@ -220,6 +220,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(test)/test/temporal/temporal.remote.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/auth/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/bus/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/meetings/+server.ts": {
+		returns: "none",
+		gate: "test builds only (`__TEST_ROUTES__`); compiles the protocol named in the request and writes a meeting type's settings, and answers only the compile status",
+	},
 	"src/routes/(test)/test/api-keys/+server.ts": {
 		returns: "none",
 		gate: "test builds only (`__TEST_ROUTES__`); creates, verifies and revokes keys for the named user and answers the outcome, no protocol data",
