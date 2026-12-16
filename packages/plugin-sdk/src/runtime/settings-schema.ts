@@ -31,6 +31,11 @@ type Common = {
 	title?: string;
 	description?: string;
 	widget?: string;
+	/**
+	 * The value may be left unset, meaning "as the default applies" (`v.metadata({ inherit: true })` on an
+	 * optional boolean or list). A text, number or choice is unset when blank anyway.
+	 */
+	inherit?: boolean;
 };
 
 export type TextField = Common & {
@@ -44,7 +49,13 @@ export type NumberField = Common & {
 	integer: boolean;
 	min?: number;
 	max?: number;
+	/** `null` is a value of its own, "off", besides unset (a `nullable` number). */
+	nullable?: boolean;
 };
+
+/** What a patch holds to store `null` in a nullable number; a `null` in a patch clears the field. */
+export const OFF = "off";
+
 export type BooleanField = Common & { kind: "boolean" };
 export type ChoiceField = Common & { kind: "choice"; options: string[] };
 export type GroupField = Common & { kind: "group"; fields: Field[] };
@@ -123,6 +134,7 @@ function fieldOf(
 	const path = prefix ? `${prefix}.${key}` : key;
 	const issue = (message: string) => walk.issues.push({ path, message });
 	let optional = false;
+	let nullable = false;
 	let inner = schema as unknown as Record<string, unknown> & {
 		type: string;
 		wrapped?: v.GenericSchema;
@@ -130,6 +142,7 @@ function fieldOf(
 	};
 	while (WRAPPERS.has(inner.type) && inner.wrapped) {
 		optional = true;
+		nullable ||= inner.type !== "optional";
 		inner = inner.wrapped as unknown as typeof inner;
 	}
 	const meta = {
@@ -160,11 +173,19 @@ function fieldOf(
 	if (meta.widget !== undefined && widget === undefined) {
 		issue("the widget must be a name");
 	}
+	const inherit = meta.inherit === true;
+	if (meta.inherit !== undefined && typeof meta.inherit !== "boolean") {
+		issue("the inherit flag must be true or false");
+	}
+	if (inherit && !(optional && ["boolean", "array"].includes(inner.type))) {
+		issue("only an optional boolean or list can be left to inherit");
+	}
 	const common: Common = {
 		key,
 		path,
 		optional,
 		secret,
+		...(inherit ? { inherit } : {}),
 		...(title !== undefined ? { title } : {}),
 		...(description !== undefined ? { description } : {}),
 		...(widget !== undefined ? { widget } : {}),
@@ -213,6 +234,7 @@ function fieldOf(
 				...common,
 				kind: "number",
 				integer: actions.some((a) => a.type === "integer"),
+				...(nullable ? { nullable } : {}),
 				...(min !== undefined ? { min } : {}),
 				...(max !== undefined ? { max } : {}),
 			};
@@ -371,8 +393,8 @@ export function maskSecrets(fields: readonly Field[], values: Values): Values {
 
 /**
  * The stored values after a write, as the new state: `patch` applied to `base` (the current
- * plaintext). `undefined` leaves a field as it is; `null` clears it; a blank secret keeps the
- * stored secret. Nested groups are patched field by field. Lists and rows are replaced whole.
+ * plaintext). `undefined` leaves a field as it is; `null` clears it; `OFF` stores `null` in a
+ * nullable number; a blank secret keeps the stored secret. Nested groups are patched field by field. Lists and rows are replaced whole.
  */
 export function applyPatch(
 	fields: readonly Field[],
@@ -388,6 +410,10 @@ export function applyPatch(
 			continue;
 		}
 		if (field.secret && next === "") continue;
+		if (field.kind === "number" && field.nullable && next === OFF) {
+			out[field.key] = null;
+			continue;
+		}
 		if (field.kind === "group" && isPlainObject(next)) {
 			const current = base[field.key];
 			out[field.key] = applyPatch(

@@ -243,6 +243,11 @@
 		"message": "This value is not valid.",
 		"description": "Error under a settings field whose value the server rejected"
 	},
+	"ui_settings_form_inherit": "As the default",
+	"ui_settings_form_on": "On",
+	"ui_settings_form_off": "Off",
+	"ui_settings_form_own_value": "Own value: {$label}",
+	"ui_settings_form_number_off": "Switched off: {$label}",
 	"ui_settings_form_choose": {
 		"message": "Choose…",
 		"description": "The empty first option of a settings select"

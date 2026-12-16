@@ -261,6 +261,13 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 The SDK takes one options object instead of three or more positional arguments, so a parameter can be added later without breaking a call. A call names what it passes, for example `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` and `ctx.permissions.allows({ actor, permission, groups })`. Two positional arguments are used only when both are required and of different kinds, such as a name and a payload.
 
+## Settings forms
+
+The host renders each settings scope from its schema. A value is normally unset when its field is blank, and the schema's default then applies. Two cases need more than a blank:
+
+- An optional boolean or list with `v.metadata({ inherit: true })` can be left unset, for a setting that overrides another scope only when someone chooses to. A boolean then offers "As the default", "On" and "Off"; a list has a checkbox for giving an own value, which may be empty.
+- A nullable number also offers "Switched off", which stores `null`. Blank still means unset.
+
 ## Public API and versions
 
 A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.

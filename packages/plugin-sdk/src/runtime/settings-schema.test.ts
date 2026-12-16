@@ -8,6 +8,7 @@ import {
 	secretsSet,
 	SettingsSchemaError,
 	settingsFields,
+	OFF,
 	withoutSecrets,
 } from "./settings-schema.ts";
 
@@ -371,5 +372,56 @@ describe("value rules", () => {
 			changedKeys({ a: 1, b: { c: 2 } }, { a: 1, b: { c: 3 }, d: null }),
 		).toEqual(["b", "d"]);
 		expect(changedKeys({ a: [1, 2] }, { a: [1, 2] })).toEqual([]);
+	});
+});
+
+describe("unset and off values", () => {
+	const schema = v.object({
+		enabled: v.optional(v.pipe(v.boolean(), v.metadata({ inherit: true }))),
+		offsets: v.optional(
+			v.pipe(v.array(v.number()), v.metadata({ inherit: true })),
+		),
+		repeat: v.optional(v.nullable(v.number()), 7),
+		later: v.nullish(v.number()),
+	});
+	const fields = settingsFields(schema);
+
+	it("marks a field that may be left to inherit, and a number that may be off", () => {
+		expect(fields).toMatchObject([
+			{ key: "enabled", kind: "boolean", inherit: true },
+			{ key: "offsets", kind: "list", inherit: true },
+			{ key: "repeat", kind: "number", nullable: true },
+			{ key: "later", kind: "number", nullable: true },
+		]);
+		expect(fields[2]).not.toHaveProperty("inherit");
+	});
+
+	it("stores off as null, and clears a field given as null", () => {
+		const off = applyPatch(fields, {}, { repeat: OFF });
+		expect(off).toEqual({ repeat: null });
+		expect(v.parse(schema, off)).toMatchObject({ repeat: null });
+		expect(applyPatch(fields, off, { repeat: null })).toEqual({});
+		expect(v.parse(schema, {})).toEqual({ repeat: 7 });
+	});
+
+	it.each([
+		[
+			"a required boolean",
+			v.object({ a: v.pipe(v.boolean(), v.metadata({ inherit: true })) }),
+		],
+		[
+			"a number",
+			v.object({
+				a: v.optional(v.pipe(v.number(), v.metadata({ inherit: true }))),
+			}),
+		],
+		[
+			"a flag that is no boolean",
+			v.object({
+				a: v.optional(v.pipe(v.boolean(), v.metadata({ inherit: "yes" }))),
+			}),
+		],
+	])("refuses inherit on %s", (_name, bad) => {
+		expect(() => settingsFields(bad)).toThrow(SettingsSchemaError);
 	});
 });

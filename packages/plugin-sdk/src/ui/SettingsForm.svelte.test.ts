@@ -447,3 +447,88 @@ describe("SettingsForm with a custom widget", () => {
 			.toBeVisible();
 	});
 });
+
+describe("SettingsForm with unset and off values", () => {
+	const own = settingsFields(
+		v.object({
+			enabled: v.optional(
+				v.pipe(v.boolean(), v.metadata({ inherit: true }), v.title("secure")),
+			),
+			offsets: v.optional(
+				v.pipe(
+					v.array(v.number()),
+					v.metadata({ inherit: true }),
+					v.title("offsets"),
+				),
+			),
+			repeat: v.optional(v.nullable(v.pipe(v.number(), v.title("port"))), 7),
+		}),
+	);
+	const render_ = async (stored: Record<string, unknown>) => {
+		const onsave = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields: own,
+			values: stored,
+			secrets: [],
+			text,
+			onsave,
+		});
+		const save = () =>
+			screen.getByRole("button", { name: "Save settings" }).click();
+		return { screen, onsave, save };
+	};
+
+	it("sends nothing set as null, and takes a value chosen", async () => {
+		const { screen, onsave, save } = await render_({});
+		await expect.element(screen.getByLabelText("Secure")).toHaveValue("");
+		await expect
+			.element(screen.getByRole("button", { name: "Add entry" }))
+			.not.toBeInTheDocument();
+		await save();
+		expect(patchOf(onsave)).toEqual({
+			enabled: null,
+			offsets: null,
+			repeat: null,
+		});
+		await screen.getByLabelText("Secure").selectOptions("false");
+		await screen.getByRole("checkbox", { name: "Own value: Offsets" }).click();
+		await screen.getByRole("button", { name: "Add entry" }).click();
+		await screen.getByLabelText("Offsets").fill("2");
+		await screen.getByLabelText("Port").fill("3");
+		await save();
+		expect(patchOf(onsave)).toEqual({
+			enabled: false,
+			offsets: [2],
+			repeat: 3,
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("goes back to unset", async () => {
+		const { screen, onsave, save } = await render_({
+			enabled: true,
+			offsets: [],
+		});
+		await screen.getByLabelText("Secure").selectOptions("");
+		await screen.getByRole("checkbox", { name: "Own value: Offsets" }).click();
+		await save();
+		expect(patchOf(onsave)).toMatchObject({ enabled: null, offsets: null });
+	});
+
+	it("switches a nullable number off and on again", async () => {
+		const { screen, onsave, save } = await render_({ repeat: null });
+		const off = screen.getByRole("checkbox", { name: "Switched off: Port" });
+		await expect.element(off).toBeChecked();
+		await expect
+			.element(screen.getByLabelText("Port", { exact: true }))
+			.not.toBeInTheDocument();
+		await save();
+		expect(patchOf(onsave)).toMatchObject({ repeat: "off" });
+		await off.click();
+		await save();
+		expect(patchOf(onsave)).toMatchObject({ repeat: null });
+		await off.click();
+		await save();
+		expect(patchOf(onsave)).toMatchObject({ repeat: "off" });
+	});
+});
