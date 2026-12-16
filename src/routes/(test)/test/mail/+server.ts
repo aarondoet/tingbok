@@ -1,6 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import type { Values } from "@tingbok/plugin-sdk/runtime";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { pluginServers } from "#lib/plugin-runtime/live.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
 import { globalSettings } from "../../../../plugins/builtin/mail/manifest.ts";
@@ -10,6 +11,10 @@ import type { RequestHandler } from "./$types";
 /** Marks test-only code; a build without test routes must not contain it (scripts/check-no-test-routes.ts). */
 const MARKER = "tingbok-test-route";
 const PLUGIN = "builtin:mail" as PluginId;
+
+/** The ids of the deliveries this process saw sent (`mail.sent`). */
+const sentIds: string[] = [];
+let observing = false;
 
 /**
  * Test-only. `?op=configure&host=…&port=…` writes the global settings with an SMTP server that needs no
@@ -38,6 +43,18 @@ async function handle(url: URL) {
 				});
 			return json({ ok: true, marker: MARKER });
 		}
+		case "observe":
+			if (!observing) {
+				observing = true;
+				hookEngine
+					.hooksFor(PLUGIN)
+					.after("builtin:mail/mail.sent", (payload) => {
+						sentIds.push((payload as { deliveryId: string }).deliveryId);
+					});
+			}
+			return json({ observing, marker: MARKER });
+		case "observed":
+			return json({ sent: sentIds, marker: MARKER });
 		case "send": {
 			const mail = pluginServers().access(PLUGIN).get(PLUGIN) as
 				MailExports | undefined;
