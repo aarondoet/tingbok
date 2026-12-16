@@ -252,7 +252,7 @@ describe("accounts", () => {
 				username: "ana",
 				password: "",
 			}),
-		).rejects.toThrow("password-required");
+		).rejects.toThrow("error_password_required");
 		await expect(
 			act("testAccount", {
 				serverUrl: anaServer.url,
@@ -260,7 +260,7 @@ describe("accounts", () => {
 				password: "",
 				accountId: "no-such-account",
 			}),
-		).rejects.toThrow("password-required");
+		).rejects.toThrow("error_password_required");
 	});
 
 	it("names a failed login as account-unreachable", async () => {
@@ -270,7 +270,7 @@ describe("accounts", () => {
 				username: "ana",
 				password: "wrong",
 			}),
-		).rejects.toThrow("account-unreachable");
+		).rejects.toThrow("error_account_unreachable");
 	});
 
 	it("sets a default calendar, which must be writable", async () => {
@@ -281,7 +281,7 @@ describe("accounts", () => {
 		const family = calendars.find((item) => item.displayName === "Family")!;
 		await expect(
 			act("setCalendar", { calendarId: work.id, isDefault: true, push: false }),
-		).rejects.toThrow("default-needs-push");
+		).rejects.toThrow("error_default_needs_push");
 		const set = await act<{ isDefault: boolean }>("setCalendar", {
 			calendarId: work.id,
 			isDefault: true,
@@ -295,7 +295,7 @@ describe("accounts", () => {
 		});
 		await expect(
 			act("setCalendar", { calendarId: "no-such-calendar", pull: true }),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("does not let a user change a calendar of a shared account", async () => {
@@ -317,7 +317,7 @@ describe("accounts", () => {
 		const officeCalendar = office!.calendars[0]!.id;
 		await expect(
 			act("setCalendar", { calendarId: officeCalendar, push: true }, ANA),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 		// Ben, who may manage the instance, makes the shared calendar pushable.
 		await act("setCalendar", { calendarId: officeCalendar, push: true }, BEN);
 	});
@@ -354,7 +354,7 @@ describe("accounts", () => {
 
 	it("requires a signed-in user for a user's account", async () => {
 		await expect(act("accounts", {}, { kind: "anonymous" })).rejects.toThrow(
-			"sign-in-required",
+			"error_sign_in_required",
 		);
 	});
 });
@@ -393,14 +393,14 @@ describe("settings and source kinds", () => {
 	it("refuses an unknown kind, and a calendar the user may not write to", async () => {
 		await expect(
 			act("saveSourceKind", { key: "example:nobody/none", enabled: true }),
-		).rejects.toThrow("source-kind-unknown");
+		).rejects.toThrow("error_source_kind_unknown");
 		await expect(
 			act("saveSourceKind", {
 				key: KIND,
 				enabled: true,
 				calendarId: "no-such-calendar",
 			}),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("refuses a registration or write under another plugin's key", async () => {
@@ -568,7 +568,7 @@ describe("events", () => {
 				start: "2026-12-14T12:00:00",
 				allDay: false,
 			}),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("resyncs every event, page by page", async () => {
@@ -598,7 +598,7 @@ describe("events", () => {
 		expect(family).toBeGreaterThan(0);
 		await expect(
 			act("deleteAccount", { id: "no-such-account" }),
-		).rejects.toThrow("account-not-found");
+		).rejects.toThrow("error_account_not_found");
 	});
 });
 

@@ -1,4 +1,6 @@
+import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import {
 	mountPluginComponent,
@@ -120,7 +122,7 @@ describe("CalendarPicker", () => {
 			target: CalendarPicker,
 			answers: {
 				calendars: () => {
-					throw new Error("sign-in-required");
+					throw refusal(m.error_sign_in_required());
 				},
 			},
 		});

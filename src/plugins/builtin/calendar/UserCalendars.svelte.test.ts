@@ -1,4 +1,6 @@
+import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import {
 	mountPluginComponent,
@@ -290,7 +292,7 @@ describe("UserCalendars", () => {
 	it("names the reason when the server refuses a change", async () => {
 		const { screen } = await mount({
 			saveAccount: () => {
-				throw new Error("account-unreachable");
+				throw refusal(m.error_account_unreachable());
 			},
 		});
 		await settle();
@@ -307,7 +309,7 @@ describe("UserCalendars", () => {
 	it("says the settings could not be loaded when the server refuses", async () => {
 		const { screen } = await mount({
 			accounts: () => {
-				throw new Error("sign-in-required");
+				throw refusal(m.error_sign_in_required());
 			},
 		});
 		await expect
@@ -318,7 +320,7 @@ describe("UserCalendars", () => {
 	it("names the reason when a connection test fails", async () => {
 		const { screen } = await mount({
 			testAccount: () => {
-				throw new Error("account-unreachable");
+				throw refusal(m.error_account_unreachable());
 			},
 		});
 		await settle();

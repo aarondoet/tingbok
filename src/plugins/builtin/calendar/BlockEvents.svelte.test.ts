@@ -1,4 +1,6 @@
+import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import {
 	mountPluginComponent,
@@ -132,7 +134,7 @@ describe("BlockEvents", () => {
 			answers: {
 				blockEvents: () => ({ mode: "live", events: [], addable: [] }),
 				captureNow: () => {
-					throw new Error("calendar-not-shared");
+					throw refusal(m.error_calendar_not_shared());
 				},
 			},
 		});
@@ -280,7 +282,7 @@ describe("BlockEvents", () => {
 			props: props(),
 			answers: {
 				blockEvents: () => {
-					throw new Error("forbidden");
+					throw refusal(m.error_forbidden());
 				},
 			},
 		});

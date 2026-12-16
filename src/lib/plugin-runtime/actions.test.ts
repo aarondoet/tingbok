@@ -1,4 +1,4 @@
-import type { PluginDb, PluginId } from "@tingbok/plugin-sdk";
+import { ActionAbort, type PluginDb, type PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -44,6 +44,8 @@ function fixture(
 		allowed?: boolean;
 		output?: v.GenericSchema;
 		scope?: "protocol" | "type";
+		/** Replaces the handler, e.g. to refuse. */
+		handler?: (input: { id?: string }) => unknown;
 	} = {},
 ) {
 	const registrations = createRegistrations({
@@ -51,9 +53,12 @@ function fixture(
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => null),
 	});
-	const handler = vi.fn(async (input: { id?: string }) => ({
-		echo: input.id ?? "",
-	}));
+	const handler = vi.fn(
+		options.handler ??
+			(async (input: { id?: string }) => ({
+				echo: input.id ?? "",
+			})),
+	);
 	const scoped = options.scope !== undefined;
 	registrations.registrar(TODOS).actions.define("echo", {
 		input: v.object({
@@ -150,6 +155,31 @@ describe("calling an action", () => {
 			status: 403,
 		});
 		expect(denied.transact).not.toHaveBeenCalled();
+	});
+
+	it("answers a refusal with its reason as the typed error action-refused", async () => {
+		// The reason is a message function, as the generated messages are.
+		const reason = Object.assign(() => "The calendar is full.", {
+			key: "error_calendar_full",
+		}) as never;
+		const { run } = fixture({
+			handler: () => {
+				throw new ActionAbort(reason);
+			},
+		});
+		await expect(run({ id: "a" })).rejects.toMatchObject({
+			status: 409,
+			body: { code: "action-refused", message: "The calendar is full." },
+		});
+	});
+
+	it("lets any other failure of a handler through unchanged", async () => {
+		const { run } = fixture({
+			handler: () => {
+				throw new Error("database unavailable");
+			},
+		});
+		await expect(run({ id: "a" })).rejects.toThrow("database unavailable");
 	});
 
 	it("validates the output against the action's schema", async () => {

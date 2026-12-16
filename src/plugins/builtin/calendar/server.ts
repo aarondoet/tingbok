@@ -1,4 +1,5 @@
 import {
+	ActionAbort,
 	defineServer,
 	exportsFor,
 	HookAbort,
@@ -349,7 +350,11 @@ export default defineServer({
 				});
 			} catch (error) {
 				// The guarded fetch names a refused address; the client library may wrap that error.
-				throw new Error(connectionFailure(error), { cause: error });
+				const reason =
+					connectionFailure(error) === "account-address-refused"
+						? m.error_account_address_refused
+						: m.error_account_unreachable;
+				throw new ActionAbort(reason, { cause: error });
 			}
 		};
 
@@ -461,7 +466,7 @@ export default defineServer({
 				!writable ||
 				(scope === "shared" && found.owner.scope !== "shared")
 			) {
-				throw new Error("calendar-not-found");
+				throw new ActionAbort(m.error_calendar_not_found);
 			}
 			const { target, owner } = found;
 			const start = input.allDay
@@ -554,7 +559,7 @@ export default defineServer({
 					if (refusal === "veto") {
 						throw new HookAbort(m.error_calendar_not_shared);
 					}
-					throw new Error("calendar-not-shared");
+					throw new ActionAbort(m.error_calendar_not_shared);
 				}
 				const window = windowOf(parsed.output, protocol, now, zone);
 				const events = await listEventsFor(ctx.db, listingEnv(), {
@@ -691,7 +696,7 @@ export default defineServer({
 		/** The user an action acts for; a request without a signed-in user is refused. */
 		const userOf = (actor: Actor): string => {
 			if (actor.kind !== "user" || actor.id === undefined) {
-				throw new Error("sign-in-required");
+				throw new ActionAbort(m.error_sign_in_required);
 			}
 			return actor.id;
 		};
@@ -729,7 +734,8 @@ export default defineServer({
 								eq(account.ownerId, userId),
 							),
 						);
-					if (owned === undefined) throw new Error("password-required");
+					if (owned === undefined)
+						throw new ActionAbort(m.error_password_required);
 					secret = ctx.secrets.open(
 						owned.sealedPassword,
 						passwordScope(owned.id),
@@ -789,7 +795,7 @@ export default defineServer({
 					.where(eq(calendar.id, input.calendarId));
 				const shared = row !== undefined && row.ownerId === null;
 				if (shared && !(await isAdmin(actor))) {
-					throw new Error("calendar-not-found");
+					throw new ActionAbort(m.error_calendar_not_found);
 				}
 				const { calendarId, ...flags } = input;
 				const saved = await setCalendarFlags(
@@ -893,14 +899,15 @@ export default defineServer({
 			permission: PERMISSION_READ,
 			handler: async (input, { actor, db }) => {
 				const userId = userOf(actor);
-				if (!kindKnown(input.key)) throw new Error("source-kind-unknown");
+				if (!kindKnown(input.key))
+					throw new ActionAbort(m.error_source_kind_unknown);
 				if (
 					input.calendarId !== undefined &&
 					!(await calendarsFor(db, userId, { writable: true })).some(
 						(item) => item.id === input.calendarId,
 					)
 				) {
-					throw new Error("calendar-not-found");
+					throw new ActionAbort(m.error_calendar_not_found);
 				}
 				await db.transaction(async (tx) => {
 					await saveKindChoice(
@@ -944,20 +951,22 @@ export default defineServer({
 			permission: PERMISSION_READ,
 			handler: async (input, { actor, db }) => {
 				const protocol = await ctx.protocols.get(input.protocolId);
-				if (protocol === undefined) throw new Error("protocol-not-found");
+				if (protocol === undefined)
+					throw new ActionAbort(m.error_protocol_not_found);
 				// A saved or published protocol shows its captured list (its body), never the live calendars.
 				if (protocol.status !== "draft") {
 					return { mode: "captured" as const, events: [], addable: [] };
 				}
 				if (!(await ctx.access.canReadInternal(actor, input.protocolId))) {
-					throw new Error("forbidden");
+					throw new ActionAbort(m.error_forbidden);
 				}
 				const parsed = v.safeParse(blockData, input.attributes);
-				if (!parsed.success) throw new Error("block-invalid");
+				if (!parsed.success) throw new ActionAbort(m.error_block_invalid);
 				const typeShared = await sharedCalendarOf({ typeId: protocol.typeId });
 				const ids = sharedIdsOf(parsed.output, typeShared);
 				const rows = await sharedRowsOf(db, ids);
-				if (rows === undefined) throw new Error("calendar-not-shared");
+				if (rows === undefined)
+					throw new ActionAbort(m.error_calendar_not_shared);
 				const zone = await ctx.time.getTimezone({
 					protocolId: input.protocolId,
 					typeId: protocol.typeId,

@@ -5,9 +5,10 @@
  * against. Unknown or inactive actions are invalid input, so a caller learns nothing about what a
  * disabled plugin registered.
  */
-import type { PluginDb, PluginId } from "@tingbok/plugin-sdk";
+import { ActionAbort, type PluginDb, type PluginId } from "@tingbok/plugin-sdk";
+import { error } from "@sveltejs/kit";
 import * as v from "valibot";
-import type { ErrorCode } from "../errors.ts";
+import { ERROR_STATUS, type ErrorCode } from "../errors.ts";
 import { raise } from "../server/errors.ts";
 import type { Policy } from "../server/permissions/policy.ts";
 import type {
@@ -96,9 +97,20 @@ export async function callAction({
 		if (resource === undefined) raise(refusalOf(actor));
 	}
 	if (!policy.can(actor, def.permission, resource)) raise(refusalOf(actor));
-	const output = await transact(plugin, async (tx) =>
-		def.handler(checked.output, { db: tx, actor: actionActorOf(actor) }),
-	);
+	let output: unknown;
+	try {
+		output = await transact(plugin, async (tx) =>
+			def.handler(checked.output, { db: tx, actor: actionActorOf(actor) }),
+		);
+	} catch (caught) {
+		// A handler that refuses with a reason (`ActionAbort`) answers the call with that reason, in the
+		// request's language. Any other failure stays generic (the server logs it).
+		if (!(caught instanceof ActionAbort)) throw caught;
+		error(ERROR_STATUS["action-refused"], {
+			code: "action-refused",
+			message: caught.reason(),
+		});
+	}
 	// An output that breaks its schema is a bug in the plugin, reported as such (not as bad input).
 	return def.output ? v.parse(def.output, output) : output;
 }

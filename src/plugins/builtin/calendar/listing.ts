@@ -7,8 +7,9 @@
  * calendars, and only shared calendars may appear where nobody is named (a protocol's block, a public page).
  */
 import { and, eq, inArray, lte, or } from "drizzle-orm";
-import type { PluginDb } from "@tingbok/plugin-sdk";
+import { ActionAbort, type PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { m } from "./i18n.gen.js";
 import { occurrencesOf, rangeOf } from "./expand.ts";
 import { isStale } from "./pull.ts";
 import { account, calendar, calendarEvent, link } from "./schema.ts";
@@ -51,7 +52,6 @@ export interface ListingQuery {
 }
 
 /** The error a calendar the reader may not see gets: the same as a calendar that does not exist. */
-export const CALENDAR_NOT_FOUND = "calendar-not-found";
 
 /** The date text that bounds a range: the last day it reaches, in the reader's zone. */
 function lastDayOf(to: Temporal.Instant, zone: string): string {
@@ -94,7 +94,7 @@ export async function listEventsFor(
 		(item) => item.ownerId !== null && item.ownerId !== query.userId,
 	);
 	if (found.length !== unique.length || refused) {
-		throw new Error(CALENDAR_NOT_FOUND);
+		throw new ActionAbort(m.error_calendar_not_found);
 	}
 	const zone = await env.zoneOf(query.userId);
 	const now = env.now();
