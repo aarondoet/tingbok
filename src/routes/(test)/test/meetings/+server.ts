@@ -1,0 +1,49 @@
+import { error, json } from "@sveltejs/kit";
+import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
+import { compileProtocol } from "#lib/server/indexer/compile.ts";
+import { instanceIndexerDeps } from "#lib/server/indexer/index.ts";
+import type { RequestHandler } from "./$types";
+import {
+	globalSettings,
+	typeSettings,
+} from "../../../../plugins/builtin/meetings/manifest.ts";
+
+/** Marks test-only code; a build without test routes must not contain it (scripts/check-no-test-routes.ts). */
+const MARKER = "tingbok-test-route";
+const PLUGIN = "builtin:meetings" as const;
+
+/**
+ * Test-only. `?op=compile&protocol=<id>` compiles the protocol on this instance, as the compile of a draft does,
+ * and answers its status. `?op=type-settings&type=<id>&patch=<JSON>` writes a meeting type's settings.
+ */
+async function handle(url: URL) {
+	switch (url.searchParams.get("op")) {
+		case "compile": {
+			const result = await compileProtocol(
+				await instanceIndexerDeps(),
+				url.searchParams.get("protocol") ?? "",
+			);
+			return json({ status: result.status, marker: MARKER });
+		}
+		case "type-settings": {
+			const patch = JSON.parse(url.searchParams.get("patch") ?? "{}") as Record<
+				string,
+				unknown
+			>;
+			await settingsStore()
+				.forPlugin(PLUGIN, {
+					global: globalSettings,
+					meetingType: typeSettings,
+				})
+				.type(url.searchParams.get("type") ?? "")
+				.set(patch as never, { actor: { kind: "user", id: "test-admin" } });
+			return json({ ok: true, marker: MARKER });
+		}
+		default:
+			return error(400);
+	}
+}
+
+/** `__TEST_ROUTES__` is the constant `false` in other builds, so the bundler drops `handle()` and the marker. */
+export const GET: RequestHandler = ({ url }) =>
+	__TEST_ROUTES__ ? handle(url) : error(404);
