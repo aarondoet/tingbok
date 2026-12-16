@@ -451,13 +451,21 @@ export default defineServer({
 			const summary = await ctx.protocols.get(protocolId);
 			const startsAt = summary?.date.toString() ?? "";
 			const stored = await load(ctx.db);
+			const rights = await rightsFor(
+				ctx.access,
+				actor,
+				[...stored.values()].flatMap((entry) =>
+					entry.occurrences.map((found) => found.protocolId),
+				),
+			);
 			const occurrences = [...stored.values()].flatMap((entry) =>
 				entry.occurrences
 					.filter(
 						(found) =>
 							found.protocolId !== protocolId &&
 							found.startsAt < startsAt &&
-							readable.has(found.typeId),
+							readable.has(found.typeId) &&
+							(found.access === "public" || rights(found.protocolId).internal),
 					)
 					.map((found) => ({
 						id: entry.todo.id,
