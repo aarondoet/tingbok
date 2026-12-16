@@ -79,6 +79,23 @@ describe("the API wired to the instance", () => {
 		// The directory is asked from the core hooks, only when an operation needs it.
 		expect(await env.directory()).toEqual([{ name: "anna" }]);
 		expect(hookRun).toHaveBeenCalledWith("lint.directory", {});
+		// So are the IDs that the plugins know, as this reader may see them.
+		hookRun.mockResolvedValueOnce([
+			{ namespace: "T", occurrences: [] },
+		] as never);
+		expect(
+			await env.items("p1", { kind: "token", id: "key-1" } as never),
+		).toEqual({ knownNamespaces: ["T"], earlierOccurrences: [] });
+		expect(hookRun).toHaveBeenLastCalledWith("lint.occurrences", {
+			protocolId: "p1",
+			actor: { kind: "token", id: "key-1" },
+		});
+		hookRun.mockResolvedValueOnce([] as never);
+		await env.items("p1", { kind: "system" } as never);
+		expect(hookRun).toHaveBeenLastCalledWith("lint.occurrences", {
+			protocolId: "p1",
+			actor: { kind: "system" },
+		});
 	});
 
 	it("runs the writes through their owning modules, with the instance's database, syntax and rooms", async () => {

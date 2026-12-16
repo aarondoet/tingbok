@@ -37,6 +37,7 @@ const summary = v.object({
 	kind: v.picklist(PERSON_KINDS),
 	archived: v.boolean(),
 	forgotten: v.boolean(),
+	reminders: v.boolean(),
 });
 const groupSummary = v.object({
 	groupId: v.string(),
@@ -44,6 +45,7 @@ const groupSummary = v.object({
 	displayName: v.string(),
 	description: v.optional(v.string()),
 	archived: v.boolean(),
+	reminders: v.boolean(),
 });
 const personCard = v.object({
 	...summary.entries,

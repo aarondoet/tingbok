@@ -17,6 +17,7 @@ import { PROTOCOL_FRONT_MATTER, typeNodeName } from "../bridge/schema.ts";
 import { agendaCount, agendaPositionAt } from "./positions.ts";
 import type { FoldControls } from "./folding.ts";
 import {
+	type AssistFor,
 	type WriteFrontMatter,
 	frontMatterForm,
 	frontMatterOf,
@@ -41,6 +42,11 @@ export interface NodeViewActions {
 	readonly fold: FoldControls;
 	/** Writes one key of a front matter through the structured-edit path (ADR 0052). */
 	editFrontMatter: WriteFrontMatter;
+	/**
+	 * The wall-clock time a relative reminder offset (`+10h`) stands for, if the text is one. Without it
+	 * the form of a `todo` block offers no conversion.
+	 */
+	explicitReminder?(offset: string): string | undefined;
 	/** The schema of the protocol's own front matter; without one its form has no fields. */
 	readonly protocolSchema?: GenericSchema;
 	/** Whether the agenda's order is locked for this user: its move controls are then disabled. */
@@ -360,6 +366,21 @@ export function nodeViewsFor(
 	return views;
 }
 
+/** Under a `todo` block's relative `remind`: when it counts from, and the button that fixes the time. */
+function reminderAssist(actions: NodeViewActions): AssistFor {
+	return (key, value) => {
+		const offset = typeof value === "string" ? value : "";
+		if (key !== "remind" || actions.explicitReminder?.(offset) === undefined) {
+			return undefined;
+		}
+		return {
+			hint: m.visual_editor_remind_relative(),
+			label: m.visual_editor_remind_convert(),
+			value: () => actions.explicitReminder?.(offset),
+		};
+	};
+}
+
 /** The node view of a block type: its form and its body. */
 export function typeNodeView(
 	lang: string,
@@ -369,8 +390,11 @@ export function typeNodeView(
 	getPos: () => number | undefined,
 	actions: NodeViewActions,
 ): NodeView {
-	const form = frontMatterForm(fields, (key, value) =>
-		writeFrontMatterKey(view, getPos, actions.editFrontMatter, key, value),
+	const form = frontMatterForm(
+		fields,
+		(key, value) =>
+			writeFrontMatterKey(view, getPos, actions.editFrontMatter, key, value),
+		lang === "todo" ? reminderAssist(actions) : undefined,
 	);
 	form.sync(frontMatterOf(node));
 	const { dom, contentDOM, chip } = blockView(

@@ -410,6 +410,19 @@ export interface ProtocolSummary {
 	status: ProtocolStatus;
 	hasInternal: boolean;
 	publishedAt?: Temporal.Instant;
+	/** When the protocol first became a draft; kept when it is reopened or unpublished. */
+	draftedAt?: Temporal.Instant;
+}
+
+/** An agenda item of a protocol (a level-2 heading), as `readAgenda` lists it. */
+export interface AgendaEntry {
+	/** The item's place in the agenda, from 0: the n-th level-2 heading of the tree. */
+	position: number;
+	/** What names the item in a link and in `appendToItem`. */
+	anchor: string;
+	/** Always safe to show a public reader: the heading, or the public title of an internal item. */
+	title: string;
+	internal: boolean;
 }
 
 /** A block of a protocol as `editBlocks` passes it: its front matter (an object) and its Markdown body. */
@@ -462,6 +475,20 @@ export interface ProtocolReader {
 		protocolId: string;
 		lang: string;
 		change: (block: ProtocolBlockView) => ProtocolBlockUpdate | undefined;
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	}): Promise<{ changed: boolean }>;
+	/** The agenda of the protocol's current text, in order; `undefined` for an unknown protocol. */
+	readAgenda(protocolId: string): Promise<AgendaEntry[] | undefined>;
+	/**
+	 * Adds Markdown to the end of an agenda item, as a structured edit through the editors' path: a user
+	 * actor is checked with `core:protocol.edit` and their current groups, and is the author of the update.
+	 * Text that would change the agenda outline is refused, and so are a publishing or published protocol,
+	 * tokens and anonymous callers.
+	 */
+	appendToItem(input: {
+		protocolId: string;
+		anchor: string;
+		markdown: string;
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ changed: boolean }>;
 	/**

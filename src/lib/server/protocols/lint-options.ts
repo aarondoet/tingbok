@@ -4,19 +4,22 @@
  * the locale, people directory and attachments the caller supplies. Publishing and the diagnostics API
  * share it, so both lint a protocol the same way.
  */
+import type { LintItems } from "../../plugin-runtime/occurrences.ts";
 import { lintSettingsOf } from "../../plugin-runtime/lint-settings.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { dateOf } from "../protocol-access/access.ts";
 import type { Database } from "../db/client.ts";
 import { frontMatterSchemas } from "../front-matter/index.ts";
 
-/** What the caller supplies: who reads the diagnostics, the people they may see, and the attachments. */
+/** What the caller supplies: who reads the diagnostics, the people and IDs they may see, and the attachments. */
 export type ProtocolLintInput = {
 	locale: string;
 	directory: LintOptions["context"]["directory"];
 	attachments: LintOptions["context"]["attachments"];
+	items: LintItems;
 };
 
 /** The options of a lint run on the protocol's text, with the instance's registry (core and the running plugins) and rules. */
@@ -33,6 +36,7 @@ export async function protocolLintOptions(
 			status: true,
 			startsAtLocal: true,
 			dateOnly: true,
+			draftedAt: true,
 		},
 		with: { type: { columns: { shortName: true, fields: true } } },
 		where: { id: protocolId },
@@ -51,8 +55,10 @@ export async function protocolLintOptions(
 			timeZone: await getTimezone({ protocol: { id: protocolId } }),
 			directory: input.directory,
 			attendees: [],
-			earlierOccurrences: [],
+			...input.items,
 			attachments: input.attachments,
+			now: Temporal.Now.instant(),
+			...(row.draftedAt === null ? {} : { draftedAt: row.draftedAt }),
 		},
 		rules: {
 			protocol: {

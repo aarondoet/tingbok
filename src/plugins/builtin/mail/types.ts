@@ -52,6 +52,8 @@ export interface MailExports {
 		state: string;
 		duplicate: boolean;
 	}>;
+	/** Whether an SMTP server is set, so that a plugin can skip mail instead of being refused. */
+	isConfigured(): Promise<boolean>;
 }
 
 /**

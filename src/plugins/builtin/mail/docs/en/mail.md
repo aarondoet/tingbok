@@ -53,7 +53,7 @@ Invitations have no calendar attachment yet.
 
 ## For other plugins
 
-Plugins call `sendMail` from the `builtin:mail` exports. It takes a recipient address, a subject, a text or HTML body, optional attachments, a locale and an **idempotency key** of up to 200 characters. A key that was used before queues nothing new and returns the earlier mail, so a retried call never sends twice. The call needs the SMTP settings to be complete; otherwise it fails.
+Plugins call `sendMail` from the `builtin:mail` exports. It takes a recipient address, a subject, a text or HTML body, optional attachments, a locale and an **idempotency key** of up to 200 characters. A key that was used before queues nothing new and returns the earlier mail, so a retried call never sends twice. The call needs the SMTP settings to be complete; otherwise it fails. A plugin that can do without mail asks `isConfigured` first.
 
 The mail plugin also declares three hook points. Their payloads carry the mail's context (kind, protocol, meeting type, person). The sent and failed payloads carry no address:
 

@@ -182,6 +182,7 @@ async function get(path: string, call: Call = {}) {
 			}),
 		document: () => ({}),
 		directory: async () => DIRECTORY,
+		items: async () => ({ earlierOccurrences: [], knownNamespaces: [] }),
 		writes: {
 			appendToItem: async () => ({ anchor: "unused" }),
 			publish: async () => {},
@@ -687,6 +688,7 @@ describe("API keys and the budget of visitors", () => {
 				}),
 			document: () => ({}),
 			directory: async () => DIRECTORY,
+			items: async () => ({ earlierOccurrences: [], knownNamespaces: [] }),
 			writes: {
 				appendToItem: async () => ({ anchor: "unused" }),
 				publish: async () => {},

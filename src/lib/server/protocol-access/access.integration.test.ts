@@ -16,6 +16,7 @@ import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import {
 	accessChecker,
+	canRead,
 	attributionOf,
 	canReadInternal,
 	protocolReader,
@@ -324,6 +325,25 @@ describe("canReadInternal", () => {
 	});
 });
 
+describe("canRead", () => {
+	it("is true for actors who may read the protocol at all", async () => {
+		const id = await newProtocol();
+		const closedProtocol = await newProtocol(closedId);
+		const check = (actor: { kind: string; id?: string }, protocolId = id) =>
+			canRead(deps, actor, protocolId);
+		await expect(check({ kind: "user", id: "member" })).resolves.toBe(true);
+		await expect(check({ kind: "user", id: "board" })).resolves.toBe(true);
+		await expect(check({ kind: "user", id: "outsider" })).resolves.toBe(false);
+		await expect(check({ kind: "user", id: "gone" })).resolves.toBe(false);
+		await expect(check({ kind: "anonymous" }, closedProtocol)).resolves.toBe(
+			false,
+		);
+		await expect(check({ kind: "user", id: "member" }, MISSING)).resolves.toBe(
+			false,
+		);
+	});
+});
+
 describe("accessChecker", () => {
 	it("answers a plugin's internal-read question as canReadInternal does", async () => {
 		const id = await newProtocol();
@@ -334,6 +354,9 @@ describe("accessChecker", () => {
 		await expect(
 			check.canReadInternal({ kind: "user", id: "member" }, id),
 		).resolves.toBe(false);
+		await expect(
+			check.canRead({ kind: "user", id: "member" }, id),
+		).resolves.toBe(true);
 	});
 });
 
@@ -345,6 +368,7 @@ describe("protocolReader", () => {
 		notWired,
 		notWired,
 		notPlanned,
+		notWired,
 	);
 
 	it("gives the host's writers the fields of the option objects, in their positional order", async () => {
@@ -358,6 +382,7 @@ describe("protocolReader", () => {
 			writeBlocks,
 			renderPdf,
 			notPlanned,
+			notWired,
 		);
 		const actor = { kind: "system" } as const;
 		const change = () => "x";
@@ -400,6 +425,7 @@ describe("protocolReader", () => {
 			notWired,
 			notWired,
 			planned,
+			notWired,
 		);
 		await expect(
 			plannedReader.createPlanned({
@@ -432,6 +458,47 @@ describe("protocolReader", () => {
 		).toBeUndefined();
 	});
 
+	it("reads the agenda with a public-safe title for an internal item, and none of a missing protocol", async () => {
+		const id = await newProtocol();
+		await writeSource(id, SOURCE);
+		expect(await reader.readAgenda(id)).toEqual([
+			{
+				position: 0,
+				anchor: "budget-approved",
+				title: PUBLIC,
+				internal: false,
+			},
+			{
+				position: 1,
+				anchor: "internal-1",
+				title: "Personnel matter",
+				internal: true,
+			},
+		]);
+		expect(await reader.readAgenda(MISSING)).toBeUndefined();
+	});
+
+	it("hands an append to an agenda item to the host's appender", async () => {
+		const append = vi.fn(async () => ({ changed: true }));
+		const wired = protocolReader(
+			deps,
+			parseFor,
+			notWired,
+			notWired,
+			notWired,
+			notPlanned,
+			append,
+		);
+		const input = {
+			protocolId: "p",
+			anchor: "budget",
+			markdown: "Text.",
+			actor: { kind: "system" },
+		} as const;
+		await expect(wired.appendToItem(input)).resolves.toEqual({ changed: true });
+		expect(append).toHaveBeenCalledWith(input);
+	});
+
 	it("summarises a protocol, its date taken from the start or from the slug", async () => {
 		const planned = await newProtocol();
 		expect(await reader.get(planned)).toMatchObject({
@@ -456,6 +523,8 @@ describe("protocolReader", () => {
 			dateOnly: true,
 		});
 		expect((await reader.get(dated))?.date.toString()).toBe("2026-12-11");
+		// A protocol that never was a draft has no draft instant.
+		expect((await reader.get(dated))?.draftedAt).toBeUndefined();
 	});
 
 	it("reads text as the system actor, in either version", async () => {
@@ -499,6 +568,7 @@ describe("protocolReader.find", () => {
 		notWired,
 		notWired,
 		notPlanned,
+		notWired,
 	);
 
 	/** The listed day of each protocol, as the summary reports it, and the ids in the order `find` must give. */

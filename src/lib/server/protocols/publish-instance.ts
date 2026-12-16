@@ -3,6 +3,7 @@
  * the PDF pool and the lint of the core syntax, resolved when a request or a job runs.
  */
 import { lintDirectoryFrom } from "../../plugin-runtime/directory.ts";
+import { lintOccurrencesFrom } from "../../plugin-runtime/occurrences.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
@@ -49,6 +50,11 @@ export async function instancePublishDeps(
 				attachments: await listAttachments(database, protocolId, {
 					internal: true,
 				}),
+				items: await lintOccurrencesFrom(
+					(point, payload) => hookEngine.core.run(point, payload),
+					protocolId,
+					{ kind: "system" },
+				),
 			});
 			return lintRoot(
 				parse(text, options.registry.parseOptions),

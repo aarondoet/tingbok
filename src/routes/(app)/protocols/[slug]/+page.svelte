@@ -193,6 +193,7 @@
 					timeZone={data.timeZone}
 					meetingType={data.meetingType}
 					directory={data.directory}
+					items={data.items}
 					userName={data.userName}
 					slug={data.slug}
 					attachments={data.attachments}

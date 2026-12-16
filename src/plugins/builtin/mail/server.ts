@@ -293,6 +293,7 @@ export default defineServer({
 
 		// The library API: another plugin sends through it, with a key it names.
 		const api: MailExports = {
+			isConfigured: async () => (await deps().smtp()) !== undefined,
 			sendMail: async (input: SendMailInput) => {
 				await ensurePurge();
 				if (

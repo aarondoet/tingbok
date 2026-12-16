@@ -10,6 +10,8 @@ export interface PersonSummary {
 	kind: "member" | "guest" | "contact";
 	archived: boolean;
 	forgotten: boolean;
+	/** Whether reminder mails may go to this person. */
+	reminders: boolean;
 }
 
 export interface GroupSummary {
@@ -18,6 +20,8 @@ export interface GroupSummary {
 	displayName: string;
 	description?: string;
 	archived: boolean;
+	/** Whether reminder mails may reach people through this group. */
+	reminders: boolean;
 }
 
 /** A reference to a person; always the root after merges. */

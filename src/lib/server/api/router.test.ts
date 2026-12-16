@@ -53,6 +53,7 @@ function env(
 		limit: vi.fn(async () => ALLOWED),
 		document: () => ({ openapi: "3.1.0" }),
 		directory: async () => [],
+		items: async () => ({ earlierOccurrences: [], knownNamespaces: [] }),
 		writes: {
 			appendToItem: async () => ({ anchor: "unused" }),
 			publish: async () => {},

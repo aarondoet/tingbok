@@ -1,3 +1,4 @@
+import { syntaxContributions } from "@tingbok/plugin-sdk";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
@@ -615,7 +616,7 @@ describe("the identity owner of namespace P", () => {
 	it("the manifest fallback assigns no id: the server part creates guests (see identity.test.ts)", async () => {
 		const manifest = (await import("./manifest.ts")).default;
 		await expect(
-			manifest.syntax?.identity?.assign({
+			syntaxContributions(manifest)[0]?.identity?.assign({
 				namespace: "P",
 				kind: "entry",
 			} as never),

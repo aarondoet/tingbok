@@ -137,6 +137,7 @@ const personColumns = {
 	archivedAt: person.archivedAt,
 	forgottenAt: person.forgottenAt,
 	mergedInto: person.mergedInto,
+	reminders: person.reminders,
 };
 
 type PersonRow = {
@@ -147,6 +148,7 @@ type PersonRow = {
 	archivedAt: Temporal.Instant | null;
 	forgottenAt: Temporal.Instant | null;
 	mergedInto: string | null;
+	reminders: boolean;
 };
 
 function summaryOf(row: PersonRow): PersonSummary {
@@ -157,6 +159,7 @@ function summaryOf(row: PersonRow): PersonSummary {
 		kind: row.kind,
 		archived: row.archivedAt !== null,
 		forgotten: row.forgottenAt !== null,
+		reminders: row.reminders,
 	};
 }
 
@@ -169,6 +172,7 @@ function groupSummaryOf(row: GroupRow): GroupSummary {
 		displayName: row.displayName,
 		...(row.description ? { description: row.description } : {}),
 		archived: row.archivedAt !== null,
+		reminders: row.reminders,
 	};
 }
 

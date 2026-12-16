@@ -3,10 +3,11 @@
  * entries, so the server (with its identity handlers) and the browser (with its manifests) build the same
  * registry from the same plugins. The server's registry is in `syntax.ts`; the browser's in `client/syntax.ts`.
  */
-import type {
-	IdentityAssign,
-	IdentityRequest,
-	PluginManifest,
+import {
+	type IdentityAssign,
+	type IdentityRequest,
+	type PluginManifest,
+	syntaxContributions,
 } from "@tingbok/plugin-sdk";
 import type { Registration } from "#lib/syntax/registry.ts";
 
@@ -17,7 +18,7 @@ export type SyntaxEntry = {
 };
 
 /**
- * The registration of every running plugin that contributes syntax, in dependency order. An identity
+ * The registrations of every running plugin that contributes syntax, in dependency order. An identity
  * whose server part the plugin registered answers through that handler; the manifest's `assign` is the fallback.
  */
 export function registrationsOf(
@@ -26,19 +27,21 @@ export function registrationsOf(
 	serverAssign: (id: string) => IdentityAssign | undefined = () => undefined,
 ): Registration[] {
 	return ids.flatMap((id) => {
-		const contribution = entries.find((entry) => entry.id === id)?.manifest
-			.syntax;
-		if (contribution === undefined) return [];
-		const identity = contribution.identity;
-		if (identity === undefined) return [{ pluginId: id, contribution }];
-		// Looked up at each call: a handler registered after the registry was built still answers.
-		const withServer = {
-			...identity,
-			assign: (request: IdentityRequest) =>
-				(serverAssign(id) ?? identity.assign)(request),
-		};
-		return [
-			{ pluginId: id, contribution: { ...contribution, identity: withServer } },
-		];
+		const manifest = entries.find((entry) => entry.id === id)?.manifest;
+		if (manifest === undefined) return [];
+		return syntaxContributions(manifest).map((contribution) => {
+			const identity = contribution.identity;
+			if (identity === undefined) return { pluginId: id, contribution };
+			// Looked up at each call: a handler registered after the registry was built still answers.
+			const withServer = {
+				...identity,
+				assign: (request: IdentityRequest) =>
+					(serverAssign(id) ?? identity.assign)(request),
+			};
+			return {
+				pluginId: id,
+				contribution: { ...contribution, identity: withServer },
+			};
+		});
 	});
 }

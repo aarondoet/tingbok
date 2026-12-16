@@ -1,0 +1,966 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "ea005027-fdd5-4f88-9c24-35ece7a1ba25",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_todos"],
+			"writes": [
+				"s|sch|plugin_builtin_todos",
+				"n|sch|plugin_builtin_todos",
+				"e|sch|plugin_builtin_todos"
+			]
+		},
+		{
+			"statementType": "create_sequence",
+			"statementTarget": ["sequence", "plugin_builtin_todos", "todo_seq"],
+			"writes": [
+				"s|seq|plugin_builtin_todos.todo_seq",
+				"n|seq|plugin_builtin_todos.todo_seq",
+				"e|seq|plugin_builtin_todos.todo_seq",
+				"n|rel|plugin_builtin_todos.todo_seq"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo",
+				"n|tbl|plugin_builtin_todos.todo",
+				"e|tbl|plugin_builtin_todos.todo",
+				"n|rel|plugin_builtin_todos.todo",
+				"n|type|plugin_builtin_todos.todo",
+				"n|rel|plugin_builtin_todos.todo_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_appearance"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_appearance",
+				"n|tbl|plugin_builtin_todos.todo_appearance",
+				"e|tbl|plugin_builtin_todos.todo_appearance",
+				"n|rel|plugin_builtin_todos.todo_appearance",
+				"n|type|plugin_builtin_todos.todo_appearance",
+				"n|rel|plugin_builtin_todos.todo_appearance_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_issued"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_issued",
+				"n|tbl|plugin_builtin_todos.todo_issued",
+				"e|tbl|plugin_builtin_todos.todo_issued",
+				"n|rel|plugin_builtin_todos.todo_issued",
+				"n|type|plugin_builtin_todos.todo_issued",
+				"n|rel|plugin_builtin_todos.todo_issued_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_occurrence"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_occurrence",
+				"n|tbl|plugin_builtin_todos.todo_occurrence",
+				"e|tbl|plugin_builtin_todos.todo_occurrence",
+				"n|rel|plugin_builtin_todos.todo_occurrence",
+				"n|type|plugin_builtin_todos.todo_occurrence",
+				"n|rel|plugin_builtin_todos.todo_occurrence_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_protocol"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_protocol",
+				"n|tbl|plugin_builtin_todos.todo_protocol",
+				"e|tbl|plugin_builtin_todos.todo_protocol",
+				"n|rel|plugin_builtin_todos.todo_protocol",
+				"n|type|plugin_builtin_todos.todo_protocol",
+				"n|rel|plugin_builtin_todos.todo_protocol_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_reminder_log"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_reminder_log",
+				"n|tbl|plugin_builtin_todos.todo_reminder_log",
+				"e|tbl|plugin_builtin_todos.todo_reminder_log",
+				"n|rel|plugin_builtin_todos.todo_reminder_log",
+				"n|type|plugin_builtin_todos.todo_reminder_log",
+				"n|rel|plugin_builtin_todos.todo_reminder_log_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo",
+				"todo_status"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_status",
+				"n|idx|plugin_builtin_todos.todo_status",
+				"e|idx|plugin_builtin_todos.todo_status",
+				"n|rel|plugin_builtin_todos.todo_status"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo",
+				"todo_type_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_type_id",
+				"n|idx|plugin_builtin_todos.todo_type_id",
+				"e|idx|plugin_builtin_todos.todo_type_id",
+				"n|rel|plugin_builtin_todos.todo_type_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo.type_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo_appearance",
+				"todo_appearance_todo_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_appearance_todo_id",
+				"n|idx|plugin_builtin_todos.todo_appearance_todo_id",
+				"e|idx|plugin_builtin_todos.todo_appearance_todo_id",
+				"n|rel|plugin_builtin_todos.todo_appearance_todo_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo_appearance",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo_appearance.todo_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo_occurrence",
+				"todo_occurrence_todo_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_occurrence_todo_id",
+				"n|idx|plugin_builtin_todos.todo_occurrence_todo_id",
+				"e|idx|plugin_builtin_todos.todo_occurrence_todo_id",
+				"n|rel|plugin_builtin_todos.todo_occurrence_todo_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo_occurrence",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo_occurrence.todo_id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_todos",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_appearance",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_issued",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_occurrence",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_protocol",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_reminder_log",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "origin_protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "created_on",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "draft",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "status",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "start",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "due",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "since",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "assignees",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "waiting",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "tags",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "todo_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "agenda_anchor",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "agenda_title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_issued",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_issued",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "todo_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "status",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "start",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "due",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "since",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "assignees",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "waiting",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "remind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "tags",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "starts_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "draft",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "drafted_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "todo_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "anchor",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "recipient_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "sent_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "todo_status",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "status",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "todo_type_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "todo_appearance_todo_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "todo_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "todo_occurrence_todo_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "todo_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_appearance",
+			"name": "todo_appearance_pkey",
+			"columns": ["protocol_id", "position"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_occurrence",
+			"name": "todo_occurrence_pkey",
+			"columns": ["protocol_id", "position"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_reminder_log",
+			"name": "todo_reminder_log_pkey",
+			"columns": ["todo_id", "anchor", "kind", "recipient_key"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo",
+			"name": "todo_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_issued",
+			"name": "todo_issued_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"table": "todo_protocol",
+			"name": "todo_protocol_pkey",
+			"columns": ["protocol_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_todos",
+			"name": "todo_seq",
+			"incrementBy": "1",
+			"minValue": "1",
+			"maxValue": "9223372036854775807",
+			"startWith": "1",
+			"cacheSize": 1,
+			"cycle": false,
+			"entityType": "sequences"
+		}
+	]
+}

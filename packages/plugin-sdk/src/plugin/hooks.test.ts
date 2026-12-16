@@ -77,7 +77,10 @@ describe("hook payload typing", () => {
 			"time.timezone" | "permission.check" | "seo.indexing"
 		>();
 		expectTypeOf<HookName<"collect">>().toEqualTypeOf<
-			"mention.resolve" | "mention.suggest" | "lint.directory"
+			| "mention.resolve"
+			| "mention.suggest"
+			| "lint.directory"
+			| "lint.occurrences"
 		>();
 	});
 

@@ -134,6 +134,16 @@ describe("the editors of a protocol", () => {
 		expect(setProtocolLayout).toHaveBeenCalledWith({ layout: "visual" });
 	});
 
+	it("lints a drafted protocol from the instant it was drafted", async () => {
+		rooms.options.length = 0;
+		await renderEditors({
+			...base,
+			canEdit: true,
+			draftedAt: Temporal.Instant.from("2026-01-01T09:00:00Z"),
+		});
+		expect(rooms.options).not.toHaveLength(0);
+	});
+
 	it("reverts the layout and says so when the store refuses it", async () => {
 		vi.mocked(setProtocolLayout).mockRejectedValueOnce(new Error("refused"));
 		const screen = await renderEditors({ ...base, canEdit: true });

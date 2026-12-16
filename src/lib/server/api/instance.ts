@@ -10,6 +10,7 @@ import {
 } from "#lib/plugin-runtime/instance.ts";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
+import { lintOccurrencesFrom } from "#lib/plugin-runtime/occurrences.ts";
 import { protocolAccessDeps } from "../protocol-access/index.ts";
 import { appendToAgendaItem } from "../protocol-access/append.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../collab/index.ts";
@@ -45,6 +46,12 @@ export function apiEnv(): ApiEnv {
 		directory: () =>
 			lintDirectoryFrom((point, payload) =>
 				hookEngine.core.run(point, payload),
+			),
+		items: (protocolId, actor) =>
+			lintOccurrencesFrom(
+				(point, payload) => hookEngine.core.run(point, payload),
+				protocolId,
+				{ kind: actor.kind, ...("id" in actor ? { id: actor.id } : {}) },
 			),
 		writes: apiWrites({
 			publishDeps: instancePublishDeps,

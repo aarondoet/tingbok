@@ -28,7 +28,11 @@ export {
 	parsePluginId,
 } from "./plugin/id.ts";
 export type { PluginId } from "./plugin/id.ts";
-export { manifestIssues, validateManifest } from "./plugin/manifest.ts";
+export {
+	manifestIssues,
+	syntaxContributions,
+	validateManifest,
+} from "./plugin/manifest.ts";
 export type {
 	PluginDependencies,
 	PluginManifest,

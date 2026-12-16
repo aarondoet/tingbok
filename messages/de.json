@@ -890,6 +890,8 @@
 	"visual_editor_no_fields": "Dieser Block hat keine Felder.",
 	"visual_editor_protocol_front_matter": "Protokolldaten",
 	"visual_editor_field_required": "Pflichtfeld",
+	"visual_editor_remind_relative": "Relative Zeiten zählen ab dem Zeitpunkt, an dem das Protokoll zum Entwurf wird, nicht ab jetzt.",
+	"visual_editor_remind_convert": "In feste Zeit umwandeln",
 	"visual_editor_list_hint": "Trenne die Werte mit Kommas.",
 	"visual_editor_choice_none": "Kein Wert",
 	"visual_editor_noscript": "Der visuelle Editor braucht JavaScript. Schalte JavaScript ein, um dieses Protokoll zu bearbeiten.",

@@ -9,7 +9,15 @@
 	import { cn } from "./utils.ts";
 
 	type Props = Omit<HTMLInputAttributes, "type"> & {
-		type?: "text" | "email" | "url" | "tel" | "search" | "password" | "number";
+		type?:
+			| "text"
+			| "email"
+			| "url"
+			| "tel"
+			| "search"
+			| "password"
+			| "number"
+			| "time";
 	};
 	let {
 		value = $bindable(),

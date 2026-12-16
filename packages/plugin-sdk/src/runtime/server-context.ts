@@ -175,7 +175,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
-		access: services.access ?? unavailable("access", ["canReadInternal"]),
+		access:
+			services.access ?? unavailable("access", ["canRead", "canReadInternal"]),
 		types: services.types ?? unavailable("types", ["readableBy", "readers"]),
 		protocols:
 			services.protocols ??
@@ -183,6 +184,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"get",
 				"readText",
 				"readTree",
+				"readAgenda",
+				"appendToItem",
 				"editFrontMatter",
 				"editBlocks",
 				"listAttachments",

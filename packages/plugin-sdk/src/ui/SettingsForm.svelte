@@ -13,7 +13,12 @@
 	import formClearConsequence from "virtual:i18n/m/ui_settings_form_clear_consequence";
 	import formClearTitle from "virtual:i18n/m/ui_settings_form_clear_title";
 	import formEntryTitle from "virtual:i18n/m/ui_settings_form_entry_title";
+	import formInherit from "virtual:i18n/m/ui_settings_form_inherit";
 	import formInvalid from "virtual:i18n/m/ui_settings_form_invalid";
+	import formNumberOff from "virtual:i18n/m/ui_settings_form_number_off";
+	import formOff from "virtual:i18n/m/ui_settings_form_off";
+	import formOn from "virtual:i18n/m/ui_settings_form_on";
+	import formOwnValue from "virtual:i18n/m/ui_settings_form_own_value";
 	import formRemoveEntry from "virtual:i18n/m/ui_settings_form_remove_entry";
 	import formSave from "virtual:i18n/m/ui_settings_form_save";
 	import formSecretClearing from "virtual:i18n/m/ui_settings_form_secret_clearing";
@@ -29,10 +34,11 @@
 	import Textarea from "./Textarea.svelte";
 	import Toggle from "./Toggle.svelte";
 	import type { SettingWidgetProps } from "../plugin/context.ts";
-	import type {
-		Field as FieldDef,
-		SettingsIssue,
-		Values,
+	import {
+		OFF,
+		type Field as FieldDef,
+		type SettingsIssue,
+		type Values,
 	} from "../runtime/settings-schema.ts";
 
 	type Props = {
@@ -91,7 +97,12 @@
 				if (!isObject(target[field.key])) target[field.key] = {};
 				ensure(field.fields, target[field.key] as Container);
 			} else if (field.kind === "list") {
-				if (!Array.isArray(target[field.key])) target[field.key] = [];
+				if (!Array.isArray(target[field.key]) && !field.inherit)
+					target[field.key] = [];
+			} else if (field.kind === "number") {
+				// The draft tells "off" from blank, which a number input reports as `null`.
+				if (field.nullable && target[field.key] === null)
+					target[field.key] = OFF;
 			} else if (field.kind === "rows") {
 				if (!Array.isArray(target[field.key])) target[field.key] = [];
 				for (const row of target[field.key] as Container[])
@@ -135,12 +146,14 @@
 					);
 					break;
 				case "list":
-					patch[field.key] = (value as unknown[]).filter(
-						(item) => !blank(item),
-					);
+					// An inherited list is unset in the draft.
+					patch[field.key] = Array.isArray(value)
+						? value.filter((item) => !blank(item))
+						: null;
 					break;
 				case "boolean":
-					patch[field.key] = value === true;
+					patch[field.key] =
+						field.inherit && typeof value !== "boolean" ? null : value === true;
 					break;
 				case "text":
 					patch[field.key] = blank(value)
@@ -150,7 +163,11 @@
 						: String(value);
 					break;
 				case "number":
-					patch[field.key] = blank(value) ? null : Number(value);
+					patch[field.key] = blank(value)
+						? null
+						: value === OFF
+							? OFF
+							: Number(value);
 					break;
 				case "choice":
 					patch[field.key] = blank(value) ? null : String(value);
@@ -240,7 +257,7 @@
 				/>
 			{:else}
 				<Input
-					type={field.format}
+					type={field.widget === "time" ? "time" : field.format}
 					minlength={field.minLength}
 					maxlength={field.maxLength}
 					bind:value={container[field.key]}
@@ -248,14 +265,49 @@
 			{/if}
 		</Field>
 	{:else if field.kind === "number"}
+		<div class="grid gap-1">
+			{#if container[field.key] !== OFF}
+				<Field
+					label={labelOf(field)}
+					hint={hintOf(field)}
+					error={errorOf(field)}
+				>
+					<Input
+						type="number"
+						step={field.integer ? 1 : "any"}
+						min={field.min}
+						max={field.max}
+						bind:value={container[field.key]}
+					/>
+				</Field>
+			{/if}
+			{#if field.nullable}
+				<Checkbox
+					checked={container[field.key] === OFF}
+					onchange={(event) =>
+						(container[field.key] = event.currentTarget.checked
+							? OFF
+							: undefined)}
+				>
+					{formNumberOff({ label: labelOf(field) })}
+				</Checkbox>
+			{/if}
+		</div>
+	{:else if field.kind === "boolean" && field.inherit}
 		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
-			<Input
-				type="number"
-				step={field.integer ? 1 : "any"}
-				min={field.min}
-				max={field.max}
-				bind:value={container[field.key]}
-			/>
+			<Select
+				value={typeof container[field.key] === "boolean"
+					? String(container[field.key])
+					: ""}
+				onchange={(event) => {
+					const chosen = event.currentTarget.value;
+					container[field.key] = chosen === "" ? undefined : chosen === "true";
+				}}
+			>
+				<option value="">{formInherit()}</option>
+				<option value="true">{formOn()}</option>
+				<option value="false">{formOff()}</option>
+			</Select>
 		</Field>
 	{:else if field.kind === "boolean"}
 		{#if field.widget === "checkbox"}
@@ -318,7 +370,18 @@
 	{:else if field.kind === "list"}
 		<fieldset class="grid gap-2">
 			<legend class="text-sm font-medium">{labelOf(field)}</legend>
-			{#each Array.from((container[field.key] as unknown[]).keys()) as index (index)}
+			{#if field.inherit}
+				<Checkbox
+					checked={Array.isArray(container[field.key])}
+					onchange={(event) =>
+						(container[field.key] = event.currentTarget.checked
+							? []
+							: undefined)}
+				>
+					{formOwnValue({ label: labelOf(field) })}
+				</Checkbox>
+			{/if}
+			{#each Array.from(((container[field.key] ?? []) as unknown[]).keys()) as index (index)}
 				<div class="flex items-end gap-2">
 					<Field label={labelOf(field)}>
 						<Input
@@ -334,17 +397,19 @@
 					</Button>
 				</div>
 			{/each}
-			<div>
-				<Button
-					type="button"
-					onclick={() =>
-						(container[field.key] as unknown[]).push(
-							field.item === "number" ? null : "",
-						)}
-				>
-					{formAddEntry()}
-				</Button>
-			</div>
+			{#if Array.isArray(container[field.key])}
+				<div>
+					<Button
+						type="button"
+						onclick={() =>
+							(container[field.key] as unknown[]).push(
+								field.item === "number" ? null : "",
+							)}
+					>
+						{formAddEntry()}
+					</Button>
+				</div>
+			{/if}
 		</fieldset>
 	{:else}
 		<div class="grid gap-3">

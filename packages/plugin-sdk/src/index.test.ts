@@ -25,6 +25,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"parsePluginId",
 			"ruleFitsScope",
 			"satisfiesRange",
+			"syntaxContributions",
 			"validateManifest",
 		].sort(),
 	);

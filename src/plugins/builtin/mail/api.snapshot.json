@@ -11,6 +11,7 @@
 		"exports": {
 			"client": {},
 			"server": {
+				"isConfigured": "() => Promise<boolean>",
 				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>"
 			}
 		},
@@ -337,5 +338,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:mail",
-	"version": "0.4.0"
+	"version": "0.5.0"
 }

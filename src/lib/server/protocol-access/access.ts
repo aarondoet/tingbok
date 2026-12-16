@@ -6,6 +6,7 @@
  * plugin reader (`ctx.protocols`, run as the system actor) and the plugin access check
  * (`ctx.access.canReadInternal`). The policy is the only code that looks at groups.
  */
+import { agendaOf } from "../indexer/project.ts";
 import type {
 	AccessChecker,
 	ProtocolReader,
@@ -183,9 +184,24 @@ export async function canReadInternal(
 	return policy.can(who, "core:protocol.read-internal", refOf(row));
 }
 
-/** The access check of plugins (`ctx.access`): `canReadInternal` over the protocol's policy. */
+/** Whether an actor may read the protocol at all; false for a protocol that does not exist. */
+export async function canRead(
+	deps: ProtocolAccessDeps,
+	actor: { kind: string; id?: string },
+	protocolId: string,
+): Promise<boolean> {
+	const row = await protocolRow(deps.database, protocolId);
+	if (!row) return false;
+	const who = await policyActor(deps, actor);
+	if (!who) return false;
+	const policy = await deps.loadPolicy();
+	return policy.can(who, "core:protocol.read", refOf(row));
+}
+
+/** The access checks of plugins (`ctx.access`) over the protocol's policy. */
 export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
 	return {
+		canRead: (actor, protocolId) => canRead(deps, actor, protocolId),
 		canReadInternal: (actor, protocolId) =>
 			canReadInternal(deps, actor, protocolId),
 	};
@@ -212,6 +228,7 @@ type SummaryRow = Pick<
 	| "status"
 	| "hasInternal"
 	| "publishedAt"
+	| "draftedAt"
 	| "startsAtLocal"
 	| "dateOnly"
 >;
@@ -242,6 +259,7 @@ function summaryOf(row: SummaryRow): ProtocolSummary {
 		status: row.status,
 		hasInternal: row.hasInternal,
 		publishedAt: row.publishedAt ?? undefined,
+		draftedAt: row.draftedAt ?? undefined,
 	};
 }
 
@@ -289,6 +307,7 @@ async function findProtocols(
 			status: protocol.status,
 			hasInternal: protocol.hasInternal,
 			publishedAt: protocol.publishedAt,
+			draftedAt: protocol.draftedAt,
 			startsAtLocal: protocol.startsAtLocal,
 			dateOnly: protocol.dateOnly,
 		})
@@ -344,6 +363,8 @@ export function protocolReader(
 		) => Promise<{ protocolId: string; created: boolean }>;
 		remove: (protocolId: string) => Promise<{ deleted: boolean }>;
 	},
+	/** The append to an agenda item (`append.ts`): the checks and the structured edit. */
+	appendToItem: ProtocolReader["appendToItem"],
 ): ProtocolReader {
 	const { database } = deps;
 	return {
@@ -364,6 +385,21 @@ export function protocolReader(
 			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
 			return text === undefined ? undefined : parseTree(text);
 		},
+		async readAgenda(protocolId) {
+			const text = await readProtocolText(deps, protocolId, SYSTEM, {
+				version: "internal",
+			});
+			if (text === undefined) return undefined;
+			return agendaOf(parseTree(text) as never).map(
+				({ position, anchor, title, internal }) => ({
+					position,
+					anchor,
+					title,
+					internal,
+				}),
+			);
+		},
+		appendToItem: (input) => appendToItem(input),
 		async listAttachments(protocolId) {
 			return database.query.protocolAttachment.findMany({
 				columns: { id: true, name: true, access: true },

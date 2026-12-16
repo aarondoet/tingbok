@@ -8,6 +8,7 @@ import fc from "fast-check";
 import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
 import { combine } from "./combine.ts";
 import {
 	DETECTED_CORE_RULES,
@@ -99,6 +100,45 @@ function lineOf(text: string, line: string, nth = 1): number {
 			[],
 		);
 	return index[nth - 1] as number;
+}
+
+/** A registry with an owner of task lines, and what its rules read. */
+function todoOptions(): Partial<LintOptions> {
+	const todo = {
+		lang: "todo",
+		bare: "markdown",
+		body: "markdown",
+		schema: v.object({
+			id: v.optional(v.string()),
+			status: v.optional(v.string()),
+			assignees: v.optional(v.array(v.string())),
+			remind: v.optional(v.string()),
+		}),
+		identity: {
+			namespace: "Z",
+			taskLines: true,
+			assign: async () => undefined,
+		},
+	} satisfies SyntaxContribution;
+	return {
+		registry: createSyntaxRegistry([
+			...registrations,
+			{ pluginId: "test:todos", contribution: todo },
+		]),
+		context: {
+			...context,
+			earlierOccurrences: [
+				{
+					id: "Z-1",
+					protocolId: "earlier",
+					status: "resolved",
+					body: "Order new chairs for the office",
+				},
+			],
+			knownNamespaces: ["Z"],
+			now: Temporal.Instant.from("2026-12-09T10:00:00Z"),
+		},
+	};
 }
 
 /**
@@ -211,6 +251,42 @@ const FIXTURES: readonly {
 		text: "---\ndate: 2026-01-01\nfoo: 1\n---\n\n## One\n\ntext\n",
 		expected: 1,
 		extra: { meetingType: { short: "meet", fields: [] } },
+	},
+	{
+		ruleId: "core/assignees-without-people",
+		text: TWO("- [ ] x {assignees=anna}"),
+		expected: 2,
+		extra: todoOptions(),
+	},
+	{
+		ruleId: "core/reminder-relative",
+		text: TWO("- [ ] x {remind=+1d}"),
+		expected: 2,
+		extra: todoOptions(),
+	},
+	{
+		ruleId: "core/reminder-in-past",
+		text: TWO("- [ ] x {remind=2020-01-01}"),
+		expected: 2,
+		extra: todoOptions(),
+	},
+	{
+		ruleId: "core/unknown-id",
+		text: "## One\n\n- [ ] x {#Z-9}\n",
+		expected: 1,
+		extra: todoOptions(),
+	},
+	{
+		ruleId: "core/status-reopened",
+		text: "## One\n\n- [ ] x {#Z-1}\n",
+		expected: 1,
+		extra: todoOptions(),
+	},
+	{
+		ruleId: "core/id-body-changed",
+		text: "## One\n\n- [-] Book a meeting room today {#Z-1}\n",
+		expected: 1,
+		extra: todoOptions(),
 	},
 ];
 

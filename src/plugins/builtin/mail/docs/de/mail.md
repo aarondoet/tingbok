@@ -53,7 +53,7 @@ Einladungen haben noch keinen Kalenderanhang.
 
 ## Für andere Plugins
 
-Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl.
+Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl. Ein Plugin, das auch ohne E-Mail auskommt, fragt vorher `isConfigured`.
 
 Das Mail-Plugin deklariert außerdem drei Hook-Punkte. Ihre Nutzdaten enthalten den Kontext der Mail (Art, Protokoll, Besprechungstyp, Person). Die Nutzdaten von „sent“ und „failed“ enthalten keine Adresse:
 

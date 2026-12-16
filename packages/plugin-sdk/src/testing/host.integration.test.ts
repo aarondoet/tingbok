@@ -6,6 +6,7 @@ import type { ServerContext } from "../plugin/context.ts";
 import { defineServer } from "../plugin/define.ts";
 import type { TestPlugin, TestHost } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
+import type { SyntaxNode } from "../syntax/types.ts";
 import { FakeClock } from "./clock.ts";
 import { Temporal } from "../time/index.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -752,6 +753,134 @@ describe("the testkit's protocol finder", () => {
 			await expect(ctx.protocols.find({ limit: 0 })).rejects.toThrow(
 				"limit must be 1 to 200",
 			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("fake protocols in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("may name their date, status and draft instant", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+			protocols: [
+				{
+					id: "c",
+					publicText: "",
+					internalText: "",
+					date: "2026-03-01 18:00",
+					status: "in-progress",
+					draftedAt: "2026-03-01T20:00:00Z",
+				},
+				{ id: "d", publicText: "", internalText: "", date: "2026-03-02" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			expect(await ctx.protocols.get("c")).toMatchObject({
+				status: "in-progress",
+				date: Temporal.PlainDateTime.from("2026-03-01T18:00:00"),
+				draftedAt: Temporal.Instant.from("2026-03-01T20:00:00Z"),
+			});
+			expect((await ctx.protocols.get("d"))?.date).toEqual(
+				Temporal.PlainDate.from("2026-03-02"),
+			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("agenda, tree and access of fake protocols", () => {
+	const database = useTestDatabase();
+
+	it("serves a whole tree and an agenda, records appends and lets signed-in actors read", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const agenda = [
+			{ position: 0, anchor: "one", title: "One", internal: false },
+		];
+		const open: SyntaxNode = {
+			type: "text",
+			value: "open",
+			access: "public",
+		};
+		const secret: SyntaxNode = {
+			type: "text",
+			value: "secret",
+			access: "internal",
+		};
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+			protocols: [
+				{
+					id: "c",
+					publicText: "",
+					internalText: "",
+					agenda,
+					tree: {
+						type: "root",
+						access: "public",
+						children: [
+							{
+								type: "paragraph",
+								access: "public",
+								children: [open, secret],
+							},
+						],
+					},
+				},
+				{ id: "d", publicText: "", internalText: "" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			expect(
+				await ctx.protocols.readTree("c", { version: "public" }),
+			).toMatchObject({ children: [{ children: [open] }] });
+			expect(
+				await ctx.protocols.readTree("c", { version: "internal" }),
+			).toMatchObject({ children: [{ children: [open, secret] }] });
+
+			expect(await ctx.protocols.readAgenda("c")).toEqual(agenda);
+			expect(await ctx.protocols.readAgenda("d")).toEqual([]);
+			expect(await ctx.protocols.readAgenda("missing")).toBeUndefined();
+
+			const append = {
+				protocolId: "c",
+				anchor: "one",
+				markdown: "Text.",
+				actor: { kind: "system" },
+			} as const;
+			expect(await ctx.protocols.appendToItem(append)).toEqual({
+				changed: true,
+			});
+			expect(host.itemAppends).toEqual([append]);
+
+			expect(await ctx.access.canRead({ kind: "user", id: "u" }, "c")).toBe(
+				true,
+			);
+			expect(await ctx.access.canRead({ kind: "anonymous" }, "c")).toBe(false);
 		} finally {
 			await host.close();
 		}

@@ -35,7 +35,7 @@ interface Node {
 	name?: string;
 	access?: string;
 	frontMatter?: { document?: Document; error?: string };
-	attributes?: { flags: string[] };
+	attributes?: { flags: string[]; values: Record<string, string> };
 	position?: { start: { offset: number }; end: { offset: number } };
 	children?: Node[];
 	[key: string]: unknown;
@@ -424,6 +424,14 @@ export function absoluteReminder(
 		.replace("T", " ");
 }
 
+/** The `remind` value of a node: a block's front-matter key, or a task line's attribute. */
+function remindOf(node: Node): string {
+	if (node.type === "listItem") {
+		return String(node.attributes?.values.remind);
+	}
+	return String(currentValue(node, "remind"));
+}
+
 /** `core/reminder-relative`: "Replace with <date and time>", the relative offset made absolute. */
 function reminderRelative(
 	diagnostic: Diagnostic,
@@ -431,7 +439,7 @@ function reminderRelative(
 	ctx: QuickFixContext,
 ): QuickFix[] {
 	const node = last(targetOf(tree, diagnostic));
-	const value = absoluteReminder(String(currentValue(node, "remind")), ctx);
+	const value = absoluteReminder(remindOf(node), ctx);
 	if (value === undefined) {
 		return [];
 	}
@@ -442,14 +450,19 @@ function reminderRelative(
 			apply(current: ProtocolTree) {
 				const path = targetOf(current, diagnostic);
 				const found = last(path);
-				const resolved = absoluteReminder(
-					String(currentValue(found, "remind")),
-					ctx,
-				);
+				const resolved = absoluteReminder(remindOf(found), ctx);
 				if (resolved === undefined) {
 					throw new Error("the reminder no longer resolves");
 				}
-				documentOf(found).set("remind", resolved);
+				if (found.type === "listItem") {
+					const attributes = found.attributes!;
+					found.attributes = {
+						...attributes,
+						values: { ...attributes.values, remind: resolved },
+					};
+				} else {
+					documentOf(found).set("remind", resolved);
+				}
 				markRewritten(path);
 			},
 		},

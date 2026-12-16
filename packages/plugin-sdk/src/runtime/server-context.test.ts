@@ -105,7 +105,7 @@ describe("the server context", () => {
 		>;
 		const missing = {
 			storage: ["put", "get", "delete"],
-			access: ["canReadInternal"],
+			access: ["canRead", "canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing"],
 			types: ["readableBy"],

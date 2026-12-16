@@ -86,14 +86,14 @@ function runtimeWith(
 		manifest: {
 			id: "builtin:attendance",
 			version: "0.1.0",
-			dependencies: { required: { "builtin:people": "^0.2.0" } },
+			dependencies: { required: { "builtin:people": "^0.3.0" } },
 		} as never,
 		entry: client as never,
 	};
 	const people = {
 		id: "builtin:people",
-		version: "0.2.0",
-		manifest: { id: "builtin:people", version: "0.2.0" } as never,
+		version: "0.3.0",
+		manifest: { id: "builtin:people", version: "0.3.0" } as never,
 		entry: {
 			kind: "client",
 			setup: () => ({ PersonPicker }),

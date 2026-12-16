@@ -1547,6 +1547,8 @@
 	"visual_editor_no_fields": "This block has no fields.",
 	"visual_editor_protocol_front_matter": "Protocol details",
 	"visual_editor_field_required": "required",
+	"visual_editor_remind_relative": "Relative times are calculated from the moment the protocol becomes a draft, not now.",
+	"visual_editor_remind_convert": "Convert to explicit time",
 	"visual_editor_list_hint": "Separate the values with commas.",
 	"visual_editor_choice_none": "No value",
 	"visual_editor_noscript": "The visual editor needs JavaScript. Turn JavaScript on to edit this protocol.",
