@@ -30,6 +30,12 @@
 			failed = true;
 		}
 	});
+	/** The title and the location, each after a separator; nothing when the meeting names neither. */
+	const details = (meeting: Meeting) =>
+		[meeting.title, meeting.location]
+			.filter(Boolean)
+			.map((part) => ` · ${part}`)
+			.join("");
 </script>
 
 <section
@@ -51,8 +57,7 @@
 			{#each meetings as meeting (meeting.meetingId)}
 				<li>
 					<span class="font-medium">{meeting.date}</span>
-					{#if meeting.title}<span> · {meeting.title}</span>{/if}
-					{#if meeting.location}<span> · {meeting.location}</span>{/if}
+					<span>{details(meeting)}</span>
 					{#if meeting.slug}
 						<A href={`/protocols/${meeting.slug}`}>{m.card_open()}</A>
 					{/if}

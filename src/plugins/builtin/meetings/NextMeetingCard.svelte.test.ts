@@ -113,6 +113,14 @@ describe("NextMeetingCard", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("shows a meeting that has only its date", async () => {
+		const { screen } = await show(async () => ({
+			meetings: [{ meetingId: "N-8", date: "2027-06-01" }],
+		}));
+		await expect.element(screen.getByText("2027-06-01")).toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("says so when no meeting is planned", async () => {
 		const { screen } = await show(async () => ({ meetings: [] }));
 		await expect

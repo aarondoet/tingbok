@@ -82,6 +82,17 @@ describe("MeetingBlock", () => {
 			.toBeInTheDocument();
 	});
 
+	it("shows no title when the block names an empty one", async () => {
+		const screen = await render(
+			MeetingBlock as never,
+			props({ date: "2027-02-01", title: "" }) as never,
+		);
+		await expect
+			.element(screen.getByText("Meeting", { exact: true }))
+			.toBeInTheDocument();
+		await expect.element(screen.getByText(/:/)).not.toBeInTheDocument();
+	});
+
 	it("omits the agenda heading when the block has no agenda", async () => {
 		const screen = await render(
 			MeetingBlock as never,

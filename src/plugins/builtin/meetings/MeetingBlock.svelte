@@ -25,7 +25,7 @@
 
 <section class="meeting-block" aria-label={m.block_label()}>
 	<p class="text-sm font-medium">
-		{m.block_label()}{#if text(attributes.title)}: {text(attributes.title)}{/if}
+		{[m.block_label(), text(attributes.title)].filter(Boolean).join(": ")}
 	</p>
 	<dl class="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
 		<dt>{m.block_date()}</dt>
