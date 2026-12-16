@@ -83,7 +83,7 @@ export async function compileProtocol(
 	const result = await deps.database.transaction<CompileResult>(async (tx) => {
 		await lockIndexing(tx, protocolId);
 		const row = await tx.query.protocol.findFirst({
-			columns: { id: true, status: true },
+			columns: { id: true, status: true, typeId: true },
 			where: { id: protocolId },
 		});
 		if (!row) return { status: "missing" };
@@ -119,6 +119,12 @@ export async function compileProtocol(
 			.update(protocol)
 			.set({ compiledAt: now, compiledUpToId: upToId })
 			.where(eq(protocol.id, protocolId));
+		// After the reconcile, so a handler sees the items the compile wrote; an `after` event in the same transaction.
+		await deps.hooks.run(
+			"protocol.compiled",
+			{ protocolId, typeId: row.typeId },
+			{ tx },
+		);
 		await auditProtocolCompiled(
 			tx,
 			{

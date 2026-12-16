@@ -353,6 +353,11 @@ export interface TypeSummary {
 	id: string;
 	name: string;
 	shortName: string;
+	/**
+	 * The type's recurrence, when it has one: an RRULE (the subset the meeting types use) and the wall-clock start of the first
+	 * occurrence (`YYYY-MM-DD HH:mm` or `YYYY-MM-DDTHH:mm`), as the type stores them.
+	 */
+	recurrence?: { rrule: string; dtstart: string; exdates?: readonly string[] };
 }
 
 /** The meeting types a plugin may list: the core policy decides, per type and per caller. */
@@ -366,6 +371,18 @@ export interface TypeReader {
 		kind: "user" | "token" | "system" | "anonymous";
 		id?: string;
 	}): Promise<TypeSummary[]>;
+	/**
+	 * Who may read a type's protocols, for a plugin that addresses them (a calendar audience): `everyone` when the
+	 * type's public list is empty, so every signed-in user may read it; otherwise `groups`, the SSO groups of the
+	 * public, internal, editorial and manage lists. `undefined` for an unknown type. The system actor only.
+	 */
+	readers(typeId: string): Promise<TypeReaders | undefined>;
+}
+
+/** The readers of a meeting type: everyone signed in, or the SSO groups named on its access lists. */
+export interface TypeReaders {
+	everyone: boolean;
+	groups: string[];
 }
 
 // ---- Protocol reader -----------------------------------------------------------------------
@@ -447,10 +464,7 @@ export interface ProtocolReader {
 	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;
 	getType(
 		typeId: string,
-	): Promise<
-		| { id: string; name: string; shortName: string; anonymousRead: boolean }
-		| undefined
-	>;
+	): Promise<(TypeSummary & { anonymousRead: boolean }) | undefined>;
 	/** All protocol ids in id order, for backfills. */
 	listIds(options: { after?: string; limit: number }): Promise<string[]>;
 	/**
@@ -465,6 +479,26 @@ export interface ProtocolReader {
 		options: { version?: "public" | "internal"; blockRef?: string },
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 	): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	/**
+	 * Creates a planned protocol of a meeting type, for the system actor: its date (a date, or a date and a time),
+	 * the agenda items of the meeting (their titles, placed between the type's agenda before and after the meeting),
+	 * and the front-matter keys the caller claims (`frontMatter`, string values, written as YAML strings).
+	 * `originKey` names what asked for it and must be stable: a request with a key that already created a protocol
+	 * returns that protocol with `created: false`, so a repeated hook or a second instance creates nothing twice.
+	 * The protocol's `protocol.create` hooks run as for any creation.
+	 */
+	createPlanned(input: {
+		typeId: string;
+		originKey: string;
+		date: Temporal.PlainDate | Temporal.PlainDateTime;
+		frontMatter?: Readonly<Record<string, string>>;
+		agenda?: readonly string[];
+	}): Promise<{ protocolId: string; created: boolean }>;
+	/**
+	 * Deletes a protocol that is still `planned`, for the system actor. Any other status is refused and nothing
+	 * changes: `deleted` is then `false`. A deleted protocol goes with its items as a protocol deletion does.
+	 */
+	deletePlanned(protocolId: string): Promise<{ deleted: boolean }>;
 }
 
 /** One entry of a plugin's sitemap source: a path under `/p/x/<ns>/<name>/`. */

@@ -329,7 +329,7 @@ describe("the protocol schema", () => {
 						.sort(),
 			),
 		).toEqual([
-			["protocol_type_starts_idx"],
+			["protocol_origin_key", "protocol_type_starts_idx"],
 			["agenda_item_anchor"],
 			["protocol_attachment_name_lower"],
 			["protocol_export_unique"],

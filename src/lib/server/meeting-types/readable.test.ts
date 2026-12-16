@@ -52,7 +52,7 @@ describe("typeReaderOf", () => {
 			reader.readableBy({ kind: "user", id: "u-1" }),
 		).resolves.toEqual([{ id: "t-board", name: "Board", shortName: "bd" }]);
 		expect(findMany).toHaveBeenCalledWith({
-			columns: { id: true, name: true, shortName: true },
+			columns: { id: true, name: true, shortName: true, recurrence: true },
 			orderBy: { name: "asc", id: "asc" },
 		});
 		expect(can).toHaveBeenCalledWith(

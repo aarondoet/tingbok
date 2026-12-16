@@ -31,6 +31,8 @@ import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { closePluginPools, pluginSchemas } from "./db.ts";
 import { registrations } from "./instance.ts";
 import { getTimezone } from "../../lib/time/timezone.ts";
+import { Temporal } from "#lib/time/temporal.ts";
+import { meetingType } from "../server/db/schema/index.ts";
 import {
 	commandDeps,
 	currentActivation,
@@ -316,6 +318,30 @@ describe("the plugin servers of this instance", () => {
 		await db().delete(user);
 	});
 
+	it("hands a plugin the planned protocols of this instance: one is created and deleted on the database", async () => {
+		const ctx = captured.ctx!;
+		const [type] = await db()
+			.insert(meetingType)
+			.values({
+				name: "Live planned",
+				shortName: "lp",
+				agendaStart: [],
+				agendaEnd: [],
+			})
+			.returning({ id: meetingType.id });
+		const created = await ctx.protocols!.createPlanned({
+			typeId: type!.id,
+			originKey: "live-planned-1",
+			date: Temporal.PlainDate.from("2027-01-05"),
+		});
+		expect(created.created).toBe(true);
+		await expect(
+			ctx.protocols!.deletePlanned(created.protocolId),
+		).resolves.toEqual({
+			deleted: true,
+		});
+	});
+
 	it("lets a plugin reach another plugin's exports only while that plugin runs", () => {
 		const ctx = captured.ctx!;
 		expect(ctx.plugins.get(ok)).toBeUndefined();
@@ -479,6 +505,7 @@ describe("the first boot on this instance", () => {
 				"builtin:printer",
 				"builtin:mail",
 				"builtin:calendar",
+				"builtin:meetings",
 			],
 			skipped: [],
 		});

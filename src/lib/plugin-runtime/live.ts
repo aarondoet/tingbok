@@ -71,6 +71,11 @@ import { frontMatterWriter } from "../server/protocol-access/front-matter-write.
 import { blockWriter } from "../server/protocol-access/block-write.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
+	type PlannedProtocols,
+	plannedProtocolsOf,
+} from "../server/protocols/planned.ts";
+import { instanceIndexerDeps } from "../server/indexer/index.ts";
+import {
 	activePluginIds,
 	hookEngine,
 	registrations,
@@ -380,6 +385,18 @@ export function livePluginExportPdf(
 	return pluginPdf(livePluginPdfDeps(), ...args);
 }
 
+/**
+ * The planned protocols of plugins (`ctx.protocols.createPlanned` and `deletePlanned`), on this instance's
+ * database. A deletion reconciles the protocol's items against an empty text, as a protocol deletion does.
+ */
+function plannedProtocols(): PlannedProtocols {
+	return plannedProtocolsOf(() => ({
+		database: db(),
+		hooks: hookEngine.core,
+		indexer: instanceIndexerDeps,
+	}));
+}
+
 /** The server context of one plugin, from this instance's services. */
 /**
  * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
@@ -448,6 +465,7 @@ function contextFor(
 				notifyOpenRooms,
 			),
 			livePluginExportPdf,
+			plannedProtocols(),
 		),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

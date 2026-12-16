@@ -65,6 +65,12 @@ const parseRegistry = createSyntaxRegistry([]);
 const notWired = async () => {
 	throw new Error("the front-matter write is not wired in this test");
 };
+
+/** The planned-protocol operations, for readers that never reach them. */
+const notPlanned = {
+	create: () => Promise.reject(new Error("not wired")),
+	remove: () => Promise.reject(new Error("not wired")),
+};
 /** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
 const parseFor = (text: string) =>
 	indexableTree(parse(text, parseRegistry.parseOptions), parseRegistry);
@@ -245,6 +251,7 @@ describe("confidentiality of internal parts", () => {
 			notWired,
 			notWired,
 			notWired,
+			notPlanned,
 		);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
@@ -281,6 +288,7 @@ describe("confidentiality of internal parts", () => {
 			notWired,
 			notWired,
 			(id, options, actor) => pluginPdf(pdfDeps, id, options, actor),
+			notPlanned,
 		);
 		for (const published of [false, true]) {
 			const id = await fixtureProtocol(published);

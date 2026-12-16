@@ -78,6 +78,11 @@ export const protocol = pgTable(
 		indexing: text("indexing", { enum: INDEXING_VALUES })
 			.notNull()
 			.default("inherit"),
+		/**
+		 * What a plugin created this protocol for (its stable origin key, `createPlanned` in the SDK). Unique, so a
+		 * repeated creation for the same origin returns the protocol that exists; null for every other protocol.
+		 */
+		originKey: text("origin_key"),
 		/** Compare-and-set for every transition and update. */
 		version: integer("version").notNull().default(1),
 		createdBy: uuid("created_by").references(() => user.id, {
@@ -92,6 +97,9 @@ export const protocol = pgTable(
 	},
 	(table) => [
 		index("protocol_type_starts_idx").on(table.typeId, table.startsAtLocal),
+		uniqueIndex("protocol_origin_key")
+			.on(table.originKey)
+			.where(sql`${table.originKey} IS NOT NULL`),
 		check(
 			"protocol_slug",
 			sql`${table.slug} ~ '^[a-z0-9][a-z0-9-]*-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$'`,

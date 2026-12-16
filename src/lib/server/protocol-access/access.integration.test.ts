@@ -1,7 +1,8 @@
 import * as Y from "@y/y";
 import { isHttpError } from "@sveltejs/kit";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -33,6 +34,12 @@ const parseRegistry = createSyntaxRegistry([]);
 /** The front-matter write is not used by these reads. */
 const notWired = async () => {
 	throw new Error("the front-matter write is not wired in this test");
+};
+
+/** The planned-protocol operations, for readers that never reach them. */
+const notPlanned = {
+	create: () => Promise.reject(new Error("not wired")),
+	remove: () => Promise.reject(new Error("not wired")),
 };
 /** The tree a plugin reads, parsed with the core registry (no plugin contributes syntax here). */
 const parseFor = (text: string) =>
@@ -331,7 +338,47 @@ describe("accessChecker", () => {
 });
 
 describe("protocolReader", () => {
-	const reader = protocolReader(deps, parseFor, notWired, notWired, notWired);
+	const reader = protocolReader(
+		deps,
+		parseFor,
+		notWired,
+		notWired,
+		notWired,
+		notPlanned,
+	);
+
+	it("hands planned protocols to the planned operations, with an empty front matter and agenda by default", async () => {
+		const planned = {
+			create: vi.fn(async () => ({ protocolId: "planned-1", created: true })),
+			remove: vi.fn(async () => ({ deleted: true })),
+		};
+		const plannedReader = protocolReader(
+			deps,
+			parseFor,
+			notWired,
+			notWired,
+			notWired,
+			planned,
+		);
+		await expect(
+			plannedReader.createPlanned({
+				typeId: "type-1",
+				originKey: "builtin:meetings/meeting:N-1",
+				date: Temporal.PlainDate.from("2027-02-01"),
+			}),
+		).resolves.toEqual({ protocolId: "planned-1", created: true });
+		expect(planned.create).toHaveBeenCalledWith({
+			typeId: "type-1",
+			originKey: "builtin:meetings/meeting:N-1",
+			date: Temporal.PlainDate.from("2027-02-01"),
+			frontMatter: {},
+			agenda: [],
+		});
+		await expect(plannedReader.deletePlanned("planned-1")).resolves.toEqual({
+			deleted: true,
+		});
+		expect(planned.remove).toHaveBeenCalledWith("planned-1");
+	});
 
 	it("reads the parsed tree of a protocol, and none of a missing one", async () => {
 		const id = await newProtocol();

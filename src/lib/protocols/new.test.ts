@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
-import { freeSlug, frontMatterOf, slugBase, startingMarkdown } from "./new.ts";
+import {
+	freeSlug,
+	frontMatterOf,
+	plannedMarkdown,
+	slugBase,
+	startingMarkdown,
+} from "./new.ts";
 
 const DATE = Temporal.PlainDate.from("2026-12-24");
 
@@ -89,5 +95,61 @@ describe("starting Markdown", () => {
 				agendaEnd: [],
 			}),
 		).toBe("---\ndate: 2026-12-24\n---\n");
+	});
+});
+
+describe("planned protocols of a plugin", () => {
+	const type = {
+		agendaStart: [{ title: "Welcome" }],
+		agendaEnd: [{ title: "Close", content: "Thanks." }],
+	};
+
+	it("writes a date and time, the claimed keys and the agenda between the type's items", () => {
+		const text = plannedMarkdown(type, {
+			date: Temporal.PlainDateTime.from("2026-12-24T19:30"),
+			frontMatter: { location: "Room 2", title: "Budget" },
+			agenda: ["Budget", "Plans"],
+		});
+		expect(text).toBe(
+			[
+				"---",
+				"date: 2026-12-24 19:30",
+				'location: "Room 2"',
+				'title: "Budget"',
+				"---",
+				"",
+				"## Welcome",
+				"",
+				"## Budget",
+				"",
+				"## Plans",
+				"",
+				"## Close",
+				"",
+				"Thanks.",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("writes a date alone when the meeting has no time, and no items without an agenda", () => {
+		const text = plannedMarkdown(
+			{ agendaStart: [], agendaEnd: [] },
+			{ date: DATE, frontMatter: {}, agenda: [] },
+		);
+		expect(text).toBe("---\ndate: 2026-12-24\n---\n");
+	});
+
+	it("refuses a claimed key that is not a plain name, or one of the core keys", () => {
+		const input = { date: DATE, agenda: [] };
+		expect(() =>
+			plannedMarkdown(type, { ...input, frontMatter: { "Bad Key": "x" } }),
+		).toThrow("cannot be claimed");
+		expect(() =>
+			plannedMarkdown(type, { ...input, frontMatter: { date: "2027-01-01" } }),
+		).toThrow("cannot be claimed");
+		expect(() =>
+			plannedMarkdown(type, { ...input, frontMatter: { end: "20:00" } }),
+		).toThrow("cannot be claimed");
 	});
 });

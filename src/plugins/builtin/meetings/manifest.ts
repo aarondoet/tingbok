@@ -1,0 +1,92 @@
+import { definePlugin } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import { m } from "./i18n.gen.js";
+import { BLOCK_LANG, meetingBlock } from "./block.ts";
+
+/** The instance settings: how far ahead the recurrences create planned protocols (days). */
+export const globalSettings = v.object({
+	recurrenceDaysAhead: v.optional(
+		v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(1),
+			v.maxValue(366),
+			v.title("plugin_builtin_meetings_setting_days_ahead"),
+		),
+		14,
+	),
+});
+
+/**
+ * The settings of one meeting type. `calendarAudience` is `readers` (everyone who may read the type) or `groups`
+ * (the SSO groups in `calendarGroups`); `createAtCompile` plans the next meeting at each compile of a draft.
+ */
+export const typeSettings = v.object({
+	pushToCalendars: v.optional(
+		v.pipe(
+			v.boolean(),
+			v.title("plugin_builtin_meetings_setting_push_to_calendars"),
+		),
+		true,
+	),
+	calendarAudience: v.optional(
+		v.pipe(
+			v.picklist(["readers", "groups"]),
+			v.title("plugin_builtin_meetings_setting_calendar_audience"),
+		),
+		"readers",
+	),
+	calendarGroups: v.optional(
+		v.pipe(
+			v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200))),
+			v.title("plugin_builtin_meetings_setting_calendar_groups"),
+		),
+		[],
+	),
+	createAtCompile: v.optional(
+		v.pipe(
+			v.boolean(),
+			v.title("plugin_builtin_meetings_setting_create_at_compile"),
+		),
+		false,
+	),
+});
+
+export default definePlugin({
+	id: "builtin:meetings",
+	version: "0.1.0",
+	apiVersion: "^0.0.0",
+	title: m.title,
+	description: m.description,
+	// Calendar events are written through the calendar plugin only; without it meetings work as before.
+	dependencies: { optional: { "builtin:calendar": "^0.4.0" } },
+	permissions: [
+		{
+			id: "builtin:meetings.read",
+			scope: "global",
+			rule: { authenticated: true },
+			label: m.permission_read,
+		},
+	],
+	settings: {
+		global: globalSettings,
+		meetingType: typeSettings,
+	},
+	// The planned protocol of a meeting carries its location as this front-matter key.
+	frontmatter: {
+		location: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+	},
+	// The `meeting` fence. It declares no nesting, so it cannot sit inside an internal part (core diagnostic).
+	// Its identity `N` is assigned at the compile, not when the block is typed.
+	syntax: {
+		lang: BLOCK_LANG,
+		bare: "yaml",
+		body: "markdown",
+		schema: meetingBlock,
+		identity: {
+			namespace: "N",
+			activation: "compile",
+			assign: async () => undefined,
+		},
+	},
+});
