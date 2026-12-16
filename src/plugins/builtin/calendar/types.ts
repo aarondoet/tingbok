@@ -6,6 +6,7 @@ import type { Component } from "svelte";
 import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type { IcsEntry } from "./ics.ts";
+import type { EventOccurrence } from "./listing.ts";
 
 /**
  * Who receives an event. `users` and the members of `groups` (SSO group names) get it when they enabled its
@@ -84,6 +85,19 @@ export interface CalendarExports {
 	): Promise<CalendarRef[]>;
 	/** The user's default calendar, if one is set. */
 	getDefaultCalendar(userId: string): Promise<CalendarRef | undefined>;
+	/**
+	 * The occurrences of the given calendars in `[from, to)`, from their mirrors (a stale mirror is refreshed in the
+	 * background, never waited for). A user's own calendar needs `userId`; another user's or a missing one is refused
+	 * with `calendar-not-found`.
+	 */
+	listEvents(query: {
+		userId?: string;
+		calendarIds: string[];
+		from: Temporal.Instant;
+		to: Temporal.Instant;
+	}): Promise<EventOccurrence[]>;
+	/** Queues a pull of each calendar the user has pulled now. */
+	syncNow(userId: string): Promise<void>;
 }
 
 /** The components and snippets of `builtin:calendar` that other plugins mount in their pages. */

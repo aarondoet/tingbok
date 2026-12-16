@@ -16,6 +16,8 @@ import {
 	connectionFailure,
 } from "./dav.ts";
 import { buildICS, buildIcs } from "./ics.ts";
+import { listEventsFor } from "./listing.ts";
+import { pullKeyOf, runPull, type PullEnv } from "./pull.ts";
 import {
 	type FeedEnv,
 	feedBody,
@@ -200,6 +202,33 @@ const declared = {
 		input: v.object({}),
 		output: v.object({}),
 	},
+	events: {
+		input: v.object({
+			days: v.optional(
+				v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(90)),
+				30,
+			),
+		}),
+		output: v.array(
+			v.object({
+				id: v.string(),
+				calendarId: v.string(),
+				href: v.string(),
+				title: v.string(),
+				start: v.string(),
+				end: v.optional(v.string()),
+				allDay: v.boolean(),
+				startsAt: v.string(),
+				endsAt: v.string(),
+				calendar: v.object({
+					id: v.string(),
+					name: v.string(),
+					scope: v.picklist(["user", "shared"]),
+				}),
+				flagged: v.boolean(),
+			}),
+		),
+	},
 	feedStatus: {
 		input: v.object({}),
 		output: v.object({
@@ -320,7 +349,37 @@ export default defineServer({
 			});
 		});
 
+		/** The environment of a pull: the account's connection, and the queue of the next pull. */
+		const pullEnvWith = (): PullEnv => ({
+			now: nowInstant,
+			connectionOf,
+			schedule: async (calendarId, at) => {
+				await ctx.jobs.enqueue(
+					"pull",
+					{ calendarId },
+					{ key: pullKeyOf(calendarId, at), startAfter: at },
+				);
+			},
+		});
+		/** Queues a pull of a calendar now, unless one is queued for this slot already. */
+		const refreshNow = async (calendarId: string) => {
+			await ctx.jobs.enqueue(
+				"pull",
+				{ calendarId },
+				{ key: pullKeyOf(calendarId, nowInstant()) },
+			);
+		};
+		const listingEnv = () => ({
+			now: nowInstant,
+			zoneOf: (userId: string | undefined) =>
+				ctx.time.getTimezone(userId === undefined ? {} : { userId }),
+			refresh: refreshNow,
+		});
+
 		// Jobs.
+		ctx.jobs.define<{ calendarId: string }>("pull", async ({ calendarId }) => {
+			await runPull(ctx.db, pullEnvWith(), calendarId);
+		});
 		ctx.jobs.define<{ sourceKey: string; calendarId: string; version: number }>(
 			"push",
 			async (job) => {
@@ -520,13 +579,35 @@ export default defineServer({
 					throw new Error("calendar-not-found");
 				}
 				const { calendarId, ...flags } = input;
-				return setCalendarFlags(
+				const saved = await setCalendarFlags(
 					db,
 					{ now: () => nowInstant().toString() },
 					calendarId,
 					{ ownerId: userId, shared },
 					flags,
 				);
+				// A calendar that starts being pulled is read at once, not at its first interval.
+				if (saved.pull) await refreshNow(calendarId);
+				return saved;
+			},
+		});
+
+		ctx.actions.define("events", {
+			...declared.events,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor, db }) => {
+				const userId = userOf(actor);
+				const now = nowInstant();
+				const calendarIds = (await calendarsFor(db, userId))
+					.filter((item) => item.pull)
+					.map((item) => item.id);
+				const items = await listEventsFor(db, listingEnv(), {
+					userId,
+					calendarIds,
+					from: now,
+					to: now.add({ hours: 24 * input.days }),
+				});
+				return items;
 			},
 		});
 
@@ -838,6 +919,12 @@ export default defineServer({
 				return [...new Set(rows.map((row) => row.sourceKey))];
 			},
 			buildICS: (entries) => buildICS(entries),
+			listEvents: async (query) => listEventsFor(ctx.db, listingEnv(), query),
+			syncNow: async (userId) => {
+				for (const item of await calendarsFor(ctx.db, userId)) {
+					if (item.pull) await refreshNow(item.id);
+				}
+			},
 			listCalendars: async (userId, options) =>
 				calendarsFor(ctx.db, userId, options),
 			getDefaultCalendar: async (userId) => {

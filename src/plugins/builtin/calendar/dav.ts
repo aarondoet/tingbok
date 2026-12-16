@@ -37,13 +37,13 @@ export interface WriteAnswer {
 }
 
 /** The request function as the library takes it: it always passes an address, as text or a URL. */
-function fetchOf(connection: DavConnection): typeof fetch {
+export function fetchOf(connection: DavConnection): typeof fetch {
 	return ((input: RequestInfo | URL, init?: RequestInit) =>
 		connection.fetch(String(input), init)) as typeof fetch;
 }
 
 /** The headers every request carries: the account's basic credentials. */
-function authOf(connection: DavConnection): Record<string, string> {
+export function authOf(connection: DavConnection): Record<string, string> {
 	return getBasicAuthHeaders({
 		username: connection.username,
 		password: connection.password,

@@ -6,6 +6,7 @@
 			"createEvent": "builtin:calendar.create-event",
 			"deleteAccount": "builtin:calendar.read",
 			"deleteSharedAccount": "builtin:calendar.manage",
+			"events": "builtin:calendar.read",
 			"feedStatus": "builtin:calendar.read",
 			"resyncAll": "builtin:calendar.manage",
 			"rotateFeed": "builtin:calendar.read",
@@ -34,8 +35,10 @@
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
+				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
+				"syncNow": "(userId: string) => Promise<void>",
 				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>"
 			}
 		},
@@ -93,5 +96,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:calendar",
-	"version": "0.2.0"
+	"version": "0.3.0"
 }
