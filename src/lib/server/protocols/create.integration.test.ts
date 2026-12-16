@@ -55,6 +55,73 @@ async function newType(shortName: string, overrides = {}) {
 }
 
 describe("createProtocol", () => {
+	it("keeps the input date when a before hook patches the date into something that is not a date", async () => {
+		const typeId = await newType("Patched");
+		// A before hook returns the payload with a text where the date was: the date of the input stays.
+		const hooks = {
+			run: async (
+				_point: unknown,
+				payload: unknown,
+				options?: { tx?: unknown },
+			) =>
+				options?.tx === undefined
+					? { ...(payload as object), date: "soon" }
+					: undefined,
+		} as never;
+		const created = await db.transaction((tx) =>
+			createPlanned(
+				tx,
+				{
+					typeId,
+					originKey: "patched-text",
+					date: DATE,
+					frontMatter: {},
+					agenda: [],
+				},
+				{ hooks, actor: { kind: "system" } },
+			),
+		);
+		expect(created.created).toBe(true);
+		const row = await db.query.protocol.findFirst({
+			where: { id: created.protocolId },
+		});
+		expect(row?.slug).toBe("patched-2026-12-24");
+	});
+
+	it("uses a date-time that a before hook patches in", async () => {
+		const typeId = await newType("Timed");
+		const hooks = {
+			run: async (
+				_point: unknown,
+				payload: unknown,
+				options?: { tx?: unknown },
+			) =>
+				options?.tx === undefined
+					? {
+							...(payload as object),
+							date: Temporal.PlainDateTime.from("2026-12-25T18:00"),
+						}
+					: undefined,
+		} as never;
+		const created = await db.transaction((tx) =>
+			createPlanned(
+				tx,
+				{
+					typeId,
+					originKey: "timed-text",
+					date: DATE,
+					frontMatter: {},
+					agenda: [],
+				},
+				{ hooks, actor: { kind: "system" } },
+			),
+		);
+		const row = await db.query.protocol.findFirst({
+			where: { id: created.protocolId },
+		});
+		expect(row?.slug).toBe("timed-2026-12-25");
+	});
+
 	it("creates a planned protocol with its slug, its starting text and the audit entry", async () => {
 		const typeId = await newType("Board");
 		const created = await db.transaction((tx) =>
