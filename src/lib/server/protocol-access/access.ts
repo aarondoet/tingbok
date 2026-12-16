@@ -212,6 +212,7 @@ type SummaryRow = Pick<
 	| "status"
 	| "hasInternal"
 	| "publishedAt"
+	| "draftedAt"
 	| "startsAtLocal"
 	| "dateOnly"
 >;
@@ -242,6 +243,7 @@ function summaryOf(row: SummaryRow): ProtocolSummary {
 		status: row.status,
 		hasInternal: row.hasInternal,
 		publishedAt: row.publishedAt ?? undefined,
+		draftedAt: row.draftedAt ?? undefined,
 	};
 }
 
@@ -289,6 +291,7 @@ async function findProtocols(
 			status: protocol.status,
 			hasInternal: protocol.hasInternal,
 			publishedAt: protocol.publishedAt,
+			draftedAt: protocol.draftedAt,
 			startsAtLocal: protocol.startsAtLocal,
 			dateOnly: protocol.dateOnly,
 		})

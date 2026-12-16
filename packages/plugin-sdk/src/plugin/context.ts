@@ -410,6 +410,8 @@ export interface ProtocolSummary {
 	status: ProtocolStatus;
 	hasInternal: boolean;
 	publishedAt?: Temporal.Instant;
+	/** When the protocol first became a draft; kept when it is reopened or unpublished. */
+	draftedAt?: Temporal.Instant;
 }
 
 /** A block of a protocol as `editBlocks` passes it: its front matter (an object) and its Markdown body. */

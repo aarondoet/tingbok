@@ -20,6 +20,7 @@ import type {
 	UserRecord,
 	Users,
 } from "../plugin/context.ts";
+import type { ProtocolStatus } from "../syntax/types.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
@@ -141,6 +142,12 @@ export interface TestProtocol {
 	title?: string;
 	/** When the protocol was published, as an ISO instant; absent for a protocol that is not published. */
 	publishedAt?: string;
+	/** When the protocol first became a draft, as an ISO instant. */
+	draftedAt?: string;
+	/** The listed date (`YYYY-MM-DD`, or with a time); one fixed day without it. */
+	date?: string;
+	/** The status; without it `published` when `publishedAt` is set, else `draft`. */
+	status?: ProtocolStatus;
 	publicText: string;
 	internalText: string;
 	/**
@@ -314,11 +321,21 @@ function fakeProtocolReader(
 				slug: found.slug ?? id,
 				typeId: found.typeId ?? "",
 				...(found.title !== undefined ? { title: found.title } : {}),
-				date: FAKE_PROTOCOL_DATE,
-				status: found.publishedAt === undefined ? "draft" : "published",
+				date:
+					found.date === undefined
+						? FAKE_PROTOCOL_DATE
+						: /[T ]/.test(found.date)
+							? Temporal.PlainDateTime.from(found.date)
+							: Temporal.PlainDate.from(found.date),
+				status:
+					found.status ??
+					(found.publishedAt === undefined ? "draft" : "published"),
 				hasInternal: found.internalText !== found.publicText,
 				...(found.publishedAt !== undefined
 					? { publishedAt: Temporal.Instant.from(found.publishedAt) }
+					: {}),
+				...(found.draftedAt !== undefined
+					? { draftedAt: Temporal.Instant.from(found.draftedAt) }
 					: {}),
 			};
 		},

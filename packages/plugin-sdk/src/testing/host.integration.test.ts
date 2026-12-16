@@ -758,6 +758,50 @@ describe("the testkit's protocol finder", () => {
 	});
 });
 
+describe("fake protocols in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("may name their date, status and draft instant", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+			protocols: [
+				{
+					id: "c",
+					publicText: "",
+					internalText: "",
+					date: "2026-03-01 18:00",
+					status: "in-progress",
+					draftedAt: "2026-03-01T20:00:00Z",
+				},
+				{ id: "d", publicText: "", internalText: "", date: "2026-03-02" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			expect(await ctx.protocols.get("c")).toMatchObject({
+				status: "in-progress",
+				date: Temporal.PlainDateTime.from("2026-03-01T18:00:00"),
+				draftedAt: Temporal.Instant.from("2026-03-01T20:00:00Z"),
+			});
+			expect((await ctx.protocols.get("d"))?.date).toEqual(
+				Temporal.PlainDate.from("2026-03-02"),
+			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("jobs.cancel in the testkit", () => {
 	const database = useTestDatabase();
 

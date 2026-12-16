@@ -456,6 +456,8 @@ describe("protocolReader", () => {
 			dateOnly: true,
 		});
 		expect((await reader.get(dated))?.date.toString()).toBe("2026-12-11");
+		// A protocol that never was a draft has no draft instant.
+		expect((await reader.get(dated))?.draftedAt).toBeUndefined();
 	});
 
 	it("reads text as the system actor, in either version", async () => {
