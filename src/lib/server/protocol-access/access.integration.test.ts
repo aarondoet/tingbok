@@ -347,6 +347,47 @@ describe("protocolReader", () => {
 		notPlanned,
 	);
 
+	it("gives the host's writers the fields of the option objects, in their positional order", async () => {
+		const writeFrontMatter = vi.fn(async () => ({ changed: true }));
+		const writeBlocks = vi.fn(async () => ({ changed: false }));
+		const renderPdf = vi.fn(async () => undefined);
+		const wired = protocolReader(
+			deps,
+			parseFor,
+			writeFrontMatter,
+			writeBlocks,
+			renderPdf,
+			notPlanned,
+		);
+		const actor = { kind: "system" } as const;
+		const change = () => "x";
+		const blockChange = () => undefined;
+		await expect(
+			wired.editFrontMatter({ protocolId: "p", key: "date", change, actor }),
+		).resolves.toEqual({ changed: true });
+		expect(writeFrontMatter).toHaveBeenCalledWith("p", "date", change, actor);
+		await expect(
+			wired.editBlocks({
+				protocolId: "p",
+				lang: "en",
+				change: blockChange,
+				actor,
+			}),
+		).resolves.toEqual({ changed: false });
+		expect(writeBlocks).toHaveBeenCalledWith("p", "en", blockChange, actor);
+		await wired.exportPdf({
+			protocolId: "p",
+			version: "internal",
+			blockRef: "b1",
+			actor,
+		});
+		expect(renderPdf).toHaveBeenCalledWith(
+			"p",
+			{ version: "internal", blockRef: "b1" },
+			actor,
+		);
+	});
+
 	it("hands planned protocols to the planned operations, with an empty front matter and agenda by default", async () => {
 		const planned = {
 			create: vi.fn(async () => ({ protocolId: "planned-1", created: true })),

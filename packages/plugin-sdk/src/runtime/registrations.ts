@@ -11,6 +11,7 @@ import type {
 	HttpMethod,
 	PluginDb,
 	PluginId,
+	RouteDeclaration,
 	RouteDef,
 	SitemapSource,
 } from "../index.ts";
@@ -105,11 +106,7 @@ export type RegistrationDeps = {
 export type PluginRegistrations = {
 	actions: { define(name: string, def: AnyAction): void };
 	routes: {
-		add(
-			method: HttpMethod,
-			path: string,
-			route: RouteDef<GenericSchema, GenericSchema>,
-		): void;
+		add(declaration: RouteDeclaration<GenericSchema, GenericSchema>): void;
 	};
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
@@ -265,7 +262,8 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 				},
 			},
 			routes: {
-				add(method, path, route) {
+				add(declaration) {
+					const { method, path, ...route } = declaration;
 					if (!METHODS.includes(method)) {
 						throw new RegistrationError(`Unknown HTTP method "${method}"`);
 					}
@@ -281,7 +279,13 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							`Route ${method} ${path} of ${plugin} conflicts with ${clash.path}`,
 						);
 					}
-					routes.push({ plugin, method, path, segments, route });
+					routes.push({
+						plugin,
+						method,
+						path,
+						segments,
+						route: route as RouteDef<GenericSchema, GenericSchema>,
+					});
 				},
 			},
 			jobs: {

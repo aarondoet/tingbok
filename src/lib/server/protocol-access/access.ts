@@ -213,6 +213,11 @@ function summaryOf(row: ProtocolRow): ProtocolSummary {
 	};
 }
 
+/** The option objects of the plugin reader's writes and export (`ctx.protocols`). */
+type FrontMatterInput = Parameters<ProtocolReader["editFrontMatter"]>[0];
+type BlocksInput = Parameters<ProtocolReader["editBlocks"]>[0];
+type PdfInput = Parameters<ProtocolReader["exportPdf"]>[0];
+
 /**
  * The protocol reader of plugins (`ctx.protocols`). It runs as the system actor, so the
  * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
@@ -223,11 +228,25 @@ export function protocolReader(
 	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
 	parseTree: (text: string) => SyntaxRoot,
 	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
-	writeFrontMatter: ProtocolReader["editFrontMatter"],
+	writeFrontMatter: (
+		protocolId: string,
+		key: string,
+		change: FrontMatterInput["change"],
+		actor: FrontMatterInput["actor"],
+	) => Promise<{ changed: boolean }>,
 	/** The write of a plugin's own blocks (`block-write.ts`), bound to the plugin. */
-	writeBlocks: ProtocolReader["editBlocks"],
+	writeBlocks: (
+		protocolId: string,
+		lang: string,
+		change: BlocksInput["change"],
+		actor: BlocksInput["actor"],
+	) => Promise<{ changed: boolean }>,
 	/** The PDF of a protocol for an actor (`pdf/plugin-export.ts`). */
-	renderPdf: ProtocolReader["exportPdf"],
+	renderPdf: (
+		protocolId: string,
+		options: { version?: PdfInput["version"]; blockRef?: PdfInput["blockRef"] },
+		actor: PdfInput["actor"],
+	) => ReturnType<ProtocolReader["exportPdf"]>,
 	/** Planned protocols for plugins (`protocols/planned.ts`): creation and the planned-only deletion. */
 	planned: {
 		create: (
@@ -245,9 +264,12 @@ export function protocolReader(
 		readText(protocolId, options) {
 			return readProtocolText(deps, protocolId, SYSTEM, options);
 		},
-		editFrontMatter: writeFrontMatter,
-		editBlocks: writeBlocks,
-		exportPdf: renderPdf,
+		editFrontMatter: ({ protocolId, key, change, actor }) =>
+			writeFrontMatter(protocolId, key, change, actor),
+		editBlocks: ({ protocolId, lang, change, actor }) =>
+			writeBlocks(protocolId, lang, change, actor),
+		exportPdf: ({ protocolId, version, blockRef, actor }) =>
+			renderPdf(protocolId, { version, blockRef }, actor),
 		async readTree(protocolId, options) {
 			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
 			return text === undefined ? undefined : parseTree(text);

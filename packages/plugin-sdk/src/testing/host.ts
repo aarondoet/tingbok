@@ -346,7 +346,7 @@ function fakeProtocolReader(
 			};
 		},
 		// A planned protocol's front matter changes in its record; the testkit keeps no other document.
-		editFrontMatter: async (id, key, change) => {
+		editFrontMatter: async ({ protocolId: id, key, change }) => {
 			const record = planned.get(id);
 			if (record === undefined) return { changed: false };
 			if (key === "date") {
@@ -367,7 +367,7 @@ function fakeProtocolReader(
 			}
 			return { changed: next !== before };
 		},
-		editBlocks: async (protocolId, lang, change, actor) => {
+		editBlocks: async ({ protocolId, lang, change, actor }) => {
 			blockWrites.push({ protocolId, lang, actor, change });
 			let changed = false;
 			for (const block of find(protocolId)?.blocks ?? []) {
@@ -387,7 +387,7 @@ function fakeProtocolReader(
 				: undefined,
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
-		exportPdf: async (id, { version, blockRef }, actor) => {
+		exportPdf: async ({ protocolId: id, version, blockRef, actor }) => {
 			const found = find(id);
 			if (!found) return undefined;
 			if (version === "internal" && actor.kind !== "system") {
@@ -485,16 +485,15 @@ function fakeRateLimit(
 function fakePermissionsAllows(
 	userGroups: Readonly<Record<string, readonly string[]>>,
 	permits: TestHostOptions["permits"],
-): (
-	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-	permission: string,
-	options?: { groups?: readonly string[] },
-) => Promise<boolean> {
-	return async (actor, permission, options = {}) => {
+): (input: {
+	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	permission: string;
+	groups?: readonly string[];
+}) => Promise<boolean> {
+	return async ({ actor, permission, groups = [] }) => {
 		if (permits !== undefined && !permits(actor, permission)) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
-		const groups = options.groups ?? [];
 		if (groups.length === 0) return true;
 		const held = userGroups[actor.id] ?? [];
 		return groups.some((group) => held.includes(group));

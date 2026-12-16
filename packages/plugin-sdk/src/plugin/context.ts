@@ -174,15 +174,19 @@ export type RouteDef<I extends GenericSchema, O extends GenericSchema> = {
 	| { auth: "public" | "token"; permission?: never }
 );
 
+/** A route as `ctx.routes.add` takes it: its method and path, with the fields of its definition. */
+export type RouteDeclaration<
+	I extends GenericSchema = GenericSchema<undefined>,
+	O extends GenericSchema = GenericSchema<unknown>,
+> = RouteDef<I, O> & { method: HttpMethod; path: string };
+
 /** `ctx.routes`: HTTP routes under `/api/v1/plugins/<ns>/<name>/…`. */
 export interface Routes {
 	add<
 		I extends GenericSchema = GenericSchema<undefined>,
 		O extends GenericSchema = GenericSchema<unknown>,
 	>(
-		method: HttpMethod,
-		path: string,
-		route: RouteDef<I, O>,
+		route: RouteDeclaration<I, O>,
 	): void;
 }
 
@@ -312,11 +316,12 @@ export interface Permissions {
 	 * current groups; a token and an unknown actor are refused. A plugin passes group names as data and never
 	 * reads a user's groups itself.
 	 */
-	allows(
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-		permission: PermissionId,
-		options?: { groups?: readonly string[] },
-	): Promise<boolean>;
+	allows(input: {
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+		permission: PermissionId;
+		/** Group names, given as data: the check passes when the actor is in one of them (an admin always passes). */
+		groups?: readonly string[];
+	}): Promise<boolean>;
 }
 
 // ---- Secrets and outgoing requests ----------------------------------------------------------
@@ -429,12 +434,12 @@ export interface ProtocolReader {
 	 * a token as its author) and anonymous callers. Returns whether the text changed: an unchanged value
 	 * writes nothing.
 	 */
-	editFrontMatter(
-		protocolId: string,
-		key: string,
-		change: (current: unknown) => unknown,
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-	): Promise<{ changed: boolean }>;
+	editFrontMatter(input: {
+		protocolId: string;
+		key: string;
+		change: (current: unknown) => unknown;
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	}): Promise<{ changed: boolean }>;
 	/**
 	 * Changes the blocks of one type that this plugin registered: every such block in a public part of the
 	 * protocol is passed to `change` with its front matter (an object) and its Markdown body, and `change`
@@ -444,12 +449,12 @@ export interface ProtocolReader {
 	 * `core:protocol.edit` and their current groups, and is the author of the update. A publishing or
 	 * published protocol is refused, and so are tokens and anonymous callers. Returns whether the text changed.
 	 */
-	editBlocks(
-		protocolId: string,
-		lang: string,
-		change: (block: ProtocolBlockView) => ProtocolBlockUpdate | undefined,
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-	): Promise<{ changed: boolean }>;
+	editBlocks(input: {
+		protocolId: string;
+		lang: string;
+		change: (block: ProtocolBlockView) => ProtocolBlockUpdate | undefined;
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	}): Promise<{ changed: boolean }>;
 	/**
 	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for
 	 * projections: a plugin rebuilds its rows from it after `document.indexed`. Same versions and
@@ -474,11 +479,13 @@ export interface ProtocolReader {
 	 * checked with its current groups; a token is refused. Returns `undefined` when the protocol or the
 	 * block does not exist.
 	 */
-	exportPdf(
-		protocolId: string,
-		options: { version?: "public" | "internal"; blockRef?: string },
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-	): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	exportPdf(input: {
+		protocolId: string;
+		/** The version to print; the public one by default. */
+		version?: "public" | "internal";
+		blockRef?: string;
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
 	 * Creates a planned protocol of a meeting type, for the system actor: its date (a date, or a date and a time),
 	 * the agenda items of the meeting (their titles, placed between the type's agenda before and after the meeting),

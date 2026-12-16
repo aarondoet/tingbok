@@ -473,13 +473,21 @@ describe("the services a plugin's files and PDF export use", () => {
 			},
 		});
 		await expect(
-			allows({ kind: "anonymous" }, "core:protocol.read" as never),
+			allows({
+				actor: { kind: "anonymous" },
+				permission: "core:protocol.read" as never,
+			}),
 		).resolves.toBe(true);
 		await expect(
-			allows({ kind: "token" }, "core:protocol.read" as never),
+			allows({
+				actor: { kind: "token" },
+				permission: "core:protocol.read" as never,
+			}),
 		).resolves.toBe(false);
 		await expect(
-			allows({ kind: "user", id: MISSING }, "core:protocol.read" as never, {
+			allows({
+				actor: { kind: "user", id: MISSING },
+				permission: "core:protocol.read" as never,
 				groups: ["board"],
 			}),
 		).resolves.toBe(false);

@@ -577,16 +577,16 @@ export default defineServer({
 			}
 			if (lists.size === 0) return;
 			const stamp = nowInstant().toString();
-			await ctx.protocols.editBlocks(
+			await ctx.protocols.editBlocks({
 				protocolId,
-				BLOCK_LANG,
-				(block) => {
+				lang: BLOCK_LANG,
+				change: (block) => {
 					const body = lists.get(JSON.stringify(block.data));
 					if (body === undefined || body === block.body) return undefined;
 					return { body, data: { ...block.data, captured: stamp } };
 				},
 				actor,
-			);
+			});
 		};
 
 		// Jobs.
@@ -697,7 +697,7 @@ export default defineServer({
 		};
 
 		const isAdmin = (actor: Actor) =>
-			ctx.permissions.allows(actor, PERMISSION_MANAGE);
+			ctx.permissions.allows({ actor, permission: PERMISSION_MANAGE });
 
 		ctx.actions.define("calendars", {
 			...declared.calendars,
@@ -973,10 +973,10 @@ export default defineServer({
 					to: window.to,
 				});
 				const max = parsed.output.max;
-				const canCreate = await ctx.permissions.allows(
+				const canCreate = await ctx.permissions.allows({
 					actor,
-					PERMISSION_CREATE,
-				);
+					permission: PERMISSION_CREATE,
+				});
 				return {
 					mode: "live" as const,
 					events: max === undefined ? events : events.slice(0, max),
@@ -1099,12 +1099,16 @@ export default defineServer({
 
 		// The feed routes carry their token in the path, so they need no session or permission: the token is the
 		// credential, and an unknown one is answered exactly like a missing feed.
-		ctx.routes.add("GET", "/feed/:file", {
+		ctx.routes.add({
+			method: "GET",
+			path: "/feed/:file",
 			auth: "public",
 			handler: async (_input, { db, params, headers }) =>
 				feedAnswer(db, params["file"] as string, headers),
 		});
-		ctx.routes.add("GET", "/feed/:file/source/:plugin/:entity", {
+		ctx.routes.add({
+			method: "GET",
+			path: "/feed/:file/source/:plugin/:entity",
 			auth: "public",
 			handler: async (_input, { db, params, headers }) => {
 				const sourceKey = sourceKeyOfPath(

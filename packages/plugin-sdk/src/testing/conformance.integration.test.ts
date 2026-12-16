@@ -101,14 +101,18 @@ describe("the confidentiality check", () => {
 					boom: { input: v.object({}) },
 				},
 				setup: ({ routes, actions, protocols }) => {
-					routes.add("GET", "/public", {
+					routes.add({
+						method: "GET",
+						path: "/public",
 						auth: "public",
 						input: v.object({ protocolId: v.string() }),
 						handler: async ({ protocolId }) => ({
 							text: await protocols.readText(protocolId, { version: "public" }),
 						}),
 					});
-					routes.add("GET", "/edit", {
+					routes.add({
+						method: "GET",
+						path: "/edit",
 						permission: "core:protocol.edit",
 						handler: async () => ({
 							text: await protocols.readText(

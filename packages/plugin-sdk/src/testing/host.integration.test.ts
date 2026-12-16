@@ -142,33 +142,38 @@ describe("the testkit's protocol reader", () => {
 			).toBeUndefined();
 			const system = { kind: "system" } as const;
 			expect(
-				await ctx.protocols.editBlocks(
-					"t",
-					"note",
-					(block) => ({ body: `${block.body}!` }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "t",
+					lang: "note",
+					change: (block) => ({ body: `${block.body}!` }),
+					actor: system,
+				}),
 			).toEqual({ changed: true });
 			expect(blocks[0]!.body).toBe("one!");
 			expect(blocks[1]!.body).toBe("secret");
 			expect(
-				await ctx.protocols.editBlocks("t", "other", () => undefined, system),
+				await ctx.protocols.editBlocks({
+					protocolId: "t",
+					lang: "other",
+					change: () => undefined,
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 			expect(
-				await ctx.protocols.editBlocks(
-					"u",
-					"note",
-					() => ({ body: "x" }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "u",
+					lang: "note",
+					change: () => ({ body: "x" }),
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 			expect(
-				await ctx.protocols.editBlocks(
-					"zz",
-					"note",
-					() => ({ body: "x" }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "zz",
+					lang: "note",
+					change: () => ({ body: "x" }),
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 		} finally {
 			await host.close();
@@ -204,32 +209,37 @@ describe("the testkit's protocol reader", () => {
 			expect(text).toContain("date: 2027-02-01");
 			expect(text).toContain('location: "Hall"');
 			await expect(
-				ctx.protocols.editFrontMatter(protocolId, "location", () => undefined, {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId,
+					key: "location",
+					change: () => undefined,
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: true });
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).not.toContain("location");
 			await expect(
-				ctx.protocols.editFrontMatter(
+				ctx.protocols.editFrontMatter({
 					protocolId,
-					"date",
-					() => "2027-02-08 18:30",
-					{ kind: "system" },
-				),
+					key: "date",
+					change: () => "2027-02-08 18:30",
+					actor: { kind: "system" },
+				}),
 			).resolves.toEqual({ changed: true });
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).toContain("date: 2027-02-08T18:30:00");
-			await ctx.protocols.editFrontMatter(
+			await ctx.protocols.editFrontMatter({
 				protocolId,
-				"date",
-				() => "2027-03-01",
-				{
+				key: "date",
+				change: () => "2027-03-01",
+				actor: {
 					kind: "system",
 				},
-			);
+			});
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).toContain("date: 2027-03-01");
@@ -240,13 +250,23 @@ describe("the testkit's protocol reader", () => {
 				date: Temporal.PlainDate.from("2027-02-02"),
 			} as never);
 			await expect(
-				ctx.protocols.editFrontMatter(protocolId, "date", () => 7, {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId,
+					key: "date",
+					change: () => 7,
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: false });
 			await expect(
-				ctx.protocols.editFrontMatter("no-such-planned", "date", () => "x", {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId: "no-such-planned",
+					key: "date",
+					change: () => "x",
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: false });
 			// The same origin key returns the planned protocol it created, and a deletion forgets the key.
@@ -365,8 +385,13 @@ describe("the testkit's protocol reader", () => {
 				await ctx.protocols.readTree("a", { version: "public" }),
 			).toBeUndefined();
 			expect(
-				await ctx.protocols.editFrontMatter("a", "attendees", () => [], {
-					kind: "system",
+				await ctx.protocols.editFrontMatter({
+					protocolId: "a",
+					key: "attendees",
+					change: () => [],
+					actor: {
+						kind: "system",
+					},
 				}),
 			).toEqual({ changed: false });
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
@@ -384,7 +409,11 @@ describe("the testkit's protocol reader", () => {
 				options: { version?: "public" | "internal"; blockRef?: string },
 				actor: { kind: "system" } | { kind: "anonymous" },
 			) => {
-				const exported = await ctx.protocols.exportPdf(id, options, actor);
+				const exported = await ctx.protocols.exportPdf({
+					protocolId: id,
+					...options,
+					actor,
+				});
 				return exported && new TextDecoder().decode(exported.bytes);
 			};
 			expect(await pdf("a", {}, { kind: "system" })).toBe("%PDF-fake public a");
@@ -434,31 +463,44 @@ describe("the testkit's actor-aware permission check", () => {
 		try {
 			const ctx = captured!;
 			const permission = "builtin:printer.print";
-			expect(await ctx.permissions.allows({ kind: "system" }, permission)).toBe(
-				true,
-			);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission),
+				await ctx.permissions.allows({ actor: { kind: "system" }, permission }),
 			).toBe(true);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "ana" }, permission, {
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "bo" },
+					permission,
+				}),
+			).toBe(true);
+			expect(
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "ana" },
+					permission,
 					groups: ["board"],
 				}),
 			).toBe(true);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission, {
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "bo" },
+					permission,
 					groups: ["board"],
 				}),
 			).toBe(false);
 			expect(
-				await ctx.permissions.allows({ kind: "anonymous" }, permission),
+				await ctx.permissions.allows({
+					actor: { kind: "anonymous" },
+					permission,
+				}),
 			).toBe(false);
 			expect(
-				await ctx.permissions.allows({ kind: "token", id: "t-1" }, permission),
+				await ctx.permissions.allows({
+					actor: { kind: "token", id: "t-1" },
+					permission,
+				}),
 			).toBe(false);
-			expect(await ctx.permissions.allows({ kind: "user" }, permission)).toBe(
-				false,
-			);
+			expect(
+				await ctx.permissions.allows({ actor: { kind: "user" }, permission }),
+			).toBe(false);
 		} finally {
 			await host.close();
 		}

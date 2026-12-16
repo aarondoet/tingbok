@@ -92,18 +92,18 @@ export async function planMeetings(
 		if (plannedId !== undefined) {
 			const planned = await ports.protocols.get(plannedId);
 			if (planned?.status === PLANNED) {
-				await ports.protocols.editFrontMatter(
-					plannedId,
-					"date",
-					() => dateText(date),
-					SYSTEM,
-				);
-				await ports.protocols.editFrontMatter(
-					plannedId,
-					"location",
-					() => found.data.location,
-					SYSTEM,
-				);
+				await ports.protocols.editFrontMatter({
+					protocolId: plannedId,
+					key: "date",
+					change: () => dateText(date),
+					actor: SYSTEM,
+				});
+				await ports.protocols.editFrontMatter({
+					protocolId: plannedId,
+					key: "location",
+					change: () => found.data.location,
+					actor: SYSTEM,
+				});
 			}
 		} else {
 			const created = await ports.protocols.createPlanned({

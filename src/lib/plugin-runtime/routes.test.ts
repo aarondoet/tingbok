@@ -45,26 +45,39 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 		seen.actor = ctx.actor;
 		return { ok: true };
 	});
-	plugin.routes.add("GET", "/public/:id", {
+	plugin.routes.add({
+		method: "GET",
+		path: "/public/:id",
 		auth: "public",
 		input: v.object({ q: v.optional(v.string()) }),
 		handler,
 	} as never);
-	plugin.routes.add("POST", "/write", {
+	plugin.routes.add({
+		method: "POST",
+		path: "/write",
 		auth: "public",
 		input: v.object({ n: v.number() }),
 		output: v.object({ ok: v.boolean() }),
 		handler,
 	} as never);
-	plugin.routes.add("DELETE", "/gone", {
+	plugin.routes.add({
+		method: "DELETE",
+		path: "/gone",
 		auth: "public",
 		handler: async () => undefined,
 	} as never);
-	plugin.routes.add("GET", "/secret", {
+	plugin.routes.add({
+		method: "GET",
+		path: "/secret",
 		permission: "builtin:todos.read",
 		handler,
 	} as never);
-	plugin.routes.add("GET", "/token", { auth: "token", handler } as never);
+	plugin.routes.add({
+		method: "GET",
+		path: "/token",
+		auth: "token",
+		handler,
+	} as never);
 	const deps: RouteDeps = {
 		registrations,
 		transact: vi.fn(async (_plugin, fn) => fn("TX" as never)),
@@ -188,7 +201,9 @@ describe("plugin routes", () => {
 	it("passes the path parameters and the request headers to the handler", async () => {
 		const { call, deps } = fixture();
 		const seen: { params?: unknown; ifNoneMatch?: unknown } = {};
-		deps.registrations.registrar(TODOS).routes.add("GET", "/file/:name", {
+		deps.registrations.registrar(TODOS).routes.add({
+			method: "GET",
+			path: "/file/:name",
 			auth: "public",
 			handler: async (
 				_input: unknown,
@@ -206,7 +221,9 @@ describe("plugin routes", () => {
 
 	it("sends a Response the handler built as it is, without validating it against the output", async () => {
 		const { call, deps } = fixture();
-		deps.registrations.registrar(TODOS).routes.add("GET", "/raw", {
+		deps.registrations.registrar(TODOS).routes.add({
+			method: "GET",
+			path: "/raw",
 			auth: "public",
 			output: v.object({ ok: v.boolean() }),
 			handler: async () =>

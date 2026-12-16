@@ -92,11 +92,11 @@ export interface ProtocolsLike {
 		protocolId: string,
 		options: { version: "public" },
 	): Promise<string | undefined>;
-	exportPdf(
-		protocolId: string,
-		options: { version: AccessLevel },
-		actor: { kind: "system" },
-	): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	exportPdf(input: {
+		protocolId: string;
+		version: AccessLevel;
+		actor: { kind: "system" };
+	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 }
 
 /** The services of the queue: the plugin's context, or fakes in tests. */
@@ -598,7 +598,11 @@ export async function fanOutPublication(
 		const cached = pdfs.get(access);
 		if (cached !== undefined) return cached;
 		const file = deps.protocols
-			.exportPdf(protocol.id, { version: access }, { kind: "system" })
+			.exportPdf({
+				protocolId: protocol.id,
+				version: access,
+				actor: { kind: "system" },
+			})
 			.then((pdf) =>
 				pdf === undefined
 					? undefined
