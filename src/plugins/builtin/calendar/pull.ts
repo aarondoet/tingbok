@@ -8,7 +8,7 @@
  * once apply one answer and the other finds the token moved on (`stale`).
  */
 import { propfind, syncCollection } from "tsdav";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { authOf, currentCopy, type DavConnection, fetchOf } from "./dav.ts";
@@ -41,20 +41,13 @@ export interface PullAnswer {
 /** Why a pull did not change the mirror: another instance applied its answer first, or the calendar is gone. */
 export type PullOutcome = "applied" | "stale" | "gone" | "skipped";
 
-/** The text of a DAV property: tsdav gives it as text, or as an object that holds the text. */
-function textOf(value: unknown): string | undefined {
-	if (typeof value === "string") return value;
-	if (value !== null && typeof value === "object") {
-		for (const key of ["value", "_text"]) {
-			const inner = (value as Record<string, unknown>)[key];
-			if (typeof inner === "string") return inner;
-		}
-	}
-	return undefined;
+/** The text of a DAV property (tsdav gives a property's text as a string). */
+export function textOf(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
 }
 
 /** The sync token of a `sync-collection` answer: tsdav keeps the whole multistatus with each response. */
-function tokenOf(responses: { raw?: unknown }[]): string | undefined {
+export function tokenOf(responses: { raw?: unknown }[]): string | undefined {
 	for (const response of responses) {
 		const multistatus = (
 			response.raw as { multistatus?: { syncToken?: unknown } } | undefined
@@ -76,7 +69,7 @@ function isMember(href: string, calendarHref: string): boolean {
 }
 
 /** Downloads the text of the given objects, one GET each. An object that vanished meanwhile is left out. */
-async function download(
+export async function download(
 	connection: DavConnection,
 	hrefs: string[],
 	etags: Map<string, string | null>,
@@ -186,7 +179,7 @@ async function listingAnswer(
 }
 
 /** The mirror rows of one object: one per `VEVENT` (the master and each override). An object that does not parse gives none. */
-function rowsOf(
+export function rowsOf(
 	calendarId: string,
 	object: PulledObject,
 	stamp: string,
@@ -277,19 +270,19 @@ export async function applyPull(
 			answer.changed.map((item) => [item.href, item]),
 		);
 		if (changedByHref.size > 0) {
+			// Only links with a URL (the `IN` drops the rest) that are not cancelled, and whose object changed.
 			const links = await tx
 				.select()
 				.from(link)
 				.where(
 					and(
 						eq(link.calendarId, calendarId),
+						ne(link.state, "cancelled"),
 						inArray(link.href, [...changedByHref.keys()]),
 					),
 				);
 			for (const item of links) {
-				if (item.state === "cancelled" || item.href === null) continue;
-				const object = changedByHref.get(item.href);
-				if (object === undefined) continue;
+				const object = changedByHref.get(item.href as string) as PulledObject;
 				const external =
 					object.etag !== null && item.etag !== null
 						? object.etag !== item.etag
