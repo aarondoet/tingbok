@@ -4,7 +4,7 @@
  * session that has ended gets none. The system sees every type. Tokens and anonymous callers get none:
  * a plugin page that lists types is for signed-in users, so the answer fails closed.
  */
-import type { TypeReader, TypeSummary } from "@tingbok/plugin-sdk";
+import type { TypeReader, TypeReaders, TypeSummary } from "@tingbok/plugin-sdk";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { Database } from "../db/client.ts";
 import type { Policy } from "../permissions/policy.ts";
@@ -46,9 +46,36 @@ export function typeSummaryOf<
 	return recurrence === null ? rest : { ...rest, recurrence };
 }
 
+/**
+ * Who reads a type's protocols (`ctx.types.readers`): everyone signed in when the public list is empty, otherwise
+ * the groups of every list. The lists are the policy's own rows (`meeting_type_access`).
+ */
+export async function readersOf(
+	database: Database,
+	typeId: string,
+): Promise<TypeReaders | undefined> {
+	const type = await database.query.meetingType.findFirst({
+		columns: { id: true },
+		where: { id: typeId },
+	});
+	if (!type) return undefined;
+	const rows = await database.query.meetingTypeAccess.findMany({
+		columns: { level: true, groupName: true },
+		where: { typeId },
+	});
+	if (!rows.some((row) => row.level === "public")) {
+		return { everyone: true, groups: [] };
+	}
+	return {
+		everyone: false,
+		groups: [...new Set(rows.map((row) => row.groupName))].sort(),
+	};
+}
+
 /** The `ctx.types` reader of the host. */
 export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 	return {
+		readers: (typeId) => readersOf(deps.database(), typeId),
 		async readableBy(actor): Promise<TypeSummary[]> {
 			const who = await policyActorOf(actor, deps.groups);
 			if (who === undefined) return [];

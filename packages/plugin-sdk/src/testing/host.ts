@@ -106,6 +106,11 @@ export interface TestHostOptions {
 	 */
 	protocols?: readonly TestProtocol[];
 	/**
+	 * The meeting types `ctx.types` serves: their readers (for a calendar audience) and recurrence. Without them the
+	 * reader is unavailable, as for a host that does not model meeting types.
+	 */
+	types?: readonly TestType[];
+	/**
 	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
 	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
 	 */
@@ -113,6 +118,15 @@ export interface TestHostOptions {
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 		permission: string,
 	) => boolean;
+}
+
+/** A meeting type of the testkit: its readers (default: everyone signed in) and, optionally, its recurrence. */
+export interface TestType {
+	id: string;
+	name: string;
+	shortName?: string;
+	recurrence?: { rrule: string; dtstart: string; exdates?: readonly string[] };
+	readers?: { everyone: boolean; groups: readonly string[] };
 }
 
 /** A protocol of the testkit: its public text and its full text (the internal version). */
@@ -221,19 +235,72 @@ export interface TestHost {
 }
 
 /** The fixed key of the testkit's plugin role passwords (tests only). */
+/** `ctx.types` over fixed meeting types. The testkit has no policy: every type is listed for every caller. */
+function fakeTypeReader(types: readonly TestType[]): ServerContext["types"] {
+	return {
+		readableBy: async () =>
+			types.map((type) => ({
+				id: type.id,
+				name: type.name,
+				shortName: type.shortName ?? type.name,
+				...(type.recurrence === undefined
+					? {}
+					: { recurrence: type.recurrence }),
+			})),
+		readers: async (typeId) => {
+			const type = types.find((candidate) => candidate.id === typeId);
+			if (type === undefined) return undefined;
+			return type.readers
+				? { everyone: type.readers.everyone, groups: [...type.readers.groups] }
+				: { everyone: true, groups: [] };
+		},
+	};
+}
+
 /** `ctx.protocols` over fixed protocols: the public text, or the full one for `version: "internal"`. */
 function fakeProtocolReader(
 	protocols: readonly TestProtocol[],
 	blockWrites: RecordedBlockWrite[],
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
-	// Planned protocols the plugin created: by origin key (an idempotent create) and by id.
-	const planned = new Map<string, string>();
-	const plannedIds = new Set<string>();
+	// Planned protocols the plugin created: by origin key (an idempotent create) and by id, with their front matter.
+	const plannedByKey = new Map<string, string>();
+	const planned = new Map<
+		string,
+		{
+			typeId: string;
+			slug: string;
+			date: Temporal.PlainDate | Temporal.PlainDateTime;
+			frontMatter: Record<string, string>;
+			agenda: readonly string[];
+		}
+	>();
+	const plannedText = (id: string): string | undefined => {
+		const found = planned.get(id);
+		if (found === undefined) return undefined;
+		const keys = Object.entries(found.frontMatter).map(
+			([key, value]) => `${key}: ${JSON.stringify(value)}`,
+		);
+		return ["---", `date: ${found.date.toString()}`, ...keys, "---", ""].join(
+			"\n",
+		);
+	};
 	return {
 		get: async (id) => {
 			const found = find(id);
-			if (!found) return undefined;
+			if (!found) {
+				const plannedOne = planned.get(id);
+				return plannedOne === undefined
+					? undefined
+					: {
+							id,
+							slug: plannedOne.slug,
+							typeId: plannedOne.typeId,
+							date: plannedOne.date,
+							status: "planned",
+							hasInternal: false,
+						};
+			}
 			return {
 				id,
 				slug: found.slug ?? id,
@@ -249,7 +316,7 @@ function fakeProtocolReader(
 		},
 		readText: async (id, { version }) => {
 			const found = find(id);
-			if (!found) return undefined;
+			if (!found) return plannedText(id);
 			return version === "internal" ? found.internalText : found.publicText;
 		},
 		// The testkit has no syntax engine or document store: a fake protocol without blocks has no tree, and a write
@@ -272,7 +339,28 @@ function fakeProtocolReader(
 					})),
 			};
 		},
-		editFrontMatter: async () => ({ changed: false }),
+		// A planned protocol's front matter changes in its record; the testkit keeps no other document.
+		editFrontMatter: async (id, key, change) => {
+			const record = planned.get(id);
+			if (record === undefined) return { changed: false };
+			if (key === "date") {
+				const before = record.date.toString();
+				const next = change(before);
+				if (typeof next !== "string") return { changed: false };
+				record.date = /T/.test(next)
+					? Temporal.PlainDateTime.from(next.replace(" ", "T"))
+					: Temporal.PlainDate.from(next);
+				return { changed: next !== before.replace("T", " ") };
+			}
+			const before = record.frontMatter[key];
+			const next = change(before);
+			if (next === undefined) {
+				delete record.frontMatter[key];
+			} else {
+				record.frontMatter[key] = String(next);
+			}
+			return { changed: next !== before };
+		},
 		editBlocks: async (protocolId, lang, change, actor) => {
 			blockWrites.push({ protocolId, lang, actor, change });
 			let changed = false;
@@ -313,18 +401,25 @@ function fakeProtocolReader(
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
 		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
-		createPlanned: async ({ originKey }) => {
-			const known = planned.get(originKey);
+		createPlanned: async ({ originKey, typeId, date, frontMatter, agenda }) => {
+			const known = plannedByKey.get(originKey);
 			if (known !== undefined) return { protocolId: known, created: false };
-			const protocolId = `planned-${planned.size + 1}`;
-			planned.set(originKey, protocolId);
-			plannedIds.add(protocolId);
+			const protocolId = `planned-${plannedByKey.size + 1}`;
+			plannedByKey.set(originKey, protocolId);
+			planned.set(protocolId, {
+				typeId,
+				slug: `${protocolId}-${date.toString().slice(0, 10)}`,
+				date,
+				frontMatter: { ...(frontMatter ?? {}) },
+				agenda: agenda ?? [],
+			});
 			return { protocolId, created: true };
 		},
 		deletePlanned: async (protocolId) => {
-			if (!plannedIds.delete(protocolId)) return { deleted: false };
-			for (const [key, id] of planned)
-				if (id === protocolId) planned.delete(key);
+			if (!planned.delete(protocolId)) return { deleted: false };
+			for (const [key, id] of plannedByKey) {
+				if (id === protocolId) plannedByKey.delete(key);
+			}
 			return { deleted: true };
 		},
 	};
@@ -775,6 +870,7 @@ export async function createTestHost(
 				secrets: fakeSecrets(entry.id),
 				http: fakeHttp(),
 				timeZone: async () => timeZone,
+				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
 				...(options.protocols
 					? {
 							protocols: fakeProtocolReader(options.protocols, blockWrites),

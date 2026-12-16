@@ -172,7 +172,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
 		access: services.access ?? unavailable("access", ["canReadInternal"]),
-		types: services.types ?? unavailable("types", ["readableBy"]),
+		types: services.types ?? unavailable("types", ["readableBy", "readers"]),
 		protocols:
 			services.protocols ??
 			unavailable("protocols", [
