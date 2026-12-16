@@ -11,7 +11,7 @@ Das Plugin **Kalender** verbindet CalDAV-Kalenderkonten, sendet die Termine der 
 
 Jeder Kalender eines Kontos hat zwei Schalter:
 
-- **Termine aus diesem Kalender anzeigen** markiert einen Kalender, dessen Termine die App lesen darf. Das Lesen in den Listen der App kommt in einer späteren Version; die Einstellung wird schon jetzt gespeichert.
+- **Termine aus diesem Kalender anzeigen** markiert einen Kalender, dessen Termine die App liest. Sie sind in der App nur lesbar und erscheinen unter **Meine nächsten Termine** (siehe unten).
 - **Termine hierhin senden** erlaubt der App, Termine in den Kalender zu schreiben.
 
 Ein Kalender ist dein **Standard**. Er muss Termine empfangen.
@@ -19,6 +19,10 @@ Ein Kalender ist dein **Standard**. Er muss Termine empfangen.
 ## Was du erhältst
 
 Unter **Was du erhältst** siehst du jede Art von Terminen, die die App senden kann, etwa Sitzungstermine oder Aufgabenfristen. Schalte eine Art ein oder aus und wähle den Kalender, in den sie geht: **Mein Standardkalender** oder ein beliebiger Kalender, der Termine empfängt. Jede Art beginnt eingeschaltet oder ausgeschaltet, wie die App sie festlegt.
+
+## Meine nächsten Termine
+
+Das Dashboard zeigt **Meine nächsten Termine**: deine Termine der nächsten 14 Tage aus den Kalendern, die du anzeigen lässt. Wiederkehrende Termine erscheinen an jedem Tag, an dem sie stattfinden. Ein Termin, den jemand in einer Kalender-App geändert hat, ist als *Im Kalender geändert* markiert. Die App holt Änderungen von den Kalenderservern höchstens alle fünf Minuten ab, und nur, wenn die Kopie eines Kalenders älter ist und jemand die Liste öffnet. Ein nicht erreichbarer Kalenderserver lässt die letzte Kopie stehen. Termine eines gemeinsamen Kalenders, den die Administration anzeigt, sehen alle angemeldeten Personen.
 
 ## Dein Kalender-Feed
 
