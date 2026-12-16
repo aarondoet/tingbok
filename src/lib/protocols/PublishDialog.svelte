@@ -9,6 +9,7 @@
 	import { tick } from "svelte";
 	import type * as Y from "@y/y";
 	import {
+		Alert,
 		Button,
 		Details,
 		Form,
@@ -16,6 +17,7 @@
 		Modal,
 		P,
 	} from "@tingbok/plugin-sdk/ui";
+	import { failureText } from "#lib/errors.ts";
 	import DiagnosticEntry from "#lib/editor/diagnostics/DiagnosticEntry.svelte";
 	import {
 		outcomeMessage,
@@ -78,6 +80,8 @@
 
 	let items = $state.raw<DiagnosticItem[]>([]);
 	let announcement = $state("");
+	/** Why the last publish was refused (a plugin's veto or a conflict), shown in the dialog. */
+	let refusal = $state<string | undefined>();
 	const origin = {};
 
 	function refresh(): void {
@@ -120,6 +124,9 @@
 
 <Modal bind:open title={m.publish_title({ name: title })}>
 	<div class="grid gap-2">
+		{#if refusal !== undefined}
+			<Alert kind="danger" role="alert">{refusal}</Alert>
+		{/if}
 		<P>{m.publish_intro()}</P>
 		<Heading level={3}>{m.publish_blockers_heading()}</Heading>
 		{#if blockers.length === 0}
@@ -183,7 +190,18 @@
 		<Button type="button" color="secondary" onclick={() => (open = false)}>
 			{m.publish_close()}
 		</Button>
-		<Form form={publish.preflight(ProtocolAction)}>
+		<Form
+			form={publish.preflight(ProtocolAction)}
+			enhance={async (form) => {
+				// The refusal stays in the dialog: the default callback would show the error page.
+				refusal = undefined;
+				try {
+					await form.submit();
+				} catch (caught) {
+					refusal = failureText(caught);
+				}
+			}}
+		>
 			<input {...publish.fields.protocolId.as("hidden", protocolId)} />
 			<input {...publish.fields.version.as("hidden", String(version))} />
 			<Button

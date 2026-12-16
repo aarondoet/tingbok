@@ -6,7 +6,11 @@ import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import PublishDialog from "./PublishDialog.svelte";
 
-const remote = vi.hoisted(() => ({ pending: 0 }));
+const remote = vi.hoisted(() => ({
+	pending: 0,
+	/** The enhance callback the form registers, which SvelteKit calls on submit. */
+	callback: undefined as ((form: unknown) => Promise<void>) | undefined,
+}));
 vi.mock("#lib/remote/protocols.remote.ts", () => ({
 	publish: {
 		get pending() {
@@ -17,7 +21,10 @@ vi.mock("#lib/remote/protocols.remote.ts", () => ({
 			protocolId: { as: (type: string, value: string) => ({ type, value }) },
 			version: { as: (type: string, value: string) => ({ type, value }) },
 		},
-		enhance: () => ({ method: "POST" }),
+		enhance: (callback: (form: unknown) => Promise<void>) => {
+			remote.callback = callback;
+			return { method: "POST" };
+		},
 		preflight(this: unknown) {
 			return this;
 		},
@@ -196,5 +203,25 @@ describe("the publish dialog", () => {
 		await screen.getByText("Ignored errors (1)").click();
 		await screen.getByRole("button", { name: /Go to text/ }).click();
 		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("shows why the publish was refused and keeps the dialog open", async () => {
+		const screen = await render(PublishDialog, props(`${FRONT}## A\n`));
+		const refused = Object.assign(new Error("refused"), {
+			status: 409,
+			body: { code: "hook-aborted", message: "The calendar is full." },
+		});
+		// SvelteKit calls the form's callback on submit; the publish is refused.
+		await remote.callback?.({ submit: () => Promise.reject(refused) });
+		await expect
+			.element(screen.getByRole("alert"))
+			.toHaveTextContent("The calendar is full.");
+		await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
+	});
+
+	it("shows no refusal once the publish succeeds", async () => {
+		const screen = await render(PublishDialog, props(`${FRONT}## A\n`));
+		await remote.callback?.({ submit: () => Promise.resolve(true) });
+		expect(screen.getByRole("alert").elements()).toEqual([]);
 	});
 });
