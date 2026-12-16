@@ -15,6 +15,12 @@ const IMAGE = "axllent/mailpit:v1.34";
 const SMTP_PORT = 1025;
 const HTTP_PORT = 8025;
 
+/**
+ * How long an end-to-end test waits for a mail. The send limit is shared by the whole instance (sends per minute),
+ * and a mail over it waits for the next minute's window, so a wait covers one window plus the delivery itself.
+ */
+export const MAIL_WAIT_MS = 90_000;
+
 /** A mail as Mailpit lists it: who it went to, its subject and the names of its files. */
 export interface CaughtMail {
 	id: string;
