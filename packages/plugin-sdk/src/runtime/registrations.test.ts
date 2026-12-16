@@ -18,6 +18,7 @@ function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
 		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => "job-id"),
+		cancelQueued: vi.fn(async () => 2),
 	};
 	const registrations = createRegistrations(deps as RegistrationDeps);
 	return { deps, registrations, todos: registrations.registrar(TODOS) };
@@ -157,6 +158,7 @@ describe("declared actions", () => {
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
 			enqueue: vi.fn(async () => null),
+			cancelQueued: vi.fn(async () => 0),
 		});
 		const todos = registrations.registrar(TODOS, ["listMine", "add"]);
 		todos.actions.define("listMine", action() as never);
@@ -177,6 +179,7 @@ describe("declared actions", () => {
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
 			enqueue: vi.fn(async () => null),
+			cancelQueued: vi.fn(async () => 0),
 		});
 		const todos = registrations.registrar(TODOS, ["both"]);
 		expect(() =>
@@ -265,6 +268,21 @@ describe("jobs", () => {
 			{},
 		);
 		await expect(todos.jobs.enqueue("other", {})).rejects.toThrow(
+			'Job "other" is not defined by builtin:todos',
+		);
+	});
+
+	it("cancels its own queued jobs under a key, and refuses others", async () => {
+		const { deps, todos } = setup();
+		todos.jobs.define("rebuild", vi.fn() as never);
+		await expect(todos.jobs.cancel("rebuild", { key: "k" })).resolves.toEqual({
+			cancelled: 2,
+		});
+		expect(deps.cancelQueued).toHaveBeenCalledWith(
+			"builtin:todos/rebuild",
+			"k",
+		);
+		await expect(todos.jobs.cancel("other", { key: "k" })).rejects.toThrow(
 			'Job "other" is not defined by builtin:todos',
 		);
 	});

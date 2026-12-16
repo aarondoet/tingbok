@@ -1,14 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 
 const enqueue = vi.hoisted(() => vi.fn(async () => "job-1"));
-vi.mock("../server/jobs/index.ts", () => ({ jobs: () => ({ enqueue }) }));
+const cancelQueued = vi.hoisted(() => vi.fn(async () => 2));
+vi.mock("../server/jobs/index.ts", () => ({
+	jobs: () => ({ enqueue, cancelQueued }),
+}));
 
-const { enqueuePluginJob, lateBoundJobs } = await import("./queue.ts");
+const { cancelPluginJob, enqueuePluginJob, lateBoundJobs } =
+	await import("./queue.ts");
 const { PLUGIN_JOB_RETRY } = await import("@tingbok/plugin-sdk/runtime/server");
 
 /** A job definition as the registrations make it: the name and a handler, with the plugin retry policy. */
 const job = (name: string, handler: () => Promise<string>) =>
 	({ name, retry: PLUGIN_JOB_RETRY, handler }) as never;
+
+describe("cancelling a plugin job", () => {
+	it("cancels the queued jobs under the key on the instance's queue, and gives the count", async () => {
+		await expect(cancelPluginJob("builtin:todos/rebuild", "k")).resolves.toBe(
+			2,
+		);
+		expect(cancelQueued).toHaveBeenCalledWith("builtin:todos/rebuild", "k");
+	});
+});
 
 describe("enqueuing a plugin job", () => {
 	it("enqueues on the instance's queue with the same name, data and options", async () => {

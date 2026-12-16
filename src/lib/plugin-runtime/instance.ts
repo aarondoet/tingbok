@@ -25,7 +25,7 @@ import { config } from "../server/startup.ts";
 import { subscribeWebhooks } from "../server/webhooks/index.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
-import { enqueuePluginJob } from "./queue.ts";
+import { cancelPluginJob, enqueuePluginJob } from "./queue.ts";
 import {
 	createRegistrations,
 	type Registrations,
@@ -109,6 +109,7 @@ export const registrations: Registrations = createRegistrations({
 	isActive: (plugin) => activeOrder.includes(plugin),
 	subscribeEvent: subscribeWebhooks,
 	enqueue: enqueuePluginJob,
+	cancelQueued: cancelPluginJob,
 });
 
 /** Runs a transaction on a plugin's own connection. */

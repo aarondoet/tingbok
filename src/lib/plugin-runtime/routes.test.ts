@@ -37,6 +37,7 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => null),
+		cancelQueued: vi.fn(async () => 0),
 	});
 	const plugin = registrations.registrar(TODOS);
 	const seen: { input?: unknown; actor?: unknown } = {};

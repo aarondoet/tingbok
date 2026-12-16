@@ -94,6 +94,8 @@ export type RegistrationDeps = {
 	isActive(plugin: PluginId): boolean;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
+	/** Cancels the queued jobs of one job under a key (`jobs().cancelQueued`). */
+	cancelQueued(name: JobName, key: string): Promise<number>;
 	/** The queue's enqueue (`jobs().enqueue`): the job's name, payload and options. */
 	enqueue(
 		name: JobName,
@@ -115,6 +117,10 @@ export type PluginRegistrations = {
 			payload: object,
 			options?: { key?: string; startAfter?: Temporal.Instant },
 		): Promise<void>;
+		cancel(
+			name: string,
+			options: { key: string },
+		): Promise<{ cancelled: number }>;
 	};
 	events: {
 		define<S extends GenericSchema>(
@@ -327,6 +333,17 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							: {}),
 					};
 					await deps.enqueue(registered.name, payload, queueOptions);
+				},
+				async cancel(name, options) {
+					const registered = ownJobs(name);
+					if (!registered) {
+						throw new RegistrationError(
+							`Job "${name}" is not defined by ${plugin}`,
+						);
+					}
+					return {
+						cancelled: await deps.cancelQueued(registered.name, options.key),
+					};
 				},
 			},
 			sitemap: {

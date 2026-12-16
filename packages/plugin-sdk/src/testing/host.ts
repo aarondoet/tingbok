@@ -170,6 +170,8 @@ export interface RecordedEvent {
 export interface RecordedJob {
 	name: string;
 	payload: unknown;
+	/** The job's singleton key, when it was enqueued with one. */
+	key?: string;
 }
 
 /** A call of `ctx.protocols.editBlocks` a plugin made: the protocol, the block type and the actor. The change is kept for the test to run. */
@@ -831,9 +833,21 @@ export async function createTestHost(
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		subscribeEvent: () => {},
-		enqueue: async (name, payload) => {
-			enqueued.push({ name, payload });
+		enqueue: async (name, payload, options) => {
+			enqueued.push({ name, payload, key: options?.singletonKey });
 			return null;
+		},
+		// The testkit runs no queue: a cancelled job is simply taken off the recorded list.
+		cancelQueued: async (name, key) => {
+			let cancelled = 0;
+			for (let index = enqueued.length - 1; index >= 0; index -= 1) {
+				const job = enqueued[index]!;
+				if (job.name === name && job.key === key) {
+					enqueued.splice(index, 1);
+					cancelled += 1;
+				}
+			}
+			return cancelled;
 		},
 	});
 	const entries = order.flatMap((id) => {

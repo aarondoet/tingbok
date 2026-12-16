@@ -39,6 +39,11 @@ export interface Jobs {
 		data: object,
 		options?: EnqueueOptions,
 	): Promise<string | null>;
+	/**
+	 * Cancels the jobs of one name that are still queued (waiting or retrying, never running) under one
+	 * singleton key. Resolves to how many were cancelled; once cancelled, the key can be queued again.
+	 */
+	cancelQueued(name: JobName, key: string): Promise<number>;
 	health(): Promise<JobsHealth>;
 	/** Waits up to `timeoutMs` for running jobs to finish, then closes the connection. */
 	stop(timeoutMs: number): Promise<void>;

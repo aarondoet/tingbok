@@ -52,6 +52,7 @@ function fixture(
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => null),
+		cancelQueued: vi.fn(async () => 0),
 	});
 	const handler = vi.fn(
 		options.handler ??

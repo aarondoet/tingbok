@@ -72,6 +72,20 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("accepts a job that setup defines and cancels (the queue does nothing while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				ctx.jobs.define("sync", async () => undefined);
+				await ctx.jobs.cancel("sync", { key: "all" });
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+
 	it("reports a setup that throws, naming the plugin", async () => {
 		const entry: SetupEntry = {
 			actions: {},

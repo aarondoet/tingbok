@@ -638,6 +638,52 @@ describe("runJob in the testkit", () => {
 	});
 });
 
+describe("jobs.cancel in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("takes a plugin's queued jobs under a key off the recorded list, and the key can be queued again", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+				ctx.jobs.define<{ n: number }>("sweep", async () => {});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			const jobs = captured!.jobs;
+			await jobs.enqueue("sweep", { n: 1 }, { key: "a" });
+			await jobs.enqueue("sweep", { n: 2 }, { key: "a" });
+			await jobs.enqueue("sweep", { n: 3 }, { key: "b" });
+			expect(await jobs.cancel("sweep", { key: "a" })).toEqual({
+				cancelled: 2,
+			});
+			expect(host.enqueued).toEqual([
+				{ name: "example:hello/sweep", payload: { n: 3 }, key: "b" },
+			]);
+			await jobs.enqueue("sweep", { n: 4 }, { key: "a" });
+			expect(host.enqueued.map((job) => job.payload)).toEqual([
+				{ n: 3 },
+				{ n: 4 },
+			]);
+			expect(await jobs.cancel("sweep", { key: "unknown" })).toEqual({
+				cancelled: 0,
+			});
+			await expect(jobs.cancel("missing", { key: "a" })).rejects.toThrow(
+				'Job "missing" is not defined by example:hello',
+			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("the testkit's rate limit", () => {
 	const database = useTestDatabase();
 	it("counts requests per window on the testkit clock and resets when the window ends", async () => {

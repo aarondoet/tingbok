@@ -56,6 +56,10 @@ export type ContextRegistrations = Pick<
 			payload: object,
 			options?: { key?: string; startAfter?: Temporal.Instant },
 		): Promise<void>;
+		cancel(
+			name: string,
+			options: { key: string },
+		): Promise<{ cancelled: number }>;
 	};
 };
 

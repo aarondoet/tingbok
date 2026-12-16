@@ -67,6 +67,7 @@ export async function setupRegistrations(
 			events.push(name);
 		},
 		enqueue: async () => undefined,
+		cancelQueued: async () => 0,
 	});
 	const registrar = registrations.registrar(id, declared);
 	const services = {

@@ -14,6 +14,11 @@ export function enqueuePluginJob(
 	return jobs().enqueue(name, data, options);
 }
 
+/** Cancels the queued jobs of one plugin job under a singleton key (see `Jobs.cancelQueued`). */
+export function cancelPluginJob(name: JobName, key: string): Promise<number> {
+	return jobs().cancelQueued(name, key);
+}
+
 /**
  * The plugin jobs for the queue at startup. Each handler looks its definition up when the job runs, so
  * a development reload that defines the job again (`registrations.forget`, then the setup) is the one

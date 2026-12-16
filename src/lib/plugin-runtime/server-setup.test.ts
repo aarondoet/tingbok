@@ -124,6 +124,7 @@ describe("the setup of the bundled servers", () => {
 			isActive: () => true,
 			subscribeEvent: () => undefined,
 			enqueue: vi.fn() as never,
+			cancelQueued: vi.fn(async () => 0),
 		});
 		const plugins = new ServerPlugins(deps());
 		const log = { error: vi.fn() };

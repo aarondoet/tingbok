@@ -190,7 +190,7 @@ export interface Routes {
 	): void;
 }
 
-/** `ctx.jobs`: keyed job handlers and enqueueing. */
+/** `ctx.jobs`: keyed job handlers, enqueueing and cancelling. */
 export interface Jobs {
 	define<P>(name: string, handler: (payload: P) => Promise<void>): void;
 	enqueue<P>(
@@ -198,6 +198,15 @@ export interface Jobs {
 		payload: P,
 		options?: { key?: string; startAfter?: Temporal.Instant },
 	): Promise<void>;
+	/**
+	 * Cancels this plugin's jobs named `name` that are still waiting under `key` (not running): the job
+	 * whose time has not come, or one that is retrying. A running job is never stopped, so its handler must
+	 * still check its state. Resolves to how many were cancelled; the key can be used again afterwards.
+	 */
+	cancel(
+		name: string,
+		options: { key: string },
+	): Promise<{ cancelled: number }>;
 }
 
 /** `ctx.events`: events emitted through the outbox; webhooks subscribe to `<ns>:<name>/<event>`. */
