@@ -6,6 +6,7 @@ import EventForm from "./EventForm.svelte";
 import EventList from "./EventList.svelte";
 import EventRow from "./EventRow.svelte";
 import SharedCalendarWidget from "./SharedCalendarWidget.svelte";
+import UpcomingWidget from "./UpcomingWidget.svelte";
 import UserCalendars from "./UserCalendars.svelte";
 
 // The components other plugins mount (`CalendarPicker`, `EventForm`, `EventList` and its `EventRow`,
@@ -14,5 +15,7 @@ export default defineClient(({ ui }) => {
 	ui.settingsPanel("user", UserCalendars);
 	ui.settingsPanel("admin", AdminCalendars);
 	ui.settingWidget("calendar-shared", SharedCalendarWidget);
+	// "My upcoming" on the dashboard: the user's own events, from the calendars they chose to show.
+	ui.dashboardWidget(UpcomingWidget);
 	return { CalendarPicker, CalendarBadge, EventForm, EventList, EventRow };
 });

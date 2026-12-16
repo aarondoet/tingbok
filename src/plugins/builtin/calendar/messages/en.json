@@ -388,5 +388,13 @@
 	"error_account_not_found": {
 		"message": "That account no longer exists.",
 		"description": "Error: the account was removed."
+	},
+	"upcoming_title": {
+		"message": "My upcoming",
+		"description": "Heading of the dashboard widget that lists the signed-in user's events of the next fourteen days."
+	},
+	"upcoming_intro": {
+		"message": "Your events for the next 14 days, from the calendars you chose to show.",
+		"description": "Explains which events the dashboard widget \"My upcoming\" lists."
 	}
 }

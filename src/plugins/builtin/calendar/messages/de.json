@@ -388,5 +388,13 @@
 	"error_account_not_found": {
 		"message": "Dieses Konto gibt es nicht mehr.",
 		"description": "Error: the account was removed."
+	},
+	"upcoming_title": {
+		"message": "Meine nächsten Termine",
+		"description": "Überschrift des Dashboard-Abschnitts, der die Termine der nächsten vierzehn Tage zeigt."
+	},
+	"upcoming_intro": {
+		"message": "Ihre Termine für die nächsten 14 Tage aus den Kalendern, die Sie anzeigen lassen.",
+		"description": "Erklärt, welche Termine der Dashboard-Abschnitt „Meine nächsten Termine“ zeigt."
 	}
 }
