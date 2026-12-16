@@ -6,11 +6,15 @@ import {
 	provisionPlugin,
 	relayPluginEvents,
 } from "#lib/plugin-runtime/db.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { config } from "#lib/server/startup.ts";
 import type { RequestHandler } from "./$types";
 
 /** Marks test-only code; a build without test routes must not contain it (scripts/check-no-test-routes.ts). */
 const MARKER = "tingbok-test-route";
+
+/** The payloads of each observed plugin event, by event name. */
+const observed: Record<string, unknown[]> = {};
 
 /**
  * Test-only. `?op=provision&id=…&folder=…` provisions a plugin (its schema, login and migrations) on
@@ -35,12 +39,27 @@ async function handle(url: URL) {
 				for (let i = 0; i < count; i++) {
 					// raw-sql: a plugin writes its own event with a statement of its own.
 					await tx.execute(
-						sql`INSERT INTO _outbox (name, payload) VALUES (${name}, '{}'::jsonb)`,
+						sql`INSERT INTO _outbox (name, payload) VALUES (${name}, ${JSON.stringify({ i })}::text::jsonb)`,
 					);
 				}
 			});
 			return json({ emitted: count, marker: MARKER });
 		}
+		case "observe": {
+			const name = url.searchParams.get("name") ?? "";
+			if (observed[name] === undefined) {
+				observed[name] = [];
+				hookEngine.hooksFor(id).after(name as never, (payload: unknown) => {
+					observed[name]!.push(payload);
+				});
+			}
+			return json({ observing: name, marker: MARKER });
+		}
+		case "observed":
+			return json({
+				events: observed[url.searchParams.get("name") ?? ""] ?? [],
+				marker: MARKER,
+			});
 		case "relay":
 			return json({ relayed: await relayPluginEvents(), marker: MARKER });
 		default:

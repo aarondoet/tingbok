@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import * as v from "valibot";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import type { ServerContext } from "../plugin/context.ts";
@@ -142,33 +143,38 @@ describe("the testkit's protocol reader", () => {
 			).toBeUndefined();
 			const system = { kind: "system" } as const;
 			expect(
-				await ctx.protocols.editBlocks(
-					"t",
-					"note",
-					(block) => ({ body: `${block.body}!` }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "t",
+					lang: "note",
+					change: (block) => ({ body: `${block.body}!` }),
+					actor: system,
+				}),
 			).toEqual({ changed: true });
 			expect(blocks[0]!.body).toBe("one!");
 			expect(blocks[1]!.body).toBe("secret");
 			expect(
-				await ctx.protocols.editBlocks("t", "other", () => undefined, system),
+				await ctx.protocols.editBlocks({
+					protocolId: "t",
+					lang: "other",
+					change: () => undefined,
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 			expect(
-				await ctx.protocols.editBlocks(
-					"u",
-					"note",
-					() => ({ body: "x" }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "u",
+					lang: "note",
+					change: () => ({ body: "x" }),
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 			expect(
-				await ctx.protocols.editBlocks(
-					"zz",
-					"note",
-					() => ({ body: "x" }),
-					system,
-				),
+				await ctx.protocols.editBlocks({
+					protocolId: "zz",
+					lang: "note",
+					change: () => ({ body: "x" }),
+					actor: system,
+				}),
 			).toEqual({ changed: false });
 		} finally {
 			await host.close();
@@ -204,32 +210,37 @@ describe("the testkit's protocol reader", () => {
 			expect(text).toContain("date: 2027-02-01");
 			expect(text).toContain('location: "Hall"');
 			await expect(
-				ctx.protocols.editFrontMatter(protocolId, "location", () => undefined, {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId,
+					key: "location",
+					change: () => undefined,
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: true });
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).not.toContain("location");
 			await expect(
-				ctx.protocols.editFrontMatter(
+				ctx.protocols.editFrontMatter({
 					protocolId,
-					"date",
-					() => "2027-02-08 18:30",
-					{ kind: "system" },
-				),
+					key: "date",
+					change: () => "2027-02-08 18:30",
+					actor: { kind: "system" },
+				}),
 			).resolves.toEqual({ changed: true });
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).toContain("date: 2027-02-08T18:30:00");
-			await ctx.protocols.editFrontMatter(
+			await ctx.protocols.editFrontMatter({
 				protocolId,
-				"date",
-				() => "2027-03-01",
-				{
+				key: "date",
+				change: () => "2027-03-01",
+				actor: {
 					kind: "system",
 				},
-			);
+			});
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).toContain("date: 2027-03-01");
@@ -240,13 +251,23 @@ describe("the testkit's protocol reader", () => {
 				date: Temporal.PlainDate.from("2027-02-02"),
 			} as never);
 			await expect(
-				ctx.protocols.editFrontMatter(protocolId, "date", () => 7, {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId,
+					key: "date",
+					change: () => 7,
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: false });
 			await expect(
-				ctx.protocols.editFrontMatter("no-such-planned", "date", () => "x", {
-					kind: "system",
+				ctx.protocols.editFrontMatter({
+					protocolId: "no-such-planned",
+					key: "date",
+					change: () => "x",
+					actor: {
+						kind: "system",
+					},
 				}),
 			).resolves.toEqual({ changed: false });
 			// The same origin key returns the planned protocol it created, and a deletion forgets the key.
@@ -365,8 +386,13 @@ describe("the testkit's protocol reader", () => {
 				await ctx.protocols.readTree("a", { version: "public" }),
 			).toBeUndefined();
 			expect(
-				await ctx.protocols.editFrontMatter("a", "attendees", () => [], {
-					kind: "system",
+				await ctx.protocols.editFrontMatter({
+					protocolId: "a",
+					key: "attendees",
+					change: () => [],
+					actor: {
+						kind: "system",
+					},
 				}),
 			).toEqual({ changed: false });
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
@@ -384,7 +410,11 @@ describe("the testkit's protocol reader", () => {
 				options: { version?: "public" | "internal"; blockRef?: string },
 				actor: { kind: "system" } | { kind: "anonymous" },
 			) => {
-				const exported = await ctx.protocols.exportPdf(id, options, actor);
+				const exported = await ctx.protocols.exportPdf({
+					protocolId: id,
+					...options,
+					actor,
+				});
 				return exported && new TextDecoder().decode(exported.bytes);
 			};
 			expect(await pdf("a", {}, { kind: "system" })).toBe("%PDF-fake public a");
@@ -434,31 +464,44 @@ describe("the testkit's actor-aware permission check", () => {
 		try {
 			const ctx = captured!;
 			const permission = "builtin:printer.print";
-			expect(await ctx.permissions.allows({ kind: "system" }, permission)).toBe(
-				true,
-			);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission),
+				await ctx.permissions.allows({ actor: { kind: "system" }, permission }),
 			).toBe(true);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "ana" }, permission, {
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "bo" },
+					permission,
+				}),
+			).toBe(true);
+			expect(
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "ana" },
+					permission,
 					groups: ["board"],
 				}),
 			).toBe(true);
 			expect(
-				await ctx.permissions.allows({ kind: "user", id: "bo" }, permission, {
+				await ctx.permissions.allows({
+					actor: { kind: "user", id: "bo" },
+					permission,
 					groups: ["board"],
 				}),
 			).toBe(false);
 			expect(
-				await ctx.permissions.allows({ kind: "anonymous" }, permission),
+				await ctx.permissions.allows({
+					actor: { kind: "anonymous" },
+					permission,
+				}),
 			).toBe(false);
 			expect(
-				await ctx.permissions.allows({ kind: "token", id: "t-1" }, permission),
+				await ctx.permissions.allows({
+					actor: { kind: "token", id: "t-1" },
+					permission,
+				}),
 			).toBe(false);
-			expect(await ctx.permissions.allows({ kind: "user" }, permission)).toBe(
-				false,
-			);
+			expect(
+				await ctx.permissions.allows({ actor: { kind: "user" }, permission }),
+			).toBe(false);
 		} finally {
 			await host.close();
 		}
@@ -590,6 +633,171 @@ describe("runJob in the testkit", () => {
 			await expect(
 				host.runJob("example:hello" as PluginId, "missing"),
 			).rejects.toThrow("No job example:hello/missing");
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's plugin events", () => {
+	const database = useTestDatabase();
+
+	it("delivers a plugin's own event to its observer once, when the test delivers events", async () => {
+		const hello = await load("example-hello");
+		let ping:
+			| { emit: (tx: never, payload: { id: string }) => Promise<unknown> }
+			| undefined;
+		const seen: unknown[] = [];
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				ping = ctx.events.define("ping", v.object({ id: v.string() })) as never;
+				// Another event's observer: it is passed over, not run, when `ping` is delivered.
+				ctx.hooks.after("example:hello/other" as never, () => {
+					seen.push("other");
+				});
+				ctx.hooks.after("example:hello/ping" as never, (payload) => {
+					seen.push(payload);
+				});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			await ping!.emit(host.db("example:hello" as PluginId) as never, {
+				id: "p1",
+			});
+			expect(seen).toEqual([]);
+			await host.deliverEvents();
+			expect(seen).toEqual([{ id: "p1" }]);
+			await host.deliverEvents();
+			expect(seen).toHaveLength(1);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's protocol finder", () => {
+	const database = useTestDatabase();
+
+	it("filters and pages the given and planned protocols the way the host does", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+			protocols: [
+				{ id: "b", typeId: "t", publicText: "open", internalText: "open" },
+				{
+					id: "a",
+					typeId: "u",
+					publicText: "open",
+					internalText: "open",
+					publishedAt: "2026-01-06T10:00:00Z",
+				},
+			],
+		});
+		try {
+			const ctx = captured!;
+			await ctx.protocols.createPlanned({
+				originKey: "meeting-1",
+				typeId: "t",
+				date: Temporal.PlainDate.from("2026-02-02"),
+				frontMatter: {},
+				agenda: [],
+			});
+			const ids = async (options: Parameters<typeof ctx.protocols.find>[0]) =>
+				(await ctx.protocols.find(options)).protocols.map((p) => p.id);
+
+			expect(await ids({ limit: 10 })).toEqual(["a", "b", "planned-1"]);
+			expect(await ids({ typeId: "t", limit: 10 })).toEqual(["b", "planned-1"]);
+			expect(await ids({ status: "published", limit: 10 })).toEqual(["a"]);
+			expect(await ids({ status: "planned", limit: 10 })).toEqual([
+				"planned-1",
+			]);
+			expect(
+				await ids({
+					dateFrom: Temporal.PlainDate.from("2026-02-01"),
+					limit: 10,
+				}),
+			).toEqual(["planned-1"]);
+			expect(
+				await ids({
+					dateTo: Temporal.PlainDate.from("2026-01-31"),
+					limit: 10,
+				}),
+			).toEqual(["a", "b"]);
+
+			const first = await ctx.protocols.find({ limit: 2 });
+			expect(first.protocols.map((p) => p.id)).toEqual(["a", "b"]);
+			expect(first.next).toBe("2026-01-05|b");
+			const second = await ctx.protocols.find({
+				limit: 2,
+				after: first.next,
+			});
+			expect(second.protocols.map((p) => p.id)).toEqual(["planned-1"]);
+			expect(second.next).toBeUndefined();
+
+			await expect(ctx.protocols.find({ limit: 0 })).rejects.toThrow(
+				"limit must be 1 to 200",
+			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("jobs.cancel in the testkit", () => {
+	const database = useTestDatabase();
+
+	it("takes a plugin's queued jobs under a key off the recorded list, and the key can be queued again", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+				ctx.jobs.define<{ n: number }>("sweep", async () => {});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			const jobs = captured!.jobs;
+			await jobs.enqueue("sweep", { n: 1 }, { key: "a" });
+			await jobs.enqueue("sweep", { n: 2 }, { key: "a" });
+			await jobs.enqueue("sweep", { n: 3 }, { key: "b" });
+			expect(await jobs.cancel("sweep", { key: "a" })).toEqual({
+				cancelled: 2,
+			});
+			expect(host.enqueued).toEqual([
+				{ name: "example:hello/sweep", payload: { n: 3 }, key: "b" },
+			]);
+			await jobs.enqueue("sweep", { n: 4 }, { key: "a" });
+			expect(host.enqueued.map((job) => job.payload)).toEqual([
+				{ n: 3 },
+				{ n: 4 },
+			]);
+			expect(await jobs.cancel("sweep", { key: "unknown" })).toEqual({
+				cancelled: 0,
+			});
+			await expect(jobs.cancel("missing", { key: "a" })).rejects.toThrow(
+				'Job "missing" is not defined by example:hello',
+			);
 		} finally {
 			await host.close();
 		}

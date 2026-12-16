@@ -347,6 +347,47 @@ describe("protocolReader", () => {
 		notPlanned,
 	);
 
+	it("gives the host's writers the fields of the option objects, in their positional order", async () => {
+		const writeFrontMatter = vi.fn(async () => ({ changed: true }));
+		const writeBlocks = vi.fn(async () => ({ changed: false }));
+		const renderPdf = vi.fn(async () => undefined);
+		const wired = protocolReader(
+			deps,
+			parseFor,
+			writeFrontMatter,
+			writeBlocks,
+			renderPdf,
+			notPlanned,
+		);
+		const actor = { kind: "system" } as const;
+		const change = () => "x";
+		const blockChange = () => undefined;
+		await expect(
+			wired.editFrontMatter({ protocolId: "p", key: "date", change, actor }),
+		).resolves.toEqual({ changed: true });
+		expect(writeFrontMatter).toHaveBeenCalledWith("p", "date", change, actor);
+		await expect(
+			wired.editBlocks({
+				protocolId: "p",
+				lang: "en",
+				change: blockChange,
+				actor,
+			}),
+		).resolves.toEqual({ changed: false });
+		expect(writeBlocks).toHaveBeenCalledWith("p", "en", blockChange, actor);
+		await wired.exportPdf({
+			protocolId: "p",
+			version: "internal",
+			blockRef: "b1",
+			actor,
+		});
+		expect(renderPdf).toHaveBeenCalledWith(
+			"p",
+			{ version: "internal", blockRef: "b1" },
+			actor,
+		);
+	});
+
 	it("hands planned protocols to the planned operations, with an empty front matter and agenda by default", async () => {
 		const planned = {
 			create: vi.fn(async () => ({ protocolId: "planned-1", created: true })),
@@ -447,6 +488,112 @@ describe("protocolReader", () => {
 		const [first] = ids;
 		const rest = await reader.listIds({ after: first!, limit: 1000 });
 		expect(rest).toEqual(ids.slice(1));
+	});
+});
+
+describe("protocolReader.find", () => {
+	const finder = protocolReader(
+		deps,
+		parseFor,
+		notWired,
+		notWired,
+		notWired,
+		notPlanned,
+	);
+
+	/** The listed day of each protocol, as the summary reports it, and the ids in the order `find` must give. */
+	async function expectedOrder(ids: string[]): Promise<string[]> {
+		const listed = await Promise.all(
+			ids.map(async (id) => ({
+				id,
+				day: (await finder.get(id))!.date.toString().slice(0, 10),
+			})),
+		);
+		// Plain comparison, as the database orders: dates and canonical UUID text compare bytewise.
+		const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+		return listed
+			.sort((a, b) => before(a.day, b.day) || before(a.id, b.id))
+			.map((row) => row.id);
+	}
+
+	it("finds protocols by type, status and date, ordered by date then id, and pages with a cursor", async () => {
+		// raw-sql: a meeting type of its own, so that no other test's protocols match.
+		const [type] = await database.sql`
+			INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Find', 'FD', false) RETURNING id`;
+		const typeId = type!.id as string;
+		const planned = await newProtocol(typeId);
+		const early = await newProtocol(typeId, {
+			status: "draft",
+			startsAtLocal: "2031-03-03 09:00:00",
+		});
+		const late = await newProtocol(typeId, {
+			status: "draft",
+			startsAtLocal: "2031-03-04 10:00:00",
+		});
+		const dated = await newProtocol(typeId, {
+			status: "draft",
+			startsAtLocal: "2031-03-04 08:00:00",
+		});
+		const ids = [planned, early, late, dated];
+		const order = await expectedOrder(ids);
+		// A planned protocol has no start, so it is listed under its slug's date, which comes before 2031.
+		expect(order[0]).toBe(planned);
+
+		const everything = await finder.find({ typeId, limit: 10 });
+		expect(everything.protocols.map((p) => p.id)).toEqual(order);
+		expect(everything.next).toBeUndefined();
+
+		const wide = await finder.find({ limit: 200 });
+		expect(wide.protocols.map((p) => p.id)).toContain(planned);
+
+		const drafts = await finder.find({ typeId, status: "draft", limit: 10 });
+		expect(drafts.protocols.map((p) => p.id)).toEqual(
+			order.filter((id) => id !== planned),
+		);
+
+		const sameDay = await finder.find({
+			typeId,
+			dateFrom: Temporal.PlainDate.from("2031-03-04"),
+			dateTo: Temporal.PlainDate.from("2031-03-04"),
+			limit: 10,
+		});
+		expect(sameDay.protocols.map((p) => p.id)).toEqual(
+			order.filter((id) => id === late || id === dated),
+		);
+
+		const fromLater = await finder.find({
+			typeId,
+			dateFrom: Temporal.PlainDate.from("2031-03-04"),
+			limit: 10,
+		});
+		expect(fromLater.protocols.map((p) => p.id)).toEqual(
+			order.filter((id) => id === late || id === dated),
+		);
+		const untilEarly = await finder.find({
+			typeId,
+			dateTo: Temporal.PlainDate.from("2031-03-03"),
+			limit: 10,
+		});
+		expect(untilEarly.protocols.map((p) => p.id)).toEqual([planned, early]);
+
+		const first = await finder.find({ typeId, limit: 2 });
+		expect(first.protocols.map((p) => p.id)).toEqual(order.slice(0, 2));
+		expect(first.next).toBeDefined();
+		const second = await finder.find({ typeId, limit: 2, after: first.next });
+		expect(second.protocols.map((p) => p.id)).toEqual(order.slice(2));
+		expect(second.next).toBeUndefined();
+	});
+
+	it("refuses a page size outside 1 to 200 and a cursor it did not give", async () => {
+		await expect(finder.find({ limit: 0 })).rejects.toThrow(
+			"limit must be 1 to 200",
+		);
+		await expect(finder.find({ limit: 201 })).rejects.toThrow(
+			"limit must be 1 to 200",
+		);
+		await expect(
+			finder.find({ limit: 10, after: "not-a-cursor" }),
+		).rejects.toThrow("invalid protocol cursor");
 	});
 });
 

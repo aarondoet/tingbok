@@ -14,6 +14,7 @@ import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
 import {
 	createHookEngine,
+	dependenciesFrom,
 	type HookEngine,
 	pointModesFrom,
 } from "@tingbok/plugin-sdk/runtime";
@@ -25,7 +26,7 @@ import { config } from "../server/startup.ts";
 import { subscribeWebhooks } from "../server/webhooks/index.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
-import { enqueuePluginJob } from "./queue.ts";
+import { cancelPluginJob, enqueuePluginJob } from "./queue.ts";
 import {
 	createRegistrations,
 	type Registrations,
@@ -50,13 +51,15 @@ export async function recordDeadLetter(
 	await auditHookFailed(db(), details);
 }
 
+/** The bundled manifests, as the engine reads a plugin's hook points and dependencies. */
+const manifests = () => bundled.map((entry) => entry.manifest);
+
 /** The instance's engine. Its `after` handlers are outbox handlers; a dead one is audited. */
 export const hookEngine: HookEngine<Transaction> =
 	createHookEngine<Transaction>({
 		activeOrder: () => activeOrder,
-		pluginPointModes: pointModesFrom(() =>
-			bundled.map((entry) => entry.manifest),
-		),
+		pluginPointModes: pointModesFrom(manifests),
+		dependenciesOf: dependenciesFrom(manifests),
 		afterHandler: (name, event, deliver) => {
 			if (!outboxHandlers.get(name)) {
 				outboxHandlers.register({
@@ -109,6 +112,7 @@ export const registrations: Registrations = createRegistrations({
 	isActive: (plugin) => activeOrder.includes(plugin),
 	subscribeEvent: subscribeWebhooks,
 	enqueue: enqueuePluginJob,
+	cancelQueued: cancelPluginJob,
 });
 
 /** Runs a transaction on a plugin's own connection. */

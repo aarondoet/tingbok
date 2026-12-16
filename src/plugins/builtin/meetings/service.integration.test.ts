@@ -233,18 +233,18 @@ describe("planning the meetings of a protocol", () => {
 			typeId: BOARD,
 			meetings: [meetingOf("N-11", { date: "2027-02-08 18:00" })],
 		});
-		expect(protocols.editFrontMatter).toHaveBeenCalledWith(
-			"planned-new",
-			"date",
-			expect.any(Function),
-			{ kind: "system" },
-		);
-		expect(protocols.editFrontMatter).toHaveBeenCalledWith(
-			"planned-new",
-			"location",
-			expect.any(Function),
-			{ kind: "system" },
-		);
+		expect(protocols.editFrontMatter).toHaveBeenCalledWith({
+			protocolId: "planned-new",
+			key: "date",
+			change: expect.any(Function),
+			actor: { kind: "system" },
+		});
+		expect(protocols.editFrontMatter).toHaveBeenCalledWith({
+			protocolId: "planned-new",
+			key: "location",
+			change: expect.any(Function),
+			actor: { kind: "system" },
+		});
 	});
 });
 

@@ -1,5 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import * as v from "valibot";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
 import type { Values } from "@tingbok/plugin-sdk/runtime";
 import { db } from "#lib/server/db/index.ts";
@@ -9,6 +10,10 @@ import type { RequestHandler } from "./$types";
 /** Marks test-only code; a build without test routes must not contain it (scripts/check-no-test-routes.ts). */
 const MARKER = "tingbok-test-route";
 const PLUGIN = "fixture:settings" as const;
+
+/** The `settings.changed` payloads this process observed. */
+const observedChanges: unknown[] = [];
+let observing = false;
 
 /** The fixture plugin's settings: one secret per scope. */
 const schemas = {
@@ -31,6 +36,18 @@ const schemas = {
  * writes a patch.
  */
 async function handle(url: URL) {
+	if (url.searchParams.get("op") === "observe") {
+		if (!observing) {
+			observing = true;
+			hookEngine.core.after("settings.changed", (payload) => {
+				observedChanges.push(payload);
+			});
+		}
+		return json({ observing, marker: MARKER });
+	}
+	if (url.searchParams.get("op") === "observed") {
+		return json({ changes: observedChanges, marker: MARKER });
+	}
 	if (url.searchParams.get("op") === "type") {
 		const suffix = crypto.randomUUID().slice(0, 8);
 		const [row] = await db()

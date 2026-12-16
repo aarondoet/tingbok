@@ -157,6 +157,20 @@ export function createJobs({
 			});
 		},
 
+		async cancelQueued(name, key) {
+			// raw-sql: pg-boss's own cancel also reaches a running job; this update is limited to the states before
+			// `active`, sets the columns pg-boss sets when it cancels, and runs in one statement. installJobs grants
+			// the app login UPDATE on the queue's tables.
+			const rows = await database.execute<{ id: string }>(sql`
+				UPDATE ${sql.identifier(JOBS_SCHEMA)}.job
+				SET state = 'cancelled', completed_on = ${sql.identifier(JOBS_SCHEMA)}.job_now()
+				WHERE name = ${queueName(name)}
+				AND singleton_key = ${key}
+				AND state < 'active'
+				RETURNING id`);
+			return rows.length;
+		},
+
 		async health(): Promise<JobsHealth> {
 			started();
 			// raw-sql: pg-boss's queue counters are refreshed by its monitor, so the live job states are

@@ -248,19 +248,29 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `type.save` | before, after | saving a meeting type's settings (`before` runs for an update; creating a type has the `after` event only) | `typeId` |
 | `attachment.upload` | before, after | uploading an attachment | `protocolId`, `typeId`, `name`; a `before` patch may rename the file. The `after` event adds `attachmentId` |
 | `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
+| `settings.changed` | after | a plugin's settings change in a scope, in the transaction that stores them; the outbox event is `core:settings.changed` | `pluginId`, `scope` (`global`, `user` or `meetingType`), `scopeId?`, `changed` (the names of the keys, never their values). A plugin receives it for its own settings and those of the plugins it declares as dependencies |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
+
+**Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.
 
 ## HTTP routes
 
-`ctx.routes.add(method, path, route)` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+`ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+
+## Signatures
+
+The SDK takes one options object instead of three or more positional arguments, so a parameter can be added later without breaking a call. A call names what it passes, for example `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` and `ctx.permissions.allows({ actor, permission, groups })`. Two positional arguments are used only when both are required and of different kinds, such as a name and a payload.
 
 ## Public API and versions
 
 A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.
 
-- Removing or changing a part of the API is a **major** bump.
+- Removing or changing a part of the API is a **major** bump, from 1.0 on.
 - Adding a part is a **minor** bump.
 - A fix that changes no part of the API is a **patch** bump, which the check does not require.
+- **Before 1.0 (0.x), any change may break dependents**, as SemVer allows in the development phase. The check still asks for a minor bump for each change, so the version shows that something changed. Moving to 1.0.0 is the author's decision, and the rules above apply from then on.
+
+**Deprecation.** From 1.0 on, mark a member `@deprecated` in the release before you remove or change it, and say what replaces it. The check then accepts the removal without comment. Removing a member that was not marked first is still accepted (the major bump is what matters), but `plugin-versions` and `tingbok-plugin check` print a warning. Only exports can be marked this way for now; `@deprecated` on an export is read from its declaration, so it works for a value you return from `setup` as well as a value declared as an export. A hook point or a permission in the manifest takes `deprecated: true`, and a settings key takes `v.metadata({ deprecated: true })` in its schema. The snapshot lists them in the same `deprecated` list, and marking them needs no bump either.
 
 From the host checkout, write the snapshot after a change, and commit it in the plugin repository:
 

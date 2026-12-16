@@ -405,8 +405,8 @@ function plannedProtocols(): PlannedProtocols {
 export function livePermissionsAllows(
 	protocols: PluginPermissionDeps,
 ): ServerContext["permissions"]["allows"] {
-	return (actor, permission, options) =>
-		allowsPluginActor(protocols, actor, permission, options);
+	return ({ actor, permission, groups }) =>
+		allowsPluginActor(protocols, actor, permission, { groups });
 }
 
 function contextFor(

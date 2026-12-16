@@ -1,7 +1,9 @@
 /*
  * The plain values of `builtin:mail` that the manifest, the queue and the transport share. This file
- * imports nothing, so every module can read it without loading the plugin's messages or the mail library.
+ * imports nothing at runtime (only the SDK's types), so every module can read it without loading the
+ * plugin's messages or the mail library.
  */
+import type { HookSpec } from "@tingbok/plugin-sdk";
 
 /** The instance default language: the one template every meeting type must fill completely. */
 export const DEFAULT_LOCALE = "en";
@@ -52,8 +54,46 @@ export interface MailExports {
 	}>;
 }
 
+/**
+ * A new mail as `mail.before-queue` shows it, before it is stored. A handler may patch the subject, the
+ * text, the HTML body or the recipient, or veto the mail. The recipient is an address, not a handle.
+ */
+export interface MailBeforeQueue {
+	kind: string;
+	to: string;
+	subject: string;
+	text?: string;
+	html?: string;
+	locale?: string;
+	protocolId?: string;
+	typeId?: string;
+	personId?: string;
+}
+
+/**
+ * A mail's send result as `mail.sent` and `mail.failed` report it. It names the mail and its context, but
+ * neither the address nor the error text.
+ */
+export interface MailDelivery {
+	deliveryId: string;
+	kind: string;
+	protocolId?: string;
+	typeId?: string;
+	personId?: string;
+}
+
+/** A failed send: `final` is true when no attempt is left, false when the send is retried. */
+export interface MailFailed extends MailDelivery {
+	final: boolean;
+}
+
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:mail": MailExports;
+	}
+	interface PluginHookPoints {
+		"builtin:mail/mail.before-queue": HookSpec<MailBeforeQueue, "before">;
+		"builtin:mail/mail.sent": HookSpec<MailDelivery, "after">;
+		"builtin:mail/mail.failed": HookSpec<MailFailed, "after">;
 	}
 }

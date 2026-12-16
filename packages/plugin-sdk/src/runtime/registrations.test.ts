@@ -18,6 +18,7 @@ function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
 		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
 		subscribeEvent: vi.fn(),
 		enqueue: vi.fn(async () => "job-id"),
+		cancelQueued: vi.fn(async () => 2),
 	};
 	const registrations = createRegistrations(deps as RegistrationDeps);
 	return { deps, registrations, todos: registrations.registrar(TODOS) };
@@ -90,7 +91,11 @@ describe("routes", () => {
 	it("matches a route of an active plugin by method and path", () => {
 		const { registrations, todos } = setup();
 		const handler = vi.fn();
-		todos.routes.add("GET", "/items/:id", route({ handler }) as never);
+		todos.routes.add({
+			method: "GET",
+			path: "/items/:id",
+			...route({ handler }),
+		} as never);
 		const found = registrations.match(TODOS, "GET", ["items", "7"]);
 		expect(found?.params).toEqual({ id: "7" });
 		expect(found?.route.plugin).toBe(TODOS);
@@ -102,12 +107,16 @@ describe("routes", () => {
 
 	it("prefers the route with more literal segments", () => {
 		const { registrations, todos } = setup();
-		todos.routes.add("GET", "/items/:id", route({ auth: "public" }) as never);
-		todos.routes.add(
-			"GET",
-			"/items/export",
-			route({ auth: "public" }) as never,
-		);
+		todos.routes.add({
+			method: "GET",
+			path: "/items/:id",
+			...route({ auth: "public" }),
+		} as never);
+		todos.routes.add({
+			method: "GET",
+			path: "/items/export",
+			...route({ auth: "public" }),
+		} as never);
 		expect(
 			registrations.match(TODOS, "GET", ["items", "export"])?.route.path,
 		).toBe("/items/export");
@@ -118,16 +127,28 @@ describe("routes", () => {
 
 	it("refuses an unknown method, a conflicting shape and a malformed path", () => {
 		const { todos } = setup();
-		todos.routes.add("GET", "/items/:id", route() as never);
+		todos.routes.add({
+			method: "GET",
+			path: "/items/:id",
+			...route(),
+		} as never);
 		expect(() =>
-			todos.routes.add("GET", "/items/:key", route() as never),
+			todos.routes.add({
+				method: "GET",
+				path: "/items/:key",
+				...route(),
+			} as never),
 		).toThrow("conflicts with /items/:id");
 		expect(() =>
-			todos.routes.add("TRACE" as never, "/items", route() as never),
+			todos.routes.add({
+				method: "TRACE" as never,
+				path: "/items",
+				...route(),
+			} as never),
 		).toThrow('Unknown HTTP method "TRACE"');
-		expect(() => todos.routes.add("GET", "items", route() as never)).toThrow(
-			RegistrationError,
-		);
+		expect(() =>
+			todos.routes.add({ method: "GET", path: "items", ...route() } as never),
+		).toThrow(RegistrationError);
 	});
 });
 
@@ -137,6 +158,7 @@ describe("declared actions", () => {
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
 			enqueue: vi.fn(async () => null),
+			cancelQueued: vi.fn(async () => 0),
 		});
 		const todos = registrations.registrar(TODOS, ["listMine", "add"]);
 		todos.actions.define("listMine", action() as never);
@@ -157,6 +179,7 @@ describe("declared actions", () => {
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
 			enqueue: vi.fn(async () => null),
+			cancelQueued: vi.fn(async () => 0),
 		});
 		const todos = registrations.registrar(TODOS, ["both"]);
 		expect(() =>
@@ -249,6 +272,21 @@ describe("jobs", () => {
 		);
 	});
 
+	it("cancels its own queued jobs under a key, and refuses others", async () => {
+		const { deps, todos } = setup();
+		todos.jobs.define("rebuild", vi.fn() as never);
+		await expect(todos.jobs.cancel("rebuild", { key: "k" })).resolves.toEqual({
+			cancelled: 2,
+		});
+		expect(deps.cancelQueued).toHaveBeenCalledWith(
+			"builtin:todos/rebuild",
+			"k",
+		);
+		await expect(todos.jobs.cancel("other", { key: "k" })).rejects.toThrow(
+			'Job "other" is not defined by builtin:todos',
+		);
+	});
+
 	it("refuses an invalid or duplicate job name", () => {
 		const { todos } = setup();
 		expect(() => todos.jobs.define("Rebuild", vi.fn() as never)).toThrow(
@@ -266,10 +304,10 @@ describe("forgetting a plugin", () => {
 		const { registrations, todos, deps } = setup();
 		const other = registrations.registrar(OTHER);
 		todos.actions.define("listMine", action() as never);
-		todos.routes.add("GET", "/items", route() as never);
+		todos.routes.add({ method: "GET", path: "/items", ...route() } as never);
 		todos.jobs.define("rebuild", vi.fn() as never);
 		todos.events.define("task-done", v.object({}));
-		other.routes.add("GET", "/items", route() as never);
+		other.routes.add({ method: "GET", path: "/items", ...route() } as never);
 		other.actions.define("listMine", action() as never);
 		other.jobs.define("rebuild", vi.fn() as never);
 		other.events.define("task-done", v.object({}));
@@ -344,10 +382,14 @@ describe("identity handlers", () => {
 describe("active routes", () => {
 	it("lists the routes of the active plugins only", () => {
 		const { registrations, todos } = setup([TODOS]);
-		todos.routes.add("GET", "/items/:id", route() as never);
+		todos.routes.add({
+			method: "GET",
+			path: "/items/:id",
+			...route(),
+		} as never);
 		registrations
 			.registrar(OTHER)
-			.routes.add("GET", "/items", route() as never);
+			.routes.add({ method: "GET", path: "/items", ...route() } as never);
 		expect(registrations.activeRoutes().map((r) => r.plugin)).toEqual([TODOS]);
 	});
 });

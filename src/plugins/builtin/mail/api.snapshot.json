@@ -15,7 +15,26 @@
 			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"mail.before-queue": {
+				"modes": [
+					"before"
+				],
+				"name": "mail.before-queue"
+			},
+			"mail.failed": {
+				"modes": [
+					"after"
+				],
+				"name": "mail.failed"
+			},
+			"mail.sent": {
+				"modes": [
+					"after"
+				],
+				"name": "mail.sent"
+			}
+		},
 		"permissions": {
 			"builtin:mail.manage": {
 				"rule": {
@@ -318,5 +337,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:mail",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

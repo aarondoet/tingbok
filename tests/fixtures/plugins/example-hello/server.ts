@@ -16,7 +16,9 @@ export default defineServer({
 			permission: "example:hello.greet",
 			handler: async ({ name }) => ({ text: `${await word()}, ${name}!` }),
 		});
-		routes.add("GET", "/greeting", {
+		routes.add({
+			method: "GET",
+			path: "/greeting",
 			input: greetInput,
 			output: greetOutput,
 			permission: "example:hello.greet",

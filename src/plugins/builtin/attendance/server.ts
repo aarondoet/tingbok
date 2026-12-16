@@ -165,12 +165,13 @@ export default defineServer({
 				) {
 					throw new Error(`No person ${input.personId} in the people registry`);
 				}
-				return ctx.protocols.editFrontMatter(
-					input.protocolId,
-					"attendees",
-					(current) => withPresence(current, input.personId, input.present),
+				return ctx.protocols.editFrontMatter({
+					protocolId: input.protocolId,
+					key: "attendees",
+					change: (current) =>
+						withPresence(current, input.personId, input.present),
 					actor,
-				);
+				});
 			},
 		});
 
@@ -179,16 +180,16 @@ export default defineServer({
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
 			handler: (input, { actor }) =>
-				ctx.protocols.editFrontMatter(
-					input.protocolId,
-					"attendees",
-					(current) =>
+				ctx.protocols.editFrontMatter({
+					protocolId: input.protocolId,
+					key: "attendees",
+					change: (current) =>
 						withTimes(current, input.personId, {
 							...(input.from !== undefined ? { from: input.from } : {}),
 							...(input.until !== undefined ? { until: input.until } : {}),
 						}),
 					actor,
-				),
+				}),
 		});
 
 		// A guest is written without its id first, so a refusal happens before the person exists; the id
@@ -198,22 +199,22 @@ export default defineServer({
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
 			handler: async (input, { actor }) => {
-				const placed = await ctx.protocols.editFrontMatter(
-					input.protocolId,
-					"attendees",
-					(current) => withGuest(current, input.name),
+				const placed = await ctx.protocols.editFrontMatter({
+					protocolId: input.protocolId,
+					key: "attendees",
+					change: (current) => withGuest(current, input.name),
 					actor,
-				);
+				});
 				const guest = await people.createGuest({
 					displayName: input.name,
 					...(input.note ? { note: input.note } : {}),
 				});
-				await ctx.protocols.editFrontMatter(
-					input.protocolId,
-					"attendees",
-					(current) => withGuestId(current, input.name, guest.personId),
+				await ctx.protocols.editFrontMatter({
+					protocolId: input.protocolId,
+					key: "attendees",
+					change: (current) => withGuestId(current, input.name, guest.personId),
 					actor,
-				);
+				});
 				return { personId: guest.personId, changed: placed.changed };
 			},
 		});

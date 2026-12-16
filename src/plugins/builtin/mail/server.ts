@@ -10,6 +10,7 @@ import {
 import { DELIVERY_STATES, type DeliveryState } from "./schema.ts";
 import {
 	fanOutPublication,
+	mailHooks,
 	isoOf,
 	listDeliveries,
 	MailInputError,
@@ -153,6 +154,7 @@ export default defineServer({
 			},
 			protocols: ctx.protocols,
 			people: () => ctx.plugins.get("builtin:people"),
+			...mailHooks(ctx),
 		});
 
 		// A publication mails its recipients. The `after` handler runs at least once; the keys make a repeat a no-op.

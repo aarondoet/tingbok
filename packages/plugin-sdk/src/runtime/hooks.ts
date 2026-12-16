@@ -59,6 +59,14 @@ const ALL_MODES: readonly HookMode[] = [
 const POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const HANDLER_ID = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * Core points whose payload is about one plugin: an `after` handler of a plugin receives the event only when
+ * that plugin is the subject or one it declares as a dependency. The value is the payload field naming the plugin.
+ */
+const SUBJECT_FIELD: Partial<Record<keyof CoreHookPoints, string>> = {
+	"settings.changed": "pluginId",
+};
+
 /** The modes of every core point (the SDK types them; this table is what the engine checks at runtime). */
 export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"protocol.create": ["before", "after"],
@@ -88,6 +96,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"attachment.delete": ["after"],
 	"plugin.enable": ["before", "after"],
 	"plugin.disable": ["before", "after"],
+	"settings.changed": ["after"],
 	"user.created": ["after"],
 	"user.updated": ["after"],
 	"user.deleted": ["after"],
@@ -146,6 +155,11 @@ export type HookEngineDeps<Tx> = {
 	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<string>;
 	/** The modes a plugin's point declares in its manifest, or undefined when it declares none. */
 	pluginPointModes?: (point: PointKey) => readonly HookMode[] | undefined;
+	/**
+	 * The plugins a plugin declares as dependencies, of any kind: the producers whose events it may observe
+	 * (`after` handlers on `<ns>:<name>/<event>`). A plugin always observes its own events too.
+	 */
+	dependenciesOf: (plugin: PluginId) => readonly PluginId[];
 	/** The per-call timeout (default `HOOK_TIMEOUT_MS`). */
 	timeoutMs?: number;
 	log: Pick<Logger, "debug" | "info" | "warn" | "error">;
@@ -200,6 +214,34 @@ export function pointModesFrom(
 			return manifest.hookPoints?.find((entry) => entry.name === name)?.modes;
 		}
 		return undefined;
+	};
+}
+
+/**
+ * `dependenciesOf` for an engine: the plugins each installed manifest declares as a dependency, of any
+ * kind. `manifests` is read at each call, as for `pointModesFrom`.
+ */
+export function dependenciesFrom(
+	manifests: () => Iterable<{
+		id: string;
+		dependencies?: {
+			required?: Record<string, string>;
+			optional?: Record<string, string>;
+			recommended?: Record<string, string>;
+		};
+	}>,
+): (plugin: PluginId) => readonly PluginId[] {
+	return (plugin) => {
+		for (const manifest of manifests()) {
+			if (manifest.id !== plugin) continue;
+			const declared = manifest.dependencies ?? {};
+			return [
+				...Object.keys(declared.required ?? {}),
+				...Object.keys(declared.optional ?? {}),
+				...Object.keys(declared.recommended ?? {}),
+			] as PluginId[];
+		}
+		return [];
 	};
 }
 
@@ -316,6 +358,24 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		if (declared !== undefined && !declared.includes(mode)) {
 			throw new TypeError(`${point} is not a ${mode} hook point`);
 		}
+		// A plugin event (`<ns>:<name>/<event>`) that no hook point declares: observed through the outbox.
+		const isEvent =
+			mode === "after" &&
+			owner !== "core" &&
+			point.includes("/") &&
+			declared === undefined &&
+			!definitions.has(point);
+		if (isEvent) {
+			const producer = point.slice(0, point.indexOf("/")) as PluginId;
+			const observes =
+				owner === producer ||
+				deps.dependenciesOf(owner as PluginId).includes(producer);
+			if (!observes) {
+				throw new TypeError(
+					`${owner} cannot observe the events of ${producer}: it must be ${producer} or declare it as a dependency`,
+				);
+			}
+		}
 		if (options.id !== undefined && !HANDLER_ID.test(options.id)) {
 			throw new TypeError(
 				`"${options.id}" is not a hook handler id: lowercase letters, digits and hyphens`,
@@ -342,13 +402,26 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		if (mode === "after") {
 			const name = handlerName(owner, point, id);
 			afterByHandler.set(name, registration);
-			deps.afterHandler(name, eventName(point), (payload, attempt) =>
-				deliverAfter(name, payload, attempt),
+			deps.afterHandler(
+				name,
+				isEvent ? point : eventName(point),
+				(payload, attempt) => deliverAfter(name, payload, attempt),
 			);
 		}
 	}
 
 	/** An `after` handler's delivery: skipped while its plugin is not active, else run and traced. */
+	/** Whether an `after` registration receives this payload: a subject-scoped point (`SUBJECT_FIELD`) only for its subject. */
+	function receives(registration: Registration, payload: unknown): boolean {
+		const subject = SUBJECT_FIELD[registration.point as keyof CoreHookPoints];
+		if (subject === undefined || registration.owner === "core") return true;
+		const about = (payload as Record<string, unknown>)[subject] as PluginId;
+		return (
+			about === registration.owner ||
+			deps.dependenciesOf(registration.owner as PluginId).includes(about)
+		);
+	}
+
 	async function deliverAfter(
 		name: string,
 		payload: unknown,
@@ -356,6 +429,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	): Promise<void> {
 		const registration = afterByHandler.get(name);
 		if (!registration || !isActive(registration.owner)) return;
+		if (!receives(registration, payload)) return;
 		try {
 			await guarded(registration, () =>
 				registration.handler(Object.freeze({ ...(payload as object) })),

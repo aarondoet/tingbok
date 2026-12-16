@@ -11,6 +11,7 @@ import type {
 	HttpMethod,
 	PluginDb,
 	PluginId,
+	RouteDeclaration,
 	RouteDef,
 	SitemapSource,
 } from "../index.ts";
@@ -93,6 +94,8 @@ export type RegistrationDeps = {
 	isActive(plugin: PluginId): boolean;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
+	/** Cancels the queued jobs of one job under a key (`jobs().cancelQueued`). */
+	cancelQueued(name: JobName, key: string): Promise<number>;
 	/** The queue's enqueue (`jobs().enqueue`): the job's name, payload and options. */
 	enqueue(
 		name: JobName,
@@ -105,11 +108,7 @@ export type RegistrationDeps = {
 export type PluginRegistrations = {
 	actions: { define(name: string, def: AnyAction): void };
 	routes: {
-		add(
-			method: HttpMethod,
-			path: string,
-			route: RouteDef<GenericSchema, GenericSchema>,
-		): void;
+		add(declaration: RouteDeclaration<GenericSchema, GenericSchema>): void;
 	};
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
@@ -118,6 +117,10 @@ export type PluginRegistrations = {
 			payload: object,
 			options?: { key?: string; startAfter?: Temporal.Instant },
 		): Promise<void>;
+		cancel(
+			name: string,
+			options: { key: string },
+		): Promise<{ cancelled: number }>;
 	};
 	events: {
 		define<S extends GenericSchema>(
@@ -265,7 +268,8 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 				},
 			},
 			routes: {
-				add(method, path, route) {
+				add(declaration) {
+					const { method, path, ...route } = declaration;
 					if (!METHODS.includes(method)) {
 						throw new RegistrationError(`Unknown HTTP method "${method}"`);
 					}
@@ -281,7 +285,13 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							`Route ${method} ${path} of ${plugin} conflicts with ${clash.path}`,
 						);
 					}
-					routes.push({ plugin, method, path, segments, route });
+					routes.push({
+						plugin,
+						method,
+						path,
+						segments,
+						route: route as RouteDef<GenericSchema, GenericSchema>,
+					});
 				},
 			},
 			jobs: {
@@ -323,6 +333,17 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							: {}),
 					};
 					await deps.enqueue(registered.name, payload, queueOptions);
+				},
+				async cancel(name, options) {
+					const registered = ownJobs(name);
+					if (!registered) {
+						throw new RegistrationError(
+							`Job "${name}" is not defined by ${plugin}`,
+						);
+					}
+					return {
+						cancelled: await deps.cancelQueued(registered.name, options.key),
+					};
 				},
 			},
 			sitemap: {
@@ -376,7 +397,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							const parsed = v.parse(schema, payload);
 							// raw-sql: writes the plugin's own _outbox, a host-managed table that Drizzle does not know; the name check is the table's.
 							await tx.execute(
-								sql`INSERT INTO ${sql.identifier(schemaName)}.${sql.identifier(OUTBOX_TABLE)} (name, payload) VALUES (${full}, ${JSON.stringify(parsed)}::jsonb)`,
+								sql`INSERT INTO ${sql.identifier(schemaName)}.${sql.identifier(OUTBOX_TABLE)} (name, payload) VALUES (${full}, ${JSON.stringify(parsed)}::text::jsonb)`,
 							);
 						},
 					};

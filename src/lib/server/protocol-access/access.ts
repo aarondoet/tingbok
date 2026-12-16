@@ -15,7 +15,9 @@ import type {
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
 import { blame } from "../collab/attribution.ts";
+import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
+import { protocol } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
@@ -201,7 +203,37 @@ export function dateOf(
 	return Temporal.PlainDate.from(match![1]!);
 }
 
-function summaryOf(row: ProtocolRow): ProtocolSummary {
+/** The columns a summary is built from (`find` selects them, `get` reads the whole row). */
+type SummaryRow = Pick<
+	ProtocolRow,
+	| "id"
+	| "slug"
+	| "typeId"
+	| "status"
+	| "hasInternal"
+	| "publishedAt"
+	| "startsAtLocal"
+	| "dateOnly"
+>;
+
+/** The protocols one `find` page returns, at most. */
+const FIND_MAX_LIMIT = 200;
+
+/** The date in a slug: `-<YYYY-MM-DD>` before an optional collision number (see `dateOf`). */
+const SLUG_DATE = "-(\\d{4}-\\d{2}-\\d{2})(?:-\\d+)?$";
+
+/** A `find` cursor: the date and id of the last protocol of a page. Plugins pass it back unchanged. */
+function cursorOf(row: SummaryRow): string {
+	return `${dateOf(row).toString().slice(0, 10)}|${row.id}`;
+}
+
+function parseCursor(cursor: string): { date: string; id: string } {
+	const match = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/.exec(cursor);
+	if (!match) throw new RangeError("invalid protocol cursor");
+	return { date: match[1]!, id: match[2]! };
+}
+
+function summaryOf(row: SummaryRow): ProtocolSummary {
 	return {
 		id: row.id,
 		slug: row.slug,
@@ -213,6 +245,69 @@ function summaryOf(row: ProtocolRow): ProtocolSummary {
 	};
 }
 
+type FindInput = Parameters<ProtocolReader["find"]>[0];
+
+/**
+ * The summaries of the protocols that match, ordered by listed date then id (`find` in the SDK). The listed date
+ * is the start or, for a planned protocol without one, the date in its slug: the same rule as `dateOf`, in SQL.
+ */
+async function findProtocols(
+	database: Database,
+	{ typeId, status, dateFrom, dateTo, after, limit }: FindInput,
+): ReturnType<ProtocolReader["find"]> {
+	if (!Number.isInteger(limit) || limit < 1 || limit > FIND_MAX_LIMIT) {
+		throw new RangeError(`limit must be 1 to ${FIND_MAX_LIMIT}`);
+	}
+	// raw-sql: the listed date (the start's date, else the slug's date) is an expression; db.query orders by columns only.
+	const listed = sql`COALESCE(${protocol.startsAtLocal}::date, substring(${protocol.slug} from ${SLUG_DATE}::text)::date)`;
+	const conditions: SQL[] = [];
+	if (typeId !== undefined) conditions.push(eq(protocol.typeId, typeId));
+	if (status !== undefined) conditions.push(eq(protocol.status, status));
+	if (dateFrom !== undefined) {
+		// raw-sql: the listed-date expression, compared with a bound date.
+		conditions.push(sql`${listed} >= ${dateFrom.toString()}::date`);
+	}
+	if (dateTo !== undefined) {
+		// raw-sql: the listed-date expression, compared with a bound date.
+		conditions.push(sql`${listed} <= ${dateTo.toString()}::date`);
+	}
+	if (after !== undefined) {
+		const cursor = parseCursor(after);
+		// raw-sql: a keyset cursor over the row (listed date, id), which db.query cannot express.
+		conditions.push(
+			sql`(${listed}, ${protocol.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`,
+		);
+	}
+	// raw-sql: the listed-date expression as the sort key (see `listed`).
+	const order = sql`${listed}`;
+	// One more row than the page size tells whether there is a next page.
+	const rows: SummaryRow[] = await database
+		.select({
+			id: protocol.id,
+			slug: protocol.slug,
+			typeId: protocol.typeId,
+			status: protocol.status,
+			hasInternal: protocol.hasInternal,
+			publishedAt: protocol.publishedAt,
+			startsAtLocal: protocol.startsAtLocal,
+			dateOnly: protocol.dateOnly,
+		})
+		.from(protocol)
+		.where(conditions.length > 0 ? and(...conditions) : undefined)
+		.orderBy(order, asc(protocol.id))
+		.limit(limit + 1);
+	const page = rows.slice(0, limit);
+	return {
+		protocols: page.map((row) => summaryOf(row)),
+		...(rows.length > limit ? { next: cursorOf(page[limit - 1]!) } : {}),
+	};
+}
+
+/** The option objects of the plugin reader's writes and export (`ctx.protocols`). */
+type FrontMatterInput = Parameters<ProtocolReader["editFrontMatter"]>[0];
+type BlocksInput = Parameters<ProtocolReader["editBlocks"]>[0];
+type PdfInput = Parameters<ProtocolReader["exportPdf"]>[0];
+
 /**
  * The protocol reader of plugins (`ctx.protocols`). It runs as the system actor, so the
  * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
@@ -223,11 +318,25 @@ export function protocolReader(
 	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
 	parseTree: (text: string) => SyntaxRoot,
 	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
-	writeFrontMatter: ProtocolReader["editFrontMatter"],
+	writeFrontMatter: (
+		protocolId: string,
+		key: string,
+		change: FrontMatterInput["change"],
+		actor: FrontMatterInput["actor"],
+	) => Promise<{ changed: boolean }>,
 	/** The write of a plugin's own blocks (`block-write.ts`), bound to the plugin. */
-	writeBlocks: ProtocolReader["editBlocks"],
+	writeBlocks: (
+		protocolId: string,
+		lang: string,
+		change: BlocksInput["change"],
+		actor: BlocksInput["actor"],
+	) => Promise<{ changed: boolean }>,
 	/** The PDF of a protocol for an actor (`pdf/plugin-export.ts`). */
-	renderPdf: ProtocolReader["exportPdf"],
+	renderPdf: (
+		protocolId: string,
+		options: { version?: PdfInput["version"]; blockRef?: PdfInput["blockRef"] },
+		actor: PdfInput["actor"],
+	) => ReturnType<ProtocolReader["exportPdf"]>,
 	/** Planned protocols for plugins (`protocols/planned.ts`): creation and the planned-only deletion. */
 	planned: {
 		create: (
@@ -245,9 +354,12 @@ export function protocolReader(
 		readText(protocolId, options) {
 			return readProtocolText(deps, protocolId, SYSTEM, options);
 		},
-		editFrontMatter: writeFrontMatter,
-		editBlocks: writeBlocks,
-		exportPdf: renderPdf,
+		editFrontMatter: ({ protocolId, key, change, actor }) =>
+			writeFrontMatter(protocolId, key, change, actor),
+		editBlocks: ({ protocolId, lang, change, actor }) =>
+			writeBlocks(protocolId, lang, change, actor),
+		exportPdf: ({ protocolId, version, blockRef, actor }) =>
+			renderPdf(protocolId, { version, blockRef }, actor),
 		async readTree(protocolId, options) {
 			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
 			return text === undefined ? undefined : parseTree(text);
@@ -288,5 +400,6 @@ export function protocolReader(
 			});
 			return rows.map((row) => row.id);
 		},
+		find: (options) => findProtocols(database, options),
 	};
 }

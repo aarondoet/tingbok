@@ -237,6 +237,20 @@ export interface CoreHookPoints {
 	>;
 	"plugin.enable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
 	"plugin.disable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
+	/**
+	 * Emitted in the transaction that stores a plugin's settings, with the names of the keys that changed
+	 * (never their values). An `after` handler gets it only for its own plugin's settings and those of a plugin
+	 * it declares as a dependency; `scopeId` is set for a user or a meeting type.
+	 */
+	"settings.changed": HookSpec<
+		{
+			pluginId: PluginId;
+			scope: "global" | "user" | "meetingType";
+			scopeId?: string;
+			changed: string[];
+		},
+		"after"
+	>;
 	/** Emitted once, when an account is first provisioned (the first login). */
 	"user.created": HookSpec<
 		{
@@ -357,6 +371,11 @@ export interface HookPointDef {
 	name: string;
 	modes?: readonly HookMode[];
 	description?: I18nKey;
+	/**
+	 * Marks the point deprecated in this release, before it is removed or changed (from 1.0 on). Recorded
+	 * in the API snapshot outside `api`, so marking it needs no version bump.
+	 */
+	deprecated?: boolean;
 }
 
 export interface HookOptions {
@@ -411,6 +430,21 @@ export type RunResult<K> = [ResultOf<K>] extends [never]
 		? ResultOf<K>[]
 		: ResultOf<K> | undefined;
 
+/**
+ * The events plugins emit, keyed `<ns>:<name>/<event>`, with their payloads. A producer types its events
+ * by augmenting this interface, as for `PluginHookPoints`, so the plugins that observe them get the payload:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginEvents {
+ *     "builtin:meetings/agenda-changed": { protocolId: string };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginEvents {}
+
 /** What a plugin registers hooks with (`ctx.hooks`). */
 export interface Hooks {
 	/**
@@ -433,6 +467,24 @@ export interface Hooks {
 	after<K extends HookPointFor<"after">>(
 		point: K,
 		handler: (payload: Readonly<PayloadOf<K>>) => void | Promise<void>,
+		options?: HookOptions,
+	): void;
+	/**
+	 * Observes an event a plugin emits (`ctx.events.define`, named `<ns>:<name>/<event>`). A plugin observes
+	 * its own events and those of the plugins it declares as dependencies, of any kind; anything else throws
+	 * at registration. Delivered through the outbox like the `after` hook points: at least once, so the
+	 * handler must be idempotent. Its payload is typed when the producer augments `PluginEvents`.
+	 */
+	after<K extends keyof PluginEvents>(
+		event: K,
+		handler: (payload: Readonly<PluginEvents[K]>) => void | Promise<void>,
+		options?: HookOptions,
+	): void;
+	after(
+		event: `${string}:${string}/${string}`,
+		handler: (
+			payload: Readonly<Record<string, unknown>>,
+		) => void | Promise<void>,
 		options?: HookOptions,
 	): void;
 	/**

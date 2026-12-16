@@ -21,6 +21,7 @@ export function hookHarness(database: Database, active: PluginId[] = []) {
 	const clock = new FakeClock("2026-12-11T10:00:00Z");
 	const engine = createHookEngine<Transaction>({
 		activeOrder: () => active,
+		dependenciesOf: () => [],
 		afterHandler: (name, event, deliver) => {
 			handlers.register({
 				name,

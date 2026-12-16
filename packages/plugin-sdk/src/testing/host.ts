@@ -13,6 +13,7 @@ import type {
 	ActionDeclarations,
 	OutboundHttp,
 	ProtocolReader,
+	ProtocolSummary,
 	Secrets,
 	ServerContext,
 	SettingsSchemas,
@@ -24,6 +25,7 @@ import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
 	createHookEngine,
+	dependenciesFrom,
 	type HookEngine,
 	pointModesFrom,
 } from "../runtime/hooks.ts";
@@ -45,6 +47,7 @@ import {
 import { ServerPlugins, setUpServers } from "../runtime/server-setup.ts";
 import {
 	pluginPassword,
+	OUTBOX_TABLE,
 	pluginSchemaName,
 	PluginDatabaseError,
 	provisionPluginSchema,
@@ -170,6 +173,8 @@ export interface RecordedEvent {
 export interface RecordedJob {
 	name: string;
 	payload: unknown;
+	/** The job's singleton key, when it was enqueued with one. */
+	key?: string;
 }
 
 /** A call of `ctx.protocols.editBlocks` a plugin made: the protocol, the block type and the actor. The change is kept for the test to run. */
@@ -288,7 +293,7 @@ function fakeProtocolReader(
 			"\n",
 		);
 	};
-	return {
+	const reader: ProtocolReader = {
 		get: async (id) => {
 			const found = find(id);
 			if (!found) {
@@ -346,7 +351,7 @@ function fakeProtocolReader(
 			};
 		},
 		// A planned protocol's front matter changes in its record; the testkit keeps no other document.
-		editFrontMatter: async (id, key, change) => {
+		editFrontMatter: async ({ protocolId: id, key, change }) => {
 			const record = planned.get(id);
 			if (record === undefined) return { changed: false };
 			if (key === "date") {
@@ -367,7 +372,7 @@ function fakeProtocolReader(
 			}
 			return { changed: next !== before };
 		},
-		editBlocks: async (protocolId, lang, change, actor) => {
+		editBlocks: async ({ protocolId, lang, change, actor }) => {
 			blockWrites.push({ protocolId, lang, actor, change });
 			let changed = false;
 			for (const block of find(protocolId)?.blocks ?? []) {
@@ -387,7 +392,7 @@ function fakeProtocolReader(
 				: undefined,
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
-		exportPdf: async (id, { version, blockRef }, actor) => {
+		exportPdf: async ({ protocolId: id, version, blockRef, actor }) => {
 			const found = find(id);
 			if (!found) return undefined;
 			if (version === "internal" && actor.kind !== "system") {
@@ -406,6 +411,36 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+		find: async ({ typeId, status, dateFrom, dateTo, after, limit }) => {
+			if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+				throw new RangeError("limit must be 1 to 200");
+			}
+			const afterId = after?.split("|")[1];
+			const ids = [...protocols.map((p) => p.id), ...planned.keys()].sort();
+			const matching: { summary: ProtocolSummary; listed: string }[] = [];
+			for (const id of ids) {
+				if (afterId !== undefined && id <= afterId) continue;
+				const summary = (await reader.get(id))!;
+				// The listed day as the host compares it: the first ten characters of the ISO form.
+				const listed = summary.date.toString().slice(0, 10);
+				if (
+					(typeId === undefined || summary.typeId === typeId) &&
+					(status === undefined || summary.status === status) &&
+					(dateFrom === undefined || listed >= dateFrom.toString()) &&
+					(dateTo === undefined || listed <= dateTo.toString())
+				) {
+					matching.push({ summary, listed });
+				}
+			}
+			const page = matching.slice(0, limit);
+			const last = page[page.length - 1];
+			return {
+				protocols: page.map((row) => row.summary),
+				...(matching.length > limit
+					? { next: `${last!.listed}|${last!.summary.id}` }
+					: {}),
+			};
+		},
 		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
 		createPlanned: async ({ originKey, typeId, date, frontMatter, agenda }) => {
 			const known = plannedByKey.get(originKey);
@@ -429,6 +464,7 @@ function fakeProtocolReader(
 			return { deleted: true };
 		},
 	};
+	return reader;
 }
 
 /**
@@ -485,16 +521,15 @@ function fakeRateLimit(
 function fakePermissionsAllows(
 	userGroups: Readonly<Record<string, readonly string[]>>,
 	permits: TestHostOptions["permits"],
-): (
-	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-	permission: string,
-	options?: { groups?: readonly string[] },
-) => Promise<boolean> {
-	return async (actor, permission, options = {}) => {
+): (input: {
+	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	permission: string;
+	groups?: readonly string[];
+}) => Promise<boolean> {
+	return async ({ actor, permission, groups = [] }) => {
 		if (permits !== undefined && !permits(actor, permission)) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
-		const groups = options.groups ?? [];
 		if (groups.length === 0) return true;
 		const held = userGroups[actor.id] ?? [];
 		return groups.some((group) => held.includes(group));
@@ -760,11 +795,11 @@ export async function createTestHost(
 	let eventSeq = 0;
 	/** The events whose after handlers have run: each event is delivered once. */
 	const delivered = new Set<string>();
+	const manifests = () => options.plugins.map((plugin) => plugin.manifest);
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
-		pluginPointModes: pointModesFrom(() =>
-			options.plugins.map((plugin) => plugin.manifest),
-		),
+		pluginPointModes: pointModesFrom(manifests),
+		dependenciesOf: dependenciesFrom(manifests),
 		afterHandler: (name, event, deliver) => {
 			afterHandlers.set(name, { event, deliver });
 		},
@@ -832,9 +867,21 @@ export async function createTestHost(
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		subscribeEvent: () => {},
-		enqueue: async (name, payload) => {
-			enqueued.push({ name, payload });
+		enqueue: async (name, payload, options) => {
+			enqueued.push({ name, payload, key: options?.singletonKey });
 			return null;
+		},
+		// The testkit runs no queue: a cancelled job is simply taken off the recorded list.
+		cancelQueued: async (name, key) => {
+			let cancelled = 0;
+			for (let index = enqueued.length - 1; index >= 0; index -= 1) {
+				const job = enqueued[index]!;
+				if (job.name === name && job.key === key) {
+					enqueued.splice(index, 1);
+					cancelled += 1;
+				}
+			}
+			return cancelled;
 		},
 	});
 	const entries = order.flatMap((id) => {
@@ -930,6 +977,22 @@ export async function createTestHost(
 					}
 				}
 				delivered.add(event.id);
+			}
+			// A plugin's own events (`ctx.events.define`) are written to its `_outbox`: deliver those as well.
+			for (const id of [...running]) {
+				// raw-sql: reads the plugin's own _outbox as the migrating login: the plugin's role may only insert there.
+				const rows =
+					await admin`SELECT id, name, payload FROM ${admin(pluginSchemaName(id))}.${admin(OUTBOX_TABLE)}`;
+				for (const row of rows) {
+					const key = `outbox:${row.id}`;
+					if (delivered.has(key)) continue;
+					for (const [, handler] of afterHandlers) {
+						if (handler.event === row.name) {
+							await handler.deliver(row.payload, 0);
+						}
+					}
+					delivered.add(key);
+				}
 			}
 		},
 		async close() {

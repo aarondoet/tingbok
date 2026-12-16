@@ -6,11 +6,13 @@ import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import {
+	exportDeprecations,
 	exportMembers,
 	generateApiSnapshot,
 	SNAPSHOT_COMPILER_OPTIONS,
 	type SetupEntry,
 	setupRegistrations,
+	settingsDeprecations,
 } from "./api-generate.ts";
 
 const message = Object.assign(() => "", { key: "m.title" });
@@ -63,6 +65,20 @@ describe("setupRegistrations", () => {
 			async setup(ctx) {
 				ctx.jobs.define("sync", async () => undefined);
 				await ctx.jobs.enqueue("sync", { all: true });
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+
+	it("accepts a job that setup defines and cancels (the queue does nothing while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				ctx.jobs.define("sync", async () => undefined);
+				await ctx.jobs.cancel("sync", { key: "all" });
 			},
 		};
 		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
@@ -138,6 +154,61 @@ describe("setupRegistrations", () => {
 			actions: {},
 			events: [],
 		});
+	});
+});
+
+describe("exportDeprecations", () => {
+	it("names the members marked @deprecated, also through a shorthand or identifier property", () => {
+		const { paths, program } = programOf({
+			"entry.ts": `
+/** @deprecated use hello */
+export const oldGreet = (name: string): string => name;
+export const hello = (name: string): string => name;
+/** @deprecated */
+const inline = (n: number) => n;
+const plainValue = 1;
+export default { setup: () => ({ oldGreet, hello, inline, renamed: oldGreet, plain: plainValue }) };
+`,
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([
+			"oldGreet",
+			"inline",
+			"renamed",
+		]);
+	});
+
+	it("follows a member imported from another module", () => {
+		const { paths, program } = programOf({
+			"lib.ts": "/** @deprecated */\nexport const old = 1 as number;",
+			"entry.ts":
+				"import { old } from './lib.ts';\nexport default { setup: () => ({ old }) };",
+		});
+		expect(exportDeprecations(program, paths[1]!)).toEqual(["old"]);
+	});
+
+	it("names a member that its declared return type marks as deprecated", () => {
+		const { paths, program } = programOf({
+			"typed.ts":
+				"interface Api {\n\t/** @deprecated */\n\told: (n: string) => string;\n\tfresh: () => void;\n}\nexport default { setup: (): Api => ({ old: (n: string) => n, fresh: () => undefined }) };",
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual(["old"]);
+	});
+
+	it("names nothing for a member a mapped type declares without a declaration", () => {
+		const { paths, program } = programOf({
+			"mapped.ts":
+				'export default { setup: () => ({} as Record<"a", number>) };',
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([]);
+	});
+
+	it("names nothing for members that are not deprecated, or for a value", () => {
+		const { paths, program } = programOf({
+			"entry.ts": "export default { setup: () => ({ a: 1 as number }) };",
+			"value.ts": "export default { setup: () => 2 as number };",
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([]);
+		expect(exportDeprecations(program, paths[1]!)).toEqual([]);
 	});
 });
 
@@ -290,6 +361,44 @@ describe("generateApiSnapshot", () => {
 		});
 	});
 
+	it("lists the deprecated exports of both entries, and omits the list when there are none", async () => {
+		const { paths, program } = programOf({
+			"server.ts":
+				"/** @deprecated */\nconst old = (n: string) => n;\nexport default { setup: () => ({ old, greet: (n: string) => n }) };",
+			"client.ts":
+				"/** @deprecated */\nconst Picker = 1 as number;\nexport default { setup: () => ({ Picker }) };",
+			"plain.ts": "export default { setup: () => ({ n: 1 as number }) };",
+		});
+		const snapshot = await generateApiSnapshot({
+			manifest,
+			server: {
+				file: paths[0]!,
+				entry: { actions: {}, setup: () => undefined },
+			},
+			client: { file: paths[1]! },
+			program,
+		});
+		expect(snapshot.deprecated).toEqual([
+			"exports.client.Picker",
+			"exports.server.old",
+		]);
+		const plain = await generateApiSnapshot({
+			manifest,
+			client: { file: paths[2]! },
+			program,
+		});
+		expect(plain).not.toHaveProperty("deprecated");
+		const serverOnly = await generateApiSnapshot({
+			manifest,
+			server: {
+				file: paths[0]!,
+				entry: { actions: {}, setup: () => undefined },
+			},
+			program,
+		});
+		expect(serverOnly.deprecated).toEqual(["exports.server.old"]);
+	});
+
 	it("has empty sections for a plugin without server or client entries", async () => {
 		const { program } = programOf({ "none.ts": "export default {};" });
 		const snapshot = await generateApiSnapshot({
@@ -347,5 +456,63 @@ describe("generateApiSnapshot", () => {
 				config: { schema: "object", entries: { days: { schema: "number" } } },
 			},
 		});
+	});
+});
+
+describe("deprecated manifest parts", () => {
+	const deprecatedManifest = {
+		id: ID,
+		version: "1.4.0",
+		apiVersion: "^1.0.0",
+		title: message,
+		description: message,
+		hookPoints: [
+			{ name: "sent", modes: ["after"], deprecated: true },
+			{ name: "kept", modes: ["before"] },
+		],
+		permissions: [
+			{ id: `${ID}.save`, scope: "global", label: message, deprecated: true },
+			{ id: `${ID}.open`, scope: "global", label: message },
+		],
+		settings: {
+			global: v.object({
+				label: v.string(),
+				old: v.optional(v.pipe(v.string(), v.metadata({ deprecated: true }))),
+				secret: v.pipe(v.string(), v.metadata({ secret: true })),
+			}),
+			meetingType: v.string(),
+		},
+	} as unknown as PluginManifest;
+
+	it("lists the deprecated hook point, permission and settings key, and keeps the marks out of api", async () => {
+		const { program } = programOf({
+			"plain.ts": "export default { setup: () => ({ n: 1 as number }) };",
+		});
+		const snapshot = await generateApiSnapshot({
+			manifest: deprecatedManifest,
+			program,
+		});
+		expect(snapshot.deprecated).toEqual([
+			"hookPoints.sent",
+			`permissions.${ID}.save`,
+			"settings.global.entries.old",
+		]);
+		expect(JSON.stringify(snapshot.api)).not.toContain('"deprecated"');
+		expect(snapshot.api.hookPoints).toHaveProperty("sent");
+		expect(snapshot.api.settings).toHaveProperty("global");
+	});
+
+	it("finds a settings key marked on the schema it wraps, and none in a scope that is not an object", () => {
+		expect(
+			settingsDeprecations({
+				global: v.object({
+					wrapped: v.optional(
+						v.optional(v.pipe(v.string(), v.metadata({ deprecated: true }))),
+					),
+				}),
+				user: v.string(),
+			}),
+		).toEqual(["settings.global.entries.wrapped"]);
+		expect(settingsDeprecations(undefined)).toEqual([]);
 	});
 });

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { useTestDatabase } from "../helpers/postgres.ts";
-import { startInstances } from "./harness.ts";
+import { startInstances, until } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
@@ -88,4 +88,41 @@ it("shows a meeting type's change on the other instance at once", async () => {
 		view = await call<View>(b!.url, `op=view&scope=type&id=${id}`);
 	}
 	expect(view.secrets).toEqual(["token"]);
+});
+
+it("runs settings.changed once across both instances, with the changed names and no values", async () => {
+	await call(a!.url, "op=observe");
+	await call(b!.url, "op=observe");
+	const { id } = await call<{ id: string }>(a!.url, "op=type");
+	await write(
+		b!.url,
+		{ label: "observed", token: "observed-secret" },
+		"type",
+		id,
+	);
+
+	type Change = {
+		pluginId: string;
+		scope: string;
+		scopeId?: string;
+		changed: string[];
+	};
+	const changesOf = async (): Promise<Change[]> => [
+		...(await call<{ changes: Change[] }>(a!.url, "op=observed")).changes,
+		...(await call<{ changes: Change[] }>(b!.url, "op=observed")).changes,
+	];
+	const forThisType = async () =>
+		(await changesOf()).filter((change) => change.scopeId === id);
+	await until(async () => (await forThisType()).length >= 1);
+	// Give a duplicate delivery the chance to show up.
+	await new Promise((resolve) => setTimeout(resolve, 1500));
+
+	const changes = await forThisType();
+	expect(changes).toHaveLength(1);
+	expect(changes[0]).toMatchObject({
+		pluginId: "fixture:settings",
+		scope: "meetingType",
+	});
+	expect(changes[0]!.changed.toSorted()).toEqual(["label", "token"]);
+	expect(JSON.stringify(changes)).not.toContain("observed-secret");
 });

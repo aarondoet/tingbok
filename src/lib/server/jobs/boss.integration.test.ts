@@ -37,6 +37,7 @@ const seen = {
 	transactional: [] as string[],
 	spread: [] as number[],
 	slow: { started: false, finished: false },
+	held: { runs: 0, finished: false },
 };
 
 // Each test works its own definitions; the queues of all of them are installed once.
@@ -77,6 +78,16 @@ const definitions = {
 		handler: async (data: object) => {
 			await new Promise((resolve) => setTimeout(resolve, 20));
 			seen.spread.push((data as { n: number }).n);
+		},
+	},
+	held: {
+		name: "test:queue/held",
+		keyed: true,
+		retry: { limit: 0, delaySeconds: 1, backoff: false },
+		handler: async () => {
+			seen.held.runs += 1;
+			await new Promise((resolve) => setTimeout(resolve, 800));
+			seen.held.finished = true;
 		},
 	},
 	slow: {
@@ -143,6 +154,43 @@ describe("the pg-boss job queue", () => {
 		expect(again).toBeNull();
 		expect(other).not.toBeNull();
 		expect((await jobs.health()).queued).toBeGreaterThanOrEqual(2);
+	});
+
+	it("cancels a queued keyed job, and the key can be queued again afterwards", async () => {
+		const jobs = await instance([definitions.keyed], false);
+		await jobs.enqueue(
+			definitions.keyed.name,
+			{},
+			{ singletonKey: "cancel-me" },
+		);
+		await expect(
+			jobs.cancelQueued(definitions.keyed.name, "cancel-me"),
+		).resolves.toBe(1);
+		await expect(
+			jobs.cancelQueued(definitions.keyed.name, "cancel-me"),
+		).resolves.toBe(0);
+		await expect(
+			jobs.cancelQueued(definitions.keyed.name, "never-queued"),
+		).resolves.toBe(0);
+		await expect(
+			jobs.enqueue(definitions.keyed.name, {}, { singletonKey: "cancel-me" }),
+		).resolves.not.toBeNull();
+	});
+
+	it("never cancels a running job: it finishes, and only the job queued behind it under the key is cancelled", async () => {
+		const jobs = await instance([definitions.held]);
+		await jobs.enqueue(definitions.held.name, {}, { singletonKey: "running" });
+		await until(() => seen.held.runs === 1);
+		// A singleton key guards queued jobs only, so a second job can wait behind the running one.
+		await expect(
+			jobs.enqueue(definitions.held.name, {}, { singletonKey: "running" }),
+		).resolves.not.toBeNull();
+		await expect(
+			jobs.cancelQueued(definitions.held.name, "running"),
+		).resolves.toBe(1);
+		await until(() => seen.held.finished);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(seen.held.runs).toBe(1);
 	});
 
 	it("runs a job enqueued in a committed transaction and never one from a rolled-back transaction", async () => {

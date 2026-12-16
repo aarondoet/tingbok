@@ -5,7 +5,9 @@ import * as v from "valibot";
 export default defineServer({
 	actions: {},
 	setup: ({ routes, protocols }) => {
-		routes.add("GET", "/text", {
+		routes.add({
+			method: "GET",
+			path: "/text",
 			input: v.object({ protocolId: v.string() }),
 			auth: "public",
 			handler: async ({ protocolId }) => ({

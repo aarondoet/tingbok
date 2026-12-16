@@ -262,14 +262,12 @@ export default defineServer({
 				input.printerId,
 			);
 			const version = input.version ?? "public";
-			const pdf = await ctx.protocols.exportPdf(
-				input.protocolId,
-				{
-					version,
-					...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
-				},
-				{ kind: "user", id: actor.id },
-			);
+			const pdf = await ctx.protocols.exportPdf({
+				protocolId: input.protocolId,
+				version,
+				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
+				actor: { kind: "user", id: actor.id },
+			});
 			if (pdf === undefined) throw new Error("protocol-not-found");
 			return queueJob(deps(), {
 				protocolId: input.protocolId,
@@ -290,7 +288,9 @@ export default defineServer({
 
 		/** Whether the actor may print on the printer: the print permission, and one of its allowed groups. */
 		const mayPrint = (actor: Actor, printer: StoredPrinter) =>
-			ctx.permissions.allows(actor, PRINT_PERMISSION, {
+			ctx.permissions.allows({
+				actor,
+				permission: PRINT_PERMISSION,
 				groups: printer.allowedGroups ?? [],
 			});
 
@@ -456,7 +456,8 @@ export default defineServer({
 					...(input.options !== undefined ? { options: input.options } : {}),
 				}),
 			listPrinters: (actor) => printersFor(actor),
-			canPrint: (actor) => ctx.permissions.allows(actor, PRINT_PERMISSION),
+			canPrint: (actor) =>
+				ctx.permissions.allows({ actor, permission: PRINT_PERMISSION }),
 		};
 		return api;
 	},

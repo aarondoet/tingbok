@@ -231,16 +231,18 @@ describe("the attendance server entry", () => {
 				{ db: {}, actor: USER },
 			),
 		).resolves.toEqual({ changed: true });
-		expect(ctx.protocols.editFrontMatter).toHaveBeenCalledWith(
-			"p-1",
-			"attendees",
-			expect.any(Function),
-			USER,
-		);
+		expect(ctx.protocols.editFrontMatter).toHaveBeenCalledWith({
+			protocolId: "p-1",
+			key: "attendees",
+			change: expect.any(Function),
+			actor: USER,
+		});
 		const writes = ctx.protocols.editFrontMatter as unknown as {
-			mock: { calls: [string, string, (current: unknown) => unknown][] };
+			mock: { calls: [{ change: (current: unknown) => unknown }][] };
 		};
-		expect(writes.mock.calls[0]![2](undefined)).toEqual([{ person: "P-3" }]);
+		expect(writes.mock.calls[0]![0]!.change(undefined)).toEqual([
+			{ person: "P-3" },
+		]);
 	});
 
 	it("sets the times of a listed person, clearing one that is null", async () => {
@@ -251,10 +253,10 @@ describe("the attendance server entry", () => {
 			{ db: {}, actor: USER },
 		);
 		const writes = ctx.protocols.editFrontMatter as unknown as {
-			mock: { calls: [string, string, (current: unknown) => unknown][] };
+			mock: { calls: [{ change: (current: unknown) => unknown }][] };
 		};
 		expect(
-			writes.mock.calls[0]![2]([{ person: "P-3", until: "20:00" }]),
+			writes.mock.calls[0]![0]!.change([{ person: "P-3", until: "20:00" }]),
 		).toEqual([{ person: "P-3", from: "18:30" }]);
 	});
 
@@ -273,7 +275,7 @@ describe("the attendance server entry", () => {
 		});
 		const writes = ctx.protocols.editFrontMatter as unknown as {
 			mock: {
-				calls: [string, string, (current: unknown) => unknown, unknown][];
+				calls: [{ change: (current: unknown) => unknown; actor: unknown }][];
 				invocationCallOrder: number[];
 			};
 		};
@@ -281,8 +283,10 @@ describe("the attendance server entry", () => {
 		expect(writes.mock.invocationCallOrder[0]!).toBeLessThan(
 			people.createGuest.mock.invocationCallOrder[0]!,
 		);
-		expect(writes.mock.calls[0]![2](undefined)).toEqual([{ guest: "Max" }]);
-		expect(writes.mock.calls[1]![2]([{ guest: "Max" }])).toEqual([
+		expect(writes.mock.calls[0]![0]!.change(undefined)).toEqual([
+			{ guest: "Max" },
+		]);
+		expect(writes.mock.calls[1]![0]!.change([{ guest: "Max" }])).toEqual([
 			{ guest: "Max", id: "P-77" },
 		]);
 	});
@@ -397,10 +401,10 @@ describe("the attendance server entry", () => {
 			{ db: {}, actor: USER },
 		);
 		const writes = ctx.protocols.editFrontMatter as unknown as {
-			mock: { calls: [string, string, (current: unknown) => unknown][] };
+			mock: { calls: [{ change: (current: unknown) => unknown }][] };
 		};
 		expect(
-			writes.mock.calls[0]![2]([{ person: "P-3", until: "20:00" }]),
+			writes.mock.calls[0]![0]!.change([{ person: "P-3", until: "20:00" }]),
 		).toEqual([{ person: "P-3", from: "18:30", until: "20:00" }]);
 	});
 
@@ -412,10 +416,10 @@ describe("the attendance server entry", () => {
 			{ db: {}, actor: USER },
 		);
 		const writes = ctx.protocols.editFrontMatter as unknown as {
-			mock: { calls: [string, string, (current: unknown) => unknown][] };
+			mock: { calls: [{ change: (current: unknown) => unknown }][] };
 		};
 		expect(
-			writes.mock.calls[0]![2]([{ person: "P-3", from: "18:30" }]),
+			writes.mock.calls[0]![0]!.change([{ person: "P-3", from: "18:30" }]),
 		).toEqual([{ person: "P-3", from: "18:30", until: "20:00" }]);
 	});
 

@@ -20,6 +20,12 @@ export type ApiSnapshot = {
 	id: string;
 	version: string;
 	api: Record<string, Json>;
+	/**
+	 * The paths of `api` marked `@deprecated` in this version. A member that is removed or changed
+	 * without being listed in the previous snapshot is reported as a warning, not a failure. Absent when
+	 * nothing is deprecated.
+	 */
+	deprecated?: string[];
 };
 
 export type Bump = "major" | "minor" | "none";
@@ -146,6 +152,11 @@ export type VersionCheck = {
 	ok: boolean;
 	required: Bump;
 	changes: ApiChange[];
+	/**
+	 * Notices that do not fail the check: a removal or change of a member the previous release (1.0.0 or
+	 * later) did not mark as deprecated. One line each.
+	 */
+	warnings: string[];
 	/** Why the check failed, or what it accepted; one line. */
 	message: string;
 };
@@ -174,17 +185,20 @@ export function checkApiVersion(
 			ok: true,
 			required: "none",
 			changes: [],
+			warnings: [],
 			message: `${head.id}: new plugin, version ${head.version}`,
 		};
 	}
 	const changes = apiChanges(base.api, head.api);
 	const required = requiredBump(changes);
 	const minimum = minimumVersion(base.version, required);
+	const warnings = undeprecatedChanges(base, changes);
 	if (compareVersions(head.version, minimum) >= 0) {
 		return {
 			ok: true,
 			required,
 			changes,
+			warnings,
 			message: `${head.id}: version ${head.version}`,
 		};
 	}
@@ -192,7 +206,44 @@ export function checkApiVersion(
 		required === "none"
 			? `version ${head.version} is lower than ${base.version}`
 			: `the public API changed (${describeChanges(changes)}) and needs at least ${minimum}; found ${head.version}`;
-	return { ok: false, required, changes, message: `${head.id}: ${reason}` };
+	return {
+		ok: false,
+		required,
+		changes,
+		warnings,
+		message: `${head.id}: ${reason}`,
+	};
+}
+
+/** Whether `path` is `prefix` or a member of it (`prefix.x`, `prefix[0]`). */
+function isWithin(path: string, prefix: string): boolean {
+	return (
+		path === prefix ||
+		path.startsWith(`${prefix}.`) ||
+		path.startsWith(`${prefix}[`)
+	);
+}
+
+/**
+ * The removals and changes of a 1.0.0 or later plugin that its previous snapshot did not mark as
+ * deprecated. Before 1.0 nothing is warned about: 0.x may break at any time. Warnings never fail the check.
+ */
+function undeprecatedChanges(
+	base: ApiSnapshot,
+	changes: readonly ApiChange[],
+): string[] {
+	if (base.version.startsWith("0.")) return [];
+	const deprecated = base.deprecated ?? [];
+	return changes
+		.filter(
+			(change) =>
+				change.kind !== "added" &&
+				!deprecated.some((prefix) => isWithin(change.path, prefix)),
+		)
+		.map(
+			(change) =>
+				`${change.path} ${change.kind === "removed" ? "was removed" : "was changed"} without being deprecated in ${base.version}`,
+		);
 }
 
 function sortKeys(value: Json): Json {
@@ -209,7 +260,15 @@ function sortKeys(value: Json): Json {
 
 /** The snapshot file's text: sorted keys, tabs and a final newline, so the file diffs cleanly. */
 export function formatSnapshot(snapshot: ApiSnapshot): string {
-	return `${JSON.stringify(sortKeys({ id: snapshot.id, version: snapshot.version, api: snapshot.api }), null, "\t")}\n`;
+	const file: Record<string, Json> = {
+		id: snapshot.id,
+		version: snapshot.version,
+		api: snapshot.api,
+	};
+	if (snapshot.deprecated !== undefined && snapshot.deprecated.length > 0) {
+		file.deprecated = [...snapshot.deprecated].sort();
+	}
+	return `${JSON.stringify(sortKeys(file), null, "\t")}\n`;
 }
 
 /** Reads a snapshot file's text; throws when it is not a snapshot. */
@@ -226,6 +285,20 @@ export function parseSnapshot(text: string): ApiSnapshot {
 	) {
 		throw new Error("the file is not a plugin API snapshot");
 	}
-	const { id, version, api } = json as ApiSnapshot;
-	return { id, version, api };
+	const { id, version, api, deprecated } = json as ApiSnapshot & {
+		deprecated?: unknown;
+	};
+	if (
+		deprecated !== undefined &&
+		(!Array.isArray(deprecated) ||
+			!deprecated.every((path) => typeof path === "string"))
+	) {
+		throw new Error("the file is not a plugin API snapshot");
+	}
+	return {
+		id,
+		version,
+		api,
+		...(deprecated !== undefined ? { deprecated: deprecated as string[] } : {}),
+	};
 }

@@ -256,6 +256,7 @@ describe("confidentiality of internal parts", () => {
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
+		expectNoMarkers(await reader.find({ limit: 200 }));
 		expect(
 			await canReadInternal(access, { kind: "user", id: "member" }, id),
 		).toBe(false);
@@ -293,21 +294,28 @@ describe("confidentiality of internal parts", () => {
 		for (const published of [false, true]) {
 			const id = await fixtureProtocol(published);
 			expect(
-				await reader.exportPdf(id, {}, { kind: "user", id: "member" }),
+				await reader.exportPdf({
+					protocolId: id,
+					actor: { kind: "user", id: "member" },
+				}),
 			).toBeDefined();
 			// Whatever an anonymous reader gets back is captured too and must hold no marker.
 			await reader
-				.exportPdf(id, {}, { kind: "anonymous" })
+				.exportPdf({ protocolId: id, actor: { kind: "anonymous" } })
 				.catch(() => undefined);
 			await expect(
-				reader.exportPdf(
-					id,
-					{ version: "internal" },
-					{ kind: "user", id: "member" },
-				),
+				reader.exportPdf({
+					protocolId: id,
+					version: "internal",
+					actor: { kind: "user", id: "member" },
+				}),
 			).rejects.toThrow();
 			await expect(
-				reader.exportPdf(id, { version: "internal" }, { kind: "anonymous" }),
+				reader.exportPdf({
+					protocolId: id,
+					version: "internal",
+					actor: { kind: "anonymous" },
+				}),
 			).rejects.toThrow();
 		}
 		expectNoMarkers(rendered);

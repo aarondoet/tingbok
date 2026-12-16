@@ -67,6 +67,7 @@ export async function setupRegistrations(
 			events.push(name);
 		},
 		enqueue: async () => undefined,
+		cancelQueued: async () => 0,
 	});
 	const registrar = registrations.registrar(id, declared);
 	const services = {
@@ -147,10 +148,10 @@ function apiOf(checker: ts.TypeChecker, part: ts.Type): ts.Type {
  * awaited; `void` and `undefined` add nothing; a value that is not an object is one member, `(value)`.
  * A per-caller export contributes the API its factory builds.
  */
-export function exportMembers(
+function exportedApis(
 	program: ts.Program,
 	file: string,
-): Record<string, string> {
+): { checker: ts.TypeChecker; apis: ts.Type[] } {
 	const source = program.getSourceFile(file);
 	if (!source) throw new Error(`${file} is not part of the program`);
 	const exported = source.statements.find(ts.isExportAssignment);
@@ -171,12 +172,23 @@ export function exportMembers(
 	const returned = checker.getReturnTypeOfSignature(signature);
 	// The checker awaits every return type of a setup (a promise gives its value, a generic its `Awaited<T>`).
 	const awaited = checker.getAwaitedType(returned) as ts.Type;
+	const apis = (awaited.isUnion() ? awaited.types : [awaited])
+		.map((part) => apiOf(checker, part))
+		.filter(
+			(api) => !(api.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)),
+		);
+	return { checker, apis };
+}
+
+export function exportMembers(
+	program: ts.Program,
+	file: string,
+): Record<string, string> {
+	const { checker, apis } = exportedApis(program, file);
 	const print = (type: ts.Type) =>
 		checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation);
 	const members: Record<string, string> = {};
-	for (const part of awaited.isUnion() ? awaited.types : [awaited]) {
-		const api = apiOf(checker, part);
-		if (api.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) continue;
+	for (const api of apis) {
 		const properties = checker.getPropertiesOfType(api);
 		if (properties.length === 0) {
 			members["(value)"] = print(api);
@@ -187,6 +199,75 @@ export function exportMembers(
 		}
 	}
 	return members;
+}
+
+/**
+ * Whether an exported member is marked `@deprecated`. The object `setup` returns has its own
+ * properties, which do not carry the JSDoc of the value they were given, so a property written as
+ * `name` or `name: identifier` is also checked on the variable it names.
+ */
+function isDeprecated(checker: ts.TypeChecker, property: ts.Symbol): boolean {
+	const tagged = (symbol: ts.Symbol) =>
+		symbol.getJsDocTags(checker).some((tag) => tag.name === "deprecated");
+	if (tagged(property)) return true;
+	const declaration = property.valueDeclaration;
+	if (declaration === undefined) return false;
+	let source: ts.Symbol | undefined;
+	if (ts.isShorthandPropertyAssignment(declaration)) {
+		source = checker.getShorthandAssignmentValueSymbol(declaration);
+	} else if (
+		ts.isPropertyAssignment(declaration) &&
+		ts.isIdentifier(declaration.initializer)
+	) {
+		source = checker.getSymbolAtLocation(declaration.initializer);
+	}
+	if (source && source.flags & ts.SymbolFlags.Alias) {
+		source = checker.getAliasedSymbol(source);
+	}
+	return source !== undefined && tagged(source);
+}
+
+/** Whether a settings key's schema, or the schema it wraps, carries `v.metadata({ deprecated: true })`. */
+function markedDeprecatedSetting(schema: unknown): boolean {
+	const node = schema as { pipe?: readonly unknown[]; wrapped?: unknown };
+	const marked = (node.pipe ?? []).some(
+		(action) =>
+			(action as { metadata?: { deprecated?: unknown } }).metadata
+				?.deprecated === true,
+	);
+	return (
+		marked ||
+		(node.wrapped !== undefined && markedDeprecatedSetting(node.wrapped))
+	);
+}
+
+/**
+ * The settings keys marked deprecated with `v.metadata({ deprecated: true })`, as
+ * `settings.<scope>.entries.<key>`. The metadata of a pipe is not part of the snapshot, so marking a
+ * key needs no bump; a scope that is not an object has no keys to mark.
+ */
+export function settingsDeprecations(settings: object | undefined): string[] {
+	return Object.entries(settings ?? {}).flatMap(([scope, schema]) => {
+		const entries =
+			(schema as { entries?: Record<string, unknown> }).entries ?? {};
+		return Object.entries(entries)
+			.filter(([, child]) => markedDeprecatedSetting(child))
+			.map(([key]) => `settings.${scope}.entries.${key}`);
+	});
+}
+
+/** The names of the exported members (of `setup`'s value) that are marked `@deprecated`. */
+export function exportDeprecations(
+	program: ts.Program,
+	file: string,
+): string[] {
+	const { checker, apis } = exportedApis(program, file);
+	return apis.flatMap((api) =>
+		checker
+			.getPropertiesOfType(api)
+			.filter((property) => isDeprecated(checker, property))
+			.map((property) => property.name),
+	);
 }
 
 /** A JSON value of a manifest section, or an empty object when the manifest has none. */
@@ -225,9 +306,10 @@ export async function generateApiSnapshot(
 				input.server.entry,
 			)
 		: { actions: {}, events: [] };
+	// `deprecated` is recorded in the snapshot's own list, so it stays out of `api` (no bump to mark it).
 	const hookPoints = (manifest.hookPoints ?? []).map((point) => [
 		point.name,
-		section(point),
+		withoutMembers(point, ["deprecated"]),
 	]);
 	const ruleActions = (manifest.ruleActions ?? []).map((action) => [
 		action.id,
@@ -235,11 +317,31 @@ export async function generateApiSnapshot(
 	]);
 	const permissions = (manifest.permissions ?? []).map((permission) => [
 		permission.id,
-		withoutMembers(permission, ["id", "label"]),
+		withoutMembers(permission, ["id", "label", "deprecated"]),
 	]);
+	const deprecated = [
+		...(input.server
+			? exportDeprecations(program, input.server.file).map(
+					(name) => `exports.server.${name}`,
+				)
+			: []),
+		...(input.client
+			? exportDeprecations(program, input.client.file).map(
+					(name) => `exports.client.${name}`,
+				)
+			: []),
+		...(manifest.hookPoints ?? [])
+			.filter((point) => point.deprecated === true)
+			.map((point) => `hookPoints.${point.name}`),
+		...(manifest.permissions ?? [])
+			.filter((permission) => permission.deprecated === true)
+			.map((permission) => `permissions.${permission.id}`),
+		...settingsDeprecations(manifest.settings),
+	].sort();
 	return {
 		id: manifest.id,
 		version: manifest.version,
+		...(deprecated.length > 0 ? { deprecated } : {}),
 		api: {
 			exports: {
 				server: input.server ? exportMembers(program, input.server.file) : {},

@@ -77,3 +77,39 @@ describe("mail on two instances", () => {
 		);
 	});
 });
+
+it("reports each sent mail to its observers once across both instances", async () => {
+	await call(a!.url, { op: "observe" });
+	await call(b!.url, { op: "observe" });
+	const run = randomUUID().slice(0, 8);
+	const keys = Array.from({ length: 4 }, (_, index) => `obs-${run}-${index}`);
+	const sent = (await Promise.all(
+		keys.map((key, index) =>
+			call(index % 2 === 0 ? a!.url : b!.url, {
+				op: "send",
+				key,
+				to: `${key}@example.org`,
+				subject: `Observed ${key}`,
+			}),
+		),
+	)) as Sent[];
+	const ours = sent.map((answer) => answer.deliveryId);
+
+	const observedOurs = async () =>
+		[
+			...((await call(a!.url, { op: "observed" })) as { sent: string[] }).sent,
+			...((await call(b!.url, { op: "observed" })) as { sent: string[] }).sent,
+		].filter((id) => ours.includes(id));
+	// A plugin's events reach the core outbox when the relay runs (once a minute), and the sends happen
+	// later, in the queue's jobs: so relay on both instances until the observers have seen every send.
+	await until(async () => {
+		for (const instance of [a!, b!]) {
+			const relayed = await fetch(`${instance.url}/test/plugin-db?op=relay`);
+			expect(relayed.status).toBe(200);
+		}
+		return (await observedOurs()).length >= keys.length;
+	});
+	// Give a duplicate delivery the chance to show up.
+	await new Promise((resolve) => setTimeout(resolve, 1500));
+	expect((await observedOurs()).toSorted()).toEqual(ours.toSorted());
+});

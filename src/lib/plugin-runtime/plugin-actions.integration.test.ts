@@ -91,7 +91,9 @@ plugin.actions.define("add", {
 		return { label: input.label };
 	},
 } as never);
-plugin.routes.add("GET", "/items", {
+plugin.routes.add({
+	method: "GET",
+	path: "/items",
 	permission: "core:session.manage",
 	handler: async (_input: unknown, { db: tx }: { db: PluginDb }) => {
 		// raw-sql: the plugin's own test table
@@ -99,7 +101,9 @@ plugin.routes.add("GET", "/items", {
 		return (rows as unknown as { label: string }[]).map((row) => row.label);
 	},
 } as never);
-plugin.routes.add("POST", "/hook", {
+plugin.routes.add({
+	method: "POST",
+	path: "/hook",
 	auth: "token",
 	handler: async () => undefined,
 } as never);

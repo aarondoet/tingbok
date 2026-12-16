@@ -54,3 +54,11 @@ Einladungen haben noch keinen Kalenderanhang.
 ## Für andere Plugins
 
 Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl.
+
+Das Mail-Plugin deklariert außerdem drei Hook-Punkte. Ihre Nutzdaten enthalten den Kontext der Mail (Art, Protokoll, Besprechungstyp, Person). Die Nutzdaten von „sent“ und „failed“ enthalten keine Adresse:
+
+- `builtin:mail/mail.before-queue` (vorher): läuft für jede neue Mail, bevor etwas gespeichert wird. Ein Handler darf `subject`, `text`, `html` oder `to` ändern oder die Mail durch Werfen eines `HookAbort` abbrechen. Eine abgebrochene Mail bekommt keine Protokollzeile und keine gespeicherte Datei; ihr Audit-Eintrag `vetoed` nennt den Grund. Eine Mail, die versendet wird, braucht weiterhin eine E-Mail-Adresse als Empfänger.
+- `builtin:mail/mail.sent` (nachher): wird im selben Transaktionsschritt wie der Status „gesendet“ aufgezeichnet, also zugestellt, sobald der Status committet ist, mindestens einmal. Sie enthält Zustellungs-ID, Art und Kontext, aber keine Adresse und keinen Fehlertext.
+- `builtin:mail/mail.failed` (nachher): wird für jeden fehlgeschlagenen Versuch aufgezeichnet, mit `final` gesetzt, wenn kein Versuch mehr übrig ist. Gleiche Nutzdaten wie `mail.sent`, plus `final`.
+
+Ein `before-queue`-Handler kann für eine Mail erneut laufen, deren Schlüssel ein gleichzeitiger Aufruf bereits eingereiht hat; er muss deshalb ohne Nebenwirkungen auskommen.

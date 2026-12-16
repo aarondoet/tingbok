@@ -195,7 +195,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -204,6 +204,11 @@ export default definePlugin({
 		// are sent, and handles are logged as not sent.
 		optional: { "builtin:people": "*" },
 	},
+	hookPoints: [
+		{ name: "mail.before-queue", modes: ["before"] },
+		{ name: "mail.sent", modes: ["after"] },
+		{ name: "mail.failed", modes: ["after"] },
+	],
 	permissions: [
 		{
 			id: "builtin:mail.manage",

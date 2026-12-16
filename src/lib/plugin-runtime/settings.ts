@@ -78,6 +78,16 @@ export type SettingsDeps = {
 		tx: Transaction,
 		event: { name: string; payload: unknown },
 	): Promise<string>;
+	/** Fires the core `settings.changed` hook in the transaction that stored the values (key names only). */
+	fire(
+		tx: Transaction,
+		payload: {
+			pluginId: PluginId;
+			scope: Scope;
+			scopeId?: string;
+			changed: string[];
+		},
+	): Promise<unknown>;
 	clock?: () => Temporal.Instant;
 };
 
@@ -223,6 +233,12 @@ function scopeHandle(
 				await deps.emit(tx, {
 					name: `${ref.pluginId}/settings.changed`,
 					payload: { scope: ref.scope, ...scopeDetails, changed },
+				});
+				await deps.fire(tx, {
+					pluginId: ref.pluginId,
+					scope: ref.scope,
+					...scopeDetails,
+					changed,
 				});
 				await deps.publish(tx, topic);
 			});

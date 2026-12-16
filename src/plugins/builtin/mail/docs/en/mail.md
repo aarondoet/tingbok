@@ -54,3 +54,11 @@ Invitations have no calendar attachment yet.
 ## For other plugins
 
 Plugins call `sendMail` from the `builtin:mail` exports. It takes a recipient address, a subject, a text or HTML body, optional attachments, a locale and an **idempotency key** of up to 200 characters. A key that was used before queues nothing new and returns the earlier mail, so a retried call never sends twice. The call needs the SMTP settings to be complete; otherwise it fails.
+
+The mail plugin also declares three hook points. Their payloads carry the mail's context (kind, protocol, meeting type, person). The sent and failed payloads carry no address:
+
+- `builtin:mail/mail.before-queue` (before): runs for each new mail before anything is stored. A handler may change the `subject`, `text`, `html` or `to`, or veto the mail by throwing a `HookAbort`. A vetoed mail gets no log row and no stored file; its audit entry `vetoed` names the reason. A mail that will be sent must still have an email address as its recipient.
+- `builtin:mail/mail.sent` (after): recorded in the same transaction as the sent status, so it is delivered once the status is committed, at least once. It carries the delivery id, the kind and the context, but no address and no error text.
+- `builtin:mail/mail.failed` (after): recorded for each failed attempt, with `final` set when no attempt is left. Same payload as `mail.sent`, plus `final`.
+
+A `before-queue` handler may run again for a mail whose key is already queued by a concurrent call, so it must be free of side effects.

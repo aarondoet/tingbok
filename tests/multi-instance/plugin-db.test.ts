@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { useTestDatabase } from "../helpers/postgres.ts";
-import { startInstances } from "./harness.ts";
+import { startInstances, until } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
@@ -57,4 +57,34 @@ it("relays each plugin event to the core outbox once, across both instances", as
 	const [left] = await database.sql`
 		SELECT count(*)::int AS n FROM "plugin_fixture_multi"."_outbox"`;
 	expect(left!.n).toBe(0);
+});
+
+it("delivers a plugin event to its subscriber once across both instances", async () => {
+	const name = "builtin:printer/test.ping";
+	await call(a!.url, `op=observe&id=builtin:printer&name=${name}`);
+	await call(b!.url, `op=observe&id=builtin:printer&name=${name}`);
+	await call(a!.url, `op=emit&id=builtin:printer&name=${name}&n=20`);
+	await Promise.all([call(a!.url, "op=relay"), call(b!.url, "op=relay")]);
+
+	const observedOn = async () => [
+		...(
+			await call<{ events: { i: number }[] }>(
+				a!.url,
+				`op=observed&name=${name}`,
+			)
+		).events,
+		...(
+			await call<{ events: { i: number }[] }>(
+				b!.url,
+				`op=observed&name=${name}`,
+			)
+		).events,
+	];
+	await until(async () => (await observedOn()).length >= 20);
+	// Give a duplicate delivery the chance to show up.
+	await new Promise((resolve) => setTimeout(resolve, 1500));
+	const indexes = (await observedOn())
+		.map((event) => event.i)
+		.toSorted((x, y) => x - y);
+	expect(indexes).toEqual(Array.from({ length: 20 }, (_, index) => index));
 });
