@@ -340,6 +340,46 @@ describe("BlockEvents when its settings change", () => {
 			.not.toBeInTheDocument();
 	});
 
+	it("drops a late failure of an earlier request, too", async () => {
+		const pending = new Map<
+			string,
+			{ resolve: (answer: unknown) => void; reject: (error: unknown) => void }
+		>();
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEventsHarness,
+			props: { label: "Wider range" },
+			answers: {
+				blockEvents: (input) =>
+					new Promise((resolve, reject) => {
+						pending.set(
+							(input as { attributes: { range: string } }).attributes.range,
+							{ resolve, reject },
+						);
+					}),
+			},
+		});
+		await vi.waitFor(() => expect(pending.has("P7D")).toBe(true));
+		(
+			screen.container.querySelector("[data-testid=wider]") as HTMLElement
+		).click();
+		await vi.waitFor(() => expect(pending.has("P30D")).toBe(true));
+		pending.get("P30D")!.resolve({
+			mode: "live",
+			events: [{ ...OFFSITE, id: "wide", title: "Wide range" }],
+			addable: [],
+		});
+		await expect.element(screen.getByText("Wide range")).toBeInTheDocument();
+		// The earlier request fails late: its failure is not shown, the wider events stay.
+		pending.get("P7D")!.reject(refusal(m.error_account_unreachable()));
+		await settle();
+		expect(screen.container.textContent).not.toContain(
+			m.error_account_unreachable(),
+		);
+		await expect.element(screen.getByText("Wide range")).toBeInTheDocument();
+	});
+
 	it("does not ask again when the parent passes the same settings as a new object", async () => {
 		const { screen, call } = await mountPluginComponent({
 			pluginId: "builtin:calendar",
