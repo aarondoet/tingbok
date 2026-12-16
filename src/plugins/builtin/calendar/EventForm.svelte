@@ -16,7 +16,14 @@
 	import CalendarPicker from "./CalendarPicker.svelte";
 	import { errorText } from "./errors.ts";
 
-	let { oncreated }: { oncreated?: (href: string) => void } = $props();
+	let {
+		oncreated,
+		shared = false,
+	}: {
+		oncreated?: (href: string) => void;
+		/** Creates in a shared calendar (the block's "Add event"); otherwise in the user's writable calendars. */
+		shared?: boolean;
+	} = $props();
 
 	const actions = usePluginActions("builtin:calendar");
 
@@ -43,7 +50,7 @@
 		}
 		busy = true;
 		try {
-			const created = await actions.createEvent({
+			const input = {
 				calendarId,
 				title: title.trim(),
 				start: start.trim(),
@@ -53,7 +60,10 @@
 				...(description.trim() === ""
 					? {}
 					: { description: description.trim() }),
-			});
+			};
+			const created = shared
+				? await actions.createSharedEvent(input)
+				: await actions.createEvent(input);
 			announcement = m.form_created();
 			title = "";
 			start = "";
@@ -70,7 +80,7 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={submit} novalidate>
-	<CalendarPicker bind:value={calendarId} writable />
+	<CalendarPicker bind:value={calendarId} writable {shared} />
 	<Field label={m.form_title()} error={titleError}>
 		<Input bind:value={title} required />
 	</Field>

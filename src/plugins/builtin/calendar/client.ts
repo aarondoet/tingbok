@@ -1,5 +1,6 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import AdminCalendars from "./AdminCalendars.svelte";
+import BlockEvents from "./BlockEvents.svelte";
 import CalendarBadge from "./CalendarBadge.svelte";
 import CalendarPicker from "./CalendarPicker.svelte";
 import EventForm from "./EventForm.svelte";
@@ -17,5 +18,8 @@ export default defineClient(({ ui }) => {
 	ui.settingWidget("calendar-shared", SharedCalendarWidget);
 	// "My upcoming" on the dashboard: the user's own events, from the calendars they chose to show.
 	ui.dashboardWidget(UpcomingWidget);
+	// The "Upcoming" block, under its name and its alias: a renderer is looked up by the name the fence writes.
+	ui.render("calendar", BlockEvents);
+	ui.render("upcoming", BlockEvents);
 	return { CalendarPicker, CalendarBadge, EventForm, EventList, EventRow };
 });

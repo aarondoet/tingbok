@@ -24,6 +24,26 @@ Under **What you receive** you see each kind of event the app can send, such as 
 
 The dashboard shows **My upcoming**: your events for the next 14 days, from the calendars you chose to show. Recurring events appear on each date they happen, and an event that someone changed in a calendar app is marked *Changed in the calendar*. The app fetches changes from the calendar servers at most every five minutes, when a calendar's copy is older than that and someone opens the list. A calendar server that cannot be reached leaves its last copy in place. Events of a shared calendar that is shown appear for every signed-in person.
 
+## The Upcoming block
+
+A protocol shows the events of shared calendars with a block whose fence name is `upcoming` (or `calendar`). Its front matter sets the window and the calendars:
+
+````markdown
+```upcoming
+range: P7D
+from: protocol
+calendars: [type]
+max: 20
+```
+````
+
+- `range` is the length of the window, as an ISO duration. The default is `P30D`.
+- `from` is where the window starts: `protocol` (the protocol's date, the default), `now`, or a date such as `2027-03-01`.
+- `calendars` lists shared calendars by ID. `type` stands for the meeting type's shared calendar. A block can show only shared calendars: one that names your own calendar is refused when the protocol is saved or published.
+- `max` limits the number of events shown.
+
+While the protocol is a draft, the block shows its events live. **Capture now** writes the current list into the block's body, and saving or publishing the draft captures it again. A published protocol shows the list as it was captured. **Add event** creates an event in a shared calendar, and the new event appears in the block at once.
+
 ## Your calendar feed
 
 Under **Calendar feed** on your calendar settings page you get a subscription link for a calendar app that reads subscriptions. It needs no calendar account of your own. The feed lists the events you receive: those named to you, to one of your groups, or to everyone, in the kinds you switched on. Events of your other calendars are not in it.

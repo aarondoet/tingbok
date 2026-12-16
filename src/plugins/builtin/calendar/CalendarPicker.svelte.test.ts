@@ -128,4 +128,19 @@ describe("CalendarPicker", () => {
 			.element(screen.getByText("The calendars could not be loaded."))
 			.toBeInTheDocument();
 	});
+
+	it("offers only the shared calendars when it is limited to them", async () => {
+		const { screen } = await mount(CALENDARS, {
+			label: "Calendar",
+			writable: false,
+			shared: true,
+		});
+		await settle();
+		const select = (await screen
+			.getByRole("combobox", { name: "Calendar" })
+			.element()) as HTMLSelectElement;
+		expect([...select.options].map((option) => option.value)).toEqual([
+			"office",
+		]);
+	});
 });

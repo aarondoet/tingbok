@@ -24,6 +24,26 @@ Unter **Was du erhältst** siehst du jede Art von Terminen, die die App senden k
 
 Das Dashboard zeigt **Meine nächsten Termine**: deine Termine der nächsten 14 Tage aus den Kalendern, die du anzeigen lässt. Wiederkehrende Termine erscheinen an jedem Tag, an dem sie stattfinden. Ein Termin, den jemand in einer Kalender-App geändert hat, ist als *Im Kalender geändert* markiert. Die App holt Änderungen von den Kalenderservern höchstens alle fünf Minuten ab, und nur, wenn die Kopie eines Kalenders älter ist und jemand die Liste öffnet. Ein nicht erreichbarer Kalenderserver lässt die letzte Kopie stehen. Termine eines gemeinsamen Kalenders, den die Administration anzeigt, sehen alle angemeldeten Personen.
 
+## Der Block Anstehende Termine
+
+Ein Protokoll zeigt die Termine gemeinsamer Kalender mit einem Block, dessen Fence-Name `upcoming` (oder `calendar`) ist. Seine Kopfdaten legen den Zeitraum und die Kalender fest:
+
+````markdown
+```upcoming
+range: P7D
+from: protocol
+calendars: [type]
+max: 20
+```
+````
+
+- `range` ist die Länge des Zeitraums als ISO-Dauer. Der Standard ist `P30D`.
+- `from` ist der Beginn des Zeitraums: `protocol` (das Datum des Protokolls, der Standard), `now` oder ein Datum wie `2027-03-01`.
+- `calendars` nennt gemeinsame Kalender über ihre ID. `type` steht für den gemeinsamen Kalender der Besprechungsart. Ein Block zeigt nur gemeinsame Kalender: Ein Block, der deinen eigenen Kalender nennt, wird beim Speichern oder Veröffentlichen abgelehnt.
+- `max` begrenzt die Anzahl der gezeigten Termine.
+
+Solange das Protokoll ein Entwurf ist, zeigt der Block seine Termine live. **Jetzt erfassen** schreibt die aktuelle Liste in den Text des Blocks; Speichern oder Veröffentlichen des Entwurfs erfasst sie erneut. Ein veröffentlichtes Protokoll zeigt die Liste so, wie sie erfasst wurde. **Termin hinzufügen** legt einen Termin in einem gemeinsamen Kalender an; der neue Termin erscheint sofort im Block.
+
 ## Dein Kalender-Feed
 
 Unter **Kalender-Feed** auf deiner Kalenderseite erhältst du einen Abo-Link für eine Kalender-App, die Abonnements lesen kann. Dafür brauchst du kein eigenes Kalenderkonto. Der Feed listet die Termine, die du erhältst: die, die dir, einer deiner Gruppen oder allen genannt sind, für die Arten, die du eingeschaltet hast. Termine deiner anderen Kalender sind nicht enthalten.

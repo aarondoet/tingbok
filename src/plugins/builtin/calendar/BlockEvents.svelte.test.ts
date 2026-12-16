@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import {
+	mountPluginComponent,
+	settle,
+} from "../../../../tests/helpers/plugin-client/mount.ts";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import BlockEvents from "./BlockEvents.svelte";
+import client from "./client.ts";
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishSamples } =
+		await import("../../../../tests/helpers/plugin-client/mount.ts");
+	const { default: messages } = await import("./messages/en.json");
+	return englishSamples(messages);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+const OFFSITE = {
+	id: "a|2027-03-02",
+	title: "Offsite",
+	start: "2027-03-02",
+	end: "2027-03-03",
+	allDay: true,
+	calendar: { name: "Office", scope: "shared" },
+	flagged: false,
+};
+
+const SHARED_CALENDARS = [
+	{
+		id: "office",
+		displayName: "Office",
+		scope: "shared",
+		push: true,
+		isDefault: false,
+	},
+];
+
+/** The props the preview gives a calendar block: its lang, source, attributes, body and protocol. */
+function props(body = "") {
+	return {
+		lang: "calendar",
+		source: "range: P7D",
+		attributes: { range: "P7D" },
+		body,
+		protocolId: "p-1",
+	};
+}
+
+describe("BlockEvents", () => {
+	it("shows the events of a draft live, with the capture and add choices", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({
+					mode: "live",
+					events: [OFFSITE],
+					addable: [{ id: "office", name: "Office" }],
+				}),
+				calendars: () => SHARED_CALENDARS,
+			},
+		});
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "blockEvents", {
+				protocolId: "p-1",
+				attributes: { range: "P7D" },
+			}),
+		);
+		await settle();
+		await expect
+			.element(screen.getByRole("region", { name: "Upcoming events" }))
+			.toBeInTheDocument();
+		await expect.element(screen.getByText("Offsite")).toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Capture now" }))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Add event" }))
+			.toHaveAttribute("aria-expanded", "false");
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("captures the events into the protocol when asked, and says so", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({ mode: "live", events: [], addable: [] }),
+				captureNow: () => ({}),
+			},
+		});
+		await expect
+			.element(screen.getByText("No events in this range."))
+			.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Capture now" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "captureNow", {
+				protocolId: "p-1",
+			}),
+		);
+		await expect
+			.element(screen.getByText("The events were captured into the protocol."))
+			.toBeInTheDocument();
+	});
+
+	it("names a refused capture in an alert", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({ mode: "live", events: [], addable: [] }),
+				captureNow: () => {
+					throw new Error("calendar-not-shared");
+				},
+			},
+		});
+		await screen.getByRole("button", { name: "Capture now" }).click();
+		await expect
+			.element(
+				screen.getByText(
+					"This block names a calendar that is not shared. A protocol can show only shared calendars.",
+				),
+			)
+			.toBeInTheDocument();
+	});
+
+	it("shows an unknown failure of a capture as the generic text", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({ mode: "live", events: [], addable: [] }),
+				captureNow: () => {
+					throw new Error("something-else");
+				},
+			},
+		});
+		await screen.getByRole("button", { name: "Capture now" }).click();
+		await expect
+			.element(screen.getByText("Something went wrong. Try again."))
+			.toBeInTheDocument();
+	});
+
+	it("opens the add-event form for shared calendars, and reloads the events after a create", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({
+					mode: "live",
+					events: [],
+					addable: [{ id: "office", name: "Office" }],
+				}),
+				calendars: () => SHARED_CALENDARS,
+				createSharedEvent: () => ({ href: "/office/new.ics" }),
+			},
+		});
+		const add = screen.getByRole("button", { name: "Add event" });
+		await add.click();
+		await expect
+			.element(screen.getByRole("button", { name: "Hide the form" }))
+			.toHaveAttribute("aria-expanded", "true");
+		await expect
+			.element(
+				screen.getByRole("heading", {
+					name: "New event in a shared calendar",
+				}),
+			)
+			.toBeInTheDocument();
+		await screen.getByLabelText("Title").fill("Planning");
+		await screen.getByLabelText("Start").fill("2027-03-05");
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"createSharedEvent",
+				expect.objectContaining({ calendarId: "office", title: "Planning" }),
+			),
+		);
+		// The events are loaded again, so the new event shows at once.
+		await vi.waitFor(() =>
+			expect(
+				call.mock.calls.filter((item) => item[1] === "blockEvents"),
+			).toHaveLength(2),
+		);
+		await expect
+			.element(screen.getByText("The event was created."))
+			.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Hide the form" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: "Add event" }))
+			.toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("shows the captured list of a saved or published protocol, not the calendars", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(
+				"- 2027-03-02 Offsite (Office)\n- 2027-03-05 Planning (Office)\nA note",
+			),
+			answers: {
+				blockEvents: () => ({ mode: "captured", events: [], addable: [] }),
+			},
+		});
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"blockEvents",
+				expect.anything(),
+			),
+		);
+		await settle();
+		await expect
+			.element(
+				screen.getByText(
+					"This list was captured when the protocol was saved or published.",
+				),
+			)
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("list", { name: "Events" }))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText("2027-03-05 Planning (Office)"))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Capture now" }))
+			.not.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("says so for a captured list that has no events", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({ mode: "captured", events: [], addable: [] }),
+			},
+		});
+		await expect
+			.element(screen.getByText("No events in this range."))
+			.toBeInTheDocument();
+	});
+
+	it("names a failure to read the events in an alert", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => {
+					throw new Error("forbidden");
+				},
+			},
+		});
+		await expect
+			.element(
+				screen.getByText(
+					"The live events of this draft are not available to you.",
+				),
+			)
+			.toBeInTheDocument();
+	});
+});
