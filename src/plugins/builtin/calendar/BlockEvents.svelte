@@ -5,9 +5,9 @@
 	body instead. Needs JavaScript: the events come from a remote call.
 -->
 <script lang="ts">
+	import { untrack } from "svelte";
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import { Alert, Button, Heading, P, Spinner } from "@tingbok/plugin-sdk/ui";
-	import { onMount } from "svelte";
 	import EventForm from "./EventForm.svelte";
 	import EventList from "./EventList.svelte";
 	import type { EventItem } from "./EventRow.svelte";
@@ -59,14 +59,23 @@
 			.map((line) => line.slice(2)),
 	);
 
+	/**
+	 * What the list depends on: the protocol and the block's settings. A change of either asks the server again.
+	 */
+	const query = $derived(JSON.stringify({ protocolId, attributes }));
+	// The answer of the latest request is the one shown: an earlier answer that arrives late is dropped.
+	let generation = 0;
+
 	/** Loads the events. A failure is named in an alert; the block then shows nothing but the alert. */
 	async function load(): Promise<void> {
+		const mine = ++generation;
 		failure = "";
 		try {
 			const answer = (await actions.blockEvents({
 				protocolId,
 				attributes,
 			})) as Answer;
+			if (mine !== generation) return;
 			mode = answer.mode;
 			events = answer.events.map((item) => ({
 				id: item.id,
@@ -79,6 +88,7 @@
 			}));
 			addable = answer.addable;
 		} catch (error) {
+			if (mine !== generation) return;
 			failure = errorText(error);
 		} finally {
 			loading = false;
@@ -99,7 +109,12 @@
 		}
 	}
 
-	onMount(load);
+	// Only the query (the protocol and the settings as text) starts a request: the props are read untracked, so a
+	// parent that passes equal settings as a new object does not ask the server again.
+	$effect(() => {
+		void query;
+		untrack(() => void load());
+	});
 </script>
 
 <section aria-label={m.block_title()} class="flex flex-col gap-3">
