@@ -111,7 +111,7 @@ export function sharedIdsOf(
 	data: BlockData,
 	typeSharedId: string | undefined,
 ): string[] {
-	const names = data.calendars ?? ["type"];
+	const names = data.calendars;
 	const ids = names.flatMap((name) =>
 		name === "type"
 			? typeSharedId === undefined

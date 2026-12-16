@@ -61,7 +61,17 @@ describe("BlockEvents", () => {
 			answers: {
 				blockEvents: () => ({
 					mode: "live",
-					events: [OFFSITE],
+					events: [
+						OFFSITE,
+						{
+							id: "c|2027-03-05T12:00:00",
+							title: "Deadline",
+							start: "2027-03-05T12:00:00",
+							allDay: false,
+							calendar: { name: "Office", scope: "shared" },
+							flagged: false,
+						},
+					],
 					addable: [{ id: "office", name: "Office" }],
 				}),
 				calendars: () => SHARED_CALENDARS,
@@ -78,6 +88,7 @@ describe("BlockEvents", () => {
 			.element(screen.getByRole("region", { name: "Upcoming events" }))
 			.toBeInTheDocument();
 		await expect.element(screen.getByText("Offsite")).toBeInTheDocument();
+		await expect.element(screen.getByText("Deadline")).toBeInTheDocument();
 		await expect
 			.element(screen.getByRole("button", { name: "Capture now" }))
 			.toBeInTheDocument();
