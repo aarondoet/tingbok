@@ -652,3 +652,5 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **Feed rotation and turning off (P8-3, owner, 2026-12-15)**: rotating replaces the token at once, with no grace period; a separate "turn off feed" deletes it. Both are confirmed in the UI.
 - **The feed link lives in the calendar settings (P8-3, owner, 2026-12-15)**: the `webcal://` link is on the user's calendar settings page, with the token shown once after it is created or rotated.
 
+- **The PDF budget is measured by its own job (P8-3, owner, 2026-12-16)**: a 20-page protocol in under 5 s stays the budget (spec). The wall-clock check runs only in `npm run test:timing` (nightly in `timing-nightly.yml`, on a runner with no other job); the coverage run keeps the page count. The coverage run took 5.02 s on a loaded CI runner.
+- **The feed is a confidentiality read path (P8-3, owner, 2026-12-16)**: `tests/confidentiality/calendar-feed.integration.test.ts` plants every internal marker in events a reader may not receive and asserts their feed and per-source feed carry none.
