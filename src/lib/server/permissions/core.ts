@@ -23,6 +23,7 @@ registerPermission({
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocols/list.ts",
 		"src/lib/server/protocols/public.ts",
+		"src/plugins/builtin/meetings/server.ts",
 		"src/routes/(app)/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 	],
