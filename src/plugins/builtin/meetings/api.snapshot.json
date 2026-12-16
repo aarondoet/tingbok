@@ -18,6 +18,7 @@
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"isConfigured": "() => Promise<boolean>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
 				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
@@ -150,5 +151,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.1.0"
+	"version": "0.2.0"
 }

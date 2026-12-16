@@ -302,10 +302,12 @@ describe("mail over PostgreSQL and a mail catcher", () => {
 			}),
 		).rejects.toBeInstanceOf(MailNotConfiguredError);
 		expect(await rows()).toEqual([]);
+		await expect(api().isConfigured()).resolves.toBe(false);
 	});
 
 	it("sends an API mail once: a repeated key queues nothing new", async () => {
 		await configure();
+		await expect(api().isConfigured()).resolves.toBe(true);
 		const first = await api().sendMail({
 			to: "Ada@Example.org",
 			subject: "Hello",
