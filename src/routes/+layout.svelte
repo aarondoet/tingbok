@@ -9,6 +9,10 @@
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
 	import { reloadIfStale } from "#lib/plugin-runtime/client/epoch.ts";
 	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
+	import {
+		clientSyntaxRegistry,
+		SYNTAX_CONTEXT,
+	} from "#lib/plugin-runtime/client/syntax.ts";
 	import type { LayoutProps } from "./$types";
 
 	const { data, children }: LayoutProps = $props();
@@ -16,6 +20,8 @@
 	// The client runtime of the enabled plugins: one per render (per request on the server), so no
 	// registration is shared between requests.
 	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins));
+	// The syntax registry of the same plugins: the editors parse with the blocks the plugins contribute.
+	setContext(SYNTAX_CONTEXT, clientSyntaxRegistry(data.plugins));
 
 	// The epoch the runtime was built for. An enable, disable or purge on any instance raises it; the
 	// next navigation that finds a newer one reloads the page, so the plugins that run match the

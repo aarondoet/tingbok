@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
+import {
+	clientSyntaxRegistry,
+	SYNTAX_CONTEXT,
+} from "#lib/plugin-runtime/client/syntax.ts";
 import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
@@ -117,6 +121,16 @@ const outline = [
 	},
 ];
 
+/** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
+const syntax = new Map([[SYNTAX_CONTEXT, clientSyntaxRegistry([])]]);
+
+/** Renders with that registry: the options are the component's props, or `{ props }` of a wrapper. */
+const renderWith = (target: unknown, options: Record<string, unknown>) =>
+	render(target as never, {
+		props: ("props" in options ? options.props : options) as never,
+		context: syntax,
+	});
+
 const base = {
 	id: "5c7e4d2a-0000-4000-8000-000000000042",
 	typeName: "Board",
@@ -152,7 +166,7 @@ const base = {
 
 describe("the protocol page", () => {
 	it("shows the read-only view with the title, the status and the read-only note", async () => {
-		const screen = await render(Page, { data: base } as never);
+		const screen = await renderWith(Page, { data: base } as never);
 		await expect
 			.element(
 				screen.getByRole("heading", { level: 1, name: "Board, 2026-12-24" }),
@@ -168,7 +182,7 @@ describe("the protocol page", () => {
 	});
 
 	it("lets a reader who may upload add and remove attachments", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				canUpload: true,
@@ -194,7 +208,7 @@ describe("the protocol page", () => {
 	});
 
 	it("offers the Search engines form to whoever may set it", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				canIndexing: true,
@@ -210,7 +224,7 @@ describe("the protocol page", () => {
 	});
 
 	it("lists the attachments of the protocol", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				attachments: [
@@ -233,7 +247,7 @@ describe("the protocol page", () => {
 	});
 
 	it("offers an internal reader the internal version, and the public version to switch back", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: { ...base, canInternal: true, showPublic: false, canEdit: false },
 		} as never);
 		await expect
@@ -242,7 +256,7 @@ describe("the protocol page", () => {
 	});
 
 	it("offers the PDF as a plain link, and the internal PDF to an internal reader", async () => {
-		const reader = await render(Page, { data: base } as never);
+		const reader = await renderWith(Page, { data: base } as never);
 		await expect
 			.element(reader.getByRole("link", { name: "Download PDF" }))
 			.toHaveAttribute("href", "/protocols/board-2026-12-24/export.pdf");
@@ -250,7 +264,7 @@ describe("the protocol page", () => {
 			reader.getByRole("link", { name: "Download the internal PDF" }).query(),
 		).toBeNull();
 		await reader.unmount();
-		const internal = await render(Page, {
+		const internal = await renderWith(Page, {
 			data: { ...base, canInternal: true, canEdit: false },
 		} as never);
 		await expect
@@ -270,7 +284,7 @@ describe("the protocol page", () => {
 			["draft", "Draft"],
 			["publishing", "Publishing"],
 		] as const) {
-			const screen = await render(Page, {
+			const screen = await renderWith(Page, {
 				data: { ...base, status, hasInternal: true },
 			} as never);
 			expect(screen.container.textContent).toContain(label);
@@ -296,7 +310,7 @@ describe("the protocol page", () => {
 			] as never,
 			undefined,
 		);
-		const screen = await render(Provide, {
+		const screen = await renderWith(Provide, {
 			props: {
 				runtime,
 				target: Page as never,
@@ -333,7 +347,7 @@ describe("the protocol page", () => {
 			] as never,
 			undefined,
 		);
-		const screen = await render(Provide, {
+		const screen = await renderWith(Provide, {
 			props: {
 				runtime,
 				target: Page as never,
@@ -347,7 +361,7 @@ describe("the protocol page", () => {
 
 	it("opens the editors of a planned protocol, which start with their agenda collapsed", async () => {
 		rooms.options.length = 0;
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				status: "planned",
@@ -369,14 +383,14 @@ describe("the protocol page", () => {
 
 	it("says since when the agenda is locked, to the editors and the readers alike", async () => {
 		const locked = Temporal.Instant.from("2026-12-20T09:00:00Z");
-		const reader = await render(Page, {
+		const reader = await renderWith(Page, {
 			data: { ...base, agendaLockedAt: locked, canOverrideAgenda: false },
 		} as never);
 		await expect
 			.element(reader.getByText(/The agenda has been locked since/))
 			.toBeInTheDocument();
 		reader.unmount();
-		const editor = await render(Page, {
+		const editor = await renderWith(Page, {
 			data: {
 				...base,
 				status: "planned",
@@ -394,7 +408,7 @@ describe("the protocol page", () => {
 	});
 
 	it("says a protocol without text has no text yet", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: { ...base, outline: [] },
 		} as never);
 		await expect
@@ -403,7 +417,7 @@ describe("the protocol page", () => {
 	});
 
 	it("says a published protocol cannot be edited", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: { ...base, status: "published" },
 		} as never);
 		await expect
@@ -414,7 +428,7 @@ describe("the protocol page", () => {
 	});
 
 	it("opens the editors for a reader who may open the room, with the no-JavaScript view for others", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: { ...base, canInternal: true, canEdit: true, openEditors: true },
 		} as never);
 		await expect
@@ -426,7 +440,7 @@ describe("the protocol page", () => {
 	});
 
 	it("offers the header actions and shows when the draft was made and compiled", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				canEdit: true,
@@ -451,7 +465,7 @@ describe("the protocol page", () => {
 	});
 
 	it("offers Start meeting to a planned protocol and shows no indicator without a change", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				status: "planned",
@@ -469,14 +483,14 @@ describe("the protocol page", () => {
 	});
 
 	it("shows a draft that is up to date without the indicator", async () => {
-		const screen = await render(Page, { data: base } as never);
+		const screen = await renderWith(Page, { data: base } as never);
 		await expect
 			.element(screen.getByText(/changed since/))
 			.not.toBeInTheDocument();
 	});
 
 	it("offers a manager of a published protocol to unpublish it, after a confirmation", async () => {
-		const screen = await render(WithConfirmations, {
+		const screen = await renderWith(WithConfirmations, {
 			component: Page,
 			data: { ...base, status: "published", canUnpublish: true },
 		} as never);
@@ -495,14 +509,14 @@ describe("the protocol page", () => {
 	});
 
 	it("offers no unpublish action to anyone else", async () => {
-		const screen = await render(Page, { data: base } as never);
+		const screen = await renderWith(Page, { data: base } as never);
 		expect(
 			screen.getByRole("button", { name: "Unpublish" }).query(),
 		).toBeNull();
 	});
 
 	it("offers an editor of a draft the publish dialog next to the editors", async () => {
-		const screen = await render(Page, {
+		const screen = await renderWith(Page, {
 			data: {
 				...base,
 				status: "draft",
