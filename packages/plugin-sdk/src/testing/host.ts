@@ -658,7 +658,11 @@ function fakeUsers(
 	};
 }
 
-const TEST_SETTINGS_KEY = new Uint8Array(32).fill(7);
+/**
+ * The key of the app's test configuration as well: plugin roles belong to the whole database server,
+ * so hosts that derived their passwords from different keys would lock each other out.
+ */
+const TEST_SETTINGS_KEY = new Uint8Array(32).fill(1);
 
 function connectionOptions(
 	config: TestDatabaseConfig,
