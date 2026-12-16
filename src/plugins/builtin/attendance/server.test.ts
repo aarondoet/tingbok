@@ -473,6 +473,26 @@ describe("the attendance server entry", () => {
 		).resolves.toEqual({ entries: [], expected: [] });
 	});
 
+	it("counts the head count of the protocol's current text", async () => {
+		const { ctx, people } = fakeContext();
+		ctx.protocols.readTree = vi.fn(async () => ({
+			type: "root",
+			children: [{ type: "yaml", value: "attendees:\n  - anna\n  - gus" }],
+		})) as never;
+		people.resolveHandle = vi.fn(async (handle: string) => ({
+			type: "person",
+			personId: handle === "anna" ? "P-1" : "P-2",
+			displayName: handle,
+			kind: handle === "anna" ? "member" : "guest",
+		})) as never;
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.headcountNow("p-1")).resolves.toEqual({
+			members: 1,
+			guests: 1,
+			total: 2,
+		});
+	});
+
 	it("ranks the attendees of the protocol first in the mention suggestions, filtered by the query", async () => {
 		const { ctx, claims, people } = fakeContext();
 		ctx.protocols.readTree = vi.fn(async () => ({

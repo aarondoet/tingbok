@@ -1,6 +1,12 @@
 import { defineServer } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
-import { withGuest, withGuestId, withPresence, withTimes } from "./model.ts";
+import {
+	headcount,
+	withGuest,
+	withGuestId,
+	withPresence,
+	withTimes,
+} from "./model.ts";
 import { CLOCK_TIME, PERSON_ID } from "./schema.ts";
 import {
 	exportsOf,
@@ -295,6 +301,8 @@ export default defineServer({
 
 		const exported: AttendanceExports = {
 			...exportsOf(() => ctx.db, people),
+			headcountNow: async (protocolId) =>
+				headcount(await sourceEntries(readTree, people, protocolId)),
 			// Guests and contacts of the group do not count, as in `headcount().members`.
 			expectedMembers: async (typeId) => {
 				const expected = await expectedOf(typeId);

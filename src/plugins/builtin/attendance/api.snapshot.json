@@ -15,6 +15,7 @@
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
 				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
 			}
 		},

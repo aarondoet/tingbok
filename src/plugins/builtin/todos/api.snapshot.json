@@ -30,6 +30,7 @@
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
 				"isConfigured": "() => Promise<boolean>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
