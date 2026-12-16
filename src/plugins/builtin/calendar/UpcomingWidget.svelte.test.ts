@@ -39,6 +39,14 @@ const OCCURRENCES = [
 		calendar: { name: "Office", scope: "shared" },
 		flagged: true,
 	},
+	{
+		id: "c|2027-03-18T12:00:00",
+		title: "Deadline",
+		start: "2027-03-18T12:00:00",
+		allDay: false,
+		calendar: { name: "Work", scope: "user" },
+		flagged: false,
+	},
 ];
 
 describe("UpcomingWidget", () => {
@@ -60,6 +68,7 @@ describe("UpcomingWidget", () => {
 			.toBeInTheDocument();
 		await expect.element(screen.getByText("Standup")).toBeInTheDocument();
 		await expect.element(screen.getByText("Retreat")).toBeInTheDocument();
+		await expect.element(screen.getByText("Deadline")).toBeInTheDocument();
 		await expect
 			.element(
 				screen.getByText(
