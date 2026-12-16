@@ -13,6 +13,7 @@
 			"client": {},
 			"server": {
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
+				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
 				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
 			}
@@ -137,5 +138,5 @@
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

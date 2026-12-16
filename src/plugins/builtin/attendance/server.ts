@@ -293,7 +293,17 @@ export default defineServer({
 				),
 		});
 
-		const exported: AttendanceExports = exportsOf(() => ctx.db, people);
+		const exported: AttendanceExports = {
+			...exportsOf(() => ctx.db, people),
+			// Guests and contacts of the group do not count, as in `headcount().members`.
+			expectedMembers: async (typeId) => {
+				const expected = await expectedOf(typeId);
+				const count = expected.filter(
+					(person) => person.kind === "member",
+				).length;
+				return count === 0 ? undefined : count;
+			},
+		};
 		return exported;
 	},
 });

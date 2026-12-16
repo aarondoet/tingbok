@@ -173,7 +173,7 @@ export async function entriesOf(
 export function exportsOf(
 	db: () => PluginDb,
 	people: People,
-): AttendanceExports {
+): Omit<AttendanceExports, "expectedMembers"> {
 	return {
 		attendanceAt: async (protocolId, time) =>
 			(await entriesOf(db, people, protocolId, time)).map(

@@ -14,6 +14,7 @@
 				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
 				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
 				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
+				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
@@ -151,5 +152,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.2.0"
+	"version": "0.3.0"
 }

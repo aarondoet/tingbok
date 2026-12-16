@@ -22,6 +22,11 @@ export interface AttendanceExports {
 		person: { personId: string },
 		time?: string,
 	): Promise<boolean>;
+	/**
+	 * How many members (kind `member`, not archived) the meeting type's expected-members group holds;
+	 * undefined while no group is set or it has none.
+	 */
+	expectedMembers(typeId: string): Promise<number | undefined>;
 }
 
 declare module "@tingbok/plugin-sdk" {

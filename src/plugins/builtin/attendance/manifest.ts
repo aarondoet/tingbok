@@ -11,7 +11,7 @@ import { attendeeEntry } from "./schema.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

@@ -1,3 +1,4 @@
+import type { AttendanceExports } from "./types.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
 
@@ -89,7 +90,7 @@ function fakeContext() {
 /** Loads the entry and runs its setup on the fake context. */
 async function setup(ctx: unknown) {
 	const { default: server } = await import("./server.ts");
-	(server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
+	return (server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
 }
 
 const USER = { kind: "user", id: "u1" };
@@ -437,6 +438,20 @@ describe("the attendance server entry", () => {
 			),
 		).resolves.toEqual({ entries: [], expected: [] });
 		expect(people.listPeople).not.toHaveBeenCalled();
+	});
+
+	it("exports the number of members the type expects", async () => {
+		const { ctx, people } = fakeContext();
+		let expectedGroup = "G-1";
+		ctx.settings.type = vi.fn(() => ({ get: async () => ({ expectedGroup }) }));
+		people.listPeople = vi.fn(async () => [
+			{ personId: "P-1", displayName: "Anna", kind: "member" },
+			{ personId: "P-2", displayName: "Gus", kind: "guest" },
+		]) as never;
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.expectedMembers("board")).resolves.toBe(1);
+		expectedGroup = "";
+		await expect(exported.expectedMembers("board")).resolves.toBeUndefined();
 	});
 
 	it("lists no expected members while no group is set, or the type is unknown", async () => {
