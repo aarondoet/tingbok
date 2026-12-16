@@ -43,10 +43,6 @@ export type BlockWriteDeps = ProtocolWriteDeps & {
 	pluginId: string;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Whether a node is a public block of the plugin's type `lang`. */
 function isOwnPublicBlock(
 	node: unknown,
@@ -76,9 +72,7 @@ function blocksEdit(
 			if (!isOwnPublicBlock(node, lang, pluginId, registry)) continue;
 			const block = node as unknown as BlockNode;
 			if (block.frontMatter.error !== undefined) continue;
-			const data = isRecord(block.frontMatter.data)
-				? block.frontMatter.data
-				: {};
+			const data = block.frontMatter.data;
 			const body = serialize(
 				{ type: "root", children: block.children ?? [] } as never,
 				registry,

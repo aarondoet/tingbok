@@ -14,7 +14,7 @@ import { connect } from "../db/client.ts";
 import { corePermissions } from "../permissions/core.ts";
 import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
-import { editBlocksIn } from "./block-write.ts";
+import { blockWriter, editBlocksIn } from "./block-write.ts";
 import { SOURCE_TEXT, readDocument } from "./document.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 
@@ -231,6 +231,52 @@ describe("editing the blocks of a plugin's type", () => {
 			{ kind: "system" },
 		);
 		expect(offered).toEqual([]);
+	});
+
+	it("adds the front matter of a block that has none, removes a key the change drops, and leaves a block with broken front matter alone", async () => {
+		const id = await newProtocol("draft");
+		await writeSource(
+			id,
+			"```upcoming\n```\n\n```upcoming\nrange: P30D\ncaptured: old\nmax: 3\n```\n\n```upcoming\nrange: [\n```\n",
+		);
+		const seen: number[] = [];
+		const result = await editBlocksIn(
+			writeDeps,
+			id,
+			"upcoming",
+			(block) => {
+				seen.push(Object.keys(block.data).length);
+				if (block.data["range"] === undefined)
+					return { data: { range: "P2D" } };
+				return { data: { range: "P30D", max: 3 } };
+			},
+			{ kind: "system" },
+		);
+		expect(result).toEqual({ changed: true });
+		// The block with broken front matter is not passed to the change at all.
+		expect(seen).toEqual([0, 3]);
+		const text = await sourceOf(id);
+		expect(text).toContain("range: P2D");
+		expect(text).not.toContain("captured: old");
+		expect(text).toContain("range: [");
+	});
+
+	it("binds the plugin, its registry and the append, so a bound write makes the same edit", async () => {
+		const id = await newProtocol("draft");
+		await writeSource(id, "```upcoming\nrange: P30D\n```\n");
+		const write = blockWriter(
+			readDeps,
+			LISTS,
+			() => registry,
+			store.appendIn,
+			() => {},
+		);
+		expect(
+			await write(id, "upcoming", () => ({ body: "bound" }), {
+				kind: "system",
+			}),
+		).toEqual({ changed: true });
+		expect(await sourceOf(id)).toContain("bound");
 	});
 
 	it("checks a user's permission with their groups, and refuses a frozen protocol and tokens", async () => {
