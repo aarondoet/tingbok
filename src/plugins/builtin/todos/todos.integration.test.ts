@@ -716,6 +716,18 @@ describe("reminders", () => {
 		expect(to()).toEqual(["ben@example.org"]);
 	});
 
+	it("sends nothing without the mail plugin, and nothing to a handle that names nobody", async () => {
+		await expect(
+			scanReminders({ ...deps(), mail: () => undefined }, "g"),
+		).resolves.toEqual({ mails: 0 });
+		write(first, "- [ ] no one {#T-28 assignees=nobody due=2099-03-26}");
+		await compile(first);
+		mails.length = 0;
+		at("2099-03-26T09:00:00Z");
+		await scan("h");
+		expect(mails).toEqual([]);
+	});
+
 	it("sends nothing while nothing is assigned or due", async () => {
 		at("2099-03-20T09:00:00Z");
 		write(
@@ -811,5 +823,179 @@ describe("a todos block in a PDF", () => {
 			render({ ...payload, attributes: { status: "nonsense" } }),
 		).resolves.toBe("core");
 		await expect(render({ ...payload, block: "other" })).resolves.toBe("core");
+	});
+});
+
+describe("the plugin's own reminder wiring", () => {
+	it("sends a queued one-off reminder with the protocol's title and the user's choice", async () => {
+		write(
+			first,
+			'- [ ] Wired {#T-50 assignees=anna remind="2099-03-06 08:00"}',
+		);
+		await compile(first);
+		const { payload } = host.enqueued.find((j) => j.key === "p-1:T-50")!;
+		mails.length = 0;
+		await host.runJob(TODOS, "remind", payload);
+		expect(mails).toEqual([
+			expect.objectContaining({
+				to: "anna@example.org",
+				text: expect.stringContaining("T-50 Wired"),
+			}),
+		]);
+		// The protocol that raised it may be gone by the time of the job: the reminder still goes out.
+		mails.length = 0;
+		const index = protocols.indexOf(first);
+		protocols.splice(index, 1);
+		await host.runJob(TODOS, "remind", payload);
+		protocols.splice(index, 0, first);
+		expect(mails).toHaveLength(1);
+		// Without a title the slug stands for the protocol, and a published one is not called a draft.
+		mails.length = 0;
+		const { title } = first;
+		delete (first as Partial<TestProtocol>).title;
+		await fire("protocol.publish", { protocolId: "p-1", typeId: "board" });
+		await host.runJob(TODOS, "remind", payload);
+		await fire("protocol.unpublish", { protocolId: "p-1", typeId: "board" });
+		first.title = title;
+		expect(mails[0]!.text).not.toContain("mail_draft");
+		// A job of a protocol the plugin never saw has no time to stand for.
+		await host.runJob(TODOS, "remind", {
+			...(payload as object),
+			protocolId: "nowhere",
+		});
+		expect(mails).toHaveLength(1);
+	});
+
+	it("queues no reminder for a todo that is done", async () => {
+		write(first, '- [x] Done {#T-51 remind="2099-03-06 08:00"}');
+		await compile(first);
+		expect(host.enqueued.map((j) => j.key)).not.toContain("p-1:T-51");
+	});
+
+	it("says nothing changed when the same text is compiled again, and cancels with the protocol", async () => {
+		write(first, '- [ ] Same {#T-52 remind="2099-03-06 08:00"}');
+		await compile(first);
+		const events = (await outbox()).length;
+		await compile(first);
+		expect(
+			(await outbox())
+				.slice(events)
+				.filter(([name]) => name !== "builtin:todos/todo.changed"),
+		).toEqual([]);
+		expect(host.enqueued.map((j) => j.key)).toContain("p-1:T-52");
+		await fire("protocol.delete", { protocolId: "p-1" });
+		expect(host.enqueued.map((j) => j.key)).not.toContain("p-1:T-52");
+	});
+});
+
+describe("a protocol that says little", () => {
+	it("shows a todo of a protocol without a title, a type, a draft instant or an agenda", async () => {
+		const bare = protocol("p-60", "2099-09-01", "gone");
+		delete (bare as Partial<TestProtocol>).title;
+		delete (bare as Partial<TestProtocol>).draftedAt;
+		write(bare, "- [ ] Alone {#T-60}");
+		delete (bare as Partial<TestProtocol>).agenda;
+		await compile(bare);
+		// No protocol is of the todo's type any more, so it has no name.
+		bare.typeId = "board";
+		const found = await call<{ todo: Dto; places: object[] }>(
+			TODOS,
+			"get",
+			{ id: "T-60" },
+			ADMIN,
+		);
+		expect(found.todo.typeName).toBe("");
+		expect(found.places).toEqual([
+			expect.objectContaining({ title: "p-60", typeName: "board" }),
+		]);
+		expect(found.places[0]).not.toHaveProperty("agendaTitle");
+		expect(found.places[0]).not.toHaveProperty("agendaAnchor");
+
+		// A protocol deleted a moment ago is left out of the places until the projection follows.
+		protocols.splice(protocols.indexOf(bare), 1);
+		await expect(
+			call(TODOS, "get", { id: "T-60" }, ADMIN),
+		).resolves.toMatchObject({ places: [] });
+		await compile(bare);
+	});
+
+	it("carries nothing over when every status is switched off", async () => {
+		const target = protocol("p-61", "2099-10-01");
+		write(target, "## Item");
+		await host
+			.settingsOf(TODOS)!
+			.global.set(
+				{ carryOver: { open: false, inProgress: false, waiting: false } },
+				BY_PLUGIN,
+			);
+		await expect(
+			call(TODOS, "carryOptions", { protocolId: "p-61" }),
+		).resolves.toMatchObject({ count: 0 });
+		await host
+			.settingsOf(TODOS)!
+			.global.set(
+				{ carryOver: { open: true, inProgress: true, waiting: true } },
+				BY_PLUGIN,
+			);
+	});
+
+	it("gives the lint an occurrence that names no status and no text", async () => {
+		const early = protocol("p-62", "2098-01-01");
+		write(early, "```todo", "---", "id: T-62", "---", "```");
+		await compile(early);
+		const [found] = (await host.hooks.run("lint.occurrences", {
+			protocolId: "p-61",
+			actor: SYSTEM,
+		})) as unknown as [{ occurrences: Record<string, unknown>[] }];
+		expect(found.occurrences).toContainEqual({
+			id: "T-62",
+			protocolId: "p-62",
+		});
+	});
+
+	it("takes the agenda of a protocol deleted during its compile as empty", async () => {
+		const fleeting = protocol("p-63", "2099-11-01");
+		write(fleeting, "## Item", "", "- [ ] Brief {#T-63}");
+		const { tree } = fleeting;
+		// The text is read before the agenda: the protocol goes in between.
+		Object.defineProperty(fleeting, "tree", {
+			get: () => {
+				protocols.splice(protocols.indexOf(fleeting), 1);
+				return tree;
+			},
+		});
+		await compile(fleeting);
+		const found = await call<{ todo?: Dto }>(
+			TODOS,
+			"get",
+			{ id: "T-63" },
+			ADMIN,
+		);
+		expect(found.todo?.body).toBe("Brief");
+		await fire("protocol.delete", { protocolId: "p-63" });
+	});
+});
+
+describe("without the other plugins", () => {
+	it("says that neither people, the calendar nor mail work", async () => {
+		const alone = await createTestHost({
+			plugins: [
+				{
+					manifest,
+					server: server as never,
+					migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+				},
+			],
+			database: databaseFromEnv(database.env),
+		});
+		const status = alone.action(TODOS, "status")!;
+		await expect(
+			alone
+				.db(TODOS)
+				.transaction(async (tx) =>
+					status.def.handler({} as never, { db: tx, actor: ADMIN as never }),
+				),
+		).resolves.toEqual({ people: false, calendar: false, mail: false });
+		await alone.close();
 	});
 });

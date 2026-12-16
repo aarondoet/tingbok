@@ -39,18 +39,18 @@ export async function syncDeadline(
 				);
 	if (users.length === 0) {
 		await deps.calendar.removeEvent(deadlineKey(todoId));
-		return;
+	} else {
+		const text = row!.body.split("\n")[0]!;
+		await deps.calendar.upsertEvent(
+			{
+				sourceKey: deadlineKey(todoId),
+				title: text === "" ? todoId : `${todoId} ${text}`,
+				start: Temporal.PlainDate.from(row!.due!),
+				url: new URL(`/x/builtin/todos/${todoId}`, deps.baseUrl).href,
+				status: "confirmed",
+				audience: { users },
+			},
+			{ typeId: row!.typeId },
+		);
 	}
-	const text = row!.body.split("\n")[0]!;
-	await deps.calendar.upsertEvent(
-		{
-			sourceKey: deadlineKey(todoId),
-			title: text === "" ? todoId : `${todoId} ${text}`,
-			start: Temporal.PlainDate.from(row!.due!),
-			url: new URL(`/x/builtin/todos/${todoId}`, deps.baseUrl).href,
-			status: "confirmed",
-			audience: { users },
-		},
-		{ typeId: row!.typeId },
-	);
 }

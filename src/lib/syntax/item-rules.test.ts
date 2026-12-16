@@ -7,7 +7,7 @@ import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
-import { checkIds } from "./item-rules.ts";
+import { checkIds, itemOf } from "./item-rules.ts";
 import { type LintContext, lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
 import { createSyntaxRegistry, type Registration } from "./registry.ts";
@@ -99,6 +99,13 @@ describe("the values of a task line", () => {
 describe("an owner or a block that says little", () => {
 	it("checks a block without front matter as one without values", () => {
 		expect(lint("```todo\nCall the printer.\n```\n")).toEqual([]);
+		// A block that a program built may have front matter without data.
+		expect(
+			itemOf(
+				{ type: "block", lang: "todo", frontMatter: {} },
+				{ registry: createSyntaxRegistry([todos]), context },
+			)?.values,
+		).toEqual({});
 	});
 
 	it("knows no attribute of an owner whose schema names no fields", () => {

@@ -164,3 +164,48 @@ describe("the state of a todo", () => {
 		});
 	});
 });
+
+describe("what a program's tree may leave out", () => {
+	const task = (...children: object[]) =>
+		occurrencesOf(
+			todosOf({
+				type: "root",
+				children: [
+					{
+						type: "list",
+						children: [
+							{
+								type: "listItem",
+								status: "open",
+								attributes: { id: "T-1", values: {}, flags: [] },
+								children,
+							},
+						],
+					},
+				],
+			} as never),
+		)[0]!.values.body;
+
+	it("reads an image without a text and an empty node as nothing", () => {
+		expect(
+			task({
+				type: "paragraph",
+				children: [
+					{ type: "text", value: "See" },
+					{ type: "image", url: "x.png" },
+					{ type: "emphasis" },
+				],
+			}),
+		).toBe("See");
+	});
+
+	it("reads a block whose front matter is missing or broken as no todo", () => {
+		const block = (frontMatter: object) =>
+			todosOf({
+				type: "root",
+				children: [{ type: "block", lang: "todo", frontMatter, children: [] }],
+			} as never).appearances;
+		expect(block({})).toEqual([]);
+		expect(block({ error: "bad" })).toEqual([]);
+	});
+});

@@ -118,6 +118,12 @@ describe("All todos", () => {
 		await screen.getByRole("button", { name: "Apply" }).click();
 		await settle();
 		expect(call.mock.lastCall![2]).toMatchObject({ status: ["resolved"] });
+		await screen
+			.getByRole("combobox", { name: "Meeting type" })
+			.selectOptions("board");
+		await screen.getByRole("button", { name: "Apply" }).click();
+		await settle();
+		expect(call.mock.lastCall![2]).toMatchObject({ typeId: "board" });
 	});
 
 	it("loads a todo's history when its button is used", async () => {

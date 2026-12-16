@@ -176,7 +176,7 @@
 	{:else}
 		{#if scope === "mine" && !answer.people}
 			<Alert kind="info">
-				{`${m.no_people()}`}
+				<span>{m.no_people()}</span>
 				<A href="/x/builtin/todos/all">{m.back_to_list()}</A>
 			</Alert>
 		{:else}
