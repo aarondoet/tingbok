@@ -5,13 +5,16 @@
 <script lang="ts">
 	import BlockEvents from "./BlockEvents.svelte";
 
+	/** The button's accessible name, given by the test. */
+	let { label }: { label: string } = $props();
+
 	let range = $state("P7D");
 </script>
 
 <button
 	type="button"
 	data-testid="wider"
-	aria-label="Wider range"
+	aria-label={label}
 	onclick={() => (range = "P30D")}
 ></button>
 <BlockEvents

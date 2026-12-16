@@ -304,6 +304,7 @@ describe("BlockEvents when its settings change", () => {
 			pluginId: "builtin:calendar",
 			entry: client,
 			target: BlockEventsHarness,
+			props: { label: "Wider range" },
 			answers: {
 				blockEvents: (input) =>
 					new Promise((resolve) => {
