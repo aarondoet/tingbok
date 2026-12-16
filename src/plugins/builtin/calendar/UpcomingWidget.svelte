@@ -52,7 +52,7 @@
 	<Heading level={2}>{m.upcoming_title()}</Heading>
 	<P>{m.upcoming_intro()}</P>
 	{#if loading}
-		<Spinner />
+		<Spinner label={m.upcoming_loading()} />
 	{:else if failed}
 		<Alert kind="danger">{m.load_failed()}</Alert>
 	{:else}

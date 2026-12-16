@@ -175,7 +175,7 @@
 	},
 	"calendar_pull": {
 		"message": "Show events from this calendar",
-		"description": "Checkbox label: the app reads this calendar (reserved for later)."
+		"description": "Checkbox label: the app reads this calendar, so its events show in My upcoming and in calendar blocks."
 	},
 	"calendar_push": {
 		"message": "Send events here",
@@ -396,5 +396,9 @@
 	"upcoming_intro": {
 		"message": "Your events for the next 14 days, from the calendars you chose to show.",
 		"description": "Explains which events the dashboard widget \"My upcoming\" lists."
+	},
+	"upcoming_loading": {
+		"message": "Loading your upcoming events.",
+		"description": "Announced while the dashboard widget \"My upcoming\" loads its events."
 	}
 }
