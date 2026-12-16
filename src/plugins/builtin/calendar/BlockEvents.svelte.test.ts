@@ -1,6 +1,5 @@
 import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import {
 	mountPluginComponent,
@@ -353,7 +352,7 @@ describe("BlockEvents when its settings change", () => {
 		await expect.element(screen.getByText(m.block_empty())).toBeInTheDocument();
 		expect(call).toHaveBeenCalledTimes(1);
 		// The same settings, a new object and a new captured body: the query is unchanged, so no request.
-		await screen.rerender({ ...props("- 2027-03-02 Offsite (Office)") });
+		await screen.rerender({ props: props("- 2027-03-02 Offsite (Office)") });
 		await settle();
 		expect(call).toHaveBeenCalledTimes(1);
 	});
