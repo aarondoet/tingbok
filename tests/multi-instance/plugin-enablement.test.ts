@@ -36,6 +36,7 @@ const BUILT_IN = [
 	"builtin:meetings",
 	"builtin:people",
 	"builtin:printer",
+	"builtin:todos",
 ];
 
 /** The active plugins that are not built-in, in the order the instance reports them. */
