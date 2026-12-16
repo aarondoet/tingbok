@@ -372,6 +372,35 @@ describe("the recurrence job", () => {
 		);
 	});
 
+	it("ignores the enablement of another plugin, and the hooks of a protocol that does not exist", async () => {
+		const queued = host.enqueued.length;
+		await host
+			.db(MEETINGS)
+			.transaction((tx) =>
+				host.hooks.run("plugin.enable", { pluginId: CALENDAR }, { tx }),
+			);
+		await host.deliverEvents();
+		expect(host.enqueued.length).toBe(queued);
+		await expect(
+			host.hooks.core.run(
+				"protocol.compiled",
+				{ protocolId: "no-such-protocol", typeId: BOARD },
+				{ tx: TX },
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			host.hooks.core.run(
+				"protocol.publish",
+				{ protocolId: "no-such-protocol", typeId: BOARD },
+				{ tx: TX },
+			),
+		).resolves.toBeUndefined();
+		await expect(
+			host.hooks.core.run("protocol.create", {} as never, { tx: TX }),
+		).resolves.toBeUndefined();
+		await host.deliverEvents();
+	});
+
 	it("runs without error for a type with a recurrence", async () => {
 		await expect(host.runJob(MEETINGS, "recurrence")).resolves.toBeUndefined();
 	});
