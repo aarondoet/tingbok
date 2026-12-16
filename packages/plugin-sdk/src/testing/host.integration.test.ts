@@ -127,6 +127,13 @@ describe("the testkit's protocol reader", () => {
 			const ctx = captured!;
 			const tree = await ctx.protocols.readTree("t", { version: "public" });
 			expect(tree?.children.map((node) => node.lang)).toEqual(["note"]);
+			const internalTree = await ctx.protocols.readTree("t", {
+				version: "internal",
+			});
+			expect(internalTree?.children.map((node) => node.lang)).toEqual([
+				"note",
+				"note",
+			]);
 			expect(
 				await ctx.protocols.readTree("zz", { version: "public" }),
 			).toBeUndefined();

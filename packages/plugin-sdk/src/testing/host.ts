@@ -323,15 +323,18 @@ function fakeProtocolReader(
 			return version === "internal" ? found.internalText : found.publicText;
 		},
 		// The testkit has no syntax engine or document store: a fake protocol without blocks has no tree, and a write
-		// changes nothing. The blocks of a fake protocol form its tree, and a write changes the public blocks it names.
-		readTree: async (id) => {
+		// changes nothing. The blocks of a fake protocol form its tree: the public version serves the public blocks,
+		// the internal version every block, as the real tree does.
+		readTree: async (id, { version }) => {
 			const found = find(id);
 			if (found === undefined || found.blocks === undefined) return undefined;
 			return {
 				type: "root",
 				access: "public",
 				children: found.blocks
-					.filter((block) => block.access === "public")
+					.filter(
+						(block) => version === "internal" || block.access === "public",
+					)
 					.map((block) => ({
 						type: "block",
 						access: block.access,
