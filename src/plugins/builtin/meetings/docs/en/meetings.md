@@ -32,6 +32,10 @@ agenda:
 
 The sidebar of a protocol shows a **Next meeting** card with the planned meetings that come from its meeting blocks. Readers who may read the planned protocol's internal parts also get a link to it. Other readers see the date, title and location only.
 
+## The dashboard
+
+The dashboard shows a **Next meetings** list: the planned meetings of every meeting type you may read, soonest first, with their title and location. A link to the planned protocol is shown only to readers of its internal parts; other readers see the date, title and location only.
+
 ## Calendars
 
 With the **Calendar** plugin enabled, each meeting also becomes an event in calendars:

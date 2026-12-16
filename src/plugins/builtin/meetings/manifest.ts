@@ -60,6 +60,14 @@ export default definePlugin({
 	description: m.description,
 	// Calendar events are written through the calendar plugin only; without it meetings work as before.
 	dependencies: { optional: { "builtin:calendar": "^0.4.0" } },
+	permissions: [
+		{
+			id: "builtin:meetings.read",
+			scope: "global",
+			rule: { authenticated: true },
+			label: m.permission_read,
+		},
+	],
 	settings: {
 		global: globalSettings,
 		meetingType: typeSettings,

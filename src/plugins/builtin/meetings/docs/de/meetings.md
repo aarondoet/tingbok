@@ -32,6 +32,10 @@ agenda:
 
 Die Seitenleiste eines Protokolls zeigt die Karte **Nächste Sitzung** mit den geplanten Sitzungen aus seinen Sitzungsblöcken. Leser, die die internen Teile des geplanten Protokolls lesen dürfen, erhalten auch einen Link dorthin. Alle anderen sehen nur Datum, Titel und Ort.
 
+## Das Dashboard
+
+Das Dashboard zeigt eine Liste **Nächste Sitzungen**: die geplanten Sitzungen aller Sitzungstypen, die Sie lesen dürfen, die nächste zuerst, mit Titel und Ort. Einen Link zum geplanten Protokoll sehen nur Leser seiner internen Teile; alle anderen sehen nur Datum, Titel und Ort.
+
 ## Kalender
 
 Ist das Plugin **Kalender** aktiv, wird jede Sitzung zusätzlich ein Termin in Kalendern:

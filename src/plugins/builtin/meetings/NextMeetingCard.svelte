@@ -39,6 +39,7 @@
 	<h2 id="next-meeting-title" class="text-sm font-semibold">
 		{m.card_title()}
 	</h2>
+	<noscript><p class="text-sm">{m.noscript_list()}</p></noscript>
 	{#if failed}
 		<p role="status" class="text-sm">{m.card_failed()}</p>
 	{:else if meetings === undefined}

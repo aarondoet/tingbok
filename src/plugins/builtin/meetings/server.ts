@@ -11,6 +11,7 @@ import {
 	type MeetingTypeSettings,
 	ensureRecurrences,
 	nextMeetingsOf,
+	upcomingMeetingsOf,
 	planPublished,
 	pushProtocolEvent,
 	reconcileCompiled,
@@ -18,6 +19,9 @@ import {
 } from "./service.ts";
 import { MEETING_SEQUENCE } from "./schema.ts";
 import { m } from "./i18n.gen.js";
+
+/** Signed-in users see the upcoming meetings of the types they may read. */
+const PERMISSION_READ = "builtin:meetings.read";
 
 /** The job that creates the planned protocols of the recurrences, once a day. */
 const RECURRENCE_JOB = "recurrence";
@@ -40,31 +44,59 @@ const declared = {
 			),
 		}),
 	},
+	// The dashboard's list: the upcoming meetings of the types the caller may read.
+	upcomingMeetings: {
+		input: v.object({}),
+		output: v.object({
+			meetings: v.array(
+				v.object({
+					meetingId: v.string(),
+					date: v.string(),
+					title: v.optional(v.string()),
+					location: v.optional(v.string()),
+					protocolId: v.optional(v.string()),
+					slug: v.optional(v.string()),
+				}),
+			),
+		}),
+	},
 };
 
 export default defineServer({
 	actions: declared,
 	setup: async (ctx) => {
-		// The calendar is optional: without it meetings are planned and no event is written.
-		const calendar = (): MeetingCalendar | undefined =>
-			ctx.plugins.get("builtin:calendar");
+		// The calendar is optional: without it meetings are planned and no event is written. It may start after this
+		// plugin, and its source kinds are per process, so the kind is registered on every lookup (an idempotent
+		// write), not only at setup.
+		const calendar = (): MeetingCalendar | undefined => {
+			const found = ctx.plugins.get("builtin:calendar");
+			found?.registerSourceKind({
+				id: "meeting",
+				label: m.source_kind_meetings,
+				defaultEnabled: true,
+			});
+			return found;
+		};
 
-		const ports = (): MeetingPorts => ({
-			db: ctx.db,
-			protocols: ctx.protocols,
-			types: ctx.types,
-			...(calendar() === undefined ? {} : { calendar: calendar()! }),
-			typeSettings: async (typeId) =>
-				v.parse(
-					typeSettings,
-					await ctx.settings.type(typeId).get(),
-				) as MeetingTypeSettings,
-			recurrenceDaysAhead: async () =>
-				v.parse(globalSettings, await ctx.settings.global.get())
-					.recurrenceDaysAhead,
-			timeZone: () => ctx.time.getTimezone(),
-			now: () => Temporal.Now.instant(),
-		});
+		const ports = (): MeetingPorts => {
+			const found = calendar();
+			return {
+				db: ctx.db,
+				protocols: ctx.protocols,
+				types: ctx.types,
+				...(found === undefined ? {} : { calendar: found }),
+				typeSettings: async (typeId) =>
+					v.parse(
+						typeSettings,
+						await ctx.settings.type(typeId).get(),
+					) as MeetingTypeSettings,
+				recurrenceDaysAhead: async () =>
+					v.parse(globalSettings, await ctx.settings.global.get())
+						.recurrenceDaysAhead,
+				timeZone: () => ctx.time.getTimezone(),
+				now: () => Temporal.Now.instant(),
+			};
+		};
 
 		// The identity of a meeting block is the next value of the plugin's sequence, written `N-<n>`. The compile
 		// asks once for each new block, so every block gets its own number.
@@ -81,6 +113,8 @@ export default defineServer({
 
 		// Every compile and publish reads the meeting blocks of the public text, which holds them all: a meeting block
 		// in an internal part is refused by the nesting rules.
+		// The public version of a draft is its current text with the internal scopes redacted: a meeting inside an
+		// internal scope is never planned, and a draft's public meetings are the ones it names.
 		ctx.hooks.after("protocol.compiled", async ({ protocolId, typeId }) => {
 			const tree = await ctx.protocols.readTree(protocolId, {
 				version: "public",
@@ -118,6 +152,7 @@ export default defineServer({
 		});
 
 		// The recurrences: a keyed job that creates the planned protocols of the next days and runs again tomorrow.
+		// The job queue starts after the plugins' setup, so the chain starts when the plugin is enabled.
 		ctx.jobs.define(RECURRENCE_JOB, async () => {
 			await ensureRecurrences(ports());
 			await ctx.jobs.enqueue(
@@ -129,13 +164,37 @@ export default defineServer({
 				},
 			);
 		});
-		await ctx.jobs.enqueue(RECURRENCE_JOB, {}, { key: RECURRENCE_JOB });
+		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
+			if (pluginId !== ctx.id) return;
+			await ctx.jobs.enqueue(RECURRENCE_JOB, {}, { key: RECURRENCE_JOB });
+		});
 
-		// The calendar's "Meetings" source kind: users choose whether they receive the meetings of the types they read.
-		calendar()?.registerSourceKind({
-			id: "meetings",
-			label: m.source_kind_meetings,
-			defaultEnabled: true,
+		// Registers the calendar's "Meetings" source kind when the calendar runs at setup; users choose whether they
+		// receive the meetings of the types they read.
+		calendar();
+
+		// The types the caller may read decide the meetings: anonymous callers and tokens read no type.
+		ctx.actions.define("upcomingMeetings", {
+			...declared.upcomingMeetings,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor }) => {
+				const types = await ctx.types.readableBy(actor);
+				const meetings = await upcomingMeetingsOf(
+					ports(),
+					types.map((type) => type.id),
+				);
+				const listed = [];
+				for (const { plannedProtocolId, slug, ...rest } of meetings) {
+					const internal = await ctx.access.canReadInternal(
+						actor,
+						plannedProtocolId,
+					);
+					listed.push(
+						internal ? { ...rest, protocolId: plannedProtocolId, slug } : rest,
+					);
+				}
+				return { meetings: listed };
+			},
 		});
 
 		ctx.actions.define("nextMeetings", {

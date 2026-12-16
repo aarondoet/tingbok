@@ -71,6 +71,31 @@ describe("the meetings a tree holds", () => {
 		expect(meetingsIn(tree)[1]!.data.agenda).toEqual(["Plans"]);
 	});
 
+	it("skips a meeting inside an internal scope, at any depth, and keeps the public ones", () => {
+		const tree = {
+			type: "root",
+			children: [
+				{ ...block({ id: "N-5", date: "2027-06-01" }), access: "internal" },
+				{
+					type: "section",
+					access: "public",
+					children: [
+						{ ...block({ id: "N-6", date: "2027-06-02" }), access: "internal" },
+						{ ...block({ id: "N-7", date: "2027-06-03" }), access: "public" },
+					],
+				},
+				{
+					type: "section",
+					access: "internal",
+					children: [
+						{ ...block({ id: "N-8", date: "2027-06-04" }), access: "public" },
+					],
+				},
+			],
+		} as unknown as SyntaxRoot;
+		expect(meetingsIn(tree).map((found) => found.id)).toEqual(["N-7"]);
+	});
+
 	it("is empty for a tree without children", () => {
 		expect(meetingsIn({ type: "root" } as unknown as SyntaxRoot)).toEqual([]);
 	});

@@ -41,5 +41,9 @@
 	"card_loading": "Sitzungen werden geladen …",
 	"card_none": "Aus diesem Protokoll ist keine Sitzung geplant.",
 	"card_open": "Geplantes Protokoll öffnen",
-	"card_failed": "Die Sitzungen konnten nicht geladen werden."
+	"card_failed": "Die Sitzungen konnten nicht geladen werden.",
+	"widget_title": "Nächste Sitzungen",
+	"widget_none": "Keine Sitzung ist geplant.",
+	"permission_read": "Kommende Sitzungen lesen",
+	"noscript_list": "Diese Liste wird im Browser geladen und braucht JavaScript."
 }

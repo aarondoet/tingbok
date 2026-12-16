@@ -8,6 +8,7 @@ import {
 import { definePlugin } from "@tingbok/plugin-sdk";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import en from "./messages/en.json" with { type: "json" };
@@ -28,7 +29,7 @@ const TX = {} as never;
 const calendar = {
 	upserts: [] as { input: Record<string, unknown>; context: unknown }[],
 	removes: [] as string[],
-	kinds: [] as unknown[],
+	kinds: [] as { id: string }[],
 };
 
 /** A meeting block of the fake protocol, as the testkit's tree serves it. */
@@ -50,6 +51,25 @@ const block = meetingBlock({
 	agenda: ["Budget"],
 });
 
+/** A draft: it has no published text, and its public meeting and internal meeting are in its current text. */
+const DRAFT = "protocol-board-draft";
+const draftBlocks = [
+	{
+		pluginId: MEETINGS,
+		lang: "meeting",
+		access: "public" as const,
+		data: { id: "N-2", date: "2027-03-01 19:00", title: "Draft meeting" },
+		body: "",
+	},
+	{
+		pluginId: MEETINGS,
+		lang: "meeting",
+		access: "internal" as const,
+		data: { id: "N-3", date: "2027-03-08 19:00", title: "Secret meeting" },
+		body: "",
+	},
+];
+
 const protocols = [
 	{
 		id: PROTOCOL,
@@ -58,6 +78,14 @@ const protocols = [
 		publicText: "",
 		internalText: "",
 		blocks: [block],
+	},
+	{
+		id: DRAFT,
+		slug: "board-draft",
+		typeId: BOARD,
+		publicText: "",
+		internalText: "",
+		blocks: draftBlocks,
 	},
 ];
 
@@ -87,8 +115,11 @@ const fakeCalendar: TestPlugin = {
 			removeEvent: async (sourceKey: string) => {
 				calendar.removes.push(sourceKey);
 			},
-			registerSourceKind: (kind: unknown) => {
-				calendar.kinds.push(kind);
+			// The real registry is a map keyed by the kind, so a repeated registration changes nothing.
+			registerSourceKind: (kind: { id: string }) => {
+				if (!calendar.kinds.some((known) => known.id === kind.id)) {
+					calendar.kinds.push(kind);
+				}
 			},
 		}),
 	} as never,
@@ -214,6 +245,35 @@ describe("the meeting planning", () => {
 		expect(meetings[0]).not.toHaveProperty("slug");
 	});
 
+	it("lists the upcoming meetings of the types the caller may read, with the planned address for internal readers only", async () => {
+		// Far in the future, so the listing is the same whenever the suite runs.
+		block.data.date = "2999-02-08 18:30";
+		await publish();
+		const action = host.action(MEETINGS, "upcomingMeetings")!;
+		const listedFor = async (actor: { kind: "user" | "system"; id?: string }) =>
+			(
+				await (action.def.handler(
+					{} as never,
+					{ db: host.db(MEETINGS), actor } as never,
+				) as Promise<{ meetings: Record<string, unknown>[] }>)
+			).meetings;
+		expect(await listedFor({ kind: "system" })).toEqual([
+			expect.objectContaining({
+				meetingId: "N-1",
+				date: "2999-02-08 18:30",
+				protocolId: expect.any(String),
+				slug: expect.any(String),
+			}),
+		]);
+		const [seenByReader] = await listedFor({ kind: "user", id: "reader" });
+		expect(seenByReader).toMatchObject({
+			meetingId: "N-1",
+			date: "2999-02-08 18:30",
+		});
+		expect(seenByReader).not.toHaveProperty("protocolId");
+		expect(seenByReader).not.toHaveProperty("slug");
+	});
+
 	it("deletes the planned protocol when its block is removed and the protocol is compiled again", async () => {
 		block.data.date = "2027-02-08 18:30";
 		const removed = protocols[0]!.blocks;
@@ -268,9 +328,9 @@ describe("the calendar events of meetings", () => {
 		]);
 	});
 
-	it("offers the source kind of meetings to the calendar when the plugin starts", () => {
+	it("offers the source kind of meetings to the calendar once, when the plugin starts", () => {
 		expect(calendar.kinds).toEqual([
-			expect.objectContaining({ id: "meetings", defaultEnabled: true }),
+			expect.objectContaining({ id: "meeting", defaultEnabled: true }),
 		]);
 	});
 
@@ -300,7 +360,13 @@ describe("the calendar events of meetings", () => {
 });
 
 describe("the recurrence job", () => {
-	it("is queued for the next run, keyed, once a day", () => {
+	it("is queued for the next run, keyed, once the plugin is enabled", async () => {
+		await host
+			.db(MEETINGS)
+			.transaction((tx) =>
+				host.hooks.run("plugin.enable", { pluginId: MEETINGS }, { tx }),
+			);
+		await host.deliverEvents();
 		expect(host.enqueued.some((job) => job.name.endsWith("recurrence"))).toBe(
 			true,
 		);
@@ -308,5 +374,28 @@ describe("the recurrence job", () => {
 
 	it("runs without error for a type with a recurrence", async () => {
 		await expect(host.runJob(MEETINGS, "recurrence")).resolves.toBeUndefined();
+	});
+
+	it("plans the public meeting of a draft at a compile, and never the one inside an internal scope", async () => {
+		await setTypeSettings({ createAtCompile: true });
+		await host.hooks.core.run(
+			"protocol.compiled",
+			{ protocolId: DRAFT, typeId: BOARD },
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		const rows = await host
+			.db(MEETINGS)
+			.select()
+			.from(meeting)
+			.where(eq(meeting.sourceProtocolId, DRAFT));
+		expect(rows).toEqual([
+			expect.objectContaining({
+				id: "N-2",
+				date: "2027-03-01 19:00",
+				title: "Draft meeting",
+				plannedProtocolId: expect.any(String),
+			}),
+		]);
 	});
 });

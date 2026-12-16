@@ -1,7 +1,8 @@
 {
 	"api": {
 		"actions": {
-			"nextMeetings": "core:protocol.read"
+			"nextMeetings": "core:protocol.read",
+			"upcomingMeetings": "builtin:meetings.read"
 		},
 		"events": {},
 		"exports": {
@@ -44,7 +45,14 @@
 			}
 		},
 		"hookPoints": {},
-		"permissions": {},
+		"permissions": {
+			"builtin:meetings.read": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
 		"ruleActions": {},
 		"settings": {
 			"global": {

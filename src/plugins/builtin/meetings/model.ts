@@ -51,9 +51,12 @@ export function meetingsIn(tree: SyntaxRoot): Meeting[] {
 			const block = node as {
 				type?: string;
 				lang?: string;
+				access?: string;
 				frontMatter?: { data?: unknown };
 				children?: unknown[];
 			};
+			// A meeting inside an internal scope is never planned, and its date and title stay internal.
+			if (block.access === "internal") continue;
 			if (block.type === "block" && block.lang === BLOCK_LANG) {
 				const parsed = v.safeParse(meetingBlock, block.frontMatter?.data);
 				if (parsed.success && parsed.output.id !== undefined) {

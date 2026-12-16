@@ -12,7 +12,7 @@ import type {
 	TypeReaders,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { and, eq, inArray, not } from "drizzle-orm";
+import { and, eq, gte, inArray, not } from "drizzle-orm";
 import { parse as parseYaml } from "yaml";
 import { meeting } from "./schema.ts";
 import {
@@ -239,6 +239,54 @@ export async function nextMeetingsOf(
 		});
 	}
 	return found.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** How many upcoming meetings the dashboard lists. */
+export const UPCOMING_LIMIT = 10;
+
+export type UpcomingMeeting = {
+	meetingId: string;
+	date: string;
+	title?: string;
+	location?: string;
+	plannedProtocolId: string;
+	slug: string;
+};
+
+/**
+ * The planned meetings of the given types that have not begun, counted from today in the instance zone, soonest
+ * first and at most `UPCOMING_LIMIT`. A meeting whose planned protocol has left `planned` is left out.
+ */
+export async function upcomingMeetingsOf(
+	ports: MeetingPorts,
+	typeIds: readonly string[],
+): Promise<UpcomingMeeting[]> {
+	if (typeIds.length === 0) return [];
+	const zone = await ports.timeZone();
+	const today = ports.now().toZonedDateTimeISO(zone).toPlainDate().toString();
+	const rows = await ports.db
+		.select()
+		.from(meeting)
+		.where(
+			and(inArray(meeting.typeId, [...typeIds]), gte(meeting.date, today)),
+		);
+	const found: UpcomingMeeting[] = [];
+	for (const row of rows) {
+		if (row.plannedProtocolId === null) continue;
+		const planned = await ports.protocols.get(row.plannedProtocolId);
+		if (planned?.status !== PLANNED) continue;
+		found.push({
+			meetingId: row.id,
+			date: row.date,
+			...(row.title === null ? {} : { title: row.title }),
+			...(row.location === null ? {} : { location: row.location }),
+			plannedProtocolId: row.plannedProtocolId,
+			slug: planned.slug,
+		});
+	}
+	return found
+		.sort((a, b) => a.date.localeCompare(b.date))
+		.slice(0, UPCOMING_LIMIT);
 }
 
 /** The calendar event of a protocol (its source key is per protocol): written, or removed when pushes are off. */

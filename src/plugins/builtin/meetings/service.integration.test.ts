@@ -20,6 +20,8 @@ import {
 	type MeetingTypeSettings,
 	ensureRecurrences,
 	nextMeetingsOf,
+	UPCOMING_LIMIT,
+	upcomingMeetingsOf,
 	planMeetings,
 	pushProtocolEvent,
 	removeMissingMeetings,
@@ -363,6 +365,67 @@ describe("the next meetings of a protocol", () => {
 				slug: "slug-planned-late",
 			},
 		]);
+	});
+});
+
+describe("the upcoming meetings", () => {
+	it("lists the planned meetings of the given types from today, soonest first, and leaves out the rest", async () => {
+		await clearLinks();
+		const db = host.db(MEETINGS);
+		const row = (
+			id: string,
+			typeId: string,
+			plannedProtocolId: string | null,
+			date: string,
+		) => ({
+			id,
+			sourceProtocolId: "upcoming",
+			typeId,
+			plannedProtocolId,
+			date,
+			title: null,
+			location: null,
+		});
+		await db
+			.insert(meeting)
+			.values([
+				row("N-40", BOARD, "up-late", "2027-05-01 18:00"),
+				row("N-41", BOARD, "up-today", "2027-01-01 09:00"),
+				row("N-42", BOARD, "up-past", "2026-12-31"),
+				row("N-43", "other-type", "up-other", "2027-03-01"),
+				row("N-44", BOARD, "up-started", "2027-03-02"),
+				row("N-45", BOARD, null, "2027-03-03"),
+			]);
+		const protocols = fakeProtocols();
+		protocols.statuses.set("up-started", "in-progress");
+		const found = await upcomingMeetingsOf(portsWith(protocols), [BOARD]);
+		expect(found.map((item) => item.meetingId)).toEqual(["N-41", "N-40"]);
+		expect(found[0]).toEqual({
+			meetingId: "N-41",
+			date: "2027-01-01 09:00",
+			plannedProtocolId: "up-today",
+			slug: "slug-up-today",
+		});
+		expect(await upcomingMeetingsOf(portsWith(protocols), [])).toEqual([]);
+	});
+
+	it("lists at most the dashboard's limit", async () => {
+		await clearLinks();
+		const db = host.db(MEETINGS);
+		await db.insert(meeting).values(
+			Array.from({ length: UPCOMING_LIMIT + 2 }, (_, index) => ({
+				id: `N-${60 + index}`,
+				sourceProtocolId: "upcoming",
+				typeId: BOARD,
+				plannedProtocolId: `up-many-${index}`,
+				date: `2027-06-${String(index + 1).padStart(2, "0")}`,
+				title: null,
+				location: null,
+			})),
+		);
+		const found = await upcomingMeetingsOf(portsWith(fakeProtocols()), [BOARD]);
+		expect(found).toHaveLength(UPCOMING_LIMIT);
+		expect(found[0]!.date).toBe("2027-06-01");
 	});
 });
 
