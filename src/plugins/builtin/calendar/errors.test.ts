@@ -31,6 +31,14 @@ describe("the text of a failed action", () => {
 		expect(errorText(new Error("account-not-found"))).toBe(
 			m.error_account_not_found(),
 		);
+		expect(errorText(new Error("calendar-not-shared"))).toBe(
+			m.error_calendar_not_shared(),
+		);
+		expect(errorText(new Error("block-invalid"))).toBe(m.error_block_invalid());
+		expect(errorText(new Error("protocol-not-found"))).toBe(
+			m.error_protocol_not_found(),
+		);
+		expect(errorText(new Error("forbidden"))).toBe(m.error_forbidden());
 	});
 
 	it("never shows the text of a code it does not know", () => {

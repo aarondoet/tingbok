@@ -2,8 +2,11 @@
 	"api": {
 		"actions": {
 			"accounts": "builtin:calendar.read",
+			"blockEvents": "builtin:calendar.read",
 			"calendars": "builtin:calendar.read",
+			"captureNow": "builtin:calendar.read",
 			"createEvent": "builtin:calendar.create-event",
+			"createSharedEvent": "builtin:calendar.create-event",
 			"deleteAccount": "builtin:calendar.read",
 			"deleteSharedAccount": "builtin:calendar.manage",
 			"events": "builtin:calendar.read",
@@ -93,8 +96,64 @@
 				"schema": "object"
 			}
 		},
-		"syntax": {}
+		"syntax": {
+			"aliases": [
+				"upcoming"
+			],
+			"bare": "yaml",
+			"body": "markdown",
+			"lang": "calendar",
+			"schema": {
+				"entries": {
+					"calendars": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"schema": "string"
+							},
+							"schema": "array"
+						}
+					},
+					"captured": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"from": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								{
+									"schema": "literal"
+								},
+								{
+									"schema": "literal"
+								},
+								{
+									"schema": "string"
+								}
+							],
+							"schema": "union"
+						}
+					},
+					"max": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"range": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

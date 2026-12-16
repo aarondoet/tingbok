@@ -1,6 +1,7 @@
 import { definePlugin } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+import { BLOCK_LANG, blockData } from "./block.ts";
 
 /**
  * What happens to an event of a removed source: its calendar object is deleted, or it is kept and marked
@@ -24,7 +25,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:calendar",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -51,5 +52,14 @@ export default definePlugin({
 	settings: {
 		global: globalSettings,
 		meetingType: typeSettings,
+	},
+	// The "Upcoming" block: the events of shared calendars in a range, live while the protocol is a draft and
+	// captured as a list when it is saved or published. No nesting; the block's body is Markdown.
+	syntax: {
+		lang: BLOCK_LANG,
+		aliases: ["upcoming"],
+		bare: "yaml",
+		body: "markdown",
+		schema: blockData,
 	},
 });

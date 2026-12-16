@@ -400,5 +400,65 @@
 	"upcoming_loading": {
 		"message": "Loading your upcoming events.",
 		"description": "Announced while the dashboard widget \"My upcoming\" loads its events."
+	},
+	"error_calendar_not_shared": {
+		"message": "This block names a calendar that is not shared. A protocol can show only shared calendars.",
+		"description": "Shown when a block names a calendar that is not a shared calendar; the save or publish is refused."
+	},
+	"error_block_invalid": {
+		"message": "The settings of this block are not valid.",
+		"description": "Shown when the front matter of a calendar block cannot be read."
+	},
+	"error_protocol_not_found": {
+		"message": "The protocol was not found.",
+		"description": "Shown when the protocol of a calendar block does not exist."
+	},
+	"error_forbidden": {
+		"message": "The live events of this draft are not available to you.",
+		"description": "Shown when the reader may not read the internal text that a draft block needs for its live events."
+	},
+	"block_title": {
+		"message": "Upcoming events",
+		"description": "Accessible name of the region of a calendar block (\"Upcoming\")."
+	},
+	"block_loading": {
+		"message": "The events are loading.",
+		"description": "Announced while a calendar block loads its events."
+	},
+	"block_empty": {
+		"message": "No events in this range.",
+		"description": "Shown in a calendar block that has no events in its time range."
+	},
+	"block_live_note": {
+		"message": "These events are read live from the shared calendars. Saving the draft writes them into the protocol as a list.",
+		"description": "Explains the live view of a calendar block in a draft."
+	},
+	"block_captured_note": {
+		"message": "This list was captured when the protocol was saved or published.",
+		"description": "Explains the captured list of a calendar block in a saved or published protocol."
+	},
+	"block_capture": {
+		"message": "Capture now",
+		"description": "Button that writes the current events of a calendar block into its body."
+	},
+	"block_capture_done": {
+		"message": "The events were captured into the protocol.",
+		"description": "Announced after a calendar block has captured its events."
+	},
+	"block_add_open": {
+		"message": "Add event",
+		"description": "Button that opens the form to add an event to a shared calendar from a calendar block."
+	},
+	"block_add_close": {
+		"message": "Hide the form",
+		"description": "Button that closes the add-event form of a calendar block."
+	},
+	"block_add_heading": {
+		"message": "New event in a shared calendar",
+		"description": "Heading of the add-event form inside a calendar block."
+	},
+	"block_list_label": {
+		"message": "Events",
+		"description": "Accessible name of the list of events in a calendar block."
 	}
 }
