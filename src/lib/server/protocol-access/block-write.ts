@@ -72,7 +72,8 @@ function blocksEdit(
 			if (!isOwnPublicBlock(node, lang, pluginId, registry)) continue;
 			const block = node as unknown as BlockNode;
 			if (block.frontMatter.error !== undefined) continue;
-			const data = block.frontMatter.data;
+			// Without an error the parser gives a mapping (`{}` for an empty front matter).
+			const data = block.frontMatter.data as Readonly<Record<string, unknown>>;
 			const body = serialize(
 				{ type: "root", children: block.children ?? [] } as never,
 				registry,
