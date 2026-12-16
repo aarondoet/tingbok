@@ -48,6 +48,7 @@ describe("the plugin build in development", () => {
 				["builtin:printer", "plugin_builtin_printer_title"],
 				["builtin:mail", "plugin_builtin_mail_title"],
 				["builtin:calendar", "plugin_builtin_calendar_title"],
+				["builtin:meetings", "plugin_builtin_meetings_title"],
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
@@ -63,6 +64,7 @@ describe("the plugin build in development", () => {
 				"builtin:printer",
 				"builtin:mail",
 				"builtin:calendar",
+				"builtin:meetings",
 				"fixture:sample",
 			]);
 		} finally {
@@ -91,6 +93,7 @@ describe("the plugin build in development", () => {
 				"builtin:printer",
 				"builtin:mail",
 				"builtin:calendar",
+				"builtin:meetings",
 			]);
 		} finally {
 			await server.close();
