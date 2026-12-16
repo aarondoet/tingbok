@@ -33,6 +33,7 @@ const BUILT_IN = [
 	"builtin:attendance",
 	"builtin:calendar",
 	"builtin:mail",
+	"builtin:meetings",
 	"builtin:people",
 	"builtin:printer",
 ];
