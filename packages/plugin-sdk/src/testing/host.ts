@@ -167,6 +167,8 @@ export interface TestProtocol {
 	tree?: SyntaxRoot;
 	/** The agenda `readAgenda` serves; empty without it. */
 	agenda?: AgendaEntry[];
+	/** The files `readStoredExport` serves, by kind: the text of each. */
+	storedExports?: Record<string, string>;
 }
 
 /** A block of a testkit protocol: its owner and name, its front matter and its Markdown body. */
@@ -463,6 +465,16 @@ function fakeProtocolReader(
 				),
 				filename: `${found.slug ?? id}${suffix}.pdf`,
 			};
+		},
+		readStoredExport: async ({ protocolId: id, kind }) => {
+			const found = find(id);
+			const text = found?.storedExports?.[kind];
+			return text === undefined
+				? undefined
+				: {
+						bytes: new TextEncoder().encode(text),
+						filename: `${found!.slug ?? id}.pdf`,
+					};
 		},
 		listIds: async ({ after, limit }) =>
 			protocols

@@ -24,7 +24,11 @@ import {
 } from "../server/permissions/plugin-check.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
-import { pluginPdf, type PluginPdfDeps } from "../server/pdf/plugin-export.ts";
+import {
+	pluginPdf,
+	type PluginPdfDeps,
+	pluginStoredExport,
+} from "../server/pdf/plugin-export.ts";
 import { resolveTemplate } from "../server/pdf/templates.ts";
 import {
 	pluginFileStorage,
@@ -473,6 +477,7 @@ function contextFor(
 				appendIn: appendUpdateIn,
 				afterCommit: notifyOpenRooms,
 			}),
+			(input) => pluginStoredExport(livePluginPdfDeps(), id, input),
 		),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

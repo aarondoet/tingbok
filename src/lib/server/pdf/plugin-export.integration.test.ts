@@ -6,6 +6,7 @@
  */
 import { isHttpError } from "@sveltejs/kit";
 import * as Y from "@y/y";
+import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
@@ -16,13 +17,22 @@ import { createCollabStore } from "../collab/store.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect, type Database } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
-import { meetingType, user } from "../db/schema/index.ts";
+import {
+	meetingType,
+	protocolExport,
+	storedFile,
+	user,
+} from "../db/schema/index.ts";
 import type { ProtocolAccessDeps } from "../protocol-access/index.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { Storage } from "../storage/types.ts";
 import { DEFAULT_TEMPLATE } from "./default-template.ts";
-import { pluginPdf, type PluginPdfDeps } from "./plugin-export.ts";
+import {
+	pluginPdf,
+	type PluginPdfDeps,
+	pluginStoredExport,
+} from "./plugin-export.ts";
 
 useLocale("en");
 
@@ -270,5 +280,82 @@ describe("pluginPdf", () => {
 		expect(
 			await pluginPdf(deps, id, {}, { kind: "user", id: UNSAVED }),
 		).toBeDefined();
+	});
+});
+
+describe("pluginStoredExport", () => {
+	const KIND = "test:sheets/sheet:S-1";
+
+	/** A published protocol with one stored export of `KIND`. */
+	async function published() {
+		const made = await protocolWith(SOURCE);
+		const [file] = await db
+			.insert(storedFile)
+			.values({
+				kind: "export",
+				state: "committed",
+				storageKey: `test/${made.id}`,
+				size: 4,
+				sha256: "0".repeat(64),
+				mime: "application/pdf",
+				deleteAfter: Temporal.Now.instant().add({ hours: 1 }),
+			})
+			.returning({ id: storedFile.id });
+		await db.insert(protocolExport).values({
+			protocolId: made.id,
+			kind: KIND,
+			access: "public",
+			fileId: file!.id,
+			templateVersion: 1,
+		});
+		// raw-sql: a published protocol as publishing leaves it, without running a publish.
+		await database.sql`UPDATE protocol SET status = 'published', published_at = now(),
+			published_markdown = ${SOURCE}, published_markdown_public = ${PUBLIC}
+			WHERE id = ${made.id}`;
+		return made;
+	}
+
+	const holding: PluginPdfDeps = {
+		...deps,
+		storage: {
+			get: async () => ({ body: Readable.from([PDF]) }),
+		} as unknown as Storage,
+	};
+	const read = (
+		protocolId: string,
+		over: { kind?: string; pluginId?: string; actor?: Actor["kind"] } = {},
+		from = holding,
+	) =>
+		pluginStoredExport(from, over.pluginId ?? "test:sheets", {
+			protocolId,
+			kind: over.kind ?? KIND,
+			actor: { kind: over.actor ?? "anonymous" },
+		});
+
+	it("serves a plugin's own file of a published protocol", async () => {
+		const { id, slug } = await published();
+		const file = await read(id);
+		expect(file?.filename).toBe(`${slug}-S-1.pdf`);
+		expect([...file!.bytes]).toEqual([...PDF]);
+		expect(await read(id, { kind: "test:sheets/sheet:S-2" })).toBeUndefined();
+	});
+
+	it("gives nothing of another plugin, an unpublished or a missing protocol", async () => {
+		const { id } = await published();
+		expect(await read(id, { pluginId: "test:other" })).toBeUndefined();
+		const draft = await protocolWith(SOURCE);
+		expect(await read(draft.id)).toBeUndefined();
+		expect(await read("00000000-0000-4000-8000-0000000000aa")).toBeUndefined();
+	});
+
+	it("refuses a reader without the permission", async () => {
+		const { id } = await published();
+		const closed = {
+			...holding,
+			loadPolicy: async () => ({ can: () => false }) as unknown as Policy,
+		};
+		expect(await refusalOf(read(id, {}, closed))).toBe(401);
+		expect(await refusalOf(read(id, { actor: "system" }, closed))).toBe(403);
+		expect(await refusalOf(read(id, { actor: "token" }))).toBe(403);
 	});
 });

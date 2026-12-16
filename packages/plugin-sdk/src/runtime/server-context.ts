@@ -193,6 +193,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"listIds",
 				"find",
 				"exportPdf",
+				"readStoredExport",
 			]),
 		identity: {
 			assign: (handler: IdentityAssign) =>

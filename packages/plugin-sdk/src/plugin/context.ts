@@ -538,6 +538,17 @@ export interface ProtocolReader {
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
+	 * A file this plugin added at publish (`export.publish.extra`), by its `kind`, of a published protocol.
+	 * The kind must be the plugin's own (`<plugin id>/…`). Stored extras are public: the actor needs
+	 * `core:protocol.read` (a user with its current groups; a token is refused). Returns `undefined` when the
+	 * protocol is not published or holds no such file.
+	 */
+	readStoredExport(input: {
+		protocolId: string;
+		kind: string;
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	/**
 	 * Creates a planned protocol of a meeting type, for the system actor: its date (a date, or a date and a time),
 	 * the agenda items of the meeting (their titles, placed between the type's agenda before and after the meeting),
 	 * and the front-matter keys the caller claims (`frontMatter`, string values, written as YAML strings).

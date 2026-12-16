@@ -369,6 +369,7 @@ describe("protocolReader", () => {
 		notWired,
 		notPlanned,
 		notWired,
+		notWired,
 	);
 
 	it("gives the host's writers the fields of the option objects, in their positional order", async () => {
@@ -382,6 +383,7 @@ describe("protocolReader", () => {
 			writeBlocks,
 			renderPdf,
 			notPlanned,
+			notWired,
 			notWired,
 		);
 		const actor = { kind: "system" } as const;
@@ -425,6 +427,7 @@ describe("protocolReader", () => {
 			notWired,
 			notWired,
 			planned,
+			notWired,
 			notWired,
 		);
 		await expect(
@@ -488,6 +491,7 @@ describe("protocolReader", () => {
 			notWired,
 			notPlanned,
 			append,
+			notWired,
 		);
 		const input = {
 			protocolId: "p",
@@ -568,6 +572,7 @@ describe("protocolReader.find", () => {
 		notWired,
 		notWired,
 		notPlanned,
+		notWired,
 		notWired,
 	);
 

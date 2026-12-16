@@ -8,7 +8,7 @@ import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { ProtocolAccessDeps } from "../protocol-access/index.ts";
-import { exportProtocolPdf, type ExportDeps } from "./export.ts";
+import { exportProtocolPdf, type ExportDeps, storedExport } from "./export.ts";
 import type { ExportVersion } from "./render.ts";
 
 /** The actor a plugin names: the kinds of `ServerContext`'s actions, without tokens. */
@@ -84,4 +84,40 @@ export async function pluginPdf(
 	return file === undefined
 		? undefined
 		: { bytes: file.bytes, filename: file.filename };
+}
+
+/**
+ * A stored export a plugin added at publish (`ctx.protocols.readStoredExport`): the file of `kind` of a
+ * published protocol, for an actor who may read it. Stored extras are public. A plugin reads only kinds of
+ * its own (`<plugin id>/…`). `undefined` when there is none; a reader without the permission gets the
+ * export's own error.
+ */
+export async function pluginStoredExport(
+	deps: PluginPdfDeps,
+	pluginId: string,
+	input: { protocolId: string; kind: string; actor: PluginPdfActor },
+): Promise<{ bytes: Uint8Array; filename: string } | undefined> {
+	if (!input.kind.startsWith(`${pluginId}/`)) return undefined;
+	const resolved = await resolveActor(deps, input.actor);
+	const row = await deps.database.query.protocol.findFirst({
+		columns: { id: true, slug: true, typeId: true, status: true },
+		where: { id: input.protocolId },
+	});
+	if (row === undefined || row.status !== "published") return undefined;
+	const policy = await deps.loadPolicy();
+	const ref = {
+		kind: "protocol" as const,
+		id: row.id,
+		typeId: row.typeId,
+		published: true,
+	};
+	if (!policy.can(resolved, "core:protocol.read", ref)) {
+		raise(resolved.kind === "anonymous" ? "unauthenticated" : "forbidden");
+	}
+	const bytes = await storedExport(deps, row.id, "public", input.kind);
+	// The kind ends with what names the file, such as the ID after the colon.
+	const name = input.kind.slice(input.kind.lastIndexOf(":") + 1);
+	return bytes === undefined
+		? undefined
+		: { bytes, filename: `${row.slug}-${name}.pdf` };
 }

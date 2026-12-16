@@ -90,13 +90,14 @@ function findBlock(
 }
 
 /** The bytes of a stored export, or `undefined` when there is none (or its object is gone). */
-async function storedExport(
-	deps: ExportDeps,
+export async function storedExport(
+	deps: Pick<ExportDeps, "database" | "storage">,
 	protocolId: string,
 	version: ExportVersion,
+	kind = "protocol",
 ): Promise<Uint8Array | undefined> {
 	const row = await deps.database.query.protocolExport.findFirst({
-		where: { protocolId, kind: "protocol", access: version },
+		where: { protocolId, kind, access: version },
 		with: { file: true },
 	});
 	if (row === undefined || row.file.state !== "committed") return undefined;
