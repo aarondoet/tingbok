@@ -4,7 +4,7 @@
  */
 import { lintDirectoryFrom } from "../../plugin-runtime/directory.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -38,7 +38,7 @@ export async function instancePublishDeps(
 			pendingGraceSeconds: config().storage.pendingGraceSeconds,
 			clock,
 		},
-		parseOptions: CORE_REGISTRY.parseOptions,
+		parseOptions: liveSyntaxRegistry().parseOptions,
 		clock,
 		async lint(text, protocolId) {
 			const options = await protocolLintOptions(database, protocolId, {
@@ -50,7 +50,11 @@ export async function instancePublishDeps(
 					internal: true,
 				}),
 			});
-			return lintRoot(parse(text, CORE_REGISTRY.parseOptions), text, options);
+			return lintRoot(
+				parse(text, options.registry.parseOptions),
+				text,
+				options,
+			);
 		},
 		async renderProtocol({ protocolId, text, version }) {
 			const row = (await database.query.protocol.findFirst({
@@ -81,7 +85,7 @@ export async function instancePublishDeps(
 				},
 				type: row.type,
 				template,
-				parseOptions: CORE_REGISTRY.parseOptions,
+				parseOptions: liveSyntaxRegistry().parseOptions,
 				attachments: attachmentSource(database, storage(), protocolId),
 				hooks: hookEngine.core,
 				generatedAt: clock()

@@ -1,50 +1,35 @@
 /*
  * The syntax registry of this instance: core's contributions plus the contributions of the plugins
  * that run, dependencies first. It is rebuilt when the set of running plugins changes, so a plugin
- * enabled or disabled on any instance (through the bus) changes what the indexer and the parser see.
+ * enabled or disabled on any instance (through the bus) changes what the indexer, the editors' server
+ * parts, publishing and the exports see.
  */
 import {
 	createSyntaxRegistry,
-	type Registration,
 	type SyntaxRegistry,
 } from "#lib/syntax/registry.ts";
-import type {
-	IdentityAssign,
-	IdentityRequest,
-	PluginId,
-} from "@tingbok/plugin-sdk";
+import type { IdentityAssign, PluginId } from "@tingbok/plugin-sdk";
 import { bundled } from "./bundled.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import { indexableTree } from "../server/indexer/project.ts";
 import { activePluginIds, registrations } from "./instance.ts";
+import {
+	type SyntaxEntry,
+	registrationsOf as registrationsFrom,
+} from "./registrations.ts";
 
 let cached: { key: string; registry: SyntaxRegistry } | undefined;
 
 /**
- * The registration of every running plugin that contributes syntax, in dependency order. An identity
- * whose server part the plugin registered answers through that handler; the manifest's `assign` is the fallback.
+ * The registration of every running plugin that contributes syntax, in dependency order, from this
+ * build's bundled entries (or the given ones). See `registrations.ts`.
  */
 export function registrationsOf(
 	ids: readonly string[],
-	entries: typeof bundled = bundled,
+	entries: readonly SyntaxEntry[] = bundled,
 	serverAssign: (id: string) => IdentityAssign | undefined = () => undefined,
-): Registration[] {
-	return ids.flatMap((id) => {
-		const contribution = entries.find((entry) => entry.id === id)?.manifest
-			.syntax;
-		if (contribution === undefined) return [];
-		const identity = contribution.identity;
-		if (identity === undefined) return [{ pluginId: id, contribution }];
-		// Looked up at each call: a handler registered after the registry was built still answers.
-		const withServer = {
-			...identity,
-			assign: (request: IdentityRequest) =>
-				(serverAssign(id) ?? identity.assign)(request),
-		};
-		return [
-			{ pluginId: id, contribution: { ...contribution, identity: withServer } },
-		];
-	});
+) {
+	return registrationsFrom(ids, entries, serverAssign);
 }
 
 /** A protocol's text as the parsed tree the plugin reader gives, parsed with the live registry. */

@@ -5,7 +5,7 @@
  * share it, so both lint a protocol the same way.
  */
 import { lintSettingsOf } from "../../plugin-runtime/lint-settings.ts";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { dateOf } from "../protocol-access/access.ts";
@@ -19,7 +19,7 @@ export type ProtocolLintInput = {
 	attachments: LintOptions["context"]["attachments"];
 };
 
-/** The options of a lint run on the protocol's text, with the instance's core registry and rules. */
+/** The options of a lint run on the protocol's text, with the instance's registry (core and the running plugins) and rules. */
 export async function protocolLintOptions(
 	database: Database,
 	protocolId: string,
@@ -43,7 +43,7 @@ export async function protocolLintOptions(
 		fields: row.type.fields,
 	};
 	return {
-		registry: CORE_REGISTRY,
+		registry: liveSyntaxRegistry(),
 		meetingType,
 		schema: await frontMatterSchemas().schemaFor(meetingType.short),
 		context: {

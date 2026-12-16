@@ -1,5 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { previewBlocks } from "#lib/editor/preview/render.ts";
 import { outlineOf } from "#lib/protocols/outline.ts";
 import { db } from "#lib/server/db/index.ts";
@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 			access: protocolAccessDeps(),
 			policy: await requestPolicy(locals),
 			outline: (text) =>
-				outlineOf(previewBlocks(text, CORE_REGISTRY.parseOptions), {
+				outlineOf(previewBlocks(text, liveSyntaxRegistry().parseOptions), {
 					planned: false,
 				}),
 		},

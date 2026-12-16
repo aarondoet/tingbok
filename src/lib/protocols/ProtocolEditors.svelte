@@ -4,7 +4,9 @@
 	protocol can be opened; without JavaScript the page shows the read-only view instead (`<noscript>`).
 -->
 <script lang="ts">
-	import { onMount, untrack } from "svelte";
+	import { getContext, onMount, untrack } from "svelte";
+	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { Awareness } from "@y/protocols/awareness";
 	import * as Y from "@y/y";
 	import { personSource } from "#lib/editor/source/autocomplete.ts";
@@ -14,7 +16,7 @@
 	import { panesOf, type Layout } from "#lib/editor/preview/layout.ts";
 	import { previewBlocks } from "#lib/editor/preview/render.ts";
 	import { createFoldStore, type FoldStore } from "#lib/editor/fold.svelte.ts";
-	import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+	import { syntaxRegistry } from "#lib/plugin-runtime/client/syntax.ts";
 	import ConnectionStatus from "#lib/editor/connection/ConnectionStatus.svelte";
 	import {
 		RoomConnection,
@@ -119,7 +121,10 @@
 		goTo = { offset };
 	}
 
-	const registry = CORE_REGISTRY;
+	// The blocks of the enabled plugins are part of the editors' syntax, and their renderers draw them in the
+	// preview (the root layout provides both).
+	const registry = syntaxRegistry();
+	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 	// The protocol of an open page does not change, like its room.
 	const endpoint = attachmentsUrl(untrack(() => slug));
 	let attachments = $state.raw(untrack(() => initialAttachments));
@@ -374,6 +379,7 @@
 				{folds}
 				{publicFolds}
 				{publicView}
+				renderer={(lang) => runtime?.renderer(lang)}
 			/>
 		{/if}
 	</div>

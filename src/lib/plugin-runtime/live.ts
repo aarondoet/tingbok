@@ -22,7 +22,6 @@ import {
 	allowsPluginActor,
 	type PluginPermissionDeps,
 } from "../server/permissions/plugin-check.ts";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
 import { pluginPdf, type PluginPdfDeps } from "../server/pdf/plugin-export.ts";
@@ -363,7 +362,7 @@ export function livePluginPdfDeps(): PluginPdfDeps {
 		storage: storage(),
 		pool: pdfPool(),
 		attachments: (protocolId) => attachmentSource(db(), storage(), protocolId),
-		parseOptions: CORE_REGISTRY.parseOptions,
+		parseOptions: liveSyntaxRegistry().parseOptions,
 		clock: () => Temporal.Now.instant(),
 		template: (typeId) => resolveTemplate(db(), storage(), typeId),
 		timeZone: (protocolId) => getTimezone({ protocol: { id: protocolId } }),

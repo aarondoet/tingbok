@@ -4,6 +4,11 @@ import { m } from "#lib/i18n/generated/messages.js";
 import { Temporal } from "#lib/time/temporal.ts";
 import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 import { render } from "vitest-browser-svelte";
+import type { ComponentProps } from "svelte";
+import {
+	clientSyntaxRegistry,
+	SYNTAX_CONTEXT,
+} from "#lib/plugin-runtime/client/syntax.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import ProtocolEditors from "./ProtocolEditors.svelte";
 
@@ -64,6 +69,17 @@ useLocale("en");
 // The editors report after they start; the grace period runs while the locale is still set.
 afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
+/** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
+/** Renders the editors with a syntax registry (core alone unless the test names plugins). */
+const renderEditors = (
+	props: ComponentProps<typeof ProtocolEditors>,
+	registry = clientSyntaxRegistry([]),
+) =>
+	render(ProtocolEditors, {
+		props,
+		context: new Map([[SYNTAX_CONTEXT, registry]]),
+	});
+
 const base = {
 	protocolId: "5c7e4d2a-0000-4000-8000-000000000042",
 	planned: false,
@@ -94,7 +110,7 @@ const base = {
 describe("the editors of a protocol", () => {
 	it("opens the protocol's room, read-only when the user may not edit", async () => {
 		rooms.options.length = 0;
-		await render(ProtocolEditors, { ...base, canEdit: false });
+		await renderEditors({ ...base, canEdit: false });
 		const room = rooms.options.at(-1)!;
 		expect(room.url).toMatch(new RegExp(`/collab/${base.protocolId}$`));
 		expect(room.readOnly).toBe("permission");
@@ -102,13 +118,13 @@ describe("the editors of a protocol", () => {
 
 	it("opens the room for writing when the user may edit", async () => {
 		rooms.options.length = 0;
-		await render(ProtocolEditors, { ...base, canEdit: true });
+		await renderEditors({ ...base, canEdit: true });
 		expect(rooms.options.at(-1)!.readOnly).toBeUndefined();
 	});
 
 	it("collapses and expands every section from the pane bar, and changes the layout", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
 		await userEvent.click(screen.getByRole("button", { name: "Expand all" }));
 		await userEvent.selectOptions(
@@ -120,7 +136,7 @@ describe("the editors of a protocol", () => {
 
 	it("reverts the layout and says so when the store refuses it", async () => {
 		vi.mocked(setProtocolLayout).mockRejectedValueOnce(new Error("refused"));
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		await userEvent.selectOptions(
 			screen.getByRole("combobox", { name: "Layout" }),
 			"all",
@@ -130,9 +146,26 @@ describe("the editors of a protocol", () => {
 			.toBeInTheDocument();
 	});
 
+	it("draws a block of an enabled plugin in the preview, with the default view when no renderer draws it", async () => {
+		rooms.options.length = 0;
+		const screen = await renderEditors(
+			{ ...base, canEdit: true },
+			clientSyntaxRegistry(["builtin:calendar"]),
+		);
+		rooms.options
+			.at(-1)!
+			.doc.get("source")
+			.insert(0, "```calendar\nrange: P7D\ncalendars: [type]\n```\n");
+		await expect
+			.element(
+				screen.getByRole("region", { name: "Preview" }).getByText(/calendar/i),
+			)
+			.toBeInTheDocument();
+	});
+
 	it("collapses and expands the sections of the public view when it is shown", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		rooms.options.at(-1)!.doc.get("source").insert(0, "## Welcome\n\nHi\n");
 		await userEvent.click(
 			screen.getByRole("button", { name: "View as public" }),
@@ -149,7 +182,7 @@ describe("the editors of a protocol", () => {
 
 	it("shows the connection state the room reports and reconnects on request", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		const room = rooms.options.at(-1)!;
 		room.onChange?.({
 			status: "reconnecting",
@@ -165,7 +198,7 @@ describe("the editors of a protocol", () => {
 
 	it("applies the planned default once, on the first text, and only for a planned protocol", async () => {
 		rooms.options.length = 0;
-		await render(ProtocolEditors, { ...base, canEdit: true, planned: true });
+		await renderEditors({ ...base, canEdit: true, planned: true });
 		const planned = rooms.options.at(-1)!.doc.get("source");
 		// A change that leaves the text empty does not apply the default yet.
 		planned.doc!.transact(() => {
@@ -178,7 +211,7 @@ describe("the editors of a protocol", () => {
 		expect(planned.toString()).toContain("## Welcome");
 
 		rooms.options.length = 0;
-		await render(ProtocolEditors, { ...base, canEdit: true, planned: false });
+		await renderEditors({ ...base, canEdit: true, planned: false });
 		const other = rooms.options.at(-1)!.doc.get("source");
 		other.insert(0, "## Welcome\n");
 		expect(other.toString()).toContain("## Welcome");
@@ -198,7 +231,7 @@ describe("the editors of a protocol", () => {
 							{ status: 201 },
 						);
 			});
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canUpload: true,
@@ -232,7 +265,7 @@ describe("the editors of a protocol", () => {
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response("no", { status: 500 }));
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canUpload: true,
@@ -258,7 +291,7 @@ describe("the editors of a protocol", () => {
 
 	it("does not take pasted images when the reader may not upload", async () => {
 		const fetchMock = vi.spyOn(globalThis, "fetch");
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		const content = screen.container.querySelector<HTMLElement>(".cm-content")!;
 		const data = new DataTransfer();
 		data.items.add(new File(["x"], "a.png", { type: "image/png" }));
@@ -300,7 +333,7 @@ describe("the editors of a protocol", () => {
 
 	it("offers the upload in the visual editor's image picker when the reader may upload", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canUpload: true,
@@ -316,7 +349,7 @@ describe("the editors of a protocol", () => {
 
 	it("offers no upload in the image picker when the reader may not upload", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			layout: "visual",
@@ -326,7 +359,7 @@ describe("the editors of a protocol", () => {
 	});
 
 	it("opens the publish dialog from the bar for a user who may publish", async () => {
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canPublish: true,
@@ -347,7 +380,7 @@ describe("the editors of a protocol", () => {
 
 	it("moves the editor's cursor to a blocker when the publish dialog asks for its text", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canPublish: true,
@@ -364,7 +397,7 @@ describe("the editors of a protocol", () => {
 
 	it("blocks publishing while a required front-matter field is missing, as the server does", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canPublish: true,
@@ -389,7 +422,7 @@ describe("the editors of a protocol", () => {
 
 	it("lets the draft publish once the required field is set", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canPublish: true,
@@ -408,13 +441,13 @@ describe("the editors of a protocol", () => {
 	});
 
 	it("shows no publish button without the permission", async () => {
-		const screen = await render(ProtocolEditors, { ...base, canEdit: true });
+		const screen = await renderEditors({ ...base, canEdit: true });
 		expect(screen.getByRole("button", { name: "Publish…" }).query()).toBeNull();
 	});
 
 	it("ignores an error from the publish dialog through the room's text", async () => {
 		rooms.options.length = 0;
-		const screen = await render(ProtocolEditors, {
+		const screen = await renderEditors({
 			...base,
 			canEdit: true,
 			canPublish: true,

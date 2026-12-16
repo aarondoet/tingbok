@@ -24,7 +24,6 @@ import { raise } from "../errors.ts";
 import type { AuditRequest } from "../audit/log.ts";
 import { listAttachments } from "../attachments/index.ts";
 import { protocolLintOptions } from "../protocols/lint-options.ts";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
 import { messageText } from "#lib/editor/source/messages.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
 import { parse } from "#lib/syntax/parse.ts";
@@ -406,7 +405,7 @@ const getDiagnostics: ApiOperation = {
 			timeZone: options.context.timeZone,
 		};
 		return {
-			items: lintRoot(parse(text, CORE_REGISTRY.parseOptions), text, options)
+			items: lintRoot(parse(text, options.registry.parseOptions), text, options)
 				.filter(
 					(diagnostic) => internal || !DIRECTORY_RULES.has(diagnostic.ruleId),
 				)
