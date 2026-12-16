@@ -506,3 +506,99 @@ describe("serializing a rewritten node", () => {
 		);
 	});
 });
+
+describe("a task that does not fit on one line", () => {
+	const todo = {
+		lang: "todo",
+		schema: v.object({
+			id: v.optional(v.string()),
+			status: v.optional(v.string()),
+			assignees: v.optional(v.union([v.string(), v.array(v.string())])),
+			tags: v.optional(v.union([v.string(), v.array(v.string())])),
+			due: v.optional(v.string()),
+		}),
+		bare: "markdown",
+		body: "markdown",
+	} as const satisfies SyntaxContribution;
+	const withTodos = createSyntaxRegistry([
+		{ pluginId: "builtin:todos", contribution: todo },
+	]);
+	/** Parses a text and marks its first list, and the list items at `changed`, as edited. */
+	function rewrite(text: string, ...changed: number[]): string {
+		const tree = parse(text, withTodos.parseOptions);
+		const list = tree.children.find((node) => node.type === "list")!;
+		delete list.position;
+		for (const index of changed) {
+			delete (list as { children: { position?: unknown }[] }).children[index]!
+				.position;
+		}
+		return serialize(tree, withTodos, { source: text });
+	}
+
+	it("becomes a todo fence with its attributes, between the items around it", () => {
+		const text = [
+			"- [ ] first",
+			"- [x] long task {#T-1 assignees=anna,ben due=2026-03-02}",
+			"",
+			"  continued here",
+			"- [ ] last",
+		].join("\n");
+		const written = rewrite(text, 1);
+		expect(written).toBe(
+			[
+				"- [ ] first",
+				"",
+				"```todo",
+				"---",
+				"id: T-1",
+				"status: resolved",
+				"assignees:",
+				"  - anna",
+				"  - ben",
+				"due: 2026-03-02",
+				"---",
+				"long task",
+				"",
+				"continued here",
+				"```",
+				"",
+				"- [ ] last",
+				"",
+			].join("\n"),
+		);
+		const again = parse(written, withTodos.parseOptions);
+		expect(again.children.map((node) => node.type)).toEqual([
+			"list",
+			"block",
+			"list",
+		]);
+	});
+
+	it("keeps the numbers of an ordered list and takes its nested items along", () => {
+		const written = rewrite(
+			["3. [ ] parent", "   - [ ] child", "4. [ ] next"].join("\n"),
+			0,
+		);
+		expect(written).toContain("- [ ] child");
+		expect(written).toContain("status: open");
+		expect(written).toContain("4. [ ] next");
+	});
+
+	it("leaves alone a task that is not edited, fits, or is flagged, and other items", () => {
+		const long = ["- [ ] one", "  two", "- [ ] short"].join("\n");
+		expect(rewrite(long, 1)).not.toContain("```todo");
+		const flagged = ["- [ ] secret {internal}", "", "  more"].join("\n");
+		expect(rewrite(flagged, 0)).not.toContain("```todo");
+		expect(rewrite(["- plain", "  item"].join("\n"), 0)).not.toContain(
+			"```todo",
+		);
+	});
+
+	it("stays a list item where no todo type exists", () => {
+		const tree = parse(
+			"- [ ] one\n  two",
+			createSyntaxRegistry([]).parseOptions,
+		);
+		expect(serialize(tree, createSyntaxRegistry([]))).toContain("- [ ] one");
+	});
+});

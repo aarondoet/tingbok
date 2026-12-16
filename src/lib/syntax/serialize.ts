@@ -10,21 +10,23 @@
  * - **Canonical rendering.** Every other node is written in the canonical form: `remark-stringify`
  *   for the Markdown, the `yaml` Document for front matter (keeping comments and key order), the
  *   short block form where it is unambiguous (or strict, when asked for it), and a fence longer
- *   than any fence line inside it. Task lines get their checkbox character and attribute block.
+ *   than any fence line inside it. Task lines get their checkbox character and attribute block; an
+ *   edited task that no longer fits on one line is written as a `todo` fence, where that type exists.
  *
  * The output uses `\n` line endings for what it writes; copied regions keep theirs.
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals beyond the processor built once.
  */
-import type { Root } from "mdast";
+import type { ListItem, Root } from "mdast";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
+import { Document } from "yaml";
 import type { BlockNode } from "./fences.ts";
 import { UNCLOSED_FRONT_MATTER } from "./fences.ts";
 import type { SyntaxRegistry } from "./registry.ts";
 import { documentExtensions, documentHandlers } from "./to-markdown.ts";
 import { spaceSuppressionComments } from "./suppression.ts";
-import { taskLineHandlers, withTaskMarkers } from "./taskline.ts";
+import { fitsOnLine, taskLineHandlers, withTaskMarkers } from "./taskline.ts";
 
 /** The block form: `short` where it is unambiguous (the default), or `strict` always. */
 export type BlockForm = "short" | "strict";
@@ -72,6 +74,12 @@ interface Context {
 
 /** The rule line that starts a strict block's front matter, and that a short block must not begin with. */
 const DELIMITER = "---";
+
+/** The block type a task is written as when it does not fit on a line (`builtin:todos` declares it). */
+const TASK_FENCE = "todo";
+
+/** The keys of a task's attribute block that a `todo` fence holds as lists. */
+const LIST_KEYS = new Set(["assignees", "tags"]);
 
 /** The YAML layout of the canonical form: flow collections unpadded, no folding of long values. */
 export const YAML_LAYOUT = {
@@ -185,7 +193,7 @@ function renderSequence(nodes: readonly Node[], ctx: Context): string {
 			run = [];
 		}
 	};
-	for (const node of nodes) {
+	for (const node of nodes.flatMap((entry) => fencedTasks(entry, ctx))) {
 		const span = verbatimSpan(node, ctx);
 		if (span !== undefined) {
 			flush();
@@ -222,6 +230,91 @@ function renderSequence(nodes: readonly Node[], ctx: Context): string {
 		out += piece.text;
 	});
 	return out;
+}
+
+/**
+ * A list that is written anew, split around the tasks in it that need a `todo` fence; any other node as it
+ * is. Only an edited task moves: one that kept its position is left as written.
+ */
+function fencedTasks(node: Node, ctx: Context): Node[] {
+	if (
+		node.type !== "list" ||
+		verbatimSpan(node, ctx) !== undefined ||
+		ctx.registry.blockFor(TASK_FENCE) === undefined
+	) {
+		return [node];
+	}
+	const items = node.children as Node[];
+	const moves = items.map((item) => needsFence(item, ctx));
+	if (!moves.includes(true)) {
+		return [node];
+	}
+	const list = node as Node & { ordered?: boolean; start?: number | null };
+	const out: Node[] = [];
+	let kept: Node[] = [];
+	const flush = (end: number): void => {
+		if (kept.length === 0) {
+			return;
+		}
+		// A part of an ordered list keeps the numbers its items had.
+		const start =
+			list.ordered === true ? (list.start ?? 1) + end - kept.length : null;
+		out.push({ ...list, position: undefined, children: kept, start } as Node);
+		kept = [];
+	};
+	items.forEach((item, index) => {
+		if (moves[index]) {
+			flush(index);
+			out.push(taskFence(item as unknown as ListItem));
+		} else {
+			kept.push(item);
+		}
+	});
+	flush(items.length);
+	return out;
+}
+
+/**
+ * Whether a list item is an edited task that cannot stay a line. A task with a flag stays where it is: a
+ * fence would not carry `internal`, and its text must not become public.
+ */
+function needsFence(node: Node, ctx: Context): boolean {
+	const item = node as unknown as ListItem;
+	return (
+		item.status !== undefined &&
+		(item.attributes?.flags ?? []).length === 0 &&
+		verbatimSpan(node, ctx) === undefined &&
+		!fitsOnLine(item)
+	);
+}
+
+/** A task as a `todo` block: its status and attributes in the front matter, its content as the body. */
+function taskFence(item: ListItem): Node {
+	const data: Record<string, unknown> = {
+		...(item.attributes?.id === undefined ? {} : { id: item.attributes.id }),
+		status: item.status,
+	};
+	for (const [key, value] of Object.entries(item.attributes?.values ?? {})) {
+		data[key] = LIST_KEYS.has(key) ? value.split(",") : value;
+	}
+	const block = {
+		type: "block",
+		lang: TASK_FENCE,
+		frontMatter: { data, document: new Document(data) },
+		// The content leaves its list, so none of it can be copied with the list's indentation.
+		children: structuredClone(item.children).map(unplaced),
+	};
+	return block as unknown as Node;
+}
+
+/** A node and everything below it without source positions. */
+function unplaced<T>(node: T): T {
+	const copy = { ...(node as Node) };
+	delete copy.position;
+	if (copy.children !== undefined) {
+		copy.children = copy.children.map(unplaced);
+	}
+	return copy as T;
 }
 
 /** The separator between two written pieces: the source's blank text, or a blank line. */
