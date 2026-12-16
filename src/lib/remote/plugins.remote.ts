@@ -101,6 +101,7 @@ export const saveGlobalSettings = remoteCommand(
 				.global.set(patch, {
 					actor: adminOf(event.locals.user),
 					request: auditRequestOf(event),
+					generated: true,
 				});
 			return { issues: [] };
 		} catch (error) {

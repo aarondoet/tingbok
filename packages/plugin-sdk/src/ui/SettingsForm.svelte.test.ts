@@ -151,6 +151,26 @@ describe("SettingsForm", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("leaves a custom setting to the plugin's own panel", async () => {
+		const onsave = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields: settingsFields(
+				v.object({
+					note: v.optional(v.pipe(v.string(), v.title("note"))),
+					rules: v.pipe(v.array(v.string()), v.metadata({ custom: true })),
+				}),
+			),
+			values: { rules: ["kept"] },
+			secrets: [],
+			text: (key: string) => labels[key] ?? key,
+			onsave,
+		});
+		expect(screen.container.textContent).not.toContain("rules");
+		expect(screen.container.querySelectorAll("input")).toHaveLength(1);
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(onsave).toHaveBeenCalledWith({ note: null });
+	});
+
 	it("renders embedded without a form or a save button, and still reports its draft", async () => {
 		const onchange = vi.fn();
 		const { screen } = await form({ embedded: true, onchange });

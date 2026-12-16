@@ -412,13 +412,15 @@
 			{/if}
 		</fieldset>
 	{:else}
+		<!-- `custom` settings are never rendered, so what is left is a list of rows. -->
+		{@const rows = field as Extract<FieldDef, { kind: "rows" }>}
 		<div class="grid gap-3">
 			{#each container[field.key] as Container[] as row, index (index)}
 				<fieldset class="grid gap-2 rounded border p-2">
 					<legend class="text-sm font-medium">
 						{formEntryTitle({ number: index + 1 })}
 					</legend>
-					{#each field.fields as child (child.key)}
+					{#each rows.fields as child (child.key)}
 						{@render control(child, row)}
 					{/each}
 					<div>
@@ -436,7 +438,7 @@
 				<Button
 					type="button"
 					onclick={() =>
-						(container[field.key] as Container[]).push(emptyOf(field.fields))}
+						(container[field.key] as Container[]).push(emptyOf(rows.fields))}
 				>
 					{formAddEntry()}
 				</Button>
@@ -446,7 +448,8 @@
 {/snippet}
 
 {#snippet body()}
-	{#each fields as field (field.key)}
+	<!-- A custom setting is edited in the plugin's own panel. -->
+	{#each fields.filter((field) => field.kind !== "custom") as field (field.key)}
 		{@render control(field, draft)}
 	{/each}
 {/snippet}

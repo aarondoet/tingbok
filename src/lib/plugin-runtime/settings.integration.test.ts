@@ -153,6 +153,26 @@ describe("global scope", () => {
 		expect((await settings.global.view()).secrets).toEqual(["smtp.password"]);
 	});
 
+	it("lets the plugin write a custom setting that the generated form may not", async () => {
+		const own = store.forPlugin("builtin:custom", {
+			global: v.object({
+				rules: v.optional(
+					v.pipe(v.array(v.string()), v.metadata({ custom: true })),
+					[],
+				),
+			}),
+		});
+		await expect(
+			own.global.set({ rules: ["form"] }, { actor, generated: true }),
+		).rejects.toMatchObject({
+			issues: [{ path: "rules", message: "not a setting of this scope" }],
+		});
+		await own.global.set({ rules: ["panel"] }, { actor });
+		expect(await own.global.get()).toEqual({ rules: ["panel"] });
+		events = [];
+		fired.length = 0;
+	});
+
 	it("rejects an invalid value and an unknown key, and writes nothing", async () => {
 		const before = await auditRows();
 		await expect(settings.global.set({ port: 0 }, { actor })).rejects.toThrow(

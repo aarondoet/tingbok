@@ -42,7 +42,12 @@ export type SettingsSchemaSet = {
 /** What a client may see of one scope: the plain values, and the secret fields that hold a value. */
 export type SettingsView = { values: Values; secrets: string[] };
 
-export type WriteOptions = { actor: AuditActor; request?: AuditRequest };
+export type WriteOptions = {
+	actor: AuditActor;
+	request?: AuditRequest;
+	/** The patch comes from the generated form, which may not write a `custom` setting. */
+	generated?: boolean;
+};
 
 /** One scope of one plugin. */
 export interface ScopeSettings {
@@ -186,7 +191,11 @@ function scopeHandle(
 		},
 
 		async set(patch, options) {
-			const known = new Set(def.fields.map((field) => field.key));
+			const known = new Set(
+				def.fields
+					.filter((field) => !(options.generated && field.kind === "custom"))
+					.map((field) => field.key),
+			);
 			const unknown = Object.keys(patch).filter((key) => !known.has(key));
 			if (unknown.length > 0) {
 				throw new SettingsValidationError(
