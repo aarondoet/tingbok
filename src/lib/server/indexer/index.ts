@@ -121,6 +121,7 @@ export async function indexProtocol(
 				startsAtLocal: true,
 				endsAtLocal: true,
 				dateOnly: true,
+				indexedUpToId: true,
 			},
 			where: { id: protocolId },
 		});
@@ -201,6 +202,24 @@ export async function indexProtocol(
 				},
 				{ tx },
 			);
+		}
+		// A draft's save: a person's update that the index has not seen (the system's own edits are not saves).
+		if (row.status === "draft") {
+			const saved = await tx.query.documentUpdate.findFirst({
+				columns: { id: true },
+				where: {
+					protocolId,
+					actorKind: "user",
+					id: { gt: row.indexedUpToId ?? 0 },
+				},
+			});
+			if (saved !== undefined) {
+				await deps.hooks.run(
+					"document.draft-saved",
+					{ protocolId, typeId: row.typeId },
+					{ tx },
+				);
+			}
 		}
 		await deps.hooks.run(
 			"document.indexed",

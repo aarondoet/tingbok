@@ -389,3 +389,56 @@ describe("stale protocols and the jobs", () => {
 		expect((await read(id))?.indexedUpToId).toBeGreaterThan(0);
 	});
 });
+
+describe("a draft's save", () => {
+	/** A person's edit of the whole text, as an editor's connection writes it. */
+	async function typeAsUser(
+		protocolId: string,
+		text: string,
+		userId: string,
+	): Promise<void> {
+		const { doc } = await store.load(protocolId);
+		const before = Y.encodeStateVector(doc);
+		const source = doc.get(SOURCE_TEXT) as Y.Node;
+		source.delete(0, source.length);
+		source.insert(0, text);
+		await store.append(protocolId, Y.encodeStateAsUpdate(doc, before), {
+			kind: "user",
+			userId,
+		});
+	}
+
+	it("emits document.draft-saved once per indexing that follows a person's edit, and not for system edits", async () => {
+		// raw-sql: a person who saves a draft, and the draft's status (the drafted timestamp is set with it).
+		const [person] = await database.sql`
+			INSERT INTO "user" (name, email, locale) VALUES ('Saver', 'saver@example.test', 'en')
+			RETURNING id`;
+		const id = await newProtocol("## One\n");
+		await database.sql`
+			UPDATE protocol SET status = 'draft', drafted_at = now() WHERE id = ${id}`;
+		await indexProtocol(deps(), id);
+		events.length = 0;
+
+		await type_(id, "## One\n\n## Two\n");
+		await indexProtocol(deps(), id);
+		expect(events.map((event) => event.name)).not.toContain(
+			"core:document.draft-saved",
+		);
+
+		await typeAsUser(
+			id,
+			"## One\n\n## Two\n\n## Three\n",
+			person!.id as string,
+		);
+		await indexProtocol(deps(), id);
+		expect(events.map((event) => event.name)).toContain(
+			"core:document.draft-saved",
+		);
+
+		events.length = 0;
+		await indexProtocol(deps(), id);
+		expect(events.map((event) => event.name)).not.toContain(
+			"core:document.draft-saved",
+		);
+	});
+});
