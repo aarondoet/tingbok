@@ -43,9 +43,24 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	settings?: S;
 	/** Front-matter keys this plugin owns. */
 	frontmatter?: Record<string, GenericSchema>;
-	syntax?: SyntaxContribution;
+	/**
+	 * What the plugin adds to the document format. A plugin with more than one block type lists one
+	 * contribution for each; read them with `syntaxContributions`.
+	 */
+	syntax?: SyntaxContribution | readonly SyntaxContribution[];
 	/** Localized markdown pages for `/docs`. */
 	docs?: { dir: string };
+}
+
+/** The syntax contributions of a manifest: none, the one it declares, or each of its list. */
+export function syntaxContributions(
+	manifest: Pick<PluginManifest, "syntax">,
+): readonly SyntaxContribution[] {
+	const { syntax } = manifest;
+	if (syntax === undefined) return [];
+	return Array.isArray(syntax)
+		? (syntax as readonly SyntaxContribution[])
+		: [syntax as SyntaxContribution];
 }
 
 /** A rule action a plugin offers: its id, its label and the schema of the config a rule stores with it. */

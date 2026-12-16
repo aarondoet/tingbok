@@ -16,7 +16,7 @@
 import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import type { PluginId } from "../plugin/id.ts";
-import { manifestIssues } from "../plugin/manifest.ts";
+import { manifestIssues, syntaxContributions } from "../plugin/manifest.ts";
 import { compareVersions, satisfiesRange } from "../plugin/version.ts";
 import { pluginSchemaName, sqlstateOf } from "../runtime/database.ts";
 import {
@@ -350,7 +350,9 @@ function withBlockKey(
 /** The lint checks: the rules' declarations from the manifest, and their behaviour through the engine. */
 function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
 	const rules = (): readonly LintRuleDef[] =>
-		pluginOf(options).manifest.syntax?.lintRules ?? [];
+		syntaxContributions(pluginOf(options).manifest).flatMap(
+			(syntax) => syntax.lintRules ?? [],
+		);
 	const checks: ConformanceCheck[] = [
 		{
 			name: "names its lint rules in its own namespace, in kebab case",
@@ -370,7 +372,7 @@ function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
 		{
 			name: "declares a level, a scope and instances that the host accepts, and a check or a lintBody",
 			run() {
-				const syntax = pluginOf(options).manifest.syntax;
+				const contributions = syntaxContributions(pluginOf(options).manifest);
 				for (const rule of rules()) {
 					assert.ok(LINT_LEVELS.includes(rule.level), `${rule.id} level`);
 					assert.ok(
@@ -386,7 +388,12 @@ function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
 						`${rule.id} instances`,
 					);
 					assert.ok(
-						rule.check !== undefined || syntax?.lintBody !== undefined,
+						rule.check !== undefined ||
+							contributions.some(
+								(syntax) =>
+									syntax.lintBody !== undefined &&
+									syntax.lintRules?.includes(rule),
+							),
 						`${rule.id} needs a check, or a lintBody to report it`,
 					);
 				}

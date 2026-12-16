@@ -1,3 +1,4 @@
+import { syntaxContributions } from "@tingbok/plugin-sdk";
 import type { PluginId, SyntaxRoot } from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
 import {
@@ -243,7 +244,7 @@ describe("the attendance manifest", () => {
 		expect(manifest.dependencies?.required).toEqual({
 			"builtin:people": "^0.2.0",
 		});
-		expect(manifest.syntax?.identity).toMatchObject({
+		expect(syntaxContributions(manifest)[0]?.identity).toMatchObject({
 			namespace: "P",
 			attach: { namespace: "P", at: { frontmatter: "attendees[*]" } },
 		});
@@ -252,7 +253,7 @@ describe("the attendance manifest", () => {
 	it("owns no ID through the manifest when the server handler answers", async () => {
 		const manifest = (await import("./manifest.ts")).default;
 		expect(
-			await manifest.syntax?.identity?.assign({} as never),
+			await syntaxContributions(manifest)[0]?.identity?.assign({} as never),
 		).toBeUndefined();
 	});
 });

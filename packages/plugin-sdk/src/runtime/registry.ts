@@ -17,7 +17,10 @@
  *   never blocks; one that an enabled owner does not register is a warning.
  */
 import type { PluginId } from "../plugin/id.ts";
-import type { PluginManifest } from "../plugin/manifest.ts";
+import {
+	type PluginManifest,
+	syntaxContributions,
+} from "../plugin/manifest.ts";
 import { isValidVersion, satisfiesRange } from "../plugin/version.ts";
 import {
 	buildRegistry,
@@ -137,8 +140,7 @@ function claims(plugin: InstalledPlugin): {
 	for (const permission of manifest.permissions ?? []) {
 		result.push({ kind: "permission", key: permission.id });
 	}
-	const syntax = manifest.syntax;
-	if (syntax) {
+	for (const syntax of syntaxContributions(manifest)) {
 		for (const lang of [syntax.lang, ...(syntax.aliases ?? [])]) {
 			if (lang) result.push({ kind: "syntax", key: `block ${lang}` });
 		}

@@ -10,6 +10,19 @@ const entries = [
 			},
 		},
 	},
+	{
+		id: "example:two",
+		manifest: {
+			syntax: [
+				{ lang: "one" },
+				{
+					lang: "two",
+					identity: { namespace: "W", assign: vi.fn(async () => "w") },
+				},
+			],
+		},
+	},
+	{ id: "example:none", manifest: {} },
 ] as never;
 
 describe("the registrations of the running plugins", () => {
@@ -19,5 +32,18 @@ describe("the registrations of the running plugins", () => {
 		expect(
 			await registration?.contribution.identity?.assign(request as never),
 		).toBe("manifest");
+	});
+
+	it("registers each contribution of a list, and nothing for a plugin without syntax", () => {
+		const registrations = registrationsOf(
+			["example:two", "example:none", "example:unknown"],
+			entries,
+		);
+		expect(
+			registrations.map((entry) => [entry.pluginId, entry.contribution.lang]),
+		).toEqual([
+			["example:two", "one"],
+			["example:two", "two"],
+		]);
 	});
 });
