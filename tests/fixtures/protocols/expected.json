@@ -20,6 +20,15 @@
 	"pathological/body-on-result.md": ["core/body-not-allowed"],
 	"pathological/nested-result-in-motion.md": ["core/nesting"],
 	"pathological/lint-crash.md": ["core/lint-crashed"],
+	"pathological/motion-rules.md": [
+		"core/guest-vote",
+		"core/vote-unknown-name",
+		"core/majority-placeholder-not-allowed",
+		"core/majority-not-evaluable",
+		"core/unknown-category",
+		"core/unknown-proposer",
+		"core/proposer-absent"
+	],
 	"pathological/duplicate-ids.md": ["core/duplicate-id"],
 	"pathological/image-without-alt.md": [
 		"core/image-alt",

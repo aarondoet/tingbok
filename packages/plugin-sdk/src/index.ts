@@ -48,6 +48,15 @@ export {
 	satisfiesRange,
 } from "./plugin/version.ts";
 export type * from "./syntax/types.ts";
+export {
+	type Attendee,
+	attendanceOf,
+	attendeesOf,
+	matchPerson,
+	type MotionCategoryLint,
+	type MotionLintData,
+	type MotionPersonLint,
+} from "./syntax/motions.ts";
 export type { Auth } from "./auth/index.ts";
 export type { Logger, LogFields, LogFn } from "./log/index.ts";
 export type { I18nKey, Msg } from "./i18n/types.ts";

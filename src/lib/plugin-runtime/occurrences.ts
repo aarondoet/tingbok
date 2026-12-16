@@ -21,7 +21,7 @@ export type RunOccurrencesHook = (
 /** The part of the lint context the providers fill. */
 export type LintItems = Pick<
 	LintContext,
-	"earlierOccurrences" | "knownNamespaces"
+	"earlierOccurrences" | "knownNamespaces" | "motions"
 >;
 
 /** Every provider's namespace and occurrences. */
@@ -34,7 +34,9 @@ export async function lintOccurrencesFrom(
 		protocolId,
 		actor,
 	})) as LintOccurrences[];
+	const motions = answers.find((answer) => answer.motions)?.motions;
 	return {
+		...(motions === undefined ? {} : { motions }),
 		knownNamespaces: answers.map((answer) => answer.namespace),
 		earlierOccurrences: answers.flatMap((answer) => answer.occurrences),
 	};

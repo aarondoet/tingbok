@@ -6,6 +6,7 @@
  * The tree, context and diagnostic types below are the contract's structural minimum. The
  * document format engine refines them in place; plugins only read them.
  */
+import type { MotionLintData } from "./motions.ts";
 import type { GenericSchema } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
@@ -74,6 +75,8 @@ export interface RuleContext extends LintContext {
 	settings: unknown;
 	/** The people directory: handles and names, with the archived ones marked. */
 	readonly directory: readonly DirectoryEntry[];
+	/** The data about motions, while a plugin of the `motion` block runs. */
+	readonly motions?: MotionLintData;
 }
 
 /** A person of the people directory, as the lint rules and the quick fixes see it. */
@@ -97,6 +100,8 @@ export interface EarlierOccurrence {
 export interface LintOccurrences {
 	readonly namespace: string;
 	readonly occurrences: readonly EarlierOccurrence[];
+	/** The data of the core rules about motions; only the plugin of the `motion` block gives it. */
+	readonly motions?: MotionLintData;
 }
 
 /** An attachment of the protocol: its name, who may read it, and its media type. */

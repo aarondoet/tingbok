@@ -68,18 +68,25 @@ const options: LintOptions = { registry, context };
 
 /** Lints a text through the full parse. */
 function lintWhole(text: string, extra: Partial<LintOptions> = {}) {
-	return lintRoot(parse(text, registry.parseOptions) as Root, text, {
-		...options,
-		...extra,
-	});
+	return lintRoot(
+		parse(text, (extra.registry ?? registry).parseOptions) as Root,
+		text,
+		{
+			...options,
+			...extra,
+		},
+	);
 }
 
 /** Lints a text through the split path: block by block, then combined. */
 function lintSplit(text: string, extra: Partial<LintOptions> = {}) {
-	return lintCombined(combine(parseBlocks(text, registry.parseOptions)), {
-		...options,
-		...extra,
-	});
+	return lintCombined(
+		combine(parseBlocks(text, (extra.registry ?? registry).parseOptions)),
+		{
+			...options,
+			...extra,
+		},
+	);
 }
 
 /** The paths the engine must agree on. */
@@ -101,6 +108,46 @@ function lineOf(text: string, line: string, nth = 1): number {
 		);
 	return index[nth - 1] as number;
 }
+
+/** A registry with the `motion` block and the data its rules read. */
+function motionOptions(): Partial<LintOptions> {
+	const motion = {
+		lang: "motion",
+		bare: "markdown",
+		body: "markdown",
+		schema: v.looseObject({}),
+	} satisfies SyntaxContribution;
+	return {
+		registry: createSyntaxRegistry([
+			...registrations,
+			{ pluginId: "builtin:motions", contribution: motion },
+		]),
+		context: {
+			...context,
+			motions: {
+				categories: [
+					{
+						key: "count",
+						majorityPlaceholder: true,
+						present: true,
+						members: false,
+					},
+				],
+				type: { majorityPlaceholder: true, proposerGroup: false },
+				available: { present: false, members: false },
+				people: [
+					{ handle: "anna", name: "Anna", kind: "member" },
+					{ handle: "gus", name: "Gus", kind: "guest" },
+				],
+				inheritedCategories: {},
+			},
+		},
+	};
+}
+
+/** Two agenda blocks with one motion each, under an attendee list of `anna` and `gus`. */
+const MOTIONS = (front: string) =>
+	`---\ndate: 2026-01-01\nattendees: [anna, gus]\n---\n\n${TWO(`\`\`\`motion\n---\n${front}\n---\n\`\`\``)}`;
 
 /** A registry with an owner of task lines, and what its rules read. */
 function todoOptions(): Partial<LintOptions> {
@@ -275,6 +322,27 @@ const FIXTURES: readonly {
 		text: "## One\n\n- [ ] x {#Z-9}\n",
 		expected: 1,
 		extra: todoOptions(),
+	},
+	...(
+		[
+			["core/vote-unknown-name", "votes: {for: [ben]}"],
+			["core/guest-vote", "votes: {for: [gus]}"],
+			["core/majority-placeholder-not-allowed", "votes: M/0/0"],
+			["core/majority-not-evaluable", "votes: M/0/0\ncategory: count"],
+			["core/unknown-category", "category: nothing"],
+			["core/unknown-proposer", "proposers: [ben]"],
+		] as const
+	).map(([ruleId, front]) => ({
+		ruleId: ruleId as string,
+		text: MOTIONS(front),
+		expected: 2,
+		extra: motionOptions(),
+	})),
+	{
+		ruleId: "core/proposer-absent",
+		text: `---\ndate: 2026-01-01\nattendees: [gus]\n---\n\n${TWO("```motion\n---\nproposers: [anna]\n---\n```")}`,
+		expected: 2,
+		extra: motionOptions(),
 	},
 	{
 		ruleId: "core/status-reopened",

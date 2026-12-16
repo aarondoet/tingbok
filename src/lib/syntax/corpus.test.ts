@@ -39,7 +39,9 @@ const motion: SyntaxContribution = {
 	body: "markdown",
 	schema: v.object({
 		status: v.optional(v.picklist(["open", "accepted", "rejected"])),
-		votes: v.optional(v.string()),
+		votes: v.optional(v.union([v.string(), v.looseObject({})])),
+		category: v.optional(v.string()),
+		proposers: v.optional(v.array(v.string())),
 		tags: v.optional(v.array(v.string())),
 	}),
 };
@@ -125,6 +127,23 @@ const context: LintContext = {
 		},
 	],
 	knownNamespaces: ["Z"],
+	motions: {
+		categories: [
+			{
+				key: "count",
+				majorityPlaceholder: true,
+				present: true,
+				members: false,
+			},
+		],
+		type: { majorityPlaceholder: true, proposerGroup: false },
+		available: { present: false, members: false },
+		people: [
+			{ handle: "carla", name: "Carla", kind: "member" },
+			{ handle: "gus", name: "Gus", kind: "guest" },
+		],
+		inheritedCategories: {},
+	},
 	now: Temporal.Instant.from("2026-12-09T10:00:00Z"),
 	// The protocols of the realistic folder embed these two pictures; `plan.png` is deliberately not one.
 	attachments: [

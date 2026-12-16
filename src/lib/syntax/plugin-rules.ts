@@ -53,6 +53,7 @@ export interface PluginRunInput {
 	readonly rules: PluginRuleContext;
 	/** The people directory the rules read (the lint's own, shared with the core rules). */
 	readonly directory: RuleContext["directory"];
+	readonly motions?: RuleContext["motions"];
 }
 
 const CRASHED = "core/lint-crashed";
@@ -86,6 +87,7 @@ function runRule(
 		type: input.rules.type,
 		settings: input.rules.settings[pluginId],
 		directory: input.directory,
+		...(input.motions === undefined ? {} : { motions: input.motions }),
 	};
 	try {
 		const found = (rule.check as NonNullable<LintRuleDef["check"]>)(
