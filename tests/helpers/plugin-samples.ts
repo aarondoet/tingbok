@@ -25,7 +25,7 @@ export function sampleMessages(prefix: string, names: readonly string[]) {
 
 /**
  * The `m` object of a plugin whose components render real English text in a component test: each message
- * is a function that fills `{$name}` placeholders from its parameters, like the compiled one does.
+ * is a function that fills `{$name}` placeholders (with or without a `:function`) from its parameters, like the compiled one does.
  */
 export function englishMessages(texts: Record<string, string>) {
 	return {
@@ -34,7 +34,7 @@ export function englishMessages(texts: Record<string, string>) {
 				key,
 				Object.assign(
 					(params: Record<string, unknown> = {}) =>
-						text.replace(/\{\$(\w+)\}/g, (_match, name: string) =>
+						text.replace(/\{\$(\w+)(?: :\w+)?\}/g, (_match, name: string) =>
 							String(params[name] ?? ""),
 						),
 					{ key: `plugin_builtin_people_${key}` },

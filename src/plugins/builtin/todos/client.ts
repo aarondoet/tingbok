@@ -1,3 +1,23 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import AllTodosPage from "./AllTodosPage.svelte";
+import { m } from "./i18n.gen.js";
+import MyTodosPage from "./MyTodosPage.svelte";
+import ProtocolTodos from "./ProtocolTodos.svelte";
+import TodoAdminSettings from "./TodoAdminSettings.svelte";
+import TodoPage from "./TodoPage.svelte";
+import TodosBlock from "./TodosBlock.svelte";
+import TodoSettings from "./TodoSettings.svelte";
+import TodosWidget from "./TodosWidget.svelte";
 
-export default defineClient(() => {});
+// The pages are served under /x/builtin/todos/…; `all` is a page of its own, any other segment a todo's number.
+export default defineClient(({ ui }) => {
+	ui.route("/", MyTodosPage, { title: m.page_mine_title });
+	ui.route("/all", AllTodosPage, { title: m.page_all_title });
+	ui.route("/:id", TodoPage, { title: m.page_todo_title });
+	ui.navItem({ label: m.nav_todos, href: "/x/builtin/todos", order: 30 });
+	ui.slot("protocol.sidebar", ProtocolTodos, { order: 30 });
+	ui.dashboardWidget(TodosWidget);
+	ui.render("todos", TodosBlock);
+	ui.settingsPanel("user", TodoSettings);
+	ui.settingsPanel("admin", TodoAdminSettings);
+});
