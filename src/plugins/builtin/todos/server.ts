@@ -1,4 +1,8 @@
-import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
+import {
+	ActionAbort,
+	defineServer,
+	type ServerContext,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { assigneesOf, handleResolver, mineResolver } from "./assignees.ts";
@@ -7,12 +11,14 @@ import {
 	TODO_ID,
 	type TodoStatus,
 	todosBlock,
+	TODOS_LANG,
 	UNRESOLVED,
 } from "./block.ts";
 import { syncDeadline } from "./calendar.ts";
 import { carryCandidates, carryLines } from "./carry.ts";
 import { m } from "./i18n.gen.js";
 import { globalSettings, typeSettings, userSettings } from "./manifest.ts";
+import { todosHtml } from "./pdf.ts";
 import { stateOf, todosOf } from "./model.ts";
 import {
 	type NotifyDeps,
@@ -167,6 +173,9 @@ const declared = {
 		}),
 	},
 };
+
+/** Who may read which protocol, as the lists ask it. */
+type Access = ServerContext["access"];
 
 export default defineServer({
 	actions: declared,
@@ -512,8 +521,11 @@ export default defineServer({
 			return { typeName, assignees, todo };
 		};
 
-		const visible = async (actor: Actor, ids?: readonly string[]) =>
-			visibleTodos(ctx.access, actor, (await load(ctx.db, ids)).values());
+		const visible = async (
+			actor: Actor,
+			ids?: readonly string[],
+			access: Access = ctx.access,
+		) => visibleTodos(access, actor, (await load(ctx.db, ids)).values());
 
 		ctx.actions.define("list", {
 			...declared.list,
@@ -653,20 +665,22 @@ export default defineServer({
 			protocolId: string,
 			attributes: unknown,
 			actor: Actor,
+			access: Access = ctx.access,
 		) => {
 			const none = { invalid: false, assigneeIgnored: false, todos: [] };
 			const parsed = v.safeParse(todosBlock, attributes);
 			if (!parsed.success) return { ...none, invalid: true };
-			const rights = await rightsFor(ctx.access, actor, [protocolId]);
+			const rights = await rightsFor(access, actor, [protocolId]);
 			const summary = await ctx.protocols.get(protocolId);
 			if (!rights(protocolId).read || summary === undefined) return none;
 			const startsAt = summary.date.toString();
 			const { status: statuses, assignee: names, tag, type } = parsed.output;
-			const earlier = (await visible(actor)).filter(({ view }) =>
-				view.occurrences.some(
-					(found) =>
-						found.protocolId !== protocolId && found.startsAt < startsAt,
-				),
+			const earlier = (await visible(actor, undefined, access)).filter(
+				({ view }) =>
+					view.occurrences.some(
+						(found) =>
+							found.protocolId !== protocolId && found.startsAt < startsAt,
+					),
 			);
 			let typeIds: string[] | undefined;
 			if (type?.length) {
@@ -696,6 +710,36 @@ export default defineServer({
 				todos: await Promise.all(todos.sort(byDue).map(presenter().todo)),
 			};
 		};
+
+		/**
+		 * What every reader of a version of an export may read: the protocols of its own meeting type (their
+		 * internal parts only in the internal version) and whatever anyone may read.
+		 */
+		const exportAccess = (
+			typeId: string,
+			version: "public" | "internal",
+		): Access => {
+			const sameType = async (protocolId: string) =>
+				(await ctx.protocols.get(protocolId))?.typeId === typeId;
+			return {
+				canRead: async (actor, protocolId) =>
+					(await sameType(protocolId)) || ctx.access.canRead(actor, protocolId),
+				canReadInternal: async (_actor, protocolId) =>
+					version === "internal" && (await sameType(protocolId)),
+			};
+		};
+
+		// A `todos` block in a PDF shows what it listed when the export was made.
+		ctx.hooks.wrap("export.pdf.block", async (next, payload) => {
+			if (payload.block !== TODOS_LANG) return next();
+			const { invalid, todos } = await queryBlock(
+				payload.protocolId,
+				payload.attributes,
+				{ kind: "anonymous" },
+				exportAccess(payload.typeId, payload.version),
+			);
+			return invalid ? next() : todosHtml(todos);
+		});
 
 		ctx.actions.define("query", {
 			...declared.query,

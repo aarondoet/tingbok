@@ -754,3 +754,53 @@ describe("plugin events", () => {
 		await fire("plugin.disable", { pluginId: MAIL });
 	});
 });
+
+describe("a todos block in a PDF", () => {
+	const render = (payload: Record<string, unknown>) =>
+		host.db(TODOS).transaction((tx) =>
+			host.hooks.run("export.pdf.block" as never, payload as never, {
+				tx,
+				inner: async () => "core",
+			}),
+		);
+	const payload = {
+		protocolId: "p-8",
+		typeId: "board",
+		block: "todos",
+		attributes: {},
+		body: "",
+		version: "public",
+	};
+
+	it("lists what every reader of that version may read", async () => {
+		const earlier = protocol("p-7", "2099-07-01");
+		protocol("p-8", "2099-08-01");
+		write(
+			earlier,
+			"- [ ] Fix A & B {#T-40 assignees=anna due=2099-07-10}",
+			"",
+			"## Salaries {internal}",
+			"",
+			"- [ ] Secret {#T-41}",
+		);
+		await compile(earlier);
+		const open = String(await render(payload));
+		expect(open).toContain("<strong>T-40</strong> Fix A &#38; B");
+		expect(open).not.toContain("Secret");
+		const internal = String(await render({ ...payload, version: "internal" }));
+		expect(internal).toContain("Secret");
+		// A meeting type whose readers are others sees none of it.
+		const other = String(await render({ ...payload, typeId: "club" }));
+		expect(other).not.toContain("T-40");
+	});
+
+	it("says when nothing matches and leaves other blocks and invalid filters to core", async () => {
+		await expect(
+			render({ ...payload, attributes: { tag: "none" } }),
+		).resolves.toContain("<p>");
+		await expect(
+			render({ ...payload, attributes: { status: "nonsense" } }),
+		).resolves.toBe("core");
+		await expect(render({ ...payload, block: "other" })).resolves.toBe("core");
+	});
+});
