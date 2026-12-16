@@ -532,3 +532,31 @@ describe("SettingsForm with unset and off values", () => {
 		expect(patchOf(onsave)).toMatchObject({ repeat: "off" });
 	});
 });
+
+describe("SettingsForm with a time of day", () => {
+	it("renders a time input and sends what it holds", async () => {
+		const onsave = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields: settingsFields(
+				v.object({
+					at: v.pipe(
+						v.string(),
+						v.metadata({ widget: "time" }),
+						v.title("note"),
+					),
+				}),
+			),
+			values: { at: "08:00" },
+			secrets: [],
+			text,
+			onsave,
+		});
+		await expect
+			.element(screen.getByLabelText("Note"))
+			.toHaveAttribute("type", "time");
+		await screen.getByLabelText("Note").fill("17:30");
+		await screen.getByRole("button", { name: "Save settings" }).click();
+		expect(patchOf(onsave)).toEqual({ at: "17:30" });
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+});

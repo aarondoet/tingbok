@@ -87,10 +87,18 @@ const TEXT_WIDGETS = new Set([
 	"password",
 	"people-group",
 	"calendar-shared",
+	"time",
 ]);
 const BOOLEAN_WIDGETS = new Set(["switch", "checkbox"]);
 const CHOICE_WIDGETS = new Set(["select", "radio"]);
-const TEXT_ACTIONS = new Set(["email", "url", "min_length", "max_length"]);
+const TEXT_ACTIONS = new Set([
+	"email",
+	"url",
+	"min_length",
+	"max_length",
+	// Checked by the server on save; the message of a failed one is the form's "invalid value".
+	"regex",
+]);
 const NUMBER_ACTIONS = new Set(["integer", "min_value", "max_value"]);
 
 type Walk = { issues: SettingsIssue[] };

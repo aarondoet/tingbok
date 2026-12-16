@@ -396,6 +396,17 @@ describe("unset and off values", () => {
 		expect(fields[2]).not.toHaveProperty("inherit");
 	});
 
+	it("takes a time of day with the pattern that checks it", () => {
+		const time = v.pipe(
+			v.string(),
+			v.regex(/^\d{2}:\d{2}$/),
+			v.metadata({ widget: "time" }),
+		);
+		expect(settingsFields(v.object({ at: time }))).toMatchObject([
+			{ kind: "text", widget: "time" },
+		]);
+	});
+
 	it("stores off as null, and clears a field given as null", () => {
 		const off = applyPatch(fields, {}, { repeat: OFF });
 		expect(off).toEqual({ repeat: null });

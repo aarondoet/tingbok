@@ -257,7 +257,7 @@
 				/>
 			{:else}
 				<Input
-					type={field.format}
+					type={field.widget === "time" ? "time" : field.format}
 					minlength={field.minLength}
 					maxlength={field.maxLength}
 					bind:value={container[field.key]}
