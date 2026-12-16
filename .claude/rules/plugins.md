@@ -13,5 +13,6 @@ paths:
 - **Hooks:** `before` hooks may patch or veto within a timeout; `after` hooks are delivered through the outbox (at least once, so handlers are idempotent); `resolve` hooks return a value (first non-`undefined` wins by dependency order and priority).
 - **Settings** are declared with Valibot schemas; `secret` fields are encrypted at rest, never returned to the client, and redacted from audit logs.
 - **Messages:** own messages in `messages/`, translations of others' messages in `translations/`. Built-in plugins are complete in `en` and `de`.
+- **Signatures:** the SDK takes option objects for every method with three or more positional parameters (`ctx.protocols.editFrontMatter({ protocolId, key, change, actor })`), so a new option is additive. Two positional arguments are allowed when both are required.
 - **Public API changes** (actions, hooks, settings, exported types) update the plugin's API snapshot and bump its manifest `version` (CI job `plugin-versions`).
 - Every rule for core applies to plugins too: statelessness, atomicity, confidentiality, permissions, no hard-coded text, 100% coverage. Follow the `add-plugin` skill.
