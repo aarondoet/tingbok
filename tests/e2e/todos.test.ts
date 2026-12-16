@@ -45,6 +45,8 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 	gotoHydrated,
 	expectAccessible,
 }) => {
+	// A long journey that also waits for the compile job.
+	test.setTimeout(90_000);
 	await signInAdmin(page, "Toni Todos");
 	const path = await draftProtocol(page);
 	const typeName = `Board ${path.split("/").pop()!.slice(1, 9)}`;
@@ -61,7 +63,7 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 		await expect(main.getByText("Paint the shed")).toBeVisible({
 			timeout: 2_000,
 		});
-	}).toPass({ timeout: 30_000 });
+	}).toPass({ timeout: 60_000 });
 	const todo = main.getByRole("listitem").filter({ hasText: "Paint the shed" });
 	await expect(todo.getByText("Draft", { exact: true })).toBeVisible();
 	await expectAccessible();

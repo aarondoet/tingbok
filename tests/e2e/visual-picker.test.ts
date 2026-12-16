@@ -68,7 +68,7 @@ test("the picker inserts an attached image, and an upload inserts the image it s
 
 	// The picker lists the attached image; choosing it inserts it.
 	await visual.click();
-	await page.getByRole("button", { name: /Insert/ }).click();
+	await page.getByRole("button", { name: "Insert ▾" }).click();
 	await page.getByRole("menuitem", { name: "Image…" }).click();
 	const dialog = page.getByRole("dialog", { name: "Insert an image" });
 	await expect(dialog).toBeVisible();
@@ -79,7 +79,7 @@ test("the picker inserts an attached image, and an upload inserts the image it s
 
 	// An upload stores the image and inserts it.
 	await visual.click();
-	await page.getByRole("button", { name: /Insert/ }).click();
+	await page.getByRole("button", { name: "Insert ▾" }).click();
 	await page.getByRole("menuitem", { name: "Image…" }).click();
 	await page
 		.getByRole("dialog", { name: "Insert an image" })
