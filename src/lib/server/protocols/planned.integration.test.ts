@@ -55,6 +55,40 @@ async function newType(shortName: string) {
 
 const DATE = Temporal.PlainDate.from("2026-12-24");
 
+describe("createPlannedFor under concurrency", () => {
+	it("creates one planned protocol when two creators ask for the same origin key at once", async () => {
+		const typeId = await newType("Race");
+		const input = {
+			typeId,
+			originKey: "race-1",
+			date: DATE,
+			frontMatter: {},
+			agenda: [],
+		};
+		const results = await Promise.all([
+			createPlannedFor(
+				{ database: db, hooks: noHooks, reconcile: async () => {} },
+				input,
+			),
+			createPlannedFor(
+				{ database: db, hooks: noHooks, reconcile: async () => {} },
+				input,
+			),
+		]);
+		expect(results.map((result) => result.created).sort()).toEqual([
+			false,
+			true,
+		]);
+		expect(results[0]!.protocolId).toBe(results[1]!.protocolId);
+		expect(
+			await db.query.protocol.findMany({
+				columns: { id: true },
+				where: { typeId },
+			}),
+		).toHaveLength(1);
+	});
+});
+
 describe("deletePlannedFor", () => {
 	it("deletes a planned protocol, reconciling its items first", async () => {
 		const typeId = await newType("Gone");
