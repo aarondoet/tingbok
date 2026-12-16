@@ -1,0 +1,12 @@
+{
+	"name": "@tingbok/builtin-motions",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "builtin:motions",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	}
+}
