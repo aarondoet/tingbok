@@ -72,6 +72,23 @@ async function reconcile(
 }
 
 /**
+ * Lets plugins edit the text before it is compiled (`protocol.before-compile`). Outside the compile's
+ * transaction, because their edits are writes of their own, which the compile's lock would hold back.
+ */
+async function beforeCompile(deps: IndexerDeps, protocolId: string) {
+	const row = await deps.database.query.protocol.findFirst({
+		columns: { status: true, typeId: true },
+		where: { id: protocolId },
+	});
+	// A publishing protocol takes no more edits.
+	if (row?.status !== "in-progress" && row?.status !== "draft") return;
+	await deps.hooks.run("protocol.before-compile", {
+		protocolId,
+		typeId: row.typeId,
+	});
+}
+
+/**
  * Compiles one protocol in its own transaction. Idempotent: on an unchanged text it assigns no ID and
  * reconciles to the same items. Protocols that are missing or not in a compilable status are skipped.
  */
@@ -80,6 +97,7 @@ export async function compileProtocol(
 	protocolId: string,
 	options: CompileOptions = {},
 ): Promise<CompileResult> {
+	await beforeCompile(deps, protocolId);
 	const result = await deps.database.transaction<CompileResult>(async (tx) => {
 		await lockIndexing(tx, protocolId);
 		const row = await tx.query.protocol.findFirst({

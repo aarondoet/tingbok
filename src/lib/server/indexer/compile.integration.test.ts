@@ -216,6 +216,19 @@ describe("compiling a protocol", () => {
 		expect(again).toMatchObject({ status: "compiled", idsAssigned: 0 });
 	});
 
+	it("runs protocol.before-compile first, only for a protocol that takes edits", async () => {
+		const id = await newProtocol(TEXT);
+		events.length = 0;
+		await compileProtocol(deps(), id);
+		expect(events.map((event) => (event as { point: string }).point)).toEqual([
+			"protocol.before-compile",
+			"protocol.compiled",
+		]);
+		events.length = 0;
+		await compileProtocol(deps(), await newProtocol(TEXT, "planned"));
+		expect(events).toEqual([]);
+	});
+
 	it("skips a planned protocol and a missing one", async () => {
 		const id = await newProtocol(TEXT, "planned");
 		expect(await compileProtocol(deps(), id)).toEqual({ status: "skipped" });

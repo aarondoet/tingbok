@@ -121,6 +121,12 @@ export interface CoreHookPoints {
 	>;
 	"protocol.delete": HookSpec<ProtocolRefPayload, "before" | "after">;
 	/**
+	 * Before a compile of an `in-progress` or `draft` protocol (also the one publishing runs), outside its
+	 * transaction: plugins may apply system edits, which the compile then reads. Runs again on every compile,
+	 * so a handler must be idempotent.
+	 */
+	"protocol.before-compile": HookSpec<ProtocolRefPayload, "before">;
+	/**
 	 * After a compile of a protocol (the outbox, at least once): the IDs are written and the items reconciled. A
 	 * handler reconciles its own projections; the compile runs again on every compile, so a handler must be idempotent.
 	 */
