@@ -353,7 +353,7 @@ function fakeProtocolReader(
 				const before = record.date.toString();
 				const next = change(before);
 				if (typeof next !== "string") return { changed: false };
-				record.date = /T/.test(next)
+				record.date = /[T ]/.test(next)
 					? Temporal.PlainDateTime.from(next.replace(" ", "T"))
 					: Temporal.PlainDate.from(next);
 				return { changed: next !== before.replace("T", " ") };

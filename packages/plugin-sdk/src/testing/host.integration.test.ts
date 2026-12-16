@@ -211,6 +211,119 @@ describe("the testkit's protocol reader", () => {
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).not.toContain("location");
+			await expect(
+				ctx.protocols.editFrontMatter(
+					protocolId,
+					"date",
+					() => "2027-02-08 18:30",
+					{ kind: "system" },
+				),
+			).resolves.toEqual({ changed: true });
+			expect(
+				await ctx.protocols.readText(protocolId, { version: "public" }),
+			).toContain("date: 2027-02-08T18:30:00");
+			await ctx.protocols.editFrontMatter(
+				protocolId,
+				"date",
+				() => "2027-03-01",
+				{
+					kind: "system",
+				},
+			);
+			expect(
+				await ctx.protocols.readText(protocolId, { version: "public" }),
+			).toContain("date: 2027-03-01");
+			// Without front matter or agenda, a planned protocol starts with none; another key stays when one is deleted.
+			await ctx.protocols.createPlanned({
+				typeId: "t",
+				originKey: "planned-other",
+				date: Temporal.PlainDate.from("2027-02-02"),
+			} as never);
+			await expect(
+				ctx.protocols.editFrontMatter(protocolId, "date", () => 7, {
+					kind: "system",
+				}),
+			).resolves.toEqual({ changed: false });
+			await expect(
+				ctx.protocols.editFrontMatter("no-such-planned", "date", () => "x", {
+					kind: "system",
+				}),
+			).resolves.toEqual({ changed: false });
+			// The same origin key returns the planned protocol it created, and a deletion forgets the key.
+			await expect(
+				ctx.protocols.createPlanned({
+					typeId: "t",
+					originKey: "planned-readback",
+					date: Temporal.PlainDate.from("2027-02-01"),
+					frontMatter: {},
+					agenda: [],
+				}),
+			).resolves.toEqual({ protocolId, created: false });
+			await expect(
+				ctx.protocols.deletePlanned("no-such-planned"),
+			).resolves.toEqual({ deleted: false });
+			await expect(ctx.protocols.deletePlanned(protocolId)).resolves.toEqual({
+				deleted: true,
+			});
+			const again = await ctx.protocols.createPlanned({
+				typeId: "t",
+				originKey: "planned-readback",
+				date: Temporal.PlainDate.from("2027-02-01"),
+				frontMatter: {},
+				agenda: [],
+			});
+			expect(again.created).toBe(true);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("lists the given meeting types to a plugin with their recurrence, and their readers", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			types: [
+				{
+					id: "t1",
+					name: "Board",
+					readers: { everyone: false, groups: ["board"] },
+					recurrence: {
+						rrule: "FREQ=MONTHLY;BYDAY=1TU",
+						dtstart: "2027-01-05T19:00:00",
+					},
+				},
+				{ id: "t2", name: "Open" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			const listed = await ctx.types.readableBy({ kind: "system" });
+			expect(listed).toEqual([
+				expect.objectContaining({
+					id: "t1",
+					shortName: "Board",
+					recurrence: expect.objectContaining({ rrule: expect.any(String) }),
+				}),
+				expect.objectContaining({ id: "t2", shortName: "Open" }),
+			]);
+			expect(listed[1]).not.toHaveProperty("recurrence");
+			await expect(ctx.types.readers("t1")).resolves.toEqual({
+				everyone: false,
+				groups: ["board"],
+			});
+			await expect(ctx.types.readers("t2")).resolves.toEqual({
+				everyone: true,
+				groups: [],
+			});
+			await expect(ctx.types.readers("zz")).resolves.toBeUndefined();
 		} finally {
 			await host.close();
 		}
