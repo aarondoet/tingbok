@@ -114,6 +114,7 @@ Automated: the component tests run axe on the pane bar and the preview in both t
 4. View as public: the button reports `aria-pressed` and its hint is read with it; the preview's region name changes to "Preview of the public version". The public text shows no internal text.
 5. A layout that cannot be saved shows its message in the status region, and the previous layout is restored.
 6. Light and dark themes, and 200 % zoom: the summary, the internal chip and the focus rings stay readable.
+7. The Upcoming block (`src/plugins/builtin/calendar/BlockEvents.svelte`, shown in the preview): its region is named "Upcoming events". Capture now and Add event are buttons that Tab reaches, and Add event reports `aria-expanded`; the new event form is reached in order below it and has a heading. Results ("The events were captured", a refused calendar, a failed load) are announced in the status region or the alert. The live list and the captured list are real lists with their events as text, not colour alone.
 
 ## History (`/protocols/<slug>/history`, `src/lib/history/`)
 
