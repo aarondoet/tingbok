@@ -1,5 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
-import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { previewBlocks } from "#lib/editor/preview/render.ts";
 import { outlineOf } from "#lib/protocols/outline.ts";
 import { listAttachments } from "#lib/server/attachments/index.ts";
@@ -74,9 +74,12 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		version: showPublic ? "public" : "internal",
 	});
 	if (text === undefined) error(404);
-	const outline = outlineOf(previewBlocks(text, CORE_REGISTRY.parseOptions), {
-		planned: row.status === "planned",
-	});
+	const outline = outlineOf(
+		previewBlocks(text, liveSyntaxRegistry().parseOptions),
+		{
+			planned: row.status === "planned",
+		},
+	);
 	// Internal attachments are listed only for readers who may read internal parts.
 	const attachments = await listAttachments(db(), row.id, {
 		internal: canInternal,
