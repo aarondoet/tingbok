@@ -6,6 +6,7 @@
  */
 import type { Diagnostic, ProtocolTree } from "@tingbok/plugin-sdk";
 import type { Temporal } from "#lib/time/temporal.ts";
+import { absoluteReminder } from "#lib/syntax/core-fixes.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import type { PluginRuleContext } from "#lib/syntax/plugin-rules.ts";
@@ -47,6 +48,8 @@ export interface QuickFixOptions {
 
 /** The quick fixes of one protocol's editors. */
 export interface QuickFixes {
+	/** The wall-clock time a relative reminder offset stands for now; `undefined` for any other text. */
+	explicitReminder(offset: string): string | undefined;
 	/** The fixes of each diagnostic of `text`, in the order of `diagnostics`. */
 	fixesOf(diagnostics: readonly Diagnostic[], text: string): FixOption[][];
 	/** Applies a fix as one undo step; nothing is written unless the status is `applied`. */
@@ -76,6 +79,12 @@ export function createQuickFixes(options: QuickFixOptions): QuickFixes {
 			vocabulary,
 		});
 	return {
+		explicitReminder: (offset) =>
+			absoluteReminder(offset, {
+				now: options.now,
+				timeZone: lint.context.timeZone,
+				draftedAt: options.draftedAt,
+			}),
 		fixesOf(diagnostics, text) {
 			if (diagnostics.length === 0) {
 				return [];

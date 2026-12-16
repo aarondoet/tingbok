@@ -44,6 +44,7 @@ const registry = createSyntaxRegistry([
 				urgent: v.optional(v.boolean()),
 				points: v.optional(v.number()),
 				note: v.optional(v.string()),
+				remind: v.optional(v.string()),
 			}),
 		},
 	},
@@ -299,8 +300,13 @@ function nodeType(name: string): NodeType {
 }
 
 /** A node view of a registered node type, built as the editor builds it. */
-function viewOf(name: string, protocolSchema?: v.GenericSchema) {
+function viewOf(
+	name: string,
+	protocolSchema?: v.GenericSchema,
+	explicitReminder?: (offset: string) => string | undefined,
+) {
 	const views = nodeViewsFor({
+		...(explicitReminder === undefined ? {} : { explicitReminder }),
 		registry,
 		moveAgendaItem: () => {},
 		editFrontMatter: recordWrite,
@@ -471,6 +477,28 @@ describe("node views built directly", () => {
 		status.value = "done";
 		change(status);
 		expect(writes).toEqual([[0, "status: open\n", "status", "done"]]);
+		view.destroy();
+	});
+
+	it("offers to make a relative reminder of a todo block explicit", () => {
+		writes = [];
+		const node = nodeType(typeNodeName("todo")).create(
+			{ frontMatter: "remind: +10h\n" },
+			visualSchemaFor(registry).schema.text("Body"),
+		);
+		const view = editorOn(nodeType("doc").create(null, [node]));
+		const nodeView = viewOf(typeNodeName("todo"), undefined, (offset) =>
+			offset === "+10h" ? "2026-05-01 10:00" : undefined,
+		)(node, view, () => 0) as NodeView;
+		const assist = [
+			...nodeView.dom.querySelectorAll<HTMLElement>(".visual-field-assist"),
+		].filter((box) => !box.hidden);
+		expect(assist).toHaveLength(1);
+		expect(assist[0]!.textContent).toContain("becomes a draft");
+		assist[0]!.querySelector("button")!.click();
+		expect(writes).toEqual([
+			[0, "remind: +10h\n", "remind", "2026-05-01 10:00"],
+		]);
 		view.destroy();
 	});
 

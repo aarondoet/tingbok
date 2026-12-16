@@ -824,6 +824,7 @@
 				editFrontMatter: (index, expected, key, value) =>
 					connected.editFrontMatter(index, expected, key, value),
 				fold,
+				explicitReminder: (offset) => quickFixes?.explicitReminder(offset),
 				protocolSchema: frontMatterSchema,
 			}),
 			attributes: {
@@ -1212,10 +1213,30 @@
 		gap: 0.25rem;
 	}
 
+	.visual-editor-host :global(.visual-field-assist) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.visual-editor-host :global(.visual-field-assist[hidden]) {
+		display: none;
+	}
+
+	.visual-editor-host :global(.visual-field-action) {
+		min-width: 24px;
+		min-height: 24px;
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-control);
+		border-radius: 0.25rem;
+	}
+
 	@media (pointer: coarse) {
 		.visual-tool,
 		.visual-editor-host :global(.visual-fold-toggle),
-		.visual-editor-host :global(.visual-agenda-controls button) {
+		.visual-editor-host :global(.visual-agenda-controls button),
+		.visual-editor-host :global(.visual-field-action) {
 			min-width: 44px;
 			min-height: 44px;
 		}

@@ -50,6 +50,11 @@ const quickFixes = createQuickFixes({
 const TEXT = "---\ndate: 2026-01-01\n---\n\n```motoin\ntitle: Budget\n```\n";
 
 describe("quick fixes in the editors", () => {
+	it("says what a relative reminder offset stands for", () => {
+		expect(quickFixes.explicitReminder("+10h")).toBe("2026-12-11 20:00");
+		expect(quickFixes.explicitReminder("2026-12-11")).toBeUndefined();
+	});
+
 	it("lists the fixes of a diagnostic with their labels, and none without quick fixes", () => {
 		const [item] = diagnosticItems(TEXT, lint, quickFixes);
 		expect(item?.fixes).toEqual([

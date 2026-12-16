@@ -311,3 +311,34 @@ describe("protocolFrontMatterView", () => {
 		view.destroy();
 	});
 });
+
+describe("help beside a field", () => {
+	it("appears while the value calls for it, and its button writes the value", () => {
+		const changes: [string, unknown][] = [];
+		let next: string | undefined = "2026-05-01 10:00";
+		const form = frontMatterForm(
+			formFieldsOf(v.object({ remind: v.optional(v.string()) })),
+			(key, value) => changes.push([key, value]),
+			(key, value) =>
+				key === "remind" && String(value).startsWith("+")
+					? { hint: "Counts later.", label: "Convert", value: () => next }
+					: undefined,
+		);
+		document.body.append(form.dom);
+		const box = form.dom.querySelector<HTMLElement>(".visual-field-assist")!;
+		const button = box.querySelector("button")!;
+		form.sync("remind: 2026-05-01\n");
+		expect(box.hidden).toBe(true);
+		form.sync("remind: +10h\n");
+		expect(box.hidden).toBe(false);
+		expect(box.textContent).toBe("Counts later.Convert");
+		button.click();
+		expect(changes).toEqual([["remind", "2026-05-01 10:00"]]);
+		expect(control<HTMLInputElement>(form.dom, "remind").value).toBe(
+			"2026-05-01 10:00",
+		);
+		next = undefined;
+		button.click();
+		expect(changes).toHaveLength(1);
+	});
+});

@@ -59,6 +59,20 @@ function listText(value: unknown): string {
 		: "";
 }
 
+/** Help beside a field while its value calls for it: a sentence and a button that rewrites the value. */
+export interface FieldAssist {
+	readonly hint: string;
+	readonly label: string;
+	/** The value the button writes, made when it is pressed; `undefined` writes nothing. */
+	value(): string | undefined;
+}
+
+/** The help a field's current value calls for, if any. */
+export type AssistFor = (
+	key: string,
+	value: unknown,
+) => FieldAssist | undefined;
+
 /** One control of the form: its input, the value it reads and the value it shows. */
 interface Control {
 	readonly input: HTMLInputElement | HTMLSelectElement;
@@ -141,12 +155,46 @@ function controlFor(field: FormField, id: string, hintId: string): Control {
 }
 
 /**
+ * The help under one field, shown while its value calls for it. Returns what updates it for a value.
+ */
+function assistRow(
+	row: HTMLElement,
+	key: string,
+	control: Control,
+	assistFor: AssistFor,
+	onChange: (key: string, value: unknown) => void,
+): (value: unknown) => void {
+	const box = el("div", "visual-field-assist");
+	const hint = el("p", "visual-field-hint");
+	const button = el("button", "visual-field-action");
+	button.type = "button";
+	box.append(hint, button);
+	box.hidden = true;
+	row.append(box);
+	let shown: FieldAssist | undefined;
+	button.addEventListener("click", () => {
+		const value = shown?.value();
+		if (value !== undefined) {
+			control.show(value);
+			onChange(key, value);
+		}
+	});
+	return (value) => {
+		shown = assistFor(key, value);
+		box.hidden = shown === undefined;
+		hint.textContent = shown?.hint ?? "";
+		button.textContent = shown?.label ?? "";
+	};
+}
+
+/**
  * The form of a set of fields. `onChange` receives the key and the value a change makes (`undefined`
  * removes the key). `sync` shows the values of a front matter, except in the control that has focus.
  */
 export function frontMatterForm(
 	fields: readonly FormField[],
 	onChange: (key: string, value: unknown) => void,
+	assistFor?: AssistFor,
 ): { dom: HTMLElement; sync(source: string): void } {
 	const fieldset = el("fieldset", "visual-form");
 	fieldset.append(el("legend", undefined, m.visual_editor_fields()));
@@ -154,6 +202,7 @@ export function frontMatterForm(
 		fieldset.append(el("p", "visual-form-empty", m.visual_editor_no_fields()));
 	}
 	const controls = new Map<string, Control>();
+	const assists = new Map<string, (value: unknown) => void>();
 	for (const field of fields) {
 		const id = `${crypto.randomUUID()}-${field.key}`;
 		const hintId = `${id}-hint`;
@@ -181,6 +230,12 @@ export function frontMatterForm(
 			hint.id = hintId;
 			row.append(hint);
 		}
+		if (assistFor !== undefined) {
+			assists.set(
+				field.key,
+				assistRow(row, field.key, control, assistFor, onChange),
+			);
+		}
 		controls.set(field.key, control);
 		fieldset.append(row);
 	}
@@ -192,6 +247,7 @@ export function frontMatterForm(
 				if (document.activeElement !== control.input) {
 					control.show(data[key]);
 				}
+				assists.get(key)?.(data[key]);
 			}
 		},
 	};
