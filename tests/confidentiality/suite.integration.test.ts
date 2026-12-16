@@ -239,7 +239,13 @@ describe("confidentiality of internal parts", () => {
 
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
-		const reader = protocolReader(access, parseFor, notWired, notWired);
+		const reader = protocolReader(
+			access,
+			parseFor,
+			notWired,
+			notWired,
+			notWired,
+		);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
@@ -272,6 +278,7 @@ describe("confidentiality of internal parts", () => {
 		const reader = protocolReader(
 			access,
 			parseFor,
+			notWired,
 			notWired,
 			(id, options, actor) => pluginPdf(pdfDeps, id, options, actor),
 		);

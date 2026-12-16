@@ -331,7 +331,7 @@ describe("accessChecker", () => {
 });
 
 describe("protocolReader", () => {
-	const reader = protocolReader(deps, parseFor, notWired, notWired);
+	const reader = protocolReader(deps, parseFor, notWired, notWired, notWired);
 
 	it("reads the parsed tree of a protocol, and none of a missing one", async () => {
 		const id = await newProtocol();
