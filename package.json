@@ -26,6 +26,7 @@
 		"test:tooling": "vitest run --project tooling",
 		"test:fuzz": "FUZZ_RUNS=10000 vitest run --project unit tests/collab",
 		"test:idp-keycloak": "vitest run --project idp tests/idp/keycloak.test.ts",
+		"test:timing": "TINGBOK_TIMING=1 vitest run --project integration src/lib/server/pdf/export.integration.test.ts -t \"in under 5 seconds\"",
 		"test:e2e": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test",
 		"test:visual": "TINGBOK_TEST_ROUTES=1 npm run build && node scripts/test-visual.ts",
 		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run test:tooling && npm test && npm run test:e2e && node scripts/test-visual.ts",
