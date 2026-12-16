@@ -1,0 +1,790 @@
+import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import * as v from "valibot";
+import { assigneesOf, handleResolver, mineResolver } from "./assignees.ts";
+import {
+	STATUSES,
+	TODO_ID,
+	type TodoStatus,
+	todosBlock,
+	UNRESOLVED,
+} from "./block.ts";
+import { syncDeadline } from "./calendar.ts";
+import { carryCandidates, carryLines } from "./carry.ts";
+import { m } from "./i18n.gen.js";
+import { globalSettings, typeSettings, userSettings } from "./manifest.ts";
+import { stateOf, todosOf } from "./model.ts";
+import {
+	type NotifyDeps,
+	oneOffInstant,
+	type OneOff,
+	scanReminders,
+	sendOneOff,
+} from "./notify.ts";
+import {
+	type Actor,
+	byDue,
+	filterTodos,
+	rightsFor,
+	type VisibleTodo,
+	visibleTodos,
+} from "./query.ts";
+import { todoProtocol } from "./schema.ts";
+import type {} from "./types.ts";
+import {
+	type Changes,
+	issueId,
+	knownIds,
+	load,
+	reconcile,
+	type Reminders,
+	removeProtocol,
+	updateProtocol,
+} from "./service.ts";
+import { eq } from "drizzle-orm";
+
+/** Signed-in users see the todos of what they may read. */
+const PERMISSION_READ = "builtin:todos.read";
+/** Carrying todos over writes into the protocol. */
+const PERMISSION_EDIT = "core:protocol.edit";
+
+const status = v.picklist(STATUSES);
+
+const assignee = v.object({
+	handle: v.string(),
+	name: v.string(),
+	kind: v.picklist(["person", "people-group", "unknown"]),
+	archived: v.boolean(),
+});
+
+/** A todo as one reader sees it. */
+const todoView = v.object({
+	id: v.string(),
+	typeId: v.string(),
+	typeName: v.string(),
+	status,
+	start: v.optional(v.string()),
+	due: v.optional(v.string()),
+	since: v.optional(v.string()),
+	assignees: v.array(assignee),
+	waiting: v.optional(v.string()),
+	tags: v.array(v.string()),
+	body: v.string(),
+	draft: v.boolean(),
+	createdOn: v.string(),
+	/** In how many protocols the reader sees it. */
+	protocols: v.number(),
+	/** How it is the reader's own, on "My todos". */
+	mine: v.optional(
+		v.object({ direct: v.boolean(), groups: v.array(v.string()) }),
+	),
+});
+
+export type TodoDto = v.InferOutput<typeof todoView>;
+
+const place = v.object({
+	protocolId: v.string(),
+	slug: v.string(),
+	title: v.string(),
+	typeName: v.string(),
+	date: v.string(),
+	draft: v.boolean(),
+	kind: v.picklist(["occurrence", "reference"]),
+	internal: v.boolean(),
+	agendaTitle: v.optional(v.string()),
+	agendaAnchor: v.optional(v.string()),
+	/** The todo at that point, for an occurrence. */
+	status: v.optional(status),
+	assignees: v.optional(v.array(assignee)),
+});
+
+export type PlaceDto = v.InferOutput<typeof place>;
+
+const text = v.pipe(v.string(), v.maxLength(200));
+
+const declared = {
+	list: {
+		input: v.object({
+			scope: v.picklist(["all", "mine"]),
+			status: v.optional(v.array(status)),
+			assignee: v.optional(text),
+			tag: v.optional(text),
+			dueFrom: v.optional(text),
+			dueTo: v.optional(text),
+			typeId: v.optional(text),
+		}),
+		output: v.object({
+			/** Whether assignees are on. */
+			people: v.boolean(),
+			/** The meeting types of the visible todos with their open counts. */
+			types: v.array(
+				v.object({ id: v.string(), name: v.string(), open: v.number() }),
+			),
+			todos: v.array(todoView),
+		}),
+	},
+	get: {
+		input: v.object({ id: v.pipe(v.string(), v.regex(TODO_ID)) }),
+		output: v.object({
+			todo: v.optional(todoView),
+			places: v.array(place),
+		}),
+	},
+	ofProtocol: {
+		input: v.object({ protocolId: v.string() }),
+		output: v.object({ todos: v.array(todoView) }),
+	},
+	query: {
+		input: v.object({
+			protocolId: v.string(),
+			attributes: v.record(v.string(), v.unknown()),
+		}),
+		output: v.object({
+			invalid: v.boolean(),
+			/** An `assignee` key that was ignored because assignees are off. */
+			assigneeIgnored: v.boolean(),
+			todos: v.array(todoView),
+		}),
+	},
+	carryOptions: {
+		input: v.object({ protocolId: v.string() }),
+		output: v.object({
+			agenda: v.array(v.object({ anchor: v.string(), title: v.string() })),
+			count: v.number(),
+		}),
+	},
+	carryOver: {
+		input: v.object({ protocolId: v.string(), anchor: v.string() }),
+		output: v.object({ added: v.number() }),
+	},
+	status: {
+		input: v.object({}),
+		output: v.object({
+			people: v.boolean(),
+			calendar: v.boolean(),
+			/** Mail runs and an SMTP server is set. */
+			mail: v.boolean(),
+		}),
+	},
+};
+
+export default defineServer({
+	actions: declared,
+	setup: (ctx) => {
+		const people = () => ctx.plugins.get("builtin:people");
+		// The calendar is optional and may start after this plugin; its source kinds are per process, so the kind
+		// is registered on every lookup (an idempotent write).
+		const calendar = () => {
+			const found = ctx.plugins.get("builtin:calendar");
+			found?.registerSourceKind({
+				id: "deadline",
+				label: m.source_kind_deadlines,
+				defaultEnabled: true,
+			});
+			return found;
+		};
+
+		const createdEvent = ctx.events.define(
+			"todo.created",
+			v.object({ todoId: v.string() }),
+		);
+		const deletedEvent = ctx.events.define(
+			"todo.deleted",
+			v.object({ todoId: v.string() }),
+		);
+		const statusEvent = ctx.events.define(
+			"todo.status-changed",
+			v.object({ todoId: v.string(), from: status, to: status }),
+		);
+		const assignedEvent = ctx.events.define(
+			"todo.assigned",
+			v.object({
+				todoId: v.string(),
+				added: v.array(v.string()),
+				removed: v.array(v.string()),
+			}),
+		);
+		const changedEvent = ctx.events.define(
+			"todo.changed",
+			v.object({ todoIds: v.array(v.string()) }),
+		);
+		const emit = async (tx: typeof ctx.db, changes: Changes) => {
+			for (const todoId of changes.created) {
+				await createdEvent.emit(tx, { todoId });
+			}
+			for (const todoId of changes.deleted) {
+				await deletedEvent.emit(tx, { todoId });
+			}
+			for (const change of changes.status) {
+				await statusEvent.emit(tx, change);
+			}
+			for (const change of changes.assigned) {
+				await assignedEvent.emit(tx, change);
+			}
+			await changedEvent.emit(tx, { todoIds: changes.changed });
+		};
+
+		const notify: NotifyDeps = {
+			// Read when it is used: setup must work without a database.
+			get db() {
+				return ctx.db;
+			},
+			people,
+			mail: () => ctx.plugins.get("builtin:mail"),
+			settings: async () =>
+				v.parse(globalSettings, await ctx.settings.global.get()).reminders,
+			typeSettings: async (typeId) =>
+				v.parse(typeSettings, await ctx.settings.type(typeId).get()).reminders,
+			wants: async (userId) =>
+				v.parse(userSettings, await ctx.settings.user(userId).get()).reminders,
+			timeZone: (context) => ctx.time.getTimezone(context),
+			protocol: async (protocolId) => {
+				const found = await ctx.protocols.get(protocolId);
+				return found === undefined
+					? undefined
+					: {
+							title: found.title ?? found.slug,
+							date: found.date.toString(),
+						};
+			},
+			baseUrl: ctx.config.baseUrl,
+			now: () => Temporal.Now.instant(),
+		};
+
+		// The identity of a task line or `todo` block is the next value of the plugin's sequence, `T-<n>`.
+		ctx.identity.assign(async (request) =>
+			request.namespace === "T"
+				? issueId(ctx.db, request.protocolId)
+				: undefined,
+		);
+
+		// -- One-off reminders and the scan ---------------------------------------------------------
+
+		const draftedAtOf = async (protocolId: string) => {
+			const [row] = await ctx.db
+				.select({ draftedAt: todoProtocol.draftedAt })
+				.from(todoProtocol)
+				.where(eq(todoProtocol.protocolId, protocolId));
+			return row?.draftedAt ?? null;
+		};
+
+		const jobKey = (protocolId: string, todoId: string) =>
+			`${protocolId}:${todoId}`;
+
+		/** Queues, replaces and removes the one-off reminder jobs of a protocol. */
+		const scheduleReminders = async (
+			protocolId: string,
+			reminders: Reminders,
+		) => {
+			for (const todoId of reminders.removed) {
+				await ctx.jobs.cancel("remind", { key: jobKey(protocolId, todoId) });
+			}
+			if (reminders.set.length === 0) return;
+			const stored = await load(
+				ctx.db,
+				reminders.set.map((entry) => entry.todoId),
+			);
+			const draftedAt = await draftedAtOf(protocolId);
+			for (const { todoId } of reminders.set) {
+				const found = stored.get(todoId);
+				if (
+					found === undefined ||
+					!(UNRESOLVED as readonly string[]).includes(found.todo.status)
+				) {
+					continue;
+				}
+				const instant = await oneOffInstant(
+					notify,
+					found,
+					protocolId,
+					draftedAt,
+				);
+				// A time that has passed is skipped; a job still waiting checks the value when it runs.
+				if (
+					instant === undefined ||
+					Temporal.Instant.compare(instant, notify.now()) <= 0
+				) {
+					continue;
+				}
+				const key = jobKey(protocolId, todoId);
+				await ctx.jobs.cancel("remind", { key });
+				await ctx.jobs.enqueue<OneOff>(
+					"remind",
+					{ protocolId, todoId, instant: instant.toString() },
+					{ key, startAfter: instant },
+				);
+			}
+		};
+
+		ctx.jobs.define<OneOff>("remind", async (job) => {
+			await sendOneOff(notify, job, await draftedAtOf(job.protocolId));
+		});
+
+		/** Queues the scan of the next full hour; the key of the hour makes a second request a no-op. */
+		const ensureScan = async () => {
+			const slot = notify
+				.now()
+				.round({ smallestUnit: "hour", roundingMode: "floor" })
+				.add({ hours: 1 });
+			await ctx.jobs.enqueue(
+				"scan",
+				{ slot: slot.toString() },
+				{ key: `scan:${slot.toString()}`, startAfter: slot },
+			);
+		};
+		ctx.jobs.define<{ slot: string }>("scan", async ({ slot }) => {
+			await ensureScan();
+			await scanReminders(notify, slot);
+		});
+
+		// -- The projection -------------------------------------------------------------------------
+
+		const remove = async (protocolId: string) => {
+			const { reminders } = await removeProtocol(ctx.db, protocolId, emit);
+			await scheduleReminders(protocolId, reminders);
+		};
+
+		// A compile reads the protocol's current text, internal parts included, and replaces its rows.
+		ctx.hooks.after("protocol.compiled", async ({ protocolId }) => {
+			await ensureScan();
+			const summary = await ctx.protocols.get(protocolId);
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: "internal",
+			});
+			if (summary === undefined || tree === undefined) {
+				await remove(protocolId);
+				return;
+			}
+			const { reminders } = await reconcile(
+				ctx.db,
+				{
+					protocol: {
+						protocolId,
+						typeId: summary.typeId,
+						startsAt: summary.date.toString(),
+						draft: summary.status !== "published",
+						draftedAt: summary.draftedAt?.toString() ?? null,
+					},
+					todos: todosOf(tree),
+					agenda: (await ctx.protocols.readAgenda(protocolId)) ?? [],
+				},
+				emit,
+			);
+			await scheduleReminders(protocolId, reminders);
+		});
+		ctx.hooks.after("protocol.publish", async ({ protocolId }) => {
+			await updateProtocol(ctx.db, protocolId, { draft: false }, emit);
+		});
+		ctx.hooks.after("protocol.unpublish", async ({ protocolId }) => {
+			await updateProtocol(ctx.db, protocolId, { draft: true }, emit);
+		});
+		ctx.hooks.after("protocol.update-meta", async ({ protocolId }) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return;
+			await updateProtocol(
+				ctx.db,
+				protocolId,
+				{ startsAt: summary.date.toString(), typeId: summary.typeId },
+				emit,
+			);
+		});
+		ctx.hooks.after("protocol.delete", async ({ protocolId }) => {
+			await remove(protocolId);
+		});
+
+		// -- Deadline events ------------------------------------------------------------------------
+
+		const syncDeadlines = async (todoIds?: readonly string[]) => {
+			const found = calendar();
+			if (found === undefined) return;
+			const stored = await load(ctx.db, todoIds);
+			const deps = {
+				calendar: found,
+				people: people(),
+				baseUrl: ctx.config.baseUrl,
+			};
+			for (const id of todoIds ?? stored.keys()) {
+				await syncDeadline(deps, id, stored.get(id));
+			}
+		};
+		ctx.hooks.after("builtin:todos/todo.changed", async ({ todoIds }) => {
+			await syncDeadlines(todoIds);
+		});
+		// Who a deadline reaches changes with the people: every event is written again.
+		const resync = async () => {
+			await syncDeadlines();
+		};
+		ctx.hooks.after("builtin:people/person.archived", resync);
+		ctx.hooks.after("builtin:people/person.merged", resync);
+		ctx.hooks.after("builtin:people/membership.added", resync);
+		ctx.hooks.after("builtin:people/membership.removed", resync);
+		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
+			if (pluginId === ctx.id) await ensureScan();
+			if (pluginId === "builtin:people" || pluginId === "builtin:calendar") {
+				await syncDeadlines();
+			}
+		});
+		ctx.hooks.after("plugin.disable", async ({ pluginId }) => {
+			if (pluginId === "builtin:people") await syncDeadlines();
+		});
+		calendar();
+
+		// -- Lint and mentions ----------------------------------------------------------------------
+
+		/**
+		 * Every ID the plugin knows. Status and body come only from occurrences in protocols before the linted
+		 * one, of types whose internal parts the reader may read.
+		 */
+		ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => {
+			const readable = new Set(
+				(await ctx.types.readableBy(actor)).map((type) => type.id),
+			);
+			const summary = await ctx.protocols.get(protocolId);
+			const startsAt = summary?.date.toString() ?? "";
+			const stored = await load(ctx.db);
+			const occurrences = [...stored.values()].flatMap((entry) =>
+				entry.occurrences
+					.filter(
+						(found) =>
+							found.protocolId !== protocolId &&
+							found.startsAt < startsAt &&
+							readable.has(found.typeId),
+					)
+					.map((found) => ({
+						id: entry.todo.id,
+						protocolId: found.protocolId,
+						...(found.values.status === undefined
+							? {}
+							: { status: found.values.status }),
+						...(found.values.body === undefined
+							? {}
+							: { body: found.values.body }),
+					})),
+			);
+			const given = new Set(occurrences.map((entry) => entry.id));
+			const others = (await knownIds(ctx.db))
+				.filter((id) => !given.has(id))
+				.map((id) => ({ id, protocolId: "" }));
+			return { namespace: "T", occurrences: [...occurrences, ...others] };
+		});
+
+		// `assignees` is this plugin's field: its names are those of people and people groups.
+		ctx.hooks.collect("mention.resolve", async ({ name, field }) => {
+			if (field !== "assignees") return undefined;
+			const found = await people()?.resolveHandle(name);
+			if (found === undefined) return undefined;
+			return {
+				tier: "field" as const,
+				kind: found.type,
+				id: found.type === "person" ? found.personId : found.groupId,
+				label: found.displayName,
+				pluginId: ctx.id,
+			};
+		});
+
+		// -- Reading --------------------------------------------------------------------------------
+
+		/** Turns what a reader sees into the DTOs, with the names of types and assignees. */
+		const presenter = () => {
+			const types = new Map<string, Promise<string>>();
+			const typeName = (typeId: string) => {
+				let name = types.get(typeId);
+				if (name === undefined) {
+					name = ctx.protocols.getType(typeId).then((type) => type?.name ?? "");
+					types.set(typeId, name);
+				}
+				return name;
+			};
+			const found = people();
+			const resolve = found === undefined ? undefined : handleResolver(found);
+			const assignees = async (handles: readonly string[]) =>
+				resolve === undefined ? [] : assigneesOf(resolve, handles);
+			const todo = async ({ stored, view }: VisibleTodo): Promise<TodoDto> => ({
+				id: stored.todo.id,
+				typeId: stored.todo.typeId,
+				typeName: await typeName(stored.todo.typeId),
+				...view.state,
+				assignees: await assignees(view.state.assignees),
+				draft: stored.todo.draft,
+				createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
+				protocols: new Set(view.places.map((entry) => entry.protocolId)).size,
+			});
+			return { typeName, assignees, todo };
+		};
+
+		const visible = async (actor: Actor, ids?: readonly string[]) =>
+			visibleTodos(ctx.access, actor, (await load(ctx.db, ids)).values());
+
+		ctx.actions.define("list", {
+			...declared.list,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const directory = people();
+				const present = presenter();
+				let todos = await visible(actor);
+				const mine = new Map<string, NonNullable<TodoDto["mine"]>>();
+				if (input.scope === "mine") {
+					const user =
+						actor.id === undefined ? undefined : await ctx.users.get(actor.id);
+					if (directory === undefined || user === undefined) todos = [];
+					else {
+						const own = mineResolver(
+							directory,
+							handleResolver(directory),
+							user,
+						);
+						for (const entry of todos) {
+							const found = await own(entry.view.state.assignees);
+							if (found !== undefined) mine.set(entry.stored.todo.id, found);
+						}
+						todos = todos.filter((entry) => mine.has(entry.stored.todo.id));
+					}
+				}
+				// The counts per type are of the whole scope, whatever the filter.
+				const open = new Map<string, number>();
+				for (const { stored, view } of todos) {
+					const counted = (UNRESOLVED as readonly string[]).includes(
+						view.state.status,
+					);
+					const id = stored.todo.typeId;
+					open.set(id, (open.get(id) ?? 0) + (counted ? 1 : 0));
+				}
+				const types = await Promise.all(
+					[...open].map(async ([id, count]) => ({
+						id,
+						name: await present.typeName(id),
+						open: count,
+					})),
+				);
+				const filtered = await filterTodos(
+					todos,
+					{
+						status: input.status,
+						assignee: input.assignee ? [input.assignee] : undefined,
+						tag: input.tag ? [input.tag] : undefined,
+						dueFrom: input.dueFrom || undefined,
+						dueTo: input.dueTo || undefined,
+						typeIds: input.typeId ? [input.typeId] : undefined,
+					},
+					directory,
+				);
+				return {
+					people: directory !== undefined,
+					types: types.sort((a, b) => a.name.localeCompare(b.name)),
+					todos: await Promise.all(
+						filtered.sort(byDue).map(async (entry) => {
+							const own = mine.get(entry.stored.todo.id);
+							const dto = await present.todo(entry);
+							return own === undefined ? dto : { ...dto, mine: own };
+						}),
+					),
+				};
+			},
+		});
+
+		ctx.actions.define("get", {
+			...declared.get,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const [entry] = await visible(actor, [input.id]);
+				if (entry === undefined) return { places: [] };
+				const present = presenter();
+				const places: PlaceDto[] = [];
+				for (const found of entry.view.places) {
+					const summary = await ctx.protocols.get(found.protocolId);
+					if (summary === undefined) continue;
+					const occurrence = entry.view.occurrences.find(
+						(other) =>
+							other.protocolId === found.protocolId &&
+							other.position === found.position,
+					);
+					// The todo as it stood there: what the reader sees up to that occurrence.
+					const state =
+						occurrence === undefined
+							? undefined
+							: stateOf(
+									entry.view.occurrences
+										.slice(0, entry.view.occurrences.indexOf(occurrence) + 1)
+										.map((other) => other.values),
+								);
+					places.push({
+						protocolId: found.protocolId,
+						slug: summary.slug,
+						title: summary.title ?? summary.slug,
+						typeName: await present.typeName(summary.typeId),
+						date: summary.date.toString().slice(0, 10),
+						draft: found.draft,
+						kind: found.kind as PlaceDto["kind"],
+						internal: found.access === "internal",
+						...(found.agendaTitle === null || found.agendaTitle === ""
+							? {}
+							: { agendaTitle: found.agendaTitle }),
+						...(found.agendaAnchor === null
+							? {}
+							: { agendaAnchor: found.agendaAnchor }),
+						...(state === undefined
+							? {}
+							: {
+									status: state.status,
+									assignees: await present.assignees(state.assignees),
+								}),
+					});
+				}
+				return { todo: await present.todo(entry), places };
+			},
+		});
+
+		ctx.actions.define("ofProtocol", {
+			...declared.ofProtocol,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const present = presenter();
+				const todos = (await visible(actor)).filter(({ view }) =>
+					view.places.some((found) => found.protocolId === input.protocolId),
+				);
+				return {
+					todos: await Promise.all(todos.sort(byDue).map(present.todo)),
+				};
+			},
+		});
+
+		/** The todos of a `todos` block: those of earlier protocols that match its filter. */
+		const queryBlock = async (
+			protocolId: string,
+			attributes: unknown,
+			actor: Actor,
+		) => {
+			const none = { invalid: false, assigneeIgnored: false, todos: [] };
+			const parsed = v.safeParse(todosBlock, attributes);
+			if (!parsed.success) return { ...none, invalid: true };
+			const rights = await rightsFor(ctx.access, actor, [protocolId]);
+			const summary = await ctx.protocols.get(protocolId);
+			if (!rights(protocolId).read || summary === undefined) return none;
+			const startsAt = summary.date.toString();
+			const { status: statuses, assignee: names, tag, type } = parsed.output;
+			const earlier = (await visible(actor)).filter(({ view }) =>
+				view.occurrences.some(
+					(found) =>
+						found.protocolId !== protocolId && found.startsAt < startsAt,
+				),
+			);
+			let typeIds: string[] | undefined;
+			if (type?.length) {
+				const wanted = new Set(type.map((name) => name.toLowerCase()));
+				const ids = [...new Set(earlier.map((t) => t.stored.todo.typeId))];
+				const matched = await Promise.all(
+					ids.map(async (id) => {
+						const found = await ctx.protocols.getType(id);
+						return found && wanted.has(found.shortName.toLowerCase())
+							? id
+							: undefined;
+					}),
+				);
+				typeIds = matched.filter((id) => id !== undefined);
+				// No type of that name owns anything here.
+				if (typeIds.length === 0) return none;
+			}
+			const directory = people();
+			const todos = await filterTodos(
+				earlier,
+				{ status: statuses, assignee: names, tag, typeIds },
+				directory,
+			);
+			return {
+				invalid: false,
+				assigneeIgnored: directory === undefined && (names?.length ?? 0) > 0,
+				todos: await Promise.all(todos.sort(byDue).map(presenter().todo)),
+			};
+		};
+
+		ctx.actions.define("query", {
+			...declared.query,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) =>
+				queryBlock(input.protocolId, input.attributes, actor),
+		});
+
+		// -- Carry-over -----------------------------------------------------------------------------
+
+		const carried = async (protocolId: string, actor: Actor) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return [];
+			const { carryOver } = v.parse(
+				globalSettings,
+				await ctx.settings.global.get(),
+			);
+			const statuses: TodoStatus[] = [
+				...(carryOver.open ? (["open"] as const) : []),
+				...(carryOver.inProgress ? (["in-progress"] as const) : []),
+				...(carryOver.waiting ? (["waiting"] as const) : []),
+			];
+			const todos = carryCandidates(
+				await visible(actor),
+				{
+					id: protocolId,
+					typeId: summary.typeId,
+					startsAt: summary.date.toString(),
+				},
+				statuses,
+			);
+			// Lines already in the text but not compiled yet are not offered again.
+			const text = await ctx.protocols.readText(protocolId, {
+				version: "internal",
+			});
+			return todos.filter(
+				({ stored }) => !text?.includes(`{#${stored.todo.id}`),
+			);
+		};
+
+		ctx.actions.define("carryOptions", {
+			...declared.carryOptions,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async (input, { actor }) => ({
+				agenda: ((await ctx.protocols.readAgenda(input.protocolId)) ?? []).map(
+					({ anchor, title }) => ({ anchor, title }),
+				),
+				count: (await carried(input.protocolId, actor)).length,
+			}),
+		});
+
+		ctx.actions.define("carryOver", {
+			...declared.carryOver,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async (input, { db, actor }) => {
+				const agenda = await ctx.protocols.readAgenda(input.protocolId);
+				const item = agenda?.find((entry) => entry.anchor === input.anchor);
+				if (item === undefined) throw new ActionAbort(m.error_agenda_item);
+				const todos = (await carried(input.protocolId, actor)).sort(byDue);
+				if (todos.length === 0) return { added: 0 };
+				await ctx.protocols.appendToItem({
+					protocolId: input.protocolId,
+					anchor: input.anchor,
+					markdown: carryLines(todos, item),
+					actor,
+				});
+				await ctx.audit.write(db, {
+					action: "todos.carried-over",
+					subject: input.protocolId,
+					data: {
+						todos: todos.map((entry) => entry.stored.todo.id),
+						anchor: input.anchor,
+					},
+					actor,
+				});
+				return { added: todos.length };
+			},
+		});
+
+		ctx.actions.define("status", {
+			...declared.status,
+			permission: PERMISSION_READ,
+			handler: async () => ({
+				people: people() !== undefined,
+				calendar: calendar() !== undefined,
+				mail: (await ctx.plugins.get("builtin:mail")?.isConfigured()) ?? false,
+			}),
+		});
+	},
+});
