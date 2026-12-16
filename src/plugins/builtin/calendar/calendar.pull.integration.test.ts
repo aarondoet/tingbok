@@ -298,13 +298,13 @@ describe("the pull into the mirror", () => {
 	it("refuses another user's calendar, a missing one, and a read with no user for a private one", async () => {
 		await expect(
 			api().listEvents({ userId: "u-ben", calendarIds: [workId], ...RANGE }),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 		await expect(
 			api().listEvents({ calendarIds: [workId], ...RANGE }),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 		await expect(
 			api().listEvents({ userId: "u-ana", calendarIds: ["missing"], ...RANGE }),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("answers from the mirror at once and queues a refresh of a stale one", async () => {

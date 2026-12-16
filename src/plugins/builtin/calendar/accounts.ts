@@ -5,9 +5,10 @@
  * never returned.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
-import type { PluginDb } from "@tingbok/plugin-sdk";
+import { ActionAbort, type PluginDb } from "@tingbok/plugin-sdk";
 import type { DiscoveredCalendar } from "./dav.ts";
 import { account, calendar } from "./schema.ts";
+import { m } from "./i18n.gen.js";
 import { newId } from "./source.ts";
 import type { CalendarRef } from "./types.ts";
 
@@ -171,7 +172,7 @@ export async function saveAccount(
 					.from(account)
 					.where(and(eq(account.id, id), ownedBy(owner)));
 	if (id !== undefined && existing === undefined)
-		throw new Error("account-not-found");
+		throw new ActionAbort(m.error_account_not_found);
 	const accountId = existing?.id ?? newId();
 	// The owner of a user's account is that user; a shared account has none.
 	const calendarOwner = owner.scope === "user" ? owner.ownerId : null;
@@ -181,7 +182,7 @@ export async function saveAccount(
 			: existing === undefined
 				? undefined
 				: env.open(existing.sealedPassword, passwordScope(existing.id));
-	if (password === undefined) throw new Error("password-required");
+	if (password === undefined) throw new ActionAbort(m.error_password_required);
 	const discovered = await env.discover({
 		serverUrl: input.serverUrl,
 		username: input.username,
@@ -248,7 +249,7 @@ export async function deleteAccount(
 		.delete(account)
 		.where(and(eq(account.id, id), ownedBy(owner)))
 		.returning({ id: account.id });
-	if (deleted.length === 0) throw new Error("account-not-found");
+	if (deleted.length === 0) throw new ActionAbort(m.error_account_not_found);
 }
 
 /** Sets a calendar's flags. A default calendar is writable, and a user has at most one. */
@@ -268,11 +269,12 @@ export async function setCalendarFlags(
 		(access.shared
 			? row.ownerId === null
 			: row.ownerId !== null && row.ownerId === access.ownerId);
-	if (row === undefined || !allowed) throw new Error("calendar-not-found");
+	if (row === undefined || !allowed)
+		throw new ActionAbort(m.error_calendar_not_found);
 	const push = flags.push ?? row.push;
 	const isDefault = flags.isDefault ?? row.isDefault;
 	if (isDefault && (!push || row.ownerId === null)) {
-		throw new Error("default-needs-push");
+		throw new ActionAbort(m.error_default_needs_push);
 	}
 	const stamp = env.now();
 	await db.transaction(async (tx) => {

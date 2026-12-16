@@ -13,7 +13,7 @@
 export type * from "./plugin/context.ts";
 export { defineClient, defineServer, definePlugin } from "./plugin/define.ts";
 export type { ClientEntry, NoActions, ServerEntry } from "./plugin/define.ts";
-export { ManifestValidationError } from "./plugin/errors.ts";
+export { ActionAbort, ManifestValidationError } from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";
 export { exportsFor } from "./plugin/exports.ts";

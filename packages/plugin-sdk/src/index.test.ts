@@ -5,6 +5,7 @@ import * as i18n from "./i18n/index.ts";
 it("exports the authoring helpers and runtime values", () => {
 	expect(Object.keys(sdk).sort()).toEqual(
 		[
+			"ActionAbort",
 			"BUILTIN_NAMESPACE",
 			"HookAbort",
 			"LEVELS",

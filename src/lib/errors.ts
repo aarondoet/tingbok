@@ -50,6 +50,7 @@ export const ERROR_STATUS = {
 	"template-name-taken": 409,
 	"template-asset-not-found": 404,
 	"hook-aborted": 409,
+	"action-refused": 409,
 	"seo-settings-changed": 409,
 	"agenda-item-not-found": 404,
 	"append-changes-agenda": 400,
@@ -86,7 +87,25 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"template-name-taken": m.error_code_template_name_taken,
 	"template-asset-not-found": m.error_code_template_asset_not_found,
 	"hook-aborted": m.error_code_hook_aborted,
+	"action-refused": m.error_code_action_refused,
 	"seo-settings-changed": m.error_code_seo_settings_changed,
 	"agenda-item-not-found": m.error_code_agenda_item_not_found,
 	"append-changes-agenda": m.error_code_append_changes_agenda,
 };
+
+/** A failed remote call as SvelteKit rejects it: the status, and the body a typed error carries. */
+type Failure = { status?: unknown; body?: { message?: unknown } };
+
+/**
+ * The text to show for a failed remote call: the message its typed error carries (a plugin's refusal
+ * reason, or the code's own message), else the text of its status. A failure that is not an HTTP
+ * error (no status) gets the generic text.
+ */
+export function failureText(caught: unknown): string {
+	const failure: Failure =
+		typeof caught === "object" && caught !== null ? caught : {};
+	if (typeof failure.body?.message === "string") return failure.body.message;
+	return errorTexts(
+		typeof failure.status === "number" ? failure.status : 0,
+	).text();
+}

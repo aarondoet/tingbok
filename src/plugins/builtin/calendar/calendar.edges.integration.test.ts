@@ -14,10 +14,10 @@ import {
 } from "../../../../tests/helpers/fake-caldav.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import en from "./messages/en.json" with { type: "json" };
 import { accountView, calendarsFor } from "./accounts.ts";
 import { calendar as calendarTable, link, task } from "./schema.ts";
 import { runPush } from "./push.ts";
-import en from "./messages/en.json" with { type: "json" };
 import type { CalendarExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -166,7 +166,7 @@ describe("accounts at their edges", () => {
 				username: "ana",
 				password: "pw-ana",
 			}),
-		).rejects.toThrow("account-not-found");
+		).rejects.toThrow("error_account_not_found");
 		await expect(
 			act("saveAccount", {
 				label: "Home",
@@ -174,7 +174,7 @@ describe("accounts at their edges", () => {
 				username: "ana",
 				password: "",
 			}),
-		).rejects.toThrow("password-required");
+		).rejects.toThrow("error_password_required");
 	});
 
 	it("tests a saved account without a password field, and sets only the flags given", async () => {
@@ -230,7 +230,7 @@ describe("accounts at their edges", () => {
 		).not.toContain(temp.id);
 		await expect(
 			act("deleteAccount", { id: "no-such-account" }, BEN),
-		).rejects.toThrow("account-not-found");
+		).rejects.toThrow("error_account_not_found");
 	});
 
 	it("adds and removes a shared account", async () => {
@@ -249,7 +249,7 @@ describe("accounts at their edges", () => {
 		);
 		await expect(
 			act("deleteSharedAccount", { id: view.id }, SYSTEM),
-		).rejects.toThrow("account-not-found");
+		).rejects.toThrow("error_account_not_found");
 		await act(
 			"saveSharedAccount",
 			{
@@ -384,7 +384,7 @@ describe("calendars and settings at their edges", () => {
 		const officeCalendar = shared!.calendars[0]!.id;
 		await expect(
 			act("setCalendar", { calendarId: officeCalendar, push: true }, ANA),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 		await act("setCalendar", { calendarId: officeCalendar, push: true }, BEN);
 	});
 
@@ -590,7 +590,7 @@ describe("events at their edges", () => {
 				start: "2026-12-23T09:00:00",
 				allDay: false,
 			}),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("writes an event that a lost link was keeping, as a new object", async () => {

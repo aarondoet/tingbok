@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { m } from "./i18n.gen.js";
 import {
 	type FakeCaldav,
 	startFakeCaldav,
@@ -6,6 +7,7 @@ import {
 import {
 	createObject,
 	connectionFailure,
+	connectionReason,
 	currentEtag,
 	deleteObject,
 	discoverCalendars,
@@ -165,6 +167,16 @@ describe("the CalDAV client", () => {
 		).toBe("account-unreachable");
 		expect(connectionFailure(null)).toBe("account-unreachable");
 		expect(connectionFailure("text")).toBe("account-unreachable");
+	});
+
+	it("gives a refused address its own reason and any other failure the unreachable one", () => {
+		const refused = Object.assign(new Error("refused"), {
+			problem: "not-https",
+		});
+		expect(connectionReason(refused)).toBe(m.error_account_address_refused);
+		expect(connectionReason(new Error("down"))).toBe(
+			m.error_account_unreachable,
+		);
 	});
 
 	it("discovers a calendar whose server reports no change tag, without one", async () => {

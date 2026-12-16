@@ -361,7 +361,7 @@ describe("the calendar block: live view", () => {
 				{ protocolId: "live", attributes: attributesOf("live") },
 				ANA,
 			),
-		).rejects.toThrow("forbidden");
+		).rejects.toThrow("error_forbidden");
 	});
 
 	it("refuses a block that names a calendar which is not shared", async () => {
@@ -371,7 +371,7 @@ describe("the calendar block: live view", () => {
 				{ protocolId: "private", attributes: attributesOf("private") },
 				SYSTEM,
 			),
-		).rejects.toThrow("calendar-not-shared");
+		).rejects.toThrow("error_calendar_not_shared");
 	});
 
 	it("refuses attributes that are not a valid block", async () => {
@@ -381,13 +381,13 @@ describe("the calendar block: live view", () => {
 				{ protocolId: "bad", attributes: attributesOf("bad") },
 				SYSTEM,
 			),
-		).rejects.toThrow("block-invalid");
+		).rejects.toThrow("error_block_invalid");
 	});
 
 	it("names a protocol that does not exist", async () => {
 		await expect(
 			act("blockEvents", { protocolId: "nope", attributes: {} }, SYSTEM),
-		).rejects.toThrow("protocol-not-found");
+		).rejects.toThrow("error_protocol_not_found");
 	});
 });
 
@@ -434,7 +434,7 @@ describe("the calendar block: capture", () => {
 	it("refuses to capture a block that names a calendar which is not shared", async () => {
 		await expect(
 			act("captureNow", { protocolId: "private" }, BEN),
-		).rejects.toThrow("calendar-not-shared");
+		).rejects.toThrow("error_calendar_not_shared");
 	});
 
 	it("does nothing for a protocol without blocks, or one that is not a draft", async () => {
@@ -500,7 +500,7 @@ describe("confidentiality of the calendar block", () => {
 				},
 				ANA,
 			),
-		).rejects.toThrow("forbidden");
+		).rejects.toThrow("error_forbidden");
 		await act("captureNow", { protocolId: "draft-internal" }, BEN);
 		const [publicBlock, internalBlock] =
 			protocolNamed("draft-internal").blocks ?? [];
@@ -535,7 +535,7 @@ describe("creating an event from the block", () => {
 				},
 				BEN,
 			),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 
 	it("refuses an unknown calendar", async () => {
@@ -550,6 +550,6 @@ describe("creating an event from the block", () => {
 				},
 				BEN,
 			),
-		).rejects.toThrow("calendar-not-found");
+		).rejects.toThrow("error_calendar_not_found");
 	});
 });

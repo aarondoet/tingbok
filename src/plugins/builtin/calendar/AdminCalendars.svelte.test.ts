@@ -1,4 +1,6 @@
+import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import {
 	mountPluginComponent,
@@ -158,7 +160,7 @@ describe("AdminCalendars", () => {
 	it("names the reason when the server refuses a change", async () => {
 		const { screen } = await mount({
 			saveSettings: () => {
-				throw new Error("calendar-not-found");
+				throw refusal(m.error_calendar_not_found());
 			},
 		});
 		await settle();
@@ -171,7 +173,7 @@ describe("AdminCalendars", () => {
 	it("says the settings could not be loaded when the server refuses", async () => {
 		const { screen } = await mount({
 			settings: () => {
-				throw new Error("sign-in-required");
+				throw refusal(m.error_sign_in_required());
 			},
 		});
 		await expect
@@ -182,7 +184,7 @@ describe("AdminCalendars", () => {
 	it("keeps the shared account form as typed when the server refuses it", async () => {
 		const { screen } = await mount({
 			saveSharedAccount: () => {
-				throw new Error("account-unreachable");
+				throw refusal(m.error_account_unreachable());
 			},
 		});
 		await settle();

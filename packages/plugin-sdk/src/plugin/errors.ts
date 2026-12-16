@@ -1,3 +1,5 @@
+import type { I18nKey } from "../i18n/types.ts";
+
 /** What was wrong with a manifest, so tools can react without parsing messages. */
 export type ManifestErrorCode =
 	| "invalid-id"
@@ -29,5 +31,20 @@ export class ManifestValidationError extends Error {
 		);
 		this.name = "ManifestValidationError";
 		this.issues = issues;
+	}
+}
+
+/**
+ * Thrown from an action's handler to refuse the call with a reason the user can read. The server answers
+ * the call with the typed error `action-refused` (409) carrying that reason in the request's language, so the
+ * browser shows the reason and not a generic failure. Any other error from a handler stays a generic failure.
+ */
+export class ActionAbort extends Error {
+	readonly reason: I18nKey;
+
+	constructor(reason: I18nKey, options?: { cause?: unknown }) {
+		super(`Action refused: ${reason.key}`, options);
+		this.name = "ActionAbort";
+		this.reason = reason;
 	}
 }
