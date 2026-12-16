@@ -144,6 +144,16 @@ describe("escaped braces", () => {
 		expect(isEscapedBrace(withPosition, 1, "a\\\\{b}")).toBe(false);
 	});
 
+	it("shortens a text that has no position, as one a program built", () => {
+		const text = { type: "text", value: "Call {#X-1}" };
+		const found = readTrailingBlock(
+			{ type: "paragraph", children: [text] } as never,
+			"",
+		);
+		expect(found?.attributes?.id).toBe("X-1");
+		expect(text).toEqual({ type: "text", value: "Call" });
+	});
+
 	it("reads no block from a line that ends in no group", () => {
 		const paragraph = {
 			type: "paragraph",

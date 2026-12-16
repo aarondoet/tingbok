@@ -584,6 +584,22 @@ describe("a task that does not fit on one line", () => {
 		expect(written).toContain("4. [ ] next");
 	});
 
+	it("numbers the rest of an ordered list without a start from one", () => {
+		const tree = parse(
+			["1. [ ] one", "   more", "2. [ ] two"].join("\n"),
+			withTodos.parseOptions,
+		);
+		const list = tree.children[0] as {
+			start?: number | null;
+			position?: unknown;
+			children: { position?: unknown }[];
+		};
+		delete list.position;
+		delete list.children[0]!.position;
+		list.start = null;
+		expect(serialize(tree, withTodos)).toContain("2. [ ] two");
+	});
+
 	it("leaves alone a task that is not edited, fits, or is flagged, and other items", () => {
 		const long = ["- [ ] one", "  two", "- [ ] short"].join("\n");
 		expect(rewrite(long, 1)).not.toContain("```todo");

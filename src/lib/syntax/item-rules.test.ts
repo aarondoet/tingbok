@@ -7,6 +7,7 @@ import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
+import { checkIds } from "./item-rules.ts";
 import { type LintContext, lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
 import { createSyntaxRegistry, type Registration } from "./registry.ts";
@@ -92,6 +93,48 @@ describe("the values of a task line", () => {
 
 	it("are not checked without an owner of task lines", () => {
 		expect(lint("- [ ] Call {due=soon}\n", {}, [motions])).toEqual([]);
+	});
+});
+
+describe("an owner or a block that says little", () => {
+	it("checks a block without front matter as one without values", () => {
+		expect(lint("```todo\nCall the printer.\n```\n")).toEqual([]);
+	});
+
+	it("knows no attribute of an owner whose schema names no fields", () => {
+		const open: Registration = {
+			pluginId: "builtin:todos",
+			contribution: { ...todo, schema: v.record(v.string(), v.unknown()) },
+		};
+		expect(lint("- [ ] Call {due=2026-12-31}\n", {}, [open])).toEqual([
+			"core/unknown-key",
+		]);
+	});
+
+	it("compares the body of an item that holds no text as an empty one", () => {
+		const reported: string[] = [];
+		const item = (kind: "taskline" | "block", type: string) => ({
+			kind,
+			node: { type },
+			id: "T-1",
+			values: {},
+			owned: true,
+		});
+		checkIds(
+			[item("taskline", "listItem"), item("block", "block")],
+			[],
+			{
+				registry: createSyntaxRegistry([todos]),
+				context: {
+					...context,
+					earlierOccurrences: [
+						{ id: "T-1", protocolId: "a", body: "Order new office chairs" },
+					],
+				},
+			},
+			(ruleId) => reported.push(ruleId),
+		);
+		expect(reported).toEqual([]);
 	});
 });
 

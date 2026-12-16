@@ -39,6 +39,7 @@ import {
 	type PublishStep,
 } from "./publish.ts";
 import { transaction } from "../db/index.ts";
+import { protocolLintOptions } from "./lint-options.ts";
 import { failBack } from "./publish.ts";
 import { freezeText, readFinalText } from "../protocol-access/frozen.ts";
 
@@ -166,6 +167,21 @@ const bytesOf = async (key: string) => {
 	for await (const chunk of stored.body) chunks.push(chunk as Buffer);
 	return Buffer.concat(chunks).toString();
 };
+
+describe("the lint of a protocol", () => {
+	it("counts relative reminders from no instant before the first draft", async () => {
+		const id = await draft(TEXT, "planned");
+		// raw-sql: a protocol that was never a draft.
+		await database.sql`UPDATE protocol SET drafted_at = NULL WHERE id = ${id}`;
+		const options = await protocolLintOptions(db(), id, {
+			locale: "en",
+			directory: [],
+			attachments: [],
+			items: { earlierOccurrences: [], knownNamespaces: [] },
+		});
+		expect(options.context).not.toHaveProperty("draftedAt");
+	});
+});
 
 describe("publishing a protocol", () => {
 	it("freezes both texts, stores a public and an internal PDF and writes the publish version in one commit", async () => {

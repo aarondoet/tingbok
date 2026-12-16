@@ -215,10 +215,11 @@ function checkReminder(item: Item, options: LintOptions, report: Report): void {
 	if (relative) report("core/reminder-relative", item.node);
 	if (now === undefined) return;
 	// A relative value counts from the draft instant; before the first draft it has not started.
+	const from = draftedAt;
 	const absolute = relative
-		? draftedAt === undefined
+		? from === undefined
 			? undefined
-			: absoluteReminder(value, { draftedAt, now: () => now, timeZone })
+			: absoluteReminder(value, { now: () => from, timeZone })
 		: value;
 	if (absolute !== undefined && elapsed(absolute, now, timeZone)) {
 		report("core/reminder-in-past", item.node);
