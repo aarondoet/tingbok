@@ -8,6 +8,7 @@ import {
 } from "../../../../tests/helpers/plugin-client/mount.ts";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import BlockEvents from "./BlockEvents.svelte";
+import BlockEventsHarness from "./BlockEventsHarness.svelte";
 import client from "./client.ts";
 
 vi.mock("./i18n.gen.js", async () => {
@@ -293,5 +294,48 @@ describe("BlockEvents", () => {
 				),
 			)
 			.toBeInTheDocument();
+	});
+});
+
+describe("BlockEvents when its settings change", () => {
+	it("asks again for the new settings, and shows only the answer to the latest request", async () => {
+		const pending = new Map<string, (answer: unknown) => void>();
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEventsHarness,
+			answers: {
+				blockEvents: (input) =>
+					new Promise((resolve) => {
+						pending.set(
+							(input as { attributes: { range: string } }).attributes.range,
+							resolve,
+						);
+					}),
+			},
+		});
+		await vi.waitFor(() => expect(pending.has("P7D")).toBe(true));
+		(
+			screen.container.querySelector("[data-testid=wider]") as HTMLElement
+		).click();
+		await vi.waitFor(() => expect(pending.has("P30D")).toBe(true));
+		expect(call).toHaveBeenCalledTimes(2);
+		// The wider answer arrives first; the earlier one arrives late and is dropped.
+		pending.get("P30D")!({
+			mode: "live",
+			events: [{ ...OFFSITE, id: "wide", title: "Wide range" }],
+			addable: [],
+		});
+		await expect.element(screen.getByText("Wide range")).toBeInTheDocument();
+		pending.get("P7D")!({
+			mode: "live",
+			events: [{ ...OFFSITE, id: "narrow", title: "Narrow range" }],
+			addable: [],
+		});
+		await settle();
+		await expect.element(screen.getByText("Wide range")).toBeInTheDocument();
+		await expect
+			.element(screen.getByText("Narrow range"))
+			.not.toBeInTheDocument();
 	});
 });
