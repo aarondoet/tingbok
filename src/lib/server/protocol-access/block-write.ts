@@ -75,7 +75,7 @@ function blocksEdit(
 			// Without an error the parser gives a mapping (`{}` for an empty front matter).
 			const data = block.frontMatter.data as Readonly<Record<string, unknown>>;
 			const body = serialize(
-				{ type: "root", children: block.children ?? [] } as never,
+				{ type: "root", children: block.children } as never,
 				registry,
 				{ source },
 			);
