@@ -354,7 +354,7 @@ export interface TypeSummary {
 	name: string;
 	shortName: string;
 	/**
-	 * The type's recurrence, when it has one: an RRULE (the subset of §5.3) and the wall-clock start of the first
+	 * The type's recurrence, when it has one: an RRULE (the subset the meeting types use) and the wall-clock start of the first
 	 * occurrence (`YYYY-MM-DD HH:mm` or `YYYY-MM-DDTHH:mm`), as the type stores them.
 	 */
 	recurrence?: { rrule: string; dtstart: string; exdates?: readonly string[] };
