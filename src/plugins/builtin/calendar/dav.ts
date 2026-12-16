@@ -12,6 +12,7 @@ import {
 	propfind,
 	updateCalendarObject,
 } from "tsdav";
+import { m } from "./i18n.gen.js";
 
 /** The connection of one account: its server, its user and the password (opened for this request). */
 export interface DavConnection {
@@ -85,6 +86,13 @@ export async function discoverCalendars(
 					: calendar.url,
 			...(typeof calendar.ctag === "string" ? { ctag: calendar.ctag } : {}),
 		}));
+}
+
+/** The reason a failed connection is refused with: a refused address, or any other failure. */
+export function connectionReason(error: unknown) {
+	return connectionFailure(error) === "account-address-refused"
+		? m.error_account_address_refused
+		: m.error_account_unreachable;
 }
 
 /**

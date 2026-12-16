@@ -19,7 +19,7 @@ import {
 import {
 	type DavConnection,
 	discoverCalendars,
-	connectionFailure,
+	connectionReason,
 } from "./dav.ts";
 import { m } from "./i18n.gen.js";
 import {
@@ -349,12 +349,7 @@ export default defineServer({
 					fetch: (url, init) => ctx.http.fetch(url, init),
 				});
 			} catch (error) {
-				// The guarded fetch names a refused address; the client library may wrap that error.
-				const reason =
-					connectionFailure(error) === "account-address-refused"
-						? m.error_account_address_refused
-						: m.error_account_unreachable;
-				throw new ActionAbort(reason, { cause: error });
+				throw new ActionAbort(connectionReason(error), { cause: error });
 			}
 		};
 
