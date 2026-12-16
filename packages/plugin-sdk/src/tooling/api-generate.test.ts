@@ -6,6 +6,7 @@ import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import {
+	exportDeprecations,
 	exportMembers,
 	generateApiSnapshot,
 	SNAPSHOT_COMPILER_OPTIONS,
@@ -138,6 +139,61 @@ describe("setupRegistrations", () => {
 			actions: {},
 			events: [],
 		});
+	});
+});
+
+describe("exportDeprecations", () => {
+	it("names the members marked @deprecated, also through a shorthand or identifier property", () => {
+		const { paths, program } = programOf({
+			"entry.ts": `
+/** @deprecated use hello */
+export const oldGreet = (name: string): string => name;
+export const hello = (name: string): string => name;
+/** @deprecated */
+const inline = (n: number) => n;
+const plainValue = 1;
+export default { setup: () => ({ oldGreet, hello, inline, renamed: oldGreet, plain: plainValue }) };
+`,
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([
+			"oldGreet",
+			"inline",
+			"renamed",
+		]);
+	});
+
+	it("follows a member imported from another module", () => {
+		const { paths, program } = programOf({
+			"lib.ts": "/** @deprecated */\nexport const old = 1 as number;",
+			"entry.ts":
+				"import { old } from './lib.ts';\nexport default { setup: () => ({ old }) };",
+		});
+		expect(exportDeprecations(program, paths[1]!)).toEqual(["old"]);
+	});
+
+	it("names a member that its declared return type marks as deprecated", () => {
+		const { paths, program } = programOf({
+			"typed.ts":
+				"interface Api {\n\t/** @deprecated */\n\told: (n: string) => string;\n\tfresh: () => void;\n}\nexport default { setup: (): Api => ({ old: (n: string) => n, fresh: () => undefined }) };",
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual(["old"]);
+	});
+
+	it("names nothing for a member a mapped type declares without a declaration", () => {
+		const { paths, program } = programOf({
+			"mapped.ts":
+				'export default { setup: () => ({} as Record<"a", number>) };',
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([]);
+	});
+
+	it("names nothing for members that are not deprecated, or for a value", () => {
+		const { paths, program } = programOf({
+			"entry.ts": "export default { setup: () => ({ a: 1 as number }) };",
+			"value.ts": "export default { setup: () => 2 as number };",
+		});
+		expect(exportDeprecations(program, paths[0]!)).toEqual([]);
+		expect(exportDeprecations(program, paths[1]!)).toEqual([]);
 	});
 });
 
@@ -288,6 +344,44 @@ describe("generateApiSnapshot", () => {
 			frontmatter: {},
 			syntax: {},
 		});
+	});
+
+	it("lists the deprecated exports of both entries, and omits the list when there are none", async () => {
+		const { paths, program } = programOf({
+			"server.ts":
+				"/** @deprecated */\nconst old = (n: string) => n;\nexport default { setup: () => ({ old, greet: (n: string) => n }) };",
+			"client.ts":
+				"/** @deprecated */\nconst Picker = 1 as number;\nexport default { setup: () => ({ Picker }) };",
+			"plain.ts": "export default { setup: () => ({ n: 1 as number }) };",
+		});
+		const snapshot = await generateApiSnapshot({
+			manifest,
+			server: {
+				file: paths[0]!,
+				entry: { actions: {}, setup: () => undefined },
+			},
+			client: { file: paths[1]! },
+			program,
+		});
+		expect(snapshot.deprecated).toEqual([
+			"exports.client.Picker",
+			"exports.server.old",
+		]);
+		const plain = await generateApiSnapshot({
+			manifest,
+			client: { file: paths[2]! },
+			program,
+		});
+		expect(plain).not.toHaveProperty("deprecated");
+		const serverOnly = await generateApiSnapshot({
+			manifest,
+			server: {
+				file: paths[0]!,
+				entry: { actions: {}, setup: () => undefined },
+			},
+			program,
+		});
+		expect(serverOnly.deprecated).toEqual(["exports.server.old"]);
 	});
 
 	it("has empty sections for a plugin without server or client entries", async () => {

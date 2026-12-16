@@ -225,6 +225,8 @@ export async function runPluginChecks({
 					: snapshotAtBase(root, from, shown);
 		const check = checkApiVersion(previous, snapshot);
 		messages.push(check.message);
+		// A warning never fails the check: it tells the author a removal skipped the deprecation notice.
+		for (const warning of check.warnings) messages.push(`warning: ${warning}`);
 		if (!check.ok) ok = false;
 		if (external) {
 			const { sdkVersion } = external;

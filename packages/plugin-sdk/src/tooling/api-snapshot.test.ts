@@ -157,6 +157,7 @@ describe("checkApiVersion", () => {
 			ok: true,
 			required: "none",
 			changes: [],
+			warnings: [],
 			message: "builtin:test: new plugin, version 0.1.0",
 		});
 	});
@@ -238,6 +239,122 @@ describe("checkApiVersion", () => {
 		expect(result.message).toContain(
 			"(7 changes: events.e0 added, events.e1 added, events.e2 added, events.e3 added, events.e4 added, and 2 more)",
 		);
+	});
+});
+
+describe("deprecation warnings", () => {
+	const deprecatedBase: ApiSnapshot = {
+		...base,
+		version: "1.2.0",
+		deprecated: ["exports.server.greet"],
+	};
+
+	it("does not warn about a removal that the previous release deprecated", () => {
+		const head = snapshot("2.0.0", {
+			...base.api,
+			exports: { server: {}, client: {} },
+		});
+		const result = checkApiVersion(deprecatedBase, head);
+		expect(result.ok).toBe(true);
+		expect(result.warnings).toEqual([]);
+	});
+
+	it("warns, without failing, about a removal the previous release did not deprecate", () => {
+		const head = snapshot("2.0.0", { ...base.api, actions: {} });
+		const result = checkApiVersion(base, head);
+		expect(result.ok).toBe(true);
+		expect(result.warnings).toEqual([
+			"actions.save was removed without being deprecated in 1.2.0",
+		]);
+	});
+
+	it("warns about a change of a member that was not deprecated, and covers nested paths", () => {
+		const head = snapshot("2.0.0", {
+			...base.api,
+			exports: { server: { greet: "(name: number) => string" }, client: {} },
+		});
+		expect(checkApiVersion(base, head).warnings).toEqual([
+			"exports.server.greet was changed without being deprecated in 1.2.0",
+		]);
+		const nested = checkApiVersion(
+			{
+				...base,
+				api: { exports: { server: { greet: { a: 1 } }, client: {} } },
+				deprecated: ["exports.server.greet"],
+			},
+			snapshot("2.0.0", {
+				exports: { server: { greet: { a: 2 } }, client: {} },
+			}),
+		);
+		expect(nested.warnings).toEqual([]);
+	});
+
+	it("treats the items of a deprecated array member as deprecated too", () => {
+		const previous = {
+			...base,
+			api: { exports: { server: { items: ["a", "b"] }, client: {} } },
+			deprecated: ["exports.server.items"],
+		};
+		const head = snapshot("2.0.0", {
+			exports: { server: { items: ["a"] }, client: {} },
+		});
+		expect(checkApiVersion(previous, head).warnings).toEqual([]);
+		const unlisted = checkApiVersion({ ...previous, deprecated: [] }, head);
+		expect(unlisted.warnings).toEqual([
+			"exports.server.items[1] was removed without being deprecated in 1.2.0",
+		]);
+	});
+
+	it("does not warn about additions, nor for a 0.x plugin, which may break freely", () => {
+		const added = checkApiVersion(
+			base,
+			snapshot("1.3.0", {
+				...base.api,
+				events: { saved: "event", archived: "event" },
+			}),
+		);
+		expect(added.warnings).toEqual([]);
+		const zero = checkApiVersion(
+			snapshot("0.2.0", { actions: { save: "test.save" } }),
+			snapshot("1.0.0", {}),
+		);
+		expect(zero.ok).toBe(true);
+		expect(zero.warnings).toEqual([]);
+	});
+
+	it("accepts 1.0.0 after a 0.x removal, since 0.x may break at any time", () => {
+		const result = checkApiVersion(
+			snapshot("0.3.0", { actions: { save: "test.save" } }),
+			snapshot("1.0.0", {}),
+		);
+		expect(result.ok).toBe(true);
+		expect(result.required).toBe("major");
+	});
+});
+
+describe("formatSnapshot and parseSnapshot", () => {
+	it("writes the deprecated list only when it is not empty, and reads it back", () => {
+		const withList = formatSnapshot({
+			...base,
+			deprecated: ["exports.server.greet"],
+		});
+		expect(JSON.parse(withList).deprecated).toEqual(["exports.server.greet"]);
+		expect(parseSnapshot(withList).deprecated).toEqual([
+			"exports.server.greet",
+		]);
+		const without = formatSnapshot({ ...base, deprecated: [] });
+		expect(JSON.parse(without)).not.toHaveProperty("deprecated");
+		expect(parseSnapshot(without).deprecated).toBeUndefined();
+	});
+
+	it("refuses a deprecated list that is not a list of paths", () => {
+		const text = JSON.stringify({
+			id: "builtin:test",
+			version: "1.0.0",
+			api: {},
+			deprecated: [1],
+		});
+		expect(() => parseSnapshot(text)).toThrow("not a plugin API snapshot");
 	});
 });
 
