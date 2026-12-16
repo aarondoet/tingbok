@@ -11,8 +11,18 @@ export type Basis = (typeof BASES)[number];
 
 export const ABSTENTIONS = ["ignore", "against"] as const;
 
-const count = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000));
-const positive = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000));
+const count = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(0),
+	v.maxValue(100_000),
+);
+const positive = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(1),
+	v.maxValue(100_000),
+);
 
 const fraction = {
 	num: count,
@@ -21,19 +31,20 @@ const fraction = {
 	strict: v.optional(v.boolean()),
 };
 
-const atMostOne = (value: { num: number; den: number }) => value.num <= value.den;
-
 export const categorySchema = v.object({
 	key: v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
 	label: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)),
 	rule: v.object({
 		basis: v.picklist(BASES),
-		threshold: v.pipe(v.object(fraction), v.check(atMostOne, "fraction")),
+		threshold: v.pipe(
+			v.object(fraction),
+			v.check((value) => value.num <= value.den, "fraction"),
+		),
 		abstentions: v.picklist(ABSTENTIONS),
 		maxAbstention: v.optional(
 			v.pipe(
 				v.object({ ...fraction, of: v.optional(v.picklist(BASES)) }),
-				v.check(atMostOne, "fraction"),
+				v.check((value) => value.num <= value.den, "fraction"),
 			),
 		),
 		/** The least number of members present. */
@@ -58,10 +69,14 @@ export const categoriesSchema = v.pipe(
 );
 
 /** Which head counts a rule reads. */
-export function populationsOf(rule: Rule): { present: boolean; members: boolean } {
+export function populationsOf(rule: Rule): {
+	present: boolean;
+	members: boolean;
+} {
 	const of = rule.maxAbstention && (rule.maxAbstention.of ?? "cast");
 	return {
-		present: rule.basis === "present" || of === "present" || rule.quorum !== undefined,
+		present:
+			rule.basis === "present" || of === "present" || rule.quorum !== undefined,
 		members: rule.basis === "members" || of === "members",
 	};
 }

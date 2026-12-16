@@ -102,11 +102,7 @@ function listValue(value: unknown): string[] | undefined {
 	const list = [
 		...new Set(
 			(Array.isArray(value) ? value : [])
-				.map((entry) =>
-					String(entry)
-						.replace(/^[@#]/, "")
-						.trim(),
-				)
+				.map((entry) => String(entry).replace(/^[@#]/, "").trim())
 				.filter(Boolean),
 		),
 	];
@@ -155,7 +151,10 @@ function valuesOf(
 			: undefined,
 	);
 	put("proposers", listValue(fields.proposers));
-	put("tags", listValue([...(listValue(fields.tags) ?? []), ...tagsIn(content)]));
+	put(
+		"tags",
+		listValue([...(listValue(fields.tags) ?? []), ...tagsIn(content)]),
+	);
 	const body = textOf(content).trim();
 	put("body", body === "" ? undefined : body);
 	return values;
@@ -245,7 +244,11 @@ export function tallyOf(
 	isGuest: (name: string) => boolean = () => false,
 ): Tally | undefined {
 	if (typeof votes === "string") {
-		const [yes, against, abstain] = votes.split("/") as [string, string, string];
+		const [yes, against, abstain] = votes.split("/") as [
+			string,
+			string,
+			string,
+		];
 		if (against === PLACEHOLDER || abstain === PLACEHOLDER) return undefined;
 		return {
 			for: yes === PLACEHOLDER ? PLACEHOLDER : Number(yes),

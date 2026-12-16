@@ -36,9 +36,15 @@ describe("motionsOf", () => {
 		const found = motionsOf(
 			tree(
 				[
-					motion("id: M-1\nvotes: 5/1/2\nproposers: [\"@anna\", Ben]\ncategory: simple"),
+					motion(
+						'id: M-1\nvotes: 5/1/2\nproposers: ["@anna", Ben]\ncategory: simple',
+					),
 					"## Money",
-					motion("id: M-2\nstatus: accepted", "- roof\n- walls #house", "decision"),
+					motion(
+						"id: M-2\nstatus: accepted",
+						"- roof\n- walls #house",
+						"decision",
+					),
 					"See [[M-1]] and [[T-1]].",
 					motion("votes: 1/0/0"),
 					motion("id: [", "broken"),
@@ -100,11 +106,13 @@ describe("votes", () => {
 		expect(votesValue("5/1")).toBeUndefined();
 		expect(votesValue([1])).toBeUndefined();
 		expect(votesValue({ other: 1 })).toBeUndefined();
-		expect(votesValue({ for: ["@a", "b"], against: [], abstain: "M" })).toEqual({
-			for: ["a", "b"],
-			against: [],
-			abstain: "M",
-		});
+		expect(votesValue({ for: ["@a", "b"], against: [], abstain: "M" })).toEqual(
+			{
+				for: ["a", "b"],
+				against: [],
+				abstain: "M",
+			},
+		);
 		expect(votersOf("1/0/0")).toEqual([]);
 		expect(votersOf({ for: ["a"], abstain: ["b"] })).toEqual([
 			["for", "a"],

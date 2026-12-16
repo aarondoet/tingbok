@@ -33,11 +33,15 @@ const name = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200));
 
 const handleKey = (text: string) => text.replace(/^@/, "").toLowerCase();
 
-const unique = (list: readonly string[]) =>
+const unique = (list: string[]) =>
 	new Set(list.map(handleKey)).size === list.length;
 
 /** A list of names, each once. */
-const names = v.pipe(v.array(name), v.maxLength(200), v.check(unique, "duplicate"));
+const names = v.pipe(
+	v.array(name),
+	v.maxLength(200),
+	v.check(unique, "duplicate"),
+);
 
 /** The names per option; `M` as an option's value is read so that the lint can refuse it. */
 const namedVotes = v.strictObject({
@@ -46,10 +50,7 @@ const namedVotes = v.strictObject({
 	abstain: v.optional(v.union([names, v.literal(PLACEHOLDER)])),
 });
 
-const votes = v.union([
-	v.pipe(v.string(), v.regex(COMPACT_VOTES)),
-	namedVotes,
-]);
+const votes = v.union([v.pipe(v.string(), v.regex(COMPACT_VOTES)), namedVotes]);
 
 export type Votes = v.InferOutput<typeof votes>;
 
@@ -58,7 +59,9 @@ export const motionBlock = v.object({
 	id: v.optional(v.pipe(v.string(), v.regex(MOTION_ID))),
 	status: v.optional(v.picklist(STATUSES)),
 	votes: v.optional(votes),
-	category: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
+	category: v.optional(
+		v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
+	),
 	/** Who filed the motion: handles or display names, in the written order. */
 	proposers: v.optional(names),
 	tags: v.optional(names),

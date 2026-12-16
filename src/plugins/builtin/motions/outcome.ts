@@ -139,6 +139,7 @@ export function outcomeOf(
 			rule.maxAbstention,
 		);
 	// A limit on the votes cast depends on the yes count, which `M` does not record.
-	if (limited && placeholder && of === "cast") return unevaluable("placeholder");
+	if (limited && placeholder && of === "cast")
+		return unevaluable("placeholder");
 	return { status: accepted && !limited ? "accepted" : "declined", yes };
 }

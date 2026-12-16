@@ -1,7 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Rule } from "./category.ts";
-import { outcomeOf, type Population, smallestYes, type Tally } from "./outcome.ts";
+import {
+	outcomeOf,
+	type Population,
+	smallestYes,
+	type Tally,
+} from "./outcome.ts";
 
 const rule = (over: Partial<Rule> = {}): Rule => ({
 	basis: "cast",
@@ -36,7 +41,11 @@ describe("outcomeOf", () => {
 		[rule(), "3/3/0", "declined"],
 		[rule(), "4/3/0", "accepted"],
 		[rule({ threshold: { num: 2, den: 3 } }), "2/1/0", "accepted"],
-		[rule({ threshold: { num: 2, den: 3, strict: true } }), "2/1/0", "declined"],
+		[
+			rule({ threshold: { num: 2, den: 3, strict: true } }),
+			"2/1/0",
+			"declined",
+		],
 		// Abstentions.
 		[rule(), "3/2/5", "accepted"],
 		[rule({ abstentions: "against" }), "3/2/5", "declined"],
@@ -72,10 +81,16 @@ describe("outcomeOf", () => {
 	it("limits abstentions against the named population", () => {
 		const limit = (of: "present" | "members") =>
 			rule({ maxAbstention: { num: 1, den: 4, of } });
-		expect(statusOf(limit("present"), "5/0/2", { present: 8 })).toBe("accepted");
-		expect(statusOf(limit("present"), "5/0/3", { present: 8 })).toBe("declined");
+		expect(statusOf(limit("present"), "5/0/2", { present: 8 })).toBe(
+			"accepted",
+		);
+		expect(statusOf(limit("present"), "5/0/3", { present: 8 })).toBe(
+			"declined",
+		);
 		expect(statusOf(limit("present"), "5/0/0")).toBe("no-attendance");
-		expect(statusOf(limit("members"), "5/0/3", { members: 12 })).toBe("accepted");
+		expect(statusOf(limit("members"), "5/0/3", { members: 12 })).toBe(
+			"accepted",
+		);
 		expect(statusOf(limit("members"), "5/0/0")).toBe("no-members");
 	});
 
@@ -108,16 +123,20 @@ describe("outcomeOf", () => {
 		// No yes count can exceed all.
 		const all = rule({ threshold: { num: 1, den: 1, strict: true } });
 		expect(statusOf(all, "M/0/0")).toBe("placeholder");
-		expect(statusOf({ ...all, basis: "present" }, "M/0/0", { present: 3 })).toBe(
-			"placeholder",
-		);
+		expect(
+			statusOf({ ...all, basis: "present" }, "M/0/0", { present: 3 }),
+		).toBe("placeholder");
 		// More yes votes could bring the abstentions within the limit.
 		expect(statusOf(twoThirds, "M/0/10")).toBe("placeholder");
 		// A limit on the members present does not depend on the yes count.
 		expect(
-			statusOf(rule({ maxAbstention: { num: 1, den: 2, of: "present" } }), "M/0/3", {
-				present: 4,
-			}),
+			statusOf(
+				rule({ maxAbstention: { num: 1, den: 2, of: "present" } }),
+				"M/0/3",
+				{
+					present: 4,
+				},
+			),
 		).toBe("declined");
 	});
 
@@ -145,7 +164,11 @@ describe("outcomeOf", () => {
 				fc.integer({ min: 1, max: 40 }),
 				(r, against, abstain, more, present, members) => {
 					const population = { present, members };
-					const marked = outcomeOf(r, { for: "M", against, abstain }, population);
+					const marked = outcomeOf(
+						r,
+						{ for: "M", against, abstain },
+						population,
+					);
 					if (marked.status !== "accepted") return;
 					const counted = outcomeOf(
 						r,
@@ -161,9 +184,13 @@ describe("outcomeOf", () => {
 	it("finds the smallest count that reaches the threshold", () => {
 		expect(smallestYes(rule(), { against: 7, abstain: 0 }, {})).toBe(8);
 		expect(
-			smallestYes(rule({ basis: "present" }), { against: 0, abstain: 0 }, {
-				present: 0,
-			}),
+			smallestYes(
+				rule({ basis: "present" }),
+				{ against: 0, abstain: 0 },
+				{
+					present: 0,
+				},
+			),
 		).toBeUndefined();
 	});
 });
