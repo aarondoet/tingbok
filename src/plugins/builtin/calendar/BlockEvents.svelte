@@ -5,6 +5,7 @@
 	body instead. Needs JavaScript: the events come from a remote call.
 -->
 <script lang="ts">
+	import { untrack } from "svelte";
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import { Alert, Button, Heading, P, Spinner } from "@tingbok/plugin-sdk/ui";
 	import EventForm from "./EventForm.svelte";
@@ -108,9 +109,11 @@
 		}
 	}
 
+	// Only the query (the protocol and the settings as text) starts a request: the props are read untracked, so a
+	// parent that passes equal settings as a new object does not ask the server again.
 	$effect(() => {
 		void query;
-		void load();
+		untrack(() => void load());
 	});
 </script>
 

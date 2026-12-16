@@ -10,6 +10,7 @@ import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import BlockEvents from "./BlockEvents.svelte";
 import BlockEventsHarness from "./BlockEventsHarness.svelte";
 import client from "./client.ts";
+import { m } from "./i18n.gen.js";
 
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
@@ -337,5 +338,23 @@ describe("BlockEvents when its settings change", () => {
 		await expect
 			.element(screen.getByText("Narrow range"))
 			.not.toBeInTheDocument();
+	});
+
+	it("does not ask again when the parent passes the same settings as a new object", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(),
+			answers: {
+				blockEvents: () => ({ mode: "live", events: [], addable: [] }),
+			},
+		});
+		await expect.element(screen.getByText(m.block_empty())).toBeInTheDocument();
+		expect(call).toHaveBeenCalledTimes(1);
+		// The same settings, a new object and a new captured body: the query is unchanged, so no request.
+		await screen.rerender({ ...props("- 2027-03-02 Offsite (Office)") });
+		await settle();
+		expect(call).toHaveBeenCalledTimes(1);
 	});
 });
