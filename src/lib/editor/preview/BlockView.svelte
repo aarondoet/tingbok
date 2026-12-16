@@ -1,9 +1,10 @@
 <!--
 	One block of a registered type in the preview: the plugin's renderer for its lang, or the default view
-	(SPEC 4.4) when none is registered.
+	(SPEC 4.4) when none is registered, and under it what plugins add in the `block.actions:<lang>` slot.
 -->
 <script lang="ts">
 	import type { Component } from "svelte";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import type { PreviewBlock } from "./render.ts";
 	import DefaultBlock from "./DefaultBlock.svelte";
 
@@ -38,5 +39,15 @@
 		attributes={block.attributes}
 		body={block.body}
 		{protocolId}
+	/>
+	<Slot
+		name={`block.actions:${block.lang}`}
+		props={{
+			protocolId,
+			lang: block.lang,
+			source: block.source,
+			attributes: block.attributes,
+			body: block.body,
+		}}
 	/>
 </div>
