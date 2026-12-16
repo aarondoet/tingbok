@@ -151,3 +151,47 @@ describe("two instances", () => {
 		expect(links[0]?.state).toBe("synced");
 	});
 });
+
+describe("two instances pulling one calendar", () => {
+	it("apply one answer, so the event appears once on both", async () => {
+		const [work] = await act<{ id: string }[]>(first, "calendars", {});
+		await act(first, "setCalendar", { calendarId: work!.id, pull: true });
+		server.externalWrite(
+			"/dav/calendars/ana/work/pulled-once.ics",
+			[
+				"BEGIN:VCALENDAR",
+				"VERSION:2.0",
+				"PRODID:-//test//EN",
+				"BEGIN:VEVENT",
+				"UID:pulled-once@x",
+				"DTSTART:20270501T100000Z",
+				"SUMMARY:Pulled once",
+				"END:VEVENT",
+				"END:VCALENDAR",
+			].join("\r\n"),
+		);
+		const pulls = [first, second].flatMap((host) =>
+			host.enqueued
+				.filter((job) => job.name === `${CAL}/pull`)
+				.map((job) => ({ host, payload: job.payload })),
+		);
+		expect(pulls.length).toBeGreaterThan(0);
+		await Promise.all(
+			[first, second].map((host) =>
+				host.runJob(CAL, "pull", { calendarId: work!.id }),
+			),
+		);
+		const range = {
+			userId: "u-ana",
+			calendarIds: [work!.id],
+			from: Temporal.Instant.from("2027-04-30T00:00:00Z"),
+			to: Temporal.Instant.from("2027-05-31T00:00:00Z"),
+		};
+		for (const host of [first, second]) {
+			const titles = (await api(host).listEvents(range)).map(
+				(event) => event.title,
+			);
+			expect(titles.filter((title) => title === "Pulled once")).toHaveLength(1);
+		}
+	});
+});

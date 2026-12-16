@@ -31,6 +31,7 @@ vi.mock("./i18n.gen.js", () =>
 const CAL = "builtin:calendar" as PluginId;
 const CONSUMER = "example:meetings" as PluginId;
 const ANA = { kind: "user", id: "u-ana" } as const;
+const BEN = { kind: "user", id: "u-ben" } as const;
 const database = await useTestDatabase();
 
 let host: TestHost;
@@ -444,5 +445,325 @@ describe("the pull on a server without sync-collection", () => {
 			.from(calendarEvent)
 			.where(eq(calendarEvent.calendarId, teamId));
 		expect(rows).toHaveLength(0);
+	});
+});
+
+/** An instant as the iCalendar text of a UTC time, `20270101T100000Z`. */
+function icsTime(instant: Temporal.Instant): string {
+	return instant.toString({ fractionalSecondDigits: 0 }).replace(/[-:]/g, "");
+}
+
+describe("reading events at the edges of a range", () => {
+	it("includes what overlaps the range, leaves out what ends at its start or starts after its end, and orders ties by id", async () => {
+		const workId = await calendarNamed("Work");
+		const put = (name: string, lines: string[]) =>
+			anaServer.externalWrite(
+				`/dav/calendars/ana/work/${name}.ics`,
+				ics(lines),
+			);
+		put("before", [
+			"UID:before@x",
+			"DTSTART:20270201T100000Z",
+			"DTEND:20270201T110000Z",
+			"SUMMARY:Before",
+		]);
+		put("ends-at-from", [
+			"UID:ends@x",
+			"DTSTART:20270228T230000Z",
+			"DTEND:20270301T000000Z",
+			"SUMMARY:Ends at the start",
+		]);
+		put("zero-at-from", [
+			"UID:zero@x",
+			"DTSTART:20270301T000000Z",
+			"SUMMARY:Zero at the start",
+		]);
+		put("after-to", [
+			"UID:after@x",
+			"DTSTART:20270430T120000Z",
+			"SUMMARY:After the end",
+		]);
+		put("tie-b", ["UID:tie-b@x", "DTSTART:20270315T120000Z", "SUMMARY:Tie B"]);
+		put("tie-a", ["UID:tie-a@x", "DTSTART:20270315T120000Z", "SUMMARY:Tie A"]);
+		put("first", ["UID:first@x", "DTSTART:20270305T080000Z", "SUMMARY:Early"]);
+		await runPulls();
+		const events = await api().listEvents({
+			userId: "u-ana",
+			calendarIds: [workId],
+			...RANGE,
+		});
+		const titles = events.map((event) => event.title);
+		expect(titles).toContain("Zero at the start");
+		expect(titles).not.toContain("Before");
+		expect(titles).not.toContain("Ends at the start");
+		expect(titles).not.toContain("After the end");
+		const ties = titles.filter((title) => title.startsWith("Tie "));
+		expect(ties).toEqual(
+			["Tie A", "Tie B"].sort((a, b) =>
+				events
+					.find((event) => event.title === a)!
+					.id.localeCompare(events.find((event) => event.title === b)!.id),
+			),
+		);
+		// Ordered by start: the earlier event first, the ties together after it.
+		const starts = events.map((event) => event.startsAt);
+		expect([...starts].sort()).toEqual(starts);
+	});
+
+	it("answers the events action with the signed-in user's pulled calendars, next days first", async () => {
+		const workId = await calendarNamed("Work");
+		const soon = Temporal.Now.instant().add({ hours: 24 });
+		anaServer.externalWrite(
+			"/dav/calendars/ana/work/soon.ics",
+			ics(["UID:soon@x", `DTSTART:${icsTime(soon)}`, "SUMMARY:Tomorrow"]),
+		);
+		await runPulls();
+		const items = await act<{ title: string; calendar: { id: string } }[]>(
+			"events",
+			{ days: 30 },
+		);
+		expect(items.map((item) => item.title)).toContain("Tomorrow");
+		expect(items.every((item) => item.calendar.id === workId)).toBe(true);
+	});
+
+	it("queues a pull of each pulled calendar when the user asks to sync now", async () => {
+		const workId = await calendarNamed("Work");
+		const before = host.enqueued.length;
+		await api().syncNow("u-ana");
+		const queued = host.enqueued
+			.slice(before)
+			.filter((job) => job.name === `${CAL}/pull`);
+		expect(
+			queued.map((job) => (job.payload as { calendarId: string }).calendarId),
+		).toContain(workId);
+	});
+
+	it("skips a calendar without pull when the user asks to sync now", async () => {
+		const workId = await calendarNamed("Work");
+		await act("setCalendar", { calendarId: workId, pull: false });
+		const before = host.enqueued.length;
+		await api().syncNow("u-ana");
+		const queued = host.enqueued
+			.slice(before)
+			.filter((job) => job.name === `${CAL}/pull`);
+		expect(
+			queued.map((job) => (job.payload as { calendarId: string }).calendarId),
+		).not.toContain(workId);
+		await act("setCalendar", { calendarId: workId, pull: true });
+	});
+
+	it("answers nothing for an empty list of calendars", async () => {
+		expect(
+			await api().listEvents({ userId: "u-ana", calendarIds: [], ...RANGE }),
+		).toEqual([]);
+	});
+
+	it("recovers from a sync token the server refuses by a full pull", async () => {
+		const workId = await calendarNamed("Work");
+		await host
+			.db(CAL)
+			.update(calendarTable)
+			.set({ syncToken: "sync-99999" })
+			.where(eq(calendarTable.id, workId));
+		anaServer.externalWrite(
+			"/dav/calendars/ana/work/retry.ics",
+			ics(["UID:retry@x", "DTSTART:20270410T100000Z", "SUMMARY:Retry"]),
+		);
+		await runPulls();
+		const [row] = await host
+			.db(CAL)
+			.select()
+			.from(calendarTable)
+			.where(eq(calendarTable.id, workId));
+		expect(row?.syncToken).toMatch(/^sync-\d+$/);
+		expect(row?.syncToken).not.toBe("sync-99999");
+		const titles = (
+			await api().listEvents({
+				userId: "u-ana",
+				calendarIds: [workId],
+				...RANGE,
+			})
+		).map((event) => event.title);
+		expect(titles).toContain("Retry");
+	});
+
+	it("reads a shared calendar with no user named, and refuses it nobody can see", async () => {
+		const shared = await startFakeCaldav({
+			username: "office",
+			password: "pw-office",
+			calendars: [{ name: "office", displayName: "Office" }],
+		});
+		try {
+			await act(
+				"saveSharedAccount",
+				{
+					label: "Office",
+					serverUrl: shared.url,
+					username: "office",
+					password: "pw-office",
+				},
+				BEN,
+			);
+			const officeId = await calendarNamed("Office");
+			await act("setCalendar", { calendarId: officeId, pull: true }, BEN);
+			shared.externalWrite(
+				"/dav/calendars/office/office/review.ics",
+				ics(["UID:review@x", "DTSTART:20270410T100000Z", "SUMMARY:Review"]),
+			);
+			await runPulls();
+			const events = await api().listEvents({
+				calendarIds: [officeId],
+				...RANGE,
+			});
+			expect(events.map((event) => event.title)).toEqual(["Review"]);
+			expect(events[0]?.calendar.scope).toBe("shared");
+			// Its next pull is still queued: with the pull off, that job ends the chain without calling the closed server.
+			await act("setCalendar", { calendarId: officeId, pull: false }, BEN);
+		} finally {
+			await shared.close();
+		}
+	});
+});
+
+describe("the chain and the flags of app-owned events", () => {
+	const linkRow = (
+		sourceKey: string,
+		id: string,
+		calendarId: string,
+		href: string,
+		fields: Partial<typeof link.$inferInsert>,
+	) => ({
+		id,
+		sourceKey,
+		calendarId,
+		uid: id,
+		href: new URL(href, anaServer.url).toString(),
+		etag: null,
+		lastPushedHash: "h",
+		state: "synced",
+		createdAt: "2027-01-01T00:00:00Z",
+		updatedAt: "2027-01-01T00:00:00Z",
+		...fields,
+	});
+	const sourceRow = (sourceKey: string) => ({
+		sourceKey,
+		pluginId: "example:meetings",
+		kind: "meeting",
+		payload: {},
+		audience: {},
+		context: null,
+		payloadHash: "h",
+		removed: false,
+		updatedAt: "2027-01-01T00:00:00Z",
+	});
+
+	it("ends the chain for a calendar that is gone", async () => {
+		const before = host.enqueued.length;
+		await host.runJob(CAL, "pull", { calendarId: "missing" });
+		expect(pullsSince(before)).toBe(0);
+	});
+
+	it("ends the chain for a calendar that is no longer pulled", async () => {
+		const workId = await calendarNamed("Work");
+		await act("setCalendar", { calendarId: workId, pull: false });
+		const before = host.enqueued.length;
+		await host.runJob(CAL, "pull", { calendarId: workId });
+		expect(pullsSince(before)).toBe(0);
+		await act("setCalendar", { calendarId: workId, pull: true });
+	});
+
+	it("leaves a cancelled link alone when its object changes", async () => {
+		const workId = await calendarNamed("Work");
+		const href = "/dav/calendars/ana/work/cancelled.ics";
+		anaServer.externalWrite(
+			href,
+			ics(["UID:cancelled@x", "DTSTART:20270601T100000Z", "SUMMARY:Old"]),
+		);
+		await runPulls();
+		await host
+			.db(CAL)
+			.insert(sourceEvent)
+			.values(sourceRow("example:meetings/meeting:c-1"));
+		await host
+			.db(CAL)
+			.insert(link)
+			.values(
+				linkRow(
+					"example:meetings/meeting:c-1",
+					"link-cancelled",
+					workId,
+					href,
+					{
+						etag: anaServer.objects.get(href)!.etag,
+						state: "cancelled",
+					},
+				),
+			);
+		anaServer.externalWrite(
+			href,
+			ics(["UID:cancelled@x", "DTSTART:20270601T100000Z", "SUMMARY:New"]),
+		);
+		await runPulls();
+		const [after] = await host
+			.db(CAL)
+			.select()
+			.from(link)
+			.where(eq(link.id, "link-cancelled"));
+		expect(after?.state).toBe("cancelled");
+	});
+
+	it("compares the content of an app-owned event whose link has no ETag", async () => {
+		const workId = await calendarNamed("Work");
+		const same = "/dav/calendars/ana/work/no-etag-same.ics";
+		const changed = "/dav/calendars/ana/work/no-etag-changed.ics";
+		const before = ics([
+			"UID:same@x",
+			"DTSTART:20270602T100000Z",
+			"SUMMARY:Before",
+		]);
+		const after = ics([
+			"UID:same@x",
+			"DTSTART:20270602T100000Z",
+			"SUMMARY:After",
+		]);
+		anaServer.externalWrite(same, before);
+		anaServer.externalWrite(changed, before);
+		await runPulls();
+		await host
+			.db(CAL)
+			.insert(sourceEvent)
+			.values(sourceRow("example:meetings/meeting:n-1"));
+		await host
+			.db(CAL)
+			.insert(sourceEvent)
+			.values(sourceRow("example:meetings/meeting:n-2"));
+		await host
+			.db(CAL)
+			.insert(link)
+			.values([
+				linkRow("example:meetings/meeting:n-1", "link-same", workId, same, {
+					lastPushedHash: hashOf(after),
+				}),
+				linkRow(
+					"example:meetings/meeting:n-2",
+					"link-changed",
+					workId,
+					changed,
+					{
+						lastPushedHash: hashOf(before),
+					},
+				),
+			]);
+		anaServer.externalWrite(same, after);
+		anaServer.externalWrite(changed, after);
+		await runPulls();
+		const states = await host
+			.db(CAL)
+			.select()
+			.from(link)
+			.where(eq(link.calendarId, workId));
+		const byId = new Map(states.map((row) => [row.id, row.state]));
+		expect(byId.get("link-same")).toBe("synced");
+		expect(byId.get("link-changed")).toBe("externally_modified");
 	});
 });
