@@ -7,6 +7,7 @@ import type { Transaction } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { emit } from "../server/outbox/index.ts";
 import { config } from "../server/startup.ts";
+import { hookEngine } from "./instance.ts";
 import { createSettings } from "./settings.ts";
 
 type Store = ReturnType<typeof createSettings>;
@@ -29,6 +30,8 @@ export function settingsStore(): Store {
 		cache: { cached },
 		publish: publishCache,
 		emit,
+		fire: (tx, payload) =>
+			hookEngine.core.run("settings.changed", payload, { tx }),
 	});
 	return store;
 }

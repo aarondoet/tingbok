@@ -54,6 +54,7 @@ const schemas = {
 
 let events: { name: string; payload: unknown }[] = [];
 let published: string[] = [];
+const fired: unknown[] = [];
 const store = createSettings({
 	database: db,
 	key,
@@ -64,6 +65,9 @@ const store = createSettings({
 	emit: async (_tx, event) => {
 		events.push(event);
 		return "event-id";
+	},
+	fire: async (_tx, payload) => {
+		fired.push(payload);
 	},
 });
 const settings = store.forPlugin(PLUGIN, schemas);
@@ -85,6 +89,7 @@ async function storedGlobal(): Promise<unknown> {
 beforeEach(() => {
 	events = [];
 	published = [];
+	fired.length = 0;
 });
 
 describe("global scope", () => {
@@ -206,6 +211,15 @@ describe("global scope", () => {
 			},
 		]);
 		expect(published).toEqual([`settings:${PLUGIN}:global:`]);
+	});
+
+	it("fires the settings.changed hook with the names of the changed keys, and not for a write that changes nothing", async () => {
+		await settings.global.set({ host: "fire.example" }, { actor });
+		expect(fired).toEqual([
+			{ pluginId: PLUGIN, scope: "global", changed: ["host"] },
+		]);
+		await settings.global.set({ host: "fire.example" }, { actor });
+		expect(fired).toHaveLength(1);
 	});
 
 	it("keeps concurrent writes to different fields", async () => {
@@ -381,6 +395,7 @@ describe("concurrency and failures", () => {
 				throw new Error("bus down");
 			},
 			emit: async () => "id",
+			fire: async () => undefined,
 		}).forPlugin("builtin:flaky", {
 			global: v.object({ n: v.optional(v.number(), 1) }),
 		});

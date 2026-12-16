@@ -1010,6 +1010,32 @@ describe("plugin events", () => {
 		expect(handlers.forEvent("test:beta.core-view")).toHaveLength(1);
 	});
 
+	it("delivers settings.changed to the plugin it is about and its dependants, and to core, but not to an unrelated plugin", async () => {
+		const G = "test:gamma" as PluginId;
+		const { engine, handlers } = setup({
+			active: [A, B, G],
+			dependencies: { [A]: [B] },
+		});
+		const seen: string[] = [];
+		engine.hooksFor(A).after("settings.changed" as never, () => {
+			seen.push("alpha");
+		});
+		engine.hooksFor(B).after("settings.changed" as never, () => {
+			seen.push("beta");
+		});
+		engine.hooksFor(G).after("settings.changed" as never, () => {
+			seen.push("gamma");
+		});
+		engine.core.after("settings.changed" as never, () => {
+			seen.push("core");
+		});
+		const payload = { pluginId: B, scope: "global", changed: ["host"] };
+		for (const handler of handlers.forEvent("core:settings.changed")) {
+			await deliver(handlers, handler.name, payload);
+		}
+		expect(seen.sort()).toEqual(["alpha", "beta", "core"]);
+	});
+
 	it("keeps a point a plugin defined at runtime as a hook point", () => {
 		const { engine, handlers } = setup();
 		engine.hooksFor(B).defineHook("made", v.object({}));

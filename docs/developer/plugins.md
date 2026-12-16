@@ -248,6 +248,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `type.save` | before, after | saving a meeting type's settings (`before` runs for an update; creating a type has the `after` event only) | `typeId` |
 | `attachment.upload` | before, after | uploading an attachment | `protocolId`, `typeId`, `name`; a `before` patch may rename the file. The `after` event adds `attachmentId` |
 | `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
+| `settings.changed` | after | a plugin's settings change in a scope, in the transaction that stores them; the outbox event is `core:settings.changed` | `pluginId`, `scope` (`global`, `user` or `meetingType`), `scopeId?`, `changed` (the names of the keys, never their values). A plugin receives it for its own settings and those of the plugins it declares as dependencies |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
 
 **Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.

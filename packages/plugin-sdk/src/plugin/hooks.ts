@@ -237,6 +237,20 @@ export interface CoreHookPoints {
 	>;
 	"plugin.enable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
 	"plugin.disable": HookSpec<{ pluginId: PluginId }, "before" | "after">;
+	/**
+	 * Emitted in the transaction that stores a plugin's settings, with the names of the keys that changed
+	 * (never their values). An `after` handler gets it only for its own plugin's settings and those of a plugin
+	 * it declares as a dependency; `scopeId` is set for a user or a meeting type.
+	 */
+	"settings.changed": HookSpec<
+		{
+			pluginId: PluginId;
+			scope: "global" | "user" | "meetingType";
+			scopeId?: string;
+			changed: string[];
+		},
+		"after"
+	>;
 	/** Emitted once, when an account is first provisioned (the first login). */
 	"user.created": HookSpec<
 		{

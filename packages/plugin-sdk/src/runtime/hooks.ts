@@ -59,6 +59,14 @@ const ALL_MODES: readonly HookMode[] = [
 const POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const HANDLER_ID = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * Core points whose payload is about one plugin: an `after` handler of a plugin receives the event only when
+ * that plugin is the subject or one it declares as a dependency. The value is the payload field naming the plugin.
+ */
+const SUBJECT_FIELD: Partial<Record<keyof CoreHookPoints, string>> = {
+	"settings.changed": "pluginId",
+};
+
 /** The modes of every core point (the SDK types them; this table is what the engine checks at runtime). */
 export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"protocol.create": ["before", "after"],
@@ -88,6 +96,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"attachment.delete": ["after"],
 	"plugin.enable": ["before", "after"],
 	"plugin.disable": ["before", "after"],
+	"settings.changed": ["after"],
 	"user.created": ["after"],
 	"user.updated": ["after"],
 	"user.deleted": ["after"],
@@ -402,6 +411,17 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	}
 
 	/** An `after` handler's delivery: skipped while its plugin is not active, else run and traced. */
+	/** Whether an `after` registration receives this payload: a subject-scoped point (`SUBJECT_FIELD`) only for its subject. */
+	function receives(registration: Registration, payload: unknown): boolean {
+		const subject = SUBJECT_FIELD[registration.point as keyof CoreHookPoints];
+		if (subject === undefined || registration.owner === "core") return true;
+		const about = (payload as Record<string, unknown>)[subject] as PluginId;
+		return (
+			about === registration.owner ||
+			deps.dependenciesOf(registration.owner as PluginId).includes(about)
+		);
+	}
+
 	async function deliverAfter(
 		name: string,
 		payload: unknown,
@@ -409,6 +429,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	): Promise<void> {
 		const registration = afterByHandler.get(name);
 		if (!registration || !isActive(registration.owner)) return;
+		if (!receives(registration, payload)) return;
 		try {
 			await guarded(registration, () =>
 				registration.handler(Object.freeze({ ...(payload as object) })),
