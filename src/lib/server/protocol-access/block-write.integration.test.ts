@@ -138,6 +138,25 @@ async function ends(
 }
 
 describe("editing the blocks of a plugin's type", () => {
+	it("runs writes of one protocol one after another, so a line two of them would add stands once", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "```upcoming\nrange: P30D\n```\n");
+		const add = () =>
+			editBlocksIn(
+				writeDeps,
+				id,
+				"upcoming",
+				({ data }) =>
+					data.captured === undefined
+						? { data: { ...data, captured: "now" } }
+						: undefined,
+				{ kind: "system" },
+			);
+		const results = await Promise.all([add(), add(), add()]);
+		expect(results.filter((result) => result.changed)).toHaveLength(1);
+		expect((await sourceOf(id)).match(/captured: now/g)).toHaveLength(1);
+	});
+
 	it("writes the front matter and the body of each public block of the type, and keeps the rest of the text", async () => {
 		const id = await newProtocol();
 		await writeSource(
