@@ -6,7 +6,12 @@
  * its row under a row lock before it talks to the mail server, so two deliveries of one job send once.
  */
 import { eq, inArray, lt, desc } from "drizzle-orm";
-import type { PluginDb, ServerContext } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import {
+	HookAbort,
+	type PluginDb,
+	type ServerContext,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import {
 	parseTarget,
@@ -26,7 +31,13 @@ import {
 	renderTemplate,
 	type TemplateSettings,
 } from "./templates.ts";
-import { type AccessLevel, DEFAULT_LOCALE } from "./types.ts";
+import {
+	type AccessLevel,
+	DEFAULT_LOCALE,
+	type MailBeforeQueue,
+	type MailDelivery,
+	type MailFailed,
+} from "./types.ts";
 import type {
 	MailTransport,
 	OutgoingAttachment,
@@ -124,7 +135,138 @@ export type MailDeps = {
 	protocols: ProtocolsLike;
 	/** The people registry, when `builtin:people` is enabled. */
 	people: () => PeopleDirectory | undefined;
+	/**
+	 * Runs `mail.before-queue` for a new mail and returns it after the handlers' patches, or the reason of a
+	 * veto. It runs before anything is stored, outside any transaction (its handlers are time-limited).
+	 */
+	beforeQueue: (
+		mail: MailBeforeQueue,
+	) => Promise<MailBeforeQueue | { vetoed: string }>;
+	/** Records `mail.sent` in the transaction of the status change, so it is delivered only if the change commits. */
+	recordSent: (tx: PluginDb, payload: MailDelivery) => Promise<void>;
+	/** Records `mail.failed` in the transaction of the status change. */
+	recordFailed: (tx: PluginDb, payload: MailFailed) => Promise<void>;
 };
+
+/** The mail's own hook points (names without the plugin id), defined on its context. */
+export function definePoints(ctx: Pick<ServerContext, "hooks">) {
+	return {
+		beforeQueue: ctx.hooks.defineHook(
+			"mail.before-queue",
+			v.object({
+				kind: v.string(),
+				to: v.string(),
+				subject: v.string(),
+				text: v.optional(v.string()),
+				html: v.optional(v.string()),
+				locale: v.optional(v.string()),
+				protocolId: v.optional(v.string()),
+				typeId: v.optional(v.string()),
+				personId: v.optional(v.string()),
+			}),
+		),
+		sent: ctx.hooks.defineHook(
+			"mail.sent",
+			v.object({
+				deliveryId: v.string(),
+				kind: v.string(),
+				protocolId: v.optional(v.string()),
+				typeId: v.optional(v.string()),
+				personId: v.optional(v.string()),
+			}),
+		),
+		failed: ctx.hooks.defineHook(
+			"mail.failed",
+			v.object({
+				deliveryId: v.string(),
+				kind: v.string(),
+				protocolId: v.optional(v.string()),
+				typeId: v.optional(v.string()),
+				personId: v.optional(v.string()),
+				final: v.boolean(),
+			}),
+		),
+	};
+}
+
+const definedPoints = new WeakMap<
+	Pick<ServerContext, "hooks">,
+	ReturnType<typeof definePoints>
+>();
+
+/**
+ * The hook services of `MailDeps`. `mail.before-queue` may patch or veto a new mail (a veto is a `HookAbort`,
+ * reported as `vetoed` with its reason); `mail.sent` and `mail.failed` are recorded in the caller's transaction.
+ */
+export function mailHooks(
+	ctx: Pick<ServerContext, "hooks">,
+): Pick<MailDeps, "beforeQueue" | "recordSent" | "recordFailed"> {
+	// A hook point can be defined once per plugin, but the services are built for every action call.
+	let points = definedPoints.get(ctx);
+	if (points === undefined) {
+		points = definePoints(ctx);
+		definedPoints.set(ctx, points);
+	}
+	return {
+		beforeQueue: async (mail) => {
+			try {
+				// A `before` point returns the payload after the patches (typed `void` by the untyped handle).
+				const patched: unknown = await ctx.hooks.run(
+					points.beforeQueue as never,
+					mail as never,
+				);
+				return patched as MailBeforeQueue;
+			} catch (error) {
+				if (error instanceof HookAbort) return { vetoed: error.reason.key };
+				throw error;
+			}
+		},
+		recordSent: async (tx, payload) => {
+			await ctx.hooks.run(
+				points.sent as never,
+				payload as never,
+				{
+					tx,
+				} as never,
+			);
+		},
+		recordFailed: async (tx, payload) => {
+			await ctx.hooks.run(
+				points.failed as never,
+				payload as never,
+				{
+					tx,
+				} as never,
+			);
+		},
+	};
+}
+
+/** The payload of `mail.before-queue` for a new mail. */
+function beforeQueuePayload(mail: NewMail): MailBeforeQueue {
+	return {
+		kind: mail.kind,
+		to: mail.to,
+		subject: mail.subject,
+		text: mail.text,
+		html: mail.html,
+		locale: mail.locale,
+		protocolId: mail.protocolId,
+		typeId: mail.typeId,
+		personId: mail.personId,
+	};
+}
+
+/** The payload of `mail.sent` and `mail.failed` for a row: no address, no error text. */
+function deliveryEvent(row: Row): MailDelivery {
+	return {
+		deliveryId: row.id,
+		kind: row.kind,
+		protocolId: row.protocolId ?? undefined,
+		typeId: row.typeId ?? undefined,
+		personId: row.personId ?? undefined,
+	};
+}
 
 /** Thrown when a mail is queued or sent while no SMTP server is configured. */
 export class MailNotConfiguredError extends Error {
@@ -188,9 +330,30 @@ export async function queueMails(
 	const now = isoOf(deps.now());
 	const created = new Set<string>();
 
-	const rows: (typeof delivery.$inferInsert)[] = [];
+	// The hook runs first, for every new mail: a veto or a bad recipient leaves no file and no row behind.
+	const accepted: { mail: NewMail; content: MailBeforeQueue }[] = [];
+	const vetoed: { mail: NewMail; reason: string }[] = [];
 	for (const mail of mails) {
 		if (existing.has(mail.idempotencyKey)) continue;
+		const decided = await deps.beforeQueue(beforeQueuePayload(mail));
+		if ("vetoed" in decided) {
+			vetoed.push({ mail, reason: decided.vetoed });
+			continue;
+		}
+		// Only a mail that will be sent needs an address; an omitted or failed row keeps the recipient as written.
+		if (
+			mail.state === "queued" &&
+			parseTarget(decided.to)?.kind !== "address"
+		) {
+			throw new MailInputError(
+				"A plugin set a recipient that is not an email address",
+			);
+		}
+		accepted.push({ mail, content: decided });
+	}
+
+	const rows: (typeof delivery.$inferInsert)[] = [];
+	for (const { mail, content } of accepted) {
 		const id = deps.newId();
 		const state = mail.state;
 		const attachments: AttachmentRef[] = [];
@@ -212,10 +375,10 @@ export async function queueMails(
 			idempotencyKey: mail.idempotencyKey,
 			kind: mail.kind,
 			state,
-			toAddress: mail.to,
-			subject: mail.subject,
-			bodyText: keepsBody ? (mail.text ?? null) : null,
-			bodyHtml: keepsBody ? (mail.html ?? null) : null,
+			toAddress: content.to,
+			subject: content.subject,
+			bodyText: keepsBody ? (content.text ?? null) : null,
+			bodyHtml: keepsBody ? (content.html ?? null) : null,
 			attachments: keepsBody && attachments.length > 0 ? attachments : null,
 			locale: mail.locale ?? null,
 			access: mail.access ?? null,
@@ -231,7 +394,7 @@ export async function queueMails(
 		});
 	}
 
-	if (rows.length > 0) {
+	if (rows.length > 0 || vetoed.length > 0) {
 		await deps.db.transaction(async (tx) => {
 			for (const row of rows) {
 				const [inserted] = await tx
@@ -249,6 +412,20 @@ export async function queueMails(
 						to: row.toAddress,
 						protocolId: row.protocolId,
 						access: row.access,
+					},
+				});
+			}
+			// A vetoed mail has no row; its audit names the kind and the reason, not the subject's key.
+			for (const { mail, reason } of vetoed) {
+				await deps.audit(tx, {
+					action: "vetoed",
+					subject: mail.kind,
+					data: {
+						kind: mail.kind,
+						to: mail.to,
+						protocolId: mail.protocolId,
+						typeId: mail.typeId,
+						reason,
 					},
 				});
 			}
@@ -381,6 +558,7 @@ async function markFailed(deps: MailDeps, row: Row, message: string) {
 				protocolId: row.protocolId,
 			},
 		});
+		await deps.recordFailed(tx, { ...deliveryEvent(row), final: exhausted });
 	});
 	if (!exhausted) await deps.enqueue(row.id, retryAt);
 }
@@ -410,6 +588,7 @@ async function markSent(deps: MailDeps, row: Row) {
 				protocolId: row.protocolId,
 			},
 		});
+		await deps.recordSent(tx, deliveryEvent(row));
 	});
 	for (const file of row.attachments ?? []) await deps.storage.delete(file.key);
 }
@@ -524,10 +703,8 @@ export async function queueSend(
 				: {}),
 		},
 	]);
-	/* v8 ignore start -- the row was inserted or found by its key just now; the retention is at least a day, so the purge cannot remove it before this read */
-	if (row === undefined)
-		throw new MailInputError("The mail could not be queued");
-	/* v8 ignore stop -- the end of the guard above */
+	// No row means a plugin vetoed the mail in `mail.before-queue`; the veto is in the audit log.
+	if (row === undefined) throw new MailInputError("A plugin withheld the mail");
 	await dispatch(deps, [row]);
 	return { deliveryId: row.id, state: row.state, duplicate: !row.created };
 }

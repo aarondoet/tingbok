@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
+import { HookAbort } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -11,6 +12,7 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
 	afterAll,
+	afterEach,
 	beforeAll,
 	beforeEach,
 	describe,
@@ -34,9 +36,11 @@ import {
 	listDeliveries,
 	MAX_ATTEMPTS,
 	type MailDeps,
+	mailHooks,
 	MailInputError,
 	MailNotConfiguredError,
 	purgeExpired,
+	queueMails,
 	queueSend,
 	retryFailed,
 	sendQueued,
@@ -163,6 +167,7 @@ function depsWith(overrides: Partial<MailDeps> = {}): MailDeps {
 		},
 		protocols: ctx.protocols,
 		people: () => undefined,
+		...mailHooks(ctx),
 		...overrides,
 	};
 }
@@ -1321,5 +1326,236 @@ describe("rule mails: invitations and agenda-lock notices", () => {
 				ADMIN(),
 			),
 		).toEqual({ outcome: "not-found" });
+	});
+});
+
+/** The rows of this plugin's audit table with an action, oldest first. */
+async function auditOf(action: string) {
+	// raw-sql: reads the plugin's own audit table as the migrating login, to check what a hook wrote
+	return host.admin.unsafe(
+		`SELECT subject, data FROM plugin_builtin_mail._audit WHERE action = '${action}' ORDER BY id`,
+	) as Promise<{ subject: string; data: Record<string, unknown> }[]>;
+}
+
+describe("mail hook points", () => {
+	/** The mail handler of the current test (undefined: no patch). */
+	let patch: ((mail: Record<string, unknown>) => unknown) | undefined;
+	/** The `mail.sent` and `mail.failed` payloads the observers received. */
+	const observed: {
+		point: "sent" | "failed";
+		payload: Record<string, unknown>;
+	}[] = [];
+
+	beforeAll(() => {
+		// One handler of each point for the whole file; each test sets what the handler does.
+		const registry = (
+			host.hooks as unknown as {
+				hooksFor(id: string): {
+					before(
+						point: string,
+						handler: (p: Record<string, unknown>) => unknown,
+					): void;
+					after(
+						point: string,
+						handler: (p: Record<string, unknown>) => void,
+					): void;
+				};
+			}
+		).hooksFor(MAIL);
+		registry.before("builtin:mail/mail.before-queue", (mail) => patch?.(mail));
+		registry.after("builtin:mail/mail.sent", (payload) => {
+			observed.push({ point: "sent", payload });
+		});
+		registry.after("builtin:mail/mail.failed", (payload) => {
+			observed.push({ point: "failed", payload });
+		});
+	});
+
+	afterEach(() => {
+		patch = undefined;
+		observed.length = 0;
+	});
+
+	it("sends and stores the mail as before-queue patched it", async () => {
+		await configure();
+		patch = () => ({
+			subject: "[Test] Hi",
+			text: "Patched",
+			to: "patched@example.org",
+		});
+		const queued = await api().sendMail({
+			to: "ada@example.org",
+			subject: "Hi",
+			text: "Original",
+			idempotencyKey: "hook-patch",
+		});
+		expect(queued).toMatchObject({ state: "queued", duplicate: false });
+		expect(
+			(await rows()).find((row) => row.id === queued.deliveryId),
+		).toMatchObject({
+			toAddress: "patched@example.org",
+			subject: "[Test] Hi",
+			bodyText: "Patched",
+		});
+		await runSendJobs();
+		expect(
+			(await caught()).map((mail) => ({
+				to: mail.to[0],
+				subject: mail.subject,
+			})),
+		).toEqual([{ to: "patched@example.org", subject: "[Test] Hi" }]);
+	});
+
+	it("withholds a vetoed mail: no row, no stored file, and an audit entry with the reason", async () => {
+		await configure();
+		patch = () => {
+			throw new HookAbort({ key: "plugin_test_withheld" } as never);
+		};
+		await expect(
+			queueSend(depsWith({ newId: () => "withheld-id" }), {
+				kind: "send",
+				idempotencyKey: "veto-1",
+				to: "ada@example.org",
+				subject: "Veto",
+				text: "x",
+				files: [
+					{
+						filename: "a.txt",
+						content: new TextEncoder().encode("file"),
+						contentType: "text/plain",
+					},
+				],
+			}),
+		).rejects.toThrow("A plugin withheld the mail");
+		expect(
+			(await rows()).filter((row) => row.idempotencyKey === "veto-1"),
+		).toEqual([]);
+		expect(await ctx.storage.get("mail/withheld-id/0")).toBeUndefined();
+		expect(await auditOf("vetoed")).toContainEqual({
+			subject: "send",
+			data: expect.objectContaining({
+				kind: "send",
+				to: "ada@example.org",
+				reason: "plugin_test_withheld",
+			}),
+		});
+	});
+
+	it("queues the mails that are not vetoed, beside a vetoed one", async () => {
+		await configure();
+		patch = (mail) => {
+			if (mail.subject === "Veto me") {
+				throw new HookAbort({ key: "plugin_test_withheld" } as never);
+			}
+			return undefined;
+		};
+		const mailOf = (subject: string, idempotencyKey: string) => ({
+			kind: "send" as const,
+			state: "queued" as const,
+			idempotencyKey,
+			to: "ada@example.org",
+			subject,
+		});
+		const result = await queueMails(depsWith(), [
+			mailOf("Veto me", "veto-beside-1"),
+			mailOf("Keep me", "veto-beside-2"),
+		]);
+		expect(result.map((row) => row.created)).toEqual([true]);
+		expect(
+			(await rows())
+				.filter((row) => row.idempotencyKey.startsWith("veto-beside"))
+				.map((row) => row.subject),
+		).toEqual(["Keep me"]);
+	});
+
+	it("refuses a patch that makes a mail to be sent go to something that is not an address", async () => {
+		await configure();
+		patch = () => ({ to: "@ada" });
+		await expect(
+			api().sendMail({
+				to: "ada@example.org",
+				subject: "Handle",
+				text: "x",
+				idempotencyKey: "hook-handle",
+			}),
+		).rejects.toThrow("A plugin set a recipient that is not an email address");
+		expect(
+			(await rows()).filter((row) => row.idempotencyKey === "hook-handle"),
+		).toEqual([]);
+	});
+
+	it("lets a failure of a before-queue handler, other than a veto, stop the mail and store nothing", async () => {
+		await configure();
+		patch = () => {
+			throw new Error("handler broke");
+		};
+		await expect(
+			api().sendMail({
+				to: "ada@example.org",
+				subject: "Broken",
+				text: "x",
+				idempotencyKey: "hook-broken",
+			}),
+		).rejects.toThrow("handler broke");
+		expect(
+			(await rows()).filter((row) => row.idempotencyKey === "hook-broken"),
+		).toEqual([]);
+	});
+
+	it("records mail.sent once, with no address, and not again when the mail is sent again", async () => {
+		await configure();
+		const queued = await api().sendMail({
+			to: "ada@example.org",
+			subject: "Sent",
+			text: "x",
+			idempotencyKey: "hook-sent",
+		});
+		await runSendJobs();
+		await host.deliverEvents();
+		await host.deliverEvents();
+		await sendQueued(depsWith(), queued.deliveryId);
+		await host.deliverEvents();
+		const sent = observed.filter(
+			(event) =>
+				event.point === "sent" &&
+				event.payload.deliveryId === queued.deliveryId,
+		);
+		expect(sent).toHaveLength(1);
+		expect(sent[0]!.payload).toEqual({
+			deliveryId: queued.deliveryId,
+			kind: "send",
+		});
+	});
+
+	it("records mail.failed with final false for a send that is retried, and no error text", async () => {
+		await configure();
+		const queued = await api().sendMail({
+			to: "ada@example.org",
+			subject: "Failed",
+			text: "x",
+			idempotencyKey: "hook-failed",
+		});
+		await sendQueued(
+			depsWith({
+				transport: () =>
+					({
+						send: () => Promise.reject(new Error("relay said no")),
+					}) as never,
+			}),
+			queued.deliveryId,
+		);
+		await host.deliverEvents();
+		const failed = observed.filter(
+			(event) =>
+				event.point === "failed" &&
+				event.payload.deliveryId === queued.deliveryId,
+		);
+		expect(failed).toHaveLength(1);
+		expect(failed[0]!.payload).toEqual({
+			deliveryId: queued.deliveryId,
+			kind: "send",
+			final: false,
+		});
+		expect(JSON.stringify(failed[0]!.payload)).not.toContain("relay said no");
 	});
 });
