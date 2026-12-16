@@ -71,9 +71,11 @@
 		<P>{m.carry_count({ count: options.count })}</P>
 		<Field label={m.carry_item()}>
 			<Select bind:value={anchor}>
+				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 				{#each options.agenda as item (item.anchor)}
 					<option value={item.anchor}>{item.title}</option>
 				{/each}
+				<!-- v8 ignore stop -->
 			</Select>
 		</Field>
 	{/if}

@@ -167,6 +167,15 @@ describe("the dashboard widget", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("says when the user has no open todos", async () => {
+		const { screen } = await mount(TodosWidget, {
+			list: () => ({ people: true, types: [], todos: [] }),
+		});
+		await expect
+			.element(screen.getByText("Nothing open for you."))
+			.toBeVisible();
+	});
+
 	it("is absent without the people plugin and says when it cannot load", async () => {
 		const without = await mount(TodosWidget, {
 			list: () => ({ people: false, types: [], todos: [] }),
@@ -202,6 +211,53 @@ describe("a todos block", () => {
 		await expect.element(screen.getByText(/filter is ignored/)).toBeVisible();
 		expect(call).toHaveBeenCalledWith("builtin:todos", "query", props);
 		await expectNoAxeViolations(screen.container);
+	});
+
+	it("says when nothing matches, without a hint", async () => {
+		const { screen } = await mount(
+			TodosBlock,
+			{ query: () => answer({ todos: [] }) },
+			props,
+		);
+		await expect
+			.element(screen.getByText("No todos of earlier protocols match."))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText(/filter is ignored/))
+			.not.toBeInTheDocument();
+	});
+
+	it("keeps the answer to its latest settings", async () => {
+		const calls: PromiseWithResolvers<unknown>[] = [];
+		const { screen } = await mount(
+			TodosBlock,
+			{
+				query: () => {
+					const call = Promise.withResolvers<unknown>();
+					calls.push(call);
+					return call.promise;
+				},
+			},
+			props,
+		);
+		for (const tag of ["shed", "fence"]) {
+			// `rerender` takes the props of the wrapper, whose own `props` go to the block.
+			await screen.rerender({
+				props: { props: { protocolId: "p-1", attributes: { tag } } },
+			} as never);
+		}
+		await settle();
+		expect(calls).toHaveLength(3);
+		calls[2]!.resolve(answer({ todos: [todoDto({ id: "T-3" })] }));
+		calls[0]!.resolve(answer());
+		calls[1]!.reject(new Error("no"));
+		await settle();
+		await expect
+			.element(screen.getByRole("link", { name: "T-3" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "T-1" }))
+			.not.toBeInTheDocument();
 	});
 
 	it("says when its settings are invalid and when it cannot load", async () => {

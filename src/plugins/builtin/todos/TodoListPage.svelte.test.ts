@@ -47,6 +47,8 @@ const listed = (people = true) => ({
 	todos: [
 		todoDto({ mine: { direct: true, groups: [] } }),
 		{ ...full, mine: { direct: false, groups: ["Workgroup"] } },
+		// Someone else's, as "All todos" answers it.
+		todoDto({ id: "T-3" }),
 	],
 });
 
@@ -192,7 +194,93 @@ describe("My todos", () => {
 	});
 });
 
+describe("A slow answer", () => {
+	/** An action whose calls are answered by hand, in any order. */
+	const held = () => {
+		const calls: PromiseWithResolvers<unknown>[] = [];
+		const answer = () => {
+			const call = Promise.withResolvers<unknown>();
+			calls.push(call);
+			return call.promise;
+		};
+		return { calls, answer };
+	};
+
+	it("never replaces the answer of a later question in a list", async () => {
+		const list = held();
+		const { screen } = await mount(AllTodosPage, { list: list.answer });
+		const apply = screen.getByRole("button", { name: "Apply" });
+		await apply.click();
+		await apply.click();
+		expect(list.calls).toHaveLength(3);
+		list.calls[2]!.resolve({
+			people: true,
+			types: [],
+			todos: [todoDto({ id: "T-3" })],
+		});
+		list.calls[0]!.resolve(listed());
+		list.calls[1]!.reject(new Error("no"));
+		await settle();
+		await expect
+			.element(screen.getByRole("link", { name: "T-3" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "T-2" }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByText("The todos could not be loaded."))
+			.not.toBeInTheDocument();
+	});
+
+	it("never replaces the todo of a page that has moved on", async () => {
+		const get = held();
+		const { screen } = await mount(
+			TodoPage as never,
+			{ get: get.answer },
+			{ params: { id: "T-1" } },
+		);
+		// `rerender` takes the props of the wrapper, whose own `props` go to the page.
+		const show = (id: string) =>
+			screen.rerender({ props: { props: { params: { id } } } } as never);
+		await show("T-2");
+		await show("T-3");
+		await settle();
+		expect(get.calls).toHaveLength(3);
+		get.calls[2]!.resolve({
+			todo: todoDto({ id: "T-3", body: "The newest" }),
+			places: [],
+		});
+		get.calls[0]!.resolve({ todo: full, places: [] });
+		get.calls[1]!.reject(new Error("no"));
+		await settle();
+		await expect.element(screen.getByText("The newest")).toBeVisible();
+		await expect
+			.element(screen.getByText("The todos could not be loaded."))
+			.not.toBeInTheDocument();
+	});
+});
+
 describe("A todo's page", () => {
+	it("leaves out what a todo does not say", async () => {
+		const { screen } = await mount(
+			TodoPage as never,
+			{ get: () => ({ todo: todoDto(), places: [] }) },
+			{ params: { id: "T-1" } },
+		);
+		await expect.element(screen.getByText("Paint the shed")).toBeVisible();
+		for (const text of [
+			/^Assigned to/,
+			/^Starts/,
+			/^Due/,
+			/^Waiting/,
+			"Draft",
+		]) {
+			await expect
+				.element(screen.getByText(text, { exact: true }))
+				.not.toBeInTheDocument();
+		}
+	});
+
 	it("shows the todo and every protocol it appears in", async () => {
 		const { screen } = await mount(
 			TodoPage as never,

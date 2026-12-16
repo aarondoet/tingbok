@@ -87,6 +87,20 @@ describe("the user's todo settings", () => {
 		});
 	});
 
+	it("offers no calendar choice when the calendar does not know deadlines", async () => {
+		const { screen } = await mount(TodoSettings, {
+			status: () => on,
+			sourceKinds: () => [kinds[0]],
+		});
+		await settle();
+		await expect
+			.element(screen.getByRole("heading", { level: 2 }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: "Save" }))
+			.not.toBeInTheDocument();
+	});
+
 	it("saves without a calendar chosen and reports a failure", async () => {
 		const { screen, call } = await mount(TodoSettings, {
 			status: () => on,
