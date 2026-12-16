@@ -1,6 +1,6 @@
 /*
  * What one reader may see of a todo: the occurrences and references they may read, and the state those
- * occurrences add up to. Pure. Internal parts need `core:protocol.read-internal` of their protocol, and a todo
+ * occurrences add up to. Pure. Internal parts need the internal read permission of their protocol, and a todo
  * whose latest occurrence is internal is internal as a whole.
  */
 import { stateOf, type TodoState, type TodoValues } from "./model.ts";

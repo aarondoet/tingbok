@@ -96,6 +96,7 @@ registerPermission({
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/plugins/builtin/attendance/server.ts",
+		"src/plugins/builtin/todos/server.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",
 	],
