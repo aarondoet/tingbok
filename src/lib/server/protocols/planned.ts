@@ -8,6 +8,8 @@ import { eq } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import type { CoreHooks } from "../hook-points.ts";
+import { reconcileDeleted } from "../indexer/compile.ts";
+import type { IndexerDeps } from "../indexer/index.ts";
 import { deleteProtocol } from "./delete.ts";
 import {
 	type CreatePlannedInput,
@@ -57,4 +59,40 @@ export function deletePlannedFor(
 		});
 		return { deleted };
 	});
+}
+
+/** The operations a plugin's `ctx.protocols` offers for planned protocols. */
+export type PlannedProtocols = {
+	create(input: CreatePlannedInput): Promise<CreatedPlanned>;
+	remove(protocolId: string): Promise<{ deleted: boolean }>;
+};
+
+/** The dependencies of `plannedProtocolsOf`, with the indexer's deps read when a deletion reconciles items. */
+export type PlannedProtocolDeps = {
+	database: Database;
+	hooks: CoreHooks;
+	indexer: () => Promise<IndexerDeps>;
+};
+
+/**
+ * The planned-protocol operations of a plugin on this instance. The dependencies are read at each call, so the
+ * instance's current database is used. A deletion reconciles the protocol's items against an empty text, as a
+ * protocol deletion does.
+ */
+export function plannedProtocolsOf(
+	deps: () => PlannedProtocolDeps,
+): PlannedProtocols {
+	const withReconcile = (): PlannedDeps => {
+		const current = deps();
+		return {
+			database: current.database,
+			hooks: current.hooks,
+			reconcile: async (tx, protocolId) =>
+				reconcileDeleted(await current.indexer(), tx, protocolId),
+		};
+	};
+	return {
+		create: (input) => createPlannedFor(withReconcile(), input),
+		remove: (protocolId) => deletePlannedFor(withReconcile(), protocolId),
+	};
 }

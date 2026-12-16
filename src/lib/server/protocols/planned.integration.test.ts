@@ -12,7 +12,12 @@ import { migrateDatabase } from "../db/migrate.ts";
 import { meetingType, user } from "../db/schema/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createProtocol } from "./create.ts";
-import { createPlannedFor, deletePlannedFor } from "./planned.ts";
+import {
+	createPlannedFor,
+	deletePlannedFor,
+	plannedProtocolsOf,
+} from "./planned.ts";
+import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 
 useLocale("en");
 
@@ -104,5 +109,37 @@ describe("deletePlannedFor", () => {
 				where: { id: "00000000-0000-4000-8000-0000000000dd" },
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("plannedProtocolsOf", () => {
+	// The reconcile of a deletion needs the indexer's registry and context; no plugin contributes syntax here.
+	const indexer = async () =>
+		({
+			registry: () => liveSyntaxRegistry(),
+			context: async () => ({}),
+		}) as never;
+
+	it("creates a planned protocol and deletes it again through the same operations", async () => {
+		const typeId = await newType("Wired");
+		const planned = plannedProtocolsOf(() => ({
+			database: db,
+			hooks: noHooks,
+			indexer,
+		}));
+		const created = await planned.create({
+			typeId,
+			originKey: "wired-1",
+			date: DATE,
+			frontMatter: {},
+			agenda: [],
+		});
+		expect(created.created).toBe(true);
+		expect(await planned.remove(created.protocolId)).toEqual({ deleted: true });
+		expect(
+			await db.query.protocol.findFirst({
+				where: { id: created.protocolId },
+			}),
+		).toBeUndefined();
 	});
 });

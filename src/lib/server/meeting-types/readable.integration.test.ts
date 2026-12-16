@@ -8,7 +8,7 @@ import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { startPermissions, stopPermissions } from "../permissions/index.ts";
 import { createMeetingType, replaceAccessLists } from "./admin.ts";
-import { readersOf } from "./readable.ts";
+import { readersOf, typeReaderOf } from "./readable.ts";
 
 useLocale("en");
 
@@ -74,6 +74,24 @@ describe("the readers of a meeting type", () => {
 		expect(await readersOf(db, id)).toEqual({
 			everyone: false,
 			groups: ["board", "editors", "members", "staff"],
+		});
+	});
+
+	it("is offered to plugins through the type reader", async () => {
+		const id = await typeWith("Offered", {
+			public: ["staff"],
+			internal: [],
+			editorial: [],
+			manage: [],
+		});
+		const reader = typeReaderOf({
+			database: () => db,
+			groups: { current: async () => ({ kind: "anonymous" }) } as never,
+			policy: async () => ({}) as never,
+		});
+		expect(await reader.readers(id)).toEqual({
+			everyone: false,
+			groups: ["staff"],
 		});
 	});
 });
