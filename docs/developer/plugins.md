@@ -258,9 +258,12 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.
 
-- Removing or changing a part of the API is a **major** bump.
+- Removing or changing a part of the API is a **major** bump, from 1.0 on.
 - Adding a part is a **minor** bump.
 - A fix that changes no part of the API is a **patch** bump, which the check does not require.
+- **Before 1.0 (0.x), any change may break dependents**, as SemVer allows in the development phase. The check still asks for a minor bump for each change, so the version shows that something changed. Moving to 1.0.0 is the author's decision, and the rules above apply from then on.
+
+**Deprecation.** From 1.0 on, mark a member `@deprecated` in the release before you remove or change it, and say what replaces it. The check then accepts the removal without comment. Removing a member that was not marked first is still accepted (the major bump is what matters), but `plugin-versions` and `tingbok-plugin check` print a warning. Only exports can be marked this way for now; `@deprecated` on an export is read from its declaration, so it works for a value you return from `setup` as well as a value declared as an export.
 
 From the host checkout, write the snapshot after a change, and commit it in the plugin repository:
 

@@ -37,3 +37,10 @@ The project already evaluates plugin manifests through Vite's module runner at b
 ## Amendment: 0.x plugins (2026-12-15)
 
 Before 1.0 every change to a plugin's API may break its dependents, so a change of any kind to a plugin whose version starts with `0.` requires a minor bump (for example 0.2.0 to 0.3.0). The rule in decision 3 applies after 1.0. The owner decided this for the built-in plugins of the calendar task (P8-2); `checkApiVersion` implements it and its unit tests cover it.
+
+## Amendment: deprecation and the 0.x phase (2026-12-16)
+
+- **0.x may break at any time.** That is the development phase of SemVer, so a 0.x plugin may remove or change anything. The minor bump per change stays, so the version still shows that the API changed. Only a 1.x release (the author's decision to call the API stable) needs the major bump of decision 3.
+- **Deprecation (from 1.0).** A member is marked `@deprecated` in the release before it is removed or changed, and the notice says what replaces it. This is a convention enforced with a warning, not a failure: a removal or change of a member that the previous release (1.0.0 or later) did not mark is accepted by `checkApiVersion` with a warning. The major bump is still required.
+- **What is recorded.** The snapshot's optional `deprecated` list holds the paths of the exports marked `@deprecated`, in the form `exports.server.<name>` or `exports.client.<name>`. It sits outside `api`, so marking a member needs no bump. A member is read as deprecated from its declaration, also through the variable a returned object property names.
+- **Not yet covered:** a deprecated manifest part (a hook point, a permission or a setting), and a warning when plugin code uses a deprecated SDK member.
