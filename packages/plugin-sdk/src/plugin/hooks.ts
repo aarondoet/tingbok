@@ -116,6 +116,11 @@ export interface CoreHookPoints {
 		"after"
 	>;
 	"protocol.delete": HookSpec<ProtocolRefPayload, "before" | "after">;
+	/**
+	 * After a compile of a protocol (the outbox, at least once): the IDs are written and the items reconciled. A
+	 * handler reconciles its own projections; the compile runs again on every compile, so a handler must be idempotent.
+	 */
+	"protocol.compiled": HookSpec<ProtocolRefPayload, "after">;
 	"document.before-store": HookSpec<
 		ProtocolRefPayload & { text: string },
 		"before"

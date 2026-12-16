@@ -227,6 +227,9 @@ function fakeProtocolReader(
 	blockWrites: RecordedBlockWrite[],
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
+	// Planned protocols the plugin created: by origin key (an idempotent create) and by id.
+	const planned = new Map<string, string>();
+	const plannedIds = new Set<string>();
 	return {
 		get: async (id) => {
 			const found = find(id);
@@ -309,6 +312,21 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
+		createPlanned: async ({ originKey }) => {
+			const known = planned.get(originKey);
+			if (known !== undefined) return { protocolId: known, created: false };
+			const protocolId = `planned-${planned.size + 1}`;
+			planned.set(originKey, protocolId);
+			plannedIds.add(protocolId);
+			return { protocolId, created: true };
+		},
+		deletePlanned: async (protocolId) => {
+			if (!plannedIds.delete(protocolId)) return { deleted: false };
+			for (const [key, id] of planned)
+				if (id === protocolId) planned.delete(key);
+			return { deleted: true };
+		},
 	};
 }
 
