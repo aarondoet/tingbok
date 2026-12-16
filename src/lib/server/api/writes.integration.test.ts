@@ -197,6 +197,7 @@ function environment(): ApiEnv {
 			}),
 		document: () => ({}),
 		directory: async () => [],
+		items: async () => ({ earlierOccurrences: [], knownNamespaces: [] }),
 		writes,
 	};
 }

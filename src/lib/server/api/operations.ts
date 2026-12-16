@@ -23,6 +23,7 @@ import { protocolRefOf } from "../protocol-access/access.ts";
 import { raise } from "../errors.ts";
 import type { AuditRequest } from "../audit/log.ts";
 import { listAttachments } from "../attachments/index.ts";
+import type { LintItems } from "../../plugin-runtime/occurrences.ts";
 import { protocolLintOptions } from "../protocols/lint-options.ts";
 import { messageText } from "#lib/editor/source/messages.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
@@ -67,6 +68,8 @@ export type OperationContext = {
 	locale: string;
 	/** The people directory, loaded on demand. */
 	directory: () => Promise<readonly DirectoryEntry[]>;
+	/** The IDs the plugins know, for this caller, loaded on demand. */
+	items: (protocolId: string, actor: Actor) => Promise<LintItems>;
 	writes: ApiWrites;
 	/** The request's audit data (its address and agent), for the audit entries a write makes. */
 	auditRequest: AuditRequest;
@@ -399,6 +402,7 @@ const getDiagnostics: ApiOperation = {
 			locale: ctx.locale,
 			directory: internal ? await ctx.directory() : [],
 			attachments: await listAttachments(ctx.deps.database, id, { internal }),
+			items: await ctx.items(id, ctx.actor),
 		});
 		const messageContext = {
 			locale: ctx.locale,

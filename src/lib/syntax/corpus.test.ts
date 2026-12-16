@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
 import { combine, toRoot } from "./combine.ts";
 import type { MeetingTypeDefinition, PluginClaim } from "./frontmatter.ts";
 import {
@@ -62,7 +63,26 @@ const raw: SyntaxContribution = {
 	},
 };
 
+/** The owner of task lines, so the item rules run; its IDs are `Z-<n>`. */
+const todo: SyntaxContribution = {
+	lang: "chore",
+	bare: "markdown",
+	body: "markdown",
+	schema: v.looseObject({
+		id: v.optional(v.string()),
+		status: v.optional(v.string()),
+		due: v.optional(v.string()),
+		since: v.optional(v.string()),
+		waiting: v.optional(v.string()),
+		assignees: v.optional(v.array(v.string())),
+		remind: v.optional(v.string()),
+		tags: v.optional(v.array(v.string())),
+	}),
+	identity: { namespace: "Z", taskLines: true, assign: async () => undefined },
+};
+
 const registrations: Registration[] = [
+	{ pluginId: "test:todos", contribution: todo },
 	{ pluginId: "test:motions", contribution: motion },
 	{ pluginId: "test:results", contribution: result },
 	{ pluginId: "test:raw", contribution: raw },
@@ -96,15 +116,22 @@ const context: LintContext = {
 	// `anna` is archived and `ben` is unknown: the mentions in the wiki-links file cover both mention rules.
 	directory: [{ name: "anna", archived: true }],
 	attendees: [],
-	earlierOccurrences: [],
+	earlierOccurrences: [
+		{
+			id: "Z-1",
+			protocolId: "earlier",
+			status: "resolved",
+			body: "Order new chairs for the office",
+		},
+	],
+	knownNamespaces: ["Z"],
+	now: Temporal.Instant.from("2026-12-09T10:00:00Z"),
 	// The protocols of the realistic folder embed these two pictures; `plan.png` is deliberately not one.
 	attachments: [
 		{ name: "heating-plan.png", access: "public", mime: "image/png" },
 		{ name: "routes.png", access: "public", mime: "image/png" },
 	],
 };
-
-const options: LintOptions = { registry, context, meetingType, claims };
 
 const CORPUS = fileURLToPath(
 	new URL("../../../tests/fixtures/protocols/", import.meta.url),
@@ -122,6 +149,37 @@ function listCorpus(): string[] {
 	);
 }
 
+const options: LintOptions = { registry, context, meetingType, claims };
+
+/**
+ * The pathological files run without the people plugin, so their assignees are reported. The realistic files
+ * and the variants run with it, and their assignees are all in the directory.
+ */
+const withPeople: LintOptions = {
+	...options,
+	registry: createSyntaxRegistry([
+		...registrations,
+		{ pluginId: "builtin:people", contribution: {} },
+	]),
+	context: { ...context, directory: assigneeDirectory() },
+};
+
+function optionsFor(path: string): LintOptions {
+	return path.startsWith("pathological/") ? options : withPeople;
+}
+
+/** Every handle that a task line of the corpus assigns. */
+function assigneeDirectory(): { name: string }[] {
+	const names = listCorpus().flatMap((path) =>
+		[
+			...readFileSync(`${CORPUS}${path}`, "utf8").matchAll(
+				/assignees=([\w,-]+)/g,
+			),
+		].flatMap((match) => match[1]!.split(",")),
+	);
+	return [...new Set(names)].map((name) => ({ name }));
+}
+
 const expected = JSON.parse(
 	readFileSync(`${CORPUS}expected.json`, "utf8"),
 ) as Record<string, string[]>;
@@ -134,9 +192,10 @@ const files = listCorpus().map((path) => ({
 /** The rule IDs a text lints to, in the engine's order. */
 function ruleIds(
 	text: string,
+	path: string,
 	parsed: Root = parse(text, registry.parseOptions),
 ) {
-	return lintRoot(parsed, text, options).map((d) => d.ruleId);
+	return lintRoot(parsed, text, optionsFor(path)).map((d) => d.ruleId);
 }
 
 describe("the fixture corpus", () => {
@@ -181,15 +240,15 @@ describe("the fixture corpus", () => {
 			});
 
 			it("lints to exactly the listed rules", () => {
-				expect(ruleIds(text, tree).sort()).toEqual(
+				expect(ruleIds(text, path, tree).sort()).toEqual(
 					[...(expected[path] ?? [])].sort(),
 				);
 			});
 
 			it("gives the same diagnostics and text on the split path", () => {
 				const split = combine(parseBlocks(text, registry.parseOptions));
-				expect(lintCombined(split, options)).toEqual(
-					lintRoot(tree, text, options),
+				expect(lintCombined(split, optionsFor(path))).toEqual(
+					lintRoot(tree, text, optionsFor(path)),
 				);
 				expect(serialize(toRoot(split), registry)).toBe(
 					serialize(tree, registry),
@@ -213,11 +272,11 @@ describe("the fixture corpus", () => {
 			});
 
 			it("keeps its diagnostics through the serialisation", () => {
-				expect(ruleIds(once).sort()).toEqual(ruleIds(text).sort());
+				expect(ruleIds(once, path).sort()).toEqual(ruleIds(text, path).sort());
 			});
 
 			it("lints to exactly the listed rules", () => {
-				expect(ruleIds(text).sort()).toEqual(
+				expect(ruleIds(text, path).sort()).toEqual(
 					[...(expected[path] ?? [])].sort(),
 				);
 			});

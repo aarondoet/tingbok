@@ -15,6 +15,7 @@ import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
+import { lintOccurrencesFrom } from "#lib/plugin-runtime/occurrences.ts";
 import { lintSettingsOf } from "#lib/plugin-runtime/lint-settings.ts";
 import { dateOf } from "#lib/server/protocol-access/access.ts";
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
@@ -125,6 +126,14 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 					hookEngine.core.run(point, payload),
 				)
 			: [],
+		/** The IDs the plugins know, for the editors' lint; only editors get them. */
+		items: canEdit
+			? await lintOccurrencesFrom(
+					(point, payload) => hookEngine.core.run(point, payload),
+					row.id,
+					{ kind: "user", id: locals.user.id },
+				)
+			: { earlierOccurrences: [], knownNamespaces: [] },
 		canPublish,
 		canUnpublish,
 		indexing: indexing.index ? ("index" as const) : ("noindex" as const),

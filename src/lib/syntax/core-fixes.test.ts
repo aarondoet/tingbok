@@ -497,6 +497,15 @@ describe("core/reminder-relative", () => {
 		);
 	});
 
+	it("writes the explicit time into a task line's attributes", () => {
+		const text = "- [ ] Call {remind=+10h assignees=anna}\n";
+		const diagnostic = byHand(text, "- [ ]", "core/reminder-relative", {});
+		const context = fixContext({ draftedAt: "2026-12-09T10:00:00Z" });
+		expect(applyDirect(text, diagnostic, "absolute", context)).toBe(
+			'- [ ] Call {remind="2026-12-09 21:00" assignees=anna}\n',
+		);
+	});
+
 	it("counts from now while the protocol has no draft yet", () => {
 		const text = "````todo\n---\ntitle: Call\nremind: +2d\n---\n````\n";
 		const diagnostic = byHand(text, "````todo", "core/reminder-relative", {});

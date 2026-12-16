@@ -82,10 +82,21 @@ export interface DirectoryEntry {
 	readonly archived?: boolean;
 }
 
-/** An ID that an earlier protocol used. */
+/**
+ * An ID that another protocol used. `status` and `body` are given only for occurrences in protocols before
+ * the linted one that the reader may read, earliest first.
+ */
 export interface EarlierOccurrence {
 	readonly id: string;
 	readonly protocolId: string;
+	readonly status?: string;
+	readonly body?: string;
+}
+
+/** What a plugin answers the `lint.occurrences` point with: its namespace and every ID it knows in it. */
+export interface LintOccurrences {
+	readonly namespace: string;
+	readonly occurrences: readonly EarlierOccurrence[];
 }
 
 /** An attachment of the protocol: its name, who may read it, and its media type. */

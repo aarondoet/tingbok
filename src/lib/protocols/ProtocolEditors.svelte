@@ -7,6 +7,7 @@
 	import { getContext, onMount, untrack } from "svelte";
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
+	import type { LintItems } from "#lib/plugin-runtime/occurrences.ts";
 	import { Awareness } from "@y/protocols/awareness";
 	import * as Y from "@y/y";
 	import { personSource } from "#lib/editor/source/autocomplete.ts";
@@ -61,6 +62,8 @@
 		meetingType: MeetingTypeDefinition;
 		/** The people the lint checks mentions against: their handles, archived ones flagged. */
 		directory: DirectoryEntry[];
+		/** The IDs the plugins know, for the lint of unknown and reopened items. */
+		items?: LintItems;
 		userName: string;
 		slug: string;
 		/** The protocol's attachments the reader may see; the lint checks image references against them. */
@@ -100,6 +103,7 @@
 		timeZone,
 		meetingType,
 		directory,
+		items = { earlierOccurrences: [], knownNamespaces: [] },
 		userName,
 		slug,
 		attachments: initialAttachments,
@@ -184,8 +188,10 @@
 			timeZone,
 			directory,
 			attendees: [],
-			earlierOccurrences: [],
+			...items,
 			attachments,
+			now: Temporal.Now.instant(),
+			...(draftedAt === null || draftedAt === undefined ? {} : { draftedAt }),
 		},
 	});
 	// The quick fixes of the protocol: only a user who may edit it gets them.

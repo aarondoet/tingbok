@@ -27,6 +27,7 @@ import {
 	readFrontMatter,
 	validateFrontMatter,
 } from "./fences.ts";
+import type { Temporal } from "#lib/time/temporal.ts";
 import {
 	effectiveSchema,
 	type MeetingTypeDefinition,
@@ -46,6 +47,13 @@ import {
 	startsScope,
 	titleSchema,
 } from "./internal.ts";
+import {
+	checkIds,
+	checkItem,
+	type Item,
+	itemOf,
+	type Report,
+} from "./item-rules.ts";
 import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
@@ -68,10 +76,15 @@ export interface DirectoryEntry {
 	readonly archived?: boolean;
 }
 
-/** An ID that an earlier protocol used (P6-3). Empty until that task. */
+/**
+ * An ID that another protocol used, as the plugin that owns its namespace reports it. `status` and `body` are
+ * given only for occurrences in protocols before this one that the reader may read, earliest first.
+ */
 export interface EarlierOccurrence {
 	readonly id: string;
 	readonly protocolId: string;
+	readonly status?: string;
+	readonly body?: string;
 }
 
 /** What the rules may read beyond the text: the locale and time zone, and the data of other tasks. */
@@ -79,6 +92,12 @@ export interface LintContext extends Context {
 	readonly directory: readonly DirectoryEntry[];
 	readonly attendees: readonly string[];
 	readonly earlierOccurrences: readonly EarlierOccurrence[];
+	/** The ID namespaces whose plugin listed every ID it knows; unknown IDs are judged only for these. */
+	readonly knownNamespaces?: readonly string[];
+	/** The current instant, for the rules about reminders; without it nothing counts as past. */
+	readonly now?: Temporal.Instant;
+	/** When the protocol first became a draft: the base of a relative reminder. */
+	readonly draftedAt?: Temporal.Instant;
 	/** The protocol's attachments, which images may embed by name. Empty when the caller has none. */
 	readonly attachments: readonly AttachmentEntry[];
 }
@@ -132,6 +151,12 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/unknown-key",
 	"core/internal-title",
 	"core/redundant-internal",
+	"core/assignees-without-people",
+	"core/reminder-relative",
+	"core/reminder-in-past",
+	"core/unknown-id",
+	"core/status-reopened",
+	"core/id-body-changed",
 ];
 
 /** The bare flags that core knows. Any other flag in an attribute block is a possible typo. */
@@ -192,6 +217,12 @@ function emit(
 		anchor: anchorOf(position),
 		message: { key: rule.message, inputs },
 	});
+}
+
+/** The item rules' findings, each at its node. */
+function reportTo(run: Run): Report {
+	return (ruleId, node, inputs) =>
+		emit(run, ruleId, positionOf(node as unknown as Located), inputs);
 }
 
 /** The position of the document's first character: where a missing front matter is reported. */
@@ -318,7 +349,10 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 		}
 	}
 	for (const node of nodes) {
-		walk(node, (current) => checkInline(run, current));
+		walk(node, (current) => {
+			checkInline(run, current);
+			checkItem(current, run.options, reportTo(run));
+		});
 	}
 	// Agenda blocks never nest into each other, so the walk over one block's nodes sees every ancestor.
 	for (const violation of nestingViolations(nodes, run.options.registry)) {
@@ -472,7 +506,16 @@ function checkDocument(run: Run, document: Root): void {
 		type: "root",
 		children: document.children as unknown as Located[],
 	};
+	const items: Item[] = [];
+	const references: Located[] = [];
 	walk(root, (node) => {
+		const item = itemOf(node, run.options);
+		if (item !== undefined) {
+			items.push(item);
+		}
+		if (node.type === "wikiLink") {
+			references.push(node);
+		}
 		if (node.type === "listItem") {
 			const item = node as unknown as { attributes?: { id?: string } };
 			if (item.attributes?.id !== undefined) {
@@ -489,6 +532,7 @@ function checkDocument(run: Run, document: Root): void {
 			}
 		}
 	});
+	checkIds(items, references, run.options, reportTo(run));
 }
 
 /** Compares two strings by code unit, so the order never depends on the locale. */

@@ -9,7 +9,11 @@ import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
 import type { PluginId } from "./id.ts";
 import type { PermissionId } from "./permissions.ts";
-import type { DirectoryEntry, ProtocolStatus } from "../syntax/types.ts";
+import type {
+	DirectoryEntry,
+	LintOccurrences,
+	ProtocolStatus,
+} from "../syntax/types.ts";
 
 export type HookMode = "before" | "after" | "wrap" | "resolve" | "collect";
 
@@ -286,6 +290,22 @@ export interface CoreHookPoints {
 	 * (archived ones flagged). Every handler answers with a list; the lists are joined.
 	 */
 	"lint.directory": HookSpec<Record<never, never>, "collect", DirectoryEntry[]>;
+	/**
+	 * The IDs a plugin knows in its namespace, for the lint of one protocol (unknown IDs, a reopened status, a
+	 * very different body). A handler gives `status` and `body` only for occurrences before that protocol
+	 * that `actor` may read.
+	 */
+	"lint.occurrences": HookSpec<
+		{
+			protocolId: string;
+			actor: {
+				kind: "user" | "token" | "system" | "anonymous";
+				id?: string;
+			};
+		},
+		"collect",
+		LintOccurrences
+	>;
 	/**
 	 * Overrides whether search engines may index a page (and its downloads and its sitemap entry):
 	 * `index` or `noindex`, or `undefined` to keep core's answer. The first answer by dependency

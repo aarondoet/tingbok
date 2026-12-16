@@ -4,6 +4,7 @@
  * address through the shared limiter, matches the path, validates the path and query, runs the operation
  * and writes the answer. Plugin routes are dispatched by their own route file.
  */
+import type { LintItems } from "../../plugin-runtime/occurrences.ts";
 import { isHttpError } from "@sveltejs/kit";
 import type { DirectoryEntry } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
@@ -38,6 +39,8 @@ export type ApiEnv = {
 	document: () => Record<string, unknown>;
 	/** The people directory the lint checks mentions against; loaded only when an operation asks for it. */
 	directory: () => Promise<readonly DirectoryEntry[]>;
+	/** The IDs the plugins know, as the caller may see them; loaded only when an operation asks. */
+	items: (protocolId: string, actor: Actor) => Promise<LintItems>;
 	/** The writes of the API, each run through the module that owns it. */
 	writes: ApiWrites;
 };
@@ -185,6 +188,7 @@ async function runOperation(
 		deps: env.deps,
 		locale: call.locale,
 		directory: env.directory,
+		items: env.items,
 		writes: env.writes,
 		auditRequest: call.auditRequest,
 	};

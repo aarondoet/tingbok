@@ -348,6 +348,7 @@ describe("the REST API's protocol text", () => {
 		limit: async () => limitOk,
 		document: () => ({}),
 		directory: async () => [{ name: "anna", archived: true }],
+		items: async () => ({ earlierOccurrences: [], knownNamespaces: [] }),
 		writes: {
 			appendToItem: async () => ({ anchor: "unused" }),
 			publish: async () => {},
