@@ -482,6 +482,21 @@ export interface ProtocolReader {
 	/** All protocol ids in id order, for backfills. */
 	listIds(options: { after?: string; limit: number }): Promise<string[]>;
 	/**
+	 * The summaries (no text, no titles of internal parts) of the protocols that match, read as the system
+	 * actor. Ordered by date (the start, else the date in the slug, as `date` reports it), then id. The
+	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page,
+	 * and `limit` is 1 to 200. A plugin that shows a summary to a reader checks that reader with `ctx.access`
+	 * first: the reader may know that a protocol exists, but not more than the policy allows.
+	 */
+	find(options: {
+		typeId?: string;
+		status?: ProtocolStatus;
+		dateFrom?: Temporal.PlainDate;
+		dateTo?: Temporal.PlainDate;
+		after?: string;
+		limit: number;
+	}): Promise<{ protocols: ProtocolSummary[]; next?: string }>;
+	/**
 	 * The PDF of a protocol, or of one of its blocks (`blockRef` is the block's `id`), for the actor the
 	 * plugin acts for. The same rules as the download: `version` is `public` by default, `internal` needs
 	 * `core:protocol.read-internal`, and a reader without `core:protocol.read` is refused. A user actor is

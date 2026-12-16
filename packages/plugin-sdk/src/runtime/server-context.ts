@@ -188,6 +188,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"listAttachments",
 				"getType",
 				"listIds",
+				"find",
 				"exportPdf",
 			]),
 		identity: {

@@ -15,7 +15,9 @@ import type {
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
 import { blame } from "../collab/attribution.ts";
+import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
+import { protocol } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
@@ -201,7 +203,37 @@ export function dateOf(
 	return Temporal.PlainDate.from(match![1]!);
 }
 
-function summaryOf(row: ProtocolRow): ProtocolSummary {
+/** The columns a summary is built from (`find` selects them, `get` reads the whole row). */
+type SummaryRow = Pick<
+	ProtocolRow,
+	| "id"
+	| "slug"
+	| "typeId"
+	| "status"
+	| "hasInternal"
+	| "publishedAt"
+	| "startsAtLocal"
+	| "dateOnly"
+>;
+
+/** The protocols one `find` page returns, at most. */
+const FIND_MAX_LIMIT = 200;
+
+/** The date in a slug: `-<YYYY-MM-DD>` before an optional collision number (see `dateOf`). */
+const SLUG_DATE = "-(\\d{4}-\\d{2}-\\d{2})(?:-\\d+)?$";
+
+/** A `find` cursor: the date and id of the last protocol of a page. Plugins pass it back unchanged. */
+function cursorOf(row: SummaryRow): string {
+	return `${dateOf(row).toString().slice(0, 10)}|${row.id}`;
+}
+
+function parseCursor(cursor: string): { date: string; id: string } {
+	const match = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/.exec(cursor);
+	if (!match) throw new RangeError("invalid protocol cursor");
+	return { date: match[1]!, id: match[2]! };
+}
+
+function summaryOf(row: SummaryRow): ProtocolSummary {
 	return {
 		id: row.id,
 		slug: row.slug,
@@ -210,6 +242,64 @@ function summaryOf(row: ProtocolRow): ProtocolSummary {
 		status: row.status,
 		hasInternal: row.hasInternal,
 		publishedAt: row.publishedAt ?? undefined,
+	};
+}
+
+type FindInput = Parameters<ProtocolReader["find"]>[0];
+
+/**
+ * The summaries of the protocols that match, ordered by listed date then id (`find` in the SDK). The listed date
+ * is the start or, for a planned protocol without one, the date in its slug: the same rule as `dateOf`, in SQL.
+ */
+async function findProtocols(
+	database: Database,
+	{ typeId, status, dateFrom, dateTo, after, limit }: FindInput,
+): ReturnType<ProtocolReader["find"]> {
+	if (!Number.isInteger(limit) || limit < 1 || limit > FIND_MAX_LIMIT) {
+		throw new RangeError(`limit must be 1 to ${FIND_MAX_LIMIT}`);
+	}
+	// raw-sql: the listed date (the start's date, else the slug's date) is an expression; db.query orders by columns only.
+	const listed = sql`COALESCE(${protocol.startsAtLocal}::date, substring(${protocol.slug} from ${SLUG_DATE}::text)::date)`;
+	const conditions: SQL[] = [];
+	if (typeId !== undefined) conditions.push(eq(protocol.typeId, typeId));
+	if (status !== undefined) conditions.push(eq(protocol.status, status));
+	if (dateFrom !== undefined) {
+		// raw-sql: the listed-date expression, compared with a bound date.
+		conditions.push(sql`${listed} >= ${dateFrom.toString()}::date`);
+	}
+	if (dateTo !== undefined) {
+		// raw-sql: the listed-date expression, compared with a bound date.
+		conditions.push(sql`${listed} <= ${dateTo.toString()}::date`);
+	}
+	if (after !== undefined) {
+		const cursor = parseCursor(after);
+		// raw-sql: a keyset cursor over the row (listed date, id), which db.query cannot express.
+		conditions.push(
+			sql`(${listed}, ${protocol.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`,
+		);
+	}
+	// raw-sql: the listed-date expression as the sort key (see `listed`).
+	const order = sql`${listed}`;
+	// One more row than the page size tells whether there is a next page.
+	const rows: SummaryRow[] = await database
+		.select({
+			id: protocol.id,
+			slug: protocol.slug,
+			typeId: protocol.typeId,
+			status: protocol.status,
+			hasInternal: protocol.hasInternal,
+			publishedAt: protocol.publishedAt,
+			startsAtLocal: protocol.startsAtLocal,
+			dateOnly: protocol.dateOnly,
+		})
+		.from(protocol)
+		.where(conditions.length > 0 ? and(...conditions) : undefined)
+		.orderBy(order, asc(protocol.id))
+		.limit(limit + 1);
+	const page = rows.slice(0, limit);
+	return {
+		protocols: page.map((row) => summaryOf(row)),
+		...(rows.length > limit ? { next: cursorOf(page[limit - 1]!) } : {}),
 	};
 }
 
@@ -310,5 +400,6 @@ export function protocolReader(
 			});
 			return rows.map((row) => row.id);
 		},
+		find: (options) => findProtocols(database, options),
 	};
 }

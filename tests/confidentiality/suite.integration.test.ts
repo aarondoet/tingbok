@@ -256,6 +256,7 @@ describe("confidentiality of internal parts", () => {
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
+		expectNoMarkers(await reader.find({ limit: 200 }));
 		expect(
 			await canReadInternal(access, { kind: "user", id: "member" }, id),
 		).toBe(false);

@@ -13,6 +13,7 @@ import type {
 	ActionDeclarations,
 	OutboundHttp,
 	ProtocolReader,
+	ProtocolSummary,
 	Secrets,
 	ServerContext,
 	SettingsSchemas,
@@ -290,7 +291,7 @@ function fakeProtocolReader(
 			"\n",
 		);
 	};
-	return {
+	const reader: ProtocolReader = {
 		get: async (id) => {
 			const found = find(id);
 			if (!found) {
@@ -408,6 +409,36 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
+		find: async ({ typeId, status, dateFrom, dateTo, after, limit }) => {
+			if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+				throw new RangeError("limit must be 1 to 200");
+			}
+			const afterId = after?.split("|")[1];
+			const ids = [...protocols.map((p) => p.id), ...planned.keys()].sort();
+			const matching: { summary: ProtocolSummary; listed: string }[] = [];
+			for (const id of ids) {
+				if (afterId !== undefined && id <= afterId) continue;
+				const summary = (await reader.get(id))!;
+				// The listed day as the host compares it: the first ten characters of the ISO form.
+				const listed = summary.date.toString().slice(0, 10);
+				if (
+					(typeId === undefined || summary.typeId === typeId) &&
+					(status === undefined || summary.status === status) &&
+					(dateFrom === undefined || listed >= dateFrom.toString()) &&
+					(dateTo === undefined || listed <= dateTo.toString())
+				) {
+					matching.push({ summary, listed });
+				}
+			}
+			const page = matching.slice(0, limit);
+			const last = page[page.length - 1];
+			return {
+				protocols: page.map((row) => row.summary),
+				...(matching.length > limit
+					? { next: `${last!.listed}|${last!.summary.id}` }
+					: {}),
+			};
+		},
 		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
 		createPlanned: async ({ originKey, typeId, date, frontMatter, agenda }) => {
 			const known = plannedByKey.get(originKey);
@@ -431,6 +462,7 @@ function fakeProtocolReader(
 			return { deleted: true };
 		},
 	};
+	return reader;
 }
 
 /**

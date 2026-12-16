@@ -638,6 +638,83 @@ describe("runJob in the testkit", () => {
 	});
 });
 
+describe("the testkit's protocol finder", () => {
+	const database = useTestDatabase();
+
+	it("filters and pages the given and planned protocols the way the host does", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+			protocols: [
+				{ id: "b", typeId: "t", publicText: "open", internalText: "open" },
+				{
+					id: "a",
+					typeId: "u",
+					publicText: "open",
+					internalText: "open",
+					publishedAt: "2026-01-06T10:00:00Z",
+				},
+			],
+		});
+		try {
+			const ctx = captured!;
+			await ctx.protocols.createPlanned({
+				originKey: "meeting-1",
+				typeId: "t",
+				date: Temporal.PlainDate.from("2026-02-02"),
+				frontMatter: {},
+				agenda: [],
+			});
+			const ids = async (options: Parameters<typeof ctx.protocols.find>[0]) =>
+				(await ctx.protocols.find(options)).protocols.map((p) => p.id);
+
+			expect(await ids({ limit: 10 })).toEqual(["a", "b", "planned-1"]);
+			expect(await ids({ typeId: "t", limit: 10 })).toEqual(["b", "planned-1"]);
+			expect(await ids({ status: "published", limit: 10 })).toEqual(["a"]);
+			expect(await ids({ status: "planned", limit: 10 })).toEqual([
+				"planned-1",
+			]);
+			expect(
+				await ids({
+					dateFrom: Temporal.PlainDate.from("2026-02-01"),
+					limit: 10,
+				}),
+			).toEqual(["planned-1"]);
+			expect(
+				await ids({
+					dateTo: Temporal.PlainDate.from("2026-01-31"),
+					limit: 10,
+				}),
+			).toEqual(["a", "b"]);
+
+			const first = await ctx.protocols.find({ limit: 2 });
+			expect(first.protocols.map((p) => p.id)).toEqual(["a", "b"]);
+			expect(first.next).toBe("2026-01-05|b");
+			const second = await ctx.protocols.find({
+				limit: 2,
+				after: first.next,
+			});
+			expect(second.protocols.map((p) => p.id)).toEqual(["planned-1"]);
+			expect(second.next).toBeUndefined();
+
+			await expect(ctx.protocols.find({ limit: 0 })).rejects.toThrow(
+				"limit must be 1 to 200",
+			);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("jobs.cancel in the testkit", () => {
 	const database = useTestDatabase();
 
