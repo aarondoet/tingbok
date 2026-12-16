@@ -340,8 +340,13 @@ export interface SyntaxContribution {
 	transforms?: ((tree: SyntaxRoot, ctx: Context) => void)[];
 }
 
-/** Checks whether an actor may read the internal parts of a protocol (`ctx.access`). */
+/** Checks what an actor may read of a protocol (`ctx.access`). */
 export interface AccessChecker {
+	/** Whether the actor may read the protocol at all (its public version). */
+	canRead(
+		actor: { kind: string; id?: string },
+		protocolId: string,
+	): Promise<boolean>;
 	canReadInternal(
 		actor: { kind: string; id?: string },
 		protocolId: string,

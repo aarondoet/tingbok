@@ -252,6 +252,7 @@ describe("confidentiality of internal parts", () => {
 			notWired,
 			notWired,
 			notPlanned,
+			notWired,
 		);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
@@ -290,6 +291,7 @@ describe("confidentiality of internal parts", () => {
 			notWired,
 			(id, options, actor) => pluginPdf(pdfDeps, id, options, actor),
 			notPlanned,
+			notWired,
 		);
 		for (const published of [false, true]) {
 			const id = await fixtureProtocol(published);

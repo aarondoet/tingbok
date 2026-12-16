@@ -68,6 +68,7 @@ import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
 import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
+import { itemAppender } from "../server/protocol-access/append.ts";
 import { blockWriter } from "../server/protocol-access/block-write.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
@@ -466,6 +467,12 @@ function contextFor(
 			),
 			livePluginExportPdf,
 			plannedProtocols(),
+			itemAppender({
+				...protocols,
+				registry: liveSyntaxRegistry,
+				appendIn: appendUpdateIn,
+				afterCommit: notifyOpenRooms,
+			}),
 		),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

@@ -16,7 +16,11 @@ import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import { createSyntaxRegistry } from "../../syntax/registry.ts";
 import { type ProtocolAccessDeps, attributionOf } from "./access.ts";
-import { appendToAgendaItem, APPEND_MAX_LENGTH } from "./append.ts";
+import {
+	APPEND_MAX_LENGTH,
+	appendToAgendaItem,
+	itemAppender,
+} from "./append.ts";
 import { readDocument, SOURCE_TEXT } from "./document.ts";
 
 useLocale("en");
@@ -481,5 +485,49 @@ describe("an API update against the agenda lock", () => {
 			"audit",
 		);
 		expect(restructured).toEqual([{ kind: "token", id: writer }]);
+	});
+});
+
+describe("a plugin's append to an agenda item", () => {
+	const append = itemAppender({ ...readDeps, ...deps });
+
+	it("adds the text at the end of the item as the user's edit", async () => {
+		const id = await newProtocol(TWO_ITEMS);
+		// The groups of the session count, and the board's members do not edit.
+		await expect(
+			append({
+				protocolId: id,
+				anchor: "one",
+				markdown: "Added.",
+				actor: { kind: "user", id: member! },
+			}),
+		).rejects.toMatchObject({ body: { code: "forbidden" } });
+		await expect(
+			append({
+				protocolId: id,
+				anchor: "one",
+				markdown: "\nAdded.\n",
+				actor: { kind: "system" },
+			}),
+		).resolves.toEqual({ changed: true });
+		expect(await sourceOf(id)).toBe(
+			"## One\n\nAlpha.\n\nAdded.\n\n## Two\n\nBeta.\n",
+		);
+	});
+
+	it("refuses what the API's append refuses", async () => {
+		const id = await newProtocol(TWO_ITEMS);
+		const published = await newProtocol(TWO_ITEMS, "published");
+		const actor = { kind: "system" } as const;
+		const code = (protocolId: string, anchor: string, markdown: string) =>
+			codeOf(append({ protocolId, anchor, markdown, actor }));
+		expect(await code(id, "one", "\n")).toBe("invalid-input");
+		expect(await code(id, "one", "x".repeat(APPEND_MAX_LENGTH + 1))).toBe(
+			"invalid-input",
+		);
+		expect(await code(id, "three", "Text.")).toBe("agenda-item-not-found");
+		expect(await code(id, "one", "## Another")).toBe("append-changes-agenda");
+		expect(await code(published, "one", "Text.")).toBe("protocol-frozen");
+		expect(await sourceOf(id)).toBe(TWO_ITEMS);
 	});
 });

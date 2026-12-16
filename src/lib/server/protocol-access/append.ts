@@ -10,6 +10,7 @@
  * trips the agenda lock).
  */
 import * as Y from "@y/y";
+import type { ProtocolReader } from "@tingbok/plugin-sdk";
 import { agendaOf, type AgendaRow } from "../indexer/project.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -23,6 +24,7 @@ import {
 	SOURCE_TEXT,
 } from "./document.ts";
 import type { AppendIn } from "./history.ts";
+import { type ProtocolWriteDeps, writeProtocol } from "./protocol-write.ts";
 
 /** The longest text one append may add, in characters. */
 export const APPEND_MAX_LENGTH = 20000;
@@ -62,6 +64,66 @@ function insertionAt(
 	return `${prefix}${body}${nextItem ? "\n\n" : "\n"}`;
 }
 
+/** The body as it is appended, or `invalid-input` for an empty or too long one. */
+function appendBody(markdown: string): string {
+	const body = markdown.replace(/^\n+/, "").trimEnd();
+	if (body === "" || body.length > APPEND_MAX_LENGTH) raise("invalid-input");
+	return body;
+}
+
+/**
+ * Where and what to insert so that `body` ends the item with the anchor. Raises `agenda-item-not-found`, and
+ * `append-changes-agenda` when the text would change the outline.
+ */
+function appendingTo(
+	source: string,
+	anchor: string,
+	body: string,
+	registry: SyntaxRegistry,
+): { offset: number; insertion: string } {
+	const tree = parse(source, registry.parseOptions);
+	const rows = agendaOf(tree);
+	const item = rows.find((candidate) => candidate.anchor === anchor);
+	if (!item) raise("agenda-item-not-found");
+
+	// The next level-2 heading ends the item (agenda items are top-level level-2 headings).
+	const headings = tree.children.filter(
+		(node) => node.type === "heading" && node.depth === 2,
+	);
+	const next = headings[item.position + 1];
+	const offset = next ? (next.position?.start.offset as number) : source.length;
+	const insertion = insertionAt(source, offset, body, next !== undefined);
+	const changed = source.slice(0, offset) + insertion + source.slice(offset);
+	if (
+		outlineOf(agendaOf(parse(changed, registry.parseOptions))) !==
+		outlineOf(rows)
+	) {
+		raise("append-changes-agenda");
+	}
+	return { offset, insertion };
+}
+
+/**
+ * A plugin's append (`ctx.protocols.appendToItem`): the same insertion as the API's, through the plugins'
+ * write path, which checks the user and names them as the author.
+ */
+export function itemAppender(
+	deps: ProtocolWriteDeps,
+): ProtocolReader["appendToItem"] {
+	return async ({ protocolId, anchor, markdown, actor }) => {
+		const body = appendBody(markdown);
+		return writeProtocol(deps, protocolId, actor, (text, registry) => {
+			const { offset, insertion } = appendingTo(
+				text.toString(),
+				anchor,
+				body,
+				registry,
+			);
+			text.insert(offset, insertion);
+		});
+	};
+}
+
 /**
  * Appends Markdown to the end of an agenda item, as an `api` update of the protocol. Resolves with the
  * item's anchor. Typed errors: `protocol-not-found` (also for a key that may not read the protocol),
@@ -74,8 +136,7 @@ export async function appendToAgendaItem(
 ): Promise<{ anchor: string }> {
 	const { actor } = input;
 	if (actor.kind !== "token") raise("unauthenticated");
-	const body = input.markdown.replace(/^\n+/, "").trimEnd();
-	if (body === "" || body.length > APPEND_MAX_LENGTH) raise("invalid-input");
+	const body = appendBody(input.markdown);
 
 	const result = await deps.database.transaction((tx: Transaction) =>
 		appendInTransaction(deps, tx, {
@@ -129,27 +190,12 @@ async function appendInTransaction(
 
 	const { doc } = await readDocument(tx, protocolId);
 	const text = doc.get(SOURCE_TEXT) as Y.Node;
-	const source = text.toString();
-	const registry = deps.registry();
-	const tree = parse(source, registry.parseOptions);
-	const rows = agendaOf(tree);
-	const item = rows.find((candidate) => candidate.anchor === anchor);
-	if (!item) raise("agenda-item-not-found");
-
-	// The next level-2 heading ends the item (agenda items are top-level level-2 headings).
-	const headings = tree.children.filter(
-		(node) => node.type === "heading" && node.depth === 2,
+	const { offset, insertion } = appendingTo(
+		text.toString(),
+		anchor,
+		body,
+		deps.registry(),
 	);
-	const next = headings[item.position + 1];
-	const offset = next ? (next.position?.start.offset as number) : source.length;
-	const insertion = insertionAt(source, offset, body, next !== undefined);
-	const changed = source.slice(0, offset) + insertion + source.slice(offset);
-	if (
-		outlineOf(agendaOf(parse(changed, registry.parseOptions))) !==
-		outlineOf(rows)
-	) {
-		raise("append-changes-agenda");
-	}
 
 	const before = Y.encodeStateVector(doc);
 	text.insert(offset, insertion);
