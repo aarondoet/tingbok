@@ -10,6 +10,7 @@
 		source: string;
 		attributes: Readonly<Record<string, unknown>>;
 		body: string;
+		protocolId: string;
 	};
 
 	let { lang, body }: Props = $props();

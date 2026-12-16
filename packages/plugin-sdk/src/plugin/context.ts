@@ -381,6 +381,18 @@ export interface ProtocolSummary {
 	publishedAt?: Temporal.Instant;
 }
 
+/** A block of a protocol as `editBlocks` passes it: its front matter (an object) and its Markdown body. */
+export interface ProtocolBlockView {
+	readonly data: Readonly<Record<string, unknown>>;
+	readonly body: string;
+}
+
+/** What `editBlocks` writes for one block: the whole front matter and the body; a field left out keeps its value. */
+export interface ProtocolBlockUpdate {
+	readonly data?: Readonly<Record<string, unknown>>;
+	readonly body?: string;
+}
+
 /**
  * The API for core protocol data: reads run as the `system` actor, and the front-matter write is a
  * structured edit (the same path as the editors). Text read with `version: "internal"` carries the
@@ -404,6 +416,21 @@ export interface ProtocolReader {
 		protocolId: string,
 		key: string,
 		change: (current: unknown) => unknown,
+		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
+	): Promise<{ changed: boolean }>;
+	/**
+	 * Changes the blocks of one type that this plugin registered: every such block in a public part of the
+	 * protocol is passed to `change` with its front matter (an object) and its Markdown body, and `change`
+	 * returns the new front matter and body (a field left out keeps its value), or `undefined` to leave the
+	 * block as it is. Blocks in internal parts are never passed. It runs inside the write, so it must be pure
+	 * and quick. The write is a structured edit through the editors' path: a user actor is checked with
+	 * `core:protocol.edit` and their current groups, and is the author of the update. A publishing or
+	 * published protocol is refused, and so are tokens and anonymous callers. Returns whether the text changed.
+	 */
+	editBlocks(
+		protocolId: string,
+		lang: string,
+		change: (block: ProtocolBlockView) => ProtocolBlockUpdate | undefined,
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 	): Promise<{ changed: boolean }>;
 	/**

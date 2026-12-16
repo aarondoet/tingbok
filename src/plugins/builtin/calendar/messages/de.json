@@ -175,7 +175,7 @@
 	},
 	"calendar_pull": {
 		"message": "Termine aus diesem Kalender anzeigen",
-		"description": "Checkbox label: the app reads this calendar (reserved for later)."
+		"description": "Checkbox label: the app reads this calendar, so its Termine erscheinen unter „Meine nächsten Termine“ und in Kalenderblöcken."
 	},
 	"calendar_push": {
 		"message": "Termine hierhin senden",
@@ -388,5 +388,77 @@
 	"error_account_not_found": {
 		"message": "Dieses Konto gibt es nicht mehr.",
 		"description": "Error: the account was removed."
+	},
+	"upcoming_title": {
+		"message": "Meine nächsten Termine",
+		"description": "Überschrift des Dashboard-Abschnitts, der die Termine der nächsten vierzehn Tage zeigt."
+	},
+	"upcoming_intro": {
+		"message": "Ihre Termine für die nächsten 14 Tage aus den Kalendern, die Sie anzeigen lassen.",
+		"description": "Erklärt, welche Termine der Dashboard-Abschnitt „Meine nächsten Termine“ zeigt."
+	},
+	"upcoming_loading": {
+		"message": "Ihre nächsten Termine werden geladen.",
+		"description": "Während der Dashboard-Abschnitt „Meine nächsten Termine“ seine Termine lädt, angesagt."
+	},
+	"error_calendar_not_shared": {
+		"message": "Dieser Block nennt einen Kalender, der nicht geteilt ist. Ein Protokoll zeigt nur geteilte Kalender.",
+		"description": "Angezeigt, wenn ein Block einen Kalender nennt, der kein geteilter Kalender ist; das Speichern oder Veröffentlichen wird abgelehnt."
+	},
+	"error_block_invalid": {
+		"message": "Die Einstellungen dieses Blocks sind ungültig.",
+		"description": "Angezeigt, wenn die Kopfdaten eines Kalenderblocks nicht gelesen werden können."
+	},
+	"error_protocol_not_found": {
+		"message": "Das Protokoll wurde nicht gefunden.",
+		"description": "Angezeigt, wenn das Protokoll eines Kalenderblocks nicht existiert."
+	},
+	"error_forbidden": {
+		"message": "Die Live-Termine dieses Entwurfs sind nicht verfügbar.",
+		"description": "Angezeigt, wenn die Leseberechtigung für den internen Text eines Entwurfs fehlt, den die Live-Termine brauchen."
+	},
+	"block_title": {
+		"message": "Anstehende Termine",
+		"description": "Barrierefreier Name des Bereichs eines Kalenderblocks („Anstehend“)."
+	},
+	"block_loading": {
+		"message": "Die Termine werden geladen.",
+		"description": "Wird angesagt, während ein Kalenderblock seine Termine lädt."
+	},
+	"block_empty": {
+		"message": "Keine Termine in diesem Zeitraum.",
+		"description": "Angezeigt, wenn ein Kalenderblock in seinem Zeitraum keine Termine hat."
+	},
+	"block_live_note": {
+		"message": "Diese Termine werden live aus den geteilten Kalendern gelesen. Das Speichern des Entwurfs schreibt sie als Liste in das Protokoll.",
+		"description": "Erläutert die Live-Ansicht eines Kalenderblocks in einem Entwurf."
+	},
+	"block_captured_note": {
+		"message": "Diese Liste wurde beim Speichern oder Veröffentlichen des Protokolls erfasst.",
+		"description": "Erläutert die erfasste Liste eines Kalenderblocks in einem gespeicherten oder veröffentlichten Protokoll."
+	},
+	"block_capture": {
+		"message": "Jetzt erfassen",
+		"description": "Schaltfläche, die die aktuellen Termine eines Kalenderblocks in seinen Text schreibt."
+	},
+	"block_capture_done": {
+		"message": "Die Termine wurden in das Protokoll übernommen.",
+		"description": "Wird angesagt, nachdem ein Kalenderblock seine Termine erfasst hat."
+	},
+	"block_add_open": {
+		"message": "Termin hinzufügen",
+		"description": "Schaltfläche, die das Formular öffnet, um aus einem Kalenderblock einen Termin in einem geteilten Kalender anzulegen."
+	},
+	"block_add_close": {
+		"message": "Formular ausblenden",
+		"description": "Schaltfläche, die das Formular zum Hinzufügen eines Termins in einem Kalenderblock schließt."
+	},
+	"block_add_heading": {
+		"message": "Neuer Termin in einem geteilten Kalender",
+		"description": "Überschrift des Formulars zum Hinzufügen eines Termins in einem Kalenderblock."
+	},
+	"block_list_label": {
+		"message": "Termine",
+		"description": "Barrierefreier Name der Terminliste eines Kalenderblocks."
 	}
 }

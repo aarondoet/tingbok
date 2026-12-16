@@ -24,6 +24,11 @@ export interface FakeCaldavOptions {
 		/** Whether the server reports the calendar's change tag (default: yes). */
 		ctag?: boolean;
 	}[];
+	/**
+	 * Whether the server answers `sync-collection` REPORTs (default: yes). Without it a REPORT is refused with 501,
+	 * so a client has to fall back to listing the ETags of a collection.
+	 */
+	syncCollection?: boolean;
 }
 
 export interface StoredObject {
@@ -51,6 +56,8 @@ export interface FakeCaldav {
 	externalWrite(path: string, data: string): void;
 	/** Removes an object as another client would. */
 	externalRemove(path: string): void;
+	/** How many `sync-collection` REPORTs were answered (the fallback path of a client never sends one). */
+	syncReports: number;
 	close(): Promise<void>;
 }
 
@@ -108,6 +115,13 @@ export async function startFakeCaldav(
 	const requests: RecordedRequest[] = [];
 	let counter = 0;
 	const newEtag = () => `"etag-${++counter}"`;
+	// Every change of an object, numbered: a sync token names the last number its client has seen.
+	const changes: { seq: number; path: string; deleted: boolean }[] = [];
+	let seq = 0;
+	const record = (path: string, deleted: boolean) => {
+		changes.push({ seq: ++seq, path, deleted });
+	};
+	let syncReports = 0;
 	const principal = `${BASE_PATH}/principals/${options.username}/`;
 	const home = `${BASE_PATH}/calendars/${options.username}/`;
 
@@ -182,7 +196,73 @@ export async function startFakeCaldav(
 				);
 				return;
 			}
+			if (path.startsWith(home) && path.endsWith("/") && path !== home) {
+				// A calendar's members: the collection itself and each object with its ETag.
+				const members = [...objects.entries()]
+					.filter(
+						([p]) => p.startsWith(path) && !p.slice(path.length).includes("/"),
+					)
+					.map(([p, o]) => responseOf(p, `<d:getetag>${o.etag}</d:getetag>`));
+				send(
+					response,
+					207,
+					multistatus([
+						responseOf(
+							path,
+							"<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>",
+						),
+						...members,
+					]),
+				);
+				return;
+			}
 			send(response, 404);
+			return;
+		}
+		if (method === "REPORT") {
+			if (options.syncCollection === false) {
+				send(response, 501);
+				return;
+			}
+			syncReports += 1;
+			const token = /sync-token>([^<]*)</.exec(body)?.[1] ?? "";
+			const since = token === "" ? 0 : Number(/sync-(\d+)$/.exec(token)?.[1]);
+			if (token !== "" && (!Number.isFinite(since) || since > seq)) {
+				send(
+					response,
+					403,
+					'<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>',
+				);
+				return;
+			}
+			const latest = new Map<string, { seq: number; deleted: boolean }>();
+			if (token === "") {
+				for (const objectPath of objects.keys()) {
+					if (objectPath.startsWith(path)) {
+						latest.set(objectPath, { seq: 0, deleted: false });
+					}
+				}
+			}
+			for (const change of changes) {
+				if (change.seq > since && change.path.startsWith(path)) {
+					latest.set(change.path, { seq: change.seq, deleted: change.deleted });
+				}
+			}
+			const entries = [...latest.entries()].map(([p, change]) => {
+				const object = objects.get(p);
+				if (object === undefined || change.deleted) {
+					return `<d:response><d:href>${p}</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>`;
+				}
+				return responseOf(p, `<d:getetag>${object.etag}</d:getetag>`);
+			});
+			send(
+				response,
+				207,
+				multistatus(entries).replace(
+					"</d:multistatus>",
+					`<d:sync-token>sync-${seq}</d:sync-token></d:multistatus>`,
+				),
+			);
 			return;
 		}
 		if (method === "PUT") {
@@ -205,6 +285,7 @@ export async function startFakeCaldav(
 			}
 			const etag = newEtag();
 			objects.set(path, { etag, data: body });
+			record(path, false);
 			send(response, existing === undefined ? 201 : 204, "", { etag });
 			return;
 		}
@@ -220,6 +301,7 @@ export async function startFakeCaldav(
 				return;
 			}
 			objects.delete(path);
+			record(path, true);
 			send(response, 204);
 			return;
 		}
@@ -244,9 +326,14 @@ export async function startFakeCaldav(
 		requests,
 		externalWrite(path, data) {
 			objects.set(path, { etag: newEtag(), data });
+			record(path, false);
 		},
 		externalRemove(path) {
 			objects.delete(path);
+			record(path, true);
+		},
+		get syncReports() {
+			return syncReports;
 		},
 		close: () =>
 			new Promise<void>((resolve, reject) =>

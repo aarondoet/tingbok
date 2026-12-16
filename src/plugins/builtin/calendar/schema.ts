@@ -91,6 +91,10 @@ export const calendar = calendarSchema.table(
 		href: text("href").notNull(),
 		displayName: text("display_name").notNull(),
 		ctag: text("ctag"),
+		/** The WebDAV sync token of the last pull that was applied (null: the next pull is a full one). */
+		syncToken: text("sync_token"),
+		/** When the last pull was applied, as an ISO instant; older mirrors are refreshed on read. */
+		pulledAt: text("pulled_at"),
 		pull: boolean("pull").notNull().default(false),
 		push: boolean("push").notNull().default(false),
 		isDefault: boolean("is_default").notNull().default(false),
@@ -223,4 +227,51 @@ export const feedToken = calendarSchema.table(
 		createdAt: text("created_at").notNull(),
 	},
 	(table) => [uniqueIndex("calendar_feed_token_hash_idx").on(table.tokenHash)],
+);
+
+/**
+ * A mirror of one pulled calendar object, or of one of its occurrences that was overridden (`RECURRENCE-ID`):
+ * the `VEVENT` as the server holds it, with its wall-clock start and end and the zone those are in. Pulled
+ * events are read-only; the mirror is replaced object by object whenever the server reports a change. Recurring
+ * events are expanded at query time from `ical` (see `expand.ts`), so the mirror keeps the master once.
+ */
+export const calendarEvent = calendarSchema.table(
+	"calendar_event",
+	{
+		id: text("id").primaryKey(),
+		calendarId: text("calendar_id")
+			.notNull()
+			.references(() => calendar.id, { onDelete: "cascade" }),
+		/** The object's absolute URL on the server. */
+		href: text("href").notNull(),
+		/** `""` for the master event of an object, otherwise the `RECURRENCE-ID` text of an override. */
+		recurrenceKey: text("recurrence_key").notNull().default(""),
+		uid: text("uid").notNull(),
+		etag: text("etag"),
+		/** The whole object (the iCalendar text the server returned). */
+		ical: text("ical").notNull(),
+		summary: text("summary").notNull(),
+		location: text("location"),
+		status: text("status").notNull(),
+		allDay: boolean("all_day").notNull(),
+		/** The wall-clock start and end (`2026-12-12` or `2026-12-12T18:00:00`), as the event states them. */
+		startWall: text("start_wall").notNull(),
+		endWall: text("end_wall"),
+		/** The zone the wall-clock values are in (an IANA name); absent for a floating or all-day event. */
+		tzid: text("tzid"),
+		/** Whether the event recurs (has an `RRULE`): such rows are expanded for every range. */
+		recurs: boolean("recurs").notNull().default(false),
+		updatedAt: text("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("calendar_event_target_idx").on(
+			table.calendarId,
+			table.href,
+			table.recurrenceKey,
+		),
+		index("calendar_event_calendar_start_idx").on(
+			table.calendarId,
+			table.startWall,
+		),
+	],
 );

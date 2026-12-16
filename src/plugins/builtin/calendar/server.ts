@@ -1,4 +1,9 @@
-import { defineServer, exportsFor, type PluginDb } from "@tingbok/plugin-sdk";
+import {
+	defineServer,
+	exportsFor,
+	HookAbort,
+	type PluginDb,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import * as v from "valibot";
@@ -15,7 +20,17 @@ import {
 	discoverCalendars,
 	connectionFailure,
 } from "./dav.ts";
+import { m } from "./i18n.gen.js";
+import {
+	BLOCK_LANG,
+	blockData,
+	captureBody,
+	sharedIdsOf,
+	windowOf,
+} from "./block.ts";
 import { buildICS, buildIcs } from "./ics.ts";
+import { listEventsFor } from "./listing.ts";
+import { pullKeyOf, rowsOf, runPull, type PullEnv } from "./pull.ts";
 import {
 	type FeedEnv,
 	feedBody,
@@ -30,7 +45,14 @@ import {
 } from "./feed.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
 import { globalSettings, REMOVE_MODES, typeSettings } from "./manifest.ts";
-import { account, calendar, kindSetting, link, sourceEvent } from "./schema.ts";
+import {
+	account,
+	calendar,
+	calendarEvent,
+	kindSetting,
+	link,
+	sourceEvent,
+} from "./schema.ts";
 import { filenameFor, putEvent, runPush } from "./push.ts";
 import {
 	newId,
@@ -52,6 +74,7 @@ type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 const PERMISSION_READ = "builtin:calendar.read";
 const PERMISSION_CREATE = "builtin:calendar.create-event";
 const PERMISSION_MANAGE = "builtin:calendar.manage";
+const PLUGIN_ID = "builtin:calendar";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
@@ -88,6 +111,36 @@ const accountInput = v.object({
 	serverUrl,
 	username,
 	password,
+});
+
+/** A new event, as the user writes it: a date (all day) or a date and time, with an optional end and details. */
+const eventInput = v.object({
+	calendarId: id,
+	title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
+	start: v.pipe(v.string(), v.minLength(10), v.maxLength(19)),
+	end: v.optional(v.pipe(v.string(), v.minLength(10), v.maxLength(19))),
+	allDay: v.boolean(),
+	location: v.optional(v.pipe(v.string(), v.maxLength(300))),
+	description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
+});
+
+/** One event occurrence, as the reader sees it (see `EventOccurrence` in listing.ts). */
+const occurrenceSchema = v.object({
+	id: v.string(),
+	calendarId: v.string(),
+	href: v.string(),
+	title: v.string(),
+	start: v.string(),
+	end: v.optional(v.string()),
+	allDay: v.boolean(),
+	startsAt: v.string(),
+	endsAt: v.string(),
+	calendar: v.object({
+		id: v.string(),
+		name: v.string(),
+		scope: v.picklist(["user", "shared"]),
+	}),
+	flagged: v.boolean(),
 });
 
 const declared = {
@@ -185,20 +238,42 @@ const declared = {
 		output: v.object({}),
 	},
 	createEvent: {
-		input: v.object({
-			calendarId: id,
-			title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
-			start: v.pipe(v.string(), v.minLength(10), v.maxLength(19)),
-			end: v.optional(v.pipe(v.string(), v.minLength(10), v.maxLength(19))),
-			allDay: v.boolean(),
-			location: v.optional(v.pipe(v.string(), v.maxLength(300))),
-			description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
-		}),
+		input: eventInput,
 		output: v.object({ href: v.string() }),
+	},
+	createSharedEvent: {
+		input: eventInput,
+		output: v.object({ href: v.string() }),
+	},
+	blockEvents: {
+		input: v.object({
+			protocolId: id,
+			attributes: v.record(v.string(), v.unknown()),
+		}),
+		output: v.object({
+			// `captured`: the protocol is saved or published, so the block shows its captured list instead.
+			mode: v.picklist(["live", "captured"]),
+			events: v.array(occurrenceSchema),
+			// The shared calendars the user may add an event to from the block.
+			addable: v.array(v.object({ id: v.string(), name: v.string() })),
+		}),
+	},
+	captureNow: {
+		input: v.object({ protocolId: id }),
+		output: v.object({}),
 	},
 	resyncAll: {
 		input: v.object({}),
 		output: v.object({}),
+	},
+	events: {
+		input: v.object({
+			days: v.optional(
+				v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(90)),
+				30,
+			),
+		}),
+		output: v.array(occurrenceSchema),
 	},
 	feedStatus: {
 		input: v.object({}),
@@ -320,7 +395,204 @@ export default defineServer({
 			});
 		});
 
+		/** The environment of a pull: the account's connection, and the queue of the next pull. */
+		const pullEnvWith = (): PullEnv => ({
+			now: nowInstant,
+			connectionOf,
+			schedule: async (calendarId, at) => {
+				await ctx.jobs.enqueue(
+					"pull",
+					{ calendarId },
+					{ key: pullKeyOf(calendarId, at), startAfter: at },
+				);
+			},
+		});
+		/** Queues a pull of a calendar now, unless one is queued for this slot already. */
+		const refreshNow = async (calendarId: string) => {
+			await ctx.jobs.enqueue(
+				"pull",
+				{ calendarId },
+				{ key: pullKeyOf(calendarId, nowInstant()) },
+			);
+		};
+		const listingEnv = () => ({
+			now: nowInstant,
+			zoneOf: (userId: string | undefined) =>
+				ctx.time.getTimezone(userId === undefined ? {} : { userId }),
+			refresh: refreshNow,
+		});
+
+		/**
+		 * The calendar rows of the given IDs when every one of them is a shared calendar; `undefined` when any is
+		 * a user's own calendar or unknown (the two are not told apart: a block never names a private calendar).
+		 */
+		const sharedRowsOf = async (db: PluginDb, calendarIds: string[]) => {
+			if (calendarIds.length === 0) return [];
+			const rows = await db
+				.select({ row: calendar, scope: account.scope })
+				.from(calendar)
+				.innerJoin(account, eq(account.id, calendar.accountId))
+				.where(inArray(calendar.id, calendarIds));
+			const shared = rows.filter((item) => item.scope === "shared");
+			return shared.length === calendarIds.length ? shared : undefined;
+		};
+
+		/**
+		 * Writes the event's object to its calendar and mirrors it at once, so the event shows before the next pull.
+		 * A `shared` create takes shared calendars only; the calendar must be one the user may write to.
+		 */
+		const createEventIn = async (
+			db: PluginDb,
+			userId: string,
+			input: v.InferOutput<typeof eventInput>,
+			scope: "any" | "shared",
+		): Promise<{ href: string }> => {
+			const [found] = await db
+				.select({ target: calendar, owner: account })
+				.from(calendar)
+				.innerJoin(account, eq(account.id, calendar.accountId))
+				.where(eq(calendar.id, input.calendarId));
+			const writable = (
+				await calendarsFor(db, userId, { writable: true })
+			).some((item) => item.id === input.calendarId);
+			if (
+				found === undefined ||
+				!found.target.push ||
+				!writable ||
+				(scope === "shared" && found.owner.scope !== "shared")
+			) {
+				throw new Error("calendar-not-found");
+			}
+			const { target, owner } = found;
+			const start = input.allDay
+				? Temporal.PlainDate.from(input.start.slice(0, 10))
+				: Temporal.PlainDateTime.from(input.start);
+			const end =
+				input.end === undefined
+					? undefined
+					: input.allDay
+						? Temporal.PlainDate.from(input.end.slice(0, 10))
+						: Temporal.PlainDateTime.from(input.end);
+			const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
+			const zone = await ctx.time.getTimezone({ userId });
+			const ics = buildIcs(
+				{
+					uid,
+					stamp: nowInstant(),
+					title: input.title,
+					start,
+					...(end === undefined ? {} : { end }),
+					...(input.location ? { location: input.location } : {}),
+					...(input.description ? { description: input.description } : {}),
+					status: "CONFIRMED",
+				},
+				zone,
+			);
+			const written = await putEvent(
+				connectionOf(owner),
+				{ calendarHref: target.href, filename: filenameFor(uid) },
+				ics,
+			);
+			const mirror = rowsOf(
+				target.id,
+				{ href: written.href, etag: written.etag, data: ics },
+				nowInstant().toString(),
+			);
+			await db.transaction(async (tx) => {
+				await tx
+					.delete(calendarEvent)
+					.where(
+						and(
+							eq(calendarEvent.calendarId, target.id),
+							eq(calendarEvent.href, written.href),
+						),
+					);
+				for (const row of mirror) await tx.insert(calendarEvent).values(row);
+			});
+			return { href: written.href };
+		};
+
+		/**
+		 * Writes the captured list of every calendar block of a protocol that is a draft. A block that names a
+		 * calendar which is not shared is refused in one of three ways: `skip` leaves it alone (a save), `veto`
+		 * aborts the publish, `fail` throws (the user's "Capture now"). The list is written as a system edit,
+		 * and only where it differs from the body, so a repeated capture changes nothing.
+		 */
+		const captureBlocks = async (
+			protocolId: string,
+			actor: Actor,
+			refusal: "skip" | "veto" | "fail",
+		): Promise<void> => {
+			const protocol = await ctx.protocols.get(protocolId);
+			if (protocol === undefined || protocol.status !== "draft") return;
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: "public",
+			});
+			if (tree === undefined) return;
+			const typeShared = await sharedCalendarOf({ typeId: protocol.typeId });
+			const zone = await ctx.time.getTimezone({
+				protocolId,
+				typeId: protocol.typeId,
+			});
+			const now = nowInstant();
+			// The list per front matter: the edit passes each block with its front matter, which names the list.
+			const lists = new Map<string, string>();
+			for (const node of tree.children) {
+				if (
+					node.type !== "block" ||
+					node.pluginId !== PLUGIN_ID ||
+					node.access !== "public"
+				) {
+					continue;
+				}
+				const frontMatter = node.frontMatter as { data: unknown };
+				const parsed = v.safeParse(blockData, frontMatter.data);
+				if (!parsed.success) continue;
+				const ids = sharedIdsOf(parsed.output, typeShared);
+				if ((await sharedRowsOf(ctx.db, ids)) === undefined) {
+					if (refusal === "skip") continue;
+					if (refusal === "veto") {
+						throw new HookAbort(m.error_calendar_not_shared);
+					}
+					throw new Error("calendar-not-shared");
+				}
+				const window = windowOf(parsed.output, protocol, now, zone);
+				const events = await listEventsFor(ctx.db, listingEnv(), {
+					calendarIds: ids,
+					from: window.from,
+					to: window.to,
+				});
+				lists.set(
+					JSON.stringify(frontMatter.data),
+					captureBody(
+						events.map((item) => ({
+							title: item.title,
+							start: item.start,
+							allDay: item.allDay,
+							calendarName: item.calendar.name,
+						})),
+						parsed.output.max,
+					),
+				);
+			}
+			if (lists.size === 0) return;
+			const stamp = nowInstant().toString();
+			await ctx.protocols.editBlocks(
+				protocolId,
+				BLOCK_LANG,
+				(block) => {
+					const body = lists.get(JSON.stringify(block.data));
+					if (body === undefined || body === block.body) return undefined;
+					return { body, data: { ...block.data, captured: stamp } };
+				},
+				actor,
+			);
+		};
+
 		// Jobs.
+		ctx.jobs.define<{ calendarId: string }>("pull", async ({ calendarId }) => {
+			await runPull(ctx.db, pullEnvWith(), calendarId);
+		});
 		ctx.jobs.define<{ sourceKey: string; calendarId: string; version: number }>(
 			"push",
 			async (job) => {
@@ -520,13 +792,35 @@ export default defineServer({
 					throw new Error("calendar-not-found");
 				}
 				const { calendarId, ...flags } = input;
-				return setCalendarFlags(
+				const saved = await setCalendarFlags(
 					db,
 					{ now: () => nowInstant().toString() },
 					calendarId,
 					{ ownerId: userId, shared },
 					flags,
 				);
+				// A calendar that starts being pulled is read at once, not at its first interval.
+				if (saved.pull) await refreshNow(calendarId);
+				return saved;
+			},
+		});
+
+		ctx.actions.define("events", {
+			...declared.events,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor, db }) => {
+				const userId = userOf(actor);
+				const now = nowInstant();
+				const calendarIds = (await calendarsFor(db, userId))
+					.filter((item) => item.pull)
+					.map((item) => item.id);
+				const items = await listEventsFor(db, listingEnv(), {
+					userId,
+					calendarIds,
+					from: now,
+					to: now.add({ hours: 24 * input.days }),
+				});
+				return items;
 			},
 		});
 
@@ -634,51 +928,82 @@ export default defineServer({
 		ctx.actions.define("createEvent", {
 			...declared.createEvent,
 			permission: PERMISSION_CREATE,
+			handler: async (input, { actor, db }) =>
+				createEventIn(db, userOf(actor), input, "any"),
+		});
+
+		ctx.actions.define("createSharedEvent", {
+			...declared.createSharedEvent,
+			permission: PERMISSION_CREATE,
+			handler: async (input, { actor, db }) =>
+				createEventIn(db, userOf(actor), input, "shared"),
+		});
+
+		ctx.actions.define("blockEvents", {
+			...declared.blockEvents,
+			permission: PERMISSION_READ,
 			handler: async (input, { actor, db }) => {
-				const userId = userOf(actor);
-				const [found] = await db
-					.select({ target: calendar, owner: account })
-					.from(calendar)
-					.innerJoin(account, eq(account.id, calendar.accountId))
-					.where(eq(calendar.id, input.calendarId));
-				const writable = (
-					await calendarsFor(db, userId, { writable: true })
-				).some((item) => item.id === input.calendarId);
-				if (found === undefined || !found.target.push || !writable) {
-					throw new Error("calendar-not-found");
+				const protocol = await ctx.protocols.get(input.protocolId);
+				if (protocol === undefined) throw new Error("protocol-not-found");
+				// A saved or published protocol shows its captured list (its body), never the live calendars.
+				if (protocol.status !== "draft") {
+					return { mode: "captured" as const, events: [], addable: [] };
 				}
-				const { target, owner } = found;
-				const start = input.allDay
-					? Temporal.PlainDate.from(input.start.slice(0, 10))
-					: Temporal.PlainDateTime.from(input.start);
-				const end =
-					input.end === undefined
-						? undefined
-						: input.allDay
-							? Temporal.PlainDate.from(input.end.slice(0, 10))
-							: Temporal.PlainDateTime.from(input.end);
-				const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
-				const zone = await ctx.time.getTimezone({ userId });
-				const ics = buildIcs(
-					{
-						uid,
-						stamp: nowInstant(),
-						title: input.title,
-						start,
-						...(end === undefined ? {} : { end }),
-						...(input.location ? { location: input.location } : {}),
-						...(input.description ? { description: input.description } : {}),
-						status: "CONFIRMED",
-					},
-					zone,
+				if (!(await ctx.access.canReadInternal(actor, input.protocolId))) {
+					throw new Error("forbidden");
+				}
+				const parsed = v.safeParse(blockData, input.attributes);
+				if (!parsed.success) throw new Error("block-invalid");
+				const typeShared = await sharedCalendarOf({ typeId: protocol.typeId });
+				const ids = sharedIdsOf(parsed.output, typeShared);
+				const rows = await sharedRowsOf(db, ids);
+				if (rows === undefined) throw new Error("calendar-not-shared");
+				const zone = await ctx.time.getTimezone({
+					protocolId: input.protocolId,
+					typeId: protocol.typeId,
+				});
+				const window = windowOf(parsed.output, protocol, nowInstant(), zone);
+				const events = await listEventsFor(db, listingEnv(), {
+					calendarIds: ids,
+					from: window.from,
+					to: window.to,
+				});
+				const max = parsed.output.max;
+				const canCreate = await ctx.permissions.allows(
+					actor,
+					PERMISSION_CREATE,
 				);
-				const written = await putEvent(
-					connectionOf(owner),
-					{ calendarHref: target.href, filename: filenameFor(uid) },
-					ics,
-				);
-				return { href: written.href };
+				return {
+					mode: "live" as const,
+					events: max === undefined ? events : events.slice(0, max),
+					addable: canCreate
+						? rows
+								.filter((item) => item.row.push)
+								.map((item) => ({
+									id: item.row.id,
+									name: item.row.displayName,
+								}))
+						: [],
+				};
 			},
+		});
+
+		ctx.actions.define("captureNow", {
+			...declared.captureNow,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				await captureBlocks(input.protocolId, actor, "fail");
+				return {};
+			},
+		});
+
+		// The capture of the calendar blocks. A publish captures first, while the protocol is still a draft, and a
+		// refused calendar vetoes the publish. Each save of a draft by a person captures again, as a system edit.
+		ctx.hooks.before("protocol.before-publish", async ({ protocolId }) => {
+			await captureBlocks(protocolId, { kind: "system" }, "veto");
+		});
+		ctx.hooks.after("document.draft-saved", async ({ protocolId }) => {
+			await captureBlocks(protocolId, { kind: "system" }, "skip");
 		});
 
 		// -- Feed -----------------------------------------------------------------------------------
@@ -838,6 +1163,12 @@ export default defineServer({
 				return [...new Set(rows.map((row) => row.sourceKey))];
 			},
 			buildICS: (entries) => buildICS(entries),
+			listEvents: async (query) => listEventsFor(ctx.db, listingEnv(), query),
+			syncNow: async (userId) => {
+				for (const item of await calendarsFor(ctx.db, userId)) {
+					if (item.pull) await refreshNow(item.id);
+				}
+			},
 			listCalendars: async (userId, options) =>
 				calendarsFor(ctx.db, userId, options),
 			getDefaultCalendar: async (userId) => {

@@ -13,6 +13,10 @@ const CODES: Record<string, () => string> = {
 	"default-needs-push": () => m.error_default_needs_push(),
 	"source-kind-unknown": () => m.error_source_kind_unknown(),
 	"account-not-found": () => m.error_account_not_found(),
+	"calendar-not-shared": () => m.error_calendar_not_shared(),
+	"block-invalid": () => m.error_block_invalid(),
+	"protocol-not-found": () => m.error_protocol_not_found(),
+	forbidden: () => m.error_forbidden(),
 };
 
 /** The text to show for an error an action threw. */

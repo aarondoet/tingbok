@@ -125,6 +125,20 @@ export interface TestProtocol {
 	publishedAt?: string;
 	publicText: string;
 	internalText: string;
+	/**
+	 * The protocol's block nodes, for a test of a plugin's blocks. Without them the reader serves no tree, and a
+	 * block write changes nothing. With them the tree holds the public blocks, and a write changes the block it matches.
+	 */
+	blocks?: TestBlock[];
+}
+
+/** A block of a testkit protocol: its owner and name, its front matter and its Markdown body. */
+export interface TestBlock {
+	pluginId: string;
+	lang: string;
+	access: "public" | "internal";
+	data: Record<string, unknown>;
+	body: string;
 }
 
 /** The date every fake protocol is held on (the summaries serve one date). */
@@ -141,6 +155,22 @@ export interface RecordedEvent {
 export interface RecordedJob {
 	name: string;
 	payload: unknown;
+}
+
+/** A call of `ctx.protocols.editBlocks` a plugin made: the protocol, the block type and the actor. The change is kept for the test to run. */
+export interface RecordedBlockWrite {
+	protocolId: string;
+	lang: string;
+	actor: { kind: string; id?: string };
+	change: (block: {
+		readonly data: Readonly<Record<string, unknown>>;
+		readonly body: string;
+	}) =>
+		| {
+				readonly data?: Readonly<Record<string, unknown>>;
+				readonly body?: string;
+		  }
+		| undefined;
 }
 
 /** A line the testkit's logger recorded. */
@@ -160,6 +190,8 @@ export interface TestHost {
 	readonly events: readonly RecordedEvent[];
 	/** The jobs the plugins enqueued. The queue does not run them: a test asserts on what was queued. */
 	readonly enqueued: readonly RecordedJob[];
+	/** The block writes the plugins made (`ctx.protocols.editBlocks`). The testkit keeps no document, so none changes. */
+	readonly blockWrites: readonly RecordedBlockWrite[];
 	readonly logs: readonly LogEntry[];
 	readonly clock: FakeClock;
 	/** Exports of a plugin whose setup ran (undefined when it is not running). */
@@ -192,6 +224,7 @@ export interface TestHost {
 /** `ctx.protocols` over fixed protocols: the public text, or the full one for `version: "internal"`. */
 function fakeProtocolReader(
 	protocols: readonly TestProtocol[],
+	blockWrites: RecordedBlockWrite[],
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
 	return {
@@ -216,9 +249,39 @@ function fakeProtocolReader(
 			if (!found) return undefined;
 			return version === "internal" ? found.internalText : found.publicText;
 		},
-		// The testkit has no syntax engine or document store: a fake protocol has no tree, and a write changes nothing.
-		readTree: async () => undefined,
+		// The testkit has no syntax engine or document store: a fake protocol without blocks has no tree, and a write
+		// changes nothing. The blocks of a fake protocol form its tree, and a write changes the public blocks it names.
+		readTree: async (id) => {
+			const found = find(id);
+			if (found === undefined || found.blocks === undefined) return undefined;
+			return {
+				type: "root",
+				access: "public",
+				children: found.blocks
+					.filter((block) => block.access === "public")
+					.map((block) => ({
+						type: "block",
+						access: block.access,
+						lang: block.lang,
+						pluginId: block.pluginId,
+						frontMatter: { source: "", line: 1, data: block.data },
+						body: block.body,
+					})),
+			};
+		},
 		editFrontMatter: async () => ({ changed: false }),
+		editBlocks: async (protocolId, lang, change, actor) => {
+			blockWrites.push({ protocolId, lang, actor, change });
+			let changed = false;
+			for (const block of find(protocolId)?.blocks ?? []) {
+				if (block.lang !== lang || block.access !== "public") continue;
+				const update = change({ data: block.data, body: block.body });
+				if (update === undefined) continue;
+				Object.assign(block, update);
+				changed = true;
+			}
+			return { changed };
+		},
 		listAttachments: async () => [],
 		// A type is known when a fake protocol names it.
 		getType: async (typeId) =>
@@ -646,6 +709,7 @@ export async function createTestHost(
 			}),
 	});
 	const enqueued: RecordedJob[] = [];
+	const blockWrites: RecordedBlockWrite[] = [];
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		subscribeEvent: () => {},
@@ -695,7 +759,7 @@ export async function createTestHost(
 				timeZone: async () => timeZone,
 				...(options.protocols
 					? {
-							protocols: fakeProtocolReader(options.protocols),
+							protocols: fakeProtocolReader(options.protocols, blockWrites),
 							access: {
 								canReadInternal: async (actor) => actor.kind === "system",
 							},
@@ -716,6 +780,7 @@ export async function createTestHost(
 		hooks,
 		events,
 		enqueued,
+		blockWrites,
 		logs,
 		clock,
 		// A plugin reads its own exports, which is never an undeclared read.

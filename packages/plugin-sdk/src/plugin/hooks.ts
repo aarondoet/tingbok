@@ -130,6 +130,12 @@ export interface CoreHookPoints {
 		ProtocolRefPayload & { upToId: number },
 		"after"
 	>;
+	/**
+	 * After a user saved the text of a draft (the save is indexed): fired once per indexing that follows user
+	 * edits, in the outbox, so a handler may run more than once and must be idempotent. Saves made by the
+	 * system (a plugin's own edits) do not fire it, so a handler's edit cannot trigger itself.
+	 */
+	"document.draft-saved": HookSpec<ProtocolRefPayload, "after">;
 	/** Runs before a rule locks the protocol's agenda (`agenda_locked_at`); a handler may veto the lock. */
 	"agenda.lock": HookSpec<ProtocolRefPayload, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;

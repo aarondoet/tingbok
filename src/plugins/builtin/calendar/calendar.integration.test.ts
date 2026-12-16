@@ -123,6 +123,9 @@ async function runQueued(): Promise<void> {
 		while (processed < host.enqueued.length) {
 			const job = host.enqueued[processed]!;
 			processed += 1;
+			// A pull queues the next pull on its own (a periodic chain), so the drain leaves pulls to the tests
+			// that run them (calendar.pull.integration.test.ts); otherwise the drain would never end.
+			if (job.name === `${CAL}/pull`) continue;
 			await host.runJob(CAL, job.name.slice(`${CAL}/`.length), job.payload);
 		}
 	}

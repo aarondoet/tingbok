@@ -180,6 +180,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"readText",
 				"readTree",
 				"editFrontMatter",
+				"editBlocks",
 				"listAttachments",
 				"getType",
 				"listIds",

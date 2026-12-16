@@ -93,7 +93,7 @@ registerPermission({
 		"src/lib/server/api/operations.ts",
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/protocol-access/append.ts",
-		"src/lib/server/protocol-access/front-matter-write.ts",
+		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/plugins/builtin/attendance/server.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",

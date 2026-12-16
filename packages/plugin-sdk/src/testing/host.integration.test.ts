@@ -90,6 +90,84 @@ describe("createTestHost over PostgreSQL", () => {
 describe("the testkit's protocol reader", () => {
 	const database = useTestDatabase();
 
+	it("serves a protocol's public blocks as its tree, and applies a block write to the public blocks it names", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const blocks = [
+			{
+				pluginId: "example:notes",
+				lang: "note",
+				access: "public" as const,
+				data: { n: 1 },
+				body: "one",
+			},
+			{
+				pluginId: "example:notes",
+				lang: "note",
+				access: "internal" as const,
+				data: {},
+				body: "secret",
+			},
+		];
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [
+				{ id: "t", publicText: "", internalText: "", blocks },
+				{ id: "u", publicText: "", internalText: "" },
+			],
+		});
+		try {
+			const ctx = captured!;
+			const tree = await ctx.protocols.readTree("t", { version: "public" });
+			expect(tree?.children.map((node) => node.lang)).toEqual(["note"]);
+			expect(
+				await ctx.protocols.readTree("zz", { version: "public" }),
+			).toBeUndefined();
+			expect(
+				await ctx.protocols.readTree("u", { version: "public" }),
+			).toBeUndefined();
+			const system = { kind: "system" } as const;
+			expect(
+				await ctx.protocols.editBlocks(
+					"t",
+					"note",
+					(block) => ({ body: `${block.body}!` }),
+					system,
+				),
+			).toEqual({ changed: true });
+			expect(blocks[0]!.body).toBe("one!");
+			expect(blocks[1]!.body).toBe("secret");
+			expect(
+				await ctx.protocols.editBlocks("t", "other", () => undefined, system),
+			).toEqual({ changed: false });
+			expect(
+				await ctx.protocols.editBlocks(
+					"u",
+					"note",
+					() => ({ body: "x" }),
+					system,
+				),
+			).toEqual({ changed: false });
+			expect(
+				await ctx.protocols.editBlocks(
+					"zz",
+					"note",
+					() => ({ body: "x" }),
+					system,
+				),
+			).toEqual({ changed: false });
+		} finally {
+			await host.close();
+		}
+	});
+
 	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;

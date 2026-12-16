@@ -11,7 +11,7 @@ Open **Settings → Calendars** to add an account:
 
 Each calendar of an account has two switches:
 
-- **Show events from this calendar** marks a calendar whose events the app may read. Reading them in the app's lists comes in a later release; the setting is kept now.
+- **Show events from this calendar** marks a calendar whose events the app reads. Its events are read-only in the app and appear under **My upcoming** (see below).
 - **Send events here** lets the app write events into the calendar.
 
 One calendar is your **default**. It must receive events.
@@ -19,6 +19,30 @@ One calendar is your **default**. It must receive events.
 ## What you receive
 
 Under **What you receive** you see each kind of event the app can send, such as meeting dates or todo deadlines. Switch a kind on or off, and choose the calendar it goes to: **My default calendar**, or any calendar that receives events. Each kind starts switched on or off as the app defines it.
+
+## My upcoming
+
+The dashboard shows **My upcoming**: your events for the next 14 days, from the calendars you chose to show. Recurring events appear on each date they happen, and an event that someone changed in a calendar app is marked *Changed in the calendar*. The app fetches changes from the calendar servers at most every five minutes, when a calendar's copy is older than that and someone opens the list. A calendar server that cannot be reached leaves its last copy in place. Events of a shared calendar that is shown appear for every signed-in person.
+
+## The Upcoming block
+
+A protocol shows the events of shared calendars with a block whose fence name is `upcoming` (or `calendar`). Its front matter sets the window and the calendars:
+
+````markdown
+```upcoming
+range: P7D
+from: protocol
+calendars: [type]
+max: 20
+```
+````
+
+- `range` is the length of the window, as an ISO duration. The default is `P30D`.
+- `from` is where the window starts: `protocol` (the protocol's date, the default), `now`, or a date such as `2027-03-01`.
+- `calendars` lists shared calendars by ID. `type` stands for the meeting type's shared calendar. A block can show only shared calendars: one that names your own calendar is refused when the protocol is saved or published.
+- `max` limits the number of events shown.
+
+While the protocol is a draft, the block shows its events live. **Capture now** writes the current list into the block's body, and saving or publishing the draft captures it again. A published protocol shows the list as it was captured. **Add event** creates an event in a shared calendar, and the new event appears in the block at once.
 
 ## Your calendar feed
 

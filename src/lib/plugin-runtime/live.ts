@@ -69,6 +69,7 @@ import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
 import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
+import { blockWriter } from "../server/protocol-access/block-write.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
 	activePluginIds,
@@ -436,6 +437,13 @@ function contextFor(
 			parsedTreeOf,
 			frontMatterWriter(
 				protocols,
+				liveSyntaxRegistry,
+				appendUpdateIn,
+				notifyOpenRooms,
+			),
+			blockWriter(
+				protocols,
+				id,
 				liveSyntaxRegistry,
 				appendUpdateIn,
 				notifyOpenRooms,

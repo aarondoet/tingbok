@@ -139,4 +139,43 @@ describe("EventForm", () => {
 			.element(screen.getByText("Something went wrong. Try again."))
 			.toBeInTheDocument();
 	});
+
+	it("creates in a shared calendar through the shared action, when it is shared", async () => {
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: EventForm,
+			props: { shared: true },
+			answers: {
+				calendars: () => [
+					...CALENDARS,
+					{
+						id: "office",
+						displayName: "Office",
+						scope: "shared",
+						push: true,
+						isDefault: false,
+					},
+				],
+				createEvent: () => ({ href: "/work/x.ics" }),
+				createSharedEvent: () => ({ href: "/office/x.ics" }),
+			},
+		});
+		await settle();
+		await screen.getByRole("textbox", { name: "Title" }).fill("Planning");
+		await screen.getByRole("textbox", { name: "Start" }).fill("2027-03-05");
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"createSharedEvent",
+				expect.objectContaining({ calendarId: "office", title: "Planning" }),
+			),
+		);
+		expect(call).not.toHaveBeenCalledWith(
+			"builtin:calendar",
+			"createEvent",
+			expect.anything(),
+		);
+	});
 });

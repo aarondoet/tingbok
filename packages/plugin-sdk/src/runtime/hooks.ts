@@ -71,6 +71,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"document.before-store": ["before"],
 	"group.changed": ["after"],
 	"document.indexed": ["after"],
+	"document.draft-saved": ["after"],
 	"agenda.lock": ["before"],
 	"type.save": ["before", "after"],
 	"rule.fire": ["before", "after"],

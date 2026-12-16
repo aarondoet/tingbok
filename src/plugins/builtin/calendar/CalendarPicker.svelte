@@ -23,7 +23,14 @@
 		value = $bindable(""),
 		label = m.picker_label(),
 		writable = true,
-	}: { value?: string; label?: string; writable?: boolean } = $props();
+		shared = false,
+	}: {
+		value?: string;
+		label?: string;
+		writable?: boolean;
+		/** Offers the shared calendars only (the events a protocol's block may show and add to). */
+		shared?: boolean;
+	} = $props();
 
 	const actions = usePluginActions("builtin:calendar");
 
@@ -34,7 +41,9 @@
 	onMount(async () => {
 		try {
 			const all = (await actions.calendars({})) as PickerCalendar[];
-			calendars = writable ? all.filter((item) => item.push) : all;
+			calendars = all
+				.filter((item) => !writable || item.push)
+				.filter((item) => !shared || item.scope === "shared");
 			const fallback = calendars.find((item) => item.isDefault) ?? calendars[0];
 			if (value === "" && fallback !== undefined) value = fallback.id;
 		} catch {
