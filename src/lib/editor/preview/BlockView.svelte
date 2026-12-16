@@ -13,17 +13,20 @@
 		source: string;
 		attributes: Readonly<Record<string, unknown>>;
 		body: string;
+		protocolId: string;
 	}>;
 
 	type Block = Extract<PreviewBlock, { kind: "block" }>;
 
 	type Props = {
 		id: string;
+		/** The protocol the block belongs to: a renderer that reads live data asks the server about it. */
+		protocolId: string;
 		block: Block;
 		renderer?: (lang: string) => BlockRenderer | undefined;
 	};
 
-	let { id, block, renderer }: Props = $props();
+	let { id, protocolId, block, renderer }: Props = $props();
 
 	const Renderer = $derived(renderer?.(block.lang) ?? DefaultBlock);
 </script>
@@ -34,5 +37,6 @@
 		source={block.source}
 		attributes={block.attributes}
 		body={block.body}
+		{protocolId}
 	/>
 </div>

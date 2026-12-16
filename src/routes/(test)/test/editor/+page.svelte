@@ -179,7 +179,14 @@
 				/>
 			{/if}
 			{#if panes.preview}
-				<PreviewPane {ytext} {registry} {folds} {publicFolds} {publicView} />
+				<PreviewPane
+					protocolId="test-protocol"
+					{ytext}
+					{registry}
+					{folds}
+					{publicFolds}
+					{publicView}
+				/>
 			{/if}
 		</div>
 	{/if}

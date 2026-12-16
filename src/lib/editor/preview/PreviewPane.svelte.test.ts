@@ -58,6 +58,7 @@ describe("PreviewPane", () => {
 			"## Budget\n\nSome **bold** text\n\n```unknown\nraw body\n```\n",
 		);
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -78,6 +79,7 @@ describe("PreviewPane", () => {
 	it("shows the empty state for an empty protocol", async () => {
 		const { ytext, folds, publicFolds } = protocol("");
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -94,6 +96,7 @@ describe("PreviewPane", () => {
 	it("collapses an agenda item in the shared fold state, hiding its section and showing the summary", async () => {
 		const { ytext, folds, publicFolds } = protocol();
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -119,6 +122,7 @@ describe("PreviewPane", () => {
 	it("names a subheading's toggle as a subheading, and expands it again", async () => {
 		const { ytext, folds, publicFolds } = protocol();
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -151,6 +155,7 @@ describe("PreviewPane", () => {
 		const ytext = doc.get("source");
 		ytext.insert(0, "```todo\n---\nstatus: done\n---\nCall the venue\n```\n");
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry: blockRegistry,
 			folds: createFoldStore(ytext, blockRegistry),
@@ -166,6 +171,7 @@ describe("PreviewPane", () => {
 	it("follows folds made in the editing panes", async () => {
 		const { ytext, folds, publicFolds } = protocol();
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -185,6 +191,7 @@ describe("PreviewPane", () => {
 			"## Plan\n\nPublic line\n\n## Secret {internal}\n\nTOP-SECRET-LINE\n";
 		const { ytext, folds, publicFolds } = protocol(text);
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -203,6 +210,7 @@ describe("PreviewPane", () => {
 	it("updates after the 150 ms delay, not at once", async () => {
 		const { ytext, folds, publicFolds } = protocol("## One\n\nFirst\n");
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -223,6 +231,7 @@ describe("PreviewPane", () => {
 			"---\ntitle: Secret board\n---\n\n## Plan\n\nText\n",
 		);
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -236,6 +245,7 @@ describe("PreviewPane", () => {
 	it("shows the title as text, without a toggle", async () => {
 		const { ytext, folds, publicFolds } = protocol("# Title\n\nText\n");
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -262,6 +272,7 @@ describe("PreviewPane", () => {
 		const ytext = doc.get("source");
 		ytext.insert(0, "```todo\nCall the venue\n```\n");
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry: blockRegistry,
 			folds: createFoldStore(ytext, blockRegistry),
@@ -281,6 +292,7 @@ describe("PreviewPane", () => {
 			"## Plan\n\nLine\n\n```internal\nSecret\n```\n",
 		);
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,
@@ -300,6 +312,7 @@ describe("PreviewPane", () => {
 			"## One\n\nLine\n\n### Sub\n\nInside\n\n```unknown\nbody\n```\n",
 		);
 		const screen = await render(PreviewPane, {
+			protocolId: "protocol-1",
 			ytext,
 			registry,
 			folds,

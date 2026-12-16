@@ -367,7 +367,14 @@
 			/>
 		{/if}
 		{#if panes.preview}
-			<PreviewPane {ytext} {registry} {folds} {publicFolds} {publicView} />
+			<PreviewPane
+				{protocolId}
+				{ytext}
+				{registry}
+				{folds}
+				{publicFolds}
+				{publicView}
+			/>
 		{/if}
 	</div>
 {/if}

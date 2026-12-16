@@ -23,9 +23,12 @@
 		source: string;
 		attributes: Readonly<Record<string, unknown>>;
 		body: string;
+		protocolId: string;
 	}>;
 
 	type Props = {
+		/** The protocol the text belongs to. */
+		protocolId: string;
 		/** The protocol's Yjs text. */
 		ytext: Y.Node;
 		registry: SyntaxRegistry;
@@ -39,8 +42,15 @@
 		renderer?: (lang: string) => BlockRenderer | undefined;
 	};
 
-	let { ytext, registry, folds, publicFolds, publicView, renderer }: Props =
-		$props();
+	let {
+		protocolId,
+		ytext,
+		registry,
+		folds,
+		publicFolds,
+		publicView,
+		renderer,
+	}: Props = $props();
 
 	const uid = $props.id();
 	const labelOf = $derived(labelsOf(registry));
@@ -181,7 +191,12 @@
 						<HastNodes nodes={row.block.nodes} />
 					</div>
 				{:else if row.block.kind === "block"}
-					<BlockView id={blockId(row.index)} block={row.block} {renderer} />
+					<BlockView
+						id={blockId(row.index)}
+						{protocolId}
+						block={row.block}
+						{renderer}
+					/>
 				{/if}
 			{/if}
 		{/each}
