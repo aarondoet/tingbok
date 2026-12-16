@@ -59,8 +59,13 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await signInAdmin(page, "Mira Meetings");
 	const { id, shortName } = await createType(page);
 
-	// The type plans the next meeting at each compile of a draft (the test route writes the type's setting).
-	const patch = encodeURIComponent(JSON.stringify({ createAtCompile: true }));
+	// The type plans the next meeting at each compile of a draft, and its calendar push is off: a public type's
+	// audience is everyone, which the calendar writes per user, and the users of a shared test database pile up.
+	// The journey tests the planning and the card; the calendar events are tested in the integration tests.
+	// (The test route writes the type's settings.)
+	const patch = encodeURIComponent(
+		JSON.stringify({ createAtCompile: true, pushToCalendars: false }),
+	);
 	const set = await page.request.get(
 		`/test/meetings?op=type-settings&type=${id}&patch=${patch}`,
 	);
