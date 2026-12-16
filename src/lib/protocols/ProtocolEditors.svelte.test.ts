@@ -70,10 +70,15 @@ useLocale("en");
 afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 /** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
-const syntax = new Map([[SYNTAX_CONTEXT, clientSyntaxRegistry([])]]);
-
-const renderEditors = (props: ComponentProps<typeof ProtocolEditors>) =>
-	render(ProtocolEditors, { props, context: syntax });
+/** Renders the editors with a syntax registry (core alone unless the test names plugins). */
+const renderEditors = (
+	props: ComponentProps<typeof ProtocolEditors>,
+	registry = clientSyntaxRegistry([]),
+) =>
+	render(ProtocolEditors, {
+		props,
+		context: new Map([[SYNTAX_CONTEXT, registry]]),
+	});
 
 const base = {
 	protocolId: "5c7e4d2a-0000-4000-8000-000000000042",
@@ -138,6 +143,23 @@ describe("the editors of a protocol", () => {
 		);
 		await expect
 			.element(screen.getByText("The layout could not be saved."))
+			.toBeInTheDocument();
+	});
+
+	it("draws a block of an enabled plugin in the preview, with the default view when no renderer draws it", async () => {
+		rooms.options.length = 0;
+		const screen = await renderEditors(
+			{ ...base, canEdit: true },
+			clientSyntaxRegistry(["builtin:calendar"]),
+		);
+		rooms.options
+			.at(-1)!
+			.doc.get("source")
+			.insert(0, "```calendar\nrange: P7D\ncalendars: [type]\n```\n");
+		await expect
+			.element(
+				screen.getByRole("region", { name: "Preview" }).getByText(/calendar/i),
+			)
 			.toBeInTheDocument();
 	});
 
