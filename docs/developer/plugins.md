@@ -250,6 +250,10 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
 
+## HTTP routes
+
+`ctx.routes.add(method, path, route)` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+
 ## Public API and versions
 
 A plugin's `version` describes its public API: the exports of its server and client entries, its actions and their permissions, its events, permissions, hook points, frontmatter keys, syntax contribution and settings keys. `api.snapshot.json` next to `package.json` records it.

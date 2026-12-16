@@ -143,13 +143,32 @@ export interface Actions<A extends ActionDeclarations = ActionDeclarations> {
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/**
+ * What a route's handler gets: the action context, the path's parameters and the request's headers (for
+ * conditional requests such as `If-None-Match`).
+ */
+export interface RouteContext extends ActionContext {
+	/** The values of the path's `:parameters`, as the request's URL names them. */
+	params: Readonly<Record<string, string>>;
+	/** The request's headers. */
+	headers: Headers;
+}
+
 export type RouteDef<I extends GenericSchema, O extends GenericSchema> = {
 	input?: I;
 	output?: O;
+	/**
+	 * Returns the route's answer: a value (validated against `output` and sent as JSON), `undefined` (204), or a
+	 * `Response` the handler built itself (a text file, a `304`). A `Response` is sent as it is.
+	 */
 	handler(
 		input: InferOutput<I>,
-		ctx: ActionContext,
-	): Promise<InferInput<O>> | InferInput<O>;
+		ctx: RouteContext,
+	):
+		| Promise<InferInput<O> | Response | undefined>
+		| InferInput<O>
+		| Response
+		| undefined;
 } & (
 	| { permission: PermissionId; auth?: never }
 	| { auth: "public" | "token"; permission?: never }

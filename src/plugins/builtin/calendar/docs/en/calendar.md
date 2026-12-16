@@ -20,6 +20,14 @@ One calendar is your **default**. It must receive events.
 
 Under **What you receive** you see each kind of event the app can send, such as meeting dates or todo deadlines. Switch a kind on or off, and choose the calendar it goes to: **My default calendar**, or any calendar that receives events. Each kind starts switched on or off as the app defines it.
 
+## Your calendar feed
+
+Under **Calendar feed** on your calendar settings page you get a subscription link for a calendar app that reads subscriptions. It needs no calendar account of your own. The feed lists the events you receive: those named to you, to one of your groups, or to everyone, in the kinds you switched on. Events of your other calendars are not in it.
+
+The link is shown once, when you create or rotate it. Copy it then: a `webcal://` address opens in most calendar apps, and the `https://` address below it works everywhere else. **Rotate link** replaces the link, and the old one stops working at once. **Turn off feed** does the same and leaves no feed. Calendar apps refresh a subscription at their own pace.
+
+A removed event follows the administrator's setting: it is left out, or kept as cancelled. Events on shared calendars are not in personal feeds; the team receives them through the shared calendar.
+
 ## Shared calendars (administrators)
 
 Under **Settings → Calendars** an administrator can add **shared accounts** for team calendars, with the same settings as a personal account, and mark their calendars as receiving events.

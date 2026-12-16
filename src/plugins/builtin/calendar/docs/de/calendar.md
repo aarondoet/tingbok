@@ -20,6 +20,14 @@ Ein Kalender ist dein **Standard**. Er muss Termine empfangen.
 
 Unter **Was du erhältst** siehst du jede Art von Terminen, die die App senden kann, etwa Sitzungstermine oder Aufgabenfristen. Schalte eine Art ein oder aus und wähle den Kalender, in den sie geht: **Mein Standardkalender** oder ein beliebiger Kalender, der Termine empfängt. Jede Art beginnt eingeschaltet oder ausgeschaltet, wie die App sie festlegt.
 
+## Dein Kalender-Feed
+
+Unter **Kalender-Feed** auf deiner Kalenderseite erhältst du einen Abo-Link für eine Kalender-App, die Abonnements lesen kann. Dafür brauchst du kein eigenes Kalenderkonto. Der Feed listet die Termine, die du erhältst: die, die dir, einer deiner Gruppen oder allen genannt sind, für die Arten, die du eingeschaltet hast. Termine deiner anderen Kalender sind nicht enthalten.
+
+Der Link wird einmal angezeigt, wenn du ihn erstellst oder erneuerst. Kopiere ihn dann: Ein `webcal://`-Link öffnet sich in den meisten Kalender-Apps, die `https://`-Adresse darunter funktioniert überall sonst. **Link erneuern** ersetzt den Link, der alte funktioniert sofort nicht mehr. **Feed ausschalten** tut dasselbe und lässt keinen Feed übrig. Kalender-Apps aktualisieren ein Abo in ihrem eigenen Takt.
+
+Ein entfernter Termin folgt der Einstellung der Administration: er fehlt, oder er bleibt als abgesagt stehen. Termine gemeinsamer Kalender sind nicht in persönlichen Feeds; das Team erhält sie über den gemeinsamen Kalender.
+
 ## Gemeinsame Kalender (Administration)
 
 Unter **Einstellungen → Kalender** können Administrierende **gemeinsame Konten** für Team-Kalender hinzufügen, mit denselben Einstellungen wie ein persönliches Konto, und deren Kalender als Empfänger von Terminen markieren.

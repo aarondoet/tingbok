@@ -1,0 +1,45 @@
+name: Timing nightly
+
+# The timed budgets of the spec (for example, a 20-page PDF in under 5 s), measured alone on a runner that
+# runs no other job. The coverage run shares its runner with the other jobs, so a timed assertion there is
+# flaky; `npm run test:timing` is the check. Nightly and on demand; not a required check.
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-timing:
+    name: test:timing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npx svelte-kit sync
+      - run: npx playwright install chromium
+      - run: npm run test:timing

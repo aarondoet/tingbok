@@ -7,6 +7,7 @@
  */
 import type { FullConfig } from "@playwright/test";
 import { shareMailCatcher } from "../helpers/mailpit.ts";
+import { MOCK_OIDC_URL } from "../helpers/login.ts";
 
 export default async function globalSetup(
 	config: FullConfig,
@@ -15,6 +16,16 @@ export default async function globalSetup(
 	const stopMailCatcher = await shareMailCatcher();
 	const baseURL = config.projects[0]?.use.baseURL;
 	if (!baseURL) throw new Error("The e2e project has no base URL");
+	// The mock identity provider keeps every user it was given. Outside CI it is reused across runs, so its
+	// login page would grow with each run (the accessibility check walks it); reload the seeded users first.
+	const reset = await fetch(new URL("/__mock/reset", MOCK_OIDC_URL), {
+		method: "POST",
+	});
+	if (!reset.ok) {
+		throw new Error(
+			`The mock identity provider could not be reset: HTTP ${reset.status}`,
+		);
+	}
 	const response = await fetch(
 		new URL(
 			"/test/plugin-pages?active=fixture:sample,builtin:people,builtin:attendance,builtin:mail,builtin:calendar",

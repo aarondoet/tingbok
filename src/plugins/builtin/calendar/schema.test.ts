@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	account,
 	calendar,
+	feedToken,
 	kindSetting,
 	link,
 	sourceEvent,
@@ -11,7 +12,15 @@ import {
 
 describe("the calendar schema", () => {
 	it("declares the indexes, checks and references of every table", () => {
-		const tables = [account, calendar, sourceEvent, link, task, kindSetting];
+		const tables = [
+			account,
+			calendar,
+			sourceEvent,
+			link,
+			task,
+			kindSetting,
+			feedToken,
+		];
 		for (const table of tables) {
 			const config = getTableConfig(table);
 			expect(config.columns.length).toBeGreaterThan(0);
@@ -33,6 +42,9 @@ describe("the calendar schema", () => {
 		);
 		expect(getTableConfig(sourceEvent).indexes).toHaveLength(1);
 		expect(getTableConfig(kindSetting).primaryKeys).toHaveLength(1);
+		expect(getTableConfig(feedToken).indexes.map((i) => i.config.name)).toEqual(
+			["calendar_feed_token_hash_idx"],
+		);
 		expect(getTableConfig(link).foreignKeys).toHaveLength(2);
 		expect(getTableConfig(task).foreignKeys).toHaveLength(2);
 	});

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
-import { type MailCatcher, startMailCatcher } from "../helpers/mailpit.ts";
+import {
+	MAIL_WAIT_MS,
+	type MailCatcher,
+	startMailCatcher,
+} from "../helpers/mailpit.ts";
 import { expect, test } from "./test.ts";
 
 /*
@@ -32,6 +36,8 @@ test("a notice after the lock reaches its recipient once, when the agenda is loc
 	gotoHydrated,
 	expectAccessible,
 }) => {
+	// The notice waits for the send limit's window, so the test needs more than the default 30 s.
+	test.setTimeout(MAIL_WAIT_MS + 60_000);
 	await signInAdmin(page, "Lou Lock");
 	const suffix = randomUUID().slice(0, 8);
 	const address = `lock-${suffix}@example.org`;
@@ -103,7 +109,7 @@ test("a notice after the lock reaches its recipient once, when the agenda is loc
 	const notices = async () =>
 		(await catcher.mails()).filter((mail) => mail.to.includes(address));
 	await expect
-		.poll(async () => (await notices()).length, { timeout: 30_000 })
+		.poll(async () => (await notices()).length, { timeout: MAIL_WAIT_MS })
 		.toBe(1);
 	expect((await notices())[0]?.subject).toBe(`Locked ${suffix}`);
 });

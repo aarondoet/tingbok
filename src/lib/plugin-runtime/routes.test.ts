@@ -73,12 +73,18 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 	const call = (
 		method: "GET" | "POST" | "DELETE",
 		path: string,
-		options: { body?: string; locals?: App.Locals; token?: string } = {},
+		options: {
+			body?: string;
+			locals?: App.Locals;
+			token?: string;
+			headers?: Record<string, string>;
+		} = {},
 	) => {
 		const url = new URL(`http://localhost/api/v1/plugins/builtin/todos${path}`);
-		const headers: Record<string, string> = options.token
-			? { authorization: `Bearer ${options.token}` }
-			: {};
+		const headers: Record<string, string> = {
+			...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+			...options.headers,
+		};
 		const request = new Request(url, {
 			method,
 			headers,
@@ -177,6 +183,42 @@ describe("plugin routes", () => {
 		const rejected = await unknown.call("GET", "/token", { token: "abc" });
 		expect(rejected!.status).toBe(401);
 		expect(unknown.handler).not.toHaveBeenCalled();
+	});
+
+	it("passes the path parameters and the request headers to the handler", async () => {
+		const { call, deps } = fixture();
+		const seen: { params?: unknown; ifNoneMatch?: unknown } = {};
+		deps.registrations.registrar(TODOS).routes.add("GET", "/file/:name", {
+			auth: "public",
+			handler: async (
+				_input: unknown,
+				ctx: { params: unknown; headers: Headers },
+			) => {
+				seen.params = ctx.params;
+				seen.ifNoneMatch = ctx.headers.get("if-none-match");
+				return undefined;
+			},
+		} as never);
+		await call("GET", "/file/abc.ics", { headers: { "if-none-match": '"x"' } });
+		expect(seen.params).toEqual({ name: "abc.ics" });
+		expect(seen.ifNoneMatch).toBe('"x"');
+	});
+
+	it("sends a Response the handler built as it is, without validating it against the output", async () => {
+		const { call, deps } = fixture();
+		deps.registrations.registrar(TODOS).routes.add("GET", "/raw", {
+			auth: "public",
+			output: v.object({ ok: v.boolean() }),
+			handler: async () =>
+				new Response(null, {
+					status: 304,
+					headers: { etag: '"abc"', "content-type": "text/calendar" },
+				}),
+		} as never);
+		const response = await call("GET", "/raw");
+		expect(response!.status).toBe(304);
+		expect(response!.headers.get("etag")).toBe('"abc"');
+		expect(response!.headers.get("content-type")).toBe("text/calendar");
 	});
 
 	it("answers 429 with the seconds until the window ends when a token is over its budget", async () => {

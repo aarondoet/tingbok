@@ -66,6 +66,13 @@ const CALENDARS = [
 	},
 ];
 
+/** The links a new feed link is answered with (the token is shown once). */
+const FEED_LINKS = {
+	url: "https://tingbok.example.org/api/v1/plugins/builtin/calendar/feed/tok.ics",
+	webcalUrl:
+		"webcal://tingbok.example.org/api/v1/plugins/builtin/calendar/feed/tok.ics",
+};
+
 /** The answers of a user with one account and one event kind; `overrides` replace one action's answer. */
 function answers(overrides: Record<string, (input: unknown) => unknown> = {}) {
 	return {
@@ -82,6 +89,9 @@ function answers(overrides: Record<string, (input: unknown) => unknown> = {}) {
 		deleteAccount: () => ({}),
 		setCalendar: () => ({}),
 		saveSourceKind: () => ({}),
+		feedStatus: () => ({ active: false }),
+		rotateFeed: () => FEED_LINKS,
+		turnOffFeed: () => ({}),
 		...overrides,
 	};
 }
@@ -407,6 +417,100 @@ describe("UserCalendars", () => {
 				expect.objectContaining({ accountId: "acc-1", password: "" }),
 			),
 		);
+	});
+
+	it("creates a feed link, shows both addresses once and passes axe", async () => {
+		const { screen, call } = await mount();
+		await settle();
+		await expect
+			.element(screen.getByText("No feed link yet."))
+			.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Create feed link" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "rotateFeed", {}),
+		);
+		await expect
+			.element(
+				screen.getByRole("textbox", {
+					name: /Subscription link \(calendar app\)/,
+				}),
+			)
+			.toHaveValue(FEED_LINKS.webcalUrl);
+		await expect
+			.element(
+				screen.getByRole("textbox", {
+					name: /Subscription link \(web address\)/,
+				}),
+			)
+			.toHaveValue(FEED_LINKS.url);
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("The feed link was created.");
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("rotates an active feed link only after it is confirmed", async () => {
+		const { screen, call } = await mount({
+			feedStatus: () => ({ active: true, createdAt: "2026-12-15T10:00:00Z" }),
+		});
+		await settle();
+		await expect
+			.element(
+				screen.getByText(
+					"A feed link is active. It is not shown again for security: rotate it to get a new one.",
+				),
+			)
+			.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Rotate link" }).click();
+		const dialog = screen.getByRole("dialog");
+		await expect
+			.element(dialog.getByText("Rotate the feed link?"))
+			.toBeInTheDocument();
+		await dialog.getByRole("button", { name: "Rotate link" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "rotateFeed", {}),
+		);
+		await expect
+			.element(
+				screen.getByText(
+					"The feed link was rotated. The old link no longer works.",
+				),
+			)
+			.toBeInTheDocument();
+	});
+
+	it("keeps the feed link when rotating is cancelled", async () => {
+		const { screen, call } = await mount({
+			feedStatus: () => ({ active: true }),
+		});
+		await settle();
+		await screen.getByRole("button", { name: "Rotate link" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Cancel" })
+			.click();
+		await expect
+			.element(screen.getByRole("button", { name: "Turn off feed" }))
+			.toBeInTheDocument();
+		expect(call).not.toHaveBeenCalledWith("builtin:calendar", "rotateFeed", {});
+	});
+
+	it("turns the feed off after it is confirmed", async () => {
+		const { screen, call } = await mount({
+			feedStatus: () => ({ active: true }),
+		});
+		await settle();
+		await screen.getByRole("button", { name: "Turn off feed" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Turn off feed" })
+			.click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith("builtin:calendar", "turnOffFeed", {}),
+		);
+		await expect
+			.element(screen.getByText("The calendar feed was turned off."))
+			.toBeInTheDocument();
 	});
 
 	it("turns an event kind off and saves it", async () => {
