@@ -8,6 +8,7 @@
 import postgres, { type Sql } from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
+import type { IdentityAssign } from "../syntax/types.ts";
 import type {
 	ActionDeclarations,
 	OutboundHttp,
@@ -214,6 +215,8 @@ export interface TestHost {
 	settingsOf(id: PluginId): SettingsStore | undefined;
 	/** A registered action of a running plugin. */
 	action(id: PluginId, name: string): RegisteredAction | undefined;
+	/** The server identity handler a running plugin registered, which answers the ID pass of its namespace. */
+	identityAssign(id: PluginId): IdentityAssign | undefined;
 	/** The actions and routes a running plugin registered. */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
@@ -901,6 +904,7 @@ export async function createTestHost(
 		exportsOf: (id) => serverPlugins.access(id).get(id),
 		settingsOf: (id) => settingsStores.get(id),
 		action: (id, name) => registrations.action(id, name),
+		identityAssign: (id) => registrations.identityAssignOf(id),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,

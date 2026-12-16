@@ -514,7 +514,8 @@ describe("the recurrence pass", () => {
 				created.push(input.originKey);
 				return {
 					protocolId: `p-${created.length}`,
-					created: !input.originKey.includes("second"),
+					// The first occurrence already exists; the pass creates the others.
+					created: created.length > 1,
 				};
 			},
 		);
@@ -540,6 +541,6 @@ describe("the recurrence pass", () => {
 				key.startsWith(`builtin:meetings/recurrence:${BOARD}:`),
 			),
 		).toBe(true);
-		expect(count).toBe(created.length);
+		expect(count).toBe(created.length - 1);
 	});
 });

@@ -71,6 +71,17 @@ describe("MeetingBlock", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("shows a location without a title, and a title without a location", async () => {
+		const screen = await render(
+			MeetingBlock as never,
+			props({ date: "2027-02-01", location: "Room 3" }) as never,
+		);
+		await expect.element(screen.getByText("Room 3")).toBeInTheDocument();
+		await expect
+			.element(screen.getByText("Meeting", { exact: true }))
+			.toBeInTheDocument();
+	});
+
 	it("omits the agenda heading when the block has no agenda", async () => {
 		const screen = await render(
 			MeetingBlock as never,

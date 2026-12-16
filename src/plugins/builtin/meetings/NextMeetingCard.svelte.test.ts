@@ -28,7 +28,9 @@ beforeEach(() =>
 afterEach(() => setContextProvider(() => undefined));
 
 /** A runtime with the meetings plugin, whose `nextMeetings` action answers through `call`. */
-function runtimeWith(call: (...args: unknown[]) => Promise<unknown>) {
+function runtimeWith(
+	call: (plugin: string, action: string, input: unknown) => Promise<unknown>,
+) {
 	const meetings = {
 		id: "builtin:meetings",
 		version: "0.1.0",
@@ -96,6 +98,18 @@ describe("NextMeetingCard", () => {
 		await expect
 			.element(screen.getByRole("link", { name: "Open the planned protocol" }))
 			.not.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("shows a title without a location, and a location without a title", async () => {
+		const { screen } = await show(async () => ({
+			meetings: [
+				{ meetingId: "N-6", date: "2027-04-01", title: "Plans" },
+				{ meetingId: "N-7", date: "2027-05-01", location: "Room 4" },
+			],
+		}));
+		await expect.element(screen.getByText(/Plans/)).toBeInTheDocument();
+		await expect.element(screen.getByText(/Room 4/)).toBeInTheDocument();
 		await expectNoAxeViolations(screen.container);
 	});
 

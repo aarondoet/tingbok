@@ -233,6 +233,21 @@ describe("the meeting planning", () => {
 	});
 });
 
+describe("the meeting identity", () => {
+	it("gives each new meeting block the next N number, and no number to another kind of block", async () => {
+		const assign = host.identityAssign(MEETINGS)!;
+		const first = await assign({ kind: "block", lang: "meeting" } as never);
+		const second = await assign({ kind: "block", lang: "meeting" } as never);
+		expect(first).toMatch(/^N-\d+$/);
+		expect(second).toMatch(/^N-\d+$/);
+		expect(Number(second!.slice(2))).toBeGreaterThan(Number(first!.slice(2)));
+		expect(
+			await assign({ kind: "block", lang: "motion" } as never),
+		).toBeUndefined();
+		expect(await assign({ kind: "task" } as never)).toBeUndefined();
+	});
+});
+
 describe("the calendar events of meetings", () => {
 	it("writes the protocol's event for everyone who may read the type, through the calendar plugin", async () => {
 		calendar.upserts.length = 0;

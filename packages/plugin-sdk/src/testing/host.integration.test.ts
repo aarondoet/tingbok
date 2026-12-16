@@ -168,6 +168,47 @@ describe("the testkit's protocol reader", () => {
 		}
 	});
 
+	it("keeps a planned protocol's front matter in its record, and drops a key that is removed", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [],
+		});
+		try {
+			const ctx = captured!;
+			const { protocolId } = await ctx.protocols.createPlanned({
+				typeId: "t",
+				originKey: "planned-readback",
+				date: Temporal.PlainDate.from("2027-02-01"),
+				frontMatter: { location: "Hall" },
+				agenda: [],
+			});
+			const text = await ctx.protocols.readText(protocolId, {
+				version: "public",
+			});
+			expect(text).toContain("date: 2027-02-01");
+			expect(text).toContain('location: "Hall"');
+			await expect(
+				ctx.protocols.editFrontMatter(protocolId, "location", () => undefined, {
+					kind: "system",
+				}),
+			).resolves.toEqual({ changed: true });
+			expect(
+				await ctx.protocols.readText(protocolId, { version: "public" }),
+			).not.toContain("location");
+		} finally {
+			await host.close();
+		}
+	});
+
 	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
