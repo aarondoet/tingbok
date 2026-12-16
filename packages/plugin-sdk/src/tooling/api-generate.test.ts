@@ -12,6 +12,7 @@ import {
 	SNAPSHOT_COMPILER_OPTIONS,
 	type SetupEntry,
 	setupRegistrations,
+	settingsDeprecations,
 } from "./api-generate.ts";
 
 const message = Object.assign(() => "", { key: "m.title" });
@@ -455,5 +456,63 @@ describe("generateApiSnapshot", () => {
 				config: { schema: "object", entries: { days: { schema: "number" } } },
 			},
 		});
+	});
+});
+
+describe("deprecated manifest parts", () => {
+	const deprecatedManifest = {
+		id: ID,
+		version: "1.4.0",
+		apiVersion: "^1.0.0",
+		title: message,
+		description: message,
+		hookPoints: [
+			{ name: "sent", modes: ["after"], deprecated: true },
+			{ name: "kept", modes: ["before"] },
+		],
+		permissions: [
+			{ id: `${ID}.save`, scope: "global", label: message, deprecated: true },
+			{ id: `${ID}.open`, scope: "global", label: message },
+		],
+		settings: {
+			global: v.object({
+				label: v.string(),
+				old: v.optional(v.pipe(v.string(), v.metadata({ deprecated: true }))),
+				secret: v.pipe(v.string(), v.metadata({ secret: true })),
+			}),
+			meetingType: v.string(),
+		},
+	} as unknown as PluginManifest;
+
+	it("lists the deprecated hook point, permission and settings key, and keeps the marks out of api", async () => {
+		const { program } = programOf({
+			"plain.ts": "export default { setup: () => ({ n: 1 as number }) };",
+		});
+		const snapshot = await generateApiSnapshot({
+			manifest: deprecatedManifest,
+			program,
+		});
+		expect(snapshot.deprecated).toEqual([
+			"hookPoints.sent",
+			`permissions.${ID}.save`,
+			"settings.global.entries.old",
+		]);
+		expect(JSON.stringify(snapshot.api)).not.toContain('"deprecated"');
+		expect(snapshot.api.hookPoints).toHaveProperty("sent");
+		expect(snapshot.api.settings).toHaveProperty("global");
+	});
+
+	it("finds a settings key marked on the schema it wraps, and none in a scope that is not an object", () => {
+		expect(
+			settingsDeprecations({
+				global: v.object({
+					wrapped: v.optional(
+						v.optional(v.pipe(v.string(), v.metadata({ deprecated: true }))),
+					),
+				}),
+				user: v.string(),
+			}),
+		).toEqual(["settings.global.entries.wrapped"]);
+		expect(settingsDeprecations(undefined)).toEqual([]);
 	});
 });

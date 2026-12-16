@@ -371,6 +371,11 @@ export interface HookPointDef {
 	name: string;
 	modes?: readonly HookMode[];
 	description?: I18nKey;
+	/**
+	 * Marks the point deprecated in this release, before it is removed or changed (from 1.0 on). Recorded
+	 * in the API snapshot outside `api`, so marking it needs no version bump.
+	 */
+	deprecated?: boolean;
 }
 
 export interface HookOptions {

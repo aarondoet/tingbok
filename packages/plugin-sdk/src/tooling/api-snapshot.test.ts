@@ -259,6 +259,27 @@ describe("deprecation warnings", () => {
 		expect(result.warnings).toEqual([]);
 	});
 
+	it("does not warn about a removed hook point or permission that the previous release deprecated", () => {
+		const previous: ApiSnapshot = {
+			...base,
+			version: "1.2.0",
+			api: {
+				...base.api,
+				hookPoints: { "mail.sent": { name: "mail.sent" } },
+				permissions: { "mail:x.open": { scope: "global" } },
+			},
+			deprecated: ["hookPoints.mail.sent", "permissions.mail:x.open"],
+		};
+		const head = snapshot("2.0.0", {
+			...base.api,
+			hookPoints: {},
+			permissions: {},
+		});
+		expect(checkApiVersion(previous, head).warnings).toEqual([]);
+		const unlisted = checkApiVersion({ ...previous, deprecated: [] }, head);
+		expect(unlisted.warnings).toHaveLength(2);
+	});
+
 	it("warns, without failing, about a removal the previous release did not deprecate", () => {
 		const head = snapshot("2.0.0", { ...base.api, actions: {} });
 		const result = checkApiVersion(base, head);

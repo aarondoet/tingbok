@@ -44,6 +44,11 @@ export interface PermissionDef {
 	/** Shown in the permissions overview. */
 	label: I18nKey;
 	/**
+	 * Marks the permission deprecated in this release, before it is removed or changed (from 1.0 on). Recorded
+	 * in the API snapshot outside `api`, so marking it needs no version bump.
+	 */
+	deprecated?: boolean;
+	/**
 	 * Permissions (core's, other plugins' or the plugin's own) whose holders also hold this one.
 	 * Declared on the target, so only its owner can make it implied.
 	 */

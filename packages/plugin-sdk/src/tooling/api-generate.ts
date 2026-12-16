@@ -227,6 +227,35 @@ function isDeprecated(checker: ts.TypeChecker, property: ts.Symbol): boolean {
 	return source !== undefined && tagged(source);
 }
 
+/** Whether a settings key's schema, or the schema it wraps, carries `v.metadata({ deprecated: true })`. */
+function markedDeprecatedSetting(schema: unknown): boolean {
+	const node = schema as { pipe?: readonly unknown[]; wrapped?: unknown };
+	const marked = (node.pipe ?? []).some(
+		(action) =>
+			(action as { metadata?: { deprecated?: unknown } }).metadata
+				?.deprecated === true,
+	);
+	return (
+		marked ||
+		(node.wrapped !== undefined && markedDeprecatedSetting(node.wrapped))
+	);
+}
+
+/**
+ * The settings keys marked deprecated with `v.metadata({ deprecated: true })`, as
+ * `settings.<scope>.entries.<key>`. The metadata of a pipe is not part of the snapshot, so marking a
+ * key needs no bump; a scope that is not an object has no keys to mark.
+ */
+export function settingsDeprecations(settings: object | undefined): string[] {
+	return Object.entries(settings ?? {}).flatMap(([scope, schema]) => {
+		const entries =
+			(schema as { entries?: Record<string, unknown> }).entries ?? {};
+		return Object.entries(entries)
+			.filter(([, child]) => markedDeprecatedSetting(child))
+			.map(([key]) => `settings.${scope}.entries.${key}`);
+	});
+}
+
 /** The names of the exported members (of `setup`'s value) that are marked `@deprecated`. */
 export function exportDeprecations(
 	program: ts.Program,
@@ -277,9 +306,10 @@ export async function generateApiSnapshot(
 				input.server.entry,
 			)
 		: { actions: {}, events: [] };
+	// `deprecated` is recorded in the snapshot's own list, so it stays out of `api` (no bump to mark it).
 	const hookPoints = (manifest.hookPoints ?? []).map((point) => [
 		point.name,
-		section(point),
+		withoutMembers(point, ["deprecated"]),
 	]);
 	const ruleActions = (manifest.ruleActions ?? []).map((action) => [
 		action.id,
@@ -287,7 +317,7 @@ export async function generateApiSnapshot(
 	]);
 	const permissions = (manifest.permissions ?? []).map((permission) => [
 		permission.id,
-		withoutMembers(permission, ["id", "label"]),
+		withoutMembers(permission, ["id", "label", "deprecated"]),
 	]);
 	const deprecated = [
 		...(input.server
@@ -300,6 +330,13 @@ export async function generateApiSnapshot(
 					(name) => `exports.client.${name}`,
 				)
 			: []),
+		...(manifest.hookPoints ?? [])
+			.filter((point) => point.deprecated === true)
+			.map((point) => `hookPoints.${point.name}`),
+		...(manifest.permissions ?? [])
+			.filter((permission) => permission.deprecated === true)
+			.map((permission) => `permissions.${permission.id}`),
+		...settingsDeprecations(manifest.settings),
 	].sort();
 	return {
 		id: manifest.id,
