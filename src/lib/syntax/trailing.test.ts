@@ -155,3 +155,48 @@ describe("escaped braces", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("inline tokens of a line with a block", () => {
+	const registry = createSyntaxRegistry([]);
+	/** The tokens of the first line of a text: their type, name and source text. */
+	const tokens = (text: string) => {
+		const found: string[] = [];
+		const walk = (node: {
+			type: string;
+			position?: { start: { offset?: number }; end: { offset?: number } };
+			children?: unknown[];
+		}) => {
+			if (node.type === "mention" || node.type === "tag") {
+				found.push(
+					text.slice(node.position!.start.offset, node.position!.end.offset),
+				);
+			}
+			for (const child of node.children ?? []) walk(child as typeof node);
+		};
+		walk(parse(text, registry.parseOptions) as never);
+		return found;
+	};
+
+	it("are read as on a line without one, in list items and headings", () => {
+		expect(tokens("- [x] Call @ben about #money {#T-1}")).toEqual([
+			"@ben",
+			"#money",
+		]);
+		expect(tokens("## Ask @ben about #money {internal}")).toEqual([
+			"@ben",
+			"#money",
+		]);
+		// A heading over two lines, and a suppression comment after the block.
+		expect(tokens("Ask #money\nand @ben {internal}\n---")).toEqual([
+			"#money",
+			"@ben",
+		]);
+		expect(
+			tokens("- [ ] #money {#T-1} <!-- lint-ignore core/unknown-id -->"),
+		).toEqual(["#money"]);
+	});
+
+	it("are still not read from a text that is not exactly its source", () => {
+		expect(tokens("- [ ] \\#money and @ben {#T-1}")).toEqual([]);
+	});
+});

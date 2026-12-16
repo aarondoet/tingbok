@@ -67,6 +67,32 @@ export function isEscapedBrace(
 }
 
 /**
+ * Shortens a text node to the start of its value. A text that was exactly its source keeps being it, with its
+ * end moved, so the inline tokens (`@name`, `#tag`) of the line are still read; see `inline.ts`.
+ */
+function keepStart(text: Text, rest: string): void {
+	const { start, end } = text.position ?? {};
+	if (
+		start?.offset !== undefined &&
+		end?.offset !== undefined &&
+		end.offset - start.offset === text.value.length
+	) {
+		const lines = rest.split("\n");
+		text.position = {
+			start,
+			end: {
+				line: start.line + lines.length - 1,
+				column:
+					(lines.length === 1 ? start.column : 1) +
+					(lines.at(-1) as string).length,
+				offset: start.offset + rest.length,
+			},
+		};
+	}
+	text.value = rest;
+}
+
+/**
  * Reads the trailing block of a line and removes it from the text when it parses. Returns undefined
  * when the line ends in no block, or when the block is escaped. A parsed block is removed, and a line
  * left empty loses its text node. A malformed block stays as text.
@@ -100,7 +126,7 @@ export function readTrailingBlock(
 	if (rest === "") {
 		children.splice(at - 1, 1);
 	} else {
-		text.value = rest;
+		keepStart(text, rest);
 	}
 	return { attributes: found.attributes };
 }

@@ -152,7 +152,7 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "5";
+export const PARSER_VERSION = "6";
 
 /**
  * The fingerprint of the parse rules: the parser version, the statuses (characters and

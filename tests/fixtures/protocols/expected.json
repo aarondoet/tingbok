@@ -14,6 +14,7 @@
 	"pathological/wiki-links-and-mentions.md": [
 		"core/archived-reference",
 		"core/unresolved-mention",
+		"core/unresolved-mention",
 		"core/assignees-without-people"
 	],
 	"pathological/body-on-result.md": ["core/body-not-allowed"],
