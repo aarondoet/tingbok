@@ -1,0 +1,54 @@
+/*
+ * The `meeting` block of `builtin:meetings`: its front matter, the meeting's identity and how a date in it is
+ * read. Pure: the server decides what a meeting means for its planned protocol.
+ */
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import * as v from "valibot";
+
+/** The block type's name as a fence writes it. */
+export const BLOCK_LANG = "meeting";
+
+/** A meeting's identity as the compile assigns it: `N-<n>`. */
+export const MEETING_ID = /^N-\d+$/;
+
+/** A wall-clock date (`2026-12-24`) or date and time (`2026-12-24 19:00` or `2026-12-24T19:00`). */
+export const MEETING_DATE = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?$/;
+
+/**
+ * The date of a meeting as it is written: a `PlainDate` for a date alone, a `PlainDateTime` when a time of day
+ * is given. Undefined for text that is not one of these forms or not a real date.
+ */
+export function parseMeetingDate(
+	text: string,
+): Temporal.PlainDate | Temporal.PlainDateTime | undefined {
+	if (!MEETING_DATE.test(text)) return undefined;
+	try {
+		return text.length === 10
+			? Temporal.PlainDate.from(text)
+			: Temporal.PlainDateTime.from(text.replace(" ", "T"));
+	} catch {
+		return undefined;
+	}
+}
+
+const meetingDate = v.pipe(
+	v.string(),
+	v.check((text) => parseMeetingDate(text) !== undefined, "meeting-date"),
+);
+
+/**
+ * The front matter of the block. `id` is set by the compile (absent on a new block); `date` is required; the
+ * title, the location and the agenda items are optional and go to the planned protocol.
+ */
+export const meetingBlock = v.object({
+	id: v.optional(v.pipe(v.string(), v.regex(MEETING_ID))),
+	date: meetingDate,
+	title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+	location: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+	agenda: v.optional(
+		v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200))),
+		[],
+	),
+});
+
+export type MeetingBlockData = v.InferOutput<typeof meetingBlock>;

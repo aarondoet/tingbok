@@ -1,0 +1,545 @@
+import type { PluginId } from "@tingbok/plugin-sdk";
+import { definePlugin } from "@tingbok/plugin-sdk";
+import {
+	createTestHost,
+	databaseFromEnv,
+	type TestHost,
+	type TestPlugin,
+} from "@tingbok/plugin-sdk/testing";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import en from "./messages/en.json" with { type: "json" };
+import type { Meeting } from "./model.ts";
+import { meeting } from "./schema.ts";
+import {
+	audienceOf,
+	type MeetingPorts,
+	type MeetingTypeSettings,
+	ensureRecurrences,
+	nextMeetingsOf,
+	planMeetings,
+	pushProtocolEvent,
+	removeMissingMeetings,
+	removeProtocolEvent,
+} from "./service.ts";
+
+vi.mock("./i18n.gen.js", () =>
+	sampleMessages("plugin_builtin_meetings_", Object.keys(en)),
+);
+
+const MEETINGS = "builtin:meetings" as PluginId;
+const CALENDAR = "builtin:calendar" as PluginId;
+const BOARD = "type-board";
+const SOURCE = "source-1";
+
+const database = await useTestDatabase();
+let host: TestHost;
+
+/** A calendar stand-in the tests read: the events and removals the service asked for. */
+const calendarCalls = {
+	upserts: [] as Record<string, unknown>[],
+	removes: [] as string[],
+};
+
+const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
+	"title",
+	"description",
+]);
+
+const fakeCalendar: TestPlugin = {
+	manifest: definePlugin({
+		id: CALENDAR,
+		version: "0.4.0",
+		apiVersion: "^0.0.0",
+		title: calendarMessages.m.title as never,
+		description: calendarMessages.m.description as never,
+	}),
+	server: {
+		actions: {},
+		setup: () => ({
+			upsertEvent: async (input: Record<string, unknown>) => {
+				calendarCalls.upserts.push(input);
+			},
+			removeEvent: async (sourceKey: string) => {
+				calendarCalls.removes.push(sourceKey);
+			},
+			registerSourceKind: () => {},
+		}),
+	} as never,
+};
+
+beforeAll(async () => {
+	const manifest = await import("./manifest.ts");
+	const server = await import("./server.ts");
+	host = await createTestHost({
+		plugins: [
+			fakeCalendar,
+			{
+				manifest: manifest.default,
+				server: server.default as never,
+				migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+			},
+		],
+		database: databaseFromEnv(database.env),
+		protocols: [],
+		types: [
+			{
+				id: BOARD,
+				name: "Board",
+				shortName: "Board",
+				readers: { everyone: true, groups: [] },
+			},
+			{
+				id: "type-open",
+				name: "Open",
+				readers: { everyone: false, groups: ["staff"] },
+			},
+		],
+	});
+	expect([...host.failures]).toEqual([]);
+	return async () => host.close();
+});
+
+/** Fake protocol services whose planned protocols can be made started, and whose texts can be set. */
+function fakeProtocols() {
+	const statuses = new Map<string, string>();
+	const texts = new Map<string, string | undefined>();
+	const protocols = {
+		statuses,
+		texts,
+		get: vi.fn(async (id: string) =>
+			id === "missing"
+				? undefined
+				: {
+						id,
+						slug: `slug-${id}`,
+						typeId: BOARD,
+						date: Temporal.PlainDateTime.from("2027-01-10T19:00"),
+						status: statuses.get(id) ?? "planned",
+						hasInternal: false,
+					},
+		),
+		readText: vi.fn(async (id: string) => texts.get(id)),
+		getType: vi.fn(async (typeId: string) =>
+			typeId === "untyped"
+				? undefined
+				: { id: typeId, name: "Board", shortName: "B", anonymousRead: false },
+		),
+		editFrontMatter: vi.fn(async () => ({ changed: true })),
+		createPlanned: vi.fn(async (input: { originKey: string }) => ({
+			protocolId: "planned-new",
+			created: input.originKey !== "",
+		})),
+		deletePlanned: vi.fn(async () => ({ deleted: true })),
+	};
+	return protocols;
+}
+
+const DEFAULTS: MeetingTypeSettings = {
+	pushToCalendars: true,
+	calendarAudience: "readers",
+	calendarGroups: [],
+	createAtCompile: true,
+};
+
+/** The ports of the service, over the test database and the given fakes. */
+function portsWith(
+	protocols: ReturnType<typeof fakeProtocols>,
+	overrides: Partial<MeetingPorts> = {},
+): MeetingPorts {
+	return {
+		db: host.db(MEETINGS),
+		protocols: protocols as never,
+		types: {
+			readers: async () => ({ everyone: false, groups: ["staff"] }),
+			readableBy: async () => [],
+		},
+		calendar: {
+			upsertEvent: async (input: unknown) => {
+				calendarCalls.upserts.push(input as Record<string, unknown>);
+			},
+			removeEvent: async (sourceKey: string) => {
+				calendarCalls.removes.push(sourceKey);
+			},
+			registerSourceKind: () => {},
+		} as never,
+		typeSettings: async () => DEFAULTS,
+		recurrenceDaysAhead: async () => 14,
+		timeZone: async () => "UTC",
+		now: () => Temporal.Instant.from("2027-01-01T10:00:00Z"),
+		...overrides,
+	};
+}
+
+/** A meeting as the compile reads it. */
+function meetingOf(id: string, data: Partial<Meeting["data"]> = {}): Meeting {
+	return { id, data: { date: "2027-02-01 19:00", agenda: [], ...data } };
+}
+
+async function clearLinks() {
+	await host.db(MEETINGS).delete(meeting);
+}
+
+describe("planning the meetings of a protocol", () => {
+	it("creates a planned protocol without a location, and leaves a started one alone", async () => {
+		await clearLinks();
+		const protocols = fakeProtocols();
+		const ports = portsWith(protocols);
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-10")],
+		});
+		expect(protocols.createPlanned).toHaveBeenCalledWith(
+			expect.objectContaining({
+				frontMatter: {},
+				originKey: "builtin:meetings/meeting:N-10",
+			}),
+		);
+		protocols.statuses.set("planned-new", "in-progress");
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-10", { date: "2027-03-01", location: "Hall" })],
+		});
+		expect(protocols.editFrontMatter).not.toHaveBeenCalled();
+		const [row] = await host.db(MEETINGS).select().from(meeting);
+		expect(row).toMatchObject({
+			id: "N-10",
+			date: "2027-03-01",
+			location: "Hall",
+		});
+	});
+
+	it("follows a planned protocol's date and location, and passes a location to a new one", async () => {
+		await clearLinks();
+		const protocols = fakeProtocols();
+		const ports = portsWith(protocols);
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-11", { location: "Room 2", title: "Budget" })],
+		});
+		expect(protocols.createPlanned).toHaveBeenCalledWith(
+			expect.objectContaining({ frontMatter: { location: "Room 2" } }),
+		);
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-11", { date: "2027-02-08 18:00" })],
+		});
+		expect(protocols.editFrontMatter).toHaveBeenCalledWith(
+			"planned-new",
+			"date",
+			expect.any(Function),
+			{ kind: "system" },
+		);
+		expect(protocols.editFrontMatter).toHaveBeenCalledWith(
+			"planned-new",
+			"location",
+			expect.any(Function),
+			{ kind: "system" },
+		);
+	});
+});
+
+describe("removing the meetings a protocol no longer holds", () => {
+	it("deletes a planned protocol, keeps a started one, and drops a row without one", async () => {
+		await clearLinks();
+		const db = host.db(MEETINGS);
+		await db.insert(meeting).values([
+			{
+				id: "N-20",
+				sourceProtocolId: SOURCE,
+				typeId: BOARD,
+				plannedProtocolId: "planned-a",
+				date: "2027-02-01",
+				title: null,
+				location: null,
+			},
+			{
+				id: "N-21",
+				sourceProtocolId: SOURCE,
+				typeId: BOARD,
+				plannedProtocolId: "planned-b",
+				date: "2027-02-01",
+				title: null,
+				location: null,
+			},
+			{
+				id: "N-22",
+				sourceProtocolId: SOURCE,
+				typeId: BOARD,
+				plannedProtocolId: null,
+				date: "2027-02-01",
+				title: null,
+				location: null,
+			},
+			{
+				id: "N-23",
+				sourceProtocolId: "other",
+				typeId: BOARD,
+				plannedProtocolId: "planned-c",
+				date: "2027-02-01",
+				title: null,
+				location: null,
+			},
+		]);
+		const protocols = fakeProtocols();
+		protocols.statuses.set("planned-b", "in-progress");
+		await removeMissingMeetings(portsWith(protocols), {
+			protocolId: SOURCE,
+			presentIds: ["N-99"],
+		});
+		expect(protocols.deletePlanned).toHaveBeenCalledTimes(1);
+		expect(protocols.deletePlanned).toHaveBeenCalledWith("planned-a");
+		// Every row of the protocol goes (a started one only loses its link); another protocol's row stays.
+		const left = await db.select().from(meeting);
+		expect(left.map((row) => row.id)).toEqual(["N-23"]);
+	});
+});
+
+describe("the next meetings of a protocol", () => {
+	it("lists only meetings whose planned protocol is still planned, soonest first", async () => {
+		await clearLinks();
+		const db = host.db(MEETINGS);
+		await db.insert(meeting).values([
+			{
+				id: "N-30",
+				sourceProtocolId: "card",
+				typeId: BOARD,
+				plannedProtocolId: "planned-late",
+				date: "2027-05-01 18:00",
+				title: "Late",
+				location: "Hall",
+			},
+			{
+				id: "N-31",
+				sourceProtocolId: "card",
+				typeId: BOARD,
+				plannedProtocolId: "planned-early",
+				date: "2027-04-01",
+				title: null,
+				location: null,
+			},
+			{
+				id: "N-32",
+				sourceProtocolId: "card",
+				typeId: BOARD,
+				plannedProtocolId: "planned-started",
+				date: "2027-03-01",
+				title: null,
+				location: null,
+			},
+			{
+				id: "N-33",
+				sourceProtocolId: "card",
+				typeId: BOARD,
+				plannedProtocolId: null,
+				date: "2027-03-02",
+				title: null,
+				location: null,
+			},
+		]);
+		const protocols = fakeProtocols();
+		protocols.statuses.set("planned-started", "in-progress");
+		const found = await nextMeetingsOf(portsWith(protocols), "card");
+		expect(found).toEqual([
+			{
+				meetingId: "N-31",
+				date: "2027-04-01",
+				plannedProtocolId: "planned-early",
+				slug: "slug-planned-early",
+			},
+			{
+				meetingId: "N-30",
+				date: "2027-05-01 18:00",
+				title: "Late",
+				location: "Hall",
+				plannedProtocolId: "planned-late",
+				slug: "slug-planned-late",
+			},
+		]);
+	});
+});
+
+describe("the calendar event of a protocol", () => {
+	it("is written as tentative while the protocol is planned, with the meeting's title and location", async () => {
+		await clearLinks();
+		await host.db(MEETINGS).insert(meeting).values({
+			id: "N-40",
+			sourceProtocolId: SOURCE,
+			typeId: BOARD,
+			plannedProtocolId: "planned-cal",
+			date: "2027-02-01",
+			title: "Budget",
+			location: null,
+		});
+		const protocols = fakeProtocols();
+		protocols.texts.set("planned-cal", '---\nlocation: "Room 9"\n---\n');
+		calendarCalls.upserts.length = 0;
+		await pushProtocolEvent(portsWith(protocols), "planned-cal");
+		expect(calendarCalls.upserts).toEqual([
+			expect.objectContaining({
+				title: "Budget",
+				location: "Room 9",
+				status: "tentative",
+				start: expect.anything(),
+			}),
+		]);
+	});
+
+	it("uses the type's name and the protocol's slug when the meeting has no title, and writes confirmed for a started protocol", async () => {
+		calendarCalls.upserts.length = 0;
+		const protocols = fakeProtocols();
+		protocols.statuses.set("started-cal", "in-progress");
+		await pushProtocolEvent(portsWith(protocols), "started-cal");
+		expect(calendarCalls.upserts).toEqual([
+			expect.objectContaining({ title: "Board", status: "confirmed" }),
+		]);
+		expect(calendarCalls.upserts[0]).not.toHaveProperty("location");
+	});
+
+	it("falls back to the slug for an unknown type and reads no location from a text without front matter", async () => {
+		calendarCalls.upserts.length = 0;
+		const protocols = fakeProtocols();
+		protocols.get.mockResolvedValueOnce({
+			id: "untyped-cal",
+			slug: "slug-untyped",
+			typeId: "untyped",
+			date: Temporal.PlainDateTime.from("2027-01-10T00:00"),
+			status: "draft",
+			hasInternal: false,
+		});
+		protocols.texts.set("untyped-cal", "no front matter");
+		await pushProtocolEvent(portsWith(protocols), "untyped-cal");
+		expect(calendarCalls.upserts[0]).toMatchObject({ title: "slug-untyped" });
+		expect(calendarCalls.upserts[0]).not.toHaveProperty("location");
+	});
+
+	it("ignores a front matter that is not a mapping, and an empty location", async () => {
+		const protocols = fakeProtocols();
+		for (const text of [
+			"---\n- a\n---\n",
+			'---\nlocation: ""\n---\n',
+			"---\nlocation: 4\n---\n",
+		]) {
+			calendarCalls.upserts.length = 0;
+			protocols.texts.set("odd-cal", text);
+			await pushProtocolEvent(portsWith(protocols), "odd-cal");
+			expect(calendarCalls.upserts[0]).not.toHaveProperty("location");
+		}
+		calendarCalls.upserts.length = 0;
+		protocols.texts.set("odd-cal", "---\nnull\n---\n");
+		await pushProtocolEvent(portsWith(protocols), "odd-cal");
+		expect(calendarCalls.upserts[0]).not.toHaveProperty("location");
+		protocols.texts.set("odd-cal", undefined);
+		calendarCalls.upserts.length = 0;
+		await pushProtocolEvent(portsWith(protocols), "odd-cal");
+		expect(calendarCalls.upserts[0]).not.toHaveProperty("location");
+	});
+
+	it("removes the event of a protocol that does not exist, and of one with pushes switched off", async () => {
+		const protocols = fakeProtocols();
+		calendarCalls.removes.length = 0;
+		await pushProtocolEvent(portsWith(protocols), "missing");
+		expect(calendarCalls.removes).toEqual([`builtin:meetings/meeting:missing`]);
+		calendarCalls.removes.length = 0;
+		await pushProtocolEvent(
+			portsWith(protocols, {
+				typeSettings: async () => ({ ...DEFAULTS, pushToCalendars: false }),
+			}),
+			"off-cal",
+		);
+		expect(calendarCalls.removes).toEqual([`builtin:meetings/meeting:off-cal`]);
+	});
+
+	it("does nothing without the calendar plugin, and drops the links of a removed event", async () => {
+		const protocols = fakeProtocols();
+		const ports = portsWith(protocols, { calendar: undefined });
+		calendarCalls.upserts.length = 0;
+		await pushProtocolEvent(ports, "nocal");
+		expect(calendarCalls.upserts).toEqual([]);
+		await removeProtocolEvent(ports, "nocal");
+		await removeProtocolEvent(portsWith(protocols), "nocal");
+		expect(calendarCalls.removes).toContain("builtin:meetings/meeting:nocal");
+	});
+});
+
+describe("the audience of a meeting's calendar event", () => {
+	it("is the groups the settings name, or the groups or everyone of the readers", async () => {
+		const protocols = fakeProtocols();
+		const readers = (
+			value: { everyone: boolean; groups: string[] } | undefined,
+		) =>
+			portsWith(protocols, {
+				types: { readers: async () => value, readableBy: async () => [] },
+			});
+		expect(
+			await audienceOf(readers(undefined), BOARD, {
+				...DEFAULTS,
+				calendarAudience: "groups",
+				calendarGroups: ["board"],
+			}),
+		).toEqual({ groups: ["board"], sharedCalendar: true });
+		expect(await audienceOf(readers(undefined), BOARD, DEFAULTS)).toEqual({
+			sharedCalendar: true,
+		});
+		expect(
+			await audienceOf(
+				readers({ everyone: true, groups: [] }),
+				BOARD,
+				DEFAULTS,
+			),
+		).toEqual({ everyone: true, sharedCalendar: true });
+		expect(
+			await audienceOf(
+				readers({ everyone: false, groups: ["staff"] }),
+				BOARD,
+				DEFAULTS,
+			),
+		).toEqual({ groups: ["staff"], sharedCalendar: true });
+	});
+});
+
+describe("the recurrence pass", () => {
+	it("creates each occurrence once, skips a type without a recurrence, and says how many it created", async () => {
+		const created: string[] = [];
+		const protocols = fakeProtocols();
+		protocols.createPlanned.mockImplementation(
+			async (input: { originKey: string }) => {
+				created.push(input.originKey);
+				return {
+					protocolId: `p-${created.length}`,
+					created: !input.originKey.includes("second"),
+				};
+			},
+		);
+		const ports = portsWith(protocols, {
+			types: {
+				readers: async () => undefined,
+				readableBy: async () => [
+					{ id: "plain", name: "Plain" },
+					{
+						id: BOARD,
+						recurrence: {
+							rrule: "FREQ=WEEKLY;BYDAY=TU",
+							dtstart: "2027-01-05T19:00:00",
+						},
+					},
+				],
+			},
+		});
+		const count = await ensureRecurrences(ports);
+		expect(created.length).toBeGreaterThan(0);
+		expect(
+			created.every((key) =>
+				key.startsWith(`builtin:meetings/recurrence:${BOARD}:`),
+			),
+		).toBe(true);
+		expect(count).toBe(created.length);
+	});
+});

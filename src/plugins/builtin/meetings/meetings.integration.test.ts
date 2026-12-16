@@ -1,0 +1,297 @@
+import type { PluginId } from "@tingbok/plugin-sdk";
+import {
+	createTestHost,
+	databaseFromEnv,
+	type TestHost,
+	type TestPlugin,
+} from "@tingbok/plugin-sdk/testing";
+import { definePlugin } from "@tingbok/plugin-sdk";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import en from "./messages/en.json" with { type: "json" };
+import { meeting } from "./schema.ts";
+
+vi.mock("./i18n.gen.js", () =>
+	sampleMessages("plugin_builtin_meetings_", Object.keys(en)),
+);
+
+const MEETINGS = "builtin:meetings" as PluginId;
+const CALENDAR = "builtin:calendar" as PluginId;
+const BOARD = "type-board";
+const PROTOCOL = "protocol-board-1";
+/** A stand-in transaction: the testkit's hook engine only needs an object for the after points. */
+const TX = {} as never;
+
+/** What the fake calendar records: the events written, the events removed and the source kinds registered. */
+const calendar = {
+	upserts: [] as { input: Record<string, unknown>; context: unknown }[],
+	removes: [] as string[],
+	kinds: [] as unknown[],
+};
+
+/** A meeting block of the fake protocol, as the testkit's tree serves it. */
+function meetingBlock(data: Record<string, unknown>) {
+	return {
+		pluginId: MEETINGS,
+		lang: "meeting",
+		access: "public" as const,
+		data,
+		body: "",
+	};
+}
+
+const block = meetingBlock({
+	id: "N-1",
+	date: "2027-02-01 19:00",
+	title: "Budget",
+	location: "Room 2",
+	agenda: ["Budget"],
+});
+
+const protocols = [
+	{
+		id: PROTOCOL,
+		slug: "board-2027-01-10",
+		typeId: BOARD,
+		publicText: "",
+		internalText: "",
+		blocks: [block],
+	},
+];
+
+const database = await useTestDatabase();
+let host: TestHost;
+
+const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
+	"title",
+	"description",
+]);
+
+/** The fake calendar plugin: the exports `builtin:meetings` writes events through. */
+const fakeCalendar: TestPlugin = {
+	manifest: definePlugin({
+		id: CALENDAR,
+		version: "0.4.0",
+		apiVersion: "^0.0.0",
+		title: calendarMessages.m.title as never,
+		description: calendarMessages.m.description as never,
+	}),
+	server: {
+		actions: {},
+		setup: () => ({
+			upsertEvent: async (input: Record<string, unknown>, context: unknown) => {
+				calendar.upserts.push({ input, context });
+			},
+			removeEvent: async (sourceKey: string) => {
+				calendar.removes.push(sourceKey);
+			},
+			registerSourceKind: (kind: unknown) => {
+				calendar.kinds.push(kind);
+			},
+		}),
+	} as never,
+};
+
+beforeAll(async () => {
+	const manifest = await import("./manifest.ts");
+	const server = await import("./server.ts");
+	host = await createTestHost({
+		plugins: [
+			fakeCalendar,
+			{
+				manifest: manifest.default,
+				server: server.default as never,
+				migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+			},
+		],
+		database: databaseFromEnv(database.env),
+		protocols,
+		types: [
+			{
+				id: BOARD,
+				name: "Board",
+				shortName: "Board",
+				readers: { everyone: false, groups: ["board", "staff"] },
+				recurrence: {
+					rrule: "FREQ=MONTHLY;BYDAY=1TU",
+					dtstart: "2027-01-05T19:00:00",
+				},
+			},
+		],
+	});
+	expect([...host.failures]).toEqual([]);
+	return async () => host.close();
+});
+
+/** Runs the compile hook of the fixture protocol, then the handlers of the events it recorded. */
+async function compile(): Promise<void> {
+	await host.hooks.core.run(
+		"protocol.compiled",
+		{ protocolId: PROTOCOL, typeId: BOARD },
+		{ tx: TX },
+	);
+	await host.deliverEvents();
+}
+
+/** Runs the publish hook of the fixture protocol, then its handlers. */
+async function publish(): Promise<void> {
+	await host.hooks.core.run(
+		"protocol.publish",
+		{ protocolId: PROTOCOL, typeId: BOARD },
+		{ tx: TX },
+	);
+	await host.deliverEvents();
+}
+
+/** The meetings a protocol has still to come, as its sidebar card asks for them. */
+async function nextFor(actor: { kind: "user" | "system"; id?: string }) {
+	const action = host.action(MEETINGS, "nextMeetings")!;
+	return action.def.handler(
+		{ protocolId: PROTOCOL } as never,
+		{ db: host.db(MEETINGS), actor } as never,
+	) as Promise<{
+		meetings: {
+			meetingId: string;
+			date: string;
+			title?: string;
+			location?: string;
+			protocolId?: string;
+			slug?: string;
+		}[];
+	}>;
+}
+
+async function setTypeSettings(values: Record<string, unknown>) {
+	await host
+		.settingsOf(MEETINGS)!
+		.type(BOARD)
+		.set(values as never, { actor: { kind: "plugin", id: MEETINGS } });
+}
+
+describe("the meeting planning", () => {
+	it("plans nothing at a compile while the type does not create at compile", async () => {
+		await compile();
+		expect((await nextFor({ kind: "system" })).meetings).toEqual([]);
+	});
+
+	it("plans the meeting at a compile once the type creates at compile, and finds it on a repeat", async () => {
+		await setTypeSettings({ createAtCompile: true });
+		await compile();
+		await compile();
+		const { meetings } = await nextFor({ kind: "system" });
+		expect(meetings).toEqual([
+			expect.objectContaining({
+				meetingId: "N-1",
+				date: "2027-02-01 19:00",
+				title: "Budget",
+				location: "Room 2",
+				protocolId: expect.any(String),
+				slug: expect.any(String),
+			}),
+		]);
+		const rows = await host.db(MEETINGS).select().from(meeting);
+		expect(rows).toHaveLength(1);
+	});
+
+	it("moves the same planned protocol when the block's date changes, and a publish does not duplicate it", async () => {
+		const [before] = (await nextFor({ kind: "system" })).meetings;
+		block.data.date = "2027-02-08 18:30";
+		await publish();
+		const { meetings } = await nextFor({ kind: "system" });
+		expect(meetings).toHaveLength(1);
+		expect(meetings[0]).toMatchObject({
+			protocolId: before!.protocolId,
+			date: "2027-02-08 18:30",
+		});
+	});
+
+	it("hides the planned protocol's address from a reader of the public parts", async () => {
+		const { meetings } = await nextFor({ kind: "user", id: "reader" });
+		expect(meetings).toHaveLength(1);
+		expect(meetings[0]).not.toHaveProperty("protocolId");
+		expect(meetings[0]).not.toHaveProperty("slug");
+	});
+
+	it("deletes the planned protocol when its block is removed and the protocol is compiled again", async () => {
+		block.data.date = "2027-02-08 18:30";
+		const removed = protocols[0]!.blocks;
+		protocols[0]!.blocks = [];
+		await compile();
+		expect((await nextFor({ kind: "system" })).meetings).toEqual([]);
+		expect(await host.db(MEETINGS).select().from(meeting)).toEqual([]);
+		protocols[0]!.blocks = removed;
+	});
+
+	it("does not plan a meeting whose block has no identity yet", async () => {
+		const unassigned = protocols[0]!.blocks;
+		protocols[0]!.blocks = [meetingBlock({ date: "2027-03-01", agenda: [] })];
+		await compile();
+		expect(await host.db(MEETINGS).select().from(meeting)).toEqual([]);
+		protocols[0]!.blocks = unassigned;
+	});
+});
+
+describe("the calendar events of meetings", () => {
+	it("writes the protocol's event for everyone who may read the type, through the calendar plugin", async () => {
+		calendar.upserts.length = 0;
+		await host.hooks.core.run(
+			"protocol.create",
+			{ protocolId: PROTOCOL, typeId: BOARD, date: "2027-01-10" },
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		expect(calendar.upserts).toEqual([
+			{
+				input: expect.objectContaining({
+					sourceKey: `builtin:meetings/meeting:${PROTOCOL}`,
+					audience: { groups: ["board", "staff"], sharedCalendar: true },
+				}),
+				context: { protocolId: PROTOCOL },
+			},
+		]);
+	});
+
+	it("offers the source kind of meetings to the calendar when the plugin starts", () => {
+		expect(calendar.kinds).toEqual([
+			expect.objectContaining({ id: "meetings", defaultEnabled: true }),
+		]);
+	});
+
+	it("removes the event when pushes are switched off for the type", async () => {
+		await setTypeSettings({ pushToCalendars: false });
+		calendar.removes.length = 0;
+		await host.hooks.core.run(
+			"protocol.update-meta",
+			{ protocolId: PROTOCOL, typeId: BOARD },
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		expect(calendar.removes).toEqual([`builtin:meetings/meeting:${PROTOCOL}`]);
+		await setTypeSettings({ pushToCalendars: true });
+	});
+
+	it("removes the event when the protocol is deleted", async () => {
+		calendar.removes.length = 0;
+		await host.hooks.core.run(
+			"protocol.delete",
+			{ protocolId: PROTOCOL, typeId: BOARD },
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		expect(calendar.removes).toEqual([`builtin:meetings/meeting:${PROTOCOL}`]);
+	});
+});
+
+describe("the recurrence job", () => {
+	it("is queued for the next run, keyed, once a day", () => {
+		expect(host.enqueued.some((job) => job.name.endsWith("recurrence"))).toBe(
+			true,
+		);
+	});
+
+	it("runs without error for a type with a recurrence", async () => {
+		await expect(host.runJob(MEETINGS, "recurrence")).resolves.toBeUndefined();
+	});
+});

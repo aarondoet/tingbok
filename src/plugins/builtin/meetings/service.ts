@@ -1,0 +1,354 @@
+/*
+ * The meetings service: plans the protocols of the meeting blocks, removes what a removed block planned, pushes
+ * the calendar events of protocols and runs the recurrences. The host's services come in through `MeetingPorts`,
+ * so the rules are tested against fakes and the database. Multi-step writes that span the core protocol table
+ * (creating or editing a planned protocol) are idempotent, so a retry completes them without a duplicate.
+ */
+import type {
+	PluginDb,
+	PluginExports,
+	ServerContext,
+	SyntaxRoot,
+	TypeReaders,
+} from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { and, eq, inArray, not } from "drizzle-orm";
+import { parse as parseYaml } from "yaml";
+import { meeting } from "./schema.ts";
+import {
+	dateText,
+	type Meeting,
+	meetingOriginKey,
+	plannedDateOf,
+	protocolSourceKey,
+	recurrenceOriginKey,
+	recurrenceStarts,
+	type StoredRecurrence,
+} from "./model.ts";
+
+/** The protocol services this plugin uses. */
+export type MeetingProtocols = Pick<
+	ServerContext["protocols"],
+	| "get"
+	| "readText"
+	| "getType"
+	| "editFrontMatter"
+	| "createPlanned"
+	| "deletePlanned"
+>;
+
+/** The calendar exports this plugin uses, when `builtin:calendar` runs. */
+export type MeetingCalendar = Pick<
+	NonNullable<PluginExports["builtin:calendar"]>,
+	"upsertEvent" | "removeEvent" | "registerSourceKind"
+>;
+
+/** The per-type settings of the plugin (see `manifest.ts`). */
+export interface MeetingTypeSettings {
+	pushToCalendars: boolean;
+	calendarAudience: "readers" | "groups";
+	calendarGroups: string[];
+	createAtCompile: boolean;
+}
+
+/** Everything the service reads from the host. */
+export interface MeetingPorts {
+	db: PluginDb;
+	protocols: MeetingProtocols;
+	types: {
+		readers(typeId: string): Promise<TypeReaders | undefined>;
+		readableBy(actor: {
+			kind: "system";
+		}): Promise<{ id: string; recurrence?: StoredRecurrence }[]>;
+	};
+	calendar?: MeetingCalendar;
+	typeSettings(typeId: string): Promise<MeetingTypeSettings>;
+	recurrenceDaysAhead(): Promise<number>;
+	timeZone(): Promise<string>;
+	now(): Temporal.Instant;
+}
+
+const SYSTEM = { kind: "system" as const };
+
+/** A `planned` protocol, as the status says; anything else has started. */
+const PLANNED = "planned";
+
+/**
+ * Plans the protocols of the meetings a compile or a publish found in a protocol. A meeting without a planned
+ * protocol gets one (keyed by its identity, so a repeat creates nothing); a planned one that is still planned
+ * follows the block's date and location. A planned protocol that has started is not touched.
+ */
+export async function planMeetings(
+	ports: MeetingPorts,
+	input: { protocolId: string; typeId: string; meetings: readonly Meeting[] },
+): Promise<void> {
+	for (const found of input.meetings) {
+		const date = plannedDateOf(found.data);
+		const [row] = await ports.db
+			.select()
+			.from(meeting)
+			.where(eq(meeting.id, found.id));
+		let plannedId = row?.plannedProtocolId ?? undefined;
+		if (plannedId !== undefined) {
+			const planned = await ports.protocols.get(plannedId);
+			if (planned?.status === PLANNED) {
+				await ports.protocols.editFrontMatter(
+					plannedId,
+					"date",
+					() => dateText(date),
+					SYSTEM,
+				);
+				await ports.protocols.editFrontMatter(
+					plannedId,
+					"location",
+					() => found.data.location,
+					SYSTEM,
+				);
+			}
+		} else {
+			const created = await ports.protocols.createPlanned({
+				typeId: input.typeId,
+				originKey: meetingOriginKey(found.id),
+				date,
+				frontMatter:
+					found.data.location === undefined
+						? {}
+						: { location: found.data.location },
+				agenda: found.data.agenda,
+			});
+			plannedId = created.protocolId;
+		}
+		await ports.db
+			.insert(meeting)
+			.values({
+				id: found.id,
+				sourceProtocolId: input.protocolId,
+				typeId: input.typeId,
+				plannedProtocolId: plannedId,
+				date: found.data.date,
+				title: found.data.title ?? null,
+				location: found.data.location ?? null,
+			})
+			.onConflictDoUpdate({
+				target: meeting.id,
+				set: {
+					plannedProtocolId: plannedId,
+					date: found.data.date,
+					title: found.data.title ?? null,
+					location: found.data.location ?? null,
+				},
+			});
+	}
+}
+
+/**
+ * Drops the meetings a protocol no longer holds: a planned protocol that is still `planned` is deleted; one that
+ * has started stays, and only the link to the block is removed.
+ */
+export async function removeMissingMeetings(
+	ports: MeetingPorts,
+	input: { protocolId: string; presentIds: readonly string[] },
+): Promise<void> {
+	const rows = await ports.db
+		.select()
+		.from(meeting)
+		.where(
+			input.presentIds.length === 0
+				? eq(meeting.sourceProtocolId, input.protocolId)
+				: and(
+						eq(meeting.sourceProtocolId, input.protocolId),
+						not(inArray(meeting.id, [...input.presentIds])),
+					),
+		);
+	for (const row of rows) {
+		if (row.plannedProtocolId !== null) {
+			const planned = await ports.protocols.get(row.plannedProtocolId);
+			if (planned?.status === PLANNED) {
+				await ports.protocols.deletePlanned(row.plannedProtocolId);
+			}
+		}
+		await ports.db.delete(meeting).where(eq(meeting.id, row.id));
+	}
+}
+
+/**
+ * After a compile: the meetings the text holds are planned when the type creates them at compile, and the links of
+ * meetings the text no longer holds are removed (their planned protocols with them, while still planned).
+ */
+export async function reconcileCompiled(
+	ports: MeetingPorts,
+	input: {
+		protocolId: string;
+		typeId: string;
+		tree: SyntaxRoot;
+		meetings: readonly Meeting[];
+	},
+): Promise<void> {
+	const settings = await ports.typeSettings(input.typeId);
+	if (settings.createAtCompile) {
+		await planMeetings(ports, {
+			protocolId: input.protocolId,
+			typeId: input.typeId,
+			meetings: input.meetings,
+		});
+	}
+	await removeMissingMeetings(ports, {
+		protocolId: input.protocolId,
+		presentIds: input.meetings.map((found) => found.id),
+	});
+}
+
+/** After a publish: every meeting of the published text is planned (republishing finds the same protocols). */
+export async function planPublished(
+	ports: MeetingPorts,
+	input: { protocolId: string; typeId: string; meetings: readonly Meeting[] },
+): Promise<void> {
+	await planMeetings(ports, input);
+}
+
+/** The meetings of a protocol that have a planned protocol still to come, for the "Next meeting" card. */
+export async function nextMeetingsOf(
+	ports: MeetingPorts,
+	protocolId: string,
+): Promise<
+	{
+		meetingId: string;
+		date: string;
+		title?: string;
+		location?: string;
+		plannedProtocolId: string;
+		slug: string;
+	}[]
+> {
+	const rows = await ports.db
+		.select()
+		.from(meeting)
+		.where(eq(meeting.sourceProtocolId, protocolId));
+	const found = [];
+	for (const row of rows) {
+		if (row.plannedProtocolId === null) continue;
+		const planned = await ports.protocols.get(row.plannedProtocolId);
+		if (planned?.status !== PLANNED) continue;
+		found.push({
+			meetingId: row.id,
+			date: row.date,
+			...(row.title === null ? {} : { title: row.title }),
+			...(row.location === null ? {} : { location: row.location }),
+			plannedProtocolId: row.plannedProtocolId,
+			slug: planned.slug,
+		});
+	}
+	return found.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The calendar event of a protocol (its source key is per protocol): written, or removed when pushes are off. */
+export async function pushProtocolEvent(
+	ports: MeetingPorts,
+	protocolId: string,
+): Promise<void> {
+	const calendar = ports.calendar;
+	if (calendar === undefined) return;
+	const protocol = await ports.protocols.get(protocolId);
+	if (protocol === undefined) {
+		await calendar.removeEvent(protocolSourceKey(protocolId));
+		return;
+	}
+	const settings = await ports.typeSettings(protocol.typeId);
+	if (!settings.pushToCalendars) {
+		await calendar.removeEvent(protocolSourceKey(protocolId));
+		return;
+	}
+	const type = await ports.protocols.getType(protocol.typeId);
+	const [link] = await ports.db
+		.select()
+		.from(meeting)
+		.where(eq(meeting.plannedProtocolId, protocolId));
+	const location = await locationOf(ports, protocolId);
+	await calendar.upsertEvent(
+		{
+			sourceKey: protocolSourceKey(protocolId),
+			title: link?.title ?? type?.name ?? protocol.slug,
+			start: protocol.date,
+			...(location === undefined ? {} : { location }),
+			status: protocol.status === PLANNED ? "tentative" : "confirmed",
+			audience: await audienceOf(ports, protocol.typeId, settings),
+		},
+		{ protocolId },
+	);
+}
+
+/** The audience of a type's meetings: its readers, or the groups its settings name. */
+export async function audienceOf(
+	ports: MeetingPorts,
+	typeId: string,
+	settings: MeetingTypeSettings,
+): Promise<{
+	users?: string[];
+	groups?: string[];
+	everyone?: boolean;
+	sharedCalendar?: boolean;
+}> {
+	if (settings.calendarAudience === "groups") {
+		return { groups: settings.calendarGroups, sharedCalendar: true };
+	}
+	const readers = await ports.types.readers(typeId);
+	if (readers === undefined) return { sharedCalendar: true };
+	return readers.everyone
+		? { everyone: true, sharedCalendar: true }
+		: { groups: readers.groups, sharedCalendar: true };
+}
+
+/** The location a protocol's front matter names (the `location` key the plugin claims), if any. */
+async function locationOf(
+	ports: MeetingPorts,
+	protocolId: string,
+): Promise<string | undefined> {
+	const text = await ports.protocols.readText(protocolId, {
+		version: "public",
+	});
+	if (text === undefined) return undefined;
+	const match = /^---\n([\s\S]*?)\n---/.exec(text);
+	if (match === null) return undefined;
+	const data = parseYaml(match[1]!) as unknown;
+	if (typeof data !== "object" || data === null) return undefined;
+	const location = (data as { location?: unknown }).location;
+	return typeof location === "string" && location !== "" ? location : undefined;
+}
+
+/** Removes a protocol's calendar event (its protocol is gone). */
+export async function removeProtocolEvent(
+	ports: MeetingPorts,
+	protocolId: string,
+): Promise<void> {
+	await ports.calendar?.removeEvent(protocolSourceKey(protocolId));
+	await ports.db
+		.update(meeting)
+		.set({ plannedProtocolId: null })
+		.where(eq(meeting.plannedProtocolId, protocolId));
+}
+
+/**
+ * The recurrence pass: every type with a recurrence gets a planned protocol for each occurrence from today to the
+ * horizon. Each occurrence is keyed by its type and date, so a repeat (the next day's run, another instance) creates
+ * nothing. Returns the number of protocols created.
+ */
+export async function ensureRecurrences(ports: MeetingPorts): Promise<number> {
+	const zone = await ports.timeZone();
+	const today = ports.now().toZonedDateTimeISO(zone).toPlainDate();
+	const horizon = today.add({ days: await ports.recurrenceDaysAhead() });
+	let created = 0;
+	for (const type of await ports.types.readableBy(SYSTEM)) {
+		if (type.recurrence === undefined) continue;
+		for (const start of recurrenceStarts(type.recurrence, today, horizon)) {
+			const result = await ports.protocols.createPlanned({
+				typeId: type.id,
+				originKey: recurrenceOriginKey(type.id, dateText(start)),
+				date: start,
+				frontMatter: {},
+				agenda: [],
+			});
+			if (result.created) created += 1;
+		}
+	}
+	return created;
+}

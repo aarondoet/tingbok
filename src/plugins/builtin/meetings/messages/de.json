@@ -1,0 +1,45 @@
+{
+	"title": "Sitzungen",
+	"description": "Sitzungsblöcke planen die nächste Sitzung eines Typs als geplantes Protokoll, Wiederholungen planen die kommenden Sitzungen, und der Kalender erhält ein Ereignis je Protokoll.",
+	"setting_push_to_calendars": {
+		"message": "Sitzungen in Kalender übertragen",
+		"description": "Titel der Einstellung: ob die Protokolle eines Sitzungstyps als Kalenderereignisse geschrieben werden."
+	},
+	"setting_calendar_audience": {
+		"message": "Kalenderpublikum",
+		"description": "Titel der Einstellung: wer die Kalenderereignisse eines Sitzungstyps erhält."
+	},
+	"setting_calendar_groups": {
+		"message": "Kalendergruppen",
+		"description": "Titel der Einstellung: die Gruppen, die die Kalenderereignisse erhalten, wenn das Publikum Gruppen ist."
+	},
+	"setting_create_at_compile": {
+		"message": "Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen",
+		"description": "Titel der Einstellung: ob ein Kompilieren eines Entwurfs die geplanten Protokolle seiner Sitzungsblöcke anlegt oder aktualisiert, wie es die Veröffentlichung tut."
+	},
+	"setting_days_ahead": {
+		"message": "Vorlauf der Wiederholungen (Tage)",
+		"description": "Titel der Instanzeinstellung: wie viele Tage im Voraus die Wiederholungen der Sitzungstypen ihre Protokolle planen."
+	},
+	"audience_readers": "Alle, die den Typ lesen können",
+	"audience_groups": "Nur die unten genannten Gruppen",
+	"source_kind_meetings": {
+		"message": "Sitzungen",
+		"description": "Name der Kalenderquelle: die Ereignisse von Sitzungen, die Nutzende empfangen können."
+	},
+	"block_label": {
+		"message": "Sitzung",
+		"description": "Der zugängliche Name eines Sitzungsblocks im Text."
+	},
+	"block_date": "Datum",
+	"block_location": "Ort",
+	"block_agenda": "Tagesordnung",
+	"card_title": {
+		"message": "Nächste Sitzung",
+		"description": "Überschrift der Karte in der Seitenleiste eines Protokolls, die die aus seinen Sitzungsblöcken geplanten Sitzungen auflistet."
+	},
+	"card_loading": "Sitzungen werden geladen …",
+	"card_none": "Aus diesem Protokoll ist keine Sitzung geplant.",
+	"card_open": "Geplantes Protokoll öffnen",
+	"card_failed": "Die Sitzungen konnten nicht geladen werden."
+}

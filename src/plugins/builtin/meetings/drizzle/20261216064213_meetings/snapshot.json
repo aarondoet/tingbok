@@ -1,0 +1,164 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "1fce9c6f-f464-4c75-b4b7-48f7cd0a5398",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_meetings"],
+			"writes": [
+				"s|sch|plugin_builtin_meetings",
+				"n|sch|plugin_builtin_meetings",
+				"e|sch|plugin_builtin_meetings"
+			]
+		},
+		{
+			"statementType": "create_sequence",
+			"statementTarget": ["sequence", "plugin_builtin_meetings", "meeting_seq"],
+			"writes": [
+				"s|seq|plugin_builtin_meetings.meeting_seq",
+				"n|seq|plugin_builtin_meetings.meeting_seq",
+				"e|seq|plugin_builtin_meetings.meeting_seq",
+				"n|rel|plugin_builtin_meetings.meeting_seq"
+			],
+			"reads": ["n|sch|plugin_builtin_meetings"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_meetings", "meeting"],
+			"writes": [
+				"s|tbl|plugin_builtin_meetings.meeting",
+				"n|tbl|plugin_builtin_meetings.meeting",
+				"e|tbl|plugin_builtin_meetings.meeting",
+				"n|rel|plugin_builtin_meetings.meeting",
+				"n|type|plugin_builtin_meetings.meeting",
+				"n|rel|plugin_builtin_meetings.meeting_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_meetings"]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_meetings",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"name": "meeting",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "source_protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "planned_protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "date",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "location",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"table": "meeting",
+			"name": "meeting_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_meetings",
+			"name": "meeting_seq",
+			"incrementBy": "1",
+			"minValue": "1",
+			"maxValue": "9223372036854775807",
+			"startWith": "1",
+			"cacheSize": 1,
+			"cycle": false,
+			"entityType": "sequences"
+		}
+	]
+}

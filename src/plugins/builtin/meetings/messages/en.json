@@ -1,0 +1,45 @@
+{
+	"title": "Meetings",
+	"description": "Meeting blocks plan the next meeting of a type as a planned protocol, recurrences plan the coming meetings, and the calendar gets one event per protocol.",
+	"setting_push_to_calendars": {
+		"message": "Push meetings to calendars",
+		"description": "Title of the setting: whether the protocols of a meeting type are written as calendar events."
+	},
+	"setting_calendar_audience": {
+		"message": "Calendar audience",
+		"description": "Title of the setting: who receives the calendar events of a meeting type."
+	},
+	"setting_calendar_groups": {
+		"message": "Calendar groups",
+		"description": "Title of the setting: the groups that receive the calendar events, when the audience is groups."
+	},
+	"setting_create_at_compile": {
+		"message": "Plan the next meeting at each compile of a draft",
+		"description": "Title of the setting: whether a compile of a draft creates or updates the planned protocols of its meeting blocks, as well as the publish does."
+	},
+	"setting_days_ahead": {
+		"message": "Recurrence horizon (days)",
+		"description": "Title of the instance setting: how many days ahead the recurrences of meeting types plan their protocols."
+	},
+	"audience_readers": "Everyone who can read the type",
+	"audience_groups": "Only the groups below",
+	"source_kind_meetings": {
+		"message": "Meetings",
+		"description": "Name of the calendar source kind: the events of meetings, which users choose to receive."
+	},
+	"block_label": {
+		"message": "Meeting",
+		"description": "The accessible name of a meeting block, shown in the text."
+	},
+	"block_date": "Date",
+	"block_location": "Location",
+	"block_agenda": "Agenda",
+	"card_title": {
+		"message": "Next meeting",
+		"description": "Heading of the card in a protocol's sidebar that lists the meetings planned from its meeting blocks."
+	},
+	"card_loading": "Loading meetings…",
+	"card_none": "No meeting is planned from this protocol.",
+	"card_open": "Open the planned protocol",
+	"card_failed": "The meetings could not be loaded."
+}
