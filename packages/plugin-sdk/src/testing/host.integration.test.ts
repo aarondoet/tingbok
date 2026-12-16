@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import * as v from "valibot";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import type { ServerContext } from "../plugin/context.ts";
@@ -632,6 +633,48 @@ describe("runJob in the testkit", () => {
 			await expect(
 				host.runJob("example:hello" as PluginId, "missing"),
 			).rejects.toThrow("No job example:hello/missing");
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's plugin events", () => {
+	const database = useTestDatabase();
+
+	it("delivers a plugin's own event to its observer once, when the test delivers events", async () => {
+		const hello = await load("example-hello");
+		let ping:
+			| { emit: (tx: never, payload: { id: string }) => Promise<unknown> }
+			| undefined;
+		const seen: unknown[] = [];
+		const server = defineServer({
+			actions: {},
+			setup: (ctx) => {
+				ping = ctx.events.define("ping", v.object({ id: v.string() })) as never;
+				// Another event's observer: it is passed over, not run, when `ping` is delivered.
+				ctx.hooks.after("example:hello/other" as never, () => {
+					seen.push("other");
+				});
+				ctx.hooks.after("example:hello/ping" as never, (payload) => {
+					seen.push(payload);
+				});
+			},
+		}) as never;
+		const scratch = await database;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv(scratch.env),
+		});
+		try {
+			await ping!.emit(host.db("example:hello" as PluginId) as never, {
+				id: "p1",
+			});
+			expect(seen).toEqual([]);
+			await host.deliverEvents();
+			expect(seen).toEqual([{ id: "p1" }]);
+			await host.deliverEvents();
+			expect(seen).toHaveLength(1);
 		} finally {
 			await host.close();
 		}

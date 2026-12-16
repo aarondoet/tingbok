@@ -25,6 +25,7 @@ import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
 	createHookEngine,
+	dependenciesFrom,
 	type HookEngine,
 	pointModesFrom,
 } from "../runtime/hooks.ts";
@@ -46,6 +47,7 @@ import {
 import { ServerPlugins, setUpServers } from "../runtime/server-setup.ts";
 import {
 	pluginPassword,
+	OUTBOX_TABLE,
 	pluginSchemaName,
 	PluginDatabaseError,
 	provisionPluginSchema,
@@ -793,11 +795,11 @@ export async function createTestHost(
 	let eventSeq = 0;
 	/** The events whose after handlers have run: each event is delivered once. */
 	const delivered = new Set<string>();
+	const manifests = () => options.plugins.map((plugin) => plugin.manifest);
 	const hooks = createHookEngine<unknown>({
 		activeOrder: () => runningOrder(),
-		pluginPointModes: pointModesFrom(() =>
-			options.plugins.map((plugin) => plugin.manifest),
-		),
+		pluginPointModes: pointModesFrom(manifests),
+		dependenciesOf: dependenciesFrom(manifests),
 		afterHandler: (name, event, deliver) => {
 			afterHandlers.set(name, { event, deliver });
 		},
@@ -975,6 +977,22 @@ export async function createTestHost(
 					}
 				}
 				delivered.add(event.id);
+			}
+			// A plugin's own events (`ctx.events.define`) are written to its `_outbox`: deliver those as well.
+			for (const id of [...running]) {
+				// raw-sql: reads the plugin's own _outbox as the migrating login: the plugin's role may only insert there.
+				const rows =
+					await admin`SELECT id, name, payload FROM ${admin(pluginSchemaName(id))}.${admin(OUTBOX_TABLE)}`;
+				for (const row of rows) {
+					const key = `outbox:${row.id}`;
+					if (delivered.has(key)) continue;
+					for (const [, handler] of afterHandlers) {
+						if (handler.event === row.name) {
+							await handler.deliver(row.payload, 0);
+						}
+					}
+					delivered.add(key);
+				}
 			}
 		},
 		async close() {

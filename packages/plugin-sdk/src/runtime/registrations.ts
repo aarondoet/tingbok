@@ -397,7 +397,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 							const parsed = v.parse(schema, payload);
 							// raw-sql: writes the plugin's own _outbox, a host-managed table that Drizzle does not know; the name check is the table's.
 							await tx.execute(
-								sql`INSERT INTO ${sql.identifier(schemaName)}.${sql.identifier(OUTBOX_TABLE)} (name, payload) VALUES (${full}, ${JSON.stringify(parsed)}::jsonb)`,
+								sql`INSERT INTO ${sql.identifier(schemaName)}.${sql.identifier(OUTBOX_TABLE)} (name, payload) VALUES (${full}, ${JSON.stringify(parsed)}::text::jsonb)`,
 							);
 						},
 					};

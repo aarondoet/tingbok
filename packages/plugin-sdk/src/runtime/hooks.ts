@@ -146,6 +146,11 @@ export type HookEngineDeps<Tx> = {
 	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<string>;
 	/** The modes a plugin's point declares in its manifest, or undefined when it declares none. */
 	pluginPointModes?: (point: PointKey) => readonly HookMode[] | undefined;
+	/**
+	 * The plugins a plugin declares as dependencies, of any kind: the producers whose events it may observe
+	 * (`after` handlers on `<ns>:<name>/<event>`). A plugin always observes its own events too.
+	 */
+	dependenciesOf: (plugin: PluginId) => readonly PluginId[];
 	/** The per-call timeout (default `HOOK_TIMEOUT_MS`). */
 	timeoutMs?: number;
 	log: Pick<Logger, "debug" | "info" | "warn" | "error">;
@@ -200,6 +205,34 @@ export function pointModesFrom(
 			return manifest.hookPoints?.find((entry) => entry.name === name)?.modes;
 		}
 		return undefined;
+	};
+}
+
+/**
+ * `dependenciesOf` for an engine: the plugins each installed manifest declares as a dependency, of any
+ * kind. `manifests` is read at each call, as for `pointModesFrom`.
+ */
+export function dependenciesFrom(
+	manifests: () => Iterable<{
+		id: string;
+		dependencies?: {
+			required?: Record<string, string>;
+			optional?: Record<string, string>;
+			recommended?: Record<string, string>;
+		};
+	}>,
+): (plugin: PluginId) => readonly PluginId[] {
+	return (plugin) => {
+		for (const manifest of manifests()) {
+			if (manifest.id !== plugin) continue;
+			const declared = manifest.dependencies ?? {};
+			return [
+				...Object.keys(declared.required ?? {}),
+				...Object.keys(declared.optional ?? {}),
+				...Object.keys(declared.recommended ?? {}),
+			] as PluginId[];
+		}
+		return [];
 	};
 }
 
@@ -316,6 +349,24 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		if (declared !== undefined && !declared.includes(mode)) {
 			throw new TypeError(`${point} is not a ${mode} hook point`);
 		}
+		// A plugin event (`<ns>:<name>/<event>`) that no hook point declares: observed through the outbox.
+		const isEvent =
+			mode === "after" &&
+			owner !== "core" &&
+			point.includes("/") &&
+			declared === undefined &&
+			!definitions.has(point);
+		if (isEvent) {
+			const producer = point.slice(0, point.indexOf("/")) as PluginId;
+			const observes =
+				owner === producer ||
+				deps.dependenciesOf(owner as PluginId).includes(producer);
+			if (!observes) {
+				throw new TypeError(
+					`${owner} cannot observe the events of ${producer}: it must be ${producer} or declare it as a dependency`,
+				);
+			}
+		}
 		if (options.id !== undefined && !HANDLER_ID.test(options.id)) {
 			throw new TypeError(
 				`"${options.id}" is not a hook handler id: lowercase letters, digits and hyphens`,
@@ -342,8 +393,10 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		if (mode === "after") {
 			const name = handlerName(owner, point, id);
 			afterByHandler.set(name, registration);
-			deps.afterHandler(name, eventName(point), (payload, attempt) =>
-				deliverAfter(name, payload, attempt),
+			deps.afterHandler(
+				name,
+				isEvent ? point : eventName(point),
+				(payload, attempt) => deliverAfter(name, payload, attempt),
 			);
 		}
 	}

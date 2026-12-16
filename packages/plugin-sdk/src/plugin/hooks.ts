@@ -411,6 +411,21 @@ export type RunResult<K> = [ResultOf<K>] extends [never]
 		? ResultOf<K>[]
 		: ResultOf<K> | undefined;
 
+/**
+ * The events plugins emit, keyed `<ns>:<name>/<event>`, with their payloads. A producer types its events
+ * by augmenting this interface, as for `PluginHookPoints`, so the plugins that observe them get the payload:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginEvents {
+ *     "builtin:meetings/agenda-changed": { protocolId: string };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginEvents {}
+
 /** What a plugin registers hooks with (`ctx.hooks`). */
 export interface Hooks {
 	/**
@@ -433,6 +448,24 @@ export interface Hooks {
 	after<K extends HookPointFor<"after">>(
 		point: K,
 		handler: (payload: Readonly<PayloadOf<K>>) => void | Promise<void>,
+		options?: HookOptions,
+	): void;
+	/**
+	 * Observes an event a plugin emits (`ctx.events.define`, named `<ns>:<name>/<event>`). A plugin observes
+	 * its own events and those of the plugins it declares as dependencies, of any kind; anything else throws
+	 * at registration. Delivered through the outbox like the `after` hook points: at least once, so the
+	 * handler must be idempotent. Its payload is typed when the producer augments `PluginEvents`.
+	 */
+	after<K extends keyof PluginEvents>(
+		event: K,
+		handler: (payload: Readonly<PluginEvents[K]>) => void | Promise<void>,
+		options?: HookOptions,
+	): void;
+	after(
+		event: `${string}:${string}/${string}`,
+		handler: (
+			payload: Readonly<Record<string, unknown>>,
+		) => void | Promise<void>,
 		options?: HookOptions,
 	): void;
 	/**

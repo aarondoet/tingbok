@@ -59,6 +59,7 @@ function createHandlerRegistry() {
 import {
 	CORE_MODES,
 	createHookEngine,
+	dependenciesFrom,
 	eventName,
 	HookTimeoutError,
 	pointModesFrom,
@@ -89,6 +90,8 @@ function setup(
 		timeoutMs?: number;
 		pluginPointModes?: (point: string) => readonly string[] | undefined;
 		onDeadLetter?: Parameters<typeof createHookEngine>[0]["onDeadLetter"];
+		/** The plugins each plugin declares as dependencies. */
+		dependencies?: Record<string, PluginId[]>;
 	} = {},
 ) {
 	const handlers = createHandlerRegistry();
@@ -97,6 +100,7 @@ function setup(
 	let active: PluginId[] = options.active ?? [A, B];
 	const engine = createHookEngine({
 		activeOrder: () => active,
+		dependenciesOf: (plugin) => options.dependencies?.[plugin] ?? [],
 		afterHandler: handlers.afterHandler,
 		emit: emit as never,
 		log,
@@ -965,6 +969,77 @@ describe("dead letters", () => {
 			expect.objectContaining({ handler: name, auditError: "audit is down" }),
 			"A dead hook handler could not be recorded",
 		);
+	});
+});
+
+describe("plugin events", () => {
+	const EVENT = "test:beta/saved";
+
+	it("delivers a plugin's event to an observer that depends on the plugin, under the event's own name", async () => {
+		const { engine, handlers } = setup({ dependencies: { [A]: [B] } });
+		const seen: unknown[] = [];
+		engine.hooksFor(A).after(EVENT as never, (payload) => {
+			seen.push(payload);
+		});
+		const [handler] = handlers.forEvent(EVENT);
+		expect(handlers.forEvent(EVENT)).toHaveLength(1);
+		await deliver(handlers, handler!.name, { id: "x" });
+		expect(seen).toEqual([{ id: "x" }]);
+	});
+
+	it("lets a plugin observe its own events, and refuses those of a plugin it does not depend on", () => {
+		const { engine, handlers } = setup();
+		engine.hooksFor(B).after("test:beta/own" as never, () => undefined);
+		expect(handlers.forEvent("test:beta/own")).toHaveLength(1);
+		expect(() =>
+			engine.hooksFor(A).after(EVENT as never, () => undefined),
+		).toThrow(
+			"test:alpha cannot observe the events of test:beta: it must be test:beta or declare it as a dependency",
+		);
+	});
+
+	it("keeps a declared hook point on its dotted outbox name, and a core subscription too", () => {
+		const { engine, handlers } = setup({
+			pluginPointModes: (point) =>
+				point === "test:beta/declared" ? ["after"] : undefined,
+		});
+		engine.hooksFor(A).after("test:beta/declared" as never, () => undefined);
+		expect(handlers.forEvent("test:beta.declared")).toHaveLength(1);
+		expect(handlers.forEvent("test:beta/declared")).toHaveLength(0);
+		engine.core.after("test:beta/core-view" as never, () => undefined);
+		expect(handlers.forEvent("test:beta.core-view")).toHaveLength(1);
+	});
+
+	it("keeps a point a plugin defined at runtime as a hook point", () => {
+		const { engine, handlers } = setup();
+		engine.hooksFor(B).defineHook("made", v.object({}));
+		engine.hooksFor(A).after("test:beta/made" as never, () => undefined);
+		expect(handlers.forEvent("test:beta.made")).toHaveLength(1);
+		expect(handlers.forEvent("test:beta/made")).toHaveLength(0);
+	});
+});
+
+describe("dependenciesFrom", () => {
+	const dependenciesOf = dependenciesFrom(() => [
+		{
+			id: "a:one",
+			dependencies: {
+				required: { "a:two": "*" },
+				optional: { "a:three": "*" },
+				recommended: { "a:four": "*" },
+			},
+		},
+		{ id: "a:two" },
+	]);
+
+	it("lists the dependencies of every kind, and nothing for a plugin without any", () => {
+		expect(dependenciesOf("a:one" as PluginId)).toEqual([
+			"a:two",
+			"a:three",
+			"a:four",
+		]);
+		expect(dependenciesOf("a:two" as PluginId)).toEqual([]);
+		expect(dependenciesOf("a:none" as PluginId)).toEqual([]);
 	});
 });
 
