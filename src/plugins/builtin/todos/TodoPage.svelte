@@ -12,6 +12,7 @@
 		NoScriptNotice,
 		P,
 	} from "@tingbok/plugin-sdk/ui";
+	import { untrack } from "svelte";
 	import DraftChip from "./DraftChip.svelte";
 	import { m } from "./i18n.gen.js";
 	import { day, STATUS_COLOURS, statusLabel } from "./labels.ts";
@@ -25,23 +26,24 @@
 	let answer = $state.raw<Answer | undefined>();
 	let failed = $state(false);
 
-	// Another todo's page is the same component, so it loads again when the number changes.
-	$effect(() => {
-		const id = params.id!;
-		let current = true;
+	// Another todo's page is the same component, so it loads again when the number changes. The call itself
+	// is not part of what the effect depends on.
+	let generation = 0;
+	async function load(id: string) {
+		const mine = ++generation;
 		answer = undefined;
 		failed = false;
-		actions.get({ id }).then(
-			(found) => {
-				if (current) answer = found;
-			},
-			() => {
-				if (current) failed = true;
-			},
-		);
-		return () => {
-			current = false;
-		};
+		try {
+			const found = await actions.get({ id });
+			if (mine === generation) answer = found;
+		} catch {
+			if (mine === generation) failed = true;
+		}
+	}
+	const id = $derived(params.id!);
+	$effect(() => {
+		const wanted = id;
+		untrack(() => void load(wanted));
 	});
 
 	const todo = $derived(answer?.todo);

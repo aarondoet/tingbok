@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import { Alert, P } from "@tingbok/plugin-sdk/ui";
+	import { untrack } from "svelte";
 	import { m } from "./i18n.gen.js";
 	import TodoList from "./TodoList.svelte";
 
@@ -24,24 +25,24 @@
 
 	// What the list depends on; an edit of the block asks the server again.
 	const asked = $derived(JSON.stringify({ protocolId, attributes }));
-	$effect(() => {
-		const input = JSON.parse(asked) as {
-			protocolId: string;
-			attributes: Record<string, unknown>;
-		};
-		let current = true;
+	// The answer of the latest request is the one shown.
+	let generation = 0;
+	async function load(input: {
+		protocolId: string;
+		attributes: Record<string, unknown>;
+	}) {
+		const mine = ++generation;
 		failed = false;
-		actions.query(input).then(
-			(found) => {
-				if (current) answer = found;
-			},
-			() => {
-				if (current) failed = true;
-			},
-		);
-		return () => {
-			current = false;
-		};
+		try {
+			const found = await actions.query(input);
+			if (mine === generation) answer = found;
+		} catch {
+			if (mine === generation) failed = true;
+		}
+	}
+	$effect(() => {
+		const input = JSON.parse(asked);
+		untrack(() => void load(input));
 	});
 </script>
 
