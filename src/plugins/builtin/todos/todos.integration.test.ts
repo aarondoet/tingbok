@@ -707,6 +707,15 @@ describe("reminders", () => {
 		expect(mails).toEqual([]);
 	});
 
+	it("sends once when two instances scan at the same time", async () => {
+		write(first, "- [ ] Twice {#T-27 assignees=ben due=2099-03-25}");
+		await compile(first);
+		mails.length = 0;
+		at("2099-03-25T09:00:00Z");
+		await Promise.all([scan("e"), scan("f")]);
+		expect(to()).toEqual(["ben@example.org"]);
+	});
+
 	it("sends nothing while nothing is assigned or due", async () => {
 		at("2099-03-20T09:00:00Z");
 		write(
