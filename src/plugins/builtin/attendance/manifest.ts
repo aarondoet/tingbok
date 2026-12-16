@@ -11,11 +11,11 @@ import { attendeeEntry } from "./schema.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.2.0",
+	version: "0.3.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
-	dependencies: { required: { "builtin:people": "^0.2.0" } },
+	dependencies: { required: { "builtin:people": "^0.3.0" } },
 	// Opens the statistics page, which lists the meeting types the caller may read internally. Each
 	// type's figures still need `core:protocol.read-internal` on that type.
 	permissions: [
