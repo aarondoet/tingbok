@@ -19,6 +19,7 @@ registerPermission({
 		"src/lib/server/api/operations.ts",
 		"src/lib/server/attachments/service.ts",
 		"src/lib/server/pdf/export.ts",
+		"src/lib/server/pdf/plugin-export.ts",
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocols/list.ts",
@@ -96,6 +97,7 @@ registerPermission({
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/plugins/builtin/attendance/server.ts",
+		"src/plugins/builtin/motions/server.ts",
 		"src/plugins/builtin/todos/server.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/history/+page.server.ts",
@@ -188,6 +190,7 @@ registerPermission({
 	impliedBy: ["core:meeting-type.admin"],
 	uses: [
 		"src/lib/remote/meeting-types.remote.ts",
+		"src/plugins/builtin/motions/server.ts",
 		"src/routes/(app)/meeting-types/+page.server.ts",
 		"src/routes/(app)/meeting-types/[id]/+page.server.ts",
 	],
@@ -236,6 +239,7 @@ registerPermission({
 	uses: [
 		"src/lib/admin-sections.ts",
 		"src/lib/remote/plugins.remote.ts",
+		"src/plugins/builtin/motions/server.ts",
 		"src/routes/(app)/admin/plugins/+page.server.ts",
 	],
 });
