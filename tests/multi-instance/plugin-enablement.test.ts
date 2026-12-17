@@ -34,6 +34,7 @@ const BUILT_IN = [
 	"builtin:calendar",
 	"builtin:mail",
 	"builtin:meetings",
+	"builtin:motions",
 	"builtin:people",
 	"builtin:printer",
 	"builtin:todos",

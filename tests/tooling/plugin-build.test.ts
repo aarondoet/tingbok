@@ -50,6 +50,7 @@ describe("the plugin build in development", () => {
 				["builtin:calendar", "plugin_builtin_calendar_title"],
 				["builtin:meetings", "plugin_builtin_meetings_title"],
 				["builtin:todos", "plugin_builtin_todos_title"],
+				["builtin:motions", "plugin_builtin_motions_title"],
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
@@ -67,6 +68,7 @@ describe("the plugin build in development", () => {
 				"builtin:calendar",
 				"builtin:meetings",
 				"builtin:todos",
+				"builtin:motions",
 				"fixture:sample",
 			]);
 		} finally {
@@ -97,6 +99,7 @@ describe("the plugin build in development", () => {
 				"builtin:calendar",
 				"builtin:meetings",
 				"builtin:todos",
+				"builtin:motions",
 			]);
 		} finally {
 			await server.close();
