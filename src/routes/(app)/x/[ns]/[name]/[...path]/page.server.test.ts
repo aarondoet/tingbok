@@ -33,6 +33,7 @@ describe("the app's plugin page server load", () => {
 			params: { ns: "builtin", name: "search", path: undefined },
 			locals: {},
 			url: new URL("http://tingbok.test/x/builtin/search?q=rat"),
+			getClientAddress: () => "192.0.2.9",
 		} as never);
 		expect(data).toEqual({
 			pageData: { params: { q: "rat" }, output: { total: 2 } },
@@ -42,6 +43,7 @@ describe("the app's plugin page server load", () => {
 			path: "/",
 			active: ["builtin:search"],
 			actor: { kind: "user", id: "u-anna" },
+			clientAddress: "192.0.2.9",
 		});
 	});
 });

@@ -4,6 +4,7 @@ import {
 	runInPluginTransaction,
 } from "#lib/plugin-runtime/instance.ts";
 import { db } from "#lib/server/db/index.ts";
+import { clientAddressOf } from "#lib/server/client-address.ts";
 import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import { remoteCommand } from "#lib/server/remote-functions.ts";
 import { CallPluginAction } from "./plugin-actions.schema.ts";
@@ -20,7 +21,7 @@ export const callPluginAction = remoteCommand(
 			"each action checks its own permission before its handler runs",
 		write: false,
 	},
-	({ plugin, name, input }, { actor, policy }) =>
+	({ plugin, name, input }, { actor, policy, event }) =>
 		callAction({
 			registrations,
 			transact: runInPluginTransaction,
@@ -29,6 +30,7 @@ export const callPluginAction = remoteCommand(
 			input,
 			actor,
 			policy,
+			clientAddress: clientAddressOf(event.getClientAddress),
 			...resourceRefsOf(db),
 		}),
 );

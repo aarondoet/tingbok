@@ -1,4 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
+import { clientAddressOf } from "#lib/server/client-address.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { pageSegments, runtimeFor } from "#lib/plugin-runtime/client/load.ts";
 import {
@@ -31,6 +32,7 @@ export const load: PageServerLoad = async ({
 	locals,
 	url,
 	setHeaders,
+	getClientAddress,
 }) => {
 	const { plugins } = await parent();
 	const segments = pageSegments(params.ns, params.name, params.path);
@@ -70,6 +72,7 @@ export const load: PageServerLoad = async ({
 		transact: runInPluginTransaction,
 		actor: actorOf(locals),
 		policy: await requestPolicy(locals),
+		clientAddress: clientAddressOf(getClientAddress),
 		...resourceRefsOf(db),
 	});
 	return { segments, seo: seo.head, pageData };

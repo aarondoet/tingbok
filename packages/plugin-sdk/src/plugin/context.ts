@@ -99,6 +99,11 @@ export interface ActionContext {
 	/** The transaction on the plugin's connection. */
 	db: PluginDb;
 	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	/**
+	 * The address the call came from, when the host knows it (a page load or a call from a browser);
+	 * absent for system calls. Use it for limits per caller, never for access decisions.
+	 */
+	clientAddress?: string;
 }
 
 /** A declared action's schemas: its input, and its output when it has one. */

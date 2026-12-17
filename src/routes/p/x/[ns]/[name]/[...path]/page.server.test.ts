@@ -70,6 +70,7 @@ const event = (pathname: string, user: unknown = null) =>
 		parent: async () => ({ plugins: ["builtin:todos"] }),
 		locals: { user, i18n: { locale: "en" } },
 		url: new URL(`http://tingbok.test${pathname}`),
+		getClientAddress: () => "192.0.2.9",
 	}) as never;
 
 describe("the public plugin page load", () => {
