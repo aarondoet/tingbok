@@ -29,7 +29,7 @@ export default async function globalSetup(
 	}
 	const response = await fetch(
 		new URL(
-			"/test/plugin-pages?active=fixture:sample,builtin:people,builtin:attendance,builtin:mail,builtin:calendar,builtin:meetings,builtin:todos,builtin:motions",
+			"/test/plugin-pages?active=fixture:sample,builtin:people,builtin:attendance,builtin:mail,builtin:calendar,builtin:meetings,builtin:todos,builtin:motions,builtin:search",
 			baseURL,
 		),
 	);
