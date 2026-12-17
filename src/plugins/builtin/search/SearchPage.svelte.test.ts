@@ -11,6 +11,18 @@ import type { ResultsDto } from "./actions.ts";
 import SearchPage from "./SearchPage.svelte";
 import type { SearchPageData } from "./page.ts";
 
+vi.mock("@tingbok/plugin-sdk/i18n", async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import("@tingbok/plugin-sdk/i18n")>();
+	return {
+		...original,
+		messageByKey: (key: string) =>
+			key === "builtin:search/known"
+				? () => "Known kind"
+				: original.messageByKey(key),
+	};
+});
+
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
 		await import("../../../../tests/helpers/plugin-client/mount.ts");
@@ -121,6 +133,45 @@ describe("the search page", () => {
 			.toBeVisible();
 	});
 
+	it("links to the next page, and not to a previous one, on the first page", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results({ page: 1, pages: 2 }),
+		});
+		await settle();
+		await expect
+			.element(screen.getByRole("link", { name: "Next page" }))
+			.toHaveAttribute("href", "?q=rat&page=2");
+		expect(screen.getByRole("link", { name: "Previous page" }).all()).toEqual(
+			[],
+		);
+	});
+
+	it("reads a result kind whose label is a message as that message", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results({
+				rows: [
+					{
+						id: 3,
+						kind: "builtin:search/known",
+						kindLabel: "builtin:search/known",
+						kindIcon: "",
+						access: "public",
+						title: "Known row",
+						badges: [],
+						snippet: [],
+					},
+				],
+				total: 1,
+				page: 1,
+				pages: 1,
+			}),
+		});
+		await settle();
+		await expect.element(screen.getByText("Known kind")).toBeVisible();
+	});
+
 	it("has no accessibility violations in light and dark themes", async () => {
 		const { screen } = await mount({
 			params: { q: "rat" },
@@ -131,5 +182,19 @@ describe("the search page", () => {
 		await expect
 			.element(screen.getByRole("heading", { level: 1 }))
 			.toBeVisible();
+	});
+	it("shows the form alone for a visit without a query or results", async () => {
+		const { screen } = await mount({ params: { q: "" } });
+		await settle();
+		expect(screen.getByRole("search").element()).toBeTruthy();
+		expect(document.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it("offers only 'any kind' when the results name no kinds", async () => {
+		await mount({ params: { q: "rat" }, output: results({ kinds: [] }) });
+		await settle();
+		expect(document.querySelectorAll('select[name="kind"] option').length).toBe(
+			1,
+		);
 	});
 });

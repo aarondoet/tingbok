@@ -10,6 +10,18 @@ import client from "./client.ts";
 import SearchAdminPanel from "./SearchAdminPanel.svelte";
 import texts from "./messages/en.json";
 
+vi.mock("@tingbok/plugin-sdk/i18n", async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import("@tingbok/plugin-sdk/i18n")>();
+	return {
+		...original,
+		messageByKey: (key: string) =>
+			key === "builtin:search/known"
+				? () => "Known kind"
+				: original.messageByKey(key),
+	};
+});
+
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
 		await import("../../../../tests/helpers/plugin-client/mount.ts");
@@ -94,6 +106,43 @@ describe("the search index's admin panel", () => {
 		});
 		await settle();
 		await expect.element(screen.getByText(texts.failed)).toBeVisible();
+	});
+
+	it("says it is loading until the overview arrives", async () => {
+		const { screen } = await mount({
+			overview: () => new Promise<never>(() => {}),
+		});
+		await expect.element(screen.getByText(texts.loading)).toBeVisible();
+	});
+
+	it("shows a failure when a rebuild cannot be started", async () => {
+		const { screen } = await mount({
+			overview: () => overview,
+			rebuild: () => {
+				throw new Error("down");
+			},
+		});
+		await settle();
+		await screen.getByRole("button", { name: "Rebuild index" }).click();
+		await settle();
+		await expect.element(screen.getByText(texts.failed)).toBeVisible();
+	});
+
+	it("reads a kind label that has a message as that message", async () => {
+		const { screen } = await mount({
+			overview: () => ({
+				kinds: [
+					{
+						id: "builtin:search/known",
+						label: "builtin:search/known",
+						entries: 1,
+					},
+				],
+				rebuiltAt: undefined,
+			}),
+		});
+		await settle();
+		await expect.element(screen.getByText("Known kind")).toBeVisible();
 	});
 
 	it("has no accessibility violations in light and dark themes", async () => {

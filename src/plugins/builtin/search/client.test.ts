@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import client from "./client.ts";
 import { searchEntry } from "./schema.ts";
 
 vi.mock("./i18n.gen.js", () => ({
 	m: new Proxy({}, { get: (_target, key) => () => String(key) }),
 }));
+
+// The components have their own component tests in the browser; the entry only registers them.
+for (const component of [
+	"PublicSearchField",
+	"SearchAdminPanel",
+	"SearchField",
+	"SearchPage",
+]) {
+	vi.doMock(`./${component}.svelte`, () => ({ default: {} }));
+}
 
 describe("the search client registrations", () => {
 	it("registers the search page for both sites, the navigation item, the fields and the admin panel", async () => {
@@ -14,14 +23,15 @@ describe("the search client registrations", () => {
 			slot: vi.fn(),
 			settingsPanel: vi.fn(),
 		};
+		const { default: client } = await import("./client.ts");
 		await (client as unknown as { setup(ctx: { ui: unknown }): unknown }).setup(
 			{
 				ui,
 			},
 		);
-		expect(ui.route).toHaveBeenCalledTimes(2);
+		expect(ui.route).toHaveBeenCalledTimes(1);
 		expect(ui.route.mock.calls[0]?.[0]).toBe("/");
-		expect(ui.route.mock.calls[1]?.[2]).toMatchObject({ public: true });
+		expect(ui.route.mock.calls[0]?.[2]).toMatchObject({ public: true });
 		expect(ui.navItem).toHaveBeenCalledWith(
 			expect.objectContaining({ href: "/x/builtin/search" }),
 		);

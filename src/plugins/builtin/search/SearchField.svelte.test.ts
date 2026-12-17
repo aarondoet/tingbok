@@ -33,4 +33,17 @@ describe("the navigation search field", () => {
 		expect(form.querySelector('input[name="q"]')).not.toBeNull();
 		await expectNoAxeViolations(form);
 	});
+
+	it("takes its action and its label from the page that embeds it", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:search",
+			entry: client,
+			target: SearchField,
+			props: { action: "/p/x/builtin/search", label: "Find a motion" },
+			answers: {},
+		});
+		const form = screen.getByRole("search").element() as HTMLFormElement;
+		expect(form.getAttribute("action")).toBe("/p/x/builtin/search");
+		expect(form.querySelector("label")?.textContent).toBe("Find a motion");
+	});
 });

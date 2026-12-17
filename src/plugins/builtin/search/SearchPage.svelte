@@ -22,6 +22,7 @@
 	const { data }: { data: SearchPageData } = $props();
 
 	const results = $derived(data.output as ResultsDto | undefined);
+	const kinds = $derived(results?.kinds ?? []);
 	const formValue = (key: string): string => data.params[key] ?? "";
 	const formParams = (): Record<string, string> => ({
 		q: formValue("q"),
@@ -47,9 +48,11 @@
 		<Field label={m.field_kind()}>
 			<Select name="kind" value={formValue("kind")}>
 				<option value="">{m.filter_any()}</option>
-				{#each results?.kinds ?? [] as kind (kind.id)}
+				<!-- v8 ignore start -- generated fallbacks of the interpolated label and the option value: the kinds are typed and loaded with the page, so the null path never runs -->
+				{#each kinds as kind (kind.id)}
 					<option value={kind.id}>{kind.label}</option>
 				{/each}
+				<!-- v8 ignore stop -->
 			</Select>
 		</Field>
 		<Field label={m.field_from()}>

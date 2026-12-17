@@ -7,7 +7,7 @@ import SearchPage from "./SearchPage.svelte";
 
 // The search page under /x/builtin/search (signed in) and /p/x/builtin/search (public, when anonymous search is on).
 export default defineClient(({ ui }) => {
-	ui.route("/", SearchPage, { title: m.page_title });
+	// One page for both frames: a public page is reached under /x/ (signed in) and /p/x/ (visitors).
 	ui.route("/", SearchPage, { title: m.page_title, public: true });
 	ui.navItem({ label: m.nav_search, href: "/x/builtin/search", order: 40 });
 	ui.slot("nav.main", SearchField, { order: 40 });
