@@ -150,7 +150,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.2.0",
+	version: "0.2.1",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -161,6 +161,7 @@ export default definePlugin({
 			"builtin:people": "^0.3.0",
 			"builtin:calendar": "^0.4.0",
 			"builtin:mail": "^0.5.0",
+			"builtin:search": "^0.1.0",
 		},
 	},
 	permissions: [

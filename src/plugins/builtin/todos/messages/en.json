@@ -108,5 +108,9 @@
 	"save_failed": "Saving did not work.",
 	"assignees_off": "Assignees, deadline events and reminders are off: the people plugin is switched off.",
 	"reminders_no_mail": "Reminders are off: sending mail is not set up.",
-	"reminders_on": "Reminder mails can be sent."
+	"reminders_on": "Reminder mails can be sent.",
+	"search_kind_todo": "Todo",
+	"search_facet_assignees": "Assignee",
+	"search_facet_tags": "Tag",
+	"search_facet_due": "Due date"
 }
