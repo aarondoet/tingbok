@@ -53,7 +53,11 @@ export interface ServerEntry<
 > {
 	readonly kind: "server";
 	readonly actions: A;
-	readonly pages: PageLoads<A>;
+	/**
+	 * Typed by the names of `actions` where it is defined (`defineServer`). It is widened here to plain action
+	 * names: `keyof A` is contravariant, so a typed entry would not be assignable to the generic entry.
+	 */
+	readonly pages: PageLoads;
 	readonly setup: Setup<ServerContext<S, A>, E>;
 }
 
