@@ -26,3 +26,26 @@ describe("defineServer and defineClient", () => {
 		expect(await client.setup({} as ClientContext)).toBe(exports);
 	});
 });
+
+describe("defineServer pages", () => {
+	it("keeps the page loads of the declared actions", () => {
+		const action = { input: {} as never, output: {} as never };
+		const server = defineServer({
+			actions: { query: action as never },
+			pages: { "/": { load: "query" } },
+			setup: () => undefined,
+		});
+		expect(server.pages).toEqual({ "/": { load: "query" } });
+		expect(defineServer(() => undefined).pages).toEqual({});
+	});
+
+	it("refuses a page that loads an action the entry does not declare", () => {
+		expect(() =>
+			defineServer({
+				actions: {},
+				pages: { "/": { load: "query" } } as never,
+				setup: () => undefined,
+			}),
+		).toThrow("The page / loads query, which is not a declared action");
+	});
+});

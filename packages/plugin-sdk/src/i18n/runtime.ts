@@ -361,10 +361,11 @@ export function msg<
 		inputs?: Inputs,
 		options?: CallOptions,
 	) => toText(parts(inputs, options, sources));
-	const made = Object.assign(message, { key, parts, inSources }) as unknown as Msg<
-		I,
-		M
-	>;
+	const made = Object.assign(message, {
+		key,
+		parts,
+		inSources,
+	}) as unknown as Msg<I, M>;
 	created.set(key, made as unknown as Msg<never, never>);
 	return made;
 }
