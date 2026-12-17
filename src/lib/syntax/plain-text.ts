@@ -93,9 +93,8 @@ function textOf(node: Node, out: { headings: string[]; body: string[] }): void {
 			if (pieces.length > 0) out.body.push(pieces.join("\n"));
 			return;
 		}
-		case "text":
-		case "inlineCode":
 		case "raw":
+			// A failed parse: the whole text is one raw node at the top level.
 			if (typeof node.value === "string" && node.value !== "") {
 				out.body.push(node.value);
 			}

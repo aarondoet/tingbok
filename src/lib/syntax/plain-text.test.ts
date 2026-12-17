@@ -60,4 +60,21 @@ describe("toPlainText", () => {
 			body: "",
 		});
 	});
+
+	it("drops inline HTML and keeps the words around it", () => {
+		expect(toPlainText("Keep <b>bold</b> words.").body).toBe(
+			"Keep bold words.",
+		);
+	});
+
+	it("skips an empty heading", () => {
+		expect(toPlainText("##\n\nText.")).toEqual({ headings: "", body: "Text." });
+	});
+
+	it("treats a fence whose front matter never closes as body text", () => {
+		expect(toPlainText("```todo\n---\nid: T-17\nGet a quote.\n```")).toEqual({
+			headings: "",
+			body: "id: T-17\nGet a quote.",
+		});
+	});
 });
