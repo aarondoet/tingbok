@@ -547,7 +547,7 @@ describe("anonymous search", () => {
 			await expect(
 				closed
 					.db(SEARCH)
-					.transaction((tx) =>
+					.transaction(async (tx) =>
 						action.def.handler(
 							v.parse(declared.query.input, { q: "rats" }) as never,
 							{ db: tx, actor: ANONYMOUS as never },
@@ -861,10 +861,10 @@ describe("the push API, facets, paging and settings", () => {
 			.routes.find((candidate) => candidate.path === "/query")!;
 		const result = (await host
 			.db(SEARCH)
-			.transaction((tx) =>
+			.transaction(async (tx) =>
 				route.route.handler(
 					v.parse(route.route.input as never, { q: "paging" }) as never,
-					{ db: tx, actor: ANNA as never },
+					{ db: tx, actor: ANNA as never } as never,
 				),
 			)) as { total: number };
 		expect(result.total).toBe(25);
@@ -887,7 +887,7 @@ describe("the push API, facets, paging and settings", () => {
 		host
 			.settingsOf(SEARCH)
 			?.type("club")
-			.set({ language: "german" } as never);
+			.set({ language: "german" }, { actor: { kind: "plugin", id: SEARCH } });
 		await fire("settings.changed", {
 			pluginId: SEARCH,
 			scope: "meetingType",

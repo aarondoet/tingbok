@@ -75,7 +75,7 @@ async function query(
 	extra: Record<string, string> = {},
 ) {
 	const action = host.action(SEARCH, "query")!;
-	return (await host.db(SEARCH).transaction((tx) =>
+	return (await host.db(SEARCH).transaction(async (tx) =>
 		action.def.handler(
 			v.parse(declared.query.input, { q, ...extra }) as never,
 			{
