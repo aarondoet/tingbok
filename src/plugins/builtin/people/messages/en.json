@@ -111,5 +111,7 @@
 	"open_group": "Open {$name}",
 	"column_members": "Members",
 	"error_generic": "The action failed.",
-	"column_id": "ID"
+	"column_id": "ID",
+	"search_kind_person": "Person",
+	"search_kind_group": "People group"
 }

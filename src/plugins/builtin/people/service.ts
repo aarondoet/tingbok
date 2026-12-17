@@ -1048,6 +1048,14 @@ export function createPeopleService(deps: Deps) {
 		}));
 	}
 
+	async function getGroup(db: PluginDb, groupId: string) {
+		const [row] = await db
+			.select()
+			.from(peopleGroup)
+			.where(eq(peopleGroup.id, groupId));
+		return row ? groupSummaryOf(row) : undefined;
+	}
+
 	async function listGroups(
 		db: PluginDb,
 		options: { includeArchived?: boolean } = {},
@@ -1089,6 +1097,7 @@ export function createPeopleService(deps: Deps) {
 		userIdOf,
 		personOfUser,
 		listGroups,
+		getGroup,
 		requireGroup,
 	};
 }
