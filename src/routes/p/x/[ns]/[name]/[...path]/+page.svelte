@@ -5,4 +5,4 @@
 	const { data }: PageProps = $props();
 </script>
 
-<PluginPage segments={data.segments} />
+<PluginPage segments={data.segments} pageData={data.pageData} />

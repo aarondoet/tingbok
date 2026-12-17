@@ -16,6 +16,20 @@ vi.mock("#lib/plugin-runtime/client/load.ts", async (importOriginal) => ({
 
 vi.mock("#lib/plugin-runtime/instance.ts", () => ({
 	hookEngine: { core: { run: async () => undefined } },
+	activePluginIds: () => [],
+	registrations: {},
+	runInPluginTransaction: async () => undefined,
+}));
+vi.mock("#lib/server/db/index.ts", () => ({ db: () => undefined }));
+vi.mock("#lib/server/permissions/request.ts", () => ({
+	actorOf: () => ({ kind: "anonymous" }),
+	requestPolicy: async () => ({}),
+}));
+vi.mock("#lib/server/permissions/resources.ts", () => ({
+	resourceRefsOf: () => ({
+		protocolRef: async () => undefined,
+		meetingTypeRef: async () => undefined,
+	}),
 }));
 vi.mock("#lib/server/seo/index.ts", async () => ({
 	...(await vi.importActual<object>("#lib/server/seo/public-page.ts")),

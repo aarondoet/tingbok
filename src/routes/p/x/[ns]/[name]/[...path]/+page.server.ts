@@ -1,7 +1,16 @@
 import { error, redirect } from "@sveltejs/kit";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { pageSegments, runtimeFor } from "#lib/plugin-runtime/client/load.ts";
-import { hookEngine } from "#lib/plugin-runtime/instance.ts";
+import {
+	activePluginIds,
+	hookEngine,
+	registrations,
+	runInPluginTransaction,
+} from "#lib/plugin-runtime/instance.ts";
+import { loadPageData, pathOfPage } from "#lib/plugin-runtime/pages.ts";
+import { db } from "#lib/server/db/index.ts";
+import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
+import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import {
 	instanceNoindex,
 	publicPluginPageSeo,
@@ -52,5 +61,16 @@ export const load: PageServerLoad = async ({
 	);
 	// A public page opts into indexing itself; everything else is noindex by default.
 	setHeaders({ "x-robots-tag": robotsValue(seo.indexing) });
-	return { segments, seo: seo.head };
+	const pageData = await loadPageData({
+		plugin: `${params.ns}:${params.name}` as never,
+		path: pathOfPage(params.path),
+		search: url.searchParams,
+		active: activePluginIds(),
+		registrations,
+		transact: runInPluginTransaction,
+		actor: actorOf(locals),
+		policy: await requestPolicy(locals),
+		...resourceRefsOf(db),
+	});
+	return { segments, seo: seo.head, pageData };
 };
