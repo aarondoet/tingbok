@@ -5,6 +5,7 @@ import {
 	type Definition,
 	isRtl,
 	loadMessages,
+	messageByKey,
 	msg,
 	neededLocales,
 	registerMessages,
@@ -39,6 +40,14 @@ const items = msg<{ count: number }>("items", [
 		},
 	],
 ]);
+
+describe("messageByKey", () => {
+	it("finds a created message by its key, and nothing for an unknown key", () => {
+		const made = msg("plugin_test_by_key_example", [[0, "en", "Hello"]]);
+		expect(messageByKey("plugin_test_by_key_example")).toBe(made);
+		expect(messageByKey("plugin_test_by_key_unknown")).toBeUndefined();
+	});
+});
 
 describe("msg", () => {
 	it("needs a locale outside a request", () => {
