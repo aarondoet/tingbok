@@ -80,6 +80,7 @@ import {
 	plannedProtocolsOf,
 } from "../server/protocols/planned.ts";
 import { instanceIndexerDeps } from "../server/indexer/index.ts";
+import { toPlainText } from "#lib/syntax/plain-text.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -491,6 +492,7 @@ function contextFor(
 			}),
 			livePluginStoredExport.bind(null, id),
 		),
+		text: { toPlainText },
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({

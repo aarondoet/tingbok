@@ -122,6 +122,20 @@ describe("the server context", () => {
 		}
 	});
 
+	it("converts Markdown to plain text through the host's service", () => {
+		const text = { toPlainText: vi.fn(() => ({ headings: "H", body: "B" })) };
+		const ctx = buildServerContext(services({ text } as never));
+		expect(ctx.text.toPlainText("## H")).toEqual({ headings: "H", body: "B" });
+		expect(text.toPlainText).toHaveBeenCalledWith("## H");
+	});
+
+	it("refuses the plain-text conversion when the host does not provide it", () => {
+		const ctx = buildServerContext(services());
+		expect(() => ctx.text.toPlainText("x")).toThrow(
+			new PluginServiceUnavailable("text.toPlainText"),
+		);
+	});
+
 	it("lists the meeting types through the host's reader", async () => {
 		const found = [{ id: "t-1", name: "Board", shortName: "bd" }];
 		const types = { readableBy: vi.fn(async () => found) };

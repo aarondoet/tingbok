@@ -594,6 +594,17 @@ export interface Seo {
 	registerSitemapSource(source: SitemapSource): void;
 }
 
+/** The plain text of a Markdown text: its headings (H2 to H4) and its body; syntax removed, text kept. */
+export interface PlainText {
+	headings: string;
+	body: string;
+}
+
+/** `ctx.text`: the shared Markdown pipeline's plain-text conversion, the one the editors' text reads by. */
+export interface TextService {
+	toPlainText(markdown: string): PlainText;
+}
+
 // ---- The server context ---------------------------------------------------------------------
 
 export interface ServerContext<
@@ -638,6 +649,8 @@ export interface ServerContext<
 	protocols: ProtocolReader;
 	time: { getTimezone(context?: unknown): Promise<string> };
 	seo: Seo;
+	/** Plain text of Markdown (`ctx.text.toPlainText`), the text search indexes. */
+	text: TextService;
 }
 
 // ---- The client context ---------------------------------------------------------------------
