@@ -80,6 +80,20 @@ describe("PersonPicker", () => {
 		});
 	});
 
+	it("offers only the people of the group it was given", async () => {
+		const { fake, screen } = await show(PersonPicker as never, {
+			"aria-label": "Person",
+			groupId: "g-1",
+		});
+		await screen.getByRole("combobox").fill("jane");
+		await expect
+			.element(screen.getByRole("option", { name: "Jane Doe (@jane)" }))
+			.toBeVisible();
+		expect(fake.named("pickPeople").at(-1)!.input).toMatchObject({
+			groupId: "g-1",
+		});
+	});
+
 	it("labels a person without a handle by the name alone", async () => {
 		const { fake, screen } = await show(PersonPicker as never);
 		fake.people[1]!.handle = undefined;

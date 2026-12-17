@@ -78,6 +78,8 @@ const declared = {
 			includeGroups: v.optional(v.boolean()),
 			includeArchived: v.optional(v.boolean()),
 			kinds: v.optional(v.array(v.picklist(PERSON_KINDS))),
+			/** Offers only the people of this people group; groups are not narrowed. */
+			groupId: v.optional(v.string()),
 		}),
 		output: v.object({
 			people: v.array(summary),
@@ -338,6 +340,7 @@ export default defineServer({
 					...(input.query !== undefined ? { query: input.query } : {}),
 					...(input.kinds ? { kinds: input.kinds } : {}),
 					...(input.includeArchived ? { includeArchived: true } : {}),
+					...(input.groupId ? { groupId: input.groupId } : {}),
 					limit: 50,
 				}),
 				groups: input.includeGroups

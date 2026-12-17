@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.3.0",
+	version: "0.3.1",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
