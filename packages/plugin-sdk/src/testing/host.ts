@@ -121,6 +121,11 @@ export interface TestHostOptions {
 	 */
 	types?: readonly TestType[];
 	/**
+	 * The Markdown-to-plain-text service (`ctx.text`). Without it the service is unavailable, as on a host that
+	 * does not provide it; a test passes the host's own converter.
+	 */
+	text?: ServerContext["text"];
+	/**
 	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
 	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
 	 */
@@ -999,6 +1004,7 @@ export async function createTestHost(
 				http: fakeHttp(),
 				timeZone: async () => timeZone,
 				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
+				...(options.text ? { text: options.text } : {}),
 				...(options.protocols
 					? {
 							protocols: fakeProtocolReader(
