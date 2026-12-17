@@ -116,7 +116,7 @@ export function checkMotion(
 	if (registration.contribution.lang !== MOTION) return;
 	const front = node.frontMatter as { error?: string; data?: Data };
 	if (front.error !== undefined) return;
-	const data = front.data ?? {};
+	const data = front.data as Data;
 	const at = (ruleId: string, inputs?: Record<string, unknown>) =>
 		report(ruleId, node, inputs);
 	checkPlaceholder(data, motions, at);

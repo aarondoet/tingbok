@@ -18,4 +18,15 @@ describe("the lint's occurrences", () => {
 			actor,
 		});
 	});
+
+	it("passes on the data of the motion rules from the provider that has it", async () => {
+		const motions = { categories: [] };
+		const run = vi.fn(async () => [
+			{ namespace: "T", occurrences: [] },
+			{ namespace: "M", occurrences: [], motions },
+		]);
+		await expect(
+			lintOccurrencesFrom(run as never, "p", { kind: "system" }),
+		).resolves.toMatchObject({ motions });
+	});
 });

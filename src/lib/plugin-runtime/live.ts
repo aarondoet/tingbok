@@ -402,6 +402,18 @@ function plannedProtocols(): PlannedProtocols {
 	}));
 }
 
+/** `ctx.protocols.readStoredExport` of one plugin. */
+export function livePluginStoredExport(
+	...[pluginId, input]: Parameters<typeof pluginStoredExport> extends [
+		unknown,
+		...infer Rest,
+	]
+		? Rest
+		: never
+): ReturnType<typeof pluginStoredExport> {
+	return pluginStoredExport(livePluginPdfDeps(), pluginId, input);
+}
+
 /** The server context of one plugin, from this instance's services. */
 /**
  * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
@@ -477,7 +489,7 @@ function contextFor(
 				appendIn: appendUpdateIn,
 				afterCommit: notifyOpenRooms,
 			}),
-			(input) => pluginStoredExport(livePluginPdfDeps(), id, input),
+			livePluginStoredExport.bind(null, id),
 		),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

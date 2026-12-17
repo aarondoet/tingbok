@@ -40,6 +40,7 @@ import {
 	ensurePluginActivation,
 	handleActivation,
 	livePluginExportPdf,
+	livePluginStoredExport,
 	livePermissionsAllows,
 	livePluginFileDeps,
 	livePluginPdfDeps,
@@ -496,6 +497,16 @@ describe("the services a plugin's files and PDF export use", () => {
 	it("exports no PDF for a protocol that does not exist", async () => {
 		await expect(
 			livePluginExportPdf(MISSING, {}, actor),
+		).resolves.toBeUndefined();
+	});
+
+	it("reads no stored export of a protocol that does not exist", async () => {
+		await expect(
+			livePluginStoredExport("fixture:sample", {
+				protocolId: MISSING,
+				kind: "fixture:sample/sheet",
+				actor: { kind: "system" },
+			}),
 		).resolves.toBeUndefined();
 	});
 });

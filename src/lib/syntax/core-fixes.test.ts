@@ -486,6 +486,46 @@ describe("core/unknown-category and core/unknown-proposer", () => {
 	});
 });
 
+describe("core/unknown-proposer on a list", () => {
+	const people = {
+		categories: [],
+		type: { majorityPlaceholder: false, proposerGroup: false },
+		available: { present: false, members: false },
+		people: [
+			{ handle: "anne", name: "Anne Other", kind: "member" as const },
+			{ name: "Anna Lee", kind: "member" as const },
+			{ name: "Annb Gone", kind: "member" as const, archived: true },
+		],
+		inheritedCategories: {},
+	};
+	const context = () => fixContext({ lint: { motions: people } });
+	const list =
+		"````motion\n---\ntitle: Budget\nproposers: [Zed, Ann]\n---\n````\n";
+
+	it("replaces only the unknown entry, and offers nobody archived", () => {
+		const diagnostic = byHand(list, "````motion", "core/unknown-proposer", {
+			field: "proposers",
+			value: "Ann",
+		});
+		const offered = ids(fixesOf(list, diagnostic, context()));
+		expect(offered).toContain("replace:anne");
+		expect(offered).not.toContain("replace:Annb Gone");
+		expect(applyDirect(list, diagnostic, "replace:anne", context())).toContain(
+			"Zed",
+		);
+	});
+
+	it("writes the field when the list does not hold the reported name", () => {
+		const diagnostic = byHand(list, "````motion", "core/unknown-proposer", {
+			field: "proposers",
+			value: "Anna",
+		});
+		expect(
+			applyDirect(list, diagnostic, "replace:Anna Lee", context()),
+		).toContain("proposers: Anna Lee");
+	});
+});
+
 describe("core/reminder-relative", () => {
 	it("counts a relative reminder from the draft instant when the protocol has one", () => {
 		const text = "````todo\n---\ntitle: Call\nremind: +10h\n---\n````\n";

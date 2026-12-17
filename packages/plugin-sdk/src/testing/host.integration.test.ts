@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import type { ServerContext } from "../plugin/context.ts";
 import { defineServer } from "../plugin/define.ts";
-import type { TestPlugin, TestHost } from "./host.ts";
+import type { TestPlugin, TestHost, TestProtocol } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
 import type { SyntaxNode } from "../syntax/types.ts";
 import { FakeClock } from "./clock.ts";
@@ -352,6 +352,10 @@ describe("the testkit's protocol reader", () => {
 	});
 
 	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
+		const given: TestProtocol[] = [
+			{ id: "b", publicText: "open", internalText: "open+secret" },
+			{ id: "a", publicText: "open", internalText: "open+secret" },
+		];
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
@@ -363,10 +367,7 @@ describe("the testkit's protocol reader", () => {
 		const host = await createTestHost({
 			plugins: [{ ...hello, server }],
 			database: databaseFromEnv((await database).env),
-			protocols: [
-				{ id: "b", publicText: "open", internalText: "open+secret" },
-				{ id: "a", publicText: "open", internalText: "open+secret" },
-			],
+			protocols: given,
 		});
 		try {
 			const ctx = captured!;
@@ -430,6 +431,19 @@ describe("the testkit's protocol reader", () => {
 				pdf("a", { version: "internal" }, { kind: "anonymous" }),
 			).rejects.toThrow("forbidden");
 			expect(await pdf("zz", {}, { kind: "system" })).toBeUndefined();
+			const stored = async (protocolId: string, kind: string) => {
+				const found = await ctx.protocols.readStoredExport({
+					protocolId,
+					kind,
+					actor: { kind: "system" },
+				});
+				return found && found.filename;
+			};
+			expect(await stored("a", "example:hello/sheet")).toBeUndefined();
+			expect(await stored("zz", "example:hello/sheet")).toBeUndefined();
+			// A protocol without a slug is named by its ID.
+			given[1]!.storedExports = { "example:hello/sheet": "%PDF" };
+			expect(await stored("a", "example:hello/sheet")).toBe("a.pdf");
 			expect(await ctx.users.get("u1")).toBeUndefined();
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],

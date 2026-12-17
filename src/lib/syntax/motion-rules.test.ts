@@ -90,6 +90,32 @@ function rules(
 
 const ALLOWED = "majority-placeholder-not-allowed";
 
+describe("a motion block without readable fields", () => {
+	it("is judged as one with no fields when it has no front matter", () => {
+		const text = "```motion\nShed\n```\n";
+		expect(() =>
+			lint(parse(text, registry.parseOptions), text, {
+				registry,
+				context: {
+					locale: "en",
+					timeZone: "UTC",
+					directory: [],
+					attendees: [],
+					earlierOccurrences: [],
+					attachments: [],
+					motions: data(),
+				},
+			}),
+		).not.toThrow();
+	});
+
+	it.each(["votes: [", ""])("is left to the other rules (%j)", (block) => {
+		expect(
+			rules(block).filter((rule) => /vote|propos|categor|majority/.test(rule)),
+		).toEqual([]);
+	});
+});
+
 describe("the majority placeholder", () => {
 	it.each([
 		[true, true, []],
