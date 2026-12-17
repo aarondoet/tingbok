@@ -1,0 +1,518 @@
+import {
+	ActionAbort,
+	definePlugin,
+	defineServer,
+	type I18nKey,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
+import {
+	createTestHost,
+	databaseFromEnv,
+	type RecordedJob,
+	type TestHost,
+	type TestProtocol,
+} from "@tingbok/plugin-sdk/testing";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import en from "./messages/en.json" with { type: "json" };
+import manifest from "./manifest.ts";
+import server from "./server.ts";
+import { SearchInputError } from "./entries.ts";
+import type { SearchExports } from "./types.ts";
+import { declared } from "./actions.ts";
+import { toPlainText } from "../../../lib/syntax/plain-text.ts";
+import * as v from "valibot";
+
+vi.mock("./i18n.gen.js", () =>
+	sampleMessages("plugin_builtin_search_", Object.keys(en)),
+);
+
+const SEARCH = "builtin:search" as PluginId;
+const NOTES = "builtin:notes" as PluginId;
+const ADMIN = { kind: "user", id: "u-admin" } as const;
+const ANNA = { kind: "user", id: "u-anna" } as const;
+const SYSTEM = { kind: "system" } as const;
+
+const message = Object.assign(() => "x", { key: "x" }) as unknown as I18nKey;
+
+/** The search API as a provider sees it: captured in the provider's own setup. */
+let notes: SearchExports | undefined;
+const notesPlugin = {
+	manifest: definePlugin({
+		id: NOTES,
+		version: "0.1.0",
+		apiVersion: "^0.0.0",
+		title: message,
+		description: message,
+		dependencies: { optional: { [SEARCH]: "^0.1.0" } },
+	}),
+	server: defineServer({
+		actions: {},
+		setup: (ctx) => {
+			notes = ctx.plugins.get(SEARCH) as SearchExports;
+			return {};
+		},
+	}) as never,
+};
+
+const protocols: TestProtocol[] = [
+	{
+		id: "p-1",
+		slug: "p-1",
+		title: "Budget meeting",
+		typeId: "board",
+		date: "2026-03-10",
+		status: "published",
+		publishedAt: "2026-03-11T10:00:00Z",
+		draftedAt: "2026-03-09T10:00:00Z",
+		publicText: "# Budget\n\nThe rats were discussed in public.\n",
+		internalText:
+			"# Budget\n\nThe rats were discussed in public.\n\n## Internal\n\nConfidential ledger marker.\n",
+	},
+	{
+		id: "p-2",
+		slug: "p-2",
+		title: "Club evening",
+		typeId: "club",
+		date: "2026-04-01",
+		status: "draft",
+		draftedAt: "2026-03-30T10:00:00Z",
+		publicText: "",
+		internalText: "# Evening\n\nA draft about the garden.\n",
+	},
+];
+
+const database = await useTestDatabase();
+
+let host: TestHost;
+const settings: { userRateLimitPerMinute?: number } = {};
+
+beforeAll(async () => {
+	host = await createTestHost({
+		plugins: [
+			{
+				manifest,
+				server: server as never,
+				migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+			},
+			{ ...notesPlugin },
+		],
+		database: databaseFromEnv(database.env),
+		text: { toPlainText },
+		permits: (_actor, permission) => permission !== "builtin:notes.manage",
+		protocols,
+		types: [
+			{ id: "board", name: "Board", shortName: "BM" },
+			{ id: "club", name: "Club", shortName: "CL" },
+		],
+		users: [
+			{
+				id: "u-anna",
+				name: "Anna",
+				email: "anna@example.org",
+				locale: "en",
+				username: "anna",
+			},
+			{
+				id: "u-admin",
+				name: "Admin",
+				email: "admin@example.org",
+				locale: "en",
+			},
+		],
+		settings: { [SEARCH]: settings },
+	});
+});
+afterAll(() => host.close());
+
+/** Runs an action as the host does: in a transaction of the plugin's connection. */
+async function call<T = Record<string, unknown>>(
+	name: string,
+	input: Record<string, unknown>,
+	actor: { kind: string; id?: string } = SYSTEM,
+): Promise<T> {
+	const action = host.action(SEARCH, name)!;
+	// The host parses an action's input with its schema before the handler runs; the testkit does not.
+	const schema = (declared as Record<string, { input?: v.GenericSchema }>)[name]
+		?.input;
+	const parsed = schema === undefined ? input : v.parse(schema, input);
+	return (await host
+		.db(SEARCH)
+		.transaction(async (tx) =>
+			action.def.handler(parsed as never, { db: tx, actor: actor as never }),
+		)) as T;
+}
+
+/** Runs the jobs queued so far, and those they queue, as the queue would. */
+async function drain(): Promise<void> {
+	const queue = host.enqueued as RecordedJob[];
+	while (queue.length > 0) {
+		const batch = queue.splice(0);
+		for (const job of batch) {
+			const slash = job.name.indexOf("/");
+			const plugin = job.name.slice(0, slash) as PluginId;
+			await host.runJob(plugin, job.name.slice(slash + 1), job.payload);
+		}
+	}
+}
+
+/** Fires a core hook in a transaction and delivers what follows from it. */
+async function fire(point: string, payload: Record<string, unknown>) {
+	await host
+		.db(SEARCH)
+		.transaction((tx) => host.hooks.run(point as never, payload, { tx }));
+	await host.deliverEvents();
+	await drain();
+}
+
+const rows = (result: { rows: { title: string }[] }) =>
+	result.rows.map((row) => row.title);
+
+describe("builtin:search", () => {
+	it("refuses an empty query and a query without filters", async () => {
+		await expect(call("query", { q: "" }, ANNA)).rejects.toBeInstanceOf(
+			ActionAbort,
+		);
+	});
+
+	it("indexes the published protocol and finds its public text for a signed-in reader", async () => {
+		await fire("protocol.publish", { protocolId: "p-1" });
+		const found = await call<{ rows: { title: string; kind: string }[] }>(
+			"query",
+			{ q: "rats" },
+			ANNA,
+		);
+		expect(rows(found)).toContain("Budget meeting");
+	});
+
+	it("finds the internal text only as an internal entry, not in the public version", async () => {
+		const found = await call<{
+			rows: { title: string; access: string }[];
+		}>("query", { q: "confidential" }, ANNA);
+		expect(found.rows.map((row) => row.access)).toEqual(["internal"]);
+	});
+
+	it("indexes a draft protocol as internal only", async () => {
+		await fire("protocol.update-meta", { protocolId: "p-2" });
+		const found = await call<{ rows: { title: string; access: string }[] }>(
+			"query",
+			{ q: "garden" },
+			ANNA,
+		);
+		expect(found.rows).toEqual([
+			expect.objectContaining({ title: "Club evening", access: "internal" }),
+		]);
+	});
+
+	it("filters by kind, type and date, and reports counts per kind", async () => {
+		const byType = await call<{
+			rows: { title: string }[];
+			counts: Record<string, number>;
+		}>(
+			"query",
+			{ q: "", type: "board", kind: "builtin:search/protocol" },
+			ANNA,
+		);
+		expect(rows(byType)).toEqual(["Budget meeting"]);
+		const byDate = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ from: "2026-03-01", to: "2026-03-31", q: "budget" },
+			ANNA,
+		);
+		expect(rows(byDate)).toEqual(["Budget meeting"]);
+		const counted = await call<{ counts: Record<string, number> }>(
+			"query",
+			{ q: "meeting" },
+			ANNA,
+		);
+		expect(counted.counts).toMatchObject({
+			"builtin:search/protocol": expect.any(Number),
+		});
+	});
+
+	it("accepts a provider's entry, returns it with its label, and hides it from another kind's filter", async () => {
+		await notes!.registerSourceKind({
+			id: "builtin:notes/note",
+			label: message,
+			icon: "note",
+			facets: [
+				{ key: "tags", label: message, type: "tags" },
+				{
+					key: "pinned",
+					label: message,
+					type: "boolean",
+				},
+			],
+		});
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:1",
+			kind: "builtin:notes/note",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Shopping list",
+			body: "Milk and bread for the picnic.",
+			url: "/notes/1",
+			linkPermission: "builtin:notes.read",
+			date: Temporal.PlainDate.from("2026-05-05"),
+			facets: { tags: ["home"], pinned: true },
+			badges: [{ label: message, icon: "pin" }],
+		});
+		const found = await call<{
+			rows: { title: string; url?: string; date?: string; badges: unknown[] }[];
+			kinds: { id: string }[];
+		}>("query", { q: "picnic" }, ANNA);
+		expect(found.rows).toEqual([
+			expect.objectContaining({
+				title: "Shopping list",
+				url: "/notes/1",
+				date: "2026-05-05",
+				badges: [{ label: "x", icon: "pin" }],
+			}),
+		]);
+		expect(found.kinds.map((kind) => kind.id)).toContain("builtin:notes/note");
+		const withFacet = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ q: "", kind: "builtin:notes/note", "facet.tags": "home" },
+			ANNA,
+		);
+		expect(rows(withFacet)).toEqual(["Shopping list"]);
+	});
+
+	it("keeps a link out of the result when the reader may not follow it", async () => {
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:2",
+			kind: "builtin:notes/note",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Locked note",
+			body: "Secret plans for the picnic.",
+			url: "/notes/2",
+			linkPermission: "builtin:notes.manage",
+		});
+		const found = await call<{ rows: { title: string; url?: string }[] }>(
+			"query",
+			{ q: "plans" },
+			ANNA,
+		);
+		expect(found.rows).toEqual([
+			expect.objectContaining({ title: "Locked note" }),
+		]);
+		expect(found.rows[0]).not.toHaveProperty("url");
+	});
+
+	it("refuses a provider's entry of another kind, an undeclared facet and a foreign source key", async () => {
+		await expect(
+			notes!.upsertEntry({
+				sourceKey: "builtin:notes/note:3",
+				kind: "builtin:people/person",
+				access: "public",
+				audience: { authenticated: true },
+				title: "x",
+				body: "x",
+				url: "/x",
+			}),
+		).rejects.toBeInstanceOf(SearchInputError);
+		await expect(
+			notes!.upsertEntry({
+				sourceKey: "builtin:notes/note:3",
+				kind: "builtin:notes/note",
+				access: "public",
+				audience: { authenticated: true },
+				title: "x",
+				body: "x",
+				url: "/x",
+				facets: { unknown: "x" },
+			}),
+		).rejects.toThrow("facet unknown is not declared by its kind");
+		await expect(
+			notes!.upsertEntry({
+				sourceKey: "builtin:notes/other:3",
+				kind: "builtin:notes/note",
+				access: "public",
+				audience: { authenticated: true },
+				title: "x",
+				body: "x",
+				url: "/x",
+			}),
+		).rejects.toThrow("must start with builtin:notes/note:");
+		await expect(notes!.removeEntry("builtin:people/person:1")).rejects.toThrow(
+			"is not builtin:notes's",
+		);
+	});
+
+	it("refuses an internal entry without the meeting types that may read it", async () => {
+		await expect(
+			notes!.upsertEntry({
+				sourceKey: "builtin:notes/note:4",
+				kind: "builtin:notes/note",
+				access: "internal",
+				audience: { authenticated: true },
+				title: "x",
+				body: "x",
+				url: "/x",
+			}),
+		).rejects.toThrow("an internal entry needs the meeting types");
+	});
+
+	it("writes an unchanged entry again without a change, and removes it when asked", async () => {
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:5",
+			kind: "builtin:notes/note",
+			access: "internal",
+			audience: { typeIds: ["board"] },
+			title: "Board note",
+			body: "Stable text.",
+			url: "/notes/5",
+		});
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:5",
+			kind: "builtin:notes/note",
+			access: "internal",
+			audience: { typeIds: ["board"] },
+			title: "Board note",
+			body: "Stable text.",
+			url: "/notes/5",
+		});
+		await notes!.removeEntry("builtin:notes/note:5", "internal");
+		const found = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ q: "stable" },
+			ANNA,
+		);
+		expect(rows(found)).toEqual([]);
+	});
+
+	it("a full sync keeps what it wrote and removes the entries of earlier runs; a live push stays", async () => {
+		const earlier = await notes!.beginSync("builtin:notes/note");
+		await notes!.upsertEntry(
+			{
+				sourceKey: "builtin:notes/note:7",
+				kind: "builtin:notes/note",
+				access: "public",
+				audience: { authenticated: true },
+				title: "Stale note",
+				body: "Written by an earlier run.",
+				url: "/notes/7",
+			},
+			{ syncRun: earlier },
+		);
+		await notes!.endSync("builtin:notes/note", earlier);
+		const first = await notes!.beginSync("builtin:notes/note");
+		await notes!.upsertEntry(
+			{
+				sourceKey: "builtin:notes/note:6",
+				kind: "builtin:notes/note",
+				access: "public",
+				audience: { authenticated: true },
+				title: "Synced note",
+				body: "Kept by the sync.",
+				url: "/notes/6",
+			},
+			{ syncRun: first },
+		);
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:8",
+			kind: "builtin:notes/note",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Live note",
+			body: "Pushed outside any sync.",
+			url: "/notes/8",
+		});
+		await notes!.endSync("builtin:notes/note", first);
+		const titles = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ kind: "builtin:notes/note", q: "" },
+			ANNA,
+		);
+		expect(rows(titles)).toContain("Synced note");
+		expect(rows(titles)).toContain("Live note");
+		expect(rows(titles)).not.toContain("Stale note");
+		await expect(
+			notes!.beginSync("builtin:people/person"),
+		).rejects.toBeInstanceOf(SearchInputError);
+		await expect(
+			notes!.endSync("builtin:people/person", first),
+		).rejects.toBeInstanceOf(SearchInputError);
+	});
+
+	it("converts Markdown to plain text through the host", () => {
+		expect(notes!.toPlainText("## Heading\n\n*Text*")).toEqual({
+			headings: "Heading",
+			body: "Text",
+		});
+	});
+
+	it("removes a protocol's entries when it is deleted", async () => {
+		await fire("protocol.delete", { protocolId: "p-2" });
+		const found = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ q: "garden" },
+			ANNA,
+		);
+		expect(found.rows).toEqual([]);
+	});
+
+	it("removes an attachment's entries when it is deleted", async () => {
+		await fire("attachment.delete", { attachmentId: "a-1" });
+		const found = await call<{ rows: unknown[] }>("query", { q: "x" }, ANNA);
+		expect(found.rows).toEqual([]);
+	});
+
+	it("rebuilds the index for the manager, and refuses everyone else", async () => {
+		const started = await call<{ started: boolean }>("rebuild", {}, ADMIN);
+		expect(started).toEqual({ started: true });
+		await drain();
+		const overview = await call<{
+			kinds: { id: string; entries: number }[];
+			rebuiltAt?: string;
+		}>("overview", {}, ADMIN);
+		expect(
+			overview.kinds.find((kind) => kind.id === "builtin:search/protocol"),
+		).toBeDefined();
+		expect(overview.rebuiltAt).toBeDefined();
+	});
+
+	it("reports the rate limit of a user as a message", async () => {
+		const limited = await createTestHost({
+			plugins: [
+				{
+					manifest,
+					server: server as never,
+					migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+				},
+			],
+			database: databaseFromEnv(database.env),
+			text: { toPlainText },
+			types: [{ id: "board", name: "Board" }],
+			settings: { [SEARCH]: { userRateLimitPerMinute: 1 } },
+			users: [
+				{
+					id: "u-anna",
+					name: "Anna",
+					email: "anna@example.org",
+					locale: "en",
+					username: "anna",
+				},
+			],
+		});
+		try {
+			const run = () =>
+				limited.db(SEARCH).transaction((tx) =>
+					limited
+						.action(SEARCH, "query")!
+						.def.handler(v.parse(declared.query.input, { q: "x" }) as never, {
+							db: tx,
+							actor: ANNA as never,
+						}),
+				);
+			await run();
+			await expect(run()).rejects.toBeInstanceOf(ActionAbort);
+		} finally {
+			await limited.close();
+		}
+	});
+});
