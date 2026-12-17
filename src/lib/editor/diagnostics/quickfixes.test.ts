@@ -105,3 +105,48 @@ describe("quick fixes in the editors", () => {
 		expect(fixOutcomeMessage("failed", "x")).toContain("refused");
 	});
 });
+
+describe("quick fixes of the motion rules", () => {
+	it("take the categories from the lint context", () => {
+		const options: LintOptions = {
+			...lint,
+			context: {
+				...lint.context,
+				motions: {
+					categories: [
+						{
+							key: "simple",
+							majorityPlaceholder: false,
+							present: false,
+							members: false,
+						},
+					],
+					type: { majorityPlaceholder: false, proposerGroup: false },
+					available: { present: false, members: false },
+					inheritedCategories: {},
+				},
+			},
+		};
+		const fixes = createQuickFixes({
+			registry,
+			lint: options,
+			rules: {
+				protocol: {
+					id: "p",
+					date: Temporal.PlainDate.from("2026-01-01"),
+					status: "in-progress",
+				},
+				type: { id: "t", shortName: "T" },
+				settings: {},
+			},
+			now: () => Temporal.Instant.from("2026-12-11T10:00:00Z"),
+		});
+		const text = "```motion\ncategory: simpel\n```\n";
+		const found = diagnosticItems(text, options, fixes).flatMap(
+			(item) => item.fixes,
+		);
+		expect(found).toContainEqual(
+			expect.objectContaining({ id: "replace:simple" }),
+		);
+	});
+});

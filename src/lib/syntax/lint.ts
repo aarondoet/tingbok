@@ -16,6 +16,7 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
+import type { MotionLintData } from "@tingbok/plugin-sdk";
 import type { Context, Diagnostic, ProtocolTree } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
@@ -54,6 +55,7 @@ import {
 	itemOf,
 	type Report,
 } from "./item-rules.ts";
+import { checkMotion } from "./motion-rules.ts";
 import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
@@ -91,6 +93,8 @@ export interface EarlierOccurrence {
 export interface LintContext extends Context {
 	readonly directory: readonly DirectoryEntry[];
 	readonly attendees: readonly string[];
+	/** The data of the rules about motions; without it none of them runs. */
+	readonly motions?: MotionLintData;
 	readonly earlierOccurrences: readonly EarlierOccurrence[];
 	/** The ID namespaces whose plugin listed every ID it knows; unknown IDs are judged only for these. */
 	readonly knownNamespaces?: readonly string[];
@@ -152,6 +156,13 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/internal-title",
 	"core/redundant-internal",
 	"core/assignees-without-people",
+	"core/proposer-absent",
+	"core/unknown-proposer",
+	"core/unknown-category",
+	"core/majority-not-evaluable",
+	"core/majority-placeholder-not-allowed",
+	"core/guest-vote",
+	"core/vote-unknown-name",
 	"core/reminder-relative",
 	"core/reminder-in-past",
 	"core/unknown-id",
@@ -176,6 +187,8 @@ interface Located {
 /** The state of one lint run. */
 interface Run {
 	readonly text: string;
+	/** The protocol's front matter, empty when it has none or it cannot be read. */
+	readonly frontMatter: Readonly<Record<string, unknown>>;
 	readonly options: LintOptions;
 	readonly out: Diagnostic[];
 }
@@ -346,6 +359,15 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 				(node as unknown as BlockNode).lang,
 			) as Registration;
 			checkBlockNode(run, node as unknown as BlockNode, registration);
+			if (run.options.context.motions !== undefined) {
+				checkMotion(
+					node as unknown as Located,
+					registration,
+					run.options.context.motions,
+					run.frontMatter,
+					reportTo(run),
+				);
+			}
 		}
 	}
 	for (const node of nodes) {
@@ -400,6 +422,7 @@ function pluginRules(
 			locale: context.locale,
 			timeZone: context.timeZone,
 			directory: context.directory,
+			...(context.motions === undefined ? {} : { motions: context.motions }),
 			rules,
 		}),
 	);
@@ -575,7 +598,18 @@ function lintBlocks(
 	document: Root,
 	options: LintOptions,
 ): Diagnostic[] {
-	const run: Run = { text, options, out: [] };
+	const yaml = (document.children as unknown as Located[]).find(
+		(node) => node.type === "yaml",
+	);
+	const front = yaml && readFrontMatter(String(yaml.value));
+	const run: Run = {
+		text,
+		frontMatter: (front?.error === undefined
+			? (front?.data ?? {})
+			: {}) as Record<string, unknown>,
+		options,
+		out: [],
+	};
 	blocks.forEach((nodes, index) => checkBlock(run, nodes, index === 0));
 	checkDocument(run, document);
 	return sortDiagnostics(

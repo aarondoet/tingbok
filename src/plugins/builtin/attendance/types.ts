@@ -22,6 +22,18 @@ export interface AttendanceExports {
 		person: { personId: string },
 		time?: string,
 	): Promise<boolean>;
+	/**
+	 * How many members (kind `member`, not archived) the meeting type's expected-members group holds;
+	 * undefined while no group is set or it has none.
+	 */
+	expectedMembers(typeId: string): Promise<number | undefined>;
+	/**
+	 * The head count of the protocol's current text. `headcount` answers from the rows, which a compile
+	 * rebuilds afterwards; this one is for a reader that must not lag behind, such as a compile itself.
+	 */
+	headcountNow(
+		protocolId: string,
+	): Promise<{ members: number; guests: number; total: number }>;
 }
 
 declare module "@tingbok/plugin-sdk" {

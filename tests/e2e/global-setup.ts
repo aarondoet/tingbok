@@ -1,7 +1,8 @@
 /*
  * Runs once before the e2e tests, after the instance is up: enables the sample plugin, the people plugin, the
- * attendance plugin, the mail plugin, the calendar plugin and the meetings plugin, so their client pages are served, their rule actions are offered and
- * their messages are active for every project. The
+ * attendance plugin, the mail plugin, the calendar plugin, the meetings plugin, the todos plugin and the motions
+ * plugin, so their client pages are served, their rule actions are offered and their messages are active for
+ * every project. The
  * enablement goes through the test route's admin commands and is idempotent, so a rerun against a reused
  * instance is harmless.
  */
@@ -28,7 +29,7 @@ export default async function globalSetup(
 	}
 	const response = await fetch(
 		new URL(
-			"/test/plugin-pages?active=fixture:sample,builtin:people,builtin:attendance,builtin:mail,builtin:calendar,builtin:meetings,builtin:todos",
+			"/test/plugin-pages?active=fixture:sample,builtin:people,builtin:attendance,builtin:mail,builtin:calendar,builtin:meetings,builtin:todos,builtin:motions",
 			baseURL,
 		),
 	);

@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
+import { getTableConfig } from "drizzle-orm/pg-core";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import en from "./messages/en.json" with { type: "json" };
+import { votesSchema } from "./block.ts";
+import { populationsOf } from "./category.ts";
+import { votesText } from "./labels.ts";
+import manifest from "./manifest.ts";
+import { syntaxContributions } from "@tingbok/plugin-sdk";
+import * as schema from "./schema.ts";
+import { sheetPage } from "./sheet.ts";
+import { comparePlaces } from "./view.ts";
+
+vi.mock("./i18n.gen.js", () =>
+	sampleMessages("plugin_builtin_motions_", Object.keys(en)),
+);
+
+describe("votes that list voters", () => {
+	it("name each voter once per choice, whatever the case or the @", () => {
+		expect(v.is(votesSchema, { for: ["anna", "bea"] })).toBe(true);
+		expect(v.is(votesSchema, { for: ["@Anna", "anna"] })).toBe(false);
+	});
+
+	it("read as their numbers, a missing choice as none", () => {
+		expect(votesText({ for: ["anna", "bea"], against: "M" })).toContain(
+			"votes_text",
+		);
+	});
+});
+
+describe("the head counts a rule reads", () => {
+	it("counts an abstention limit without a basis against the votes cast", () => {
+		expect(
+			populationsOf({
+				basis: "cast",
+				threshold: { num: 1, den: 2 },
+				abstentions: "ignore",
+				maxAbstention: { num: 1, den: 2 },
+			}),
+		).toEqual({ present: false, members: false });
+	});
+});
+
+describe("a decision sheet", () => {
+	it("leaves out the number and the proposers it does not have", () => {
+		const html = sheetPage(
+			{ state: { proposers: [] }, proposers: [] },
+			"One\nline\n\n\n\nTwo",
+		);
+		expect(html).not.toContain("<strong>");
+		expect(html).not.toContain("proposed_by");
+		expect(html).toContain("<p>One<br>line</p><p>Two</p>");
+	});
+});
+
+describe("the order of places", () => {
+	const place = (startsAt: string, protocolId: string, position: number) =>
+		({ startsAt, protocolId, position }) as never;
+
+	it("is by start, then protocol, then place", () => {
+		const sorted = [
+			place("2026-02-01", "a", 0),
+			place("2026-01-01", "b", 1),
+			place("2026-01-01", "b", 0),
+			place("2026-01-01", "a", 0),
+		].sort(comparePlaces);
+		expect(sorted).toEqual([
+			place("2026-01-01", "a", 0),
+			place("2026-01-01", "b", 0),
+			place("2026-01-01", "b", 1),
+			place("2026-02-01", "a", 0),
+		]);
+		expect(comparePlaces(sorted[0]!, sorted[3]!)).toBe(-1);
+	});
+});
+
+describe("the plugin's declarations", () => {
+	it("leave numbering to the server", async () => {
+		const identity = syntaxContributions(manifest).find(
+			(entry) => entry.identity,
+		)!;
+		await expect(
+			identity.identity!.assign({} as never),
+		).resolves.toBeUndefined();
+	});
+
+	it("index what the projection looks up", () => {
+		const tables = Object.values(schema).flatMap((table) => {
+			try {
+				return [getTableConfig(table as never)];
+			} catch {
+				return [];
+			}
+		});
+		expect(tables.flatMap((table) => table.indexes).length).toBeGreaterThan(0);
+	});
+});

@@ -40,6 +40,7 @@ import {
 	ensurePluginActivation,
 	handleActivation,
 	livePluginExportPdf,
+	livePluginStoredExport,
 	livePermissionsAllows,
 	livePluginFileDeps,
 	livePluginPdfDeps,
@@ -498,6 +499,16 @@ describe("the services a plugin's files and PDF export use", () => {
 			livePluginExportPdf(MISSING, {}, actor),
 		).resolves.toBeUndefined();
 	});
+
+	it("reads no stored export of a protocol that does not exist", async () => {
+		await expect(
+			livePluginStoredExport("fixture:sample", {
+				protocolId: MISSING,
+				kind: "fixture:sample/sheet",
+				actor: { kind: "system" },
+			}),
+		).resolves.toBeUndefined();
+	});
 });
 
 describe("the first boot on this instance", () => {
@@ -515,6 +526,7 @@ describe("the first boot on this instance", () => {
 				"builtin:calendar",
 				"builtin:meetings",
 				"builtin:todos",
+				"builtin:motions",
 			],
 			skipped: [],
 		});

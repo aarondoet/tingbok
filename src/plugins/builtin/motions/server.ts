@@ -1,0 +1,1024 @@
+import {
+	ActionAbort,
+	defineServer,
+	matchPerson,
+	type MotionLintData,
+	type MotionPersonLint,
+} from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import {
+	declared,
+	type MotionDto,
+	type PlaceDto,
+	type ProposerDto,
+	status,
+} from "./actions.ts";
+import { MOTION_ID, MOTION_LANG } from "./block.ts";
+import { type Category, populationsOf } from "./category.ts";
+import { m } from "./i18n.gen.js";
+import { globalSettings, typeSettings } from "./manifest.ts";
+import {
+	fieldValues,
+	isMotionLang,
+	type MotionValues,
+	motionsOf,
+	occurrencesOf,
+	stateOf,
+} from "./model.ts";
+import { namedCategory, type ProposalFacts, proposalOf } from "./proposal.ts";
+import {
+	applyTypeDefault,
+	type Changes,
+	issueId,
+	knownIds,
+	load,
+	type Projection,
+	reconcile,
+	removeProtocol,
+	type Stored,
+	updateProtocol,
+} from "./service.ts";
+import { sheetHead, sheetPage } from "./sheet.ts";
+import type {} from "./types.ts";
+import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
+
+/** Signed-in users see the motions of what they may read. */
+const PERMISSION_READ = "builtin:motions.read";
+/** Recording a vote writes into the protocol. */
+const PERMISSION_EDIT = "core:protocol.edit";
+const PERMISSION_TYPE = "core:meeting-type.manage";
+const PERMISSION_ADMIN = "core:plugin.manage";
+
+/** The kind of a stored decision sheet, before the motion's ID. */
+const SHEET_KIND = "builtin:motions/decision:";
+
+type Actor = {
+	kind: "user" | "token" | "system" | "anonymous";
+	id?: string;
+};
+
+/** A person of the registry with what the plugin asks about them. */
+type Person = MotionPersonLint & { personId: string; forgotten: boolean };
+
+export default defineServer({
+	actions: declared,
+	setup: (ctx) => {
+		const people = () => ctx.plugins.get("builtin:people");
+		const attendance = () => ctx.plugins.get("builtin:attendance");
+		const printer = () => ctx.plugins.get("builtin:printer");
+
+		const global = async () =>
+			v.parse(globalSettings, await ctx.settings.global.get());
+		const settingsOf = async (typeId: string) =>
+			v.parse(typeSettings, await ctx.settings.type(typeId).get());
+
+		/** The registry, archived people included, since a written name still means them. */
+		const registry = async (): Promise<Person[] | undefined> => {
+			const found = people();
+			if (found === undefined) return undefined;
+			const listed = await found.listPeople({ includeArchived: true });
+			return listed.map((entry) => ({
+				personId: entry.personId,
+				...(entry.handle === undefined ? {} : { handle: entry.handle }),
+				name: entry.displayName,
+				kind: entry.kind,
+				archived: entry.archived,
+				forgotten: entry.forgotten,
+			}));
+		};
+
+		const proposersOf = (
+			written: readonly string[],
+			everyone: readonly Person[] | undefined,
+		): ProposerDto[] =>
+			written.map((name) => {
+				const person = everyone && matchPerson(everyone, name);
+				if (person === undefined) return { written: name };
+				const { personId, kind, archived, forgotten } = person;
+				return {
+					written: name,
+					person: {
+						personId,
+						name: person.name,
+						kind,
+						archived: archived === true,
+						forgotten,
+					},
+				};
+			});
+
+		/** The head counts of a protocol's current text; what nobody recorded is left out. */
+		const headCounts = async (protocolId: string, typeId: string) => {
+			const found = attendance();
+			if (found === undefined) return {};
+			const [now, members] = await Promise.all([
+				found.headcountNow(protocolId),
+				found.expectedMembers(typeId),
+			]);
+			return {
+				...(now.total === 0 ? {} : { present: now.members }),
+				...(members === undefined ? {} : { members }),
+			};
+		};
+
+		/** What judges the motions of one protocol. */
+		const factsFor = async (
+			protocolId: string,
+			typeId: string,
+			everyone: readonly Person[] | undefined,
+		): Promise<ProposalFacts> => {
+			const [{ categories }, type, population] = await Promise.all([
+				global(),
+				settingsOf(typeId),
+				headCounts(protocolId, typeId),
+			]);
+			return {
+				categories,
+				type,
+				population,
+				isGuest: (name) =>
+					everyone !== undefined &&
+					matchPerson(everyone, name)?.kind === "guest",
+			};
+		};
+
+		// -- The projection -------------------------------------------------------------------------
+
+		const decidedEvent = ctx.events.define(
+			"motion.decided",
+			v.object({ motionId: v.string(), status }),
+		);
+		const deletedEvent = ctx.events.define(
+			"motion.deleted",
+			v.object({ motionId: v.string() }),
+		);
+		const changedEvent = ctx.events.define(
+			"motion.changed",
+			v.object({ motionIds: v.array(v.string()) }),
+		);
+		const emit = async (tx: typeof ctx.db, changes: Changes) => {
+			for (const decided of changes.decided) {
+				await decidedEvent.emit(tx, decided);
+			}
+			for (const id of changes.deleted) {
+				await deletedEvent.emit(tx, { motionId: id });
+			}
+			await changedEvent.emit(tx, { motionIds: changes.changed });
+		};
+		const projection = (): Projection => ({
+			db: ctx.db,
+			defaultCategoryOf: async (typeId) =>
+				(await settingsOf(typeId)).defaultCategory,
+			emit,
+		});
+
+		// The identity of a `motion` block is the next value of the plugin's sequence, `M-<n>`.
+		ctx.identity.assign(async (request) =>
+			request.namespace === "M"
+				? issueId(ctx.db, request.protocolId)
+				: undefined,
+		);
+
+		ctx.hooks.after("protocol.compiled", async ({ protocolId }) => {
+			const summary = await ctx.protocols.get(protocolId);
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: "internal",
+			});
+			const agenda = await ctx.protocols.readAgenda(protocolId);
+			// One of them missing means the protocol is gone.
+			if (!summary || !tree || !agenda) {
+				await removeProtocol(projection(), protocolId);
+				return;
+			}
+			await reconcile(projection(), {
+				protocol: {
+					protocolId,
+					typeId: summary.typeId,
+					startsAt: summary.date.toString(),
+					draft: summary.status !== "published",
+				},
+				motions: motionsOf(tree),
+				agenda,
+			});
+		});
+		ctx.hooks.after("protocol.publish", async ({ protocolId }) => {
+			await updateProtocol(projection(), protocolId, { draft: false });
+		});
+		ctx.hooks.after("protocol.unpublish", async ({ protocolId }) => {
+			await updateProtocol(projection(), protocolId, { draft: true });
+		});
+		ctx.hooks.after("protocol.update-meta", async ({ protocolId }) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return;
+			await updateProtocol(projection(), protocolId, {
+				startsAt: summary.date.toString(),
+				typeId: summary.typeId,
+			});
+		});
+		ctx.hooks.after("protocol.delete", async ({ protocolId }) => {
+			await removeProtocol(projection(), protocolId);
+		});
+		// A type's default category is part of its motions' stored state.
+		ctx.hooks.after("settings.changed", async (change) => {
+			if (change.pluginId !== ctx.id || change.scope !== "meetingType") return;
+			await applyTypeDefault(projection(), change.scopeId!);
+		});
+
+		// -- What a reader sees ---------------------------------------------------------------------
+
+		const rightsFor = async (
+			actor: Actor,
+			protocolIds: Iterable<string>,
+		): Promise<(protocolId: string) => Rights> => {
+			const rights = new Map<string, Rights>();
+			for (const protocolId of new Set(protocolIds)) {
+				const read = await ctx.access.canRead(actor, protocolId);
+				rights.set(protocolId, {
+					read,
+					internal:
+						read && (await ctx.access.canReadInternal(actor, protocolId)),
+				});
+			}
+			// Asked only for the protocols given above.
+			return (protocolId) => rights.get(protocolId)!;
+		};
+
+		type Visible = {
+			stored: Stored;
+			view: MotionView<
+				Stored["occurrences"][number],
+				Stored["appearances"][number]
+			>;
+		};
+
+		const visible = async (
+			db: typeof ctx.db,
+			actor: Actor,
+			ids?: readonly string[],
+		): Promise<Visible[]> => {
+			const stored = [...(await load(db, ids)).values()];
+			const rights = await rightsFor(
+				actor,
+				stored.flatMap((entry) =>
+					entry.appearances.map((found) => found.protocolId),
+				),
+			);
+			return stored.flatMap((entry) => {
+				const view = viewOf(entry.occurrences, entry.appearances, rights);
+				return view === undefined ? [] : [{ stored: entry, view }];
+			});
+		};
+
+		/** The values a motion had before a protocol, as the actor may read them. */
+		const inheritedFor = async (
+			protocolId: string,
+			startsAt: string,
+			actor: Actor,
+			db: typeof ctx.db = ctx.db,
+		): Promise<Map<string, MotionValues>> => {
+			const entries = await visible(db, actor);
+			return new Map(
+				entries.flatMap(({ stored, view }) => {
+					const earlier = view.occurrences.filter(
+						(found) =>
+							found.protocolId !== protocolId && found.startsAt < startsAt,
+					);
+					return earlier.length === 0
+						? []
+						: [
+								[
+									stored.motion.id,
+									stateOf(earlier.map((found) => found.values)),
+								] as const,
+							];
+				}),
+			);
+		};
+
+		const presenter = async () => {
+			const everyone = await registry();
+			const { categories } = await global();
+			const types = new Map<
+				string,
+				Promise<{ name: string; defaultCategory?: string | undefined }>
+			>();
+			const typeOf = (typeId: string) => {
+				let found = types.get(typeId);
+				if (found === undefined) {
+					found = Promise.all([
+						ctx.protocols.getType(typeId),
+						settingsOf(typeId),
+					]).then(([type, settings]) => ({
+						name: type?.name ?? "",
+						defaultCategory: settings.defaultCategory,
+					}));
+					types.set(typeId, found);
+				}
+				return found;
+			};
+			const motion = async ({ stored, view }: Visible): Promise<MotionDto> => {
+				const latest = view.occurrences.at(-1)!;
+				const { state } = view;
+				const category = namedCategory(
+					categories,
+					state.category,
+					(await typeOf(latest.typeId)).defaultCategory,
+				);
+				return {
+					id: stored.motion.id,
+					typeId: stored.motion.typeId,
+					typeName: (await typeOf(stored.motion.typeId)).name,
+					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.votes === undefined ? {} : { votes: state.votes }),
+					...(category === undefined ? {} : { category }),
+					proposers: proposersOf(state.proposers, everyone),
+					tags: state.tags,
+					body: state.body,
+					draft: stored.motion.draft,
+					createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
+					appearances: new Set(view.places.map((entry) => entry.protocolId))
+						.size,
+				};
+			};
+			return { everyone, categories, typeOf, motion };
+		};
+
+		ctx.actions.define("list", {
+			...declared.list,
+			permission: PERMISSION_READ,
+			handler: async (input, { db, actor }) => {
+				const present = await presenter();
+				const all = await Promise.all(
+					(await visible(db, actor)).map(present.motion),
+				);
+				const undecided = new Map<string, number>();
+				for (const found of all) {
+					undecided.set(
+						found.typeId,
+						(undecided.get(found.typeId) ?? 0) +
+							(found.status === undefined ? 1 : 0),
+					);
+				}
+				const wanted = input.proposer?.trim().toLowerCase().replace(/^@/, "");
+				const matches = (found: MotionDto) =>
+					(input.status === undefined ||
+						(found.status ?? "undecided") === input.status) &&
+					(!input.category || found.category?.key === input.category) &&
+					(!input.typeId || found.typeId === input.typeId) &&
+					(!wanted ||
+						found.proposers.some((proposer) =>
+							[proposer.written, proposer.person?.name ?? ""].some((name) =>
+								name.toLowerCase().includes(wanted),
+							),
+						));
+				const types = await Promise.all(
+					[...undecided].map(async ([id, count]) => ({
+						id,
+						name: (await present.typeOf(id)).name,
+						undecided: count,
+					})),
+				);
+				return {
+					people: present.everyone !== undefined,
+					categories: present.categories.map(({ key, label }) => ({
+						key,
+						label,
+					})),
+					types: types.sort((a, b) => a.name.localeCompare(b.name)),
+					// The newest first, then by number.
+					motions: all
+						.filter(matches)
+						.sort(
+							(a, b) =>
+								b.createdOn.localeCompare(a.createdOn) ||
+								b.id.localeCompare(a.id, "en", { numeric: true }),
+						),
+				};
+			},
+		});
+
+		ctx.actions.define("get", {
+			...declared.get,
+			permission: PERMISSION_READ,
+			handler: async (input, { db, actor }) => {
+				const present = await presenter();
+				const people = present.everyone !== undefined;
+				const [entry] = await visible(db, actor, [input.id]);
+				if (entry === undefined) return { people, places: [] };
+				const { storeDecisionSheets } = await global();
+				const places: PlaceDto[] = [];
+				for (const found of entry.view.places) {
+					const summary = await ctx.protocols.get(found.protocolId);
+					if (summary === undefined) continue;
+					const index = entry.view.occurrences.findIndex(
+						(other) =>
+							other.protocolId === found.protocolId &&
+							other.position === found.position,
+					);
+					// The motion as it stood there: what the reader sees up to that occurrence.
+					const state =
+						index === -1
+							? undefined
+							: stateOf(
+									entry.view.occurrences
+										.slice(0, index + 1)
+										.map((other) => other.values),
+								);
+					places.push({
+						protocolId: found.protocolId,
+						slug: summary.slug,
+						title: summary.title ?? summary.slug,
+						typeName: (await present.typeOf(summary.typeId)).name,
+						date: summary.date.toString().slice(0, 10),
+						draft: found.draft,
+						kind: found.kind as PlaceDto["kind"],
+						internal: found.access === "internal",
+						...(found.agendaTitle === null || found.agendaTitle === ""
+							? {}
+							: { agendaTitle: found.agendaTitle }),
+						...(found.agendaAnchor === null
+							? {}
+							: { agendaAnchor: found.agendaAnchor }),
+						...(state?.status === undefined ? {} : { status: state.status }),
+						...(state?.votes === undefined ? {} : { votes: state.votes }),
+						sheet:
+							storeDecisionSheets &&
+							!found.draft &&
+							state?.status !== undefined,
+					});
+				}
+				return { people, motion: await present.motion(entry), places };
+			},
+		});
+
+		ctx.actions.define("card", {
+			...declared.card,
+			permission: PERMISSION_READ,
+			handler: async (input, { db, actor }) => {
+				const summary = await ctx.protocols.get(input.protocolId);
+				const everyone = await registry();
+				const own = fieldValues(input.attributes);
+				const empty = {
+					people: everyone !== undefined,
+					printable: false,
+					locked: true,
+					proposers: [],
+					majorityPlaceholder: false,
+				};
+				if (
+					summary === undefined ||
+					!(await ctx.access.canRead(actor, input.protocolId))
+				) {
+					return empty;
+				}
+				const inherited = await inheritedFor(
+					input.protocolId,
+					summary.date.toString(),
+					actor,
+					db,
+				);
+				const state = stateOf([
+					inherited.get(String(input.attributes.id)) ?? {},
+					own,
+				]);
+				const facts = await factsFor(
+					input.protocolId,
+					summary.typeId,
+					everyone,
+				);
+				const proposal = proposalOf(
+					{
+						...(state.votes === undefined ? {} : { votes: state.votes }),
+						...(state.category === undefined
+							? {}
+							: { category: state.category }),
+					},
+					facts,
+				);
+				const category = facts.categories.find(
+					(entry) => entry.key === proposal.category?.key,
+				);
+				const directory = printer();
+				const { proposerGroup } = await settingsOf(summary.typeId);
+				return {
+					...empty,
+					printable:
+						directory !== undefined && (await directory.canPrint(actor)),
+					locked:
+						summary.status === "publishing" || summary.status === "published",
+					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.votes === undefined ? {} : { votes: state.votes }),
+					...(proposal.category === undefined
+						? {}
+						: { category: proposal.category }),
+					proposers: proposersOf(state.proposers, everyone),
+					...(proposal.tally === undefined ? {} : { tally: proposal.tally }),
+					...(proposal.outcome === undefined
+						? {}
+						: { outcome: proposal.outcome }),
+					majorityPlaceholder:
+						category?.allowMajorityPlaceholder === true &&
+						facts.type.allowMajorityPlaceholder,
+					...(proposerGroup ? { proposerGroup } : {}),
+				};
+			},
+		});
+
+		// -- Writing --------------------------------------------------------------------------------
+
+		/** Changes the front matter of the block of one motion. */
+		const editMotion = (
+			protocolId: string,
+			id: string,
+			actor: Actor,
+			change: (
+				data: Readonly<Record<string, unknown>>,
+			) => Readonly<Record<string, unknown>>,
+		) =>
+			ctx.protocols.editBlocks({
+				protocolId,
+				lang: MOTION_LANG,
+				actor,
+				change: ({ data }) =>
+					data.id === id ? { data: change(data) } : undefined,
+			});
+
+		/** What a proposer picked or typed is written as. */
+		const writtenName = async (value: string) => {
+			const personId = /^person:(.+)$/.exec(value)?.[1];
+			if (personId === undefined) return value;
+			const person = await people()?.getPerson({ personId });
+			if (person === undefined) throw new ActionAbort(m.error_person);
+			return person.handle ?? person.displayName;
+		};
+
+		ctx.actions.define("record", {
+			...declared.record,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async (input, { db, actor }) => {
+				const proposers =
+					input.proposers === undefined
+						? undefined
+						: [...new Set(await Promise.all(input.proposers.map(writtenName)))];
+				const written = await editMotion(
+					input.protocolId,
+					input.id,
+					actor,
+					(data) => {
+						const next: Record<string, unknown> = { ...data };
+						if (input.votes !== undefined) next.votes = input.votes;
+						if (input.status === "open") delete next.status;
+						else if (input.status !== undefined) next.status = input.status;
+						if (proposers !== undefined) {
+							if (proposers.length === 0) delete next.proposers;
+							else next.proposers = proposers;
+						}
+						return next;
+					},
+				);
+				if (written.changed) {
+					await ctx.audit.write(db, {
+						action: "motion.recorded",
+						subject: input.protocolId,
+						data: { motion: input.id },
+						actor,
+					});
+				}
+				return written;
+			},
+		});
+
+		/**
+		 * Writes the proposed outcome into the motions of a protocol that have votes and no status of their
+		 * own: those `wanted` picks. A second run finds the status and writes nothing.
+		 */
+		const applyOutcomes = async (
+			protocolId: string,
+			actor: Actor,
+			wanted: (id: unknown, category: Category) => boolean,
+		) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return { changed: false };
+			const facts = await factsFor(
+				protocolId,
+				summary.typeId,
+				await registry(),
+			);
+			if (facts.categories.length === 0) return { changed: false };
+			const inherited = await inheritedFor(
+				protocolId,
+				summary.date.toString(),
+				{ kind: "system" },
+			);
+			return ctx.protocols.editBlocks({
+				protocolId,
+				lang: MOTION_LANG,
+				actor,
+				change: ({ data }) => {
+					const own = fieldValues(data);
+					if (data.status !== undefined || own.votes === undefined) {
+						return undefined;
+					}
+					const category =
+						own.category ?? inherited.get(String(data.id))?.category;
+					const proposal = proposalOf(
+						{ votes: own.votes, ...(category ? { category } : {}) },
+						facts,
+					);
+					const found = facts.categories.find(
+						(entry) => entry.key === proposal.category?.key,
+					);
+					const outcome = proposal.outcome?.status;
+					return found === undefined ||
+						outcome === undefined ||
+						!wanted(data.id, found)
+						? undefined
+						: { data: { ...data, status: outcome } };
+				},
+			});
+		};
+
+		ctx.actions.define("apply", {
+			...declared.apply,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async (input, { db, actor }) => {
+				const written = await applyOutcomes(
+					input.protocolId,
+					actor,
+					(id) => id === input.id,
+				);
+				if (written.changed) {
+					await ctx.audit.write(db, {
+						action: "motion.outcome-applied",
+						subject: input.protocolId,
+						data: { motion: input.id },
+						actor,
+					});
+				}
+				return written;
+			},
+		});
+
+		// A category that applies itself writes the outcome before the compile reads the text.
+		ctx.hooks.before("protocol.before-compile", async ({ protocolId }) => {
+			const { categories } = await global();
+			if (!categories.some((category) => category.autoApply)) return;
+			await applyOutcomes(
+				protocolId,
+				{ kind: "system" },
+				(_id, category) => category.autoApply,
+			);
+		});
+
+		// -- Printing -------------------------------------------------------------------------------
+
+		ctx.actions.define("printable", {
+			...declared.printable,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor }) => ({
+				printable: (await printer()?.canPrint(actor)) ?? false,
+			}),
+		});
+
+		ctx.actions.define("print", {
+			...declared.print,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor }) => {
+				const found = printer();
+				if (found === undefined) return { queued: false };
+				// The printer checks that the actor may read the protocol and print there.
+				await found.printDocument(
+					{
+						source: { protocolId: input.protocolId, blockRef: input.id },
+					},
+					actor,
+				);
+				return { queued: true };
+			},
+		});
+
+		// -- Lint and mentions ----------------------------------------------------------------------
+
+		/**
+		 * Every ID the plugin knows, and what the rules about motions read. Status and body come only from
+		 * occurrences in protocols before the linted one, of types whose internal parts the reader may read.
+		 */
+		ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => {
+			const readable = new Set(
+				(await ctx.types.readableBy(actor)).map((type) => type.id),
+			);
+			const summary = await ctx.protocols.get(protocolId);
+			const startsAt = summary?.date.toString() ?? "";
+			const entries = await visible(ctx.db, actor);
+			const occurrences = entries.flatMap(({ stored, view }) =>
+				view.occurrences
+					.filter(
+						(found) =>
+							found.protocolId !== protocolId &&
+							found.startsAt < startsAt &&
+							readable.has(found.typeId),
+					)
+					.map((found) => ({
+						id: stored.motion.id,
+						protocolId: found.protocolId,
+						...(found.values.status === undefined
+							? {}
+							: { status: found.values.status }),
+						...(found.values.body === undefined
+							? {}
+							: { body: found.values.body }),
+					})),
+			);
+			const given = new Set(occurrences.map((entry) => entry.id));
+			const others = (await knownIds(ctx.db))
+				.filter((id) => !given.has(id))
+				.map((id) => ({ id, protocolId: "" }));
+			const all = { namespace: "M", occurrences: [...occurrences, ...others] };
+			if (summary === undefined) return all;
+
+			const { categories } = await global();
+			const type = await settingsOf(summary.typeId);
+			const population = await headCounts(protocolId, summary.typeId);
+			const everyone = await registry();
+			const group = type.proposerGroup;
+			const inGroup = new Set(
+				group
+					? ((await people()?.membersOf(group)) ?? []).map(
+							(member) => member.personId,
+						)
+					: [],
+			);
+			const inherited = await inheritedFor(protocolId, startsAt, actor);
+			const motions: MotionLintData = {
+				categories: categories.map((category) => ({
+					key: category.key,
+					majorityPlaceholder: category.allowMajorityPlaceholder === true,
+					...populationsOf(category.rule),
+				})),
+				type: {
+					...(type.defaultCategory
+						? { defaultCategory: type.defaultCategory }
+						: {}),
+					majorityPlaceholder: type.allowMajorityPlaceholder,
+					proposerGroup: !!group,
+				},
+				available: {
+					present: population.present !== undefined,
+					members: population.members !== undefined,
+				},
+				...(everyone === undefined
+					? {}
+					: {
+							people: everyone.map((person) => ({
+								...(person.handle === undefined
+									? {}
+									: { handle: person.handle }),
+								name: person.name,
+								kind: person.kind,
+								archived: person.archived === true,
+								inProposerGroup: inGroup.has(person.personId),
+							})),
+						}),
+				inheritedCategories: Object.fromEntries(
+					[...inherited].flatMap(([id, values]) =>
+						values.category === undefined ? [] : [[id, values.category]],
+					),
+				),
+			};
+			return { ...all, motions };
+		});
+
+		// `proposers` is this plugin's field: its names are those of people, never of groups.
+		ctx.hooks.collect("mention.resolve", async ({ name, field }) => {
+			if (field !== "proposers") return undefined;
+			const found = await people()?.resolveHandle(name);
+			if (found?.type !== "person") return undefined;
+			return {
+				tier: "field" as const,
+				kind: found.type,
+				id: found.personId,
+				label: found.displayName,
+				pluginId: ctx.id,
+			};
+		});
+
+		// -- Exports --------------------------------------------------------------------------------
+
+		const sheetNames = (
+			proposers: readonly string[],
+			everyone: readonly Person[] | undefined,
+		) =>
+			proposersOf(proposers, everyone).map(
+				(proposer) => proposer.person?.name ?? proposer.written,
+			);
+
+		/** The category a sheet names: its label, when the instance still has it. */
+		const sheetCategory = async (
+			typeId: string,
+			explicit: string | undefined,
+		) => {
+			const { categories } = await global();
+			const key = explicit ?? (await settingsOf(typeId)).defaultCategory;
+			return categories.find((category) => category.key === key)?.label ?? key;
+		};
+
+		// The head of a motion in a PDF: what the protocol says, with what earlier ones gave it.
+		ctx.hooks.wrap("export.pdf.block", async (next, payload) => {
+			if (!isMotionLang(payload.block)) return next();
+			const inner = (await next()) as unknown as string;
+			const own = fieldValues(payload.attributes);
+			const id = MOTION_ID.test(String(payload.attributes.id))
+				? String(payload.attributes.id)
+				: undefined;
+			const summary = await ctx.protocols.get(payload.protocolId);
+			// Only what every reader of the export may read: the protocols of the same meeting type.
+			const earlier =
+				id === undefined || summary === undefined
+					? []
+					: ((await load(ctx.db, [id])).get(id)?.occurrences ?? []).filter(
+							(found) =>
+								found.typeId === payload.typeId &&
+								found.startsAt < summary.date.toString(),
+						);
+			const state = stateOf([
+				...earlier.sort(comparePlaces).map((found) => found.values),
+				own,
+			]);
+			const category = await sheetCategory(payload.typeId, state.category);
+			return `${sheetHead({
+				...(id === undefined ? {} : { id }),
+				state,
+				...(category ? { category } : {}),
+				proposers: sheetNames(state.proposers, await registry()),
+			})}${inner}`;
+		});
+
+		// One stored sheet per motion a protocol decides.
+		ctx.hooks.before("export.publish.extra", async (payload) => {
+			const { protocolId } = payload;
+			const { storeDecisionSheets } = await global();
+			const summary = await ctx.protocols.get(protocolId);
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: "public",
+			});
+			if (!storeDecisionSheets || summary === undefined || !tree) return;
+			const inherited = await load(ctx.db);
+			const everyone = await registry();
+			const sheets = new Map<
+				string,
+				{ kind: string; filename: string; html: string }
+			>();
+			for (const found of occurrencesOf(motionsOf(tree))) {
+				const earlier = (
+					inherited.get(found.motionId)?.occurrences ?? []
+				).filter(
+					(other) =>
+						other.typeId === summary.typeId &&
+						other.startsAt < summary.date.toString(),
+				);
+				const state = stateOf([
+					...earlier.map((other) => other.values),
+					found.values,
+				]);
+				if (state.status === undefined) continue;
+				const category = await sheetCategory(summary.typeId, state.category);
+				sheets.set(found.motionId, {
+					kind: `${SHEET_KIND}${found.motionId}`,
+					filename: `decision-${found.motionId}.pdf`,
+					html: sheetPage(
+						{
+							id: found.motionId,
+							state,
+							...(category ? { category } : {}),
+							proposers: sheetNames(state.proposers, everyone),
+						},
+						state.body,
+					),
+				});
+			}
+			if (sheets.size === 0) return;
+			return { extras: [...(payload.extras ?? []), ...sheets.values()] };
+		});
+
+		ctx.routes.add({
+			method: "GET",
+			path: "/sheets/:protocolId/:id",
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, params }) => {
+				const found = await ctx.protocols.readStoredExport({
+					protocolId: params.protocolId!,
+					kind: `${SHEET_KIND}${params.id}`,
+					actor,
+				});
+				if (found === undefined) {
+					return new Response(null, { status: 404 });
+				}
+				return new Response(new Uint8Array(found.bytes), {
+					headers: {
+						"content-type": "application/pdf",
+						"content-disposition": `attachment; filename="${found.filename}"`,
+						"cache-control": "private, no-store",
+					},
+				});
+			},
+		});
+
+		// -- Settings -------------------------------------------------------------------------------
+
+		ctx.actions.define("categories", {
+			...declared.categories,
+			permission: PERMISSION_ADMIN,
+			handler: async () => ({ categories: (await global()).categories }),
+		});
+
+		ctx.actions.define("saveCategories", {
+			...declared.saveCategories,
+			permission: PERMISSION_ADMIN,
+			handler: async (input, { db, actor }) => {
+				const kept = new Set(input.categories.map((category) => category.key));
+				const removed = (await global()).categories.filter(
+					(category) => !kept.has(category.key),
+				);
+				const inUse: { key: string; types: string[] }[] = [];
+				if (removed.length > 0) {
+					const types = await ctx.types.readableBy({ kind: "system" });
+					const defaults = await Promise.all(
+						types.map(async (type) => ({
+							name: type.name,
+							key: (await settingsOf(type.id)).defaultCategory,
+						})),
+					);
+					for (const { key } of removed) {
+						const names = defaults
+							.filter((type) => type.key === key)
+							.map((type) => type.name);
+						if (names.length > 0) inUse.push({ key, types: names });
+					}
+				}
+				if (inUse.length === 0) {
+					await ctx.settings.global.set({ categories: input.categories });
+					await ctx.audit.write(db, {
+						action: "categories.saved",
+						data: { categories: input.categories.map((entry) => entry.key) },
+						actor,
+					});
+				}
+				return { inUse };
+			},
+		});
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async (input) => {
+				const [{ categories }, settings] = await Promise.all([
+					global(),
+					settingsOf(input.typeId),
+				]);
+				const directory = people();
+				const groupId = settings.proposerGroup;
+				return {
+					people: directory !== undefined,
+					categories: categories.map((category) => ({
+						key: category.key,
+						label: category.label,
+						majorityPlaceholder: category.allowMajorityPlaceholder === true,
+					})),
+					...(settings.defaultCategory
+						? { defaultCategory: settings.defaultCategory }
+						: {}),
+					allowMajorityPlaceholder: settings.allowMajorityPlaceholder,
+					...(groupId ? { proposerGroup: { groupId } } : {}),
+				};
+			},
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async (input, { db, actor }) => {
+				const { categories } = await global();
+				const key = input.defaultCategory;
+				if (key && !categories.some((category) => category.key === key)) {
+					return { unknownCategory: true };
+				}
+				// `null` clears a setting.
+				await ctx.settings.type(input.typeId).set({
+					defaultCategory: key || null,
+					allowMajorityPlaceholder: input.allowMajorityPlaceholder,
+					proposerGroup: input.proposerGroup || null,
+				} as never);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: input.typeId,
+					actor,
+				});
+				return { unknownCategory: false };
+			},
+		});
+	},
+});

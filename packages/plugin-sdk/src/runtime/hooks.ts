@@ -76,6 +76,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"protocol.unpublish": ["before", "after"],
 	"protocol.status-change": ["after"],
 	"protocol.delete": ["before", "after"],
+	"protocol.before-compile": ["before"],
 	"protocol.compiled": ["after"],
 	"document.before-store": ["before"],
 	"group.changed": ["after"],

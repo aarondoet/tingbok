@@ -86,8 +86,7 @@ test(
 			label: template,
 		});
 		await page
-			.getByRole("button", { name: "Save", exact: false })
-			.first()
+			.getByRole("button", { name: "Save settings", exact: true })
 			.click();
 
 		await page.goto("/protocols/new");

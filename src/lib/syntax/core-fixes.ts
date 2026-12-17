@@ -728,7 +728,16 @@ function blockFieldValue(
 			label: replaceWith(candidate),
 			apply(current: ProtocolTree) {
 				const path = targetOf(current, diagnostic);
-				documentOf(last(path)).set(field, candidate);
+				const document = documentOf(last(path));
+				// A list field (`proposers`) keeps its other entries.
+				const list = document.get(field) as
+					{ toJSON?: () => unknown } | string | undefined;
+				const items = typeof list === "object" ? list.toJSON?.() : undefined;
+				const index = Array.isArray(items)
+					? items.indexOf(diagnostic.message.inputs.value)
+					: -1;
+				if (index >= 0) document.setIn([field, index], candidate);
+				else document.set(field, candidate);
 				markRewritten(path);
 			},
 		}),
@@ -753,6 +762,9 @@ function unknownProposer(
 	return blockFieldValue(diagnostic, tree, [
 		...ctx.attendees,
 		...activeNames(ctx),
+		...(ctx.motions?.people ?? [])
+			.filter((person) => person.archived !== true)
+			.map((person) => person.handle ?? person.name),
 	]);
 }
 

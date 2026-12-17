@@ -1,3 +1,4 @@
+import type { AttendanceExports } from "./types.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
 
@@ -89,7 +90,7 @@ function fakeContext() {
 /** Loads the entry and runs its setup on the fake context. */
 async function setup(ctx: unknown) {
 	const { default: server } = await import("./server.ts");
-	(server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
+	return (server as unknown as { setup: (c: unknown) => unknown }).setup(ctx);
 }
 
 const USER = { kind: "user", id: "u1" };
@@ -439,6 +440,20 @@ describe("the attendance server entry", () => {
 		expect(people.listPeople).not.toHaveBeenCalled();
 	});
 
+	it("exports the number of members the type expects", async () => {
+		const { ctx, people } = fakeContext();
+		let expectedGroup = "G-1";
+		ctx.settings.type = vi.fn(() => ({ get: async () => ({ expectedGroup }) }));
+		people.listPeople = vi.fn(async () => [
+			{ personId: "P-1", displayName: "Anna", kind: "member" },
+			{ personId: "P-2", displayName: "Gus", kind: "guest" },
+		]) as never;
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.expectedMembers("board")).resolves.toBe(1);
+		expectedGroup = "";
+		await expect(exported.expectedMembers("board")).resolves.toBeUndefined();
+	});
+
 	it("lists no expected members while no group is set, or the type is unknown", async () => {
 		const { ctx, actions, people } = fakeContext();
 		await setup(ctx);
@@ -456,6 +471,26 @@ describe("the attendance server entry", () => {
 				{ db: {}, actor: USER },
 			),
 		).resolves.toEqual({ entries: [], expected: [] });
+	});
+
+	it("counts the head count of the protocol's current text", async () => {
+		const { ctx, people } = fakeContext();
+		ctx.protocols.readTree = vi.fn(async () => ({
+			type: "root",
+			children: [{ type: "yaml", value: "attendees:\n  - anna\n  - gus" }],
+		})) as never;
+		people.resolveHandle = vi.fn(async (handle: string) => ({
+			type: "person",
+			personId: handle === "anna" ? "P-1" : "P-2",
+			displayName: handle,
+			kind: handle === "anna" ? "member" : "guest",
+		})) as never;
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.headcountNow("p-1")).resolves.toEqual({
+			members: 1,
+			guests: 1,
+			total: 2,
+		});
 	});
 
 	it("ranks the attendees of the protocol first in the mention suggestions, filtered by the query", async () => {

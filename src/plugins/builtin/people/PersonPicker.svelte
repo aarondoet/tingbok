@@ -15,6 +15,8 @@
 		multiple?: boolean;
 		includeGroups?: boolean;
 		kinds?: readonly PersonSummary["kind"][];
+		/** Offers only the people of this people group. */
+		groupId?: string;
 		id?: string;
 		/** The accessible name, when the picker is not inside a `Field`. */
 		"aria-label"?: string;
@@ -26,6 +28,7 @@
 		multiple = false,
 		includeGroups = false,
 		kinds,
+		groupId,
 		...rest
 	}: Props = $props();
 
@@ -36,6 +39,7 @@
 				query,
 				includeGroups,
 				...(kinds ? { kinds: [...kinds] } : {}),
+				...(groupId ? { groupId } : {}),
 			}),
 		);
 	let single = $state<ComboboxOption | undefined>(undefined);

@@ -1,0 +1,105 @@
+import { definePlugin } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import {
+	COMPACT_VOTES,
+	DECISION_ALIAS,
+	MOTION_LANG,
+	motionBlock,
+	STATUSES,
+} from "./block.ts";
+import { categoriesSchema } from "./category.ts";
+import { m } from "./i18n.gen.js";
+import {
+	outsideProposerGroup,
+	PROPOSER_GROUP_RULE,
+	VOTE_TOTAL_RULE,
+	voteTotal,
+} from "./lint.ts";
+
+/** The instance settings. The categories have a panel of their own, which guards a category that is in use. */
+export const globalSettings = v.object({
+	categories: v.optional(
+		v.pipe(categoriesSchema, v.metadata({ custom: true })),
+		[],
+	),
+	storeDecisionSheets: v.optional(
+		v.pipe(v.boolean(), v.title("plugin_builtin_motions_setting_store_sheets")),
+		true,
+	),
+});
+
+/** What one meeting type says about its motions; the plugin's section of the meeting type form edits it. */
+export const typeSettings = v.object({
+	/** The key of the category of a motion that names none. */
+	defaultCategory: v.optional(v.pipe(v.string(), v.maxLength(40))),
+	allowMajorityPlaceholder: v.optional(v.boolean(), false),
+	/** The people group proposers must belong to. */
+	proposerGroup: v.optional(
+		v.pipe(
+			v.string(),
+			v.maxLength(100),
+			v.metadata({ widget: "people-group" }),
+		),
+	),
+});
+
+export default definePlugin({
+	id: "builtin:motions",
+	version: "0.1.0",
+	apiVersion: "^0.0.0",
+	title: m.title,
+	description: m.description,
+	// All optional: without people proposers are plain text, without attendance a rule that reads head counts
+	// is not evaluated, without a printer there is no print action.
+	dependencies: {
+		optional: {
+			"builtin:people": "^0.3.1",
+			"builtin:attendance": "^0.4.0",
+			"builtin:printer": "^0.2.0",
+		},
+	},
+	permissions: [
+		{
+			id: "builtin:motions.read",
+			scope: "global",
+			rule: { authenticated: true },
+			label: m.permission_read,
+		},
+	],
+	settings: { global: globalSettings, meetingType: typeSettings },
+	// No nesting rules: a motion is never internal, never inside another block and holds none.
+	syntax: [
+		{
+			lang: MOTION_LANG,
+			aliases: [DECISION_ALIAS],
+			bare: "markdown",
+			body: "markdown",
+			schema: motionBlock,
+			insert: {
+				label: m.insert_motion,
+				icon: "gavel",
+				order: 32,
+				defaultData: {},
+			},
+			abbreviation: {
+				enums: Object.fromEntries(STATUSES.map((word) => [word, "status"])),
+				positional: [{ pattern: COMPACT_VOTES, field: "votes" }],
+				mention: "proposers",
+			},
+			identity: {
+				namespace: "M",
+				activation: "compile",
+				assign: async () => undefined,
+			},
+			lintRules: [
+				{
+					id: PROPOSER_GROUP_RULE,
+					level: "warn",
+					check: outsideProposerGroup,
+				},
+				{ id: VOTE_TOTAL_RULE, level: "info", check: voteTotal },
+			],
+		},
+	],
+	docs: { dir: "docs" },
+});

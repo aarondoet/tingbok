@@ -412,6 +412,17 @@ describe("what the read permission shows", () => {
 			groupId: g.groupId,
 			members: [{ personId: id }],
 		});
+		await ok("createPerson", {
+			displayName: "Vito Outside",
+			kind: "guest",
+		});
+		const inGroup = await call<{ people: { personId: string }[] }>(
+			"pickPeople",
+			{
+				groupId: g.groupId,
+			},
+		);
+		expect(inGroup.people.map((entry) => entry.personId)).toEqual([id]);
 		const everything = JSON.stringify([
 			await call("pickPeople", { includeGroups: true, query: "v" }),
 			await call("listGroups", {}),

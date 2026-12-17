@@ -63,6 +63,11 @@ export type GroupField = Common & { kind: "group"; fields: Field[] };
 export type ListField = Common & { kind: "list"; item: "text" | "number" };
 /** An array of objects, edited as repeatable rows. */
 export type RowsField = Common & { kind: "rows"; fields: Field[] };
+/**
+ * A setting the plugin edits in a panel of its own (`v.metadata({ custom: true })`): any schema, which the
+ * generated form leaves out and the admin's generic save refuses. The plugin writes it with `ctx.settings`.
+ */
+export type CustomField = Common & { kind: "custom" };
 
 export type Field =
 	| TextField
@@ -71,7 +76,8 @@ export type Field =
 	| ChoiceField
 	| GroupField
 	| ListField
-	| RowsField;
+	| RowsField
+	| CustomField;
 
 /** A plain object of settings values. */
 export type Values = Record<string, unknown>;
@@ -160,6 +166,15 @@ function fieldOf(
 		>),
 		...(v.getMetadata(schema) as Record<string, unknown>),
 	};
+	if (meta.custom !== undefined && typeof meta.custom !== "boolean") {
+		issue("the custom flag must be true or false");
+	}
+	if (meta.custom === true) {
+		if (prefix !== "")
+			issue("only a setting of the scope itself can be custom");
+		if (meta.secret !== undefined) issue("a custom setting cannot be a secret");
+		return { key, path, optional, secret: false, kind: "custom" };
+	}
 	const title =
 		v.getTitle(schema) ?? v.getTitle(inner as unknown as v.GenericSchema);
 	const description =

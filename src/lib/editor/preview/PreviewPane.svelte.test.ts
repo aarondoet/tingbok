@@ -12,6 +12,10 @@ import { createFoldStore } from "../fold.svelte.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import PreviewPane from "./PreviewPane.svelte";
 import RendererProbe from "../../../../tests/helpers/RendererProbe.svelte";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import Wrap from "../../../../tests/helpers/plugin-client/Wrap.svelte";
+import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
+import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import * as v from "valibot";
 import { createPublicFolds } from "./public-folds.svelte.ts";
 import { PREVIEW_DELAY_MS } from "./debounce.ts";
@@ -166,6 +170,56 @@ describe("PreviewPane", () => {
 		expect(screen.container.querySelector("[data-probe]")?.textContent).toBe(
 			"todo|done|Call the venue|```todo\n---\nstatus: done\n---\nCall the venue\n```",
 		);
+	});
+
+	it("mounts what plugins add in the block actions slot of the block's lang", async () => {
+		const runtime = new ClientRuntime([
+			{
+				id: "test:actions",
+				version: "1.0.0",
+				manifest: {
+					id: "test:actions",
+					version: "1.0.0",
+				} as unknown as PluginManifest,
+				entry: defineClient((ctx) => {
+					ctx.ui.slot("block.actions:todo", RendererProbe);
+					ctx.ui.slot("block.actions:other", Wrap);
+				}),
+			},
+		]);
+		const blockRegistry = createSyntaxRegistry([
+			{
+				pluginId: "test:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({}),
+				},
+			},
+		]);
+		const doc = new Y.Doc();
+		const ytext = doc.get("source");
+		ytext.insert(0, "```todo\nCall the venue\n```\n");
+		const screen = await render(Provide, {
+			props: {
+				runtime,
+				target: PreviewPane,
+				props: {
+					protocolId: "protocol-1",
+					ytext,
+					registry: blockRegistry,
+					folds: createFoldStore(ytext, blockRegistry),
+					publicFolds: createPublicFolds(),
+					publicView: false,
+				},
+			},
+		});
+		expect(screen.container.querySelectorAll("[data-probe]")).toHaveLength(1);
+		expect(screen.container.querySelector("[data-probe]")?.textContent).toBe(
+			"todo|undefined|Call the venue|```todo\nCall the venue\n```",
+		);
+		await expectNoAxeViolations(screen.container);
 	});
 
 	it("follows folds made in the editing panes", async () => {

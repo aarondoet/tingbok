@@ -24,7 +24,11 @@ import {
 } from "../server/permissions/plugin-check.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
-import { pluginPdf, type PluginPdfDeps } from "../server/pdf/plugin-export.ts";
+import {
+	pluginPdf,
+	type PluginPdfDeps,
+	pluginStoredExport,
+} from "../server/pdf/plugin-export.ts";
 import { resolveTemplate } from "../server/pdf/templates.ts";
 import {
 	pluginFileStorage,
@@ -398,6 +402,18 @@ function plannedProtocols(): PlannedProtocols {
 	}));
 }
 
+/** `ctx.protocols.readStoredExport` of one plugin. */
+export function livePluginStoredExport(
+	...[pluginId, input]: Parameters<typeof pluginStoredExport> extends [
+		unknown,
+		...infer Rest,
+	]
+		? Rest
+		: never
+): ReturnType<typeof pluginStoredExport> {
+	return pluginStoredExport(livePluginPdfDeps(), pluginId, input);
+}
+
 /** The server context of one plugin, from this instance's services. */
 /**
  * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
@@ -473,6 +489,7 @@ function contextFor(
 				appendIn: appendUpdateIn,
 				afterCommit: notifyOpenRooms,
 			}),
+			livePluginStoredExport.bind(null, id),
 		),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

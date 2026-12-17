@@ -3,9 +3,11 @@
  * `ctx.protocols.editBlocks`). The actor is checked with the policy (`core:protocol.edit`) with its
  * groups as the session has them now, a frozen protocol is refused, the text is read under the shared
  * append lock, the caller's structured edit runs on it, and the minimal difference is appended with its
- * author, so history and attribution name the user who acted.
+ * author, so history and attribution name the user who acted. These writes of one protocol run one after
+ * another on every instance: two that read the same text would each insert the same line.
  */
 import * as Y from "@y/y";
+import { sql } from "drizzle-orm";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { raise } from "../errors.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
@@ -72,6 +74,11 @@ export async function writeProtocol(
 		if (!policy.can(policyActor, "core:protocol.edit", ref)) raise("forbidden");
 		if (frozen(row.status)) raise("protocol-frozen");
 
+		// Taken before the append lock: a holder of that one never waits for this one.
+		// raw-sql: an advisory lock of the transaction, which the query builder cannot take.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-write:${protocolId}`}, 0))`,
+		);
 		await lockProtocolShared(tx, protocolId);
 		const { doc } = await readDocument(tx, protocolId);
 		const text = doc.get(SOURCE_TEXT) as Y.Node;

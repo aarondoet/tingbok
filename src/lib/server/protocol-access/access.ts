@@ -365,6 +365,8 @@ export function protocolReader(
 	},
 	/** The append to an agenda item (`append.ts`): the checks and the structured edit. */
 	appendToItem: ProtocolReader["appendToItem"],
+	/** A stored export of the plugin's own kinds (`pdf/plugin-export.ts`), bound to the plugin. */
+	readStoredExport: ProtocolReader["readStoredExport"],
 ): ProtocolReader {
 	const { database } = deps;
 	return {
@@ -379,6 +381,7 @@ export function protocolReader(
 			writeFrontMatter(protocolId, key, change, actor),
 		editBlocks: ({ protocolId, lang, change, actor }) =>
 			writeBlocks(protocolId, lang, change, actor),
+		readStoredExport,
 		exportPdf: ({ protocolId, version, blockRef, actor }) =>
 			renderPdf(protocolId, { version, blockRef }, actor),
 		async readTree(protocolId, options) {

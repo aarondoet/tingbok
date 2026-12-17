@@ -208,6 +208,42 @@ describe("settingsFields", () => {
 		expect(issues(v.pipe(v.string(), v.trim()))).toEqual([]);
 	});
 
+	it("maps a custom setting of any schema, only at the top of a scope and never a secret", () => {
+		const custom = v.pipe(
+			v.array(v.boolean()),
+			v.check((list) => list.length < 3),
+			v.metadata({ custom: true }),
+		);
+		expect(settingsFields(v.object({ list: v.optional(custom, []) }))).toEqual([
+			{
+				key: "list",
+				path: "list",
+				optional: true,
+				secret: false,
+				kind: "custom",
+			},
+		]);
+		const issues = (candidate: v.GenericSchema) => {
+			try {
+				settingsFields(v.object({ field: candidate }));
+			} catch (error) {
+				return (error as SettingsSchemaError).issues.map(
+					(issue) => issue.message,
+				);
+			}
+			return [];
+		};
+		expect(issues(v.object({ inner: custom }))).toEqual([
+			"only a setting of the scope itself can be custom",
+		]);
+		expect(
+			issues(v.pipe(v.string(), v.metadata({ custom: true, secret: true }))),
+		).toEqual(["a custom setting cannot be a secret"]);
+		expect(issues(v.pipe(v.string(), v.metadata({ custom: "yes" })))).toEqual([
+			"the custom flag must be true or false",
+		]);
+	});
+
 	it("requires the scope to be an object", () => {
 		expect(() =>
 			settingsFields(

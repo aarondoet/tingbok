@@ -76,6 +76,26 @@ function crashOf(ruleId: string): Diagnostic {
 }
 
 describe("runPluginRules: the diagnostics a rule returns", () => {
+	it("hands a rule the data of the motion rules", () => {
+		const motions = { categories: [] } as never;
+		let seen: unknown;
+		run(
+			[
+				{
+					id: "acme:style/phrase",
+					level: "warn",
+					check: (_tree: unknown, ctx: { motions?: unknown }) => {
+						seen = ctx.motions;
+						return [];
+					},
+				} as unknown as LintRuleDef,
+			],
+			"document",
+			{ motions },
+		);
+		expect(seen).toBe(motions);
+	});
+
 	it("keeps the diagnostics of a declared rule with the declared level", () => {
 		const diagnostics = run([
 			{

@@ -1,0 +1,817 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "9d5c83bf-8a47-4597-ae71-c1cbe64b2c4a",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_motions"],
+			"writes": [
+				"s|sch|plugin_builtin_motions",
+				"n|sch|plugin_builtin_motions",
+				"e|sch|plugin_builtin_motions"
+			]
+		},
+		{
+			"statementType": "create_sequence",
+			"statementTarget": ["sequence", "plugin_builtin_motions", "motion_seq"],
+			"writes": [
+				"s|seq|plugin_builtin_motions.motion_seq",
+				"n|seq|plugin_builtin_motions.motion_seq",
+				"e|seq|plugin_builtin_motions.motion_seq",
+				"n|rel|plugin_builtin_motions.motion_seq"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_motions", "motion"],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion",
+				"n|tbl|plugin_builtin_motions.motion",
+				"e|tbl|plugin_builtin_motions.motion",
+				"n|rel|plugin_builtin_motions.motion",
+				"n|type|plugin_builtin_motions.motion",
+				"n|rel|plugin_builtin_motions.motion_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_motions",
+				"motion_appearance"
+			],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion_appearance",
+				"n|tbl|plugin_builtin_motions.motion_appearance",
+				"e|tbl|plugin_builtin_motions.motion_appearance",
+				"n|rel|plugin_builtin_motions.motion_appearance",
+				"n|type|plugin_builtin_motions.motion_appearance",
+				"n|rel|plugin_builtin_motions.motion_appearance_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_motions", "motion_issued"],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion_issued",
+				"n|tbl|plugin_builtin_motions.motion_issued",
+				"e|tbl|plugin_builtin_motions.motion_issued",
+				"n|rel|plugin_builtin_motions.motion_issued",
+				"n|type|plugin_builtin_motions.motion_issued",
+				"n|rel|plugin_builtin_motions.motion_issued_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_motions",
+				"motion_occurrence"
+			],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion_occurrence",
+				"n|tbl|plugin_builtin_motions.motion_occurrence",
+				"e|tbl|plugin_builtin_motions.motion_occurrence",
+				"n|rel|plugin_builtin_motions.motion_occurrence",
+				"n|type|plugin_builtin_motions.motion_occurrence",
+				"n|rel|plugin_builtin_motions.motion_occurrence_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_motions", "motion_protocol"],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion_protocol",
+				"n|tbl|plugin_builtin_motions.motion_protocol",
+				"e|tbl|plugin_builtin_motions.motion_protocol",
+				"n|rel|plugin_builtin_motions.motion_protocol",
+				"n|type|plugin_builtin_motions.motion_protocol",
+				"n|rel|plugin_builtin_motions.motion_protocol_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_motions",
+				"motion",
+				"motion_status"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_motions.motion_status",
+				"n|idx|plugin_builtin_motions.motion_status",
+				"e|idx|plugin_builtin_motions.motion_status",
+				"n|rel|plugin_builtin_motions.motion_status"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_motions",
+				"motion",
+				"motion_type_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_motions.motion_type_id",
+				"n|idx|plugin_builtin_motions.motion_type_id",
+				"e|idx|plugin_builtin_motions.motion_type_id",
+				"n|rel|plugin_builtin_motions.motion_type_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion.type_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_motions",
+				"motion_appearance",
+				"motion_appearance_motion_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_motions.motion_appearance_motion_id",
+				"n|idx|plugin_builtin_motions.motion_appearance_motion_id",
+				"e|idx|plugin_builtin_motions.motion_appearance_motion_id",
+				"n|rel|plugin_builtin_motions.motion_appearance_motion_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion_appearance",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion_appearance.motion_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_motions",
+				"motion_occurrence",
+				"motion_occurrence_motion_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_motions.motion_occurrence_motion_id",
+				"n|idx|plugin_builtin_motions.motion_occurrence_motion_id",
+				"e|idx|plugin_builtin_motions.motion_occurrence_motion_id",
+				"n|rel|plugin_builtin_motions.motion_occurrence_motion_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion_occurrence",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion_occurrence.motion_id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_motions",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion_appearance",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion_issued",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion_occurrence",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion_protocol",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "origin_protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "created_on",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "draft",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "status",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "votes",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "category",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "effective_category",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "category_type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "proposers",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "tags",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "motion_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "agenda_anchor",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "agenda_title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_issued",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_issued",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "position",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "motion_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "status",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "votes",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "category",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "proposers",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "tags",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_protocol",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_protocol",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_protocol",
+			"name": "starts_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_protocol",
+			"name": "draft",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "motion_status",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "status",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "motion_type_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "motion_appearance_motion_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "motion_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "motion_occurrence_motion_id",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "motion_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_appearance",
+			"name": "motion_appearance_pkey",
+			"columns": ["protocol_id", "position"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_occurrence",
+			"name": "motion_occurrence_pkey",
+			"columns": ["protocol_id", "position"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion",
+			"name": "motion_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_issued",
+			"name": "motion_issued_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"table": "motion_protocol",
+			"name": "motion_protocol_pkey",
+			"columns": ["protocol_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_motions",
+			"name": "motion_seq",
+			"incrementBy": "1",
+			"minValue": "1",
+			"maxValue": "9223372036854775807",
+			"startWith": "1",
+			"cacheSize": 1,
+			"cycle": false,
+			"entityType": "sequences"
+		}
+	]
+}

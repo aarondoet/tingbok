@@ -14,10 +14,12 @@
 				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
 				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
 				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
+				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
 				"isConfigured": "() => Promise<boolean>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
@@ -151,5 +153,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.2.0"
+	"version": "0.3.0"
 }
