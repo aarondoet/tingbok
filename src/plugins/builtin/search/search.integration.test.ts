@@ -1014,3 +1014,198 @@ describe("the push API, facets, paging and settings", () => {
 		).rejects.toThrow("declares a facet twice");
 	});
 });
+
+describe("search edge cases", () => {
+	/** Runs the query builder with an explicit reader, as the action does for a real one. */
+	async function queryAs(
+		reader: {
+			anonymous: boolean;
+			readTypeIds: string[];
+			internalTypeIds: string[];
+			enabledPluginIds: string[];
+		},
+		q: string,
+	) {
+		const { runQuery } = await import("./query.ts");
+		return host.db(SEARCH).transaction((tx) =>
+			runQuery(tx, reader, {
+				q,
+				kinds: [],
+				typeIds: [],
+				facets: [],
+				page: 1,
+			}),
+		);
+	}
+
+	it("finds no protocol for a reader of no meeting types, and nothing while no plugin is enabled", async () => {
+		const noTypes = await queryAs(
+			{
+				anonymous: false,
+				readTypeIds: [],
+				internalTypeIds: [],
+				enabledPluginIds: [SEARCH],
+			},
+			"",
+		);
+		expect(
+			noTypes.rows.some((row) => row.kind === "builtin:search/protocol"),
+		).toBe(false);
+
+		const nothingEnabled = await queryAs(
+			{
+				anonymous: false,
+				readTypeIds: ["board"],
+				internalTypeIds: ["board"],
+				enabledPluginIds: [],
+			},
+			"",
+		);
+		expect(nothingEnabled.rows).toEqual([]);
+	});
+
+	it("finds no internal entry for a reader of no internal types", async () => {
+		const publicOnly = await queryAs(
+			{
+				anonymous: false,
+				readTypeIds: ["board"],
+				internalTypeIds: [],
+				enabledPluginIds: [SEARCH, "builtin:notes"],
+			},
+			"",
+		);
+		expect(publicOnly.rows.every((row) => row.access === "public")).toBe(true);
+	});
+
+	it("shows the start of the body as the snippet of a query without text", async () => {
+		const found = await call<{ rows: { snippet: unknown[] }[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "" },
+			ANNA,
+		);
+		expect(found.rows.length).toBeGreaterThan(0);
+		expect(found.rows[0]?.snippet.length).toBeGreaterThan(0);
+	});
+
+	it("filters a date facet by its start alone", async () => {
+		const found = await call<{ rows: { date: string }[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.due": "2026-01-10," },
+			ANNA,
+		);
+		expect(found.rows.every((row) => row.date >= "2026-01-10")).toBe(true);
+	});
+
+	it("answers a system call under the rate-limit bucket of no user", async () => {
+		const found = await call<{ rows: unknown[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "" },
+			SYSTEM,
+		);
+		expect(Array.isArray(found.rows)).toBe(true);
+	});
+
+	it("labels an entry whose kind is no longer registered by the kind's id", async () => {
+		await notes!.registerSourceKind({
+			id: "builtin:notes/gone",
+			label: message,
+			icon: "x",
+		});
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/gone:1",
+			kind: "builtin:notes/gone",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Vanished note",
+			body: "Vanished text.",
+			url: "/notes/gone",
+			linkPermission: "builtin:notes.read",
+			facets: {},
+			badges: [],
+		});
+		await host.admin.unsafe(
+			`DELETE FROM plugin_builtin_search.search_source_kind WHERE id = 'builtin:notes/gone'`,
+		);
+		const found = await call<{
+			rows: { title: string; kindLabel: string; kindIcon: string }[];
+		}>("query", { kind: "", q: "Vanished" }, ANNA);
+		expect(found.rows).toContainEqual(
+			expect.objectContaining({
+				title: "Vanished note",
+				kindLabel: "builtin:notes/gone",
+				kindIcon: "",
+			}),
+		);
+	});
+
+	it("queues a type's entries when the type is saved", async () => {
+		const queued = host.enqueued.length;
+		await host
+			.db(SEARCH)
+			.transaction((tx) =>
+				host.hooks.run("type.save" as never, { typeId: "board" }, { tx }),
+			);
+		await host.deliverEvents();
+		expect(host.enqueued.slice(queued).map((job) => job.name)).toContain(
+			"builtin:search/type",
+		);
+	});
+
+	it("ignores settings of another plugin and the enabling of another plugin", async () => {
+		const queued = host.enqueued.length;
+		await host.db(SEARCH).transaction((tx) =>
+			host.hooks.run(
+				"settings.changed" as never,
+				{
+					pluginId: "builtin:todos",
+					scope: "global",
+					changed: ["defaultLanguage"],
+				},
+				{ tx },
+			),
+		);
+		await host
+			.db(SEARCH)
+			.transaction((tx) =>
+				host.hooks.run(
+					"plugin.enable" as never,
+					{ pluginId: "builtin:todos" },
+					{ tx },
+				),
+			);
+		await host.deliverEvents();
+		const names = host.enqueued.slice(queued).map((job) => job.name);
+		expect(names).not.toContain("builtin:search/relanguage");
+		expect(names).not.toContain("builtin:search/rebuild");
+	});
+
+	it("titles an untitled protocol by its type and its day", async () => {
+		protocols.push({
+			id: "p-untitled",
+			slug: "p-untitled",
+			typeId: "club",
+			date: "2026-06-01",
+			status: "published",
+			publishedAt: "2026-06-02T10:00:00Z",
+			draftedAt: "2026-06-01T10:00:00Z",
+			publicText: "Untitled words about the harbour.",
+		} as never);
+		await fire("protocol.publish", { protocolId: "p-untitled" });
+		const found = await queryAs(
+			{
+				anonymous: false,
+				readTypeIds: ["club"],
+				internalTypeIds: [],
+				enabledPluginIds: [SEARCH],
+			},
+			"harbour",
+		);
+		expect(found.rows.map((row) => row.title)).toEqual(["club 2026-06-01"]);
+	});
+
+	it("reports no rebuild time before the index was ever rebuilt", async () => {
+		await host.admin.unsafe(`DELETE FROM plugin_builtin_search.search_rebuild`);
+		const overview = await call<{ rebuiltAt?: string }>("overview", {}, ADMIN);
+		expect(overview.rebuiltAt).toBeUndefined();
+	});
+});

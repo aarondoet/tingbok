@@ -82,9 +82,8 @@ export interface QueryResult {
 	counts: Record<string, number>;
 }
 
-/** The rows of a statement: the driver answers with the array itself (postgres-js) or with a result object. */
-const rowsOf = <T>(value: unknown): T[] =>
-	Array.isArray(value) ? (value as T[]) : (value as { rows: T[] }).rows;
+/** The rows of a statement: the driver (postgres-js) answers with the array of rows itself. */
+const rowsOf = <T>(value: unknown): T[] => value as T[];
 
 // raw-sql: an array parameter for the overlap operator, which the builder has no helper for.
 const textArray = (values: readonly string[]): SQL =>
@@ -315,7 +314,7 @@ async function pageOf(
 			linkPermission: row.link_permission,
 			date: row.date,
 			badges: parseBadges(row.badges),
-			snippet: snippets.get(Number(row.id)) ?? [],
+			snippet: snippets.get(Number(row.id))!,
 		})),
 	};
 }
@@ -334,12 +333,15 @@ async function snippetsOf(
 	ids: readonly number[],
 	q: string,
 ): Promise<Map<number, SnippetPart[]>> {
-	if (ids.length === 0) return new Map();
+	// Every id has an entry, so a row never lacks its snippet (an empty body gives an empty list).
+	const snippets = new Map<number, SnippetPart[]>(ids.map((id) => [id, []]));
+	if (ids.length === 0) return snippets;
 	// raw-sql: the headline or the body start of the page's rows, one statement for the page.
 	const rows = rowsOf<{ id: number; snippet: string }>(
 		await tx.execute(q === "" ? headlineFree(ids) : headlineFor(ids, q)),
 	);
-	return new Map(rows.map((row) => [Number(row.id), partsOf(row.snippet)]));
+	for (const row of rows) snippets.set(Number(row.id), partsOf(row.snippet));
+	return snippets;
 }
 
 // raw-sql: the start of the body of the page's rows, for a listing without a query.

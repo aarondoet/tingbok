@@ -42,7 +42,7 @@ import {
 	type StoredFacet,
 	writeEntry,
 } from "./entries.ts";
-import { DEFAULT_LANGUAGE, type SearchLanguage } from "./language.ts";
+import type { SearchLanguage } from "./language.ts";
 import { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type FacetFilter,
@@ -132,7 +132,7 @@ export default defineServer({
 			const global = await globalValues();
 			if (typeId === undefined) return global.defaultLanguage;
 			const own = v.parse(typeSettings, await ctx.settings.type(typeId).get());
-			return own.language ?? global.defaultLanguage ?? DEFAULT_LANGUAGE;
+			return own.language ?? global.defaultLanguage;
 		};
 
 		/** The core kinds, written in the transaction of each write that needs them (an idempotent upsert). */
@@ -392,8 +392,10 @@ export default defineServer({
 		ctx.hooks.after(
 			"settings.changed",
 			async ({ pluginId, scope, scopeId, changed }) => {
-				if (pluginId !== ctx.id) return;
+				// Settings of other plugins are not this plugin's languages.
+				const own = pluginId === ctx.id;
 				if (
+					own &&
 					scope === "meetingType" &&
 					scopeId !== undefined &&
 					changed.includes("language")
@@ -404,7 +406,7 @@ export default defineServer({
 						{ key: scopeId },
 					);
 				}
-				if (scope === "global" && changed.includes("defaultLanguage")) {
+				if (own && scope === "global" && changed.includes("defaultLanguage")) {
 					await ctx.jobs.enqueue("relanguage", {}, { key: "global" });
 				}
 			},

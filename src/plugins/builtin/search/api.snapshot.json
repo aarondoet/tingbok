@@ -1,6 +1,7 @@
 {
 	"api": {
 		"actions": {
+			"availability": "builtin:search.use",
 			"overview": "builtin:search.manage",
 			"query": "builtin:search.use",
 			"rebuild": "builtin:search.manage"

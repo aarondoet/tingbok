@@ -291,7 +291,7 @@ export async function registerKind(
 			`kind ${parsed.id} must start with ${pluginId}/`,
 		);
 	}
-	const facets = parsed.facets ?? [];
+	const facets = parsed.facets;
 	const keys = facets.map((facet) => facet.key);
 	if (new Set(keys).size !== keys.length) {
 		throw new SearchInputError(`kind ${parsed.id} declares a facet twice`);
