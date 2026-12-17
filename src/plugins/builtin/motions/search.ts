@@ -73,7 +73,7 @@ export interface PlaceRow {
 /** The current state of the given motions, their places and the start of their latest occurrence. */
 export async function loadMotionRows(db: PluginDb, ids: readonly string[]) {
 	const motions = new Map<string, MotionRow>();
-	const places = new Map<string, PlaceRow[]>();
+	const places = new Map<string, PlaceRow[]>(ids.map((id) => [id, []]));
 	const latest = new Map<string, string>();
 	if (ids.length === 0) return { motions, places, latest };
 	const list = [...ids];
@@ -92,7 +92,7 @@ export async function loadMotionRows(db: PluginDb, ids: readonly string[]) {
 		)
 		.where(inArray(motionAppearance.motionId, list));
 	for (const place of appearances) {
-		const found = places.get(place.motionId) ?? [];
+		const found = places.get(place.motionId)!;
 		found.push({ access: place.access, typeId: place.typeId });
 		places.set(place.motionId, found);
 	}
@@ -118,7 +118,8 @@ export async function loadMotionRows(db: PluginDb, ids: readonly string[]) {
 
 /** The first line of a plain text, cut to the title's length. */
 export function firstLine(text: string): string {
-	return (text.split("\n")[0] ?? "").trim().slice(0, TITLE_LINE);
+	const end = text.indexOf("\n");
+	return (end === -1 ? text : text.slice(0, end)).trim().slice(0, TITLE_LINE);
 }
 
 /**

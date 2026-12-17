@@ -188,6 +188,19 @@ describe("motions in the search index", () => {
 		expect(entry?.facets).toMatchObject({ status: "declined" });
 	});
 
+	it("keeps the latest occurrence's date when an older protocol is compiled after a newer one", async () => {
+		write(
+			protocol("p-0", "2026-01-01", "club"),
+			"## Old hall",
+			"",
+			...motion("id: M-1; status: declined"),
+		);
+		await compile(protocols.find((made) => made.id === "p-0")!);
+
+		const entry = (await motionEntries()).get("builtin:motions/motion:M-1");
+		expect(entry?.date).toBe("2026-04-06");
+	});
+
 	it("keeps the entry while a place remains, and removes it when the motion is deleted", async () => {
 		await fire("protocol.delete", { protocolId: "p-1" });
 		expect(
@@ -195,6 +208,11 @@ describe("motions in the search index", () => {
 		).toBeDefined();
 
 		await fire("protocol.delete", { protocolId: "p-2" });
+		expect(
+			(await motionEntries()).get("builtin:motions/motion:M-1"),
+		).toBeDefined();
+
+		await fire("protocol.delete", { protocolId: "p-0" });
 		expect((await motionEntries()).has("builtin:motions/motion:M-1")).toBe(
 			false,
 		);
@@ -223,6 +241,24 @@ describe("motions in the search index", () => {
 		const queued = host.enqueued.length;
 		await fire("plugin.enable", { pluginId: "builtin:search" });
 		expect(host.enqueued.slice(queued).map((job) => job.name)).toContain(
+			"builtin:motions/sync-search",
+		);
+	});
+});
+
+describe("motion search edge cases", () => {
+	it("writes nothing for a motion that no longer exists", async () => {
+		await fire("builtin:motions/motion.changed", { motionIds: ["M-gone"] });
+		const rows = await host.admin.unsafe<{ n: number }[]>(
+			`SELECT count(*)::int AS n FROM plugin_builtin_search.search_entry WHERE source_key LIKE 'builtin:motions/motion:M-gone%'`,
+		);
+		expect(rows).toEqual([{ n: 0 }]);
+	});
+
+	it("does not queue the full sync when another plugin is enabled", async () => {
+		const queued = host.enqueued.length;
+		await fire("plugin.enable", { pluginId: "builtin:todos" });
+		expect(host.enqueued.slice(queued).map((job) => job.name)).not.toContain(
 			"builtin:motions/sync-search",
 		);
 	});

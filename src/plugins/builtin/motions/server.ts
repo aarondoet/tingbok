@@ -261,7 +261,7 @@ export default defineServer({
 			for (const id of motionIds) {
 				const row = motions.get(id);
 				const entry = row
-					? motionEntry(row, places.get(id) ?? [], latest.get(id), plainText)
+					? motionEntry(row, places.get(id)!, latest.get(id), plainText)
 					: undefined;
 				if (entry) {
 					await index.upsertEntry(entry, { syncRun: syncRun ?? "" });
