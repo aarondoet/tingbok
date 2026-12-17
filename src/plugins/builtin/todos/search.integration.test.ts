@@ -267,3 +267,13 @@ describe("todos in the search index", () => {
 		);
 	});
 });
+
+describe("todo search edge cases", () => {
+	it("removes nothing and writes nothing for a todo that no longer exists", async () => {
+		await fire("builtin:todos/todo.changed", { todoIds: ["T-gone"] });
+		const rows = await host.admin.unsafe<{ n: number }[]>(
+			`SELECT count(*)::int AS n FROM plugin_builtin_search.search_entry WHERE source_key LIKE 'builtin:todos/todo:T-gone%'`,
+		);
+		expect(rows).toEqual([{ n: 0 }]);
+	});
+});

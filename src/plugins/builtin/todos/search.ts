@@ -76,7 +76,9 @@ export interface AppearanceRow {
 /** The current state of the given todos and their appearances, read from the plugin's own tables. */
 export async function loadTodoRows(db: PluginDb, ids: readonly string[]) {
 	const todos = new Map<string, TodoRow>();
-	const appearances = new Map<string, AppearanceRow[]>();
+	const appearances = new Map<string, AppearanceRow[]>(
+		ids.map((id) => [id, []]),
+	);
 	if (ids.length === 0) return { todos, appearances };
 	const list = [...ids];
 	const rows = await db.select().from(todo).where(inArray(todo.id, list));
@@ -94,7 +96,7 @@ export async function loadTodoRows(db: PluginDb, ids: readonly string[]) {
 		)
 		.where(inArray(todoAppearance.todoId, list));
 	for (const place of places) {
-		const found = appearances.get(place.todoId) ?? [];
+		const found = appearances.get(place.todoId)!;
 		found.push({ access: place.access, typeId: place.typeId });
 		appearances.set(place.todoId, found);
 	}
@@ -103,7 +105,8 @@ export async function loadTodoRows(db: PluginDb, ids: readonly string[]) {
 
 /** The first line of a plain text, cut to the title's length. */
 export function firstLine(text: string): string {
-	return (text.split("\n")[0] ?? "").trim().slice(0, TITLE_LINE);
+	const end = text.indexOf("\n");
+	return (end === -1 ? text : text.slice(0, end)).trim().slice(0, TITLE_LINE);
 }
 
 const titleOf = (todoId: string, text: string) =>

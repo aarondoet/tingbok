@@ -448,7 +448,7 @@ export default defineServer({
 			for (const id of todoIds) {
 				const row = todos.get(id);
 				const entries = row
-					? todoEntries(row, appearances.get(id) ?? [], options)
+					? todoEntries(row, appearances.get(id)!, options)
 					: {};
 				if (entries.public) {
 					await index.upsertEntry(entries.public, { syncRun: syncRun ?? "" });
