@@ -243,9 +243,9 @@ describe("people in the search index", () => {
 			"builtin:people/sync-search",
 		);
 
-		(host.enqueued as { name: string }[]).splice(0);
+		const queued = host.enqueued.length;
 		await fire("builtin:search/rebuild", { runId: "run-1" });
-		expect(host.enqueued.map((job) => job.name)).toContain(
+		expect(host.enqueued.slice(queued).map((job) => job.name)).toContain(
 			"builtin:people/sync-search",
 		);
 	});
