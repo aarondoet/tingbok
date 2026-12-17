@@ -484,6 +484,34 @@ export default defineServer({
 			},
 		});
 
+		/** Anonymous search is offered when its setting is on and at least one type allows anonymous reading. */
+		ctx.actions.define("availability", {
+			...declared.availability,
+			permission: PERMISSION_USE,
+			handler: async () => {
+				if (!(await globalValues()).anonymousSearch) {
+					return { anonymous: false };
+				}
+				const types = await ctx.types.readableBy(
+					{ kind: "system" },
+					{ level: "public" },
+				);
+				const flags = await Promise.all(
+					types.map((type) => ctx.protocols.getType(type.id)),
+				);
+				return {
+					anonymous: flags.some((type) => type?.anonymousRead === true),
+				};
+			},
+		});
+
+		// The public search page is a result listing, not content: search engines never index it (SPEC §9.8).
+		ctx.hooks.resolve("seo.indexing", ({ page }) =>
+			page.kind === "plugin-page" && page.pluginId === ctx.id
+				? "noindex"
+				: undefined,
+		);
+
 		// -- The push API for other plugins -------------------------------------------------
 
 		/** Writes an entry: the kind must be the caller's, and its facets must match the kind's. */

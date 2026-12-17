@@ -518,6 +518,88 @@ describe("builtin:search", () => {
 });
 
 describe("anonymous search", () => {
+	it("asks search engines not to index its public page, and leaves other pages to core", async () => {
+		const core = { index: true, source: "instance" as const };
+		const answer = await host
+			.db(SEARCH)
+			.transaction((tx) =>
+				host.hooks.run(
+					"seo.indexing" as never,
+					{ page: { kind: "plugin-page", pluginId: SEARCH, path: "/" }, core },
+					{ tx },
+				),
+			);
+		expect(answer).toBe("noindex");
+		const other = await host.db(SEARCH).transaction((tx) =>
+			host.hooks.run(
+				"seo.indexing" as never,
+				{
+					page: { kind: "protocol", protocolId: "p-1", typeId: "board" },
+					core,
+				},
+				{ tx },
+			),
+		);
+		expect(other).toBeUndefined();
+	});
+
+	it("offers the public search field only when anonymous search is on and a type allows it", async () => {
+		await expect(call("availability", {}, ANONYMOUS)).resolves.toEqual({
+			anonymous: true,
+		});
+		const probe = async (
+			settings: Record<string, unknown>,
+			types: { id: string; name: string; anonymousRead?: boolean }[],
+		) => {
+			const other = await createTestHost({
+				plugins: [
+					{
+						manifest,
+						server: server as never,
+						migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+					},
+				],
+				database: databaseFromEnv(database.env),
+				text: { toPlainText },
+				// A protocol of the type makes it known to the reader (`getType`).
+				protocols: [
+					{
+						id: "p-probe",
+						slug: "p-probe",
+						title: "Probe",
+						typeId: "board",
+						date: "2026-01-01",
+						status: "published",
+						draftedAt: "2026-01-01T13:00:00Z",
+						publicText: "",
+						internalText: "",
+					},
+				],
+				types,
+				settings: { [SEARCH]: settings },
+			});
+			try {
+				const action = other.action(SEARCH, "availability")!;
+				return await other.db(SEARCH).transaction(async (tx) =>
+					action.def.handler({} as never, {
+						db: tx,
+						actor: ANONYMOUS as never,
+					}),
+				);
+			} finally {
+				await other.close();
+			}
+		};
+		await expect(
+			probe({ anonymousSearch: false }, [
+				{ id: "board", name: "Board", anonymousRead: true },
+			]),
+		).resolves.toEqual({ anonymous: false });
+		await expect(probe({}, [{ id: "board", name: "Board" }])).resolves.toEqual({
+			anonymous: false,
+		});
+	});
+
 	it("answers a visitor while anonymous search is on", async () => {
 		await fire("protocol.publish", { protocolId: "p-1" });
 		const found = await call<{ rows: { title: string; access: string }[] }>(

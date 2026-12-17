@@ -88,4 +88,9 @@ export const declared = {
 		input: v.object({}),
 		output: v.object({ started: v.boolean() }),
 	},
+	/** Whether the public search page and its header field are offered: anonymous search is on and a type allows it. */
+	availability: {
+		input: v.object({}),
+		output: v.object({ anonymous: v.boolean() }),
+	},
 } as const;
