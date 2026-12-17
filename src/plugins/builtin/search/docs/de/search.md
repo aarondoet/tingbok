@@ -29,7 +29,7 @@ Die Suche zeigt nur, was Sie lesen dürfen:
 
 ## Anonyme Suche
 
-Ist die anonyme Suche eingeschaltet, können Besucherinnen und Besucher der öffentlichen Seiten die veröffentlichten Protokolle von Gremienarten durchsuchen, die anonymes Lesen erlauben. Das Suchfeld erscheint dann im öffentlichen Kopfbereich. Dort sind nur Text, Gremienart und Datum verwendbar; die Ergebnisse führen zu den öffentlichen Seiten. Die öffentliche Suchseite wird von Suchmaschinen nicht indexiert.
+Ist die anonyme Suche eingeschaltet, können Besucherinnen und Besucher der öffentlichen Seiten die veröffentlichten Protokolle von Gremienarten durchsuchen, die anonymes Lesen erlauben. Das Suchfeld erscheint dann im öffentlichen Kopfbereich. Dort sind nur Text, Gremienart und Datum verwendbar; die Ergebnisse führen zu den öffentlichen Seiten. Die öffentliche Suchseite wird von Suchmaschinen nicht indexiert. Die Suchen pro Minute einer Besucherin oder eines Besuchers werden nach der Adresse gezählt, von der sie kommen.
 
 ## Für Administratorinnen und Administratoren
 

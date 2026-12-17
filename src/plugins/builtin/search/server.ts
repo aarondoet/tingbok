@@ -7,7 +7,7 @@ import {
 	type PluginId,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { eq, isNull, sql } from "drizzle-orm";
+import { eq, inArray, isNull, sql } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	declared,
@@ -258,20 +258,24 @@ export default defineServer({
 			};
 		};
 
-		/** One user's searches per minute, counted in the database across the instances. */
 		/**
 		 * One search of a caller, counted per minute in the database across the instances: a signed-in user's
-		 * searches by user, and the searches of anonymous visitors together, which anonymous search allows only
-		 * while the setting is on.
+		 * searches by user, and the searches of anonymous visitors by the address they came from (one shared
+		 * counter when the address is unknown). Anonymous search is allowed only while its setting is on.
 		 */
-		const consume = async (actor: { kind: string; id?: string }) => {
+		const consume = async (
+			actor: { kind: string; id?: string },
+			clientAddress?: string,
+		) => {
 			const settings = await globalValues();
 			const anonymous = actor.kind === "anonymous";
 			if (anonymous && !settings.anonymousSearch) {
 				throw new ActionAbort(m.error_search_anonymous_off);
 			}
 			const decision = await ctx.rateLimit.consume({
-				key: anonymous ? "anonymous" : `user:${actor.id ?? "unknown"}`,
+				key: anonymous
+					? `anonymous:${clientAddress ?? "unknown"}`
+					: `user:${actor.id ?? "unknown"}`,
 				limit: anonymous
 					? settings.anonymousRateLimitPerMinute
 					: settings.userRateLimitPerMinute,
@@ -322,6 +326,24 @@ export default defineServer({
 			"rebuild",
 			v.object({ runId: v.string() }),
 		);
+		/**
+		 * Drops the kinds and the entries of plugins that have no enabled version (uninstalled, or disabled:
+		 * the public API cannot tell the two apart). Their entries are hidden from every reader meanwhile, and
+		 * they come back when the plugin syncs again.
+		 */
+		const removeUnprovided = async (tx: PluginDb) => {
+			const registered = await tx
+				.selectDistinct({ pluginId: searchSourceKind.pluginId })
+				.from(searchSourceKind);
+			const gone = registered
+				.map((row) => row.pluginId)
+				.filter((id) => ctx.plugins.version(id as PluginId) === undefined);
+			if (gone.length === 0) return;
+			await tx.delete(searchEntry).where(inArray(searchEntry.pluginId, gone));
+			await tx
+				.delete(searchSourceKind)
+				.where(inArray(searchSourceKind.pluginId, gone));
+		};
 		ctx.jobs.define("rebuild", async () => {
 			const runId = globalThis.crypto.randomUUID();
 			let after: string | undefined;
@@ -333,6 +355,7 @@ export default defineServer({
 			}
 			await ctx.db.transaction(async (tx) => {
 				await ensureOwnKinds(tx);
+				await removeUnprovided(tx);
 				await ctx.hooks.run(rebuildHook, { runId }, { tx });
 				await tx
 					.insert(searchRebuild)
@@ -422,8 +445,8 @@ export default defineServer({
 		ctx.actions.define("query", {
 			...declared.query,
 			permission: PERMISSION_USE,
-			handler: async (input, { db, actor }) => {
-				await consume(actor);
+			handler: async (input, { db, actor, clientAddress }) => {
+				await consume(actor, clientAddress);
 				const reader = await readerOf(db, actor);
 				return answer(db, actor, input, reader);
 			},
@@ -434,8 +457,8 @@ export default defineServer({
 			input: queryParams,
 			output: resultsView,
 			permission: PERMISSION_USE,
-			handler: async (input, { db, actor }) => {
-				await consume(actor);
+			handler: async (input, { db, actor, clientAddress }) => {
+				await consume(actor, clientAddress);
 				const reader = await readerOf(db, actor);
 				return answer(db, actor, input, reader);
 			},

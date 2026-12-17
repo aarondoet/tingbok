@@ -1209,3 +1209,76 @@ describe("search edge cases", () => {
 		expect(overview.rebuiltAt).toBeUndefined();
 	});
 });
+
+describe("rebuild and the anonymous rate limit", () => {
+	it("drops the kinds and the entries of a plugin with no enabled version", async () => {
+		await notes!.registerSourceKind({
+			id: "builtin:notes/removed",
+			label: message,
+			icon: "x",
+		});
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/removed:1",
+			kind: "builtin:notes/removed",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Removed note",
+			body: "Removed text.",
+			url: "/notes/removed",
+			linkPermission: "builtin:notes.read",
+			facets: {},
+			badges: [],
+		});
+		await host.admin.unsafe(
+			`UPDATE plugin_builtin_search.search_entry SET plugin_id = 'builtin:gone' WHERE source_key = 'builtin:notes/removed:1'`,
+		);
+		await host.admin.unsafe(
+			`UPDATE plugin_builtin_search.search_source_kind SET plugin_id = 'builtin:gone' WHERE id = 'builtin:notes/removed'`,
+		);
+		await host.runJob(SEARCH, "rebuild", {});
+		const kinds =
+			await host.admin`SELECT count(*)::int AS n FROM plugin_builtin_search.search_source_kind WHERE id = 'builtin:notes/removed'`;
+		const entries =
+			await host.admin`SELECT count(*)::int AS n FROM plugin_builtin_search.search_entry WHERE source_key = 'builtin:notes/removed:1'`;
+		expect(kinds[0]?.n).toBe(0);
+		expect(entries[0]?.n).toBe(0);
+	});
+
+	it("counts an anonymous visitor's searches by the address they came from", async () => {
+		const limited = await createTestHost({
+			plugins: [
+				{
+					manifest,
+					server: server as never,
+					migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+				},
+			],
+			database: databaseFromEnv(database.env),
+			text: { toPlainText },
+			types: [{ id: "board", name: "Board" }],
+			settings: {
+				[SEARCH]: { anonymousSearch: true, anonymousRateLimitPerMinute: 1 },
+			},
+		});
+		try {
+			const run = (clientAddress?: string) =>
+				limited
+					.db(SEARCH)
+					.transaction(async (tx) =>
+						limited
+							.action(SEARCH, "query")!
+							.def.handler(
+								v.parse(declared.query.input, { q: "rats" }) as never,
+								{ db: tx, actor: ANONYMOUS as never, clientAddress },
+							),
+					);
+			await run("192.0.2.1");
+			await expect(run("192.0.2.1")).rejects.toBeInstanceOf(ActionAbort);
+			await expect(run("192.0.2.2")).resolves.toBeDefined();
+			await run(undefined);
+			await expect(run(undefined)).rejects.toBeInstanceOf(ActionAbort);
+		} finally {
+			await limited.close();
+		}
+	});
+});

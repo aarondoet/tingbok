@@ -29,7 +29,7 @@ Search only ever shows what you may read:
 
 ## Anonymous search
 
-When anonymous search is on, visitors of the public pages can search the published protocols of meeting types that allow anonymous reading. The search field appears in the public header in that case. Only the text, the meeting type and the date can be used there, and the results link to the public pages. The public search page is not indexed by search engines.
+When anonymous search is on, visitors of the public pages can search the published protocols of meeting types that allow anonymous reading. The search field appears in the public header in that case. Only the text, the meeting type and the date can be used there, and the results link to the public pages. The public search page is not indexed by search engines. The searches per minute of a visitor are counted by the address they come from.
 
 ## For administrators
 
