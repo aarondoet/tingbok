@@ -176,6 +176,8 @@ export interface TestProtocol {
 	agenda?: AgendaEntry[];
 	/** The files `readStoredExport` serves, by kind: the text of each. */
 	storedExports?: Record<string, string>;
+	/** The attachments `listAttachments` serves. */
+	attachments?: { id: string; name: string; access: "public" | "internal" }[];
 }
 
 /** A block of a testkit protocol: its owner and name, its front matter and its Markdown body. */
@@ -443,7 +445,7 @@ function fakeProtocolReader(
 			}
 			return { changed };
 		},
-		listAttachments: async () => [],
+		listAttachments: async (id) => find(id)?.attachments ?? [],
 		readAgenda: async (id) => {
 			const found = find(id);
 			return found === undefined ? undefined : (found.agenda ?? []);
