@@ -1,0 +1,823 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "14fcc657-c3c0-4655-a133-43c1752aa59c",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_builtin_search"],
+			"writes": [
+				"s|sch|plugin_builtin_search",
+				"n|sch|plugin_builtin_search",
+				"e|sch|plugin_builtin_search"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_search", "search_entry"],
+			"writes": [
+				"s|tbl|plugin_builtin_search.search_entry",
+				"n|tbl|plugin_builtin_search.search_entry",
+				"e|tbl|plugin_builtin_search.search_entry",
+				"n|rel|plugin_builtin_search.search_entry",
+				"n|type|plugin_builtin_search.search_entry",
+				"n|rel|plugin_builtin_search.search_entry_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_search"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_search", "search_rebuild"],
+			"writes": [
+				"s|tbl|plugin_builtin_search.search_rebuild",
+				"n|tbl|plugin_builtin_search.search_rebuild",
+				"e|tbl|plugin_builtin_search.search_rebuild",
+				"n|rel|plugin_builtin_search.search_rebuild",
+				"n|type|plugin_builtin_search.search_rebuild",
+				"n|rel|plugin_builtin_search.search_rebuild_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_search"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_search",
+				"search_source_kind"
+			],
+			"writes": [
+				"s|tbl|plugin_builtin_search.search_source_kind",
+				"n|tbl|plugin_builtin_search.search_source_kind",
+				"e|tbl|plugin_builtin_search.search_source_kind",
+				"n|rel|plugin_builtin_search.search_source_kind",
+				"n|type|plugin_builtin_search.search_source_kind",
+				"n|rel|plugin_builtin_search.search_source_kind_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_search"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_source_access"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_source_access",
+				"n|idx|plugin_builtin_search.search_entry_source_access",
+				"e|idx|plugin_builtin_search.search_entry_source_access",
+				"n|rel|plugin_builtin_search.search_entry_source_access"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.source_key",
+				"n|col|plugin_builtin_search.search_entry.access"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_tsv"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_tsv",
+				"n|idx|plugin_builtin_search.search_entry_tsv",
+				"e|idx|plugin_builtin_search.search_entry_tsv",
+				"n|rel|plugin_builtin_search.search_entry_tsv"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.tsv"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_audience"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_audience",
+				"n|idx|plugin_builtin_search.search_entry_audience",
+				"e|idx|plugin_builtin_search.search_entry_audience",
+				"n|rel|plugin_builtin_search.search_entry_audience"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.audience_type_ids"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_facets"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_facets",
+				"n|idx|plugin_builtin_search.search_entry_facets",
+				"e|idx|plugin_builtin_search.search_entry_facets",
+				"n|rel|plugin_builtin_search.search_entry_facets"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.facets"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_kind_date"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_kind_date",
+				"n|idx|plugin_builtin_search.search_entry_kind_date",
+				"e|idx|plugin_builtin_search.search_entry_kind_date",
+				"n|rel|plugin_builtin_search.search_entry_kind_date"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.kind",
+				"n|col|plugin_builtin_search.search_entry.date"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_protocol"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_protocol",
+				"n|idx|plugin_builtin_search.search_entry_protocol",
+				"e|idx|plugin_builtin_search.search_entry_protocol",
+				"n|rel|plugin_builtin_search.search_entry_protocol"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.protocol_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"search_entry",
+				"search_entry_language_type"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.search_entry_language_type",
+				"n|idx|plugin_builtin_search.search_entry_language_type",
+				"e|idx|plugin_builtin_search.search_entry_language_type",
+				"n|rel|plugin_builtin_search.search_entry_language_type"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.search_entry",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.search_entry.language_type_id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_builtin_search",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"name": "search_entry",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"name": "search_rebuild",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"name": "search_source_kind",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "id",
+			"type": "bigint",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": {
+				"type": "always",
+				"name": "search_entry_id_seq",
+				"increment": "1",
+				"startWith": "1",
+				"minValue": "1",
+				"maxValue": "9223372036854775807",
+				"cache": 1,
+				"cycle": false
+			},
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "source_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "language_type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "access",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "plugin_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "audience_type_ids",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "audience_authenticated",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "language",
+			"type": "regconfig",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "headings",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "url",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "link_permission",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "date",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "facets",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "badges",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "anonymous",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "payload_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "sync_run",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "tsv",
+			"type": "tsvector",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": {
+				"as": "setweight(to_tsvector(\"language\", coalesce(\"title\", '')), 'A') || setweight(to_tsvector(\"language\", coalesce(\"headings\", '')), 'B') || setweight(to_tsvector(\"language\", coalesce(\"body\", '')), 'C')",
+				"type": "stored"
+			},
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_rebuild",
+			"name": "id",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_rebuild",
+			"name": "finished_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_rebuild",
+			"name": "run_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "plugin_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "label",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "icon",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "facets",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "updated_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_source_access",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "source_key",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "access",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_tsv",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "tsv",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "gin",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_audience",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "audience_type_ids",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "gin",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_facets",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "facets",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": {
+						"name": "jsonb_path_ops",
+						"default": false
+					}
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "gin",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_kind_date",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "kind",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "date",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_protocol",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_language_type",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "language_type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_entry",
+			"name": "search_entry_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_rebuild",
+			"name": "search_rebuild_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_builtin_search",
+			"table": "search_source_kind",
+			"name": "search_source_kind_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		}
+	]
+}
