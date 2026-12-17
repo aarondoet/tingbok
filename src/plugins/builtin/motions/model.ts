@@ -126,6 +126,12 @@ export function votesValue(value: unknown): Votes | undefined {
 	return Object.keys(named).length === 0 ? undefined : (named as Votes);
 }
 
+/** The values a block's front matter writes, without what its content adds. */
+export const fieldValues = (
+	fields: Readonly<Record<string, unknown>>,
+): MotionValues =>
+	valuesOf(fields, { type: "root", children: [] } as unknown as Node);
+
 /** The values a block's front matter and content write. */
 function valuesOf(
 	fields: Readonly<Record<string, unknown>>,

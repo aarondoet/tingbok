@@ -1,0 +1,376 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "../../../app.css";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import {
+	expectNoAxeViolations,
+	expectNoAxeViolationsInBothThemes,
+} from "../../../../tests/helpers/axe.ts";
+import {
+	mountPluginComponent,
+	settle,
+} from "../../../../tests/helpers/plugin-client/mount.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
+import peopleClient from "../people/client.ts";
+import client from "./client.ts";
+import MotionCategories from "./MotionCategories.svelte";
+import MotionPage from "./MotionPage.svelte";
+import MotionsPage from "./MotionsPage.svelte";
+import MotionTypeSettings from "./MotionTypeSettings.svelte";
+import { anna, motionDto, placeDto } from "./testing.ts";
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishSamples } =
+		await import("../../../../tests/helpers/plugin-client/mount.ts");
+	const { default: texts } = await import("./messages/en.json");
+	return englishSamples(texts);
+});
+vi.mock("../people/i18n.gen.js", async () => {
+	const { englishSamples } =
+		await import("../../../../tests/helpers/plugin-client/mount.ts");
+	const { default: texts } = await import("../people/messages/en.json");
+	return englishSamples(texts);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+const fail = () => {
+	throw new Error("no");
+};
+
+const mount = (
+	target: unknown,
+	answers: Record<string, (input: unknown) => unknown>,
+	props: Record<string, unknown> = {},
+	people = true,
+) =>
+	mountPluginComponent({
+		pluginId: "builtin:motions",
+		entry: client,
+		target: target as typeof MotionsPage,
+		props,
+		answers,
+		enabled: people
+			? [{ pluginId: "builtin:people", entry: peopleClient }]
+			: [],
+	});
+
+describe("All motions", () => {
+	const listed = {
+		people: true,
+		categories: [{ key: "simple", label: "Simple majority" }],
+		types: [{ id: "board", name: "Board", undecided: 1 }],
+		motions: [
+			motionDto({
+				draft: true,
+				proposers: [anna],
+				category: { key: "gone", isDefault: false },
+				votes: "M/0/1",
+			}),
+			motionDto({ id: "M-2", status: "accepted", appearances: 2 }),
+		],
+	};
+
+	it("lists the motions with the undecided counts and filters them", async () => {
+		const { screen, call } = await mount(MotionsPage, { list: () => listed });
+		await expect
+			.element(screen.getByRole("link", { name: "Motion M-1" }))
+			.toHaveAttribute("href", "/x/builtin/motions/M-1");
+		await expect.element(screen.getByText("Category: gone")).toBeVisible();
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(screen.container);
+		});
+
+		await screen.getByRole("button", { name: "Board: 1 undecided" }).click();
+		await settle();
+		expect(call.mock.lastCall![2]).toEqual({
+			status: "undecided",
+			typeId: "board",
+		});
+
+		await screen
+			.getByRole("combobox", { name: "Category" })
+			.selectOptions("simple");
+		await screen.getByRole("textbox", { name: "Proposed by" }).fill("anna");
+		await screen.getByRole("button", { name: "Filter" }).click();
+		await settle();
+		expect(call.mock.lastCall![2]).toEqual({
+			status: "undecided",
+			typeId: "board",
+			category: "simple",
+			proposer: "anna",
+		});
+	});
+
+	it("says that there are none, and when it cannot load", async () => {
+		const empty = await mount(MotionsPage, {
+			list: () => ({ ...listed, types: [], motions: [] }),
+		});
+		await expect.element(empty.screen.getByText("No motions.")).toBeVisible();
+		await empty.screen.unmount();
+		const { screen } = await mount(MotionsPage, { list: fail });
+		await expect
+			.element(screen.getByText("This could not be loaded."))
+			.toBeVisible();
+	});
+});
+
+describe("a motion's page", () => {
+	const places = [
+		placeDto({
+			sheet: true,
+			agendaTitle: "Garden",
+			agendaAnchor: "garden",
+			status: "accepted",
+			votes: "2/0/0",
+		}),
+		placeDto({
+			protocolId: "p-2",
+			slug: "board-2",
+			title: "Next meeting",
+			kind: "reference",
+			internal: true,
+			draft: true,
+		}),
+	];
+
+	it("shows the motion and every protocol it appears in", async () => {
+		const { screen } = await mount(
+			MotionPage,
+			{
+				get: () => ({
+					people: false,
+					motion: motionDto({
+						status: "accepted",
+						draft: true,
+						proposers: [{ written: "anna" }],
+						category: { key: "simple", label: "Simple", isDefault: true },
+						votes: "2/0/0",
+					}),
+					places,
+				}),
+			},
+			{ params: { id: "M-1" } },
+			false,
+		);
+		await expect
+			.element(screen.getByRole("heading", { level: 1, name: "Motion M-1" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "Board meeting" }))
+			.toHaveAttribute("href", "/protocols/board-1#garden");
+		await expect
+			.element(
+				screen.getByRole("link", {
+					name: "Decision sheet of 2026-03-02 (PDF)",
+				}),
+			)
+			.toHaveAttribute(
+				"href",
+				"/api/v1/plugins/builtin/motions/sheets/p-1/M-1",
+			);
+		await expect
+			.element(screen.getByText(/Enable builtin:people/))
+			.toBeVisible();
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(screen.container);
+		});
+	});
+
+	it.each([
+		["There is no such motion", () => ({ people: true, places: [] })],
+		["This could not be loaded.", fail],
+	])("says %s", async (message, get) => {
+		const { screen } = await mount(
+			MotionPage,
+			{ get },
+			{ params: { id: "M-9" } },
+		);
+		await expect.element(screen.getByText(new RegExp(message))).toBeVisible();
+	});
+});
+
+describe("the meeting type section", () => {
+	const settings = {
+		people: true,
+		categories: [
+			{ key: "simple", label: "Simple majority", majorityPlaceholder: true },
+		],
+		defaultCategory: "gone",
+		allowMajorityPlaceholder: false,
+		proposerGroup: { groupId: "G-1" },
+	};
+	const groups = () => [{ groupId: "G-1", displayName: "Executive" }];
+
+	it("saves the default category, the placeholder and the group, with no form of its own", async () => {
+		const { screen, call } = await mount(
+			MotionTypeSettings,
+			{
+				typeSettings: () => settings,
+				listGroups: groups,
+				saveTypeSettings: () => ({ unknownCategory: false }),
+			},
+			{ typeId: "board" },
+		);
+		const select = screen.getByRole("combobox", { name: "Default category" });
+		await expect.element(select).toHaveValue("gone");
+		await expect
+			.element(screen.getByRole("combobox", { name: "Who may propose" }))
+			.toHaveValue("Executive");
+		expect(screen.container.querySelector("form, [name]")).toBeNull();
+		await forEachPointer(async () => {
+			await expectNoAxeViolations(screen.container);
+		});
+		await select.selectOptions("simple");
+		await screen
+			.getByRole("checkbox", { name: "Allow the majority placeholder M" })
+			.click();
+		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await expect.element(screen.getByText("Saved.")).toBeVisible();
+		expect(call).toHaveBeenLastCalledWith(
+			"builtin:motions",
+			"saveTypeSettings",
+			{
+				typeId: "board",
+				defaultCategory: "simple",
+				allowMajorityPlaceholder: true,
+				proposerGroup: "G-1",
+			},
+		);
+	});
+
+	it.each([
+		["does not exist any more", () => ({ unknownCategory: true })],
+		["Saving failed.", fail],
+	])("says %s", async (message, save) => {
+		const { screen } = await mount(
+			MotionTypeSettings,
+			{
+				typeSettings: () => ({
+					...settings,
+					people: false,
+					defaultCategory: undefined,
+					proposerGroup: undefined,
+				}),
+				saveTypeSettings: save,
+			},
+			{ typeId: "board" },
+			false,
+		);
+		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await expect.element(screen.getByText(new RegExp(message))).toBeVisible();
+	});
+
+	it("names a group it cannot read plainly, and says when it cannot load", async () => {
+		const unnamed = await mount(
+			MotionTypeSettings,
+			{ typeSettings: () => settings, listGroups: fail },
+			{ typeId: "board" },
+		);
+		await expect
+			.element(
+				unnamed.screen.getByRole("combobox", { name: "Who may propose" }),
+			)
+			.toHaveValue("The chosen group");
+		await unnamed.screen.unmount();
+		const { screen } = await mount(
+			MotionTypeSettings,
+			{ typeSettings: fail },
+			{ typeId: "board" },
+		);
+		await expect
+			.element(screen.getByText("This could not be loaded."))
+			.toBeVisible();
+	});
+});
+
+describe("the vote categories", () => {
+	const stored = {
+		categories: [
+			{
+				key: "simple",
+				label: "Simple majority",
+				rule: {
+					basis: "cast",
+					threshold: { num: 1, den: 2, strict: true },
+					abstentions: "ignore",
+				},
+				autoApply: false,
+			},
+		],
+	};
+
+	it("adds, edits and saves categories, and names the invalid ones", async () => {
+		const { screen, call } = await mount(MotionCategories, {
+			categories: () => stored,
+			saveCategories: () => ({ inUse: [] }),
+		});
+		await screen.getByRole("button", { name: "Add category" }).click();
+		await screen.getByRole("button", { name: "Save categories" }).click();
+		await expect.element(screen.getByText(/Check this category/)).toBeVisible();
+
+		await screen.getByRole("textbox", { name: "Name" }).nth(1).fill("Two");
+		await screen.getByRole("textbox", { name: "Key" }).nth(1).fill("two");
+		await screen
+			.getByRole("checkbox", { name: "Limit the abstentions" })
+			.nth(1)
+			.click();
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(screen.container);
+		});
+		await screen.getByRole("button", { name: "Save categories" }).click();
+		await expect.element(screen.getByText("Saved.")).toBeVisible();
+		expect(call.mock.lastCall![2]).toMatchObject({
+			categories: [{ key: "simple" }, { key: "two", label: "Two" }],
+		});
+	});
+
+	it("asks before removing one, and keeps the list when it is in use", async () => {
+		const { screen } = await mount(MotionCategories, {
+			categories: () => stored,
+			saveCategories: () => ({
+				inUse: [{ key: "simple", types: ["Board"] }],
+			}),
+		});
+		const remove = screen.getByRole("button", { name: "Remove category 1" });
+		await remove.click();
+		await screen.getByRole("button", { name: "Cancel" }).click();
+		await remove.click();
+		await expect
+			.element(
+				screen.getByRole("dialog", {
+					name: "Remove the category Simple majority?",
+				}),
+			)
+			.toBeVisible();
+		await screen.getByRole("button", { name: "Remove category" }).click();
+		expect(screen.getByRole("textbox", { name: "Name" }).query()).toBeNull();
+		await screen.getByRole("button", { name: "Save categories" }).click();
+		await expect
+			.element(
+				screen.getByText(
+					"simple cannot be removed: it is the default of Board.",
+				),
+			)
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Name" }))
+			.toHaveValue("Simple majority");
+	});
+
+	it("says when it cannot load or save", async () => {
+		const unloaded = await mount(MotionCategories, { categories: fail });
+		await expect
+			.element(unloaded.screen.getByText("This could not be loaded."))
+			.toBeVisible();
+		await unloaded.screen.unmount();
+		const { screen } = await mount(MotionCategories, {
+			categories: () => stored,
+			saveCategories: fail,
+		});
+		await screen.getByRole("button", { name: "Save categories" }).click();
+		await expect.element(screen.getByText("Saving failed.")).toBeVisible();
+	});
+});

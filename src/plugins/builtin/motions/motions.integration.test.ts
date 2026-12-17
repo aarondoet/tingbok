@@ -1,0 +1,693 @@
+import {
+	definePlugin,
+	defineServer,
+	syntaxContributions,
+	type MotionLintData,
+	type PluginId,
+	type SyntaxRoot,
+} from "@tingbok/plugin-sdk";
+import {
+	createTestHost,
+	databaseFromEnv,
+	type TestHost,
+	type TestProtocol,
+} from "@tingbok/plugin-sdk/testing";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import {
+	agendaOf,
+	indexableTree,
+} from "../../../lib/server/indexer/project.ts";
+import { parse } from "../../../lib/syntax/parse.ts";
+import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import en from "./messages/en.json" with { type: "json" };
+import attendanceManifest from "../attendance/manifest.ts";
+import attendanceServer from "../attendance/server.ts";
+import peopleManifest from "../people/manifest.ts";
+import peopleServer from "../people/server.ts";
+import type { CardDto, MotionDto, PlaceDto } from "./actions.ts";
+import type { Category } from "./category.ts";
+import manifest from "./manifest.ts";
+import server from "./server.ts";
+
+vi.mock("./i18n.gen.js", () =>
+	sampleMessages("plugin_builtin_motions_", Object.keys(en)),
+);
+
+const MOTIONS = "builtin:motions" as PluginId;
+const PEOPLE = "builtin:people" as PluginId;
+const PRINTER = "builtin:printer" as PluginId;
+const ADMIN = { kind: "user", id: "u-admin" } as const;
+const NOBODY = { kind: "anonymous" } as const;
+
+const category = (over: Partial<Category> & { key: string }): Category => ({
+	label: over.key,
+	rule: {
+		basis: "cast",
+		threshold: { num: 1, den: 2, strict: true },
+		abstentions: "ignore",
+	},
+	autoApply: false,
+	...over,
+});
+
+const categories: Category[] = [
+	category({
+		key: "simple",
+		label: "Simple majority",
+		allowMajorityPlaceholder: true,
+	}),
+	category({ key: "auto", label: "Automatic", autoApply: true }),
+	category({
+		key: "present",
+		rule: {
+			basis: "present",
+			threshold: { num: 1, den: 2, strict: true },
+			abstentions: "ignore",
+		},
+	}),
+];
+
+/** What the fake printer was asked to print. */
+const printed: unknown[] = [];
+const message = Object.assign(() => "x", { key: "x" }) as never;
+const fakePrinter = {
+	manifest: definePlugin({
+		id: PRINTER,
+		version: "0.2.0",
+		apiVersion: "^0.0.0",
+		title: message,
+		description: message,
+	}),
+	server: defineServer({
+		actions: {},
+		setup: () =>
+			({
+				canPrint: async (actor: { id?: string }) => actor.id !== undefined,
+				printDocument: async (input: unknown) => {
+					printed.push(input);
+					return "job-1";
+				},
+			}) as never,
+	}) as never,
+};
+
+const registry = createSyntaxRegistry(
+	syntaxContributions(manifest).map((contribution) => ({
+		pluginId: MOTIONS,
+		contribution,
+	})),
+);
+
+type Block = {
+	type: string;
+	lang?: string;
+	access: "public" | "internal";
+	frontMatter?: { data?: Record<string, unknown> };
+};
+
+const protocols: TestProtocol[] = [];
+/** Gives a fake protocol the tree, agenda and blocks of its text. */
+function write(protocol: TestProtocol, ...lines: string[]): TestProtocol {
+	const source = lines.join("\n");
+	const tree = parse(source, registry.parseOptions);
+	protocol.tree = indexableTree(tree, registry) as SyntaxRoot;
+	protocol.agenda = agendaOf(tree).map(
+		({ position, anchor, title, internal }) => ({
+			position,
+			anchor,
+			title,
+			internal,
+		}),
+	);
+	protocol.blocks = (protocol.tree.children as unknown as Block[])
+		.filter((node) => node.type === "block")
+		.map((node) => ({
+			lang: "motion",
+			pluginId: MOTIONS,
+			access: node.access,
+			data: node.frontMatter?.data ?? {},
+			body: "",
+		}));
+	protocol.internalText = source;
+	return protocol;
+}
+function protocol(id: string, date: string, typeId = "board"): TestProtocol {
+	const made: TestProtocol = {
+		id,
+		slug: id,
+		title: `Meeting ${id}`,
+		typeId,
+		date,
+		status: "draft",
+		publicText: "",
+		internalText: "",
+	};
+	protocols.push(made);
+	return made;
+}
+
+const motion = (front: string, body = "Buy a shed") => [
+	"```motion",
+	"---",
+	...front.split("; "),
+	"---",
+	body,
+	"```",
+	"",
+];
+
+const attendees = [
+	"---",
+	"attendees:",
+	"  - anna",
+	"  - bea",
+	"  - guest: Gus",
+	"---",
+	"",
+];
+
+const database = await useTestDatabase();
+
+const host: TestHost = await createTestHost({
+	plugins: [
+		{
+			manifest: peopleManifest,
+			server: peopleServer as never,
+			migrations: fileURLToPath(new URL("../people/drizzle", import.meta.url)),
+		},
+		{
+			manifest: attendanceManifest,
+			server: attendanceServer as never,
+			migrations: fileURLToPath(
+				new URL("../attendance/drizzle", import.meta.url),
+			),
+		},
+		fakePrinter,
+		{
+			manifest,
+			server: server as never,
+			migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+		},
+	],
+	database: databaseFromEnv(database.env),
+	settings: { [MOTIONS]: { categories } },
+	protocols,
+	types: [
+		{ id: "board", name: "Board", shortName: "BM" },
+		{ id: "club", name: "Club", shortName: "CL" },
+	],
+});
+afterAll(() => host.close());
+
+/** Runs an action as the host does: in a transaction of the plugin's connection. */
+async function call<T = Record<string, unknown>>(
+	name: string,
+	input: Record<string, unknown>,
+	actor: { kind: string; id?: string } = ADMIN,
+	plugin: PluginId = MOTIONS,
+): Promise<T> {
+	const action = host.action(plugin, name)!;
+	return (await host
+		.db(plugin)
+		.transaction(async (tx) =>
+			action.def.handler(input as never, { db: tx, actor: actor as never }),
+		)) as T;
+}
+
+/** Fires a core hook and delivers what follows from it, the plugins' own events included. */
+async function fire(point: string, payload: Record<string, unknown>) {
+	await host
+		.db(MOTIONS)
+		.transaction((tx) => host.hooks.run(point as never, payload, { tx }));
+	await host.deliverEvents();
+}
+const compile = (p: TestProtocol) =>
+	fire("protocol.compiled", { protocolId: p.id, typeId: p.typeId });
+
+/** The names of the plugin's own events so far, with their payloads. */
+async function outbox(): Promise<[string, Record<string, unknown>][]> {
+	// raw-sql: the plugin's own outbox, read as the migrating login.
+	const rows =
+		await host.admin`SELECT name, payload FROM plugin_builtin_motions._outbox ORDER BY id`;
+	return rows.map((row) => [row.name, row.payload]);
+}
+
+const list = (input: Record<string, unknown> = {}, actor = ADMIN) =>
+	call<{ motions: MotionDto[]; types: { id: string; undecided: number }[] }>(
+		"list",
+		input,
+		actor,
+	);
+const get = (id: string, actor: { kind: string; id?: string } = ADMIN) =>
+	call<{ motion?: MotionDto; places: PlaceDto[] }>("get", { id }, actor);
+const card = (
+	p: TestProtocol,
+	attributes: Record<string, unknown>,
+	actor: { kind: string; id?: string } = ADMIN,
+) => call<CardDto>("card", { protocolId: p.id, attributes }, actor);
+
+// The people the documents name.
+for (const [displayName, handle, kind] of [
+	["Anna", "anna", "guest"],
+	["Bea", "bea", "guest"],
+	["Gus", "gus", "guest"],
+] as const) {
+	await call("createPerson", { displayName, handle, kind }, ADMIN, PEOPLE);
+}
+
+const first = write(
+	protocol("p-1", "2026-03-02"),
+	...attendees,
+	"## Garden",
+	"",
+	...motion("id: M-1; proposers: [anna, Stranger]"),
+);
+const second = protocol("p-2", "2026-04-06", "club");
+
+describe("the projection", () => {
+	it("creates a draft motion at the compile and keeps it with its owning type", async () => {
+		await compile(first);
+		expect((await list()).motions).toMatchObject([
+			{
+				id: "M-1",
+				typeId: "board",
+				draft: true,
+				createdOn: "2026-03-02",
+				proposers: [
+					{ written: "anna", person: { name: "Anna" } },
+					{ written: "Stranger" },
+				],
+				appearances: 1,
+			},
+		]);
+
+		// A later protocol of another type decides it; the owning type stays.
+		write(
+			second,
+			"## Old business",
+			"",
+			...motion("id: M-1; status: accepted", ""),
+			"See [[M-1]].",
+		);
+		await compile(second);
+		expect(
+			(await list({ typeId: "board", status: "accepted" })).motions,
+		).toMatchObject([
+			{
+				id: "M-1",
+				typeId: "board",
+				status: "accepted",
+				appearances: 2,
+				body: "Buy a shed",
+			},
+		]);
+		expect((await list({ status: "undecided" })).motions).toEqual([]);
+		const names = (await outbox()).map(([name]) => name);
+		expect(names).toContain("builtin:motions/motion.decided");
+
+		const { places } = await get("M-1");
+		expect(
+			places.map((place) => [place.protocolId, place.kind, place.status]),
+		).toEqual([
+			["p-1", "occurrence", undefined],
+			["p-2", "occurrence", "accepted"],
+			["p-2", "reference", undefined],
+		]);
+	});
+
+	it("follows publishing, a new date and deletion", async () => {
+		first.status = "published";
+		await fire("protocol.publish", { protocolId: "p-1", typeId: "board" });
+		expect((await get("M-1")).motion).toMatchObject({ draft: false });
+		expect((await get("M-1")).places[0]).toMatchObject({
+			draft: false,
+			sheet: false,
+		});
+		first.status = "draft";
+		await fire("protocol.unpublish", { protocolId: "p-1", typeId: "board" });
+		expect((await get("M-1")).motion).toMatchObject({ draft: true });
+		await fire("protocol.update-meta", { protocolId: "p-1", typeId: "board" });
+		await fire("protocol.update-meta", {
+			protocolId: "nowhere",
+			typeId: "board",
+		});
+
+		await fire("protocol.delete", { protocolId: "p-2", typeId: "club" });
+		expect((await get("M-1")).motion).toMatchObject({ appearances: 1 });
+		const gone = write(
+			protocol("p-3", "2026-05-04"),
+			"## X",
+			"",
+			...motion("id: M-9"),
+		);
+		await compile(gone);
+		write(gone, "## X");
+		await compile(gone);
+		expect((await get("M-9")).motion).toBeUndefined();
+		expect(await outbox()).toContainEqual([
+			"builtin:motions/motion.deleted",
+			{ motionId: "M-9" },
+		]);
+		// A protocol that is gone is compiled away.
+		await compile({ ...gone, id: "p-never" });
+	});
+
+	it("gives out numbers for motion blocks only", async () => {
+		const assign = host.identityAssign(MOTIONS)!;
+		await expect(
+			assign({ namespace: "M", protocolId: "p-1" } as never),
+		).resolves.toMatch(/^M-\d+$/);
+		await expect(
+			assign({ namespace: "T", protocolId: "p-1" } as never),
+		).resolves.toBeUndefined();
+	});
+
+	it("shows nothing to a reader of nothing", async () => {
+		expect((await list({}, NOBODY as never)).motions).toEqual([]);
+		await expect(get("M-1", NOBODY)).resolves.toMatchObject({ places: [] });
+		await expect(card(first, { id: "M-1" }, NOBODY)).resolves.toMatchObject({
+			locked: true,
+			proposers: [],
+		});
+	});
+});
+
+describe("categories and outcomes", () => {
+	const third = write(
+		protocol("p-4", "2026-06-01"),
+		...attendees,
+		"## Money",
+		"",
+		...motion("id: M-20; votes: 2/1/0; category: auto"),
+		...motion("id: M-21; votes: 2/0/0; category: simple"),
+		...motion("id: M-22; votes: M/0/1"),
+		...motion("votes: {for: [anna, gus], against: [bea]}; category: present"),
+	);
+
+	it("proposes an outcome on the card, without the guests' votes", async () => {
+		await expect(
+			card(third, { id: "M-21", votes: "2/0/0", category: "simple" }),
+		).resolves.toMatchObject({
+			category: { key: "simple", label: "Simple majority", isDefault: false },
+			outcome: { status: "accepted", yes: 2 },
+			printable: true,
+			locked: false,
+			majorityPlaceholder: false,
+		});
+		await expect(
+			card(third, {
+				votes: { for: ["anna", "gus"], against: ["bea"] },
+				category: "present",
+			}),
+		).resolves.toMatchObject({
+			tally: { for: 0, against: 0, abstain: 0 },
+		});
+	});
+
+	it("takes the type's default category, and recomputes when it changes", async () => {
+		await compile(third);
+		expect((await get("M-22")).motion?.category).toBeUndefined();
+		await expect(
+			call("saveTypeSettings", {
+				typeId: "board",
+				defaultCategory: "nope",
+				allowMajorityPlaceholder: true,
+				proposerGroup: "",
+			}),
+		).resolves.toEqual({ unknownCategory: true });
+		await expect(
+			call("saveTypeSettings", {
+				typeId: "board",
+				defaultCategory: "simple",
+				allowMajorityPlaceholder: true,
+				proposerGroup: "",
+			}),
+		).resolves.toEqual({ unknownCategory: false });
+		await host.deliverEvents();
+		expect((await get("M-22")).motion?.category).toEqual({
+			key: "simple",
+			label: "Simple majority",
+			isDefault: true,
+		});
+		expect(
+			(await list({ category: "simple" })).motions.map((found) => found.id),
+		).toEqual(["M-22", "M-21", "M-1"]);
+		await expect(
+			call("typeSettings", { typeId: "board" }),
+		).resolves.toMatchObject({
+			people: true,
+			defaultCategory: "simple",
+			allowMajorityPlaceholder: true,
+		});
+		await expect(
+			card(third, { id: "M-22", votes: "M/0/1" }),
+		).resolves.toMatchObject({
+			majorityPlaceholder: true,
+			outcome: { status: "accepted" },
+		});
+	});
+
+	it("writes the outcome of an automatic category before the compile, once", async () => {
+		await fire("protocol.before-compile", {
+			protocolId: "p-4",
+			typeId: "board",
+		});
+		const statuses = () => third.blocks!.map((block) => block.data.status);
+		expect(statuses()).toEqual(["accepted", undefined, undefined, undefined]);
+		await fire("protocol.before-compile", {
+			protocolId: "p-4",
+			typeId: "board",
+		});
+		expect(statuses()).toEqual(["accepted", undefined, undefined, undefined]);
+		await fire("protocol.before-compile", {
+			protocolId: "p-never",
+			typeId: "board",
+		});
+	});
+
+	it("applies a proposed outcome on request, and records a vote", async () => {
+		await expect(
+			call("apply", { protocolId: "p-4", id: "M-21" }),
+		).resolves.toEqual({ changed: true });
+		expect(third.blocks![1]!.data.status).toBe("accepted");
+		await expect(
+			call("apply", { protocolId: "p-4", id: "M-21" }),
+		).resolves.toEqual({ changed: false });
+
+		const person = await call<{ personId: string }[]>(
+			"listPeople",
+			{ query: "bea" },
+			ADMIN,
+			PEOPLE,
+		);
+		await call("record", {
+			protocolId: "p-4",
+			id: "M-22",
+			votes: "3/0/0",
+			status: "declined",
+			proposers: [`person:${person[0]!.personId}`, "Stranger"],
+		});
+		expect(third.blocks![2]!.data).toMatchObject({
+			votes: "3/0/0",
+			status: "declined",
+			proposers: ["bea", "Stranger"],
+		});
+		await call("record", {
+			protocolId: "p-4",
+			id: "M-22",
+			status: "open",
+			proposers: [],
+		});
+		expect(third.blocks![2]!.data).toEqual({ id: "M-22", votes: "3/0/0" });
+		await expect(
+			call("record", { protocolId: "p-4", id: "M-404" }),
+		).resolves.toEqual({ changed: false });
+		await expect(
+			call("record", {
+				protocolId: "p-4",
+				id: "M-22",
+				proposers: ["person:P-404"],
+			}),
+		).rejects.toThrow("error_person");
+	});
+
+	it("guards a category that is a type's default", async () => {
+		const stored = await call<{ categories: Category[] }>("categories", {});
+		expect(stored.categories.map((entry) => entry.key)).toEqual([
+			"simple",
+			"auto",
+			"present",
+		]);
+		await expect(
+			call("saveCategories", { categories: categories.slice(1) }),
+		).resolves.toEqual({
+			inUse: [{ key: "simple", types: ["Board"] }],
+		});
+		await expect(
+			call("saveCategories", { categories: categories.slice(0, 2) }),
+		).resolves.toEqual({ inUse: [] });
+		await expect(call("saveCategories", { categories })).resolves.toEqual({
+			inUse: [],
+		});
+	});
+
+	it("prints a motion's sheet through the printer", async () => {
+		await expect(call("printable", {})).resolves.toEqual({ printable: true });
+		await expect(
+			call("print", { protocolId: "p-4", id: "M-21" }),
+		).resolves.toEqual({ queued: true });
+		expect(printed).toEqual([
+			{ source: { protocolId: "p-4", blockRef: "M-21" } },
+		]);
+	});
+});
+
+describe("the lint and the mentions", () => {
+	const lint = (protocolId: string) =>
+		host.hooks.run(
+			"lint.occurrences" as never,
+			{ protocolId, actor: ADMIN } as never,
+		) as unknown as Promise<
+			{
+				namespace: string;
+				occurrences: { id: string }[];
+				motions?: MotionLintData;
+			}[]
+		>;
+
+	it("gives the rules the categories, the type's settings, the people and what motions inherit", async () => {
+		const later = protocol("p-5", "2026-07-06");
+		write(later, ...attendees);
+		const answers = await lint("p-5");
+		const own = answers.find((answer) => answer.namespace === "M")!;
+		expect(own.occurrences.map((entry) => entry.id)).toEqual(
+			expect.arrayContaining(["M-1", "M-20"]),
+		);
+		expect(own.motions).toMatchObject({
+			categories: expect.arrayContaining([
+				{
+					key: "present",
+					majorityPlaceholder: false,
+					present: true,
+					members: false,
+				},
+			]),
+			type: {
+				defaultCategory: "simple",
+				majorityPlaceholder: true,
+				proposerGroup: false,
+			},
+			available: { present: true, members: false },
+			people: expect.arrayContaining([
+				expect.objectContaining({ handle: "anna", inProposerGroup: false }),
+			]),
+			inheritedCategories: expect.objectContaining({ "M-20": "auto" }),
+		});
+		const unknown = await lint("p-never");
+		expect(
+			unknown.find((answer) => answer.namespace === "M")!.motions,
+		).toBeUndefined();
+	});
+
+	it("resolves @names of proposers to people", async () => {
+		const resolve = (name: string, field: string) =>
+			host.hooks.run(
+				"mention.resolve" as never,
+				{ name, field, protocolId: "p-1" } as never,
+			) as unknown as Promise<{ pluginId: string; label: string }[]>;
+		const own = async (name: string, field: string) =>
+			(await resolve(name, field)).filter(
+				(claim) => claim.pluginId === MOTIONS,
+			);
+		await expect(own("anna", "proposers")).resolves.toMatchObject([
+			{ label: "Anna", kind: "person" },
+		]);
+		await expect(own("nobody", "proposers")).resolves.toEqual([]);
+		await expect(own("anna", "assignees")).resolves.toEqual([]);
+	});
+});
+
+describe("the exports", () => {
+	const sheet = write(
+		protocol("p-6", "2026-08-03"),
+		"## Vote",
+		"",
+		...motion(
+			"id: M-30; status: accepted; votes: 2/0/0; proposers: [anna]",
+			"Paint & glue\n\nSecond",
+		),
+		...motion("id: M-31"),
+	);
+
+	it("heads a motion in a PDF with its status, votes and proposers", async () => {
+		const html = (await host.hooks.run(
+			"export.pdf.block" as never,
+			{
+				protocolId: "p-6",
+				typeId: "board",
+				block: "decision",
+				attributes: { id: "M-30", status: "accepted", proposers: ["anna"] },
+				body: "x",
+				version: "public",
+			} as never,
+			{ inner: async () => "<p>x</p>" } as never,
+		)) as unknown as string;
+		expect(html).toContain("<strong>M-30</strong>");
+		expect(html).toContain("proposed_by");
+		expect(html.endsWith("<p>x</p>")).toBe(true);
+		const other = await host.hooks.run(
+			"export.pdf.block" as never,
+			{
+				protocolId: "p-6",
+				typeId: "board",
+				block: "todo",
+				attributes: {},
+				body: "",
+				version: "public",
+			} as never,
+			{ inner: async () => "<p>todo</p>" } as never,
+		);
+		expect(other).toBe("<p>todo</p>");
+	});
+
+	it("stores one sheet per decided motion at publish", async () => {
+		const extras = async () =>
+			(
+				(await host.hooks.run(
+					"export.publish.extra" as never,
+					{ protocolId: "p-6", typeId: "board" } as never,
+				)) as unknown as {
+					extras?: { kind: string; filename: string; html: string }[];
+				}
+			).extras;
+		const found = await extras();
+		expect(found).toMatchObject([
+			{ kind: "builtin:motions/decision:M-30", filename: "decision-M-30.pdf" },
+		]);
+		expect(found![0]!.html).toContain("<p>Paint &#38; glue</p><p>Second</p>");
+		write(sheet, "## Vote");
+		await expect(extras()).resolves.toBeUndefined();
+	});
+
+	it("serves a stored sheet through its route", async () => {
+		sheet.storedExports = { "builtin:motions/decision:M-30": "%PDF" };
+		const [route] = host.surfaces(MOTIONS).routes;
+		const run = (id: string) =>
+			route!.route.handler(
+				undefined as never,
+				{
+					db: host.db(MOTIONS),
+					actor: ADMIN,
+					params: { protocolId: "p-6", id },
+					headers: new Headers(),
+				} as never,
+			) as Promise<Response>;
+		const found = await run("M-30");
+		expect(found.headers.get("content-disposition")).toContain("p-6.pdf");
+		await expect(found.text()).resolves.toBe("%PDF");
+		expect((await run("M-31")).status).toBe(404);
+	});
+});

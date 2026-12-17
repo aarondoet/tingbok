@@ -1,0 +1,376 @@
+{
+	"api": {
+		"actions": {
+			"apply": "core:protocol.edit",
+			"card": "builtin:motions.read",
+			"categories": "core:plugin.manage",
+			"get": "builtin:motions.read",
+			"list": "builtin:motions.read",
+			"print": "builtin:motions.read",
+			"printable": "builtin:motions.read",
+			"record": "core:protocol.edit",
+			"saveCategories": "core:plugin.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"typeSettings": "core:meeting-type.manage"
+		},
+		"events": {
+			"motion.changed": "event",
+			"motion.decided": "event",
+			"motion.deleted": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {
+				"(value)": "PeopleExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | undefined",
+				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
+				"buildICS": "(entries: IcsEntry[]) => string",
+				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
+				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
+				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
+				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
+				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
+				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
+				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
+				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
+				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
+				"isConfigured": "() => Promise<boolean>",
+				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
+				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
+				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
+				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
+				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
+				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
+				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
+				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
+				"registerSourceKind": "(kind: CalendarSourceKind) => void",
+				"removeEvent": "(sourceKey: string) => Promise<void>",
+				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
+				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>",
+				"syncNow": "(userId: string) => Promise<void>",
+				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>",
+				"userIdOf": "(personId: string) => Promise<string | undefined>",
+				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"builtin:motions.read": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"settings": {
+			"global": {
+				"entries": {
+					"categories": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"entries": {
+									"allowMajorityPlaceholder": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "boolean"
+										}
+									},
+									"autoApply": {
+										"schema": "boolean"
+									},
+									"key": {
+										"schema": "string"
+									},
+									"label": {
+										"schema": "string"
+									},
+									"rule": {
+										"entries": {
+											"abstentions": {
+												"options": [
+													"ignore",
+													"against"
+												],
+												"schema": "picklist"
+											},
+											"basis": {
+												"options": [
+													"cast",
+													"present",
+													"members"
+												],
+												"schema": "picklist"
+											},
+											"maxAbstention": {
+												"schema": "optional",
+												"wrapped": {
+													"entries": {
+														"den": {
+															"schema": "number"
+														},
+														"num": {
+															"schema": "number"
+														},
+														"of": {
+															"schema": "optional",
+															"wrapped": {
+																"options": [
+																	"cast",
+																	"present",
+																	"members"
+																],
+																"schema": "picklist"
+															}
+														},
+														"strict": {
+															"schema": "optional",
+															"wrapped": {
+																"schema": "boolean"
+															}
+														}
+													},
+													"schema": "object"
+												}
+											},
+											"quorum": {
+												"schema": "optional",
+												"wrapped": {
+													"entries": {
+														"min": {
+															"schema": "number"
+														}
+													},
+													"schema": "object"
+												}
+											},
+											"threshold": {
+												"entries": {
+													"den": {
+														"schema": "number"
+													},
+													"num": {
+														"schema": "number"
+													},
+													"strict": {
+														"schema": "optional",
+														"wrapped": {
+															"schema": "boolean"
+														}
+													}
+												},
+												"schema": "object"
+											}
+										},
+										"schema": "object"
+									}
+								},
+								"schema": "object"
+							},
+							"schema": "array"
+						}
+					},
+					"storeDecisionSheets": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					}
+				},
+				"schema": "object"
+			},
+			"meetingType": {
+				"entries": {
+					"allowMajorityPlaceholder": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
+					"defaultCategory": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"proposerGroup": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": [
+			{
+				"abbreviation": {
+					"enums": {
+						"accepted": "status",
+						"declined": "status"
+					},
+					"mention": "proposers",
+					"positional": [
+						{
+							"field": "votes",
+							"pattern": {}
+						}
+					]
+				},
+				"aliases": [
+					"decision"
+				],
+				"bare": "markdown",
+				"body": "markdown",
+				"identity": {
+					"activation": "compile",
+					"assign": "function",
+					"namespace": "M"
+				},
+				"insert": {
+					"defaultData": {},
+					"icon": "gavel",
+					"label": {
+						"message": "plugin_builtin_motions_insert_motion"
+					},
+					"order": 32
+				},
+				"lang": "motion",
+				"lintRules": [
+					{
+						"check": "function",
+						"id": "builtin:motions/outside-proposer-group",
+						"level": "warn"
+					},
+					{
+						"check": "function",
+						"id": "builtin:motions/vote-total",
+						"level": "info"
+					}
+				],
+				"schema": {
+					"entries": {
+						"amends": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
+							}
+						},
+						"category": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
+							}
+						},
+						"id": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
+							}
+						},
+						"proposers": {
+							"schema": "optional",
+							"wrapped": {
+								"item": {
+									"schema": "string"
+								},
+								"schema": "array"
+							}
+						},
+						"status": {
+							"schema": "optional",
+							"wrapped": {
+								"options": [
+									"accepted",
+									"declined"
+								],
+								"schema": "picklist"
+							}
+						},
+						"tags": {
+							"schema": "optional",
+							"wrapped": {
+								"item": {
+									"schema": "string"
+								},
+								"schema": "array"
+							}
+						},
+						"votes": {
+							"schema": "optional",
+							"wrapped": {
+								"options": [
+									{
+										"schema": "string"
+									},
+									{
+										"entries": {
+											"abstain": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														{
+															"item": {
+																"schema": "string"
+															},
+															"schema": "array"
+														},
+														{
+															"schema": "literal"
+														}
+													],
+													"schema": "union"
+												}
+											},
+											"against": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														{
+															"item": {
+																"schema": "string"
+															},
+															"schema": "array"
+														},
+														{
+															"schema": "literal"
+														}
+													],
+													"schema": "union"
+												}
+											},
+											"for": {
+												"schema": "optional",
+												"wrapped": {
+													"options": [
+														{
+															"item": {
+																"schema": "string"
+															},
+															"schema": "array"
+														},
+														{
+															"schema": "literal"
+														}
+													],
+													"schema": "union"
+												}
+											}
+										},
+										"schema": "strict_object"
+									}
+								],
+								"schema": "union"
+							}
+						}
+					},
+					"schema": "object"
+				}
+			}
+		]
+	},
+	"id": "builtin:motions",
+	"version": "0.1.0"
+}

@@ -50,15 +50,18 @@ const namedVotes = v.strictObject({
 	abstain: v.optional(v.union([names, v.literal(PLACEHOLDER)])),
 });
 
-const votes = v.union([v.pipe(v.string(), v.regex(COMPACT_VOTES)), namedVotes]);
+export const votesSchema = v.union([
+	v.pipe(v.string(), v.regex(COMPACT_VOTES)),
+	namedVotes,
+]);
 
-export type Votes = v.InferOutput<typeof votes>;
+export type Votes = v.InferOutput<typeof votesSchema>;
 
 /** The fields of a motion. All are optional: a later occurrence inherits what it leaves out. */
 export const motionBlock = v.object({
 	id: v.optional(v.pipe(v.string(), v.regex(MOTION_ID))),
 	status: v.optional(v.picklist(STATUSES)),
-	votes: v.optional(votes),
+	votes: v.optional(votesSchema),
 	category: v.optional(
 		v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
 	),

@@ -1,0 +1,129 @@
+<!--
+	The plugin's section of the meeting type form: the default category, whether the majority placeholder may
+	be used and the people group proposers are limited to. It sits inside the core form, so it has no form of
+	its own and no named field; it saves itself. Needs JavaScript.
+-->
+<script lang="ts">
+	import {
+		usePluginAccess,
+		usePluginActions,
+	} from "@tingbok/plugin-sdk/client";
+	import {
+		Alert,
+		Button,
+		Checkbox,
+		type ComboboxOption,
+		Field,
+		P,
+		Select,
+	} from "@tingbok/plugin-sdk/ui";
+	import { onMount } from "svelte";
+	import { m } from "./i18n.gen.js";
+
+	const { typeId }: { typeId: string } = $props();
+
+	const actions = usePluginActions("builtin:motions");
+	const people = usePluginActions("builtin:people");
+	const access = usePluginAccess();
+	const GroupPicker = $derived(access.get("builtin:people")?.GroupPicker);
+	type Answer = Awaited<ReturnType<typeof actions.typeSettings>>;
+
+	let answer = $state.raw<Answer | undefined>();
+	let failed = $state(false);
+	let outcome = $state<"saved" | "failed" | "unknown" | undefined>();
+	let busy = $state(false);
+	let defaultCategory = $state("");
+	let allowMajorityPlaceholder = $state(false);
+	let group = $state<ComboboxOption | undefined>();
+
+	/** The chosen group's name, or a plain word for one the person cannot read. */
+	const groupName = async (groupId: string) => {
+		const groups = await people.listGroups({}).catch(() => []);
+		return (
+			groups.find((entry) => entry.groupId === groupId)?.displayName ??
+			m.proposer_group_chosen()
+		);
+	};
+
+	onMount(async () => {
+		try {
+			const found = await actions.typeSettings({ typeId });
+			defaultCategory = found.defaultCategory ?? "";
+			allowMajorityPlaceholder = found.allowMajorityPlaceholder;
+			const groupId = found.proposerGroup?.groupId;
+			if (groupId) {
+				group = { value: groupId, label: await groupName(groupId) };
+			}
+			answer = found;
+		} catch {
+			failed = true;
+		}
+	});
+
+	/** A default that no category has any more stays listed, so saving something else does not drop it. */
+	const dangling = $derived(
+		defaultCategory !== "" &&
+			!answer?.categories.some((entry) => entry.key === defaultCategory),
+	);
+
+	async function save() {
+		busy = true;
+		outcome = undefined;
+		try {
+			const found = await actions.saveTypeSettings({
+				typeId,
+				defaultCategory,
+				allowMajorityPlaceholder,
+				proposerGroup: group?.value ?? "",
+			});
+			outcome = found.unknownCategory ? "unknown" : "saved";
+		} catch {
+			outcome = "failed";
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<fieldset class="space-y-2">
+	<legend class="font-medium">{m.type_settings_title()}</legend>
+	{#if failed}
+		<Alert kind="danger">{m.failed()}</Alert>
+	{:else if answer === undefined}
+		<P role="status">{m.loading()}</P>
+	{:else}
+		<Field label={m.default_category()}>
+			<Select bind:value={defaultCategory}>
+				<option value="">{m.no_category()}</option>
+				{#if dangling}
+					<option value={defaultCategory}>{defaultCategory}</option>
+				{/if}
+				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
+				{#each answer.categories as category (category.key)}
+					<option value={category.key}>{category.label}</option>
+				{/each}
+				<!-- v8 ignore stop -->
+			</Select>
+		</Field>
+		<Checkbox bind:checked={allowMajorityPlaceholder}>
+			{m.allow_majority()}
+		</Checkbox>
+		{#if GroupPicker && answer.people}
+			<Field label={m.proposer_group()} hint={m.proposer_group_hint()}>
+				<GroupPicker bind:selected={group} />
+			</Field>
+		{/if}
+		<div class="flex flex-wrap items-center gap-2">
+			<Button type="button" disabled={busy} onclick={save}>
+				{m.save_type_settings()}
+			</Button>
+			{#if outcome === "saved"}
+				<P role="status">{m.saved()}</P>
+			{:else if outcome === "unknown"}
+				<Alert kind="danger">{m.unknown_category()}</Alert>
+			{:else if outcome === "failed"}
+				<Alert kind="danger">{m.save_failed()}</Alert>
+			{/if}
+		</div>
+	{/if}
+</fieldset>
