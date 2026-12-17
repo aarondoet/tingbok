@@ -26,11 +26,14 @@
 		/** The "More" menu of the navbar: its name and entries. */
 		more?: { label: string; items: readonly NavItem[]; current: boolean };
 		user?: Snippet<[UserMode]>;
+		/** The search field of the navigation (the `nav.main` slot): shown in the bar on wide screens only, since a second copy in the menu would duplicate the search landmark; the menu's "Search" entry leads to the search page. */
+		search?: Snippet;
 		sidebar?: SidebarArea;
 		footer?: Snippet;
 		children: Snippet;
 	};
-	const { brand, nav, more, user, sidebar, footer, children }: Props = $props();
+	const { brand, nav, more, user, search, sidebar, footer, children }: Props =
+		$props();
 
 	let open = $state(false);
 	let menu: HTMLDetailsElement;
@@ -89,6 +92,9 @@
 	>
 		<div class="flex items-center">{@render brand()}</div>
 		<Navbar items={nav} {more} class="hidden flex-1 md:block" />
+		{#if search}<div class="hidden min-w-0 md:flex">
+				{@render search()}
+			</div>{/if}
 		{#if user}<div class="ms-auto hidden items-center gap-1 md:flex">
 				{@render user("bar")}
 			</div>{/if}

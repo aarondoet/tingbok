@@ -11,10 +11,18 @@
 		action = "/x/builtin/search",
 		label,
 	}: { action?: string; label?: string } = $props();
+	// Unique per instance: the field renders in more than one place on a page (the bar and the menu).
+	const id = $props.id();
 </script>
 
-<form role="search" class="flex items-center gap-2" method="get" {action}>
-	<label class="sr-only" for="search-field-q">{label ?? m.field_query()}</label>
-	<Input id="search-field-q" name="q" type="search" maxlength={200} />
+<form
+	role="search"
+	aria-label={label ?? m.field_query()}
+	class="flex items-center gap-2"
+	method="get"
+	{action}
+>
+	<label class="sr-only" for="{id}-q">{label ?? m.field_query()}</label>
+	<Input id="{id}-q" name="q" type="search" maxlength={200} />
 	<Button type="submit">{m.submit()}</Button>
 </form>

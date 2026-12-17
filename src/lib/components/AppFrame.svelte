@@ -12,6 +12,7 @@
 	import { resolve } from "$app/paths";
 	import type { AdminSectionId } from "#lib/admin-sections.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import { documentTitle, SITE_NAME } from "#lib/site.ts";
 	import AppShell from "./AppShell.svelte";
 	import LanguagePicker from "./LanguagePicker.svelte";
@@ -127,6 +128,7 @@
 		<a href={signInHref} class={userLink}>{m.auth_sign_in()}</a>
 	{/if}
 {/snippet}
+{#snippet navSearch()}<Slot name="nav.main" />{/snippet}
 {#snippet footer()}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		<span>{m.shell_version({ version })}</span>
@@ -146,6 +148,7 @@
 			}
 		: undefined}
 	user={userArea}
+	search={signedIn ? navSearch : undefined}
 	{sidebar}
 	{footer}
 >
