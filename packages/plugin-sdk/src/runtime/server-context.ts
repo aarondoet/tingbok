@@ -126,6 +126,8 @@ export type ContextServices = {
 	indexing?: ServerContext["seo"]["indexing"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: unknown): Promise<string>;
+	/** The plain text of Markdown (`ctx.text`); unavailable when the host does not provide one. */
+	text?: ServerContext["text"];
 };
 
 /** The server context of one plugin, from the host's services. */
@@ -195,6 +197,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				"exportPdf",
 				"readStoredExport",
 			]),
+		text: services.text ?? unavailable("text", ["toPlainText"]),
 		identity: {
 			assign: (handler: IdentityAssign) =>
 				registrations.identity.assign(handler),

@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "../../../app.css";
+import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
+import {
+	mountPluginComponent,
+	settle,
+} from "../../../../tests/helpers/plugin-client/mount.ts";
+import client from "./client.ts";
+import type { ResultsDto } from "./actions.ts";
+import SearchPage from "./SearchPage.svelte";
+import type { SearchPageData } from "./page.ts";
+
+vi.mock("@tingbok/plugin-sdk/i18n", async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import("@tingbok/plugin-sdk/i18n")>();
+	return {
+		...original,
+		messageByKey: (key: string) =>
+			key === "builtin:search/known"
+				? () => "Known kind"
+				: original.messageByKey(key),
+	};
+});
+
+vi.mock("./i18n.gen.js", async () => {
+	const { englishSamples } =
+		await import("../../../../tests/helpers/plugin-client/mount.ts");
+	const { default: texts } = await import("./messages/en.json");
+	return englishSamples(texts);
+});
+
+beforeEach(() =>
+	setContextProvider(() => ({ locale: "en", sources: [0], epoch: 0 })),
+);
+afterEach(() => setContextProvider(() => undefined));
+
+const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
+	rows: [
+		{
+			id: 1,
+			kind: "builtin:search/protocol",
+			kindLabel: "Protocol",
+			kindIcon: "",
+			access: "public",
+			title: "Budget meeting",
+			url: "/protocols/p-1",
+			date: "2026-03-10",
+			badges: [{ label: "Draft", icon: "" }],
+			snippet: [
+				{ text: "The ", match: false },
+				{ text: "rats", match: true },
+			],
+		},
+		{
+			id: 2,
+			kind: "builtin:search/attachment",
+			kindLabel: "Attachment",
+			kindIcon: "",
+			access: "internal",
+			title: "Locked file",
+			badges: [],
+			snippet: [],
+		},
+	],
+	total: 25,
+	page: 2,
+	pages: 2,
+	counts: { "builtin:search/protocol": 1 },
+	kinds: [
+		{ id: "builtin:search/protocol", label: "Protocol", icon: "", facets: [] },
+	],
+	...over,
+});
+
+const mount = (data: SearchPageData) =>
+	mountPluginComponent({
+		pluginId: "builtin:search",
+		entry: client,
+		target: SearchPage,
+		props: { data },
+		answers: {},
+	});
+
+describe("the search page", () => {
+	it("is a GET form that shows the request, its results and the links to the other pages", async () => {
+		const { screen } = await mount({
+			params: { q: "rat", kind: "", from: "2026-01-01", to: "" },
+			output: results(),
+		});
+		await settle();
+		const form = screen.getByRole("search").element() as HTMLFormElement;
+		expect(form.method).toBe("get");
+		expect(form.querySelector<HTMLInputElement>('input[name="q"]')?.value).toBe(
+			"rat",
+		);
+		expect(
+			form.querySelector<HTMLInputElement>('input[name="from"]')?.value,
+		).toBe("2026-01-01");
+		await expect.element(screen.getByText("25 results")).toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "Budget meeting" }))
+			.toHaveAttribute("href", "/protocols/p-1");
+		await expect.element(screen.getByText("Locked file")).toBeVisible();
+		await expect.element(screen.getByText("rats")).toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "Previous page" }))
+			.toHaveAttribute("href", "?q=rat&from=2026-01-01&page=1");
+		await expect.element(screen.getByText("Page 2 of 2")).toBeVisible();
+	});
+
+	it("shows the reason a query did not run, and nothing for a visit without a query", async () => {
+		const refused = await mount({
+			params: { q: "" },
+			notice: "Enter a search text or choose a filter.",
+		});
+		await expect
+			.element(
+				refused.screen.getByText("Enter a search text or choose a filter."),
+			)
+			.toBeVisible();
+	});
+
+	it("says so when nothing matched", async () => {
+		const { screen } = await mount({
+			params: { q: "zzz" },
+			output: results({ rows: [], total: 0, pages: 1, page: 1 }),
+		});
+		await expect
+			.element(
+				screen.getByText("Nothing matched. Try other words or a filter."),
+			)
+			.toBeVisible();
+	});
+
+	it("links to the next page, and not to a previous one, on the first page", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results({ page: 1, pages: 2 }),
+		});
+		await settle();
+		await expect
+			.element(screen.getByRole("link", { name: "Next page" }))
+			.toHaveAttribute("href", "?q=rat&page=2");
+		expect(screen.getByRole("link", { name: "Previous page" }).all()).toEqual(
+			[],
+		);
+	});
+
+	it("reads a result kind whose label is a message as that message", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results({
+				rows: [
+					{
+						id: 3,
+						kind: "builtin:search/known",
+						kindLabel: "builtin:search/known",
+						kindIcon: "",
+						access: "public",
+						title: "Known row",
+						badges: [],
+						snippet: [],
+					},
+				],
+				total: 1,
+				page: 1,
+				pages: 1,
+			}),
+		});
+		await settle();
+		await expect.element(screen.getByText("Known kind")).toBeVisible();
+	});
+
+	it("has no accessibility violations in light and dark themes", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results(),
+		});
+		await settle();
+		await expectNoAxeViolationsInBothThemes(document.body);
+		await expect
+			.element(screen.getByRole("heading", { level: 1 }))
+			.toBeVisible();
+	});
+	it("shows the form alone for a visit without a query or results", async () => {
+		const { screen } = await mount({ params: { q: "" } });
+		await settle();
+		expect(screen.getByRole("search").element()).toBeTruthy();
+		expect(document.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it("offers only 'any kind' when the results name no kinds", async () => {
+		await mount({ params: { q: "rat" }, output: results({ kinds: [] }) });
+		await settle();
+		expect(document.querySelectorAll('select[name="kind"] option').length).toBe(
+			1,
+		);
+	});
+});

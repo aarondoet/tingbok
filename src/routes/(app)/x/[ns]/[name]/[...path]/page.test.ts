@@ -30,13 +30,16 @@ describe("the app's plugin page load", () => {
 				}),
 			},
 		]);
+		const pageData = { params: { q: "rat" }, output: { total: 1 } };
 		const data = await load({
 			params: { ns: "builtin", name: "todos", path: "tasks/4" },
 			parent: async () => ({ plugins: ["builtin:todos"] }),
+			data: { pageData },
 		} as never);
 		expect(data).toEqual({
 			segments: ["builtin", "todos", "tasks", "4"],
 			title: label,
+			pageData,
 		});
 	});
 

@@ -40,6 +40,6 @@ describe("defineServer forms", () => {
 		const actions = { ping: { input: undefined as never } };
 		const setup = () => {};
 		const entry = defineServer({ actions: actions as never, setup });
-		expect(entry).toEqual({ kind: "server", actions, setup });
+		expect(entry).toEqual({ kind: "server", actions, pages: {}, setup });
 	});
 });

@@ -1,0 +1,101 @@
+{
+	"api": {
+		"actions": {
+			"availability": "builtin:search.use",
+			"overview": "builtin:search.manage",
+			"query": "builtin:search.use",
+			"rebuild": "builtin:search.manage"
+		},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {
+				"beginSync": "(kind: string) => Promise<string>",
+				"endSync": "(kind: string, syncRun: string) => Promise<void>",
+				"registerSourceKind": "(kind: SearchSourceKind) => Promise<void>",
+				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
+				"toPlainText": "(markdown: string) => PlainText",
+				"upsertEntry": "(input: SearchEntryInput, options?: { syncRun?: string | undefined; } | undefined) => Promise<void>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {
+			"rebuild": {
+				"modes": [
+					"after"
+				],
+				"name": "rebuild"
+			}
+		},
+		"permissions": {
+			"builtin:search.manage": {
+				"rule": {
+					"admin": true
+				},
+				"scope": "global"
+			},
+			"builtin:search.use": {
+				"rule": {
+					"anyone": true
+				},
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"settings": {
+			"global": {
+				"entries": {
+					"anonymousRateLimitPerMinute": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"anonymousSearch": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
+					"defaultLanguage": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"german",
+								"english",
+								"simple"
+							],
+							"schema": "picklist"
+						}
+					},
+					"userRateLimitPerMinute": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					}
+				},
+				"schema": "object"
+			},
+			"meetingType": {
+				"entries": {
+					"language": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"german",
+								"english",
+								"simple"
+							],
+							"schema": "picklist"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "builtin:search",
+	"version": "0.1.0"
+}

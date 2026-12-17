@@ -3,7 +3,10 @@
 	import AppShell from "../../../src/lib/components/AppShell.svelte";
 	import type { UserMode } from "../../../src/lib/components/shell.ts";
 
-	const { withExtras = true }: { withExtras?: boolean } = $props();
+	const {
+		withExtras = true,
+		withSearch = false,
+	}: { withExtras?: boolean; withSearch?: boolean } = $props();
 	const nav = [
 		{ label: "Dashboard", href: "#dashboard" },
 		{ label: "Protocols", href: "#protocols", current: true },
@@ -26,9 +29,20 @@
 {#snippet brand()}<a href="#home" class="font-semibold">Tingbok</a>{/snippet}
 {#snippet user(mode: UserMode)}<a href="#account">Account {mode}</a>{/snippet}
 {#snippet footer()}<span>Version 1.0.0</span>{/snippet}
+{#snippet searchField()}<form role="search">
+		<label>Search <input type="search" name="q" /></label>
+	</form>{/snippet}
 
 {#if withExtras}
-	<AppShell {brand} {nav} {more} {user} {sidebar} {footer}>
+	<AppShell
+		{brand}
+		{nav}
+		{more}
+		{user}
+		{sidebar}
+		{footer}
+		search={withSearch ? searchField : undefined}
+	>
 		<h1>Protocols</h1>
 	</AppShell>
 {:else}

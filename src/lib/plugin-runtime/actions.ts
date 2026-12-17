@@ -37,6 +37,8 @@ export type CallActionOptions = {
 	protocolRef(protocolId: string): Promise<ProtocolRef | undefined>;
 	/** The meeting type a meeting-type action names; `undefined` when it does not exist. */
 	meetingTypeRef(typeId: string): Promise<TypeRef | undefined>;
+	/** The address the call came from, passed on to the handler (`ActionContext.clientAddress`). */
+	clientAddress?: string;
 };
 
 /** The actor as an action sees it: the kind and the id, never the groups. */
@@ -80,6 +82,7 @@ export async function callAction({
 	policy,
 	protocolRef,
 	meetingTypeRef,
+	clientAddress,
 }: CallActionOptions): Promise<unknown> {
 	const registered = registrations.action(plugin, name);
 	if (!registered) raise("invalid-input");
@@ -100,7 +103,11 @@ export async function callAction({
 	let output: unknown;
 	try {
 		output = await transact(plugin, async (tx) =>
-			def.handler(checked.output, { db: tx, actor: actionActorOf(actor) }),
+			def.handler(checked.output, {
+				db: tx,
+				actor: actionActorOf(actor),
+				clientAddress,
+			}),
 		);
 	} catch (caught) {
 		// A handler that refuses with a reason (`ActionAbort`) answers the call with that reason, in the

@@ -108,5 +108,9 @@
 	"save_failed": "Das Speichern hat nicht funktioniert.",
 	"assignees_off": "Zuständigkeiten, Fristentermine und Erinnerungen sind aus: Das Personen-Plugin ist ausgeschaltet.",
 	"reminders_no_mail": "Erinnerungen sind aus: Der E-Mail-Versand ist nicht eingerichtet.",
-	"reminders_on": "Erinnerungsmails können versendet werden."
+	"reminders_on": "Erinnerungsmails können versendet werden.",
+	"search_kind_todo": "Aufgabe",
+	"search_facet_assignees": "Zugewiesen an",
+	"search_facet_tags": "Schlagwort",
+	"search_facet_due": "Fälligkeit"
 }

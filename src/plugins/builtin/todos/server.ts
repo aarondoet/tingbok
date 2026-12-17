@@ -35,7 +35,14 @@ import {
 	type VisibleTodo,
 	visibleTodos,
 } from "./query.ts";
-import { todoProtocol } from "./schema.ts";
+import { todo, todoProtocol } from "./schema.ts";
+import {
+	loadTodoRows,
+	TODO_KIND,
+	todoEntries,
+	todoKind,
+	todoSource,
+} from "./search.ts";
 import type {} from "./types.ts";
 import {
 	type Changes,
@@ -50,6 +57,9 @@ import {
 import { eq } from "drizzle-orm";
 
 /** Signed-in users see the todos of what they may read. */
+/** The todos one full search sync writes per step. */
+const SEARCH_BATCH = 200;
+
 const PERMISSION_READ = "builtin:todos.read";
 /** Carrying todos over writes into the protocol. */
 const PERMISSION_EDIT = "core:protocol.edit";
@@ -416,9 +426,67 @@ export default defineServer({
 				await syncDeadline(deps, id, stored.get(id));
 			}
 		};
+		// -- The search index -------------------------------------------------------------------
+
+		/** The search plugin's push API, when it is enabled. Its kind is registered on every lookup (idempotent). */
+		async function searchIndex() {
+			const index = ctx.plugins.get("builtin:search");
+			if (!index) return undefined;
+			await index.registerSourceKind(todoKind(people() !== undefined));
+			return index;
+		}
+
+		/** Writes the entries of the given todos; a kind of entry a todo no longer has is removed. */
+		const pushTodos = async (todoIds: readonly string[], syncRun?: string) => {
+			const index = await searchIndex();
+			if (!index) return;
+			const { todos, appearances } = await loadTodoRows(ctx.db, todoIds);
+			const options = {
+				peopleOn: people() !== undefined,
+				plainText: (markdown: string) => ctx.text.toPlainText(markdown).body,
+			};
+			for (const id of todoIds) {
+				const row = todos.get(id);
+				const entries = row
+					? todoEntries(row, appearances.get(id)!, options)
+					: {};
+				if (entries.public) {
+					await index.upsertEntry(entries.public, { syncRun: syncRun ?? "" });
+				} else {
+					await index.removeEntry(todoSource(id), "public");
+				}
+				if (entries.internal) {
+					await index.upsertEntry(entries.internal, { syncRun: syncRun ?? "" });
+				} else {
+					await index.removeEntry(todoSource(id), "internal");
+				}
+			}
+		};
+
+		/** Writes every todo and removes the entries that this run did not write: the full sync. */
+		ctx.jobs.define("sync-search", async () => {
+			const index = await searchIndex();
+			if (!index) return;
+			const run = await index.beginSync(TODO_KIND);
+			const ids = (await ctx.db.select({ id: todo.id }).from(todo)).map(
+				(row) => row.id,
+			);
+			for (let start = 0; start < ids.length; start += SEARCH_BATCH) {
+				await pushTodos(ids.slice(start, start + SEARCH_BATCH), run);
+			}
+			await index.endSync(TODO_KIND, run);
+		});
+		const queueSync = () =>
+			ctx.jobs.enqueue("sync-search", {}, { key: "sync-search" });
+
 		ctx.hooks.after("builtin:todos/todo.changed", async ({ todoIds }) => {
 			await syncDeadlines(todoIds);
+			await pushTodos(todoIds);
 		});
+		ctx.hooks.after("builtin:todos/todo.deleted", async ({ todoId }) => {
+			await (await searchIndex())?.removeEntry(todoSource(todoId));
+		});
+		ctx.hooks.after("builtin:search/rebuild", queueSync);
 		// Who a deadline reaches changes with the people: every event is written again.
 		const resync = async () => {
 			await syncDeadlines();
@@ -432,9 +500,19 @@ export default defineServer({
 			if (pluginId === "builtin:people" || pluginId === "builtin:calendar") {
 				await syncDeadlines();
 			}
+			if (
+				pluginId === ctx.id ||
+				pluginId === "builtin:people" ||
+				pluginId === "builtin:search"
+			) {
+				await queueSync();
+			}
 		});
 		ctx.hooks.after("plugin.disable", async ({ pluginId }) => {
-			if (pluginId === "builtin:people") await syncDeadlines();
+			if (pluginId === "builtin:people") {
+				await syncDeadlines();
+				await queueSync();
+			}
 		});
 		calendar();
 

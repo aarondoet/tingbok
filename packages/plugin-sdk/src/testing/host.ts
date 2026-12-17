@@ -121,6 +121,11 @@ export interface TestHostOptions {
 	 */
 	types?: readonly TestType[];
 	/**
+	 * The Markdown-to-plain-text service (`ctx.text`). Without it the service is unavailable, as on a host that
+	 * does not provide it; a test passes the host's own converter.
+	 */
+	text?: ServerContext["text"];
+	/**
 	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
 	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
 	 */
@@ -137,6 +142,8 @@ export interface TestType {
 	shortName?: string;
 	recurrence?: { rrule: string; dtstart: string; exdates?: readonly string[] };
 	readers?: { everyone: boolean; groups: readonly string[] };
+	/** Whether anonymous visitors may read its published protocols (`ctx.protocols.getType`). Default: no. */
+	anonymousRead?: boolean;
 }
 
 /** A protocol of the testkit: its public text and its full text (the internal version). */
@@ -169,6 +176,8 @@ export interface TestProtocol {
 	agenda?: AgendaEntry[];
 	/** The files `readStoredExport` serves, by kind: the text of each. */
 	storedExports?: Record<string, string>;
+	/** The attachments `listAttachments` serves. */
+	attachments?: { id: string; name: string; access: "public" | "internal" }[];
 }
 
 /** A block of a testkit protocol: its owner and name, its front matter and its Markdown body. */
@@ -307,6 +316,7 @@ function fakeProtocolReader(
 	protocols: readonly TestProtocol[],
 	blockWrites: RecordedBlockWrite[],
 	itemAppends: RecordedItemAppend[],
+	types: readonly TestType[] = [],
 ): ProtocolReader {
 	const find = (id: string) => protocols.find((p) => p.id === id);
 	// Planned protocols the plugin created: by origin key (an idempotent create) and by id, with their front matter.
@@ -435,7 +445,7 @@ function fakeProtocolReader(
 			}
 			return { changed };
 		},
-		listAttachments: async () => [],
+		listAttachments: async (id) => find(id)?.attachments ?? [],
 		readAgenda: async (id) => {
 			const found = find(id);
 			return found === undefined ? undefined : (found.agenda ?? []);
@@ -448,7 +458,13 @@ function fakeProtocolReader(
 		// A type is known when a fake protocol names it.
 		getType: async (typeId) =>
 			protocols.some((protocol) => protocol.typeId === typeId)
-				? { id: typeId, name: typeId, shortName: typeId, anonymousRead: false }
+				? {
+						id: typeId,
+						name: typeId,
+						shortName: typeId,
+						anonymousRead:
+							types.find((type) => type.id === typeId)?.anonymousRead === true,
+					}
 				: undefined,
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
@@ -999,12 +1015,14 @@ export async function createTestHost(
 				http: fakeHttp(),
 				timeZone: async () => timeZone,
 				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
+				...(options.text ? { text: options.text } : {}),
 				...(options.protocols
 					? {
 							protocols: fakeProtocolReader(
 								options.protocols,
 								blockWrites,
 								itemAppends,
+								options.types ?? [],
 							),
 							access: {
 								canRead: async (actor) => actor.kind !== "anonymous",

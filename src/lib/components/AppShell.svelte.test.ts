@@ -45,6 +45,25 @@ describe("AppShell in English", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("shows the search field in the bar on wide screens", async () => {
+		await wide();
+		const screen = await render(Harness, { withSearch: true });
+		await expect.element(screen.getByRole("search")).toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("keeps the search field out of the menu on small screens, where its Search entry leads to the page", async () => {
+		await narrow();
+		const screen = await render(Harness, { withSearch: true });
+		await screen.getByText("Menu").click();
+		expect(
+			screen.container
+				.querySelector("details")
+				?.querySelector('[role="search"]'),
+		).toBeNull();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("opens the More menu of the navbar with its entries", async () => {
 		await wide();
 		const screen = await render(Harness);

@@ -34,6 +34,8 @@ export type SetupEntry = {
 	/** The declared actions and the setup: the parts of a server entry the host uses. */
 	entry: {
 		actions: ActionDeclarations;
+		/** The action that loads the data of each client page (see `PageLoads`). */
+		pages?: { readonly [path: string]: { readonly load: string } };
 		setup(ctx: ServerContext): unknown;
 	};
 };

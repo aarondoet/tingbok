@@ -99,6 +99,11 @@ export interface ActionContext {
 	/** The transaction on the plugin's connection. */
 	db: PluginDb;
 	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	/**
+	 * The address the call came from, when the host knows it (a page load or a call from a browser);
+	 * absent for system calls. Use it for limits per caller, never for access decisions.
+	 */
+	clientAddress?: string;
 }
 
 /** A declared action's schemas: its input, and its output when it has one. */
@@ -377,14 +382,21 @@ export interface TypeSummary {
 /** The meeting types a plugin may list: the core policy decides, per type and per caller. */
 export interface TypeReader {
 	/**
-	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), by name.
+	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), or with
+	 * `level: "public"` the ones whose public protocols it may read (`core:protocol.read`), by name.
 	 * A user actor is checked with their current groups; a system actor sees every type. Tokens and
 	 * anonymous callers get none. The caller gates the answer with its own permission.
 	 */
-	readableBy(actor: {
-		kind: "user" | "token" | "system" | "anonymous";
-		id?: string;
-	}): Promise<TypeSummary[]>;
+	readableBy(
+		actor: {
+			kind: "user" | "token" | "system" | "anonymous";
+			id?: string;
+		},
+		options?: {
+			/** `internal` by default; `public` lists the types whose public version the actor may read. */
+			level?: "public" | "internal";
+		},
+	): Promise<TypeSummary[]>;
 	/**
 	 * Who may read a type's protocols, for a plugin that addresses them (a calendar audience): `everyone` when the
 	 * type's public list is empty, so every signed-in user may read it; otherwise `groups`, the SSO groups of the
@@ -594,6 +606,17 @@ export interface Seo {
 	registerSitemapSource(source: SitemapSource): void;
 }
 
+/** The plain text of a Markdown text: its headings (H2 to H4) and its body; syntax removed, text kept. */
+export interface PlainText {
+	headings: string;
+	body: string;
+}
+
+/** `ctx.text`: the shared Markdown pipeline's plain-text conversion, the one the editors' text reads by. */
+export interface TextService {
+	toPlainText(markdown: string): PlainText;
+}
+
 // ---- The server context ---------------------------------------------------------------------
 
 export interface ServerContext<
@@ -638,6 +661,8 @@ export interface ServerContext<
 	protocols: ProtocolReader;
 	time: { getTimezone(context?: unknown): Promise<string> };
 	seo: Seo;
+	/** Plain text of Markdown (`ctx.text.toPlainText`), the text search indexes. */
+	text: TextService;
 }
 
 // ---- The client context ---------------------------------------------------------------------

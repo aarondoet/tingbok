@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { handleRoute } from "#lib/plugin-runtime/routes.ts";
 import { auditRequestOf } from "#lib/server/audit/log.ts";
+import { clientAddressOf } from "#lib/server/client-address.ts";
 import {
 	registrations,
 	verifyApiToken,
@@ -25,6 +26,7 @@ async function route(event: RequestEvent, method: HttpMethod) {
 			request: event.request,
 			url: event.url,
 			locals: event.locals,
+			clientAddress: clientAddressOf(event.getClientAddress),
 		},
 		{
 			registrations,

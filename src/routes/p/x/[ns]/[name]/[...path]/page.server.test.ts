@@ -16,6 +16,20 @@ vi.mock("#lib/plugin-runtime/client/load.ts", async (importOriginal) => ({
 
 vi.mock("#lib/plugin-runtime/instance.ts", () => ({
 	hookEngine: { core: { run: async () => undefined } },
+	activePluginIds: () => [],
+	registrations: {},
+	runInPluginTransaction: async () => undefined,
+}));
+vi.mock("#lib/server/db/index.ts", () => ({ db: () => undefined }));
+vi.mock("#lib/server/permissions/request.ts", () => ({
+	actorOf: () => ({ kind: "anonymous" }),
+	requestPolicy: async () => ({}),
+}));
+vi.mock("#lib/server/permissions/resources.ts", () => ({
+	resourceRefsOf: () => ({
+		protocolRef: async () => undefined,
+		meetingTypeRef: async () => undefined,
+	}),
 }));
 vi.mock("#lib/server/seo/index.ts", async () => ({
 	...(await vi.importActual<object>("#lib/server/seo/public-page.ts")),
@@ -56,6 +70,7 @@ const event = (pathname: string, user: unknown = null) =>
 		parent: async () => ({ plugins: ["builtin:todos"] }),
 		locals: { user, i18n: { locale: "en" } },
 		url: new URL(`http://tingbok.test${pathname}`),
+		getClientAddress: () => "192.0.2.9",
 	}) as never;
 
 describe("the public plugin page load", () => {

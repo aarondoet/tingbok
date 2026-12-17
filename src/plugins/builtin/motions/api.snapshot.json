@@ -21,11 +21,13 @@
 		"exports": {
 			"client": {},
 			"server": {
-				"(value)": "PeopleExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | undefined",
+				"(value)": "PeopleExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | SearchExports | undefined",
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
+				"beginSync": "(kind: string) => Promise<string>",
 				"buildICS": "(entries: IcsEntry[]) => string",
 				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
 				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
+				"endSync": "(kind: string, syncRun: string) => Promise<void>",
 				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
 				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
@@ -42,11 +44,14 @@
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
 				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
-				"registerSourceKind": "(kind: CalendarSourceKind) => void",
+				"registerSourceKind": "(kind: SearchSourceKind) => Promise<void>",
+				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
 				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
 				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>",
 				"syncNow": "(userId: string) => Promise<void>",
+				"toPlainText": "(markdown: string) => PlainText",
+				"upsertEntry": "(input: SearchEntryInput, options?: { syncRun?: string | undefined; } | undefined) => Promise<void>",
 				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>",
 				"userIdOf": "(personId: string) => Promise<string | undefined>",
 				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
@@ -372,5 +377,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.1.0"
+	"version": "0.2.0"
 }

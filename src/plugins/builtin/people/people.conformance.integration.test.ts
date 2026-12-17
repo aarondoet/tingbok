@@ -19,9 +19,15 @@ const plugin: TestPlugin = {
 	server: (await import("./server.ts")).default as never,
 	migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
 };
+// The optional search index: its range is checked against the version it really has.
+const search: TestPlugin = {
+	manifest: (await import("../search/manifest.ts")).default,
+	server: (await import("../search/server.ts")).default as never,
+	migrations: fileURLToPath(new URL("../search/drizzle", import.meta.url)),
+};
 
 for (const check of conformanceChecks({
-	plugins: [plugin],
+	plugins: [plugin, search],
 	id: "builtin:people",
 	database: () => databaseFromEnv(database.env),
 })) {

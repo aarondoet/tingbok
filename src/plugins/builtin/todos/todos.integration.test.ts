@@ -999,3 +999,11 @@ describe("without the other plugins", () => {
 		await alone.close();
 	});
 });
+
+describe("the search sync without the search plugin", () => {
+	it("does nothing and queues nothing", async () => {
+		const queued = host.enqueued.length;
+		await host.runJob(TODOS, "sync-search", {});
+		expect(host.enqueued.length).toBe(queued);
+	});
+});

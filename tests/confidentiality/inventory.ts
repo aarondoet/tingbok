@@ -201,6 +201,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/auth/sign-out/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/healthz/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/metrics/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/x/[ns]/[name]/[...path]/+page.server.ts": {
+		returns: "plugin",
+		gate: "the app's plugin pages: the page's data is its declared action's output, run under that action's permission and schema (src/lib/plugin-runtime/pages.ts); the host adds no protocol data",
+	},
 	"src/routes/p/x/[ns]/[name]/[...path]/+page.server.ts": {
 		returns: "plugin",
 		gate: "public plugin pages; plugins read protocols through ctx.protocols and filter for anonymous readers",

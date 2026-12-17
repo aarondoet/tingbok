@@ -284,6 +284,14 @@ export async function loadMessages(
 export const LOADER = Symbol.for("tingbok.i18n.loadMessages");
 (globalThis as Record<symbol, unknown>)[LOADER] = loadMessages;
 
+/** Every message created so far, by its key: a stored key (a label kept as text) resolves back to its message. */
+const created = new Map<string, Msg<never, never>>();
+
+/** The message a key names, or `undefined` when no loaded module creates it (a plugin that is not in the build). */
+export function messageByKey(key: string): Msg<never, never> | undefined {
+	return created.get(key);
+}
+
 /** Creates a message from its definitions (called by generated modules). */
 export function msg<
 	I extends Inputs = NoInputs,
@@ -353,10 +361,13 @@ export function msg<
 		inputs?: Inputs,
 		options?: CallOptions,
 	) => toText(parts(inputs, options, sources));
-	return Object.assign(message, { key, parts, inSources }) as unknown as Msg<
-		I,
-		M
-	>;
+	const made = Object.assign(message, {
+		key,
+		parts,
+		inSources,
+	}) as unknown as Msg<I, M>;
+	created.set(key, made as unknown as Msg<never, never>);
+	return made;
 }
 
 /**

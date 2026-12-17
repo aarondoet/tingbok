@@ -10,10 +10,20 @@ import {
 } from "./service.ts";
 import { guestAssign } from "./identity.ts";
 import { PERSON_KINDS } from "./schema.ts";
+import {
+	GROUP_KIND,
+	groupEntry,
+	PERSON_KIND,
+	personEntry,
+	personSource,
+	SEARCH_KINDS,
+} from "./search.ts";
 import type { PeopleExports } from "./types.ts";
 
 /** The accounts one backfill page visits. */
 const BACKFILL_PAGE = 200;
+/** The most people one full search sync reads in one pass. */
+const SYNC_LIMIT = 100_000;
 
 const personId = v.pipe(v.string(), v.regex(/^P-\d+$/));
 const text = (max: number) =>
@@ -264,9 +274,117 @@ export default defineServer({
 			}
 		});
 		hooks.after("plugin.enable", async ({ pluginId }) => {
-			if (pluginId !== ctx.id) return;
-			await jobs.enqueue("backfill", {}, { key: "backfill:start" });
+			if (pluginId === ctx.id) {
+				await jobs.enqueue("backfill", {}, { key: "backfill:start" });
+			}
+			if (pluginId === ctx.id || pluginId === "builtin:search") {
+				await jobs.enqueue("sync-search", {}, { key: "sync-search" });
+			}
 		});
+
+		// -- The search index -----------------------------------------------------------------------
+
+		/**
+		 * The search plugin's push API, when it is enabled: the index is filled only then. Its kinds are registered
+		 * on every lookup (idempotent), so a live write never precedes the kind it needs.
+		 */
+		async function searchIndex() {
+			const index = ctx.plugins.get("builtin:search");
+			if (!index) return undefined;
+			for (const kind of SEARCH_KINDS) await index.registerSourceKind(kind);
+			return index;
+		}
+
+		// Other plugins' hook payloads are untyped, so each one is checked against its shape here.
+		const personRef = (payload: unknown) =>
+			v.parse(v.object({ personId: v.string() }), payload);
+		const groupRef = (payload: unknown) =>
+			v.parse(v.object({ groupId: v.string() }), payload);
+		const mergeRef = (payload: unknown) =>
+			v.parse(
+				v.object({ fromPersonId: v.string(), intoPersonId: v.string() }),
+				payload,
+			);
+
+		/** Writes a person's entry, or removes it when the person is forgotten (merged people resolve to their root). */
+		async function indexPerson(personId: string) {
+			const index = await searchIndex();
+			if (!index) return;
+			const found = await service.getPerson(ctx.db, { personId });
+			if (!found || found.forgotten) {
+				await index.removeEntry(personSource(personId));
+				return;
+			}
+			await index.upsertEntry(personEntry(found));
+		}
+
+		async function indexGroup(groupId: string) {
+			const index = await searchIndex();
+			if (!index) return;
+			const found = await service.getGroup(ctx.db, groupId);
+			if (!found) return;
+			await index.upsertEntry(groupEntry(found));
+		}
+
+		hooks.after("builtin:people/person.created", (payload) =>
+			indexPerson(personRef(payload).personId),
+		);
+		hooks.after("builtin:people/person.updated", (payload) =>
+			indexPerson(personRef(payload).personId),
+		);
+		hooks.after("builtin:people/person.archived", (payload) =>
+			indexPerson(personRef(payload).personId),
+		);
+		hooks.after("builtin:people/person.restored", (payload) =>
+			indexPerson(personRef(payload).personId),
+		);
+		hooks.after("builtin:people/person.forgotten", (payload) =>
+			indexPerson(personRef(payload).personId),
+		);
+		hooks.after("builtin:people/person.merged", async (payload) => {
+			const { fromPersonId, intoPersonId } = mergeRef(payload);
+			await (await searchIndex())?.removeEntry(personSource(fromPersonId));
+			await indexPerson(intoPersonId);
+		});
+		hooks.after("builtin:people/people-group.created", (payload) =>
+			indexGroup(groupRef(payload).groupId),
+		);
+		hooks.after("builtin:people/people-group.changed", (payload) =>
+			indexGroup(groupRef(payload).groupId),
+		);
+		hooks.after("builtin:people/people-group.archived", (payload) =>
+			indexGroup(groupRef(payload).groupId),
+		);
+
+		/**
+		 * Registers the kinds and writes every person and group, then removes the entries the run did not
+		 * write. Idempotent: a rerun writes nothing that is unchanged.
+		 */
+		jobs.define("sync-search", async () => {
+			const index = await searchIndex();
+			if (!index) return;
+			const personRun = await index.beginSync(PERSON_KIND);
+			const people = await service.listPeople(ctx.db, {
+				includeArchived: true,
+				limit: SYNC_LIMIT,
+			});
+			for (const person of people) {
+				if (person.forgotten) continue;
+				await index.upsertEntry(personEntry(person), { syncRun: personRun });
+			}
+			await index.endSync(PERSON_KIND, personRun);
+
+			const groupRun = await index.beginSync(GROUP_KIND);
+			for (const group of await service.listGroups(ctx.db, {
+				includeArchived: true,
+			})) {
+				await index.upsertEntry(groupEntry(group), { syncRun: groupRun });
+			}
+			await index.endSync(GROUP_KIND, groupRun);
+		});
+		hooks.after("builtin:search/rebuild", () =>
+			jobs.enqueue("sync-search", {}, { key: "sync-search" }),
+		);
 
 		// -- Lint -----------------------------------------------------------------------------------
 

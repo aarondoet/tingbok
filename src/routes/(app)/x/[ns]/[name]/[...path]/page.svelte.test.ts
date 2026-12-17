@@ -1,3 +1,4 @@
+import PageData from "../../../../../../../tests/helpers/plugin-client/PageData.svelte";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import Provide from "../../../../../../../tests/helpers/plugin-client/Provide.svelte";
@@ -28,4 +29,35 @@ it("renders the plugin page of the segments in the app frame", async () => {
 		},
 	});
 	expect(screen.container.querySelector("[data-text]")).not.toBeNull();
+});
+
+it("passes the page's data from the server to the page", async () => {
+	const runtime = new ClientRuntime([
+		{
+			id: "builtin:todos",
+			version: "1.0.0",
+			manifest: {
+				id: "builtin:todos",
+				version: "1.0.0",
+			} as unknown as PluginManifest,
+			entry: defineClient((ctx) => {
+				ctx.ui.route("/data", PageData);
+			}),
+		},
+	]);
+	const screen = await render(Provide, {
+		props: {
+			runtime,
+			target: Page,
+			props: {
+				data: {
+					segments: ["builtin", "todos", "data"],
+					pageData: { total: 3 },
+				},
+			},
+		},
+	});
+	expect(screen.container.querySelector("[data-page-data]")?.textContent).toBe(
+		'{"total":3}',
+	);
 });

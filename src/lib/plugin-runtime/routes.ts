@@ -31,6 +31,8 @@ export type RouteRequest = {
 	request: Request;
 	url: URL;
 	locals: App.Locals;
+	/** The address the request came from, passed on to the handler (`RouteContext.clientAddress`). */
+	clientAddress?: string;
 };
 
 function json(status: number, body: unknown, headers?: HeadersInit): Response {
@@ -96,7 +98,15 @@ async function callerOf(
  * answers 404), a response otherwise.
  */
 export async function handleRoute(
-	{ plugin, method, segments, request, url, locals }: RouteRequest,
+	{
+		plugin,
+		method,
+		segments,
+		request,
+		url,
+		locals,
+		clientAddress,
+	}: RouteRequest,
 	deps: RouteDeps,
 ): Promise<Response | undefined> {
 	const match = deps.registrations.match(plugin, method, segments);
@@ -137,6 +147,7 @@ export async function handleRoute(
 			actor: actionActorOf(actor),
 			params: match.params,
 			headers: request.headers,
+			clientAddress,
 		}),
 	);
 	// A handler that built its own response (a text file, a 304) is answered as it is.

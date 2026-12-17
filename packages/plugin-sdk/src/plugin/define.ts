@@ -31,8 +31,20 @@ type Setup<Ctx, Exports> = (
 export type NoActions = Record<never, never>;
 
 /**
+ * The data a client page of the plugin gets from the server, with no script needed: `pages` maps a page's
+ * route path (the path `ctx.ui.route` registers, `/` for the page itself) to the declared action that
+ * answers it. The host runs that action with the page's query parameters as its input, under the action's
+ * own permission, and hands the output to the page as its `data`. The action runs only when the URL has
+ * query parameters; a refusal with a reason (`ActionAbort`) is shown on the page as a notice.
+ */
+export type PageLoads<A extends ActionDeclarations = ActionDeclarations> = {
+	readonly [path: string]: { readonly load: keyof A & string };
+};
+
+/**
  * A plugin's server entry: `actions` declares the actions the host calls (their names and schemas,
  * typed for the client); `setup` defines them, registers hooks and routes, and may return exports.
+ * `pages` names the action that loads the data of a client page (see `PageLoads`).
  */
 export interface ServerEntry<
 	S extends SettingsSchemas,
@@ -41,6 +53,11 @@ export interface ServerEntry<
 > {
 	readonly kind: "server";
 	readonly actions: A;
+	/**
+	 * Typed by the names of `actions` where it is defined (`defineServer`). It is widened here to plain action
+	 * names: `keyof A` is contravariant, so a typed entry would not be assignable to the generic entry.
+	 */
+	readonly pages: PageLoads;
 	readonly setup: Setup<ServerContext<S, A>, E>;
 }
 
@@ -55,19 +72,32 @@ export function defineServer<
 	A extends ActionDeclarations = ActionDeclarations,
 >(options: {
 	actions: A;
+	pages?: PageLoads<A>;
 	setup: Setup<ServerContext<S, A>, E>;
 }): ServerEntry<S, E, A>;
 export function defineServer(
 	options: unknown,
 ): ServerEntry<SettingsSchemas, unknown> {
 	if (typeof options === "function") {
-		return { kind: "server", actions: {}, setup: options as never };
+		return { kind: "server", actions: {}, pages: {}, setup: options as never };
 	}
-	const { actions, setup } = options as {
+	const {
+		actions,
+		pages = {},
+		setup,
+	} = options as {
 		actions: ActionDeclarations;
+		pages?: PageLoads;
 		setup: never;
 	};
-	return { kind: "server", actions, setup };
+	for (const [path, { load }] of Object.entries(pages)) {
+		if (!Object.hasOwn(actions, load)) {
+			throw new Error(
+				`The page ${path} loads ${load}, which is not a declared action`,
+			);
+		}
+	}
+	return { kind: "server", actions, pages, setup };
 }
 
 /** A plugin's client entry: `setup` registers UI and may return exports (functions, components). */

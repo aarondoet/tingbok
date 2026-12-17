@@ -527,6 +527,7 @@ describe("the first boot on this instance", () => {
 				"builtin:meetings",
 				"builtin:todos",
 				"builtin:motions",
+				"builtin:search",
 			],
 			skipped: [],
 		});

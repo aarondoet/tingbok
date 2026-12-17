@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.3.1",
+	version: "0.3.2",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -39,6 +39,10 @@ export default definePlugin({
 	// bind to `P`, creating the guest in the people registry. The manifest's fallback owns nothing.
 	syntax: {
 		identity: { namespace: "P", assign: async () => undefined },
+	},
+	// The search index is optional: without it, the people are simply not indexed.
+	dependencies: {
+		optional: { "builtin:search": "^0.1.0" },
 	},
 	hookPoints: [
 		{ name: "person.created", modes: ["after"] },

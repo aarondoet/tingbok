@@ -8,7 +8,8 @@
 	import PluginScope from "./PluginScope.svelte";
 	import type { ClientRuntime } from "./runtime.ts";
 
-	const { segments }: { segments: string[] } = $props();
+	const { segments, pageData }: { segments: string[]; pageData?: unknown } =
+		$props();
 
 	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 	const found = $derived(runtime?.match(segments));
@@ -17,6 +18,6 @@
 {#if found}
 	{@const Page = found.page}
 	<PluginScope plugin={found.plugin}>
-		<Page params={found.params} />
+		<Page params={found.params} data={pageData} />
 	</PluginScope>
 {/if}
