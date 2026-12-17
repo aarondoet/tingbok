@@ -102,8 +102,16 @@ function facetsOf(
 	if (kind === undefined) return [];
 	return kind.facets.flatMap((facet) => {
 		const raw = params[`facet.${facet.key}`];
-		const values = typeof raw === "string" ? listOf(raw) : [];
-		return values.length === 0
+		if (typeof raw !== "string") return [];
+		// A date range keeps its two bounds in place, so an open end stays an empty value.
+		const values =
+			facet.type === "date"
+				? raw
+						.split(",")
+						.slice(0, 2)
+						.map((part) => part.trim())
+				: listOf(raw);
+		return values.every((value) => value === "")
 			? []
 			: [{ key: facet.key, type: facet.type, values }];
 	});

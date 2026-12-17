@@ -168,27 +168,26 @@ const allOf = (parts: SQL[]): SQL => sql`(${sql.join(parts, sql` AND `)})`;
 // raw-sql: any of the facet's values matches.
 const anyOfFacet = (parts: SQL[]): SQL => sql`(${sql.join(parts, sql` OR `)})`;
 
-/** The condition on one facet's stored value, or none when the filter names no value. */
-function facetCondition(filter: FacetFilter): SQL | undefined {
+/** The condition on one facet's stored value; the filter names at least one bound or value (the action checks). */
+function facetCondition(filter: FacetFilter): SQL {
 	if (filter.type === "date") {
 		const [from = "", to = ""] = filter.values;
-		const parts: SQL[] = [];
-		if (from !== "") parts.push(dateFrom(filter.key, from));
-		if (to !== "") parts.push(dateTo(filter.key, to));
-		return parts.length === 0 ? undefined : allOf(parts);
+		return allOf([
+			...(from === "" ? [] : [dateFrom(filter.key, from)]),
+			...(to === "" ? [] : [dateTo(filter.key, to)]),
+		]);
 	}
-	const values = filter.values.filter((value) => value !== "");
-	if (values.length === 0) return undefined;
-	const containment = values.map((value) => {
-		const stored: unknown =
-			filter.type === "boolean"
-				? value === "true"
-				: filter.type === "enum"
-					? value
-					: [value];
-		return containsFacet(JSON.stringify({ [filter.key]: stored }));
-	});
-	return anyOfFacet(containment);
+	return anyOfFacet(
+		filter.values.map((value) => {
+			const stored: unknown =
+				filter.type === "boolean"
+					? value === "true"
+					: filter.type === "enum"
+						? value
+						: [value];
+			return containsFacet(JSON.stringify({ [filter.key]: stored }));
+		}),
+	);
 }
 
 // raw-sql: the chosen entries under their rank, as the alias `c` the filters name.
@@ -227,10 +226,7 @@ function candidatesOf(
 	if (input.to !== undefined && input.to !== "") {
 		where.push(dateAtMost(input.to));
 	}
-	for (const filter of input.facets) {
-		const condition = facetCondition(filter);
-		if (condition !== undefined) where.push(condition);
-	}
+	for (const filter of input.facets) where.push(facetCondition(filter));
 	return { from, where: whereOf(where) };
 }
 
@@ -324,11 +320,9 @@ async function pageOf(
 	};
 }
 
-/** The badges as the column holds them: JSON text from some drivers, a parsed value from others. */
+/** The badges as the column holds them: the driver parses the JSON column. */
 function parseBadges(value: unknown): ResultRow["badges"] {
-	return typeof value === "string"
-		? (JSON.parse(value) as ResultRow["badges"])
-		: (value as ResultRow["badges"]);
+	return value as ResultRow["badges"];
 }
 
 /**

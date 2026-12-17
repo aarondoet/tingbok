@@ -166,7 +166,8 @@ function attachmentRow(
 		sourceKey: key,
 		kind: ATTACHMENT_KIND,
 		title: attachment.name.slice(0, 300),
-		headings: "",
+		// The name's words as text: the parser reads `Scan.xlsx` as one file token, not as the word `scan`.
+		headings: attachment.name.replace(/[._-]+/g, " ").slice(0, 300),
 		body: "",
 		url: `${protocolPath(loaded.summary.slug)}#attachments`,
 		facets: {},

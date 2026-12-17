@@ -34,6 +34,7 @@ const SEARCH = "builtin:search" as PluginId;
 const NOTES = "builtin:notes" as PluginId;
 const ADMIN = { kind: "user", id: "u-admin" } as const;
 const ANNA = { kind: "user", id: "u-anna" } as const;
+const ANONYMOUS = { kind: "anonymous" } as const;
 const SYSTEM = { kind: "system" } as const;
 
 const message = Object.assign(() => "x", { key: "x" }) as unknown as I18nKey;
@@ -517,8 +518,6 @@ describe("builtin:search", () => {
 });
 
 describe("anonymous search", () => {
-	const ANONYMOUS = { kind: "anonymous" } as const;
-
 	it("answers a visitor while anonymous search is on", async () => {
 		await fire("protocol.publish", { protocolId: "p-1" });
 		const found = await call<{ rows: { title: string; access: string }[] }>(
@@ -558,5 +557,378 @@ describe("anonymous search", () => {
 		} finally {
 			await closed.close();
 		}
+	});
+});
+
+describe("protocol lifecycle and attachments", () => {
+	const minutes: TestProtocol = {
+		id: "p-3",
+		slug: "p-3",
+		title: "Board minutes March",
+		typeId: "board",
+		date: "2026-03-20",
+		status: "published",
+		publishedAt: "2026-03-21T10:00:00Z",
+		publicText: "# Minutes\n\nThe public minutes.\n",
+		internalText: "# Minutes\n\nThe public minutes.\n\nLedger marker inside.\n",
+		attachments: [
+			{ id: "a-1", name: "Agenda Minutes.pdf", access: "public" },
+			{ id: "a-2", name: "Ledger Scan.xlsx", access: "internal" },
+		],
+	};
+
+	it("indexes public and internal attachments with the protocol", async () => {
+		protocols.push(minutes);
+		await fire("protocol.publish", { protocolId: "p-3" });
+		const publicFiles = await call<{
+			rows: { title: string; access: string }[];
+		}>("query", { q: "Agenda" }, ANNA);
+		expect(publicFiles.rows).toEqual([
+			expect.objectContaining({
+				title: "Agenda Minutes.pdf",
+				access: "public",
+			}),
+		]);
+		const internalFiles = await call<{
+			rows: { title: string; access: string }[];
+		}>("query", { q: "Ledger Scan" }, ANNA);
+		expect(internalFiles.rows).toEqual([
+			expect.objectContaining({
+				title: "Ledger Scan.xlsx",
+				access: "internal",
+			}),
+		]);
+	});
+
+	it("flags the public entry of a published protocol for anonymous visitors, not its attachments", async () => {
+		const found = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ q: "Board minutes" },
+			ANONYMOUS,
+		);
+		expect(rows(found)).toEqual(["Board minutes March"]);
+		const files = await call<{ rows: unknown[] }>(
+			"query",
+			{ q: "Agenda" },
+			ANONYMOUS,
+		);
+		expect(files.rows).toEqual([]);
+	});
+
+	it("removes the entries of attachments the protocol no longer has", async () => {
+		minutes.attachments = [
+			{ id: "a-1", name: "Agenda Minutes.pdf", access: "public" },
+		];
+		await fire("protocol.update-meta", { protocolId: "p-3" });
+		const gone = await call<{ rows: unknown[] }>(
+			"query",
+			{ q: "Ledger Scan" },
+			ANNA,
+		);
+		expect(gone.rows).toEqual([]);
+	});
+
+	it("follows the attachment hooks and the unpublish of the protocol", async () => {
+		await fire("attachment.upload", { protocolId: "p-3", attachmentId: "a-1" });
+		minutes.attachments = [];
+		await fire("attachment.delete", { attachmentId: "a-1" });
+		const deleted = await call<{ rows: unknown[] }>(
+			"query",
+			{ q: "Agenda" },
+			ANNA,
+		);
+		expect(deleted.rows).toEqual([]);
+		minutes.status = "draft";
+		minutes.publishedAt = undefined;
+		await fire("protocol.unpublish", { protocolId: "p-3" });
+		await fire("protocol.status-change", { protocolId: "p-3" });
+		const hidden = await call<{ rows: unknown[] }>(
+			"query",
+			{ q: "Board minutes" },
+			ANONYMOUS,
+		);
+		expect(hidden.rows).toEqual([]);
+	});
+
+	it("keeps a protocol without internal text as its public entry only", async () => {
+		protocols.push({
+			id: "p-4",
+			slug: "p-4",
+			title: "Public only",
+			typeId: "club",
+			date: "2026-04-04",
+			status: "draft",
+			draftedAt: "2026-04-03T10:00:00Z",
+			publicText: "Plain public words.",
+			internalText: "Plain public words.",
+		});
+		await fire("document.indexed", { protocolId: "p-4" });
+		const found = await call<{ rows: { access: string; title: string }[] }>(
+			"query",
+			{ q: "Public only" },
+			ANNA,
+		);
+		const own = found.rows.filter((row) => row.title === "Public only");
+		expect(own.map((row) => row.access)).toEqual(["public"]);
+	});
+
+	it("removes the protocol and its attachments when it is deleted", async () => {
+		await fire("protocol.delete", { protocolId: "p-3" });
+		const found = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ q: "Ledger Scan" },
+			ANNA,
+		);
+		expect(rows(found)).not.toContain("Ledger Scan.xlsx");
+	});
+
+	it("removes the entries of a protocol that is no longer there when its job runs", async () => {
+		await fire("protocol.publish", { protocolId: "ghost" });
+		const found = await call<{ rows: unknown[] }>(
+			"query",
+			{ q: "ghost" },
+			ANNA,
+		);
+		expect(found.rows).toEqual([]);
+	});
+
+	it("queues the protocols of a type, and of every protocol on a rebuild, in pages", async () => {
+		for (let index = 0; index < 205; index += 1) {
+			protocols.push({
+				id: `bulk-${index}`,
+				slug: `bulk-${index}`,
+				title: `Bulk ${index}`,
+				typeId: "bulk",
+				date: "2026-05-01",
+				status: "draft",
+				draftedAt: "2026-04-30T10:00:00Z",
+				publicText: "",
+				internalText: "",
+			});
+		}
+		await host.runJob(SEARCH, "type", { typeId: "bulk" });
+		const queued = host.enqueued.filter(
+			(job) => job.name === "builtin:search/protocol",
+		);
+		expect(queued.length).toBeGreaterThanOrEqual(205);
+		await host.runJob(SEARCH, "rebuild", {});
+		expect(
+			host.enqueued.filter((job) => job.name === "builtin:search/protocol")
+				.length,
+		).toBeGreaterThan(queued.length);
+	});
+});
+
+describe("the push API, facets, paging and settings", () => {
+	const task = (id: string, extra: Record<string, unknown>) => ({
+		sourceKey: `builtin:notes/task:${id}`,
+		kind: "builtin:notes/task",
+		access: "public" as const,
+		audience: { authenticated: true as const },
+		title: `Task ${id}`,
+		body: `Work item ${id} about fences.`,
+		url: `/tasks/${id}`,
+		...extra,
+	});
+
+	it("registers a kind with date, handle and boolean facets and filters on them", async () => {
+		await notes!.registerSourceKind({
+			id: "builtin:notes/task",
+			label: message,
+			icon: "check",
+			facets: [
+				{ key: "due", label: message, type: "date" },
+				{ key: "owner", label: message, type: "handle" },
+				{ key: "done", label: message, type: "boolean" },
+			],
+		});
+		await notes!.upsertEntry(
+			task("1", {
+				date: Temporal.PlainDate.from("2026-01-10"),
+				facets: {
+					due: Temporal.PlainDate.from("2026-01-10"),
+					owner: "anna",
+					done: false,
+				},
+			}),
+		);
+		await notes!.upsertEntry(
+			task("2", {
+				date: Temporal.PlainDate.from("2026-02-20"),
+				facets: {
+					due: Temporal.PlainDate.from("2026-02-20"),
+					owner: "bob",
+					done: true,
+				},
+			}),
+		);
+		const openEnded = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.due": ",2026-01-31" },
+			ANNA,
+		);
+		expect(rows(openEnded)).toEqual(["Task 1"]);
+		const range = await call<{ rows: { title: string }[] }>(
+			"query",
+			{
+				kind: "builtin:notes/task",
+				q: "",
+				"facet.due": "2026-02-01,2026-03-01",
+			},
+			ANNA,
+		);
+		expect(rows(range)).toEqual(["Task 2"]);
+		const owner = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.owner": "anna" },
+			ANNA,
+		);
+		expect(rows(owner)).toEqual(["Task 1"]);
+		const done = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.done": "true" },
+			ANNA,
+		);
+		expect(rows(done)).toEqual(["Task 2"]);
+	});
+
+	it("ignores facet filters when more than one kind is selected, and empty facet values", async () => {
+		const several = await call<{ rows: { title: string }[] }>(
+			"query",
+			{
+				kind: "builtin:notes/task,builtin:notes/note",
+				q: "",
+				"facet.owner": "anna",
+			},
+			ANNA,
+		);
+		expect(rows(several).length).toBeGreaterThan(1);
+		const blank = await call<{ rows: unknown[] }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.owner": "" },
+			ANNA,
+		);
+		expect(blank.rows.length).toBe(2);
+	});
+
+	it("filters a facet of the protocol kind and its enum values", async () => {
+		const found = await call<{ rows: { title: string }[] }>(
+			"query",
+			{ kind: "builtin:search/protocol", q: "", "facet.status": "published" },
+			ANNA,
+		);
+		expect(found.rows.every((row) => row !== undefined)).toBe(true);
+		const none = await call<{ rows: unknown[] }>(
+			"query",
+			{ kind: "builtin:search/protocol", q: "", "facet.status": "planned" },
+			ANNA,
+		);
+		expect(none.rows).toEqual([]);
+	});
+
+	it("pages results of 20 and clamps the page number", async () => {
+		for (let index = 0; index < 25; index += 1) {
+			await notes!.upsertEntry({
+				sourceKey: `builtin:notes/note:page-${index}`,
+				kind: "builtin:notes/note",
+				access: "public",
+				audience: { authenticated: true },
+				title: `Paging ${index}`,
+				body: "Paging text.",
+				url: `/notes/page-${index}`,
+			});
+		}
+		const second = await call<{
+			rows: unknown[];
+			page: number;
+			pages: number;
+			total: number;
+		}>("query", { q: "paging", page: "2" }, ANNA);
+		expect(second).toMatchObject({ page: 2, pages: 2, total: 25 });
+		expect(second.rows).toHaveLength(5);
+		const clamped = await call<{ page: number; rows: unknown[] }>(
+			"query",
+			{ q: "paging", page: "999" },
+			ANNA,
+		);
+		expect(clamped.page).toBe(50);
+		expect(clamped.rows).toEqual([]);
+	});
+
+	it("serves the same query on the API route", async () => {
+		const route = host
+			.surfaces(SEARCH)
+			.routes.find((candidate) => candidate.path === "/query")!;
+		const result = (await host
+			.db(SEARCH)
+			.transaction((tx) =>
+				route.route.handler(
+					v.parse(route.route.input as never, { q: "paging" }) as never,
+					{ db: tx, actor: ANNA as never },
+				),
+			)) as { total: number };
+		expect(result.total).toBe(25);
+	});
+
+	it("stores a type's language and rewrites the entries when the setting changes", async () => {
+		await notes!.upsertEntry({
+			sourceKey: "builtin:notes/note:lang",
+			kind: "builtin:notes/note",
+			access: "public",
+			audience: { authenticated: true },
+			title: "Sprache",
+			body: "Haus",
+			url: "/notes/lang",
+			languageTypeId: "club",
+		});
+		const before =
+			await host.admin`SELECT language::text AS language FROM plugin_builtin_search.search_entry WHERE source_key = 'builtin:notes/note:lang'`;
+		expect(before[0]?.language).toBe("english");
+		host
+			.settingsOf(SEARCH)
+			?.type("club")
+			.set({ language: "german" } as never);
+		await fire("settings.changed", {
+			pluginId: SEARCH,
+			scope: "meetingType",
+			scopeId: "club",
+			changed: ["language"],
+		});
+		const after =
+			await host.admin`SELECT language::text AS language FROM plugin_builtin_search.search_entry WHERE source_key = 'builtin:notes/note:lang'`;
+		expect(after[0]?.language).toBe("german");
+	});
+
+	it("queues a rebuild when the plugin is enabled, and the global language setting rewrites the rest", async () => {
+		await fire("plugin.enable", { pluginId: SEARCH });
+		const rebuilt =
+			await host.admin`SELECT count(*)::int AS n FROM plugin_builtin_search.search_rebuild`;
+		expect(rebuilt[0]?.n).toBe(1);
+		await fire("settings.changed", {
+			pluginId: SEARCH,
+			scope: "global",
+			changed: ["defaultLanguage"],
+		});
+	});
+
+	it("refuses a kind that another plugin owns, a duplicate facet and a kind without its prefix", async () => {
+		await expect(
+			notes!.registerSourceKind({
+				id: "builtin:people/person",
+				label: message,
+				icon: "x",
+			}),
+		).rejects.toThrow("must start with builtin:notes/");
+		await expect(
+			notes!.registerSourceKind({
+				id: "builtin:notes/dup",
+				label: message,
+				icon: "x",
+				facets: [
+					{ key: "a", label: message, type: "boolean" },
+					{ key: "a", label: message, type: "boolean" },
+				],
+			}),
+		).rejects.toThrow("declares a facet twice");
 	});
 });

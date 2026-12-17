@@ -31,7 +31,7 @@
 					</Badge>
 				{/each}
 			</p>
-			<Heading level={3}>
+			<Heading level={2}>
 				{#if row.url}
 					<A href={row.url}>{row.title}</A>
 				{:else}
