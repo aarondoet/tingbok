@@ -237,6 +237,34 @@ describe("people in the search index", () => {
 		expect(entries.has(`builtin:people/person:${forgotten}`)).toBe(false);
 	});
 
+	it("badges an archived group and clears the badge when it is restored", async () => {
+		const { groupId } = await ok<{ groupId: string }>("createGroup", {
+			handle: "archiv",
+			displayName: "Archivgruppe",
+		});
+		await host.deliverEvents();
+		const source = `builtin:people/group:${groupId}`;
+		const archivedRows = async () =>
+			host.admin.unsafe<{ facets: { archived: boolean }; badges: unknown[] }[]>(
+				`SELECT facets, badges FROM plugin_builtin_search.search_entry WHERE source_key = '${source}'`,
+			);
+
+		await ok("setGroupArchived", { groupId, archived: true });
+		await host.deliverEvents();
+		expect(await archivedRows()).toEqual([
+			{
+				facets: { archived: true },
+				badges: [expect.objectContaining({ icon: "archive" })],
+			},
+		]);
+
+		await ok("setGroupArchived", { groupId, archived: false });
+		await host.deliverEvents();
+		expect(await archivedRows()).toEqual([
+			{ facets: { archived: false }, badges: [] },
+		]);
+	});
+
 	it("queues a full sync when the search plugin is enabled and when its index is rebuilt", async () => {
 		await fire("plugin.enable", { pluginId: SEARCH });
 		expect(host.enqueued.map((job) => job.name)).toContain(
@@ -247,6 +275,15 @@ describe("people in the search index", () => {
 		await fire("builtin:search/rebuild", { runId: "run-1" });
 		expect(host.enqueued.slice(queued).map((job) => job.name)).toContain(
 			"builtin:people/sync-search",
+		);
+	});
+});
+
+describe("people search edge cases", () => {
+	it("ignores a group change whose group no longer exists", async () => {
+		await fire("builtin:people/people-group.changed", { groupId: "g-gone" });
+		expect((await peopleEntries()).has("builtin:people/group:g-gone")).toBe(
+			false,
 		);
 	});
 });
