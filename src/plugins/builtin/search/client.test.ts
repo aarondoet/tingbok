@@ -7,11 +7,12 @@ vi.mock("./i18n.gen.js", () => ({
 }));
 
 describe("the search client registrations", () => {
-	it("registers the search page for both sites, the navigation item and the field", async () => {
+	it("registers the search page for both sites, the navigation item, the fields and the admin panel", async () => {
 		const ui = {
 			route: vi.fn(),
 			navItem: vi.fn(),
 			slot: vi.fn(),
+			settingsPanel: vi.fn(),
 		};
 		await (client as unknown as { setup(ctx: { ui: unknown }): unknown }).setup(
 			{
@@ -27,6 +28,10 @@ describe("the search client registrations", () => {
 		expect(ui.slot).toHaveBeenCalledWith("nav.main", expect.anything(), {
 			order: 40,
 		});
+		expect(ui.slot).toHaveBeenCalledWith("public.header", expect.anything(), {
+			order: 40,
+		});
+		expect(ui.settingsPanel).toHaveBeenCalledWith("admin", expect.anything());
 	});
 });
 
