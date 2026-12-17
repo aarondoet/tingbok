@@ -1,7 +1,8 @@
 <!--
 	The plugin's section of the meeting type form: the default category, whether the majority placeholder may
 	be used and the people group proposers are limited to. It sits inside the core form, so it has no form of
-	its own and no named field; it saves itself. Needs JavaScript.
+	its own and no named field; it saves itself. Needs JavaScript, and shows nothing without it: the core form
+	works on its own.
 -->
 <script lang="ts">
 	import {
@@ -32,6 +33,7 @@
 	let failed = $state(false);
 	let outcome = $state<"saved" | "failed" | "unknown" | undefined>();
 	let busy = $state(false);
+	let mounted = $state(false);
 	let defaultCategory = $state("");
 	let allowMajorityPlaceholder = $state(false);
 	let group = $state<ComboboxOption | undefined>();
@@ -46,6 +48,7 @@
 	};
 
 	onMount(async () => {
+		mounted = true;
 		try {
 			const found = await actions.typeSettings({ typeId });
 			defaultCategory = found.defaultCategory ?? "";
@@ -85,45 +88,47 @@
 	}
 </script>
 
-<fieldset class="space-y-2">
-	<legend class="font-medium">{m.type_settings_title()}</legend>
-	{#if failed}
-		<Alert kind="danger">{m.failed()}</Alert>
-	{:else if answer === undefined}
-		<P role="status">{m.loading()}</P>
-	{:else}
-		<Field label={m.default_category()}>
-			<Select bind:value={defaultCategory}>
-				<option value="">{m.no_category()}</option>
-				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
-				{#if dangling}
-					<option value={defaultCategory}>{defaultCategory}</option>
-				{/if}
-				{#each answer.categories as category (category.key)}
-					<option value={category.key}>{category.label}</option>
-				{/each}
-				<!-- v8 ignore stop -->
-			</Select>
-		</Field>
-		<Checkbox bind:checked={allowMajorityPlaceholder}>
-			{m.allow_majority()}
-		</Checkbox>
-		{#if GroupPicker && answer.people}
-			<Field label={m.proposer_group()} hint={m.proposer_group_hint()}>
-				<GroupPicker bind:selected={group} />
+{#if mounted}
+	<fieldset class="space-y-2">
+		<legend class="font-medium">{m.type_settings_title()}</legend>
+		{#if failed}
+			<Alert kind="danger">{m.failed()}</Alert>
+		{:else if answer === undefined}
+			<P role="status">{m.loading()}</P>
+		{:else}
+			<Field label={m.default_category()}>
+				<Select bind:value={defaultCategory}>
+					<option value="">{m.no_category()}</option>
+					<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
+					{#if dangling}
+						<option value={defaultCategory}>{defaultCategory}</option>
+					{/if}
+					{#each answer.categories as category (category.key)}
+						<option value={category.key}>{category.label}</option>
+					{/each}
+					<!-- v8 ignore stop -->
+				</Select>
 			</Field>
-		{/if}
-		<div class="flex flex-wrap items-center gap-2">
-			<Button type="button" disabled={busy} onclick={save}>
-				{m.save_type_settings()}
-			</Button>
-			{#if outcome === "saved"}
-				<P role="status">{m.saved()}</P>
-			{:else if outcome === "unknown"}
-				<Alert kind="danger">{m.unknown_category()}</Alert>
-			{:else if outcome === "failed"}
-				<Alert kind="danger">{m.save_failed()}</Alert>
+			<Checkbox bind:checked={allowMajorityPlaceholder}>
+				{m.allow_majority()}
+			</Checkbox>
+			{#if GroupPicker && answer.people}
+				<Field label={m.proposer_group()} hint={m.proposer_group_hint()}>
+					<GroupPicker bind:selected={group} />
+				</Field>
 			{/if}
-		</div>
-	{/if}
-</fieldset>
+			<div class="flex flex-wrap items-center gap-2">
+				<Button type="button" disabled={busy} onclick={save}>
+					{m.save_type_settings()}
+				</Button>
+				{#if outcome === "saved"}
+					<P role="status">{m.saved()}</P>
+				{:else if outcome === "unknown"}
+					<Alert kind="danger">{m.unknown_category()}</Alert>
+				{:else if outcome === "failed"}
+					<Alert kind="danger">{m.save_failed()}</Alert>
+				{/if}
+			</div>
+		{/if}
+	</fieldset>
+{/if}
