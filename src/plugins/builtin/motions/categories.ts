@@ -99,9 +99,9 @@ const categoryOf = (draft: CategoryDraft) => ({
 					},
 				}
 			: {}),
-		...(String(draft.quorum ?? "").trim() === ""
+		...(draft.quorum.trim() === ""
 			? {}
-			: { quorum: { min: numberOf(String(draft.quorum)) } }),
+			: { quorum: { min: numberOf(draft.quorum) } }),
 	},
 	autoApply: draft.autoApply,
 	allowMajorityPlaceholder: draft.allowMajorityPlaceholder,

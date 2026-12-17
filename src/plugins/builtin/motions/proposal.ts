@@ -51,31 +51,36 @@ const refused = (reason: ProposalReason): Proposed => ({
 	reason,
 });
 
+/** The category of a motion as it is shown; without a label it is not one of the instance's. */
+export function namedCategory(
+	categories: readonly Category[],
+	explicit: string | undefined,
+	defaultCategory: string | undefined,
+): Proposal["category"] {
+	const effective = effectiveCategory(explicit, defaultCategory);
+	const found = categories.find((entry) => entry.key === effective?.key);
+	return effective && found ? { ...effective, label: found.label } : effective;
+}
+
 export function proposalOf(
 	values: MotionValues,
 	facts: ProposalFacts,
 ): Proposal {
-	const effective = effectiveCategory(
+	const category = namedCategory(
+		facts.categories,
 		values.category,
 		facts.type.defaultCategory,
 	);
-	const found = facts.categories.find((entry) => entry.key === effective?.key);
+	const found = facts.categories.find((entry) => entry.key === category?.key);
 	const tally =
 		values.votes === undefined
 			? undefined
 			: tallyOf(values.votes, facts.isGuest);
 	const proposal: Proposal = {
-		...(effective === undefined
-			? {}
-			: {
-					category:
-						found === undefined
-							? effective
-							: { ...effective, label: found.label },
-				}),
+		...(category === undefined ? {} : { category }),
 		...(tally === undefined ? {} : { tally }),
 	};
-	if (values.votes === undefined || effective === undefined) return proposal;
+	if (values.votes === undefined || category === undefined) return proposal;
 	if (found === undefined) {
 		return { ...proposal, outcome: refused("unknown-category") };
 	}

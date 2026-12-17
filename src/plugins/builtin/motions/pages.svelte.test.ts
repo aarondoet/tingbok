@@ -91,6 +91,12 @@ describe("All motions", () => {
 		});
 
 		await screen
+			.getByRole("combobox", { name: "Meeting type" })
+			.selectOptions("board");
+		await screen
+			.getByRole("combobox", { name: "Status" })
+			.selectOptions("undecided");
+		await screen
 			.getByRole("combobox", { name: "Category" })
 			.selectOptions("simple");
 		await screen.getByRole("textbox", { name: "Proposed by" }).fill("anna");
@@ -103,6 +109,31 @@ describe("All motions", () => {
 			proposer: "anna",
 		});
 	});
+
+	it.each(["answer", "failure"])(
+		"ignores the %s of a filter that was overtaken",
+		async (kind) => {
+			let settleFirst!: () => void;
+			const first = new Promise((resolve, reject) => {
+				settleFirst = () =>
+					kind === "answer"
+						? resolve({ ...listed, types: [], motions: [] })
+						: reject(new Error("no"));
+			});
+			let asked = 0;
+			const { screen } = await mount(MotionsPage, {
+				list: () => (++asked === 1 ? first : listed),
+			});
+			await screen.getByRole("button", { name: "Filter" }).click();
+			await expect
+				.element(screen.getByRole("link", { name: "Motion M-1" }))
+				.toBeVisible();
+			settleFirst();
+			await settle();
+			expect(screen.getByText("No motions.").query()).toBeNull();
+			expect(screen.getByText("This could not be loaded.").query()).toBeNull();
+		},
+	);
 
 	it("says that there are none, and when it cannot load", async () => {
 		const empty = await mount(MotionsPage, {
@@ -179,6 +210,50 @@ describe("a motion's page", () => {
 		});
 	});
 
+	it("leaves out what the motion does not have", async () => {
+		const { screen } = await mount(
+			MotionPage,
+			{
+				get: () => ({
+					people: true,
+					motion: motionDto(),
+					places: [placeDto()],
+				}),
+			},
+			{ params: { id: "M-1" } },
+		);
+		await expect.element(screen.getByText("Buy a shed")).toBeVisible();
+		expect(screen.getByText(/abstained|Category|Draft/).query()).toBeNull();
+	});
+
+	it.each(["answer", "failure"])(
+		"ignores the %s for a motion the reader has left",
+		async (kind) => {
+			let settleFirst!: () => void;
+			const first = new Promise((resolve, reject) => {
+				settleFirst = () =>
+					kind === "answer"
+						? resolve({ people: true, places: [] })
+						: reject(new Error("no"));
+			});
+			const { screen } = await mount(
+				MotionPage,
+				{
+					get: (input) =>
+						(input as { id: string }).id === "M-1"
+							? first
+							: { people: true, motion: motionDto(), places: [] },
+				},
+				{ params: { id: "M-1" } },
+			);
+			await screen.rerender({ props: { props: { params: { id: "M-2" } } } });
+			await expect.element(screen.getByText("Buy a shed")).toBeVisible();
+			settleFirst();
+			await settle();
+			await expect.element(screen.getByText("Buy a shed")).toBeVisible();
+		},
+	);
+
 	it.each([
 		["There is no such motion", () => ({ people: true, places: [] })],
 		["This could not be loaded.", fail],
@@ -239,6 +314,29 @@ describe("the meeting type section", () => {
 				proposerGroup: "G-1",
 			},
 		);
+	});
+
+	it("sends the group picked from the registry", async () => {
+		const { screen, call } = await mount(
+			MotionTypeSettings,
+			{
+				typeSettings: () => ({ ...settings, proposerGroup: undefined }),
+				pickPeople: () => ({
+					people: [],
+					groups: [{ groupId: "G-2", handle: "board", displayName: "Board" }],
+				}),
+				listGroups: () => [
+					{ groupId: "G-2", handle: "board", displayName: "Board" },
+				],
+				saveTypeSettings: () => ({ unknownCategory: false }),
+			},
+			{ typeId: "board" },
+		);
+		await screen.getByRole("combobox", { name: "Who may propose" }).fill("boa");
+		await screen.getByRole("option", { name: /Board/ }).click();
+		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await expect.element(screen.getByText("Saved.")).toBeVisible();
+		expect(call.mock.lastCall![2]).toMatchObject({ proposerGroup: "G-2" });
 	});
 
 	it.each([
@@ -320,6 +418,31 @@ describe("the vote categories", () => {
 		await forEachPointer(async () => {
 			await expectNoAxeViolationsInBothThemes(screen.container);
 		});
+		const second = screen.getByRole("group", { name: "Category 2" });
+		const field = (name: string) =>
+			second.getByRole("textbox", { name, exact: true });
+		await field("Yes votes needed: numerator").fill("2");
+		await field("Denominator").fill("3");
+		await field("At most: numerator").fill("1");
+		await field("Limit denominator").fill("4");
+		await field("Quorum").fill("3");
+		for (const [name, value] of [
+			["Of", "present"],
+			["Abstentions", "against"],
+			["Limit of", "members"],
+		] as const) {
+			await second
+				.getByRole("combobox", { name, exact: true })
+				.selectOptions(value);
+		}
+		for (const name of [
+			"The fraction must be exceeded, not only reached",
+			"Must stay below the limit",
+			"Write the outcome into the protocol automatically",
+			"Allow the majority placeholder M",
+		]) {
+			await second.getByRole("checkbox", { name }).click();
+		}
 		await screen.getByRole("button", { name: "Save categories" }).click();
 		await expect.element(screen.getByText("Saved.")).toBeVisible();
 		expect(call.mock.lastCall![2]).toMatchObject({
@@ -358,6 +481,17 @@ describe("the vote categories", () => {
 		await expect
 			.element(screen.getByRole("textbox", { name: "Name" }))
 			.toHaveValue("Simple majority");
+	});
+
+	it("names a category without a name by its number when removing it", async () => {
+		const { screen } = await mount(MotionCategories, {
+			categories: () => ({ categories: [] }),
+		});
+		await screen.getByRole("button", { name: "Add category" }).click();
+		await screen.getByRole("button", { name: "Remove category 1" }).click();
+		await expect
+			.element(screen.getByRole("dialog", { name: "Remove the category 1?" }))
+			.toBeVisible();
 	});
 
 	it("says when it cannot load or save", async () => {

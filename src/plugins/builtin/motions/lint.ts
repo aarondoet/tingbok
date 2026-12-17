@@ -55,7 +55,7 @@ function motionsIn(tree: SyntaxRoot): Motion[] {
 		}
 		return [
 			{
-				data: frontMatter.data ?? {},
+				data: frontMatter.data!,
 				anchor: {
 					startLine: position.start.line,
 					endLine: position.end.line,

@@ -25,7 +25,7 @@ import {
 	occurrencesOf,
 	stateOf,
 } from "./model.ts";
-import { type ProposalFacts, proposalOf } from "./proposal.ts";
+import { namedCategory, type ProposalFacts, proposalOf } from "./proposal.ts";
 import {
 	applyTypeDefault,
 	type Changes,
@@ -184,7 +184,9 @@ export default defineServer({
 			const tree = await ctx.protocols.readTree(protocolId, {
 				version: "internal",
 			});
-			if (summary === undefined || tree === undefined) {
+			const agenda = await ctx.protocols.readAgenda(protocolId);
+			// One of them missing means the protocol is gone.
+			if (!summary || !tree || !agenda) {
 				await removeProtocol(projection(), protocolId);
 				return;
 			}
@@ -196,7 +198,7 @@ export default defineServer({
 					draft: summary.status !== "published",
 				},
 				motions: motionsOf(tree),
-				agenda: (await ctx.protocols.readAgenda(protocolId)) ?? [],
+				agenda,
 			});
 		});
 		ctx.hooks.after("protocol.publish", async ({ protocolId }) => {
@@ -237,8 +239,8 @@ export default defineServer({
 						read && (await ctx.access.canReadInternal(actor, protocolId)),
 				});
 			}
-			return (protocolId) =>
-				rights.get(protocolId) ?? { read: false, internal: false };
+			// Asked only for the protocols given above.
+			return (protocolId) => rights.get(protocolId)!;
 		};
 
 		type Visible = {
@@ -317,17 +319,10 @@ export default defineServer({
 			const motion = async ({ stored, view }: Visible): Promise<MotionDto> => {
 				const latest = view.occurrences.at(-1)!;
 				const { state } = view;
-				const { category } = proposalOf(
-					{ ...(state.category ? { category: state.category } : {}) },
-					{
-						categories,
-						type: {
-							defaultCategory: (await typeOf(latest.typeId)).defaultCategory,
-							allowMajorityPlaceholder: false,
-						},
-						population: {},
-						isGuest: () => false,
-					},
+				const category = namedCategory(
+					categories,
+					state.category,
+					(await typeOf(latest.typeId)).defaultCategory,
 				);
 				return {
 					id: stored.motion.id,
@@ -538,17 +533,14 @@ export default defineServer({
 			actor: Actor,
 			change: (
 				data: Readonly<Record<string, unknown>>,
-			) => Readonly<Record<string, unknown>> | undefined,
+			) => Readonly<Record<string, unknown>>,
 		) =>
 			ctx.protocols.editBlocks({
 				protocolId,
 				lang: MOTION_LANG,
 				actor,
-				change: ({ data }) => {
-					if (data.id !== id) return undefined;
-					const next = change(data);
-					return next === undefined ? undefined : { data: next };
-				},
+				change: ({ data }) =>
+					data.id === id ? { data: change(data) } : undefined,
 			});
 
 		/** What a proposer picked or typed is written as. */

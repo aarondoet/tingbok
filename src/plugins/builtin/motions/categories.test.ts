@@ -55,3 +55,11 @@ describe("the category drafts", () => {
 		expect(categoriesOf([valid, valid])).toEqual({ invalid: [0] });
 	});
 });
+
+describe("a category the schema refuses as a whole", () => {
+	it("is named by no place when the list itself is at fault", () => {
+		const draft = { ...emptyDraft(), key: "simple", label: "Simple" };
+		const result = categoriesOf(Array.from({ length: 200 }, () => draft));
+		expect(result).toEqual({ invalid: [0] });
+	});
+});

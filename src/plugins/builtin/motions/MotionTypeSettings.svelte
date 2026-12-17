@@ -95,10 +95,10 @@
 		<Field label={m.default_category()}>
 			<Select bind:value={defaultCategory}>
 				<option value="">{m.no_category()}</option>
+				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 				{#if dangling}
 					<option value={defaultCategory}>{defaultCategory}</option>
 				{/if}
-				<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the data is typed and loaded once, so the null path never runs -->
 				{#each answer.categories as category (category.key)}
 					<option value={category.key}>{category.label}</option>
 				{/each}

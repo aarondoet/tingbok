@@ -131,3 +131,55 @@ describe("votes", () => {
 		).toEqual({ for: 1, against: 1, abstain: 0 });
 	});
 });
+
+describe("the text of a motion", () => {
+	it("keeps links, line breaks and image descriptions, and drops HTML", () => {
+		const text = [
+			"```motion",
+			"---",
+			"id: M-1",
+			"---",
+			"See [[M-2]] <span>now</span>\\",
+			"![the plan](plan.png) and ![](x.png)",
+			"```",
+		].join("\n");
+		const [first] = occurrencesOf(motionsOf(tree(text)));
+		expect(first!.values.body).toBe("See [[M-2]] now\nthe plan and");
+	});
+
+	it("reads no fields from front matter it cannot parse", () => {
+		const text = "```motion\n---\nid: [\n---\nText\n```\n";
+		expect(occurrencesOf(motionsOf(tree(text)))).toEqual([]);
+	});
+});
+
+describe("a tally without a guest list", () => {
+	it("counts every listed voter", () => {
+		expect(tallyOf({ for: ["a", "b"] })).toEqual({
+			for: 2,
+			against: 0,
+			abstain: 0,
+		});
+	});
+});
+
+describe("a tree made by hand", () => {
+	it("reads blocks and nodes that lack what a parser would give them", () => {
+		const made = {
+			type: "root",
+			children: [
+				{ type: "block", lang: "motion", access: "public", frontMatter: {} },
+				{
+					type: "block",
+					lang: "motion",
+					access: "public",
+					frontMatter: { data: { id: "M-1" } },
+					children: [{ type: "image" }, { type: "thematicBreak" }],
+				},
+			],
+		} as unknown as SyntaxRoot;
+		const found = occurrencesOf(motionsOf(made));
+		expect(found.map((entry) => entry.motionId)).toEqual(["M-1"]);
+		expect(found[0]!.values.body).toBe(undefined);
+	});
+});

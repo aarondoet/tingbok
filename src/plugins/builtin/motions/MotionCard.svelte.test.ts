@@ -109,6 +109,8 @@ describe("the motion card", () => {
 		});
 		await screen.getByText("Record vote").click();
 		await screen.getByRole("textbox", { name: "For" }).fill("M");
+		await screen.getByRole("textbox", { name: "Against" }).fill("1");
+		await screen.getByRole("textbox", { name: "Abstained" }).fill("0");
 		await screen
 			.getByRole("combobox", { name: "Status" })
 			.selectOptions("accepted");
@@ -221,6 +223,62 @@ describe("the motion card", () => {
 	});
 });
 
+describe("the motion card while its block changes", () => {
+	it.each(["answer", "failure"])(
+		"ignores the %s of a request that was overtaken",
+		async (kind) => {
+			let settleFirst!: () => void;
+			const first = new Promise((resolve, reject) => {
+				settleFirst = () =>
+					kind === "answer"
+						? resolve(cardDto({ status: "declined" }))
+						: reject(new Error("no"));
+			});
+			let asked = 0;
+			const { screen } = await mount({
+				card: () => (++asked === 1 ? first : cardDto({ status: "accepted" })),
+			});
+			await screen.rerender({
+				props: {
+					props: { ...props, attributes: { id: "M-4", votes: "3/0/0" } },
+				},
+			});
+			await expect.element(screen.getByText("Accepted").first()).toBeVisible();
+			settleFirst();
+			await settle();
+			// The badge beside the title still shows the newer answer.
+			expect(
+				screen.container.querySelector("section > p span")?.textContent?.trim(),
+			).toBe("Accepted");
+			expect(screen.getByText("This could not be loaded.").query()).toBeNull();
+		},
+	);
+
+	it("proposes without offering to apply before the motion has a number", async () => {
+		const { screen } = await mount(
+			{ card: () => full },
+			{ attributes: { votes: "2/1/0" } },
+		);
+		await expect
+			.element(screen.getByText("Proposed outcome: Accepted"))
+			.toBeVisible();
+		expect(screen.getByRole("button", { name: "Apply" }).query()).toBeNull();
+	});
+
+	it("records without a picker while the registry is not there", async () => {
+		const { screen } = await mount({
+			card: () => cardDto({ people: false }),
+		});
+		await screen.getByText("Record vote").click();
+		await expect
+			.element(screen.getByRole("button", { name: "Save vote" }))
+			.toBeVisible();
+		expect(
+			screen.getByRole("combobox", { name: "Proposed by" }).query(),
+		).toBeNull();
+	});
+});
+
 describe("printing a motion", () => {
 	const print = (answers: Record<string, (input: unknown) => unknown>) =>
 		mountPluginComponent({
@@ -230,6 +288,18 @@ describe("printing a motion", () => {
 			props: { protocolId: "p-1", attributes: { id: "M-4" } },
 			answers,
 		});
+
+	it("offers nothing for a number that is not a motion's", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:motions",
+			entry: client,
+			target: PrintMotion,
+			props: { protocolId: "p-1", attributes: { id: "T-4" } },
+			answers: { printable: () => ({ printable: true }) },
+		});
+		await settle();
+		expect(screen.getByRole("button").query()).toBeNull();
+	});
 
 	it("sends the sheet to the printer", async () => {
 		const { screen, call } = await print({

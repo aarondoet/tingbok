@@ -4,8 +4,10 @@ import {
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
+import { Temporal } from "#lib/time/temporal.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { parse } from "../../../lib/syntax/parse.ts";
+import { lintRoot } from "../../../lib/syntax/lint.ts";
 import { outsideProposerGroup, voteTotal } from "./lint.ts";
 import manifest from "./manifest.ts";
 
@@ -101,4 +103,60 @@ describe("vote totals", () => {
 			),
 		).toEqual([]);
 	});
+});
+
+describe("blocks the rules cannot read", () => {
+	it("skips a proposer that is no name, and a block with empty front matter", () => {
+		expect(
+			outsideProposerGroup(
+				tree(motion("proposers: [7]") + "\n```motion\n---\n---\nx\n```\n"),
+				context(true),
+			),
+		).toEqual([]);
+	});
+});
+
+describe("the rules inside the lint", () => {
+	it.each([true, false])(
+		"run with the data of the motion rules (%s)",
+		(given) => {
+			const text = motion("proposers: [bea]");
+			const found = lintRoot(parse(text, registry.parseOptions), text, {
+				registry,
+				context: {
+					locale: "en",
+					timeZone: "UTC",
+					directory: [],
+					attendees: [],
+					earlierOccurrences: [],
+					attachments: [],
+					...(given
+						? {
+								motions: {
+									categories: [],
+									type: { majorityPlaceholder: false, proposerGroup: true },
+									available: { present: false, members: false },
+									inheritedCategories: {},
+									people,
+								},
+							}
+						: {}),
+				},
+				rules: {
+					protocol: {
+						id: "p",
+						date: Temporal.PlainDate.from("2026-01-01"),
+						status: "draft",
+					},
+					type: { id: "t", shortName: "T" },
+					settings: {},
+				},
+			});
+			expect(
+				found.some(
+					(entry) => entry.ruleId === "builtin:motions/outside-proposer-group",
+				),
+			).toBe(given);
+		},
+	);
 });
