@@ -76,7 +76,7 @@ export async function readersOf(
 export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 	return {
 		readers: (typeId) => readersOf(deps.database(), typeId),
-		async readableBy(actor): Promise<TypeSummary[]> {
+		async readableBy(actor, options): Promise<TypeSummary[]> {
 			const who = await policyActorOf(actor, deps.groups);
 			if (who === undefined) return [];
 			const policy = await deps.policy();
@@ -86,10 +86,16 @@ export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 			});
 			return rows
 				.filter((row) =>
-					policy.can(who, "core:protocol.read-internal", {
-						kind: "type",
-						id: row.id,
-					}),
+					policy.can(
+						who,
+						options?.level === "public"
+							? "core:protocol.read"
+							: "core:protocol.read-internal",
+						{
+							kind: "type",
+							id: row.id,
+						},
+					),
 				)
 				.map(typeSummaryOf);
 		},

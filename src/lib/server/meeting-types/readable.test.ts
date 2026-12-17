@@ -62,6 +62,24 @@ describe("typeReaderOf", () => {
 		);
 	});
 
+	it("lists the types whose public protocols a user may read when asked for the public level", async () => {
+		const { database } = databaseWith();
+		const { can, policy } = policyAllowing(["t-staff"]);
+		const reader = typeReaderOf({
+			database,
+			groups: groupsOf({ kind: "groups", groups: new Set(["staff"]) }),
+			policy,
+		});
+		await expect(
+			reader.readableBy({ kind: "user", id: "u-1" }, { level: "public" }),
+		).resolves.toEqual([{ id: "t-staff", name: "Staff", shortName: "st" }]);
+		expect(can).toHaveBeenCalledWith(
+			expect.objectContaining({ id: "u-1" }),
+			"core:protocol.read",
+			{ kind: "type", id: "t-staff" },
+		);
+	});
+
 	it("shows every type to the system actor, which is not subject to groups", async () => {
 		const { database } = databaseWith();
 		const { can, policy } = policyAllowing(["t-board", "t-staff"]);

@@ -377,14 +377,21 @@ export interface TypeSummary {
 /** The meeting types a plugin may list: the core policy decides, per type and per caller. */
 export interface TypeReader {
 	/**
-	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), by name.
+	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), or with
+	 * `level: "public"` the ones whose public protocols it may read (`core:protocol.read`), by name.
 	 * A user actor is checked with their current groups; a system actor sees every type. Tokens and
 	 * anonymous callers get none. The caller gates the answer with its own permission.
 	 */
-	readableBy(actor: {
-		kind: "user" | "token" | "system" | "anonymous";
-		id?: string;
-	}): Promise<TypeSummary[]>;
+	readableBy(
+		actor: {
+			kind: "user" | "token" | "system" | "anonymous";
+			id?: string;
+		},
+		options?: {
+			/** `internal` by default; `public` lists the types whose public version the actor may read. */
+			level?: "public" | "internal";
+		},
+	): Promise<TypeSummary[]>;
 	/**
 	 * Who may read a type's protocols, for a plugin that addresses them (a calendar audience): `everyone` when the
 	 * type's public list is empty, so every signed-in user may read it; otherwise `groups`, the SSO groups of the
