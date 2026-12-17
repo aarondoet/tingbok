@@ -37,5 +37,6 @@
 	"page_of": "Page {$page} of {$pages}",
 	"no_results": "Nothing matched. Try other words or a filter.",
 	"filter_any": "Any",
-	"date_placeholder": "YYYY-MM-DD"
+	"date_placeholder": "YYYY-MM-DD",
+	"error_search_anonymous_off": "Search is not available without signing in."
 }

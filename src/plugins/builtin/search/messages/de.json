@@ -37,5 +37,6 @@
 	"page_of": "Seite {$page} von {$pages}",
 	"no_results": "Nichts gefunden. Probiere andere Wörter oder einen Filter.",
 	"filter_any": "Alle",
-	"date_placeholder": "JJJJ-MM-TT"
+	"date_placeholder": "JJJJ-MM-TT",
+	"error_search_anonymous_off": "Die Suche ist ohne Anmeldung nicht verfügbar."
 }

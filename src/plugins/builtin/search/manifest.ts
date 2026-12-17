@@ -46,7 +46,8 @@ export default definePlugin({
 		{
 			id: "builtin:search.use",
 			scope: "global",
-			rule: { authenticated: true },
+			// Anonymous visitors reach the query too; the query refuses them while anonymous search is off.
+			rule: { anyone: true },
 			label: m.permission_use,
 		},
 		{

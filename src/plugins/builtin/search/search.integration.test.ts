@@ -53,7 +53,6 @@ const notesPlugin = {
 		actions: {},
 		setup: (ctx) => {
 			notes = ctx.plugins.get(SEARCH) as SearchExports;
-			return {};
 		},
 	}) as never,
 };
@@ -105,7 +104,7 @@ beforeAll(async () => {
 		permits: (_actor, permission) => permission !== "builtin:notes.manage",
 		protocols,
 		types: [
-			{ id: "board", name: "Board", shortName: "BM" },
+			{ id: "board", name: "Board", shortName: "BM", anonymousRead: true },
 			{ id: "club", name: "Club", shortName: "CL" },
 		],
 		users: [
@@ -500,19 +499,64 @@ describe("builtin:search", () => {
 			],
 		});
 		try {
-			const run = () =>
-				limited.db(SEARCH).transaction((tx) =>
-					limited
+			const run = async () =>
+				limited.db(SEARCH).transaction(async (tx) => {
+					await limited
 						.action(SEARCH, "query")!
 						.def.handler(v.parse(declared.query.input, { q: "x" }) as never, {
 							db: tx,
 							actor: ANNA as never,
-						}),
-				);
+						});
+				});
 			await run();
 			await expect(run()).rejects.toBeInstanceOf(ActionAbort);
 		} finally {
 			await limited.close();
+		}
+	});
+});
+
+describe("anonymous search", () => {
+	const ANONYMOUS = { kind: "anonymous" } as const;
+
+	it("answers a visitor while anonymous search is on", async () => {
+		await fire("protocol.publish", { protocolId: "p-1" });
+		const found = await call<{ rows: { title: string; access: string }[] }>(
+			"query",
+			{ q: "rats" },
+			ANONYMOUS,
+		);
+		expect(found.rows.map((row) => row.access)).toEqual(["public"]);
+	});
+
+	it("refuses a visitor while anonymous search is off", async () => {
+		const closed = await createTestHost({
+			plugins: [
+				{
+					manifest,
+					server: server as never,
+					migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+				},
+			],
+			database: databaseFromEnv(database.env),
+			text: { toPlainText },
+			types: [{ id: "board", name: "Board" }],
+			settings: { [SEARCH]: { anonymousSearch: false } },
+		});
+		try {
+			const action = closed.action(SEARCH, "query")!;
+			await expect(
+				closed
+					.db(SEARCH)
+					.transaction((tx) =>
+						action.def.handler(
+							v.parse(declared.query.input, { q: "rats" }) as never,
+							{ db: tx, actor: ANONYMOUS as never },
+						),
+					),
+			).rejects.toBeInstanceOf(ActionAbort);
+		} finally {
+			await closed.close();
 		}
 	});
 });

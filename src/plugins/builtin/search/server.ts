@@ -111,6 +111,8 @@ function facetsOf(
 
 export default defineServer({
 	actions: declared,
+	// The search page reads its data from the `query` action, so it works without JavaScript.
+	pages: { "/": { load: "query" } },
 	setup: (ctx) => {
 		const now = () => Temporal.Now.instant().toString();
 
@@ -249,11 +251,22 @@ export default defineServer({
 		};
 
 		/** One user's searches per minute, counted in the database across the instances. */
-		const consume = async (actor: { id?: string }) => {
+		/**
+		 * One search of a caller, counted per minute in the database across the instances: a signed-in user's
+		 * searches by user, and the searches of anonymous visitors together, which anonymous search allows only
+		 * while the setting is on.
+		 */
+		const consume = async (actor: { kind: string; id?: string }) => {
 			const settings = await globalValues();
+			const anonymous = actor.kind === "anonymous";
+			if (anonymous && !settings.anonymousSearch) {
+				throw new ActionAbort(m.error_search_anonymous_off);
+			}
 			const decision = await ctx.rateLimit.consume({
-				key: `user:${actor.id ?? "unknown"}`,
-				limit: settings.userRateLimitPerMinute,
+				key: anonymous ? "anonymous" : `user:${actor.id ?? "unknown"}`,
+				limit: anonymous
+					? settings.anonymousRateLimitPerMinute
+					: settings.userRateLimitPerMinute,
 				windowSeconds: 60,
 			});
 			if (!decision.allowed) throw new ActionAbort(m.error_rate_limited);

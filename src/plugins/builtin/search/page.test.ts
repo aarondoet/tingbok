@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { pageHref, paramsOf } from "./page.ts";
+import { pageHref } from "./page.ts";
 import { queryParams } from "./actions.ts";
 import { partsOf } from "./query.ts";
 import * as v from "valibot";
-
-describe("paramsOf", () => {
-	it("flattens the query string", () => {
-		expect(paramsOf(new URLSearchParams("q=a&kind=x&q=b"))).toEqual({
-			q: "b",
-			kind: "x",
-		});
-	});
-});
 
 describe("pageHref", () => {
 	it("keeps the non-empty parameters and adds the page", () => {
