@@ -18,6 +18,7 @@ registerPermission({
 	uses: [
 		"src/lib/server/api/operations.ts",
 		"src/lib/server/attachments/service.ts",
+		"src/lib/server/meeting-types/readable.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/pdf/plugin-export.ts",
 		"src/lib/server/protocol-access/access.ts",
@@ -25,6 +26,7 @@ registerPermission({
 		"src/lib/server/protocols/list.ts",
 		"src/lib/server/protocols/public.ts",
 		"src/plugins/builtin/meetings/server.ts",
+		"src/plugins/builtin/search/indexing.ts",
 		"src/routes/(app)/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 	],
@@ -57,6 +59,7 @@ registerPermission({
 		"src/lib/server/protocol-access/access.ts",
 		"src/plugins/builtin/attendance/manifest.ts",
 		"src/plugins/builtin/attendance/server.ts",
+		"src/plugins/builtin/search/indexing.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",
 		"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts",
