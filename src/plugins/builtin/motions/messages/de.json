@@ -108,5 +108,10 @@
 	"category_remove_consequence": "Anträge, die sie nennen, erhalten kein Ergebnis mehr. Das gilt, sobald du speicherst.",
 	"category_in_use": "{$key} kann nicht entfernt werden: Sie ist der Standard von {$types}.",
 	"category_add": "Abstimmungsart hinzufügen",
-	"categories_save": "Abstimmungsarten speichern"
+	"categories_save": "Abstimmungsarten speichern",
+	"search_kind_motion": "Antrag",
+	"search_facet_status": "Status",
+	"search_facet_category": "Kategorie",
+	"search_facet_proposers": "Antragsteller",
+	"search_facet_tags": "Schlagwort"
 }

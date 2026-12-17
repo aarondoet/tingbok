@@ -45,7 +45,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.1.0",
+	version: "0.1.1",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -56,6 +56,7 @@ export default definePlugin({
 			"builtin:people": "^0.3.1",
 			"builtin:attendance": "^0.4.0",
 			"builtin:printer": "^0.2.0",
+			"builtin:search": "^0.1.0",
 		},
 	},
 	permissions: [

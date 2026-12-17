@@ -108,5 +108,10 @@
 	"category_remove_consequence": "Motions that name it get no outcome any more. This takes effect when you save.",
 	"category_in_use": "{$key} cannot be removed: it is the default of {$types}.",
 	"category_add": "Add category",
-	"categories_save": "Save categories"
+	"categories_save": "Save categories",
+	"search_kind_motion": "Motion",
+	"search_facet_status": "Status",
+	"search_facet_category": "Category",
+	"search_facet_proposers": "Proposer",
+	"search_facet_tags": "Tag"
 }

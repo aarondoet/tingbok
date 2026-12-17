@@ -16,6 +16,7 @@ import {
 import { MOTION_ID, MOTION_LANG } from "./block.ts";
 import { type Category, populationsOf } from "./category.ts";
 import { m } from "./i18n.gen.js";
+import { motion as motionTable } from "./schema.ts";
 import { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	fieldValues,
@@ -26,6 +27,13 @@ import {
 	stateOf,
 } from "./model.ts";
 import { namedCategory, type ProposalFacts, proposalOf } from "./proposal.ts";
+import {
+	loadMotionRows,
+	MOTION_KIND,
+	motionEntry,
+	motionKind,
+	motionSource,
+} from "./search.ts";
 import {
 	applyTypeDefault,
 	type Changes,
@@ -43,6 +51,9 @@ import type {} from "./types.ts";
 import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
 
 /** Signed-in users see the motions of what they may read. */
+/** The motions one full search sync writes per step. */
+const SEARCH_BATCH = 200;
+
 const PERMISSION_READ = "builtin:motions.read";
 /** Recording a vote writes into the protocol. */
 const PERMISSION_EDIT = "core:protocol.edit";
@@ -222,6 +233,71 @@ export default defineServer({
 		ctx.hooks.after("settings.changed", async (change) => {
 			if (change.pluginId !== ctx.id || change.scope !== "meetingType") return;
 			await applyTypeDefault(projection(), change.scopeId!);
+		});
+
+		// -- The search index -----------------------------------------------------------------------
+
+		/** The search plugin's push API, when it is enabled. Its kind is registered on every lookup (idempotent). */
+		async function searchIndex() {
+			const index = ctx.plugins.get("builtin:search");
+			if (!index) return undefined;
+			await index.registerSourceKind(motionKind);
+			return index;
+		}
+
+		/** Writes the public entries of the given motions; a motion without a public place loses its entry. */
+		const pushMotions = async (
+			motionIds: readonly string[],
+			syncRun?: string,
+		) => {
+			const index = await searchIndex();
+			if (!index) return;
+			const { motions, places, latest } = await loadMotionRows(
+				ctx.db,
+				motionIds,
+			);
+			const plainText = (markdown: string) =>
+				ctx.text.toPlainText(markdown).body;
+			for (const id of motionIds) {
+				const row = motions.get(id);
+				const entry = row
+					? motionEntry(row, places.get(id) ?? [], latest.get(id), plainText)
+					: undefined;
+				if (entry) {
+					await index.upsertEntry(entry, { syncRun: syncRun ?? "" });
+				} else {
+					await index.removeEntry(motionSource(id));
+				}
+			}
+		};
+
+		/** Writes every motion and removes the entries that this run did not write: the full sync. */
+		ctx.jobs.define("sync-search", async () => {
+			const index = await searchIndex();
+			if (!index) return;
+			const run = await index.beginSync(MOTION_KIND);
+			const ids = (
+				await ctx.db.select({ id: motionTable.id }).from(motionTable)
+			).map((row) => row.id);
+			for (let start = 0; start < ids.length; start += SEARCH_BATCH) {
+				await pushMotions(ids.slice(start, start + SEARCH_BATCH), run);
+			}
+			await index.endSync(MOTION_KIND, run);
+		});
+		const queueSync = () =>
+			ctx.jobs.enqueue("sync-search", {}, { key: "sync-search" });
+
+		ctx.hooks.after("builtin:motions/motion.changed", ({ motionIds }) =>
+			pushMotions(motionIds),
+		);
+		ctx.hooks.after("builtin:motions/motion.deleted", async ({ motionId }) => {
+			await (await searchIndex())?.removeEntry(motionSource(motionId));
+		});
+		ctx.hooks.after("builtin:search/rebuild", queueSync);
+		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
+			if (pluginId === ctx.id || pluginId === "builtin:search") {
+				await queueSync();
+			}
 		});
 
 		// -- What a reader sees ---------------------------------------------------------------------
