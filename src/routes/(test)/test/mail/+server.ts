@@ -4,7 +4,11 @@ import type { Values } from "@tingbok/plugin-sdk/runtime";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { pluginServers } from "#lib/plugin-runtime/live.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
-import { globalSettings } from "../../../../plugins/builtin/mail/manifest.ts";
+import { transaction } from "#lib/server/db/index.ts";
+import {
+	globalSettings,
+	INVITATION_ACTION,
+} from "../../../../plugins/builtin/mail/manifest.ts";
 import type { MailExports } from "../../../../plugins/builtin/mail/types.ts";
 import type { RequestHandler } from "./$types";
 
@@ -55,6 +59,30 @@ async function handle(url: URL) {
 			return json({ observing, marker: MARKER });
 		case "observed":
 			return json({ sent: sentIds, marker: MARKER });
+		case "rule": {
+			// A rule run fires the invitation action, as the rules engine does, in its own transaction.
+			const run = url.searchParams.get("run") ?? "";
+			await transaction(async (tx) => {
+				await hookEngine.run(
+					"rule.action",
+					{
+						protocolId: url.searchParams.get("protocol") ?? "",
+						typeId: url.searchParams.get("type") ?? "",
+						ruleRunId: run,
+						ruleId: "invite",
+						actionId: INVITATION_ACTION,
+						config: {
+							recipients: [{ target: url.searchParams.get("to") ?? "" }],
+							templates: {
+								en: { subject: `Invitation ${run}`, body: "Agenda" },
+							},
+						},
+					},
+					{ tx },
+				);
+			});
+			return json({ ok: true, marker: MARKER });
+		}
 		case "send": {
 			const mail = pluginServers().access(PLUGIN).get(PLUGIN) as
 				MailExports | undefined;

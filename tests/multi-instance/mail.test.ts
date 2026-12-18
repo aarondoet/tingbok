@@ -113,3 +113,48 @@ it("reports each sent mail to its observers once across both instances", async (
 	await new Promise((resolve) => setTimeout(resolve, 1500));
 	expect((await observedOurs()).toSorted()).toEqual(ours.toSorted());
 });
+
+it("queues a rule invitation once across instances, and sends it once", async () => {
+	await call(a!.url, {
+		op: "configure",
+		host: catcher.smtp.host,
+		port: String(catcher.smtp.port),
+	});
+	const suffix = randomUUID().slice(0, 8);
+	const typeId = randomUUID();
+	const protocolId = randomUUID();
+	await database.sql`
+		INSERT INTO meeting_type (id, name, short_name, rules)
+		VALUES (${typeId}, ${`Invite ${suffix}`}, ${`I${suffix}`}, ${database.sql.json([])})`;
+	await database.sql`
+		INSERT INTO protocol (id, slug, type_id, status, starts_at_local, date_only)
+		VALUES (${protocolId}, ${`i${suffix}-2027-01-05`}, ${typeId}, 'planned',
+			'2027-01-05 18:00:00', false)`;
+
+	// Both instances fire the same rule run at once: the outbox may deliver the event to either of them.
+	const run = randomUUID();
+	const to = `invite-${suffix}@example.org`;
+	const query = { op: "rule", run, protocol: protocolId, type: typeId, to };
+	await Promise.all([call(a!.url, query), call(b!.url, query)]);
+
+	const subject = `Invitation ${run}`;
+	await until(async () => {
+		// The outbox is relayed by hand here, as the relay runs once a minute.
+		for (const instance of [a!, b!]) {
+			const relayed = await fetch(`${instance.url}/test/plugin-db?op=relay`);
+			expect(relayed.status).toBe(200);
+		}
+		return (await catcher.mails()).some((mail) => mail.subject === subject);
+	});
+	// Give a duplicate delivery the chance to show up.
+	await new Promise((resolve) => setTimeout(resolve, 2_000));
+	const mails = (await catcher.mails()).filter(
+		(mail) => mail.subject === subject,
+	);
+	expect(mails).toHaveLength(1);
+
+	const rows = await database.sql`
+		SELECT state, attempts FROM plugin_builtin_mail.mail_delivery
+		WHERE idempotency_key = ${`rule:${run}:invitation:${to}`}`;
+	expect(rows.map((row) => [row.state, row.attempts])).toEqual([["sent", 1]]);
+});

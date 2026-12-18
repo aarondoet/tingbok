@@ -131,6 +131,7 @@ function api(): MailExports {
 function depsWith(overrides: Partial<MailDeps> = {}): MailDeps {
 	return {
 		db: host.db(MAIL),
+		invitationIcs: async () => undefined,
 		storage: ctx.storage,
 		rateLimit: ctx.rateLimit,
 		now: () => host.clock.now(),
