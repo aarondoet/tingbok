@@ -145,11 +145,12 @@ async function blockEvents(
 	if (action === undefined) throw new Error("no action blockEvents");
 	return host
 		.db(CAL)
-		.transaction((tx) =>
-			action.def.handler(
-				{ protocolId, attributes: WINDOW } as never,
-				{ db: tx, actor } as never,
-			),
+		.transaction(
+			async (tx) =>
+				await action.def.handler(
+					{ protocolId, attributes: WINDOW } as never,
+					{ db: tx, actor } as never,
+				),
 		);
 }
 
