@@ -252,7 +252,7 @@ jobs:
 
   # The plugin matrix (tests/matrix): a smoke journey through two instances for each plugin configuration.
   # It has a server and database of its own, so it runs apart from test:e2e.
-  test:plugin-matrix:
+  test-plugin-matrix:
     name: test:plugin-matrix
     needs: build-app
     runs-on: ubuntu-latest
