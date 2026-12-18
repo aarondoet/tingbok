@@ -225,7 +225,7 @@ Each core rule has a heading with its ID. The help link of a diagnostic opens th
 - **Level:** Warning; does not block publishing.
 - **Applies to:** one agenda block.
 - **Message:** This name is not in the attendee list.
-- **Quick fix:** no.
+- **Quick fix:** yes, see the quick fixes above.
 
 ### core/guest-vote
 

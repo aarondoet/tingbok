@@ -486,6 +486,58 @@ describe("core/unknown-category and core/unknown-proposer", () => {
 	});
 });
 
+describe("core/vote-unknown-name", () => {
+	const text =
+		"````motion\n---\ntitle: Budget\nvotes:\n  for: [Ann, Zoe]\n  against: [Zoe]\n---\n````\n";
+	const diagnostic = byHand(text, "````motion", "core/vote-unknown-name", {
+		field: "votes",
+		value: "Zoe",
+	});
+	const context = () =>
+		fixContext({ lint: { attendees: ["Zoe Ray", "Anna Lee"] } });
+
+	it("offers the attendees as replacements", () => {
+		expect(ids(fixesOf(text, diagnostic, context()))).toEqual([
+			"replace:Zoe Ray",
+		]);
+	});
+
+	it("replaces the name under every option that lists it", () => {
+		const changed = applyDirect(text, diagnostic, "replace:Zoe Ray", context());
+		expect(changed.match(/Zoe Ray/g)).toHaveLength(2);
+		expect(changed).toContain("Ann");
+	});
+
+	it("offers nothing without attendees", () => {
+		expect(
+			fixesOf(text, diagnostic, fixContext({ lint: { attendees: [] } })),
+		).toEqual([]);
+	});
+
+	it("leaves a vote written in the compact form alone", () => {
+		const compact = "````motion\n---\ntitle: Budget\nvotes: 2/0/1\n---\n````\n";
+		const found = byHand(compact, "````motion", "core/vote-unknown-name", {
+			field: "votes",
+			value: "Zoe",
+		});
+		expect(applyDirect(compact, found, "replace:Zoe Ray", context())).toContain(
+			"votes: 2/0/1",
+		);
+	});
+
+	it("skips an option without a list", () => {
+		const partial =
+			"````motion\n---\ntitle: Budget\nvotes:\n  for: [Zoe]\n  abstain: none\n---\n````\n";
+		const found = byHand(partial, "````motion", "core/vote-unknown-name", {
+			field: "votes",
+			value: "Zoe",
+		});
+		expect(applyDirect(partial, found, "replace:Zoe Ray", context())).toContain(
+			"Zoe Ray",
+		);
+	});
+});
+
 describe("core/unknown-proposer on a list", () => {
 	const people = {
 		categories: [],

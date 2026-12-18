@@ -84,7 +84,9 @@ function checkVoters(
 		for (const name of new Set(voters)) {
 			const found = attendanceOf(attendees, motions.people, name);
 			if (found.guest) report("core/guest-vote");
-			else if (!found.attending) report("core/vote-unknown-name");
+			else if (!found.attending) {
+				report("core/vote-unknown-name", { field: "votes", value: name });
+			}
 		}
 	}
 	const people = motions.people;
