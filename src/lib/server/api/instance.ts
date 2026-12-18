@@ -12,6 +12,7 @@ import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
 import { lintOccurrencesFrom } from "#lib/plugin-runtime/occurrences.ts";
 import { protocolAccessDeps } from "../protocol-access/index.ts";
+import { sameDateProtocols } from "../protocol-access/access.ts";
 import { appendToAgendaItem } from "../protocol-access/append.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../collab/index.ts";
 import { db } from "../db/index.ts";
@@ -47,12 +48,19 @@ export function apiEnv(): ApiEnv {
 			lintDirectoryFrom((point, payload) =>
 				hookEngine.core.run(point, payload),
 			),
-		items: (protocolId, actor) =>
-			lintOccurrencesFrom(
+		items: async (protocolId, actor) => ({
+			...(await lintOccurrencesFrom(
 				(point, payload) => hookEngine.core.run(point, payload),
 				protocolId,
 				{ kind: actor.kind, ...("id" in actor ? { id: actor.id } : {}) },
+			)),
+			sameDate: await sameDateProtocols(
+				db(),
+				await loadPolicy(),
+				actor,
+				protocolId,
 			),
+		}),
 		writes: apiWrites({
 			publishDeps: instancePublishDeps,
 			appendToItem: (input) =>

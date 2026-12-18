@@ -140,7 +140,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	},
 	"src/routes/(app)/protocols/[slug]/+page.server.ts": {
 		returns: "text",
-		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it",
+		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it. The editors' lint also gets the dates of the other protocols of the type the reader may read (metadata, for the date-ambiguity rule; `sameDateProtocols`)",
 	},
 	"src/routes/(app)/protocols/[slug]/history/+page.ts": {
 		returns: "text",

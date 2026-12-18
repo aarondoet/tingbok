@@ -15,6 +15,7 @@ import type {
 } from "@tingbok/plugin-sdk";
 import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
+import type { SameDate } from "#lib/syntax/lint.ts";
 import { blame } from "../collab/attribution.ts";
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
@@ -182,6 +183,38 @@ export async function canReadInternal(
 	if (!who) return false;
 	const policy = await deps.loadPolicy();
 	return policy.can(who, "core:protocol.read-internal", refOf(row));
+}
+
+/**
+ * The dates of the other protocols of the same type that the actor may read, as the front matter writes them
+ * (`YYYY-MM-DD`, or `YYYY-MM-DD HH:mm` for a protocol with a time). The date-ambiguity rule compares a protocol's
+ * date with these: a protocol the actor cannot read is left out, so the rule reveals nothing about it.
+ */
+export async function sameDateProtocols(
+	database: Database,
+	policy: Policy,
+	actor: Actor,
+	protocolId: string,
+): Promise<SameDate[]> {
+	const self = await protocolRow(database, protocolId);
+	if (!self) return [];
+	const others = await database.query.protocol.findMany({
+		where: { typeId: self.typeId },
+	});
+	return others
+		.filter(
+			(row) =>
+				row.id !== protocolId &&
+				policy.can(actor, "core:protocol.read", refOf(row)),
+		)
+		.map((row) => {
+			const at = dateOf(row);
+			const date =
+				"hour" in at
+					? at.toString({ smallestUnit: "minute" }).replace("T", " ")
+					: at.toString();
+			return { protocolId: row.id, date };
+		});
 }
 
 /** Whether an actor may read the protocol at all; false for a protocol that does not exist. */

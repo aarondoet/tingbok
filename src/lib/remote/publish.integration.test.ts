@@ -116,7 +116,8 @@ afterAll(async () => {
 
 async function draft(): Promise<{ id: string; slug: string }> {
 	counter += 1;
-	const slug = `brd-2027-03-${String(counter).padStart(2, "0")}`;
+	const day = String(counter).padStart(2, "0");
+	const slug = `brd-2027-03-${day}`;
 	// raw-sql: a protocol row in draft status with a fresh slug.
 	const [row] = await database.sql`
 		INSERT INTO protocol (slug, type_id, status, drafted_at)
@@ -129,7 +130,8 @@ async function draft(): Promise<{ id: string; slug: string }> {
 		recordAttribution: noop,
 	});
 	const doc = new Y.Doc();
-	doc.get("source").insert(0, TEXT);
+	// Each draft has its own date: protocols of one type that share a date are ambiguous (core/date-ambiguous).
+	doc.get("source").insert(0, TEXT.replace("2027-03-01", `2027-03-${day}`));
 	await store.append(id, Y.encodeStateAsUpdate(doc), { kind: "system" });
 	return { id, slug };
 }
