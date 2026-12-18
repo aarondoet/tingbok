@@ -21,7 +21,7 @@ export type RunOccurrencesHook = (
 /** The part of the lint context the providers fill. */
 export type LintItems = Pick<
 	LintContext,
-	"earlierOccurrences" | "knownNamespaces" | "motions"
+	"earlierOccurrences" | "knownNamespaces" | "motions" | "sameDate"
 >;
 
 /** Every provider's namespace and occurrences. */

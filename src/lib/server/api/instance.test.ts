@@ -7,6 +7,7 @@ const verifyApiToken = vi.hoisted(() =>
 const rateLimit = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const loadPolicy = vi.hoisted(() => vi.fn(async () => "policy"));
 const protocolAccessDeps = vi.hoisted(() => vi.fn(() => ({ database: "db" })));
+const sameDateProtocols = vi.hoisted(() => vi.fn(async () => []));
 
 const appendToAgendaItem = vi.hoisted(() =>
 	vi.fn(async () => ({ anchor: "one" })),
@@ -33,6 +34,7 @@ vi.mock("#lib/plugin-runtime/directory.ts", () => ({ lintDirectoryFrom }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit }));
 vi.mock("../permissions/index.ts", () => ({ loadPolicy }));
 vi.mock("../protocol-access/index.ts", () => ({ protocolAccessDeps }));
+vi.mock("../protocol-access/access.ts", () => ({ sameDateProtocols }));
 vi.mock("../protocol-access/append.ts", () => ({ appendToAgendaItem }));
 vi.mock("../collab/index.ts", () => ({
 	appendUpdateIn: "append-in",
@@ -85,7 +87,14 @@ describe("the API wired to the instance", () => {
 		] as never);
 		expect(
 			await env.items("p1", { kind: "token", id: "key-1" } as never),
-		).toEqual({ knownNamespaces: ["T"], earlierOccurrences: [] });
+		).toEqual({ knownNamespaces: ["T"], earlierOccurrences: [], sameDate: [] });
+		// The dates of the other protocols of the type are read for this reader, through the policy.
+		expect(sameDateProtocols).toHaveBeenLastCalledWith(
+			"db",
+			"policy",
+			{ kind: "token", id: "key-1" },
+			"p1",
+		);
 		expect(hookRun).toHaveBeenLastCalledWith("lint.occurrences", {
 			protocolId: "p1",
 			actor: { kind: "token", id: "key-1" },

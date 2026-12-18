@@ -127,6 +127,8 @@ const context: LintContext = {
 		},
 	],
 	knownNamespaces: ["Z"],
+	// A protocol of the same type dated like `pathological/date-ambiguous.md`.
+	sameDate: [{ protocolId: "earlier", date: "2031-02-03 09:15" }],
 	motions: {
 		categories: [
 			{

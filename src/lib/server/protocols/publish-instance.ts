@@ -4,6 +4,8 @@
  */
 import { lintDirectoryFrom } from "../../plugin-runtime/directory.ts";
 import { lintOccurrencesFrom } from "../../plugin-runtime/occurrences.ts";
+import { loadPolicy } from "../permissions/index.ts";
+import { sameDateProtocols } from "../protocol-access/access.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { lintRoot } from "#lib/syntax/lint.ts";
@@ -50,11 +52,19 @@ export async function instancePublishDeps(
 				attachments: await listAttachments(database, protocolId, {
 					internal: true,
 				}),
-				items: await lintOccurrencesFrom(
-					(point, payload) => hookEngine.core.run(point, payload),
-					protocolId,
-					{ kind: "system" },
-				),
+				items: {
+					...(await lintOccurrencesFrom(
+						(point, payload) => hookEngine.core.run(point, payload),
+						protocolId,
+						{ kind: "system" },
+					)),
+					sameDate: await sameDateProtocols(
+						database,
+						await loadPolicy(),
+						{ kind: "system" },
+						protocolId,
+					),
+				},
 			});
 			return lintRoot(
 				parse(text, options.registry.parseOptions),

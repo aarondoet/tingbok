@@ -89,6 +89,15 @@ export interface EarlierOccurrence {
 	readonly body?: string;
 }
 
+/**
+ * Another protocol of the same type, with the date its front matter writes (`YYYY-MM-DD` or `YYYY-MM-DD HH:mm`).
+ * Given only for protocols the reader may read, so a diagnostic never reveals one the reader cannot see.
+ */
+export interface SameDate {
+	readonly protocolId: string;
+	readonly date: string;
+}
+
 /** What the rules may read beyond the text: the locale and time zone, and the data of other tasks. */
 export interface LintContext extends Context {
 	readonly directory: readonly DirectoryEntry[];
@@ -96,6 +105,8 @@ export interface LintContext extends Context {
 	/** The data of the rules about motions; without it none of them runs. */
 	readonly motions?: MotionLintData;
 	readonly earlierOccurrences: readonly EarlierOccurrence[];
+	/** The other protocols of the same type the reader may read, for the date-ambiguity rule. */
+	readonly sameDate?: readonly SameDate[];
 	/** The ID namespaces whose plugin listed every ID it knows; unknown IDs are judged only for these. */
 	readonly knownNamespaces?: readonly string[];
 	/** The current instant, for the rules about reminders; without it nothing counts as past. */
@@ -141,6 +152,7 @@ export const DETECTED_CORE_RULES: readonly string[] = [
 	"core/archived-reference",
 	"core/schema-invalid",
 	"core/date-missing",
+	"core/date-ambiguous",
 	"core/body-not-allowed",
 	"core/lint-crashed",
 	"core/unknown-block",
@@ -252,6 +264,16 @@ function walk(node: Located, visit: (node: Located) => void): void {
 	}
 }
 
+/**
+ * Whether another protocol of the type the reader may read has this date and time: their order is then unclear.
+ * The comparison is on the text the front matter writes, so `2027-01-05 18:00` matches `2027-01-05 18:00` only.
+ */
+function isSharedDate(context: LintContext, date: unknown): boolean {
+	if (typeof date !== "string") return false;
+	const written = date.trim();
+	return (context.sameDate ?? []).some((other) => other.date === written);
+}
+
 /** The front matter of block 0: the protocol's own, read with its type's schema when there is one. */
 function checkProtocolFrontMatter(run: Run, nodes: readonly Located[]): void {
 	const yaml = nodes.find((node) => node.type === "yaml");
@@ -268,6 +290,8 @@ function checkProtocolFrontMatter(run: Run, nodes: readonly Located[]): void {
 	const data = front.data as Record<string, unknown>;
 	if (data.date === undefined || data.date === null) {
 		emit(run, "core/date-missing", position);
+	} else if (isSharedDate(run.options.context, data.date)) {
+		emit(run, "core/date-ambiguous", position);
 	}
 	const { meetingType, claims = [], schema } = run.options;
 	const compiled =

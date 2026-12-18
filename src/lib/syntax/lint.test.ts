@@ -16,6 +16,7 @@ import {
 	type LintOptions,
 	lintCombined,
 	lintRoot,
+	type SameDate,
 } from "./lint.ts";
 import type { AttachmentEntry } from "./images.ts";
 import { parse, parseBlocks } from "./parse.ts";
@@ -292,6 +293,17 @@ const FIXTURES: readonly {
 		ruleId: "core/date-missing",
 		text: TWO("text"),
 		expected: 1,
+	},
+	{
+		ruleId: "core/date-ambiguous",
+		text: "---\ndate: 2027-01-05 18:00\n---\n\n## One\n\ntext\n",
+		expected: 1,
+		extra: {
+			context: {
+				...context,
+				sameDate: [{ protocolId: "p-2", date: "2027-01-05 18:00" }],
+			},
+		},
 	},
 	{
 		ruleId: "core/unknown-key",
@@ -741,6 +753,53 @@ describe("images and attachments", () => {
 				(d) => d.ruleId === "core/image-alt",
 			);
 			expect(found).toHaveLength(1);
+		});
+	}
+});
+
+describe("the date-ambiguity rule", () => {
+	const SHARED = "---\ndate: 2027-01-05 18:00\n---\n\n## One\n\ntext\n";
+	const withSameDate = (sameDate: SameDate[]) => ({
+		context: { ...context, sameDate },
+	});
+	for (const [name, lint] of PATHS) {
+		const ambiguous = (text: string, sameDate: SameDate[]) =>
+			lint(text, withSameDate(sameDate)).filter(
+				(d) => d.ruleId === "core/date-ambiguous",
+			);
+
+		it(`${name}: flags a date that another protocol of the type shares`, () => {
+			const found = ambiguous(SHARED, [
+				{ protocolId: "p-2", date: "2027-01-05 18:00" },
+			]);
+			expect(found).toHaveLength(1);
+			expect(found[0]?.level).toBe("critical");
+		});
+
+		it(`${name}: a date-only protocol shares a day, not a time`, () => {
+			const dayOnly = "---\ndate: 2027-01-05\n---\n\n## One\n\ntext\n";
+			expect(
+				ambiguous(dayOnly, [{ protocolId: "p-2", date: "2027-01-05 18:00" }]),
+			).toEqual([]);
+			expect(
+				ambiguous(dayOnly, [{ protocolId: "p-2", date: "2027-01-05" }]),
+			).toHaveLength(1);
+		});
+
+		it(`${name}: a date that is not text is not compared`, () => {
+			const numeric = "---\ndate: 20270105\n---\n\n## One\n\ntext\n";
+			expect(
+				ambiguous(numeric, [{ protocolId: "p-2", date: "20270105" }]),
+			).toEqual([]);
+		});
+
+		it(`${name}: another date, or no other protocol, is not ambiguous`, () => {
+			expect(
+				lint(SHARED).filter((d) => d.ruleId === "core/date-ambiguous"),
+			).toEqual([]);
+			expect(
+				ambiguous(SHARED, [{ protocolId: "p-2", date: "2027-01-06 18:00" }]),
+			).toEqual([]);
 		});
 	}
 });

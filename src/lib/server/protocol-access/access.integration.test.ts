@@ -22,6 +22,7 @@ import {
 	protocolReader,
 	protocolRefOf,
 	readProtocolText,
+	sameDateProtocols,
 	type ProtocolAccessDeps,
 } from "./access.ts";
 import { compactDocument, saveVersion } from "./document.ts";
@@ -712,5 +713,61 @@ describe("the document functions", () => {
 				markdown: SOURCE,
 			}),
 		).resolves.toEqual(expect.any(String));
+	});
+});
+
+describe("the dates other protocols of the type share", () => {
+	it("lists only the protocols of the type that the actor may read, in the front matter's form", async () => {
+		const subject = await newProtocol(boardId, {
+			startsAtLocal: "2031-03-04 10:00:00",
+		});
+		const readable = await newProtocol(boardId, {
+			startsAtLocal: "2031-03-04 10:00:00",
+		});
+		const dayOnly = await newProtocol(boardId, {
+			startsAtLocal: "2031-03-05 00:00:00",
+			dateOnly: true,
+		});
+		const closedSame = await newProtocol(closedId, {
+			startsAtLocal: "2031-03-04 10:00:00",
+		});
+		const member: Actor = {
+			kind: "user",
+			id: "member",
+			groups: new Set(["member"]),
+		};
+		const outsider: Actor = {
+			kind: "user",
+			id: "outsider",
+			groups: new Set(),
+		};
+
+		const seen = await sameDateProtocols(db, policy, member, subject);
+		expect(seen).toContainEqual({
+			protocolId: readable,
+			date: "2031-03-04 10:00",
+		});
+		expect(seen).toContainEqual({ protocolId: dayOnly, date: "2031-03-05" });
+		expect(seen.map((other) => other.protocolId)).not.toContain(subject);
+		expect(seen.map((other) => other.protocolId)).not.toContain(closedSame);
+
+		const none = await sameDateProtocols(db, policy, outsider, subject);
+		expect(none.map((other) => other.protocolId)).not.toContain(readable);
+
+		const system = await sameDateProtocols(
+			db,
+			policy,
+			{ kind: "system" },
+			subject,
+		);
+		// Another type's protocol never counts, whoever asks: the rule compares the protocols of one type.
+		expect(system.map((other) => other.protocolId)).not.toContain(closedSame);
+		expect(system.map((other) => other.protocolId)).toContain(readable);
+	});
+
+	it("lists nothing for a protocol that does not exist", async () => {
+		await expect(
+			sameDateProtocols(db, policy, { kind: "system" }, MISSING),
+		).resolves.toEqual([]);
 	});
 });

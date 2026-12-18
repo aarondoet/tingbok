@@ -17,7 +17,10 @@ import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
 import { lintOccurrencesFrom } from "#lib/plugin-runtime/occurrences.ts";
 import { lintSettingsOf } from "#lib/plugin-runtime/lint-settings.ts";
-import { dateOf } from "#lib/server/protocol-access/access.ts";
+import {
+	dateOf,
+	sameDateProtocols,
+} from "#lib/server/protocol-access/access.ts";
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -128,11 +131,14 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 			: [],
 		/** The IDs the plugins know, for the editors' lint; only editors get them. */
 		items: canEdit
-			? await lintOccurrencesFrom(
-					(point, payload) => hookEngine.core.run(point, payload),
-					row.id,
-					{ kind: "user", id: locals.user.id },
-				)
+			? {
+					...(await lintOccurrencesFrom(
+						(point, payload) => hookEngine.core.run(point, payload),
+						row.id,
+						{ kind: "user", id: locals.user.id },
+					)),
+					sameDate: await sameDateProtocols(db(), policy, actor, row.id),
+				}
 			: { earlierOccurrences: [], knownNamespaces: [] },
 		canPublish,
 		canUnpublish,
