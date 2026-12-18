@@ -34,7 +34,7 @@ Each entry renders inside a `PluginScope`, which sets the plugin id as context. 
 
 **Public pages.** `/p/x/<namespace>/<name>/...` is served to anonymous visitors when the route is public. A non-public route redirects a signed-in user to the same path under `/x`, and an anonymous visitor to sign-in with a return path. The redirect for a signed-in user goes to `/x`, not to sign-in, because the sign-in page sends a signed-in user back, which would loop. The page uses a minimal layout: a skip link, the `public.header` slot, a sign-in link for anonymous visitors and a main landmark, without the application navigation.
 
-**Scope of this decision.** The settings form stays host-only until P3-10 and is not exported from the SDK. The end-to-end journeys activate the sample plugin through a test-only route, because enablement arrives with P3-9.
+**Scope of this decision.** The settings form was host-only until P3-10, which exports `SettingsForm` from the SDK's UI entry point. The end-to-end journeys activate the sample plugin through a test-only route, because enablement arrived with P3-9.
 
 ## Consequences
 
@@ -43,5 +43,5 @@ Each entry renders inside a `PluginScope`, which sets the plugin id as context. 
 - Versions are read from the manifests bundled into the build, so a plugin that is enabled but not bundled is skipped rather than failing the page.
 - `usePlugin` reads the runtime once while a component initialises. A plugin enabled or disabled while a page is open is not seen until the page is loaded again; live updates over the bus belong to P3-9.
 - Asynchronous client setup is refused. A plugin that needs to fetch data before it registers must do it in a page load or an action instead.
-- Development-time warnings for consumers that read a plugin they did not declare are not implemented yet; they belong to the conformance work of P3-10.
+- The server warns when a plugin reads another plugin it does not declare as a dependency. The client runtime does not warn yet: this is an open follow-up, not part of P3-10 as built.
 - The runtime is revisited if the enablement list stops being available at render time, or if a plugin needs to register on the server for routes that are not pages.
