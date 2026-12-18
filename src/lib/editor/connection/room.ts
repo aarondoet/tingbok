@@ -171,7 +171,7 @@ export class RoomConnection {
 			},
 		});
 		this.#cancelWatchdog = this.#schedule(
-			() => this.#connectTimedOut(generation),
+			() => this.#connectTimedOut(),
 			CONNECT_TIMEOUT_MS,
 		);
 		this.#emit();
@@ -189,10 +189,11 @@ export class RoomConnection {
 		this.#cancelWatchdog = undefined;
 	}
 
-	/** An attempt that did not open in time is given up: its socket is closed and a retry is scheduled. */
-	#connectTimedOut(generation: number): void {
-		// Every exit from an attempt cancels its watchdog, so a watchdog that runs is for the current attempt.
-		if (generation !== this.#generation) return;
+	/**
+	 * An attempt that did not open in time is given up: its socket is closed, its callbacks are ignored from
+	 * now on, and a retry is scheduled. Every other exit from an attempt cancels this watchdog.
+	 */
+	#connectTimedOut(): void {
 		this.#generation += 1;
 		this.#cancelWatchdog = undefined;
 		this.#socket.close();
