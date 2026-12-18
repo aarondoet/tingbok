@@ -12,10 +12,37 @@ import type { RequestHandler } from "./$types";
 const MARKER = "tingbok-test-route";
 
 /**
+ * Applies `change` to each id until every one has succeeded. The admin refuses to disable a plugin that
+ * another enabled plugin depends on, and to enable one whose required plugins are not enabled yet, so a
+ * failed id waits for the next round, when the others are done. A round without progress throws its error.
+ */
+async function settle(
+	ids: readonly string[],
+	change: (id: string) => Promise<unknown>,
+): Promise<void> {
+	let pending = ids;
+	while (pending.length > 0) {
+		const failed: string[] = [];
+		let lastError: unknown;
+		for (const id of pending) {
+			try {
+				await change(id);
+			} catch (reason) {
+				failed.push(id);
+				lastError = reason;
+			}
+		}
+		if (failed.length === pending.length) throw lastError;
+		pending = failed;
+	}
+}
+
+/**
  * Test-only. `?active=a,b` enables these plugins and disables the others through the admin's own
  * commands, so the change is stored and published like any other and every instance follows it. Their
  * client entries and pages are then served. Without the parameter it answers the active ids. `?active=`
- * (empty) disables every plugin.
+ * (empty) disables every plugin. The order of the list does not matter: dependants are disabled first and
+ * dependencies enabled first.
  */
 async function handle(url: URL) {
 	const requested = url.searchParams.get("active");
@@ -28,12 +55,14 @@ async function handle(url: URL) {
 				.map((row) => row.pluginId),
 		);
 		const actor = { kind: "system" as const };
-		for (const id of enabled) {
-			if (!wanted.has(id)) await disablePlugin(deps, { id, actor });
-		}
-		for (const id of wanted) {
-			if (!enabled.has(id)) await enablePlugin(deps, { id, actor });
-		}
+		await settle(
+			[...enabled].filter((id) => !wanted.has(id)),
+			(id) => disablePlugin(deps, { id, actor }),
+		);
+		await settle(
+			[...wanted].filter((id) => !enabled.has(id)),
+			(id) => enablePlugin(deps, { id, actor }),
+		);
 	}
 	const text = url.searchParams.get("text");
 	if (text !== null) {
