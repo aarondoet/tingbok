@@ -335,6 +335,9 @@ describe("confidentiality of internal parts", () => {
 	});
 });
 
+/** The name of the internal attachment of the attachment case (not part of the fixture text). */
+const ATTACHMENT_MARKER = "MARKER-internal-attachment-6e1d";
+
 describe("the REST API's protocol text", () => {
 	const limitOk = {
 		allowed: true,
@@ -411,6 +414,32 @@ describe("the REST API's protocol text", () => {
 		expect((await markdown(id, board)).text).not.toContain(
 			INTERNAL_MARKERS.heading,
 		);
+	});
+
+	it("gives a public reader no internal attachment and no internal agenda heading", async () => {
+		const id = await fixtureProtocol(true);
+		// raw-sql: an internal attachment whose name carries a marker, as the attachment rows hold it.
+		const key = `files/confidentiality-${id}`;
+		const [file] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, size, sha256, mime, kind, delete_after)
+			VALUES (${key}, 'committed', 10, ${"0".repeat(64)}, 'application/pdf', 'attachment', now())
+			RETURNING id`;
+		await database.sql`
+			INSERT INTO protocol_attachment (protocol_id, name, access, file_id)
+			VALUES (${id}, ${`Board ${ATTACHMENT_MARKER}.pdf`}, 'internal', ${file!.id})`;
+
+		const attachments = await call(`/protocols/${id}/attachments`, anonymous);
+		expect(attachments.status).toBe(200);
+		expect(attachments.text).not.toContain(ATTACHMENT_MARKER);
+		expectNoMarkers(attachments.text);
+		const agenda = await call(`/protocols/${id}/agenda`, anonymous);
+		expect(agenda.status).toBe(200);
+		expect(agenda.text).not.toContain("Salary review");
+		expectNoMarkers(agenda.text);
+
+		// The reader of the internal text sees the internal attachment, so the case is not vacuous.
+		const internal = await call(`/protocols/${id}/attachments`, board);
+		expect(internal.text).toContain(ATTACHMENT_MARKER);
 	});
 
 	it("gives a visitor and a member no internal text in the diagnostics, in either version asked for publicly", async () => {
