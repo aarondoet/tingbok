@@ -768,6 +768,45 @@ function unknownProposer(
 	]);
 }
 
+/** The lists of names a motion's votes hold, per option. */
+const VOTE_OPTIONS = ["for", "against", "abstain"] as const;
+
+/**
+ * `core/vote-unknown-name`: "Replace with <name>", from the attendees. Every vote that lists the name changes,
+ * since a name may appear under more than one option.
+ */
+function voteUnknownName(
+	diagnostic: Diagnostic,
+	tree: ProtocolTree,
+	ctx: QuickFixContext,
+): QuickFix[] {
+	targetOf(tree, diagnostic);
+	const value = diagnostic.message.inputs.value;
+	return candidatesOf(
+		String(value),
+		[...new Set(ctx.attendees)],
+		(candidate) => ({
+			id: `replace:${candidate}`,
+			label: replaceWith(candidate),
+			apply(current: ProtocolTree) {
+				const path = targetOf(current, diagnostic);
+				const document = documentOf(last(path));
+				for (const option of VOTE_OPTIONS) {
+					const list = document.getIn(["votes", option]) as
+						{ toJSON?: () => unknown } | undefined;
+					const names = list?.toJSON?.();
+					if (!Array.isArray(names)) continue;
+					names.forEach((name, index) => {
+						if (name === value)
+							document.setIn(["votes", option, index], candidate);
+					});
+				}
+				markRewritten(path);
+			},
+		}),
+	);
+}
+
 /** The provider of each core rule that has fixes, by rule ID. */
 export const CORE_QUICK_FIXES: Readonly<Record<string, QuickFixProvider>> = {
 	"core/unknown-flag": unknownFlag,
@@ -781,4 +820,5 @@ export const CORE_QUICK_FIXES: Readonly<Record<string, QuickFixProvider>> = {
 	"core/unresolved-mention": unresolvedMention,
 	"core/unknown-category": unknownCategory,
 	"core/unknown-proposer": unknownProposer,
+	"core/vote-unknown-name": voteUnknownName,
 };

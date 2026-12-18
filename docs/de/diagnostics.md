@@ -225,7 +225,7 @@ Jede Kernregel hat eine Überschrift mit ihrer ID. Der Hilfelink einer Meldung �
 - **Stufe:** Warnung; blockiert die Veröffentlichung nicht.
 - **Gilt für:** einen Block der Tagesordnung.
 - **Meldung:** Dieser Name steht nicht auf der Anwesenheitsliste.
-- **Schnellkorrektur:** nein.
+- **Schnellkorrektur:** ja, siehe die Schnellkorrekturen oben.
 
 ### core/guest-vote
 
