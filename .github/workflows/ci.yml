@@ -250,6 +250,49 @@ jobs:
             test-results/
           retention-days: 14
 
+  # The plugin matrix (tests/matrix): a smoke journey through two instances for each plugin configuration.
+  # It has a server and database of its own, so it runs apart from test:e2e.
+  test:plugin-matrix:
+    name: test:plugin-matrix
+    needs: build-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      options: --user 1001
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: build
+      - run: npx playwright test -c playwright.matrix.config.ts
+        env:
+          CI: "true"
+          DB_HOST: postgres
+          DB_PORT: "5432"
+          DB_NAME: postgres
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: plugin-matrix-report
+          path: |
+            test-results/
+          retention-days: 14
+
   # Runs the unit, component and integration layers again, in one Vitest run like `npm test`, and
   # applies the 100% thresholds to their combined coverage. Merging the layer jobs' blob reports
   # miscounts Svelte components, whose server and browser builds map some statements to different
