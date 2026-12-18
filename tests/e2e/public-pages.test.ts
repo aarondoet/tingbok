@@ -51,6 +51,8 @@ async function publish(page: Page, anonymousRead: boolean) {
 }
 
 async function publishIt(page: Page) {
+	// The dialog is client-side: click only once the page has hydrated after the compile.
+	await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
 	await page.getByRole("button", { name: "Publish…" }).click();
 	await page
 		.getByRole("dialog")
