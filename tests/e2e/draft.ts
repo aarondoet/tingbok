@@ -39,6 +39,11 @@ export async function draftProtocol(page: Page): Promise<string> {
 	const path = `/protocols/${shortName}-${DATE}`;
 	await expect(page).toHaveURL(new RegExp(`${path}$`));
 	await page.getByRole("button", { name: "Start meeting" }).click();
+	// Starting is a form that reloads the page, and the editor mounts again with it: type only
+	// once the new status is on the page, or keystrokes typed during the reload are lost.
+	await expect(
+		page.getByText("In progress", { exact: true }).first(),
+	).toBeVisible();
 	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
