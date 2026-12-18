@@ -50,6 +50,12 @@ export const CLOSE_DRAINING = 1001;
 /** The close code of an access that ended (access revoked, or the groups no longer allow it). */
 export const CLOSE_ACCESS_ENDED = 1008;
 
+/**
+ * How long a connection attempt may take to open before it is given up and retried. A dead network
+ * path never answers, and the browser's own timeout is minutes long.
+ */
+export const CONNECT_TIMEOUT_MS = 10_000;
+
 export type RoomOptions = {
 	doc: Y.Doc;
 	awareness: Awareness;
@@ -96,6 +102,9 @@ export class RoomConnection {
 	#accessEnded = false;
 	#refusal: RefusalReason | undefined;
 	#cancelRetry: (() => void) | undefined;
+	/** Counts the socket attempts; the callbacks of an attempt that was given up are ignored. */
+	#generation = 0;
+	#cancelWatchdog: (() => void) | undefined;
 	#closed = false;
 	#state: RoomState;
 
@@ -133,6 +142,7 @@ export class RoomConnection {
 		this.#closed = true;
 		this.#cancelRetry?.();
 		this.#cancelRetry = undefined;
+		this.#cancelConnectWatch();
 		this.#options.doc.off("update", this.#emit);
 		this.#socket.close();
 	}
@@ -140,6 +150,8 @@ export class RoomConnection {
 	#connect(): void {
 		this.#cancelRetry?.();
 		this.#cancelRetry = undefined;
+		this.#cancelConnectWatch();
+		const generation = ++this.#generation;
 		this.#status = "connecting";
 		this.#socket = connectProtocol({
 			doc: this.#options.doc,
@@ -148,21 +160,47 @@ export class RoomConnection {
 			open: this.#options.open,
 			tracker: this.#tracker,
 			onStatus: (status) => {
-				if (status === "open") this.#opened();
+				if (generation === this.#generation && status === "open")
+					this.#opened();
 			},
-			onRefused: (code) => this.#refusedBy(code),
-			onClose: (code) => this.#closedBy(code),
+			onRefused: (code) => {
+				if (generation === this.#generation) this.#refusedBy(code);
+			},
+			onClose: (code) => {
+				if (generation === this.#generation) this.#closedBy(code);
+			},
 		});
+		this.#cancelWatchdog = this.#schedule(
+			() => this.#connectTimedOut(generation),
+			CONNECT_TIMEOUT_MS,
+		);
 		this.#emit();
 	}
 
 	#opened(): void {
+		this.#cancelConnectWatch();
 		this.#status = "live";
 		this.#attempt = 0;
 		this.#emit();
 	}
 
+	#cancelConnectWatch(): void {
+		this.#cancelWatchdog?.();
+		this.#cancelWatchdog = undefined;
+	}
+
+	/** An attempt that did not open in time is given up: its socket is closed and a retry is scheduled. */
+	#connectTimedOut(generation: number): void {
+		// Every exit from an attempt cancels its watchdog, so a watchdog that runs is for the current attempt.
+		if (generation !== this.#generation) return;
+		this.#generation += 1;
+		this.#cancelWatchdog = undefined;
+		this.#socket.close();
+		this.#retry();
+	}
+
 	#closedBy(code: number): void {
+		this.#cancelConnectWatch();
 		if (code === CLOSE_ACCESS_ENDED) {
 			this.#accessEnded = true;
 			this.#status = "closed";
@@ -177,6 +215,7 @@ export class RoomConnection {
 	}
 
 	#retry(): void {
+		this.#cancelConnectWatch();
 		this.#status = "reconnecting";
 		const delay = backoffDelay(this.#attempt, this.#random());
 		this.#attempt += 1;
@@ -188,6 +227,7 @@ export class RoomConnection {
 	}
 
 	#refusedBy(code: string): void {
+		this.#cancelConnectWatch();
 		if (code === "rate-limited") {
 			this.#socket.close();
 			this.#retry();

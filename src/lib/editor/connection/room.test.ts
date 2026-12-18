@@ -12,6 +12,7 @@ import {
 import type { SocketLike } from "../source/socket.ts";
 import {
 	CLOSE_ACCESS_ENDED,
+	CONNECT_TIMEOUT_MS,
 	CLOSE_DRAINING,
 	RoomConnection,
 	type RoomState,
@@ -99,6 +100,12 @@ function setup(
 		onChange: (state) => states.push(state),
 	});
 	const socket = () => sockets.at(-1)!;
+	/** The retries that were scheduled; the connect watchdogs are not retries. */
+	const retries = () =>
+		scheduled.filter((entry) => entry.ms !== CONNECT_TIMEOUT_MS);
+	/** The watchdog of the newest attempt, if it is still waiting. */
+	const watchdog = () =>
+		scheduled.filter((entry) => entry.ms === CONNECT_TIMEOUT_MS).at(-1);
 	/** Runs the retry that is waiting, if any. */
 	const fire = () => {
 		const pending = scheduled.filter((entry) => !entry.cancelled);
@@ -107,7 +114,17 @@ function setup(
 		next.cancelled = true;
 		next.run();
 	};
-	return { doc, room, sockets, socket, scheduled, states, fire };
+	return {
+		doc,
+		room,
+		sockets,
+		socket,
+		scheduled,
+		states,
+		fire,
+		retries,
+		watchdog,
+	};
 }
 
 describe("RoomConnection", () => {
@@ -165,23 +182,23 @@ describe("RoomConnection", () => {
 	});
 
 	it("reconnects at once after a draining instance closes the connection", () => {
-		const { socket, sockets, scheduled, room } = setup();
+		const { socket, sockets, retries, room } = setup();
 		socket().onopen?.({});
 		socket().drop(CLOSE_DRAINING);
-		expect(scheduled).toHaveLength(0);
+		expect(retries()).toHaveLength(0);
 		expect(sockets).toHaveLength(2);
 		expect(room.state.status).toBe("connecting");
 	});
 
 	it("reconnects now when the page asks, and only while a retry waits", () => {
-		const { socket, sockets, room, scheduled } = setup();
+		const { socket, sockets, room, retries } = setup();
 		socket().onopen?.({});
 		room.reconnectNow();
 		expect(sockets).toHaveLength(1);
 		socket().drop(1006);
 		room.reconnectNow();
 		expect(sockets).toHaveLength(2);
-		expect(scheduled.at(-1)?.cancelled).toBe(true);
+		expect(retries().at(-1)?.cancelled).toBe(true);
 	});
 
 	it("stops and is read-only when the access ended", () => {
@@ -194,7 +211,7 @@ describe("RoomConnection", () => {
 			unsaved: false,
 			refusal: undefined,
 		});
-		expect(scheduled).toHaveLength(0);
+		expect(scheduled.filter((entry) => !entry.cancelled)).toHaveLength(0);
 		expect(sockets).toHaveLength(1);
 		room.reconnectNow();
 		expect(sockets).toHaveLength(1);
@@ -249,14 +266,57 @@ describe("RoomConnection", () => {
 	});
 
 	it("restarts the connection after a rate-limited message", () => {
-		const { socket, sockets, room, scheduled, fire } = setup();
+		const { socket, sockets, room, retries, fire } = setup();
 		socket().onopen?.({});
 		socket().deliver(refusal("rate-limited"));
 		expect(sockets[0]!.closes).toEqual([1000]);
 		expect(room.state.status).toBe("reconnecting");
 		fire();
 		expect(sockets).toHaveLength(2);
-		expect(scheduled).toHaveLength(1);
+		expect(retries()).toHaveLength(1);
+	});
+
+	it("gives up an attempt that does not open in time, retries it, and ignores the late socket", () => {
+		const { socket, sockets, room, retries, watchdog, fire } = setup({
+			random: () => 0.5,
+		});
+		expect(watchdog()?.ms).toBe(CONNECT_TIMEOUT_MS);
+		const timedOut = watchdog()!;
+		timedOut.cancelled = true;
+		timedOut.run();
+		// The socket wrapper closes with the normal closure code.
+		expect(sockets[0]!.closes).toEqual([1000]);
+		expect(room.state.status).toBe("reconnecting");
+		expect(retries().at(-1)?.ms).toBe(250);
+		// The socket of the given-up attempt may still answer: that must change nothing.
+		socket().onopen?.({});
+		expect(room.state.status).toBe("reconnecting");
+		fire();
+		expect(sockets).toHaveLength(2);
+		expect(room.state.status).toBe("connecting");
+	});
+
+	it("ignores a refusal and a drop from the socket of an attempt that was given up", () => {
+		const { sockets, room, retries, watchdog } = setup({
+			random: () => 0.5,
+		});
+		const timedOut = watchdog()!;
+		timedOut.cancelled = true;
+		timedOut.run();
+		const retriesBefore = retries().length;
+		sockets[0]!.deliver(refusal("rate-limited"));
+		sockets[0]!.drop(1006);
+		expect(retries()).toHaveLength(retriesBefore);
+		expect(sockets).toHaveLength(1);
+		expect(room.state.status).toBe("reconnecting");
+	});
+
+	it("cancels the connect watchdog once the connection opens", () => {
+		const { socket, room, watchdog } = setup();
+		const pending = watchdog()!;
+		socket().onopen?.({});
+		expect(pending.cancelled).toBe(true);
+		expect(room.state.status).toBe("live");
 	});
 
 	it("ignores refusals that do not change the room", () => {
