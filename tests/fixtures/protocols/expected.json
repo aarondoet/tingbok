@@ -2,6 +2,7 @@
 	"pathological/empty-file.md": ["core/date-missing"],
 	"pathological/front-matter-only.md": ["core/schema-invalid"],
 	"pathological/no-front-matter.md": ["core/date-missing"],
+	"pathological/date-ambiguous.md": ["core/date-ambiguous", "core/unknown-key"],
 	"pathological/date-missing-with-body.md": [
 		"core/date-missing",
 		"core/schema-invalid"
