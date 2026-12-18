@@ -113,6 +113,25 @@ export default defineServer({
 	setup: (ctx) => {
 		const deps = (): MailDeps => ({
 			db: ctx.db,
+			// The calendar plugin, when it runs, writes the invitation's event; its UID names the protocol, so a
+			// repeated invitation carries the same event.
+			invitationIcs: async (protocol) => {
+				const calendar = ctx.plugins.get("builtin:calendar");
+				if (calendar === undefined) return undefined;
+				const zone = await ctx.time.getTimezone({ protocolId: protocol.id });
+				return calendar.buildICS([
+					{
+						event: {
+							uid: `invitation-${protocol.id}@${new URL(ctx.config.baseUrl).host}`,
+							stamp: Temporal.Now.instant(),
+							title: protocol.title,
+							start: protocol.date,
+							status: "CONFIRMED",
+						},
+						zone,
+					},
+				]);
+			},
 			storage: ctx.storage,
 			rateLimit: ctx.rateLimit,
 			now: () => Temporal.Now.instant(),

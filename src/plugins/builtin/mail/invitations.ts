@@ -14,6 +14,7 @@ import { planRecipients } from "./recipients.ts";
 import {
 	dispatch,
 	type MailDeps,
+	type NewFile,
 	type NewMail,
 	type ProtocolsLike,
 	queueMails,
@@ -94,6 +95,36 @@ async function contextOf(
 }
 
 /**
+ * The ICS file of an invitation: the protocol's date and time as an event, when a calendar plugin runs. A lock
+ * notice has none.
+ */
+async function invitationFiles(
+	deps: MailDeps,
+	kind: RuleMailKind,
+	protocol: {
+		id: string;
+		date: Temporal.PlainDate | Temporal.PlainDateTime;
+		title?: string;
+	},
+	typeName: string,
+): Promise<NewFile[] | undefined> {
+	if (kind !== "invitation") return undefined;
+	const text = await deps.invitationIcs({
+		id: protocol.id,
+		title: protocol.title ?? typeName,
+		date: protocol.date,
+	});
+	if (text === undefined) return undefined;
+	return [
+		{
+			filename: "invitation.ics",
+			contentType: "text/calendar",
+			content: new TextEncoder().encode(text),
+		},
+	];
+}
+
+/**
  * Queues the mails of one rule run: one per recipient in the recipient's own language, and a log row for each
  * target that is left out. A run whose protocol is gone queues nothing.
  */
@@ -105,6 +136,7 @@ export async function queueRuleMails(
 	const context = await contextOf(deps.protocols, run.protocolId);
 	if (context === undefined) return;
 	const { protocol, typeName, agenda } = context;
+	const files = await invitationFiles(deps, run.kind, protocol, typeName);
 	const plan = await planRecipients(
 		config.recipients.map((recipient) => ({
 			target: recipient.target,
@@ -148,6 +180,7 @@ export async function queueRuleMails(
 			access: "public",
 			protocolId: protocol.id,
 			typeId: run.typeId,
+			...(files === undefined ? {} : { files }),
 		});
 	}
 	await dispatch(deps, await queueMails(deps, mails));

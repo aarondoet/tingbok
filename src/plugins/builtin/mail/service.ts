@@ -110,9 +110,21 @@ export interface ProtocolsLike {
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 }
 
+/** The protocol an invitation is about, as its iCalendar text needs it. */
+export type InvitationProtocol = {
+	id: string;
+	title: string;
+	date: Temporal.PlainDate | Temporal.PlainDateTime;
+};
+
 /** The services of the queue: the plugin's context, or fakes in tests. */
 export type MailDeps = {
 	db: PluginDb;
+	/**
+	 * The iCalendar text of an invitation to a protocol: an event at the protocol's date and time. `undefined` when
+	 * no calendar plugin runs, so the invitation goes out without an ICS.
+	 */
+	invitationIcs: (protocol: InvitationProtocol) => Promise<string | undefined>;
 	storage: ServerContext["storage"];
 	rateLimit: ServerContext["rateLimit"];
 	now: () => Temporal.Instant;
