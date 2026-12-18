@@ -716,3 +716,116 @@ describe("API keys and the budget of visitors", () => {
 		expect(Number(over.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
 	});
 });
+
+describe("the agenda and the attachments", () => {
+	/** A committed attachment file, named by the test's own key. */
+	async function storedFile(): Promise<string> {
+		// raw-sql: a committed attachment file for the listing tests.
+		const [row] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, size, sha256, mime, kind, delete_after)
+			VALUES (${`files/api-${randomUUID()}`}, 'committed', 1234, ${"0".repeat(64)}, 'application/pdf', 'attachment', now())
+			RETURNING id`;
+		return row!.id as string;
+	}
+
+	it("lists the public agenda in order to a visitor, leaving out an internal item and its heading", async () => {
+		const published = await fixtureProtocol({ published: true });
+		const visitor = await get(`/protocols/${published}/agenda`);
+		expect(visitor.status).toBe(200);
+		expect(visitor.body.items).toEqual([
+			{
+				position: 0,
+				anchor: expect.any(String),
+				title: "Welcome",
+				internal: false,
+			},
+			{
+				position: 1,
+				anchor: expect.any(String),
+				title: "Complaints",
+				internal: false,
+			},
+		]);
+		const body = JSON.stringify(visitor.body);
+		expect(body).not.toContain("Salary review");
+		expect(body).not.toContain("Personnel matter");
+		expectNoMarkers(body);
+	});
+
+	it("gives the internal version to a reader of it, and refuses it to a reader without it", async () => {
+		const id = await fixtureProtocol();
+		const board_ = await get(`/protocols/${id}/agenda?version=internal`, {
+			actor: board,
+		});
+		expect(board_.status).toBe(200);
+		expect(
+			board_.body.items.map((item: { title: string }) => item.title),
+		).toEqual(["Welcome", "Personnel matter", "Complaints"]);
+		expect(
+			(await get(`/protocols/${id}/agenda?version=internal`, { actor: member }))
+				.status,
+		).toBe(403);
+		expect(
+			(await get(`/protocols/${id}/agenda`, { actor: member })).status,
+		).toBe(200);
+	});
+
+	it("is missing for an unknown protocol and for a key without the protocol scope, and a visitor is told to sign in for a draft", async () => {
+		const id = await fixtureProtocol();
+		expect(
+			(await get(`/protocols/${randomUUID()}/agenda`, { actor: board })).status,
+		).toBe(404);
+		expect((await get(`/protocols/${id}/agenda`)).status).toBe(401);
+		expect(
+			(
+				await get(`/protocols/${id}/agenda`, {
+					scopes: ["core:meeting-type.read"],
+				})
+			).status,
+		).toBe(404);
+	});
+
+	it("lists the attachments a reader may see: an internal one only to a reader of the internal text", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const suffix = randomUUID().slice(0, 8);
+		await database.sql`
+			INSERT INTO protocol_attachment (protocol_id, name, access, file_id) VALUES
+				(${id}, ${`Public-${suffix}.pdf`}, 'public', ${await storedFile()}),
+				(${id}, ${`Internal-${suffix}.pdf`}, 'internal', ${await storedFile()})`;
+		const names = (body: { items: { name: string }[] }) =>
+			body.items.map((item) => item.name);
+		const visitor = await get(`/protocols/${id}/attachments`);
+		expect(visitor.status).toBe(200);
+		expect(names(visitor.body)).toEqual([`Public-${suffix}.pdf`]);
+		expect(visitor.body.items[0]).toEqual({
+			id: expect.any(String),
+			name: `Public-${suffix}.pdf`,
+			access: "public",
+			mime: "application/pdf",
+			size: 1234,
+		});
+		expect(
+			names(
+				(await get(`/protocols/${id}/attachments`, { actor: member })).body,
+			),
+		).toEqual([`Public-${suffix}.pdf`]);
+		expect(
+			names((await get(`/protocols/${id}/attachments`, { actor: board })).body),
+		).toEqual([`Internal-${suffix}.pdf`, `Public-${suffix}.pdf`]);
+	});
+
+	it("is missing for an unknown protocol and for a key without the protocol scope", async () => {
+		const id = await fixtureProtocol({ published: true });
+		expect(
+			(await get(`/protocols/${randomUUID()}/attachments`, { actor: board }))
+				.status,
+		).toBe(404);
+		expect(
+			(
+				await get(`/protocols/${id}/attachments`, {
+					scopes: ["core:meeting-type.read"],
+				})
+			).status,
+		).toBe(404);
+	});
+});

@@ -12,14 +12,20 @@ import type { DirectoryEntry } from "@tingbok/plugin-sdk";
 import { filterCondition } from "../permissions/filter.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, PermissionId } from "../permissions/types.ts";
-import { PROTOCOL_STATUSES } from "../db/schema/protocol.ts";
+import { ACCESS_VALUES, PROTOCOL_STATUSES } from "../db/schema/protocol.ts";
 import {
 	attributionOf,
 	listVersions,
 	readProtocolText,
 	type ProtocolAccessDeps,
 } from "../protocol-access/index.ts";
-import { protocolRefOf } from "../protocol-access/access.ts";
+import {
+	canRead,
+	canReadInternal,
+	protocolRefOf,
+} from "../protocol-access/access.ts";
+import { agendaOf } from "../indexer/project.ts";
+import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import { raise } from "../errors.ts";
 import type { AuditRequest } from "../audit/log.ts";
 import { listAttachments } from "../attachments/index.ts";
@@ -349,6 +355,79 @@ const getAttribution: ApiOperation = {
 	},
 };
 
+const AgendaItemView = v.object({
+	position: v.number(),
+	anchor: v.string(),
+	title: v.string(),
+	internal: v.boolean(),
+});
+
+const AttachmentView = v.object({
+	id: v.string(),
+	name: v.string(),
+	access: v.picklist(ACCESS_VALUES),
+	mime: v.string(),
+	size: v.number(),
+});
+
+/**
+ * The agenda: the level-2 headings of the text, in order (`core:protocol.read`). It is read from the same
+ * version of the text as the markdown, so an internal item reaches a public reader only as its public title.
+ */
+const listAgenda: ApiOperation = {
+	method: "GET",
+	path: "/protocols/{id}/agenda",
+	tag: "protocols",
+	summary: "List the agenda items of the protocol's text, in order",
+	permission: "core:protocol.read",
+	params: idParams,
+	query: versionQuery,
+	response: v.object({ items: v.array(AgendaItemView) }),
+	async run(input, ctx) {
+		const version =
+			(input.query.version as "public" | "internal" | undefined) ?? "public";
+		const text = await readProtocolText(ctx.deps, input.params.id!, ctx.actor, {
+			version,
+		});
+		if (text === undefined) return undefined;
+		const tree = parse(text, liveSyntaxRegistry().parseOptions);
+		return {
+			items: agendaOf(tree as never).map(
+				({ position, anchor, title, internal }) => ({
+					position,
+					anchor,
+					title,
+					internal,
+				}),
+			),
+		};
+	},
+};
+
+/**
+ * The attachments' metadata (`core:protocol.read`). An internal attachment is listed only to a reader of the
+ * internal text; its file is not served by this API.
+ */
+const listAttachmentsOp: ApiOperation = {
+	method: "GET",
+	path: "/protocols/{id}/attachments",
+	tag: "protocols",
+	summary:
+		"List the protocol's attachments; internal ones only to a reader of internal text",
+	permission: "core:protocol.read",
+	params: idParams,
+	query: noQuery,
+	response: v.object({ items: v.array(AttachmentView) }),
+	async run(input, ctx) {
+		const id = input.params.id!;
+		if (!(await canRead(ctx.deps, ctx.actor, id))) return undefined;
+		const internal = await canReadInternal(ctx.deps, ctx.actor, id);
+		return {
+			items: await listAttachments(ctx.deps.database, id, { internal }),
+		};
+	},
+};
+
 /**
  * The rules that read the people directory. The directory is internal data, so the diagnostics of the
  * public version leave these rules out (a reader could learn a person's archived status from them).
@@ -530,6 +609,8 @@ export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	getMarkdown,
 	listHistory,
 	getAttribution,
+	listAgenda,
+	listAttachmentsOp,
 	getDiagnostics,
 	appendToItemOp,
 	publishOp,
