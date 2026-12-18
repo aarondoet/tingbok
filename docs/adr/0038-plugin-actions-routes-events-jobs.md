@@ -33,6 +33,6 @@ Three facts constrain the design:
 - The generated declarations must exist before the type check. `npm run check` generates them; a plugin added to `plugins.config.ts` changes the generated file.
 - Action permissions are checked in the handler, not by the remote wrapper: the remote command declares that each action checks its own permission. Each action's permission is declared with the action.
 - Actions with `audit: true` cannot be registered until their audit design (for example an audit outbox event) is decided. This is a known gap.
-- Token routes answer 401 to every request until P9-5 provides API tokens. Webhooks receive events but deliver nothing until P9-6.
+- **Status:** token routes admit a bearer token once the API key subsystem (P9-5) verifies it, and webhook events are delivered by the webhook subsystem (P9-6). Both were stubs when this decision was written: token routes answered 401 and the webhook stub only acknowledged events.
 - Event names contain `/`. Subscriptions in webhooks and the outbox use the same names, and the outbox check accepts both the core and the plugin form.
 - The registrations only run once the plugin registry applies an enablement (P3-9). Until then they are exercised by tests, as the plugin runtime's other parts are.
