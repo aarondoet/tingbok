@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appEnv } from "../../playwright.config.ts";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
-import { expect, test as base } from "./test.ts";
+import type { APIRequestContext } from "@playwright/test";
+import { expect as playwrightExpect, test as base } from "./test.ts";
 
 /*
  * The development server with a plugin folder outside the host (`plugins.local.ts`, a `path:` entry), as
@@ -130,6 +131,26 @@ async function writeFiles(
 
 type DevApp = { url: string; folder: string };
 
+/** The greeting's text, or undefined when the request fails (the dev server closed the connection). */
+const greetingText = (
+	request: APIRequestContext,
+	baseURL: string | undefined,
+) =>
+	request.get(`${baseURL}${GREETING}`).then(
+		(response) => response.text(),
+		() => undefined,
+	);
+
+/** The greeting's status, or 0 when the request fails (the dev server closed the connection). */
+const greetingStatus = (
+	request: APIRequestContext,
+	baseURL: string | undefined,
+) =>
+	request.get(`${baseURL}${GREETING}`).then(
+		(response) => response.status(),
+		() => 0,
+	);
+
 const test = base.extend<object, { devApp: DevApp }>({
 	devApp: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern.
@@ -173,6 +194,34 @@ const test = base.extend<object, { devApp: DevApp }>({
 						{ timeout: 240_000, intervals: [1_000] },
 					)
 					.toBe(200);
+				// The first request of a module compiles it: warm the page and the route the tests read. Any answer will
+				// do: the plugin is still disabled here, so the page answers 404 until the first test enables it.
+				await expect
+					.poll(
+						() =>
+							fetch(`${url}${ROUTE}`).then(
+								(r) => r.status,
+								() => 0,
+							),
+						{
+							timeout: 240_000,
+							intervals: [1_000],
+						},
+					)
+					.not.toBe(0);
+				await expect
+					.poll(
+						() =>
+							fetch(`${url}${GREETING}`).then(
+								(r) => r.status,
+								() => 0,
+							),
+						{
+							timeout: 240_000,
+							intervals: [1_000],
+						},
+					)
+					.not.toBe(0);
 				await use({ url, folder });
 			} finally {
 				server.kill("SIGTERM");
@@ -187,6 +236,12 @@ const test = base.extend<object, { devApp: DevApp }>({
 		await use(devApp.url);
 	},
 });
+
+/*
+ * The dev server compiles a module on its first request and reloads the page after each edit, which takes
+ * several seconds on a busy runner: every assertion here waits longer than the default five seconds.
+ */
+const expect = playwrightExpect.configure({ timeout: 60_000 });
 
 test.describe.configure({ mode: "serial" });
 // The dev server compiles on demand and each edit waits for a rebuild and a reload: longer than the default.
@@ -218,9 +273,7 @@ test.describe("development server hot reload", () => {
 		);
 		await expect(page.getByText("Client one")).toBeVisible();
 		await expect
-			.poll(async () => (await request.get(`${baseURL}${GREETING}`)).text(), {
-				timeout: 60_000,
-			})
+			.poll(() => greetingText(request, baseURL), { timeout: 60_000 })
 			.toBe("Greeting one");
 		await expectAccessible();
 	});
@@ -285,9 +338,7 @@ test.describe("development server hot reload", () => {
 			}),
 		);
 		await expect
-			.poll(async () => (await request.get(`${baseURL}${GREETING}`)).text(), {
-				timeout: 60_000,
-			})
+			.poll(() => greetingText(request, baseURL), { timeout: 60_000 })
 			.toBe("Greeting two");
 	});
 
@@ -306,9 +357,7 @@ test.describe("development server hot reload", () => {
 			}),
 		);
 		await expect
-			.poll(async () => (await request.get(`${baseURL}${GREETING}`)).status(), {
-				timeout: 60_000,
-			})
+			.poll(() => greetingStatus(request, baseURL), { timeout: 60_000 })
 			.toBe(404);
 		await writeFiles(
 			devApp.folder,
@@ -319,9 +368,7 @@ test.describe("development server hot reload", () => {
 			}),
 		);
 		await expect
-			.poll(async () => (await request.get(`${baseURL}${GREETING}`)).text(), {
-				timeout: 60_000,
-			})
+			.poll(() => greetingText(request, baseURL), { timeout: 60_000 })
 			.toBe("Greeting three");
 	});
 });
