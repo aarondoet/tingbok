@@ -437,11 +437,12 @@ describe("the actions' connections", () => {
 		const askInTransaction = () =>
 			host
 				.db(MEETINGS)
-				.transaction((tx) =>
-					action.def.handler(
-						{ protocolId: PROTOCOL } as never,
-						{ db: tx, actor: { kind: "system" } } as never,
-					),
+				.transaction(
+					(tx) =>
+						action.def.handler(
+							{ protocolId: PROTOCOL } as never,
+							{ db: tx, actor: { kind: "system" } } as never,
+						) as Promise<unknown>,
 				);
 		await expect(
 			Promise.all([askInTransaction(), askInTransaction()]),
