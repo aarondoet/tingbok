@@ -264,3 +264,24 @@ export const ruleRun = pgTable(
 		check("rule_run_rule", sql`length(${table.rule}) BETWEEN 1 AND 200`),
 	],
 );
+
+/**
+ * The `#tag` names a protocol's text uses, written by the indexer in the same transaction as its agenda.
+ * They feed the editors' tag completion; the names are read only through the permission filter of the
+ * protocol's meeting type, so a tag that appears only in internal text stays with its readers.
+ */
+// raw-sql: a check constraint on the tag, which Drizzle expresses as SQL.
+export const protocolTag = pgTable(
+	"protocol_tag",
+	{
+		protocolId: uuid("protocol_id")
+			.notNull()
+			.references(() => protocol.id, { onDelete: "cascade" }),
+		tag: text("tag").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.protocolId, table.tag] }),
+		index("protocol_tag_tag").on(table.tag),
+		check("protocol_tag_tag_not_empty", sql`length(${table.tag}) > 0`),
+	],
+);

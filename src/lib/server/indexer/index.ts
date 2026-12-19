@@ -14,6 +14,7 @@ import { getTimezone } from "#lib/time/timezone.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
 import { assignIds } from "#lib/syntax/edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
+import { tagsIn } from "#lib/syntax/inline.ts";
 import {
 	createSyntaxRegistry,
 	type SyntaxRegistry,
@@ -33,6 +34,7 @@ import {
 } from "../protocol-access/document.ts";
 import type { AppendIn } from "../protocol-access/history.ts";
 import { indexableTree, projectTree } from "./project.ts";
+import { replaceProtocolTags } from "./tags.ts";
 
 export { INDEX_JOB, REINDEX_JOB };
 export { staleProtocols };
@@ -167,6 +169,7 @@ export async function indexProtocol(
 				.insert(agendaItem)
 				.values(projection.agenda.map((item) => ({ protocolId, ...item })));
 		}
+		await replaceProtocolTags(tx, protocolId, tagsIn(tree));
 
 		// Plugin projections: live-activated namespaces only (a compile handles the others).
 		const visible = indexableTree(tree, registry);
