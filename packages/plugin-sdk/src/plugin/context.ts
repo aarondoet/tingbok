@@ -619,6 +619,26 @@ export interface TextService {
 
 // ---- The server context ---------------------------------------------------------------------
 
+/** The actor a predicate of `ctx.availability` is asked about. */
+export interface AvailabilityActor {
+	kind: "user" | "token" | "system" | "anonymous";
+	id?: string;
+}
+
+/**
+ * `ctx.availability`: named yes-or-no answers for the signed-in user. The host evaluates every active
+ * plugin's predicates on each request of the app shell and hands the results to the browser; the client
+ * reads a plugin's own answers with `ctx.availability(name)` as the `when` of a navigation item. A
+ * predicate that throws or does not answer `true` counts as unavailable. Names are plugin-local; the
+ * answer key is `<plugin>/<name>`. Predicates run on every navigation, so keep them cheap.
+ */
+export interface Availability {
+	define(
+		name: string,
+		predicate: (actor: AvailabilityActor) => boolean | Promise<boolean>,
+	): void;
+}
+
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
 	A extends ActionDeclarations = ActionDeclarations,
@@ -652,6 +672,11 @@ export interface ServerContext<
 	 */
 	identity: { assign(handler: IdentityAssign): void };
 	permissions: Permissions;
+	/**
+	 * Named yes-or-no answers for the signed-in user, read by the app's navigation through the client's
+	 * `ctx.availability(name)` (see `Availability`).
+	 */
+	availability: Availability;
 	auth: Auth;
 	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
@@ -754,4 +779,9 @@ export interface ClientContext {
 	version: string;
 	ui: UiExtensions;
 	plugins: PluginAccess<PluginClientExports>;
+	/**
+	 * The current answer of one of this plugin's server predicates (`ctx.availability.define`), as a
+	 * reactive condition for `when`. False until the host has sent the answer, and for unknown names.
+	 */
+	availability(name: string): SlotCondition;
 }

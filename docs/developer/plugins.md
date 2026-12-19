@@ -265,6 +265,10 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 `ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
 
+## Navigation availability
+
+`ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.
+
 ## Signatures
 
 The SDK takes one options object instead of three or more positional arguments, so a parameter can be added later without breaking a call. A call names what it passes, for example `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` and `ctx.permissions.allows({ actor, permission, groups })`. Two positional arguments are used only when both are required and of different kinds, such as a name and a payload.

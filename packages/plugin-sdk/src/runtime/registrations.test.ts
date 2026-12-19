@@ -379,6 +379,33 @@ describe("identity handlers", () => {
 	});
 });
 
+describe("availability predicates", () => {
+	const predicate = () => true;
+
+	it("keys each predicate by its plugin, answer for active plugins only and are dropped when forgotten", () => {
+		const { registrations, todos } = setup([TODOS]);
+		expect(registrations.availabilityPredicates()).toEqual([]);
+		todos.availability.define("jobs", predicate);
+		registrations.registrar(OTHER).availability.define("jobs", predicate);
+		expect(registrations.availabilityPredicates()).toEqual([
+			{ key: `${TODOS}/jobs`, plugin: TODOS, predicate },
+		]);
+		expect(() => todos.availability.define("jobs", predicate)).toThrow("twice");
+		registrations.forget(TODOS);
+		expect(registrations.availabilityPredicates()).toEqual([]);
+	});
+
+	it("refuses a name that is not a lowercase word", () => {
+		const { todos } = setup([TODOS]);
+		expect(() => todos.availability.define("Jobs", predicate)).toThrow(
+			"not a lowercase name",
+		);
+		expect(() => todos.availability.define("", predicate)).toThrow(
+			"not a lowercase name",
+		);
+	});
+});
+
 describe("active routes", () => {
 	it("lists the routes of the active plugins only", () => {
 		const { registrations, todos } = setup([TODOS]);

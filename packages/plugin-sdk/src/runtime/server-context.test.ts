@@ -17,6 +17,8 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 		jobs: { define: vi.fn(), enqueue: vi.fn() },
 		events: { define: vi.fn() },
 		sitemap: { register: vi.fn() },
+		identity: { assign: vi.fn() },
+		availability: { define: vi.fn() },
 	};
 	return {
 		id,
@@ -53,6 +55,17 @@ describe("the server context", () => {
 		expect(s.localeOf).toHaveBeenCalledWith("user-1");
 		expect(await ctx.time.getTimezone({ user: "u" })).toBe("Europe/Berlin");
 		expect(s.timeZone).toHaveBeenCalledWith({ user: "u" });
+	});
+
+	it("registers its availability predicates with the host, under the plugin's own registrations", () => {
+		const s = services();
+		const ctx = buildServerContext(s);
+		const predicate = () => true;
+		ctx.availability.define("jobs", predicate);
+		expect(
+			(s.registrations as unknown as { availability: { define: unknown } })
+				.availability.define,
+		).toHaveBeenCalledWith("jobs", predicate);
 	});
 
 	it("opens the plugin's own database when it is first used", () => {
