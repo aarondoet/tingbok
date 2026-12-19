@@ -316,6 +316,7 @@ export async function startFakeCaldav(
 		}
 		send(response, 405);
 	});
+	// eslint-disable-next-line tingbok/no-bus-transport -- a test-only server on this machine, not the bus.
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const port = (server.address() as AddressInfo).port;
 	const url = `http://127.0.0.1:${port}`;

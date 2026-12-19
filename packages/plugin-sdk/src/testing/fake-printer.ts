@@ -1,6 +1,7 @@
 /**
- * A fake IPP printer for printing tests: an in-process HTTP server that decodes the IPP requests the
- * printer plugin sends (RFC 8010) and answers Get-Printer-Attributes, Print-Job and Get-Job-Attributes.
+ * A fake IPP printer for the printer plugin's tests, an in-process HTTP server. It decodes the IPP requests
+ * the printer plugin sends (RFC 8010) with the testkit's copy of the codec (`ipp.ts`), and answers
+ * Get-Printer-Attributes, Print-Job and Get-Job-Attributes.
  * It keeps every document it receives, with the attributes of its job, so a test can assert exactly
  * what the printer was asked to print. Runs in-process, so it needs no container.
  *
@@ -23,7 +24,7 @@ import {
 	JOB_STATE,
 	OPERATION,
 	valueOf,
-} from "../../src/plugins/builtin/printer/ipp.ts";
+} from "./ipp.ts";
 
 export type FakePrinterMode = "ok" | "reject" | "drop" | "offline";
 
@@ -168,6 +169,7 @@ export async function startFakePrinter(): Promise<FakePrinter> {
 			});
 		},
 	);
+	// eslint-disable-next-line tingbok/no-bus-transport -- a test-only server on this machine, not the bus.
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const { port } = server.address() as AddressInfo;
 

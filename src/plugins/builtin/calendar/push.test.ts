@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-	type FakeCaldav,
-	startFakeCaldav,
-} from "../../../../tests/helpers/fake-caldav.ts";
+import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import type { DavConnection } from "./dav.ts";
 import { createObject, updateObject } from "./dav.ts";
 import { filenameFor, PushError, putEvent, removeObject } from "./push.ts";

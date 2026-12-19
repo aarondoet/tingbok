@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type FakePrinter,
 	startFakePrinter,
-} from "../../../../tests/helpers/fake-printer.ts";
+} from "@tingbok/plugin-sdk/testing";
 import { encodeRequest, OPERATION } from "./ipp.ts";
 import { beforeSend, httpUri, IppSendError, sendIpp } from "./transport.ts";
 

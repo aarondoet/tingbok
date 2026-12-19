@@ -1,9 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { m } from "./i18n.gen.js";
-import {
-	type FakeCaldav,
-	startFakeCaldav,
-} from "../../../../tests/helpers/fake-caldav.ts";
+import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import {
 	createObject,
 	connectionFailure,
