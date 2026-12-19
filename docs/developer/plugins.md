@@ -144,7 +144,7 @@ The testkit runs your plugins with the same runtime the application uses: the sa
 
 | Import | What it gives you |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` and `FakeClock`. |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` and `FakeClock`, and in-process fakes of the services plugins talk to: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) and `startFakeMail` (an SMTP server that records what it receives). |
 | `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, a Vite plugin for Vitest that gives the SDK's components their texts and processes the theme stylesheet. |
 | `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | The runtime itself, for tests of its pieces (`/runtime/database` is Node only). |
 

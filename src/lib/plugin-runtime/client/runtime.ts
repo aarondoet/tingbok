@@ -140,8 +140,13 @@ export type ActionCaller = (
 	input: unknown,
 ) => Promise<unknown>;
 
+/** Told when a component of `consumer` reads `plugin`, which it does not declare as a dependency. */
+export type UndeclaredRead = (consumer: PluginId, plugin: PluginId) => void;
+
 export class ClientRuntime implements ClientAccess {
 	readonly #manifests = new Map<PluginId, PluginManifest>();
+	readonly #undeclared: UndeclaredRead | undefined;
+	readonly #reported = new Set<string>();
 	readonly #versions = new Map<PluginId, string>();
 	readonly #exports = new Map<PluginId, unknown>();
 	readonly #slots = new Map<string, SlotEntry[]>();
@@ -160,9 +165,11 @@ export class ClientRuntime implements ClientAccess {
 		plugins: readonly LoadedClientPlugin[],
 		call?: ActionCaller,
 		availability: Availability = new Availability(),
+		undeclared?: UndeclaredRead,
 	) {
 		this.#call = call;
 		this.#availability = availability;
+		this.#undeclared = undeclared;
 		for (const plugin of plugins) this.#enable(plugin);
 	}
 
@@ -239,11 +246,19 @@ export class ClientRuntime implements ClientAccess {
 			get: <Id extends PluginId>(
 				id: Id,
 				options?: { version?: VersionOption },
-			): ExportsOf<PluginClientExports, Id> | undefined =>
-				this.#accepts(consumer, id, options?.version)
+			): ExportsOf<PluginClientExports, Id> | undefined => {
+				if (
+					consumer !== undefined &&
+					id !== consumer &&
+					this.#declared(consumer, id) === undefined
+				) {
+					this.#reportUndeclared(consumer, id);
+				}
+				return this.#accepts(consumer, id, options?.version)
 					? (this.#exports.get(id) as
 							ExportsOf<PluginClientExports, Id> | undefined)
-					: undefined,
+					: undefined;
+			},
 			version: (id) => this.#versions.get(id),
 			satisfies: (id, range) => {
 				const version = this.#versions.get(id);
@@ -269,6 +284,17 @@ export class ClientRuntime implements ClientAccess {
 			range === "*" ||
 			satisfiesRange(version, range)
 		);
+	}
+
+	/**
+	 * Reports a read of a plugin the consumer does not declare, once per pair: a component renders again
+	 * and reads the same plugin each time.
+	 */
+	#reportUndeclared(consumer: PluginId, plugin: PluginId): void {
+		const key = `${consumer}\n${plugin}`;
+		if (this.#reported.has(key)) return;
+		this.#reported.add(key);
+		this.#undeclared?.(consumer, plugin);
 	}
 
 	#declared(consumer: PluginId | undefined, id: PluginId): string | undefined {

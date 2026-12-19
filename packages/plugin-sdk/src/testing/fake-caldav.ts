@@ -127,9 +127,9 @@ export async function startFakeCaldav(
 
 	const server: Server = createServer(async (request, response) => {
 		const body = await readBody(request);
-		const path = (request.url ?? "/").split("?")[0]!;
+		const path = request.url!.split("?")[0]!;
 		requests.push({
-			method: request.method ?? "GET",
+			method: request.method!,
 			path,
 			headers: request.headers,
 			body,
@@ -144,7 +144,7 @@ export async function startFakeCaldav(
 			send(response, 401, "", { "www-authenticate": 'Basic realm="fake"' });
 			return;
 		}
-		const method = request.method ?? "GET";
+		const method = request.method!;
 		if (method === "PROPFIND") {
 			if (path === "/" || path === BASE_PATH || path === `${BASE_PATH}/`) {
 				send(
@@ -316,6 +316,7 @@ export async function startFakeCaldav(
 		}
 		send(response, 405);
 	});
+	// eslint-disable-next-line tingbok/no-bus-transport -- a test-only server on this machine, not the bus.
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const port = (server.address() as AddressInfo).port;
 	const url = `http://127.0.0.1:${port}`;

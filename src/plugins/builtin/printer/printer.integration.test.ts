@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
 	type FakePrinter,
 	startFakePrinter,
-} from "../../../../tests/helpers/fake-printer.ts";
+} from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/en.json" with { type: "json" };

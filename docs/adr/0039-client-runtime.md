@@ -43,5 +43,5 @@ Each entry renders inside a `PluginScope`, which sets the plugin id as context. 
 - Versions are read from the manifests bundled into the build, so a plugin that is enabled but not bundled is skipped rather than failing the page.
 - `usePlugin` reads the runtime once while a component initialises. A plugin enabled or disabled while a page is open is not seen until the page is loaded again; live updates over the bus belong to P3-9.
 - Asynchronous client setup is refused. A plugin that needs to fetch data before it registers must do it in a page load or an action instead.
-- The server warns when a plugin reads another plugin it does not declare as a dependency. The client runtime does not warn yet: this is an open follow-up, not part of P3-10 as built.
+- The server warns when a plugin reads another plugin it does not declare as a dependency. The client runtime warns the same way, once per reader and plugin pair, in development builds only (`import.meta.env.DEV` in `load.ts`; a production build passes no reporter and keeps no text). Decided by the owner on 2026-12-19.
 - The runtime is revisited if the enablement list stops being available at render time, or if a plugin needs to register on the server for routes that are not pages.
