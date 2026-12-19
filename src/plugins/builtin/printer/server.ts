@@ -309,6 +309,12 @@ export default defineServer({
 				}));
 		};
 
+		// The jobs navigation link shows to a user who may print on at least one printer.
+		ctx.availability.define(
+			"jobs",
+			async (actor) => (await printersFor(actor)).length > 0,
+		);
+
 		ctx.actions.define("printers", {
 			...declared.printers,
 			permission: "builtin:printer.print",

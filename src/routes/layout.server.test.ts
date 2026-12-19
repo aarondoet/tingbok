@@ -23,6 +23,11 @@ vi.mock("#lib/server/i18n.ts", () => ({
 	languageOptions: (current: string) => [{ locale: current, label: "x" }],
 }));
 
+const availabilityAnswers = vi.hoisted(() =>
+	vi.fn(async () => ({ "builtin:printer/jobs": true })),
+);
+vi.mock("#lib/plugin-runtime/availability.ts", () => ({ availabilityAnswers }));
+
 const policy = vi.hoisted(() => ({ can: vi.fn() }));
 vi.mock("#lib/server/permissions/request.ts", () => ({
 	actorOf: (locals: { user?: { id: string } }) => ({
@@ -50,6 +55,7 @@ it("passes the locale, sources, zone, language options, version and no user to t
 		version: "1.2.3",
 		user: null,
 		adminSections: [],
+		availability: {},
 		plugins: ["builtin:todos"],
 		epoch: 3,
 		path: "/de/",
@@ -90,4 +96,28 @@ it("lists the administration sections the signed-in user may open", async () => 
 		url: new URL("http://localhost/"),
 	} as never);
 	expect(data).toMatchObject({ adminSections: ["audit"] });
+});
+
+it("sends the plugins' availability answers to the signed-in user only", async () => {
+	const signedIn = await load({
+		locals: {
+			i18n: { locale: "de", sources: [0], epoch: 0 },
+			timeZone: "UTC",
+			user: { id: "u1", name: "Ida", email: "ida@example.org", locale: "de" },
+		},
+		url: new URL("http://localhost/"),
+	} as never);
+	expect(signedIn).toMatchObject({
+		availability: { "builtin:printer/jobs": true },
+	});
+	expect(availabilityAnswers).toHaveBeenCalledWith(
+		expect.objectContaining({ kind: "user", id: "u1" }),
+	);
+	availabilityAnswers.mockClear();
+	const visitor = await load({
+		locals: { i18n: { locale: "de", sources: [0], epoch: 0 }, timeZone: "UTC" },
+		url: new URL("http://localhost/"),
+	} as never);
+	expect(visitor).toMatchObject({ availability: {} });
+	expect(availabilityAnswers).not.toHaveBeenCalled();
 });

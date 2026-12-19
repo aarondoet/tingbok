@@ -26,10 +26,19 @@ import {
 	type JobName,
 } from "./jobs.ts";
 import type { IdentityAssign } from "../syntax/types.ts";
+import type { AvailabilityActor } from "../plugin/context.ts";
+
+/** A predicate of `ctx.availability.define`. */
+export type AvailabilityPredicate = (
+	actor: AvailabilityActor,
+) => boolean | Promise<boolean>;
 import { OUTBOX_NAME_PATTERN } from "./outbox.ts";
 import { OUTBOX_TABLE, pluginSchemaName } from "./database.ts";
 
 export class RegistrationError extends Error {}
+
+/** A name of an availability: lowercase words, digits and dashes, as a plugin writes it in code. */
+const AVAILABILITY_NAME = /^[a-z][a-z0-9-]{0,62}$/;
 
 const ACTION_NAME = /^[a-zA-Z][a-zA-Z0-9-]*$/;
 const EVENT_NAME = /^[a-z][a-z0-9.-]*$/;
@@ -130,6 +139,16 @@ export type PluginRegistrations = {
 	};
 	sitemap: { register(source: SitemapSource): void };
 	identity: { assign(handler: IdentityAssign): void };
+	availability: {
+		define(name: string, predicate: AvailabilityPredicate): void;
+	};
+};
+
+/** One of a plugin's availability predicates, by its answer key (`<plugin>/<name>`). */
+export type RegisteredAvailability = {
+	key: string;
+	plugin: PluginId;
+	predicate: AvailabilityPredicate;
 };
 
 export type Registrations = {
@@ -164,6 +183,8 @@ export type Registrations = {
 	jobDefinitions(): JobDefinition[];
 	/** The server part of an identity owner or attach of an active plugin, if it registered one. */
 	identityAssignOf(plugin: PluginId): IdentityAssign | undefined;
+	/** The availability predicates of the active plugins. */
+	availabilityPredicates(): RegisteredAvailability[];
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
 	forget(plugin: PluginId): void;
 };
@@ -228,6 +249,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const events = new Set<string>();
 	const sitemaps: RegisteredSitemapSource[] = [];
 	const identities = new Map<PluginId, IdentityAssign>();
+	const availabilities = new Map<string, RegisteredAvailability>();
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -376,6 +398,22 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					identities.set(plugin, handler);
 				},
 			},
+			availability: {
+				define(name, predicate) {
+					if (!AVAILABILITY_NAME.test(name)) {
+						throw new RegistrationError(
+							`${plugin} registered the availability "${name}", which is not a lowercase name`,
+						);
+					}
+					const key = `${plugin}/${name}`;
+					if (availabilities.has(key)) {
+						throw new RegistrationError(
+							`${plugin} registered the availability "${name}" twice`,
+						);
+					}
+					availabilities.set(key, { key, plugin, predicate });
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -440,6 +478,8 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 		activeRoutes: () => routes.filter((entry) => active(entry.plugin)),
 		identityAssignOf: (plugin) =>
 			active(plugin) ? identities.get(plugin) : undefined,
+		availabilityPredicates: () =>
+			[...availabilities.values()].filter((entry) => active(entry.plugin)),
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {
 			for (const key of [...actions.keys()]) {
@@ -458,6 +498,9 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 				if (routes[i]!.plugin === plugin) routes.splice(i, 1);
 			}
 			identities.delete(plugin);
+			for (const key of [...availabilities.keys()]) {
+				if (key.startsWith(`${plugin}/`)) availabilities.delete(key);
+			}
 		},
 	};
 }

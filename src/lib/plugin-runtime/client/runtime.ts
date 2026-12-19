@@ -23,6 +23,7 @@ import {
 } from "@tingbok/plugin-sdk";
 import type { ClientAccess } from "@tingbok/plugin-sdk/client";
 import type { Component } from "svelte";
+import { Availability } from "./availability.svelte.ts";
 import {
 	literalCount,
 	matchSegments,
@@ -153,8 +154,15 @@ export class ClientRuntime implements ClientAccess {
 
 	readonly #call: ActionCaller | undefined;
 
-	constructor(plugins: readonly LoadedClientPlugin[], call?: ActionCaller) {
+	readonly #availability: Availability;
+
+	constructor(
+		plugins: readonly LoadedClientPlugin[],
+		call?: ActionCaller,
+		availability: Availability = new Availability(),
+	) {
 		this.#call = call;
+		this.#availability = availability;
 		for (const plugin of plugins) this.#enable(plugin);
 	}
 
@@ -280,6 +288,8 @@ export class ClientRuntime implements ClientAccess {
 			version: plugin.version,
 			ui: this.#ui(plugin.id, staged),
 			plugins: this.access(plugin.id),
+			availability: (name) => () =>
+				this.#availability.has(`${plugin.id}/${name}`),
 		};
 		let exported: unknown;
 		try {

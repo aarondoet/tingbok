@@ -4,6 +4,7 @@ import {
 	type PluginManifest,
 } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
+import { Availability } from "./availability.svelte.ts";
 import {
 	type AnyComponent,
 	type LoadedClientPlugin,
@@ -418,5 +419,29 @@ describe("exports and versions", () => {
 		expect(runtime.access("builtin:todos").version("builtin:calendar")).toBe(
 			"1.3.4",
 		);
+	});
+
+	it("reads a plugin's own availability answers from the store, reactively", () => {
+		const availability = new Availability({
+			"builtin:one/jobs": true,
+			"builtin:two/jobs": false,
+		});
+		let jobs: (() => boolean) | undefined;
+		let other: (() => boolean) | undefined;
+		new ClientRuntime(
+			[
+				plugin("builtin:one", "1.0.0", (ctx) => {
+					jobs = ctx.availability("jobs");
+					other = ctx.availability("unknown");
+				}),
+				plugin("builtin:two", "1.0.0"),
+			],
+			undefined,
+			availability,
+		);
+		expect(jobs!()).toBe(true);
+		expect(other!()).toBe(false);
+		availability.set({ "builtin:one/jobs": false });
+		expect(jobs!()).toBe(false);
 	});
 });

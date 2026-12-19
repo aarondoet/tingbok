@@ -63,6 +63,7 @@ import {
 import {
 	createRegistrations,
 	type RegisteredAction,
+	type RegisteredAvailability,
 	type RegisteredRoute,
 	type Registrations,
 } from "../runtime/registrations.ts";
@@ -256,6 +257,8 @@ export interface TestHost {
 	action(id: PluginId, name: string): RegisteredAction | undefined;
 	/** The server identity handler a running plugin registered, which answers the ID pass of its namespace. */
 	identityAssign(id: PluginId): IdentityAssign | undefined;
+	/** The availability predicates of the running plugins, keyed `<plugin>/<name>` (the root layout asks them). */
+	availabilityPredicates(): RegisteredAvailability[];
 	/** The actions and routes a running plugin registered. */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
@@ -1054,6 +1057,7 @@ export async function createTestHost(
 		settingsOf: (id) => settingsStores.get(id),
 		action: (id, name) => registrations.action(id, name),
 		identityAssign: (id) => registrations.identityAssignOf(id),
+		availabilityPredicates: () => registrations.availabilityPredicates(),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,
