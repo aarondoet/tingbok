@@ -16,9 +16,13 @@ import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { RateLimitDecision, RateLimitRule } from "../ratelimit/limiter.ts";
 import { API_PREFIX } from "./openapi.ts";
+import { Readable } from "node:stream";
+import { EMBEDDABLE_IMAGE_TYPES } from "#lib/syntax/images.ts";
+import { dispositionName } from "../attachments/headers.ts";
 import type {
 	ApiOperation,
 	ApiWrites,
+	Download,
 	OperationContext,
 } from "./operations.ts";
 
@@ -224,12 +228,33 @@ async function runOperation(
 			: problem(404, "not-found");
 	}
 	const headers = cacheHeaders(actor);
+	if (op.download) return downloadResponse(body as Download);
 	if (op.text) {
 		return new Response(String(body), {
 			headers: { ...headers, "content-type": "text/markdown; charset=utf-8" },
 		});
 	}
 	return Response.json(v.parse(op.response!, body), { headers });
+}
+
+/**
+ * A file's bytes with the headers the protocol's download route sends: its own type (never sniffed,
+ * sandboxed), inline only for raster images, and never held by a shared cache.
+ */
+function downloadResponse(file: Download): Response {
+	const inline = EMBEDDABLE_IMAGE_TYPES.includes(file.mime);
+	return new Response(Readable.toWeb(file.stream) as ReadableStream, {
+		headers: {
+			"content-type": file.mime,
+			"content-length": String(file.size),
+			"content-disposition": `${inline ? "inline" : "attachment"}; ${dispositionName(file.name)}`,
+			"x-content-type-options": "nosniff",
+			"content-security-policy": "sandbox; default-src 'none'",
+			"cross-origin-resource-policy": "same-origin",
+			etag: `"${file.sha256}"`,
+			"cache-control": "private, no-cache",
+		},
+	});
 }
 
 /**

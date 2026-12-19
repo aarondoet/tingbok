@@ -139,19 +139,29 @@ type OperationObject = Record<string, unknown>;
 /** The OpenAPI operation object of a core operation. */
 function coreOperation(op: ApiOperation): OperationObject {
 	const names = [...op.path.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!);
-	const success = op.text
+	const success = op.download
 		? {
-				description: "The protocol's text.",
-				content: { "text/markdown": { schema: { type: "string" } } },
-			}
-		: {
-				description: "The result.",
+				description:
+					"The file, with its own type: an image inline, any other type as a download.",
 				content: {
-					"application/json": {
-						schema: jsonSchemaOf(op.response!),
+					"application/octet-stream": {
+						schema: { type: "string", format: "binary" },
 					},
 				},
-			};
+			}
+		: op.text
+			? {
+					description: "The protocol's text.",
+					content: { "text/markdown": { schema: { type: "string" } } },
+				}
+			: {
+					description: "The result.",
+					content: {
+						"application/json": {
+							schema: jsonSchemaOf(op.response!),
+						},
+					},
+				};
 	// A write needs an API key: a session or a visitor cannot write (no cookie-authenticated POST).
 	const write = op.method === "POST";
 	return {

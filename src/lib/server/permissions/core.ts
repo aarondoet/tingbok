@@ -219,6 +219,7 @@ registerPermission({
 	label: m.permission_audit_read,
 	uses: [
 		"src/lib/admin-sections.ts",
+		"src/lib/server/api/operations.ts",
 		"src/lib/remote/audit.remote.ts",
 		"src/routes/(app)/admin/audit/+page.server.ts",
 		"src/routes/(app)/admin/audit/export/+server.ts",

@@ -6,7 +6,7 @@
 import * as Y from "@y/y";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -39,6 +39,8 @@ import {
 	type ApiEnv,
 } from "./router.ts";
 import { CORE_OPERATIONS } from "./operations.ts";
+import { appendAudit } from "../audit/log.ts";
+import { startStorage, stopStorage, storage } from "../storage/index.ts";
 
 useLocale("en");
 
@@ -827,5 +829,232 @@ describe("the agenda and the attachments", () => {
 				})
 			).status,
 		).toBe(404);
+	});
+});
+
+describe("the audit log and the attachment files", () => {
+	const ADMIN_ID = randomUUID();
+	const admin: Actor = {
+		kind: "user",
+		id: ADMIN_ID,
+		groups: new Set(["admin"]),
+	};
+
+	beforeAll(async () => {
+		await startStorage(config, { log: silent as never });
+	});
+	afterAll(() => {
+		stopStorage();
+	});
+
+	/** A committed file with bytes in storage, and its id. */
+	async function filed(bytes: string, mime: string): Promise<string> {
+		const key = `files/api-download-${randomUUID()}`;
+		await storage().put(key, new TextEncoder().encode(bytes), { mime });
+		// raw-sql: a committed attachment file whose bytes the test has stored.
+		const [row] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, size, sha256, mime, kind, delete_after)
+			VALUES (${key}, 'committed', ${bytes.length}, ${"0".repeat(64)}, ${mime}, 'attachment', now())
+			RETURNING id`;
+		return row!.id as string;
+	}
+
+	/** An attachment row of a protocol, and its id. */
+	async function attach(
+		protocolId: string,
+		name: string,
+		access: "public" | "internal",
+		fileId: string,
+	): Promise<string> {
+		// raw-sql: an attachment row for the download tests (the upload path is tested elsewhere).
+		const [row] = await database.sql`
+			INSERT INTO protocol_attachment (protocol_id, name, access, file_id)
+			VALUES (${protocolId}, ${name}, ${access}, ${fileId})
+			RETURNING id`;
+		return row!.id as string;
+	}
+
+	it("gives a public file to a visitor with the download headers, and an internal one only to a reader of internal text", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const publicFile = await attach(
+			id,
+			"Minutes.pdf",
+			"public",
+			await filed("%PDF-public", "application/pdf"),
+		);
+		const internalFile = await attach(
+			id,
+			"Salaries.pdf",
+			"internal",
+			await filed("%PDF-internal", "application/pdf"),
+		);
+
+		const visitor = await get(`/protocols/${id}/attachments/${publicFile}`);
+		expect(visitor.status).toBe(200);
+		expect(visitor.body).toBe("%PDF-public");
+		expect(visitor.headers.get("content-type")).toBe("application/pdf");
+		expect(visitor.headers.get("content-length")).toBe("11");
+		expect(visitor.headers.get("content-disposition")).toMatch(/^attachment;/);
+		expect(visitor.headers.get("x-content-type-options")).toBe("nosniff");
+		expect(visitor.headers.get("content-security-policy")).toBe(
+			"sandbox; default-src 'none'",
+		);
+		expect(visitor.headers.get("cache-control")).toBe("private, no-cache");
+		expect(visitor.headers.get("etag")).toMatch(/^"[0-9a-f]+"$/);
+
+		// A visitor is told to sign in for what it may not see, as for a missing one.
+		const hidden = await get(`/protocols/${id}/attachments/${internalFile}`);
+		expect(hidden.status).toBe(401);
+		expect(hidden.body).not.toContain("%PDF-internal");
+		expect(
+			(
+				await get(`/protocols/${id}/attachments/${internalFile}`, {
+					actor: member,
+				})
+			).status,
+		).toBe(404);
+
+		const reader = await get(`/protocols/${id}/attachments/${internalFile}`, {
+			actor: board,
+		});
+		expect(reader.status).toBe(200);
+		expect(reader.body).toBe("%PDF-internal");
+	});
+
+	it("answers a raster image inline and a missing file as a missing attachment", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const image = await attach(
+			id,
+			"Photo.png",
+			"public",
+			await filed("PNG-bytes", "image/png"),
+		);
+		const inline = await get(`/protocols/${id}/attachments/${image}`);
+		expect(inline.headers.get("content-disposition")).toMatch(/^inline;/);
+
+		// raw-sql: a file row whose bytes are not in storage (the file is gone).
+		const [gone] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, size, sha256, mime, kind, delete_after)
+			VALUES (${`files/api-gone-${randomUUID()}`}, 'committed', 4, ${"0".repeat(64)}, 'application/pdf', 'attachment', now())
+			RETURNING id`;
+		const lost = await attach(id, "Gone.pdf", "public", gone!.id as string);
+		// Signed in as a board member, so that a missing one is a 404 and not a sign-in request.
+		expect(
+			(await get(`/protocols/${id}/attachments/${lost}`, { actor: board }))
+				.status,
+		).toBe(404);
+		expect(
+			(
+				await get(`/protocols/${id}/attachments/${randomUUID()}`, {
+					actor: board,
+				})
+			).status,
+		).toBe(404);
+		expect(
+			(
+				await get(`/protocols/${randomUUID()}/attachments/${image}`, {
+					actor: board,
+				})
+			).status,
+		).toBe(404);
+		// raw-sql: an attachment whose file is still pending is not served.
+		const [pending] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, mime, kind, delete_after)
+			VALUES (${`files/api-pending-${randomUUID()}`}, 'pending', 'application/pdf', 'attachment', now())
+			RETURNING id`;
+		const unfinished = await attach(
+			id,
+			"Pending.pdf",
+			"public",
+			pending!.id as string,
+		);
+		expect(
+			(
+				await get(`/protocols/${id}/attachments/${unfinished}`, {
+					actor: board,
+				})
+			).status,
+		).toBe(404);
+		expect(
+			(
+				await get(`/protocols/${id}/attachments/${image}`, {
+					scopes: ["core:meeting-type.read"],
+				})
+			).status,
+		).toBe(404);
+	});
+
+	it("fails the request, and does not answer as missing, when storage fails for another reason", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const file = await attach(
+			id,
+			"Broken.pdf",
+			"public",
+			await filed("%PDF-broken", "application/pdf"),
+		);
+		const failing = vi
+			.spyOn(storage(), "get")
+			.mockRejectedValueOnce(new Error("the disk is gone"));
+		await expect(get(`/protocols/${id}/attachments/${file}`)).rejects.toThrow(
+			"the disk is gone",
+		);
+		failing.mockRestore();
+	});
+
+	it("lists the audit log to an admin, newest first, a page at a time, and refuses it to everyone else", async () => {
+		const action = `core:test.paging-${randomUUID().slice(0, 8)}`;
+		const ids: string[] = [];
+		for (let i = 0; i < 52; i++) {
+			const written = await appendAudit(db, {
+				action,
+				actor: { kind: "system" },
+			});
+			ids.push(written.id);
+		}
+		const first = await get(`/audit?action=${action}`, { actor: admin });
+		expect(first.status).toBe(200);
+		expect(first.body.items).toHaveLength(50);
+		expect(first.body.items[0]).toEqual({
+			id: expect.any(String),
+			seq: expect.any(Number),
+			at: expect.any(String),
+			actorKind: "system",
+			actorId: null,
+			action,
+			targetKind: null,
+			targetId: null,
+		});
+		const seqs = first.body.items.map((item: { seq: number }) => item.seq);
+		expect(seqs).toEqual([...seqs].sort((a, b) => b - a));
+		expect(first.body.next).not.toBeNull();
+
+		const second = await get(
+			`/audit?action=${action}&before=${first.body.next}`,
+			{ actor: admin },
+		);
+		expect(second.status).toBe(200);
+		expect(second.body.items).toHaveLength(2);
+		expect(second.body.next).toBeNull();
+		const all = [...first.body.items, ...second.body.items].map(
+			(item: { id: string }) => item.id,
+		);
+		expect(new Set(all)).toEqual(new Set(ids));
+
+		expect(
+			(await get(`/audit?action=${action}`, { actor: member })).status,
+		).toBe(403);
+		expect(
+			(await get(`/audit?action=${action}`, { actor: board })).status,
+		).toBe(403);
+		expect((await get(`/audit?action=${action}`)).status).toBe(401);
+		// A key holds the audit scope only when an admin granted it (creating a key needs token.manage).
+		const keyed = await get(`/audit?action=${action}`, {
+			scopes: ["core:audit.read"],
+		});
+		expect(keyed.status).toBe(200);
+		expect(keyed.body.items).toHaveLength(50);
+		expect((await get("/audit?from=not-a-day", { actor: admin })).status).toBe(
+			400,
+		);
 	});
 });
