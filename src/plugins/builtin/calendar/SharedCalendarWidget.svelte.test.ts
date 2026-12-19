@@ -22,17 +22,10 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
-const SHARED = [
-	{
-		id: "shared-1",
-		label: "Office",
-		serverUrl: "https://office.example.org/",
-		username: "office",
-		calendars: [
-			{ id: "office", displayName: "Office", push: true },
-			{ id: "quiet", displayName: "Quiet", push: false },
-		],
-	},
+/** What `sharedCalendarNames` answers: the names and push flags of the shared calendars, no account data. */
+const NAMES = [
+	{ id: "office", displayName: "Office", push: true },
+	{ id: "quiet", displayName: "Quiet", push: false },
 ];
 
 async function mount(
@@ -45,7 +38,7 @@ async function mount(
 		entry: client,
 		target: SharedCalendarWidget,
 		props: { value, label: "Shared calendar", onchange },
-		answers: { sharedAccounts: () => SHARED, ...answers },
+		answers: { sharedCalendarNames: () => NAMES, ...answers },
 	});
 	return { ...mounted, onchange };
 }
@@ -73,7 +66,7 @@ describe("SharedCalendarWidget", () => {
 	});
 
 	it("says there is no shared account to choose from", async () => {
-		const { screen } = await mount("", { sharedAccounts: () => [] });
+		const { screen } = await mount("", { sharedCalendarNames: () => [] });
 		await settle();
 		await expect
 			.element(
@@ -84,7 +77,7 @@ describe("SharedCalendarWidget", () => {
 
 	it("names the reason when the list of shared calendars cannot be loaded", async () => {
 		const { screen } = await mount("", {
-			sharedAccounts: () => {
+			sharedCalendarNames: () => {
 				throw refusal(m.error_calendar_not_found());
 			},
 		});

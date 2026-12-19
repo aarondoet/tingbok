@@ -295,6 +295,27 @@ describe("accounts", () => {
 		).rejects.toThrow("error_calendar_not_found");
 	});
 
+	it("answers the names and push flags of the shared calendars, and no account data", async () => {
+		await shareOfficeWithBoard();
+		type Names = { id: string; displayName: string; push: boolean }[];
+		const names = await act<Names>("sharedCalendarNames", {}, ANA);
+		type Account = { calendars: Names }[];
+		const accounts = await act<Account>("sharedAccounts", {}, SYSTEM);
+		expect(names).toEqual(
+			accounts.flatMap((account) =>
+				account.calendars.map(({ id, displayName, push }) => ({
+					id,
+					displayName,
+					push,
+				})),
+			),
+		);
+		expect(names.length).toBeGreaterThan(0);
+		for (const name of names) {
+			expect(Object.keys(name).sort()).toEqual(["displayName", "id", "push"]);
+		}
+	});
+
 	it("does not let a user change a calendar of a shared account", async () => {
 		await act(
 			"saveSharedAccount",
