@@ -4,7 +4,44 @@ import {
 	pgOptions,
 	queueErrorListener,
 	queueName,
+	workOptions,
 } from "./boss.ts";
+import type { JobDefinition } from "./types.ts";
+
+function definition(
+	name: string,
+	extra: Partial<JobDefinition> = {},
+): JobDefinition {
+	return {
+		name,
+		retry: { limit: 1, delaySeconds: 1, backoff: false },
+		handler: async () => {},
+		...extra,
+	} as JobDefinition;
+}
+
+describe("workOptions", () => {
+	it("polls the outbox queues every half second, so a burst of events is not paced at pg-boss's 2 s", () => {
+		expect(
+			workOptions(definition("core:outbox/deliver", { concurrency: 4 })),
+		).toEqual({
+			localConcurrency: 4,
+			pollingIntervalSeconds: 0.5,
+		});
+		expect(workOptions(definition("core:outbox/dispatch"))).toEqual({
+			localConcurrency: 1,
+			pollingIntervalSeconds: 0.5,
+		});
+	});
+
+	it("keeps pg-boss's base polling for every other queue", () => {
+		const options = workOptions(
+			definition("core:audit/purge", { concurrency: 2 }),
+		);
+		expect(options).toEqual({ localConcurrency: 2 });
+		expect(options).not.toHaveProperty("pollingIntervalSeconds");
+	});
+});
 
 describe("queue names", () => {
 	it("maps the namespace separator to a period, which pg-boss accepts", () => {
