@@ -169,3 +169,21 @@ describe("the fake mail server", () => {
 		server = await startFakeMail();
 	});
 });
+
+describe("a sender that resets its connection", () => {
+	it("is forgotten without a message, and the server goes on", async () => {
+		const server = await startFakeMail();
+		try {
+			const client = await smtp(server.port);
+			await client.next();
+			client.socket.resetAndDestroy();
+			await client.closed;
+			expect(server.mails()).toEqual([]);
+			const next = await smtp(server.port);
+			expect(await next.next()).toBe("220 tingbok-fake-mail ready");
+			await next.send("QUIT");
+		} finally {
+			await server.stop();
+		}
+	});
+});
