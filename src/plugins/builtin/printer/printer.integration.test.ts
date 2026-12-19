@@ -326,6 +326,17 @@ describe("administration", () => {
 		expect(printers[0]).not.toHaveProperty("uri");
 	});
 
+	it("answers the jobs navigation link for a user who may print, and not for a visitor", async () => {
+		const predicate = host
+			.availabilityPredicates()
+			.find((entry) => entry.key === "builtin:printer/jobs");
+		expect(predicate).toBeDefined();
+		expect(await predicate!.predicate(ADA)).toBe(true);
+		expect(await predicate!.predicate({ kind: "anonymous" } as const)).toBe(
+			false,
+		);
+	});
+
 	it("tests a printer's connection and reports its attributes", async () => {
 		const summary = await act<{ state: string; formats: string[] } | undefined>(
 			"testConnection",

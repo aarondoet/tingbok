@@ -15,7 +15,12 @@ describe("the client entry", () => {
 	it("adds the print button to the protocol toolbar, the jobs page and its navigation item, and the administration", async () => {
 		const slots: { name: string; order?: number }[] = [];
 		const routes: { path: string; title: unknown }[] = [];
-		const navItems: { label: unknown; href: string; order?: number }[] = [];
+		const navItems: {
+			label: unknown;
+			href: string;
+			order?: number;
+			when?: () => boolean;
+		}[] = [];
 		const panels: { scope: string }[] = [];
 		const entry = (await import("./client.ts")).default;
 		await entry.setup({
@@ -30,10 +35,15 @@ describe("the client entry", () => {
 					_component: unknown,
 					options?: { title?: unknown },
 				) => routes.push({ path, title: options?.title }),
-				navItem: (item: { label: unknown; href: string; order?: number }) =>
-					navItems.push(item),
+				navItem: (item: {
+					label: unknown;
+					href: string;
+					order?: number;
+					when?: () => boolean;
+				}) => navItems.push(item),
 				settingsPanel: (scope: string) => panels.push({ scope }),
 			},
+			availability: (name: string) => () => name === "jobs",
 		} as never);
 		expect(slots).toEqual([{ name: "protocol.toolbar", order: 10 }]);
 		expect(routes.map((route) => route.path)).toEqual(["/jobs"]);
@@ -41,6 +51,8 @@ describe("the client entry", () => {
 		expect(navItems.map((item) => item.href)).toEqual([
 			"/x/builtin/printer/jobs",
 		]);
+		// The link shows while the server says the user may print.
+		expect(navItems[0]!.when!()).toBe(true);
 		expect(panels).toEqual([{ scope: "admin" }]);
 	});
 });
