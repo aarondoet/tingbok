@@ -1,9 +1,7 @@
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { expect, test as base } from "./test.ts";
-import { appEnv } from "../../playwright.config.ts";
+import { expect } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
+import { ownAppTest } from "./own-app.ts";
 
 /*
  * The print jobs link of `builtin:printer` (P8-7): it shows only to a user who may print on a printer, so
@@ -17,42 +15,7 @@ const FIRST_PORT = 4300;
 
 const JOBS = "/x/builtin/printer/jobs";
 
-const test = base.extend<object, { ownApp: string }>({
-	ownApp: [
-		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern.
-		async ({}, use, { parallelIndex }) => {
-			const env = appEnv(FIRST_PORT + parallelIndex);
-			const url = env.PUBLIC_URL!;
-			const server = spawn(process.execPath, ["tests/e2e/server.ts"], {
-				env: { ...process.env, ...env },
-				stdio: "inherit",
-			});
-			const exited = once(server, "exit");
-			try {
-				await expect
-					.poll(
-						() =>
-							fetch(`${url}/readyz`).then(
-								(response) => response.status,
-								() => 0,
-							),
-						{ timeout: 180_000 },
-					)
-					.toBe(200);
-				await use(url);
-			} finally {
-				// SIGTERM lets the launcher stop the app and remove its database.
-				server.kill("SIGTERM");
-				await exited;
-			}
-		},
-		// Starting a database container can take a while on a cold Docker cache.
-		{ scope: "worker", timeout: 200_000 },
-	],
-	baseURL: async ({ ownApp }, use) => {
-		await use(ownApp);
-	},
-});
+const test = ownAppTest(FIRST_PORT);
 
 test("the print jobs link appears once a printer is configured, and goes when it is removed", async ({
 	page,

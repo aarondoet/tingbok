@@ -21,6 +21,10 @@ A new guest whose name matches a person in the registry gets the hint "A person 
 
 An entry that names an archived person by handle gets the hint "… is archived". The entry stays in the list and keeps counting in the history: a person who left the registry still attended the meetings before.
 
+## A guest left in the registry
+
+A guest is created in the people registry when it is added to a protocol. If saving the protocol then fails, the guest can remain in the registry without any protocol that names it. This does no harm: it shows as a guest in the People list, and an administrator can archive it there.
+
 ## Statistics
 
 The **Attendance statistics** page (under the plugin's pages) shows, for one meeting type and an optional period:
