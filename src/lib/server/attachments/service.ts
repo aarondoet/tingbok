@@ -266,6 +266,18 @@ export async function findAttachment(
 	});
 }
 
+/** An attachment of a protocol by its id, with its file (the API's download). */
+export async function attachmentById(
+	database: Database | Transaction,
+	protocolId: string,
+	attachmentId: string,
+) {
+	return database.query.protocolAttachment.findFirst({
+		where: { id: attachmentId, protocolId },
+		with: { file: true },
+	});
+}
+
 /** The attachments of a protocol for the panel, sorted by name. `internal` leaves out internal ones when false. */
 export async function listAttachments(
 	database: Database | Transaction,

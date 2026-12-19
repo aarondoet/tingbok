@@ -38,6 +38,11 @@ import type { Actor } from "../../src/lib/server/permissions/types.ts";
 import { redactInternal } from "../../src/lib/syntax/access.ts";
 import { handleApi, type ApiEnv } from "../../src/lib/server/api/router.ts";
 import { startBus, stopBus } from "../../src/lib/server/bus/index.ts";
+import {
+	startStorage,
+	stopStorage,
+	storage,
+} from "../../src/lib/server/storage/index.ts";
 import { startDatabase, stopDatabase } from "../../src/lib/server/db/index.ts";
 import { CORE_OPERATIONS } from "../../src/lib/server/api/operations.ts";
 import {
@@ -85,8 +90,10 @@ const silent = { info() {}, warn() {}, error() {}, fatal() {} };
 beforeAll(async () => {
 	await startDatabase(config, { log: silent as never });
 	await startBus(config, { log: silent as never });
+	await startStorage(config, { log: silent as never });
 });
 afterAll(async () => {
+	stopStorage();
 	await stopBus();
 	await stopDatabase();
 });
@@ -439,6 +446,35 @@ describe("the REST API's protocol text", () => {
 
 		// The reader of the internal text sees the internal attachment, so the case is not vacuous.
 		const internal = await call(`/protocols/${id}/attachments`, board);
+		expect(internal.text).toContain(ATTACHMENT_MARKER);
+	});
+
+	it("gives a public reader no internal file, and the bytes of an internal file to no one but the reader of internal text", async () => {
+		const id = await fixtureProtocol(true);
+		// raw-sql: an internal attachment whose bytes carry a marker, as the attachment rows hold it.
+		const key = `files/confidentiality-download-${id}`;
+		await storage().put(key, new TextEncoder().encode(ATTACHMENT_MARKER), {
+			mime: "text/plain",
+		});
+		const [file] = await database.sql`
+			INSERT INTO stored_file (storage_key, state, size, sha256, mime, kind, delete_after)
+			VALUES (${key}, 'committed', ${ATTACHMENT_MARKER.length}, ${"0".repeat(64)}, 'text/plain', 'attachment', now())
+			RETURNING id`;
+		const [attachment] = await database.sql`
+			INSERT INTO protocol_attachment (protocol_id, name, access, file_id)
+			VALUES (${id}, ${`Download ${ATTACHMENT_MARKER}.txt`}, 'internal', ${file!.id})
+			RETURNING id`;
+		const path = `/protocols/${id}/attachments/${attachment!.id}`;
+
+		for (const actor of [anonymous, member]) {
+			const { status, text } = await call(path, actor);
+			expect(status).not.toBe(200);
+			expect(text).not.toContain(ATTACHMENT_MARKER);
+			expectNoMarkers(text);
+		}
+		// The reader of the internal text gets the bytes, so the case is not vacuous.
+		const internal = await call(path, board);
+		expect(internal.status).toBe(200);
 		expect(internal.text).toContain(ATTACHMENT_MARKER);
 	});
 

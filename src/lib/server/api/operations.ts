@@ -28,7 +28,17 @@ import { agendaOf } from "../indexer/project.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import { raise } from "../errors.ts";
 import type { AuditRequest } from "../audit/log.ts";
-import { listAttachments } from "../attachments/index.ts";
+import { auditPage } from "../audit/query.ts";
+import { AuditQuery as AuditQuerySchema } from "#lib/remote/audit.schema.ts";
+import { AUDIT_ACTOR_KINDS } from "#lib/audit/actor-kinds.ts";
+import {
+	attachmentById,
+	listAttachments,
+	mayDownload,
+} from "../attachments/index.ts";
+import { StorageNotFoundError, storage } from "../storage/index.ts";
+import type { Readable } from "node:stream";
+import { getTimezone } from "#lib/time/timezone.ts";
 import type { LintItems } from "../../plugin-runtime/occurrences.ts";
 import { protocolLintOptions } from "../protocols/lint-options.ts";
 import { messageText } from "#lib/editor/source/messages.ts";
@@ -103,6 +113,11 @@ export type ApiOperation = {
 	/** The schema of the body of a JSON answer. Omitted for `text` operations. */
 	response?: GenericSchema;
 	text?: true;
+	/**
+	 * A file: `run` returns a `Download` and the answer is its bytes, with the file's type, size and
+	 * download headers. Omitted for JSON and `text` operations.
+	 */
+	download?: true;
 	run(
 		input: {
 			params: Record<string, string>;
@@ -111,6 +126,17 @@ export type ApiOperation = {
 		},
 		ctx: OperationContext,
 	): Promise<unknown>;
+};
+
+/** A stored file that a `download` operation answers with its bytes. */
+export type Download = {
+	stream: Readable;
+	/** The name the file has in the protocol (its download name). */
+	name: string;
+	mime: string;
+	size: number;
+	/** The digest of the bytes (a committed file has one). */
+	sha256: string;
 };
 
 const id = v.pipe(v.string(), v.regex(UUID, "A UUID"));
@@ -429,6 +455,121 @@ const listAttachmentsOp: ApiOperation = {
 };
 
 /**
+ * The attachment's file (`core:protocol.read`, and the internal scope for an internal attachment: the same
+ * rule as the download route). Missing when the file is not there, so a reader cannot tell it apart.
+ */
+const getAttachmentFile: ApiOperation = {
+	method: "GET",
+	path: "/protocols/{id}/attachments/{attachmentId}",
+	tag: "protocols",
+	summary:
+		"Download an attachment's file; an internal one only to a reader of internal text",
+	permission: "core:protocol.read",
+	params: v.object({ id, attachmentId: id }),
+	query: noQuery,
+	download: true,
+	async run(input, ctx) {
+		const protocolId = input.params.id!;
+		const ref = await protocolRefOf(ctx.deps.database, protocolId);
+		if (!ref) return undefined;
+		const attachment = await attachmentById(
+			ctx.deps.database,
+			protocolId,
+			input.params.attachmentId!,
+		);
+		// A file that is not committed (or has no digest) is missing, as is one the reader may not see.
+		if (
+			!attachment ||
+			attachment.file.state !== "committed" ||
+			attachment.file.sha256 === null ||
+			!mayDownload(ctx.policy, ctx.actor, ref, attachment.access)
+		) {
+			return undefined;
+		}
+		let stored;
+		try {
+			stored = await storage().get(attachment.file.storageKey);
+		} catch (caught) {
+			if (caught instanceof StorageNotFoundError) return undefined;
+			throw caught;
+		}
+		return {
+			stream: stored.body,
+			name: attachment.name,
+			mime: attachment.file.mime,
+			size: stored.size,
+			sha256: attachment.file.sha256,
+		} satisfies Download;
+	},
+};
+
+const AuditItemView = v.object({
+	id: v.string(),
+	seq: v.number(),
+	at: v.string(),
+	actorKind: v.string(),
+	actorId: v.nullable(v.string()),
+	action: v.string(),
+	targetKind: v.nullable(v.string()),
+	targetId: v.nullable(v.string()),
+});
+
+/**
+ * The audit log, newest first, a page of entries at a time (`core:audit.read`: admins only). The
+ * filter is the viewer's; `before` is the `next` of the previous page. An entry's details are not in
+ * the list: the audit viewer shows them.
+ */
+const listAuditOp: ApiOperation = {
+	method: "GET",
+	path: "/audit",
+	tag: "audit",
+	summary: "List the audit log, newest first, a page at a time (admins only)",
+	permission: "core:audit.read",
+	params: noQuery,
+	query: v.object({
+		actor: v.optional(v.picklist(AUDIT_ACTOR_KINDS)),
+		action: v.optional(v.string()),
+		target: v.optional(v.string()),
+		/** The first and the last calendar day (both included), as `YYYY-MM-DD`. */
+		from: v.optional(v.string()),
+		to: v.optional(v.string()),
+		/** The `next` of the previous page. */
+		before: v.optional(v.string()),
+	}),
+	response: v.object({
+		items: v.array(AuditItemView),
+		next: v.nullable(v.string()),
+	}),
+	async run(input, ctx) {
+		if (!ctx.policy.can(ctx.actor, "core:audit.read")) raise("forbidden");
+		// The viewer's own parsing and validation, so the API and the viewer accept the same values.
+		const parsed = v.safeParse(AuditQuerySchema, {
+			...input.query,
+			entry: "",
+		});
+		if (!parsed.success) raise("invalid-input");
+		const { entries, older } = await auditPage(
+			ctx.deps.database,
+			parsed.output,
+			await getTimezone(),
+		);
+		return {
+			items: entries.map((entry) => ({
+				id: entry.id,
+				seq: entry.seq,
+				at: entry.at.toString(),
+				actorKind: entry.actorKind,
+				actorId: entry.actorId,
+				action: entry.action,
+				targetKind: entry.targetKind,
+				targetId: entry.targetId,
+			})),
+			next: older === undefined ? null : String(older),
+		};
+	},
+};
+
+/**
  * The rules that read the people directory. The directory is internal data, so the diagnostics of the
  * public version leave these rules out (a reader could learn a person's archived status from them).
  */
@@ -611,7 +752,9 @@ export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	getAttribution,
 	listAgenda,
 	listAttachmentsOp,
+	getAttachmentFile,
 	getDiagnostics,
 	appendToItemOp,
 	publishOp,
+	listAuditOp,
 ];
