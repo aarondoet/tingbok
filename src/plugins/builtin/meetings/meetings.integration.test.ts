@@ -428,3 +428,26 @@ describe("the recurrence job", () => {
 		]);
 	});
 });
+
+describe("the actions' connections", () => {
+	it("answers two sidebar cards at once, each inside its own transaction, without waiting for a second connection", async () => {
+		const action = host.action(MEETINGS, "nextMeetings")!;
+		// Each call holds a connection of the plugin's pool (two) in its transaction and runs its queries on it.
+		// A query on the pool instead would wait for the other call's connection, and both would wait forever.
+		const askInTransaction = () =>
+			host
+				.db(MEETINGS)
+				.transaction((tx) =>
+					action.def.handler(
+						{ protocolId: PROTOCOL } as never,
+						{ db: tx, actor: { kind: "system" } } as never,
+					),
+				);
+		await expect(
+			Promise.all([askInTransaction(), askInTransaction()]),
+		).resolves.toEqual([
+			expect.objectContaining({ meetings: expect.any(Array) }),
+			expect.objectContaining({ meetings: expect.any(Array) }),
+		]);
+	}, 10_000);
+});
