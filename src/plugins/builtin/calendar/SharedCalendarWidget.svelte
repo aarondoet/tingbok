@@ -23,11 +23,12 @@
 
 	onMount(async () => {
 		try {
-			const accounts = (await actions.sharedAccounts({})) as {
-				calendars: { id: string; displayName: string; push: boolean }[];
+			const calendars = (await actions.sharedCalendarNames({})) as {
+				id: string;
+				displayName: string;
+				push: boolean;
 			}[];
-			receivers = accounts
-				.flatMap((account) => account.calendars)
+			receivers = calendars
 				.filter((calendar) => calendar.push)
 				.map((calendar) => ({
 					id: calendar.id,
