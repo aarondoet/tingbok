@@ -57,6 +57,26 @@ function queueOptions(definition: JobDefinition) {
 	};
 }
 
+/** The outbox's queues (`core:outbox/…`), which deliver the events of every state change. */
+const OUTBOX_QUEUE_PREFIX = "core:outbox/";
+
+/**
+ * The polling interval of the outbox queues. pg-boss waits the base interval after every fetch,
+ * even one that returned a job, so at its default of 2 s a worker takes one job per 2 s: with four
+ * delivery workers per instance, a burst of events waited tens of seconds. 0.5 s is pg-boss's minimum.
+ */
+const OUTBOX_POLLING_SECONDS = 0.5;
+
+/** The workers of a definition: its concurrency, and the outbox's faster polling. */
+export function workOptions(definition: JobDefinition) {
+	return {
+		localConcurrency: definition.concurrency ?? 1,
+		...(definition.name.startsWith(OUTBOX_QUEUE_PREFIX)
+			? { pollingIntervalSeconds: OUTBOX_POLLING_SECONDS }
+			: {}),
+	};
+}
+
 /**
  * Creates the queues of the definitions (and their dead-letter queues), in the schema
  * `JOBS_SCHEMA`. Needs DDL rights: run it as the schema owner (`installJobs`).
@@ -127,7 +147,7 @@ export function createJobs({
 			for (const definition of definitions) {
 				await instance.work(
 					queueName(definition.name),
-					{ localConcurrency: definition.concurrency ?? 1 },
+					workOptions(definition),
 					async ([job]) => {
 						await definition.handler(job!.data as object, {
 							id: job!.id,
