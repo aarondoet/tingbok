@@ -1,0 +1,1 @@
+ALTER TABLE "user_group_sync" ADD COLUMN "redeeming_since" timestamp with time zone;

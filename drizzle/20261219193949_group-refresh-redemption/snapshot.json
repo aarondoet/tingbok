@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d9416c27-8d35-4368-a140-2a49351db464",
+  "prevIds": [
+    "c79c8e28-87d7-4100-a326-babd0eafbc0e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_group_sync",
+        "redeeming_since"
+      ],
+      "writes": [
+        "s|col|public.user_group_sync.redeeming_since",
+        "n|col|public.user_group_sync.redeeming_since",
+        "e|col|public.user_group_sync.redeeming_since"
+      ],
+      "reads": [
+        "n|tbl|public.user_group_sync",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_group_sync",
+        "name": "redeeming_since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

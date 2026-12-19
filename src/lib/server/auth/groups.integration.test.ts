@@ -618,6 +618,72 @@ describe("refreshing", () => {
 		expect(await sessionCount(userId)).toBe(1);
 	});
 
+	it("keeps the sessions when a refresh outlives its lease and another one takes the lease over", async () => {
+		mock.mock.options.rotateRefreshTokens = true;
+		const { id, userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		later(301);
+		// The first refresh rotates the refresh token at the provider, then stalls past its lease
+		// (the timeout plus the margin) before it stores the rotated token. Meanwhile a second
+		// request finds the lease expired and refreshes too.
+		let second: unknown;
+		const stalling: typeof serverFetch = async (url, init) => {
+			const response = await serverFetch(url, init);
+			later(16);
+			second = await groupsWith({ db: b.db }).current(userId);
+			return response;
+		};
+		await groupsWith({ fetch: stalling }).current(userId);
+		expect(second).not.toEqual({ kind: "ended", reason: "rejected" });
+		expect(await sessionCount(userId)).toBe(1);
+		later(301);
+		expect(await groupsWith().current(userId)).toMatchObject({
+			kind: "groups",
+		});
+		expect(await sessionCount(userId)).toBe(1);
+		expect(mock.mock.refreshGrants.get(id)).toBeGreaterThanOrEqual(1);
+	});
+
+	it("clears the redemption marker when the rotated tokens are stored", async () => {
+		const { userId } = await provision();
+		await groupsWith().syncAtSignIn(userId);
+		later(301);
+		expect(await groupsWith().current(userId)).toMatchObject({
+			kind: "groups",
+		});
+		expect(
+			await a.db.query.userGroupSync.findFirst({
+				where: { userId },
+			}),
+		).toMatchObject({ refreshingUntil: null, redeemingSince: null });
+	});
+
+	it("does not refresh over a claim that was never released, and ends the sessions at the hard maximum", async () => {
+		const { id, userId } = await provision({ groups: ["member"] });
+		await groupsWith().syncAtSignIn(userId);
+		// The holder of the claim died in the provider call: its lease ended, but it never released.
+		later(301);
+		await a.db
+			.update(userGroupSync)
+			.set({
+				refreshingUntil: clock.now().subtract({ seconds: 1 }),
+				redeemingSince: clock.now().subtract({ seconds: 2 }),
+			})
+			.where(eq(userGroupSync.userId, userId));
+		mock.mock.users.get(id)!.groups = ["board"];
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "groups",
+			groups: new Set(["member"]),
+		});
+		expect(mock.mock.refreshGrants.get(id)).toBeUndefined();
+		later(3600);
+		expect(await groupsWith().current(userId)).toEqual({
+			kind: "ended",
+			reason: "expired",
+		});
+		expect(await sessionCount(userId)).toBe(0);
+	});
+
 	it("ends every session at once when the provider rejects the refresh", async () => {
 		const { id, userId } = await provision();
 		await a.db.insert(session).values({

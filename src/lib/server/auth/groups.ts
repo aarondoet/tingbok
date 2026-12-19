@@ -202,7 +202,7 @@ export function createGroups({
 		now: Temporal.Instant,
 		claim?: { seen: Temporal.Instant | null; until: Temporal.Instant },
 	): Promise<{ marked: boolean; created: boolean }> {
-		const synced = { refreshedAt: now, retryAfter: null };
+		const synced = { refreshedAt: now, retryAfter: null, redeemingSince: null };
 		const returning = { userId: userGroupSync.userId };
 		if (claim) {
 			const updated = await tx
@@ -529,7 +529,7 @@ export function createGroups({
 	) {
 		await db
 			.update(userGroupSync)
-			.set({ refreshingUntil: null, retryAfter })
+			.set({ refreshingUntil: null, redeemingSince: null, retryAfter })
 			.where(
 				and(
 					eq(userGroupSync.userId, userId),
@@ -551,14 +551,23 @@ export function createGroups({
 		const until = now
 			.add(lease)
 			.round({ smallestUnit: "millisecond", roundingMode: "floor" });
+		// The claim records that a redemption may start with it: a lease that ends without a release
+		// (the holder stalled or died) is not taken over, because the holder may already have
+		// rotated the refresh token, and a second redemption would revoke it at the provider.
 		const claimed = await db
 			.insert(userGroupSync)
-			.values({ userId, refreshedAt: null, refreshingUntil: until })
+			.values({
+				userId,
+				refreshedAt: null,
+				refreshingUntil: until,
+				redeemingSince: now,
+			})
 			.onConflictDoUpdate({
 				target: userGroupSync.userId,
-				set: { refreshingUntil: until },
+				set: { refreshingUntil: until, redeemingSince: now },
 				setWhere: and(
 					matches(userGroupSync.refreshedAt, seen),
+					isNull(userGroupSync.redeemingSince),
 					or(
 						isNull(userGroupSync.refreshingUntil),
 						lte(userGroupSync.refreshingUntil, now),
