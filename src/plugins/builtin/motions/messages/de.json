@@ -74,7 +74,6 @@
 	"proposer_group": "Wer Anträge stellen darf",
 	"proposer_group_hint": "Leer lassen, damit alle Anträge stellen dürfen.",
 	"proposer_group_chosen": "Die gewählte Gruppe",
-	"save_type_settings": "Einstellungen für Anträge speichern",
 	"saved": "Gespeichert.",
 	"save_failed": "Speichern fehlgeschlagen.",
 	"unknown_category": "Diese Abstimmungsart gibt es nicht mehr. Lade die Seite neu.",

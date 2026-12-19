@@ -279,7 +279,19 @@ describe("the meeting type section", () => {
 	};
 	const groups = () => [{ groupId: "G-1", displayName: "Executive" }];
 
-	it("saves the default category, the placeholder and the group, with no form of its own", async () => {
+	/** A form that keeps the section's registered save, as the meeting type form does. */
+	const form = () => {
+		const saves: (() => Promise<boolean>)[] = [];
+		const unregister = vi.fn();
+		const registerSave = vi.fn((save: () => Promise<boolean>) => {
+			saves.push(save);
+			return unregister;
+		});
+		return { saves, unregister, registerSave };
+	};
+
+	it("registers a save of the section, with no button of its own", async () => {
+		const { registerSave, saves } = form();
 		const { screen, call } = await mount(
 			MotionTypeSettings,
 			{
@@ -287,22 +299,43 @@ describe("the meeting type section", () => {
 				listGroups: groups,
 				saveTypeSettings: () => ({ unknownCategory: false }),
 			},
-			{ typeId: "board" },
+			{ typeId: "board", registerSave },
+		);
+		await expect
+			.element(screen.getByRole("combobox", { name: "Default category" }))
+			.toHaveValue("gone");
+		expect(screen.getByRole("button").query()).toBeNull();
+		await expectNoAxeViolations(screen.container);
+		await vi.waitFor(() => expect(saves).toHaveLength(1));
+		expect(call).not.toHaveBeenCalledWith(
+			"builtin:motions",
+			"saveTypeSettings",
+			expect.anything(),
+		);
+	});
+
+	it("saves the default category, the placeholder and the group when the form saves", async () => {
+		const { registerSave, saves } = form();
+		const { screen, call } = await mount(
+			MotionTypeSettings,
+			{
+				typeSettings: () => settings,
+				listGroups: groups,
+				saveTypeSettings: () => ({ unknownCategory: false }),
+			},
+			{ typeId: "board", registerSave },
 		);
 		const select = screen.getByRole("combobox", { name: "Default category" });
 		await expect.element(select).toHaveValue("gone");
 		await expect
 			.element(screen.getByRole("combobox", { name: "Who may propose" }))
 			.toHaveValue("Executive");
-		expect(screen.container.querySelector("form, [name]")).toBeNull();
-		await forEachPointer(async () => {
-			await expectNoAxeViolations(screen.container);
-		});
 		await select.selectOptions("simple");
 		await screen
 			.getByRole("checkbox", { name: "Allow the majority placeholder M" })
 			.click();
-		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await vi.waitFor(() => expect(saves).toHaveLength(1));
+		expect(await saves[0]!()).toBe(true);
 		await expect.element(screen.getByText("Saved.")).toBeVisible();
 		expect(call).toHaveBeenLastCalledWith(
 			"builtin:motions",
@@ -317,6 +350,7 @@ describe("the meeting type section", () => {
 	});
 
 	it("sends the group picked from the registry", async () => {
+		const { registerSave, saves } = form();
 		const { screen, call } = await mount(
 			MotionTypeSettings,
 			{
@@ -330,19 +364,21 @@ describe("the meeting type section", () => {
 				],
 				saveTypeSettings: () => ({ unknownCategory: false }),
 			},
-			{ typeId: "board" },
+			{ typeId: "board", registerSave },
 		);
 		await screen.getByRole("combobox", { name: "Who may propose" }).fill("boa");
 		await screen.getByRole("option", { name: /Board/ }).click();
-		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await vi.waitFor(() => expect(saves).toHaveLength(1));
+		expect(await saves[0]!()).toBe(true);
 		await expect.element(screen.getByText("Saved.")).toBeVisible();
 		expect(call.mock.lastCall![2]).toMatchObject({ proposerGroup: "G-2" });
 	});
 
 	it.each([
-		["does not exist any more", () => ({ unknownCategory: true })],
-		["Saving failed.", fail],
-	])("says %s", async (message, save) => {
+		["does not exist any more", () => ({ unknownCategory: true }), true],
+		["Saving failed.", fail, false],
+	])("says %s", async (message, save, saved) => {
+		const { registerSave, saves } = form();
 		const { screen } = await mount(
 			MotionTypeSettings,
 			{
@@ -354,18 +390,45 @@ describe("the meeting type section", () => {
 				}),
 				saveTypeSettings: save,
 			},
-			{ typeId: "board" },
+			{ typeId: "board", registerSave },
 			false,
 		);
-		await screen.getByRole("button", { name: "Save motion settings" }).click();
+		await vi.waitFor(() => expect(saves).toHaveLength(1));
+		expect(await saves[0]!()).toBe(saved);
 		await expect.element(screen.getByText(new RegExp(message))).toBeVisible();
+	});
+
+	it("registers nothing while its settings load or when they cannot", async () => {
+		const loading = form();
+		const unloaded = await mount(
+			MotionTypeSettings,
+			{ typeSettings: fail },
+			{ typeId: "board", registerSave: loading.registerSave },
+		);
+		await expect
+			.element(unloaded.screen.getByText("This could not be loaded."))
+			.toBeVisible();
+		expect(loading.registerSave).not.toHaveBeenCalled();
+		await unloaded.screen.unmount();
+	});
+
+	it("takes its save back when it leaves the form", async () => {
+		const { registerSave, saves, unregister } = form();
+		const { screen } = await mount(
+			MotionTypeSettings,
+			{ typeSettings: () => settings, listGroups: groups },
+			{ typeId: "board", registerSave },
+		);
+		await vi.waitFor(() => expect(saves).toHaveLength(1));
+		await screen.unmount();
+		expect(unregister).toHaveBeenCalledTimes(1);
 	});
 
 	it("names a group it cannot read plainly, and says when it cannot load", async () => {
 		const unnamed = await mount(
 			MotionTypeSettings,
 			{ typeSettings: () => settings, listGroups: fail },
-			{ typeId: "board" },
+			{ typeId: "board", registerSave: form().registerSave },
 		);
 		await expect
 			.element(
@@ -376,7 +439,7 @@ describe("the meeting type section", () => {
 		const { screen } = await mount(
 			MotionTypeSettings,
 			{ typeSettings: fail },
-			{ typeId: "board" },
+			{ typeId: "board", registerSave: form().registerSave },
 		);
 		await expect
 			.element(screen.getByText("This could not be loaded."))

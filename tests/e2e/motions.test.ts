@@ -79,7 +79,12 @@ test("a motion gets its outcome, is listed, has a page of its own and a stored s
 	await settings
 		.getByRole("combobox", { name: "Default category" })
 		.selectOption({ label: category });
-	await settings.getByRole("button", { name: "Save motion settings" }).click();
+	// The type's own Save button saves the motion settings too, after the type.
+	await settings
+		.locator("xpath=ancestor::form[1]")
+		.getByRole("button", { name: "Save settings" })
+		.click();
+	await expect(page.getByText("The settings are saved.")).toBeVisible();
 	await expect(settings.getByText("Saved.")).toBeVisible();
 	await expectAccessible();
 
