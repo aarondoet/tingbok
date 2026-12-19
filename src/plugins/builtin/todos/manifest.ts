@@ -159,7 +159,7 @@ export default definePlugin({
 	dependencies: {
 		optional: {
 			"builtin:people": "^0.3.0",
-			"builtin:calendar": "^0.4.0",
+			"builtin:calendar": "^0.5.0",
 			"builtin:mail": "^0.5.0",
 			"builtin:search": "^0.1.0",
 		},

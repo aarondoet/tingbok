@@ -9,6 +9,10 @@
 		"message": "Create calendar events",
 		"description": "Label of the permission to create events in writable calendars."
 	},
+	"permission_shared_names": {
+		"message": "Read shared calendar names",
+		"description": "Label of the permission to see the names of the shared calendars, which a meeting type's settings list as receivers. Held by anyone who manages a meeting type."
+	},
 	"permission_manage": {
 		"message": "Manage shared calendars",
 		"description": "Label of the permission to configure shared calendar accounts and the instance's calendar settings."

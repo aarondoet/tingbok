@@ -75,6 +75,7 @@ type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 const PERMISSION_READ = "builtin:calendar.read";
 const PERMISSION_CREATE = "builtin:calendar.create-event";
 const PERMISSION_MANAGE = "builtin:calendar.manage";
+const PERMISSION_SHARED_NAMES = "builtin:calendar.shared-names";
 const PLUGIN_ID = "builtin:calendar";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
@@ -196,6 +197,12 @@ const declared = {
 	sharedAccounts: {
 		input: v.object({}),
 		output: v.array(accountViewSchema),
+	},
+	sharedCalendarNames: {
+		input: v.object({}),
+		output: v.array(
+			v.object({ id: v.string(), displayName: v.string(), push: v.boolean() }),
+		),
 	},
 	saveSharedAccount: {
 		input: v.object({ id: v.optional(id), ...accountInput.entries }),
@@ -829,6 +836,21 @@ export default defineServer({
 			...declared.sharedAccounts,
 			permission: PERMISSION_MANAGE,
 			handler: async (_input, { db }) => listAccounts(db, { scope: "shared" }),
+		});
+
+		// The shared calendars' names and push flags only, for a meeting type's receiver list. The account's
+		// server, user name and password stay with `sharedAccounts`, which is for managers.
+		ctx.actions.define("sharedCalendarNames", {
+			...declared.sharedCalendarNames,
+			permission: PERMISSION_SHARED_NAMES,
+			handler: async (_input, { db }) =>
+				(await listAccounts(db, { scope: "shared" })).flatMap((account) =>
+					account.calendars.map((calendar) => ({
+						id: calendar.id,
+						displayName: calendar.displayName,
+						push: calendar.push,
+					})),
+				),
 		});
 
 		ctx.actions.define("saveSharedAccount", {

@@ -20,6 +20,7 @@
 			"setCalendar": "builtin:calendar.read",
 			"settings": "builtin:calendar.manage",
 			"sharedAccounts": "builtin:calendar.manage",
+			"sharedCalendarNames": "builtin:calendar.shared-names",
 			"sourceKinds": "builtin:calendar.read",
 			"testAccount": "builtin:calendar.read",
 			"turnOffFeed": "builtin:calendar.read"
@@ -63,6 +64,12 @@
 			"builtin:calendar.read": {
 				"rule": {
 					"authenticated": true
+				},
+				"scope": "global"
+			},
+			"builtin:calendar.shared-names": {
+				"rule": {
+					"anyType": "manage"
 				},
 				"scope": "global"
 			}
@@ -155,5 +162,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.4.0"
+	"version": "0.5.0"
 }

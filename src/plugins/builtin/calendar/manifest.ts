@@ -25,7 +25,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:calendar",
-	version: "0.4.0",
+	version: "0.5.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -41,6 +41,14 @@ export default definePlugin({
 			scope: "global",
 			rule: { anyType: "editorial" },
 			label: m.permission_create_event,
+		},
+		{
+			// The names of the shared calendars for a meeting type's receiver list: anyone who manages a meeting
+			// type may see them, so a type's editor can choose a receiver. Only names; no account data.
+			id: "builtin:calendar.shared-names",
+			scope: "global",
+			rule: { anyType: "manage" },
+			label: m.permission_shared_names,
 		},
 		{
 			id: "builtin:calendar.manage",
