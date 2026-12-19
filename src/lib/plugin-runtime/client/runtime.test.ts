@@ -445,3 +445,50 @@ describe("exports and versions", () => {
 		expect(jobs!()).toBe(false);
 	});
 });
+
+describe("reads of undeclared plugins", () => {
+	const exporter = plugin(
+		"builtin:calendar",
+		"1.0.0",
+		() => ({ Picker: "picker" }) as never,
+	);
+	const reader = plugin("builtin:reader", "1.0.0", undefined, {
+		required: { "builtin:calendar": "^1.0.0" },
+	});
+	const stranger = plugin("builtin:stranger", "1.0.0");
+
+	it("reports a read of a plugin the consumer does not declare, once per pair", () => {
+		const reads: [string, string][] = [];
+		const runtime = new ClientRuntime(
+			[exporter, reader, stranger],
+			undefined,
+			undefined,
+			(consumer, id) => reads.push([consumer, id]),
+		);
+		const access = runtime.access("builtin:stranger");
+		expect(access.get("builtin:calendar")).toBeDefined();
+		expect(access.get("builtin:calendar")).toBeDefined();
+		expect(reads).toEqual([["builtin:stranger", "builtin:calendar"]]);
+	});
+
+	it("does not report a declared plugin, the consumer itself, or a host component", () => {
+		const reads: string[] = [];
+		const runtime = new ClientRuntime(
+			[exporter, reader],
+			undefined,
+			undefined,
+			(_consumer, id) => reads.push(id),
+		);
+		runtime.access("builtin:reader").get("builtin:calendar");
+		runtime.access("builtin:reader").get("builtin:reader");
+		runtime.access(undefined).get("builtin:calendar");
+		expect(reads).toEqual([]);
+	});
+
+	it("reads an undeclared plugin as before, and works without a reporter", () => {
+		const runtime = new ClientRuntime([exporter, stranger]);
+		expect(runtime.access("builtin:stranger").get("builtin:calendar")).toEqual({
+			Picker: "picker",
+		});
+	});
+});

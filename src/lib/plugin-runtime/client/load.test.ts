@@ -61,3 +61,33 @@ it("gives the runtime a caller that runs the action through callPluginAction", a
 		await runtime.callAction?.("builtin:one" as never, "go", { a: 1 }),
 	).toEqual({ called: { plugin: "builtin:one", name: "go", input: { a: 1 } } });
 });
+
+it("warns in development when a bundled plugin reads a plugin it does not declare", () => {
+	vi.stubEnv("DEV", true);
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+	try {
+		runtimeFor(["builtin:one", "builtin:bare"])
+			.access("builtin:one")
+			.get("builtin:bare");
+		expect(warn).toHaveBeenCalledWith(
+			"builtin:one reads builtin:bare, which it does not declare as a dependency",
+		);
+	} finally {
+		warn.mockRestore();
+		vi.unstubAllEnvs();
+	}
+});
+
+it("does not warn outside development", () => {
+	vi.stubEnv("DEV", false);
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+	try {
+		runtimeFor(["builtin:one", "builtin:bare"])
+			.access("builtin:one")
+			.get("builtin:bare");
+		expect(warn).not.toHaveBeenCalled();
+	} finally {
+		warn.mockRestore();
+		vi.unstubAllEnvs();
+	}
+});
