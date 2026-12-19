@@ -123,7 +123,16 @@ describe("two instances", () => {
 			api(second).upsertEvent(input),
 		]);
 
-		// Both instances queued the same target; each runs its own jobs, and the two push jobs run at once.
+		// Each instance runs the reconciliation batch it was given, so the two instances queue the same target
+		// (an at-least-once delivery); then the two push jobs run at once.
+		await first.deliverEvents();
+		await second.deliverEvents();
+		for (const host of [first, second]) {
+			for (const job of host.enqueued.filter(
+				(item) => item.name === `${CAL}/reconcile`,
+			))
+				await host.runJob(CAL, "reconcile", job.payload);
+		}
 		await first.deliverEvents();
 		await second.deliverEvents();
 		const jobs = [...pushJobsOf(first), ...pushJobsOf(second)];

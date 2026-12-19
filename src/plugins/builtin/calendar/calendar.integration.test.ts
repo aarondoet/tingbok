@@ -113,6 +113,21 @@ function api(caller: PluginId = CONSUMER): CalendarExports {
  * Delivers the outbox and runs every push or resync job, until neither has anything new: a resync queues
  * outbox events, whose handlers queue the pushes.
  */
+/** Reconciled jobs already run by `runReconciliation`. */
+let reconciled = 0;
+
+/** Runs the queued reconciliation batches, which queue the tasks; the pushes stay queued for the test to run. */
+async function runReconciliation(): Promise<void> {
+	for (;;) {
+		await host.deliverEvents();
+		if (reconciled >= host.enqueued.length) return;
+		const job = host.enqueued[reconciled]!;
+		reconciled += 1;
+		if (job.name === `${CAL}/reconcile`)
+			await host.runJob(CAL, "reconcile", job.payload);
+	}
+}
+
 async function runQueued(): Promise<void> {
 	for (;;) {
 		await host.deliverEvents();
@@ -623,6 +638,7 @@ describe("events", () => {
 describe("retry after a crash", () => {
 	it("converges on one object when the worker dies after writing it", async () => {
 		await api().upsertEvent(MEETING(5, "Crash test", { users: ["u-ana"] }));
+		await runReconciliation();
 		const [queued] = await host
 			.db(CAL)
 			.select()

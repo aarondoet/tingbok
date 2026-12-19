@@ -1,11 +1,13 @@
 /*
  * The events other plugins register (`upsertEvent`, `removeEvent`) and the reconciliation that turns them into
- * calendar targets. One change runs in one transaction under a lock on its source key: the source row is
- * written, the targets (who receives the event, in which calendar) are recomputed, and one task per target that
- * must change is queued, with the outbox point that starts its push. An unchanged payload queues nothing.
+ * calendar targets. A change runs in one transaction under a lock on its source key: the source row is written
+ * and one reconciliation batch is queued through the outbox. The batches compute who receives the event and in
+ * which calendar, queue one task per target that must change, and remove the links that should no longer hold
+ * it. An `everyone` audience is reconciled one page of users per batch, so no change fans out to every user
+ * inside one transaction. An unchanged payload queues nothing.
  */
 import { createHash } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { calendar, kindSetting, link, sourceEvent, task } from "./schema.ts";
@@ -29,6 +31,14 @@ export interface SourceEnv {
 	queued(
 		tx: PluginDb,
 		target: { sourceKey: string; calendarId: string; version: number },
+	): Promise<void>;
+	/**
+	 * Records the outbox point of one reconciliation batch in the transaction; its after handler queues the
+	 * batch as a job. `change` is unique per change, so a repeated change is not deduplicated by its job key.
+	 */
+	reconcileQueued(
+		tx: PluginDb,
+		target: { sourceKey: string; change: string; after?: string },
 	): Promise<void>;
 }
 
@@ -161,29 +171,16 @@ export function wallClocksOf(payload: StoredPayload): {
 	};
 }
 
-/** The users an audience names, expanded: the listed users, the group members and, with `everyone`, all accounts. */
-export async function audienceUsers(
+/** The users an audience names, except through `everyone`: the listed users and the members of its groups. */
+export async function explicitUsers(
 	env: Pick<SourceEnv, "users">,
 	audience: CalendarAudience,
-): Promise<Set<string>> {
+): Promise<string[]> {
 	const users = new Set(audience.users ?? []);
 	if (audience.groups !== undefined && audience.groups.length > 0) {
 		for (const id of await env.users.withGroups(audience.groups)) users.add(id);
 	}
-	if (audience.everyone === true) {
-		// Pages until an empty one, so a page size the server caps still reaches every user.
-		let after: string | undefined;
-		for (;;) {
-			const page = await env.users.list({
-				...(after === undefined ? {} : { after }),
-				limit: 500,
-			});
-			if (page.length === 0) break;
-			for (const user of page) users.add(user.id);
-			after = page[page.length - 1]!.id;
-		}
-	}
-	return users;
+	return [...users];
 }
 
 /** Takes the transaction's lock on one source key, so two changes of one event run one after the other. */
@@ -192,141 +189,243 @@ async function lockSource(tx: PluginDb, sourceKey: string): Promise<void> {
 	await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${sourceKey}))`);
 }
 
-/** The calendars an event is written to now: the users' choices (or their defaults), and the shared calendar. */
-export async function targetsOf(
+/** Users per batch of an `everyone` audience: one page of the user list. */
+export const RECONCILE_BATCH = 200;
+
+/**
+ * The calendars that the given users' choices (or their defaults) send an event of one kind to. A user who has
+ * the kind disabled gets none; the shared calendar is not among them (see `sharedTargetOf`).
+ */
+async function userTargets(
 	tx: PluginDb,
 	env: SourceEnv,
-	row: SourceRow,
+	kindKey: string,
+	users: readonly string[],
 ): Promise<Set<string>> {
 	const wanted = new Set<string>();
-	if (row.removed) return wanted;
-	const audience = normalizeAudience(row.audience as CalendarAudience);
-	const users = [...(await audienceUsers(env, audience))];
-	const kindKey = `${row.pluginId}/${row.kind}`;
+	if (users.length === 0) return wanted;
+	const settings = await tx
+		.select()
+		.from(kindSetting)
+		.where(
+			and(
+				eq(kindSetting.kindKey, kindKey),
+				inArray(kindSetting.userId, [...users]),
+			),
+		);
+	const defaults = await tx
+		.select()
+		.from(calendar)
+		.where(
+			and(inArray(calendar.ownerId, [...users]), eq(calendar.isDefault, true)),
+		);
+	const chosenIds = settings
+		.map((setting) => setting.calendarId)
+		.filter((id): id is string => id !== null);
+	const chosen =
+		chosenIds.length === 0
+			? []
+			: await tx
+					.select()
+					.from(calendar)
+					.where(and(inArray(calendar.id, chosenIds), eq(calendar.push, true)));
+	const settingOf = new Map(
+		settings.map((setting) => [setting.userId, setting]),
+	);
+	const defaultOf = new Map(
+		defaults.map((row) => [row.ownerId as string, row.id]),
+	);
+	const pushable = new Set(chosen.map((row) => row.id));
 	const kindDefault = env.kindDefault(kindKey);
-	if (users.length > 0) {
-		const settings = await tx
-			.select()
-			.from(kindSetting)
-			.where(
-				and(
-					eq(kindSetting.kindKey, kindKey),
-					inArray(kindSetting.userId, users),
-				),
-			);
-		const defaults = await tx
-			.select()
-			.from(calendar)
-			.where(
-				and(inArray(calendar.ownerId, users), eq(calendar.isDefault, true)),
-			);
-		const chosenIds = settings
-			.map((setting) => setting.calendarId)
-			.filter((id): id is string => id !== null);
-		const chosen =
-			chosenIds.length === 0
-				? []
-				: await tx
-						.select()
-						.from(calendar)
-						.where(
-							and(inArray(calendar.id, chosenIds), eq(calendar.push, true)),
-						);
-		const settingOf = new Map(
-			settings.map((setting) => [setting.userId, setting]),
-		);
-		const defaultOf = new Map(
-			defaults.map((row) => [row.ownerId as string, row.id]),
-		);
-		const pushable = new Set(chosen.map((row) => row.id));
-		for (const userId of users) {
-			const setting = settingOf.get(userId);
-			if (!(setting ? setting.enabled : kindDefault)) continue;
-			const target =
-				setting?.calendarId && pushable.has(setting.calendarId)
-					? setting.calendarId
-					: defaultOf.get(userId);
-			if (target !== undefined) wanted.add(target);
-		}
-	}
-	if (audience.sharedCalendar === true) {
-		const shared = await env.sharedCalendarOf(row.context);
-		if (shared !== undefined) {
-			const found = await tx
-				.select({ id: calendar.id })
-				.from(calendar)
-				.where(and(eq(calendar.id, shared), eq(calendar.push, true)));
-			if (found.length > 0) wanted.add(shared);
-		}
+	for (const userId of users) {
+		const setting = settingOf.get(userId);
+		if (!(setting ? setting.enabled : kindDefault)) continue;
+		const target =
+			setting?.calendarId && pushable.has(setting.calendarId)
+				? setting.calendarId
+				: defaultOf.get(userId);
+		if (target !== undefined) wanted.add(target);
 	}
 	return wanted;
 }
 
-/**
- * Queues the tasks of one source: a write for every target that should have the event, a removal for every
- * other target that still holds it (a cancelled one is already done). Each task gets the next version of its
- * target, so a job that runs for an older version never removes a newer task.
- */
-async function reconcile(
+/** The shared calendar an event goes to: when its audience takes shared calendars and it may be pushed to now. */
+async function sharedTargetOf(
 	tx: PluginDb,
 	env: SourceEnv,
 	row: SourceRow,
-	now: Temporal.Instant,
+	audience: CalendarAudience,
+): Promise<string | undefined> {
+	if (row.removed || audience.sharedCalendar !== true) return undefined;
+	const shared = await env.sharedCalendarOf(row.context);
+	if (shared === undefined) return undefined;
+	const [found] = await tx
+		.select({ id: calendar.id })
+		.from(calendar)
+		.where(and(eq(calendar.id, shared), eq(calendar.push, true)));
+	return found === undefined ? undefined : shared;
+}
+
+/** One batch of a reconciliation: which source, which change it serves, and the page of users it starts at. */
+export interface ReconcileBatch {
+	sourceKey: string;
+	change: string;
+	/** The last user of the previous page; absent in the first batch. */
+	after?: string;
+}
+
+/**
+ * One batch of the reconciliation of a source, in one transaction under its lock. An `everyone` audience goes
+ * through its users one page (`RECONCILE_BATCH`) at a time; any other audience is one batch of its listed users
+ * and group members. A batch queues the write of every target its users should have (and of the shared calendar,
+ * in the first batch), removes the links of its users that should not hold the event any more, and queues the next
+ * page. It reads the source row when it runs, so whichever chain runs it writes the latest change.
+ */
+export async function reconcileBatch(
+	db: PluginDb,
+	env: SourceEnv,
+	batch: ReconcileBatch,
 ): Promise<void> {
-	const wanted = await targetsOf(tx, env, row);
-	const links = await tx
-		.select()
-		.from(link)
-		.where(eq(link.sourceKey, row.sourceKey));
-	const tasks = await tx
-		.select()
-		.from(task)
-		.where(eq(task.sourceKey, row.sourceKey));
-	const uid = uidOf(row.sourceKey, env.baseUrl);
-	const stamp = now.toString();
-	const queue = async (calendarId: string, kind: "put" | "delete") => {
-		const version =
-			(tasks.find((item) => item.calendarId === calendarId)?.version ?? 0) + 1;
-		await tx
-			.insert(task)
-			.values({
-				id: newId(),
-				sourceKey: row.sourceKey,
-				calendarId,
-				kind,
-				version,
-				attempts: 0,
-				createdAt: stamp,
-				updatedAt: stamp,
-			})
-			.onConflictDoUpdate({
-				target: [task.sourceKey, task.calendarId],
-				set: { kind, version, attempts: 0, lastError: null, updatedAt: stamp },
+	await db.transaction(async (tx) => {
+		await lockSource(tx, batch.sourceKey);
+		const row = await rowOf(tx, batch.sourceKey);
+		if (row === undefined) return;
+		const audience = normalizeAudience(row.audience as CalendarAudience);
+		const everyone = audience.everyone === true;
+		const first = batch.after === undefined;
+		// Explicit audiences are one batch; an `everyone` page after the first one that is empty has nothing left.
+		if (!everyone && !first) return;
+
+		let users: string[];
+		let next: string | undefined;
+		if (everyone) {
+			const page = await env.users.list({
+				...(batch.after === undefined ? {} : { after: batch.after }),
+				limit: RECONCILE_BATCH,
 			});
-		await env.queued(tx, { sourceKey: row.sourceKey, calendarId, version });
-	};
-	for (const calendarId of wanted) {
-		if (!links.some((item) => item.calendarId === calendarId)) {
+			users = page.map((user) => user.id);
+			if (users.length === 0 && !first) return;
+			next =
+				page.length === RECONCILE_BATCH ? users[users.length - 1] : undefined;
+		} else {
+			users = await explicitUsers(env, audience);
+		}
+
+		const wanted = row.removed
+			? new Set<string>()
+			: await userTargets(tx, env, `${row.pluginId}/${row.kind}`, users);
+		const shared = first
+			? await sharedTargetOf(tx, env, row, audience)
+			: undefined;
+		if (shared !== undefined) wanted.add(shared);
+
+		// The links this batch may remove: those of its users' calendars, and in the first batch of an `everyone`
+		// audience the shared calendar's links. An explicit audience covers every link of the event.
+		const scope = everyone
+			? or(
+					inArray(calendar.ownerId, users),
+					first ? isNull(calendar.ownerId) : undefined,
+				)
+			: undefined;
+		const candidates = await tx
+			.select({ calendarId: link.calendarId, state: link.state })
+			.from(link)
+			.innerJoin(calendar, eq(calendar.id, link.calendarId))
+			.where(and(eq(link.sourceKey, batch.sourceKey), scope));
+
+		const now = env.now();
+		const stamp = now.toString();
+		const ids = [
+			...new Set([...wanted, ...candidates.map((item) => item.calendarId)]),
+		];
+		const existing =
+			ids.length === 0
+				? []
+				: await tx
+						.select()
+						.from(link)
+						.where(
+							and(
+								eq(link.sourceKey, batch.sourceKey),
+								inArray(link.calendarId, ids),
+							),
+						);
+		const tasks =
+			ids.length === 0
+				? []
+				: await tx
+						.select()
+						.from(task)
+						.where(
+							and(
+								eq(task.sourceKey, batch.sourceKey),
+								inArray(task.calendarId, ids),
+							),
+						);
+		const uid = uidOf(batch.sourceKey, env.baseUrl);
+		const queue = async (calendarId: string, kind: "put" | "delete") => {
+			const version =
+				(tasks.find((item) => item.calendarId === calendarId)?.version ?? 0) +
+				1;
 			await tx
-				.insert(link)
+				.insert(task)
 				.values({
 					id: newId(),
-					sourceKey: row.sourceKey,
+					sourceKey: batch.sourceKey,
 					calendarId,
-					uid,
-					state: "synced",
+					kind,
+					version,
+					attempts: 0,
 					createdAt: stamp,
 					updatedAt: stamp,
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: [task.sourceKey, task.calendarId],
+					set: {
+						kind,
+						version,
+						attempts: 0,
+						lastError: null,
+						updatedAt: stamp,
+					},
+				});
+			await env.queued(tx, {
+				sourceKey: batch.sourceKey,
+				calendarId,
+				version,
+			});
+		};
+		for (const calendarId of wanted) {
+			if (!existing.some((item) => item.calendarId === calendarId)) {
+				await tx
+					.insert(link)
+					.values({
+						id: newId(),
+						sourceKey: batch.sourceKey,
+						calendarId,
+						uid,
+						state: "synced",
+						createdAt: stamp,
+						updatedAt: stamp,
+					})
+					.onConflictDoNothing();
+			}
+			await queue(calendarId, "put");
 		}
-		await queue(calendarId, "put");
-	}
-	for (const existing of links) {
-		if (wanted.has(existing.calendarId)) continue;
-		if (existing.state === "cancelled") continue;
-		await queue(existing.calendarId, "delete");
-	}
+		for (const item of candidates) {
+			if (wanted.has(item.calendarId)) continue;
+			if (item.state === "cancelled") continue;
+			await queue(item.calendarId, "delete");
+		}
+
+		if (next !== undefined) {
+			await env.reconcileQueued(tx, {
+				sourceKey: batch.sourceKey,
+				change: batch.change,
+				after: next,
+			});
+		}
+	});
 }
 
 /** Reads the source row of a key inside a transaction (undefined when none exists). */
@@ -412,8 +511,10 @@ export async function upsertSource(
 					updatedAt: stamp,
 				},
 			});
-		const row = await rowOf(tx, input.sourceKey);
-		await reconcile(tx, env, row!, now);
+		await env.reconcileQueued(tx, {
+			sourceKey: input.sourceKey,
+			change: newId(),
+		});
 	});
 }
 
@@ -432,22 +533,21 @@ export async function removeSource(
 			.update(sourceEvent)
 			.set({ removed: true, updatedAt: now.toString() })
 			.where(eq(sourceEvent.sourceKey, sourceKey));
-		await reconcile(tx, env, { ...current, removed: true }, now);
+		await env.reconcileQueued(tx, { sourceKey, change: newId() });
 	});
 }
 
-/** Reconciles one stored source again (its audience, its users' choices), in its own transaction. */
+/**
+ * Reconciles one stored source again (its audience, its users' choices): queues its first batch, which runs in
+ * its own transaction and queues the rest.
+ */
 export async function reconcileSource(
 	db: PluginDb,
 	env: SourceEnv,
 	sourceKey: string,
 ): Promise<void> {
-	const now = env.now();
 	await db.transaction(async (tx) => {
-		await lockSource(tx, sourceKey);
-		// The row is read under the lock, so the reconcile sees the latest audience. Source rows are never deleted
-		// (links and tasks reference them), so it exists.
-		const row = (await rowOf(tx, sourceKey))!;
-		await reconcile(tx, env, row, now);
+		// Source rows are never deleted (links and tasks reference them), so the source exists.
+		await env.reconcileQueued(tx, { sourceKey, change: newId() });
 	});
 }

@@ -58,6 +58,8 @@ import { filenameFor, putEvent, runPush } from "./push.ts";
 import {
 	newId,
 	parseSourceKey,
+	type ReconcileBatch,
+	reconcileBatch,
 	reconcileSource,
 	removeSource,
 	type SourceEnv,
@@ -377,6 +379,9 @@ export default defineServer({
 			queued: async (tx, target) => {
 				await ctx.hooks.run(queuedPoint, target, { tx });
 			},
+			reconcileQueued: async (tx, target) => {
+				await ctx.hooks.run(reconcilePoint, target, { tx });
+			},
 		});
 
 		const pushEnv = () => ({
@@ -399,6 +404,22 @@ export default defineServer({
 		ctx.hooks.after(queuedPoint, async (target) => {
 			await ctx.jobs.enqueue("push", target, {
 				key: `push:${target.sourceKey}:${target.calendarId}:${target.version}`,
+			});
+		});
+
+		// The outbox point of a reconciliation batch: written in the transaction that queues it; its after handler
+		// starts the batch as a job. The key holds the change and the page, so each batch is queued once.
+		const reconcilePoint = ctx.hooks.defineHook(
+			"source.reconcile",
+			v.object({
+				sourceKey: v.string(),
+				change: v.string(),
+				after: v.optional(v.string()),
+			}),
+		);
+		ctx.hooks.after(reconcilePoint, async (batch) => {
+			await ctx.jobs.enqueue("reconcile", batch, {
+				key: `reconcile:${batch.sourceKey}:${batch.change}:${batch.after ?? ""}`,
 			});
 		});
 
@@ -606,6 +627,10 @@ export default defineServer({
 				await runPush(ctx.db, pushEnv(), job);
 			},
 		);
+		// One batch of an event's reconciliation (a page of an `everyone` audience); see `reconcileBatch`.
+		ctx.jobs.define<ReconcileBatch>("reconcile", async (batch) => {
+			await reconcileBatch(ctx.db, sourceEnvWith(), batch);
+		});
 
 		type ResyncJob = {
 			after?: string;
