@@ -127,9 +127,9 @@ export async function startFakeCaldav(
 
 	const server: Server = createServer(async (request, response) => {
 		const body = await readBody(request);
-		const path = (request.url ?? "/").split("?")[0]!;
+		const path = request.url!.split("?")[0]!;
 		requests.push({
-			method: request.method ?? "GET",
+			method: request.method!,
 			path,
 			headers: request.headers,
 			body,
@@ -144,7 +144,7 @@ export async function startFakeCaldav(
 			send(response, 401, "", { "www-authenticate": 'Basic realm="fake"' });
 			return;
 		}
-		const method = request.method ?? "GET";
+		const method = request.method!;
 		if (method === "PROPFIND") {
 			if (path === "/" || path === BASE_PATH || path === `${BASE_PATH}/`) {
 				send(
