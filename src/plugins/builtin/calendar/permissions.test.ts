@@ -38,7 +38,7 @@ const types = snapshot({
 const policy = createPolicy({
 	registry: buildRegistry([
 		corePermissions,
-		{ owner: "builtin:calendar", permissions: manifest.permissions },
+		{ owner: "builtin:calendar", permissions: manifest.permissions! },
 	]),
 	types,
 	adminGroup: "admin",
