@@ -12,6 +12,7 @@ import {
 	protocol,
 	protocolAttachment,
 	protocolExport,
+	protocolTag,
 	ruleRun,
 } from "./protocol.ts";
 import { storedFile } from "./stored-file.ts";
@@ -301,6 +302,7 @@ describe("the protocol schema", () => {
 			agendaItem,
 			protocolAttachment,
 			protocolExport,
+			protocolTag,
 			ruleRun,
 		]) {
 			const toProtocol = getTableConfig(table).foreignKeys.filter(
