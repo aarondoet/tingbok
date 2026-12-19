@@ -9,6 +9,7 @@ import {
 	startMockOidc,
 } from "@tingbok/mock-oidc";
 import { useTestDatabase } from "../helpers/postgres.ts";
+import { Temporal } from "../../src/lib/time/temporal.ts";
 import { type Instance, startInstances, until } from "./harness.ts";
 import { mockUser, PUBLIC_URL, send, signIn } from "./session.ts";
 
@@ -23,6 +24,18 @@ const REFUSED = "You have searched too often";
 const ADDRESS = "198.51.100.90";
 
 const database = await useTestDatabase();
+
+/**
+ * The budget is per minute on the clock (a fixed window). A burst that straddles the start of a minute is
+ * split across two windows, and the 121st search is then allowed, so the test waits for the next minute
+ * unless more than half of this one is left. The burst takes a few seconds.
+ */
+async function startEarlyInWindow(): Promise<void> {
+	const secondsLeft =
+		60 - (Math.floor(Temporal.Now.instant().epochMilliseconds / 1000) % 60);
+	if (secondsLeft < 30)
+		await new Promise((done) => setTimeout(done, (secondsLeft + 1) * 1000));
+}
 const mock: RunningMockOidc = await startMockOidc(
 	{
 		...defaultOptions({}),
@@ -50,6 +63,7 @@ async function activate(instance: Instance): Promise<void> {
 }
 
 it("shares a signed-in user's search budget across both instances", async () => {
+	await startEarlyInWindow();
 	await activate(a);
 	await activate(b);
 	const id = `search-${randomUUID()}`;
