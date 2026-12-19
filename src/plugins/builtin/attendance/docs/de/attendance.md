@@ -21,6 +21,10 @@ Erhält ein neuer Gast den Namen einer Person aus dem Register, erscheint der Hi
 
 Ein Eintrag, der eine archivierte Person über ihr Kürzel nennt, erhält den Hinweis „… ist archiviert“. Der Eintrag bleibt in der Liste und zählt weiterhin in der Historie: wer das Register verlassen hat, war bei den früheren Sitzungen trotzdem dabei.
 
+## Ein Gast bleibt im Register
+
+Ein Gast wird im Personenregister angelegt, wenn er einem Protokoll hinzugefügt wird. Scheitert danach das Speichern des Protokolls, kann der Gast im Register stehen, ohne dass ein Protokoll ihn nennt. Das schadet nicht: Er erscheint in der Personenliste als Gast, und eine Administratorin oder ein Administrator kann ihn dort archivieren.
+
 ## Statistik
 
 Die Seite **Anwesenheitsstatistik** (unter den Seiten des Plugins) zeigt für eine Sitzungsart und einen optionalen Zeitraum:
