@@ -275,6 +275,15 @@ describe("the meeting type settings page", () => {
 			.toBeVisible();
 	});
 
+	it("saves the type once through its own form, which the plugin sections save after", async () => {
+		const screen = await render(Page, { data: dataOf() } as never);
+		await screen
+			.getByRole("button", { name: m.meeting_type_save(), exact: true })
+			.click();
+		await vi.waitFor(() => expect(state.submitted.saveSettings).toBe(1));
+		expect(state.submitted.saveRules).toBeUndefined();
+	});
+
 	it("says the rules are saved after a save, and shows the rules of the type", async () => {
 		forms.saveRules!.result = { saved: true };
 		const screen = await render(Page, {

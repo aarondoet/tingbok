@@ -74,7 +74,6 @@
 	"proposer_group": "Who may propose",
 	"proposer_group_hint": "Leave empty to let anyone propose.",
 	"proposer_group_chosen": "The chosen group",
-	"save_type_settings": "Save motion settings",
 	"saved": "Saved.",
 	"save_failed": "Saving failed.",
 	"unknown_category": "That category does not exist any more. Reload the page.",

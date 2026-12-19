@@ -1,8 +1,8 @@
 <!--
 	The plugin's section of the meeting type form: the default category, whether the majority placeholder may
 	be used and the people group proposers are limited to. It sits inside the core form, so it has no form of
-	its own and no named field; it saves itself. Needs JavaScript, and shows nothing without it: the core form
-	works on its own.
+	its own and no named field. It registers its save with the form, which saves it with the type's Save
+	button, after the type itself. Needs JavaScript, and shows nothing without it: the core form works on its own.
 -->
 <script lang="ts">
 	import {
@@ -11,17 +11,17 @@
 	} from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
-		Button,
 		Checkbox,
 		type ComboboxOption,
 		Field,
 		P,
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
+	import type { TypeFormSectionProps } from "@tingbok/plugin-sdk";
 	import { onMount } from "svelte";
 	import { m } from "./i18n.gen.js";
 
-	const { typeId }: { typeId: string } = $props();
+	const { typeId, registerSave }: TypeFormSectionProps = $props();
 
 	const actions = usePluginActions("builtin:motions");
 	const people = usePluginActions("builtin:people");
@@ -32,7 +32,6 @@
 	let answer = $state.raw<Answer | undefined>();
 	let failed = $state(false);
 	let outcome = $state<"saved" | "failed" | "unknown" | undefined>();
-	let busy = $state(false);
 	let mounted = $state(false);
 	let defaultCategory = $state("");
 	let allowMajorityPlaceholder = $state(false);
@@ -69,8 +68,8 @@
 			!answer?.categories.some((entry) => entry.key === defaultCategory),
 	);
 
-	async function save() {
-		busy = true;
+	/** Saves the section; reports whether it was saved. Called by the form after the type was saved. */
+	async function save(): Promise<boolean> {
 		outcome = undefined;
 		try {
 			const found = await actions.saveTypeSettings({
@@ -80,12 +79,18 @@
 				proposerGroup: group?.value ?? "",
 			});
 			outcome = found.unknownCategory ? "unknown" : "saved";
+			return true;
 		} catch {
 			outcome = "failed";
-		} finally {
-			busy = false;
+			return false;
 		}
 	}
+
+	// Registered only once the settings have loaded: saving earlier would overwrite them with blanks.
+	$effect(() => {
+		if (answer === undefined || failed) return;
+		return registerSave(save);
+	});
 </script>
 
 {#if mounted}
@@ -117,18 +122,13 @@
 					<GroupPicker bind:selected={group} />
 				</Field>
 			{/if}
-			<div class="flex flex-wrap items-center gap-2">
-				<Button type="button" disabled={busy} onclick={save}>
-					{m.save_type_settings()}
-				</Button>
-				{#if outcome === "saved"}
-					<P role="status">{m.saved()}</P>
-				{:else if outcome === "unknown"}
-					<Alert kind="danger">{m.unknown_category()}</Alert>
-				{:else if outcome === "failed"}
-					<Alert kind="danger">{m.save_failed()}</Alert>
-				{/if}
-			</div>
+			{#if outcome === "saved"}
+				<P role="status">{m.saved()}</P>
+			{:else if outcome === "unknown"}
+				<Alert kind="danger">{m.unknown_category()}</Alert>
+			{:else if outcome === "failed"}
+				<Alert kind="danger">{m.save_failed()}</Alert>
+			{/if}
 		{/if}
 	</fieldset>
 {/if}

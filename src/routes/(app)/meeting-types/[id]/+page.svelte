@@ -30,6 +30,7 @@
 	import RecurrenceBuilder from "#lib/components/RecurrenceBuilder.svelte";
 	import RulesEditor from "#lib/components/RulesEditor.svelte";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { createSectionSaves } from "#lib/meeting-types/section-saves.ts";
 	import {
 		remove,
 		saveAccessLists,
@@ -60,6 +61,9 @@
 	const namedAccess = namerOf("id", accessFields.id);
 	const messages = (issues: { message: string }[] | undefined) =>
 		issues?.map((issue) => issue.message);
+
+	// The plugin sections save their own parts with the type's Save button, after the type (see `saveType`).
+	const sections = createSectionSaves();
 
 	// svelte-ignore state_referenced_locally
 	let anonymousRead = $state(data.settings.anonymousRead);
@@ -189,7 +193,13 @@
 		<P role="status">{m.meeting_type_saved()}</P>
 	{/if}
 
-	<form {...saveSettings} class="grid max-w-prose gap-2" novalidate>
+	<form
+		{...saveSettings.enhance(async (form) => {
+			await sections.saveType(() => form.submit());
+		})}
+		class="grid max-w-prose gap-2"
+		novalidate
+	>
 		<input {...fields.id.as("hidden", data.id)} />
 		<Heading level={2}>{m.meeting_type_settings_heading()}</Heading>
 
@@ -321,7 +331,10 @@
 			</Select>
 		</Field>
 
-		<Slot name="type.form.section" props={{ typeId: data.id }} />
+		<Slot
+			name="type.form.section"
+			props={{ typeId: data.id, registerSave: sections.register }}
+		/>
 
 		<div>
 			<Button>{m.meeting_type_save()}</Button>

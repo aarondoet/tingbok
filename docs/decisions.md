@@ -714,7 +714,7 @@ The open questions, with their options and recommendations, are in [`docs/open-q
 - **REST API attachment download (P9-4, owner, 2026-12-19)**: `GET …/attachments/{id}` streams the stored file with the same internal-attachment rule as the metadata read.
 - **`#tag` completion source (P5-5, owner, 2026-12-19)**: tags come from the existing `#tag` occurrences in protocols, indexed for completion.
 - **Testkit fakes (P3-10, owner, 2026-12-19)**: fake mail, printer and CalDAV services are built into `@tingbok/plugin-sdk/testing` now, with contract tests.
-- **Motion settings save (P8-6, owner, 2026-12-19)**: the meeting type page gets a shared plugin-settings slot with one Save button; the motion settings move into it. This is a plugin-contract change.
+- **Motion settings save (P8-6, owner, 2026-12-19)**: the meeting type page gets a shared plugin-settings slot with one Save button; the motion settings move into it. This is a plugin-contract change. Recorded as ADR 0063.
 - **Plugin README screenshot (P8-9, owner, 2026-12-19)**: generated with the existing screenshot tooling.
 - **Dev hot-reload e2e (P3-14, owner, 2026-12-19)**: a separate Playwright project starts the dev server against a fixture plugin outside the host.
 - **Checklist e2e (P4-20, owner, 2026-12-19)**: a test-only route fixture behind `TINGBOK_TEST_ROUTES` renders an error-level blocker for the checklist's quick fix and "Ignore and allow publishing" journeys.
