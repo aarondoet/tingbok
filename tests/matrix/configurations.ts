@@ -88,9 +88,10 @@ export const SURFACES: readonly Surface[] = [
 		paths: ["/x/builtin/attendance/statistics"],
 	},
 	{
+		// No navigation link: the jobs link shows only to a user who may print on a printer (`ctx.availability`),
+		// and this matrix configures none. The printer's own tests cover the link.
 		plugin: "builtin:printer",
 		paths: ["/x/builtin/printer/jobs"],
-		nav: ["/x/builtin/printer/jobs"],
 	},
 	{
 		plugin: "builtin:todos",
