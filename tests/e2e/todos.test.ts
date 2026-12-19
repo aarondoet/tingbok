@@ -54,17 +54,22 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 	await page.getByRole("button", { name: "Compile draft" }).click();
 
 	// The compile runs as a job after the click: reload the list until it has the todo of this meeting type.
+	// The database is shared by every test of the run, and "All todos" lists every type the reader may
+	// see, so the row is found by its meeting type (unique to this test) and the filter is awaited.
 	const main = page.getByRole("main");
+	const typeButton = main.getByRole("button", { name: `${typeName}: 2` });
+	const todo = main
+		.getByRole("listitem")
+		.filter({ hasText: "Paint the shed" })
+		.filter({ hasText: `Meeting type: ${typeName}` });
 	await expect(async () => {
 		await gotoHydrated("/x/builtin/todos/all");
-		await main
-			.getByRole("button", { name: `${typeName}: 2` })
-			.click({ timeout: 2_000 });
-		await expect(main.getByText("Paint the shed")).toBeVisible({
+		await typeButton.click({ timeout: 2_000 });
+		await expect(typeButton).toHaveAttribute("aria-pressed", "true", {
 			timeout: 2_000,
 		});
+		await expect(todo).toBeVisible({ timeout: 2_000 });
 	}).toPass({ timeout: 60_000 });
-	const todo = main.getByRole("listitem").filter({ hasText: "Paint the shed" });
 	await expect(todo.getByText("Draft", { exact: true })).toBeVisible();
 	await expectAccessible();
 
