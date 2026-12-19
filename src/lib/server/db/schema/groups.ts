@@ -66,5 +66,7 @@ export const userGroupSync = pgTable("user_group_sync", {
 		.references(() => user.id, { onDelete: "cascade" }),
 	refreshedAt: instantTz("refreshed_at"),
 	refreshingUntil: instantTz("refreshing_until"),
+	/** Set with the lease: a refresh that may have redeemed the refresh token and not released it. */
+	redeemingSince: instantTz("redeeming_since"),
 	retryAfter: instantTz("retry_after"),
 });
