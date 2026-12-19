@@ -3,6 +3,8 @@ import { type FakePrinter, startFakePrinter } from "./fake-printer.ts";
 import {
 	decodeMessage,
 	encodeRequest,
+	type IppGroupInput,
+	type IppValue,
 	ipp,
 	JOB_STATE,
 	OPERATION,
@@ -28,7 +30,7 @@ describe("the fake printer", () => {
 		const response = await fetch(printer.uri.replace(/^ipp:/, "http:"), {
 			method: "POST",
 			headers: { "content-type": "application/ipp" },
-			body: encodeRequest(operation, 7, groups, data),
+			body: encodeRequest(operation, 7, groups, data).slice(),
 		});
 		return {
 			status: response.status,
@@ -36,9 +38,7 @@ describe("the fake printer", () => {
 		};
 	}
 
-	const operation = (
-		attributes: Record<string, ReturnType<typeof ipp.name>>,
-	) => ({
+	const operation = (attributes: Record<string, IppValue>): IppGroupInput => ({
 		group: "operation",
 		attributes,
 	});
