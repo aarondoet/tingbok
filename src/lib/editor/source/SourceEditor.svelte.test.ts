@@ -10,7 +10,7 @@ import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { personSource } from "./autocomplete.ts";
+import { personSource, tagSource } from "./autocomplete.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { AuthorSpan } from "./authorship.ts";
 import SourceEditor from "./SourceEditor.svelte";
@@ -160,6 +160,32 @@ describe("SourceEditor", () => {
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		await userEvent.keyboard("{Enter}");
 		await vi.waitFor(() => expect(ytext.toString()).toBe("Ask @anna"));
+	});
+
+	it("completes a #tag from the tags of the protocols, and not inside a word", async () => {
+		const { ytext, awareness } = room();
+		const screen = await render(SourceEditor, {
+			ytext,
+			awareness,
+			registry,
+			lint,
+			user: { name: "Anna", color: "#2563eb" },
+			completionSources: [tagSource(["budget", "agenda-items"])],
+		});
+		await userEvent.click(contentOf(screen.container));
+		await userEvent.keyboard("See #bud");
+		await vi.waitFor(() =>
+			expect(
+				document.querySelector(".cm-tooltip-autocomplete")?.textContent,
+			).toContain("#budget"),
+		);
+		expect(
+			document.querySelector(".cm-tooltip-autocomplete")?.textContent,
+		).not.toContain("#agenda-items");
+		// CodeMirror ignores an accept key within its interaction delay (75 ms) of the list opening.
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		await userEvent.keyboard("{Enter}");
+		await vi.waitFor(() => expect(ytext.toString()).toBe("See #budget"));
 	});
 
 	it("previews the expansion of a shorthand line after the caret", async () => {

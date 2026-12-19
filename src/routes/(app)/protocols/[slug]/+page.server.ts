@@ -15,6 +15,7 @@ import { readProtocolLayout } from "#lib/server/protocol-layout.ts";
 import { actorOf, requestPolicy } from "#lib/server/permissions/request.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { lintDirectoryFrom } from "#lib/plugin-runtime/directory.ts";
+import { readableTags } from "#lib/server/indexer/tags.ts";
 import { lintOccurrencesFrom } from "#lib/plugin-runtime/occurrences.ts";
 import { lintSettingsOf } from "#lib/plugin-runtime/lint-settings.ts";
 import {
@@ -129,6 +130,8 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 					hookEngine.core.run(point, payload),
 				)
 			: [],
+		/** The `#tag` names of the protocols the editor may read internally; only editors get them. */
+		tags: canEdit ? await readableTags(db(), policy, actor) : [],
 		/** The IDs the plugins know, for the editors' lint; only editors get them. */
 		items: canEdit
 			? {

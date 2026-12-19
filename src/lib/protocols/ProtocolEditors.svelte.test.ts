@@ -82,6 +82,7 @@ const renderEditors = (
 
 const base = {
 	protocolId: "5c7e4d2a-0000-4000-8000-000000000042",
+	tags: [],
 	planned: false,
 	status: "in-progress" as const,
 	layout: "source-preview" as const,

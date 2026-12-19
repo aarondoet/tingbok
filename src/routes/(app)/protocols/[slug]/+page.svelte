@@ -181,6 +181,7 @@
 				<ProtocolEditors
 					protocolId={data.id}
 					canEdit={data.canEdit}
+					tags={data.tags}
 					planned={data.planned}
 					status={data.status}
 					draftedAt={data.draftedAt}
