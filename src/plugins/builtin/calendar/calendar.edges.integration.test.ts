@@ -112,6 +112,21 @@ function api(caller: PluginId = CONSUMER): CalendarExports {
 	return host.access(caller).get(CAL) as CalendarExports;
 }
 
+/** Reconciled jobs already run by `runReconciliation`. */
+let reconciled = 0;
+
+/** Runs the queued reconciliation batches, which queue the tasks; the pushes stay queued for the test to run. */
+async function runReconciliation(): Promise<void> {
+	for (;;) {
+		await host.deliverEvents();
+		if (reconciled >= host.enqueued.length) return;
+		const job = host.enqueued[reconciled]!;
+		reconciled += 1;
+		if (job.name === `${CAL}/reconcile`)
+			await host.runJob(CAL, "reconcile", job.payload);
+	}
+}
+
 async function runQueued(): Promise<void> {
 	for (;;) {
 		await host.deliverEvents();
@@ -773,6 +788,94 @@ describe("events at their edges", () => {
 		expect(puts()).toBe(before);
 	});
 
+	/** A push of the task's current version, over the real fake server (the account of Ana). */
+	async function pushCurrent(sourceKey: string): Promise<void> {
+		const [current] = await host
+			.db(CAL)
+			.select()
+			.from(task)
+			.where(eq(task.sourceKey, sourceKey));
+		await runPush(
+			host.db(CAL),
+			{
+				now: () => Temporal.Now.instant(),
+				baseUrl: "http://localhost",
+				removeMode: async () => "delete",
+				zoneOf: async () => "UTC",
+				connectionOf: () => ({
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "pw-ana",
+					fetch: (url: string | URL, init?: RequestInit) => fetch(url, init),
+				}),
+			},
+			{
+				sourceKey,
+				calendarId: current!.calendarId,
+				version: current!.version,
+			},
+		);
+	}
+
+	it("writes the event and its link again when the link was removed before its push", async () => {
+		const sourceKey = `${CONSUMER}/meeting:95`;
+		await api().upsertEvent({
+			sourceKey,
+			title: "Link gone",
+			start: Temporal.PlainDateTime.from("2026-12-15T10:00:00"),
+			audience: { users: ["u-ana"] },
+		});
+		await runReconciliation();
+		await host.db(CAL).delete(link).where(eq(link.sourceKey, sourceKey));
+		await pushCurrent(sourceKey);
+		expect(
+			objectsIn(anaServer, "work").some((data) =>
+				data.includes("SUMMARY:Link gone"),
+			),
+		).toBe(true);
+		expect(
+			await host
+				.db(CAL)
+				.select()
+				.from(link)
+				.where(eq(link.sourceKey, sourceKey)),
+		).toHaveLength(1);
+	});
+
+	it("leaves the server alone when a removed event never reached a calendar", async () => {
+		const sourceKey = `${CONSUMER}/meeting:96`;
+		await api().upsertEvent({
+			sourceKey,
+			title: "Never pushed",
+			start: Temporal.PlainDateTime.from("2026-12-15T11:00:00"),
+			audience: { users: ["u-ana"] },
+		});
+		await runReconciliation();
+		// The push never ran, so the link has no href: removing the event has nothing on the server to remove.
+		await api().removeEvent(sourceKey);
+		await runReconciliation();
+		const before = anaServer.requests.length;
+		await pushCurrent(sourceKey);
+		expect(anaServer.requests.length).toBe(before);
+	});
+
+	it("leaves the server alone when a removed event's link is already gone", async () => {
+		const sourceKey = `${CONSUMER}/meeting:97`;
+		await api().upsertEvent({
+			sourceKey,
+			title: "Link and removal",
+			start: Temporal.PlainDateTime.from("2026-12-15T12:00:00"),
+			audience: { users: ["u-ana"] },
+		});
+		await runReconciliation();
+		await api().removeEvent(sourceKey);
+		await runReconciliation();
+		await host.db(CAL).delete(link).where(eq(link.sourceKey, sourceKey));
+		const before = anaServer.requests.length;
+		await pushCurrent(sourceKey);
+		expect(anaServer.requests.length).toBe(before);
+	});
+
 	it("keeps the failure of a push as its text when the failure is not an error", async () => {
 		const sourceKey = `${CONSUMER}/meeting:90`;
 		// A changed event queues a write of its calendar; the connection then fails with a text.
@@ -783,6 +886,7 @@ describe("events at their edges", () => {
 			end: Temporal.PlainDateTime.from("2026-12-14T11:00:00"),
 			audience: { users: ["u-ana"] },
 		});
+		await runReconciliation();
 		const [queued] = await host
 			.db(CAL)
 			.select()
