@@ -1,0 +1,183 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dcf80bd6-e735-4ed4-a6a4-cc68da5d4d93",
+  "prevIds": [
+    "d9416c27-8d35-4368-a140-2a49351db464"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "protocol_tag"
+      ],
+      "writes": [
+        "s|tbl|public.protocol_tag",
+        "n|tbl|public.protocol_tag",
+        "e|tbl|public.protocol_tag",
+        "n|rel|public.protocol_tag",
+        "n|type|public.protocol_tag",
+        "n|rel|public.protocol_tag_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "protocol_tag",
+        "protocol_tag_tag"
+      ],
+      "writes": [
+        "s|idx|public.protocol_tag_tag",
+        "n|idx|public.protocol_tag_tag",
+        "e|idx|public.protocol_tag_tag",
+        "n|rel|public.protocol_tag_tag"
+      ],
+      "reads": [
+        "n|tbl|public.protocol_tag",
+        "n|sch|public",
+        "n|col|public.protocol_tag.tag"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "protocol_tag"
+      ],
+      "writes": [
+        "s|fk|public.protocol_tag.protocol_tag_protocol_id_protocol_id_fkey",
+        "n|fk|public.protocol_tag.protocol_tag_protocol_id_protocol_id_fkey",
+        "e|fk|public.protocol_tag.protocol_tag_protocol_id_protocol_id_fkey",
+        "n|con|public.protocol_tag.protocol_tag_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.protocol_tag",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.protocol_tag.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "protocol_tag",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "tag",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "protocol_tag_tag",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tag",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "protocol_tag_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "protocol_tag_pkey",
+        "columns": [
+          "protocol_id",
+          "tag"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "protocol_tag",
+        "name": "protocol_tag_tag_not_empty",
+        "value": "length(\"tag\") > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

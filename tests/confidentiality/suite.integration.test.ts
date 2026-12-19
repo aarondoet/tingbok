@@ -25,6 +25,10 @@ import {
 	type ProtocolAccessDeps,
 } from "../../src/lib/server/protocol-access/access.ts";
 import {
+	readableTags,
+	replaceProtocolTags,
+} from "../../src/lib/server/indexer/tags.ts";
+import {
 	compareVersions,
 	CURRENT,
 	listVersions,
@@ -521,5 +525,20 @@ describe("confidentiality of webhook payloads", () => {
 		expectNoMarkers(data);
 		expect(data).toMatchObject({ protocolId: id });
 		expect(data).toHaveProperty("title", expect.stringMatching(/^Board/));
+	});
+});
+
+describe("confidentiality of the #tag completion", () => {
+	/** A tag that only the internal parts of a protocol use (the public text does not contain it). */
+	const TAG_MARKER = "internal-tag-6e1d";
+
+	it("gives a public reader and an anonymous caller no tag from internal text, and the internal reader sees it", async () => {
+		const id = await fixtureProtocol();
+		await db.transaction((tx) => replaceProtocolTags(tx, id, [TAG_MARKER]));
+
+		expect(await readableTags(db, policy, member)).not.toContain(TAG_MARKER);
+		expect(await readableTags(db, policy, anonymous)).not.toContain(TAG_MARKER);
+		// The internal reader sees it, so the case is not vacuous.
+		expect(await readableTags(db, policy, board)).toContain(TAG_MARKER);
 	});
 });

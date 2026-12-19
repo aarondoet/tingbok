@@ -10,7 +10,7 @@
 	import type { LintItems } from "#lib/plugin-runtime/occurrences.ts";
 	import { Awareness } from "@y/protocols/awareness";
 	import * as Y from "@y/y";
-	import { personSource } from "#lib/editor/source/autocomplete.ts";
+	import { personSource, tagSource } from "#lib/editor/source/autocomplete.ts";
 	import PaneBar from "#lib/editor/preview/PaneBar.svelte";
 	import PreviewPane from "#lib/editor/preview/PreviewPane.svelte";
 	import { createPublicFolds } from "#lib/editor/preview/public-folds.svelte.ts";
@@ -62,6 +62,8 @@
 		meetingType: MeetingTypeDefinition;
 		/** The people the lint checks mentions against: their handles, archived ones flagged. */
 		directory: DirectoryEntry[];
+		/** The `#tag` names the editor may complete: the tags of the protocols it may read internally. */
+		tags: string[];
 		/** The IDs the plugins know, for the lint of unknown and reopened items. */
 		items?: LintItems;
 		userName: string;
@@ -103,6 +105,7 @@
 		timeZone,
 		meetingType,
 		directory,
+		tags,
 		items = { earlierOccurrences: [], knownNamespaces: [] },
 		userName,
 		slug,
@@ -167,8 +170,11 @@
 			.map((created) => `![](${encodeURIComponent(created.name)})\n`)
 			.join("");
 	}
-	/** The completions of the source editor: `@person` from the people directory. */
-	const completionSources = $derived([personSource(directory)]);
+	/** The completions of the source editor: `@person` from the people directory, `#tag` from the protocols' tags. */
+	const completionSources = $derived([
+		personSource(directory),
+		tagSource(tags),
+	]);
 	/** What the plugins' lint rules read: the protocol, its type and the plugins' settings. */
 	const rules = $derived({
 		protocol: {

@@ -54,6 +54,7 @@ registerPermission({
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
+		"src/lib/server/indexer/tags.ts",
 		"src/lib/server/meeting-types/readable.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",

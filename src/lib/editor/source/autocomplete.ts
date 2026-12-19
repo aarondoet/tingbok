@@ -93,3 +93,26 @@ export function personSource(
 		};
 	};
 }
+
+/**
+ * The `#tag` completion: the tags of the protocols the reader may read internally, offered after a `#`
+ * that starts a word. A `#` inside a word, a path or a fragment is not a tag and is not completed (the
+ * same boundary as the inline grammar).
+ */
+export function tagSource(
+	tags: readonly string[],
+): (context: CompletionContext) => CompletionResult | null {
+	const names = [...new Set(tags)].sort();
+	return (context: CompletionContext): CompletionResult | null => {
+		const tag = context.matchBefore(/#[\p{L}\p{N}_-]*$/u);
+		if (tag === null) return null;
+		const before =
+			tag.from > 0 ? context.state.sliceDoc(tag.from - 1, tag.from) : "";
+		if (/[\p{L}\p{N}_&#/]/u.test(before)) return null;
+		return {
+			from: tag.from,
+			options: names.map((name) => ({ label: `#${name}`, type: "text" })),
+			validFor: /^#[\p{L}\p{N}_-]*$/u,
+		};
+	};
+}

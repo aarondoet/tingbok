@@ -78,6 +78,10 @@ describe("migrateDatabase from the previous migration", async () => {
 		await database.sql`INSERT INTO "user" (name, email, locale) VALUES ('Ida', 'ida@example.org', 'de')`;
 		await database.sql`INSERT INTO "group" (name) VALUES ('board')`;
 		await database.sql`INSERT INTO user_group (user_id, group_id) SELECT u.id, g.id FROM "user" u, "group" g`;
+		// raw-sql: a meeting type and a protocol indexed up to an update, as the previous schema left them.
+		const [type] =
+			await database.sql`INSERT INTO meeting_type (name, short_name) VALUES ('Board', 'BM') RETURNING id`;
+		await database.sql`INSERT INTO protocol (slug, type_id, status, indexed_up_to_id) VALUES ('bm-2026-12-24', ${type!.id}, 'in-progress', 7)`;
 		expect(await migrateDatabase(config)).toEqual({
 			applied: 1,
 			version: migrations.length,
@@ -86,10 +90,14 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT key, value, version FROM instance_setting`,
 		).toEqual([{ key: "seo", value: { siteName: "Minutes" }, version: 1 }]);
-		// raw-sql: the snapshot survives, and there are no meeting types (nor access lists) yet.
+		// raw-sql: the snapshot survives; the one meeting type is the protocol's, and it has no access lists yet.
 		expect(
 			await database.sql`SELECT g.name, (SELECT count(*)::int FROM meeting_type) AS types, (SELECT count(*)::int FROM meeting_type_access) AS lists FROM user_group ug JOIN "group" g ON g.id = ug.group_id`,
-		).toEqual([{ name: "board", types: 0, lists: 0 }]);
+		).toEqual([{ name: "board", types: 1, lists: 0 }]);
+		// raw-sql: the backfill clears the watermark, so the scheduled reindex queues the protocol for its tags.
+		expect(await database.sql`SELECT indexed_up_to_id FROM protocol`).toEqual([
+			{ indexed_up_to_id: null },
+		]);
 	});
 });
 

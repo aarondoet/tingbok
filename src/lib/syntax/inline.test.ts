@@ -14,6 +14,7 @@ import {
 	rankMentionClaims,
 	resolveMentions,
 	TAG_RULE,
+	tagsIn,
 	type InlineNode,
 	type InlineRule,
 } from "./inline.ts";
@@ -329,5 +330,26 @@ describe("resolveMentions", () => {
 		expect(
 			await resolveMentions(tree, async () => [claim("field", "ann")], scope),
 		).toEqual([]);
+	});
+});
+
+describe("tagsIn", () => {
+	it("lists the tags of every part, sorted and once each, and no tag inside code", () => {
+		const tree = parse(
+			[
+				"Intro #beta and #alpha.",
+				"",
+				"## Old business",
+				"",
+				"- [ ] Paint #alpha the shed",
+				"",
+				"`#hidden` and a word#inside stay out.",
+			].join("\n"),
+		);
+		expect(tagsIn(tree)).toEqual(["alpha", "beta"]);
+	});
+
+	it("is empty for a text without tags", () => {
+		expect(tagsIn(parse("Plain text."))).toEqual([]);
 	});
 });

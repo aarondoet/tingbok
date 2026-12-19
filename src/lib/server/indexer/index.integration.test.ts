@@ -442,3 +442,30 @@ describe("a draft's save", () => {
 		);
 	});
 });
+
+describe("the #tags of a protocol", () => {
+	// raw-sql: reads the tag rows the indexer wrote, in name order.
+	const tagsOf = async (protocolId: string) =>
+		(
+			await database.sql`
+				SELECT tag FROM protocol_tag WHERE protocol_id = ${protocolId} ORDER BY tag`
+		).map((row) => row.tag);
+
+	it("writes the tags of the text, in internal parts too, but not those in code or inside a word", async () => {
+		const id = await newProtocol(
+			"---\ndate: 2026-12-24\n---\n\n## One\n\nSee #alpha and #beta-2, not word#x or `#code`.\n\n## Internal\n\n#gamma\n",
+		);
+		await indexProtocol(deps(), id);
+		expect(await tagsOf(id)).toEqual(["alpha", "beta-2", "gamma"]);
+	});
+
+	it("replaces the tags when the text changes", async () => {
+		const id = await newProtocol(
+			"---\ndate: 2026-12-24\n---\n\n## One\n\n#old\n",
+		);
+		await indexProtocol(deps(), id);
+		await type_(id, "---\ndate: 2026-12-24\n---\n\n## One\n\n#new\n");
+		await indexProtocol(deps(), id);
+		expect(await tagsOf(id)).toEqual(["new"]);
+	});
+});
