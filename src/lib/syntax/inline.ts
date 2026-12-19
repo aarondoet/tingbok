@@ -233,6 +233,17 @@ export function applyInlineTokens(
 	return tree;
 }
 
+/** The `#tag` names of a tree, in every part of it: sorted, each once. Code and HTML have none. */
+export function tagsIn(tree: Root): string[] {
+	const names = new Set<string>();
+	const visit = (node: InlineNode): void => {
+		if (node.type === "tag") names.add(node.name as string);
+		for (const child of (node.children ?? []) as InlineNode[]) visit(child);
+	};
+	visit(tree as unknown as InlineNode);
+	return [...names].sort();
+}
+
 /** The tiers, best first: the field owner, the protocol's providers, the registry, the directory. */
 export const MENTION_TIERS: readonly MentionTier[] = [
 	"field",

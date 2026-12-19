@@ -8,6 +8,7 @@ import {
 	blockNameSource,
 	idsIn,
 	personSource,
+	tagSource,
 	wikiIdSource,
 } from "./autocomplete.ts";
 
@@ -140,5 +141,30 @@ describe("personSource", () => {
 
 	it("is quiet once the caret is past a name and a space", () => {
 		expect(personSource(people)(contextFor("@anna ok"))).toBeNull();
+	});
+});
+
+describe("tagSource", () => {
+	const tags = ["beta", "alpha", "alpha"];
+
+	it("offers the tags after a # that starts a word, starting at the #", () => {
+		const result = tagSource(tags)(contextFor("Paint #al"));
+		expect(result?.from).toBe(6);
+		expect(result?.options.map((option) => option.label)).toEqual([
+			"#alpha",
+			"#beta",
+		]);
+	});
+
+	it("offers every tag right after a # at the start of the text", () => {
+		const result = tagSource(tags)(contextFor("#"));
+		expect(result?.from).toBe(0);
+		expect(result?.options).toHaveLength(2);
+	});
+
+	it("is quiet on a # inside a word, a path or a fragment, and without a #", () => {
+		expect(tagSource(tags)(contextFor("see word#al"))).toBeNull();
+		expect(tagSource(tags)(contextFor("docs/#al"))).toBeNull();
+		expect(tagSource(tags)(contextFor("plain text"))).toBeNull();
 	});
 });
