@@ -734,6 +734,19 @@ export interface SettingWidgetProps {
 	onchange: (value: string) => void;
 }
 
+/**
+ * What the meeting type form hands to the components of its `type.form.section` slot. A section that keeps
+ * its own settings registers a save with `registerSave`: the form saves the type first and, when that
+ * succeeded, calls every registered save in turn, so one Save button saves the whole form. A save reports
+ * whether its part was saved (a save that is not registered yet, or that has not loaded, is not called).
+ */
+export interface TypeFormSectionProps {
+	/** The meeting type being edited. */
+	typeId: string;
+	/** Registers the section's save; returns the function that removes it. Call it from an effect. */
+	registerSave: (save: () => Promise<boolean>) => () => void;
+}
+
 /** Host components that may be replaced by `override`. */
 export type ReplaceableComponent =
 	"ProtocolHeader" | "ProtocolCard" | "TodoRow";
