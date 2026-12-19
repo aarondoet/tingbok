@@ -125,9 +125,8 @@ test("ticking a registered person writes the person into the source of the proto
 		details.getByRole("listitem").filter({ hasText: name }),
 	).toBeVisible();
 	const source = page.getByRole("textbox", { name: /Protocol source text/ });
-	// The page reloads, so the editor shows what the protocol now stores.
-	await gotoHydrated(`/protocols/${slug}`);
-	await expect(source).toContainText(personId!);
+	// No reload: the open editor shows the server-side write by itself (the collaboration room delivers it).
+	await expect(source).toContainText(personId!, { timeout: 10_000 });
 	await expectAccessible();
 });
 
