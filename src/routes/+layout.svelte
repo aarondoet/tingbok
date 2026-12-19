@@ -7,6 +7,7 @@
 	import { page } from "$app/state";
 	import SeoHead from "#lib/components/SeoHead.svelte";
 	import { isRtl, setContextProvider } from "#lib/i18n/runtime.ts";
+	import { Availability } from "#lib/plugin-runtime/client/availability.svelte.ts";
 	import { reloadIfStale } from "#lib/plugin-runtime/client/epoch.ts";
 	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
 	import {
@@ -19,7 +20,12 @@
 
 	// The client runtime of the enabled plugins: one per render (per request on the server), so no
 	// registration is shared between requests.
-	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins));
+	// The availability answers of the signed-in user, updated on every navigation (see `Availability`).
+	const availability = new Availability(untrack(() => data.availability));
+	$effect(() => {
+		availability.set(data.availability);
+	});
+	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins, availability));
 	// The syntax registry of the same plugins: the editors parse with the blocks the plugins contribute.
 	setContext(SYNTAX_CONTEXT, clientSyntaxRegistry(data.plugins));
 

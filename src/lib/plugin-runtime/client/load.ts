@@ -7,10 +7,14 @@ import { clients } from "virtual:plugins/client";
 import { manifests } from "virtual:plugins/manifests";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
+import type { Availability } from "./availability.svelte.ts";
 import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
 
 /** The runtime of the enabled plugins `active` (in dependency order); an id that is not bundled is skipped. */
-export function runtimeFor(active: readonly string[]): ClientRuntime {
+export function runtimeFor(
+	active: readonly string[],
+	availability?: Availability,
+): ClientRuntime {
 	const plugins = active.flatMap((id): LoadedClientPlugin[] => {
 		const bundled = manifests.find((entry) => entry.id === id);
 		if (!bundled) return [];
@@ -23,8 +27,10 @@ export function runtimeFor(active: readonly string[]): ClientRuntime {
 			},
 		];
 	});
-	return new ClientRuntime(plugins, (plugin, name, input) =>
-		callPluginAction({ plugin, name, input }),
+	return new ClientRuntime(
+		plugins,
+		(plugin, name, input) => callPluginAction({ plugin, name, input }),
+		availability,
 	);
 }
 
