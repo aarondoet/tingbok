@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./test.ts";
 
@@ -169,7 +170,7 @@ test("the footer and a page's help link lead to the documentation", async ({
 }) => {
 	await loginAs({
 		name: "Dora Docs",
-		email: "dora-docs@example.org",
+		email: `dora-docs-${randomUUID().slice(0, 8)}@example.org`,
 		groups: ["admin"],
 	});
 	await gotoHydrated("/admin/webhooks");
