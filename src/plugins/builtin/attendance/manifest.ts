@@ -11,7 +11,7 @@ import { attendeeEntry } from "./schema.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.4.0",
+	version: "0.5.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -26,7 +26,8 @@ export default definePlugin({
 			label: m.permission_statistics,
 		},
 	],
-	frontmatter: { attendees: v.array(attendeeEntry) },
+	// Optional: a protocol without attendance has no such key, and an absent key must not block publishing.
+	frontmatter: { attendees: v.optional(v.array(attendeeEntry)) },
 	// The expected members of a meeting type: a people group whose active members form the checklist.
 	settings: {
 		meetingType: v.object({

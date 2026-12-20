@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const context = vi.hoisted(() => ({ value: undefined as unknown }));
@@ -52,6 +53,10 @@ describe("the browser's syntax registry", () => {
 			"builtin:attendance",
 		]);
 		expect(Object.keys(claims[0]!.keys)).toEqual(["attendees"]);
+		// A protocol without attendance has no such key, and that must not make its front matter invalid.
+		expect(v.safeParse(claims[0]!.keys.attendees!, undefined).success).toBe(
+			true,
+		);
 		// A plugin that declares no key claims nothing.
 		expect(clientFrontMatterClaims(["builtin:people"])).toEqual([]);
 	});

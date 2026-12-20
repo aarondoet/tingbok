@@ -21,73 +21,76 @@
 		},
 		"frontmatter": {
 			"attendees": {
-				"item": {
-					"options": [
-						{
-							"schema": "string"
-						},
-						{
-							"entries": {
-								"from": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								},
-								"person": {
-									"schema": "string"
-								},
-								"role": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								},
-								"until": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								}
+				"schema": "optional",
+				"wrapped": {
+					"item": {
+						"options": [
+							{
+								"schema": "string"
 							},
-							"schema": "object"
-						},
-						{
-							"entries": {
-								"from": {
-									"schema": "optional",
-									"wrapped": {
+							{
+								"entries": {
+									"from": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
+									"person": {
 										"schema": "string"
+									},
+									"role": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
+									"until": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
 									}
 								},
-								"guest": {
-									"schema": "string"
-								},
-								"id": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								},
-								"role": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								},
-								"until": {
-									"schema": "optional",
-									"wrapped": {
-										"schema": "string"
-									}
-								}
+								"schema": "object"
 							},
-							"schema": "object"
-						}
-					],
-					"schema": "union"
-				},
-				"schema": "array"
+							{
+								"entries": {
+									"from": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
+									"guest": {
+										"schema": "string"
+									},
+									"id": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
+									"role": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
+									"until": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									}
+								},
+								"schema": "object"
+							}
+						],
+						"schema": "union"
+					},
+					"schema": "array"
+				}
 			}
 		},
 		"hookPoints": {},
@@ -139,5 +142,5 @@
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.4.0"
+	"version": "0.5.0"
 }
