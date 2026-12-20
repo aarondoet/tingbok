@@ -587,8 +587,12 @@ describe("the actions' connections", () => {
 		const askInTransaction = () =>
 			host
 				.db(PRINTER)
-				.transaction((tx) =>
-					jobs.def.handler({} as never, { db: tx, actor: ADA } as never),
+				.transaction(
+					(tx) =>
+						jobs.def.handler(
+							{} as never,
+							{ db: tx, actor: ADA } as never,
+						) as Promise<unknown>,
 				);
 		await expect(
 			Promise.all([askInTransaction(), askInTransaction()]),
