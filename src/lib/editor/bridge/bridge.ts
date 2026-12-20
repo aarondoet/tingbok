@@ -271,6 +271,14 @@ export class VisualBridge {
 	}
 
 	/** The text offset where the top-level block at `index` starts. */
+	/** The Markdown of a block of the current view, or undefined when the index is not a block. */
+	blockSource(index: number): string | undefined {
+		if (index === this.emptyLine) return "";
+		const text = this.text.toString();
+		const block = blocksOf(text, this.registry)[this.textIndex(index)];
+		return block === undefined ? undefined : text.slice(block.start, block.end);
+	}
+
 	blockStart(index: number): number {
 		const text = this.text.toString();
 		const line = this.emptyLine;

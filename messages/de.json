@@ -872,6 +872,7 @@
 	"visual_editor_insert_menu": "Block nach diesem einfügen",
 	"visual_editor_internal": "Intern",
 	"visual_editor_internal_inherited": "Dieser Teil ist intern, weil der Tagesordnungspunkt darüber intern ist. Ändere diesen Punkt, um diesen Teil zu ändern.",
+	"visual_editor_internal_inherited_item": "Dieser Listenpunkt ist intern, weil der Punkt darüber intern ist. Ändere diesen Punkt, um diesen zu ändern.",
 	"visual_editor_internal_chip": "Intern",
 	"visual_editor_public_title": "Öffentlicher Titel: {$title}",
 	"visual_editor_insert_disabled": "In einem internen Teil nicht erlaubt: die öffentliche Fassung würde ihn zeigen.",

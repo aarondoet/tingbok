@@ -40,6 +40,12 @@
 		type QuickFixes,
 	} from "../diagnostics/quickfixes.ts";
 	import { type Marker, diagnosticMarkers, markersKey } from "./diagnostics.ts";
+	import { internalItems } from "./internal-items.ts";
+	import {
+		type ListItemMark,
+		listItemMark,
+		setListItemMarks,
+	} from "./list-items.ts";
 	import InsertMenu from "./InsertMenu.svelte";
 	import AttachmentPicker from "./AttachmentPicker.svelte";
 	import {
@@ -170,6 +176,8 @@
 		own: boolean;
 		inherited: boolean;
 		empty: boolean;
+		/** The list item the selection is in, when the block is a list. */
+		item: ListItemMark | undefined;
 	};
 
 	let host: HTMLDivElement | undefined = $state();
@@ -188,6 +196,7 @@
 		own: false,
 		inherited: false,
 		empty: true,
+		item: undefined,
 	});
 
 	/** The diagnostics now, as the plugin draws them; replaced by `relint`. */
@@ -208,13 +217,17 @@
 	}
 
 	/** Reads the block the selection is in, for the toolbar's state. */
-	function readCurrent(view: EditorView): void {
+	function readCurrent(view: EditorView, bridge: VisualBridge): void {
 		const { doc, selection } = view.state;
 		const index = indexAt(doc, selection.from);
 		const node = doc.child(index);
 		const own = node.attrs.own === true;
 		// A block whose own mark is set is internal too, whatever its scope says.
 		const internal = own || node.attrs.internal === true;
+		const item =
+			node.type.name === "rawBlock"
+				? listItemAt(bridge, view, index)
+				: undefined;
 		current = {
 			index,
 			type: node.type.name,
@@ -222,7 +235,21 @@
 			own,
 			inherited: internal && !own,
 			empty: node.content.size === 0,
+			item,
 		};
+	}
+
+	/** The list item the selection's start is in, within a raw block, or undefined outside a list. */
+	function listItemAt(
+		bridge: VisualBridge,
+		view: EditorView,
+		index: number,
+	): ListItemMark | undefined {
+		const source = bridge.blockSource(index);
+		if (source === undefined) return undefined;
+		const offset =
+			bridge.offsetAt(view.state.selection.from) - bridge.blockStart(index);
+		return listItemMark(source, offset);
 	}
 
 	/** Publishes this user's selection to the collaborators, as relative positions in the text. */
@@ -241,7 +268,7 @@
 
 	/** Brings the toolbar's state and the collaborators' cursor up to date after a change. */
 	function afterChange(view: EditorView, bridge: VisualBridge): void {
-		readCurrent(view);
+		readCurrent(view, bridge);
 		publishCursor(view, bridge);
 	}
 
@@ -299,7 +326,26 @@
 
 	/** Sets or removes the internal mark of the current block, unless it is inherited. */
 	function toggleInternal(mounted: Mounted): void {
+		const { view, bridge } = mounted;
 		if (current.inherited) return;
+		if (current.item !== undefined) {
+			// A list item takes its own mark; the selection's items take the new state.
+			if (current.item.inherited) return;
+			const next = !current.item.flagged;
+			const blockStart = bridge.blockStart(current.index);
+			const { from, to } = view.state.selection;
+			const start =
+				Math.min(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+			const end =
+				Math.max(bridge.offsetAt(from), bridge.offsetAt(to)) - blockStart;
+			bridge.editBlock(current.index, (source) =>
+				setListItemMarks(source, start, end, next),
+			);
+			announce(
+				next ? m.visual_editor_internal_on() : m.visual_editor_internal_off(),
+			);
+			return;
+		}
 		const next = !current.internal;
 		editCurrent(mounted, (source) => setInternalSource(source, registry, next));
 		announce(
@@ -768,6 +814,14 @@
 	]);
 
 	/** Whether a block inserted after the current one would be inside an internal part. */
+	/** The Internal tool's state: the block's mark, or the mark of the list item the selection is in. */
+	const internalPressed = $derived(
+		current.internal || current.item?.flagged === true,
+	);
+	const internalInherited = $derived(
+		current.inherited || current.item?.inherited === true,
+	);
+
 	const insideForInsert = $derived(
 		current.internal && current.type !== typeNodeName("internal"),
 	);
@@ -1004,6 +1058,7 @@
 				() => markers,
 				(marker, element) => openMarker(marker, element),
 			),
+			internalItems(),
 		]);
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
@@ -1123,12 +1178,12 @@
 					type="button"
 					class="visual-tool"
 					tabindex={index === toolFocus ? 0 : -1}
-					aria-pressed={tool.id === "internal" ? current.internal : undefined}
+					aria-pressed={tool.id === "internal" ? internalPressed : undefined}
 					aria-disabled={readOnly ||
-					(tool.id === "internal" && current.inherited)
+					(tool.id === "internal" && internalInherited)
 						? "true"
 						: undefined}
-					aria-describedby={tool.id === "internal" && current.inherited
+					aria-describedby={tool.id === "internal" && internalInherited
 						? reasonId
 						: undefined}
 					onfocus={() => {
@@ -1162,9 +1217,11 @@
 			</button>
 		</div>
 		<p id={hintId} class="visual-editor-hint">{m.visual_editor_hint()}</p>
-		{#if current.inherited}
+		{#if internalInherited}
 			<p id={reasonId} class="visual-editor-reason">
-				{m.visual_editor_internal_inherited()}
+				{current.inherited
+					? m.visual_editor_internal_inherited()
+					: m.visual_editor_internal_inherited_item()}
 			</p>
 		{/if}
 		{#if menuOpen}
