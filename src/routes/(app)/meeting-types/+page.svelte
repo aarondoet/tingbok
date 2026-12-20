@@ -34,7 +34,7 @@
 
 	{#if data.canCreate}
 		<div>
-			<A href={resolve("/(app)/meeting-types/new")}>
+			<A standalone href={resolve("/(app)/meeting-types/new")}>
 				{m.meeting_types_create_link()}
 			</A>
 		</div>
@@ -68,6 +68,7 @@
 						<TableCell>
 							{#if type.canManage}
 								<A
+									standalone
 									href={resolve("/(app)/meeting-types/[id]", { id: type.id })}
 									aria-label={m.meeting_types_edit_label({ name: type.name })}
 								>

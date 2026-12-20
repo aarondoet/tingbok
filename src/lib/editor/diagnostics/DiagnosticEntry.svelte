@@ -197,6 +197,7 @@
 		</Button>
 		{#if critical}
 			<A
+				standalone
 				href={ruleHelpHref(diagnostic.ruleId)}
 				aria-label={m.lintentry_help_link_named({ message })}
 			>

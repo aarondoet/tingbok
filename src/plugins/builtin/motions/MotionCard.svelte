@@ -161,7 +161,7 @@
 	<p class="flex flex-wrap items-center gap-2">
 		<strong>
 			{#if id}
-				<A href={`/x/builtin/motions/${id}`}>{title}</A>
+				<A standalone href={`/x/builtin/motions/${id}`}>{title}</A>
 			{:else}
 				{title}
 			{/if}

@@ -57,7 +57,9 @@
 				placeholder={m.protocols_new_date_hint()}
 			/>
 		</Field>
-		<label class="flex items-center gap-2 text-sm">
+		<label
+			class="flex min-h-control items-center gap-2 text-sm pointer-coarse:min-h-touch"
+		>
 			<input {...fields.startNow.as("checkbox")} />
 			<span>{m.protocols_new_start_now()}</span>
 		</label>

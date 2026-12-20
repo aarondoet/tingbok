@@ -42,6 +42,7 @@
 							<li class="flex flex-wrap items-baseline gap-1">
 								<span>{row.date}</span>
 								<A
+									standalone
 									href={resolve("/(app)/protocols/[slug]", { slug: row.slug })}
 								>
 									{row.slug}
@@ -56,7 +57,9 @@
 		{/each}
 	</div>
 	{#if data.upcoming.length > 0 || data.recent.length > 0}
-		<A href={resolve("/(app)/protocols")}>{m.dashboard_all_link()}</A>
+		<A standalone href={resolve("/(app)/protocols")}>
+			{m.dashboard_all_link()}
+		</A>
 	{/if}
 	<Slot name="dashboard.widget" />
 </div>

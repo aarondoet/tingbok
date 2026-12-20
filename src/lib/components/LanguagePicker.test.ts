@@ -30,7 +30,7 @@ it("renders a plain form post on the server, without JavaScript", () => {
 			current: "en",
 		},
 	}).body.replaceAll(/<!--.*?-->/g, "");
-	expect(body).toMatch(/<form method="POST" action="\?\/remote=locale">/);
+	expect(body).toMatch(/<form method="POST" action="\?\/remote=locale"[^>]*>/);
 	expect(body).toContain(">Sprache</label>");
 	expect(body).toMatch(/<option value="en" selected/);
 	expect(body).toContain(

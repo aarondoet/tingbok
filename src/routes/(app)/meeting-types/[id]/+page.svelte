@@ -179,7 +179,9 @@
 
 <div class="flex flex-col gap-3">
 	<div>
-		<A href={resolve("/(app)/meeting-types")}>{m.meeting_type_back()}</A>
+		<A standalone href={resolve("/(app)/meeting-types")}>
+			{m.meeting_type_back()}
+		</A>
 	</div>
 	<div class="flex flex-wrap items-center justify-between gap-x-3">
 		<Heading level={1}>{data.name}</Heading>

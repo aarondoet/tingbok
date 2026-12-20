@@ -33,10 +33,7 @@
 			<ul class="flex flex-wrap gap-x-3 text-sm">
 				{#each group.entries as { name } (name)}
 					<li>
-						<A
-							href="#example-{name}"
-							class="inline-flex min-h-6 min-w-6 items-center justify-center"
-						>
+						<A standalone href="#example-{name}">
 							{name}
 						</A>
 					</li>

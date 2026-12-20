@@ -82,13 +82,13 @@
 			<ResultList rows={results.rows} />
 			<nav aria-label={m.pages_label()} class="flex gap-3 text-sm">
 				{#if results.page > 1}
-					<A href={pageHref("", formParams(), results.page - 1)}>
+					<A standalone href={pageHref("", formParams(), results.page - 1)}>
 						{m.previous()}
 					</A>
 				{/if}
 				<span>{m.page_of({ page: results.page, pages: results.pages })}</span>
 				{#if results.page < results.pages}
-					<A href={pageHref("", formParams(), results.page + 1)}>
+					<A standalone href={pageHref("", formParams(), results.page + 1)}>
 						{m.next()}
 					</A>
 				{/if}

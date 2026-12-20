@@ -101,12 +101,14 @@
 	<Heading level={1}>{title}</Heading>
 	<nav aria-label={m.pages_label()} class="flex gap-3">
 		<A
+			standalone
 			href="/x/builtin/todos"
 			aria-current={scope === "mine" ? "page" : undefined}
 		>
 			{m.page_mine_title()}
 		</A>
 		<A
+			standalone
 			href="/x/builtin/todos/all"
 			aria-current={scope === "all" ? "page" : undefined}
 		>
@@ -177,7 +179,7 @@
 		{#if scope === "mine" && !answer.people}
 			<Alert kind="info">
 				<span>{m.no_people()}</span>
-				<A href="/x/builtin/todos/all">{m.back_to_list()}</A>
+				<A standalone href="/x/builtin/todos/all">{m.back_to_list()}</A>
 			</Alert>
 		{:else}
 			{#if scope === "all" && answer.types.length > 0}

@@ -16,10 +16,7 @@
 	<P>{m.no_groups_explanation()}</P>
 	<P>{m.no_groups_ask_admin()}</P>
 	<P>
-		<A
-			href={data.redirect}
-			class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
-		>
+		<A standalone href={data.redirect}>
 			{m.no_groups_continue()}
 		</A>
 	</P>

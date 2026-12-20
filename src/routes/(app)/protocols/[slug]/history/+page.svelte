@@ -66,7 +66,7 @@
 			{m.history_title({ type: data.typeName, date: data.date })}
 		</Heading>
 		<div class="flex flex-wrap items-center gap-x-3">
-			<A href={`/protocols/${data.slug}`}>{m.history_back()}</A>
+			<A standalone href={`/protocols/${data.slug}`}>{m.history_back()}</A>
 			<HelpLink topic="history" subject={m.docs_subject_history()} />
 		</div>
 	</div>
@@ -86,7 +86,7 @@
 				segments={authoredSegments(data.shown)}
 				users={data.shown.users}
 			/>
-			<P><A href={base}>{m.history_close()}</A></P>
+			<P><A standalone href={base}>{m.history_close()}</A></P>
 		</section>
 	{/if}
 
@@ -97,7 +97,7 @@
 				<P>{m.history_diff_identical()}</P>
 			{/if}
 			<HistoryText segments={data.diff.segments} users={data.diff.users} />
-			<P><A href={base}>{m.history_close()}</A></P>
+			<P><A standalone href={base}>{m.history_close()}</A></P>
 		</section>
 	{/if}
 
@@ -115,7 +115,9 @@
 		<ol class="flex flex-col gap-1">
 			<li class="flex flex-wrap items-baseline gap-2">
 				<span class="font-medium">{m.history_current()}</span>
-				<A href={`${base}?version=${data.current}`}>{m.history_view()}</A>
+				<A standalone href={`${base}?version=${data.current}`}>
+					{m.history_view()}
+				</A>
 			</li>
 			{#each data.versions as version (version.id)}
 				<li class="flex flex-wrap items-baseline gap-2">
@@ -134,8 +136,10 @@
 					{#if version.restoredFromId}
 						<span class="text-sm text-muted">{m.history_restore_point()}</span>
 					{/if}
-					<A href={`${base}?version=${version.id}`}>{m.history_view()}</A>
-					<A href={`${base}?from=${version.id}&to=${data.current}`}>
+					<A standalone href={`${base}?version=${version.id}`}>
+						{m.history_view()}
+					</A>
+					<A standalone href={`${base}?from=${version.id}&to=${data.current}`}>
 						{m.history_compare_current()}
 					</A>
 					{#if data.canEdit}

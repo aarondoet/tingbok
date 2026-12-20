@@ -41,7 +41,9 @@
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
 		<Heading level={1}>{m.protocols_title()}</Heading>
 		{#if data.canCreate}
-			<A href={resolve("/(app)/protocols/new")}>{m.protocols_new_link()}</A>
+			<A standalone href={resolve("/(app)/protocols/new")}>
+				{m.protocols_new_link()}
+			</A>
 		{/if}
 	</div>
 
@@ -107,7 +109,10 @@
 					<TableRow>
 						<TableCell>{row.date}</TableCell>
 						<TableCell>
-							<A href={resolve("/(app)/protocols/[slug]", { slug: row.slug })}>
+							<A
+								standalone
+								href={resolve("/(app)/protocols/[slug]", { slug: row.slug })}
+							>
 								{row.slug}
 							</A>
 							{#if row.hasInternal}

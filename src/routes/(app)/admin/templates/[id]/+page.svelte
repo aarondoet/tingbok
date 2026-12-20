@@ -103,7 +103,9 @@
 	})}
 </P>
 <P>
-	<A href={resolve("/(app)/admin/templates")}>{m.admin_templates_back()}</A>
+	<A standalone href={resolve("/(app)/admin/templates")}>
+		{m.admin_templates_back()}
+	</A>
 </P>
 {#if data.saved}
 	<Alert role="status">{m.admin_templates_saved()}</Alert>

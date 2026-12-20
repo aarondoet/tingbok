@@ -21,7 +21,7 @@
 	{#each places as place, index (index)}
 		<li class="border-s-2 border-border ps-2">
 			<p class="flex flex-wrap items-center gap-1">
-				<A href={href(place)}>{place.title}</A>
+				<A standalone href={href(place)}>{place.title}</A>
 				<span>{`${place.typeName} · ${place.date}`}</span>
 			</p>
 			<p class="flex flex-wrap items-center gap-1">

@@ -58,7 +58,7 @@
 <div class="space-y-4">
 	<Heading level={1}>{m.motion_name({ id })}</Heading>
 	<NoScriptNotice />
-	<P><A href="/x/builtin/motions">{m.back_to_list()}</A></P>
+	<P><A standalone href="/x/builtin/motions">{m.back_to_list()}</A></P>
 
 	{#if failed}
 		<Alert kind="danger">{m.failed()}</Alert>
@@ -91,7 +91,7 @@
 				{#each answer.places as place, index (index)}
 					<li class="border-s-2 border-border ps-2">
 						<p class="flex flex-wrap items-center gap-1">
-							<A href={href(place)}>{place.title}</A>
+							<A standalone href={href(place)}>{place.title}</A>
 							<span>{`${place.typeName} · ${place.date}`}</span>
 						</p>
 						<p class="flex flex-wrap items-center gap-1">
@@ -118,7 +118,7 @@
 						{/if}
 						{#if place.sheet}
 							<p>
-								<A href={sheet(place)} rel="external" download>
+								<A standalone href={sheet(place)} rel="external" download>
 									{m.download_sheet({ date: place.date })}
 								</A>
 							</p>

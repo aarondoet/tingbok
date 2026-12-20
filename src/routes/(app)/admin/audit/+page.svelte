@@ -107,8 +107,8 @@
 			<Button type="submit">{m.audit_filter_apply()}</Button>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<A href={data.links.clear}>{m.audit_filter_clear()}</A>
-			<A href={data.links.export}>{m.audit_export()}</A>
+			<A standalone href={data.links.clear}>{m.audit_filter_clear()}</A>
+			<A standalone href={data.links.export}>{m.audit_export()}</A>
 		</div>
 	</form>
 
@@ -140,6 +140,7 @@
 						<TableCell class="break-all">{targetOf(entry)}</TableCell>
 						<TableCell>
 							<A
+								standalone
 								href={entry.href}
 								aria-label={m.audit_details_of({ seq: entry.seq })}
 							>
@@ -150,9 +151,9 @@
 				{/each}
 			</TableBody>
 		</Table>
-		<A href={data.links.newest}>{m.audit_newest()}</A>
+		<A standalone href={data.links.newest}>{m.audit_newest()}</A>
 		{#if data.links.older}
-			<A href={data.links.older}>{m.audit_older()}</A>
+			<A standalone href={data.links.older}>{m.audit_older()}</A>
 		{/if}
 	{/if}
 

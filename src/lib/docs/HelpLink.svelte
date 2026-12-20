@@ -8,9 +8,10 @@
 </script>
 
 <A
+	standalone
 	href={HELP_TOPICS[topic]}
 	aria-label={m.docs_help_named({ subject })}
-	class="inline-flex min-h-6 items-center text-sm pointer-coarse:min-h-touch pointer-coarse:min-w-touch"
+	class="text-sm"
 >
 	{m.docs_help()}
 </A>

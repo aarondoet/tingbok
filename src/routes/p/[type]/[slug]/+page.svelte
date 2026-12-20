@@ -26,10 +26,7 @@
 	<Heading level={1}>{title}</Heading>
 	<P>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
-		<A
-			href={`${publicPath(data.type, data.slug)}/export.pdf`}
-			class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
-		>
+		<A standalone href={`${publicPath(data.type, data.slug)}/export.pdf`}>
 			{m.protocol_view_pdf_link()}
 		</A>
 	</P>

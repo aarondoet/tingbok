@@ -33,6 +33,6 @@
 		</P>
 		<Heading level={1}>{texts.title()}</Heading>
 		<P>{texts.text()}</P>
-		<P><A href={resolve("/(app)")}>{m.error_home()}</A></P>
+		<P><A standalone href={resolve("/(app)")}>{m.error_home()}</A></P>
 	</div>
 </AppFrame>

@@ -139,7 +139,7 @@
 				{#each answer.motions as motion (motion.id)}
 					<li class="space-y-1 border-s-2 border-border ps-2">
 						<p class="flex flex-wrap items-center gap-2">
-							<A href={`/x/builtin/motions/${motion.id}`}>
+							<A standalone href={`/x/builtin/motions/${motion.id}`}>
 								{m.motion_name({ id: motion.id })}
 							</A>
 							<Badge color={statusColour(motion.status)}>

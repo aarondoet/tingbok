@@ -59,7 +59,9 @@
 					<span class="font-medium">{meeting.date}</span>
 					<span>{details(meeting)}</span>
 					{#if meeting.slug}
-						<A href={`/protocols/${meeting.slug}`}>{m.card_open()}</A>
+						<A standalone href={`/protocols/${meeting.slug}`}>
+							{m.card_open()}
+						</A>
 					{/if}
 				</li>
 			{/each}

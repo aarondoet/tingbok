@@ -52,7 +52,7 @@
 <div class="space-y-4">
 	<Heading level={1}>{`${m.page_todo_title()} ${params.id}`}</Heading>
 	<NoScriptNotice />
-	<P><A href="/x/builtin/todos/all">{m.back_to_list()}</A></P>
+	<P><A standalone href="/x/builtin/todos/all">{m.back_to_list()}</A></P>
 
 	{#if failed}
 		<Alert kind="danger">{m.failed()}</Alert>

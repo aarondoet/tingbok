@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
+import { forEachPointer } from "../../../tests/helpers/pointer.ts";
 import { setContextProvider } from "#lib/i18n/runtime.ts";
 import LanguagePicker from "./LanguagePicker.svelte";
 import Example from "./LanguagePicker.example.svelte";
@@ -78,5 +79,19 @@ describe("LanguagePicker", () => {
 			.element(screen.getByRole("option", { name: "français (French) 40 %" }))
 			.toBeInTheDocument();
 		await expectNoAxeViolations(screen.container);
+	});
+
+	it("reaches the target size of each pointer", async () => {
+		const screen = await render(LanguagePicker, { languages, current: "de" });
+		const controls = [
+			screen.getByLabelText("Sprache").element(),
+			screen.getByRole("button").element(),
+		];
+		await forEachPointer(async (mode) => {
+			for (const control of controls)
+				expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+					mode === "coarse" ? 44 : 24,
+				);
+		});
 	});
 });
