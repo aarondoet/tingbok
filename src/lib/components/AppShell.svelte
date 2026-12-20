@@ -29,11 +29,22 @@
 		/** The search field of the navigation (the `nav.main` slot): shown in the bar on wide screens only, since a second copy in the menu would duplicate the search landmark; the menu's "Search" entry leads to the search page. */
 		search?: Snippet;
 		sidebar?: SidebarArea;
+		/** Further content below the sidebar's links. */
+		sidebarEnd?: Snippet;
 		footer?: Snippet;
 		children: Snippet;
 	};
-	const { brand, nav, more, user, search, sidebar, footer, children }: Props =
-		$props();
+	const {
+		brand,
+		nav,
+		more,
+		user,
+		search,
+		sidebar,
+		sidebarEnd,
+		footer,
+		children,
+	}: Props = $props();
 
 	let open = $state(false);
 	let menu: HTMLDetailsElement;
@@ -62,9 +73,9 @@
 
 <svelte:document onclick={onoutsideclick} />
 
-{#snippet sidebarLinks(entries: readonly NavItem[])}
+{#snippet links(entries: readonly NavItem[], label?: string)}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- entries carry resolved URLs -->
-	<ul class="flex flex-col gap-1">
+	<ul aria-label={label} class="flex flex-col gap-1">
 		{#each entries as entry (entry.href)}
 			<li>
 				<a
@@ -83,6 +94,18 @@
 		{/each}
 	</ul>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+{#snippet sidebarLinks(area: SidebarArea)}
+	{@render links(area.entries)}
+	{#each area.groups ?? [] as group (group.label)}
+		<div class="flex flex-col gap-1">
+			<p aria-hidden="true" class="px-2 text-xs font-semibold text-muted">
+				{group.label}
+			</p>
+			{@render links(group.entries, group.label)}
+		</div>
+	{/each}
+	{@render sidebarEnd?.()}
 {/snippet}
 
 <div class="flex min-h-dvh flex-col bg-surface text-fg">
@@ -120,7 +143,7 @@
 			>
 				<Navbar items={more ? [...nav, ...more.items] : nav} vertical />
 				{#if sidebar}<Sidebar label={sidebar.label}>
-						{@render sidebarLinks(sidebar.entries)}
+						{@render sidebarLinks(sidebar)}
 					</Sidebar>{/if}
 				{#if user}<div class="flex flex-wrap items-center gap-1">
 						{@render user("menu")}
@@ -133,7 +156,7 @@
 				label={sidebar.label}
 				class="hidden w-60 shrink-0 border-e border-border p-3 md:flex"
 			>
-				{@render sidebarLinks(sidebar.entries)}
+				{@render sidebarLinks(sidebar)}
 			</Sidebar>{/if}
 		<main
 			id="main"

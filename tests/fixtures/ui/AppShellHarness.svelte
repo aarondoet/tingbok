@@ -6,7 +6,12 @@
 	const {
 		withExtras = true,
 		withSearch = false,
-	}: { withExtras?: boolean; withSearch?: boolean } = $props();
+		withGroups = false,
+	}: {
+		withExtras?: boolean;
+		withSearch?: boolean;
+		withGroups?: boolean;
+	} = $props();
 	const nav = [
 		{ label: "Dashboard", href: "#dashboard" },
 		{ label: "Protocols", href: "#protocols", current: true },
@@ -24,10 +29,17 @@
 			{ label: "Audit log", href: "#audit" },
 		],
 	};
+	const groups = [
+		{
+			label: "Guides",
+			entries: [{ label: "Webhooks", href: "#webhooks", current: false }],
+		},
+	];
 </script>
 
 {#snippet brand()}<a href="#home" class="font-semibold">Tingbok</a>{/snippet}
 {#snippet user(mode: UserMode)}<a href="#account">Account {mode}</a>{/snippet}
+{#snippet sidebarEnd()}<p>Further help</p>{/snippet}
 {#snippet footer()}<span>Version 1.0.0</span>{/snippet}
 {#snippet searchField()}<form role="search">
 		<label>Search <input type="search" name="q" /></label>
@@ -39,7 +51,8 @@
 		{nav}
 		{more}
 		{user}
-		{sidebar}
+		sidebar={withGroups ? { ...sidebar, groups } : sidebar}
+		sidebarEnd={withGroups ? sidebarEnd : undefined}
 		{footer}
 		search={withSearch ? searchField : undefined}
 	>

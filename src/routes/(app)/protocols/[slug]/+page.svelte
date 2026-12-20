@@ -14,6 +14,7 @@
 		NoScriptNotice,
 		P,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
@@ -60,6 +61,7 @@
 		{#if data.hasInternal}
 			<Badge color="warning">{m.protocols_internal_chip()}</Badge>
 		{/if}
+		<HelpLink topic="editors" subject={m.docs_subject_protocols()} />
 	</div>
 
 	{#if data.actions.length > 0}

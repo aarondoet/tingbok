@@ -24,6 +24,7 @@
 		TableHeaderCell,
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import {
 		apiKeyScopes,
@@ -55,7 +56,10 @@
 	} as const;
 </script>
 
-<Heading level={1}>{m.api_keys_title()}</Heading>
+<div class="flex flex-wrap items-center justify-between gap-x-3">
+	<Heading level={1}>{m.api_keys_title()}</Heading>
+	<HelpLink topic="apiKeys" subject={m.api_keys_title()} />
+</div>
 <P class="max-w-prose">{m.api_keys_intro()}</P>
 
 {#if createApiKey.result}

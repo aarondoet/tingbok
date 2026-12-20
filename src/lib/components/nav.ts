@@ -1,6 +1,7 @@
 import { resolve } from "$app/paths";
 import { type AdminSectionId } from "#lib/admin-sections.ts";
 import { m } from "#lib/i18n/generated/messages.js";
+import type { DocsGroup } from "#lib/docs/library.ts";
 import type { NavItem } from "./shell.ts";
 
 /** Whether `pathname` is `href` or lies below it (the start page matches only itself). */
@@ -107,8 +108,54 @@ export function adminNav(
 	return markCurrent(sections.map(adminPage), pathname);
 }
 
-/** A sidebar: its accessible name and its links. */
-export type SidebarArea = { label: string; entries: NavItem[] };
+/**
+ * A sidebar: its accessible name and its links. `groups` follow the entries, each with a label of its own.
+ */
+export type SidebarArea = {
+	label: string;
+	entries: NavItem[];
+	groups?: { label: string; entries: NavItem[] }[];
+};
+
+/** The name of a part of the documentation. */
+export function docsGroupLabel(id: DocsGroup["id"]): string {
+	switch (id) {
+		case "user":
+			return m.docs_group_user();
+		case "plugins":
+			return m.docs_group_plugins();
+		case "admin":
+			return m.docs_group_admin();
+		case "developer":
+			return m.docs_group_developer();
+	}
+}
+
+/** The sidebar of the documentation: its overview, then the pages by audience. */
+export function docsSidebar(
+	groups: readonly DocsGroup[],
+	pathname: string,
+): SidebarArea {
+	const overview = resolve("/(app)/docs");
+	return {
+		label: m.docs_title(),
+		entries: [
+			{
+				label: m.docs_overview(),
+				href: overview,
+				current: pathOf(overview, pathname) === pathname,
+			},
+		],
+		groups: groups.map(({ id, pages }) => ({
+			label: docsGroupLabel(id),
+			entries: pages.map(({ href, title }) => ({
+				label: title,
+				href,
+				current: href === pathname,
+			})),
+		})),
+	};
+}
 
 /**
  * The sidebar of the page's area: the administration sections (on `/admin/…`, only those the user may

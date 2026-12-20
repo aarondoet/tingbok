@@ -1,24 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
-import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
+import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import type { GroupView } from "#lib/api-docs.ts";
 import ApiDocsPage from "./+page.svelte";
-
-const state = vi.hoisted(() => ({
-	page: {
-		status: 200,
-		url: new URL("http://localhost/docs/api"),
-		data: {
-			i18n: { locale: "en", sources: [0], epoch: 0 },
-			timeZone: "UTC",
-			languages: [{ locale: "en", label: "English 100 %" }],
-			version: "1.2.3",
-			user: null,
-		},
-	},
-}));
-vi.mock("$app/state", () => state);
 
 const groups: GroupView[] = [
 	{
@@ -79,7 +64,6 @@ describe("the REST API documentation in English", () => {
 		await expect.element(screen.getByText("a signed-in session")).toBeVisible();
 		await expect.element(screen.getByText("an API key")).toBeVisible();
 		await expect.element(screen.getByText("none").first()).toBeVisible();
-		expect(document.title).toBe("REST API · Tingbok");
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 

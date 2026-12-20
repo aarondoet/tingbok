@@ -3,7 +3,7 @@
 	navigation with its "More" menu, the user area (a menu with settings, administration and sign-out
 	for a signed-in user, a link to sign in otherwise) and the footer (the running version, the
 	language picker and the theme toggle). The sidebar follows the page's area: the settings, or the
-	administration sections the user may open. It also sets the document title, "<title> · <site
+	administration sections the user may open; on a documentation page it lists the documentation. It also sets the document title, "<title> · <site
 	name>". Every app page and every error page is rendered in it.
 -->
 <script lang="ts">
@@ -11,12 +11,19 @@
 	import type { Snippet } from "svelte";
 	import { resolve } from "$app/paths";
 	import type { AdminSectionId } from "#lib/admin-sections.ts";
+	import type { DocsGroup } from "#lib/docs/library.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import { documentTitle, SITE_NAME } from "#lib/site.ts";
 	import AppShell from "./AppShell.svelte";
 	import LanguagePicker from "./LanguagePicker.svelte";
-	import { adminNav, mainNav, moreNav, sidebarFor } from "./nav.ts";
+	import {
+		adminNav,
+		docsSidebar,
+		mainNav,
+		moreNav,
+		sidebarFor,
+	} from "./nav.ts";
 	import ThemeToggle from "./ThemeToggle.svelte";
 	import type { UserMode } from "./shell.ts";
 
@@ -39,6 +46,8 @@
 		pluginNav?: { label: string; href: string }[];
 		/** The administration sections the user may open (none for a visitor). */
 		adminSections?: readonly AdminSectionId[];
+		/** The pages of the documentation, on a documentation page: they fill the sidebar. */
+		docs?: readonly DocsGroup[];
 		children: Snippet;
 	};
 	const {
@@ -52,13 +61,18 @@
 		locale,
 		pluginNav = [],
 		adminSections = [],
+		docs,
 		children,
 	}: Props = $props();
 
 	const signedIn = $derived(user !== null);
 	const nav = $derived(mainNav(pathname, { pluginItems: pluginNav, signedIn }));
 	const more = $derived(moreNav(pathname, signedIn));
-	const sidebar = $derived(sidebarFor(pathname, { adminSections, signedIn }));
+	const sidebar = $derived(
+		docs
+			? docsSidebar(docs, pathname)
+			: sidebarFor(pathname, { adminSections, signedIn }),
+	);
 	// The user menu's administration link opens the first section the user may open.
 	const firstAdmin = $derived(adminNav(adminSections, pathname)[0]);
 
@@ -129,9 +143,16 @@
 	{/if}
 {/snippet}
 {#snippet navSearch()}<Slot name="nav.main" />{/snippet}
+{#snippet sidebarEnd()}<Slot name="docs.sidebar" />{/snippet}
 {#snippet footer()}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		<span>{m.shell_version({ version })}</span>
+		<a
+			href={resolve("/(app)/docs")}
+			class="flex min-h-6 items-center rounded underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch"
+		>
+			{m.docs_title()}
+		</a>
 		<LanguagePicker {languages} current={locale} />
 		<ThemeToggle />
 	</div>
@@ -150,6 +171,7 @@
 	user={userArea}
 	search={signedIn ? navSearch : undefined}
 	{sidebar}
+	sidebarEnd={docs ? sidebarEnd : undefined}
 	{footer}
 >
 	{@render children()}

@@ -2475,5 +2475,165 @@
 	"webhooks_edit_summary": {
 		"message": "Change {$url}",
 		"description": "Summary of the edit form of an endpoint (the endpoint's address)"
+	},
+	"docs_title": {
+		"message": "Documentation",
+		"description": "Title of the documentation's overview page and of the link to it in the page footer"
+	},
+	"docs_overview": {
+		"message": "Overview",
+		"description": "First link in the documentation's sidebar: the list of all pages"
+	},
+	"docs_intro": {
+		"message": "How to use, run and extend Tingbok. The guides of the plugins cover the plugins that are enabled here.",
+		"description": "Introduction on the documentation's overview page"
+	},
+	"docs_group_user": {
+		"message": "Using Tingbok",
+		"description": "Heading of the documentation pages for everyone who uses the app"
+	},
+	"docs_group_plugins": {
+		"message": "Plugins",
+		"description": "Heading of the plugin guides in the documentation"
+	},
+	"docs_group_admin": {
+		"message": "Administration",
+		"description": "Heading of the documentation pages for administrators and operators"
+	},
+	"docs_group_developer": {
+		"message": "Development",
+		"description": "Heading of the documentation pages for developers"
+	},
+	"docs_api_operations": {
+		"message": "REST API operations",
+		"description": "Entry of the documentation's sidebar: the list of all REST API operations"
+	},
+	"docs_audience_user": {
+		"message": "For everyone who uses Tingbok",
+		"description": "Below the title of a documentation page: who it is written for"
+	},
+	"docs_audience_admin": {
+		"message": "For administrators and operators",
+		"description": "Below the title of a documentation page: who it is written for"
+	},
+	"docs_audience_developer": {
+		"message": "For developers",
+		"description": "Below the title of a documentation page: who it is written for"
+	},
+	"docs_on_this_page": {
+		"message": "On this page",
+		"description": "Label of the list of a documentation page's sections"
+	},
+	"docs_search_label": {
+		"message": "Search the documentation",
+		"description": "Label of the documentation's search field"
+	},
+	"docs_search_submit": {
+		"message": "Search",
+		"description": "Button of the documentation's search field"
+	},
+	"docs_search_title": {
+		"message": "Search in the documentation",
+		"description": "Title of the page with the documentation's search results"
+	},
+	"docs_search_count": {
+		"message": ".input {$count :integer}\n.match $count\n0 {{Nothing found.}}\none {{{$count} section found.}}\n* {{{$count} sections found.}}",
+		"description": "Number of documentation sections a search found"
+	},
+	"docs_help": {
+		"message": "Help",
+		"description": "Link from a page or dialog to its section of the documentation"
+	},
+	"docs_help_named": {
+		"message": "Help: {$subject}",
+		"description": "Accessible name of a help link; the subject is the title of the page or dialog"
+	},
+	"docs_yes": {
+		"message": "yes",
+		"description": "Documentation: value of a property such as “Quick fix”"
+	},
+	"docs_no": {
+		"message": "no",
+		"description": "Documentation: value of a property such as “Quick fix”"
+	},
+	"docs_plugin": {
+		"message": "Plugin",
+		"description": "Documentation: label before the plugin a block type or a rule belongs to"
+	},
+	"docs_block_internal": {
+		"message": "Marks any part of a protocol as internal. Readers without internal access see a placeholder with the title only.",
+		"description": "Cheat sheet: what the “internal” block is for"
+	},
+	"docs_block_aliases": {
+		"message": "Other names",
+		"description": "Cheat sheet: label before the alternative names of a block type"
+	},
+	"docs_block_fields": {
+		"message": "Fields",
+		"description": "Cheat sheet: label before the names of a block type's fields"
+	},
+	"docs_field_required": {
+		"message": "{$field} (required)",
+		"description": "Cheat sheet: the name of a required field"
+	},
+	"docs_block_shorthand": {
+		"message": "Shorthand",
+		"description": "Cheat sheet: label before an example of a block type's shorthand line"
+	},
+	"docs_block_in_internal": {
+		"message": "Allowed in internal parts",
+		"description": "Cheat sheet: label before yes or no"
+	},
+	"docs_block_undocumented": {
+		"message": "The plugin gives no description of this block.",
+		"description": "Cheat sheet: shown for a block type whose plugin documents nothing"
+	},
+	"docs_status_checkbox": {
+		"message": "Checkbox",
+		"description": "Cheat sheet: column of the checkbox characters of task lines"
+	},
+	"docs_status_name": {
+		"message": "Status",
+		"description": "Cheat sheet: column of the statuses of task lines"
+	},
+	"docs_rule_level": {
+		"message": "Level",
+		"description": "Documentation: label before the level of a lint rule"
+	},
+	"docs_rule_quick_fix": {
+		"message": "Quick fix",
+		"description": "Documentation: label before yes or no"
+	},
+	"docs_level_info": {
+		"message": "Information",
+		"description": "Documentation: level of a lint rule"
+	},
+	"docs_level_warn": {
+		"message": "Warning",
+		"description": "Documentation: level of a lint rule"
+	},
+	"docs_level_error": {
+		"message": "Error",
+		"description": "Documentation: level of a lint rule"
+	},
+	"docs_level_critical": {
+		"message": "Critical",
+		"description": "Documentation: level of a lint rule"
+	},
+	"docs_plugin_rules_none": {
+		"message": "The plugins that are enabled here add no rules.",
+		"description": "Documentation: in place of the list of the plugins' lint rules"
+	},
+	"docs_subject_protocols": {
+		"message": "Editing protocols",
+		"description": "Subject of a help link, after “Help: ”"
+	},
+	"docs_subject_history": {
+		"message": "History",
+		"description": "Subject of a help link, after “Help: ”"
+	},
+	"docs_subject_publishing": {
+		"message": "Publishing",
+		"description": "Subject of a help link, after “Help: ”"
 	}
 }

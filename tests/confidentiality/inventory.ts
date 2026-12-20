@@ -192,7 +192,19 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "text",
 		gate: "the core operations read protocol text through readProtocolText with the caller's actor (src/lib/server/api/operations.ts): the public version unless the caller may read internal parts, a 403 for the internal version without it, and a visitor sees only published protocols of open types; the agenda is read from the same text, and attachment metadata lists internal attachments only to a reader of internal text; the confidentiality suite covers the path",
 	},
-	"src/routes/docs/api/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/+layout.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/api/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/api/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/[page]/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/[page]/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/plugins/[ns]/[name]/[[page]]/+page.server.ts":
+		NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/plugins/[ns]/[name]/[[page]]/+page.ts":
+		NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/search/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/search/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/docs/index.json/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/api/v1/plugins/[...path]/+server.ts": {
 		returns: "plugin",
 		gate: "dispatches to plugin routes; the host adds no protocol data",

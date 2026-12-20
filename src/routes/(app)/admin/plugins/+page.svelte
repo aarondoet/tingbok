@@ -26,6 +26,7 @@
 		TableRow,
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import { getContext, onMount } from "svelte";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
@@ -130,7 +131,10 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<Heading level={1}>{m.admin_plugins_title()}</Heading>
+	<div class="flex flex-wrap items-center justify-between gap-x-3">
+		<Heading level={1}>{m.admin_plugins_title()}</Heading>
+		<HelpLink topic="plugins" subject={m.admin_plugins_title()} />
+	</div>
 	<P class="max-w-prose">{m.admin_plugins_intro()}</P>
 
 	{#if data.plugins.length === 0}
