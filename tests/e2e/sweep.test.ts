@@ -139,13 +139,14 @@ async function makeData(page: Page): Promise<SweepData> {
 		page.getByText("This protocol is published and cannot be edited."),
 	).toBeVisible();
 	const draftSlug = await draft(page, type, "2026-12-23", TEXT);
-	// The compile numbers the todo and the motion in a job after the click.
+	// The compile numbers the todo and the motion in a job after the click; the plugins index one protocol after
+	// the other, so with many workers starting at once the last one waits for the rest.
 	const numberOf = async (plugin: string) => {
 		const link = page.locator(`main a[href^="/x/builtin/${plugin}/"]`).first();
 		await expect(async () => {
 			await page.reload();
 			await expect(link).toBeAttached({ timeout: 3_000 });
-		}).toPass({ timeout: 60_000 });
+		}).toPass({ timeout: 150_000 });
 		return (await link.getAttribute("href"))!.split("/").pop()!;
 	};
 	return {
@@ -163,7 +164,7 @@ test.describe.configure({ mode: "parallel" });
 let data: SweepData;
 
 test.beforeAll(async ({ browser, baseURL }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(360_000);
 	const context = await browser.newContext({
 		baseURL,
 		locale: "en-GB",
