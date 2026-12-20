@@ -198,7 +198,11 @@ export function runSeed(seed: number, steps = 60): void {
 		try {
 			if (roll < 0.35) {
 				const op = visualOp(client);
-				if (op !== undefined) {
+				if (op?.kind === "split" && rand() < 0.5) {
+					// Enter at the end of a block: an empty line that only this client sees.
+					trace.push(`client ${client.id} empty line after ${op.block}`);
+					client.bridge.openLine(op.block + 1);
+				} else if (op !== undefined) {
 					trace.push(`client ${client.id} visual ${JSON.stringify(op)}`);
 					client.bridge.applyVisual(op);
 				}
@@ -274,6 +278,8 @@ export function runSeed(seed: number, steps = 60): void {
 		);
 	}
 	for (const client of clients) {
+		// The user's empty line is in one view only, never in the text: the rest of the view is the text.
+		client.bridge.closeLine();
 		const expected = JSON.stringify(
 			projectDocument(client.bridge.source).toJSON(),
 		);

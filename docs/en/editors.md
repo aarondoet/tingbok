@@ -33,6 +33,7 @@ Nothing is lost when you use the visual editor: what it does not change stays ex
 ## The visual editor
 
 - The **toolbar** has undo and redo, headings, formatting, lists, tables and links. **Insert** adds a block, and **Image…** an attached image.
+- Press Enter at the end of a paragraph, a list or a block to start a new line below it. The others see the line once you type in it.
 - Type `/` at the start of an empty line to choose a block without leaving the keyboard.
 - Move an agenda item with its arrow buttons or by dragging its handle. Everything in it moves along.
 - **Internal** marks the selected part as internal, or removes the mark. Internal parts carry a lock and the word "Internal".
@@ -57,7 +58,9 @@ On a Mac, use Cmd instead of Ctrl.
 | Ctrl+Shift+Z | Redo it |
 | Tab at the end of a shorthand line | Expand the line. Elsewhere, Tab moves on to the next control |
 | Ctrl+Enter at the end of a shorthand line | Expand the line (source editor) |
+| Enter at the end of a block | Start a new line below it (visual editor) |
 | `/` on an empty line | Choose a block (visual editor) |
+| Ctrl+Home, Ctrl+End | Go to the start or the end of the text |
 | Ctrl+Shift+M | Open the list of problems (source editor) |
 | Ctrl+Alt+[ | Collapse all sections |
 | Ctrl+Alt+] | Expand all sections |

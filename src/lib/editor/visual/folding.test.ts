@@ -55,6 +55,18 @@ function page(text = TEXT) {
 	return { doc, ytext, bridge, store };
 }
 
+describe("with the user's empty line open", () => {
+	it("keeps the sections collapsed, and counts the line in none of them", () => {
+		const { bridge, store, ytext } = page();
+		store.setCollapsed(ytext.toString().indexOf("## Decisions"), true);
+		bridge.openLine(1);
+		const fold = foldControls(store, bridge, registry, "p", () => {});
+		expect(fold.isCollapsed(2)).toBe(false);
+		expect(fold.isCollapsed(6)).toBe(true);
+		expect(fold.sectionId(6)).toBe("p-section-6");
+	});
+});
+
 describe("the caret rule", () => {
 	it("waits for the bridge to show the text the store reads", () => {
 		const { bridge } = page();

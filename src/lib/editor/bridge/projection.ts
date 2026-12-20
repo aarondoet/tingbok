@@ -6,7 +6,7 @@
  *
  * Pure: no I/O, no `Date`, no globals.
  */
-import type { Node as ProseNode } from "@tiptap/pm/model";
+import { Fragment, type Node as ProseNode } from "@tiptap/pm/model";
 import { parse } from "#lib/syntax/parse.ts";
 import { readFrontMatter, splitBlockContent } from "#lib/syntax/fences.ts";
 import { type Marked, publicTitleOf } from "#lib/syntax/internal.ts";
@@ -223,6 +223,50 @@ export function projectDocument(
 		null,
 		blocksOf(text, registry).map((block) => block.node),
 	) as ProseNode;
+}
+
+/** Whether a top-level node is a paragraph without text. */
+export function isEmptyParagraph(node: ProseNode): boolean {
+	return node.type.name === "paragraph" && node.content.size === 0;
+}
+
+/**
+ * The index of the user's empty line: the empty paragraph that the bridge shows in this client's view
+ * only (see `VisualBridge.openLine`). A text with blocks never projects an empty paragraph, so an empty
+ * paragraph beside other blocks is that line. The single empty paragraph of an empty text is not.
+ */
+export function emptyLineOf(doc: ProseNode): number | undefined {
+	const index =
+		doc.childCount < 2 ? -1 : doc.children.findIndex(isEmptyParagraph);
+	return index < 0 ? undefined : index;
+}
+
+/** A document without the top-level block at `index`; with no index, the document itself. */
+export function withoutBlock(
+	doc: ProseNode,
+	index: number | undefined,
+): ProseNode {
+	return index === undefined
+		? doc
+		: doc.copy(Fragment.from(doc.children.filter((_node, at) => at !== index)));
+}
+
+/**
+ * The blocks of a text as a view shows them: the user's empty line in `doc`, when there is one, is a
+ * block without text at its place, so the blocks match the top-level nodes of `doc` one to one.
+ */
+export function viewBlocksOf(
+	text: string,
+	doc: ProseNode,
+	registry: SyntaxRegistry = CORE_REGISTRY,
+): Block[] {
+	const blocks = blocksOf(text, registry);
+	const line = emptyLineOf(doc);
+	if (line !== undefined) {
+		const at = blocks[line - 1]?.end ?? 0;
+		blocks.splice(line, 0, { start: at, end: at, node: doc.child(line) });
+	}
+	return blocks;
 }
 
 /**

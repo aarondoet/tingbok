@@ -149,6 +149,21 @@ describe("the diagnostic markers of the visual editor", () => {
 			.toBe(true);
 	});
 
+	it.each(["{Enter}", " "])(
+		"opens with the key %j on the marker",
+		async (key) => {
+			const { screen } = await open();
+			const marker = screen.getByRole("button", { name: /Show details/ });
+			await expect.element(marker).toBeVisible();
+			(marker.element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+			const dialog = screen.getByRole("dialog");
+			await expect
+				.poll(() => dialog.element().contains(document.activeElement))
+				.toBe(true);
+		},
+	);
+
 	it("goes to the text and closes the popover", async () => {
 		const { screen } = await open();
 		await screen.getByRole("button", { name: /Show details/ }).click();

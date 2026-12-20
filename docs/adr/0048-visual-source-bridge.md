@@ -29,5 +29,14 @@ The spike also found two defects in the bridge itself, both fixed. When the diff
 
 - The collaboration server must run the Yjs sync protocol (steps 1 and 2) on every connection and every reconnect, and the clients must exchange state vectors after a reconnect. Anti-entropy beyond reconnects is not needed for the updates the server forwards in order, but a server that forwards out of order must do it. The reliance on this recovery is a known limit of the pinned release candidate: it should be revisited when `@y/y` 14.0 is final, and the fuzz test then checks whether the exchange is still needed.
 - The visual view is re-projected from the whole text after every change. This is correct and simple; it costs one parse of the protocol per change. Re-parsing only the changed blocks, as the bridge design describes, is a later optimisation, to be measured with the editor.
-- Known limits of the spike, to be solved in the editors: selections and cursors are not mapped yet (they need Yjs relative positions through the block map); deleting all the text of a paragraph removes the block, because the view shows what the parser produces; a visual "heading" change on a raw block turns its text into a heading, which the editors must prevent.
+- Known limits of the spike, to be solved in the editors: selections and cursors are not mapped yet (they need Yjs relative positions through the block map); a visual "heading" change on a raw block turns its text into a heading, which the editors must prevent.
 - The fuzz test is the gate for the bridge: a change to the bridge, the projection or the Yjs version must keep the 500 seeds of `npm test` and the 10 000 of the nightly run converging.
+
+## Amendment (2026-12-20): the user's empty line
+
+Markdown has no empty paragraph, so a view that always equals the projection cannot show the line that Enter starts: it disappeared at once, and nobody could begin a new paragraph in the visual editor. The owner therefore relaxed the invariant.
+
+- The view equals the projection of the text, **apart from one empty paragraph**: the user's empty line. It exists only in that client's view and is never written to the text, so it needs no synchronisation and the convergence of the texts is unchanged.
+- The line opens with Enter at the edge of a block, or where an edit leaves the caret in a paragraph without text. Its place is kept as a Yjs relative position (the end of the block before it). It becomes a block of the text when something is typed or inserted in it, and the editor closes it when the caret leaves it.
+- The projection never yields an empty paragraph beside other blocks, so an empty paragraph there identifies the line (`emptyLineOf`). Code that matches the blocks of the text with the nodes of the view uses `viewBlocksOf`, or the bridge's methods, which take view indices.
+- The fuzz harness opens such lines at random, and closes them before it compares each view with the projection.

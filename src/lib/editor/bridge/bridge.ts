@@ -9,6 +9,10 @@
  *   Markdown, the minimal difference against the text is applied in one transaction with this
  *   client's origin, and the view is then re-projected from the text the transaction left.
  *
+ * One thing is in the view and not in the text: the user's empty line. Markdown has no empty
+ * paragraph, so an empty line the user opened (Enter) or emptied exists only in this client's view. It
+ * is written when text is typed in it, and the editor closes it when the caret leaves it.
+ *
  * Only the blocks an edit changed are written, so the text around them stays byte for byte. Undo and
  * redo of this client's edits go through a Yjs `UndoManager` tracking that origin; remote edits are
  * not undone.
@@ -22,7 +26,11 @@ import {
 	type Node as SharedText,
 	type UndoManager,
 } from "@y/y";
-import type { Node as ProseNode } from "@tiptap/pm/model";
+import {
+	Fragment,
+	type Node as ProseNode,
+	type NodeType,
+} from "@tiptap/pm/model";
 import type { Plugin } from "@tiptap/pm/state";
 import {
 	EditorState,
@@ -48,7 +56,10 @@ import {
 	blocksOf,
 	blocksText,
 	changedRange,
+	emptyLineOf,
+	isEmptyParagraph,
 	projectDocument,
+	withoutBlock,
 } from "./projection.ts";
 
 /** The name of the protocol text in the room: the text the visual and source editors share. */
@@ -84,6 +95,8 @@ export class VisualBridge {
 	private readOnly = false;
 	/** The agenda lock of this user: a change of a locked agenda's outline is refused (see `agenda-lock.ts`). */
 	private agendaLock: AgendaLock | undefined;
+	/** The place of the user's empty line while one is open: the end of the block before it, encoded. */
+	private lineAnchor: readonly number[] | undefined;
 
 	/**
 	 * `undo` is the session's undo manager, which the source editor shares; without one the bridge
@@ -128,30 +141,145 @@ export class VisualBridge {
 	/** The text offset of a position of the visual document. */
 	offsetAt(position: number): number {
 		const text = this.text.toString();
+		const { doc } = this.current;
+		const line = emptyLineOf(doc);
+		const start = line === undefined ? Infinity : blockPosition(doc, line);
+		// The empty line has no text: a position in it is the end of the block before it.
 		return textOffsetOf(
-			this.current.doc,
+			withoutBlock(doc, line),
 			text,
 			blocksOf(text, this.registry),
-			position,
+			position <= start
+				? position
+				: Math.max(position - EMPTY_LINE_SIZE, start - 1),
 		);
 	}
 
 	/** The position of a text offset in the visual document. */
 	positionAt(offset: number): number {
 		const text = this.text.toString();
-		return positionOf(
-			this.current.doc,
+		const { doc } = this.current;
+		const line = emptyLineOf(doc);
+		const position = positionOf(
+			withoutBlock(doc, line),
 			text,
 			blocksOf(text, this.registry),
 			offset,
 		);
+		return line !== undefined && position > blockPosition(doc, line)
+			? position + EMPTY_LINE_SIZE
+			: position;
+	}
+
+	/** The index of the user's empty line in the view, while one is open. */
+	get emptyLine(): number | undefined {
+		return emptyLineOf(this.current.doc);
+	}
+
+	/**
+	 * Opens an empty line in front of the top-level block at `index` (after the last block, for the
+	 * number of blocks) and puts the caret in it. The line is only in this view: the text, and with it
+	 * every other client, does not change until something is written in the line. At most one line is open.
+	 */
+	openLine(index: number): void {
+		if (this.readOnly) return;
+		const at = this.textIndex(index);
+		this.lineAnchor = undefined;
+		this.refresh();
+		this.showLine(at);
+		this.notify();
+	}
+
+	/**
+	 * Splits the paragraph or heading at the caret, after deleting the selected text: what follows becomes
+	 * a paragraph of its own, with the caret at its start. White space around the split is dropped. Where
+	 * nothing follows, the new paragraph is the user's empty line.
+	 */
+	splitParagraph(): void {
+		const tr = this.current.tr.deleteSelection();
+		const { $from } = tr.selection;
+		const index = $from.index(0);
+		const text = $from.parent.textContent;
+		const before = text.slice(0, $from.parentOffset).trimEnd();
+		const after = text.slice($from.parentOffset).trimStart();
+		if (before === "" || after === "") {
+			this.dispatch(tr);
+			if (before !== "") this.openLine(index + 1);
+			return;
+		}
+		const start = $from.start();
+		tr.delete(start + before.length, start + text.length - after.length);
+		const { paragraph } = visualSchemaFor(this.registry).schema.nodes;
+		tr.split(start + before.length, 1, [{ type: paragraph as NodeType }]);
+		this.dispatch(tr);
+		this.placeCaret(index + 1, 0);
+	}
+
+	/** Closes the user's empty line, when one is open. */
+	closeLine(): void {
+		if (this.lineAnchor === undefined) return;
+		this.lineAnchor = undefined;
+		this.refresh();
+	}
+
+	/** Opens the empty line at an index of the text's blocks, in a view that shows none. */
+	private showLine(index: number): void {
+		const text = this.text.toString();
+		const before = blocksOf(text, this.registry)[index - 1];
+		this.lineAnchor = this.encodeCursor(before?.end ?? 0);
+		this.refresh();
+		this.caretInLine();
+	}
+
+	/** Puts the caret in the empty line, when one is open. */
+	private caretInLine(): void {
+		const line = this.emptyLine;
+		if (line !== undefined) {
+			this.placeCaret(line, 0);
+		}
+	}
+
+	/** The index among the text's blocks of the block at an index of the view. */
+	private textIndex(index: number): number {
+		const line = this.emptyLine;
+		return line !== undefined && line < index ? index - 1 : index;
+	}
+
+	/** The view of the text now, with the user's empty line in it while one is open. */
+	private project(): ProseNode {
+		const text = this.text.toString();
+		const doc = projectDocument(text, this.registry);
+		const anchor =
+			this.lineAnchor === undefined
+				? undefined
+				: this.decodeCursor(this.lineAnchor);
+		if (anchor === undefined || isEmptyParagraph(doc.child(0))) {
+			this.lineAnchor = undefined;
+			return doc;
+		}
+		const blocks = blocksOf(text, this.registry);
+		const index = blocks.filter((block) => block.start < anchor).length;
+		// What is typed in the line gets the attributes of its place (it can be inside an internal part),
+		// so the line has them as well: those of a word written there.
+		const at = blocks[index - 1]?.end ?? 0;
+		const probe = `${text.slice(0, at)}${BLOCK_SEPARATOR}x${BLOCK_SEPARATOR}${text.slice(at)}`;
+		const attrs = blocksOf(probe, this.registry)[index]?.node.attrs ?? null;
+		const line = visualSchemaFor(this.registry).schema.nodes.paragraph?.create(
+			attrs,
+		) as ProseNode;
+		return doc.copy(Fragment.from(doc.children.toSpliced(index, 0, line)));
 	}
 
 	/** The text offset where the top-level block at `index` starts. */
 	blockStart(index: number): number {
 		const text = this.text.toString();
+		const line = this.emptyLine;
+		if (index === line) {
+			return this.offsetAt(blockPosition(this.current.doc, index) + 1);
+		}
 		// The caller addresses a block of the current view, which is the projection of this text.
-		return (blocksOf(text, this.registry)[index] as Block).start;
+		return (blocksOf(text, this.registry)[this.textIndex(index)] as Block)
+			.start;
 	}
 
 	/** A text offset as a Yjs relative position, encoded so that it survives the awareness state. */
@@ -189,8 +317,8 @@ export class VisualBridge {
 			this.notify();
 			return;
 		}
-		this.write(this.current.doc, tr.doc);
-		this.refresh();
+		const old = this.text.toString();
+		this.writeEdit(this.current.doc, tr);
 		if (this.current.doc.eq(tr.doc)) {
 			const selection = Selection.fromJSON(
 				this.current.doc,
@@ -199,8 +327,37 @@ export class VisualBridge {
 			this.current = this.current.apply(
 				this.current.tr.setSelection(selection),
 			);
+		} else {
+			this.keepCaret(old, tr);
 		}
 		this.notify();
+	}
+
+	/**
+	 * Keeps the caret where the edit `tr` left it when the text gave the edited block another form: a
+	 * heading's public title, a typed marker, a block that became two. The place is counted from the end of
+	 * the block, as a marker is at its start. `old` is the text before the edit.
+	 */
+	private keepCaret(old: string, tr: Transaction): void {
+		const { doc } = this.current;
+		const { $head } = tr.selection;
+		const index = $head.index(0);
+		const after = $head.parent.content.size - $head.parentOffset;
+		if (doc.childCount === tr.doc.childCount) {
+			this.placeCaret(index, doc.child(index).content.size - after);
+			return;
+		}
+		// The blocks after the caret's block did not change, so neither did the text behind it.
+		const edited = blocksOf(old, this.registry).at(index - tr.doc.childCount);
+		if (edited !== undefined) {
+			const behind = old.length - edited.end + after;
+			const at = this.positionAt(this.text.length - behind);
+			this.current = this.current.apply(
+				this.current.tr.setSelection(
+					Selection.near(this.current.doc.resolve(at)),
+				),
+			);
+		}
 	}
 
 	/** Tells the listeners that the view changed. */
@@ -220,7 +377,7 @@ export class VisualBridge {
 	 * change, whatever its origin.
 	 */
 	refresh(): void {
-		const next = projectDocument(this.text.toString(), this.registry);
+		const next = this.project();
 		const current = this.current.doc.content;
 		const start = current.findDiffStart(next.content);
 		if (start === null) {
@@ -256,14 +413,14 @@ export class VisualBridge {
 		} else {
 			tr.split(contentStart + op.offset);
 		}
-		this.write(before, tr.doc);
-		this.refresh();
+		this.writeEdit(before, tr);
 	}
 
 	/** Undoes this client's last edit (visual or source). */
 	/** Makes this client's changes refused (`readOnly`) or accepted again. */
 	setReadOnly(readOnly: boolean): void {
 		this.readOnly = readOnly;
+		if (readOnly) this.closeLine();
 	}
 
 	/**
@@ -322,8 +479,11 @@ export class VisualBridge {
 		change: (source: string) => string | undefined,
 	): boolean {
 		if (this.readOnly) return false;
+		if (index === this.emptyLine) {
+			return this.writeLine(index, change(""));
+		}
 		const old = this.text.toString();
-		const block = blocksOf(old, this.registry)[index];
+		const block = blocksOf(old, this.registry)[this.textIndex(index)];
 		if (block === undefined) {
 			return false;
 		}
@@ -342,6 +502,16 @@ export class VisualBridge {
 		if (caretIndex === index) {
 			this.placeCaret(index, caretOffset);
 		}
+		return true;
+	}
+
+	/** Writes a block in place of the user's empty line, with the caret at its end. */
+	private writeLine(index: number, source: string | undefined): boolean {
+		if (source === undefined || source === "") return false;
+		this.lineAnchor = undefined;
+		this.insertBlock(index, source);
+		this.refresh();
+		this.placeCaret(index, Infinity);
 		return true;
 	}
 
@@ -366,7 +536,7 @@ export class VisualBridge {
 	insertBlock(index: number, source: string): void {
 		const old = this.text.toString();
 		const blocks = blocksOf(old, this.registry);
-		const before = blocks[index];
+		const before = blocks[this.textIndex(index)];
 		if (before !== undefined) {
 			this.apply(before.start, "", `${source}${BLOCK_SEPARATOR}`);
 			return;
@@ -380,7 +550,11 @@ export class VisualBridge {
 	 * position up (`-1`) or down (`1`). Returns false when the item cannot move.
 	 */
 	moveAgendaItem(index: number, delta: -1 | 1): boolean {
-		const at = agendaPositionOf(this.text.toString(), this.registry, index);
+		const at = agendaPositionOf(
+			this.text.toString(),
+			this.registry,
+			this.textIndex(index),
+		);
 		return at === undefined ? false : this.moveAgendaItemTo(index, at + delta);
 	}
 
@@ -391,14 +565,15 @@ export class VisualBridge {
 	 */
 	moveAgendaItemTo(index: number, to: number): boolean {
 		if (this.readOnly || structureLocked(this.agendaLock)) return false;
+		const from = this.textIndex(index);
 		const current = parse(this.text.toString(), this.registry.parseOptions);
-		if (!agendaMove(current.children, index, to)) {
+		if (!agendaMove(current.children, from, to)) {
 			return false;
 		}
 		applyStructuredEdit(
 			this.text,
 			(tree) => {
-				agendaMove(tree.children, index, to);
+				agendaMove(tree.children, from, to);
 				return tree;
 			},
 			this.origin,
@@ -422,7 +597,7 @@ export class VisualBridge {
 		if (this.readOnly) return;
 		applyStructuredEdit(
 			this.text,
-			frontMatterEdit(index, expected, key, value),
+			frontMatterEdit(this.textIndex(index), expected, key, value),
 			this.origin,
 			this.registry,
 		);
@@ -432,6 +607,28 @@ export class VisualBridge {
 	private transact(change: () => void): void {
 		if (this.readOnly) return;
 		this.doc.transact(change, this.origin);
+	}
+
+	/**
+	 * Writes the edit of a transaction on the view `before`, and takes the view from the text. An empty
+	 * paragraph that the edit leaves the caret in is the user's empty line: it is not written.
+	 */
+	private writeEdit(before: ProseNode, tr: Transaction): void {
+		const { $from } = tr.selection;
+		const index = $from.index(0);
+		const open =
+			tr.doc.childCount > 1 &&
+			$from.parent.type.name === "paragraph" &&
+			$from.parent.textContent.trim() === "";
+		const from = withoutBlock(before, emptyLineOf(before));
+		const to = withoutBlock(tr.doc, open ? index : undefined);
+		this.lineAnchor = undefined;
+		this.write(from, to);
+		if (open) {
+			this.showLine(index);
+		} else {
+			this.refresh();
+		}
 	}
 
 	/** Writes the blocks that differ between the view `before` and `after` as one text patch. */
@@ -481,6 +678,9 @@ export class VisualBridge {
 		});
 	}
 }
+
+/** The size of an empty paragraph in a ProseMirror document. */
+const EMPTY_LINE_SIZE = 2;
 
 /** The agenda position (0-based) of the level-2 heading at block `index`, or undefined for other blocks. */
 function agendaPositionOf(

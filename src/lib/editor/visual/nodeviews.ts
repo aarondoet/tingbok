@@ -35,7 +35,7 @@ export type NodeViewFactory = (
 /** What a node view calls the editor for: an agenda item moved to a position. */
 export interface NodeViewActions {
 	/** Moves the agenda item at a block index to an agenda position. */
-	moveAgendaItem(index: number, to: number): void;
+	moveAgendaItem(index: number, to: number, button?: "up" | "down"): void;
 	/** The registry, for the schemas of the block types. */
 	readonly registry: SyntaxRegistry;
 	/** The fold state of the page: the toggles of the headings. */
@@ -76,11 +76,22 @@ function el<K extends keyof HTMLElementTagNameMap>(
 	return element;
 }
 
+/**
+ * Takes the parts of a node view that are not its text out of the editable text. Otherwise the arrow keys
+ * move the caret into them, where typing does nothing and the way on is lost.
+ */
+function notText(...elements: HTMLElement[]): void {
+	for (const element of elements) {
+		element.contentEditable = "false";
+	}
+}
+
 /** The chip that says a block is internal, with its lock icon. */
 function internalChip(): HTMLElement {
 	const chip = el("span", "visual-chip visual-chip-internal");
 	chip.innerHTML = LOCK;
 	chip.append(m.visual_editor_internal_chip());
+	notText(chip);
 	return chip;
 }
 
@@ -155,6 +166,7 @@ export function nodeViewsFor(
 		rawBlock: (node) => {
 			const { dom, contentDOM, chip } = blockView(node, "pre", "visual-raw");
 			const label = el("p", "visual-raw-label", m.visual_editor_raw());
+			notText(label);
 			dom.insertBefore(label, contentDOM);
 			return {
 				dom,
@@ -187,6 +199,7 @@ export function nodeViewsFor(
 			chevron.setAttribute("aria-hidden", "true");
 			toggle.append(chevron);
 			dom.prepend(toggle);
+			notText(toggle, controls, extra);
 			/** The index of this heading among the top-level blocks, while it is in the document. */
 			const indexOf = (): number | undefined => {
 				const position = getPos();
@@ -249,21 +262,24 @@ export function nodeViewsFor(
 					actions.moveAgendaItem(
 						view.state.doc.resolve(position).index(0),
 						at + step,
+						step < 0 ? "up" : "down",
 					);
 				}
 			};
 			const up = el("button", "visual-move", "↑");
 			up.type = "button";
-			up.setAttribute("aria-label", m.visual_editor_move_up());
 			up.addEventListener("click", () => moveBy(-1));
 			const down = el("button", "visual-move", "↓");
 			down.type = "button";
-			down.setAttribute("aria-label", m.visual_editor_move_down());
 			down.addEventListener("click", () => moveBy(1));
 			const handle = el("button", "visual-drag", "⠿");
 			handle.type = "button";
 			handle.draggable = true;
-			handle.setAttribute("aria-label", m.visual_editor_drag());
+			// Dragging needs a pointer: the buttons beside it do the same from the keyboard, so the handle is
+			// neither a tab stop nor read out.
+			handle.tabIndex = -1;
+			handle.setAttribute("aria-hidden", "true");
+			handle.title = m.visual_editor_drag();
 			handle.addEventListener("dragstart", (event) => {
 				const position = getPos();
 				if (position !== undefined) {
@@ -291,6 +307,9 @@ export function nodeViewsFor(
 					title === null ? "" : m.visual_editor_public_title({ title });
 				const agenda = current.attrs.level === 2 && position !== undefined;
 				controls.hidden = !agenda;
+				const item = { title: current.textContent };
+				up.setAttribute("aria-label", m.visual_editor_move_up(item));
+				down.setAttribute("aria-label", m.visual_editor_move_down(item));
 				at = agenda
 					? agendaPositionAt(
 							view.state.doc,
@@ -409,6 +428,7 @@ export function typeNodeView(
 	);
 	const body = el("div", "visual-type-body");
 	body.append(contentDOM);
+	notText(heading, form.dom);
 	dom.replaceChildren(chip, heading, form.dom, body);
 	contentDOM.setAttribute("aria-label", m.visual_editor_body());
 	applyMarks(dom, chip, node);

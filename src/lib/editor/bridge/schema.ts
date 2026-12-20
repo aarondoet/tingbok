@@ -115,6 +115,8 @@ const protocolFrontMatter = Node.create({
 	name: PROTOCOL_FRONT_MATTER,
 	group: "block",
 	atom: true,
+	// A selected node is replaced by what is typed next: the caret must not land on the form.
+	selectable: false,
 	renderHTML() {
 		return ["div", { "data-protocol-front-matter": "" }];
 	},

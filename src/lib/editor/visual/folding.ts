@@ -17,7 +17,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "#lib/i18n/generated/messages.js";
 import { type LabelOf, summaryElement } from "../fold-summary.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
-import { blocksOf, type Block } from "../bridge/projection.ts";
+import { type Block, viewBlocksOf } from "../bridge/projection.ts";
 import type { VisualBridge } from "../bridge/bridge.ts";
 import type { FoldStore } from "../fold.svelte.ts";
 import {
@@ -38,9 +38,13 @@ interface FoldState {
 	readonly hidden: readonly boolean[];
 }
 
-/** The fold state of the store's text. */
-function foldStateOf(store: FoldStore, registry: SyntaxRegistry): FoldState {
-	const blocks = blocksOf(store.ytext.toString(), registry);
+/** The fold state of the store's text, with the blocks as the visual document `doc` shows them. */
+function foldStateOf(
+	store: FoldStore,
+	registry: SyntaxRegistry,
+	doc: ProseNode,
+): FoldState {
+	const blocks = viewBlocksOf(store.ytext.toString(), doc, registry);
 	return { blocks, ...foldedBlocks(blocks, store.collapsedStarts()) };
 }
 
@@ -68,7 +72,7 @@ export function keepCaretVisible(
 	registry: SyntaxRegistry,
 ): void {
 	const { doc, selection } = bridge.state;
-	const state = foldStateOf(store, registry);
+	const state = foldStateOf(store, registry, doc);
 	if (state.blocks.length !== doc.childCount) {
 		return;
 	}
@@ -100,14 +104,14 @@ export function foldControls(
 ): FoldControls {
 	return {
 		isCollapsed(index) {
-			const state = foldStateOf(store, registry);
+			const state = foldStateOf(store, registry, bridge.view);
 			return state.blocks[index] === undefined ||
 				!isFoldable(headingLevel(state.blocks[index] as Block))
 				? undefined
 				: state.collapsed.has(index);
 		},
 		sectionId(index) {
-			const state = foldStateOf(store, registry);
+			const state = foldStateOf(store, registry, bridge.view);
 			return state.collapsed.has(index) &&
 				!state.hidden[index] &&
 				state.hidden[index + 1] === true
@@ -118,7 +122,7 @@ export function foldControls(
 			return `${prefix}-summary-${index}`;
 		},
 		setCollapsed(index, collapsed) {
-			const block = foldStateOf(store, registry).blocks[index];
+			const block = foldStateOf(store, registry, bridge.view).blocks[index];
 			if (block === undefined || !store.setCollapsed(block.start, collapsed)) {
 				return;
 			}
@@ -145,7 +149,7 @@ export function foldPlugin(
 	labelOf: LabelOf,
 ): Plugin {
 	const decorate = (doc: ProseNode): DecorationSet => {
-		const state = foldStateOf(store, registry);
+		const state = foldStateOf(store, registry, doc);
 		if (state.blocks.length !== doc.childCount) {
 			return DecorationSet.empty;
 		}
