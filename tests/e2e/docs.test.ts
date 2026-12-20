@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./test.ts";
 
 /*
@@ -27,41 +28,74 @@ for (const { locale, browser, title, sheet, guide } of LANGUAGES) {
 	test.describe(`in ${locale}`, () => {
 		test.use({ locale: browser });
 
-		test(
-			"the overview, a page, a plugin's guide and the results read without JavaScript and are accessible",
-			{ tag: ["@no-js"] },
-			async ({ page, expectAccessible }) => {
-				const open = async (path: string, heading: string | RegExp) => {
+		// One test per page: each is checked with axe in both themes.
+		const pages: {
+			name: string;
+			path: string;
+			heading: string | RegExp;
+			check?: (main: Locator) => Promise<void>;
+		}[] = [
+			{
+				name: "the overview",
+				path: "/docs",
+				heading: title,
+				check: (main) =>
+					expect(main.getByRole("link", { name: sheet })).toHaveAttribute(
+						"href",
+						"/docs/cheat-sheet",
+					),
+			},
+			{
+				name: "the cheat sheet with the block types of the plugins that run",
+				path: "/docs/cheat-sheet",
+				heading: sheet,
+				check: (main) =>
+					expect(
+						main.getByRole("heading", {
+							level: 3,
+							name: "motion",
+							exact: true,
+						}),
+					).toBeVisible(),
+			},
+			{
+				name: "the list of diagnostics",
+				path: "/docs/diagnostics",
+				heading: /./,
+			},
+			{
+				name: "a plugin's guide",
+				path: "/docs/plugins/builtin/todos",
+				heading: guide,
+			},
+			{
+				name: "the search results",
+				path: "/docs/search?q=webhook",
+				heading: /./,
+				check: (main) =>
+					expect(
+						main.getByRole("link", { name: /^Webhooks/ }).first(),
+					).toBeVisible(),
+			},
+		];
+		for (const { name, path, heading, check } of pages) {
+			test(
+				`${name}: reads without JavaScript and is accessible`,
+				{ tag: ["@no-js"] },
+				async ({ page, expectAccessible }) => {
 					await page.goto(path);
 					await expect(page.locator("html")).toHaveAttribute("lang", locale);
 					await expect(
 						page.getByRole("heading", { level: 1, name: heading }),
 					).toBeVisible();
+					await check?.(page.getByRole("main"));
 					for (const theme of ["light", "dark"] as const) {
 						await page.emulateMedia({ colorScheme: theme });
 						await expectAccessible();
 					}
-				};
-				await open("/docs", title);
-				await expect(
-					page.getByRole("main").getByRole("link", { name: sheet }),
-				).toHaveAttribute("href", "/docs/cheat-sheet");
-				await open("/docs/cheat-sheet", sheet);
-				// The block types come from the plugins that run.
-				await expect(
-					page.getByRole("heading", { level: 3, name: "motion", exact: true }),
-				).toBeVisible();
-				await open("/docs/diagnostics", /./);
-				await open("/docs/plugins/builtin/todos", guide);
-				await open("/docs/search?q=webhook", /./);
-				await expect(
-					page
-						.getByRole("main")
-						.getByRole("link", { name: /^Webhooks/ })
-						.first(),
-				).toBeVisible();
-			},
-		);
+				},
+			);
+		}
 	});
 }
 
