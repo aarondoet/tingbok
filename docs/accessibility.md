@@ -2,6 +2,12 @@
 
 Manual checks for the editors, run in addition to the automated axe checks in the component and end-to-end tests (see `.claude/rules/a11y.md`). Update this list when an editor changes.
 
+## What is checked automatically
+
+- **Every page** runs through `tests/e2e/sweep.test.ts` in CI: axe in light and dark, in English and German, on a desktop and on a phone, with the phone menu open as well. The pages that work without JavaScript run through it a second time without JavaScript. `tests/e2e/sweep-routes.ts` lists the pages, and `tests/tooling/sweep-routes.test.ts` fails for a page that is missing there.
+- **Target sizes** are measured on the same pages: at least 24×24 CSS pixels with a mouse. With a touch screen at least 44×44, or the size the element states for touch with a `pointer-coarse:` class. Only links inside a sentence are exempt.
+- **The rest needs a person.** The sections below say what to check, and the last one is the script for a screen reader with the record of the reviews.
+
 ## Meeting type settings (`/meeting-types/[id]`)
 
 - One `h1` (the type's name); `h2` sections for the settings, the access lists and the deletion.
@@ -38,6 +44,7 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Collaboration: a collaborator's cursor is labelled with their name. The connection status and the reconnect behaviour are in the connection section below.
 - Without JavaScript the page shows a notice (in `<noscript>`) that the editor needs it.
 - Lint problems are read out with their level written in the message ("Error: …"); the marker's colour is never the only signal.
+- The text cursor, the line markers and the completion list follow the theme: check in the dark theme that the cursor is visible.
 - Folding: each foldable heading (levels 2 to 4) has a button at the start of its line, named "Collapse agenda item: …" or "Collapse subheading: …" and carrying `aria-expanded`. It is in the tab order; CodeMirror's gutter is hidden from assistive technology, so the toggle is not put there. A collapsed section shows a summary ("N subheadings hidden", "N lines hidden", the block types with their counts, and an Internal chip when it applies). Check that the summary reads as text in both panes and that the toggle keeps its name when the section changes.
 - Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS); the live region announces "All sections collapsed" or "All sections expanded". A section collapsed while the caret is inside it moves the caret to its heading.
 - Undo and redo: Mod-Z and Mod-Shift-Z undo and redo this user's edits, including the visual editor's edits made in the same session; a collaborator's edits and system edits (ID assignment) are never undone. Check that the caret stays where the undone text was.
@@ -48,13 +55,13 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Every action button has an accessible name that contains the message ("Ignore this instance: Image without alt text"). Check with a screen reader that the name is read in full and that the visible text is a part of it.
 - An error asks for a reason first: the field is labelled, its counter ("12 of 200 characters") is linked to it with `aria-describedby`, and the button reads "Ignore and allow publishing". Pressing the button with an empty reason moves the focus to the field and says why.
 - A critical diagnostic shows "This must be fixed before publishing. It cannot be ignored.", no ignore button, "Go to text" and a link to the rule's documentation.
-- Visual editor: the marker at the end of a line is a button ("Warning: … Show details and actions"; an ignored one reads "Ignored"). It opens a modal popover: the focus moves into it, Tab and Shift+Tab stay inside, Escape closes it and returns the focus to the marker. Check that the popover is announced as "Problem details".
+- Visual editor: the marker at the end of a line is a button ("Warning: … Show details and actions"; an ignored one reads "Ignored"). A click, Enter or Space opens a modal popover: the focus moves into it, Tab and Shift+Tab stay inside, Escape closes it and returns the focus to the marker. Check that the popover is announced as "Problem details".
 - Source editor: the problems panel is a labelled region ("Problems") whose heading takes the focus when it opens (from the toolbar button or Ctrl+Shift+M). Escape or "Close" closes it and returns the focus to the text. Check that arrow keys do nothing special in it and that Tab visits every entry's buttons in order.
 - Quick fixes come first, directly below the message, as buttons named "<fix>: <message>" ("Replace with anna: Unknown person"), in a list labelled "Quick fixes"; at most five. They are shown for every level, critical included, and for ignored diagnostics, and only to someone who may edit. Check that Tab reaches them before the ignore actions, and that after one is applied the live region says "Fixed: <fix>" (with "No problems left." when it was the last) and the focus goes to the next diagnostic. Time fixes are asked for again every minute: leave a relative date open and check that its fix shows the new time.
 - After an action the live region says what happened ("Ignored: …", "Ignore removed: …", or why nothing changed), and the focus returns to the diagnostic, or to the next one, or to the panel heading or the text when none is left.
 - Without permission to edit, or while the protocol is not editable, only "Go to text" and the details are shown.
 
-## Manual checks (before a release)
+## Meeting type and source editor checks (before a release)
 
 1. Keyboard only: create a type, add two agenda items, move one, remove one, add a field with two options, and save each form. Check that focus stays where you expect after each move and removal.
 2. Screen reader on the agenda and fields editors: check that each row's buttons say which item they act on, and that a move is announced.
@@ -64,11 +71,13 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 ## Visual editor (protocol text, `src/lib/editor/visual/`)
 
 - The toolbar is a labelled ARIA toolbar with one tab stop: Tab reaches it once, the arrow keys (and Home and End) move between its buttons. Every button has its text. The Internal button is a toggle (`aria-pressed`) and is `aria-disabled`, with the reason below the toolbar, when the block is internal only because the agenda item above it is.
+- Keyboard only, writing: Enter at the end of a block opens an empty line below it, and at the start of a block one above it; inside a paragraph or heading it starts a new paragraph. The empty line is only in this user's view until something is typed in it, and goes away when the cursor leaves it. Backspace at the start and Delete at the end of a paragraph or heading join it with its neighbour.
+- Keyboard only, moving: the arrow keys pass from block to block over the buttons of a heading and over a collapsed section, and Ctrl+Home and Ctrl+End (Cmd with the arrow keys on macOS) go to the first and the last text. Ctrl+A selects the text without the protocol's details. Check that the cursor never ends up in a button, a chip or a label.
 - Keyboard only: type in the text area and move with the arrow keys; Tab expands a shorthand line when the caret is at its end, and moves the focus anywhere else (the live region says what happened, and a failure names the reason); a slash on an empty line opens the block palette; Escape closes the Insert menu and the palette and returns the focus to the button or the text area.
 - The expansion of a shorthand line is previewed as grey italic text after the cursor, at the end of the line only. The preview is hidden from assistive technology (`aria-hidden`), so the live region alone must say what Tab did. Check that the preview is absent in a read-only editor and after the line is expanded.
 - The Insert menu lists the block kinds grouped by plugin. An entry that may not go inside an internal part is `aria-disabled`, and the reason is linked to it with `aria-describedby`. The reason is text, not colour.
 - The Image entry opens the attachment picker: a modal dialog that holds the focus until it closes and returns it to the text area. Each image is a button named by its file name, with its access (Public or Internal) as text. The upload is a file input labelled "Upload an image" and inserts the images it stores. Escape closes the picker; the picked images are inserted after the current block.
-- Agenda items have move up and move down buttons, disabled at the first and the last item, and a drag handle. Dragging is the mouse path only; the buttons do the same move from the keyboard. The live region announces the new position.
+- Agenda items have move up and move down buttons named after the item ("Move agenda item up: Budget"), disabled at the first and the last item, and a drag handle. Dragging is the mouse path only, so the handle is no tab stop and is hidden from screen readers; the buttons do the same move from the keyboard. The live region announces the new position. The focus stays on the button of the moved item, so pressing the key again moves it on; at the first and the last position it goes to the item's other button.
 - Internal parts show a lock icon with the word "Internal" and a tint. A heading scope also shows its public title as a chip. The state is never the tint alone.
 - Collaborators' cursors carry their name as a label, and their selections are tinted. The name is always shown, so the colour is never the only cue.
 - Check in both themes: the tint and the chips keep their contrast, and the focus ring is visible on every toolbar button and menu entry.
@@ -78,7 +87,6 @@ Manual checks for the editors, run in addition to the automated axe checks in th
 - Keyboard only: Ctrl+Alt+[ collapses every section and Ctrl+Alt+] expands them (Cmd on macOS). The Collapse all and Expand all buttons in the toolbar do the same. The live region announces each change, and the caret moves to the heading of a section that collapses around it.
 - The summary of a collapsed section is read as text, not colour: the number of hidden subheadings and lines, the block types with their counts, and the Internal chip with its word.
 - Check in both themes and at 200 % zoom: the toggle and the summary keep their contrast, and the focus ring is visible on the toggle and the toolbar buttons.
-- The preview pane does not show folds yet; it follows the fold state when P5-9 is built, and its check belongs to that task.
 - Undo and redo: the Undo and Redo toolbar buttons and Mod-Z and Mod-Shift-Z undo and redo this user's edits, shared with the source editor of the same session. Check that the focus stays on the toolbar button or in the text area after each step.
 - Front-matter form (the protocol's details at the top, and the fields of each block type): every field is a labelled control. A required field says "required" in its label as text, and its control is marked required. A choice is a select whose first entry means no value. A list takes comma-separated values, and its hint is linked to the input with `aria-describedby`.
 - Keyboard only: Tab moves between the fields, and a value is written when its field is left (Enter in a text field writes it too). Check that the form and the text area show the same value afterwards, and that Mod-Z undoes the change.
@@ -126,3 +134,23 @@ Automated: the component tests run axe on the timeline, a version, a diff and th
 4. Restore asks first: the dialog names the consequence, Cancel has focus, and the confirm button says "Restore version". Escape cancels. Without JavaScript the form is sent without asking.
 5. After a save or a restore the page shows a status message ("The version was restored."); check that it is announced once.
 6. Light and dark themes, and 200 % zoom: the legend, the marks and the focus rings stay readable.
+
+## Screen-reader script and sign-off
+
+Run this script with a screen reader (NVDA or JAWS with Firefox or Chrome, VoiceOver with Safari, Orca with Firefox) before a release that changes an editor. It takes about 20 minutes. Use no mouse. Open a planned protocol that you may edit and choose the layout "All three panes".
+
+1. **Find your way:** jump by headings and by landmarks. The title, the attendance and the attachments are reached. The layout control, the toolbar, the visual text area and the source text area are each read with a name.
+2. **Visual editor, writing:** go into the visual text area. Its name and the usage hint are read. Type a line, press Enter, type a second line. The empty line and then each character are read. Move back with the arrow keys: each line is read.
+3. **Insert a block:** press Enter, then `/`. The menu and its first entry are read. Choose "Agenda item" with the arrow keys and Enter. "Inserted Agenda item" is read. Type a title.
+4. **Move and collapse:** make a second agenda item. Press Tab until a move button is read with the item's title, and press Enter: the new position is read once. Collapse an item with its button: "collapsed" and the summary are read.
+5. **Internal part:** in an agenda item, use the toolbar button "Internal" (Shift+Tab to the toolbar, then the arrow keys). Its state is read as pressed, and the item as internal.
+6. **Problems:** type `@nobody` in the text. Reach the marker at the end of the line, open it with Enter and go through the dialog with Tab. The level, the message and each button are read. Escape goes back to the marker.
+7. **Source editor:** go into the source text area. On a new line, type `todo Send minutes` and press Tab: the expansion is read. Type `@` and two letters of a name: the suggestions are read while you move through them.
+8. **Problems panel:** press Ctrl+Shift+M. The heading is read. Use a fix or "Go to text"; the result is read.
+9. **Connection:** switch the network off and on again. "Connection lost" and "Connected" are each read once.
+
+Nothing may be read twice, stay silent, or take the focus somewhere unexpected. File what does as an issue and link it in the record.
+
+| Date | Version | What was checked | By | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-20 | Before 1.0 | Keyboard only in both editors (Chromium, light and dark): every tab stop has a name, a role and a visible focus, no trap, every announcement recorded; 200 % and 400 % zoom. Without a screen reader. | Claude (AI assistant) | Passed after fixes: Enter, joining and moving between blocks, the cursor in headings, the marker's keys, the focus after a move, button names, contrast in the dark theme, target sizes |
