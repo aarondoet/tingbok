@@ -12,6 +12,6 @@ Read `.claude/rules/plugins.md` first. A built-in plugin uses only the public SD
 3. **Register it** in `plugins.config.ts` (append at the end; the file is append-only).
 4. **Server context:** read other data only through `ctx` (`ctx.protocols.read…`, `ctx.people`, hooks). Never import core tables or another plugin's tables. Its own database access uses `ctx.db` (its own role and pool).
 5. **Actions** (client calls): register each with a Valibot schema and a permission; the client calls them through `callPluginAction`. Writes run in one transaction; side effects go through the outbox (`after` hooks, jobs).
-6. **Messages and docs** complete in `en` and `de`.
+6. **Messages and docs** complete in `en` and `de`. The guide is `docs/<locale>/<name>.md` with the front matter `title`, `order` and `audience`, and `docs: { dir: "docs" }` in the manifest; `npm run docs:completeness-check` checks it.
 7. **Tests:** the SDK testkit conformance suites, unit tests of its logic, integration tests against its schema (role isolation: it cannot read core tables), component tests for its UI, an e2e journey, a multi-instance test if it holds shared state, and confidentiality tests for every read path that touches protocol text.
 8. Add the API snapshot for its public API, a changeset, and run `npm run verify`.

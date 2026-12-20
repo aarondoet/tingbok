@@ -1,6 +1,12 @@
+---
+title: E-Mail
+order: 10
+audience: user
+---
+
 # E-Mail
 
-Das Plugin **E-Mail** versendet E-Mails. Wenn ein Protokoll veröffentlicht wird, sendet es das gespeicherte PDF dieser Fassung an die Empfänger des Sitzungstyps des Protokolls: die öffentliche Fassung an öffentliche Empfänger, die interne Fassung an interne. Administratoren können außerdem eine Testmail senden, und andere Plugins können über eine kleine Programmierschnittstelle Mails versenden.
+Das Plugin **E-Mail** versendet E-Mails. Wenn ein Protokoll veröffentlicht wird, sendet es das gespeicherte PDF dieser Fassung an die Empfänger der Sitzungsart des Protokolls: die öffentliche Fassung an öffentliche Empfänger, die interne Fassung an interne. Administratoren können außerdem eine Testmail senden, und andere Plugins können über eine kleine Programmierschnittstelle Mails versenden.
 
 Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nichts gesendet; das Veröffentlichen funktioniert trotzdem.
 
@@ -16,19 +22,19 @@ Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nich
 
 - **Empfänger**: eine Zeile je Empfänger. Ein Empfänger ist eine E-Mail-Adresse oder ein Handle einer Person oder Personengruppe aus dem Plugin Personen (zum Beispiel `@ada`). Eine Gruppe erhält die Mail über ihre Mitglieder; archivierte Personen werden übersprungen. Jeder Empfänger hat eine Zugriffsstufe: **öffentlich** erhält das öffentliche PDF, **intern** das interne PDF. Ein öffentlicher Empfänger erhält nie das interne PDF.
 - **Probelauf**: Die Mails werden als *Probelauf* im Protokoll eingetragen, und nichts wird gesendet. So lassen sich die Empfänger vor dem echten Versand prüfen.
-- **Vorlagen**: ein Betreff und ein Text je Sprache. Ein Sitzungstyp mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
+- **Vorlagen**: ein Betreff und ein Text je Sprache. Eine Sitzungsart mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
 
 Die Vorlagen verwenden die Liquid-Syntax. Die Variablen sind `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` oder `internal`), `recipient.address` und `recipient.locale`. Zum Beispiel: `Protokoll: {{ protocol.title }}`.
 
 ## Was gesendet wird
 
-Wenn ein Protokoll veröffentlicht wird, erhält jeder Empfänger seines Sitzungstyps eine Mail. Eine Mail wird je Protokollfassung und Empfänger einmal gesendet: Wird dieselbe Fassung erneut veröffentlicht, wird nichts neu eingereiht. Ein Empfänger, der keine Mail erhalten kann, wird mit dem Grund im Protokoll eingetragen, und ihm wird nichts gesendet:
+Wenn ein Protokoll veröffentlicht wird, erhält jeder Empfänger seiner Sitzungsart eine Mail. Eine Mail wird je Protokollfassung und Empfänger einmal gesendet: Wird dieselbe Fassung erneut veröffentlicht, wird nichts neu eingereiht. Ein Empfänger, der keine Mail erhalten kann, wird mit dem Grund im Protokoll eingetragen, und ihm wird nichts gesendet:
 
 - die Adresse ist ungültig oder das Handle ist unbekannt;
 - die Person oder Personengruppe ist archiviert, oder die Person hat keine E-Mail-Adresse;
 - das gespeicherte PDF dieser Fassung fehlt.
 
-Nur ein veröffentlichtes Protokoll wird versendet. Ein Sitzungstyp ohne Empfänger löst keinen Versand aus.
+Nur ein veröffentlichtes Protokoll wird versendet. Eine Sitzungsart ohne Empfänger löst keinen Versand aus.
 
 ## Versandprotokoll und erneuter Versuch
 
@@ -43,11 +49,11 @@ Eine fehlgeschlagene Mail wird nach 1, 2, 4 und 8 Minuten erneut versucht: insge
 Ein Sitzungstyp kann über seine **Regeln** Mails senden (siehe Regeleditor des Sitzungstyps):
 
 - **Einladung senden** schickt die Tagesordnung der Sitzung an ihre Empfänger, wenn die Regel auslöst. Die Tagesordnung ist die *öffentliche* Fassung des Protokolls, sodass kein interner Teil die Instanz verlässt. Jede Einladungsregel hat eigene Empfänger sowie einen eigenen Betreff und Text.
-- **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Hängen Sie sie an eine Regel mit dem Auslöser **Nachdem die Tagesordnung gesperrt wurde**: Sie wird nach der Sperre gesendet, nach dem Abstand der Regel, falls einer eingestellt ist. Auch sie hat eigene Empfänger und einen eigenen Text.
+- **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Hänge sie an eine Regel mit dem Auslöser **Nachdem die Tagesordnung gesperrt wurde**: Sie wird nach der Sperre gesendet, nach dem Abstand der Regel, falls einer eingestellt ist. Auch sie hat eigene Empfänger und einen eigenen Text.
 
 Beide Regeln verwenden dieselben Einstellungen wie der Versand bei der Veröffentlichung: eine Zeile je Empfänger (eine Adresse oder ein Handle) sowie einen vollständigen Betreff und Text auf Englisch oder Deutsch. Die Vorlagen können außerdem `{{ agenda }}` verwenden, den öffentlichen Text der Tagesordnung. Jede Einladung wird je Regellauf und Empfänger einmal eingereiht; löst eine Regel erneut aus, wird nichts neu eingereiht. Die Mails werden nach dem Speichern des Laufs gesendet.
 
-Im Regeleditor rendert **Vorschau** die Einladung oder den Hinweis für ein Protokoll des Typs in der gewählten Sprache, ohne etwas zu senden. **Test an mich senden** schickt sie an Ihre eigene Adresse, damit Sie das Ergebnis prüfen können. Beides braucht die Berechtigung, E-Mails zu verwalten.
+Im Regeleditor rendert **Vorschau** die Einladung oder den Hinweis für ein Protokoll des Typs in der gewählten Sprache, ohne etwas zu senden. **Test an mich senden** schickt sie an deine eigene Adresse, damit du das Ergebnis prüfen kannst. Beides braucht die Berechtigung, E-Mails zu verwalten.
 
 Einladungen haben noch keinen Kalenderanhang.
 
@@ -55,7 +61,7 @@ Einladungen haben noch keinen Kalenderanhang.
 
 Plugins rufen `sendMail` aus den Exporten von `builtin:mail` auf. Die Funktion nimmt eine Empfängeradresse, einen Betreff, einen Text- oder HTML-Inhalt, optionale Anhänge, eine Sprache und einen **Idempotenzschlüssel** von bis zu 200 Zeichen entgegen. Ein bereits benutzter Schlüssel reiht nichts neu ein und liefert die frühere Mail zurück, sodass ein wiederholter Aufruf nie doppelt sendet. Der Aufruf braucht vollständige SMTP-Einstellungen; sonst schlägt er fehl. Ein Plugin, das auch ohne E-Mail auskommt, fragt vorher `isConfigured`.
 
-Das Mail-Plugin deklariert außerdem drei Hook-Punkte. Ihre Nutzdaten enthalten den Kontext der Mail (Art, Protokoll, Besprechungstyp, Person). Die Nutzdaten von „sent“ und „failed“ enthalten keine Adresse:
+Das Mail-Plugin deklariert außerdem drei Hook-Punkte. Ihre Nutzdaten enthalten den Kontext der Mail (Art, Protokoll, Sitzungsart, Person). Die Nutzdaten von „sent“ und „failed“ enthalten keine Adresse:
 
 - `builtin:mail/mail.before-queue` (vorher): läuft für jede neue Mail, bevor etwas gespeichert wird. Ein Handler darf `subject`, `text`, `html` oder `to` ändern oder die Mail durch Werfen eines `HookAbort` abbrechen. Eine abgebrochene Mail bekommt keine Protokollzeile und keine gespeicherte Datei; ihr Audit-Eintrag `vetoed` nennt den Grund. Eine Mail, die versendet wird, braucht weiterhin eine E-Mail-Adresse als Empfänger.
 - `builtin:mail/mail.sent` (nachher): wird im selben Transaktionsschritt wie der Status „gesendet“ aufgezeichnet, also zugestellt, sobald der Status committet ist, mindestens einmal. Sie enthält Zustellungs-ID, Art und Kontext, aber keine Adresse und keinen Fehlertext.

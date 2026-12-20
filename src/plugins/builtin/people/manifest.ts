@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.3.2",
+	version: "0.3.3",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -59,4 +59,5 @@ export default definePlugin({
 		{ name: "person.before-archive", modes: ["collect"] },
 		{ name: "person.resolve-extra", modes: ["collect"] },
 	],
+	docs: { dir: "docs" },
 });

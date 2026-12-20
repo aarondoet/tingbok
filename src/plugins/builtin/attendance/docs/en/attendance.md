@@ -1,3 +1,9 @@
+---
+title: Attendance
+order: 10
+audience: user
+---
+
 # Attendance
 
 The **Attendance** plugin records who attended a meeting: members and guests from the people registry, their arrival and departure times, and the statistics of a meeting type. It is enabled on the first start, like the other built-in plugins. It needs the **People** plugin, which must stay enabled.

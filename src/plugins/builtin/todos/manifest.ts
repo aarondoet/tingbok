@@ -150,7 +150,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -159,7 +159,7 @@ export default definePlugin({
 	dependencies: {
 		optional: {
 			"builtin:people": "^0.3.0",
-			"builtin:calendar": "^0.5.0",
+			"builtin:calendar": "^0.6.0",
 			"builtin:mail": "^0.5.0",
 			"builtin:search": "^0.1.0",
 		},
@@ -197,6 +197,21 @@ export default definePlugin({
 				mention: "assignees",
 				form: "taskline",
 			},
+			docs: {
+				description: m.docs_todo,
+				example: [
+					"```todo",
+					"---",
+					"assignees: [anna, ben]",
+					"due: 2027-04-01",
+					"---",
+					"Ask three companies for a quote.",
+					"",
+					"- one of them must be local",
+					"```",
+				].join("\n"),
+				shorthand: "todo Send the minutes @anna due:+1w #board",
+			},
 			identity: {
 				namespace: "T",
 				taskLines: true,
@@ -215,6 +230,15 @@ export default definePlugin({
 				icon: "list-checks",
 				order: 31,
 				defaultData: { status: ["open", "in-progress", "waiting"] },
+			},
+			docs: {
+				description: m.docs_todos,
+				example: [
+					"```todos",
+					"status: [open, waiting]",
+					"assignee: anna",
+					"```",
+				].join("\n"),
 			},
 		},
 	],

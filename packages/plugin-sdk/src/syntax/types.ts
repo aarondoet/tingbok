@@ -299,6 +299,19 @@ export interface Identity {
 	at?: { frontmatter: string };
 }
 
+/**
+ * The documentation of a block type. The host's cheat sheet (`/docs/cheat-sheet`) shows it while the
+ * plugin runs, next to what it reads from the contribution itself (the names, the fields, the form).
+ */
+export interface BlockDocs {
+	/** What the block is for, in one or two sentences. */
+	description: I18nKey;
+	/** A complete example as a protocol holds it: the fence with its lines. */
+	example: string;
+	/** One line of the block's shorthand, ready to expand; only with an `abbreviation`. */
+	shorthand?: string;
+}
+
 export interface SyntaxContribution {
 	// Block types: fenced blocks with YAML front matter
 	/** `motion`, `meeting`, … */
@@ -325,6 +338,8 @@ export interface SyntaxContribution {
 		order: number;
 		defaultData?: unknown;
 	};
+	/** The block type's entry in the cheat sheet. Built-in block types always have one. */
+	docs?: BlockDocs;
 	/** Projection into plugin tables (server). */
 	index?(tree: SyntaxRoot, ctx: IndexContext): Promise<void>;
 

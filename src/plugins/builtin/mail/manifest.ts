@@ -195,7 +195,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.5.0",
+	version: "0.5.1",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -233,4 +233,5 @@ export default definePlugin({
 			config: ruleMailConfig,
 		},
 	],
+	docs: { dir: "docs" },
 });

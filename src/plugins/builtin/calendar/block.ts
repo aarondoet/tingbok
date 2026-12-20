@@ -58,7 +58,13 @@ export const blockData = v.object({
 	),
 	calendars: v.optional(v.array(v.pipe(v.string(), v.minLength(1))), ["type"]),
 	max: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-	captured: v.optional(v.pipe(v.string(), v.check(isInstant, "instant"))),
+	captured: v.optional(
+		v.pipe(
+			v.string(),
+			v.check(isInstant, "instant"),
+			v.metadata({ undocumented: true }),
+		),
+	),
 });
 
 export type BlockData = v.InferOutput<typeof blockData>;

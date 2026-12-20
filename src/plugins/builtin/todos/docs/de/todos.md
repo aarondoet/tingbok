@@ -1,3 +1,9 @@
+---
+title: Aufgaben
+order: 10
+audience: user
+---
+
 # Aufgaben
 
 Das Plugin **Aufgaben** verfolgt Aufgaben von Protokoll zu Protokoll. Es ist beim ersten Start eingeschaltet, wie die anderen mitgelieferten Plugins. Es funktioniert allein. Mit dem **Personen**-Plugin haben Aufgaben Zuständige; mit **Kalender** und **E-Mail** kommen ihre Fristen in Kalender und es werden Erinnerungen verschickt.

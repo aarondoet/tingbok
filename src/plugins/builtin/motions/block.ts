@@ -59,7 +59,9 @@ export type Votes = v.InferOutput<typeof votesSchema>;
 
 /** The fields of a motion. All are optional: a later occurrence inherits what it leaves out. */
 export const motionBlock = v.object({
-	id: v.optional(v.pipe(v.string(), v.regex(MOTION_ID))),
+	id: v.optional(
+		v.pipe(v.string(), v.regex(MOTION_ID), v.metadata({ undocumented: true })),
+	),
 	status: v.optional(v.picklist(STATUSES)),
 	votes: v.optional(votesSchema),
 	category: v.optional(
@@ -69,7 +71,7 @@ export const motionBlock = v.object({
 	proposers: v.optional(names),
 	tags: v.optional(names),
 	/** Reserved. */
-	amends: v.optional(v.string()),
+	amends: v.optional(v.pipe(v.string(), v.metadata({ undocumented: true }))),
 });
 
 export type MotionBlockData = v.InferOutput<typeof motionBlock>;

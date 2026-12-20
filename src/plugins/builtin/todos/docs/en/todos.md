@@ -1,3 +1,9 @@
+---
+title: Todos
+order: 10
+audience: user
+---
+
 # Todos
 
 The **Todos** plugin follows tasks from protocol to protocol. It is enabled on the first start, like the other built-in plugins. It works on its own. With the **People** plugin, todos have assignees; with **Calendar** and **Mail** as well, their deadlines reach calendars and reminders are mailed.

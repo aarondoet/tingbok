@@ -112,5 +112,7 @@
 	"search_kind_todo": "Todo",
 	"search_facet_assignees": "Assignee",
 	"search_facet_tags": "Tag",
-	"search_facet_due": "Due date"
+	"search_facet_due": "Due date",
+	"docs_todo": "A todo with more text than fits on one line. A short todo is a task line; both are the same kind of item and take the same fields.",
+	"docs_todos": "Lists todos from earlier protocols where the block stands. The list is always current and is not stored in the text."
 }

@@ -150,6 +150,14 @@ function checkOwn(
 	) {
 		problems.push(`${who}: lintBody and bodyText need body: "text"`);
 	}
+	if (c.docs !== undefined) {
+		if (c.lang === undefined) {
+			problems.push(`${who}: docs without a block type`);
+		}
+		if (c.docs.shorthand !== undefined && c.abbreviation === undefined) {
+			problems.push(`${who}: a documented shorthand needs an abbreviation`);
+		}
+	}
 	for (const field of fieldsOf(c)) {
 		if (RESERVED_FIELDS.includes(field)) {
 			problems.push(`${who}: the field "${field}" is reserved by core`);

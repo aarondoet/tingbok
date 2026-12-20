@@ -1,3 +1,9 @@
+---
+title: Kalender
+order: 10
+audience: user
+---
+
 # Kalender
 
 Das Plugin **Kalender** verbindet CalDAV-Kalenderkonten, sendet die Termine der App (etwa Sitzungstermine und Fristen von Aufgaben) an sie und lässt jede Person wählen, welche Termine sie erhält. Andere Plugins nutzen es, um Termine zu senden; sonst spricht nichts in der App mit Kalenderservern.
@@ -59,7 +65,7 @@ Unter **Einstellungen → Kalender** können Administrierende **gemeinsame Konte
 Administrierende legen außerdem fest:
 
 - **Wenn ein Termin entfernt wird**: aus den Kalendern löschen, oder behalten und als abgesagt markieren (`STATUS:CANCELLED`). Das Behalten lässt eine Spur des Termins bei den Personen, die ihn erhalten haben.
-- **Gemeinsamer Kalender** eines Besprechungstyps (in den Einstellungen des Besprechungstyps): der Team-Kalender, der die Termine dieses Typs für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt. Ein Besprechungstyp ohne einen solchen Kalender sendet nichts an einen gemeinsamen Kalender.
+- **Gemeinsamer Kalender** einer Sitzungsart (in den Einstellungen der Sitzungsart): der Team-Kalender, der die Termine dieser Art für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt. Eine Sitzungsart ohne einen solchen Kalender sendet nichts an einen gemeinsamen Kalender.
 
 ## So bleiben Termine aktuell
 

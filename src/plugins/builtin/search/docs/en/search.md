@@ -1,3 +1,9 @@
+---
+title: Search
+order: 10
+audience: user
+---
+
 # Search
 
 The **Search** plugin finds protocols, attachments, todos, motions and people in one search. It is enabled on the first start. The other plugins work the same way without it; without it nothing is indexed and the search pages are not offered.

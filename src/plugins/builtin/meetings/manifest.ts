@@ -54,12 +54,12 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.4.0",
+	version: "0.5.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
 	// Calendar events are written through the calendar plugin only; without it meetings work as before.
-	dependencies: { optional: { "builtin:calendar": "^0.5.0" } },
+	dependencies: { optional: { "builtin:calendar": "^0.6.0" } },
 	permissions: [
 		{
 			id: "builtin:meetings.read",
@@ -83,10 +83,24 @@ export default definePlugin({
 		bare: "yaml",
 		body: "markdown",
 		schema: meetingBlock,
+		docs: {
+			description: m.docs_meeting,
+			example: [
+				"```meeting",
+				"date: 2027-02-01 19:00",
+				"title: Board meeting",
+				"location: Room 2",
+				"agenda:",
+				"  - Opening",
+				"  - Budget",
+				"```",
+			].join("\n"),
+		},
 		identity: {
 			namespace: "N",
 			activation: "compile",
 			assign: async () => undefined,
 		},
 	},
+	docs: { dir: "docs" },
 });

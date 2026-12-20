@@ -45,5 +45,6 @@
 	"widget_title": "Nächste Sitzungen",
 	"widget_none": "Keine Sitzung ist geplant.",
 	"permission_read": "Kommende Sitzungen lesen",
-	"noscript_list": "Diese Liste wird im Browser geladen und braucht JavaScript."
+	"noscript_list": "Diese Liste wird im Browser geladen und braucht JavaScript.",
+	"docs_meeting": "Plant die nächste Sitzung. Deren Protokoll entsteht aus dem Datum, dem Titel, dem Ort und der Tagesordnung."
 }

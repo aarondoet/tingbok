@@ -464,5 +464,6 @@
 	"block_list_label": {
 		"message": "Events",
 		"description": "Accessible name of the list of events in a calendar block."
-	}
+	},
+	"docs_calendar": "Lists the upcoming events of shared calendars. The range is an ISO duration such as P30D (30 days) after the protocol's date."
 }

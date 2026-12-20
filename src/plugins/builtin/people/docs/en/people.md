@@ -1,3 +1,9 @@
+---
+title: People
+order: 10
+audience: user
+---
+
 # People
 
 The **People** plugin keeps the registry of everyone a meeting can mention: members, guests and contacts, and the **people groups** that other plugins use for mentions, attendance and mail. It is enabled by default.

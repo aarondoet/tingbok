@@ -1,3 +1,9 @@
+---
+title: Personen
+order: 10
+audience: user
+---
+
 # Personen
 
 Das Plugin **Personen** führt das Verzeichnis aller, die in einer Sitzung vorkommen können: Mitglieder, Gäste und Kontakte, dazu die **Personengruppen**, die andere Plugins für Erwähnungen, Anwesenheit und Mail verwenden. Es ist standardmäßig aktiv.
@@ -8,7 +14,7 @@ Das Plugin **Personen** führt das Verzeichnis aller, die in einer Sitzung vorko
 - **Gäste** und **Kontakte** legt man von Hand auf der Seite Personen an. Ein Gast nimmt ohne Konto teil; ein Kontakt muss nur erreichbar sein.
 - Jede Person hat eine Kennung wie `P-17`. Ein **Handle** ist optional, gilt eindeutig für Personen und Gruppen und **lässt sich nicht ändern**; für ein anderes Handle archiviert man die Person und legt eine neue an.
 
-## Was Sie tun können (Berechtigung „Personen und Personengruppen verwalten“)
+## Was du tun kannst (Berechtigung „Personen und Personengruppen verwalten“)
 
 Die Seiten **Personen** und **Gruppen** in der Navigation sind für Admins und alle mit der Berechtigung `builtin:people.manage`. Alle angemeldeten Benutzer können in anderen Plugins Personen und Gruppen auswählen und sehen Namen und Handles, nie E-Mail-Adressen oder Notizen.
 

@@ -91,7 +91,9 @@ const names = v.pipe(
 
 /** The fields of a todo. All are optional: a later occurrence inherits what it leaves out. */
 export const todoBlock = v.object({
-	id: v.optional(v.pipe(v.string(), v.regex(TODO_ID))),
+	id: v.optional(
+		v.pipe(v.string(), v.regex(TODO_ID), v.metadata({ undocumented: true })),
+	),
 	status: v.optional(v.picklist(STATUSES)),
 	start: v.optional(date),
 	due: v.optional(date),
@@ -102,7 +104,7 @@ export const todoBlock = v.object({
 	remind: v.optional(v.pipe(v.string(), v.check(isReminder, "remind"))),
 	tags: v.optional(names),
 	/** Reserved. */
-	replaces: v.optional(v.string()),
+	replaces: v.optional(v.pipe(v.string(), v.metadata({ undocumented: true }))),
 });
 
 export type TodoBlockData = v.InferOutput<typeof todoBlock>;

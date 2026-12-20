@@ -464,5 +464,6 @@
 	"block_list_label": {
 		"message": "Termine",
 		"description": "Barrierefreier Name der Terminliste eines Kalenderblocks."
-	}
+	},
+	"docs_calendar": "Listet die nächsten Termine gemeinsamer Kalender auf. Der Zeitraum ist eine ISO-Dauer ab dem Datum des Protokolls, zum Beispiel P30D (30 Tage)."
 }

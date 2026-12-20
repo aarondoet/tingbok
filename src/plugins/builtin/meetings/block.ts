@@ -41,7 +41,9 @@ const meetingDate = v.pipe(
  * title, the location and the agenda items are optional and go to the planned protocol.
  */
 export const meetingBlock = v.object({
-	id: v.optional(v.pipe(v.string(), v.regex(MEETING_ID))),
+	id: v.optional(
+		v.pipe(v.string(), v.regex(MEETING_ID), v.metadata({ undocumented: true })),
+	),
 	date: meetingDate,
 	title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
 	location: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
