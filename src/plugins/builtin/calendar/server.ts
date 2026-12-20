@@ -546,10 +546,13 @@ export default defineServer({
 		 * aborts the publish, `fail` throws (the user's "Capture now"). The list is written as a system edit,
 		 * and only where it differs from the body, so a repeated capture changes nothing.
 		 */
+		// An action passes its transaction's `db` (see the meetings plugin): a query on the plugin's pool would wait
+		// for a second connection while the transaction holds one.
 		const captureBlocks = async (
 			protocolId: string,
 			actor: Actor,
 			refusal: "skip" | "veto" | "fail",
+			db: typeof ctx.db = ctx.db,
 		): Promise<void> => {
 			const protocol = await ctx.protocols.get(protocolId);
 			if (protocol === undefined || protocol.status !== "draft") return;
@@ -577,7 +580,7 @@ export default defineServer({
 				const parsed = v.safeParse(blockData, frontMatter.data);
 				if (!parsed.success) continue;
 				const ids = sharedIdsOf(parsed.output, typeShared);
-				if ((await sharedRowsOf(ctx.db, ids)) === undefined) {
+				if ((await sharedRowsOf(db, ids)) === undefined) {
 					if (refusal === "skip") continue;
 					if (refusal === "veto") {
 						throw new HookAbort(m.error_calendar_not_shared);
@@ -585,7 +588,7 @@ export default defineServer({
 					throw new ActionAbort(m.error_calendar_not_shared);
 				}
 				const window = windowOf(parsed.output, protocol, now, zone);
-				const events = await listEventsFor(ctx.db, listingEnv(), {
+				const events = await listEventsFor(db, listingEnv(), {
 					calendarIds: ids,
 					from: window.from,
 					to: window.to,
@@ -1042,8 +1045,8 @@ export default defineServer({
 		ctx.actions.define("captureNow", {
 			...declared.captureNow,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
-				await captureBlocks(input.protocolId, actor, "fail");
+			handler: async (input, { actor, db }) => {
+				await captureBlocks(input.protocolId, actor, "fail", db);
 				return {};
 			},
 		});
