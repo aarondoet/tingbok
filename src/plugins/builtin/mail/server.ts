@@ -111,8 +111,10 @@ const declared = {
 export default defineServer({
 	actions: declared,
 	setup: (ctx) => {
-		const deps = (): MailDeps => ({
-			db: ctx.db,
+		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
+		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
+		const deps = (db: MailDeps["db"] = ctx.db): MailDeps => ({
+			db,
 			// The calendar plugin, when it runs, writes the invitation's event; its UID names the protocol, so a
 			// repeated invitation carries the same event.
 			invitationIcs: async (protocol) => {
@@ -219,8 +221,8 @@ export default defineServer({
 		ctx.actions.define("deliveries", {
 			...declared.deliveries,
 			permission: PERMISSION,
-			handler: async (input) =>
-				listDeliveries(deps(), {
+			handler: async (input, { db }) =>
+				listDeliveries(deps(db), {
 					...(input.state !== undefined
 						? { state: input.state as DeliveryState }
 						: {}),
@@ -231,17 +233,17 @@ export default defineServer({
 		ctx.actions.define("retry", {
 			...declared.retry,
 			permission: PERMISSION,
-			handler: async (input, { actor }) => ({
-				outcome: await retryFailed(deps(), input.deliveryId, actor.id),
+			handler: async (input, { actor, db }) => ({
+				outcome: await retryFailed(deps(db), input.deliveryId, actor.id),
 			}),
 		});
 
 		ctx.actions.define("testMail", {
 			...declared.testMail,
 			permission: PERMISSION,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				await ensurePurge();
-				const queued = await queueSend(deps(), {
+				const queued = await queueSend(deps(db), {
 					kind: "test",
 					idempotencyKey: `test:${crypto.randomUUID()}`,
 					to: input.to,
@@ -274,10 +276,10 @@ export default defineServer({
 		ctx.actions.define("previewRule", {
 			...declared.previewRule,
 			permission: PERMISSION,
-			handler: async (input) => {
+			handler: async (input, { db }) => {
 				const refused = await draftOutcome(input);
 				if (refused !== undefined) return { outcome: refused };
-				const rendered = await previewRuleMail(deps(), input);
+				const rendered = await previewRuleMail(deps(db), input);
 				if (rendered === undefined) return { outcome: "no-template" };
 				return {
 					outcome: "ok",
@@ -290,7 +292,7 @@ export default defineServer({
 		ctx.actions.define("testRule", {
 			...declared.testRule,
 			permission: PERMISSION,
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const refused = await draftOutcome(input);
 				if (refused !== undefined) return { outcome: refused };
 				// A test goes to the signed-in administrator's own address; a call without a user has none.
@@ -300,7 +302,7 @@ export default defineServer({
 					return { outcome: "no-address" };
 				}
 				await ensurePurge();
-				const sent = await testRuleMail(deps(), {
+				const sent = await testRuleMail(deps(db), {
 					...input,
 					to: user.email,
 					requestedBy: actor.id,

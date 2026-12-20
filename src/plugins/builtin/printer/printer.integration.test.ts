@@ -579,3 +579,23 @@ describe("the printers a user's groups allow, and the library API", () => {
 		}
 	});
 });
+
+describe("the actions' connections", () => {
+	it("lists the jobs of two users at once, each inside its own transaction, without waiting for a second connection", async () => {
+		// Each call holds a connection of the plugin's pool (two) in its transaction and runs its queries on it.
+		const jobs = host.action(PRINTER, "jobs")!;
+		const askInTransaction = () =>
+			host
+				.db(PRINTER)
+				.transaction(
+					(tx) =>
+						jobs.def.handler(
+							{} as never,
+							{ db: tx, actor: ADA } as never,
+						) as Promise<unknown>,
+				);
+		await expect(
+			Promise.all([askInTransaction(), askInTransaction()]),
+		).resolves.toEqual([expect.any(Array), expect.any(Array)]);
+	}, 10_000);
+});
