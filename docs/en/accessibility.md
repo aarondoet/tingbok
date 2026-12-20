@@ -24,11 +24,11 @@ Tingbok aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at leve
 
 Every change to Tingbok is tested automatically with axe, a tool that finds common accessibility problems: each component on its own and every page, in both themes and both languages, on large and small screens. The pages that work without JavaScript are tested without it as well. The same tests measure the size of every button, field and link. A change that causes a finding is not accepted. Keyboard use and focus are tested automatically as well.
 
-Automatic tests find only a part of all problems. We therefore check the editors by hand as well, with the keyboard alone and with a screen reader. The last check was in December 2026.
+Automatic tests find only a part of all problems. We therefore check the editors by hand as well, with the keyboard alone. The last check was in December 2026.
 
 ## What is still open
 
-- **Not every screen reader has been tried.** The editors were checked by hand with one screen reader and one browser; others may behave differently.
+- **Screen readers have not been tried yet.** The editors were checked by hand with the keyboard alone, but not yet with a screen reader; announcements may differ from what is described here.
 - **Wide tables** scroll sideways on narrow screens and at high zoom.
 - **PDFs** have not been checked for accessibility. The page of a protocol has the same content and is the better choice with a screen reader.
 - **No independent audit** has taken place.

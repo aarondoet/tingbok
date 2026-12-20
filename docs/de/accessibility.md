@@ -24,11 +24,11 @@ Tingbok soll die Web Content Accessibility Guidelines (WCAG) 2.2 auf Stufe AA er
 
 Jede Änderung an Tingbok wird automatisch mit axe geprüft, einem Werkzeug, das häufige Barrieren findet: jede Komponente für sich und jede Seite, in beiden Darstellungen und beiden Sprachen, auf großen und kleinen Bildschirmen. Die Seiten, die ohne JavaScript funktionieren, werden auch ohne JavaScript getestet. Dieselben Tests messen die Größe jeder Schaltfläche, jedes Feldes und jedes Links. Eine Änderung, bei der etwas gefunden wird, wird nicht übernommen. Auch Tastaturbedienung und Fokus werden automatisch getestet.
 
-Automatische Tests finden nur einen Teil aller Probleme. Deshalb prüfen wir die Editoren auch von Hand, nur mit der Tastatur und mit einem Screenreader. Die letzte Prüfung war im Dezember 2026.
+Automatische Tests finden nur einen Teil aller Probleme. Deshalb prüfen wir die Editoren auch von Hand, nur mit der Tastatur. Die letzte Prüfung war im Dezember 2026.
 
 ## Was noch offen ist
 
-- **Nicht jeder Screenreader ist ausprobiert.** Die Editoren wurden mit einem Screenreader und einem Browser von Hand geprüft; andere können sich anders verhalten.
+- **Screenreader sind noch nicht ausprobiert.** Die Editoren wurden von Hand nur mit der Tastatur geprüft, noch nicht mit einem Screenreader; Ansagen können von den hier beschriebenen abweichen.
 - **Breite Tabellen** lassen sich auf schmalen Bildschirmen und bei starker Vergrößerung nur durch seitliches Scrollen ganz lesen.
 - **PDFs** sind nicht auf Barrierefreiheit geprüft. Die Seite eines Protokolls hat denselben Inhalt und ist mit einem Screenreader die bessere Wahl.
 - **Eine unabhängige Prüfung** hat nicht stattgefunden.
