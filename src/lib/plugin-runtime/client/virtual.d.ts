@@ -38,3 +38,13 @@ declare module "virtual:plugins/messages" {
 		}
 	>;
 }
+
+declare module "virtual:plugins/docs" {
+	/** The Markdown pages of the bundled plugins' guides (server only). */
+	export const docs: {
+		plugin: string;
+		locale: string;
+		page: string;
+		text: string;
+	}[];
+}
