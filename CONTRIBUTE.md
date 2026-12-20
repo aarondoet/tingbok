@@ -32,6 +32,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run seed` (`-- --seed <n>`) | Migrate the development database and fill it with demo data (development only) |
 | `npm run screenshots` (`-- --page <id>[,<id>]`) | Regenerate the README screenshots in `docs/screenshots/` (WebP) from the demo seed; see "Screenshots" |
 | `npm run docs:screenshots-check` | Every page of the screenshot manifest has an image and the README shows it and references no missing file (a step of the `lint` job) |
+| `npm run docs:completeness-check` | Check that the in-app documentation is complete in English and German and covers every built-in block type; see "The in-app documentation" |
 | `npm run docs:rules` | Regenerate the rule section of `docs/en/diagnostics.md` and `docs/de/diagnostics.md` from the core catalogue; see "Documentation of the core rules" |
 | `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
 | `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
@@ -65,7 +66,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `tests/` | `e2e/`, `integration/`, `multi-instance/`, `idp/`, `tooling/` and shared `helpers/` |
 | `eslint/` | Project-specific ESLint rules |
 | `tools/screenshots/` | The README screenshot tool: the manifest of pages (`manifest.ts`), the runner (`run.ts`), the WebP conversion and the check |
-| `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress, the plugin guides (`developer/`, `hosting/`) and examples (`examples/`) |
+| `docs/` | Decisions (`decisions.md`), ADRs (`adr/`), runtime dependencies (`dependencies.md`), progress, the pages of the in-app documentation (`en/`, `de/`) and examples (`examples/`) |
 | `deploy/` | Deployment examples: reverse proxies for Caddy, nginx, Traefik, Apache httpd and HAProxy (see `deploy/README.md`) |
 | `.claude/` | Agent instructions: rules, skills, reviewer agents, settings and hooks |
 
@@ -98,11 +99,21 @@ The details live in `.claude/rules/`; the essentials:
 | Tests | `.claude/skills/write-tests`, `.claude/skills/multi-instance-test` |
 | An architectural decision | `.claude/skills/write-adr` |
 
+### The in-app documentation
+
+The app shows the Markdown pages of `docs/en/` and `docs/de/` at `/docs`, with the guides of the running plugins (`docs/<locale>/` in the plugin's folder) under `/docs/plugins/<namespace>/<name>`. Everyone may read them, signed in or not. The code is in `src/lib/docs/`.
+
+- **Both languages.** Every page exists in English and German, under the same file name, with the same headings in the same order. The front matter has `title`, `order` (the place in its group) and `audience` (`user`, `admin` or `developer`).
+- **Anchors.** A heading has its English anchor in every language. In a file, link to the anchor that the target file's own heading has (`webhooks.md#ereignisse`), as on GitHub; the app translates it.
+- **Generated parts.** A comment such as `<!-- generated:block-types -->` is replaced by Markdown made from the syntax registry (`src/lib/docs/generated.ts`): `block-types` and `task-statuses` in the cheat sheet, `plugin-rules` on the diagnostics page. A block type describes itself with `docs` in its syntax contribution.
+- **Context help.** Links from the app to the documentation use a topic of `src/lib/docs/help.ts`; a test checks that its anchor exists.
+- **The check.** `npm run docs:completeness-check` fails on a page missing in a language, headings that differ, a broken link, a missing required page, a built-in plugin without a guide, or a built-in block type without documentation.
+
 ### Documentation of the core rules
 
-The core lint rules are documented on the diagnostics page of each locale (`docs/en/diagnostics.md`, `docs/de/diagnostics.md`), one heading per rule ID. The headings between the `rules:begin` and `rules:end` markers are generated from the core catalogue (`src/lib/syntax/rules.ts`), its messages and the quick-fix table: after adding or changing a core rule, run `npm run docs:rules` and commit the two pages. The unit test `src/lib/syntax/rule-docs.test.ts` fails while a committed page is stale, and when a rule lacks its heading in either locale. The prose around the generated section is written by hand. A plugin's rules are documented in the plugin's own guide.
+The core lint rules are documented on the diagnostics page of each locale (`docs/en/diagnostics.md`, `docs/de/diagnostics.md`), one heading per rule ID. The headings between the `rules:begin` and `rules:end` markers are generated from the core catalogue (`src/lib/syntax/rules.ts`), its messages and the quick-fix table: after adding or changing a core rule, run `npm run docs:rules` and commit the two pages. The unit test `src/lib/syntax/rule-docs.test.ts` fails while a committed page is stale, and when a rule lacks its heading in either locale. The prose around the generated section is written by hand. The rules of the running plugins follow in a generated part of the page.
 
-A plugin outside this repository has its own guide, [`docs/developer/plugins.md`](docs/developer/plugins.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/hosting/plugins.md`](docs/hosting/plugins.md) describes.
+A plugin outside this repository has its own guide, [`docs/en/plugin-development.md`](docs/en/plugin-development.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/en/installing-plugins.md`](docs/en/installing-plugins.md) describes.
 
 ## Testing
 
@@ -253,6 +264,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | check | `lint` | ESLint (including the banned-API rules), the Prettier format check and the tooling tests. |
 | check | `typecheck` | `svelte-check` over the whole project. |
 | check | `i18n-check` | Message completeness in English and German. |
+| check | `docs:completeness-check` | Every documentation page in English and German, with the same headings and working links, and documentation for every built-in block type. |
 | test | `test:unit` | Vitest unit tests. |
 | test | `test:component` | Vitest component tests in Chromium. |
 | test | `test:integration` | Vitest integration tests against a `postgres:19` service container. |
