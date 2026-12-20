@@ -221,6 +221,25 @@ describe("createPlanned", () => {
 		agenda: ["Budget"],
 	});
 
+	it("emits core:protocol.created with the day only, so the webhook date check accepts it", async () => {
+		const typeId = await newType("Hookday");
+		const created = await db.transaction((tx) =>
+			createPlanned(tx, input(typeId, "builtin:meetings/meeting:N-day"), {
+				hooks: noHooks,
+				actor: { kind: "system" },
+			}),
+		);
+		const events = await db.query.eventOutbox.findMany({
+			where: { name: "core:protocol.created" },
+		});
+		const event = events.find(
+			(row) =>
+				(row.payload as { protocolId?: string }).protocolId ===
+				created.protocolId,
+		);
+		expect(event?.payload).toMatchObject({ date: "2026-12-24" });
+	});
+
 	it("creates a planned protocol with the date and time, the claimed key and the meeting's agenda", async () => {
 		const typeId = await newType("Plan");
 		const created = await db.transaction((tx) =>
