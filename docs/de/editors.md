@@ -36,7 +36,7 @@ Im visuellen Editor geht nichts verloren: Was er nicht ändert, bleibt genau so,
 - Drücke Eingabe am Ende eines Absatzes, einer Liste oder eines Blocks, um darunter eine neue Zeile zu beginnen. Die anderen sehen die Zeile, sobald du etwas hineinschreibst.
 - Tippe `/` am Anfang einer leeren Zeile, um einen Block ohne Maus auszuwählen.
 - Verschiebe einen Tagesordnungspunkt mit seinen Pfeil-Schaltflächen oder durch Ziehen am Griff. Alles darin wandert mit.
-- **Intern** markiert den ausgewählten Teil als intern oder nimmt die Markierung weg. Interne Teile tragen ein Schloss und das Wort „Intern“.
+- **Intern** markiert den ausgewählten Teil als intern oder nimmt die Markierung weg. Interne Teile tragen ein Schloss und das Wort „Intern“. In einer Liste gilt die Markierung für die ausgewählten Listenpunkte mit allem, was darunter steht; so kann ein einzelner Punkt intern sein, während der Rest der Liste öffentlich bleibt.
 
 ## Der Quelltext-Editor
 
