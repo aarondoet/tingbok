@@ -42,7 +42,7 @@ describe("the example Dockerfile of the docs", () => {
 
 describe("the operator's guide", () => {
 	it("shows the example Dockerfile as it is, without its comments", () => {
-		const page = readFileSync("docs/hosting/plugins.md", "utf8");
+		const page = readFileSync("docs/en/installing-plugins.md", "utf8");
 		const [, shown] = /```Dockerfile\n([\s\S]*?)```/.exec(page)!;
 		const lines = (text: string) =>
 			text

@@ -1,15 +1,16 @@
 ---
 title: Webhooks
+order: 50
 audience: admin
 ---
 
 # Webhooks
 
-Ein Webhook sendet eine signierte Nachricht an eine Adresse, die Sie einrichten, wenn in Tingbok etwas geschieht, etwa wenn ein Protokoll veröffentlicht oder eine Tagesordnung gesperrt wird. Administratoren mit der Berechtigung für Webhooks verwalten sie unter **Webhooks** im Verwaltungsbereich.
+Ein Webhook sendet eine signierte Nachricht an eine Adresse, die du einrichtest, wenn in Tingbok etwas geschieht, etwa wenn ein Protokoll veröffentlicht oder eine Tagesordnung gesperrt wird. Administratoren mit der Berechtigung für Webhooks verwalten sie unter **Webhooks** im Verwaltungsbereich.
 
 ## Einen Endpunkt hinzufügen
 
-Geben Sie eine Adresse ein, die mit `https://` beginnt. Kreuzen Sie die Ereignisse an, die der Endpunkt erhalten soll. Der Schalter **Ereignisse an diesen Endpunkt senden** ist bei einem neuen Endpunkt eingeschaltet, sodass er sofort sendet; schalten Sie ihn aus, um den Endpunkt ohne Versand hinzuzufügen, und wieder ein, um später zu beginnen. Beim Hinzufügen zeigt die Seite das **Geheimnis** des Endpunkts einmal an. Kopieren Sie es jetzt: Es wird nicht erneut angezeigt. Wenn Sie es verlieren, ersetzen Sie das Geheimnis; die Empfänger brauchen dann das neue.
+Gib eine Adresse ein, die mit `https://` beginnt. Kreuze die Ereignisse an, die der Endpunkt erhalten soll. Der Schalter **Ereignisse an diesen Endpunkt senden** ist bei einem neuen Endpunkt eingeschaltet, sodass er sofort sendet; schalte ihn aus, um den Endpunkt ohne Versand hinzuzufügen, und wieder ein, um später zu beginnen. Beim Hinzufügen zeigt die Seite das **Geheimnis** des Endpunkts einmal an. Kopiere es jetzt: Es wird nicht erneut angezeigt. Wenn du es verlierst, ersetze das Geheimnis; die Empfänger brauchen dann das neue.
 
 Adressen in privaten Netzen, auf der Loopback-Schnittstelle oder in Link-Local-Bereichen werden standardmäßig abgelehnt, damit eine eingetippte Adresse das eigene Netz der Instanz nicht erreichen kann. Ein Betreiber kann sie mit `WEBHOOK_ALLOW_PRIVATE=1` erlauben. Adressen mit `http://` werden immer abgelehnt.
 
@@ -28,13 +29,13 @@ Adressen in privaten Netzen, auf der Loopback-Schnittstelle oder in Link-Local-B
 
 Plugins können eigene Ereignisse ergänzen; sie erscheinen mit den Kernereignissen, sobald das Plugin eingeschaltet ist.
 
-Die Ereignisdaten enthalten nur Metadaten und Verweise: IDs, den Namen der Besprechungsart mit dem Datum als Bezeichnung, das Datum, einen absoluten Link zum Protokoll und die Änderung selbst. Dokumenttext und interne Titel werden nie gesendet.
+Die Ereignisdaten enthalten nur Metadaten und Verweise: IDs, den Namen der Sitzungsart mit dem Datum als Bezeichnung, das Datum, einen absoluten Link zum Protokoll und die Änderung selbst. Dokumenttext und interne Titel werden nie gesendet.
 
 ## Was ein Empfänger erhält
 
 Jedes Ereignis ist ein `POST` mit einem JSON-Körper `{ "id", "type", "at", "data" }` und diesen Headern:
 
-- `X-Event-Id`: derselbe Wert für jeden Endpunkt und jeden Versuch. Duplikate erkennen Sie daran.
+- `X-Event-Id`: derselbe Wert für jeden Endpunkt und jeden Versuch. Duplikate erkennst du daran.
 - `X-Timestamp`: der Zeitpunkt des Versuchs in Unix-Sekunden.
 - `X-Signature`: `sha256=` gefolgt von der HMAC-SHA256 mit dem Geheimnis des Endpunkts über den Zeitstempel, einen Punkt und die genauen Bytes des Körpers.
 

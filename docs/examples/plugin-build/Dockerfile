@@ -3,7 +3,7 @@
 #
 # Plugins are pinned to a release tag (recommended) or a full commit SHA. An omitted ref means the
 # newest release tag of the repository. Installing a plugin means trusting its code: it runs inside
-# the app's process with the app's privileges. See docs/hosting/plugins.md in the Tingbok repository.
+# the app's process with the app's privileges. See docs/en/installing-plugins.md in the Tingbok repository.
 ARG TINGBOK_VERSION=1.4.0
 FROM ghcr.io/aarondoet/tingbok:${TINGBOK_VERSION}-builder AS builder
 # For a private GitHub repository, add  --mount=type=secret,id=github_token  to the RUN line below

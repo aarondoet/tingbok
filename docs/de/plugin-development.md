@@ -1,0 +1,404 @@
+---
+title: Plugins entwickeln
+order: 20
+audience: developer
+---
+
+# Plugins entwickeln
+
+Ein Plugin lebt in einem eigenen Repository. Du entwickelst es neben einem Klon von Tingbok (dem *Host*), testest es ohne den Host und veröffentlichst es als Git-Tag, den Betreiber in ihr Image kompilieren ([Plugins installieren](installing-plugins.md)).
+
+## Einen Arbeitsplatz einrichten
+
+Du brauchst Git, **Node.js 26** (die genaue Version nennt `.node-version` im Host) und Docker. `<version>` ist das Tingbok-Release, das deine Instanz betreibt; das Plugin-SDK hat dieselbe Versionsnummer.
+
+> Noch ist kein Release veröffentlicht. Folge bis dahin für die Schritte 1 und 2 dem Abschnitt [Vor dem ersten Release](#vor-dem-ersten-release).
+
+1. **Klone den Host** und installiere ihn:
+
+   ```sh
+   git clone --branch v<version> https://github.com/aarondoet/tingbok.git
+   cd tingbok
+   npm ci
+   docker compose -f docker-compose.dev.yml up -d
+   cd ..
+   ```
+
+2. **Schreibe ein Plugin** daneben, aus der Vorlage des SDK:
+
+   ```sh
+   npx -p https://github.com/aarondoet/tingbok/releases/download/v<version>/plugin-sdk-<version>.tgz tingbok-plugin new acme:budget
+   cd budget
+   npm install
+   npm run i18n
+   npm run typecheck
+   npm test
+   git init
+   ```
+
+   Die ID ist `<namespace>:<name>`; der Namensraum gehört dir (`builtin` ist reserviert), und der Ordner heißt wie `<name>`. Der Befehl lehnt einen Ordner innerhalb eines Tingbok-Checkouts ab und ebenso einen, der schon Dateien enthält. Die Vorlage hat ein Manifest, einen Servereinstieg mit einer Aktion, einen Clienteinstieg mit einer Seite, Texte auf Englisch und Deutsch und einen Test.
+
+3. **Trage das Plugin im Host ein**, in der von Git ignorierten Datei `tingbok/plugins.local.ts`:
+
+   ```ts
+   export default [{ path: "../budget" }];
+   ```
+
+4. **Starte den Host:**
+
+   ```sh
+   cd ../tingbok
+   npm run dev
+   ```
+
+5. **Aktiviere das Plugin.** Ein neues Plugin ist zunächst deaktiviert. Öffne <http://localhost:5173/admin/plugins>, melde dich als Benutzer `admin` des simulierten Anmeldedienstes an (den `npm run dev` startet) und aktiviere es. Öffne dann seine Seite, <http://localhost:5173/x/acme/budget/hello>.
+
+Die Entwicklungsdatenbank merkt sich die Wahl; das ist also je Plugin nur einmal nötig.
+
+## Vor dem ersten Release
+
+Das SDK-Archiv kommt aus einem GitHub-Release. Gibt es keines (oder willst du unveröffentlichte Änderungen am SDK ausprobieren), packe es aus dem Host. Klone in Schritt 1 ohne `--branch v<version>`. Dann, aus dem Ordner, der `tingbok/` enthält:
+
+```sh
+(cd tingbok && npm run pack -w @tingbok/plugin-sdk)
+npx -p ./tingbok/build/sdk/tingbok-plugin-sdk-0.0.0.tgz tingbok-plugin new acme:budget
+cd budget
+npm install ../tingbok/build/sdk/tingbok-plugin-sdk-0.0.0.tgz
+npm run i18n
+npm run typecheck
+npm test
+git init
+```
+
+Nimm den Dateinamen, der in `build/sdk/` liegt. Weiter geht es mit Schritt 3 oben.
+
+Das hinterlässt in der `package.json` des Plugins eine `file:`-Abhängigkeit, die `tingbok-plugin check` meldet und die ein Image-Build nicht installieren kann. Ersetze sie vor dem Commit durch die URL des Releases.
+
+## Git sauber halten
+
+Das Repository des Plugins enthält nur Dateien des Plugins: Quellen, Tests, `package.json`, `package-lock.json`, das README, `api.snapshot.json` und `.gitignore`. Es enthält nie eine Datei des Hosts, eine Umgebungsdatei, `.dev/` oder Build-Ergebnisse.
+
+- Committe `package-lock.json`. Der Image-Builder installiert das Plugin daraus und lehnt ein Plugin ohne sie ab.
+- Hänge vom SDK über die URL des Release-Archivs ab, nie über einen `file:`-Pfad in einen Host-Checkout; damit käme der Pfad eines einzelnen Rechners ins Repository.
+- Committe `i18n.gen.*` nicht; die Dateien werden aus `messages/` erzeugt (die Vorlage ignoriert sie).
+- Was ein Entwicklungslauf braucht, ignoriert Git im Host (`plugins.local.ts`, `.env.development.local`, `.dev/`, `build/`, `node_modules/`). Ein Update des Hosts gerät also nie mit einem Plugin in Konflikt.
+
+`npx tingbok-plugin check`, ausgeführt im Ordner des Plugins, schlägt fehl, wenn der Ordner `plugins.local.ts`, `plugins.config.ts`, `.env*`, `.dev/` oder `build/` enthält, wenn eine Abhängigkeit ein `file:`-Pfad ist, wenn in `package.json` das Feld `tingbokPlugin` fehlt oder wenn eine Textdatei kein JSON-Objekt ist.
+
+## Neuladen im Betrieb
+
+`npm run dev` im Host braucht keinen Build-Schritt. Wenn du eine Datei eines Plugins speicherst:
+
+| Geändert | Was geschieht |
+| --- | --- |
+| Das Manifest oder ein Text | Die Seite lädt mit den neuen Texten neu. |
+| Der Clienteinstieg oder eine Komponente | Die offene Seite aktualisiert sich an Ort und Stelle; ihr Zustand bleibt, wo Svelte ihn behält. |
+| Der Servereinstieg oder ein Servermodul, das er importiert | Sein `setup` läuft noch einmal, und seine Routen, Aktionen, Hooks und Jobs werden ersetzt. Eine laufende Anfrage endet mit dem alten Code. |
+| Eine neue Migrationsdatei | Sie wird angewendet, wenn das Plugin das nächste Mal aktiviert wird oder der Host neu startet. |
+
+Ein `setup`, das einen Fehler wirft, lässt das Plugin deaktiviert, bis die Datei repariert ist; der Fehler erscheint im Entwicklungs-Overlay.
+
+Ein Neuladen räumt Timer und anderen Zustand im Prozess, den `setup` angelegt hat, nicht auf. Lass geplante Arbeit deshalb in der Job-Warteschlange und prüfe mit einem frischen `npm run dev`. Nur der Entwicklungsserver lädt neu; im Produktions-Build ist nichts davon enthalten.
+
+## Mehrere Plugins in einem Host
+
+Behalte einen Host und trage jeden Plugin-Ordner ein:
+
+```ts
+// plugins.local.ts, in the host
+export default [{ path: "../budget" }, { path: "../printer/ipp" }];
+```
+
+Plugins dürfen voneinander und von den mitgelieferten abhängen, wie in der Produktion. Ein Repository kann mehrere Plugins in Unterordnern enthalten; einfacher ist ein Plugin je Repository. In der Entwicklung laden nur Einträge mit `path:`; Git-Verweise und npm-Pakete installiert der Image-Builder. Gelesen wird die Liste beim Start des Entwicklungsservers; starte ihn also neu, wenn du einen Eintrag ergänzt oder entfernst.
+
+## Ein Plugin außerhalb dieses Repositorys entwickeln
+
+Das SDK liegt in keiner Paket-Registry. Jedes GitHub-Release enthält das gepackte SDK, `plugin-sdk-<version>.tgz`, und dazu `plugin-sdk-<version>.tgz.sha256`. So prüfst du einen Download:
+
+```sh
+sha256sum -c plugin-sdk-<version>.tgz.sha256
+```
+
+Üblicherweise beginnst du mit der Vorlage (`tingbok-plugin new`). Von Hand richtest du ein Projekt so ein:
+
+1. **Lege es an:** eine `package.json` mit dem Block `tingbokPlugin` (der ID des Plugins und seinen Einstiegspunkten), `manifest.ts`, `server.ts`, `client.ts` und `messages/<locale>.json` für `en` und `de`.
+2. **Installiere das SDK und seine Peer-Abhängigkeiten.** Die vorgeschriebenen installiert npm selbst; ergänze die optionalen (`typescript`, `vite`, `temporal-polyfill`), wenn du sie benutzt.
+3. **Erzeuge das Textmodul:** `npx tingbok-plugin i18n` schreibt `i18n.gen.js` und seine Typen aus `messages/`. Führe es nach jeder Änderung an den Texten aus und bearbeite die Dateien nicht.
+4. **Prüfe die Typen:** `npx svelte-check --tsconfig ./tsconfig.json`.
+5. **Teste:** siehe unten.
+
+Das SDK des Releases, für das dein Plugin gedacht ist, muss die `apiVersion` des Manifests erfüllen.
+
+## Tests ohne den Host
+
+`npm test` braucht weder einen Checkout des Hosts noch einen Build. Der Test der Vorlage (`tests/plugin.test.ts`) führt die Konformitätsprüfungen gegen ein echtes PostgreSQL 19 aus und rendert die Seite.
+
+- Ohne `DB_NAME` wird für den Lauf ein PostgreSQL-Container gestartet (Docker).
+- Sonst nennen die Variablen `DB_*` (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`) eine Wegwerfdatenbank. Ihr Benutzer muss Rollen und Schemas anlegen dürfen.
+
+Das Testkit führt deine Plugins mit derselben Laufzeit aus wie die Anwendung: mit derselben Auflösung der Abhängigkeiten, derselben Bereitstellung der Schemas, denselben Rechten, Hooks und Serverstarts.
+
+| Import | Was du bekommst |
+| --- | --- |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` und `FakeClock`, dazu nachgebildete Dienste im Prozess, mit denen Plugins sprechen: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) und `startFakeMail` (ein SMTP-Server, der festhält, was er empfängt). |
+| `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, ein Vite-Plugin für Vitest, das den Komponenten des SDK ihre Texte gibt und das Stylesheet des Themes verarbeitet. |
+| `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | Die Laufzeit selbst, für Tests ihrer Teile (`/runtime/database` nur unter Node). |
+
+**Texte in Tests.** Der Host kompiliert deine Texte. Ersetze `i18n.gen.js` in einem Test durch Verweise, die aus `messages/en.json` gebaut sind, wie es die Vorlage tut. Um eine Komponente auf dem Server zu rendern, rufe zuerst `setContextProvider` aus `@tingbok/plugin-sdk/i18n` auf, weil sonst der Host die Sprache in seinem Layout setzt.
+
+**Ein Testhost** für Tests deines eigenen Verhaltens:
+
+```ts
+import { createTestHost, databaseFromEnv, type TestPlugin } from "@tingbok/plugin-sdk/testing";
+import manifest from "./manifest.ts";
+import server from "./server.ts";
+
+const plugin: TestPlugin = { manifest, server };
+
+const host = await createTestHost({
+	plugins: [plugin],
+	database: databaseFromEnv(process.env),
+});
+try {
+	// host.order: the plugins that run, dependencies first.
+	// host.failures: plugins that are enabled but could not start, with the reason.
+	// host.action(id, name): a registered action, with its permission.
+	// host.db(id): the plugin's own database handle, connected as its role.
+	// host.exportsOf(id): the exports of a running plugin.
+	// host.events and host.logs: what the plugin emitted and logged.
+	// host.enqueued: the jobs the plugin enqueued. The queue does not run them.
+	// await host.deliverEvents(): runs the `after` handlers of the recorded events.
+} finally {
+	await host.close();
+}
+```
+
+`plugins` nennt jedes installierte Plugin; `enabled` nennt die aktivierten (standardmäßig alle). Ein Plugin, dessen Migrationen scheitern oder dessen `setup` einen Fehler wirft, steht wie in der Anwendung in `host.failures`. `migrations` eines Plugins ist der absolute Pfad seines Ordners mit den Drizzle-Migrationen.
+
+**Uhren.** Übergib die Uhr, statt die Systemzeit zu lesen:
+
+```ts
+import { FakeClock } from "@tingbok/plugin-sdk/testing";
+
+const clock = new FakeClock();
+const host = await createTestHost({ plugins, database, clock, timeZone: "Europe/Berlin" });
+```
+
+Weitere nachgebildete Dienste gibt es noch nicht: Ein Plugin, das einen Dienst des Hosts nutzt, den das Release nicht hat (Mail, Drucker, Kalender), bekommt denselben Fehler wie in der Anwendung.
+
+**Konformitätsprüfungen.** Jedes Plugin besteht sie; die Vorlage meldet sie an:
+
+```ts
+for (const check of conformanceChecks({
+	plugins: [plugin /* and the plugins it depends on */],
+	id: "acme:budget",
+	database: () => databaseFromEnv(process.env),
+})) {
+	it(check.name, check.run);
+}
+```
+
+Sie prüfen, dass
+
+- das Manifest gültig ist und die eigene ID des Plugins nennt;
+- sich die Abhängigkeiten des Plugins auflösen lassen und es läuft;
+- jede erklärte Berechtigung ohne Konflikt registriert ist;
+- es sich mit jeder Abhängigkeit unterhalb, innerhalb und oberhalb ihres Versionsbereichs richtig verhält;
+- eine zweite Bereitstellung keine Migration mehr anwendet;
+- seine Datenbankrolle das eigene Schema und den Ausgang für Ereignisse erreicht und sonst nichts;
+- seine Ereignisse ohne Fehler noch einmal zugestellt werden können;
+- es kein Plugin liest, das es nicht als Abhängigkeit erklärt hat.
+
+Die Prüfungen decken ab, was dieses Release umsetzt; ein späteres kann weitere bringen.
+
+## Hook-Punkte des Kerns
+
+Der Kern löst diese Punkte aus; ein Plugin meldet sich mit `ctx.hooks.before`, `after` oder `resolve` an (die Arten stehen in der Tabelle). Ein `before`-Handler läuft in der Transaktion der Operation, bevor sie schreibt: Er kann eine Teiländerung zurückgeben (sie werden der Reihe nach zusammengeführt) oder `HookAbort` mit einer Meldung werfen; das lehnt die Aktion mit dem Fehler `hook-aborted` und deiner Meldung ab. Ein `after`-Handler wird nach dem Commit über den Ereignisausgang zugestellt, auf irgendeiner Instanz und mindestens einmal; er muss also idempotent sein. Ein Plugin, das nicht aktiviert ist, bekommt nichts. Das Datum in den Daten eines `after`-Ereignisses ist ISO-Text (`2026-12-24`, `2026-12-24T19:00:00`), weil der Ausgang JSON speichert.
+
+**Der gemeinsame Hook-Kontext.** Jeder Aufruf eines Punkts (`hooks.run`) legt ein leeres, veränderliches Objekt `context` an. `before`-Handler bekommen es als zweites Argument und `wrap`-Handler als drittes; ein früher laufender Handler kann darin also Hilfen oder vorberechnete Werte für die folgenden ablegen. Anders als eine zurückgegebene Änderung wird der Kontext nie in die Nutzdaten übernommen; die Funktion, die ein `wrap`-Punkt umschließt, sieht ihn also nicht. Bei einem Aufruf mit beiden Arten (ein Punkt, der `before` und `wrap` erlaubt, ausgeführt mit `inner`) steht die Reihenfolge fest: erst alle `before`-Handler, dann die `wrap`-Handler, mit demselben Objekt. Handler für `after`, `resolve` und `collect` bekommen keinen Kontext. Die Handler laufen in der üblichen Reihenfolge (der Kern, dann die Plugins nach Abhängigkeiten, dann nach Priorität); ein Handler kann sich also auf die Werte der Plugins verlassen, von denen er abhängt. Ein Bibliotheks-Plugin typisiert seine Werte, indem es `HookContext` erweitert:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface HookContext {
+		someValue?: number;
+	}
+}
+
+ctx.hooks.before("protocol.create", (_payload, context) => {
+	context.someValue = 5; // a later handler reads context.someValue
+});
+```
+
+| Punkt | Art | Ausgelöst durch | Nutzdaten |
+| --- | --- | --- | --- |
+| `protocol.create` | before, after | das Anlegen eines Protokolls | `typeId`, `date`; eine `before`-Änderung darf `date` ändern (ein Datum, keine Uhrzeit). Das `after`-Ereignis ergänzt `protocolId` |
+| `protocol.update-meta` | after | den Indexer, wenn sich der Termin in den Angaben geändert hat (`date` fehlt, wenn er entfernt wurde) | `protocolId`, `typeId`, `date?`. Einen `before`-Schritt gibt es nicht: Der Text ist schon gespeichert |
+| `protocol.status-change` | after | jeden Statuswechsel eines Protokolls (Start, Kompilieren beim ersten Entwurf, Wiederöffnen, Veröffentlichen, eine gescheiterte Veröffentlichung und ihre Rücknahme) | `protocolId`, `from`, `to`. Das Ereignis heißt `core:protocol.status-change`; auch Webhooks bekommen es |
+| `protocol.before-publish` | before | den ersten Schritt des Veröffentlichens, vor dem Kompilieren | `protocolId`, `typeId`. Hier gehören Änderungen des Systems hin, die in den eingefrorenen Text sollen (das Kalender-Plugin hält hier seine Termine fest); ein Veto beendet das Veröffentlichen. Ein Handler, der den Text ändert, geht dafür über den Schreibweg der Zusammenarbeit |
+| `protocol.publish` | before, after | das Veröffentlichen: `before` nach der Prüfung des Textes und bevor der Status zu `publishing` wechselt (ein Veto beendet es, das Protokoll bleibt ein Entwurf); `after` im Commit der Veröffentlichung | `protocolId`, `typeId`. Die Plugins für Aufgaben und Anträge nehmen in ihren `after`-Handlern die Entwurfskennzeichnung weg |
+| `protocol.unpublish` | before, after | die Rücknahme einer Veröffentlichung | `protocolId`, `typeId`. Handler kennzeichnen die Einträge des Protokolls wieder als Entwürfe |
+| `export.publish.extra` | before | das Veröffentlichen, wenn die PDFs entstehen | `protocolId`, `typeId`, `extras`: Füge Einträge `{ kind, filename, html }` hinzu; jede Seite wird unter der Content Security Policy des Exports gedruckt (kein Skript, kein Netz) und im Commit der Veröffentlichung als öffentlicher Export der angegebenen `kind` gespeichert |
+| `protocol.delete` | before, after | das Löschen eines Protokolls | `protocolId`, `typeId` |
+| `document.before-store` | before | jede Änderung, die eine Person an den Editor schickt (nicht die eigenen Änderungen des Servers, etwa die Nummern des Indexers) | `protocolId`, `typeId`, `text` (der Text, der daraus entstünde). Ein geänderter `text` wird als weitere Änderung des Servers gespeichert; `HookAbort` lehnt die Änderung ab, sie bleibt dann im Editor ungespeichert |
+| `document.indexed` | after | das Ende eines Indexlaufs | `protocolId`, `typeId`, `upToId` |
+| `type.save` | before, after | das Speichern der Einstellungen einer Sitzungsart (`before` läuft bei einer Änderung; beim Anlegen gibt es nur das `after`-Ereignis) | `typeId` |
+| `attachment.upload` | before, after | das Hochladen eines Anhangs | `protocolId`, `typeId`, `name`; eine `before`-Änderung darf die Datei umbenennen. Das `after`-Ereignis ergänzt `attachmentId` |
+| `attachment.delete` | after | das Entfernen eines Anhangs | `protocolId`, `attachmentId` |
+| `settings.changed` | after | eine Änderung der Einstellungen eines Plugins in einem Geltungsbereich, in der Transaktion, die sie speichert; das Ereignis heißt `core:settings.changed` | `pluginId`, `scope` (`global`, `user` oder `meetingType`), `scopeId?`, `changed` (die Namen der Schlüssel, nie ihre Werte). Ein Plugin bekommt es für seine eigenen Einstellungen und die der Plugins, die es als Abhängigkeit erklärt |
+| `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; gib eine IANA-Zeitzone zurück oder nichts, um die Frage dem nächsten Handler und der Zeitzone der Instanz zu überlassen |
+
+**Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert.
+
+## Protokolle, Zugriff und andere Plugins
+
+- `manifest.syntax` ist ein Syntaxbeitrag oder eine Liste davon, für ein Plugin mit mehreren Blocktypen. `syntaxContributions(manifest)` liest beides.
+- `ctx.access.canRead(actor, protocolId)` und `canReadInternal` sagen, was jemand lesen darf. Frage beide, bevor du etwas aus einem Protokoll zurückgibst.
+- `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` fügt an einen davon Markdown als strukturierte Änderung an.
+- `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
+- `builtin:people` zeigt, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
+
+## HTTP-Routen
+
+`ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
+
+## Verfügbarkeit in der Navigation
+
+`ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.
+
+## Signaturen
+
+Das SDK nimmt ein Optionenobjekt statt drei oder mehr einzelner Argumente; so lässt sich später ein Parameter ergänzen, ohne dass ein Aufruf bricht. Ein Aufruf nennt, was er übergibt, zum Beispiel `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` und `ctx.permissions.allows({ actor, permission, groups })`. Zwei einzelne Argumente gibt es nur, wenn beide nötig und verschiedener Art sind, etwa ein Name und Nutzdaten.
+
+## Einstellungsformulare
+
+Der Host baut das Formular jedes Geltungsbereichs aus dessen Schema. Normalerweise ist ein Wert nicht gesetzt, wenn sein Feld leer ist; dann gilt der Standard des Schemas. In zwei Fällen genügt ein leeres Feld nicht:
+
+- Ein optionaler Wahrheitswert oder eine optionale Liste mit `v.metadata({ inherit: true })` kann ungesetzt bleiben, für eine Einstellung, die einen anderen Geltungsbereich nur dann überschreibt, wenn jemand das möchte. Ein Wahrheitswert bietet dann „Wie der Standard“, „An“ und „Aus“; eine Liste hat ein Kästchen für einen eigenen Wert, der auch leer sein darf.
+- Eine Zahl, die `null` sein darf, bietet zusätzlich „Ausgeschaltet“ und speichert dann `null`. Leer bedeutet weiterhin nicht gesetzt.
+
+## Öffentliche API und Versionen
+
+Die `version` eines Plugins beschreibt seine öffentliche API: die Exporte seiner Server- und Clienteinstiege, seine Aktionen und deren Berechtigungen, seine Ereignisse, Berechtigungen, Hook-Punkte, Schlüssel der Angaben, Syntaxbeiträge und Einstellungsschlüssel. `api.snapshot.json` neben `package.json` hält sie fest.
+
+- Einen Teil der API zu entfernen oder zu ändern ist ein **Major**-Sprung, ab 1.0.
+- Einen Teil zu ergänzen ist ein **Minor**-Sprung.
+- Eine Korrektur, die keinen Teil der API ändert, ist ein **Patch**-Sprung; die Prüfung verlangt ihn nicht.
+- **Vor 1.0 (0.x) darf jede Änderung Abhängige brechen**, wie es SemVer in der Entwicklungsphase erlaubt. Die Prüfung verlangt trotzdem für jede Änderung einen Minor-Sprung, damit die Version zeigt, dass sich etwas geändert hat. Wann 1.0.0 kommt, entscheidet die Autorin oder der Autor; ab dann gelten die Regeln oben.
+
+**Abkündigung.** Markiere ab 1.0 ein Mitglied als `@deprecated`, und zwar im Release, bevor du es entfernst oder änderst, und sag, was es ersetzt. Die Prüfung nimmt die Entfernung dann ohne Kommentar hin. Ein nicht vorher markiertes Mitglied zu entfernen ist ebenfalls erlaubt (es kommt auf den Major-Sprung an), aber `plugin-versions` und `tingbok-plugin check` geben eine Warnung aus. So markieren lassen sich vorerst nur Exporte; `@deprecated` wird an der Deklaration eines Exports gelesen und funktioniert deshalb für einen Wert, den `setup` zurückgibt, genauso wie für einen als Export deklarierten. Ein Hook-Punkt oder eine Berechtigung im Manifest bekommt `deprecated: true`, ein Einstellungsschlüssel `v.metadata({ deprecated: true })` in seinem Schema. Der Schnappschuss führt sie in derselben Liste `deprecated`, und auch das Markieren verlangt keinen Versionssprung.
+
+Schreibe den Schnappschuss nach einer Änderung aus dem Checkout des Hosts und committe ihn im Repository des Plugins:
+
+```sh
+node scripts/plugin-versions.ts --plugin ../budget --write
+```
+
+Prüfe das Plugin dann aus seinem Ordner:
+
+```sh
+npx tingbok-plugin check --host ../tingbok
+```
+
+Neben den Prüfungen des Ordners stellt das sicher, dass die `apiVersion` des Manifests das SDK des Hosts zulässt, dass der Schnappschuss aktuell ist und dass die Version auf den neuesten Release-Tag `vX.Y.Z` des Plugins folgt. `BASE=<Commit oder Tag>` vergleicht mit einem anderen Commit, zum Beispiel auf einem Wartungsbranch. Ohne Release-Tag gilt das Plugin als neu; die CI muss die Tags also holen.
+
+Routen und Jobs gehören nicht zum Schnappschuss. Ein Typ wird so verglichen, wie TypeScript ihn ausgibt; einen Typalias umzubenennen zählt also als Änderung. Der Schnappschuss führt `setup` einmal mit Platzhalterdiensten aus: Benutze die Datenbank und andere Dienste des Hosts in Aktionen und Handlern, nie während `setup` läuft.
+
+Die mitgelieferten Plugins dieses Repositorys folgen denselben Regeln, mit `npm run plugin:api` und `npm run plugin:versions` (der Job `plugin-versions` der CI).
+
+## Ein Plugin veröffentlichen
+
+Ein Release ist ein Git-Tag `vX.Y.Z`, dessen Manifest die `version` `X.Y.Z` hat.
+
+1. Setze die Version in `manifest.ts` nach den Regeln oben und schreibe den Schnappschuss.
+2. Führe `npm test` und `npx tingbok-plugin check --host ../tingbok` aus.
+3. Committe, setze den Tag `vX.Y.Z` und pushe beides.
+4. Beschreibe die Änderungen in den Notizen eines GitHub-Releases zu dem Tag; das ist das Änderungsprotokoll des Plugins.
+
+Betreiber legen den Tag fest.
+
+**Zusätzlich auf npm zu veröffentlichen** ist freiwillig. npm veröffentlicht `package-lock.json` nie; das Paket braucht deshalb eine Kopie davon als `npm-shrinkwrap.json`. Entferne vorher `"private": true` aus `package.json`. Committe die Kopie nicht.
+
+```sh
+cp package-lock.json npm-shrinkwrap.json
+npm publish
+rm npm-shrinkwrap.json
+```
+
+Ein Image-Build prüft das Plugin zuerst: ein gültiges Manifest, ein anderer Namensraum als `builtin`, eine `version` gleich dem Tag, eine `apiVersion`, die das SDK des Images zulässt, eine committete `package-lock.json` (bei einem npm-Paket eine veröffentlichte `npm-shrinkwrap.json`) und keine Laufzeitabhängigkeit, die sich nicht bündeln lässt (etwa ein natives Add-on).
+
+## Dokumentation
+
+Ein Plugin bringt seine eigene Anleitung mit. Lege Markdown-Dateien in `docs/<locale>/` ab und nenne den Ordner im Manifest:
+
+```ts
+docs: { dir: "docs" },
+```
+
+Solange das Plugin aktiviert ist, stehen seine Seiten unter `/docs/plugins/<namespace>/<name>`, und die Suche der Dokumentation findet sie. Die Datei, die wie das Plugin heißt (`docs/en/budget.md`), ist die Hauptseite; jede andere bekommt eine Adresse darunter. Wer liest, bekommt die Seite in der ersten seiner Sprachen, in der es sie gibt.
+
+Jede Datei beginnt mit einem Kopf:
+
+```yaml
+---
+title: Budget
+order: 10
+audience: user
+---
+```
+
+- `title` ist der Name in der Navigation, `order` sortiert die Seiten des Plugins, und `audience` ist `user`, `admin` oder `developer`.
+- Schreibe in jeder Sprache dieselben Überschriften in derselben Reihenfolge. Dann haben alle Sprachen die englischen Anker, und ein Link zu einem Abschnitt funktioniert in jeder.
+- Verlinke eine andere Seite des Plugins über ihren Dateinamen (`rates.md#währungen`), mit dem Anker der Überschrift in dieser Datei.
+- Die Seiten sind öffentlich, wie die ganze Dokumentation. Statt eines Bilds erscheint sein Alternativtext, und HTML-Tags werden weggelassen.
+
+**Blocktypen im Spickzettel.** Der [Spickzettel](cheat-sheet.md) einer Instanz führt die Blöcke aller aktivierten Plugins auf. Beschreibe deine im Beitrag `syntax`:
+
+```ts
+syntax: {
+	lang: "budget",
+	schema: budgetSchema,
+	docs: {
+		description: m.docs_budget,
+		example: "```budget\n---\namount: 500\n---\nA projector\n```",
+		shorthand: "budget amount:500 A projector",
+	},
+	// …
+},
+```
+
+`description` ist ein Text aus `messages/`, `example` das Markdown, das jemand schreiben würde, und `shorthand` eine optionale Zeile für einen Blocktyp mit `abbreviation`. Die Felder werden aus dem Schema gelesen. Markiere ein Feld, das nur die App schreibt, mit `v.metadata({ undocumented: true })`; dann fehlt es in der Liste.
+
+## Lint-Regeln
+
+Der Beitrag `syntax` eines Blocktyps kann in `lintRules` Regeln erklären. Die Editoren zeigen ihre Meldungen neben denen des Kerns, und je nach Stufe verhindern sie die Veröffentlichung. Eine Regel hat:
+
+- `id`: `<pluginId>/<regel>` in deinem eigenen Namensraum, der Name der Regel in Kebab-Schreibweise (`acme:style/phrase`). Der Host lehnt eine Regel außerhalb des Namensraums ab, ebenso eine ID oder einen Alias, die schon vergeben sind, und unbekannte Werte für Stufe, Geltungsbereich oder Instanzen.
+- `level`: `info`, `warn`, `error` oder `critical`. Allein die Stufe entscheidet, ob sich eine Meldung ignorieren lässt: `critical` nie, die anderen immer (ein `error` nur mit Begründung). Der Host setzt die Stufe aus der Erklärung.
+- `scope`: `block` läuft je Tagesordnungsblock einmal über dessen Knoten; `document` (der Standard) läuft einmal über den ganzen Baum.
+- `instances`: `static` (der Standard) oder `dynamic`. Eine dynamische Regel darf in jeder Meldung eine Instanz nennen (`acme:style/phrase:asap`), zum Beispiel eine eingestellte Formulierung; die Instanz ist klein geschrieben, höchstens 64 Zeichen lang und passt auf `[a-z0-9][a-z0-9-]*`. Eine statische Regel darf keine nennen.
+- `aliases`: frühere IDs, die in Ignorierungen noch stehen dürfen. Eine Meldung nennt nie einen Alias.
+- `check(tree, ctx)`: gibt Meldungen zurück, jede mit `ruleId`, `anchor.offsets` und einer `message` (Textschlüssel und Eingaben). Gib die Positionen an; die Zeilen leitet der Host daraus ab. Die Eingaben dürfen nur der Text der Meldung selbst, Konstanten der Registrierung und öffentliche Metadaten sein, nie anderer Text des Dokuments.
+- `quickFixes(diagnostic, tree, ctx)`: optionale Korrekturen für eine Meldung, jede mit fester `id`, einem `label` und `apply(tree, ctx)`. Der Editor ruft die Funktion auf, wenn jemand das Menü der Meldung öffnet.
+
+Eine Regel ohne `check` wird von `lintBody` ihres Blocktyps gemeldet (siehe `body: "text"` des Blocktyps), das die Regel in seinen Meldungen nennt.
+
+`check`, `quickFixes` und `apply` müssen **rein** sein: Gleiche Eingabe ergibt gleiche Ausgabe, sie lesen nur ihre Argumente und behalten keinen Zustand zwischen Aufrufen. Sie laufen im Browser wie auf dem Server und dürfen deshalb keinen Servercode importieren, keine Ein- und Ausgaben machen und die Uhr nicht lesen. `ctx` enthält das Protokoll (`id`, `date`, `status`), seine Sitzungsart (`id`, `shortName`), Sprache und Zeitzone und einen Schnappschuss **deiner eigenen Einstellungen** (globale Werte und die der Sitzungsart). Geheime Einstellungen stehen nie darin.
+
+Macht eine Regel etwas falsch, verwirft der Host ihre Meldungen für diesen Lauf und meldet `core/lint-crashed` mit deinem Plugin und der Regel. Das geschieht, wenn die Regel einen Fehler wirft, etwas anderes als eine Liste zurückgibt, eine nicht erklärte Regel oder Instanz nennt oder Positionen außerhalb des Textes angibt. Eine Korrektur, die einen Fehler wirft, gilt als nicht angeboten.
+
+**Schnellkorrekturen.** Der Host wendet eine gewählte Korrektur als eine strukturierte Änderung im Namen der Person an. Er liest den aktuellen Text neu ein, findet die Meldung über ihre Regel und den Text an ihrer Stelle, ruft `quickFixes` dafür noch einmal auf und schreibt das Ergebnis. Ist die Meldung verschwunden oder wirft `apply` einen Fehler, ändert sich nichts. `ctx` ist ein `QuickFixContext`: der Kontext der Regel, dazu das Verzeichnis, die Anwesenden, frühere Vorkommen und Anhänge des Protokolls, der Wortschatz, den das Protokoll kennt (Schlüssel, Datumsfelder, Status, Kennzeichen, Blocknamen und -arten), `now()` und der Zeitpunkt des ersten Entwurfs. Die Uhr gibt dir der Host; eine Korrektur liest sie nie selbst. Das `label` ist ein Verweis auf einen Text, `{ key, inputs }`, den der Host in der Sprache der lesenden Person zeigt.
+
+Ignoriert werden deine Meldungen wie die des Kerns, mit den Formen der Syntax: ein Kommentar am Ende der Zeile (`<!-- lint-ignore acme:style/phrase:asap reason="…" -->`), ein Attribut an einer Überschrift oder einem Listenpunkt oder der Schlüssel `lint-ignore` in den Angaben des Blocks. Inhalte aus Rohtext erreicht nur der Schlüssel des Blocks.
+
+Das Testkit prüft diese Regeln mit dem Dokumentkern des Hosts: `conformanceChecks({ …, syntax })` nimmt ein `SyntaxHarness` (Prüfen, Einlesen, Schreiben, die Beispiele und den Kontext), das der Host bereitstellt. Es lässt durchfallen: eine Regel außerhalb des Namensraums, eine Regel ohne `check` oder `lintBody`, eine Regel, deren Prüfung nicht rein ist, eine Meldung, die keine Form der Ignorierung erreicht, eine kritische Meldung, bei der eine Ignorierung wirkt, und eine Schnellkorrektur, die ihre Meldung nicht beseitigt.
+
+**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an das System), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das `version: "internal"` liest, muss für alle ohne internen Zugriff filtern (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins.
+
+## Beispiel-Plugins
+
+In `tests/fixtures/plugins/` des Hosts liegen Beispiel-Plugins, die seine Tests benutzen. Sie gehören nicht zum SDK; lies sie als Beispiele für Manifest, Server, Client und Textdateien:
+
+- `example-hello`: eine Aktion mit Berechtigung, eine Route, eine Einstellung, eine Seite und ein Bestätigungsdialog;
+- `example-lib-v1` und `example-lib-v2`: ein Plugin in zwei Versionen mit verschiedenen Exporten;
+- `example-consumer`: liest ein anderes Plugin über dessen Exporte, mit einer optionalen Abhängigkeit;
+- `example-lang-fr` und `example-ja-only`: Übersetzungen der Texte eines anderen Plugins und ein Plugin mit nur einer Sprache.
