@@ -165,8 +165,10 @@ function refOf(printer: StoredPrinter): PrinterRef {
 export default defineServer({
 	actions: declared,
 	setup: (ctx) => {
-		const deps = (): Deps => ({
-			db: ctx.db,
+		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
+		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
+		const deps = (db: Deps["db"] = ctx.db): Deps => ({
+			db,
 			storage: ctx.storage,
 			send: sendIpp,
 			now: () => Temporal.Now.instant(),
@@ -253,6 +255,7 @@ export default defineServer({
 				printerId?: string;
 				options?: OptionChoice;
 			},
+			db: Deps["db"] = ctx.db,
 		): Promise<string> => {
 			if (actor.kind !== "user" || actor.id === undefined) {
 				throw new Error("printing needs a signed-in user");
@@ -269,7 +272,7 @@ export default defineServer({
 				actor: { kind: "user", id: actor.id },
 			});
 			if (pdf === undefined) throw new Error("protocol-not-found");
-			return queueJob(deps(), {
+			return queueJob(deps(db), {
 				protocolId: input.protocolId,
 				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
 				version,
@@ -324,18 +327,18 @@ export default defineServer({
 		ctx.actions.define("print", {
 			...declared.print,
 			permission: "builtin:printer.print",
-			handler: async (input, { actor }) => ({
-				jobId: await queueProtocol(actor, input),
+			handler: async (input, { actor, db }) => ({
+				jobId: await queueProtocol(actor, input, db),
 			}),
 		});
 
 		ctx.actions.define("jobs", {
 			...declared.jobs,
 			permission: "builtin:printer.print",
-			handler: async (_input, { actor }) =>
+			handler: async (_input, { actor, db }) =>
 				actor.id === undefined
 					? []
-					: (await jobsOf(deps(), actor.id)).map(viewOf),
+					: (await jobsOf(deps(db), actor.id)).map(viewOf),
 		});
 
 		// A reprint prints the same protocol version again, from the current export; the job's own
@@ -343,8 +346,8 @@ export default defineServer({
 		ctx.actions.define("printAgain", {
 			...declared.printAgain,
 			permission: "builtin:printer.print",
-			handler: async (input, { actor }) => {
-				const row = await jobRow(deps(), input.jobId);
+			handler: async (input, { actor, db }) => {
+				const row = await jobRow(deps(db), input.jobId);
 				if (
 					row === undefined ||
 					row.protocolId === null ||
@@ -355,13 +358,17 @@ export default defineServer({
 					throw new Error("job-not-found");
 				}
 				return {
-					jobId: await queueProtocol(actor, {
-						protocolId: row.protocolId,
-						version: row.version as "public" | "internal",
-						...(row.blockRef !== null ? { blockRef: row.blockRef } : {}),
-						printerId: row.printerId,
-						options: row.options as OptionChoice,
-					}),
+					jobId: await queueProtocol(
+						actor,
+						{
+							protocolId: row.protocolId,
+							version: row.version as "public" | "internal",
+							...(row.blockRef !== null ? { blockRef: row.blockRef } : {}),
+							printerId: row.printerId,
+							options: row.options as OptionChoice,
+						},
+						db,
+					),
 				};
 			},
 		});
@@ -424,13 +431,13 @@ export default defineServer({
 		ctx.actions.define("testPage", {
 			...declared.testPage,
 			permission: "builtin:printer.manage",
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const { settings, printer } = await printerFor(
 					{ kind: "system" },
 					input.printerId,
 				);
 				const now = Temporal.Now.instant();
-				const jobIdOf = await queueJob(deps(), {
+				const jobIdOf = await queueJob(deps(db), {
 					printer: refOf(printer),
 					...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
 					jobName: m.test_page_title(),
