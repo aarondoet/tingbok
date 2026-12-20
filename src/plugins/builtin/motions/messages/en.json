@@ -112,5 +112,6 @@
 	"search_facet_status": "Status",
 	"search_facet_category": "Category",
 	"search_facet_proposers": "Proposer",
-	"search_facet_tags": "Tag"
+	"search_facet_tags": "Tag",
+	"docs_motion": "Records a motion or a decision: its text, its votes, who proposed it and whether it was accepted. Protocols that come later can refer to it by its ID."
 }

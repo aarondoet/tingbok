@@ -218,6 +218,13 @@
 				},
 				"bare": "markdown",
 				"body": "markdown",
+				"docs": {
+					"description": {
+						"message": "plugin_builtin_todos_docs_todo"
+					},
+					"example": "```todo\n---\nassignees: [anna, ben]\ndue: 2027-04-01\n---\nAsk three companies for a quote.\n\n- one of them must be local\n```",
+					"shorthand": "todo Send the minutes @anna due:+1w #board"
+				},
 				"identity": {
 					"activation": "compile",
 					"assign": "function",
@@ -346,6 +353,12 @@
 			{
 				"bare": "yaml",
 				"body": "none",
+				"docs": {
+					"description": {
+						"message": "plugin_builtin_todos_docs_todos"
+					},
+					"example": "```todos\nstatus: [open, waiting]\nassignee: anna\n```"
+				},
 				"insert": {
 					"defaultData": {
 						"status": [
@@ -459,5 +472,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

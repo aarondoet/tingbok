@@ -5,10 +5,14 @@
  */
 import { isPluginId, type PluginManifest, manifestIssues } from "@tingbok/plugin-sdk";
 import { pluginMessagePrefix, satisfiesRange } from "@tingbok/plugin-sdk/tooling";
+import type { PluginDocFile } from "./docs.ts";
 import type { PluginFolder } from "./sources.ts";
 
-/** A plugin folder whose manifest module has been evaluated; `definition` is its manifest. */
-export type LoadedPlugin = PluginFolder & { definition: PluginManifest };
+/** A plugin folder whose manifest module has been evaluated; `definition` is its manifest, `docs` its guide. */
+export type LoadedPlugin = PluginFolder & {
+	definition: PluginManifest;
+	docs: readonly PluginDocFile[];
+};
 
 export type PluginIssue = { plugin: string; message: string };
 

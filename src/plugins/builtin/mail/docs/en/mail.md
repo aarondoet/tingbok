@@ -1,3 +1,9 @@
+---
+title: Mail
+order: 10
+audience: user
+---
+
 # Mail
 
 The **Mail** plugin sends mail. When a protocol is published, it sends the stored PDF of that version to the recipients of the protocol's meeting type: the public version to public recipients, the internal version to internal ones. Administrators can also send a test mail, and other plugins can send mail through a small programmatic interface.

@@ -167,6 +167,42 @@ describe("AppFrame in English", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("links to the documentation in the footer, and lists it in the sidebar of its pages", async () => {
+		const screen = await render(AppFrame, {
+			...props("Webhooks"),
+			pathname: "/docs/webhooks",
+			docs: [
+				{
+					id: "admin",
+					pages: [
+						{ href: "/docs/webhooks", title: "Webhooks", audience: "admin" },
+					],
+				},
+			],
+		});
+		await expect
+			.element(
+				screen
+					.getByRole("contentinfo")
+					.getByRole("link", { name: "Documentation" }),
+			)
+			.toHaveAttribute("href", "/docs");
+		const sidebar = screen.getByRole("complementary", {
+			name: "Documentation",
+		});
+		await expect
+			.element(
+				sidebar
+					.getByRole("list", { name: "Administration" })
+					.getByRole("link", { name: "Webhooks" }),
+			)
+			.toHaveAttribute("aria-current", "page");
+		await expect
+			.element(sidebar.getByRole("link", { name: "Overview" }))
+			.toHaveAttribute("href", "/docs");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("is accessible on small screens", async () => {
 		await page.viewport(375, 700);
 		const screen = await render(AppFrame, props("Protocols"));

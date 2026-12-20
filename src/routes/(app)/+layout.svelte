@@ -32,6 +32,7 @@
 	version={data.version}
 	languages={data.languages}
 	locale={data.i18n.locale}
+	docs={page.data.docs}
 >
 	{@render children()}
 </AppFrame>

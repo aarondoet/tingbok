@@ -32,7 +32,7 @@ The pictures below come from a demo instance with invented data (`npm run screen
 
 **Protocol editor.** Several people edit the Markdown source at once; the preview next to it follows along and the problems list collects what needs fixing.
 
-![The protocol editor in the dark theme on a desktop screen: the source of a board meeting on the left, with front matter, a motion and todos, and its preview on the right.](docs/screenshots/protocol-editor.webp)
+![The protocol editor in the dark theme on a desktop screen: the source of a board meeting with its front matter and a motion on the left, the attendance panel on the right.](docs/screenshots/protocol-editor.webp)
 
 **Meeting type access.** Who may read, see internal parts of, edit and manage the protocols of a meeting type is set per type from your single sign-on groups.
 
@@ -44,7 +44,7 @@ The pictures below come from a demo instance with invented data (`npm run screen
 
 ### Help
 
-The app has built-in documentation in English and German, linked from every page *(planned)*.
+The app has built-in documentation in English and German at `/docs`, linked from the footer of every page and from the places where it helps. It covers writing protocols with a cheat sheet, the editors, publishing, administration, the REST API and every enabled plugin. Everyone can read it, also without signing in. The same pages are in [`docs/en/`](docs/en/getting-started.md) and [`docs/de/`](docs/de/getting-started.md).
 
 ---
 
@@ -248,7 +248,7 @@ A nightly check runs Tingbok's groups handling against a current Keycloak releas
 
 Put the app behind a TLS-terminating reverse proxy and set `PUBLIC_URL` to the public address. The proxy must forward WebSocket upgrades (used for live collaboration). `deploy/` has minimal examples for Caddy, nginx, Traefik, Apache httpd and HAProxy; see `deploy/README.md`.
 
-### Running several instances
+### Running multiple instances
 
 Any number of identical instances can run against one database: no sticky sessions, no instance affinity. `docker-compose.replicas.yml` shows two instances behind a round-robin Caddy proxy:
 
@@ -305,7 +305,7 @@ Upgrades between released versions are rolling: replace instances one at a time.
 
 ### Installing third-party plugins
 
-Third-party plugins are compiled into your own image; nothing is installed while the app runs. [Installing plugins](docs/hosting/plugins.md) describes the whole path:
+Third-party plugins are compiled into your own image; nothing is installed while the app runs. [Installing plugins](docs/en/installing-plugins.md) describes the whole path:
 
 - **Build:** copy the [example `Dockerfile` and compose file](docs/examples/plugin-build/), set `TINGBOK_VERSION`, name your plugins (git repositories or npm packages) in the `RUN tingbok-build` line, and run `docker compose build && docker compose up -d`.
 - **Enable** each plugin on the plugin administration page: a plugin you add starts disabled.
@@ -314,7 +314,7 @@ Third-party plugins are compiled into your own image; nothing is installed while
 
 **Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges; the database role of a plugin limits what its data access can reach, not what its code can do. Install only plugins you trust.
 
-To write a plugin, see [Developing plugins](docs/developer/plugins.md).
+To write a plugin, see [Developing plugins](docs/en/plugin-development.md).
 
 ### Printers, calendars, search engines *(planned)*
 

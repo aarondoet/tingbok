@@ -1,3 +1,9 @@
+---
+title: API keys
+order: 40
+audience: admin
+---
+
 # API keys
 
 An API key lets an integration call Tingbok without a person signed in. Keys belong to no user: an administrator creates each one, chooses what it may do, and can revoke it.
@@ -12,7 +18,7 @@ An API key lets an integration call Tingbok without a person signed in. Keys bel
 
 ## Use a key
 
-Send the secret as a bearer token: `Authorization: Bearer <secret>`. A key is accepted by the plugin routes that take a token; the plugin's own documentation names them. A request with a missing, unknown, revoked or expired key is refused with status 401.
+Send the secret as a bearer token: `Authorization: Bearer <secret>`. A key is accepted by the [REST API](rest-api.md) and by the plugin routes that take a token; the guides of the plugins name those. A request with a missing, unknown, revoked or expired key is refused with status 401.
 
 ## Limits
 

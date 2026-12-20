@@ -25,7 +25,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:calendar",
-	version: "0.5.0",
+	version: "0.6.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -69,5 +69,10 @@ export default definePlugin({
 		bare: "yaml",
 		body: "markdown",
 		schema: blockData,
+		docs: {
+			description: m.docs_calendar,
+			example: ["```calendar", "range: P30D", "max: 5", "```"].join("\n"),
+		},
 	},
+	docs: { dir: "docs" },
 });

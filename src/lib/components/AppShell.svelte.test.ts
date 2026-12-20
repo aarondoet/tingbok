@@ -45,6 +45,23 @@ describe("AppShell in English", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("lists the groups of the sidebar under their names, and further content below", async () => {
+		await wide();
+		const screen = await render(Harness, { withGroups: true });
+		const sidebar = screen.getByRole("complementary", {
+			name: "Administration",
+		});
+		await expect
+			.element(
+				sidebar
+					.getByRole("list", { name: "Guides" })
+					.getByRole("link", { name: "Webhooks" }),
+			)
+			.toHaveAttribute("href", "#webhooks");
+		await expect.element(sidebar.getByText("Further help")).toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("shows the search field in the bar on wide screens", async () => {
 		await wide();
 		const screen = await render(Harness, { withSearch: true });

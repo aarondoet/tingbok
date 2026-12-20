@@ -1,3 +1,9 @@
+---
+title: Calendar
+order: 10
+audience: user
+---
+
 # Calendar
 
 The **Calendar** plugin connects CalDAV calendar accounts, sends the app's events (such as meeting dates and todo deadlines) to them, and lets each person choose which events they receive. Other plugins use it to send events; nothing else in the app talks to calendar servers.

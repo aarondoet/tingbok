@@ -35,6 +35,38 @@ function problemsOf(...registrations: Registration[]): string[] {
 }
 
 describe("createSyntaxRegistry", () => {
+	it("accepts the documentation of a block type and of its shorthand", () => {
+		const motion = plugin("acme:votes", {
+			lang: "vote",
+			schema,
+			abbreviation: {},
+			docs: {
+				description: { key: "vote" } as never,
+				example: "```vote\n```",
+				shorthand: "vote",
+			},
+		});
+		expect(createSyntaxRegistry([motion]).blockFor("vote")).toBe(motion);
+	});
+
+	it("rejects documentation that describes nothing the plugin contributes", () => {
+		const docs = { description: { key: "vote" } as never, example: "" };
+		expect(problemsOf(plugin("acme:none", { docs }))).toEqual([
+			expect.stringContaining("docs without a block type"),
+		]);
+		expect(
+			problemsOf(
+				plugin("acme:votes", {
+					lang: "vote",
+					schema,
+					docs: { ...docs, shorthand: "vote" },
+				}),
+			),
+		).toEqual([
+			expect.stringContaining("a documented shorthand needs an abbreviation"),
+		]);
+	});
+
 	it("starts with core's status characters and triggers and no block types", () => {
 		const registry = createSyntaxRegistry([]);
 		expect(registry.statuses).toEqual([...CORE_STATUSES]);

@@ -112,5 +112,6 @@
 	"search_facet_status": "Status",
 	"search_facet_category": "Kategorie",
 	"search_facet_proposers": "Antragsteller",
-	"search_facet_tags": "Schlagwort"
+	"search_facet_tags": "Schlagwort",
+	"docs_motion": "Hält einen Antrag oder Beschluss fest: den Text, die Stimmen, wer ihn gestellt hat und ob er angenommen wurde. Spätere Protokolle können sich über die ID darauf beziehen."
 }

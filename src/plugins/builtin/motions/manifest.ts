@@ -45,7 +45,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.2.0",
+	version: "0.3.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -91,6 +91,21 @@ export default definePlugin({
 				namespace: "M",
 				activation: "compile",
 				assign: async () => undefined,
+			},
+			docs: {
+				description: m.docs_motion,
+				example: [
+					"```motion",
+					"---",
+					"status: accepted",
+					"votes: 5/1/2",
+					"proposers: [anna]",
+					"tags: [finances]",
+					"---",
+					"We buy a projector for at most 600 euros.",
+					"```",
+				].join("\n"),
+				shorthand: "motion accepted 5/1/2 @anna #finances: We buy a projector",
 			},
 			lintRules: [
 				{

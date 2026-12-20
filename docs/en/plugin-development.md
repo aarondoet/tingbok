@@ -1,16 +1,12 @@
+---
+title: Developing plugins
+order: 20
+audience: developer
+---
+
 # Developing plugins
 
-A plugin lives in a repository of its own. You develop it next to a clone of Tingbok (the *host*), test it without the host, and release it as a git tag that operators compile into their image ([Installing plugins](../hosting/plugins.md)).
-
-- [Set up a workspace](#set-up-a-workspace)
-- [Before the first release](#before-the-first-release)
-- [Keep git clean](#keep-git-clean)
-- [Hot reload](#hot-reload)
-- [Several plugins in one host](#several-plugins-in-one-host)
-- [Developing a plugin outside this repository](#developing-a-plugin-outside-this-repository)
-- [Tests without the host](#tests-without-the-host)
-- [Public API and versions](#public-api-and-versions)
-- [Releasing a plugin](#releasing-a-plugin)
+A plugin lives in a repository of its own. You develop it next to a clone of Tingbok (the *host*), test it without the host, and release it as a git tag that operators compile into their image ([Installing plugins](installing-plugins.md)).
 
 ## Set up a workspace
 
@@ -329,6 +325,48 @@ rm npm-shrinkwrap.json
 ```
 
 An image build checks the plugin first: a valid manifest, a namespace other than `builtin`, a `version` equal to the tag, an `apiVersion` that admits the image's SDK, a committed `package-lock.json` (a published `npm-shrinkwrap.json` for an npm package) and no runtime dependency that cannot be bundled (such as a native addon).
+
+## Documentation
+
+A plugin brings its own guide. Put Markdown files into `docs/<locale>/` and name the folder in the manifest:
+
+```ts
+docs: { dir: "docs" },
+```
+
+While the plugin is enabled, its pages are shown under `/docs/plugins/<namespace>/<name>` and found by the search of the documentation. The file named like the plugin (`docs/en/budget.md`) is the main page; every other file gets an address below it. A reader gets the page in the first of their languages that it is written in.
+
+Each file starts with a front matter:
+
+```yaml
+---
+title: Budget
+order: 10
+audience: user
+---
+```
+
+- `title` is the name in the navigation, `order` sorts the pages of the plugin, and `audience` is `user`, `admin` or `developer`.
+- Write the same headings in every language, in the same order. Every language then has the English anchors, so a link to a section works in all of them.
+- Link to another page of the plugin by its file name (`rates.md#currencies`), with the anchor of the heading in that file.
+- The pages are public, like all documentation. A picture shows as its alternative text, and HTML tags are left out.
+
+**Block types in the cheat sheet.** The [cheat sheet](cheat-sheet.md) of an instance lists the blocks of all enabled plugins. Describe yours in the `syntax` contribution:
+
+```ts
+syntax: {
+	lang: "budget",
+	schema: budgetSchema,
+	docs: {
+		description: m.docs_budget,
+		example: "```budget\n---\namount: 500\n---\nA projector\n```",
+		shorthand: "budget amount:500 A projector",
+	},
+	// …
+},
+```
+
+`description` is a message, `example` is the Markdown someone would write, and `shorthand` is an optional line for a block type that has an `abbreviation`. The fields are read from the schema. Mark a field that only the app writes with `v.metadata({ undocumented: true })`, and it stays out of the list.
 
 ## Lint rules
 

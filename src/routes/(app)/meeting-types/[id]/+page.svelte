@@ -22,6 +22,7 @@
 		Select,
 		TimePicker,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
 	import { namerOf } from "#lib/remote/field-names.ts";
@@ -180,7 +181,10 @@
 	<div>
 		<A href={resolve("/(app)/meeting-types")}>{m.meeting_type_back()}</A>
 	</div>
-	<Heading level={1}>{data.name}</Heading>
+	<div class="flex flex-wrap items-center justify-between gap-x-3">
+		<Heading level={1}>{data.name}</Heading>
+		<HelpLink topic="meetingTypes" subject={data.name} />
+	</div>
 	<P>
 		<span>{m.meeting_type_short_name()}</span>: <Code>{data.shortName}</Code>
 	</P>

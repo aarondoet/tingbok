@@ -20,6 +20,7 @@
 		TableHeaderCell,
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
 	import { create } from "#lib/remote/templates.remote.ts";
@@ -32,7 +33,10 @@
 		issues?.map((issue) => issue.message);
 </script>
 
-<Heading level={1}>{m.admin_templates_title()}</Heading>
+<div class="flex flex-wrap items-center justify-between gap-x-3">
+	<Heading level={1}>{m.admin_templates_title()}</Heading>
+	<HelpLink topic="templates" subject={m.admin_templates_title()} />
+</div>
 <P class="max-w-prose">{m.admin_templates_intro()}</P>
 {#if data.deleted}
 	<Alert role="status">{m.admin_templates_deleted()}</Alert>

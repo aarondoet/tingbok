@@ -3,6 +3,7 @@
  * time, so that its message references resolve), then validates the set.
  */
 import type { PluginManifest } from "@tingbok/plugin-sdk";
+import { pluginDocFiles } from "./docs.ts";
 import type { PluginFolder } from "./sources.ts";
 import { type LoadedPlugin, validatePlugins } from "./validate.ts";
 
@@ -33,7 +34,12 @@ export async function loadManifests(
 			problems.push(`${folder.id}: the manifest must default-export a plugin manifest`);
 			continue;
 		}
-		loaded.push({ ...folder, definition: manifest as PluginManifest });
+		const definition = manifest as PluginManifest;
+		loaded.push({
+			...folder,
+			definition,
+			docs: pluginDocFiles(folder.dir, definition.docs),
+		});
 	}
 	const issues = validatePlugins(loaded);
 	problems.push(...issues.map(({ plugin, message }) => `${plugin}: ${message}`));

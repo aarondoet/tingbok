@@ -17,6 +17,7 @@
 		P,
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { authoredSegments } from "#lib/history/diff.ts";
 	import HistoryText from "#lib/history/HistoryText.svelte";
@@ -64,7 +65,10 @@
 		<Heading level={1}>
 			{m.history_title({ type: data.typeName, date: data.date })}
 		</Heading>
-		<P><A href={`/protocols/${data.slug}`}>{m.history_back()}</A></P>
+		<div class="flex flex-wrap items-center gap-x-3">
+			<A href={`/protocols/${data.slug}`}>{m.history_back()}</A>
+			<HelpLink topic="history" subject={m.docs_subject_history()} />
+		</div>
 	</div>
 
 	{#if data.shown}

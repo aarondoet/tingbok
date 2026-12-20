@@ -19,6 +19,7 @@
 		TableRow,
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { PageProps } from "./$types";
 
@@ -27,7 +28,10 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<Heading level={1}>{m.permissions_overview_title()}</Heading>
+	<div class="flex flex-wrap items-center justify-between gap-x-3">
+		<Heading level={1}>{m.permissions_overview_title()}</Heading>
+		<HelpLink topic="permissions" subject={m.permissions_overview_title()} />
+	</div>
 	<P class="max-w-prose">{m.permissions_overview_intro()}</P>
 	{#if overview.warnings.length > 0}
 		<Alert kind="warning" title={m.permissions_overview_warnings_title()}>

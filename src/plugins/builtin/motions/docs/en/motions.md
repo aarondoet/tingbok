@@ -1,3 +1,9 @@
+---
+title: Motions
+order: 10
+audience: user
+---
+
 # Motions
 
 The **Motions** plugin records motions and decisions with their votes and follows them across meetings. It is enabled on the first start, like the other built-in plugins. It works on its own. With the **People** plugin, proposers are people you can pick; with **Attendance**, rules can count the members present; with **Printer**, a decision sheet can be printed.

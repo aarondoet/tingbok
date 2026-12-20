@@ -109,6 +109,12 @@
 			],
 			"bare": "yaml",
 			"body": "markdown",
+			"docs": {
+				"description": {
+					"message": "plugin_builtin_calendar_docs_calendar"
+				},
+				"example": "```calendar\nrange: P30D\nmax: 5\n```"
+			},
 			"lang": "calendar",
 			"schema": {
 				"entries": {
@@ -162,5 +168,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.5.0"
+	"version": "0.6.0"
 }

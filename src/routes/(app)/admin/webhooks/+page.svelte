@@ -24,6 +24,7 @@
 		TableRow,
 		Badge,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import {
 		createWebhook,
@@ -47,7 +48,10 @@
 		issues?.map((issue) => issue.message);
 </script>
 
-<Heading level={1}>{m.webhooks_title()}</Heading>
+<div class="flex flex-wrap items-center justify-between gap-x-3">
+	<Heading level={1}>{m.webhooks_title()}</Heading>
+	<HelpLink topic="webhooks" subject={m.webhooks_title()} />
+</div>
 <P class="max-w-prose">{m.webhooks_intro()}</P>
 
 {#if createWebhook.result}

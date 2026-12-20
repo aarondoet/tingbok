@@ -10,6 +10,7 @@ const plugin = (id: string, extra: Partial<LoadedPlugin> = {}): LoadedPlugin => 
 	messagesDir: "",
 	translationsDir: "",
 	migrationsDir: undefined,
+	docs: [],
 	...extra,
 	definition: {} as PluginManifest,
 } as LoadedPlugin);
@@ -56,11 +57,30 @@ describe("virtualPluginModules", () => {
 		);
 	});
 
+	it("imports the text of every page of the plugins' guides", () => {
+		const modules = virtualPluginModules([
+			plugin("builtin:a", {
+				docs: [
+					{ locale: "de", page: "a", file: "/repo/a/docs/de/a.md" },
+					{ locale: "en", page: "a", file: "/repo/a/docs/en/a.md" },
+				],
+			}),
+			plugin("builtin:b"),
+		]);
+		expect(modules.docs).toBe(
+			'import t0 from "/repo/a/docs/de/a.md?raw";\nimport t1 from "/repo/a/docs/en/a.md?raw";\n' +
+				"export const docs = [\n" +
+				'\t{ plugin: "builtin:a", locale: "de", page: "a", text: t0 },\n' +
+				'\t{ plugin: "builtin:a", locale: "en", page: "a", text: t1 },\n];\n',
+		);
+	});
+
 	it("generates empty modules without plugins", () => {
 		const modules = virtualPluginModules([]);
 		expect(modules.manifests).toBe("export const manifests = [\n];\n");
 		expect(modules.server).toBe("export const servers = {\n};\n");
 		expect(modules.client).toBe("export const clients = {\n};\n");
 		expect(modules.migrations).toBe("export const migrations = [\n];\n");
+		expect(modules.docs).toBe("export const docs = [\n];\n");
 	});
 });

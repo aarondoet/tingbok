@@ -16,6 +16,7 @@
 		P,
 		Textarea,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { removeImage, saveSeo } from "#lib/remote/seo.remote.ts";
 	import { RemoveSeoAsset } from "#lib/remote/seo.schema.ts";
@@ -37,7 +38,10 @@
 	};
 </script>
 
-<Heading level={1}>{m.seo_admin_title()}</Heading>
+<div class="flex flex-wrap items-center justify-between gap-x-3">
+	<Heading level={1}>{m.seo_admin_title()}</Heading>
+	<HelpLink topic="searchEngines" subject={m.seo_admin_title()} />
+</div>
 <P class="max-w-prose">{m.seo_admin_intro()}</P>
 {#if data.saved}
 	<Alert role="status">{m.seo_admin_saved()}</Alert>

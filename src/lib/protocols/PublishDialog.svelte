@@ -17,6 +17,7 @@
 		Modal,
 		P,
 	} from "@tingbok/plugin-sdk/ui";
+	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { failureText } from "#lib/errors.ts";
 	import DiagnosticEntry from "#lib/editor/diagnostics/DiagnosticEntry.svelte";
 	import {
@@ -150,6 +151,7 @@
 			<Alert kind="danger" role="alert">{refusal}</Alert>
 		{/if}
 		<P>{m.publish_intro()}</P>
+		<HelpLink topic="publishing" subject={m.docs_subject_publishing()} />
 		<Heading level={3}>{m.publish_blockers_heading()}</Heading>
 		{#if blockers.length === 0}
 			<P>{m.publish_blockers_none()}</P>

@@ -1,3 +1,9 @@
+---
+title: Meetings
+order: 10
+audience: user
+---
+
 # Meetings
 
 The **Meetings** plugin plans the next meeting of a meeting type from the protocol that precedes it. It is enabled on the first start, like the other built-in plugins. It works on its own; when the **Calendar** plugin is enabled as well, meetings also appear in calendars.

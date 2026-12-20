@@ -1,17 +1,14 @@
+---
+title: Installing plugins
+order: 60
+audience: admin
+---
+
 # Installing plugins
 
 Third-party plugins are compiled into an image of your own. Nothing is installed while the app runs.
 
 > **Trust:** installing a plugin means trusting its code. Its server code runs inside the app's process with the app's privileges. The plugin's database role limits what its data access can reach, not what its code can do. Install only plugins you trust, and pin them, so that the code you reviewed is the code that runs. Dependencies are installed with `npm ci --ignore-scripts`, which runs no install scripts.
-
-- [Build and run](#build-and-run)
-- [Naming and pinning plugins](#naming-and-pinning-plugins)
-- [Private repositories](#private-repositories)
-- [Enabling a plugin](#enabling-a-plugin)
-- [Updates](#updates)
-- [Removing a plugin](#removing-a-plugin)
-- [Database](#database)
-- [Before the first release](#before-the-first-release)
 
 ## Build and run
 
@@ -134,7 +131,7 @@ A disabled plugin keeps its data. To delete it, do so **while the plugin is stil
 
 ## Database
 
-Each enabled plugin gets its own schema and database login, which the migrating login creates: it needs `CREATEROLE` (the compose file's database user has it). Each plugin also opens its own connections, up to `PLUGIN_DB_POOL_MAX` (default 2) per instance; see "Running several instances" in the [README](../../README.md#running-several-instances).
+Each enabled plugin gets its own schema and database login, which the migrating login creates: it needs `CREATEROLE` (the compose file's database user has it). Each plugin also opens its own connections, up to `PLUGIN_DB_POOL_MAX` (default 2) per instance; see [Running multiple instances](multiple-instances.md).
 
 ## Before the first release
 

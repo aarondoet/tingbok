@@ -30,7 +30,7 @@
 		"test:e2e": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test",
 		"test:plugin-matrix": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test -c playwright.matrix.config.ts",
 		"test:visual": "TINGBOK_TEST_ROUTES=1 npm run build && node scripts/test-visual.ts",
-		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run test:tooling && npm test && npm run test:e2e && playwright test -c playwright.matrix.config.ts && node scripts/test-visual.ts",
+		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run docs:completeness-check && npm run test:tooling && npm test && npm run test:e2e && playwright test -c playwright.matrix.config.ts && node scripts/test-visual.ts",
 		"dev": "vite dev",
 		"mock-oidc": "node tools/mock-oidc/src/cli.ts",
 		"build": "vite build && node scripts/plugin-migrations.ts && vite build -c vite.server.config.ts",
@@ -50,7 +50,8 @@
 		"plugin:api": "node scripts/plugin-versions.ts --write",
 		"plugin:versions": "node scripts/plugin-versions.ts",
 		"cli": "npm run --silent i18n:gen > /dev/null && node scripts/cli.ts",
-		"docs:rules": "node scripts/docs-rules.ts"
+		"docs:rules": "node scripts/docs-rules.ts",
+		"docs:completeness-check": "node scripts/docs-check.ts && vitest run --project unit src/lib/docs/cheat-sheet.test.ts"
 	},
 	"devDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",

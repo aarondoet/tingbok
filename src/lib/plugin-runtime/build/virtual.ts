@@ -13,6 +13,7 @@ export const VIRTUAL_PLUGIN_MODULES = [
 	"client",
 	"migrations",
 	"messages",
+	"docs",
 ] as const;
 export type VirtualPluginModule = (typeof VIRTUAL_PLUGIN_MODULES)[number];
 
@@ -43,6 +44,7 @@ export function virtualPluginModules(
 	const manifests = loaded.map((plugin) => ({ id: plugin.id, file: plugin.manifest }));
 	return {
 		messages: messagesModule(loaded),
+		docs: docsModule(loaded),
 		manifests: `${imports(manifests.map((m) => m.file))}export const manifests = [\n${manifests
 			.map(
 				(m, index) =>
@@ -84,4 +86,22 @@ function messagesModule(loaded: readonly LoadedPlugin[]): string {
 				`\t${str(plugin.id)}: { prefix: ${str(pluginMessagePrefix(plugin.id))}, messages: q${index} },\n`,
 		)
 		.join("")}};\n`;
+}
+
+/**
+ * `virtual:plugins/docs`: the Markdown files of each plugin's guide, for the server only. Vite reads them
+ * (`?raw`), so a changed page is picked up in development.
+ */
+function docsModule(loaded: readonly LoadedPlugin[]): string {
+	const files = loaded.flatMap((plugin) =>
+		plugin.docs.map((file) => ({ plugin: plugin.id, ...file })),
+	);
+	return `${files
+		.map(({ file }, index) => `import t${index} from ${str(`${file}?raw`)};\n`)
+		.join("")}export const docs = [\n${files
+		.map(
+			({ plugin, locale, page }, index) =>
+				`\t{ plugin: ${str(plugin)}, locale: ${str(locale)}, page: ${str(page)}, text: t${index} },\n`,
+		)
+		.join("")}];\n`;
 }

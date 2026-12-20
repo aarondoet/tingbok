@@ -1,3 +1,9 @@
+---
+title: Anträge
+order: 10
+audience: user
+---
+
 # Anträge
 
 Das Plugin **Anträge** hält Anträge und Beschlüsse mit ihren Abstimmungen fest und verfolgt sie über mehrere Sitzungen. Es ist wie die anderen eingebauten Plugins vom ersten Start an aktiv und funktioniert allein. Mit dem Plugin **Personen** wählst du Antragstellende als Personen aus, mit **Anwesenheit** können Regeln die anwesenden Mitglieder zählen, mit **Drucker** lässt sich ein Beschlussblatt drucken.

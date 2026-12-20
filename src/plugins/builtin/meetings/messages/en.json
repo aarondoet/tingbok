@@ -48,5 +48,6 @@
 		"message": "Read the upcoming meetings",
 		"description": "Name of the permission that lets a signed-in user see the upcoming meetings on the dashboard."
 	},
-	"noscript_list": "This list is loaded in the browser and needs JavaScript."
+	"noscript_list": "This list is loaded in the browser and needs JavaScript.",
+	"docs_meeting": "Plans the next meeting. Its protocol is created from the date, the title, the location and the agenda."
 }

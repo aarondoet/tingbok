@@ -1,10 +1,24 @@
 import { expect, it } from "vitest";
 import { ADMIN_SECTIONS, type AdminSectionId } from "#lib/admin-sections.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
-import { adminNav, isCurrent, mainNav, moreNav, sidebarFor } from "./nav.ts";
+import {
+	adminNav,
+	docsGroupLabel,
+	docsSidebar,
+	isCurrent,
+	mainNav,
+	moreNav,
+	sidebarFor,
+} from "./nav.ts";
 
 useLocale("en");
 
+const DOCS_GROUPS = [
+	"Using Tingbok",
+	"Plugins",
+	"Administration",
+	"Development",
+];
 const ALL = ADMIN_SECTIONS.map((section) => section.id) as AdminSectionId[];
 
 it("marks the start page as current only on itself", () => {
@@ -135,4 +149,44 @@ it("marks the current page when a link is relative to the page, as the server re
 	expect(
 		adminNav(["audit"], "/admin/audit/1").map((item) => item.current),
 	).toEqual([true]);
+});
+
+it("names the parts of the documentation", () => {
+	expect(
+		(["user", "plugins", "admin", "developer"] as const).map(docsGroupLabel),
+	).toEqual(DOCS_GROUPS);
+});
+
+it("lists the documentation by part and marks the page that is open", () => {
+	const groups = [
+		{
+			id: "admin" as const,
+			pages: [
+				{
+					href: "/docs/webhooks",
+					title: "Webhooks",
+					audience: "admin" as const,
+				},
+				{
+					href: "/docs/api-keys",
+					title: "API keys",
+					audience: "admin" as const,
+				},
+			],
+		},
+	];
+	expect(docsSidebar(groups, "/docs/webhooks")).toEqual({
+		label: "Documentation",
+		entries: [{ label: "Overview", href: "/docs", current: false }],
+		groups: [
+			{
+				label: DOCS_GROUPS[2],
+				entries: [
+					{ label: "Webhooks", href: "/docs/webhooks", current: true },
+					{ label: "API keys", href: "/docs/api-keys", current: false },
+				],
+			},
+		],
+	});
+	expect(docsSidebar([], "/docs").entries[0]!.current).toBe(true);
 });

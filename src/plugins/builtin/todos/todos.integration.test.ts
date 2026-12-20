@@ -65,7 +65,7 @@ const fake = (id: PluginId, version: string, exports: object) => ({
 	server: defineServer({ actions: {}, setup: () => exports as never }) as never,
 });
 
-const fakeCalendar = fake(CALENDAR, "0.5.0", {
+const fakeCalendar = fake(CALENDAR, "0.6.0", {
 	registerSourceKind: () => {},
 	upsertEvent: async (input: { sourceKey: string }) => {
 		events.set(input.sourceKey, input);

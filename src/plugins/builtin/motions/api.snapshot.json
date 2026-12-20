@@ -229,6 +229,13 @@
 				],
 				"bare": "markdown",
 				"body": "markdown",
+				"docs": {
+					"description": {
+						"message": "plugin_builtin_motions_docs_motion"
+					},
+					"example": "```motion\n---\nstatus: accepted\nvotes: 5/1/2\nproposers: [anna]\ntags: [finances]\n---\nWe buy a projector for at most 600 euros.\n```",
+					"shorthand": "motion accepted 5/1/2 @anna #finances: We buy a projector"
+				},
 				"identity": {
 					"activation": "compile",
 					"assign": "function",
@@ -377,5 +384,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.2.0"
+	"version": "0.3.0"
 }

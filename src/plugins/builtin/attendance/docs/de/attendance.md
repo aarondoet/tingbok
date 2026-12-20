@@ -1,3 +1,9 @@
+---
+title: Anwesenheit
+order: 10
+audience: user
+---
+
 # Anwesenheit
 
 Das Plugin **Anwesenheit** hält fest, wer an einer Sitzung teilgenommen hat: Mitglieder und Gäste aus dem Personenregister, ihre Ankunfts- und Abfahrtszeiten sowie die Statistik einer Sitzungsart. Wie die übrigen eingebauten Plugins ist es beim ersten Start eingeschaltet. Es braucht das Plugin **Personen**, das eingeschaltet bleiben muss.
