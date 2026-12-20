@@ -112,8 +112,13 @@ test("two browsers keep their edits through a dropped connection, and the status
 		await expect(source(page)).not.toContainText("Offline words");
 
 		// The connection is restored: Ben reconnects at once and the edits reach Anna.
+		// The room retries by itself too: when that retry lands first, the button is gone before the click,
+		// and the status is "Connected" all the same. The click only hurries the retry.
 		network.online = true;
-		await ben.getByRole("button", { name: "Reconnect now" }).click();
+		await ben
+			.getByRole("button", { name: "Reconnect now" })
+			.click({ timeout: 2_000 })
+			.catch(() => undefined);
 		await expect(shown(ben)).toHaveText("Connected. All changes are saved.");
 		await expect(spoken(ben, /^Connected\.$/)).toHaveCount(1);
 		await expect(source(page)).toContainText("Offline words");
