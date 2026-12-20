@@ -78,10 +78,13 @@ export default defineServer({
 			return found;
 		};
 
-		const ports = (): MeetingPorts => {
+		// The queries of an action run on the action's own connection (the handler's `db`): an action holds that
+		// connection in its transaction, so a query on the plugin's pool would wait for a second connection, and
+		// two such actions at once would wait for each other (the pool has two).
+		const ports = (db: MeetingPorts["db"] = ctx.db): MeetingPorts => {
 			const found = calendar();
 			return {
-				db: ctx.db,
+				db,
 				protocols: ctx.protocols,
 				types: ctx.types,
 				...(found === undefined ? {} : { calendar: found }),
@@ -177,10 +180,10 @@ export default defineServer({
 		ctx.actions.define("upcomingMeetings", {
 			...declared.upcomingMeetings,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor }) => {
+			handler: async (_input, { actor, db }) => {
 				const types = await ctx.types.readableBy(actor);
 				const meetings = await upcomingMeetingsOf(
-					ports(),
+					ports(db),
 					types.map((type) => type.id),
 				);
 				const listed = [];
@@ -201,12 +204,12 @@ export default defineServer({
 			...declared.nextMeetings,
 			permission: "core:protocol.read",
 			protocol: "protocolId",
-			handler: async (input, { actor }) => {
+			handler: async (input, { actor, db }) => {
 				const internal = await ctx.access.canReadInternal(
 					actor,
 					input.protocolId,
 				);
-				const meetings = await nextMeetingsOf(ports(), input.protocolId);
+				const meetings = await nextMeetingsOf(ports(db), input.protocolId);
 				return {
 					meetings: meetings.map(({ plannedProtocolId, slug, ...rest }) =>
 						internal ? { ...rest, protocolId: plannedProtocolId, slug } : rest,
