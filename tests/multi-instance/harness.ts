@@ -114,6 +114,24 @@ export async function startInstances(
 }
 
 /**
+ * Tells the instances about a meeting type that a test inserted with SQL. The app announces every type it
+ * writes; an instance that cached the access lists before the insert would refuse access to the type.
+ */
+export async function announceMeetingType(
+	instances: readonly Instance[],
+	typeId: string,
+): Promise<void> {
+	for (const { url } of instances) {
+		const response = await fetch(
+			`${url}/test/access?${new URLSearchParams({ type: typeId, level: "public" })}`,
+		);
+		if (!response.ok) {
+			throw new Error(`The meeting type was not announced: ${response.status}`);
+		}
+	}
+}
+
+/**
  * Ends an instance without a graceful shutdown (SIGKILL), as a crashed machine would, and waits
  * until its process is gone. Pass `SIGTERM` for the graceful drain.
  */

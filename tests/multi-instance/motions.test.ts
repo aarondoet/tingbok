@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { useTestDatabase } from "../helpers/postgres.ts";
-import { startInstances, until } from "./harness.ts";
+import { announceMeetingType, startInstances, until } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
 
 /*
@@ -37,6 +37,7 @@ await database.sql`
 	VALUES ('builtin:motions', 'global', ${database.sql.json({ categories })})`;
 const [type] = await database.sql`
 	INSERT INTO meeting_type (name, short_name) VALUES ('Motions', 'MO') RETURNING id`;
+await announceMeetingType([a!, b!], type!.id as string);
 const [protocol] = await database.sql`
 	INSERT INTO protocol (slug, type_id, status, drafted_at)
 	VALUES (${`mo-${randomUUID().slice(0, 8)}-2999-01-01`}, ${type!.id as string}, 'draft', now())
