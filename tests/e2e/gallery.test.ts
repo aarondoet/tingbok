@@ -13,12 +13,14 @@ for (const { locale, browser } of LOCALES) {
 		for (const theme of ["light", "dark"] as const) {
 			test(`renders every example and is accessible (${theme})`, async ({
 				page,
+				gotoHydrated,
 				expectAccessible,
 			}) => {
 				await page.addInitScript((choice) => {
 					localStorage.setItem("theme", choice);
 				}, theme);
-				await page.goto("/dev/components");
+				// The date and time fields get their labels when the page hydrates.
+				await gotoHydrated("/dev/components");
 				const html = page.locator("html");
 				await expect(html).toHaveAttribute("lang", locale);
 				await expect(html).toHaveAttribute("data-theme", theme);
