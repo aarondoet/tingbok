@@ -10,6 +10,8 @@ import {
 	createSyntaxRegistry,
 	type SyntaxRegistry,
 } from "#lib/syntax/registry.ts";
+import type { PluginClaim } from "#lib/syntax/frontmatter.ts";
+import { frontMatterClaimsOf } from "../front-matter-claims.ts";
 import { registrationsOf } from "../registrations.ts";
 
 /** The context key the root layout provides the registry under. */
@@ -36,4 +38,17 @@ export function syntaxRegistry(): SyntaxRegistry {
 		throw new Error("The syntax registry is not provided by the root layout");
 	}
 	return registry;
+}
+
+/** The context key the root layout provides the front-matter claims under. */
+export const CLAIMS_CONTEXT = Symbol("tingbok.front-matter-claims");
+
+/** The front-matter claims of the enabled plugins `ids`, from the bundled manifests. */
+export function clientFrontMatterClaims(ids: readonly string[]): PluginClaim[] {
+	return frontMatterClaimsOf(ids, manifests);
+}
+
+/** The claims the root layout provides: the keys the enabled plugins own, which the lint must not call unused. */
+export function frontMatterClaims(): readonly PluginClaim[] {
+	return getContext<readonly PluginClaim[] | undefined>(CLAIMS_CONTEXT) ?? [];
 }

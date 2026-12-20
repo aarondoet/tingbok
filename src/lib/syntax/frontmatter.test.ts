@@ -6,6 +6,7 @@ import {
 	FrontMatterSchemaError,
 	type MeetingTypeDefinition,
 	type PluginClaim,
+	claimsBeyondDeclared,
 	effectiveSchema,
 	unclaimedKeys,
 } from "./frontmatter.ts";
@@ -288,6 +289,32 @@ describe("plugin claims", () => {
 		expect(
 			parse(typeOf(), { ...base, attendees: [] }, [attendees]).success,
 		).toBe(false);
+	});
+
+	it("leaves out a claim on a key that the type declares, so the type's field is checked", () => {
+		const place: PluginClaim = {
+			pluginId: "builtin:meetings",
+			keys: { location: v.optional(v.string()) },
+		};
+		const mixed: PluginClaim = {
+			pluginId: "x:mixed",
+			keys: { location: v.string(), extra: v.string() },
+		};
+		const type = typeOf(field("text", { key: "location", required: true }));
+		// Without the filter the claim clashes with the declared field.
+		expect(() => effectiveSchema(type, [place])).toThrow(
+			FrontMatterSchemaError,
+		);
+		const claims = claimsBeyondDeclared([place, mixed], type);
+		expect(
+			claims.map((claim) => [claim.pluginId, Object.keys(claim.keys)]),
+		).toEqual([["x:mixed", ["extra"]]]);
+		expect(parse(type, { ...base }, claims).success).toBe(false);
+		expect(
+			parse(type, { ...base, location: "Hall", extra: "x" }, claims).success,
+		).toBe(true);
+		// A type that does not declare the key keeps the claim.
+		expect(claimsBeyondDeclared([place], typeOf())).toEqual([place]);
 	});
 
 	it("does not validate a key that no enabled plugin claims", () => {

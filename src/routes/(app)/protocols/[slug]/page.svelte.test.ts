@@ -141,6 +141,7 @@ const base = {
 	compiledAt: null,
 	protocolDate: Temporal.PlainDate.from("2026-12-24"),
 	pluginRules: { type: { id: "t-board", shortName: "bd" }, settings: {} },
+	meetingType: { short: "bd", fields: [] },
 	typeId: "t-board",
 	actions: [],
 	textChanged: false,

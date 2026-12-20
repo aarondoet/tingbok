@@ -7,6 +7,7 @@
  */
 import type { GenericSchema } from "valibot";
 import {
+	claimsBeyondDeclared,
 	effectiveSchema,
 	type MeetingTypeDefinition,
 	type PluginClaim,
@@ -38,21 +39,34 @@ export interface EffectiveSchemasOptions {
 	readonly cached: CachedFunction;
 	/** Reads a meeting type's definition and the enabled plugins' claims from the database. */
 	readonly load: (short: string) => Promise<SchemaSource>;
+	/**
+	 * The claims of the plugins that run on this instance, added to the loaded ones. The cache key names
+	 * their plugins, so an instance whose enablement is newer than its cache never reads a schema that
+	 * another set of plugins compiled.
+	 */
+	readonly running: () => readonly PluginClaim[];
 }
 
 export function createEffectiveSchemas({
 	cached,
 	load,
+	running,
 }: EffectiveSchemasOptions): EffectiveSchemas {
 	return {
-		schemaFor: (short) =>
-			cached(
-				`front-matter:${short}`,
+		schemaFor: (short) => {
+			const extra = running();
+			const plugins = extra.map((claim) => claim.pluginId).join(",");
+			return cached(
+				`front-matter:${short}:${plugins}`,
 				async () => {
 					const { type, claims } = await load(short);
-					return effectiveSchema(type, claims);
+					return effectiveSchema(type, [
+						...claims,
+						...claimsBeyondDeclared(extra, type),
+					]);
 				},
 				{ invalidatedBy: FRONT_MATTER_TOPIC },
-			),
+			);
+		},
 	};
 }

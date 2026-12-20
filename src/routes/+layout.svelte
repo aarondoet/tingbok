@@ -12,6 +12,8 @@
 	import { runtimeFor } from "#lib/plugin-runtime/client/load.ts";
 	import {
 		clientSyntaxRegistry,
+		CLAIMS_CONTEXT,
+		clientFrontMatterClaims,
 		SYNTAX_CONTEXT,
 	} from "#lib/plugin-runtime/client/syntax.ts";
 	import type { LayoutProps } from "./$types";
@@ -28,6 +30,7 @@
 	setContext(RUNTIME_CONTEXT, runtimeFor(data.plugins, availability));
 	// The syntax registry of the same plugins: the editors parse with the blocks the plugins contribute.
 	setContext(SYNTAX_CONTEXT, clientSyntaxRegistry(data.plugins));
+	setContext(CLAIMS_CONTEXT, clientFrontMatterClaims(data.plugins));
 
 	// The epoch the runtime was built for. An enable, disable or purge on any instance raises it; the
 	// next navigation that finds a newer one reloads the page, so the plugins that run match the

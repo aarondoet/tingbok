@@ -17,7 +17,10 @@
 	import { panesOf, type Layout } from "#lib/editor/preview/layout.ts";
 	import { previewBlocks } from "#lib/editor/preview/render.ts";
 	import { createFoldStore, type FoldStore } from "#lib/editor/fold.svelte.ts";
-	import { syntaxRegistry } from "#lib/plugin-runtime/client/syntax.ts";
+	import {
+		frontMatterClaims,
+		syntaxRegistry,
+	} from "#lib/plugin-runtime/client/syntax.ts";
 	import ConnectionStatus from "#lib/editor/connection/ConnectionStatus.svelte";
 	import {
 		RoomConnection,
@@ -35,7 +38,10 @@
 	import { agendaLockOf, type AgendaLock } from "#lib/editor/agenda-lock.ts";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
-	import type { MeetingTypeDefinition } from "#lib/syntax/frontmatter.ts";
+	import {
+		claimsBeyondDeclared,
+		type MeetingTypeDefinition,
+	} from "#lib/syntax/frontmatter.ts";
 	import type { DirectoryEntry } from "#lib/syntax/lint.ts";
 
 	type Props = {
@@ -131,6 +137,10 @@
 	// The blocks of the enabled plugins are part of the editors' syntax, and their renderers draw them in the
 	// preview (the root layout provides both).
 	const registry = syntaxRegistry();
+	// The front-matter keys the enabled plugins own: the lint checks them and does not call them unused.
+	const claims = $derived(
+		claimsBeyondDeclared(frontMatterClaims(), meetingType),
+	);
 	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 	// The protocol of an open page does not change, like its room.
 	const endpoint = attachmentsUrl(untrack(() => slug));
@@ -188,6 +198,7 @@
 	const lint = $derived({
 		registry,
 		meetingType,
+		claims,
 		rules,
 		context: {
 			locale,

@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { createBusCache } from "../bus/index.ts";
 import type { Bus, BusMessage } from "../bus/types.ts";
-import { FrontMatterSchemaError } from "#lib/syntax/frontmatter.ts";
+import {
+	FrontMatterSchemaError,
+	type PluginClaim,
+} from "#lib/syntax/frontmatter.ts";
 import {
 	createEffectiveSchemas,
 	FRONT_MATTER_TOPIC,
@@ -51,6 +54,7 @@ const source: SchemaSource = {
 
 function setup(
 	load: (short: string) => Promise<SchemaSource> = async () => source,
+	running: () => readonly PluginClaim[] = () => [],
 ) {
 	const clock = new FakeClock();
 	const fake = fakeBus();
@@ -59,6 +63,7 @@ function setup(
 	const schemas = createEffectiveSchemas({
 		cached: cache.cached.bind(cache),
 		load: loader,
+		running,
 	});
 	return { clock, fake, cache, loader, schemas };
 }
@@ -82,6 +87,25 @@ describe("createEffectiveSchemas", () => {
 		expect(
 			v.safeParse(schema, { date: "2026-12-24", location: "" }).success,
 		).toBe(false);
+	});
+
+	it("adds the claims of the running plugins, and compiles again when another set runs", async () => {
+		let claims: PluginClaim[] = [];
+		const { loader, schemas } = setup(undefined, () => claims);
+		const without = await schemas.schemaFor("bm");
+		const entry = { date: "2026-12-24", location: "Hall", guests: 2 };
+		// An unclaimed key passes (the lint warns about it); a claimed one is checked.
+		expect(v.safeParse(without, entry).success).toBe(true);
+		claims = [{ pluginId: "x:guests", keys: { guests: v.array(v.string()) } }];
+		const withClaim = await schemas.schemaFor("bm");
+		expect(withClaim).not.toBe(without);
+		expect(v.safeParse(withClaim, entry).success).toBe(false);
+		expect(v.safeParse(withClaim, { ...entry, guests: ["Ada"] }).success).toBe(
+			true,
+		);
+		// The same set again reads the cache.
+		expect(await schemas.schemaFor("bm")).toBe(withClaim);
+		expect(loader).toHaveBeenCalledTimes(2);
 	});
 
 	it("drops the entry when a cache message names the front-matter topic", async () => {

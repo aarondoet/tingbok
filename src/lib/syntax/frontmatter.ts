@@ -259,6 +259,27 @@ export function effectiveSchema(
 }
 
 /**
+ * The claims of the running plugins as a meeting type takes them: a key that the type declares as a field
+ * stays the type's (its declared field is checked, the plugin's claim on that key is left out), so a type
+ * seeded with a `location` field and a plugin that claims `location` do not clash. Two plugins that claim
+ * one key, or a claim on a core key, still do (`effectiveSchema` refuses them).
+ */
+export function claimsBeyondDeclared(
+	claims: readonly PluginClaim[],
+	type: MeetingTypeDefinition,
+): PluginClaim[] {
+	const declared = new Set(type.fields.map((field) => field.key));
+	return claims.flatMap((claim) => {
+		const keys = Object.fromEntries(
+			Object.entries(claim.keys).filter(([key]) => !declared.has(key)),
+		);
+		return Object.keys(keys).length === 0
+			? []
+			: [{ pluginId: claim.pluginId, keys }];
+	});
+}
+
+/**
  * The keys of a front matter that nobody claims: not a core key, not a declared field of the type,
  * not claimed by an enabled plugin. They are preserved; lint reports them as a warning.
  */
