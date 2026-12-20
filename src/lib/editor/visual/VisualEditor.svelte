@@ -1272,6 +1272,10 @@
 		user-select: none;
 	}
 
+	:global(.diagnostic-marker::before) {
+		content: attr(data-glyph) " ";
+	}
+
 	:global(.diagnostic-marker[data-ignored="true"]) {
 		opacity: 0.75;
 		font-style: italic;

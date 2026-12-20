@@ -35,7 +35,7 @@ const lint: LintOptions = {
 const HEAD = "---\ndate: 2026-01-01\n---\n\n";
 const TEXT = `${HEAD}## Item\n\n![](a.png)\n`;
 
-async function open(readOnly = false, text = TEXT) {
+async function open(readOnly = false, text = TEXT, with_ = { registry, lint }) {
 	const doc = new Y.Doc();
 	const ytext = doc.get("source");
 	ytext.insert(0, text);
@@ -44,11 +44,11 @@ async function open(readOnly = false, text = TEXT) {
 	const screen = await render(VisualEditor, {
 		ytext,
 		awareness,
-		registry,
+		registry: with_.registry,
 		user: { name: "Ada", color: "#2563eb" },
 		locale: "en",
 		timeZone: "UTC",
-		lint,
+		lint: with_.lint,
 		undoManager,
 		readOnly,
 	});
@@ -56,6 +56,36 @@ async function open(readOnly = false, text = TEXT) {
 }
 
 describe("the diagnostic markers of the visual editor", () => {
+	it("names an info marker by its visible text, which has no icon letter in it", async () => {
+		const todoRegistry = createSyntaxRegistry([
+			{
+				pluginId: "builtin:todos",
+				contribution: {
+					lang: "todo",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.object({ remind: v.optional(v.string()) }),
+					identity: {
+						namespace: "T",
+						taskLines: true,
+						assign: async () => undefined,
+					},
+				},
+			},
+		]);
+		const { screen } = await open(
+			false,
+			`${HEAD}## Item\n\n- [ ] Call {remind=+10h}\n`,
+			{ registry: todoRegistry, lint: { ...lint, registry: todoRegistry } },
+		);
+		const marker = screen.getByRole("button", {
+			name: /^Info: .*Show details/,
+		});
+		await expect.element(marker).toBeVisible();
+		expect(marker.element().textContent).toBe("Info");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("marks the line, opens the message first with its actions, and ignores it in one undo step", async () => {
 		const { screen, ytext, undoManager } = await open();
 		const marker = screen.getByRole("button", {

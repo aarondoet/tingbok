@@ -55,13 +55,12 @@ export function markerElement(
 	if (ignored) {
 		button.dataset.ignored = "true";
 	}
-	const glyph = document.createElement("span");
-	glyph.setAttribute("aria-hidden", "true");
-	glyph.textContent = ignored ? "⊘" : GLYPH[diagnostic.level];
-	button.append(
-		glyph,
-		` ${ignored ? m.lintentry_ignored() : levelText(diagnostic.level)}`,
-	);
+	// The glyph is generated content (see `.diagnostic-marker::before`), not text: the accessible name
+	// starts with the level's word, so the visible text must be exactly that word (WCAG 2.5.3).
+	button.dataset.glyph = ignored ? "⊘" : GLYPH[diagnostic.level];
+	button.textContent = ignored
+		? m.lintentry_ignored()
+		: levelText(diagnostic.level);
 	button.setAttribute(
 		"aria-label",
 		m.lintentry_marker_label({
