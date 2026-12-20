@@ -1562,3 +1562,17 @@ describe("mail hook points", () => {
 		expect(JSON.stringify(failed[0]!.payload)).not.toContain("relay said no");
 	});
 });
+
+describe("the actions' connections", () => {
+	it("lists the deliveries at once, each inside its own transaction, without waiting for a second connection", async () => {
+		// Each call holds a connection of the plugin's pool (two) in its transaction and runs its queries on it.
+		const deliveries = actionOf("deliveries");
+		const askInTransaction = () =>
+			host
+				.db(MAIL)
+				.transaction((tx) => deliveries({}, { db: tx, actor: ADMIN().actor }));
+		await expect(
+			Promise.all([askInTransaction(), askInTransaction()]),
+		).resolves.toHaveLength(2);
+	}, 10_000);
+});
