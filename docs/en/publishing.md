@@ -40,6 +40,8 @@ Nobody can edit a published protocol. People with **Manage** access to the meeti
 
 Plugins have PDFs of their own, such as the decision sheet of a motion.
 
+The PDFs are set in Liberation Sans, which ships with the app and is embedded in every PDF. An administrator can set `PDF_FONT_FILE` to a font file (TrueType, OpenType, WOFF or WOFF2) instead, for example one with the characters of a script that Liberation Sans lacks. It applies to every template, and the instance reads it at the first PDF after a restart. PDFs that are already stored keep the font they were made with.
+
 ## PDF templates
 
 Administrators design the PDFs under **Administration > PDF templates**. A template has four texts: the page and the header and footer (HTML with Liquid placeholders), and a style sheet (CSS). The page lists the placeholders, and a preview shows a sample protocol as you type. Logos and fonts are uploaded as assets of the template, because a PDF never loads anything from the internet.

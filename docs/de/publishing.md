@@ -40,6 +40,8 @@ Ein veröffentlichtes Protokoll kann niemand bearbeiten. Wer für die Sitzungsar
 
 Plugins haben eigene PDFs, zum Beispiel das Beschlussblatt eines Antrags.
 
+Die PDFs sind in Liberation Sans gesetzt, die mit der App ausgeliefert und in jedes PDF eingebettet wird. Ein Administrator kann stattdessen mit `PDF_FONT_FILE` eine Schriftdatei angeben (TrueType, OpenType, WOFF oder WOFF2), zum Beispiel eine mit den Zeichen einer Schrift, die Liberation Sans fehlen. Sie gilt für jede Vorlage; die Instanz liest sie nach einem Neustart beim ersten PDF. Bereits gespeicherte PDFs behalten die Schrift, mit der sie entstanden sind.
+
 ## PDF-Vorlagen
 
 Administratorinnen und Administratoren gestalten die PDFs unter **Administration > PDF-Vorlagen**. Eine Vorlage besteht aus vier Texten: der Seite, der Kopf- und der Fußzeile (HTML mit Liquid-Platzhaltern) und einem Stylesheet (CSS). Die Seite listet die Platzhalter auf, und eine Vorschau zeigt beim Tippen ein Beispielprotokoll. Logos und Schriften lädst du als Dateien der Vorlage hoch, denn ein PDF lädt nie etwas aus dem Internet.
