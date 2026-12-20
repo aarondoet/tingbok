@@ -12,7 +12,8 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { dateOf } from "../protocol-access/access.ts";
 import type { Database } from "../db/client.ts";
-import { frontMatterSchemas } from "../front-matter/index.ts";
+import { claimsBeyondDeclared } from "#lib/syntax/frontmatter.ts";
+import { frontMatterSchemas, runningClaims } from "../front-matter/index.ts";
 
 /** What the caller supplies: who reads the diagnostics, the people and IDs they may see, and the attachments. */
 export type ProtocolLintInput = {
@@ -49,6 +50,7 @@ export async function protocolLintOptions(
 	return {
 		registry: liveSyntaxRegistry(),
 		meetingType,
+		claims: claimsBeyondDeclared(runningClaims(), meetingType),
 		schema: await frontMatterSchemas().schemaFor(meetingType.short),
 		context: {
 			locale: input.locale,

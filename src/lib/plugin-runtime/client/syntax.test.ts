@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const context = vi.hoisted(() => ({ value: undefined as unknown }));
@@ -7,8 +8,14 @@ vi.mock("svelte", async (importOriginal) => ({
 	getContext: () => context.value,
 }));
 
-const { clientSyntaxRegistry, syntaxRegistry, SYNTAX_CONTEXT } =
-	await import("./syntax.ts");
+const {
+	CLAIMS_CONTEXT,
+	clientFrontMatterClaims,
+	clientSyntaxRegistry,
+	frontMatterClaims,
+	syntaxRegistry,
+	SYNTAX_CONTEXT,
+} = await import("./syntax.ts");
 
 describe("the browser's syntax registry", () => {
 	beforeEach(() => {
@@ -37,5 +44,28 @@ describe("the browser's syntax registry", () => {
 		expect(() => syntaxRegistry()).toThrow(
 			"The syntax registry is not provided by the root layout",
 		);
+	});
+
+	it("has the front-matter keys of the enabled plugins that declare them", () => {
+		expect(clientFrontMatterClaims([])).toEqual([]);
+		const claims = clientFrontMatterClaims(["builtin:attendance"]);
+		expect(claims.map((claim) => claim.pluginId)).toEqual([
+			"builtin:attendance",
+		]);
+		expect(Object.keys(claims[0]!.keys)).toEqual(["attendees"]);
+		// A protocol without attendance has no such key, and that must not make its front matter invalid.
+		expect(v.safeParse(claims[0]!.keys.attendees!, undefined).success).toBe(
+			true,
+		);
+		// A plugin that declares no key claims nothing.
+		expect(clientFrontMatterClaims(["builtin:people"])).toEqual([]);
+	});
+
+	it("gives the claims the root layout provides, and none without them", () => {
+		expect(frontMatterClaims()).toEqual([]);
+		const claims = clientFrontMatterClaims(["builtin:attendance"]);
+		context.value = claims;
+		expect(frontMatterClaims()).toBe(claims);
+		expect(typeof CLAIMS_CONTEXT).toBe("symbol");
 	});
 });

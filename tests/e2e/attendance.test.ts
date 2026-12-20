@@ -130,6 +130,80 @@ test("ticking a registered person writes the person into the source of the proto
 	await expectAccessible();
 });
 
+test("ticking a registered person does not make the visual editor call the attendees key unused", async ({
+	page,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Vita Visual");
+	const suffix = randomUUID().slice(0, 8);
+	const { id, shortName } = await createType(page, suffix);
+	const slug = await createProtocol(page, id, shortName);
+
+	// A person of the registry, created on the people page; its id is shown as the page heading.
+	const name = `Vilma Visual ${suffix}`;
+	await gotoHydrated("/x/builtin/people");
+	await page
+		.getByRole("region", { name: "Add person" })
+		.getByRole("textbox")
+		.first()
+		.fill(name);
+	await page.getByRole("button", { name: "Create person" }).click();
+	const heading = await page
+		.getByRole("heading", { level: 2, name: /P-\d+/ })
+		.textContent();
+	const personId = heading?.match(/P-\d+/)?.[0];
+	expect(personId).toBeTruthy();
+
+	// Ticking the person in the sidebar adds the entry to the source text, which the editor shows.
+	await gotoHydrated(`/protocols/${slug}`);
+	await page
+		.getByRole("combobox", { name: "Layout", exact: true })
+		.selectOption("visual");
+	const details = page.getByRole("complementary", { name: "Protocol details" });
+	await details
+		.getByRole("combobox", { name: "Add a person from the registry" })
+		.fill(name);
+	await page.getByRole("option", { name }).click();
+	await details.getByRole("button", { name: "Add to attendance" }).click();
+	await expect(
+		details.getByRole("listitem").filter({ hasText: name }),
+	).toBeVisible();
+	// The room delivers the server-side write to the open editor: the front matter holds the entry, and
+	// the key is claimed by the attendance plugin, so no diagnostic calls it unused.
+	await page
+		.getByRole("combobox", { name: "Layout", exact: true })
+		.selectOption("source");
+	await expect(
+		page.getByRole("textbox", { name: /Protocol source text/ }),
+	).toContainText(personId!, { timeout: 10_000 });
+	await page
+		.getByRole("combobox", { name: "Layout", exact: true })
+		.selectOption("visual");
+	await expect(
+		page.getByRole("textbox", { name: "Protocol text, visual view" }),
+	).toBeVisible();
+	// The markers are drawn once the lint has run: an unknown block, typed into the text, is always among them.
+	await page
+		.getByRole("combobox", { name: "Layout", exact: true })
+		.selectOption("source");
+	const text = page.getByRole("textbox", { name: /Protocol source text/ });
+	await text.click();
+	await page.keyboard.press("Control+End");
+	await page.keyboard.type("\n```motoin\n```\n");
+	await expect(text).toContainText("```motoin");
+	await page
+		.getByRole("combobox", { name: "Layout", exact: true })
+		.selectOption("visual");
+	await expect(
+		page.getByRole("button", { name: /^Must be fixed: The block type motoin/ }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: /front matter key attendees/ }),
+	).toHaveCount(0);
+	await expectAccessible();
+});
+
 test.describe("the statistics page in German", () => {
 	test.use({ locale: "de-DE" });
 
