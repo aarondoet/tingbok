@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import { userEvent } from "vitest/browser";
 import Example from "./A.example.svelte";
 import A from "./A.svelte";
@@ -35,5 +36,22 @@ describe("A", () => {
 		expect(document.activeElement).toBe(link);
 		expect(getComputedStyle(link).outlineStyle).toBe("solid");
 		expect(link.className).toContain("font-bold");
+	});
+
+	it("reaches the target size of each pointer when it stands alone, and not inside a sentence", async () => {
+		const screen = await render(A, {
+			href: "/docs",
+			standalone: true,
+			children: text("x"),
+		});
+		const link = screen.getByRole("link").element();
+		await forEachPointer(async (mode) => {
+			const { width, height } = link.getBoundingClientRect();
+			const min = mode === "coarse" ? 44 : 24;
+			expect(width).toBeGreaterThanOrEqual(min);
+			expect(height).toBeGreaterThanOrEqual(min);
+		});
+		await screen.rerender({ standalone: false });
+		expect(getComputedStyle(link).display).toBe("inline");
 	});
 });

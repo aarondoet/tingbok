@@ -330,6 +330,9 @@ describe("Combobox", () => {
 		await forEachPointer(async (mode) => {
 			const min = mode === "coarse" ? 44 : 24;
 			expect(frame.getBoundingClientRect().height).toBeGreaterThanOrEqual(min);
+			expect(
+				input.element().getBoundingClientRect().height,
+			).toBeGreaterThanOrEqual(min);
 			expect(option.getBoundingClientRect().height).toBeGreaterThanOrEqual(min);
 		});
 	});
