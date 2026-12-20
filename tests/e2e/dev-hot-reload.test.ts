@@ -262,11 +262,16 @@ test.describe("development server hot reload", () => {
 			groups: ["admin"],
 		});
 		await signInAs(page, email);
-		await page.goto("/admin/plugins");
-		await page.getByRole("button", { name: "Enable Hot reload" }).click();
-		await expect(
-			page.getByRole("button", { name: "Disable Hot reload" }),
-		).toBeVisible();
+		// The first request compiles the page, and vite may then re-optimise its dependencies and reload the
+		// page, which aborts a click made before it. Enabling is idempotent, so the whole step is retried.
+		await playwrightExpect(async () => {
+			await page.goto("/admin/plugins");
+			const enable = page.getByRole("button", { name: "Enable Hot reload" });
+			if (await enable.isVisible()) await enable.click();
+			await playwrightExpect(
+				page.getByRole("button", { name: "Disable Hot reload" }),
+			).toBeVisible({ timeout: 15_000 });
+		}).toPass({ timeout: 90_000, intervals: [1_000, 2_000, 5_000] });
 		await page.goto(ROUTE);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Heading one",
