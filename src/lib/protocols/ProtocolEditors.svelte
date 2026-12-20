@@ -336,6 +336,7 @@
 			{ytext}
 			{registry}
 			{lint}
+			{quickFixes}
 			canEdit={!readOnly}
 			{indexing}
 			{hasInternal}
