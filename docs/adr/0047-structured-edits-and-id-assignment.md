@@ -43,6 +43,7 @@ No snapshot of the SDK is stored in the repository. The plugin API snapshots (AD
 
 - One patch path serves editors, shorthand, forms and ID assignment, with one set of invariants and one undo story (ADR 0004).
 - Race safety: the IDs are allocated before the write, but the write re-reads the text. A concurrent edit that removes a node leaves its ID unused, which costs one number in that namespace's sequence. Sequences have gaps; no ID is ever reused.
+- Typing at the same place at the same time: the pass writes with a Yjs client ID above those of the editors (`yieldToTyping`), so an ID at the end of a line always comes after the letters typed there. The compile job also waits for a pause in the typing (decided 2026-12-20).
 - A declined entry is offered again in each round that writes something. This costs an extra `assign()` call per round for person entries, and the people plugin's `assign()` does nothing for them.
 - The ID pass writes only the nodes it names. Other text is untouched, and the edit is attributed to the origin it is given (the `system` origin for ID assignment).
 - The task-line rule needs the todo plugin to set `taskLines`. Until P8-5, task lines get no IDs from the pass.

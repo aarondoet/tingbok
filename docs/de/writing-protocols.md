@@ -82,7 +82,7 @@ Setze einen Wert mit Leerzeichen in Anführungszeichen. Die Status stehen im [Sp
 
 ## Nummern und spätere Protokolle
 
-Aufgaben, Anträge und Sitzungen bekommen beim Kompilieren eine Nummer, zum Beispiel `T-17`. Eine neue Nummer tippst du nie selbst. Um etwas in einem späteren Protokoll weiterzuführen, schreibst du dort die Nummer noch einmal und nur das, was sich geändert hat: `- [x] {#T-17}` markiert die Aufgabe dort als erledigt, alles andere bleibt, wie es war.
+Aufgaben, Anträge und Sitzungen bekommen beim Kompilieren eine Nummer, zum Beispiel `T-17`. Tippt gerade jemand, wartet das Kompilieren auf eine kurze Pause, höchstens 15 Sekunden. Eine neue Nummer tippst du nie selbst. Um etwas in einem späteren Protokoll weiterzuführen, schreibst du dort die Nummer noch einmal und nur das, was sich geändert hat: `- [x] {#T-17}` markiert die Aufgabe dort als erledigt, alles andere bleibt, wie es war.
 
 ## Kurzschreibweise
 

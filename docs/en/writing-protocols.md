@@ -82,7 +82,7 @@ Quote a value that contains a space. The [cheat sheet](cheat-sheet.md#todo-statu
 
 ## Numbers and later protocols
 
-Todos, motions and meetings get a number when the protocol is compiled, such as `T-17`. You never type a new number yourself. To carry an item on in a later protocol, write its number again and only what has changed: `- [x] {#T-17}` marks the todo as done there, and everything else stays as it was.
+Todos, motions and meetings get a number when the protocol is compiled, such as `T-17`. If somebody is typing at that moment, the compile waits for a short pause, at most 15 seconds. You never type a new number yourself. To carry an item on in a later protocol, write its number again and only what has changed: `- [x] {#T-17}` marks the todo as done there, and everything else stays as it was.
 
 ## Shorthand
 

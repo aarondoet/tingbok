@@ -17,9 +17,10 @@ export const POSTGRES_IMAGE = "postgres:19";
 /**
  * The connection limit of the test servers. PostgreSQL's default of 100 is too few for the
  * multi-instance layer, where several files run at once and each starts app instances with their
- * own pools and job-queue connections.
+ * own pools and job-queue connections. The plugins' logins are refused first, because the last slots
+ * are kept for superusers, and the driver then tries again after growing pauses of seconds.
  */
-export const POSTGRES_MAX_CONNECTIONS = 300;
+export const POSTGRES_MAX_CONNECTIONS = 1000;
 
 /** The server command that applies `POSTGRES_MAX_CONNECTIONS` to a Testcontainers `postgres:19`. */
 export const POSTGRES_COMMAND = [

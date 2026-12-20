@@ -78,6 +78,19 @@ export async function readDocument(
 	return { doc, upToId: updates.at(-1)?.id ?? state?.upToId ?? 0 };
 }
 
+/** The client IDs of `yieldToTyping`: the top 2^32 of the 2^53 that Yjs draws its own from. */
+const YIELDING_CLIENTS = 2 ** 32;
+
+/**
+ * Makes the coming edits of a loaded document lose against typing. When two people insert at the same place
+ * at the same time, Yjs puts the text of the higher client ID last. With an ID above those of the editors, what
+ * the server adds at the end of a line comes after the letters being typed there and never splits a word.
+ */
+export function yieldToTyping(doc: Y.Doc): void {
+	const [offset] = crypto.getRandomValues(new Uint32Array(1));
+	doc.clientID = Number.MAX_SAFE_INTEGER - YIELDING_CLIENTS + 1 + offset!;
+}
+
 /** The shared lock of an append: taken before the id is allocated, held until the commit. */
 export async function lockProtocolShared(
 	tx: Transaction,

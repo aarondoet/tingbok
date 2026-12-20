@@ -31,6 +31,7 @@ import {
 	readDocument,
 	SOURCE_TEXT,
 	staleProtocols,
+	yieldToTyping,
 } from "../protocol-access/document.ts";
 import type { AppendIn } from "../protocol-access/history.ts";
 import { indexableTree, projectTree } from "./project.ts";
@@ -133,6 +134,7 @@ export async function indexProtocol(
 		await lockProtocolShared(tx, protocolId);
 		const { doc, upToId: loadedUpTo } = await readDocument(tx, protocolId);
 		let upToId = loadedUpTo;
+		yieldToTyping(doc);
 		const source = doc.get(SOURCE_TEXT) as Y.Node;
 
 		// The ID pass writes into a copy of the loaded document; its difference is the system update.
