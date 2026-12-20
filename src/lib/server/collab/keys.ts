@@ -42,3 +42,9 @@ export const INDEX_DELAY = Temporal.Duration.from({ seconds: 2 });
 
 /** The keyed job that compiles one protocol's tracked items; its key is the protocol id. */
 export const COMPILE_JOB = "core:indexer/compile";
+
+/** A queued compile waits until nobody has typed for this long, so it numbers finished lines. */
+export const COMPILE_PAUSE = Temporal.Duration.from({ seconds: 2 });
+
+/** A compile waits for a pause at most this long; then it runs while people type. */
+export const COMPILE_MAX_WAIT = Temporal.Duration.from({ seconds: 15 });

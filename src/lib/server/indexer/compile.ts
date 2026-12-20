@@ -5,7 +5,8 @@
  * plugins' `index` handlers of those namespaces in `compile` mode (each reconciles in its own plugin
  * transaction, idempotently), and records `compiled_at` and `compiled_up_to_id`. A crash rolls the
  * transaction back and the next run starts again, so it is completed, never half applied. The compile
- * is a keyed job per protocol; deleting a protocol reconciles against an empty text.
+ * is a keyed job per protocol that waits for a pause in the typing; deleting a protocol reconciles against an
+ * empty text.
  */
 import * as Y from "@y/y";
 import { eq } from "drizzle-orm";
@@ -18,12 +19,17 @@ import { auditProtocolCompiled } from "../audit/core.ts";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
-import { COMPILE_JOB } from "../collab/keys.ts";
+import {
+	COMPILE_JOB,
+	COMPILE_MAX_WAIT,
+	COMPILE_PAUSE,
+} from "../collab/keys.ts";
 import type { JobDefinition, Jobs } from "../jobs/types.ts";
 import {
 	lockProtocolShared,
 	readDocument,
 	SOURCE_TEXT,
+	yieldToTyping,
 } from "../protocol-access/document.ts";
 import { indexLockKey, type IndexerDeps } from "./index.ts";
 import { indexableTree } from "./project.ts";
@@ -111,6 +117,7 @@ export async function compileProtocol(
 		await lockProtocolShared(tx, protocolId);
 		const { doc, upToId: loadedUpTo } = await readDocument(tx, protocolId);
 		let upToId = loadedUpTo;
+		yieldToTyping(doc);
 		const source = doc.get(SOURCE_TEXT) as Y.Node;
 		const before = Y.encodeStateVector(doc);
 		const idsAssigned = await assignIds(source, registry, {
@@ -188,18 +195,58 @@ const RETRY = {
 	maxDelaySeconds: 3600,
 } as const;
 
-/** The compile job, keyed by protocol: a second request while one is queued is dropped. */
-export function compileJobs(deps: IndexerDeps): JobDefinition[] {
+/** The data of the compile job. `waitUntil` is set once the job waits for a pause: the instant it stops waiting. */
+type CompileJob = { protocolId: string; waitUntil?: string };
+
+/** Whether somebody has typed in the protocol within the last `COMPILE_PAUSE`. */
+async function isTyping(
+	{ database }: IndexerDeps,
+	protocolId: string,
+	now: Temporal.Instant,
+): Promise<boolean> {
+	const newest = await database.query.documentUpdate.findFirst({
+		columns: { createdAt: true },
+		where: { protocolId, actorKind: "user" },
+		orderBy: { id: "desc" },
+	});
+	return (
+		newest !== undefined &&
+		Temporal.Instant.compare(newest.createdAt.add(COMPILE_PAUSE), now) > 0
+	);
+}
+
+/**
+ * The compile job, keyed by protocol: a second request while one is queued is dropped. While people type it
+ * queues itself again, for at most `COMPILE_MAX_WAIT`, so that an ID is not written into an unfinished line.
+ */
+export function compileJobs(
+	deps: IndexerDeps,
+	jobs: () => Pick<Jobs, "enqueue">,
+	clock: () => Temporal.Instant = () => Temporal.Now.instant(),
+): JobDefinition[] {
 	return [
 		{
 			name: COMPILE_JOB,
 			keyed: true,
 			retry: RETRY,
 			handler: async (data) => {
-				await compileProtocol(
-					deps,
-					(data as { protocolId: string }).protocolId,
-				);
+				const { protocolId, waitUntil } = data as CompileJob;
+				const now = clock();
+				const end = waitUntil
+					? Temporal.Instant.from(waitUntil)
+					: now.add(COMPILE_MAX_WAIT);
+				if (
+					Temporal.Instant.compare(now, end) < 0 &&
+					(await isTyping(deps, protocolId, now))
+				) {
+					await jobs().enqueue(
+						COMPILE_JOB,
+						{ protocolId, waitUntil: end.toString() },
+						{ singletonKey: protocolId, delay: COMPILE_PAUSE },
+					);
+					return;
+				}
+				await compileProtocol(deps, protocolId);
 			},
 		},
 	];

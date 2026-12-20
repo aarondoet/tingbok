@@ -5,12 +5,14 @@ import * as Y from "@y/y";
 import * as v from "valibot";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { SyntaxNode } from "@tingbok/plugin-sdk";
+import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createCollabStore, seedDocument } from "../collab/store.ts";
+import { COMPILE_PAUSE } from "../collab/keys.ts";
 import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
@@ -283,7 +285,7 @@ describe("compiling a protocol", () => {
 
 	it("defines a keyed job that compiles, and enqueues it once per protocol", async () => {
 		const id = await newProtocol(TEXT);
-		const [job] = compileJobs(deps());
+		const [job] = compileJobs(deps(), () => ({ enqueue: async () => null }));
 		expect(job).toMatchObject({ name: COMPILE_JOB, keyed: true });
 		await (job!.handler as (data: object) => Promise<void>)({
 			protocolId: id,
@@ -308,6 +310,86 @@ describe("compiling a protocol", () => {
 			{ protocolId: id },
 			{ singletonKey: id },
 		]);
+	});
+});
+
+describe("the compile job while somebody types", () => {
+	const enqueued: unknown[][] = [];
+	const clock = new FakeClock("2026-11-05T18:00:00Z");
+	const run = (data: object) => {
+		const [job] = compileJobs(
+			deps(),
+			() => ({
+				enqueue: async (...args) => {
+					enqueued.push(args);
+					return "job";
+				},
+			}),
+			clock.now,
+		);
+		return (job!.handler as (data: object) => Promise<void>)(data);
+	};
+
+	/** Stores an update of a person, typed the given number of seconds ago. */
+	async function typed(protocolId: string, secondsAgo: number) {
+		await db.insert(documentUpdate).values({
+			protocolId,
+			update: Y.encodeStateAsUpdate(new Y.Doc()),
+			actorKind: "user",
+			createdAt: clock.now().subtract({ seconds: secondsAgo }),
+		});
+	}
+
+	it("waits for a pause, and compiles after it", async () => {
+		enqueued.length = 0;
+		const id = await newProtocol(TEXT);
+		await typed(id, 1);
+		await run({ protocolId: id });
+		expect(items.get(id)).toBeUndefined();
+		expect(enqueued).toEqual([
+			[
+				COMPILE_JOB,
+				{ protocolId: id, waitUntil: "2026-11-05T18:00:15Z" },
+				{ singletonKey: id, delay: COMPILE_PAUSE },
+			],
+		]);
+		clock.advance({ seconds: 2 });
+		await run(enqueued[0]![1] as object);
+		expect(items.get(id)).toHaveLength(2);
+		expect(enqueued).toHaveLength(1);
+	});
+
+	it("keeps the end of the wait, and compiles then although people still type", async () => {
+		enqueued.length = 0;
+		const id = await newProtocol(TEXT);
+		const waitUntil = clock.now().add({ seconds: 5 }).toString();
+		await typed(id, 0);
+		await run({ protocolId: id, waitUntil });
+		expect(enqueued[0]![1]).toEqual({ protocolId: id, waitUntil });
+		clock.advance({ seconds: 5 });
+		await typed(id, 0);
+		await run({ protocolId: id, waitUntil });
+		expect(enqueued).toHaveLength(1);
+		expect(items.get(id)).toHaveLength(2);
+	});
+});
+
+describe("an ID assigned while a line is typed", () => {
+	it("comes after the letters typed at the same time", async () => {
+		// Yjs decides such a tie by the client ID, which is random for a person: try several.
+		for (let i = 0; i < 12; i++) {
+			const id = await newProtocol("- [ ] Call the printe");
+			const { doc } = await store.load(id);
+			const source = doc.get("source") as Y.Node;
+			source.insert(source.length, "r");
+			const letter = Y.encodeStateAsUpdate(doc);
+			await compileProtocol(deps(), id);
+			await store.append(id, letter, { kind: "system" });
+			const merged = (await store.load(id)).doc.get("source") as Y.Node;
+			expect(merged.toString()).toMatch(
+				/^- \[ \] Call the printer \{#T-\d+\}\n?$/,
+			);
+		}
 	});
 });
 

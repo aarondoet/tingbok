@@ -95,7 +95,7 @@ export async function startJobs(
 		...(await webhookJobs()),
 		...collabJobs({ database: db() }),
 		...(await indexerJobs(indexerDeps!, () => jobs())),
-		...compileJobs(indexerDeps!),
+		...compileJobs(indexerDeps!, jobs),
 		...publishJobs(
 			{ database: db(), hooks: hookEngine.core },
 			await getTimezone(),
