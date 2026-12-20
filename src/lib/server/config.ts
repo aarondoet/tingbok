@@ -140,6 +140,8 @@ export type PdfConfig = {
 	timeoutSeconds: number;
 	/** Whether Chromium starts with `--no-sandbox` (the container image). */
 	noSandbox: boolean;
+	/** A font file that replaces the bundled font in every PDF; undefined uses the bundled font. */
+	fontFile: string | undefined;
 };
 
 /** The update check of pinned plugins (#lib/plugin-runtime/update-check.ts). */
@@ -449,6 +451,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			poolSize: values.PDF_POOL_SIZE,
 			timeoutSeconds: values.PDF_TIMEOUT_SECONDS,
 			noSandbox: values.PDF_NO_SANDBOX,
+			fontFile: values.PDF_FONT_FILE,
 		},
 		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,
@@ -684,6 +687,7 @@ const DEFAULTS = new Set([
 	"STORAGE_ORPHAN_GRACE_SECONDS",
 	"PDF_POOL_SIZE",
 	"PDF_TIMEOUT_SECONDS",
+	"PDF_FONT_FILE",
 	"LOG_LEVEL",
 	"SECRETS_DIR",
 ]);

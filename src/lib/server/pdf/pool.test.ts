@@ -5,6 +5,7 @@ import {
 	PdfUnavailableError,
 	type PdfBrowser,
 	type PdfContext,
+	withFontCss,
 } from "./pool.ts";
 
 const rendered = { html: "<p>x</p>", header: "<i></i>", footer: "<b></b>" };
@@ -46,7 +47,56 @@ function fakeBrowser() {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+describe("withFontCss", () => {
+	it("puts the font CSS first in the head", () => {
+		expect(
+			withFontCss(
+				"<html><head><style>p{}</style></head></html>",
+				"@font-face{}",
+			),
+		).toBe(
+			"<html><head>\n<style>@font-face{}</style><style>p{}</style></head></html>",
+		);
+	});
+
+	it("leaves the page as it is without CSS", () => {
+		expect(withFontCss("<html><head></head></html>", "")).toBe(
+			"<html><head></head></html>",
+		);
+	});
+});
+
 describe("the PDF pool", () => {
+	it("prints the page with the export font's CSS in its head", async () => {
+		const setContent = vi.fn(async () => {});
+		const browser: PdfBrowser = {
+			newContext: async () => ({
+				close: async () => {},
+				newPage: async () => ({
+					setContent,
+					pdf: async () => new Uint8Array([7]),
+				}),
+			}),
+			close: async () => {},
+			isConnected: () => true,
+		};
+		const pool = createPdfPool({
+			launch: async () => browser,
+			size: 1,
+			timeoutMs: 1000,
+			fontCss: "@font-face{font-family:x}",
+		});
+		await pool.render({
+			html: "<html><head></head><body>x</body></html>",
+			header: "",
+			footer: "",
+		});
+		expect(setContent).toHaveBeenCalledWith(
+			"<html><head>\n<style>@font-face{font-family:x}</style></head><body>x</body></html>",
+			{ waitUntil: "load" },
+		);
+	});
+
 	it("prints in an isolated context without scripts or network and closes it", async () => {
 		const fake = fakeBrowser();
 		const pool = createPdfPool({

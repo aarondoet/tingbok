@@ -43,7 +43,15 @@ export type PdfPoolOptions = {
 	/** The most pages printing at the same time. */
 	size: number;
 	timeoutMs: number;
+	/** The CSS that defines the export font, put in the head of every page (see `fonts.ts`). */
+	fontCss?: string;
 };
+
+/** The page with the export font's CSS in its head. Without CSS the page is returned as it is. */
+export function withFontCss(html: string, css: string): string {
+	if (css === "") return html;
+	return html.replace("<head>", `<head>\n<style>${css}</style>`);
+}
 
 /** The export did not finish in time. */
 export class PdfTimeoutError extends Error {
@@ -115,7 +123,9 @@ export function createPdfPool(options: PdfPoolOptions): PdfPool {
 		opened(context);
 		try {
 			const page = await context.newPage();
-			await page.setContent(rendered.html, { waitUntil: "load" });
+			await page.setContent(withFontCss(rendered.html, options.fontCss ?? ""), {
+				waitUntil: "load",
+			});
 			return await page.pdf({
 				format: "A4",
 				preferCSSPageSize: true,
