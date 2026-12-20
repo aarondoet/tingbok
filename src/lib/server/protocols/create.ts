@@ -205,7 +205,8 @@ async function insertProtocol(
 			slug,
 			typeId: type.id,
 			typeName: type.name,
-			date: date.toString(),
+			// The webhook contract carries the day only; a planned time stays in the protocol and the audit entry.
+			date: day.toString(),
 		},
 	});
 	await change.hooks.run(
