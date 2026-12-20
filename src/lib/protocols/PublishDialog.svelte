@@ -31,6 +31,10 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { publish } from "#lib/remote/protocols.remote.ts";
 	import { ProtocolAction } from "#lib/remote/protocols.schema.ts";
+	import {
+		fixOutcomeMessage,
+		type QuickFixes,
+	} from "#lib/editor/diagnostics/quickfixes.ts";
 	import { blocksPublish } from "#lib/syntax/diagnostics.ts";
 	import type { LintOptions } from "#lib/syntax/lint.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -43,6 +47,8 @@
 		ytext: Y.Node;
 		registry: SyntaxRegistry;
 		lint: LintOptions;
+		/** The quick fixes of the editors, for a user who may edit; the checklist offers them too. */
+		quickFixes?: QuickFixes;
 		canEdit: boolean;
 		/** The effective indexing of the public page. */
 		indexing: "index" | "noindex";
@@ -60,6 +66,7 @@
 		ytext,
 		registry,
 		lint,
+		quickFixes,
 		canEdit,
 		indexing,
 		hasInternal,
@@ -85,7 +92,7 @@
 	const origin = {};
 
 	function refresh(): void {
-		items = diagnosticItems(ytext.toString(), lint);
+		items = diagnosticItems(ytext.toString(), lint, quickFixes);
 	}
 
 	// The list follows the text while the dialog is open (an ignore action edits it).
@@ -106,6 +113,21 @@
 				item.diagnostic.suppression !== undefined,
 		),
 	);
+
+	/** Applies a quick fix of a blocker as one undo step and tells what it did. */
+	function fix(item: DiagnosticItem, id: string): void {
+		const status = (quickFixes as QuickFixes).apply(
+			{ ytext, registry, origin },
+			item.diagnostic,
+			id,
+		);
+		const label = (
+			item.fixes.find((option) => option.id === id) as {
+				label: string;
+			}
+		).label;
+		announcement = fixOutcomeMessage(status, label);
+	}
 
 	function ignore(
 		item: DiagnosticItem,
@@ -141,6 +163,7 @@
 							availability={item.availability}
 							{canEdit}
 							fixes={item.fixes}
+							onFix={(id) => fix(item, id)}
 							onAction={(action, reason) => ignore(item, action, reason)}
 							onGoTo={() => goTo(item)}
 						/>

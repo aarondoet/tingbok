@@ -4,6 +4,8 @@ import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { CORE_REGISTRY } from "#lib/editor/bridge/schema.ts";
+import { createQuickFixes } from "#lib/editor/diagnostics/quickfixes.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import PublishDialog from "./PublishDialog.svelte";
 
 const remote = vi.hoisted(() => ({
@@ -128,6 +130,59 @@ describe("the publish dialog", () => {
 		await expect
 			.element(screen.getByRole("button", { name: "Publish protocol" }))
 			.toBeDisabled();
+	});
+
+	it("offers the quick fix of a blocker, applies it and says what it did", async () => {
+		const text = "---\ndate: +1w\n---\n\n## A\n";
+		const base = props(text);
+		// With the meeting type the front matter is checked against its schema.
+		const options = {
+			...base,
+			lint: { ...base.lint, meetingType: { short: "T", fields: [] } },
+		};
+		const quickFixes = createQuickFixes({
+			registry: CORE_REGISTRY,
+			lint: options.lint,
+			rules: {
+				protocol: {
+					id: "p",
+					date: Temporal.PlainDate.from("2027-03-01"),
+					status: "in-progress",
+				},
+				type: { id: "t", shortName: "T" },
+				settings: {},
+			},
+			now: () => Temporal.Instant.from("2026-12-09T10:00:00Z"),
+		});
+		const screen = await render(PublishDialog, { ...options, quickFixes });
+		await expect
+			.element(screen.getByRole("button", { name: "Publish protocol" }))
+			.toBeDisabled();
+		await screen
+			.getByRole("button", { name: /^Replace with 2026-12-16/ })
+			.click();
+		expect(options.ytext.toString()).toBe(
+			"---\ndate: 2026-12-16\n---\n\n## A\n",
+		);
+		await expect
+			.element(screen.getByText("Nothing blocks publishing."))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText(/Fixed: Replace with 2026-12-16/))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Publish protocol" }))
+			.toBeEnabled();
+	});
+
+	it("shows no quick fix without the provider, which only a user who may edit gets", async () => {
+		const screen = await render(PublishDialog, props(ERROR_TEXT));
+		await expect
+			.element(screen.getByText("Problems that block publishing"))
+			.toBeVisible();
+		expect(
+			screen.getByRole("list", { name: "Quick fixes" }).elements(),
+		).toEqual([]);
 	});
 
 	it("closes when a diagnostic's text is asked for", async () => {

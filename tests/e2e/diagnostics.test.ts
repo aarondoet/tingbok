@@ -143,3 +143,74 @@ test("the publish checklist lists a blocker, keeps publishing off, and allows it
 		dialog.getByRole("button", { name: "Publish protocol" }),
 	).toBeEnabled();
 });
+
+/** Types a task line with the value `due` at the end of the draft and opens the publish checklist. */
+async function openChecklistWithDue(
+	page: import("@playwright/test").Page,
+	due: string,
+) {
+	await source(page).click();
+	await page.keyboard.press("Control+End");
+	await page.keyboard.type(`\n- [ ] Call the printer {due=${due}}\n`);
+	await expect(source(page)).toContainText(`{due=${due}}`);
+	await page.getByRole("button", { name: "Publish…" }).click();
+	return page.getByRole("dialog");
+}
+
+test("the publish checklist applies the quick fix of an error and then allows publishing", async ({
+	page,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Quinn Quickfix");
+	await draftProtocol(page);
+
+	// A relative date in the front matter is an error with a fix that resolves it at the click.
+	await source(page).click();
+	await page.keyboard.press("Control+Home");
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Shift+End");
+	await page.keyboard.type("date: +1w");
+	await expect(source(page)).toContainText("date: +1w");
+	await page.getByRole("button", { name: "Publish…" }).click();
+	const dialog = page.getByRole("dialog");
+	await expect(
+		dialog.getByRole("button", { name: "Publish protocol" }),
+	).toBeDisabled();
+	await expectAccessible();
+	await dialog
+		.getByRole("button", { name: /^Replace with \d{4}-\d{2}-\d{2}/ })
+		.click();
+	await expect(source(page)).not.toContainText("date: +1w");
+	await expect(dialog.getByText("Nothing blocks publishing.")).toBeVisible();
+	await expect(
+		dialog.getByRole("button", { name: "Publish protocol" }),
+	).toBeEnabled();
+});
+
+test("the publish checklist ignores an error with a reason and allows publishing", async ({
+	page,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Ida Ignore");
+	await draftProtocol(page);
+
+	const dialog = await openChecklistWithDue(page, "soon");
+	await expect(
+		dialog.getByRole("button", { name: "Publish protocol" }),
+	).toBeDisabled();
+	await dialog
+		.getByRole("textbox", { name: /Reason for ignoring/ })
+		.fill("agreed at the meeting");
+	await dialog
+		.getByRole("button", { name: /^Ignore and allow publishing/ })
+		.click();
+	await expect(dialog.getByText("Ignored errors (1)")).toBeVisible();
+	await expect(
+		dialog.getByRole("button", { name: "Publish protocol" }),
+	).toBeEnabled();
+	await expect(source(page)).toContainText("lint-ignore core/schema-invalid");
+	await expectAccessible();
+	await page.emulateMedia({ colorScheme: "dark" });
+	await expectAccessible();
+	await page.emulateMedia({ colorScheme: "light" });
+});
