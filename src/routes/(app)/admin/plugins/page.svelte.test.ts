@@ -13,6 +13,8 @@ const outcomes = vi.hoisted(() => ({
 	purge: {} as Record<string, { purged: true }>,
 	// The plugin ids whose forms were submitted, in order.
 	submitted: [] as string[],
+	// What the next submit rejects with, if anything (a refused enable answers with the typed error).
+	rejection: undefined as unknown,
 	// The settings saved, in order, and the issues the next save answers with.
 	saves: [] as { id: string; patch: Record<string, unknown> }[],
 	saveIssues: [] as { path: string; message: string }[],
@@ -41,7 +43,11 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 						element: form,
 						submit: () => {
 							outcomes.submitted.push(String(new FormData(form).get("id")));
-							return Object.assign(Promise.resolve(true), {
+							const answer =
+								outcomes.rejection === undefined
+									? Promise.resolve(true)
+									: Promise.reject(outcomes.rejection);
+							return Object.assign(answer, {
 								updates: () => {},
 							});
 						},
@@ -230,6 +236,29 @@ describe("the plugin admin page", () => {
 			.element(page.getByRole("button", { name: "Enable Alpha notes" }))
 			.toBeVisible();
 		await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+	});
+
+	it("shows the reason an enable was refused beside the plugin, and clears it on the next try", async () => {
+		const screen = await render(Page, {
+			data: { epoch: 3, plugins, settings: {} },
+		} as never);
+		const enable = screen.getByRole("button", { name: "Enable Alpha notes" });
+		outcomes.rejection = {
+			status: 409,
+			body: {
+				message: "The plugin cannot run with the plugins that are enabled.",
+			},
+		};
+		await enable.click();
+		await expect
+			.element(screen.getByRole("alert"))
+			.toHaveTextContent(
+				"The plugin cannot run with the plugins that are enabled.",
+			);
+		await expectNoAxeViolationsInBothThemes();
+		outcomes.rejection = undefined;
+		await enable.click();
+		await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it("asks before disabling a plugin, and disables it once confirmed", async () => {

@@ -45,10 +45,12 @@ test("an admin cannot enable Attendance while the People plugin it needs is disa
 	).toBeVisible();
 
 	// Attendance needs People: the server refuses the enable with 409, and Attendance stays off. The
-	// refusal reaches the page as the error page, not as a message beside the plugin.
+	// reason is shown beside the plugin, not on the error page.
 	await page.getByRole("button", { name: "Enable Attendance" }).click();
-	await expect(page.getByText("Error 409", { exact: true })).toBeVisible();
-	await gotoHydrated("/admin/plugins");
+	await expect(
+		page.getByRole("row", { name: /Attendance/ }).getByRole("alert"),
+	).toHaveText("The plugin cannot run with the plugins that are enabled.");
+	await expect(page.getByText("Error 409", { exact: true })).toBeHidden();
 	await expect(
 		page.getByRole("button", { name: "Enable Attendance" }),
 	).toBeVisible();

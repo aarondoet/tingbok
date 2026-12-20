@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import {
+		Alert,
 		Badge,
 		Button,
 		Code,
@@ -29,6 +30,7 @@
 	import { getContext, onMount } from "svelte";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
+	import { failureText } from "#lib/errors.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { SettingsIssue } from "@tingbok/plugin-sdk/runtime";
 	import {
@@ -55,6 +57,21 @@
 	// The settings form's problems and saved state, per plugin, after its last save.
 	let issues: Record<string, SettingsIssue[]> = $state({});
 	let saved: Record<string, boolean> = $state({});
+
+	// The reason an enable was refused, per plugin: it stays beside the plugin, not on the error page.
+	let refusals: Record<string, string> = $state({});
+
+	/** The enhancer of a plugin's enable form: a refusal is shown beside the plugin. */
+	function enableFor(id: string) {
+		return async (form: { submit: () => PromiseLike<unknown> }) => {
+			refusals = { ...refusals, [id]: "" };
+			try {
+				await form.submit();
+			} catch (caught) {
+				refusals = { ...refusals, [id]: failureText(caught) };
+			}
+		};
+	}
 
 	/** The settings form's text for a key: the server resolved every key of the plugin's fields. */
 	function textOf(texts: Record<string, string>): (key: string) => string {
@@ -229,7 +246,10 @@
 								</Form>
 							{:else}
 								{@const purged = purge.for(plugin.id).result}
-								<Form form={enable.for(plugin.id)}>
+								<Form
+									form={enable.for(plugin.id)}
+									enhance={enableFor(plugin.id)}
+								>
 									<input
 										{...enable.for(plugin.id).fields.id.as("hidden", plugin.id)}
 									/>
@@ -242,6 +262,11 @@
 										{m.admin_plugins_enable()}
 									</Button>
 								</Form>
+								{#if refusals[plugin.id]}
+									<Alert kind="danger" role="alert">
+										{refusals[plugin.id]}
+									</Alert>
+								{/if}
 								{#if plugin.hasData}
 									<P>{m.admin_plugins_purge_hint()}</P>
 									<Form form={purge.for(plugin.id).preflight(PluginRef)}>
