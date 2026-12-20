@@ -59,6 +59,7 @@
 				<TableRow>
 					<TableHeaderCell scope="row">
 						<A
+							standalone
 							href={resolve("/(app)/admin/templates/[id]", { id: template.id })}
 						>
 							{template.name}

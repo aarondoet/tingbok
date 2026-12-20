@@ -251,11 +251,54 @@
 	.source-editor-host :global(.cm-content) {
 		font-family: ui-monospace, monospace;
 		min-height: 12rem;
+		caret-color: var(--color-fg);
+	}
+
+	/* CodeMirror's own colours are for a light page only; these follow the theme. */
+	.source-editor-host :global(.cm-gutters) {
+		border-color: var(--color-border);
+		background: var(--color-surface);
+		color: var(--color-muted);
+	}
+
+	.source-editor-host :global(.cm-tooltip) {
+		border-color: var(--color-border);
+		background: var(--color-surface);
+		color: var(--color-fg);
+	}
+
+	/* The summary of a collapsed section, as in the visual editor. */
+	.source-editor-host :global(.visual-fold-summary) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.source-editor-host :global(.visual-chip-internal) {
+		padding: 0 0.375rem;
+		border: 1px solid var(--color-danger-600);
+		border-radius: 0.25rem;
+		color: light-dark(var(--color-danger-800), var(--color-danger-400));
+		font-size: 0.75rem;
+	}
+
+	.source-editor-host :global(.visual-fold-part + .visual-fold-part::before) {
+		content: "·";
+		margin-inline-end: 0.25rem;
 	}
 
 	.source-editor-host :global(.cm-shorthand-ghost) {
 		color: var(--color-muted);
 		font-style: italic;
+	}
+
+	.source-editor-host :global(.source-fold-toggle) {
+		min-width: 24px;
+		min-height: 24px;
+		cursor: pointer;
 	}
 
 	/* Six author styles: a colour and an underline pattern, so no author is told apart by colour alone. */
@@ -347,6 +390,7 @@
 	}
 
 	@media (pointer: coarse) {
+		.source-editor-host :global(.source-fold-toggle),
 		:global(.source-problems-close) {
 			min-width: 44px;
 			min-height: 44px;

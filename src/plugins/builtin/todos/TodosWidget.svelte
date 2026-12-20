@@ -48,6 +48,6 @@
 				compact
 			/>
 		{/if}
-		<P><A href="/x/builtin/todos">{m.widget_more()}</A></P>
+		<P><A standalone href="/x/builtin/todos">{m.widget_more()}</A></P>
 	</section>
 {/if}

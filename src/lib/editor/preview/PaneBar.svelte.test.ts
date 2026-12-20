@@ -6,6 +6,7 @@ import {
 	expectNoAxeViolationsInBothThemes,
 } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import "../../../app.css";
 import PaneBar from "./PaneBar.svelte";
 
@@ -110,5 +111,24 @@ describe("PaneBar", () => {
 		});
 		await userEvent.tab();
 		expect(document.activeElement?.tagName).toBe("SELECT");
+	});
+
+	it("reaches the target size of each pointer", async () => {
+		const screen = await render(PaneBar, {
+			layout: "all",
+			publicView: false,
+			...handlers(),
+		});
+		const controls = [
+			screen.getByLabelText("Layout").element(),
+			...screen.getByRole("button").elements(),
+		];
+		expect(controls).toHaveLength(4);
+		await forEachPointer(async (mode) => {
+			for (const control of controls)
+				expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+					mode === "coarse" ? 44 : 24,
+				);
+		});
 	});
 });

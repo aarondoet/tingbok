@@ -21,10 +21,7 @@
 
 <li class="rounded border border-border p-2 text-sm">
 	<p class="flex flex-wrap items-center gap-1">
-		<A
-			href={todoHref(todo.id)}
-			class="inline-flex min-h-control min-w-control items-center pointer-coarse:min-h-touch pointer-coarse:min-w-touch"
-		>
+		<A standalone href={todoHref(todo.id)}>
 			{todo.id}
 		</A>
 		<Badge color={STATUS_COLOURS[todo.status]}>

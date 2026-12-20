@@ -2,6 +2,7 @@ import type { RootContent } from "hast";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { ATTACHMENT_BASE } from "#lib/attachments.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import HastNodes from "./HastNodes.svelte";
 
 const image = (src: string, alt = "A plan"): RootContent => ({
@@ -78,5 +79,43 @@ describe("images in the rendered text", () => {
 			context,
 		});
 		expect(screen.container.querySelector("img")).toBeNull();
+	});
+});
+
+describe("links in the rendered text", () => {
+	const text = (value: string): RootContent => ({ type: "text", value });
+	const element = (
+		tagName: string,
+		...children: RootContent[]
+	): Extract<RootContent, { type: "element" }> => ({
+		type: "element",
+		tagName,
+		properties: tagName === "a" ? { href: "#x" } : {},
+		children: children as Extract<RootContent, { type: "element" }>["children"],
+	});
+	const link = element("a", text("x"));
+
+	it("gives a link that stands alone the target size of each pointer", async () => {
+		const screen = await render(HastNodes, {
+			nodes: [element("p", link), element("p", element("strong", link))],
+		});
+		const links = screen.getByRole("link").elements();
+		expect(links).toHaveLength(2);
+		await forEachPointer(async (mode) => {
+			for (const one of links) {
+				const { width, height } = one.getBoundingClientRect();
+				const min = mode === "coarse" ? 44 : 24;
+				expect(width).toBeGreaterThanOrEqual(min);
+				expect(height).toBeGreaterThanOrEqual(min);
+			}
+		});
+	});
+
+	it("leaves a link inside a sentence in the line, also within emphasis", async () => {
+		const screen = await render(HastNodes, {
+			nodes: [element("p", text("See "), link, text("."), element("em", link))],
+		});
+		for (const one of screen.getByRole("link").elements())
+			expect(getComputedStyle(one).display).toBe("inline");
 	});
 });

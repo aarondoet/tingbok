@@ -248,4 +248,11 @@
 			scroll-behavior: auto;
 		}
 	}
+
+	@media (pointer: coarse) {
+		.preview-toggle {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
 </style>

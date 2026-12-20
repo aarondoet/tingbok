@@ -5,6 +5,6 @@
 </script>
 
 <Sidebar label="Administration" class="w-48">
-	<A href="#types">Meeting types</A>
-	<A href="#plugins">Plugins</A>
+	<A standalone href="#types">Meeting types</A>
+	<A standalone href="#plugins">Plugins</A>
 </Sidebar>

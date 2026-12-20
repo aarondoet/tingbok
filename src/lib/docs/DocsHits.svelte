@@ -9,10 +9,7 @@
 <ul class="flex flex-col gap-2">
 	{#each hits as hit (hit.href)}
 		<li>
-			<A
-				href={hit.href}
-				class="inline-flex min-h-6 items-center pointer-coarse:min-h-touch"
-			>
+			<A standalone href={hit.href}>
 				{hit.heading === undefined ? hit.page : `${hit.page}: ${hit.heading}`}
 			</A>
 			<p class="text-sm break-words text-muted">{hit.excerpt}</p>

@@ -33,6 +33,7 @@ Im visuellen Editor geht nichts verloren: Was er nicht ändert, bleibt genau so,
 ## Der visuelle Editor
 
 - Die **Werkzeugleiste** hat Rückgängig und Wiederholen, Überschriften, Formatierungen, Listen, Tabellen und Links. **Einfügen** fügt einen Block ein, **Bild…** ein angehängtes Bild.
+- Drücke Eingabe am Ende eines Absatzes, einer Liste oder eines Blocks, um darunter eine neue Zeile zu beginnen. Die anderen sehen die Zeile, sobald du etwas hineinschreibst.
 - Tippe `/` am Anfang einer leeren Zeile, um einen Block ohne Maus auszuwählen.
 - Verschiebe einen Tagesordnungspunkt mit seinen Pfeil-Schaltflächen oder durch Ziehen am Griff. Alles darin wandert mit.
 - **Intern** markiert den ausgewählten Teil als intern oder nimmt die Markierung weg. Interne Teile tragen ein Schloss und das Wort „Intern“.
@@ -57,7 +58,9 @@ Auf dem Mac nimmst du Cmd statt Strg.
 | Strg+Umschalt+Z | Sie wiederholen |
 | Tab am Ende einer Zeile in Kurzschreibweise | Die Zeile erweitern. Sonst führt Tab zum nächsten Bedienelement |
 | Strg+Eingabe am Ende einer solchen Zeile | Die Zeile erweitern (Quelltext-Editor) |
+| Eingabe am Ende eines Blocks | Darunter eine neue Zeile beginnen (visueller Editor) |
 | `/` in einer leeren Zeile | Einen Block auswählen (visueller Editor) |
+| Strg+Pos1, Strg+Ende | Zum Anfang oder Ende des Textes springen |
 | Strg+Umschalt+M | Die Liste der Probleme öffnen (Quelltext-Editor) |
 | Strg+Alt+[ | Alle Abschnitte einklappen |
 | Strg+Alt+] | Alle Abschnitte ausklappen |

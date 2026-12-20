@@ -8,7 +8,10 @@ import * as v from "valibot";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import {
+	expectNoAxeViolations,
+	expectNoAxeViolationsInBothThemes,
+} from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -170,11 +173,44 @@ describe("VisualEditor", () => {
 		const { container, ytext } = await mount("## One\n\nA\n\n## Two\n\nB\n");
 		await settle();
 		const down = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Move agenda item down"]',
+			'button[aria-label="Move agenda item down: One"]',
 		);
 		down?.click();
 		await settle();
 		expect(ytext.toString()).toBe("## Two\n\nB\n\n## One\n\nA\n");
+	});
+
+	it("names the item in its move buttons, and leaves the drag handle to the mouse", async () => {
+		const { container, ytext } = await mount("## One\n\nA\n\n## Two\n\nB\n");
+		await settle();
+		const names = () =>
+			Array.from(container.querySelectorAll(".visual-move"), (button) =>
+				button.getAttribute("aria-label"),
+			);
+		expect(names()).toEqual([
+			"Move agenda item up: One",
+			"Move agenda item down: One",
+			"Move agenda item up: Two",
+			"Move agenda item down: Two",
+		]);
+		ytext.insert(3, "Item ");
+		await settle();
+		expect(names()[0]).toBe("Move agenda item up: Item One");
+		const handle = container.querySelector<HTMLButtonElement>(".visual-drag")!;
+		expect(handle.tabIndex).toBe(-1);
+		expect(handle.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("keeps the contrast of an internal part, its chip and a pressed button in both themes", async () => {
+		const { container } = await mount(
+			"## Budget {internal}\n\nBody\n\n## Open\n\nText",
+		);
+		await settle();
+		contentOf(container).focus();
+		await settle();
+		expect(container.querySelector(".visual-chip-internal")).not.toBeNull();
+		expect(toolButton(container, "Internal").ariaPressed).toBe("true");
+		await expectNoAxeViolationsInBothThemes(container);
 	});
 
 	it("disables a plugin's insert inside an internal part, with the reason, and allows it outside", async () => {
@@ -550,12 +586,12 @@ describe("VisualEditor tools, menus and agenda", () => {
 		await settle();
 		const ups = Array.from(
 			container.querySelectorAll<HTMLButtonElement>(
-				'button[aria-label="Move agenda item up"]',
+				'button[aria-label^="Move agenda item up: "]',
 			),
 		);
 		const downs = Array.from(
 			container.querySelectorAll<HTMLButtonElement>(
-				'button[aria-label="Move agenda item down"]',
+				'button[aria-label^="Move agenda item down: "]',
 			),
 		);
 		expect(ups[0]?.disabled).toBe(true);
@@ -925,5 +961,234 @@ describe("VisualEditor, Tab on a shorthand line", () => {
 		await settle();
 		expect(ytext.toString()).toBe("todo Send minutes");
 		expect(document.activeElement).not.toBe(contentOf(container));
+	});
+});
+
+/** The text as the editor shows it: the content of each block that is not hidden. */
+function blocksOf(container: HTMLElement): string[] {
+	return Array.from(
+		contentOf(container).querySelectorAll<HTMLElement>(
+			":scope > .visual-block:not([hidden])",
+		),
+		(block) =>
+			block.querySelector(":scope > :is(p, pre, h1, h2, h3, h4)")
+				?.textContent ?? "",
+	);
+}
+
+describe("writing with the keyboard only", () => {
+	const START = "{Control>}{Home}{/Control}";
+	const END = "{Control>}{End}{/Control}";
+
+	/** Focuses the text of an editor and presses keys, letting the view follow each entry. */
+	async function write(text: string, ...keys: string[]) {
+		const mounted = await mount(text);
+		await settle();
+		contentOf(mounted.container).focus();
+		for (const key of keys) {
+			await userEvent.keyboard(key);
+			await settle();
+		}
+		return { ...mounted, text: () => mounted.ytext.toString() };
+	}
+
+	it.each([
+		["after the last block", "A", [END, "{Enter}", "xy"], "A\n\nxy"],
+		["before the first block", "# A", [START, "{Enter}", "x"], "x\n\n# A"],
+		["after a list", "- A", [END, "{Enter}", "x"], "- A\n\nx"],
+		["once, however often", "A", [END, "{Enter}{Enter}", "x"], "A\n\nx"],
+		[
+			"inside a paragraph",
+			"One two",
+			[`${START}{ArrowRight>3/}`, "{Enter}", "x"],
+			"One\n\nxtwo",
+		],
+		[
+			"inside another block, as a new line",
+			"- a\n- b",
+			[`${END}{ArrowLeft}`, "{Enter}", "x"],
+			"- a\n- \nxb",
+		],
+	])("starts a paragraph with Enter %s", async (_name, text, keys, result) => {
+		const editor = await write(text, ...keys);
+		expect(editor.text()).toBe(result);
+	});
+
+	it("shows the empty line until the caret leaves it, and opens the palette on it", async () => {
+		const { container, text } = await write(
+			"A\n\nB",
+			`${START}{End}`,
+			"{Enter}",
+		);
+		expect(blocksOf(container)).toEqual(["A", "", "B"]);
+		await userEvent.keyboard("/");
+		await settle();
+		expect(container.querySelector('[role="menu"]')).not.toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await settle();
+		expect(blocksOf(container)).toEqual(["A", "", "B"]);
+		await userEvent.keyboard("{ArrowDown}");
+		await settle();
+		expect(blocksOf(container)).toEqual(["A", "B"]);
+		expect(text()).toBe("A\n\nB");
+	});
+
+	it("keeps the empty line under a pressed mouse button, so the text does not move", async () => {
+		const { container } = await write("A\n\nB", `${START}{End}`, "{Enter}");
+		const content = contentOf(container);
+		content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+		await userEvent.keyboard("{ArrowDown}");
+		await settle();
+		expect(blocksOf(container)).toEqual(["A", "", "B"]);
+		window.dispatchEvent(new MouseEvent("mouseup"));
+		await settle();
+		expect(blocksOf(container)).toEqual(["A", "B"]);
+	});
+
+	it("expands a collapsed agenda item when Enter starts a line in it", async () => {
+		const { container, text } = await write("## A\n\nHidden");
+		container.querySelector<HTMLButtonElement>(".visual-fold-toggle")?.click();
+		await settle();
+		contentOf(container).focus();
+		for (const keys of [`${START}{End}`, "{Enter}", "x"]) {
+			await userEvent.keyboard(keys);
+			await settle();
+		}
+		expect(text()).toBe("## A\n\nx\n\nHidden");
+		expect(blocksOf(container)).toEqual(["A", "x", "Hidden"]);
+	});
+
+	it("gives the caret a line in a protocol that has only its front matter", async () => {
+		const { text } = await write("---\ndate: 2026-01-01\n---\n", "x");
+		expect(text()).toBe("---\ndate: 2026-01-01\n---\n\nx\n");
+	});
+
+	it.each([
+		["a character in a heading", "## Ab\n\nC", [START, "xy"], "## xyAb\n\nC"],
+		[
+			"over the buttons of a heading",
+			"Z\n\n## Ab",
+			[START, "{ArrowRight>3/}", "x"],
+			"Z\n\n## Axb",
+		],
+		[
+			"back over them",
+			"Z\n\n## Ab",
+			[END, "{ArrowLeft>3/}", "x"],
+			"Zx\n\n## Ab",
+		],
+		[
+			"to the start of the text, behind the front matter",
+			"---\ndate: 2026-01-01\n---\n\n## Ab",
+			[END, START, "{ArrowLeft}", "x"],
+			"---\ndate: 2026-01-01\n---\n\n## xAb",
+		],
+		[
+			"to the start and the end with Cmd and the arrow keys",
+			"A\n\nB",
+			["{Meta>}{ArrowDown}{/Meta}", "x", "{Meta>}{ArrowUp}{/Meta}", "y"],
+			"yA\n\nBx",
+		],
+	])("types %s", async (_name, text, keys, result) => {
+		const editor = await write(text, ...keys);
+		expect(editor.text()).toBe(result);
+	});
+
+	it.each([
+		[
+			"Backspace",
+			"A\n\n## B\n\nC",
+			[`${START}{ArrowDown}{Home}`, "{Backspace}", "x"],
+			"AxB\n\nC",
+		],
+		["Delete", "A\n\nB", [`${START}{End}`, "{Delete}", "x"], "AxB"],
+	])("joins two paragraphs with %s", async (_key, text, keys, result) => {
+		const editor = await write(text, ...keys);
+		expect(editor.text()).toBe(result);
+	});
+
+	it("does not join a paragraph with a list or the edge of the text", async () => {
+		const editor = await write(
+			"A\n\n- B",
+			`${START}{Backspace}`,
+			"{End}{Delete}",
+		);
+		expect(editor.text()).toBe("A\n\n- B");
+	});
+
+	it("leaves the characters and a selection inside a block to the browser", async () => {
+		const editor = await write(
+			"Abcd",
+			END,
+			"{Backspace}",
+			"{Shift>}{ArrowLeft}{/Shift}",
+			"{Delete}",
+		);
+		expect(editor.text()).toBe("Ab");
+	});
+
+	it.each([
+		["Backspace", "{Backspace}", "Ax\n\nB"],
+		["Delete", "{Delete}", "A\n\nxB"],
+	])("closes the empty line with %s", async (_key, key, result) => {
+		const editor = await write("A\n\nB", `${START}{End}`, "{Enter}", key, "x");
+		expect(editor.text()).toBe(result);
+	});
+
+	it("keeps the empty line at the end of the text on Delete", async () => {
+		const editor = await write("A", END, "{Enter}", "{Delete}", "x");
+		expect(editor.text()).toBe("A\n\nx");
+	});
+
+	it("selects and deletes over several blocks", async () => {
+		const editor = await write(
+			"Ab\n\n## Cd\n\nE",
+			`${START}{ArrowRight}`,
+			"{Shift>}{ArrowRight>3/}{/Shift}",
+			"{Backspace}",
+		);
+		expect(editor.text()).toBe("Ad\n\nE");
+	});
+
+	it("selects all of the text and keeps the front matter", async () => {
+		const editor = await write(
+			"---\ndate: 2026-01-01\n---\n\nAb\n\n- C",
+			"{Control>}a{/Control}",
+			"x",
+		);
+		expect(editor.text()).toBe("---\ndate: 2026-01-01\n---\n\nx");
+	});
+
+	it("passes over a collapsed section", async () => {
+		const { container, text } = await write("## A\n\nHidden\n\n## B");
+		container.querySelector<HTMLButtonElement>(".visual-fold-toggle")?.click();
+		await settle();
+		contentOf(container).focus();
+		for (const keys of [`${START}{End}`, "{ArrowRight}", "x"]) {
+			await userEvent.keyboard(keys);
+			await settle();
+		}
+		expect(text()).toBe("## A\n\nHidden\n\n## xB");
+	});
+
+	it("moves an agenda item on with the same key, and keeps the focus on its buttons", async () => {
+		const { container, text } = await write("## A\n\n## B\n\n## C");
+		const focused = () => document.activeElement?.getAttribute("aria-label");
+		container
+			.querySelector<HTMLButtonElement>(
+				'[aria-label="Move agenda item down: A"]',
+			)
+			?.focus();
+		await userEvent.keyboard("{Enter}");
+		await settle();
+		expect(focused()).toBe("Move agenda item down: A");
+		await userEvent.keyboard("{Enter}");
+		await settle();
+		expect(text().trim()).toBe("## B\n\n## C\n\n## A");
+		// The last item cannot go further down: its other button has the focus.
+		expect(focused()).toBe("Move agenda item up: A");
+		await userEvent.keyboard("{Enter}");
+		await settle();
+		expect(focused()).toBe("Move agenda item up: A");
 	});
 });

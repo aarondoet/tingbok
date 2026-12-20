@@ -21,10 +21,7 @@
 			<ul class="flex flex-col gap-1">
 				{#each group.pages as entry (entry.href)}
 					<li>
-						<A
-							href={entry.href}
-							class="inline-flex min-h-6 items-center pointer-coarse:min-h-touch"
-						>
+						<A standalone href={entry.href}>
 							{entry.title}
 						</A>
 					</li>

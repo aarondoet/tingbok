@@ -33,7 +33,7 @@
 			</p>
 			<Heading level={2}>
 				{#if row.url}
-					<A href={row.url}>{row.title}</A>
+					<A standalone href={row.url}>{row.title}</A>
 				{:else}
 					{row.title}
 				{/if}

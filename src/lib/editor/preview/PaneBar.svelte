@@ -48,7 +48,7 @@
 </script>
 
 <div class="pane-bar" role="group" aria-label={m.preview_toolbar()}>
-	<label class="pane-bar-item" for={selectId}>{m.layout_label()}</label>
+	<label for={selectId}>{m.layout_label()}</label>
 	<select id={selectId} class="pane-bar-item" onchange={chosen}>
 		<option value="visual" selected={layout === "visual"}>
 			{NAMES.visual()}
@@ -111,5 +111,13 @@
 	select:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 2px;
+	}
+
+	@media (pointer: coarse) {
+		button.pane-bar-item,
+		select.pane-bar-item {
+			min-width: 44px;
+			min-height: 44px;
+		}
 	}
 </style>

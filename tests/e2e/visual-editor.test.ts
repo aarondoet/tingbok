@@ -68,6 +68,13 @@ test("a visual and a source editor co-edit a protocol, with the toolbar on the k
 		await ben.keyboard.type("\nand Ben");
 		await expect(anna).toContainText("and Ben");
 
+		// Enter at the end of the text starts a paragraph, which is written once it has text.
+		await anna.click();
+		await page.keyboard.press("Control+End");
+		await page.keyboard.press("Enter");
+		await page.keyboard.type("A second paragraph");
+		await expect(benSource).toContainText("A second paragraph");
+
 		// The toolbar, with the keyboard only: the first tab stop, then the arrow keys to "Agenda item".
 		await anna.click();
 		await page.keyboard.press("Control+Home");

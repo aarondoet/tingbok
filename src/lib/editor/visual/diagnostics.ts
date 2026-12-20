@@ -65,7 +65,8 @@ export function markerElement(
 		"aria-label",
 		m.lintentry_marker_label({
 			level: ignored ? m.lintentry_ignored() : levelText(diagnostic.level),
-			message: marker.item.message,
+			// The label goes on in a new sentence, so the message's own full stop is left out.
+			message: marker.item.message.replace(/\.$/, ""),
 		}),
 	);
 	button.addEventListener("click", () => open(marker, button));
@@ -92,6 +93,8 @@ export function diagnosticMarkers(
 						key: `diagnostic-${marker.key}-${marker.item.diagnostic.suppression === undefined}`,
 						side: 1,
 						ignoreSelection: true,
+						// The marker is a button of its own: without this the editor takes its Enter key.
+						stopEvent: () => true,
 					});
 				});
 				return DecorationSet.create(state.doc, decorations);

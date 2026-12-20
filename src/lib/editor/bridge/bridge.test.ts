@@ -569,3 +569,214 @@ describe("VisualBridge with an agenda lock", () => {
 		expect(cleared.bridge.source.startsWith("## Zero\n")).toBe(true);
 	});
 });
+
+describe("the user's empty line", () => {
+	/** The view's blocks as text, one entry per block. */
+	const shown = (bridge: VisualBridge) =>
+		bridge.view.children.map((node) => node.textContent);
+	/** The block index and the offset of the caret. */
+	const caret = (bridge: VisualBridge) => {
+		const { $head } = bridge.state.selection;
+		return [$head.index(0), $head.parentOffset];
+	};
+
+	it("is in this view only, and is written when text is typed in it", () => {
+		const { bridge } = client("A\n\nB");
+		bridge.openLine(1);
+		expect(shown(bridge)).toEqual(["A", "", "B"]);
+		expect(caret(bridge)).toEqual([1, 0]);
+		expect(bridge.emptyLine).toBe(1);
+		expect(bridge.source).toBe("A\n\nB");
+		bridge.dispatch(bridge.state.tr.insertText("x"));
+		expect(bridge.source).toBe("A\n\nx\n\nB");
+		expect(caret(bridge)).toEqual([1, 1]);
+		expect(bridge.emptyLine).toBeUndefined();
+		expectInSync(bridge);
+	});
+
+	it("is written after the last block, and before the first", () => {
+		const { bridge } = client("A\n");
+		bridge.openLine(1);
+		bridge.dispatch(bridge.state.tr.insertText("x"));
+		expect(bridge.source).toBe("A\n\nx\n");
+		bridge.openLine(0);
+		bridge.dispatch(bridge.state.tr.insertText("y"));
+		expect(bridge.source).toBe("y\n\nA\n\nx\n");
+	});
+
+	it("stays open for white space, which is not text in Markdown", () => {
+		const { bridge } = client("A");
+		bridge.openLine(1);
+		bridge.dispatch(bridge.state.tr.insertText(" "));
+		expect(bridge.source).toBe("A");
+		expect(shown(bridge)).toEqual(["A", ""]);
+		expect(caret(bridge)).toEqual([1, 0]);
+	});
+
+	it("opens where a paragraph's text is deleted", () => {
+		const { bridge } = client("A\n\nB\n\nC");
+		const at = bridge.positionAt(3);
+		bridge.dispatch(
+			bridge.state.tr.setSelection(
+				TextSelection.create(bridge.view, at, at + 1),
+			),
+		);
+		bridge.dispatch(bridge.state.tr.deleteSelection());
+		expect(shown(bridge)).toEqual(["A", "", "C"]);
+		expect(caret(bridge)).toEqual([1, 0]);
+	});
+
+	it("closes, and there is only ever one", () => {
+		const { bridge } = client("A\n\nB");
+		bridge.closeLine();
+		bridge.openLine(1);
+		bridge.openLine(3);
+		expect(shown(bridge)).toEqual(["A", "B", ""]);
+		bridge.closeLine();
+		expectInSync(bridge);
+	});
+
+	it("does not open in an empty text, nor in a read-only editor, which closes it", () => {
+		const empty = client("").bridge;
+		empty.openLine(1);
+		expect(empty.view.childCount).toBe(1);
+		const { bridge } = client("A");
+		bridge.openLine(1);
+		bridge.setReadOnly(true);
+		expectInSync(bridge);
+		bridge.openLine(1);
+		expectInSync(bridge);
+	});
+
+	it("keeps its place, with the caret, while others write", () => {
+		const { doc, bridge } = client("A\n\nB");
+		bridge.openLine(1);
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "New\n\n");
+			doc.get(NAME).insert(6, "!");
+		}, "remote");
+		expect(shown(bridge)).toEqual(["New", "A!", "", "B"]);
+		expect(caret(bridge)).toEqual([2, 0]);
+		doc.transact(() => {
+			doc.get(NAME).delete(0, doc.get(NAME).length);
+		}, "remote");
+		expect(shown(bridge)).toEqual([""]);
+		expect(bridge.emptyLine).toBeUndefined();
+	});
+
+	it("has the marks of its place, so that text typed inside an internal part keeps the caret", () => {
+		const { bridge } = client("## Plan {internal}\n\nBody");
+		bridge.openLine(2);
+		expect(bridge.view.child(2).attrs.internal).toBe(true);
+		bridge.dispatch(bridge.state.tr.insertText("x"));
+		expect(caret(bridge)).toEqual([2, 1]);
+	});
+
+	it("has no marks of its own after a fence that is still open, where the text goes into the fence", () => {
+		const { bridge } = client("```\nopen");
+		bridge.openLine(1);
+		expect(shown(bridge)).toEqual(["```\nopen", ""]);
+		expect(bridge.view.child(1).attrs.internal).toBe(false);
+	});
+
+	it("maps the positions around it to the text and back", () => {
+		const { bridge } = client("Ab\n\nCd");
+		bridge.openLine(1);
+		const line = bridge.state.selection.head;
+		expect(bridge.offsetAt(line)).toBe(2);
+		expect(bridge.blockStart(1)).toBe(2);
+		expect(bridge.blockStart(2)).toBe(4);
+		for (const offset of [0, 2, 4, 6]) {
+			expect(bridge.offsetAt(bridge.positionAt(offset))).toBe(offset);
+		}
+	});
+
+	it("takes a block in its place, with the caret at its end", () => {
+		const { bridge } = client("A\n\nB");
+		bridge.openLine(1);
+		expect(bridge.editBlock(1, () => undefined)).toBe(false);
+		expect(bridge.editBlock(1, (source) => source)).toBe(false);
+		expect(bridge.editBlock(1, () => "- ")).toBe(true);
+		expect(bridge.source).toBe("A\n\n- \n\nB");
+		bridge.dispatch(bridge.state.tr.insertText("x"));
+		expect(bridge.source).toBe("A\n\n- x\n\nB");
+	});
+
+	it("does not shift the blocks that other operations address", () => {
+		const { bridge } = client("## One\n\nA\n\n## Two\n\nB");
+		bridge.openLine(2);
+		expect(bridge.editBlock(4, (source) => `${source}!`)).toBe(true);
+		expect(bridge.source).toBe("## One\n\nA\n\n## Two\n\nB!");
+		bridge.insertBlock(5, "C");
+		expect(bridge.source).toBe("## One\n\nA\n\n## Two\n\nB!\n\nC");
+		expect(bridge.moveAgendaItem(3, -1)).toBe(true);
+		expect(bridge.source).toBe("## Two\n\nB!\n\nC\n\n## One\n\nA\n");
+	});
+});
+
+describe("splitting a paragraph at the caret", () => {
+	/** A client with the text between two offsets of the source selected. */
+	function selected(text: string, from: number, to = from) {
+		const { bridge } = client(text);
+		bridge.dispatch(
+			bridge.state.tr.setSelection(
+				TextSelection.create(
+					bridge.state.doc,
+					bridge.positionAt(from),
+					bridge.positionAt(to),
+				),
+			),
+		);
+		return bridge;
+	}
+
+	it("makes a paragraph of what follows, without the white space around the split", () => {
+		const bridge = selected("One two", 3);
+		bridge.splitParagraph();
+		expect(bridge.source).toBe("One\n\ntwo");
+		bridge.dispatch(bridge.state.tr.insertText("x"));
+		expect(bridge.source).toBe("One\n\nxtwo");
+	});
+
+	it("keeps the level and the attributes of a heading on its first part", () => {
+		const bridge = selected("## One two {internal}", 6);
+		bridge.splitParagraph();
+		expect(bridge.source).toBe("## One {internal}\n\ntwo");
+	});
+
+	it("replaces the selected text, and opens an empty line where nothing follows it", () => {
+		const end = selected("One two\n\nC", 3, 7);
+		end.splitParagraph();
+		expect(end.source).toBe("One\n\nC");
+		expect(end.emptyLine).toBe(1);
+		const start = selected("One two\n\nC", 0, 4);
+		start.splitParagraph();
+		expect(start.source).toBe("two\n\nC");
+		expect(start.emptyLine).toBeUndefined();
+	});
+});
+
+describe("the caret after an edit that gives its block another form", () => {
+	it("stays in a heading, whose public title changes with its text", () => {
+		const { bridge } = client("## Abc\n\nC");
+		const at = bridge.positionAt(4);
+		bridge.dispatch(bridge.state.tr.insertText("x", at));
+		bridge.dispatch(
+			bridge.state.tr.setSelection(TextSelection.create(bridge.view, at + 1)),
+		);
+		bridge.dispatch(bridge.state.tr.insertText("y"));
+		expect(bridge.source).toBe("## Axybc\n\nC");
+		expect(bridge.state.selection.head).toBe(at + 2);
+	});
+
+	it("is behind the marker that turns a paragraph into a heading", () => {
+		const { bridge } = client("##");
+		bridge.dispatch(
+			bridge.state.tr.setSelection(TextSelection.create(bridge.view, 3)),
+		);
+		bridge.dispatch(bridge.state.tr.insertText(" "));
+		expect(bridge.view.child(0).type.name).toBe("heading");
+		bridge.dispatch(bridge.state.tr.insertText("T"));
+		expect(bridge.source).toBe("## T");
+	});
+});

@@ -3,7 +3,7 @@
 	with the permission it needs and the callers it accepts. Server-rendered, so it reads without JavaScript.
 -->
 <script lang="ts">
-	import { Heading, P } from "@tingbok/plugin-sdk/ui";
+	import { A, Heading, P } from "@tingbok/plugin-sdk/ui";
 	import { accessText, endpointLabel, permissionText } from "#lib/api-docs.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { PageData } from "./$types";
@@ -21,9 +21,9 @@
 	<P>{m.api_docs_diagnostics()}</P>
 	<P>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a raw API document, not a page route -->
-		<a class="underline" href="/api/v1/openapi.json">
+		<A standalone href="/api/v1/openapi.json">
 			{m.api_docs_openapi()}
-		</a>
+		</A>
 	</P>
 	{#if data.groups.length === 0}
 		<P>{m.api_docs_empty()}</P>

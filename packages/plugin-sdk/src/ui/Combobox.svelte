@@ -288,7 +288,7 @@
 
 <div
 	class={cn(
-		`${controlFrame} flex flex-wrap items-center gap-1 py-0.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600`,
+		`${controlFrame} flex flex-wrap items-center gap-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600`,
 		className as string,
 	)}
 	style:anchor-name={anchor}
@@ -343,7 +343,7 @@
 		aria-labelledby={labelledBy}
 		aria-label={ariaLabel}
 		{disabled}
-		class="min-w-16 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted disabled:cursor-not-allowed"
+		class="min-h-6 min-w-16 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted disabled:cursor-not-allowed pointer-coarse:min-h-touch"
 		{oninput}
 		{onkeydown}
 		onclick={show}

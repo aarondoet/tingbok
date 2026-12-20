@@ -22,6 +22,6 @@
 <noscript>
 	<Alert kind="warning" title={titleMessage()} class={className}>
 		<p>{textMessage()}</p>
-		{#if href}<p><A {href}>{readOnlyMessage()}</A></p>{/if}
+		{#if href}<p><A standalone {href}>{readOnlyMessage()}</A></p>{/if}
 	</Alert>
 </noscript>

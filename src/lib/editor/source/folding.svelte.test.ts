@@ -2,8 +2,12 @@ import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
-import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import {
+	expectNoAxeViolations,
+	expectNoAxeViolationsInBothThemes,
+} from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
@@ -95,6 +99,43 @@ describe("the source editor's folds", () => {
 			"true",
 		);
 		expect(shown(container)).toContain("Hello there");
+	});
+
+	it("shows the caret, the gutter and the summary in the colours of the theme", async () => {
+		const { container } = await mount();
+		await settle();
+		toggleOf(container, "Welcome").click();
+		await settle();
+		const root = document.documentElement;
+		try {
+			for (const theme of ["light", "dark"]) {
+				root.dataset.theme = theme;
+				const style = (selector: string) =>
+					getComputedStyle(container.querySelector(selector)!);
+				const { color, backgroundColor } = style(".cm-editor");
+				expect(style(".cm-content").caretColor).toBe(color);
+				expect(style(".cm-gutters").backgroundColor).toBe(backgroundColor);
+			}
+		} finally {
+			delete root.dataset.theme;
+		}
+		await expectNoAxeViolationsInBothThemes(container);
+		const second = container.querySelector(
+			".visual-fold-part + .visual-fold-part",
+		)!;
+		expect(getComputedStyle(second, "::before").content).toContain("·");
+	});
+
+	it("sizes the toggles for each pointer", async () => {
+		const { container } = await mount();
+		await settle();
+		const toggle = toggleOf(container, "Welcome");
+		await forEachPointer(async (mode) => {
+			const { width, height } = toggle.getBoundingClientRect();
+			const min = mode === "coarse" ? 44 : 24;
+			expect(width).toBeGreaterThanOrEqual(min);
+			expect(height).toBeGreaterThanOrEqual(min);
+		});
 	});
 
 	it("collapses a section with its summary, and leaves the text alone", async () => {

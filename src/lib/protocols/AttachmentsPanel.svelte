@@ -49,10 +49,7 @@
 			{#each attachments as attachment (attachment.id)}
 				<Li class="flex flex-wrap items-center gap-2">
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link built by attachmentPath() -->
-					<A
-						href={attachmentPath(slug, attachment.name)}
-						class="inline-flex min-h-control items-center pointer-coarse:min-h-touch"
-					>
+					<A standalone href={attachmentPath(slug, attachment.name)}>
 						{attachment.name}
 					</A>
 					<Badge

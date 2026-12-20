@@ -39,10 +39,7 @@
 					<ul class="flex flex-col gap-1" lang={doc.locale}>
 						{#each sections as section (section.id)}
 							<li>
-								<A
-									href={`#${section.id}`}
-									class="inline-flex min-h-6 items-center pointer-coarse:min-h-touch"
-								>
+								<A standalone href={`#${section.id}`}>
 									{section.text}
 								</A>
 							</li>

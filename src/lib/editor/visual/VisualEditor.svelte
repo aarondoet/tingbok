@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount, tick } from "svelte";
 	import { Button } from "@tingbok/plugin-sdk/ui";
-	import { Selection } from "@tiptap/pm/state";
+	import { Selection, TextSelection } from "@tiptap/pm/state";
 	import { EditorView } from "@tiptap/pm/view";
 	import type { Node as ProseNode } from "@tiptap/pm/model";
 	import type { Awareness } from "@y/protocols/awareness";
@@ -258,11 +258,6 @@
 		mounted.bridge.editBlock(current.index, change);
 	}
 
-	/** Inserts a block after the block the selection is in. */
-	function insertAfterCurrent(mounted: Mounted, source: string): void {
-		mounted.bridge.insertBlock(current.index + 1, source);
-	}
-
 	/** Wraps the selected text of the block in a marker, or puts a pair of markers at the caret. */
 	function markSelection(mounted: Mounted, marker: string): void {
 		const { view, bridge } = mounted;
@@ -330,11 +325,37 @@
 	/** The labels of the block types in the fold summaries. */
 	const labelOf = $derived(labelsOf(registry));
 
-	/** Moves an agenda item to an agenda position, and says where it went. */
-	function moveAgenda(bridge: VisualBridge, index: number, to: number): void {
-		if (bridge.moveAgendaItemTo(index, to)) {
-			announce(m.visual_editor_moved({ position: to + 1 }));
-		}
+	/** The move buttons of the agenda items on the page, by agenda position: up, then down. */
+	function moveButtons(position: number): HTMLButtonElement[] {
+		const items = Array.from(
+			(host as HTMLDivElement).querySelectorAll<HTMLElement>(
+				".visual-agenda-controls:not([hidden])",
+			),
+		);
+		return Array.from(
+			(items[position] as HTMLElement).querySelectorAll<HTMLButtonElement>(
+				".visual-move",
+			),
+		);
+	}
+
+	/**
+	 * Moves an agenda item to an agenda position, and says where it went. A move with a button keeps the
+	 * focus on that button of the moved item, so the same key moves it on; at the first and the last
+	 * position, where that button is disabled, the focus goes to the other one.
+	 */
+	function moveAgenda(
+		bridge: VisualBridge,
+		index: number,
+		to: number,
+		button?: "up" | "down",
+	): void {
+		if (!bridge.moveAgendaItemTo(index, to)) return;
+		announce(m.visual_editor_moved({ position: to + 1 }));
+		if (button === undefined) return;
+		const [up, down] = moveButtons(to);
+		const [same, other] = button === "up" ? [up, down] : [down, up];
+		(same?.disabled ? other : same)?.focus();
 	}
 
 	/** Inserts a menu entry after the current block, or in place of an empty current paragraph. */
@@ -355,7 +376,7 @@
 		if (current.type === "paragraph" && current.empty) {
 			editCurrent(mounted, () => source);
 		} else {
-			insertAfterCurrent(mounted, source);
+			mounted.bridge.insertBlock(current.index + 1, source);
 		}
 	}
 
@@ -437,6 +458,39 @@
 			return true;
 		}
 		if (
+			event.key === "Enter" &&
+			!event.shiftKey &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey
+		) {
+			event.preventDefault();
+			enter(mounted);
+			return true;
+		}
+		if (moveCaret(mounted.view, event)) {
+			event.preventDefault();
+			return true;
+		}
+		if (
+			(event.key === "Backspace" && deleteOverEdge(mounted, -1)) ||
+			(event.key === "Delete" && deleteOverEdge(mounted, 1))
+		) {
+			event.preventDefault();
+			return true;
+		}
+		// All of the text, without the protocol's front matter, which is a form.
+		if ((event.ctrlKey || event.metaKey) && event.key === "a") {
+			const { doc } = mounted.view.state;
+			event.preventDefault();
+			select(
+				mounted.view,
+				Selection.atStart(doc).from,
+				Selection.atEnd(doc).to,
+			);
+			return true;
+		}
+		if (
 			event.key === "Tab" &&
 			!event.shiftKey &&
 			!event.ctrlKey &&
@@ -445,6 +499,149 @@
 			return expandAtCaret(mounted, event);
 		}
 		return false;
+	}
+
+	/**
+	 * Enter. At the end of a block it opens an empty line after it, and at the start of a block one before
+	 * it: Markdown has no empty paragraph, so that line is in this view only until something is written in
+	 * it. Inside a paragraph or a heading it starts a new paragraph, and inside any other block a new line.
+	 */
+	function enter(mounted: Mounted): void {
+		const { bridge, view, folds: store } = mounted;
+		const { selection } = view.state;
+		const { parentOffset, parent } = selection.$head;
+		const atEnd = parentOffset === parent.content.size;
+		// A second empty line would look the same as the first one, and neither is in the text.
+		if (current.type === "paragraph" && current.empty) return;
+		if (selection.empty && (atEnd || parentOffset === 0)) {
+			// The line after a collapsed heading would be hidden with its section.
+			if (atEnd) store.setCollapsed(bridge.blockStart(current.index), false);
+			bridge.openLine(current.index + (atEnd ? 1 : 0));
+		} else if (current.type === "paragraph" || current.type === "heading") {
+			bridge.splitParagraph();
+		} else {
+			view.dispatch(view.state.tr.insertText("\n"));
+		}
+		view.dispatch(view.state.tr.scrollIntoView());
+	}
+
+	/**
+	 * The position of the nearest shown text from a block boundary on: its start going forward, its end
+	 * going back. A form has no text, and the blocks of a collapsed section are not shown.
+	 */
+	function nextText(
+		view: EditorView,
+		boundary: number,
+		step: 1 | -1,
+	): number | undefined {
+		let at = view.state.doc.resolve(boundary);
+		for (;;) {
+			const node = step === 1 ? at.nodeAfter : at.nodeBefore;
+			if (node === null) return undefined;
+			const start = step === 1 ? at.pos : at.pos - node.nodeSize;
+			if (node.isTextblock && !(view.nodeDOM(start) as HTMLElement).hidden) {
+				return at.pos + step;
+			}
+			at = view.state.doc.resolve(at.pos + step * node.nodeSize);
+		}
+	}
+
+	/** Selects the text between two positions, with the caret at the second one in view. */
+	function select(view: EditorView, anchor: number, head: number): void {
+		const { tr, doc } = view.state;
+		view.dispatch(
+			tr.setSelection(TextSelection.create(doc, anchor, head)).scrollIntoView(),
+		);
+	}
+
+	/**
+	 * The arrow keys over the edge of a block, and the keys to the start and the end of the text. The
+	 * browser would stop at the parts of a block that are not text, such as the buttons of a heading.
+	 * Returns false where the browser needs no help.
+	 */
+	function moveCaret(view: EditorView, event: KeyboardEvent): boolean {
+		const { selection, doc } = view.state;
+		const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
+		const { $head: head, anchor } = selection;
+		let target: number | undefined;
+		if (
+			(ctrlKey && (key === "Home" || key === "End")) ||
+			(metaKey && (key === "ArrowUp" || key === "ArrowDown"))
+		) {
+			const toStart = key === "Home" || key === "ArrowUp";
+			target = toStart
+				? nextText(view, 0, 1)
+				: nextText(view, doc.content.size, -1);
+		} else if (
+			(key === "ArrowRight" || key === "ArrowLeft") &&
+			!altKey &&
+			!metaKey &&
+			(selection.empty || shiftKey)
+		) {
+			const step = key === "ArrowRight" ? 1 : -1;
+			const edge = step === 1 ? head.parent.content.size : 0;
+			if (head.parentOffset === edge) {
+				// At the edge of the text the caret stays: the browser would put it in front of a form.
+				target =
+					nextText(view, step === 1 ? head.after() : head.before(), step) ??
+					head.pos;
+			}
+		}
+		if (target === undefined) return false;
+		select(view, shiftKey ? anchor : target, target);
+		return true;
+	}
+
+	/**
+	 * Backspace (`-1`) and Delete (`1`) where more than one block is concerned: they delete a selection
+	 * over several blocks, close the empty line, and join a paragraph or heading with the one next to it.
+	 * Returns false where the browser needs no help: inside a block.
+	 */
+	function deleteOverEdge(mounted: Mounted, step: 1 | -1): boolean {
+		const { view, bridge } = mounted;
+		const { selection, doc, tr } = view.state;
+		const head = selection.$head;
+		if (!selection.empty) {
+			if (selection.$anchor.sameParent(head)) return false;
+			view.dispatch(tr.deleteSelection().scrollIntoView());
+			return true;
+		}
+		if (head.parentOffset !== (step === 1 ? head.parent.content.size : 0)) {
+			return false;
+		}
+		const boundary = step === 1 ? head.after() : head.before();
+		const target = nextText(view, boundary, step);
+		if (bridge.emptyLine === current.index) {
+			if (target !== undefined) select(view, target, target);
+			return true;
+		}
+		const joined = [head.parent, target && doc.resolve(target).parent];
+		// Other blocks have a form of their own in Markdown, which the text of a neighbour would break.
+		if (
+			target === boundary + step &&
+			joined.every(
+				(node) =>
+					node &&
+					(node.type.name === "paragraph" || node.type.name === "heading"),
+			)
+		) {
+			view.dispatch(tr.join(boundary).scrollIntoView());
+		}
+		return true;
+	}
+
+	/** Whether a pointer is pressed in the text: the lines must not move under it. */
+	let pressed = false;
+
+	/** Closes the user's empty line when the caret has left it. */
+	function closeLeftLine(mounted: Mounted): void {
+		const { bridge } = mounted;
+		const line = bridge.emptyLine;
+		if (line === undefined || pressed) return;
+		const { selection } = bridge.state;
+		if (selection.$from.index(0) !== line && selection.$to.index(0) !== line) {
+			bridge.closeLine();
+		}
 	}
 
 	/** Moves the toolbar's roving tab stop with the arrow keys, Home and End. */
@@ -546,12 +743,12 @@
 		{
 			id: "table",
 			label: m.visual_editor_table(),
-			run: (mounted) => insertAfterCurrent(mounted, presetSource("table")),
+			run: (mounted) => insertSource(mounted, presetSource("table")),
 		},
 		{
 			id: "rule",
 			label: m.visual_editor_rule(),
-			run: (mounted) => insertAfterCurrent(mounted, presetSource("rule")),
+			run: (mounted) => insertSource(mounted, presetSource("rule")),
 		},
 		{
 			id: "internal",
@@ -813,7 +1010,8 @@
 			editable: () => !readOnly,
 			nodeViews: nodeViewsFor({
 				registry,
-				moveAgendaItem: (index, to) => moveAgenda(connected, index, to),
+				moveAgendaItem: (index, to, button) =>
+					moveAgenda(connected, index, to, button),
 				structureLocked: () => structureLocked(agendaLock),
 				subscribeLock: (listener) => {
 					lockListeners.add(listener);
@@ -833,14 +1031,28 @@
 				"aria-label": m.visual_editor_label(),
 				"aria-describedby": hintId,
 			},
-			handleKeyDown: (_view, event) =>
-				onKeydown({ view: editor, bridge: connected, folds: store }, event),
+			handleKeyDown: (_view, event) => onKeydown(mounted, event),
 			dispatchTransaction(transaction) {
 				connected.dispatch(transaction);
 				editor.updateState(connected.state);
 				afterChange(editor, connected);
+				closeLeftLine(mounted);
+			},
+			handleDOMEvents: {
+				mousedown: () => {
+					pressed = true;
+					return false;
+				},
+				// A protocol can have nothing but its front matter, which is a form: the caret needs a line.
+				focus: (view) => {
+					if (!readOnly && Selection.atEnd(view.state.doc).$head.depth === 0) {
+						connected.openLine(view.state.doc.childCount);
+					}
+					return false;
+				},
 			},
 		});
+		const mounted: Mounted = { view: editor, bridge: connected, folds: store };
 		const unsubscribe = connected.subscribe(() => {
 			editor.updateState(connected.state);
 			afterChange(editor, connected);
@@ -855,15 +1067,19 @@
 				}
 			});
 		});
+		const release = () => {
+			pressed = false;
+			closeLeftLine(mounted);
+		};
+		window.addEventListener("mouseup", release);
 		const redraw = () => {
 			editor.dispatch(editor.state.tr.setMeta("visual-presence", true));
 		};
 		awareness.on("change", redraw);
 		afterChange(editor, connected);
-		live = { view: editor, bridge: connected, folds: store };
+		live = mounted;
 		// The diagnostics follow the text, a moment after the last change (the same delay as the source editor).
 		let lintTimer: ReturnType<typeof setTimeout> | undefined;
-		const mounted: Mounted = { view: editor, bridge: connected, folds: store };
 		const schedule = () => {
 			clearTimeout(lintTimer);
 			lintTimer = setTimeout(() => relint(mounted), 300);
@@ -880,6 +1096,7 @@
 			ytext.unobserve(schedule);
 			live = undefined;
 			awareness.off("change", redraw);
+			window.removeEventListener("mouseup", release);
 			unsubscribe();
 			foldsAlive = false;
 			unsubscribeFolds();
@@ -1046,7 +1263,12 @@
 	}
 
 	.visual-tool[aria-pressed="true"] {
-		background: var(--color-primary-100);
+		/* A tint of the surface, so the text keeps its contrast in both themes. */
+		background: color-mix(
+			in srgb,
+			var(--color-primary-600) 15%,
+			var(--color-surface)
+		);
 		font-weight: 600;
 	}
 
@@ -1089,7 +1311,11 @@
 
 	/* Internal parts: a tint and a left rule; the chip carries the state in text. */
 	.visual-editor-host :global(.visual-internal) {
-		background: var(--color-danger-50, #fef2f2);
+		background: color-mix(
+			in srgb,
+			var(--color-danger-600) 8%,
+			var(--color-surface)
+		);
 		border-inline-start: 3px solid var(--color-danger-600);
 	}
 
@@ -1111,7 +1337,7 @@
 
 	.visual-editor-host :global(.visual-chip-internal) {
 		border: 1px solid var(--color-danger-600);
-		color: var(--color-danger-800);
+		color: light-dark(var(--color-danger-800), var(--color-danger-400));
 	}
 
 	.visual-editor-host :global(.visual-chip-title) {
@@ -1213,6 +1439,14 @@
 		gap: 0.25rem;
 	}
 
+	/* The label is part of a check box's target, so it is as tall as the controls. */
+	.visual-editor-host :global(.visual-field > :is(label, input, select)) {
+		display: inline-flex;
+		align-items: center;
+		min-width: 24px;
+		min-height: 24px;
+	}
+
 	.visual-editor-host :global(.visual-field-assist) {
 		display: flex;
 		flex-wrap: wrap;
@@ -1236,6 +1470,7 @@
 		.visual-tool,
 		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button),
+		.visual-editor-host :global(.visual-field > :is(label, input, select)),
 		.visual-editor-host :global(.visual-field-action) {
 			min-width: 44px;
 			min-height: 44px;

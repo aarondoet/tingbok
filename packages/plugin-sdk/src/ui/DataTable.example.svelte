@@ -3,6 +3,7 @@
 	table.
 -->
 <script lang="ts">
+	import A from "./A.svelte";
 	import DataTable from "./DataTable.svelte";
 	import EmptyState from "./EmptyState.svelte";
 	import type { DataTableColumn, SortDirection } from "./layout.ts";
@@ -33,9 +34,9 @@
 	const href = (page: number) => `?page=${page}`;
 </script>
 
-{#snippet title(row: Protocol)}<a href={`#${row.id}`} class="underline">
+{#snippet title(row: Protocol)}<A standalone href={`#${row.id}`}>
 		{row.title}
-	</a>{/snippet}
+	</A>{/snippet}
 {#snippet date(row: Protocol)}{row.date}{/snippet}
 {#snippet items(row: Protocol)}{row.items}{/snippet}
 

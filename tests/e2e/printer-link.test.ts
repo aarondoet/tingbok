@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
 import { ownAppTest } from "./own-app.ts";
+import { sweep } from "./sweep.ts";
 
 /*
  * The print jobs link of `builtin:printer` (P8-7): it shows only to a user who may print on a printer, so
@@ -56,6 +57,22 @@ test("the print jobs link appears once a printer is configured, and goes when it
 	await gotoHydrated("/");
 	// The link is in the bar and once more in the "More" menu; the bar's one is visible.
 	await expect(page.locator(`a[href="${JOBS}"]`).first()).toBeVisible();
+
+	// The page of the print jobs: its part of the accessibility sweep, in both languages.
+	await gotoHydrated(JOBS);
+	for (const [locale, title] of [
+		["de", "Druckaufträge"],
+		["en", "Print jobs"],
+	] as const) {
+		const footer = page.getByRole("contentinfo");
+		await footer.getByRole("combobox").selectOption(locale);
+		await footer.locator("form button").click();
+		await expect(
+			page.getByRole("heading", { level: 1, name: title }),
+		).toBeVisible();
+		await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+		await sweep(page);
+	}
 
 	// Removing the printer takes the link away again.
 	await gotoHydrated("/admin/plugins");

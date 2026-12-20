@@ -8,5 +8,7 @@
 <EmptyState title="No protocols yet">
 	{#snippet icon()}<Icon name="calendar" />{/snippet}
 	Protocols of this meeting type appear here.
-	{#snippet action()}<A href="#new">Create the first protocol</A>{/snippet}
+	{#snippet action()}<A standalone href="#new">
+			Create the first protocol
+		</A>{/snippet}
 </EmptyState>
