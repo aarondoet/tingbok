@@ -140,7 +140,8 @@ Helpers in `tests/helpers/`:
 - The plugin testkit (`@tingbok/plugin-sdk/testing`): `createTestHost` runs plugins with the app's own runtime over a real database, and `conformanceChecks` gives a plugin the checks every plugin passes. Its test-only sample plugins are in `tests/fixtures/plugins/`.
 - `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.
 - `callRemote` and `submitForm` (`tests/helpers/remote-functions.ts`) call a remote function as SvelteKit would (validation, permission, transaction, typed errors) with the request's locals and an optional test database; mock `$app/server` with `tests/helpers/app-server.ts`.
-- `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture.
+- `expectNoAxeViolations` (components) and the `expectAccessible` e2e fixture. Without JavaScript the fixture checks the open page as it is, the text of `<noscript>` included.
+- `expectTargetSizes(page, "fine" | "coarse")` and `emulatePointer` (`tests/helpers/target-size.ts`) measure the size of every control and link of a page with a mouse or a touch screen.
 - The `gotoHydrated(url)` e2e fixture opens a page and waits until its JavaScript has taken over (the root layout sets `data-hydrated` on `<html>`). Use it before clicks or keys that need JavaScript.
 - `setPointer` / `forEachPointer` for mouse and touch sizing.
 - `upsertMockUser` creates a user with any name, email, groups and claims at the mock OIDC provider.
@@ -160,6 +161,10 @@ Helpers in `tests/helpers/`:
 ### Test-only routes
 
 Pages and remote functions that only tests need live under `src/routes/(test)/`. They exist in development and in builds made with `TINGBOK_TEST_ROUTES=1`, which `npm run test:e2e` and CI's `build:app` set. In every other build, the Docker image included, they answer 404 and their code is folded away: put their logic behind `__TEST_ROUTES__` (for example `__TEST_ROUTES__ ? impl(input) : error(404)`) and mark it with the string `tingbok-test-route`, which `scripts/check-no-test-routes.ts` looks for in the image. They are excluded from coverage. The component gallery at `/dev/components` is one of them: it lists every `*.example.svelte` beside the SDK's components and the shell components. The same builds also compile a French test-only message source (`tests/fixtures/i18n/sources/fr`), which the e2e tests of per-locale message loading use.
+
+### Accessibility sweep
+
+`tests/e2e/sweep.test.ts` opens every page of the app and of the built-in plugins in English and German and runs axe in light and dark, on a desktop, on a phone and with the phone menu open, and checks the target sizes for both pointers. Pages that work without JavaScript run in the `no-js` project as well. **A new page needs an entry in `tests/e2e/sweep-routes.ts`**: its address, what it needs to exist (`prepare`) and whether it works without JavaScript. `tests/tooling/sweep-routes.test.ts` fails while a page is missing.
 
 ### Component gallery and visual check
 
