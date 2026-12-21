@@ -8,7 +8,7 @@
 	Typing `/` on an empty line opens the block palette; Tab on a shorthand line expands it.
 -->
 <script lang="ts">
-	import { onMount, tick } from "svelte";
+	import { onMount, tick, untrack } from "svelte";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { Selection, TextSelection } from "@tiptap/pm/state";
 	import { EditorView } from "@tiptap/pm/view";
@@ -46,6 +46,12 @@
 		listItemMark,
 		setListItemMarks,
 	} from "./list-items.ts";
+	import {
+		type TagContext,
+		completeTag,
+		tagContextAt,
+		tagOptions,
+	} from "./tag-completion.ts";
 	import InsertMenu from "./InsertMenu.svelte";
 	import AttachmentPicker from "./AttachmentPicker.svelte";
 	import {
@@ -136,6 +142,11 @@
 		attachments?: readonly AttachmentEntry[];
 		/** Stores files as attachments and answers the ones stored; absent when the user may not upload. */
 		onUpload?: (files: File[]) => Promise<readonly { name: string }[]>;
+		/**
+		 * The tags a `#` completes to: the tags of the protocols the reader may read internally, as the
+		 * source editor completes them. Read when the editor is created and at each change.
+		 */
+		tags?: readonly string[];
 	};
 
 	let {
@@ -155,6 +166,7 @@
 		goTo,
 		attachments = [],
 		onUpload,
+		tags = [],
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -167,6 +179,16 @@
 
 	/** The open diagnostic: its marker and where its popover is. */
 	type PopoverState = { marker: Marker; top: number; left: number };
+
+	/** The open `#tag` menu: the block and the `#word` it completes, the tags it offers and where it is. */
+	type TagMenu = {
+		block: number;
+		context: TagContext;
+		options: string[];
+		active: number;
+		top: number;
+		left: number;
+	};
 
 	/** The block the selection is in, and what its marks are. */
 	type CurrentBlock = {
@@ -203,6 +225,27 @@
 	let markers: Marker[] = [];
 	/** The open diagnostic: its marker and where its popover is. */
 	let popover = $state.raw<PopoverState | undefined>(undefined);
+	/** The open `#tag` menu, when the caret is after a `#` that starts a word. */
+	let tagMenu = $state.raw<TagMenu | undefined>(undefined);
+	/**
+	 * The text offset of the `#` the user closed with Escape or completed: that tag does not reopen the
+	 * menu until the caret leaves it.
+	 */
+	let tagDismissed: number | undefined;
+	const tagListId = `${uid}-tags`;
+	// While the menu is open, the text names its list and the tag the arrow keys have reached.
+	$effect(() => {
+		const dom = live?.view.dom;
+		if (dom === undefined) return;
+		const menu = tagMenu;
+		if (menu === undefined) {
+			dom.removeAttribute("aria-controls");
+			dom.removeAttribute("aria-activedescendant");
+			return;
+		}
+		dom.setAttribute("aria-controls", tagListId);
+		dom.setAttribute("aria-activedescendant", `${tagListId}-${menu.active}`);
+	});
 	let frame: HTMLDivElement | undefined = $state();
 	let popoverBox: HTMLDivElement | undefined = $state();
 	/** The origin of this editor's structured edits (the bridge's own). */
@@ -268,7 +311,97 @@
 	/** Brings the toolbar's state and the collaborators' cursor up to date after a change. */
 	function afterChange(view: EditorView, bridge: VisualBridge): void {
 		readCurrent(view, bridge);
+		updateTagMenu(view, bridge);
 		publishCursor(view, bridge);
+	}
+
+	/**
+	 * Opens, moves or closes the `#tag` menu for the caret. It is offered after a `#` that starts a word,
+	 * in an editable editor, with a caret (no selected text) and at least one tag that matches.
+	 */
+	/**
+	 * The effects that set the read-only state and the agenda lock also reach this function, so its reads
+	 * of the menu are not dependencies of those effects.
+	 */
+	function updateTagMenu(view: EditorView, bridge: VisualBridge): void {
+		untrack(() => {
+			const { selection } = view.state;
+			const blockStart = bridge.blockStart(current.index);
+			const context =
+				readOnly || !selection.empty
+					? undefined
+					: tagContextAt(
+							bridge.blockSource(current.index),
+							bridge.offsetAt(selection.from) - blockStart,
+						);
+			if (context === undefined) {
+				tagDismissed = undefined;
+				tagMenu = undefined;
+				return;
+			}
+			const start = blockStart + context.from;
+			const options = tagOptions(tags, context.typed);
+			if (options.length === 0 || start === tagDismissed) {
+				tagMenu = undefined;
+				return;
+			}
+			const box = (frame as HTMLDivElement).getBoundingClientRect();
+			const at = view.coordsAtPos(selection.from);
+			const previous = tagMenu;
+			tagMenu = {
+				block: current.index,
+				context,
+				options,
+				// The arrow keys' tag stays active while the same #word is still being typed.
+				active:
+					previous !== undefined &&
+					previous.block === current.index &&
+					previous.context.from === context.from &&
+					previous.context.typed === context.typed
+						? Math.min(previous.active, options.length - 1)
+						: 0,
+				top: at.bottom - box.top + 4,
+				left: Math.max(0, Math.min(at.left - box.left, box.width - 240)),
+			};
+		});
+	}
+
+	/** The keys of an open `#tag` menu: they move, complete or close it, and are not typed. */
+	function tagKeydown(
+		mounted: Mounted,
+		menu: TagMenu,
+		event: KeyboardEvent,
+	): boolean {
+		if (event.altKey || event.ctrlKey || event.metaKey) return false;
+		const count = menu.options.length;
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			const step = event.key === "ArrowDown" ? 1 : -1;
+			tagMenu = { ...menu, active: (menu.active + step + count) % count };
+		} else if (
+			event.key === "Enter" ||
+			(event.key === "Tab" && !event.shiftKey)
+		) {
+			acceptTag(mounted, menu, menu.options[menu.active]);
+		} else if (event.key === "Escape") {
+			tagDismissed = mounted.bridge.blockStart(menu.block) + menu.context.from;
+			tagMenu = undefined;
+		} else {
+			return false;
+		}
+		event.preventDefault();
+		return true;
+	}
+
+	/** Completes the `#word` before the caret with a tag, and puts the caret after it. */
+	function acceptTag(mounted: Mounted, menu: TagMenu, name: string): void {
+		const { bridge, view } = mounted;
+		const source = bridge.blockSource(menu.block);
+		const completed = completeTag(source, menu.context, menu.context.to, name);
+		tagDismissed = bridge.blockStart(menu.block) + menu.context.from;
+		tagMenu = undefined;
+		bridge.editBlock(menu.block, () => completed.source, completed.caret);
+		view.focus();
+		announce(m.visual_editor_tag_inserted({ tag: name }));
 	}
 
 	/** Says a message in the live region. */
@@ -479,6 +612,9 @@
 
 	/** Keys of the editor: Tab expands a shorthand line, `/` on an empty line opens the palette. */
 	function onKeydown(mounted: Mounted, event: KeyboardEvent): boolean {
+		if (tagMenu !== undefined && tagKeydown(mounted, tagMenu, event)) {
+			return true;
+		}
 		// Ctrl or Cmd with Alt and the bracket keys: collapse all, expand all (SPEC §7.7). The physical
 		// key is matched, so the shortcut is the same on every keyboard layout.
 		if (
@@ -1097,6 +1233,11 @@
 					pressed = true;
 					return false;
 				},
+				// Leaving the text closes the `#tag` menu; a click on one of its tags keeps the focus here.
+				blur: () => {
+					tagMenu = undefined;
+					return false;
+				},
 				// A protocol can have nothing but its front matter, which is a form: the caret needs a line.
 				focus: (view) => {
 					if (!readOnly && Selection.atEnd(view.state.doc).$head.depth === 0) {
@@ -1165,6 +1306,34 @@
 <div class="visual-editor" bind:this={frame}>
 	{#if live}
 		{@const mounted = live}
+		{#if tagMenu !== undefined}
+			{@const menu = tagMenu}
+			<div
+				id={tagListId}
+				class="visual-tag-menu"
+				role="listbox"
+				aria-label={m.visual_editor_tags_label()}
+				style:top="{menu.top}px"
+				style:left="{menu.left}px"
+			>
+				{#each menu.options as option, index (option)}
+					<div
+						id="{tagListId}-{index}"
+						class="visual-tag-option"
+						class:active={index === menu.active}
+						role="option"
+						tabindex="-1"
+						aria-selected={index === menu.active}
+						onmousedown={(event) => {
+							event.preventDefault();
+							acceptTag(mounted, menu, option);
+						}}
+					>
+						#{option}
+					</div>
+				{/each}
+			</div>
+		{/if}
 		<div
 			class="visual-editor-tools"
 			role="toolbar"
@@ -1524,6 +1693,7 @@
 
 	@media (pointer: coarse) {
 		.visual-tool,
+		.visual-tag-option,
 		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button),
 		.visual-editor-host :global(.visual-field > :is(label, input, select)),
@@ -1531,6 +1701,35 @@
 			min-width: 44px;
 			min-height: 44px;
 		}
+	}
+
+	.visual-tag-menu {
+		position: absolute;
+		z-index: 10;
+		min-width: 12rem;
+		max-height: 16rem;
+		overflow-y: auto;
+		padding: 0.25rem 0;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-surface);
+		color: var(--color-fg);
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+	}
+
+	.visual-tag-option {
+		min-height: 24px;
+		padding: 0 0.5rem;
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.visual-tag-option.active {
+		background: color-mix(in srgb, var(--color-fg) 15%, var(--color-surface));
+		font-weight: 600;
+		text-decoration: underline;
 	}
 
 	.diagnostic-popover {

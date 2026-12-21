@@ -67,6 +67,8 @@ async function mount(
 			access: "public" | "internal";
 			mime: string;
 		}[];
+		tags?: string[];
+		readOnly?: boolean;
 	} = {},
 ) {
 	const connected = room(text);
@@ -1241,5 +1243,143 @@ describe("writing with the keyboard only", () => {
 		await userEvent.keyboard("{Enter}");
 		await settle();
 		expect(focused()).toBe("Move agenda item up: A");
+	});
+});
+
+describe("VisualEditor tag completion", () => {
+	const tags = ["Budget", "Bylaws", "agenda", "Budget"];
+
+	/** Mounts the editor on a text, with the caret at its end, and types the keys there. */
+	async function typeAtEnd(text: string, keys: string) {
+		const mounted = await mount(text, { tags });
+		await settle();
+		contentOf(mounted.container).focus();
+		await userEvent.keyboard("{End}");
+		await userEvent.keyboard(keys);
+		await settle();
+		return mounted;
+	}
+
+	/** The options of the open tag menu, as their text. */
+	function optionsOf(container: HTMLElement): string[] {
+		return Array.from(
+			container.querySelectorAll<HTMLElement>('[role="option"]'),
+		).map((option) => option.textContent?.trim() ?? "");
+	}
+
+	it("offers the distinct tags that start with the typed letters, named and linked to the text", async () => {
+		const { container } = await typeAtEnd("Plan", " #b");
+		const list = container.querySelector<HTMLElement>('[role="listbox"]');
+		expect(list?.getAttribute("aria-label")).toBe(m.visual_editor_tags_label());
+		expect(optionsOf(container)).toEqual(["#Budget", "#Bylaws"]);
+		const first = container.querySelector<HTMLElement>('[role="option"]');
+		expect(first?.getAttribute("aria-selected")).toBe("true");
+		const content = contentOf(container);
+		expect(content.getAttribute("aria-controls")).toBe(list?.id);
+		expect(content.getAttribute("aria-activedescendant")).toBe(first?.id);
+		await expectNoAxeViolations(container);
+	});
+
+	it("moves the active tag with the arrows and completes it with Enter, with the caret after it", async () => {
+		const { container, ytext } = await typeAtEnd("Plan", " #");
+		expect(optionsOf(container)).toEqual(["#Budget", "#Bylaws", "#agenda"]);
+		await userEvent.keyboard("{ArrowDown}");
+		await settle();
+		expect(contentOf(container).getAttribute("aria-activedescendant")).toMatch(
+			/-1$/,
+		);
+		await userEvent.keyboard("{Enter}");
+		await settle();
+		expect(ytext.toString()).toBe("Plan #Bylaws");
+		expect(container.querySelector('[role="listbox"]')).toBeNull();
+		await userEvent.keyboard(" x");
+		await settle();
+		expect(ytext.toString()).toBe("Plan #Bylaws x");
+	});
+
+	it("wraps the active tag around with ArrowUp and completes it with Tab", async () => {
+		const { container, ytext } = await typeAtEnd("Plan", " #");
+		await userEvent.keyboard("{ArrowUp}");
+		await settle();
+		expect(contentOf(container).getAttribute("aria-activedescendant")).toMatch(
+			/-2$/,
+		);
+		await userEvent.keyboard("{Tab}");
+		await settle();
+		expect(ytext.toString()).toBe("Plan #agenda");
+	});
+
+	it("keeps the active tag when the collaborators' state changes while the menu is open", async () => {
+		const { container, awareness } = await typeAtEnd("Plan", " #");
+		await userEvent.keyboard("{ArrowDown}");
+		await settle();
+		awareness.setLocalStateField("probe", 1);
+		await settle();
+		expect(contentOf(container).getAttribute("aria-activedescendant")).toMatch(
+			/-1$/,
+		);
+	});
+
+	it("completes a tag with a click on it, and keeps the focus in the text", async () => {
+		const { container, ytext } = await typeAtEnd("Plan", " #b");
+		const option =
+			container.querySelectorAll<HTMLElement>('[role="option"]')[1];
+		await userEvent.click(option as HTMLElement);
+		await settle();
+		expect(ytext.toString()).toBe("Plan #Bylaws");
+		expect(container.querySelector('[role="listbox"]')).toBeNull();
+	});
+
+	it("closes with Escape, and does not reopen for the same # until the caret leaves it", async () => {
+		const { container, ytext } = await typeAtEnd("Plan", " #b");
+		await userEvent.keyboard("{Escape}");
+		await settle();
+		expect(container.querySelector('[role="listbox"]')).toBeNull();
+		await userEvent.keyboard("u");
+		await settle();
+		expect(container.querySelector('[role="listbox"]')).toBeNull();
+		await userEvent.keyboard(" #");
+		await settle();
+		expect(optionsOf(container)).toEqual(["#Budget", "#Bylaws", "#agenda"]);
+		expect(ytext.toString()).toBe("Plan #bu #");
+	});
+
+	it("closes when the text loses the focus", async () => {
+		const { container } = await typeAtEnd("Plan", " #");
+		expect(container.querySelector('[role="listbox"]')).not.toBeNull();
+		contentOf(container).blur();
+		await settle();
+		expect(container.querySelector('[role="listbox"]')).toBeNull();
+	});
+
+	it("leaves a key with a modifier to the editor and takes no Shift+Tab", async () => {
+		const { container, ytext } = await typeAtEnd("Plan", " #");
+		await userEvent.keyboard("{Control>}{ArrowDown}{/Control}");
+		await settle();
+		expect(container.querySelector('[role="listbox"]')).not.toBeNull();
+		expect(ytext.toString()).toBe("Plan #");
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		await settle();
+		expect(ytext.toString()).toBe("Plan #");
+	});
+
+	it("offers no menu for a word that matches no tag, a selected range, or a read-only editor", async () => {
+		const unmatched = await typeAtEnd("Plan", " #zz");
+		expect(unmatched.container.querySelector('[role="listbox"]')).toBeNull();
+
+		const selected = await mount("Plan #bu", { tags, goTo: { offset: 8 } });
+		await settle();
+		expect(selected.container.querySelector('[role="listbox"]')).not.toBeNull();
+		await userEvent.keyboard("{Control>}a{/Control}");
+		await settle();
+		expect(selected.container.querySelector('[role="listbox"]')).toBeNull();
+
+		const readable = await mount("Plan #", {
+			tags,
+			readOnly: true,
+			goTo: { offset: 6 },
+		});
+		await settle();
+		expect(readable.container.querySelector('[role="listbox"]')).toBeNull();
 	});
 });

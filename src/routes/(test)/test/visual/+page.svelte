@@ -50,6 +50,9 @@
 			{user}
 			locale={data.locale}
 			timeZone={data.timeZone}
+			tags={(page.url.searchParams.get("tags") ?? "")
+				.split(",")
+				.filter(Boolean)}
 		/>
 	{/if}
 </main>
