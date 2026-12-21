@@ -18,17 +18,39 @@ export async function addAuthor(page: Page, handle = "@Pete"): Promise<void> {
 		name: /Protocol source text|Quelltext/,
 	});
 	const line = `author: "${handle}"`;
-	// Retried as a whole, but a line that is already there is not typed twice.
+	// Retried as a whole. The line goes below the `date:` line, found by a click on it: a caret placed with
+	// Control+Home and arrow keys landed below the closing fence under load, so the line was not front matter.
 	await expect(async () => {
-		if (!(await source.innerText()).includes(line)) {
-			await source.click();
-			await source.press("Control+Home");
-			await source.press("ArrowDown");
-			await source.press("End");
-			await source.press("Enter");
-			await source.pressSequentially(line);
+		if (inFrontMatter(await source.innerText(), line)) return;
+		// A copy typed below the front matter is removed before the line is typed again.
+		const misplaced = source.getByText(line, { exact: true });
+		if ((await misplaced.count()) > 0) {
+			await misplaced.first().click();
+			await page.keyboard.press("End");
+			await page.keyboard.press("Shift+Home");
+			await page.keyboard.press("Backspace");
+			await page.keyboard.press("Backspace");
 		}
-		await expect(source).toContainText(line, { timeout: 2_000 });
-	}).toPass({ timeout: 20_000 });
+		await source
+			.getByText(/^date:/)
+			.first()
+			.click();
+		await page.keyboard.press("End");
+		await page.keyboard.press("Enter");
+		await page.keyboard.type(line);
+		await expect
+			.poll(async () => inFrontMatter(await source.innerText(), line), {
+				timeout: 2_000,
+			})
+			.toBe(true);
+	}).toPass({ timeout: 30_000 });
 	await expect(saved).toBeVisible();
+}
+
+/** Whether the line lies between the opening and the closing fence of the front matter. */
+function inFrontMatter(text: string, line: string): boolean {
+	const lines = text.split("\n").map((each) => each.trim());
+	const close = lines.indexOf("---", 1);
+	const at = lines.indexOf(line);
+	return lines[0] === "---" && close > 0 && at > 0 && at < close;
 }
