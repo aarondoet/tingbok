@@ -13,12 +13,13 @@ const LOOKS_SECRET =
 	/PASSWORD|PASSPHRASE|SECRET|TOKEN|CREDENTIAL|PRIVATE|_KEY$|_CA$|API_KEY/;
 /**
  * Variables that only look secret: the directory of the secret files, and the switches that allow
- * webhook targets and plugins' outgoing requests on private networks (flags, not credentials).
+ * webhook targets, plugins' outgoing requests and the printers on private networks (flags, not credentials).
  */
 const NOT_SECRET = new Set([
 	"SECRETS_DIR",
 	"WEBHOOK_ALLOW_PRIVATE",
 	"CALDAV_ALLOW_PRIVATE",
+	"PRINTER_ALLOW_PRIVATE",
 ]);
 
 const declared = Object.keys(variables);
