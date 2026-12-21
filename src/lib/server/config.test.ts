@@ -914,6 +914,7 @@ describe("describeSources", () => {
 			CHROMIUM_PATH: "unset",
 			PDF_POOL_SIZE: "default",
 			PDF_TIMEOUT_SECONDS: "default",
+			PDF_FONT_PATH: "unset",
 			PDF_NO_SANDBOX: "unset",
 			DB_BUS_HOST: "unset",
 			DB_BUS_PORT: "unset",
