@@ -183,3 +183,40 @@ test(
 		);
 	},
 );
+
+test("the visual editor completes a #tag from the tags of the protocols, with the keyboard", async ({
+	page,
+	request,
+	loginAs: loginFirst,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	const group = `visual-tag-${randomUUID().slice(0, 8)}`;
+	const created = await request.get(
+		`${FIRST}/test/editor-protocol?group=${encodeURIComponent(group)}`,
+	);
+	expect(created.ok()).toBe(true);
+	const { id } = (await created.json()) as { id: string };
+
+	await loginFirst({
+		name: "Anna",
+		email: `anna-tag-${randomUUID().slice(0, 8)}@example.test`,
+		groups: [group],
+	});
+	await gotoHydrated(
+		`${FIRST}/test/visual?protocol=${id}&name=Anna&tags=Budget,Bylaws,agenda`,
+	);
+
+	const editor = visual(page);
+	await editor.click();
+	await page.keyboard.press("Control+End");
+	await page.keyboard.type(" #b");
+	const list = page.getByRole("listbox", { name: "Tags" });
+	await expect(list.getByRole("option")).toHaveText(["#Budget", "#Bylaws"]);
+	await expectAccessible();
+
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(editor).toContainText("#Bylaws");
+	await expect(list).toHaveCount(0);
+});

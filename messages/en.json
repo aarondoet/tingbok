@@ -1529,6 +1529,8 @@
 	"visual_editor_insert_menu": "Insert a block after this one",
 	"visual_editor_internal": "Internal",
 	"visual_editor_internal_inherited": "This part is internal because the agenda item above it is internal. Change that item to change this part.",
+	"visual_editor_tags_label": "Tags",
+	"visual_editor_tag_inserted": "Inserted the tag #{$tag}.",
 	"visual_editor_internal_inherited_item": "This list item is internal because the item above it is internal. Change that item to change this one.",
 	"visual_editor_internal_chip": "Internal",
 	"visual_editor_public_title": "Public title: {$title}",

@@ -376,6 +376,7 @@
 				{quickFixes}
 				{goTo}
 				{attachments}
+				{tags}
 				onUpload={canUpload ? uploadAttachments : undefined}
 			/>
 		{/if}
