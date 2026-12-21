@@ -2,6 +2,7 @@
  * The data of the events whose change carried only ids (a status change, an agenda lock): the facts
  * are read from the database, so the receiver gets the label and the date of the protocol.
  */
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
@@ -129,7 +130,7 @@ describe("the data of a status change and an agenda lock", () => {
 			hooks: { run: async () => undefined } as unknown as WebhookDeps["hooks"],
 			clock: () => Temporal.Now.instant(),
 			settingsKey: new Uint8Array(32),
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			publicUrl: "https://example.org",
 		}));
 		// No endpoint subscribes to the event: the handler acknowledges it and queues nothing.

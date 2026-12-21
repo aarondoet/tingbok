@@ -3,6 +3,7 @@
  * bad URL or event list, changing, rotating, deleting, the list's counts, and redelivery. Every change
  * writes its audit entry.
  */
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeClock } from "../../../../tests/helpers/clock.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
@@ -32,7 +33,7 @@ import {
 } from "./endpoints.ts";
 import { openWebhookSecret } from "./secret.ts";
 import { WEBHOOK_SECRET_PREFIX } from "./sign.ts";
-import type { Resolver } from "../http/webhook-target.ts";
+import type { Resolver } from "../http/outbound-target.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -54,7 +55,7 @@ function deps(overrides: Partial<EndpointDeps> = {}) {
 	const value: EndpointDeps & { jobs: Pick<Jobs, "enqueue"> } = {
 		database: db,
 		settingsKey: SETTINGS,
-		allowPrivate: false,
+		policy: NO_OUTBOUND_POLICY,
 		clock: clock.now,
 		resolve: publicResolver,
 		userId: "0194f0a0-0000-7000-8000-00000000aaaa",

@@ -2,6 +2,10 @@
  * The webhook logic against PostgreSQL: the fan-out, the delivery attempts with their signature,
  * the veto, the refusal of a private target, the redelivery and the purge. The queue is a recorder.
  */
+import {
+	NO_OUTBOUND_POLICY,
+	parseOutboundPolicy,
+} from "#lib/server/http/outbound-policy.ts";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import { FakeClock } from "../../../../tests/helpers/clock.ts";
@@ -80,7 +84,7 @@ function setup(overrides: Partial<WebhookDeps> = {}) {
 		hooks: { run } as unknown as WebhookDeps["hooks"],
 		clock: clock.now,
 		settingsKey: SETTINGS_KEY,
-		allowPrivate: false,
+		policy: NO_OUTBOUND_POLICY,
 		post,
 		resolve: async () => [{ address: PUBLIC_ADDRESS, family: 4 }],
 		...overrides,
@@ -300,7 +304,7 @@ describe("a delivery attempt", () => {
 		expect(privateDeps.post).not.toHaveBeenCalled();
 
 		const allowed = setup({
-			allowPrivate: true,
+			policy: parseOutboundPolicy("1"),
 			resolve: async () => [{ address: "10.0.0.7", family: 4 }],
 		});
 		expect(
@@ -428,7 +432,10 @@ describe("the attempts without an injected sender", () => {
 			url: "https://127.0.0.1:1/in",
 		});
 		const row = await pendingDelivery(endpointId);
-		const { deps } = setup({ post: undefined, allowPrivate: true });
+		const { deps } = setup({
+			post: undefined,
+			policy: parseOutboundPolicy("1"),
+		});
 		await expect(
 			deliverOne(deps, row.id, { attempt: 0, final: false }),
 		).rejects.toThrow(/ECONNREFUSED/);

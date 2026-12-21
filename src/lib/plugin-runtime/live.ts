@@ -464,7 +464,7 @@ function contextFor(
 		rateLimit: pluginRateLimit(id),
 		secrets: pluginSecrets(id, startupConfig().settingsEncryptionKey.reveal()),
 		http: pluginOutboundHttp({
-			allowPrivate: startupConfig().caldav.allowPrivate,
+			policy: startupConfig().caldav.policy,
 		}),
 		protocols: protocolReader(
 			protocols,

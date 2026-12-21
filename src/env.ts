@@ -1,5 +1,9 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
 import * as v from "valibot";
+import {
+	OutboundPolicyError,
+	parseOutboundPolicy,
+} from "#lib/server/http/outbound-policy.ts";
 
 /*
  * Every environment variable the app reads, with its format and default. SvelteKit validates
@@ -35,6 +39,26 @@ const flag = (name: string) =>
 			`${name} must be 1 or 0`,
 		),
 		v.transform((value) => value === "1" || value === "true"),
+	);
+
+/**
+ * An outgoing allow-list (ADR 0067): `1`, `0`, `*`, or a comma-separated list of hosts. Every invalid entry is
+ * reported under the variable's name.
+ */
+const outboundList = (name: string) =>
+	v.pipe(
+		text,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed || dataset.value === undefined) return;
+			try {
+				parseOutboundPolicy(dataset.value);
+			} catch (error) {
+				if (!(error instanceof OutboundPolicyError)) throw error;
+				for (const problem of error.problems) {
+					addIssue({ message: `${name}: ${problem}` });
+				}
+			}
+		}),
 	);
 
 const port = (name: string) =>
@@ -433,16 +457,16 @@ export const variables = defineEnvVars({
 		),
 	},
 	/**
-	 * Lets webhooks reach private, loopback and link-local addresses (§10.7). Off by default: a
-	 * webhook URL an administrator types must not reach the instance's own network. Plain HTTP is
-	 * refused either way.
+	 * The outgoing allow-list of webhooks (§10.7, ADR 0067). Off by default: a webhook URL an administrator
+	 * types must not reach the instance's own network. `1` allows every private address; a list allows the
+	 * named hosts, and `http://host` also allows plain HTTP to that host (`http://*` to every host).
 	 */
-	WEBHOOK_ALLOW_PRIVATE: { schema: flag("WEBHOOK_ALLOW_PRIVATE") },
+	WEBHOOK_ALLOW_PRIVATE: { schema: outboundList("WEBHOOK_ALLOW_PRIVATE") },
 	/**
-	 * Lets the plugins' outgoing requests (the calendar accounts' CalDAV servers) reach private, loopback and
-	 * link-local addresses. Off by default, as for webhooks. Plain HTTP is refused either way.
+	 * The outgoing allow-list of the plugins' requests, such as the calendar accounts' CalDAV servers (ADR
+	 * 0067). Off by default, as for webhooks; the same syntax as `WEBHOOK_ALLOW_PRIVATE`.
 	 */
-	CALDAV_ALLOW_PRIVATE: { schema: flag("CALDAV_ALLOW_PRIVATE") },
+	CALDAV_ALLOW_PRIVATE: { schema: outboundList("CALDAV_ALLOW_PRIVATE") },
 	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.

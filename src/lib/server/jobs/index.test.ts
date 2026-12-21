@@ -1,3 +1,4 @@
+import { parseOutboundPolicy } from "#lib/server/http/outbound-policy.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../config.ts";
@@ -87,7 +88,7 @@ function config(mode: "all" | "only" | "disabled"): Config {
 		workers: { mode },
 		storage: { marker: "storage" },
 		auth: { groups: { backgroundRefreshIntervalSeconds: 14400 } },
-		webhooks: { allowPrivate: true },
+		webhooks: { policy: parseOutboundPolicy("1") },
 		publicUrl: "https://tingbok.example",
 		settingsEncryptionKey: { reveal: () => new Uint8Array([1, 2, 3]) },
 	} as unknown as Config;
@@ -193,7 +194,7 @@ describe("startJobs", () => {
 			database: "app-pool",
 			jobs: mocks.jobs,
 			hooks: "core-hooks",
-			allowPrivate: true,
+			policy: parseOutboundPolicy("1"),
 			publicUrl: "https://tingbok.example",
 		});
 		expect((webhookDeps.clock as () => Temporal.Instant)()).toBeInstanceOf(

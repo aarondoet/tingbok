@@ -1,22 +1,24 @@
 /*
- * `ctx.http` for one plugin: every outgoing request goes through the webhook target check (HTTPS only, no
- * credentials, public addresses unless the instance allows private ones), then connects to the address the
- * check approved. The plugin passes the method, headers, body and timeout; redirects are never followed.
+ * `ctx.http` for one plugin: every outgoing request goes through the outgoing target check (HTTPS, or plain HTTP
+ * where the allow-list names the host; no credentials; public addresses unless the allow-list names the host or
+ * allows every private address), then connects to the address the check approved. The plugin passes the method,
+ * headers, body and timeout; redirects are never followed.
  */
 import type { OutboundHttp } from "@tingbok/plugin-sdk";
+import type { OutboundPolicy } from "#lib/server/http/outbound-policy.ts";
 import {
 	fetchPinned,
 	PINNED_FETCH_TIMEOUT_MS,
 } from "#lib/server/http/pinned-fetch.ts";
 import {
 	type Resolver,
-	resolveWebhookTarget,
-	type WebhookTarget,
-} from "#lib/server/http/webhook-target.ts";
+	resolveOutboundTarget,
+	type OutboundTarget,
+} from "#lib/server/http/outbound-target.ts";
 
 /** Sends a request to an approved target (the production one is `fetchPinned`). */
 export type PinnedSend = (
-	target: WebhookTarget,
+	target: OutboundTarget,
 	request: {
 		method: string;
 		headers: Record<string, string>;
@@ -26,7 +28,7 @@ export type PinnedSend = (
 ) => Promise<Response>;
 
 export type OutboundHttpDeps = {
-	allowPrivate: boolean;
+	policy: OutboundPolicy;
 	resolve?: Resolver;
 	send?: PinnedSend;
 };
@@ -49,15 +51,15 @@ function headersOf(headers: HeadersInit | undefined): Record<string, string> {
 
 /** The host's `ctx.http` for one plugin. */
 export function pluginOutboundHttp({
-	allowPrivate,
+	policy,
 	resolve,
 	send = (target, request, options) =>
 		fetchPinned(target, request, { timeoutMs: options.timeoutMs }),
 }: OutboundHttpDeps): OutboundHttp {
 	return {
 		fetch: async (url, init = {}) => {
-			const target = await resolveWebhookTarget(url.toString(), {
-				allowPrivate,
+			const target = await resolveOutboundTarget(url.toString(), {
+				policy,
 				...(resolve === undefined ? {} : { resolve }),
 			});
 			const body = bodyOf(init.body);

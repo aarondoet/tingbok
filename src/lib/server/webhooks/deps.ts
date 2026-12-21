@@ -11,7 +11,7 @@ export function webhookDeps() {
 	const settings = config();
 	return {
 		settingsKey: settings.settingsEncryptionKey.reveal(),
-		allowPrivate: settings.webhooks.allowPrivate,
+		policy: settings.webhooks.policy,
 		jobs: jobs(),
 	};
 }

@@ -1,3 +1,4 @@
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -28,7 +29,7 @@ vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 vi.mock("#lib/server/webhooks/deps.ts", () => ({
 	webhookDeps: () => ({
 		settingsKey: new Uint8Array(32).fill(4),
-		allowPrivate: false,
+		policy: NO_OUTBOUND_POLICY,
 		jobs: { enqueue: async () => "job" },
 		resolve: async () => [{ address: "93.184.216.34", family: 4 }],
 	}),

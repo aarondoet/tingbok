@@ -1,3 +1,4 @@
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { outboxHandlers } from "../outbox/registry.ts";
@@ -33,7 +34,7 @@ function deps(): WebhookDeps {
 		} as unknown as WebhookDeps["hooks"],
 		clock: () => ({}) as never,
 		settingsKey: new Uint8Array(32),
-		allowPrivate: false,
+		policy: NO_OUTBOUND_POLICY,
 		publicUrl: "https://example.org",
 	};
 }

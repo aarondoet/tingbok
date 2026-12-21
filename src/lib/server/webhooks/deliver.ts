@@ -11,6 +11,7 @@
  * - `redeliverOne` puts a delivery back to pending with a fresh attempt count and queues its job.
  * - `purgeOld` removes the log's rows older than the retention.
  */
+import type { OutboundPolicy } from "../http/outbound-policy.ts";
 import { and, eq, lt, ne } from "drizzle-orm";
 import { HookAbort, type Hooks } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -22,10 +23,10 @@ import { openWebhookSecret } from "./secret.ts";
 import { signBody } from "./sign.ts";
 import { postPinned, type PinnedResponse } from "../http/pinned-post.ts";
 import {
-	resolveWebhookTarget,
+	resolveOutboundTarget,
 	type Resolver,
-	type WebhookTarget,
-} from "../http/webhook-target.ts";
+	type OutboundTarget,
+} from "../http/outbound-target.ts";
 import { typeOfCoreEvent } from "./events.ts";
 
 /** The outbox handler's name; it keys the outbox's deliveries, so it never changes. */
@@ -50,12 +51,12 @@ export type WebhookDeps = {
 	clock: () => Temporal.Instant;
 	/** The instance's settings key (`SETTINGS_ENCRYPTION_KEY`), from which the secret key is derived. */
 	settingsKey: Uint8Array;
-	allowPrivate: boolean;
+	policy: OutboundPolicy;
 	/** The public base URL (`PUBLIC_URL`), for the links the payloads carry. */
 	publicUrl: string;
 	/** Sends one request; a test replaces it. The production request connects to the approved address. */
 	post?: (
-		target: WebhookTarget,
+		target: OutboundTarget,
 		options: Parameters<typeof postPinned>[1],
 	) => Promise<PinnedResponse>;
 	resolve?: Resolver;
@@ -174,8 +175,8 @@ export async function deliverOne(
 	}
 
 	try {
-		const target = await resolveWebhookTarget(endpoint.url, {
-			allowPrivate: deps.allowPrivate,
+		const target = await resolveOutboundTarget(endpoint.url, {
+			policy: deps.policy,
 			...(deps.resolve ? { resolve: deps.resolve } : {}),
 		});
 		const secret = openWebhookSecret(

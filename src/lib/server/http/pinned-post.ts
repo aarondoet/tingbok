@@ -1,10 +1,10 @@
 /*
- * The one outgoing request of the webhooks: an HTTPS POST that connects to the address the target
- * check approved (`WebhookTarget.address`), with a timeout, no redirects (a 3xx answer is the answer),
+ * The one outgoing request of the webhooks: a POST (over HTTPS, or plain HTTP where the allow-list names the host)
+ * that connects to the address the target check approved (`OutboundTarget.address`), with a timeout, no redirects (a 3xx answer is the answer),
  * and a cap on how much of the response is read. Only the start of the answer is kept, as a snippet.
  */
-import { request } from "node:https";
-import type { WebhookTarget } from "./webhook-target.ts";
+import { connectionOf, requestFunctionOf } from "./pinned-request.ts";
+import type { OutboundTarget } from "./outbound-target.ts";
 
 /** How long a delivery may take, in milliseconds. */
 export const DELIVERY_TIMEOUT_MS = 10_000;
@@ -25,16 +25,13 @@ export type PinnedPostOptions = {
 
 /** Sends the body to the approved address; resolves with the status and the answer's start. */
 export function postPinned(
-	{ url, address, family }: WebhookTarget,
+	{ url, address, family }: OutboundTarget,
 	{ headers, body, timeoutMs = DELIVERY_TIMEOUT_MS, ca }: PinnedPostOptions,
 ): Promise<PinnedResponse> {
 	return new Promise((resolve, reject) => {
-		const req = request(
+		const req = requestFunctionOf(url)(
 			{
-				protocol: "https:",
-				hostname: url.hostname.replace(/^\[(.*)\]$/, "$1"),
-				port: url.port === "" ? 443 : Number(url.port),
-				path: `${url.pathname}${url.search}`,
+				...connectionOf(url),
 				method: "POST",
 				headers: {
 					...headers,

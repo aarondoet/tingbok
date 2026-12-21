@@ -1,11 +1,11 @@
 /*
- * A request to an approved target (`WebhookTarget`, from `resolveWebhookTarget`): an HTTPS request that
+ * A request to an approved target (`OutboundTarget`, from `resolveOutboundTarget`): an HTTP or HTTPS request that
  * connects to the address the target check approved, with a timeout, no redirects (a 3xx answer is the
  * answer) and a cap on the body. It returns a standard `Response`, so a plugin's `ctx.http.fetch` and the
  * libraries that take a `fetch` both work with it. `postPinned` is the webhooks' narrower form.
  */
-import { request } from "node:https";
-import type { WebhookTarget } from "./webhook-target.ts";
+import { connectionOf, requestFunctionOf } from "./pinned-request.ts";
+import type { OutboundTarget } from "./outbound-target.ts";
 
 /** How long a request may take by default, in milliseconds. */
 export const PINNED_FETCH_TIMEOUT_MS = 10_000;
@@ -32,7 +32,7 @@ const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 /** Sends the request to the approved address and resolves with its answer as a `Response`. */
 export function fetchPinned(
-	{ url, address, family }: WebhookTarget,
+	{ url, address, family }: OutboundTarget,
 	{
 		method = "GET",
 		headers = {},
@@ -51,12 +51,9 @@ export function fetchPinned(
 				? Buffer.from(body, "utf8")
 				: Buffer.from(body);
 	return new Promise((resolve, reject) => {
-		const req = request(
+		const req = requestFunctionOf(url)(
 			{
-				protocol: "https:",
-				hostname: url.hostname.replace(/^\[(.*)\]$/, "$1"),
-				port: url.port === "" ? 443 : Number(url.port),
-				path: `${url.pathname}${url.search}`,
+				...connectionOf(url),
 				method,
 				headers:
 					payload === undefined

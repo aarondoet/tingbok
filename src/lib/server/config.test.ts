@@ -1,3 +1,7 @@
+import {
+	NO_OUTBOUND_POLICY,
+	parseOutboundPolicy,
+} from "#lib/server/http/outbound-policy.ts";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -87,11 +91,31 @@ describe("resolveConfig", () => {
 		expect(config.warnings).toEqual([]);
 	});
 
+	it("reads the outgoing allow-lists of webhooks and plugins, and refuses an invalid one", () => {
+		expect(
+			configFrom({
+				...base,
+				CALDAV_ALLOW_PRIVATE: "http://mycalendar1,*.lan.example",
+			}).caldav,
+		).toEqual({
+			policy: parseOutboundPolicy("http://mycalendar1,*.lan.example"),
+		});
+		expect(
+			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "http://*" }).webhooks,
+		).toEqual({ policy: parseOutboundPolicy("http://*") });
+		expect(() =>
+			validateEnv({ ...base, WEBHOOK_ALLOW_PRIVATE: "https://*,host/path" }),
+		).toThrow('WEBHOOK_ALLOW_PRIVATE: "https://*" is not allowed');
+		expect(() =>
+			validateEnv({ ...base, CALDAV_ALLOW_PRIVATE: "host/path" }),
+		).toThrow('CALDAV_ALLOW_PRIVATE: "host/path" is not');
+	});
+
 	it("reads WEBHOOK_ALLOW_PRIVATE as a switch that is off by default", () => {
-		expect(configFrom(base).webhooks).toEqual({ allowPrivate: false });
+		expect(configFrom(base).webhooks).toEqual({ policy: NO_OUTBOUND_POLICY });
 		expect(
 			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "1" }).webhooks,
-		).toEqual({ allowPrivate: true });
+		).toEqual({ policy: parseOutboundPolicy("1") });
 	});
 
 	it("reads SEO_NOINDEX as an optional boolean", () => {
