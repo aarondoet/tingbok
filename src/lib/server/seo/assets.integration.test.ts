@@ -133,6 +133,22 @@ const get = (handler: unknown, file: string) =>
 			isHttpError(thrown) ? thrown.status : Promise.reject(thrown),
 	);
 
+/**
+ * An icon once it is served. The instance's settings cache follows a save over the bus, a moment after the
+ * save returns, so the first request right after it can still answer 404 (seen under parallel load).
+ */
+const served = (file: string) =>
+	vi.waitFor(
+		async () => {
+			const response = await get(icons, file);
+			if (!(response instanceof Response)) {
+				throw new Error(`${file} is not served yet: ${String(response)}`);
+			}
+			return response;
+		},
+		{ timeout: 10_000 },
+	);
+
 describe("uploading the share image and the favicon", () => {
 	it("is for admins only", async () => {
 		expect(await post(member, "image", await png(300))).toBe(403);
@@ -214,12 +230,11 @@ describe("uploading the share image and the favicon", () => {
 		).toBe("/admin/seo?saved=1");
 		const { favicon } = (await seoSettings()).value;
 		expect(favicon!.kind).toBe("svg");
-		const vector = (await get(icons, `${favicon!.hash}.svg`)) as Response;
+		const vector = (await served(`${favicon!.hash}.svg`)) as Response;
 		expect(await vector.text()).not.toContain("script");
 		expect(vector.headers.get("content-security-policy")).toContain("sandbox");
 		for (const size of [32, 180, 192]) {
-			const response = (await get(
-				icons,
+			const response = (await served(
 				`${favicon!.hash}-${size}.png`,
 			)) as Response;
 			const meta = await sharp(
