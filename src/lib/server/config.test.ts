@@ -103,6 +103,14 @@ describe("resolveConfig", () => {
 		expect(
 			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "http://*" }).webhooks,
 		).toEqual({ policy: parseOutboundPolicy("http://*") });
+		expect(
+			configFrom({ ...base, PRINTER_ALLOW_PRIVATE: "http://printer1,*.lan" })
+				.printer,
+		).toEqual({ policy: parseOutboundPolicy("http://printer1,*.lan") });
+		expect(configFrom(base).printer).toEqual({ policy: NO_OUTBOUND_POLICY });
+		expect(() =>
+			validateEnv({ ...base, PRINTER_ALLOW_PRIVATE: "host/path" }),
+		).toThrow('PRINTER_ALLOW_PRIVATE: "host/path" is not');
 		expect(() =>
 			validateEnv({ ...base, WEBHOOK_ALLOW_PRIVATE: "https://*,host/path" }),
 		).toThrow('WEBHOOK_ALLOW_PRIVATE: "https://*" is not allowed');
@@ -946,6 +954,7 @@ describe("describeSources", () => {
 			BUS_HEARTBEAT_TIMEOUT_SECONDS: "default",
 			BUS_QUEUE_USAGE_WARN: "default",
 			CALDAV_ALLOW_PRIVATE: "unset",
+			PRINTER_ALLOW_PRIVATE: "unset",
 			WEBHOOK_ALLOW_PRIVATE: "unset",
 			WORKER_ONLY: "unset",
 			WORKER_DISABLED: "unset",
