@@ -38,9 +38,15 @@ test("a style change in a component fails the comparison", async ({
 	const baseline = testInfo.snapshotPath("Button.png", { kind: "screenshot" });
 	expect(existsSync(baseline), `missing baseline ${baseline}`).toBe(true);
 	await openGallery(page);
-	// What a changed colour class in Button.svelte would do.
-	await page.addStyleTag({
-		content: '[data-example="Button"] button { background-color: #b45309 }',
+	// What a changed colour class in Button.svelte would do. The style carries the page's nonce, as the
+	// app's own styles do: the policy blocks a style element without one.
+	await page.evaluate(() => {
+		const style = document.createElement("style");
+		style.nonce =
+			document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "";
+		style.textContent =
+			'[data-example="Button"] button { background-color: #b45309 }';
+		document.head.append(style);
 	});
 	await expect(
 		expect(example(page, "Button")).toHaveScreenshot("Button.png", {
