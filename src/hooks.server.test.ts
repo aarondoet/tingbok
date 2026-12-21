@@ -6,6 +6,7 @@ import { registeredLifecycle } from "../server/lifecycle.ts";
 import { handleError as typedErrors } from "#lib/server/errors.ts";
 import { handleRequests } from "#lib/server/requests.ts";
 import { handleSeo } from "#lib/server/seo/handle.ts";
+import { handleSecurityHeaders } from "#lib/server/http/security-headers.ts";
 import { handleConditional } from "#lib/server/seo/etag.ts";
 import { handle, handleError, init } from "./hooks.server.ts";
 
@@ -122,8 +123,9 @@ describe("init", () => {
 });
 
 describe("handle", () => {
-	it("loads the session before the locale strategy reads the user's language", () => {
+	it("sets the secure headers first and loads the session before the locale strategy reads the user's language", () => {
 		expect(handle).toEqual([
+			handleSecurityHeaders,
 			handleConditional,
 			handleRequests,
 			handleSeo,
