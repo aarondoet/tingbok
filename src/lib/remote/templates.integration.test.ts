@@ -401,6 +401,51 @@ describe("assets", () => {
 		).toBe(404);
 	});
 
+	it("stores an SVG asset as its sanitised text, and refuses an SVG that cannot be read safely", async () => {
+		const id = await created("Sanitised");
+		const svg = (text: string) =>
+			new File([text], "mark.svg", { type: "image/svg+xml" });
+		expect(
+			await redirectOf(
+				upload(
+					id,
+					svg(
+						'<svg xmlns="http://www.w3.org/2000/svg" onload="steal()"><script>steal()</script><rect width="4" height="4"/></svg>',
+					),
+				),
+			),
+		).toBe(`/admin/templates/${id}?saved=1`);
+		await select(id);
+		const { template } = await resolveTemplate(db(), storage(), typeId);
+		const stored = Buffer.from(
+			template.assets!.mark.split(",")[1]!,
+			"base64",
+		).toString("utf8");
+		expect(stored).toContain("<rect");
+		expect(stored).not.toMatch(/script|onload|steal/);
+		expect(
+			await statusOf(
+				upload(id, svg('<!DOCTYPE svg [<!ENTITY x "y">]><svg></svg>')),
+			),
+		).toBe(415);
+		expect(await statusOf(upload(id, svg("<svg><rect></svg>")))).toBe(415);
+		expect(
+			await statusOf(
+				upload(
+					id,
+					new File([new Uint8Array([0xff, 0xfe, 0x3c])], "bad.svg", {
+						type: "image/svg+xml",
+					}),
+				),
+			),
+		).toBe(415);
+		expect(
+			await statusOf(
+				upload(id, svg(`<svg>${"a".repeat(2 * 1024 * 1024)}</svg>`)),
+			),
+		).toBe(413);
+	});
+
 	it("refuses a wrong type, a wrong content, a large file and bad requests", async () => {
 		const id = await created("Refusals");
 		expect(await statusOf(upload(id, png("a.pdf", "application/pdf")))).toBe(
