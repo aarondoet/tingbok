@@ -27,6 +27,7 @@ The threat model of Tingbok and the controls that answer it. Written for the mai
 | Framing (clickjacking) | `frame-ancestors 'none'` and `X-Frame-Options: DENY` | the same | Header unit tests |
 | MIME sniffing | `X-Content-Type-Options: nosniff` on every response | `security-headers.ts` | Header unit tests |
 | Referrer leaks | `Referrer-Policy: strict-origin-when-cross-origin` | `security-headers.ts` | Header unit tests |
+| Cross-window attacks | **Not sent.** `Cross-Origin-Opener-Policy` is left out on purpose: with `same-origin` the sign-in round trip to the identity provider breaks in WebKit (see `security-headers.ts`). Framing is stopped by `X-Frame-Options` and `frame-ancestors` instead. | `security-headers.ts` | The sign-in journeys in WebKit (`tests/e2e/auth.test.ts`, `sessions.test.ts`) |
 | Powerful browser features | `Permissions-Policy` turns off camera, geolocation, microphone, payment and USB | `security-headers.ts` | Header unit tests |
 | Non-HTML responses running content | Every response that is not HTML and sets no policy of its own gets `default-src 'none'`; attachments and the API answer with `sandbox` | `security-headers.ts`, `src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts`, `src/lib/server/api/router.ts` | Header unit tests; the API integration test |
 | Cross-site request forgery | SvelteKit's origin check on form posts; remote functions use the same checks. The API authenticates with a bearer key, not a cookie. | SvelteKit | The e2e journeys of the forms |

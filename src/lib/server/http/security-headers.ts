@@ -7,12 +7,17 @@
  */
 import type { Handle } from "@sveltejs/kit/hooks";
 
-/** The headers of a response that has none of its own, by name (lower case). */
+/**
+ * The headers of a response that has none of its own, by name (lower case). There is deliberately no
+ * `Cross-Origin-Opener-Policy`: with `same-origin` (and with `same-origin-allow-popups`) the browser
+ * (WebKit in the e2e suite) loses the page in the sign-in round trip to the identity provider, so the
+ * sign-in journeys fail (`tests/e2e/auth.test.ts`, `sessions.test.ts`). The other headers protect the
+ * same pages from framing and sniffing.
+ */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 	"x-content-type-options": "nosniff",
 	"referrer-policy": "strict-origin-when-cross-origin",
 	"x-frame-options": "DENY",
-	"cross-origin-opener-policy": "same-origin",
 	"permissions-policy":
 		"camera=(), geolocation=(), microphone=(), payment=(), usb=()",
 };
