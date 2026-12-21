@@ -140,6 +140,8 @@ export type PdfConfig = {
 	timeoutSeconds: number;
 	/** Whether Chromium starts with `--no-sandbox` (the container image). */
 	noSandbox: boolean;
+	/** A font file that replaces the bundled font in every PDF; undefined uses the bundled font. */
+	fontPath: string | undefined;
 };
 
 /** The update check of pinned plugins (#lib/plugin-runtime/update-check.ts). */
@@ -449,6 +451,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			poolSize: values.PDF_POOL_SIZE,
 			timeoutSeconds: values.PDF_TIMEOUT_SECONDS,
 			noSandbox: values.PDF_NO_SANDBOX,
+			fontPath: values.PDF_FONT_PATH,
 		},
 		workers: { mode: workerMode },
 		logLevel: values.LOG_LEVEL,

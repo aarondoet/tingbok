@@ -135,6 +135,7 @@ The app reads its configuration from environment variables. [`.env.example`](.en
 | `CHROMIUM_PATH` | unset | The Chromium binary that renders PDFs. The container image sets it; unset, the browser that Playwright installed is used. |
 | `PDF_POOL_SIZE` | `2` | How many PDFs one instance renders at the same time (1 to 100). More requests wait. |
 | `PDF_TIMEOUT_SECONDS` | `30` | A PDF that is not finished after this many seconds is abandoned and answered with an error. |
+| `PDF_FONT_PATH` | `Liberation Sans` (bundled) | A font file (TrueType, OpenType, WOFF or WOFF2, at most 32 MiB) for every PDF, for example one with the characters of your script. Read at the first PDF after a restart. |
 | `PDF_NO_SANDBOX` | `0` | `1`: start Chromium with `--no-sandbox`. Only for containers without user namespaces; the container image sets it. |
 | `SETTINGS_ENCRYPTION_KEY`, `SETTINGS_ENCRYPTION_KEY_FILE` | required | Secret. The key that encrypts secrets stored in settings: the base64 encoding of 32 random bytes (`openssl rand -base64 32`). Changing it makes stored secrets unreadable and signs every user out. |
 | `OIDC_ISSUER` | required | The OpenID Connect provider's issuer URL. Its discovery document is at `<OIDC_ISSUER>/.well-known/openid-configuration`. |

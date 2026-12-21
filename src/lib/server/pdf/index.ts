@@ -1,6 +1,7 @@
 /** The PDF pool of this instance. Import from here; `stopPdf` is a drain step. */
 import { config } from "../startup.ts";
 import { launchChromium } from "./chromium.ts";
+import { fontCssFor } from "./fonts.ts";
 import { createPdfPool, type PdfPool } from "./pool.ts";
 
 export * from "./export.ts";
@@ -14,6 +15,7 @@ export function pdfPool(): PdfPool {
 		launch: () => launchChromium(config().pdf),
 		size: config().pdf.poolSize,
 		timeoutMs: config().pdf.timeoutSeconds * 1000,
+		fontCss: fontCssFor(config().pdf.fontPath),
 	});
 	return current;
 }
