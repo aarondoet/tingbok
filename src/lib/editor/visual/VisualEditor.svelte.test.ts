@@ -152,6 +152,57 @@ describe("VisualEditor", () => {
 		expect(ytext.toString()).toBe("## Budget\n\nBody");
 	});
 
+	it("marks a single list item as internal with a chip, and removes the mark again", async () => {
+		const { container, ytext } = await mount("- Budget\n- Call Max\n\nBody");
+		await settle();
+		contentOf(container).focus();
+		toolButton(container, "Internal").click();
+		await settle();
+		expect(ytext.toString()).toBe("- Budget {internal}\n- Call Max\n\nBody");
+		expect(toolButton(container, "Internal").getAttribute("aria-pressed")).toBe(
+			"true",
+		);
+		expect(container.querySelector(".visual-internal-item")).not.toBeNull();
+		expect(
+			container.querySelector(
+				".visual-raw .visual-chip-internal:not([hidden])",
+			),
+		).not.toBeNull();
+		await expectNoAxeViolations(container);
+		toolButton(container, "Internal").click();
+		await settle();
+		expect(ytext.toString()).toBe("- Budget\n- Call Max\n\nBody");
+		expect(container.querySelector(".visual-internal-item")).toBeNull();
+	});
+
+	it("explains that a list item inside a marked item cannot be changed on its own", async () => {
+		const { container, ytext } = await mount(
+			"- Outer {internal}\n  - Inner\n\nBody",
+		);
+		await settle();
+		// The caret goes into the child's line through the DOM selection, which the editor reads.
+		const walker = document.createTreeWalker(
+			container.querySelector(".visual-raw > pre") as Element,
+			NodeFilter.SHOW_TEXT,
+		);
+		let text: Text | null = walker.nextNode() as Text | null;
+		while (text !== null && !text.data.includes("Inner")) {
+			text = walker.nextNode() as Text | null;
+		}
+		contentOf(container).focus();
+		const selection = window.getSelection();
+		selection?.setPosition(text, (text?.data.indexOf("Inner") ?? 0) + 1);
+		await settle();
+		const tool = toolButton(container, "Internal");
+		expect(tool.getAttribute("aria-disabled")).toBe("true");
+		expect(
+			container.querySelector(".visual-editor-reason")?.textContent,
+		).toContain("item above it");
+		tool.click();
+		await settle();
+		expect(ytext.toString()).toBe("- Outer {internal}\n  - Inner\n\nBody");
+	});
+
 	it("explains that an inherited internal part cannot be changed from its block", async () => {
 		const { container } = await mount("## Budget {internal}\n\nBody");
 		await settle();

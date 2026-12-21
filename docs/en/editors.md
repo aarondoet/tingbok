@@ -36,7 +36,7 @@ Nothing is lost when you use the visual editor: what it does not change stays ex
 - Press Enter at the end of a paragraph, a list or a block to start a new line below it. The others see the line once you type in it.
 - Type `/` at the start of an empty line to choose a block without leaving the keyboard.
 - Move an agenda item with its arrow buttons or by dragging its handle. Everything in it moves along.
-- **Internal** marks the selected part as internal, or removes the mark. Internal parts carry a lock and the word "Internal".
+- **Internal** marks the selected part as internal, or removes the mark. Internal parts carry a lock and the word "Internal". In a list, the mark goes on the selected list items and everything below them, so one item can be internal while the rest of the list stays public.
 
 ## The source editor
 

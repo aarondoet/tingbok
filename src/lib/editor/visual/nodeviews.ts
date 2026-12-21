@@ -87,7 +87,7 @@ function notText(...elements: HTMLElement[]): void {
 }
 
 /** The chip that says a block is internal, with its lock icon. */
-function internalChip(): HTMLElement {
+export function internalChip(): HTMLElement {
 	const chip = el("span", "visual-chip visual-chip-internal");
 	chip.innerHTML = LOCK;
 	chip.append(m.visual_editor_internal_chip());

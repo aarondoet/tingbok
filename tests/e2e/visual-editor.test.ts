@@ -110,6 +110,68 @@ test("a visual and a source editor co-edit a protocol, with the toolbar on the k
 	}
 });
 
+test("a single list item is marked internal from the visual editor, and the rest of the list stays public", async ({
+	page,
+	browser,
+	request,
+	loginAs: loginFirst,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	const group = `visual-item-${randomUUID().slice(0, 8)}`;
+	const created = await request.get(
+		`${FIRST}/test/editor-protocol?group=${encodeURIComponent(group)}`,
+	);
+	expect(created.ok()).toBe(true);
+	const { id } = (await created.json()) as { id: string };
+
+	const suffix = randomUUID().slice(0, 8);
+	await loginFirst({
+		name: "Anna",
+		email: `anna-item-${suffix}@example.test`,
+		groups: [group],
+	});
+	await gotoHydrated(`${FIRST}/test/visual?protocol=${id}&name=Anna`);
+
+	const other = await browser.newContext();
+	try {
+		const ben = await other.newPage();
+		await loginAs(ben, {
+			name: "Ben",
+			email: `ben-item-${suffix}@example.test`,
+			groups: [group],
+		});
+		await ben.goto(`${SECOND}/test/editor?protocol=${id}&name=Ben`);
+		await expect(ben.locator("html")).toHaveAttribute("data-hydrated", "");
+
+		// The list is written in the source editor; the visual editor shows it as one raw block.
+		const benSource = source(ben);
+		await benSource.click();
+		await ben.keyboard.type("- Budget\n- Call Max");
+		const anna = visual(page);
+		await expect(anna).toContainText("Call Max");
+
+		// The caret at the end of the list is in the second item, which alone is marked.
+		await anna.click();
+		await page.keyboard.press("Control+End");
+		await page.getByRole("button", { name: "Internal" }).click();
+		await expect(benSource).toContainText("- Call Max {internal}");
+		await expect(benSource).not.toContainText("- Budget {internal}");
+		await expect(page.locator(".visual-internal-item")).toHaveCount(1);
+		await expect(
+			page.getByRole("button", { name: "Internal" }),
+		).toHaveAttribute("aria-pressed", "true");
+		await expectAccessible();
+
+		// Removing the mark through the same button restores the plain item.
+		await page.getByRole("button", { name: "Internal" }).click();
+		await expect(benSource).not.toContainText("{internal}");
+		await expect(page.locator(".visual-internal-item")).toHaveCount(0);
+	} finally {
+		await other.close();
+	}
+});
+
 test(
 	"without JavaScript the page says that the visual editor needs it",
 	{ tag: "@no-js" },
