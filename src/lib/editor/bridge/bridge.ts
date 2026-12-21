@@ -480,11 +480,13 @@ export class VisualBridge {
 	/**
 	 * Replaces the Markdown of one top-level block. `change` gets the block's source and returns the
 	 * new source, or undefined to leave the block as it is. Only the characters that differ are
-	 * written, in one transaction.
+	 * written, in one transaction. The caret of the block goes to `caret` (an offset in the new source)
+	 * when it is given, else it keeps its offset.
 	 */
 	editBlock(
 		index: number,
 		change: (source: string) => string | undefined,
+		caret?: number,
 	): boolean {
 		if (this.readOnly) return false;
 		if (index === this.emptyLine) {
@@ -505,7 +507,7 @@ export class VisualBridge {
 		const doc = this.current.doc;
 		const caretIndex = doc.resolve(this.current.selection.from).index(0);
 		const caretOffset =
-			this.current.selection.from - blockPosition(doc, caretIndex) - 1;
+			caret ?? this.current.selection.from - blockPosition(doc, caretIndex) - 1;
 		this.apply(block.start, source, next);
 		if (caretIndex === index) {
 			this.placeCaret(index, caretOffset);

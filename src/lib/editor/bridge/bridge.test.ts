@@ -794,3 +794,20 @@ describe("VisualBridge block source", () => {
 		expect(bridge.blockSource(2)).toBe("");
 	});
 });
+
+describe("VisualBridge editBlock caret", () => {
+	it("puts the caret at the given offset of the edited block", () => {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "Met about #Bud\n\nBody");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {}, createSyntaxRegistry([]));
+		bridge.editBlock(
+			0,
+			(source) => source.replace("#Bud", "#Budget"),
+			"Met about #Budget".length,
+		);
+		expect(bridge.source).toBe("Met about #Budget\n\nBody");
+		expect(bridge.state.selection.from - 1).toBe("Met about #Budget".length);
+	});
+});
