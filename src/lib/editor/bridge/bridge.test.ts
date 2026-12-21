@@ -780,3 +780,17 @@ describe("the caret after an edit that gives its block another form", () => {
 		expect(bridge.source).toBe("## T");
 	});
 });
+
+describe("VisualBridge block source", () => {
+	it("reads the Markdown of a block, and nothing for the user's empty line or an index with no block", () => {
+		const doc = new Y.Doc();
+		doc.transact(() => {
+			doc.get(NAME).insert(0, "## Budget\n\nBody");
+		}, "initial");
+		const bridge = new VisualBridge(doc, NAME, {}, createSyntaxRegistry([]));
+		expect(bridge.blockSource(0)).toBe("## Budget");
+		expect(bridge.blockSource(9)).toBe("");
+		bridge.openLine(2);
+		expect(bridge.blockSource(2)).toBe("");
+	});
+});

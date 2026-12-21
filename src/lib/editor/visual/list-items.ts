@@ -36,7 +36,8 @@ export interface ListItemMark {
 function linesOf(source: string): Line[] {
 	let start = 0;
 	return source.split("\n").map((text) => {
-		const indent = /^[ \t]*/.exec(text)?.[0].length ?? 0;
+		// The position of the first character that is not white space (the end of a blank line).
+		const indent = text.search(/\S|$/);
 		const line = {
 			start,
 			text,
@@ -140,12 +141,11 @@ export function setListItemMarks(
 ): string | undefined {
 	const lines = linesOf(source);
 	const first = itemAbove(lines, lineAt(lines, Math.min(from, to)));
-	const last = itemAbove(lines, lineAt(lines, Math.max(from, to)));
-	if (first === undefined || last === undefined) {
+	if (first === undefined) {
 		return undefined;
 	}
 	const indices: number[] = [];
-	for (let i = first; i <= last; i++) {
+	for (let i = first; i <= lineAt(lines, Math.max(from, to)); i++) {
 		if ((lines[i] as Line).item) indices.push(i);
 	}
 	const top = Math.min(...indices.map((i) => (lines[i] as Line).indent));

@@ -246,7 +246,6 @@
 		index: number,
 	): ListItemMark | undefined {
 		const source = bridge.blockSource(index);
-		if (source === undefined) return undefined;
 		const offset =
 			bridge.offsetAt(view.state.selection.from) - bridge.blockStart(index);
 		return listItemMark(source, offset);
