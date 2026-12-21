@@ -1,6 +1,6 @@
 /*
  * The font of PDF exports: the bundled Liberation Sans, or the one font an admin names with
- * `PDF_FONT_FILE` (a TrueType, OpenType, WOFF or WOFF2 file, for example one that has the characters of
+ * `PDF_FONT_PATH` (a TrueType, OpenType, WOFF or WOFF2 file, for example one that has the characters of
  * a script the bundled font lacks). The font is embedded as data in the export's page, because an export
  * loads nothing from the network. Every export names the family `PDF_FONT_FAMILY` first in its CSS.
  */

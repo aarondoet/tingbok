@@ -392,7 +392,7 @@ export const variables = defineEnvVars({
 	 * A font file for PDF exports (TrueType, OpenType, WOFF or WOFF2), used instead of the bundled Liberation
 	 * Sans, for example one with the characters of a script that Liberation lacks. Read at the first export.
 	 */
-	PDF_FONT_FILE: { schema: text },
+	PDF_FONT_PATH: { schema: text },
 	/**
 	 * The name this instance reports in its log lines. Unset, each process picks a new random name at
 	 * startup. Letters, digits, `.`, `_` and `-`, at most 64 characters.

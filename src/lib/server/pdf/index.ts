@@ -15,7 +15,7 @@ export function pdfPool(): PdfPool {
 		launch: () => launchChromium(config().pdf),
 		size: config().pdf.poolSize,
 		timeoutMs: config().pdf.timeoutSeconds * 1000,
-		fontCss: fontCssFor(config().pdf.fontFile),
+		fontCss: fontCssFor(config().pdf.fontPath),
 	});
 	return current;
 }

@@ -14,7 +14,7 @@ const dir = mkdtempSync(join(tmpdir(), "tingbok-font-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** A file that starts with the given bytes, padded to `size` bytes. */
-function fontFile(name: string, head: string, size = 64): string {
+function fakeFile(name: string, head: string, size = 64): string {
 	const path = join(dir, name);
 	const bytes = new Uint8Array(size);
 	bytes.set(Buffer.from(head, "latin1"));
@@ -49,7 +49,7 @@ describe("fontCssFor", () => {
 	});
 
 	it("embeds the named file as the one face of the family", () => {
-		const path = fontFile("cjk.ttf", "\u0000\u0001\u0000\u0000");
+		const path = fakeFile("cjk.ttf", "\u0000\u0001\u0000\u0000");
 		const css = fontCssFor(path);
 		expect(css.match(/@font-face/g)).toHaveLength(1);
 		expect(css).toContain('format("truetype")');
@@ -58,7 +58,7 @@ describe("fontCssFor", () => {
 	});
 
 	it("reads each file once per process", () => {
-		const path = fontFile("once.woff", "wOFF");
+		const path = fakeFile("once.woff", "wOFF");
 		expect(fontCssFor(path)).toBe(fontCssFor(path));
 	});
 
@@ -67,14 +67,14 @@ describe("fontCssFor", () => {
 	});
 
 	it("refuses a file that is not a font", () => {
-		const path = fontFile("notes.txt", "Hello");
+		const path = fakeFile("notes.txt", "Hello");
 		expect(() => fontCssFor(path)).toThrow(
 			/not a TrueType, OpenType, WOFF or WOFF2/,
 		);
 	});
 
 	it("refuses a file larger than the limit before reading it", () => {
-		const path = fontFile("huge.otf", "OTTO", MAX_FONT_BYTES + 1);
+		const path = fakeFile("huge.otf", "OTTO", MAX_FONT_BYTES + 1);
 		expect(() => fontCssFor(path)).toThrow(/larger than/);
 	});
 });

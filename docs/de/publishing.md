@@ -40,7 +40,7 @@ Ein veröffentlichtes Protokoll kann niemand bearbeiten. Wer für die Sitzungsar
 
 Plugins haben eigene PDFs, zum Beispiel das Beschlussblatt eines Antrags.
 
-Die PDFs sind in Liberation Sans gesetzt, die mit der App ausgeliefert und in jedes PDF eingebettet wird. Ein Administrator kann stattdessen mit `PDF_FONT_FILE` eine Schriftdatei angeben (TrueType, OpenType, WOFF oder WOFF2), zum Beispiel eine mit den Zeichen einer Schrift, die Liberation Sans fehlen. Sie gilt für jede Vorlage; die Instanz liest sie nach einem Neustart beim ersten PDF. Bereits gespeicherte PDFs behalten die Schrift, mit der sie entstanden sind.
+Die PDFs sind in Liberation Sans gesetzt, die mit der App ausgeliefert und in jedes PDF eingebettet wird. Ein Administrator kann stattdessen mit `PDF_FONT_PATH` eine Schriftdatei angeben (TrueType, OpenType, WOFF oder WOFF2), zum Beispiel eine mit den Zeichen einer Schrift, die Liberation Sans fehlen. Sie gilt für jede Vorlage; die Instanz liest sie nach einem Neustart beim ersten PDF. Bereits gespeicherte PDFs behalten die Schrift, mit der sie entstanden sind.
 
 ## PDF-Vorlagen
 
