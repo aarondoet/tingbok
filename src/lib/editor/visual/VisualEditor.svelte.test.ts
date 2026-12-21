@@ -1280,6 +1280,14 @@ describe("VisualEditor tag completion", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("narrows the list as the letters are typed, so a shorter list is shown in place", async () => {
+		const { container } = await typeAtEnd("Plan", " #");
+		expect(optionsOf(container)).toEqual(["#Budget", "#Bylaws", "#agenda"]);
+		await userEvent.keyboard("a");
+		await settle();
+		expect(optionsOf(container)).toEqual(["#agenda"]);
+	});
+
 	it("moves the active tag with the arrows and completes it with Enter, with the caret after it", async () => {
 		const { container, ytext } = await typeAtEnd("Plan", " #");
 		expect(optionsOf(container)).toEqual(["#Budget", "#Bylaws", "#agenda"]);

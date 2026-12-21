@@ -186,8 +186,9 @@
 		context: TagContext;
 		options: string[];
 		active: number;
-		top: number;
-		left: number;
+		/** CSS lengths: where the menu is drawn. */
+		top: string;
+		left: string;
 	};
 
 	/** The block the selection is in, and what its marks are. */
@@ -360,8 +361,8 @@
 					previous.context.typed === context.typed
 						? Math.min(previous.active, options.length - 1)
 						: 0,
-				top: at.bottom - box.top + 4,
-				left: Math.max(0, Math.min(at.left - box.left, box.width - 240)),
+				top: `${at.bottom - box.top + 4}px`,
+				left: `${Math.max(0, Math.min(at.left - box.left, box.width - 240))}px`,
 			};
 		});
 	}
@@ -1313,10 +1314,10 @@
 				class="visual-tag-menu"
 				role="listbox"
 				aria-label={m.visual_editor_tags_label()}
-				style:top="{menu.top}px"
-				style:left="{menu.left}px"
+				style:top={menu.top}
+				style:left={menu.left}
 			>
-				{#each menu.options as option, index (option)}
+				{#each menu.options as option, index (index)}
 					<div
 						id="{tagListId}-{index}"
 						class="visual-tag-option"
@@ -1329,7 +1330,7 @@
 							acceptTag(mounted, menu, option);
 						}}
 					>
-						#{option}
+						{`#${option}`}
 					</div>
 				{/each}
 			</div>
