@@ -1,9 +1,6 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
 import * as v from "valibot";
-import {
-	OutboundPolicyError,
-	parseOutboundPolicy,
-} from "#lib/server/http/outbound-policy.ts";
+import { readOutboundPolicy } from "#lib/server/http/outbound-policy.ts";
 
 /*
  * Every environment variable the app reads, with its format and default. SvelteKit validates
@@ -50,13 +47,8 @@ const outboundList = (name: string) =>
 		text,
 		v.rawCheck(({ dataset, addIssue }) => {
 			if (!dataset.typed || dataset.value === undefined) return;
-			try {
-				parseOutboundPolicy(dataset.value);
-			} catch (error) {
-				if (!(error instanceof OutboundPolicyError)) throw error;
-				for (const problem of error.problems) {
-					addIssue({ message: `${name}: ${problem}` });
-				}
+			for (const problem of readOutboundPolicy(dataset.value).problems) {
+				addIssue({ message: `${name}: ${problem}` });
 			}
 		}),
 	);

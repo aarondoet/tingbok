@@ -107,15 +107,22 @@ function parseHostEntry(entry: string): HostEntry {
 }
 
 /**
- * Reads an allow-list. Unset, empty, `0` or `false` is the empty policy; `1` or `true` allows every private
- * address; otherwise the value is a comma-separated list. Every invalid entry is reported together.
+ * Reads an allow-list without throwing: the policy and the problems of its invalid entries, each naming its entry.
+ * Unset, empty, `0` or `false` is the empty policy; `1` or `true` allows every private address; otherwise the value
+ * is a comma-separated list.
  */
-export function parseOutboundPolicy(value: string | undefined): OutboundPolicy {
+export function readOutboundPolicy(value: string | undefined): {
+	policy: OutboundPolicy;
+	problems: readonly string[];
+} {
 	const text = value?.trim() ?? "";
 	if (text === "" || text === "0" || text === "false")
-		return NO_OUTBOUND_POLICY;
+		return { policy: NO_OUTBOUND_POLICY, problems: [] };
 	if (text === "1" || text === "true")
-		return { ...NO_OUTBOUND_POLICY, privateAll: true };
+		return {
+			policy: { ...NO_OUTBOUND_POLICY, privateAll: true },
+			problems: [],
+		};
 	let privateAll = false;
 	let httpAll = false;
 	const hosts: HostEntry[] = [];
@@ -134,12 +141,21 @@ export function parseOutboundPolicy(value: string | undefined): OutboundPolicy {
 			try {
 				hosts.push(parseHostEntry(entry));
 			} catch (error) {
-				problems.push(error instanceof Error ? error.message : String(error));
+				// Every refusal of `parseHostEntry` is an `Error` whose message names the entry.
+				problems.push((error as Error).message);
 			}
 		}
 	}
+	return { policy: { privateAll, httpAll, hosts }, problems };
+}
+
+/**
+ * Reads an allow-list, or throws an `OutboundPolicyError` that lists every problem of it.
+ */
+export function parseOutboundPolicy(value: string | undefined): OutboundPolicy {
+	const { policy, problems } = readOutboundPolicy(value);
 	if (problems.length > 0) throw new OutboundPolicyError(problems);
-	return { privateAll, httpAll, hosts };
+	return policy;
 }
 
 /** The port a URL uses: its own, or the default of its scheme. */

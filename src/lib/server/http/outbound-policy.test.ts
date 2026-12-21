@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	grantFor,
+	readOutboundPolicy,
 	NO_OUTBOUND_POLICY,
 	OutboundPolicyError,
 	parseOutboundPolicy,
@@ -117,6 +118,7 @@ describe("the outbound allow-list", () => {
 		expect(problemsOf("https://")).toHaveLength(1);
 		expect(problemsOf("a b")).toHaveLength(1);
 		expect(problemsOf("a,,b")).toHaveLength(1);
+		expect(problemsOf("256.1.1.1")).toHaveLength(1);
 		expect(problemsOf("1,good.example")).toHaveLength(1);
 		expect(problemsOf("ok.example,host/x,bad:0")).toHaveLength(2);
 	});
@@ -204,6 +206,26 @@ describe("the grant of a URL under a list", () => {
 		expect(grantFor(NO_OUTBOUND_POLICY, url("https://host.example/"))).toEqual({
 			named: false,
 			plainHttp: false,
+		});
+	});
+});
+
+describe("the reading of an allow-list without throwing", () => {
+	it("returns the valid part of the policy and every problem of the rest", () => {
+		const { policy, problems } = readOutboundPolicy(
+			"mycalendar1,host/x,ok.example,bad:0",
+		);
+		expect(policy.hosts.map((entry) => entry.host)).toEqual([
+			"mycalendar1",
+			"ok.example",
+		]);
+		expect(problems).toHaveLength(2);
+	});
+
+	it("returns the empty policy and no problems when unset", () => {
+		expect(readOutboundPolicy(undefined)).toEqual({
+			policy: NO_OUTBOUND_POLICY,
+			problems: [],
 		});
 	});
 });
