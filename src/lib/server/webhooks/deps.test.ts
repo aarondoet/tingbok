@@ -1,3 +1,4 @@
+import { parseOutboundPolicy } from "#lib/server/http/outbound-policy.ts";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -14,11 +15,11 @@ describe("the webhook dependencies of the instance", () => {
 	it("reads the settings key, the private-target switch and the queue", () => {
 		mocks.config.mockReturnValue({
 			settingsEncryptionKey: { reveal: () => new Uint8Array([7, 8]) },
-			webhooks: { allowPrivate: true },
+			webhooks: { policy: parseOutboundPolicy("*") },
 		});
 		expect(webhookDeps()).toEqual({
 			settingsKey: new Uint8Array([7, 8]),
-			allowPrivate: true,
+			policy: parseOutboundPolicy("*"),
 			jobs: "the queue",
 		});
 	});

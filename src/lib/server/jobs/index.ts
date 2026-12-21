@@ -78,7 +78,7 @@ export async function startJobs(
 		hooks: hookEngine.core,
 		clock: () => Temporal.Now.instant(),
 		settingsKey: config.settingsEncryptionKey.reveal(),
-		allowPrivate: config.webhooks.allowPrivate,
+		policy: config.webhooks.policy,
 		publicUrl: config.publicUrl,
 	}));
 	const registered = definitions ?? [

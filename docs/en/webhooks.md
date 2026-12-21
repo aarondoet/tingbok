@@ -12,7 +12,7 @@ A webhook sends a signed message to an address you configure whenever something 
 
 Enter an address that starts with `https://`. Tick the events the endpoint should receive. The switch **Send events to this endpoint** is on for a new endpoint, so it starts sending right away; untick it to add the endpoint without sending anything yet, and tick it again later to start. When you add the endpoint, the page shows its **secret** once. Copy it now: it is not shown again. If you lose it, replace the secret; receivers then need the new one.
 
-Addresses in private networks, on the loopback interface or in link-local ranges are refused by default, so a typed address cannot reach the instance's own network. An operator can allow them with `WEBHOOK_ALLOW_PRIVATE=1`. Plain `http://` addresses are always refused.
+Addresses in private networks, on the loopback interface or in link-local ranges are refused by default, so a typed address cannot reach the instance's own network. An operator can allow named hosts with `WEBHOOK_ALLOW_PRIVATE`, for example `WEBHOOK_ALLOW_PRIVATE=receiver.lan,*.internal.example`, or every private address with `WEBHOOK_ALLOW_PRIVATE=*`. Plain `http://` addresses are refused unless the operator names the host with an `http://` entry, for example `WEBHOOK_ALLOW_PRIVATE=http://receiver.lan`: plain HTTP sends the body and the signature unencrypted.
 
 ## Events
 

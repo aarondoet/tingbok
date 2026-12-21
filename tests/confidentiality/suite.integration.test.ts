@@ -3,6 +3,7 @@
  * internal scope is read through every read path that exists, once as a public reader, and no
  * internal marker may reach it. Each new read path adds its own case here.
  */
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import * as Y from "@y/y";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -510,7 +511,7 @@ describe("confidentiality of webhook payloads", () => {
 			hooks: noHooks,
 			clock: () => Temporal.Now.instant(),
 			settingsKey: new Uint8Array(32),
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			publicUrl: "https://tingbok.example",
 		} as never;
 		const data = await dataOf(

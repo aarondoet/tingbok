@@ -3,7 +3,7 @@
  * the endpoint services. Kept apart from the remote functions, which may export only remote functions.
  */
 import { m } from "#lib/i18n/generated/messages.js";
-import { WebhookTargetError } from "#lib/server/http/webhook-target.ts";
+import { OutboundTargetError } from "#lib/server/http/outbound-target.ts";
 import {
 	type EndpointProblem,
 	WebhookEndpointError,
@@ -29,7 +29,8 @@ export type FormRefusal = { field: "url" | "events"; message: string };
 /** The form field a refusal belongs to, or undefined for an error that is not a form problem. */
 export function formRefusalOf(error: unknown): FormRefusal | undefined {
 	if (!(
-		error instanceof WebhookTargetError || error instanceof WebhookEndpointError
+		error instanceof OutboundTargetError ||
+		error instanceof WebhookEndpointError
 	)) {
 		return undefined;
 	}

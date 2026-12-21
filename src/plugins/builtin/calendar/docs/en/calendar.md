@@ -77,7 +77,7 @@ Use **Resync all** (administrators) to send every event again, for example after
 
 ## Server addresses
 
-A calendar server address must be an `https://` address without a user name in it, and its host must resolve to public addresses only. This protects the instance from being used to reach its own internal network. An instance administrator can allow private addresses, for example a calendar server on the local network, by setting `CALDAV_ALLOW_PRIVATE=1`. Plain `http://` addresses are not accepted.
+A calendar server address must be an `https://` address without a user name in it, and its host must resolve to public addresses only. This protects the instance from being used to reach its own internal network. An instance administrator can allow private addresses, for example a calendar server on the local network, by naming its host in `CALDAV_ALLOW_PRIVATE`, such as `CALDAV_ALLOW_PRIVATE=calendar.lan`, or every private address with `CALDAV_ALLOW_PRIVATE=*`. A plain `http://` address is accepted only for a host the administrator names with an `http://` entry, such as `CALDAV_ALLOW_PRIVATE=http://calendar.lan`, because the password is then sent unencrypted.
 
 ## For other plugins
 

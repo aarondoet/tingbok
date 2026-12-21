@@ -4,6 +4,7 @@
  * with redelivery. Every change is audited in the transaction that makes it. The remote functions
  * check `core:webhook.manage` before they call these.
  */
+import type { OutboundPolicy } from "../http/outbound-policy.ts";
 import { count, eq } from "drizzle-orm";
 import type { AuditRequest } from "../audit/log.ts";
 import { auditWebhookChanged } from "../audit/core.ts";
@@ -12,11 +13,11 @@ import { webhookDelivery, webhookEndpoint } from "../db/schema/index.ts";
 import { uuidv7 } from "../db/uuid.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import {
-	resolveWebhookTarget,
+	resolveOutboundTarget,
 	type Resolver,
-	WebhookTargetError,
-	type WebhookTargetProblem,
-} from "../http/webhook-target.ts";
+	OutboundTargetError,
+	type OutboundProblem,
+} from "../http/outbound-target.ts";
 import { knownEventTypes } from "./events.ts";
 import {
 	redeliverIn,
@@ -30,7 +31,7 @@ import type { WebhookDeliveryState } from "./states.ts";
 
 /** Refusals of the endpoint forms, with codes the UI shows. */
 export type EndpointProblem =
-	"no-events" | "unknown-event" | "not-found" | WebhookTargetProblem;
+	"no-events" | "unknown-event" | "not-found" | OutboundProblem;
 
 export class WebhookEndpointError extends Error {
 	constructor(readonly problem: EndpointProblem) {
@@ -49,7 +50,7 @@ export type EndpointInput = {
 export type EndpointDeps = {
 	database: Database;
 	settingsKey: Uint8Array;
-	allowPrivate: boolean;
+	policy: OutboundPolicy;
 	clock: () => Temporal.Instant;
 	resolve?: Resolver;
 	/** The administrator who makes the change, and the request it came in. */
@@ -96,13 +97,13 @@ export function validEvents(events: readonly string[]): string[] {
 /** Checks a URL as a target now, so the form can refuse it; delivery checks it again. */
 async function checkTarget(url: string, deps: EndpointDeps) {
 	try {
-		return await resolveWebhookTarget(url, {
-			allowPrivate: deps.allowPrivate,
+		return await resolveOutboundTarget(url, {
+			policy: deps.policy,
 			...(deps.resolve ? { resolve: deps.resolve } : {}),
 		});
 	} catch (error) {
-		// The target check refuses only with a WebhookTargetError, so its problem is the form's message.
-		throw new WebhookEndpointError((error as WebhookTargetError).problem);
+		// The target check refuses only with a OutboundTargetError, so its problem is the form's message.
+		throw new WebhookEndpointError((error as OutboundTargetError).problem);
 	}
 }
 

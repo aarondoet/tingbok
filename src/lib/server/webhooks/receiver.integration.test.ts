@@ -4,6 +4,10 @@
  * sees the same `X-Event-Id` on every attempt (receivers deduplicate on it). The refusals of the target
  * check apply to it as they do to any endpoint: a private address is refused unless allowed.
  */
+import {
+	NO_OUTBOUND_POLICY,
+	parseOutboundPolicy,
+} from "#lib/server/http/outbound-policy.ts";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -111,7 +115,7 @@ function deps(
 		hooks: { run: async () => undefined } as unknown as WebhookDeps["hooks"],
 		clock: clock.now,
 		settingsKey: SETTINGS,
-		allowPrivate: true,
+		policy: parseOutboundPolicy("*"),
 		publicUrl: "https://example.org",
 		resolve: async () => [{ address: "127.0.0.1", family: 4 }],
 		post: (target, options) => postPinned(target, { ...options, ca: cert }),
@@ -230,7 +234,7 @@ describe("a receiver of a webhook delivery", () => {
 		const clock = new FakeClock("2026-01-05T09:00:00Z");
 		const { row } = await oneDelivery(clock);
 		await expect(
-			deliverOne(deps(clock, { allowPrivate: false }), row.id, {
+			deliverOne(deps(clock, { policy: NO_OUTBOUND_POLICY }), row.id, {
 				attempt: 0,
 				final: false,
 			}),

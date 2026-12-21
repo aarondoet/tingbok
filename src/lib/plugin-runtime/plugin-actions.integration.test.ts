@@ -6,6 +6,7 @@ vi.mock("../server/jobs/index.ts", () => ({
  * the remote function `callPluginAction`, the catch-all route and the outbox (the plugin's event reaches
  * the webhook stub through relay and dispatch).
  */
+import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -261,7 +262,7 @@ describe("plugin events", () => {
 			hooks: { run: async () => undefined } as never,
 			clock,
 			settingsKey: new Uint8Array(32),
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			publicUrl: "https://example.org",
 		}));
 		await relayPluginEvents(db(), record);

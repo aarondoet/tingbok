@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createServer as createPlainServer } from "node:http";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -169,5 +170,28 @@ describe("the pinned request", () => {
 				{ timeoutMs: 2000, ca: cert },
 			),
 		).rejects.toThrow();
+	});
+
+	it("sends plain HTTP to the approved address when the target is http://", async () => {
+		const plain = createPlainServer((req, res) => {
+			res.writeHead(200, { "content-type": "text/plain" });
+			res.end(`plain ${req.method} ${req.url}`);
+		});
+		await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
+		try {
+			const plainPort = (plain.address() as AddressInfo).port;
+			const response = await fetchPinned(
+				{
+					url: new URL(`http://cal.example.org:${plainPort}/dav`),
+					address: "127.0.0.1",
+					family: 4,
+				},
+				{},
+			);
+			expect(response.status).toBe(200);
+			await expect(response.text()).resolves.toBe("plain GET /dav");
+		} finally {
+			await new Promise((resolve) => plain.close(resolve));
+		}
 	});
 });

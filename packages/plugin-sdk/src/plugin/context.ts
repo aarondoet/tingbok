@@ -357,7 +357,7 @@ export type OutboundInit = RequestInit & { timeoutMs?: number };
 
 /**
  * `ctx.http`: the one way a plugin makes an outgoing request. Only `https:` URLs without credentials are
- * sent, to hosts whose addresses are public unless the instance allows private addresses. The request
+ * sent, to hosts whose addresses are public unless the instance allows them. Plain `http:` is sent only to hosts the instance names for it. The request
  * connects to the address that was checked, never redirects (a 3xx answer is returned as it is) and reads a
  * bounded body.
  */

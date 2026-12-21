@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createServer as createPlainServer } from "node:http";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -180,5 +181,34 @@ describe("the pinned webhook request", () => {
 		await expect(
 			postPinned(target("/in"), { headers: {}, body: "" }),
 		).rejects.toThrow();
+	});
+
+	it("posts over plain HTTP to the approved address when the target is http://", async () => {
+		const plain = createPlainServer((req, res) => {
+			let body = "";
+			req.on("data", (chunk: Buffer) => {
+				body += chunk.toString("utf8");
+			});
+			req.on("end", () => {
+				res.writeHead(202);
+				res.end(`got ${req.method} ${body}`);
+			});
+		});
+		await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
+		try {
+			const plainPort = (plain.address() as AddressInfo).port;
+			const answer = await postPinned(
+				{
+					url: new URL(`http://hooks.example.org:${plainPort}/in`),
+					address: "127.0.0.1",
+					family: 4,
+				},
+				{ headers: {}, body: "payload" },
+			);
+			expect(answer.status).toBe(202);
+			expect(answer.snippet).toBe("got POST payload");
+		} finally {
+			await new Promise((resolve) => plain.close(resolve));
+		}
 	});
 });

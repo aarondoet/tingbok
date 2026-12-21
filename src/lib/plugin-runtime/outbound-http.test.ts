@@ -1,5 +1,9 @@
+import {
+	NO_OUTBOUND_POLICY,
+	parseOutboundPolicy,
+} from "#lib/server/http/outbound-policy.ts";
 import { describe, expect, it, vi } from "vitest";
-import { WebhookTargetError } from "#lib/server/http/webhook-target.ts";
+import { OutboundTargetError } from "#lib/server/http/outbound-target.ts";
 import { pluginOutboundHttp, type PinnedSend } from "./outbound-http.ts";
 
 const publicAddress = async () => [{ address: "93.184.216.34", family: 4 }];
@@ -12,7 +16,7 @@ describe("a plugin's outgoing request", () => {
 	it("sends an https request to the checked address with its method, headers and body", async () => {
 		const send = sender();
 		const http = pluginOutboundHttp({
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			resolve: publicAddress,
 			send,
 		});
@@ -40,7 +44,7 @@ describe("a plugin's outgoing request", () => {
 	it("defaults to GET with no body and the standard timeout", async () => {
 		const send = sender();
 		const http = pluginOutboundHttp({
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			resolve: publicAddress,
 			send,
 		});
@@ -53,7 +57,7 @@ describe("a plugin's outgoing request", () => {
 	it("passes a byte or buffer body through as bytes", async () => {
 		const send = sender();
 		const http = pluginOutboundHttp({
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			resolve: publicAddress,
 			send,
 		});
@@ -71,7 +75,7 @@ describe("a plugin's outgoing request", () => {
 
 	it("refuses a body that is neither text nor bytes", async () => {
 		const http = pluginOutboundHttp({
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			resolve: publicAddress,
 			send: sender(),
 		});
@@ -86,7 +90,7 @@ describe("a plugin's outgoing request", () => {
 	it("refuses plain http and URLs with credentials before it sends anything", async () => {
 		const send = sender();
 		const http = pluginOutboundHttp({
-			allowPrivate: false,
+			policy: NO_OUTBOUND_POLICY,
 			resolve: publicAddress,
 			send,
 		});
@@ -104,13 +108,13 @@ describe("a plugin's outgoing request", () => {
 		const private10 = async () => [{ address: "10.0.0.5", family: 4 }];
 		await expect(
 			pluginOutboundHttp({
-				allowPrivate: false,
+				policy: NO_OUTBOUND_POLICY,
 				resolve: private10,
 				send,
 			}).fetch("https://radicale.lan/"),
-		).rejects.toBeInstanceOf(WebhookTargetError);
+		).rejects.toBeInstanceOf(OutboundTargetError);
 		await pluginOutboundHttp({
-			allowPrivate: true,
+			policy: parseOutboundPolicy("*"),
 			resolve: private10,
 			send,
 		}).fetch("https://radicale.lan/");
@@ -121,7 +125,7 @@ describe("a plugin's outgoing request", () => {
 	it("uses the system resolver when none is injected", async () => {
 		const send = sender();
 		await expect(
-			pluginOutboundHttp({ allowPrivate: false, send }).fetch(
+			pluginOutboundHttp({ policy: NO_OUTBOUND_POLICY, send }).fetch(
 				"https://127.0.0.1/",
 			),
 		).rejects.toMatchObject({ problem: "private-address" });
@@ -130,15 +134,18 @@ describe("a plugin's outgoing request", () => {
 
 	it("sends with the production sender when none is injected", async () => {
 		await expect(
-			pluginOutboundHttp({ allowPrivate: false }).fetch("https://localhost/", {
-				timeoutMs: 50,
-			}),
+			pluginOutboundHttp({ policy: NO_OUTBOUND_POLICY }).fetch(
+				"https://localhost/",
+				{
+					timeoutMs: 50,
+				},
+			),
 		).rejects.toMatchObject({ problem: "private-address" });
 	});
 
 	it("sends by default through the pinned request, which fails fast on an unanswered address", async () => {
 		const http = pluginOutboundHttp({
-			allowPrivate: true,
+			policy: parseOutboundPolicy("*"),
 			resolve: async () => [{ address: "127.0.0.1", family: 4 }],
 		});
 		await expect(
