@@ -113,6 +113,12 @@ describe("setListItemMarks", () => {
 		);
 	});
 
+	it("passes over the blank lines between items", () => {
+		expect(setListItemMarks("- A\n\n- B", 0, 9, true)).toBe(
+			"- A {internal}\n\n- B {internal}",
+		);
+	});
+
 	it("is undefined when there is no item in the range", () => {
 		expect(setListItemMarks("Paragraph", 0, 9, true)).toBeUndefined();
 	});

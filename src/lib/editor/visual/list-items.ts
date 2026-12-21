@@ -99,6 +99,20 @@ function lineAt(lines: readonly Line[], offset: number): number {
 	return index;
 }
 
+/** Whether a marked item above the item at a line index covers it (the item is one of its children). */
+function inheritedAt(lines: readonly Line[], index: number): boolean {
+	const item = lines[index] as Line;
+	// Walk up through the lines that are less indented than the item: a marked one of them covers it.
+	let limit = item.indent;
+	for (let i = index - 1; i >= 0; i--) {
+		const line = lines[i] as Line;
+		if (line.blank || line.indent >= limit) continue;
+		if (line.item && flaggedLine(line.text)) return true;
+		limit = line.indent;
+	}
+	return false;
+}
+
 /**
  * The mark of the list item at an offset: the nearest item line at or above it (a continuation line
  * belongs to the item above it). Undefined when there is no list item there.
@@ -108,24 +122,14 @@ export function listItemMark(
 	offset: number,
 ): ListItemMark | undefined {
 	const lines = linesOf(source);
-	const itemIndex = itemAbove(lines, lineAt(lines, offset));
-	if (itemIndex === undefined) {
+	const index = itemAbove(lines, lineAt(lines, offset));
+	if (index === undefined) {
 		return undefined;
 	}
-	const item = lines[itemIndex] as Line;
-	const flagged = flaggedLine(item.text);
-	// Walk up through the lines that are less indented than the item: a marked one of them covers it.
-	let limit = item.indent;
-	let inherited = false;
-	for (let i = itemIndex - 1; i >= 0 && !inherited; i--) {
-		const line = lines[i] as Line;
-		if (line.blank || line.indent >= limit) continue;
-		if (line.item && flaggedLine(line.text)) {
-			inherited = true;
-		}
-		limit = line.indent;
-	}
-	return { flagged, inherited };
+	return {
+		flagged: flaggedLine((lines[index] as Line).text),
+		inherited: inheritedAt(lines, index),
+	};
 }
 
 /**
@@ -152,9 +156,7 @@ export function setListItemMarks(
 	const texts = lines.map((line) => line.text);
 	for (const index of indices) {
 		const line = lines[index] as Line;
-		if (line.indent !== top) continue;
-		const mark = listItemMark(source, line.start);
-		if (mark === undefined || mark.inherited) continue;
+		if (line.indent !== top || inheritedAt(lines, index)) continue;
 		texts[index] = withFlag(line.text, internal);
 	}
 	return texts.join("\n");
