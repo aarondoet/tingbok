@@ -115,7 +115,7 @@ function deps(
 		hooks: { run: async () => undefined } as unknown as WebhookDeps["hooks"],
 		clock: clock.now,
 		settingsKey: SETTINGS,
-		policy: parseOutboundPolicy("1"),
+		policy: parseOutboundPolicy("*"),
 		publicUrl: "https://example.org",
 		resolve: async () => [{ address: "127.0.0.1", family: 4 }],
 		post: (target, options) => postPinned(target, { ...options, ca: cert }),

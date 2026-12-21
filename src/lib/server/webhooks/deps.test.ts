@@ -15,11 +15,11 @@ describe("the webhook dependencies of the instance", () => {
 	it("reads the settings key, the private-target switch and the queue", () => {
 		mocks.config.mockReturnValue({
 			settingsEncryptionKey: { reveal: () => new Uint8Array([7, 8]) },
-			webhooks: { policy: parseOutboundPolicy("1") },
+			webhooks: { policy: parseOutboundPolicy("*") },
 		});
 		expect(webhookDeps()).toEqual({
 			settingsKey: new Uint8Array([7, 8]),
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 			jobs: "the queue",
 		});
 	});

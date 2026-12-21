@@ -1,6 +1,6 @@
 /*
  * The outbound allow-list (ADR 0067): what `WEBHOOK_ALLOW_PRIVATE` and `CALDAV_ALLOW_PRIVATE` name. A value is
- * off (unset, `0`, `false`), every private address (`1`, `true`, `*`), or a comma-separated list of entries:
+ * empty (unset or blank), every private address (`*`), or a comma-separated list of entries:
  * `host[:port]` names a host (its private addresses are allowed, over https), `http://host[:port]` also allows
  * plain HTTP to it, `*.example.com` names the subdomains of a domain, and `http://*` allows plain HTTP to every
  * host. The list is parsed once at startup; `grantFor` says what one URL is granted under it.
@@ -20,7 +20,7 @@ export type HostEntry = {
 
 /** A parsed allow-list. */
 export type OutboundPolicy = {
-	/** Every private address may be reached (`*`, or `1`). */
+	/** Every private address may be reached (`*`). */
 	privateAll: boolean;
 	/** Plain HTTP may go to every host (`http://*`). It never admits a private address by itself. */
 	httpAll: boolean;
@@ -108,21 +108,15 @@ function parseHostEntry(entry: string): HostEntry {
 
 /**
  * Reads an allow-list without throwing: the policy and the problems of its invalid entries, each naming its entry.
- * Unset, empty, `0` or `false` is the empty policy; `1` or `true` allows every private address; otherwise the value
- * is a comma-separated list.
+ * Unset or empty is the empty policy; otherwise the value is a comma-separated list. `0`, `1`, `true` and `false`
+ * are host names like any other, so only `*` allows every private address.
  */
 export function readOutboundPolicy(value: string | undefined): {
 	policy: OutboundPolicy;
 	problems: readonly string[];
 } {
 	const text = value?.trim() ?? "";
-	if (text === "" || text === "0" || text === "false")
-		return { policy: NO_OUTBOUND_POLICY, problems: [] };
-	if (text === "1" || text === "true")
-		return {
-			policy: { ...NO_OUTBOUND_POLICY, privateAll: true },
-			problems: [],
-		};
+	if (text === "") return { policy: NO_OUTBOUND_POLICY, problems: [] };
 	let privateAll = false;
 	let httpAll = false;
 	const hosts: HostEntry[] = [];

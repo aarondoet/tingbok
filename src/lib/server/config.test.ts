@@ -111,11 +111,11 @@ describe("resolveConfig", () => {
 		).toThrow('CALDAV_ALLOW_PRIVATE: "host/path" is not');
 	});
 
-	it("reads WEBHOOK_ALLOW_PRIVATE as a switch that is off by default", () => {
+	it("reads WEBHOOK_ALLOW_PRIVATE as an allow-list that is empty by default, where * allows every private address", () => {
 		expect(configFrom(base).webhooks).toEqual({ policy: NO_OUTBOUND_POLICY });
 		expect(
-			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "1" }).webhooks,
-		).toEqual({ policy: parseOutboundPolicy("1") });
+			configFrom({ ...base, WEBHOOK_ALLOW_PRIVATE: "*" }).webhooks,
+		).toEqual({ policy: parseOutboundPolicy("*") });
 	});
 
 	it("reads SEO_NOINDEX as an optional boolean", () => {

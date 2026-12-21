@@ -19,19 +19,27 @@ function problemsOf(value: string): string[] {
 }
 
 describe("the outbound allow-list", () => {
-	it("is off when unset, empty, 0 or false", () => {
-		for (const value of [undefined, "", "   ", "0", "false"]) {
+	it("is off when unset or blank", () => {
+		for (const value of [undefined, "", "   "]) {
 			expect(parseOutboundPolicy(value)).toEqual(NO_OUTBOUND_POLICY);
 		}
 	});
 
-	it("reads 1 and true as every private address, as the old switch did", () => {
-		for (const value of ["1", "true", " 1 "]) {
-			expect(parseOutboundPolicy(value)).toEqual({
-				...NO_OUTBOUND_POLICY,
-				privateAll: true,
-			});
-		}
+	it("reads 0, 1, true and false as host names, not as switches", () => {
+		expect(parseOutboundPolicy("true,false")).toEqual({
+			privateAll: false,
+			httpAll: false,
+			hosts: [
+				{ host: "true", subdomains: false, port: undefined, plainHttp: false },
+				{ host: "false", subdomains: false, port: undefined, plainHttp: false },
+			],
+		});
+		// A bare number is an IPv4 shorthand to the URL parser (`1` is `0.0.0.1`), so it is refused.
+		expect(problemsOf("1")).toHaveLength(1);
+		expect(problemsOf("0")).toHaveLength(1);
+		expect(
+			grantFor(parseOutboundPolicy("true"), new URL("https://true/")).named,
+		).toBe(true);
 	});
 
 	it("reads * as every private address and http://* as plain HTTP to every host", () => {

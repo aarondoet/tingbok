@@ -114,7 +114,7 @@ describe("a plugin's outgoing request", () => {
 			}).fetch("https://radicale.lan/"),
 		).rejects.toBeInstanceOf(OutboundTargetError);
 		await pluginOutboundHttp({
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 			resolve: private10,
 			send,
 		}).fetch("https://radicale.lan/");
@@ -145,7 +145,7 @@ describe("a plugin's outgoing request", () => {
 
 	it("sends by default through the pinned request, which fails fast on an unanswered address", async () => {
 		const http = pluginOutboundHttp({
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 			resolve: async () => [{ address: "127.0.0.1", family: 4 }],
 		});
 		await expect(

@@ -39,7 +39,7 @@ const flag = (name: string) =>
 	);
 
 /**
- * An outgoing allow-list (ADR 0067): `1`, `0`, `*`, or a comma-separated list of hosts. Every invalid entry is
+ * An outgoing allow-list (ADR 0067): unset, `*`, or a comma-separated list of hosts. Every invalid entry is
  * reported under the variable's name.
  */
 const outboundList = (name: string) =>

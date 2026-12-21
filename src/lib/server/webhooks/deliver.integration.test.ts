@@ -304,7 +304,7 @@ describe("a delivery attempt", () => {
 		expect(privateDeps.post).not.toHaveBeenCalled();
 
 		const allowed = setup({
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 			resolve: async () => [{ address: "10.0.0.7", family: 4 }],
 		});
 		expect(
@@ -434,7 +434,7 @@ describe("the attempts without an injected sender", () => {
 		const row = await pendingDelivery(endpointId);
 		const { deps } = setup({
 			post: undefined,
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 		});
 		await expect(
 			deliverOne(deps, row.id, { attempt: 0, final: false }),

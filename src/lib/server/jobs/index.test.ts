@@ -88,7 +88,7 @@ function config(mode: "all" | "only" | "disabled"): Config {
 		workers: { mode },
 		storage: { marker: "storage" },
 		auth: { groups: { backgroundRefreshIntervalSeconds: 14400 } },
-		webhooks: { policy: parseOutboundPolicy("1") },
+		webhooks: { policy: parseOutboundPolicy("*") },
 		publicUrl: "https://tingbok.example",
 		settingsEncryptionKey: { reveal: () => new Uint8Array([1, 2, 3]) },
 	} as unknown as Config;
@@ -194,7 +194,7 @@ describe("startJobs", () => {
 			database: "app-pool",
 			jobs: mocks.jobs,
 			hooks: "core-hooks",
-			policy: parseOutboundPolicy("1"),
+			policy: parseOutboundPolicy("*"),
 			publicUrl: "https://tingbok.example",
 		});
 		expect((webhookDeps.clock as () => Temporal.Instant)()).toBeInstanceOf(
