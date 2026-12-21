@@ -12,7 +12,7 @@ Ein Webhook sendet eine signierte Nachricht an eine Adresse, die du einrichtest,
 
 Gib eine Adresse ein, die mit `https://` beginnt. Kreuze die Ereignisse an, die der Endpunkt erhalten soll. Der Schalter **Ereignisse an diesen Endpunkt senden** ist bei einem neuen Endpunkt eingeschaltet, sodass er sofort sendet; schalte ihn aus, um den Endpunkt ohne Versand hinzuzufügen, und wieder ein, um später zu beginnen. Beim Hinzufügen zeigt die Seite das **Geheimnis** des Endpunkts einmal an. Kopiere es jetzt: Es wird nicht erneut angezeigt. Wenn du es verlierst, ersetze das Geheimnis; die Empfänger brauchen dann das neue.
 
-Adressen in privaten Netzen, auf der Loopback-Schnittstelle oder in Link-Local-Bereichen werden standardmäßig abgelehnt, damit eine eingetippte Adresse das eigene Netz der Instanz nicht erreichen kann. Ein Betreiber kann sie mit `WEBHOOK_ALLOW_PRIVATE=1` erlauben. Adressen mit `http://` werden immer abgelehnt.
+Adressen in privaten Netzen, auf der Loopback-Schnittstelle oder in Link-Local-Bereichen werden standardmäßig abgelehnt, damit eine eingetippte Adresse das eigene Netz der Instanz nicht erreichen kann. Ein Betreiber kann bestimmte Hosts mit `WEBHOOK_ALLOW_PRIVATE` erlauben, etwa `WEBHOOK_ALLOW_PRIVATE=empfaenger.lan,*.intern.example`, oder jede private Adresse mit `WEBHOOK_ALLOW_PRIVATE=1`. Adressen mit `http://` werden abgelehnt, außer der Betreiber nennt den Host mit einem `http://`-Eintrag, etwa `WEBHOOK_ALLOW_PRIVATE=http://empfaenger.lan`: Über HTTP gehen Inhalt und Signatur unverschlüsselt hinaus.
 
 ## Ereignisse
 
