@@ -108,7 +108,8 @@ async function signInAdmin(page: Page) {
 let fixture: Fixture;
 
 test.beforeAll(async ({ browser, baseURL }) => {
-	test.setTimeout(120_000);
+	// Two drafts, each with an author and an attachment: under six parallel workers the setup took over 120 s.
+	test.setTimeout(240_000);
 	fixture = await makeFixture(browser, baseURL);
 });
 

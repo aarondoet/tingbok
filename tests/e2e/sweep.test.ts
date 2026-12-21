@@ -110,7 +110,10 @@ async function makeData(page: Page): Promise<SweepData> {
 	await open(page, "/admin/templates");
 	await page.getByRole("textbox", { name: "Name" }).fill(`Sweep ${suffix}`);
 	await page.getByRole("button", { name: "Create template" }).click();
-	await expect(page).toHaveURL(/\/admin\/templates\/[0-9a-f-]{36}$/);
+	// The creation navigates after the server answers; under parallel load that can exceed the default five seconds.
+	await expect(page).toHaveURL(/\/admin\/templates\/[0-9a-f-]{36}$/, {
+		timeout: 15_000,
+	});
 	const template = new URL(page.url()).pathname.split("/").pop()!;
 
 	const typeShortName = `w${suffix}`;
@@ -122,7 +125,9 @@ async function makeData(page: Page): Promise<SweepData> {
 		.getByRole("textbox", { name: "Short name (required)", exact: true })
 		.fill(typeShortName);
 	await page.getByRole("button", { name: "Create meeting type" }).click();
-	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
+	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/, {
+		timeout: 15_000,
+	});
 	const typeId = new URL(page.url()).pathname.split("/").pop()!;
 	await page.getByRole("checkbox", { name: "Read without signing in" }).check();
 	await page.getByRole("button", { name: "Save settings" }).click();
