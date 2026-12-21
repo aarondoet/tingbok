@@ -10,6 +10,7 @@ import type {
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
+import type { Config } from "../server/config.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { bus, startBus, stopBus } from "../server/bus/index.ts";
 import { logger } from "../server/log.ts";
@@ -406,6 +407,56 @@ describe("the plugin servers of this instance", () => {
 		await expect(reloadServerEntry(entries[0]!)).resolves.toBeUndefined();
 		expect(plugins.isFailed(ok)).toBe(false);
 		expect(registrations.missingActions(ok, ["ping"])).toEqual([]);
+	});
+});
+
+describe("the outgoing allow-lists of the plugins", () => {
+	const printerId = "builtin:printer" as PluginId;
+	const other = "fixture:outbound" as PluginId;
+	// Nothing listens on the discard port; the policy decides whether a request gets that far.
+	const target = "http://127.0.0.1:9/";
+
+	/** Starts a printer and another plugin under `config`, and returns each one's `ctx.http` error for the target. */
+	async function refusalsUnder(
+		config: Config,
+	): Promise<{ printer?: string; other?: string }> {
+		const http: Record<string, ServerContext["http"]> = {};
+		const setupOf = (id: PluginId) => (ctx: ServerContext) => {
+			http[id] = ctx.http;
+			return {};
+		};
+		const entryOf = (id: PluginId): SetupEntry => ({
+			id,
+			version: "1.0.0",
+			manifest: { id, version: "1.0.0" } as unknown as PluginManifest,
+			entry: { actions: {}, setup: setupOf(id) } as never,
+		});
+		const original = current.config;
+		current.config = config;
+		try {
+			await startPluginServers([entryOf(printerId), entryOf(other)]);
+		} finally {
+			current.config = original;
+		}
+		const errorOf = (id: PluginId) =>
+			http[id]!.fetch(target, { timeoutMs: 2_000 }).then(
+				() => undefined,
+				(error: Error) => error.name,
+			);
+		return { printer: await errorOf(printerId), other: await errorOf(other) };
+	}
+
+	it("refuses private addresses by default, and admits the printers only the addresses PRINTER_ALLOW_PRIVATE names", async () => {
+		const refused = await refusalsUnder(config);
+		expect(refused.printer).toBe("OutboundTargetError");
+		expect(refused.other).toBe("OutboundTargetError");
+
+		const admitted = await refusalsUnder(
+			configFor(database, { PRINTER_ALLOW_PRIVATE: "http://127.0.0.1:9" }),
+		);
+		expect(admitted.printer).not.toBe("OutboundTargetError");
+		// The printers' list does not widen the calendar's.
+		expect(admitted.other).toBe("OutboundTargetError");
 	});
 });
 

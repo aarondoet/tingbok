@@ -49,6 +49,8 @@ With **Add IPP attribute** a printer gets special settings that it understands, 
 
 Tingbok only ever contacts the printers that are set up here. Users cannot enter addresses.
 
+A printer on a private network address (such as `192.168.…`) is refused unless the operator allows it with the `PRINTER_ALLOW_PRIVATE` variable. An `ipp://` address uses plain HTTP, so the variable names it as `http://printer.lan`; an `ipps://` address needs only the host name. Until then, the test connection reports the printer as unreachable.
+
 ## Permissions
 
 - **Print protocols**: every signed-in user, within the allowed groups of a printer. Printing needs the right to read the version that is printed.
