@@ -18,12 +18,12 @@ export async function addAuthor(page: Page, handle = "@Pete"): Promise<void> {
 		name: /Protocol source text|Quelltext/,
 	});
 	const line = `author: "${handle}"`;
-	// Retried as a whole. Every `author:` line is removed first, whatever its text: under load a partial copy
-	// (`author: "@Pet`, `autho`) was left behind, and two author keys in the front matter are invalid YAML.
-	// The new line goes below the `date:` line, found by a click on it, because a caret placed with Control+Home
-	// and arrow keys landed below the closing fence under load. The source editor offers completions (block
-	// names, `#` and `@` mentions) that open while typing; Enter would accept one, so each step first closes
-	// any open list with Escape.
+	// Retried as a whole. Under load key events were dropped before the editor rendered them (a trace showed
+	// nothing typed for two seconds, then a partial line), so the line is typed as one text insertion, and only
+	// once the source has the focus. Every `author:` line is removed first, whatever its text: two author keys
+	// in the front matter are invalid YAML. The line goes below the `date:` line, found by a click on it, not by
+	// a caret placed with Control+Home. Completions (block names, `#` and `@` mentions) may open; Escape closes
+	// them before Enter, which would otherwise accept one.
 	await expect(async () => {
 		if (!inFrontMatter(await source.innerText(), line)) {
 			await page.keyboard.press("Escape");
@@ -41,14 +41,15 @@ export async function addAuthor(page: Page, handle = "@Pete"): Promise<void> {
 				.getByText(/^date:/)
 				.first()
 				.click();
+			await expect(source).toBeFocused({ timeout: 2_000 });
 			await page.keyboard.press("Escape");
 			await page.keyboard.press("End");
 			await page.keyboard.press("Enter");
-			await page.keyboard.type(line);
+			await page.keyboard.insertText(line);
 			await page.keyboard.press("Escape");
 			await expect
 				.poll(async () => inFrontMatter(await source.innerText(), line), {
-					timeout: 2_000,
+					timeout: 3_000,
 				})
 				.toBe(true);
 		}
