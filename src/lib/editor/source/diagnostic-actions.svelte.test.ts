@@ -130,14 +130,20 @@ describe("the diagnostics' actions in the source editor", () => {
 		});
 		await expect.element(button).toBeVisible();
 		ytext.delete(ytext.toString().indexOf("![]"), 10);
-		await button.click();
-		await expect
-			.element(
-				screen.getByText(
-					"The text has changed and the action could not be applied.",
-				),
-			)
-			.toBeInTheDocument();
+		// The edit re-renders the entry, so the button can be replaced while a click is on its way: the click is
+		// retried on the new button until the answer shows (a click on the old one detaches it).
+		await vi.waitFor(async () => {
+			await screen
+				.getByRole("button", { name: /^Ignore this instance/ })
+				.click();
+			await expect
+				.element(
+					screen.getByText(
+						"The text has changed and the action could not be applied.",
+					),
+				)
+				.toBeInTheDocument();
+		});
 	});
 
 	it("opens the panel with the keyboard, shows the entries in the gutter tooltip, and closes with Escape", async () => {
