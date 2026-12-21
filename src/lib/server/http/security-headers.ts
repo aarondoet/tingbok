@@ -44,11 +44,23 @@ export function withStyleNonce(policy: string): string {
 		.join("; ");
 }
 
+/**
+ * Strict-Transport-Security for an https instance: one year, for this host only (no subdomains, no
+ * preload list). The instance's origin comes from `PUBLIC_URL`, so its scheme is the request's scheme.
+ */
+export const HSTS = "max-age=31536000";
+
 /** Adds `SECURITY_HEADERS` to every response that does not set them. */
 export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
 		if (!response.headers.has(name)) response.headers.set(name, value);
+	}
+	if (
+		event.url.protocol === "https:" &&
+		!response.headers.has("strict-transport-security")
+	) {
+		response.headers.set("strict-transport-security", HSTS);
 	}
 	const policy = response.headers.get("content-security-policy");
 	if (policy !== null) {

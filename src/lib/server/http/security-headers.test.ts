@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+	HSTS,
 	handleSecurityHeaders,
 	NON_HTML_CONTENT_SECURITY_POLICY,
 	SECURITY_HEADERS,
 	withStyleNonce,
 } from "./security-headers.ts";
 
-/** Runs the hook around a resolver that answers with `response`. */
-async function through(response: Response): Promise<Response> {
+/** Runs the hook around a resolver that answers with `response`, for a request to `url`. */
+async function through(
+	response: Response,
+	url = "http://localhost:4173/",
+): Promise<Response> {
 	return handleSecurityHeaders({
-		event: {} as never,
+		event: { url: new URL(url) },
 		resolve: async () => response,
 	} as never) as Promise<Response>;
 }
@@ -120,5 +124,33 @@ describe("withStyleNonce", () => {
 		expect(
 			withStyleNonce("script-src 'nonce-a'; style-src 'self' 'unsafe-inline'"),
 		).toBe("script-src 'nonce-a'; style-src 'self' 'unsafe-inline'");
+	});
+
+	it("sends Strict-Transport-Security on an https instance only", async () => {
+		const page = () =>
+			new Response("<!doctype html>", {
+				headers: { "content-type": "text/html" },
+			});
+		expect(
+			(await through(page(), "https://tingbok.example/")).headers.get(
+				"strict-transport-security",
+			),
+		).toBe(HSTS);
+		expect(
+			(await through(page(), "http://tingbok.example/")).headers.get(
+				"strict-transport-security",
+			),
+		).toBeNull();
+		expect(HSTS).toBe("max-age=31536000");
+	});
+
+	it("keeps a Strict-Transport-Security header the response sets itself", async () => {
+		const out = await through(
+			new Response("x", {
+				headers: { "strict-transport-security": "max-age=60" },
+			}),
+			"https://tingbok.example/",
+		);
+		expect(out.headers.get("strict-transport-security")).toBe("max-age=60");
 	});
 });
