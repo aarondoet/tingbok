@@ -15,10 +15,11 @@ Verified in the code: the pinned request (`fetchPinned`, `postPinned`) connects 
 
 ## Decision
 
-- **Both switches take a list.** `WEBHOOK_ALLOW_PRIVATE` and `CALDAV_ALLOW_PRIVATE` each accept one of:
-  - unset, `0` or `false`: nothing is allowed (the default);
-  - `1` or `true`: every private address, as before this decision (so existing configurations keep their meaning);
-  - a comma-separated list of entries, where an entry is `*` (every private address) or a host written as `[http://|https://]host[:port]`.
+- **Both variables take a list.** `WEBHOOK_ALLOW_PRIVATE` and `CALDAV_ALLOW_PRIVATE` each accept one of:
+  - unset or empty: nothing is allowed (the default);
+  - `*`: every private address;
+  - a comma-separated list of entries, where an entry is a host written as `[http://|https://]host[:port]`.
+  The values `0`, `1`, `true` and `false` are not switches: they are host names like any other. A bare number is an IPv4 shorthand to the URL parser (`1` is read as `0.0.0.1`), so `0` and `1` are refused as host entries; a host with such a name must be written in a dotted form.
 - **A host entry names a host.** `mycalendar1` allows private addresses of that host over `https://`. `mycalendar1:8443` restricts the entry to that port. `*.example.com` matches every subdomain of `example.com` and not `example.com` itself. An IP literal is written as is, and an IPv6 literal in brackets (`[fd00::5]:8443`). A host entry with no port matches any port.
 - **Plain HTTP is granted per host.** `http://mycalendar1` allows `http://` and `https://` requests to that host. A bare host allows `https://` only. Plain HTTP is never allowed by a `*` entry.
 - **`http://*` allows plain HTTP to every host.** It does not allow private addresses by itself: a private host still needs a host entry or `*`.
@@ -33,7 +34,8 @@ Verified in the code: the pinned request (`fetchPinned`, `postPinned`) connects 
 - Operators can allow exactly the hosts they run, with one line per host, and see the choice in the environment file.
 - A CalDAV server reached over plain HTTP sends its password unencrypted. The admin documentation says so next to the variable, and recommends `https://` wherever the server supports it.
 - The list is operator-only, so a plugin cannot open a host on its own. A later plugin-declared allowance would be a plugin contract change and needs its own decision.
-- `*` and `1` allow the same private addresses. A `*` entry in a list is equal to `1`, so a list that contains `*` never needs a host entry for private hosts.
+- `*` allows every private address. A list that contains `*` never needs a host entry for private hosts.
+- No instance is running yet, so the value `*` is the only switch for every private address, and no earlier value needs to keep its meaning. The unreleased changelog entries use `*`.
 - Host matching is by name, not by resolved address. A named host that resolves to a private address is allowed; an unnamed one that resolves to a private address is refused. Operators who need address-based rules must use IP literals as the entries.
 - Changing the list needs a restart, as for every other setting in `src/env.ts`.
 - Webhook endpoints and calendar accounts take `http://` addresses only when the list names them; the admin forms show the refusal reason `not-https` as before.

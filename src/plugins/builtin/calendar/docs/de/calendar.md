@@ -77,7 +77,7 @@ Hat jemand einen Eintrag in einer Kalender-App geändert, ersetzt die Fassung de
 
 ## Serveradressen
 
-Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen sein, und ihr Host darf nur auf öffentliche Adressen auflösen. So kann die Instanz nicht genutzt werden, um ihr eigenes internes Netz zu erreichen. Eine Administrierung kann private Adressen erlauben, etwa einen Kalenderserver im lokalen Netz, indem sie den Host in `CALDAV_ALLOW_PRIVATE` nennt, etwa `CALDAV_ALLOW_PRIVATE=kalender.lan`, oder jede private Adresse mit `CALDAV_ALLOW_PRIVATE=1` erlaubt. Eine einfache `http://`-Adresse wird nur für einen Host angenommen, den die Administrierung mit einem `http://`-Eintrag nennt, etwa `CALDAV_ALLOW_PRIVATE=http://kalender.lan`, denn das Passwort geht dann unverschlüsselt hinaus.
+Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen sein, und ihr Host darf nur auf öffentliche Adressen auflösen. So kann die Instanz nicht genutzt werden, um ihr eigenes internes Netz zu erreichen. Eine Administrierung kann private Adressen erlauben, etwa einen Kalenderserver im lokalen Netz, indem sie den Host in `CALDAV_ALLOW_PRIVATE` nennt, etwa `CALDAV_ALLOW_PRIVATE=kalender.lan`, oder jede private Adresse mit `CALDAV_ALLOW_PRIVATE=*` erlaubt. Eine einfache `http://`-Adresse wird nur für einen Host angenommen, den die Administrierung mit einem `http://`-Eintrag nennt, etwa `CALDAV_ALLOW_PRIVATE=http://kalender.lan`, denn das Passwort geht dann unverschlüsselt hinaus.
 
 ## Für andere Plugins
 
