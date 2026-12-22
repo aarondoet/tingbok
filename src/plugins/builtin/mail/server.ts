@@ -122,6 +122,10 @@ export default defineServer({
 				const calendar = ctx.plugins.get("builtin:calendar");
 				if (calendar === undefined) return undefined;
 				const zone = await ctx.time.getTimezone({ protocolId: protocol.id });
+				// The online meeting URL, when meetings runs and the protocol has one.
+				const url = await ctx.plugins
+					.get("builtin:meetings")
+					?.meetingUrlOf(protocol.id);
 				return calendar.buildICS([
 					{
 						event: {
@@ -129,6 +133,7 @@ export default defineServer({
 							stamp: Temporal.Now.instant(),
 							title: protocol.title,
 							start: protocol.date,
+							...(url === undefined ? {} : { url }),
 							status: "CONFIRMED",
 						},
 						zone,

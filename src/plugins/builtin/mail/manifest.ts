@@ -202,7 +202,8 @@ export default definePlugin({
 	dependencies: {
 		// Handles and people groups in the recipient list need the people registry; without it only addresses
 		// are sent, and handles are logged as not sent.
-		optional: { "builtin:people": "*" },
+		// The meetings plugin gives the invitation's ICS the online meeting URL.
+		optional: { "builtin:people": "*", "builtin:meetings": "^0.7.0" },
 	},
 	hookPoints: [
 		{ name: "mail.before-queue", modes: ["before"] },

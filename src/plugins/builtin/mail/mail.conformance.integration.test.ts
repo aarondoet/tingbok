@@ -26,8 +26,14 @@ const dep0: TestPlugin = {
 	migrations: fileURLToPath(new URL("../people/drizzle", import.meta.url)),
 };
 
+const dep1: TestPlugin = {
+	manifest: (await import("../meetings/manifest.ts")).default,
+	server: (await import("../meetings/server.ts")).default as never,
+	migrations: fileURLToPath(new URL("../meetings/drizzle", import.meta.url)),
+};
+
 for (const check of conformanceChecks({
-	plugins: [plugin, dep0],
+	plugins: [plugin, dep0, dep1],
 	id: "builtin:mail",
 	database: () => databaseFromEnv(database.env),
 })) {
