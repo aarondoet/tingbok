@@ -75,4 +75,6 @@ export default definePlugin({
 		},
 	},
 	docs: { dir: "docs" },
+	// The CalDAV servers' outgoing allow-list (ADR 0067): a calendar server on a private address is refused until named.
+	env: { CALDAV_ALLOW_PRIVATE: { kind: "outbound" } },
 });

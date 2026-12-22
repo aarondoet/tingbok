@@ -1,5 +1,6 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
 import * as v from "valibot";
+import { pluginEnv } from "#lib/plugin-runtime/generated/plugin-env.ts";
 import { readOutboundPolicy } from "#lib/server/http/outbound-policy.ts";
 
 /*
@@ -159,7 +160,8 @@ export const LOG_LEVELS = [
 	"silent",
 ] as const;
 
-export const variables = defineEnvVars({
+/** The variables the host reads itself. The plugins' variables are added below. */
+const coreVariables = {
 	/** Overrides the version from package.json, e.g. with the image tag or git SHA. */
 	APP_VERSION: { schema: text },
 	/** The public origin of the app, e.g. `https://tingbok.example.org` (no path). Required. */
@@ -455,17 +457,6 @@ export const variables = defineEnvVars({
 	 */
 	WEBHOOK_ALLOW_PRIVATE: { schema: outboundList("WEBHOOK_ALLOW_PRIVATE") },
 	/**
-	 * The outgoing allow-list of the plugins' requests, such as the calendar accounts' CalDAV servers (ADR
-	 * 0067). Off by default, as for webhooks; the same syntax as `WEBHOOK_ALLOW_PRIVATE`.
-	 */
-	CALDAV_ALLOW_PRIVATE: { schema: outboundList("CALDAV_ALLOW_PRIVATE") },
-	/**
-	 * The outgoing allow-list of the printers' IPP requests (ADR 0067, SPEC §12.3). Off by default: a printer on
-	 * a private address needs its host named here (`http://printer1` for IPP over plain HTTP, which most local
-	 * printers speak), or `*` for every private address. The same syntax as `WEBHOOK_ALLOW_PRIVATE`.
-	 */
-	PRINTER_ALLOW_PRIVATE: { schema: outboundList("PRINTER_ALLOW_PRIVATE") },
-	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.
 	 */
@@ -477,6 +468,54 @@ export const variables = defineEnvVars({
 	WORKER_DISABLED: { schema: flag("WORKER_DISABLED") },
 	/** Where Docker and Kubernetes secrets are mounted. */
 	SECRETS_DIR: { schema: withDefault(text, "/run/secrets") },
+};
+
+/** One variable a plugin declares (`manifest.env`), as the build collected it. */
+export type PluginEnvEntry = {
+	readonly plugin: string;
+	readonly name: string;
+	readonly kind: "text" | "outbound";
+	readonly secret: boolean;
+};
+
+/** The schema of a variable a plugin declares: its kind, and a secret's `secret` schema. */
+function pluginVariable(
+	name: string,
+	kind: PluginEnvEntry["kind"],
+	secretValue: boolean,
+): v.GenericSchema {
+	if (kind === "outbound") return outboundList(name);
+	return secretValue ? secret.schema : text;
+}
+
+/**
+ * The variables the plugins declare (`manifest.env`, collected at build time): each with its schema, and a
+ * secret's `NAME_FILE` as the host's own secrets have. A name the host or another plugin already reads is refused
+ * when the app starts.
+ */
+export function pluginVariables(
+	declarations: readonly PluginEnvEntry[],
+): Record<string, { schema: v.GenericSchema }> {
+	const declared: Record<string, { schema: v.GenericSchema }> = {};
+	for (const { plugin, name, kind, secret: confidential } of declarations) {
+		if (Object.hasOwn(coreVariables, name) || Object.hasOwn(declared, name)) {
+			throw new Error(`${plugin} declares ${name}, which is already declared`);
+		}
+		declared[name] = { schema: pluginVariable(name, kind, confidential) };
+		if (confidential) {
+			declared[`${name}_FILE`] = { schema: secret.schema };
+		}
+	}
+	return declared;
+}
+
+/** The plugins' declared variables, for the configuration (their values by plugin). */
+export const pluginDeclarations: readonly PluginEnvEntry[] = pluginEnv;
+
+/** Every variable the app reads: the host's and the plugins' declared ones. */
+export const variables = defineEnvVars({
+	...coreVariables,
+	...pluginVariables(pluginEnv),
 });
 
 export type EnvValues = {

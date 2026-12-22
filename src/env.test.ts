@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { variables } from "./env.ts";
+import { pluginVariables, variables } from "./env.ts";
 
 const parse = (name: keyof typeof variables, value: string | undefined) =>
 	v.safeParse(variables[name].schema as v.GenericSchema, value);
@@ -61,5 +61,65 @@ describe("environment variable schemas", () => {
 		expect(parse("DB_SSL", "require").issues?.[0]?.message).toBe(
 			"DB_SSL must be one of verify, no-verify, off",
 		);
+	});
+});
+
+describe("plugin environment variables", () => {
+	it("declare an allow-list with its own schema, and a secret with its _FILE form", () => {
+		const declared = pluginVariables([
+			{
+				plugin: "myorg:budget",
+				name: "MYORG_ALLOW_PRIVATE",
+				kind: "outbound",
+				secret: false,
+			},
+			{
+				plugin: "myorg:budget",
+				name: "MYORG_TOKEN",
+				kind: "text",
+				secret: true,
+			},
+			{
+				plugin: "myorg:budget",
+				name: "MYORG_LABEL",
+				kind: "text",
+				secret: false,
+			},
+		]);
+		expect(Object.keys(declared)).toEqual([
+			"MYORG_ALLOW_PRIVATE",
+			"MYORG_TOKEN",
+			"MYORG_TOKEN_FILE",
+			"MYORG_LABEL",
+		]);
+		expect(
+			v.safeParse(declared.MYORG_ALLOW_PRIVATE!.schema, "host/path").success,
+		).toBe(false);
+		expect(v.safeParse(declared.MYORG_TOKEN!.schema, " token ").output).toBe(
+			" token ",
+		);
+		expect(v.safeParse(declared.MYORG_LABEL!.schema, " x ").output).toBe("x");
+	});
+
+	it("refuse a name the host already reads", () => {
+		expect(() =>
+			pluginVariables([
+				{
+					plugin: "myorg:budget",
+					name: "PUBLIC_URL",
+					kind: "text",
+					secret: false,
+				},
+			]),
+		).toThrow("myorg:budget declares PUBLIC_URL, which is already declared");
+	});
+
+	it("refuse a name that another plugin declared before", () => {
+		expect(() =>
+			pluginVariables([
+				{ plugin: "myorg:a", name: "MYORG_X", kind: "text", secret: false },
+				{ plugin: "myorg:b", name: "MYORG_X", kind: "text", secret: false },
+			]),
+		).toThrow("myorg:b declares MYORG_X, which is already declared");
 	});
 });

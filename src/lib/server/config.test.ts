@@ -2,6 +2,7 @@ import {
 	NO_OUTBOUND_POLICY,
 	parseOutboundPolicy,
 } from "#lib/server/http/outbound-policy.ts";
+import type { EnvValues } from "../../env.ts";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -91,13 +92,14 @@ describe("resolveConfig", () => {
 		expect(config.warnings).toEqual([]);
 	});
 
-	it("reads the outgoing allow-lists of webhooks and plugins, and refuses an invalid one", () => {
+	it("reads the outgoing allow-lists of webhooks and of each plugin's own variable, and refuses an invalid one", () => {
 		expect(
 			configFrom({
 				...base,
 				CALDAV_ALLOW_PRIVATE: "http://mycalendar1,*.lan.example",
-			}).caldav,
+			}).plugins["builtin:calendar"],
 		).toEqual({
+			values: { CALDAV_ALLOW_PRIVATE: "http://mycalendar1,*.lan.example" },
 			policy: parseOutboundPolicy("http://mycalendar1,*.lan.example"),
 		});
 		expect(
@@ -105,9 +107,11 @@ describe("resolveConfig", () => {
 		).toEqual({ policy: parseOutboundPolicy("http://*") });
 		expect(
 			configFrom({ ...base, PRINTER_ALLOW_PRIVATE: "http://printer1,*.lan" })
-				.printer,
-		).toEqual({ policy: parseOutboundPolicy("http://printer1,*.lan") });
-		expect(configFrom(base).printer).toEqual({ policy: NO_OUTBOUND_POLICY });
+				.plugins["builtin:printer"]?.policy,
+		).toEqual(parseOutboundPolicy("http://printer1,*.lan"));
+		expect(configFrom(base).plugins["builtin:printer"]?.policy).toEqual(
+			NO_OUTBOUND_POLICY,
+		);
 		expect(() =>
 			validateEnv({ ...base, PRINTER_ALLOW_PRIVATE: "host/path" }),
 		).toThrow('PRINTER_ALLOW_PRIVATE: "host/path" is not');
@@ -1035,5 +1039,57 @@ describe("isProductionEnv", () => {
 		expect(isProductionEnv({ NODE_ENV: "development" })).toBe(false);
 		expect(isProductionEnv({})).toBe(false);
 		expect(typeof isProductionEnv()).toBe("boolean");
+	});
+});
+
+describe("plugin environment variables", () => {
+	const declarations = [
+		{
+			plugin: "myorg:budget" as const,
+			name: "MYORG_TOKEN",
+			kind: "text" as const,
+			secret: true,
+		},
+		{
+			plugin: "myorg:budget" as const,
+			name: "MYORG_ALLOW_PRIVATE",
+			kind: "outbound" as const,
+			secret: false,
+		},
+	];
+
+	it("read a secret through the secret helper, and the allow-list of the plugin", () => {
+		const config = resolveConfig(
+			{
+				...validateEnv(base),
+				MYORG_ALLOW_PRIVATE: "http://budget1",
+				MYORG_TOKEN_FILE: "/run/token",
+			} as unknown as EnvValues,
+			{
+				timezone: berlin,
+				readFile: (path) => (path === "/run/token" ? "from-file" : undefined),
+				pluginDeclarations: declarations,
+			},
+		);
+		expect(config.plugins["myorg:budget"]).toEqual({
+			values: {
+				MYORG_TOKEN: "from-file",
+				MYORG_ALLOW_PRIVATE: "http://budget1",
+			},
+			policy: parseOutboundPolicy("http://budget1"),
+		});
+		expect(config.secretSources.MYORG_TOKEN).toContain("/run/token");
+	});
+
+	it("reports an allow-list of a plugin that does not read, even when the values were not validated", () => {
+		expect(() =>
+			resolveConfig(
+				{
+					...validateEnv(base),
+					MYORG_ALLOW_PRIVATE: "host/path",
+				} as unknown as EnvValues,
+				{ timezone: berlin, pluginDeclarations: declarations },
+			),
+		).toThrow('MYORG_ALLOW_PRIVATE: "host/path" is not');
 	});
 });

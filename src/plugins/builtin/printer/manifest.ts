@@ -91,4 +91,6 @@ export default definePlugin({
 		user: userSettings,
 	},
 	docs: { dir: "docs" },
+	// The printers' outgoing allow-list (ADR 0067): a printer on a private address is refused until the operator names it.
+	env: { PRINTER_ALLOW_PRIVATE: { kind: "outbound" } },
 });
