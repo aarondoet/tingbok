@@ -145,7 +145,12 @@ function readLine(
 	} else {
 		node.attributes = found.attributes;
 	}
-	return [];
+	if (found.hidden === undefined) {
+		return [];
+	}
+	// An earlier group names internal: the line is internal, and its block still applies.
+	node.malformed = found.hidden;
+	return [diagnostic(node, "core/malformed-attributes", {})];
 }
 
 /**

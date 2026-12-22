@@ -30,10 +30,47 @@ export interface MalformedBlock {
 	readonly internal: boolean;
 }
 
-/** What the reader found at the end of a line: a block that parses, or one that does not. */
+/**
+ * What the reader found at the end of a line: a block that parses, or one that does not. A block
+ * that parses may still come after an earlier group that holds the word `internal` (`hidden`): the
+ * line is internal then, because an internal part written mid-line must not turn public when the
+ * compile appends the line's ID.
+ */
 export type TrailingBlock =
-	| { readonly attributes: Attributes; readonly malformed?: undefined }
+	| {
+			readonly attributes: Attributes;
+			readonly malformed?: undefined;
+			readonly hidden?: MalformedBlock;
+	  }
 	| { readonly attributes?: undefined; readonly malformed: MalformedBlock };
+
+/**
+ * The first group before `end` (the start of the trailing block) that holds the bare word `internal`
+ * and is not escaped. The group runs to its closing brace, or to `end` when it does not close first.
+ */
+function earlierInternalGroup(
+	node: Text,
+	value: string,
+	end: number,
+	source: string,
+): MalformedBlock | undefined {
+	for (const match of value.matchAll(/\{/g)) {
+		const start = match.index;
+		if (start >= end) {
+			break;
+		}
+		if (isEscapedBrace(node, start, source)) {
+			continue;
+		}
+		const before = value.slice(start, end);
+		const close = before.indexOf("}");
+		const group = close === -1 ? before : before.slice(0, close + 1);
+		if (mentionsInternal(group)) {
+			return { group, internal: true };
+		}
+	}
+	return undefined;
+}
 
 /**
  * Whether the `{` at a value index of a text node is escaped (`\{`) in the source. The n-th `{` of
@@ -122,11 +159,14 @@ export function readTrailingBlock(
 			},
 		};
 	}
+	const hidden = earlierInternalGroup(text, value, found.start, source);
 	const rest = value.slice(0, found.start).trimEnd();
 	if (rest === "") {
 		children.splice(at - 1, 1);
 	} else {
 		keepStart(text, rest);
 	}
-	return { attributes: found.attributes };
+	return hidden === undefined
+		? { attributes: found.attributes }
+		: { attributes: found.attributes, hidden };
 }

@@ -252,6 +252,42 @@ describe("task lines: unknown characters and malformed blocks", () => {
 		expect(item?.diagnostics).toBeUndefined();
 	});
 
+	it("marks a line internal when an earlier group names internal, even though its own block parses", () => {
+		const [item] = itemsOf(
+			parse("- [ ] Prepare {internal #T-31} SECRET {#T-1}\n"),
+		);
+		expect(item?.attributes?.id).toBe("T-1");
+		expect(item?.malformed).toEqual({
+			group: "{internal #T-31}",
+			internal: true,
+		});
+		expect(leadText(item as ListItem)).toBe("Prepare {internal #T-31} SECRET");
+		expect(reported(item as ListItem)).toEqual([
+			["core/malformed-attributes", "diagnostic_malformed_attributes"],
+		]);
+	});
+
+	it("marks a line internal when an unclosed earlier group names internal before a parsed block", () => {
+		const [item] = itemsOf(parse("- [ ] Prepare {internal SECRET {#T-1}\n"));
+		expect(item?.attributes?.id).toBe("T-1");
+		expect(item?.malformed).toEqual({
+			group: "{internal SECRET ",
+			internal: true,
+		});
+	});
+
+	it("does not mark a line internal for an escaped earlier group", () => {
+		const [item] = itemsOf(parse("- [ ] Keep \\{internal} text {#T-1}\n"));
+		expect(item?.attributes?.id).toBe("T-1");
+		expect(item?.malformed).toBeUndefined();
+	});
+
+	it("does not mark a line internal for an earlier group without the word internal", () => {
+		const [item] = itemsOf(parse("- [ ] Set {to 5} text {#T-1}\n"));
+		expect(item?.attributes?.id).toBe("T-1");
+		expect(item?.malformed).toBeUndefined();
+	});
+
 	it("records a malformed block of a list item that is not a task line, and keeps its text", () => {
 		const [item] = itemsOf(parse('- Plain {a="x}\n'));
 		expect(item?.malformed).toEqual({ group: '{a="x}', internal: false });
