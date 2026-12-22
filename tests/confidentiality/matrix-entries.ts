@@ -54,8 +54,29 @@ export const REMOTE_ENTRIES: readonly string[] = [
 ];
 
 /**
- * Entries that return protocol data but are not called by the matrix, with the reason and the test that
- * covers them. An exempt entry must still say how it is gated (`inventory.ts`).
+ * Remote function files that the matrix's browser runs do not call (they are forms and commands, which only a
+ * user's action submits), each with the integration test that calls every export as each reader level. The
+ * inventory test checks that the test exists and imports the file.
+ */
+export const INTEGRATION_ENTRIES: Readonly<Record<string, string>> = {
+	"src/lib/remote/attachments.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+	"src/lib/remote/history.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+	"src/lib/remote/meeting-types.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+	"src/lib/remote/protocols.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+	"src/lib/remote/seo.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+	"src/lib/remote/webhooks.remote.ts":
+		"tests/confidentiality/remote-functions.integration.test.ts",
+};
+
+/**
+ * Entries that return protocol data but are neither called by the matrix nor covered by an integration test,
+ * with the reason and the test that covers them. The collaboration test route returns the raw document of a
+ * room by design: it exists only in test builds, and the collaboration tests cover it.
  */
 export const EXEMPT_ENTRIES: Readonly<
 	Record<string, { readonly reason: string; readonly test: string }>
@@ -64,35 +85,5 @@ export const EXEMPT_ENTRIES: Readonly<
 		reason:
 			"test builds only: returns the raw collaboration document for the collaboration harness, by design",
 		test: "tests/multi-instance/collab-attribution.test.ts",
-	},
-	"src/lib/remote/attachments.remote.ts": {
-		reason:
-			"a form (remove) and an admin setting: no page load calls them, and the matrix does not submit forms; the answers are redirects or the limits",
-		test: "src/lib/server/attachments/service.test.ts",
-	},
-	"src/lib/remote/webhooks.remote.ts": {
-		reason:
-			"admin forms and commands only: no page load calls them, and the matrix does not submit forms; the payloads are built from metadata",
-		test: "src/lib/remote/webhooks.integration.test.ts",
-	},
-	"src/lib/remote/history.remote.ts": {
-		reason:
-			"forms on the history page only: no page load calls them, and the matrix does not submit forms; the forms redirect and carry no text",
-		test: "src/lib/remote/history.integration.test.ts",
-	},
-	"src/lib/remote/meeting-types.remote.ts": {
-		reason:
-			"admin forms and commands only: no page load calls them, and the matrix does not submit forms; a refused deletion never shows text",
-		test: "src/lib/remote/meeting-types.integration.test.ts",
-	},
-	"src/lib/remote/protocols.remote.ts": {
-		reason:
-			"editor forms and commands (create, start, compile, publish): no page load calls them, and the matrix does not submit forms; the replies carry ids and states",
-		test: "src/lib/remote/protocols.integration.test.ts",
-	},
-	"src/lib/remote/seo.remote.ts": {
-		reason:
-			"admin forms only: no page load calls them, and the matrix does not submit forms; the replies carry indexing settings",
-		test: "src/lib/remote/seo.integration.test.ts",
 	},
 };

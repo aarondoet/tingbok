@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { ROUTE_INVENTORY } from "./inventory.ts";
 import {
 	EXEMPT_ENTRIES,
+	INTEGRATION_ENTRIES,
 	METADATA_ENTRIES,
 	PLUGIN_ENTRIES,
 	REMOTE_ENTRIES,
@@ -90,15 +91,14 @@ describe("the confidentiality matrix", () => {
 		...PLUGIN_ENTRIES,
 		...REMOTE_ENTRIES,
 	];
+	const covered = (file: string) =>
+		matrix.includes(file) ||
+		file in INTEGRATION_ENTRIES ||
+		file in EXEMPT_ENTRIES;
 
 	it("calls every route that returns protocol data, or exempts it with a reason", () => {
 		const unlisted = Object.entries(ROUTE_INVENTORY)
-			.filter(
-				([file, entry]) =>
-					entry.returns !== "none" &&
-					!matrix.includes(file) &&
-					!(file in EXEMPT_ENTRIES),
-			)
+			.filter(([file, entry]) => entry.returns !== "none" && !covered(file))
 			.map(([file]) => file);
 		expect(
 			unlisted,
@@ -107,11 +107,24 @@ describe("the confidentiality matrix", () => {
 	});
 
 	it("lists only inventory entries, and exempts only routes with protocol data, each with a reason and a test", () => {
-		const stale = matrix.filter((file) => !(file in ROUTE_INVENTORY));
+		const stale = [...matrix, ...Object.keys(INTEGRATION_ENTRIES)].filter(
+			(file) => !(file in ROUTE_INVENTORY),
+		);
 		expect(
 			stale,
 			"remove these from tests/confidentiality/matrix-entries.ts",
 		).toEqual([]);
+		for (const [file, test] of Object.entries(INTEGRATION_ENTRIES)) {
+			expect(
+				existsSync(join(root, test)),
+				`${file} names a test that does not exist: ${test}`,
+			).toBe(true);
+			const basename = file.split("/").pop()!.replace(/\.ts$/, "");
+			expect(
+				readFileSync(join(root, test), "utf8").includes(`${basename}.ts"`),
+				`${test} must import ${basename}`,
+			).toBe(true);
+		}
 		for (const [file, exemption] of Object.entries(EXEMPT_ENTRIES)) {
 			expect(ROUTE_INVENTORY[file]?.returns, file).not.toBe("none");
 			expect(exemption.reason.trim(), file).not.toBe("");
@@ -123,7 +136,12 @@ describe("the confidentiality matrix", () => {
 	});
 
 	it("lists no entry twice", () => {
-		expect(new Set(matrix).size).toBe(matrix.length);
+		const all = [
+			...matrix,
+			...Object.keys(INTEGRATION_ENTRIES),
+			...Object.keys(EXEMPT_ENTRIES),
+		];
+		expect(new Set(all).size).toBe(all.length);
 	});
 });
 
