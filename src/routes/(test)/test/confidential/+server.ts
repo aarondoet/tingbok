@@ -24,6 +24,7 @@ import { invalidateTypeAccess } from "#lib/server/permissions/index.ts";
 import { performAction } from "#lib/server/protocols/status.ts";
 import { publicPath } from "#lib/protocols/public-path.ts";
 import { publishProtocol } from "#lib/server/protocols/publish.ts";
+import { currentSource } from "#lib/server/protocol-access/document.ts";
 import { instancePublishDeps } from "#lib/server/protocols/publish-instance.ts";
 import type { RequestHandler } from "./$types";
 
@@ -63,10 +64,18 @@ function pngBody(text: string): AsyncIterable<Uint8Array> {
 	})();
 }
 
+/** The ID the compile gave the first motion block of a text: the `id` of its front matter. */
+function motionIdOf(source: string): string {
+	const front = /```motion\n---\n([\s\S]*?)\n---\n/.exec(source)?.[1] ?? "";
+	const id = /^id: (M-\d+)$/m.exec(front)?.[1];
+	if (!id) throw new Error("The compile gave the motion block no ID.");
+	return id;
+}
+
 /**
  * Test-only. `POST` with a `SeedBody` creates a meeting type that allows anonymous reading, gives the two groups
  * their levels, creates a protocol with the document as its source and uploads the attachments. Then it publishes
- * the protocol through the publish flow of the app. Answers the ids, the slug and the public path.
+ * the protocol through the publish flow of the app. Answers the ids, the slug, the public path and the motion ID.
  */
 async function seed(request: Request) {
 	const body = (await request.json()) as SeedBody;
@@ -132,11 +141,14 @@ async function seed(request: Request) {
 		actor: { kind: "system" },
 		request: REQUEST,
 	});
+	// The publish compiles the text, and the compile gives the motion block its ID: the test needs that ID.
+	const motion = motionIdOf(await currentSource(db(), protocolId));
 	return json({
 		typeId,
 		protocolId,
 		slug,
 		publicPath: publicPath(shortName, slug),
+		motion,
 		marker: MARKER,
 	});
 }

@@ -39,12 +39,10 @@ const LEAKS: readonly string[] = [...ALL_INTERNAL_MARKERS];
 const GROUPS = { editorial: "editor", internal: "board" } as const;
 
 /**
- * The document of the matrix: the shared fixture, a block with an identity for the block export, an internal
- * title. The motion's id is written by the author, and the motions plugin issues its own ids from a sequence
- * that starts at `M-1`: the id is high and random per seed, so the sequence never reaches it and no other
- * protocol's motion merges with it.
+ * The document of the matrix: the shared fixture, a motion block for the block export, an internal title. The
+ * motion has no ID in the text: the compile gives each block its ID, and a typed ID must refer to an issued one.
  */
-const sourceWith = (motion: string) => `---
+const SOURCE = `---
 date: 2026-12-21
 ---
 
@@ -52,7 +50,6 @@ date: 2026-12-21
 
 \`\`\`motion
 ---
-id: ${motion}
 title: Budget approved
 ---
 ${PUBLIC_MARKER} the motion text.
@@ -63,11 +60,6 @@ ${SOURCE_FIXTURE}
 
 Budget text, which is internal in its whole item.
 `;
-
-/** A motion id that the plugin's sequence never issues in a test run (see `sourceWith`). */
-function motionIdForSeed(): string {
-	return `M-${900_000_000 + Math.floor(Math.random() * 99_000_000)}`;
-}
 
 /** The attachments: one public, one internal, each with a marker in its body. */
 const ATTACHMENTS = [
@@ -105,22 +97,21 @@ type Seeded = {
 	protocolId: string;
 	slug: string;
 	publicPath: string;
-	/** The id of the motion block of the seeded protocol. */
+	/** The ID the compile gave the motion block of the seeded protocol. */
 	motion: string;
 };
 
 async function seed(page: import("@playwright/test").Page): Promise<Seeded> {
-	const motion = motionIdForSeed();
 	const response = await page.request.post("/test/confidential", {
 		data: {
-			source: sourceWith(motion),
+			source: SOURCE,
 			editorial: GROUPS.editorial,
 			internal: GROUPS.internal,
 			attachments: ATTACHMENTS,
 		},
 	});
 	expect(response.status(), await response.text()).toBe(200);
-	return { ...((await response.json()) as Omit<Seeded, "motion">), motion };
+	return (await response.json()) as Seeded;
 }
 
 /** The bearer key of the signed-in user: a key for the user's own permissions (`core:protocol.read`). */
