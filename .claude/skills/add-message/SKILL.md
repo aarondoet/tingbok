@@ -7,7 +7,7 @@ description: Add or change user-facing text as MessageFormat 2 messages in Engli
 
 Read `.claude/rules/i18n.md` first.
 
-1. **Pick the file:** core text in `messages/en.json` and `messages/de.json`; a plugin's own text in its `messages/`; a translation of someone else's message in `translations/<locale>.json` under the full global key. The JSON files are append-only (add new keys at the end).
+1. **Pick the file:** core text in the topic file of its area in `messages/en/` and `messages/de/` (`audit.json`, `webhooks.json`, …; create a new topic file when none fits, with the same name in both locales); a plugin's own text in its `messages/` (`<locale>.json`, or the topic files in `messages/<locale>/` when the plugin has them); a translation of someone else's message in `translations/<locale>.json` (or `translations/<locale>/…`) under the full global key. Add new keys at the end of the file.
 2. **Name the key** after where it appears and what it says: `protocol_list_empty`, `confirm_delete_protocol_title`. Snake case, no prefix for core (plugins get theirs automatically).
 3. **Write MessageFormat 2** in both locales:
 

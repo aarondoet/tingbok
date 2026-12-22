@@ -49,6 +49,28 @@ describe("golden output", () => {
 	});
 });
 
+describe("several files of one locale", () => {
+	it("merges them and warns about a key defined twice, keeping the first", () => {
+		const first = { ...file("en", { a: "One" }), path: "messages/en/a.json" };
+		const second = {
+			...file("en", { a: "Two", b: "B" }),
+			path: "messages/en/b.json",
+		};
+		const result = run(first, second);
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				level: "warning",
+				key: "a",
+				file: "messages/en/b.json",
+				message:
+					"the key is already defined in messages/en/a.json, so this definition is ignored",
+			}),
+		]);
+		expect(result.files.get("m/a.js")).toContain('"One"');
+		expect(result.files.has("m/b.js")).toBe(true);
+	});
+});
+
 describe("compile", () => {
 	it("stores plain texts as strings and the rest as functions", () => {
 		const { files } = run(file("en", { a: "Plain", b: "Hi {$name}" }));

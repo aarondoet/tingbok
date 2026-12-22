@@ -17,7 +17,10 @@ import { functions } from "../functions.ts";
 import { type Analysis, analyze } from "./analyze.ts";
 import { bodyCode } from "./codegen.ts";
 
-/** A catalogue file: `<locale>.json`. */
+/**
+ * A catalogue file: `<locale>.json` or a JSON file inside a `<locale>/` folder. A source's files
+ * of one locale are merged.
+ */
 export type MessageFile = { path: string; locale: string; text: string };
 
 /** A source of messages: core (`0`) or a plugin. */
@@ -352,6 +355,8 @@ export function compile(
 
 	// Own messages first: every key has exactly one owner.
 	for (const source of sources) {
+		// Where each key of this source is defined per locale: a repeat in another file is ignored.
+		const defined = new Map<string, string>();
 		for (const file of source.files) {
 			for (const entry of parseCatalogue(
 				file,
@@ -369,6 +374,18 @@ export function compile(
 					});
 					continue;
 				}
+				const first = defined.get(`${entry.locale}\0${entry.key}`);
+				if (first !== undefined) {
+					diagnostics.push({
+						level: "warning",
+						file: entry.path,
+						key: entry.key,
+						line: entry.line,
+						message: `the key is already defined in ${first}, so this definition is ignored`,
+					});
+					continue;
+				}
+				defined.set(`${entry.locale}\0${entry.key}`, entry.path);
 				owners.set(entry.key, source.id);
 				owned.set(entry.key, [
 					...(owned.get(entry.key) ?? []),
@@ -381,7 +398,7 @@ export function compile(
 	const keys = [...owned.keys()].sort();
 	const signatures = new Map<string, Signature>();
 	for (const key of keys) {
-		// An owner has one file per locale, so its locales are distinct.
+		// An owner defines a key once per locale (repeats are ignored above), so its locales are distinct.
 		const defs = owned
 			.get(key)!
 			.sort((a, b) => compareCodePoints(a.locale, b.locale));

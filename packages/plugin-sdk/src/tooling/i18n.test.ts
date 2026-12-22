@@ -45,6 +45,17 @@ describe("ownMessageKeys", () => {
 		expect(ownMessageKeys(dir)).toEqual(["body", "title"]);
 	});
 
+	it("also collects the keys of the files in locale folders", () => {
+		const dir = plugin("a:b", { en: '{ "title": "T" }' });
+		mkdirSync(join(dir, "messages", "de", "admin"), { recursive: true });
+		writeFileSync(join(dir, "messages", "de", "a.json"), '{ "body": "B" }');
+		writeFileSync(
+			join(dir, "messages", "de", "admin", "b.json"),
+			'{ "admin_title": "A" }',
+		);
+		expect(ownMessageKeys(dir)).toEqual(["admin_title", "body", "title"]);
+	});
+
 	it("has no keys without a messages folder", () => {
 		expect(ownMessageKeys(scratch())).toEqual([]);
 	});

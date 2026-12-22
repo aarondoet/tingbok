@@ -121,7 +121,7 @@ sha256sum -c plugin-sdk-<version>.tgz.sha256
 
 The template (`tingbok-plugin new`) is the normal start. To set up a project by hand instead:
 
-1. **Lay it out:** a `package.json` with the `tingbokPlugin` block (the plugin id and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`.
+1. **Lay it out:** a `package.json` with the `tingbokPlugin` block (the plugin id and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`. A plugin with many messages may split a locale into topic files, `messages/<locale>/<topic>.json` (any file names, any depth): all files of a locale are merged, and a key defined twice is reported as a warning.
 2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
 3. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from `messages/`. Run it after every change to the messages, and do not edit the files.
 4. **Type check:** `npx svelte-check --tsconfig ./tsconfig.json`.
