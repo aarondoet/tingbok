@@ -188,7 +188,7 @@ Each core rule has a heading with its ID. The help link of a diagnostic opens th
 
 ### core/unknown-id
 
-- **Level:** Warning; does not block publishing.
+- **Level:** Error; blocks publishing unless it is ignored with a reason.
 - **Applies to:** the whole protocol.
 - **Message:** This ID has no earlier occurrence. It may have been copied from elsewhere.
 - **Quick fix:** no.

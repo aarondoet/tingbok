@@ -33,7 +33,7 @@ We buy a new shed.
 
 In the editor, `motion @anna 5/1/2 accepted` writes the block for you.
 
-A motion gets its number (`M-1`, `M-2`, …) when the protocol is saved. Repeat the number in a later protocol to carry the motion on; what you leave out is taken over from before. Write `[[M-1]]` to refer to it. Motions are always public: they cannot stand in an internal part.
+A motion gets its number (`M-1`, `M-2`, …) when the protocol is saved. Repeat the number in a later protocol to carry the motion on; what you leave out is taken over from before. Write `[[M-1]]` to refer to it. Never type a number that no motion has been given yet: that is an error, which blocks publishing, and it creates no motion. Motions are always public: they cannot stand in an internal part.
 
 Under a motion in the editor's preview, **Record vote** changes the votes, the status and the proposers.
 

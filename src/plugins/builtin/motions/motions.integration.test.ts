@@ -22,6 +22,9 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
+import { MOTION_SEQUENCE } from "./schema.ts";
+import { issueId } from "./service.ts";
 import en from "./messages/en.json" with { type: "json" };
 import attendanceManifest from "../attendance/manifest.ts";
 import attendanceServer from "../attendance/server.ts";
@@ -202,6 +205,29 @@ const host: TestHost = await createTestHost({
 });
 afterAll(() => host.close());
 
+/** The motion IDs the texts below refer to. The compile gives IDs out, so each one is issued before its text. */
+const MOTION_IDS = [
+	"M-1",
+	"M-9",
+	"M-20",
+	"M-21",
+	"M-22",
+	"M-30",
+	"M-31",
+	"M-40",
+	"M-50",
+	"M-51",
+	"M-52",
+	"M-53",
+	"M-404",
+];
+await issueIds({
+	admin: host.admin,
+	sequence: MOTION_SEQUENCE,
+	ids: MOTION_IDS,
+	issue: () => host.db(MOTIONS).transaction((tx) => issueId(tx, "p-1")),
+});
+
 /** Runs an action as the host does: in a transaction of the plugin's connection. */
 async function call<T = Record<string, unknown>>(
 	name: string,
@@ -268,6 +294,14 @@ const first = write(
 const second = protocol("p-2", "2026-04-06", "club");
 
 describe("the projection", () => {
+	it("creates no motion for a typed ID that was never issued", async () => {
+		const unissued = protocol("p-unissued", "2026-05-01");
+		write(unissued, ...motion("id: M-9999; proposers: [anna]"));
+		await compile(unissued);
+		expect((await get("M-9999")).motion).toBeUndefined();
+		expect((await get("M-9999")).places).toEqual([]);
+	});
+
 	it("creates a draft motion at the compile and keeps it with its owning type", async () => {
 		await compile(first);
 		expect((await list()).motions).toMatchObject([

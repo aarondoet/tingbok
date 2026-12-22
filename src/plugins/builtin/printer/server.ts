@@ -167,10 +167,12 @@ export default defineServer({
 	setup: (ctx) => {
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
 		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
+		const send: Deps["send"] = (uri, body) =>
+			sendIpp(uri, body, { http: ctx.http });
 		const deps = (db: Deps["db"] = ctx.db): Deps => ({
 			db,
 			storage: ctx.storage,
-			send: sendIpp,
+			send,
 			now: () => Temporal.Now.instant(),
 			newId: () => crypto.randomUUID(),
 			queued: async (tx, id) => {
@@ -424,7 +426,7 @@ export default defineServer({
 					{ kind: "system" },
 					input.printerId,
 				);
-				return testConnection(sendIpp, refOf(printer));
+				return testConnection(send, refOf(printer));
 			},
 		});
 

@@ -213,6 +213,19 @@ export function occurrencesOf(todos: ProtocolTodos): Occurrence[] {
 }
 
 /**
+ * The appearances whose todo was issued by the plugin. An ID is written by the compile only: a typed ID that
+ * was never issued refers to no todo, so it creates none and counts for nothing.
+ */
+export function issuedOnly(
+	todos: ProtocolTodos,
+	issued: ReadonlySet<string>,
+): ProtocolTodos {
+	return {
+		appearances: todos.appearances.filter((entry) => issued.has(entry.todoId)),
+	};
+}
+
+/**
  * The state of a todo from the values of its occurrences, earliest first: each one overrides what it writes and
  * inherits the rest.
  */

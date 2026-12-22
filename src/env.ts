@@ -460,6 +460,12 @@ export const variables = defineEnvVars({
 	 */
 	CALDAV_ALLOW_PRIVATE: { schema: outboundList("CALDAV_ALLOW_PRIVATE") },
 	/**
+	 * The outgoing allow-list of the printers' IPP requests (ADR 0067, SPEC §12.3). Off by default: a printer on
+	 * a private address needs its host named here (`http://printer1` for IPP over plain HTTP, which most local
+	 * printers speak), or `*` for every private address. The same syntax as `WEBHOOK_ALLOW_PRIVATE`.
+	 */
+	PRINTER_ALLOW_PRIVATE: { schema: outboundList("PRINTER_ALLOW_PRIVATE") },
+	/**
 	 * Runs the job workers and the schedule, and serves no HTTP or WebSocket traffic. Cannot be
 	 * combined with WORKER_DISABLED.
 	 */

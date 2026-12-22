@@ -188,7 +188,7 @@ Jede Kernregel hat eine Überschrift mit ihrer ID. Der Hilfelink einer Meldung �
 
 ### core/unknown-id
 
-- **Stufe:** Warnung; blockiert die Veröffentlichung nicht.
+- **Stufe:** Fehler; blockiert die Veröffentlichung, außer sie wird mit einer Begründung ignoriert.
 - **Gilt für:** das ganze Protokoll.
 - **Meldung:** Diese ID kommt vorher nicht vor. Sie wurde vielleicht von woanders kopiert.
 - **Schnellkorrektur:** nein.

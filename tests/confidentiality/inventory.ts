@@ -244,6 +244,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "none",
 		gate: "test builds only (`__TEST_ROUTES__`); creates, verifies and revokes keys for the named user and answers the outcome, no protocol data",
 	},
+	"src/routes/(test)/test/confidential/+server.ts": {
+		returns: "metadata",
+		gate: "test builds only (`__TEST_ROUTES__`); seeds a protocol through the real services and answers its ids and public path, never its text; the matrix calls it at every level",
+	},
 	"src/routes/(test)/test/collab/+server.ts": TEST_ROUTE,
 	"src/routes/(test)/test/agenda-lock/+server.ts": {
 		returns: "none",

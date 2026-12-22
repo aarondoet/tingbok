@@ -54,6 +54,14 @@ describe("the public version", () => {
 		);
 	});
 
+	it("hides an internal part of a task line that the compile gave an ID", () => {
+		const compiled = "- [ ] Prepare {internal #T-31} SECRET {#T-1}\n";
+		expect(redactInternal(compiled)).not.toContain(SECRET);
+		expect(redactInternal(compiled)).toBe(
+			redactInternal(compiled.replace("{#T-1}", "")),
+		);
+	});
+
 	it("adds no trailing newline when the text has none", () => {
 		expect(redactInternal("- a\n- secret {internal}")).toBe(
 			"- a\n\n```internal\n```",

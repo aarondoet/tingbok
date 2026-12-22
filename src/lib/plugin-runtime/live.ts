@@ -427,6 +427,16 @@ export function livePermissionsAllows(
 		allowsPluginActor(protocols, actor, permission, { groups });
 }
 
+/**
+ * The allow-list of a plugin's outgoing requests (ADR 0067): the printers use `PRINTER_ALLOW_PRIVATE`, every other
+ * plugin the calendar's `CALDAV_ALLOW_PRIVATE`. Only the operator's variables decide; a plugin cannot widen them.
+ */
+function outboundPolicyOf(id: PluginId) {
+	return id === "builtin:printer"
+		? startupConfig().printer.policy
+		: startupConfig().caldav.policy;
+}
+
 function contextFor(
 	entry: SetupEntry,
 	registered: Parameters<typeof buildServerContext>[0]["registrations"],
@@ -464,7 +474,7 @@ function contextFor(
 		rateLimit: pluginRateLimit(id),
 		secrets: pluginSecrets(id, startupConfig().settingsEncryptionKey.reveal()),
 		http: pluginOutboundHttp({
-			policy: startupConfig().caldav.policy,
+			policy: outboundPolicyOf(id),
 		}),
 		protocols: protocolReader(
 			protocols,

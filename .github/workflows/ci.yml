@@ -111,6 +111,61 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run docs:completeness-check
 
+  # The packages the production image installs (`npm ci --omit=dev`) must have no high or critical advisory.
+  # The development-only findings are reported by `npm audit` locally and do not block.
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Scans the commits of each pull request and push for committed secrets (gitleaks v8.30.1, pinned with its
+  # release checksum). Pushes scan the new commits only, so a finding already in the history does not block
+  # every later push; a pull request scans its own commits.
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      BASE: ${{ github.event.pull_request.base.sha }}
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$dir/$archive" "$base/$archive"
+          curl -sSfL -o "$dir/checksums.txt" "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd "$dir" && grep " $archive\$" checksums.txt | sha256sum -c -)
+          tar -xzf "$dir/$archive" -C "$dir" gitleaks
+          install -m 0755 "$dir/gitleaks" "$RUNNER_TEMP/gitleaks"
+      - name: Scan the commits
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            range="$BASE..$GITHUB_SHA"
+          elif [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="$BEFORE..$GITHUB_SHA"
+          else
+            range=""
+          fi
+          if [ -n "$range" ]; then
+            "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 --log-opts="$range"
+          else
+            "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1
+          fi
+
   # ── test ────────────────────────────────────────────────────────────────
   test-unit:
     name: test:unit

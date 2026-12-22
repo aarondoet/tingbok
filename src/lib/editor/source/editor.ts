@@ -24,6 +24,7 @@ import { forceLinting, linter, lintGutter } from "@codemirror/lint";
 import { yCollab, yUndoManagerKeymap, ySyncAnnotation } from "@y/codemirror";
 import * as Y from "@y/y";
 import type { Awareness } from "@y/protocols/awareness";
+import { pageNonce } from "#lib/csp.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -205,6 +206,8 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 		state: EditorState.create({
 			doc: ytext.toString(),
 			extensions: [
+				// The page's nonce for the styles CodeMirror adds (SPEC §12.3: the policy refuses others).
+				EditorView.cspNonce.of(pageNonce()),
 				yCollab(ytext, awareness, { undoManager }),
 				readOnlyState.of(readOnlyExtensions(options.readOnly ?? false)),
 				// A typed change of a locked agenda's structure is refused and said. Changes from the

@@ -5,7 +5,13 @@ import {
 	startFakePrinter,
 } from "@tingbok/plugin-sdk/testing";
 import { encodeRequest, OPERATION } from "./ipp.ts";
-import { beforeSend, httpUri, IppSendError, sendIpp } from "./transport.ts";
+import {
+	beforeSend,
+	httpUri,
+	IppSendError,
+	type IppHttp,
+	sendIpp,
+} from "./transport.ts";
 
 const request = encodeRequest(OPERATION.getPrinterAttributes, 1, []);
 
@@ -47,6 +53,17 @@ describe("beforeSend", () => {
 	});
 });
 
+/** The plugin's client without an allow-list, so the tests reach the fake printer on 127.0.0.1. */
+const direct: IppHttp = {
+	fetch: (url, init) =>
+		globalThis.fetch(url, {
+			method: init.method,
+			headers: init.headers,
+			body: init.body as BodyInit,
+			signal: AbortSignal.timeout(init.timeoutMs),
+		}),
+};
+
 describe("sendIpp", () => {
 	let printer: FakePrinter;
 
@@ -58,9 +75,13 @@ describe("sendIpp", () => {
 	});
 
 	const uri = () => printer.uri;
+	const send = (
+		target: string,
+		options: { http?: IppHttp; timeoutMs?: number } = {},
+	) => sendIpp(target, request, { http: direct, ...options });
 
 	it("returns the printer's reply", async () => {
-		const reply = await sendIpp(uri(), request);
+		const reply = await send(uri());
 		expect(reply.byteLength).toBeGreaterThan(8);
 		expect(reply[1]).toBe(1);
 	});
@@ -73,9 +94,7 @@ describe("sendIpp", () => {
 			});
 		});
 		const closed = `ipp://127.0.0.1:${port}/ipp/print`;
-		const error = await sendIpp(closed, request).catch(
-			(caught: unknown) => caught,
-		);
+		const error = await send(closed).catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(IppSendError);
 		expect((error as IppSendError).beforeSend).toBe(true);
 		expect((error as IppSendError).message).toBe(
@@ -83,11 +102,29 @@ describe("sendIpp", () => {
 		);
 	});
 
-	it("reports a connection that ends without a reply as a failure after sending", async () => {
-		printer.setMode("drop");
-		const error = await sendIpp(uri(), request).catch(
+	it("reports an address that the allow-list refuses as a failure before sending", async () => {
+		const refused = Object.assign(new Error("refused"), {
+			name: "OutboundTargetError",
+		});
+		const http: IppHttp = {
+			fetch: async () => {
+				throw refused;
+			},
+		};
+		const error = await send(uri(), { http }).catch(
 			(caught: unknown) => caught,
 		);
+		expect(error).toBeInstanceOf(IppSendError);
+		expect((error as IppSendError).beforeSend).toBe(true);
+		expect((error as IppSendError).message).toBe(
+			"The printer's address is not allowed",
+		);
+		expect((error as IppSendError).cause).toBe(refused);
+	});
+
+	it("reports a connection that ends without a reply as a failure after sending", async () => {
+		printer.setMode("drop");
+		const error = await send(uri()).catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(IppSendError);
 		expect((error as IppSendError).beforeSend).toBe(false);
 		expect((error as IppSendError).message).toBe(
@@ -97,19 +134,21 @@ describe("sendIpp", () => {
 
 	it("returns the reply of an offline printer as bytes, the status of an HTTP error being the caller's to read", async () => {
 		printer.setMode("offline");
-		const reply = await sendIpp(uri(), request);
+		const reply = await send(uri());
 		expect(reply.byteLength).toBe(0);
 	});
 
 	it("reports a reply that is cut short as a failure after sending", async () => {
-		const fetch = async () =>
-			({
-				arrayBuffer: async () => {
-					throw new Error("aborted");
-				},
-			}) as unknown as Response;
+		const http: IppHttp = {
+			fetch: async () =>
+				({
+					arrayBuffer: async () => {
+						throw new Error("aborted");
+					},
+				}) as unknown as Response,
+		};
 		const error = await sendIpp("ipp://printer.example/ipp", request, {
-			fetch,
+			http,
 		}).catch((caught: unknown) => caught);
 		expect((error as IppSendError).beforeSend).toBe(false);
 		expect((error as IppSendError).message).toBe(
@@ -118,14 +157,14 @@ describe("sendIpp", () => {
 	});
 
 	it("treats a request that outlives its timeout as sent, never as safe to repeat", async () => {
-		const fetch = (_url: string, init: RequestInit) =>
-			new Promise<Response>((_resolve, reject) => {
-				init.signal?.addEventListener("abort", () =>
-					reject(init.signal?.reason),
-				);
-			});
-		const error = await sendIpp("ipp://printer.example/ipp", request, {
-			fetch,
+		const http: IppHttp = {
+			fetch: (_url, init) =>
+				new Promise<Response>((_resolve, reject) => {
+					setTimeout(() => reject(new Error("timed out")), init.timeoutMs);
+				}),
+		};
+		const error = await send("ipp://printer.example/ipp", {
+			http,
 			timeoutMs: 5,
 		}).catch((caught: unknown) => caught);
 		expect((error as IppSendError).beforeSend).toBe(false);

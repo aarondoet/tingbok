@@ -20,6 +20,9 @@ import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { toPlainText } from "../../../lib/syntax/plain-text.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
+import { MOTION_SEQUENCE } from "./schema.ts";
+import { issueId } from "./service.ts";
 import en from "./messages/en.json" with { type: "json" };
 import searchEn from "../search/messages/en.json" with { type: "json" };
 
@@ -142,7 +145,16 @@ beforeAll(async () => {
 			{ id: "club", name: "Club", shortName: "CL" },
 		],
 	});
+	/** The IDs the texts below refer to. A typed ID refers to an existing item, so each one is issued first. */
+	const ISSUED_IDS = ["M-1", "M-7"];
+	await issueIds({
+		admin: host.admin,
+		sequence: MOTION_SEQUENCE,
+		ids: ISSUED_IDS,
+		issue: () => host.db(MOTIONS).transaction((tx) => issueId(tx, "p-1")),
+	});
 });
+
 afterAll(() => host.close());
 
 describe("motions in the search index", () => {

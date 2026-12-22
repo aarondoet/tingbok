@@ -57,30 +57,48 @@ export function httpUri(uri: string): string {
 	return `${scheme}://${host}${parsed.pathname}${parsed.search}`;
 }
 
-type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+/** The plugin's outgoing HTTP client (`ctx.http`): the allow-list of the instance decides which printers it reaches. */
+export type IppHttp = {
+	fetch(
+		url: string,
+		init: {
+			method: string;
+			headers: Record<string, string>;
+			body: BodyInit;
+			timeoutMs: number;
+		},
+	): Promise<Response>;
+};
 
 /**
  * Posts an IPP message and returns the response bytes. Throws `IppSendError`: before sending when the
- * printer cannot be reached, and after sending when the connection breaks or the reply is cut short.
+ * printer's address is refused or cannot be reached, and after sending when the connection breaks or the
+ * reply is cut short. The request goes through `http`, so it is subject to the printers' allow-list
+ * (`PRINTER_ALLOW_PRIVATE`, ADR 0067, SPEC §12.3).
  */
 export async function sendIpp(
 	uri: string,
 	body: Uint8Array,
-	{
-		fetch = globalThis.fetch as FetchLike,
-		timeoutMs = 30_000,
-	}: { fetch?: FetchLike; timeoutMs?: number } = {},
+	{ http, timeoutMs = 30_000 }: { http: IppHttp; timeoutMs?: number },
 ): Promise<Uint8Array> {
 	const target = httpUri(uri);
 	let response: Response;
 	try {
-		response = await fetch(target, {
+		response = await http.fetch(target, {
 			method: "POST",
 			headers: { "content-type": "application/ipp" },
-			body: body as BodyInit,
-			signal: AbortSignal.timeout(timeoutMs),
+			// A copy with a plain buffer, which `fetch` accepts as a body in every runtime.
+			body: new Uint8Array(body),
+			timeoutMs,
 		});
 	} catch (error) {
+		// The instance's allow-list refused the printer's address before any byte left (the host's check
+		// names its error "OutboundTargetError"; the plugin contract has no class for it).
+		if (error instanceof Error && error.name === "OutboundTargetError") {
+			throw new IppSendError("The printer's address is not allowed", true, {
+				cause: error,
+			});
+		}
 		throw new IppSendError(
 			beforeSend(error)
 				? "The printer cannot be reached"

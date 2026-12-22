@@ -25,6 +25,9 @@ import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
 import en from "../../src/plugins/builtin/motions/messages/en.json" with { type: "json" };
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
+import { issueIds } from "../helpers/issued-ids.ts";
+import { MOTION_SEQUENCE } from "../../src/plugins/builtin/motions/schema.ts";
+import { issueId } from "../../src/plugins/builtin/motions/service.ts";
 import { INTERNAL_MARKERS, PUBLIC_MARKER } from "./fixtures.ts";
 
 vi.mock("../../src/plugins/builtin/motions/i18n.gen.js", () =>
@@ -122,6 +125,13 @@ beforeAll(async () => {
 		database: databaseFromEnv(database.env),
 		protocols,
 		types: [{ id: "board", name: "Board", shortName: "BM" }],
+	});
+	// The fixture's typed IDs refer to items the plugin has issued; the compile gives them out in a real protocol.
+	await issueIds({
+		admin: host.admin,
+		sequence: MOTION_SEQUENCE,
+		ids: ["M-1", "M-2"],
+		issue: () => host.db(MOTIONS).transaction((tx) => issueId(tx, "p-1")),
 	});
 	await host
 		.db(MOTIONS)

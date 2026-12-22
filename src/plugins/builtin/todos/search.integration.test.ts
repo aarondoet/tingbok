@@ -20,6 +20,9 @@ import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { toPlainText } from "../../../lib/syntax/plain-text.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
+import { TODO_SEQUENCE } from "./schema.ts";
+import { issueId } from "./service.ts";
 import en from "./messages/en.json" with { type: "json" };
 import searchEn from "../search/messages/en.json" with { type: "json" };
 import peopleEn from "../people/messages/en.json" with { type: "json" };
@@ -156,7 +159,16 @@ beforeAll(async () => {
 			},
 		],
 	});
+	/** The IDs the texts below refer to. A typed ID refers to an existing item, so each one is issued first. */
+	const ISSUED_IDS = ["T-1", "T-3", "T-5"];
+	await issueIds({
+		admin: host.admin,
+		sequence: TODO_SEQUENCE,
+		ids: ISSUED_IDS,
+		issue: () => host.db(TODOS).transaction((tx) => issueId(tx, "p-1")),
+	});
 });
+
 afterAll(() => host.close());
 
 describe("todos in the search index", () => {

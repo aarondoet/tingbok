@@ -26,6 +26,7 @@ import {
 } from "../storage/errors.ts";
 import { stageUpload, type UploadPolicy } from "../storage/stage.ts";
 import { matchesSignature } from "../attachments/service.ts";
+import { sanitizeSvg, SvgRejectedError } from "../seo/svg.ts";
 import {
 	abandonReservation,
 	commitStoredFile,
@@ -87,6 +88,35 @@ export function assetNameFromFile(fileName: string): string {
 		.replaceAll(/^_+|_+$/g, "");
 	const named = /^[a-z]/.test(cleaned) ? cleaned : `a${cleaned}`;
 	return named.slice(0, 40);
+}
+
+/**
+ * An uploaded SVG asset, stored as its sanitised text: no script, event handler, external reference or
+ * embedded document (the same rules as the search-engine images, SPEC §10.9). A file that cannot be read
+ * safely, or is not UTF-8 text, is refused. The stored file is the sanitised one.
+ */
+export async function* sanitizedSvgBody(
+	body: AsyncIterable<Uint8Array>,
+): AsyncGenerator<Uint8Array> {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for await (const chunk of body) {
+		size += chunk.byteLength;
+		if (size > ASSET_POLICY.maxBytes) raise("attachment-too-large");
+		chunks.push(chunk);
+	}
+	let text: string;
+	try {
+		text = new TextDecoder("utf-8", { fatal: true }).decode(
+			Buffer.concat(chunks),
+		);
+		yield new TextEncoder().encode(sanitizeSvg(text));
+	} catch (error) {
+		if (error instanceof SvgRejectedError || error instanceof TypeError) {
+			raise("attachment-type-not-allowed");
+		}
+		throw error;
+	}
 }
 
 /** The first bytes of the font types, and of SVG as text; images are checked like attachments. */
@@ -370,7 +400,10 @@ export async function addAsset(
 		staged = await stageUpload(files, {
 			kind: "template-asset",
 			declaredMime: input.declaredMime,
-			body: input.body,
+			body:
+				input.declaredMime === "image/svg+xml"
+					? sanitizedSvgBody(input.body)
+					: input.body,
 			policy: ASSET_POLICY,
 		});
 	} catch (error) {

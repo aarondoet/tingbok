@@ -118,6 +118,14 @@
 					{
 						"context": "plugin:install-smoke",
 						"integration_id": 15368
+					},
+					{
+						"context": "dependency-audit",
+						"integration_id": 15368
+					},
+					{
+						"context": "secret-scan",
+						"integration_id": 15368
 					}
 				]
 			}

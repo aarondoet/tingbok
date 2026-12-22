@@ -5,6 +5,8 @@ import { loginAs, type TestUser } from "../helpers/login.ts";
 
 /** The e2e `test` with the project's fixtures. Tag journeys with @smoke and @no-js as needed. */
 export const test = base.extend<{
+	/** Fails the journey when the page reports a Content-Security-Policy violation (automatic). */
+	cspViolations: void;
 	loginAs: (user: TestUser) => Promise<void>;
 	expectAccessible: () => Promise<void>;
 	/**
@@ -22,6 +24,26 @@ export const test = base.extend<{
 			"x-forwarded-for": `10.${[...randomBytes(3)].join(".")}`,
 		});
 	},
+	cspViolations: [
+		async ({ page }, use) => {
+			const violations: string[] = [];
+			await page.exposeFunction("reportCspViolation", (report: string) => {
+				violations.push(report);
+			});
+			await page.addInitScript(() => {
+				document.addEventListener("securitypolicyviolation", (event) => {
+					const report = (window as unknown as Record<string, unknown>)
+						.reportCspViolation as (text: string) => void;
+					report(
+						`${event.violatedDirective} blocked ${event.blockedURI || "inline"} on ${location.pathname}`,
+					);
+				});
+			});
+			await use();
+			expect(violations, "Content-Security-Policy violations").toEqual([]);
+		},
+		{ auto: true },
+	],
 	loginAs: async ({ page }, use) => {
 		await use((user) => loginAs(page, user));
 	},

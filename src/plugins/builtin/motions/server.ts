@@ -21,6 +21,7 @@ import { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	fieldValues,
 	isMotionLang,
+	issuedOnly,
 	type MotionValues,
 	motionsOf,
 	occurrencesOf,
@@ -38,6 +39,7 @@ import {
 	applyTypeDefault,
 	type Changes,
 	issueId,
+	issuedIds,
 	knownIds,
 	load,
 	type Projection,
@@ -208,7 +210,7 @@ export default defineServer({
 					startsAt: summary.date.toString(),
 					draft: summary.status !== "published",
 				},
-				motions: motionsOf(tree),
+				motions: issuedOnly(motionsOf(tree), await issuedIds(ctx.db)),
 				agenda,
 			});
 		});

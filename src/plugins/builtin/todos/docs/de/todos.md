@@ -50,7 +50,7 @@ Passt eine Aufgabe nicht mehr in eine Zeile, schreibt der Editor sie bei der nä
 
 Eine Aufgabe bekommt ihre Nummer (`T-1`, `T-2`, …), wenn ihr Protokoll kompiliert wird, also nicht schon beim Tippen. Bis ihr erstes Protokoll veröffentlicht ist, ist sie als **Entwurf** gekennzeichnet. Sie funktioniert bereits wie jede andere: Erinnerungen und Fristentermine laufen ab dem Kompilieren.
 
-Mit der Nummer sprichst du eine Aufgabe wieder an und änderst sie: `- [x] {#T-1}` in einem späteren Protokoll erledigt sie. Was ein späteres Protokoll weglässt, bleibt wie es war. `[[T-1]]` verweist nur auf sie.
+Mit der Nummer sprichst du eine Aufgabe wieder an und änderst sie: `- [x] {#T-1}` in einem späteren Protokoll erledigt sie. Was ein späteres Protokoll weglässt, bleibt wie es war. `[[T-1]]` verweist nur auf sie. Eine Nummer, die noch keiner Aufgabe gegeben wurde, selbst zu tippen, ist ein Fehler: Er blockiert die Veröffentlichung und legt keine Aufgabe an.
 
 Wird eine Aufgabe aus dem Protokoll entfernt, in dem sie begonnen hat, und neu kompiliert, wird sie gelöscht, außer ein späteres Protokoll enthält sie noch. Bereits verschickte Mails lassen sich nicht zurückholen.
 

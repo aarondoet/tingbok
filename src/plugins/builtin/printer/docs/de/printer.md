@@ -49,6 +49,8 @@ Mit **IPP-Attribut hinzufügen** bekommt ein Drucker besondere Einstellungen, di
 
 Tingbok spricht nur die Drucker an, die hier eingerichtet sind. Adressen selbst eingeben kann niemand sonst.
 
+Ein Drucker mit einer privaten Netzadresse (etwa `192.168.…`) wird abgelehnt, solange die Betreiberin oder der Betreiber ihn nicht über die Variable `PRINTER_ALLOW_PRIVATE` zulässt. Eine `ipp://`-Adresse nutzt unverschlüsseltes HTTP, deshalb wird sie dort als `http://drucker.lan` genannt; bei `ipps://` genügt der Rechnername. Bis dahin meldet die Verbindungsprüfung den Drucker als nicht erreichbar.
+
 ## Berechtigungen
 
 - **Protokolle drucken**: alle Angemeldeten, im Rahmen der erlaubten Gruppen eines Druckers. Zum Drucken braucht man das Recht, die gedruckte Fassung zu lesen.

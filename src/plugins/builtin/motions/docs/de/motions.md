@@ -33,7 +33,7 @@ Wir kaufen einen neuen Schuppen.
 
 Im Editor schreibt `motion @anna 5/1/2 accepted` den Block für dich.
 
-Seine Nummer (`M-1`, `M-2`, …) bekommt ein Antrag, sobald das Protokoll gespeichert wird. Wiederhole die Nummer in einem späteren Protokoll, um den Antrag fortzuführen; was du weglässt, wird übernommen. Mit `[[M-1]]` verweist du auf ihn. Anträge sind immer öffentlich und können nicht in einem internen Teil stehen.
+Seine Nummer (`M-1`, `M-2`, …) bekommt ein Antrag, sobald das Protokoll gespeichert wird. Wiederhole die Nummer in einem späteren Protokoll, um den Antrag fortzuführen; was du weglässt, wird übernommen. Mit `[[M-1]]` verweist du auf ihn. Eine Nummer, die noch keinem Antrag gegeben wurde, selbst zu tippen, ist ein Fehler: Er blockiert die Veröffentlichung und legt keinen Antrag an. Anträge sind immer öffentlich und können nicht in einem internen Teil stehen.
 
 Unter einem Antrag in der Vorschau des Editors änderst du mit **Abstimmung eintragen** Stimmen, Status und Antragstellende.
 

@@ -203,6 +203,8 @@ export type Config = {
 	webhooks: { policy: OutboundPolicy };
 	/** `CALDAV_ALLOW_PRIVATE`: the outgoing allow-list of a plugin's requests (ADR 0067). */
 	caldav: { policy: OutboundPolicy };
+	/** `PRINTER_ALLOW_PRIVATE`: the outgoing allow-list of the printers' requests (ADR 0067). */
+	printer: { policy: OutboundPolicy };
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
 	settingsEncryptionKey: Secret<Uint8Array>;
 	/** Where each secret came from, for `config:check` (never the value). */
@@ -462,6 +464,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		seoNoindex: values.SEO_NOINDEX,
 		webhooks: { policy: parseOutboundPolicy(values.WEBHOOK_ALLOW_PRIVATE) },
 		caldav: { policy: parseOutboundPolicy(values.CALDAV_ALLOW_PRIVATE) },
+		printer: { policy: parseOutboundPolicy(values.PRINTER_ALLOW_PRIVATE) },
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,
