@@ -19,6 +19,7 @@ import {
 	SEARCH_KINDS,
 } from "./search.ts";
 import type { PeopleExports } from "./types.ts";
+import manifest from "./manifest.ts";
 
 /** The accounts one backfill page visits. */
 const BACKFILL_PAGE = 200;
@@ -211,6 +212,7 @@ const declared = {
 } as const;
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		const { actions, hooks, jobs, settings } = ctx;

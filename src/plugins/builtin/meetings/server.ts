@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG } from "./block.ts";
 import { meetingsIn } from "./model.ts";
-import { globalSettings, typeSettings } from "./manifest.ts";
+import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type MeetingCalendar,
 	type MeetingPorts,
@@ -63,6 +63,7 @@ const declared = {
 };
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: async (ctx) => {
 		// The calendar is optional: without it meetings are planned and no event is written. It may start after this

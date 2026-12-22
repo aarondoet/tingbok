@@ -51,6 +51,7 @@ const notesPlugin = {
 		dependencies: { optional: { [SEARCH]: "^0.1.0" } },
 	}),
 	server: defineServer({
+		manifest: {},
 		actions: {},
 		setup: (ctx) => {
 			notes = ctx.plugins.get(SEARCH) as SearchExports;

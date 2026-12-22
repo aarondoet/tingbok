@@ -6,6 +6,9 @@ vi.mock("./i18n.gen.js", () => ({
 	m: { title: () => "", description: () => "" },
 }));
 
+// The entry only passes the manifest through for its `ctx.env` types; the manifest has its own tests.
+vi.mock("./manifest.ts", () => ({ default: {} }));
+
 type Action = {
 	permission: string;
 	protocol?: string;

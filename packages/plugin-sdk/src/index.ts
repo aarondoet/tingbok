@@ -5,7 +5,7 @@
  * // manifest.ts
  * export default definePlugin({ id: "myorg:budget", version: "1.0.0", apiVersion: "^1.0.0", … });
  * // server.ts
- * export default defineServer((ctx) => { ctx.hooks.after("protocol.publish", …); });
+ * export default defineServer({ manifest, actions: {}, setup: (ctx) => { ctx.hooks.after("protocol.publish", …); } });
  * // client.ts
  * export default defineClient((ctx) => { ctx.ui.navItem(…); });
  * ```

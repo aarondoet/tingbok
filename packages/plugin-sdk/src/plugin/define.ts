@@ -80,25 +80,18 @@ export interface ServerEntry<
 	readonly setup: Setup<ServerContext<S, A, Values>, E>;
 }
 
-/** The server entry of a plugin that declares no actions. */
-export function defineServer<
-	S extends SettingsSchemas = SettingsSchemas,
-	E extends PluginExports[keyof PluginExports] | undefined = undefined,
->(
-	setup: Setup<ServerContext<S, NoActions>, E>,
-): ServerEntry<S, E, NoActions, PluginEnvValues>;
+/**
+ * A plugin's server entry. `manifest` is the plugin's manifest: its `env` and `secrets` type `ctx.env`, and a name
+ * it does not declare is a type error. The host reads the manifest itself, so the entry does not need it to run.
+ */
 export function defineServer<
 	S extends SettingsSchemas = SettingsSchemas,
 	E extends PluginExports[keyof PluginExports] | undefined = undefined,
 	A extends ActionDeclarations = ActionDeclarations,
-	Env extends PluginEnvSchemas = PluginEnvSchemas,
-	Secrets extends PluginEnvSchemas = PluginEnvSchemas,
+	Env extends PluginEnvSchemas = Record<never, never>,
+	Secrets extends PluginEnvSchemas = Record<never, never>,
 >(options: {
-	/**
-	 * The plugin's manifest. Its `env` and `secrets` type `ctx.env`; the host reads the manifest itself, so
-	 * the entry does not need it to run.
-	 */
-	manifest?: PluginEnvDeclaration<Env, Secrets>;
+	manifest: PluginEnvDeclaration<Env, Secrets>;
 	actions: A;
 	pages?: PageLoads<A>;
 	setup: Setup<ServerContext<S, A, PluginEnvOf<Env, Secrets>>, E>;
@@ -106,9 +99,6 @@ export function defineServer<
 export function defineServer(
 	options: unknown,
 ): ServerEntry<SettingsSchemas, unknown> {
-	if (typeof options === "function") {
-		return { kind: "server", actions: {}, pages: {}, setup: options as never };
-	}
 	const {
 		actions,
 		pages = {},

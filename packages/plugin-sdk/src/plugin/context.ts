@@ -110,7 +110,7 @@ export interface ActionContext {
 export type ActionSchemas = { input: GenericSchema; output?: GenericSchema };
 
 /**
- * A plugin's declared actions, by name (`defineServer({ actions })`). The host's typed client and
+ * A plugin's declared actions, by name (`defineServer({ manifest, actions })`). The host's typed client and
  * the setup's `ctx.actions.define` both take their names and schemas from here.
  */
 export type ActionDeclarations = Record<string, ActionSchemas>;

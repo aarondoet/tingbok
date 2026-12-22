@@ -1,6 +1,6 @@
 /*
  * The data a client page gets from the server, so that it works without JavaScript. A plugin names the
- * action that answers a page (`defineServer({ pages })`); the host runs it with the page's query
+ * action that answers a page (`defineServer({ manifest, pages })`); the host runs it with the page's query
  * parameters as input, through the same checks as a call from the client (the input's schema, the
  * action's permission, one transaction on the plugin's connection), and hands the output to the page.
  * A page with no query gets its parameters only, so its first visit runs nothing. A refusal with a reason

@@ -11,6 +11,7 @@ import * as v from "valibot";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 const demo = defineServer({
+	manifest: {},
 	actions: {
 		echo: {
 			input: v.object({ text: v.string() }),

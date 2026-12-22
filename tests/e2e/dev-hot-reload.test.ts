@@ -85,6 +85,7 @@ export default defineClient(({ ui }) => {
 		"server.ts": `import { defineServer } from "@tingbok/plugin-sdk";
 
 export default defineServer({
+	manifest: {},
 	actions: {},
 	setup: ({ routes }) => {
 ${version.broken ? '\t\tthrow new Error("The setup is broken on purpose.");\n' : ""}		routes.add({

@@ -279,7 +279,7 @@ Der Host liest jede Variable als Text, ohne umgebende Leerzeichen, oder als `und
 
 Eine Erlaubnisliste für ausgehende Anfragen ist `outboundAllowList` aus dem SDK, ein Schema, dessen Ausgabe die geparste Richtlinie aus ADR 0067 ist. Ein Plugin hat höchstens eine, und `ctx.http` wendet sie an: eine private Adresse wird nur erreicht, wenn der Betreiber ihren Host dort nennt; ein Plugin ohne solche Liste bekommt weder private Adressen noch Klartext-HTTP. Die `CALDAV_ALLOW_PRIVATE` des Kalenders und die `PRINTER_ALLOW_PRIVATE` der Drucker sind so deklariert.
 
-Um `ctx.env` zu typisieren, übergib das Manifest an `defineServer`. Jeder Name hat dann den Typ der Ausgabe seines Schemas, und ein Name, den das Manifest nicht deklariert, ist ein Typfehler:
+`defineServer` nimmt das Manifest entgegen, und `ctx.env` wird dadurch typisiert: jeder Name hat den Typ der Ausgabe seines Schemas, und ein Name, den das Manifest nicht deklariert, ist ein Typfehler:
 
 ```ts
 // server.ts
@@ -292,7 +292,7 @@ export default defineServer({
 });
 ```
 
-Ohne `manifest` ist `ctx.env` ein loses Verzeichnis unbekannter Werte.
+Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
 ## Verfügbarkeit in der Navigation
 

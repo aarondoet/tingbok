@@ -96,6 +96,7 @@ describe("the testkit's protocol reader", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -186,6 +187,7 @@ describe("the testkit's protocol reader", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -304,6 +306,7 @@ describe("the testkit's protocol reader", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -359,6 +362,7 @@ describe("the testkit's protocol reader", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -466,6 +470,7 @@ describe("the testkit's actor-aware permission check", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -530,6 +535,7 @@ describe("the testkit's user directory", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -578,6 +584,7 @@ describe("ctx.audit in the testkit", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -629,6 +636,7 @@ describe("runJob in the testkit", () => {
 		const hello = await load("example-hello");
 		const seen: unknown[] = [];
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				ctx.jobs.define<{ n: number }>("count", async (payload) => {
@@ -664,6 +672,7 @@ describe("the testkit's plugin events", () => {
 			| undefined;
 		const seen: unknown[] = [];
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				ping = ctx.events.define("ping", v.object({ id: v.string() })) as never;
@@ -703,6 +712,7 @@ describe("the testkit's protocol finder", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -780,6 +790,7 @@ describe("fake protocols in the testkit", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -824,6 +835,7 @@ describe("agenda, tree and access of fake protocols", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -908,6 +920,7 @@ describe("jobs.cancel in the testkit", () => {
 		const hello = await load("example-hello");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -953,6 +966,7 @@ describe("the testkit's rate limit", () => {
 		const clock = new FakeClock("2026-01-05T09:00:30Z");
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
@@ -992,6 +1006,7 @@ describe("the testkit's secrets, outgoing requests and group members", () => {
 	it("seals a value for one plugin and scope, finds the members of a group and sends requests", async () => {
 		let captured: ServerContext | undefined;
 		const server = defineServer({
+			manifest: {},
 			actions: {},
 			setup: (ctx) => {
 				captured = ctx;
