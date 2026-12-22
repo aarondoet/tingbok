@@ -25,4 +25,18 @@ describe("the meetings manifest", () => {
 			syntax.identity.assign({ kind: "block", lang: "meeting" }),
 		).resolves.toBeUndefined();
 	});
+
+	it("takes an empty or an https default URL for a type, and nothing else", async () => {
+		const { typeSettings } = await import("./manifest.ts");
+		const v = await import("valibot");
+		expect(v.parse(typeSettings, {}).defaultUrl).toBe("");
+		expect(
+			v.parse(typeSettings, { defaultUrl: "https://meet.example.org/x" })
+				.defaultUrl,
+		).toBe("https://meet.example.org/x");
+		expect(
+			v.safeParse(typeSettings, { defaultUrl: "http://meet.example.org" })
+				.success,
+		).toBe(false);
+	});
 });

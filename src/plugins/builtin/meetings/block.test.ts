@@ -1,6 +1,12 @@
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
-import { meetingBlock, MEETING_ID, parseMeetingDate } from "./block.ts";
+import {
+	isMeetingUrl,
+	meetingBlock,
+	MEETING_ID,
+	MEETING_URL_MAX,
+	parseMeetingDate,
+} from "./block.ts";
 
 vi.mock("./i18n.gen.js", () => ({
 	m: { title: () => "", description: () => "" },
@@ -51,5 +57,34 @@ describe("the front matter of the block", () => {
 
 	it("gives an empty agenda when none is written", () => {
 		expect(v.parse(meetingBlock, { date: "2027-02-01" }).agenda).toEqual([]);
+	});
+});
+
+describe("the online meeting URL", () => {
+	it("accepts https URLs without credentials", () => {
+		expect(isMeetingUrl("https://meet.example.org/room?x=1")).toBe(true);
+		expect(
+			v.parse(meetingBlock, {
+				date: "2027-02-01",
+				url: " https://meet.example.org/a ",
+			}).url,
+		).toBe("https://meet.example.org/a");
+	});
+
+	it("refuses other schemes, credentials, text that is no URL and a too long URL", () => {
+		for (const text of [
+			"http://meet.example.org",
+			"javascript:alert(1)",
+			"https://user:pw@meet.example.org",
+			"https://user@meet.example.org",
+			"meet.example.org",
+			"",
+		]) {
+			expect(isMeetingUrl(text)).toBe(false);
+		}
+		const long = `https://meet.example.org/${"a".repeat(MEETING_URL_MAX)}`;
+		expect(
+			v.safeParse(meetingBlock, { date: "2027-02-01", url: long }).success,
+		).toBe(false);
 	});
 });

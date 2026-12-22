@@ -1,0 +1,45 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "45c622b6-6769-4980-b4f1-a314f8c1af70",
+	"prevIds": ["1fce9c6f-f464-4c75-b4b7-48f7cd0a5398"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_meetings",
+				"meeting",
+				"url"
+			],
+			"writes": [
+				"s|col|plugin_builtin_meetings.meeting.url",
+				"n|col|plugin_builtin_meetings.meeting.url",
+				"e|col|plugin_builtin_meetings.meeting.url"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_meetings.meeting",
+				"n|sch|plugin_builtin_meetings"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "meeting",
+				"name": "url",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

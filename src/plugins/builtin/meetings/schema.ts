@@ -28,4 +28,6 @@ export const meeting = meetingsSchema.table("meeting", {
 	date: text("date").notNull(),
 	title: text("title"),
 	location: text("location"),
+	/** The block's online meeting URL (`https`); the type's default applies when it is empty. */
+	url: text("url"),
 });

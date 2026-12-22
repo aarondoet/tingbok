@@ -28,7 +28,7 @@ const database = await useTestDatabase();
 
 /** What the fake calendar was asked to write: the entries of each `buildICS` call. */
 const written: {
-	event: { uid: string; title: string; start: string };
+	event: { uid: string; title: string; start: string; url?: string };
 	zone: string;
 }[] = [];
 
@@ -51,7 +51,12 @@ const fakeCalendar: TestPlugin = {
 		setup: () => ({
 			buildICS: (
 				entries: {
-					event: { uid: string; title: string; start: { toString(): string } };
+					event: {
+						uid: string;
+						title: string;
+						start: { toString(): string };
+						url?: string;
+					};
 					zone: string;
 				}[],
 			) => {
@@ -61,12 +66,39 @@ const fakeCalendar: TestPlugin = {
 							uid: entry.event.uid,
 							title: entry.event.title,
 							start: entry.event.start.toString(),
+							...(entry.event.url === undefined
+								? {}
+								: { url: entry.event.url }),
 						},
 						zone: entry.zone,
 					});
 				}
 				return `BEGIN:VCALENDAR\r\nFAKE:${entries.length}\r\nEND:VCALENDAR\r\n`;
 			},
+		}),
+	} as never,
+};
+
+const MEETINGS = "builtin:meetings" as PluginId;
+const meetingsMessages = sampleMessages("plugin_builtin_meetings_", [
+	"title",
+	"description",
+]);
+
+/** The fake meetings plugin: only the protocol `p-1` has an online meeting URL. */
+const fakeMeetings: TestPlugin = {
+	manifest: definePlugin({
+		id: MEETINGS,
+		version: "0.7.0",
+		apiVersion: "^0.0.0",
+		title: meetingsMessages.m.title as never,
+		description: meetingsMessages.m.description as never,
+	}),
+	server: {
+		actions: {},
+		setup: () => ({
+			meetingUrlOf: async (protocolId: string) =>
+				protocolId === "p-1" ? "https://meet.example.org/board" : undefined,
 		}),
 	} as never,
 };
@@ -79,6 +111,7 @@ beforeAll(async () => {
 	host = await createTestHost({
 		plugins: [
 			fakeCalendar,
+			fakeMeetings,
 			{
 				manifest,
 				server: real as never,
@@ -164,6 +197,7 @@ describe("the iCalendar file of a rule invitation", () => {
 				uid: expect.stringMatching(/^invitation-p-1@/),
 				title: "Board meeting",
 				start: "2027-01-05T18:00:00",
+				url: "https://meet.example.org/board",
 			},
 			zone: expect.any(String),
 		});

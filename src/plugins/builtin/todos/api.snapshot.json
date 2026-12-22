@@ -19,7 +19,7 @@
 		"exports": {
 			"client": {},
 			"server": {
-				"(value)": "PeopleExports | SearchExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | undefined",
+				"(value)": "PeopleExports | SearchExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | MeetingsExports | undefined",
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"beginSync": "(kind: string) => Promise<string>",
 				"buildICS": "(entries: IcsEntry[]) => string",
@@ -38,6 +38,7 @@
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
 				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
 				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
+				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
 				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
@@ -472,5 +473,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.5.0"
+	"version": "0.6.0"
 }

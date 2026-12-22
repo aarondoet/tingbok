@@ -1,3 +1,4 @@
+import type { MeetingsExports } from "./types.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
@@ -243,6 +244,46 @@ describe("the meeting planning", () => {
 		expect(meetings).toHaveLength(1);
 		expect(meetings[0]).not.toHaveProperty("protocolId");
 		expect(meetings[0]).not.toHaveProperty("slug");
+	});
+
+	it("gives the online meeting URL, the block's or else the type's default, to readers of internal parts only", async () => {
+		const own = "https://meet.example.org/own";
+		const fallback = "https://meet.example.org/default";
+		(block.data as Record<string, unknown>).url = own;
+		await publish();
+		expect((await nextFor({ kind: "system" })).meetings[0]).toMatchObject({
+			url: own,
+		});
+		expect(
+			(await nextFor({ kind: "user", id: "reader" })).meetings[0],
+		).not.toHaveProperty("url");
+
+		delete (block.data as Record<string, unknown>).url;
+		await setTypeSettings({ defaultUrl: fallback });
+		await publish();
+		expect((await nextFor({ kind: "system" })).meetings[0]).toMatchObject({
+			url: fallback,
+		});
+		expect(
+			(await nextFor({ kind: "user", id: "reader" })).meetings[0],
+		).not.toHaveProperty("url");
+		// The same URL is what other plugins read through the export.
+		block.data.date = "2999-02-08 18:30"; // far ahead, so the dashboard lists it whenever the suite runs
+		await publish();
+		const upcoming = host.action(MEETINGS, "upcomingMeetings")!;
+		const listed = (await upcoming.def.handler(
+			{} as never,
+			{ db: host.db(MEETINGS), actor: { kind: "system" } } as never,
+		)) as { meetings: { url?: string }[] };
+		expect(listed.meetings[0]?.url).toBe(fallback);
+		const exported = host.exportsOf(MEETINGS) as MeetingsExports;
+		const { protocolId } = (await nextFor({ kind: "system" })).meetings[0]!;
+		expect(await exported.meetingUrlOf(protocolId!)).toBe(fallback);
+		await setTypeSettings({ defaultUrl: "" });
+		await publish();
+		expect((await nextFor({ kind: "system" })).meetings[0]).not.toHaveProperty(
+			"url",
+		);
 	});
 
 	it("lists the upcoming meetings of the types the caller may read, with the planned address for internal readers only", async () => {

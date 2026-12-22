@@ -17,6 +17,10 @@
 		"message": "Plan the next meeting at each compile of a draft",
 		"description": "Title of the setting: whether a compile of a draft creates or updates the planned protocols of its meeting blocks, as well as the publish does."
 	},
+	"setting_default_url": {
+		"message": "Default online meeting URL",
+		"description": "Title of the setting: the https link to the online meeting that applies to the meetings of a type that name none."
+	},
 	"setting_days_ahead": {
 		"message": "Recurrence horizon (days)",
 		"description": "Title of the instance setting: how many days ahead the recurrences of meeting types plan their protocols."
@@ -33,6 +37,7 @@
 	},
 	"block_date": "Date",
 	"block_location": "Location",
+	"block_url": "Online meeting",
 	"block_agenda": "Agenda",
 	"card_title": {
 		"message": "Next meeting",
@@ -41,6 +46,10 @@
 	"card_loading": "Loading meetings…",
 	"card_none": "No meeting is planned from this protocol.",
 	"card_open": "Open the planned protocol",
+	"join_online": {
+		"message": "Join online",
+		"description": "Text of the link that opens the online meeting of a meeting."
+	},
 	"card_failed": "The meetings could not be loaded.",
 	"widget_title": "Next meetings",
 	"widget_none": "No meeting is planned.",
@@ -49,5 +58,5 @@
 		"description": "Name of the permission that lets a signed-in user see the upcoming meetings on the dashboard."
 	},
 	"noscript_list": "This list is loaded in the browser and needs JavaScript.",
-	"docs_meeting": "Plans the next meeting. Its protocol is created from the date, the title, the location and the agenda."
+	"docs_meeting": "Plans the next meeting. Its protocol is created from the date, the title, the location, the online meeting URL and the agenda."
 }

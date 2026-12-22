@@ -1,7 +1,7 @@
 import { definePlugin } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import { BLOCK_LANG, meetingBlock } from "./block.ts";
+import { BLOCK_LANG, MEETING_URL_MAX, meetingBlock } from "./block.ts";
 
 /** The instance settings: how far ahead the recurrences create planned protocols (days). */
 export const globalSettings = v.object({
@@ -19,7 +19,8 @@ export const globalSettings = v.object({
 
 /**
  * The settings of one meeting type. `calendarAudience` is `readers` (everyone who may read the type) or `groups`
- * (the SSO groups in `calendarGroups`); `createAtCompile` plans the next meeting at each compile of a draft.
+ * (the SSO groups in `calendarGroups`); `defaultUrl` is the online meeting URL of meetings without their own;
+ * `createAtCompile` plans the next meeting at each compile of a draft.
  */
 export const typeSettings = v.object({
 	pushToCalendars: v.optional(
@@ -43,6 +44,17 @@ export const typeSettings = v.object({
 		),
 		[],
 	),
+	defaultUrl: v.optional(
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(MEETING_URL_MAX),
+			// A settings schema allows no custom check: empty, or `https://` and a host without credentials.
+			v.regex(/^(?:https:\/\/[^\s@/?#]+(?:[/?#]\S*)?)?$/),
+			v.title("plugin_builtin_meetings_setting_default_url"),
+		),
+		"",
+	),
 	createAtCompile: v.optional(
 		v.pipe(
 			v.boolean(),
@@ -54,7 +66,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.6.0",
+	version: "0.7.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -90,6 +102,7 @@ export default definePlugin({
 				"date: 2027-02-01 19:00",
 				"title: Board meeting",
 				"location: Room 2",
+				"url: https://meet.example.org/board",
 				"agenda:",
 				"  - Opening",
 				"  - Budget",

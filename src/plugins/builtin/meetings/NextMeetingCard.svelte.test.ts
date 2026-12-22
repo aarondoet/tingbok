@@ -138,4 +138,20 @@ describe("NextMeetingCard", () => {
 			.toHaveTextContent("The meetings could not be loaded.");
 		await expectNoAxeViolations(screen.container);
 	});
+
+	it("offers the online meeting as a link when the meeting has a URL", async () => {
+		const { screen } = await show(async () => ({
+			meetings: [
+				{
+					meetingId: "N-7",
+					date: "2027-03-01",
+					url: "https://meet.example.org/room",
+				},
+			],
+		}));
+		await expect
+			.element(screen.getByRole("link", { name: "Join online" }))
+			.toHaveAttribute("href", "https://meet.example.org/room");
+		await expectNoAxeViolations(screen.container);
+	});
 });
