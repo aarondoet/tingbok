@@ -96,7 +96,7 @@ export const CORE_RULES: readonly CoreRule[] = [
 	},
 	{
 		id: "core/unknown-id",
-		level: "warn",
+		level: "error",
 		scope: "document",
 		message: "diagnostic_unknown_id",
 	},

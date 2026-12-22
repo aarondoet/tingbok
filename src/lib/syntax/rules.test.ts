@@ -19,7 +19,7 @@ const TABLE: readonly (readonly [string, string, string])[] = [
 	["core/external-image", "critical", "document"],
 	["core/image-attachment", "critical", "document"],
 	["core/image-alt", "warn", "block"],
-	["core/unknown-id", "warn", "document"],
+	["core/unknown-id", "error", "document"],
 	["core/unresolved-mention", "warn", "block"],
 	["core/ambiguous-mention", "warn", "block"],
 	["core/archived-reference", "info", "block"],

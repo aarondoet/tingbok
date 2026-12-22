@@ -50,7 +50,7 @@ Once a task no longer fits on one line, the editor writes it as a todo block at 
 
 A todo gets its number (`T-1`, `T-2`, …) when its protocol is compiled, so not while you type. Until its first protocol is published, it is marked **Draft**. It already works like any other todo: reminders and deadline events run from the compile on.
 
-Write the number to talk about a todo again, and to change it: `- [x] {#T-1}` in a later protocol marks it done. What a later protocol leaves out stays as it was. `[[T-1]]` only refers to it.
+Write the number to talk about a todo again, and to change it: `- [x] {#T-1}` in a later protocol marks it done. What a later protocol leaves out stays as it was. `[[T-1]]` only refers to it. Never type a number that no todo has been given yet: that is an error, which blocks publishing, and it creates no todo.
 
 Removing a todo from the protocol it started in, and compiling again, deletes it, unless a later protocol still holds it. Mails already sent cannot be called back.
 
