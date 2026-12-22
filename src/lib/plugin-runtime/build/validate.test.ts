@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { PluginManifest } from "@tingbok/plugin-sdk";
 import type { PluginFolder } from "./sources.ts";
@@ -99,10 +100,10 @@ describe("validatePlugins", () => {
 });
 
 describe("environment variables", () => {
-	it("refuses a variable that two plugins declare", () => {
+	it("refuses a variable that two plugins declare, as a variable or as a secret", () => {
 		const issues = validatePlugins([
-			plugin("builtin:printer", { env: { SHARED_ALLOW_PRIVATE: { kind: "outbound" } } }),
-			plugin("builtin:calendar", { env: { SHARED_ALLOW_PRIVATE: { kind: "outbound" } } }),
+			plugin("builtin:printer", { env: { SHARED_ALLOW_PRIVATE: v.string() } }),
+			plugin("builtin:calendar", { secrets: { SHARED_ALLOW_PRIVATE: v.string() } }),
 		]);
 		expect(issues).toEqual([
 			{
@@ -116,8 +117,8 @@ describe("environment variables", () => {
 	it("accepts variables that different plugins name differently", () => {
 		expect(
 			validatePlugins([
-				plugin("builtin:printer", { env: { PRINTER_ALLOW_PRIVATE: { kind: "outbound" } } }),
-				plugin("builtin:calendar", { env: { CALDAV_ALLOW_PRIVATE: { kind: "outbound" } } }),
+				plugin("builtin:printer", { env: { PRINTER_ALLOW_PRIVATE: v.string() } }),
+				plugin("builtin:calendar", { env: { CALDAV_ALLOW_PRIVATE: v.string() } }),
 			]),
 		).toEqual([]);
 	});

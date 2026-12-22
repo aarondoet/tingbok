@@ -3,6 +3,9 @@ import {
 	parseOutboundPolicy,
 } from "#lib/server/http/outbound-policy.ts";
 import type { EnvValues } from "../../env.ts";
+import * as v from "valibot";
+import { pluginEnvSchemas } from "#lib/plugin-runtime/env-schemas.ts";
+import { outboundAllowList } from "@tingbok/plugin-sdk";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -46,6 +49,7 @@ function configFrom(
 ): Config {
 	return resolveConfig(validateEnv(env), {
 		timezone: berlin,
+		pluginSchemas: pluginEnvSchemas(),
 		readFile: (path) => files[path],
 	});
 }
@@ -99,7 +103,11 @@ describe("resolveConfig", () => {
 				CALDAV_ALLOW_PRIVATE: "http://mycalendar1,*.lan.example",
 			}).plugins["builtin:calendar"],
 		).toEqual({
-			values: { CALDAV_ALLOW_PRIVATE: "http://mycalendar1,*.lan.example" },
+			values: {
+				CALDAV_ALLOW_PRIVATE: parseOutboundPolicy(
+					"http://mycalendar1,*.lan.example",
+				),
+			},
 			policy: parseOutboundPolicy("http://mycalendar1,*.lan.example"),
 		});
 		expect(
@@ -113,13 +121,33 @@ describe("resolveConfig", () => {
 			NO_OUTBOUND_POLICY,
 		);
 		expect(() =>
-			validateEnv({ ...base, PRINTER_ALLOW_PRIVATE: "host/path" }),
+			resolveConfig(
+				{
+					...validateEnv(base),
+					PRINTER_ALLOW_PRIVATE: "host/path",
+				} as unknown as EnvValues,
+				{
+					timezone: berlin,
+					readFile: noFiles,
+					pluginSchemas: pluginEnvSchemas(),
+				},
+			),
 		).toThrow('PRINTER_ALLOW_PRIVATE: "host/path" is not');
 		expect(() =>
 			validateEnv({ ...base, WEBHOOK_ALLOW_PRIVATE: "https://*,host/path" }),
 		).toThrow('WEBHOOK_ALLOW_PRIVATE: "https://*" is not allowed');
 		expect(() =>
-			validateEnv({ ...base, CALDAV_ALLOW_PRIVATE: "host/path" }),
+			resolveConfig(
+				{
+					...validateEnv(base),
+					CALDAV_ALLOW_PRIVATE: "host/path",
+				} as unknown as EnvValues,
+				{
+					timezone: berlin,
+					readFile: noFiles,
+					pluginSchemas: pluginEnvSchemas(),
+				},
+			),
 		).toThrow('CALDAV_ALLOW_PRIVATE: "host/path" is not');
 	});
 
@@ -365,6 +393,7 @@ describe("resolveConfig", () => {
 		const fresh = resolveConfig(validateEnv(base), {
 			timezone: berlin,
 			readFile: noFiles,
+			pluginSchemas: pluginEnvSchemas(),
 			newInstanceId: () => "generated",
 		});
 		expect(fresh.instanceId).toBe("generated");
@@ -470,6 +499,7 @@ describe("resolveConfig", () => {
 			resolveConfig(validateEnv({ ...base, DB_NAME: undefined }), {
 				timezone,
 				readFile: noFiles,
+				pluginSchemas: pluginEnvSchemas(),
 			}),
 		).toThrow(
 			'Invalid configuration:\n  - DB_NAME is required\n  - TZ must be an IANA time zone such as Europe/Berlin, got "Mars"',
@@ -479,6 +509,7 @@ describe("resolveConfig", () => {
 	it("resolves the time zone and reads files itself by default", () => {
 		const config = resolveConfig(
 			validateEnv({ ...base, SECRETS_DIR: "/nonexistent-secrets" }),
+			{ timezone: berlin, pluginSchemas: pluginEnvSchemas() },
 		);
 		expect(config.timezone.zone).toBeTypeOf("string");
 	});
@@ -1043,53 +1074,99 @@ describe("isProductionEnv", () => {
 });
 
 describe("plugin environment variables", () => {
-	const declarations = [
+	/** A plugin's variables and secret, declared with their schemas as its manifest declares them. */
+	const pluginSchemas = [
 		{
-			plugin: "myorg:budget" as const,
-			name: "MYORG_TOKEN",
-			kind: "text" as const,
-			secret: true,
-		},
-		{
-			plugin: "myorg:budget" as const,
-			name: "MYORG_ALLOW_PRIVATE",
-			kind: "outbound" as const,
-			secret: false,
+			plugin: "myorg:budget",
+			env: {
+				MYORG_LABEL: v.optional(v.string()),
+				MYORG_ALLOW_PRIVATE: outboundAllowList,
+			},
+			secrets: { MYORG_TOKEN: v.pipe(v.string(), v.minLength(4)) },
 		},
 	];
+	const withPlugin = (extra: Record<string, string>) =>
+		({ ...validateEnv(base), ...extra }) as unknown as EnvValues;
 
-	it("read a secret through the secret helper, and the allow-list of the plugin", () => {
+	it("gives each plugin the values its schemas read, a secret through the secret helper", () => {
 		const config = resolveConfig(
-			{
-				...validateEnv(base),
+			withPlugin({
+				MYORG_LABEL: "label",
 				MYORG_ALLOW_PRIVATE: "http://budget1",
 				MYORG_TOKEN_FILE: "/run/token",
-			} as unknown as EnvValues,
+			}),
 			{
 				timezone: berlin,
-				readFile: (path) => (path === "/run/token" ? "from-file" : undefined),
-				pluginDeclarations: declarations,
+				readFile: (path) =>
+					path === "/run/token" ? "secret-value" : undefined,
+				pluginSchemas,
 			},
 		);
 		expect(config.plugins["myorg:budget"]).toEqual({
 			values: {
-				MYORG_TOKEN: "from-file",
-				MYORG_ALLOW_PRIVATE: "http://budget1",
+				MYORG_LABEL: "label",
+				MYORG_ALLOW_PRIVATE: parseOutboundPolicy("http://budget1"),
+				MYORG_TOKEN: "secret-value",
 			},
 			policy: parseOutboundPolicy("http://budget1"),
 		});
 		expect(config.secretSources.MYORG_TOKEN).toContain("/run/token");
 	});
 
-	it("reports an allow-list of a plugin that does not read, even when the values were not validated", () => {
-		expect(() =>
-			resolveConfig(
+	it("gives a plugin without declared variables no entry, and an unset allow-list the empty policy", () => {
+		const config = resolveConfig(withPlugin({}), {
+			timezone: berlin,
+			readFile: noFiles,
+			pluginSchemas: [
+				{ plugin: "myorg:none", env: {}, secrets: {} },
 				{
-					...validateEnv(base),
+					plugin: "myorg:budget",
+					env: { MYORG_ALLOW_PRIVATE: outboundAllowList },
+					secrets: {},
+				},
+			],
+		});
+		expect(config.plugins["myorg:none"]).toBeUndefined();
+		expect(config.plugins["myorg:budget"]?.policy).toEqual(NO_OUTBOUND_POLICY);
+	});
+
+	it("checks each value with the plugin's schema and names the variable in every problem", () => {
+		let problems: string[] = [];
+		try {
+			resolveConfig(
+				withPlugin({
+					MYORG_TOKEN_FILE: "/run/token",
 					MYORG_ALLOW_PRIVATE: "host/path",
-				} as unknown as EnvValues,
-				{ timezone: berlin, pluginDeclarations: declarations },
-			),
-		).toThrow('MYORG_ALLOW_PRIVATE: "host/path" is not');
+				}),
+				{
+					timezone: berlin,
+					readFile: (path) => (path === "/run/token" ? "abc" : undefined),
+					pluginSchemas,
+				},
+			);
+		} catch (error) {
+			expect(error).toBeInstanceOf(ConfigError);
+			problems = (error as ConfigError).problems;
+		}
+		expect(problems).toHaveLength(2);
+		expect(problems[0]).toMatch(/^MYORG_ALLOW_PRIVATE: "host\/path" is not/);
+		expect(problems[1]).toMatch(/^MYORG_TOKEN: /);
+		expect(problems[1]).not.toContain("abc");
+	});
+
+	it("reports a required variable that is not set", () => {
+		expect(() =>
+			resolveConfig(withPlugin({}), {
+				timezone: berlin,
+				readFile: noFiles,
+				pluginSchemas: [
+					{
+						plugin: "myorg:budget",
+						env: { MYORG_REQUIRED: v.string() },
+						secrets: {},
+					},
+				],
+			}),
+		).toThrow("MYORG_REQUIRED:");
 	});
 });

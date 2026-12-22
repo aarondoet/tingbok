@@ -6,32 +6,34 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { PluginEnvKind } from "@tingbok/plugin-sdk";
 import type { LoadedPlugin } from "./validate.ts";
 
-/** One declared variable, with the plugin that declares it. */
+/** One declared variable, with the plugin that declares it; `secret` for the plugin's `secrets`. */
 export type PluginEnvDeclaration = {
 	plugin: string;
 	name: string;
-	kind: PluginEnvKind;
 	secret: boolean;
 };
 
 /** The file the declarations are written to, relative to the repository root. */
 export const PLUGIN_ENV_MODULE = "src/lib/plugin-runtime/generated/plugin-env.ts";
 
-/** Every declared variable, in plugin order. Names are checked by the manifest validator. */
+/** Every declared variable and secret, in plugin order. Names are checked by the manifest validator. */
 export function pluginEnvDeclarations(
 	loaded: readonly LoadedPlugin[],
 ): PluginEnvDeclaration[] {
-	return loaded.flatMap((plugin) =>
-		Object.entries(plugin.definition.env ?? {}).map(([name, variable]) => ({
+	return loaded.flatMap((plugin) => [
+		...Object.keys(plugin.definition.env ?? {}).map((name) => ({
 			plugin: plugin.id,
 			name,
-			kind: variable.kind,
-			secret: variable.secret === true,
+			secret: false,
 		})),
-	);
+		...Object.keys(plugin.definition.secrets ?? {}).map((name) => ({
+			plugin: plugin.id,
+			name,
+			secret: true,
+		})),
+	]);
 }
 
 /** The text of the generated module for these declarations. */
@@ -40,7 +42,7 @@ export function pluginEnvSource(
 ): string {
 	const lines = declarations.map(
 		(declaration) =>
-			`\t{ plugin: ${JSON.stringify(declaration.plugin)}, name: ${JSON.stringify(declaration.name)}, kind: ${JSON.stringify(declaration.kind)}, secret: ${declaration.secret} },\n`,
+			`\t{ plugin: ${JSON.stringify(declaration.plugin)}, name: ${JSON.stringify(declaration.name)}, secret: ${declaration.secret} },\n`,
 	);
 	return `/*
  * Generated from the plugins' manifests (their \`env\`) by the plugin build. Do not edit: change the manifest instead.

@@ -8,6 +8,7 @@ import {
 	validateManifest,
 } from "./manifest.ts";
 import { definePlugin } from "./define.ts";
+import { outboundAllowList } from "../outbound/allow-list.ts";
 import type { PermissionDef } from "./permissions.ts";
 
 const label = (key: string) =>
@@ -249,15 +250,20 @@ describe("definePlugin", () => {
 });
 
 describe("manifest environment variables", () => {
-	it("accepts text and outbound variables, one outbound allow-list at most", () => {
+	it("accepts schemas for env and secrets, and one outbound allow-list at most", () => {
 		expect(
 			codes({
 				...base(),
 				env: {
-					MYORG_BUDGET_TOKEN: { kind: "text", secret: true },
-					MYORG_BUDGET_LABEL: { kind: "text" },
-					MYORG_BUDGET_ALLOW_PRIVATE: { kind: "outbound" },
+					MYORG_BUDGET_LABEL: v.optional(v.string()),
+					MYORG_BUDGET_LIMIT: v.pipe(
+						v.string(),
+						v.transform(Number),
+						v.integer(),
+					),
+					MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
 				},
+				secrets: { MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)) },
 			}),
 		).toEqual([]);
 	});
@@ -266,10 +272,7 @@ describe("manifest environment variables", () => {
 		expect(
 			codes({
 				...base(),
-				env: {
-					myorg_budget: { kind: "text" },
-					MYORG_BUDGET_FILE: { kind: "text" },
-				},
+				env: { myorg_budget: v.string(), MYORG_BUDGET_FILE: v.string() },
 			}),
 		).toEqual([
 			["invalid-env", "env.myorg_budget"],
@@ -277,30 +280,37 @@ describe("manifest environment variables", () => {
 		]);
 	});
 
-	it("refuses an unknown kind, a secret that is not text and a non-boolean secret flag", () => {
-		const issues = manifestIssues({
-			...base(),
-			env: {
-				MYORG_BUDGET_A: { kind: "number" as never },
-				MYORG_BUDGET_B: { kind: "outbound", secret: true },
-				MYORG_BUDGET_C: { kind: "text", secret: "yes" as never },
-			},
-		});
-		expect(issues.map((issue) => issue.path)).toEqual([
-			"env.MYORG_BUDGET_A.kind",
-			"env.MYORG_BUDGET_B.secret",
-			"env.MYORG_BUDGET_C.secret",
+	it("refuses a value that is not a Valibot schema", () => {
+		expect(
+			codes({
+				...base(),
+				env: { MYORG_BUDGET_A: { kind: "text" } as never },
+				secrets: { MYORG_BUDGET_B: "token" as never },
+			}),
+		).toEqual([
+			["invalid-env", "env.MYORG_BUDGET_A"],
+			["invalid-env", "secrets.MYORG_BUDGET_B"],
 		]);
 	});
 
-	it("refuses more than one outbound allow-list in a plugin", () => {
+	it("refuses a name declared twice, in env or in secrets", () => {
+		expect(
+			codes({
+				...base(),
+				env: { MYORG_BUDGET_A: v.string() },
+				secrets: { MYORG_BUDGET_A: v.string() },
+			}),
+		).toEqual([["duplicate", "secrets.MYORG_BUDGET_A"]]);
+	});
+
+	it("refuses more than one outbound allow-list in a plugin, counting secrets", () => {
 		expect(
 			codes({
 				...base(),
 				env: {
-					MYORG_BUDGET_A_ALLOW_PRIVATE: { kind: "outbound" },
-					MYORG_BUDGET_B_ALLOW_PRIVATE: { kind: "outbound" },
+					MYORG_BUDGET_A_ALLOW_PRIVATE: outboundAllowList,
 				},
+				secrets: { MYORG_BUDGET_B_ALLOW_PRIVATE: outboundAllowList },
 			}),
 		).toEqual([["invalid-env", "env"]]);
 	});

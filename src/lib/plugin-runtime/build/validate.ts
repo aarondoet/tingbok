@@ -48,7 +48,11 @@ export function validatePlugins(loaded: readonly LoadedPlugin[]): PluginIssue[] 
 
 	const variables = new Map<string, string>();
 	for (const plugin of loaded) {
-		for (const name of Object.keys(plugin.definition.env ?? {})) {
+		const names = [
+			...Object.keys(plugin.definition.env ?? {}),
+			...Object.keys(plugin.definition.secrets ?? {}),
+		];
+		for (const name of names) {
 			const other = variables.get(name);
 			if (other !== undefined && other !== plugin.id) {
 				add(plugin.id, `env.${name} is also declared by ${other}; each variable has one owner`);

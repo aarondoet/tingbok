@@ -65,51 +65,29 @@ describe("environment variable schemas", () => {
 });
 
 describe("plugin environment variables", () => {
-	it("declare an allow-list with its own schema, and a secret with its _FILE form", () => {
+	it("declare a variable as text, and a secret with its _FILE form as the host's secrets are", () => {
 		const declared = pluginVariables([
-			{
-				plugin: "myorg:budget",
-				name: "MYORG_ALLOW_PRIVATE",
-				kind: "outbound",
-				secret: false,
-			},
-			{
-				plugin: "myorg:budget",
-				name: "MYORG_TOKEN",
-				kind: "text",
-				secret: true,
-			},
-			{
-				plugin: "myorg:budget",
-				name: "MYORG_LABEL",
-				kind: "text",
-				secret: false,
-			},
+			{ plugin: "myorg:budget", name: "MYORG_LABEL", secret: false },
+			{ plugin: "myorg:budget", name: "MYORG_TOKEN", secret: true },
 		]);
 		expect(Object.keys(declared)).toEqual([
-			"MYORG_ALLOW_PRIVATE",
+			"MYORG_LABEL",
 			"MYORG_TOKEN",
 			"MYORG_TOKEN_FILE",
-			"MYORG_LABEL",
 		]);
+		expect(v.safeParse(declared.MYORG_LABEL!.schema, " x ").output).toBe("x");
 		expect(
-			v.safeParse(declared.MYORG_ALLOW_PRIVATE!.schema, "host/path").success,
-		).toBe(false);
+			v.safeParse(declared.MYORG_LABEL!.schema, undefined).output,
+		).toBeUndefined();
 		expect(v.safeParse(declared.MYORG_TOKEN!.schema, " token ").output).toBe(
 			" token ",
 		);
-		expect(v.safeParse(declared.MYORG_LABEL!.schema, " x ").output).toBe("x");
 	});
 
 	it("refuse a name the host already reads", () => {
 		expect(() =>
 			pluginVariables([
-				{
-					plugin: "myorg:budget",
-					name: "PUBLIC_URL",
-					kind: "text",
-					secret: false,
-				},
+				{ plugin: "myorg:budget", name: "PUBLIC_URL", secret: false },
 			]),
 		).toThrow("myorg:budget declares PUBLIC_URL, which is already declared");
 	});
@@ -117,8 +95,8 @@ describe("plugin environment variables", () => {
 	it("refuse a name that another plugin declared before", () => {
 		expect(() =>
 			pluginVariables([
-				{ plugin: "myorg:a", name: "MYORG_X", kind: "text", secret: false },
-				{ plugin: "myorg:b", name: "MYORG_X", kind: "text", secret: false },
+				{ plugin: "myorg:a", name: "MYORG_X", secret: false },
+				{ plugin: "myorg:b", name: "MYORG_X", secret: true },
 			]),
 		).toThrow("myorg:b declares MYORG_X, which is already declared");
 	});

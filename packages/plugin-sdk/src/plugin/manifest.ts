@@ -8,6 +8,7 @@ import type { SettingsSchemas } from "./context.ts";
 import { type ManifestIssue, ManifestValidationError } from "./errors.ts";
 import type { HookPointDef } from "./hooks.ts";
 import { isPluginId, type PluginId } from "./id.ts";
+import { isOutboundAllowList } from "../outbound/allow-list.ts";
 import { type PermissionDef, ruleFitsScope } from "./permissions.ts";
 import { isValidRange, isValidVersion } from "./version.ts";
 
@@ -51,34 +52,20 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	/** Localized markdown pages for `/docs`. */
 	docs?: { dir: string };
 	/**
-	 * Environment variables the plugin reads, by name (`ctx.env`). The host collects them at build time and checks
-	 * them at startup, with the rest of the configuration; the operator sets them as any other variable.
+	 * Environment variables the plugin reads, by name: each with the Valibot schema of its value. The host reads the
+	 * value as text (trimmed, or undefined when unset or empty), runs the schema at startup, and gives the parsed
+	 * output to the plugin as `ctx.env`. A schema that accepts `undefined` makes the variable optional.
 	 */
-	env?: PluginEnv;
-}
-
-/**
- * What a plugin's environment variable holds, and how the host checks it at startup:
- * - `text`: the value with surrounding spaces removed, or undefined when it is unset or empty;
- * - `outbound`: an outgoing allow-list (ADR 0067), read by `ctx.http`. A plugin declares at most one.
- */
-export type PluginEnvKind = "text" | "outbound";
-
-/** One environment variable of a plugin (`manifest.env`). */
-export interface PluginEnvVariable {
-	kind: PluginEnvKind;
+	env?: Readonly<Record<string, GenericSchema>>;
 	/**
-	 * A confidential value (`text` only). The operator may give it as the variable, as a file named in
-	 * `NAME_FILE`, or as a mounted secret in the secrets directory, as for the host's own secrets.
+	 * Confidential variables, by name, checked like `env`. Each may be given as the variable, as a file named in
+	 * `NAME_FILE`, or as a mounted secret in the secrets directory, as the host's own secrets are.
 	 */
-	secret?: boolean;
+	secrets?: Readonly<Record<string, GenericSchema>>;
 }
 
-/** A plugin's environment variables, by name. Names are upper case and never end in `_FILE`. */
-export type PluginEnv = Readonly<Record<string, PluginEnvVariable>>;
-
+/** A variable name: upper case letters, digits and underscores. */
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
-const ENV_KINDS: readonly string[] = ["text", "outbound"];
 
 /** The syntax contributions of a manifest: none, the one it declares, or each of its list. */
 export function syntaxContributions(
@@ -284,38 +271,39 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 		seenRuleActions.add(action.id);
 	});
 
+	const seenEnv = new Set<string>();
 	const outbound: string[] = [];
-	for (const [name, variable] of Object.entries(manifest.env ?? {})) {
-		const path = `env.${name}`;
-		if (!ENV_NAME.test(name) || name.endsWith("_FILE")) {
-			add({
-				code: "invalid-env",
-				path,
-				message: `"${name}" is not a variable name: upper case letters, digits and underscores, not ending in _FILE`,
-			});
+	for (const [group, variables] of [
+		["env", manifest.env],
+		["secrets", manifest.secrets],
+	] as const) {
+		for (const [name, schema] of Object.entries(variables ?? {})) {
+			const path = `${group}.${name}`;
+			if (!ENV_NAME.test(name) || name.endsWith("_FILE")) {
+				add({
+					code: "invalid-env",
+					path,
+					message: `"${name}" is not a variable name: upper case letters, digits and underscores, not ending in _FILE`,
+				});
+			}
+			if (!isSchema(schema)) {
+				add({
+					code: "invalid-env",
+					path,
+					message: "must be a Valibot schema",
+				});
+			} else if (isOutboundAllowList(schema)) {
+				outbound.push(name);
+			}
+			if (seenEnv.has(name)) {
+				add({
+					code: "duplicate",
+					path,
+					message: `"${name}" is declared twice`,
+				});
+			}
+			seenEnv.add(name);
 		}
-		if (!ENV_KINDS.includes(variable.kind)) {
-			add({
-				code: "invalid-env",
-				path: `${path}.kind`,
-				message: `"${String(variable.kind)}" is not a kind: use text or outbound`,
-			});
-		}
-		if (variable.secret !== undefined && typeof variable.secret !== "boolean") {
-			add({
-				code: "invalid-env",
-				path: `${path}.secret`,
-				message: "must be true or false",
-			});
-		}
-		if (variable.secret && variable.kind !== "text") {
-			add({
-				code: "invalid-env",
-				path: `${path}.secret`,
-				message: "only a text variable can be a secret",
-			});
-		}
-		if (variable.kind === "outbound") outbound.push(name);
 	}
 	if (outbound.length > 1) {
 		add({

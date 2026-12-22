@@ -1,3 +1,4 @@
+import { pluginEnvSchemas } from "#lib/plugin-runtime/env-schemas.ts";
 import postgres from "postgres";
 import {
 	GenericContainer,
@@ -58,6 +59,7 @@ async function connect(env: Record<string, string>): Promise<boolean> {
 			SECRETS_DIR: "/nonexistent-secrets",
 			...env,
 		}),
+		{ pluginSchemas: pluginEnvSchemas() },
 	);
 	const sql = postgres({
 		...dbConnectionOptions(config.db),

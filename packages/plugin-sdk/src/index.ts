@@ -40,13 +40,22 @@ export {
 } from "./plugin/manifest.ts";
 export type {
 	PluginDependencies,
-	PluginEnv,
-	PluginEnvKind,
-	PluginEnvVariable,
 	PluginManifest,
 	RuleActionDef,
 } from "./plugin/manifest.ts";
 export { LEVELS, ruleFitsScope } from "./plugin/permissions.ts";
+export {
+	isOutboundAllowList,
+	outboundAllowList,
+} from "./outbound/allow-list.ts";
+export {
+	NO_OUTBOUND_POLICY,
+	OutboundPolicyError,
+	grantFor,
+	parseOutboundPolicy,
+	readOutboundPolicy,
+} from "./outbound/policy.ts";
+export type { Grant, HostEntry, OutboundPolicy } from "./outbound/policy.ts";
 export type * from "./plugin/permissions.ts";
 export {
 	bumpVersion,

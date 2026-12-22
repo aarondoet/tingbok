@@ -470,47 +470,33 @@ const coreVariables = {
 	SECRETS_DIR: { schema: withDefault(text, "/run/secrets") },
 };
 
-/** One variable a plugin declares (`manifest.env`), as the build collected it. */
+/** One variable or secret a plugin declares (`manifest.env` or `manifest.secrets`), as the build collected it. */
 export type PluginEnvEntry = {
 	readonly plugin: string;
 	readonly name: string;
-	readonly kind: "text" | "outbound";
 	readonly secret: boolean;
 };
 
-/** The schema of a variable a plugin declares: its kind, and a secret's `secret` schema. */
-function pluginVariable(
-	name: string,
-	kind: PluginEnvEntry["kind"],
-	secretValue: boolean,
-): v.GenericSchema {
-	if (kind === "outbound") return outboundList(name);
-	return secretValue ? secret.schema : text;
-}
-
 /**
- * The variables the plugins declare (`manifest.env`, collected at build time): each with its schema, and a
- * secret's `NAME_FILE` as the host's own secrets have. A name the host or another plugin already reads is refused
- * when the app starts.
+ * The variables the plugins declare, collected at build time: each as text, or as a secret with its `NAME_FILE`
+ * form, as the host's own secrets have. The plugin's schema checks the value later, in the configuration
+ * (`resolveConfig`). A name the host or another plugin already reads is refused when the app starts.
  */
 export function pluginVariables(
 	declarations: readonly PluginEnvEntry[],
 ): Record<string, { schema: v.GenericSchema }> {
 	const declared: Record<string, { schema: v.GenericSchema }> = {};
-	for (const { plugin, name, kind, secret: confidential } of declarations) {
+	for (const { plugin, name, secret: confidential } of declarations) {
 		if (Object.hasOwn(coreVariables, name) || Object.hasOwn(declared, name)) {
 			throw new Error(`${plugin} declares ${name}, which is already declared`);
 		}
-		declared[name] = { schema: pluginVariable(name, kind, confidential) };
+		declared[name] = { schema: confidential ? secret.schema : text };
 		if (confidential) {
 			declared[`${name}_FILE`] = { schema: secret.schema };
 		}
 	}
 	return declared;
 }
-
-/** The plugins' declared variables, for the configuration (their values by plugin). */
-export const pluginDeclarations: readonly PluginEnvEntry[] = pluginEnv;
 
 /** Every variable the app reads: the host's and the plugins' declared ones. */
 export const variables = defineEnvVars({

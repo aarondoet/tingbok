@@ -6,8 +6,6 @@ import {
 	type EnvValues,
 	type GROUPS_SOURCES,
 	type LOG_LEVELS,
-	type PluginEnvEntry,
-	pluginDeclarations,
 	variables,
 } from "../../env.ts";
 import { type InstanceZone, resolveInstanceZone } from "#lib/time/timezone.ts";
@@ -22,10 +20,10 @@ import {
 import { deriveKeyText } from "./config/derive.ts";
 import { uuidv7 } from "./db/uuid.ts";
 import {
+	isOutboundAllowList,
 	NO_OUTBOUND_POLICY,
 	type OutboundPolicy,
 	parseOutboundPolicy,
-	readOutboundPolicy,
 } from "./http/outbound-policy.ts";
 
 /*
@@ -49,10 +47,17 @@ export const SECRET_NAMES = [
 /** A secret the host reads (`SECRET_NAMES`) or a plugin declares as a secret (`manifest.env`). */
 export type SecretName = string;
 
-/** A plugin's environment: its declared values and its outgoing allow-list (see `Config.plugins`). */
+/** A plugin's environment: its declared values (the schemas' outputs) and its outgoing allow-list (see `Config.plugins`). */
 export type PluginEnvConfig = {
-	values: Readonly<Record<string, string | undefined>>;
+	values: Readonly<Record<string, unknown>>;
 	policy: OutboundPolicy;
+};
+
+/** The environment a plugin declares in its manifest: its variables and its secrets, each with its schema. */
+export type PluginEnvSchemas = {
+	plugin: string;
+	env: Readonly<Record<string, v.GenericSchema>>;
+	secrets: Readonly<Record<string, v.GenericSchema>>;
 };
 
 export type DbConfig = {
@@ -252,8 +257,8 @@ type Io = {
 	readFile?: ReadSecretFile;
 	/** The name of a process whose `INSTANCE_ID` is unset. */
 	newInstanceId?: () => string;
-	/** The variables the plugins declare (`src/env.ts`); the built-in plugins' by default. */
-	pluginDeclarations?: readonly PluginEnvEntry[];
+	/** The environment the loaded plugins declare (their manifests); the schemas check their values. */
+	pluginSchemas: readonly PluginEnvSchemas[];
 };
 
 /** Reads a file, or returns undefined when it does not exist. */
@@ -272,7 +277,7 @@ const LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|::1|\[::1\])$/i;
  * Builds the configuration from validated variable values (the output of the `src/env.ts`
  * schemas). Collects every problem before failing, so one start reports all of them.
  */
-export function resolveConfig(values: EnvValues, io: Io = {}): Config {
+export function resolveConfig(values: EnvValues, io: Io): Config {
 	const problems: string[] = [];
 	const warnings: string[] = [];
 	if (values.WORKER_ONLY && values.WORKER_DISABLED) {
@@ -411,12 +416,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		);
 	}
 
-	const plugins = pluginConfigs(
-		values,
-		secret,
-		problems,
-		io.pluginDeclarations ?? pluginDeclarations,
-	);
+	const plugins = pluginConfigs(values, secret, problems, io.pluginSchemas);
 
 	if (problems.length > 0) throw new ConfigError(problems);
 
@@ -495,32 +495,44 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 }
 
 /**
- * The values of every plugin's declared variables, and the allow-list of its `outbound` variable. A secret is read
- * through the secret helper, as the host's own secrets are; an invalid allow-list is reported as a problem.
+ * The values of every plugin's declared variables and secrets: each is read (a secret through the secret helper,
+ * as the host's own secrets are) and checked by the plugin's schema. The output is the plugin's value; an outbound
+ * allow-list's output is its policy. An invalid value is a problem, named by its variable.
  */
 function pluginConfigs(
 	values: EnvValues,
 	secret: (name: SecretName) => string | undefined,
 	problems: string[],
-	declarations: readonly PluginEnvEntry[],
+	plugins: readonly PluginEnvSchemas[],
 ): Record<string, PluginEnvConfig> {
-	const configs: Record<
-		string,
-		{ values: Record<string, string | undefined>; policy: OutboundPolicy }
-	> = {};
 	const raw = values as unknown as Record<string, string | undefined>;
-	for (const { plugin, name, kind, secret: confidential } of declarations) {
-		const config = (configs[plugin] ??= {
-			values: {},
-			policy: NO_OUTBOUND_POLICY,
-		});
-		const value = confidential ? secret(name) : raw[name];
-		config.values[name] = value;
-		if (kind === "outbound") {
-			const read = readOutboundPolicy(value);
-			problems.push(...read.problems.map((problem) => `${name}: ${problem}`));
-			config.policy = read.policy;
-		}
+	const configs: Record<string, PluginEnvConfig> = {};
+	for (const { plugin, env, secrets } of plugins) {
+		const config: { values: Record<string, unknown>; policy: OutboundPolicy } =
+			{
+				values: {},
+				policy: NO_OUTBOUND_POLICY,
+			};
+		const check = (
+			name: string,
+			schema: v.GenericSchema,
+			value: string | undefined,
+		) => {
+			const result = v.safeParse(schema, value);
+			if (!result.success) {
+				for (const issue of result.issues)
+					problems.push(`${name}: ${issue.message}`);
+				return;
+			}
+			config.values[name] = result.output;
+			if (isOutboundAllowList(schema))
+				config.policy = result.output as OutboundPolicy;
+		};
+		for (const [name, schema] of Object.entries(env))
+			check(name, schema, raw[name]);
+		for (const [name, schema] of Object.entries(secrets))
+			check(name, schema, secret(name));
+		if (Object.keys(config.values).length > 0) configs[plugin] = config;
 	}
 	return configs;
 }

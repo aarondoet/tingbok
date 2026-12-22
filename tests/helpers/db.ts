@@ -9,6 +9,7 @@ import {
 	resolveConfig,
 	validateEnv,
 } from "../../src/lib/server/config.ts";
+import { pluginEnvSchemas } from "../../src/lib/plugin-runtime/env-schemas.ts";
 import type { TestDatabase } from "./postgres.ts";
 
 /**
@@ -35,6 +36,7 @@ export function configFor(
 		{
 			timezone: () => ({ zone: "UTC", source: "system" }),
 			readFile: () => undefined,
+			pluginSchemas: pluginEnvSchemas(),
 		},
 	);
 }

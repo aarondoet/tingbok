@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, outboundAllowList } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
 import {
@@ -92,5 +92,5 @@ export default definePlugin({
 	},
 	docs: { dir: "docs" },
 	// The printers' outgoing allow-list (ADR 0067): a printer on a private address is refused until the operator names it.
-	env: { PRINTER_ALLOW_PRIVATE: { kind: "outbound" } },
+	env: { PRINTER_ALLOW_PRIVATE: outboundAllowList },
 });

@@ -640,10 +640,12 @@ export interface Availability {
 }
 
 /**
- * `ctx.env`: the values of the plugin's own environment variables (its manifest's `env`), as the host read them at
- * startup. A variable the operator did not set, or set empty, is undefined. Secrets are given in full: never log them.
+ * `ctx.env`: the values of the plugin's own environment variables and secrets (its manifest's `env` and `secrets`),
+ * as the host read them at startup: each is the output of its Valibot schema, so it is typed by the schema when the
+ * plugin reads it. A variable the operator did not set is `undefined` unless its schema allows that not at all.
+ * Secrets are given in full: never log them. An outbound allow-list is given as its parsed policy.
  */
-export type PluginEnvValues = Readonly<Record<string, string | undefined>>;
+export type PluginEnvValues = Readonly<Record<string, unknown>>;
 
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
