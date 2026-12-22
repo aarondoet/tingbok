@@ -195,7 +195,7 @@ test.describe("the confidentiality matrix", () => {
 			}
 			const bearer =
 				email === undefined ? undefined : await keyFor(page, email);
-			const headers =
+			const headers: Record<string, string> =
 				bearer === undefined ? {} : { authorization: `Bearer ${bearer}` };
 
 			/** One HTTP answer: its markers are checked, and the entries it covers are recorded. */
