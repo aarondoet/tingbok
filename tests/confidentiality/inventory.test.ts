@@ -2,11 +2,18 @@
  * The route inventory is complete: every route file, page load and remote function of the application
  * has an entry in `inventory.ts`, and every entry names a file that exists.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ROUTE_INVENTORY } from "./inventory.ts";
+import {
+	EXEMPT_ENTRIES,
+	METADATA_ENTRIES,
+	PLUGIN_ENTRIES,
+	REMOTE_ENTRIES,
+	TEXT_ENTRIES,
+} from "./matrix-entries.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -73,6 +80,50 @@ describe("the route inventory", () => {
 				gated,
 			).toBe(true);
 		}
+	});
+});
+
+describe("the confidentiality matrix", () => {
+	const matrix = [
+		...TEXT_ENTRIES,
+		...METADATA_ENTRIES,
+		...PLUGIN_ENTRIES,
+		...REMOTE_ENTRIES,
+	];
+
+	it("calls every route that returns protocol data, or exempts it with a reason", () => {
+		const unlisted = Object.entries(ROUTE_INVENTORY)
+			.filter(
+				([file, entry]) =>
+					entry.returns !== "none" &&
+					!matrix.includes(file) &&
+					!(file in EXEMPT_ENTRIES),
+			)
+			.map(([file]) => file);
+		expect(
+			unlisted,
+			"add these to tests/confidentiality/matrix-entries.ts, or exempt them there with a reason",
+		).toEqual([]);
+	});
+
+	it("lists only inventory entries, and exempts only routes with protocol data, each with a reason and a test", () => {
+		const stale = matrix.filter((file) => !(file in ROUTE_INVENTORY));
+		expect(
+			stale,
+			"remove these from tests/confidentiality/matrix-entries.ts",
+		).toEqual([]);
+		for (const [file, exemption] of Object.entries(EXEMPT_ENTRIES)) {
+			expect(ROUTE_INVENTORY[file]?.returns, file).not.toBe("none");
+			expect(exemption.reason.trim(), file).not.toBe("");
+			expect(
+				existsSync(join(root, exemption.test)),
+				`${file} names a test that does not exist: ${exemption.test}`,
+			).toBe(true);
+		}
+	});
+
+	it("lists no entry twice", () => {
+		expect(new Set(matrix).size).toBe(matrix.length);
 	});
 });
 
