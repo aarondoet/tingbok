@@ -102,6 +102,8 @@ export type ContextServices = {
 	db(): PluginDb;
 	logger: ServerContext["logger"];
 	config: InstanceConfig;
+	/** The plugin's own environment variables (`ctx.env`); empty when the host gives none. */
+	env?: ServerContext["env"];
 	settings: ServerContext["settings"];
 	hooks: ServerContext["hooks"];
 	registrations: ContextRegistrations;
@@ -145,6 +147,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		logger: services.logger,
 		config: services.config,
+		env: services.env ?? {},
 		settings: services.settings,
 		hooks: services.hooks,
 		actions: registrations.actions,

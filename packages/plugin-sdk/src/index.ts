@@ -5,7 +5,7 @@
  * // manifest.ts
  * export default definePlugin({ id: "myorg:budget", version: "1.0.0", apiVersion: "^1.0.0", … });
  * // server.ts
- * export default defineServer((ctx) => { ctx.hooks.after("protocol.publish", …); });
+ * export default defineServer({ manifest, actions: {}, setup: (ctx) => { ctx.hooks.after("protocol.publish", …); } });
  * // client.ts
  * export default defineClient((ctx) => { ctx.ui.navItem(…); });
  * ```
@@ -17,7 +17,12 @@ export {
 	definePlugin,
 	type PageLoads,
 } from "./plugin/define.ts";
-export type { ClientEntry, NoActions, ServerEntry } from "./plugin/define.ts";
+export type {
+	ClientEntry,
+	NoActions,
+	PluginEnvDeclaration,
+	ServerEntry,
+} from "./plugin/define.ts";
 export { ActionAbort, ManifestValidationError } from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";
@@ -44,6 +49,18 @@ export type {
 	RuleActionDef,
 } from "./plugin/manifest.ts";
 export { LEVELS, ruleFitsScope } from "./plugin/permissions.ts";
+export {
+	isOutboundAllowList,
+	outboundAllowList,
+} from "./outbound/allow-list.ts";
+export {
+	NO_OUTBOUND_POLICY,
+	OutboundPolicyError,
+	grantFor,
+	parseOutboundPolicy,
+	readOutboundPolicy,
+} from "./outbound/policy.ts";
+export type { Grant, HostEntry, OutboundPolicy } from "./outbound/policy.ts";
 export type * from "./plugin/permissions.ts";
 export {
 	bumpVersion,

@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { PluginManifest } from "@tingbok/plugin-sdk";
 import type { PluginFolder } from "./sources.ts";
@@ -95,5 +96,30 @@ describe("validatePlugins", () => {
 		});
 		const x = plugin("acme:x", { version: "1.0.0" });
 		expect(validatePlugins([a, plugin("builtin:b", { version: "1.0.0" }), x])).toEqual([]);
+	});
+});
+
+describe("environment variables", () => {
+	it("refuses a variable that two plugins declare, as a variable or as a secret", () => {
+		const issues = validatePlugins([
+			plugin("builtin:printer", { env: { SHARED_ALLOW_PRIVATE: v.string() } }),
+			plugin("builtin:calendar", { secrets: { SHARED_ALLOW_PRIVATE: v.string() } }),
+		]);
+		expect(issues).toEqual([
+			{
+				plugin: "builtin:calendar",
+				message:
+					"env.SHARED_ALLOW_PRIVATE is also declared by builtin:printer; each variable has one owner",
+			},
+		]);
+	});
+
+	it("accepts variables that different plugins name differently", () => {
+		expect(
+			validatePlugins([
+				plugin("builtin:printer", { env: { PRINTER_ALLOW_PRIVATE: v.string() } }),
+				plugin("builtin:calendar", { env: { CALDAV_ALLOW_PRIVATE: v.string() } }),
+			]),
+		).toEqual([]);
 	});
 });

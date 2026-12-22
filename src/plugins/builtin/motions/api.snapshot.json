@@ -21,7 +21,7 @@
 		"exports": {
 			"client": {},
 			"server": {
-				"(value)": "PeopleExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | SearchExports | undefined",
+				"(value)": "PeopleExports | SearchExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | undefined",
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"beginSync": "(kind: string) => Promise<string>",
 				"buildICS": "(entries: IcsEntry[]) => string",
@@ -44,7 +44,7 @@
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
 				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
-				"registerSourceKind": "(kind: SearchSourceKind) => Promise<void>",
+				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
 				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
@@ -384,5 +384,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

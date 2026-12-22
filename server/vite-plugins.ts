@@ -14,6 +14,7 @@ import {
 import { loadManifests } from "../src/lib/plugin-runtime/build/load.ts";
 import { classifyChange } from "../src/lib/plugin-runtime/build/development.ts";
 import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
+import { writePluginEnv } from "../src/lib/plugin-runtime/build/env.ts";
 import {
 	VIRTUAL_PLUGIN_MODULES,
 	virtualPluginModules,
@@ -152,6 +153,7 @@ export function plugins(
 		},
 		async buildStart() {
 			await load();
+			writePluginEnv(root, loaded);
 		},
 		resolveId(id) {
 			return id.startsWith(PREFIX)
@@ -182,6 +184,7 @@ export function plugins(
 						if (kind === "regenerate") {
 							for (const other of folders) writePluginI18n(other.dir);
 							await load();
+							writePluginEnv(root, loaded);
 							for (const name of VIRTUAL_PLUGIN_MODULES) {
 								const module = server.moduleGraph.getModuleById(
 									RESOLVED + name,

@@ -7,6 +7,7 @@ import {
 	resolveConfig,
 } from "./config.ts";
 import { logger, setLogInstance } from "./log.ts";
+import { pluginEnvSchemas } from "../plugin-runtime/env-schemas.ts";
 
 let current: Config | undefined;
 
@@ -19,7 +20,7 @@ export function startup(
 	exit: (code: number) => never = process.exit,
 ): Config {
 	try {
-		current = resolveConfig(values);
+		current = resolveConfig(values, { pluginSchemas: pluginEnvSchemas() });
 	} catch (error) {
 		if (!(error instanceof ConfigError)) throw error;
 		reportConfigError(error);

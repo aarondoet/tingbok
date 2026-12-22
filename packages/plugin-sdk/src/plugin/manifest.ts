@@ -4,10 +4,11 @@
 import type { GenericSchema, ObjectEntries, ObjectSchema } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
 import type { SyntaxContribution } from "../syntax/types.ts";
-import type { SettingsSchemas } from "./context.ts";
+import type { PluginEnvSchemas, SettingsSchemas } from "./context.ts";
 import { type ManifestIssue, ManifestValidationError } from "./errors.ts";
 import type { HookPointDef } from "./hooks.ts";
 import { isPluginId, type PluginId } from "./id.ts";
+import { isOutboundAllowList } from "../outbound/allow-list.ts";
 import { type PermissionDef, ruleFitsScope } from "./permissions.ts";
 import { isValidRange, isValidVersion } from "./version.ts";
 
@@ -21,7 +22,11 @@ export interface PluginDependencies {
 	recommended?: Record<PluginId, string>;
 }
 
-export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
+export interface PluginManifest<
+	S extends SettingsSchemas = SettingsSchemas,
+	Env extends PluginEnvSchemas = PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas = PluginEnvSchemas,
+> {
 	id: PluginId;
 	/** SemVer 2.0, pre-releases allowed. */
 	version: string;
@@ -50,7 +55,21 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	syntax?: SyntaxContribution | readonly SyntaxContribution[];
 	/** Localized markdown pages for `/docs`. */
 	docs?: { dir: string };
+	/**
+	 * Environment variables the plugin reads, by name: each with the Valibot schema of its value. The host reads the
+	 * value as text (trimmed, or undefined when unset or empty), runs the schema at startup, and gives the parsed
+	 * output to the plugin as `ctx.env`. A schema that accepts `undefined` makes the variable optional.
+	 */
+	env?: Env;
+	/**
+	 * Confidential variables, by name, checked like `env`. Each may be given as the variable, as a file named in
+	 * `NAME_FILE`, or as a mounted secret in the secrets directory, as the host's own secrets are.
+	 */
+	secrets?: Secrets;
 }
+
+/** A variable name: upper case letters, digits and underscores. */
+const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 
 /** The syntax contributions of a manifest: none, the one it declares, or each of its list. */
 export function syntaxContributions(
@@ -255,6 +274,48 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 		}
 		seenRuleActions.add(action.id);
 	});
+
+	const seenEnv = new Set<string>();
+	const outbound: string[] = [];
+	for (const [group, variables] of [
+		["env", manifest.env],
+		["secrets", manifest.secrets],
+	] as const) {
+		for (const [name, schema] of Object.entries(variables ?? {})) {
+			const path = `${group}.${name}`;
+			if (!ENV_NAME.test(name) || name.endsWith("_FILE")) {
+				add({
+					code: "invalid-env",
+					path,
+					message: `"${name}" is not a variable name: upper case letters, digits and underscores, not ending in _FILE`,
+				});
+			}
+			if (!isSchema(schema)) {
+				add({
+					code: "invalid-env",
+					path,
+					message: "must be a Valibot schema",
+				});
+			} else if (isOutboundAllowList(schema)) {
+				outbound.push(name);
+			}
+			if (seenEnv.has(name)) {
+				add({
+					code: "duplicate",
+					path,
+					message: `"${name}" is declared twice`,
+				});
+			}
+			seenEnv.add(name);
+		}
+	}
+	if (outbound.length > 1) {
+		add({
+			code: "invalid-env",
+			path: "env",
+			message: `declares ${outbound.length} outbound allow-lists (${outbound.join(", ")}); a plugin has at most one`,
+		});
+	}
 
 	return issues;
 }

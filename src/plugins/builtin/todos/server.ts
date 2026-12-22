@@ -17,7 +17,11 @@ import {
 import { syncDeadline } from "./calendar.ts";
 import { carryCandidates, carryLines } from "./carry.ts";
 import { m } from "./i18n.gen.js";
-import { globalSettings, typeSettings, userSettings } from "./manifest.ts";
+import manifest, {
+	globalSettings,
+	typeSettings,
+	userSettings,
+} from "./manifest.ts";
 import { todosHtml } from "./pdf.ts";
 import { issuedOnly, stateOf, todosOf } from "./model.ts";
 import {
@@ -189,6 +193,7 @@ const declared = {
 type Access = ServerContext["access"];
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		const people = () => ctx.plugins.get("builtin:people");

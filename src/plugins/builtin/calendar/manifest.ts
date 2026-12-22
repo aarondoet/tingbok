@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, outboundAllowList } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
 import { BLOCK_LANG, blockData } from "./block.ts";
@@ -75,4 +75,6 @@ export default definePlugin({
 		},
 	},
 	docs: { dir: "docs" },
+	// The CalDAV servers' outgoing allow-list (ADR 0067): a calendar server on a private address is refused until named.
+	env: { CALDAV_ALLOW_PRIVATE: outboundAllowList },
 });

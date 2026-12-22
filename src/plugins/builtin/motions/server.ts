@@ -17,7 +17,7 @@ import { MOTION_ID, MOTION_LANG } from "./block.ts";
 import { type Category, populationsOf } from "./category.ts";
 import { m } from "./i18n.gen.js";
 import { motion as motionTable } from "./schema.ts";
-import { globalSettings, typeSettings } from "./manifest.ts";
+import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	fieldValues,
 	isMotionLang,
@@ -74,6 +74,7 @@ type Actor = {
 type Person = MotionPersonLint & { personId: string; forgotten: boolean };
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		const people = () => ctx.plugins.get("builtin:people");

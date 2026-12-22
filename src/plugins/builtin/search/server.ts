@@ -43,7 +43,7 @@ import {
 	writeEntry,
 } from "./entries.ts";
 import type { SearchLanguage } from "./language.ts";
-import { globalSettings, typeSettings } from "./manifest.ts";
+import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type FacetFilter,
 	PAGE_SIZE,
@@ -118,6 +118,7 @@ function facetsOf(
 }
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	// The search page reads its data from the `query` action, so it works without JavaScript.
 	pages: { "/": { load: "query" } },

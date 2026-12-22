@@ -85,6 +85,7 @@ const fakePrinter = {
 		description: message,
 	}),
 	server: defineServer({
+		manifest: {},
 		actions: {},
 		setup: () =>
 			({

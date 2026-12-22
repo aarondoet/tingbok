@@ -30,8 +30,8 @@ describe("createActionsClient", () => {
 });
 
 describe("defineServer forms", () => {
-	it("takes the setup alone, with no actions", () => {
-		const entry = defineServer(() => {});
+	it("takes no actions when it declares none", () => {
+		const entry = defineServer({ manifest: {}, actions: {}, setup: () => {} });
 		expect(entry).toMatchObject({ kind: "server", actions: {} });
 		expect(typeof entry.setup).toBe("function");
 	});
@@ -39,7 +39,11 @@ describe("defineServer forms", () => {
 	it("takes the declared actions with the setup", () => {
 		const actions = { ping: { input: undefined as never } };
 		const setup = () => {};
-		const entry = defineServer({ actions: actions as never, setup });
+		const entry = defineServer({
+			manifest: {},
+			actions: actions as never,
+			setup,
+		});
 		expect(entry).toEqual({ kind: "server", actions, pages: {}, setup });
 	});
 });

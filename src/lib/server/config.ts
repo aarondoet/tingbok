@@ -20,6 +20,8 @@ import {
 import { deriveKeyText } from "./config/derive.ts";
 import { uuidv7 } from "./db/uuid.ts";
 import {
+	isOutboundAllowList,
+	NO_OUTBOUND_POLICY,
 	type OutboundPolicy,
 	parseOutboundPolicy,
 } from "./http/outbound-policy.ts";
@@ -42,7 +44,21 @@ export const SECRET_NAMES = [
 	"STORAGE_S3_SECRET_ACCESS_KEY",
 	"METRICS_TOKEN",
 ] as const;
-export type SecretName = (typeof SECRET_NAMES)[number];
+/** A secret the host reads (`SECRET_NAMES`) or a plugin declares as a secret (`manifest.env`). */
+export type SecretName = string;
+
+/** A plugin's environment: its declared values (the schemas' outputs) and its outgoing allow-list (see `Config.plugins`). */
+export type PluginEnvConfig = {
+	values: Readonly<Record<string, unknown>>;
+	policy: OutboundPolicy;
+};
+
+/** The environment a plugin declares in its manifest: its variables and its secrets, each with its schema. */
+export type PluginEnvSchemas = {
+	plugin: string;
+	env: Readonly<Record<string, v.GenericSchema>>;
+	secrets: Readonly<Record<string, v.GenericSchema>>;
+};
 
 export type DbConfig = {
 	host: string;
@@ -201,10 +217,12 @@ export type Config = {
 	seoNoindex: boolean | undefined;
 	/** `WEBHOOK_ALLOW_PRIVATE`: the outgoing allow-list of webhook targets (§12.3, ADR 0067). */
 	webhooks: { policy: OutboundPolicy };
-	/** `CALDAV_ALLOW_PRIVATE`: the outgoing allow-list of a plugin's requests (ADR 0067). */
-	caldav: { policy: OutboundPolicy };
-	/** `PRINTER_ALLOW_PRIVATE`: the outgoing allow-list of the printers' requests (ADR 0067). */
-	printer: { policy: OutboundPolicy };
+	/**
+	 * The environment of each plugin that declares variables (`manifest.env`), by plugin id: the values, and the
+	 * outgoing allow-list (ADR 0067) of its `outbound` variable, which `ctx.http` applies. A plugin without one
+	 * gets the empty policy: no private address and no plain HTTP.
+	 */
+	plugins: Readonly<Record<string, PluginEnvConfig>>;
 	/** The 32-byte AES-256-GCM key for secrets stored in settings. */
 	settingsEncryptionKey: Secret<Uint8Array>;
 	/** Where each secret came from, for `config:check` (never the value). */
@@ -239,6 +257,8 @@ type Io = {
 	readFile?: ReadSecretFile;
 	/** The name of a process whose `INSTANCE_ID` is unset. */
 	newInstanceId?: () => string;
+	/** The environment the loaded plugins declare (their manifests); the schemas check their values. */
+	pluginSchemas: readonly PluginEnvSchemas[];
 };
 
 /** Reads a file, or returns undefined when it does not exist. */
@@ -257,7 +277,7 @@ const LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|::1|\[::1\])$/i;
  * Builds the configuration from validated variable values (the output of the `src/env.ts`
  * schemas). Collects every problem before failing, so one start reports all of them.
  */
-export function resolveConfig(values: EnvValues, io: Io = {}): Config {
+export function resolveConfig(values: EnvValues, io: Io): Config {
 	const problems: string[] = [];
 	const warnings: string[] = [];
 	if (values.WORKER_ONLY && values.WORKER_DISABLED) {
@@ -269,6 +289,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 			? "disabled"
 			: "all";
 	const sources = {} as Record<SecretName, string>;
+	// The declared plugin variables are not in `EnvValues`' static keys, so they are read by name.
+	const raw = values as unknown as Record<string, string | undefined>;
 	const readFile = io.readFile ?? readSecretFile;
 
 	for (const name of [
@@ -286,7 +308,7 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		try {
 			const resolved = resolveSecret(
 				name,
-				{ value: values[name], file: values[`${name}_FILE`] },
+				{ value: raw[name], file: raw[`${name}_FILE`] },
 				values.SECRETS_DIR,
 				readFile,
 			);
@@ -394,6 +416,8 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		);
 	}
 
+	const plugins = pluginConfigs(values, secret, problems, io.pluginSchemas);
+
 	if (problems.length > 0) throw new ConfigError(problems);
 
 	return {
@@ -463,12 +487,54 @@ export function resolveConfig(values: EnvValues, io: Io = {}): Config {
 		logLevel: values.LOG_LEVEL,
 		seoNoindex: values.SEO_NOINDEX,
 		webhooks: { policy: parseOutboundPolicy(values.WEBHOOK_ALLOW_PRIVATE) },
-		caldav: { policy: parseOutboundPolicy(values.CALDAV_ALLOW_PRIVATE) },
-		printer: { policy: parseOutboundPolicy(values.PRINTER_ALLOW_PRIVATE) },
+		plugins,
 		settingsEncryptionKey: new Secret(key!),
 		secretSources: sources,
 		warnings,
 	};
+}
+
+/**
+ * The values of every plugin's declared variables and secrets: each is read (a secret through the secret helper,
+ * as the host's own secrets are) and checked by the plugin's schema. The output is the plugin's value; an outbound
+ * allow-list's output is its policy. An invalid value is a problem, named by its variable.
+ */
+function pluginConfigs(
+	values: EnvValues,
+	secret: (name: SecretName) => string | undefined,
+	problems: string[],
+	plugins: readonly PluginEnvSchemas[],
+): Record<string, PluginEnvConfig> {
+	const raw = values as unknown as Record<string, string | undefined>;
+	const configs: Record<string, PluginEnvConfig> = {};
+	for (const { plugin, env, secrets } of plugins) {
+		const config: { values: Record<string, unknown>; policy: OutboundPolicy } =
+			{
+				values: {},
+				policy: NO_OUTBOUND_POLICY,
+			};
+		const check = (
+			name: string,
+			schema: v.GenericSchema,
+			value: string | undefined,
+		) => {
+			const result = v.safeParse(schema, value);
+			if (!result.success) {
+				for (const issue of result.issues)
+					problems.push(`${name}: ${issue.message}`);
+				return;
+			}
+			config.values[name] = result.output;
+			if (isOutboundAllowList(schema))
+				config.policy = result.output as OutboundPolicy;
+		};
+		for (const [name, schema] of Object.entries(env))
+			check(name, schema, raw[name]);
+		for (const [name, schema] of Object.entries(secrets))
+			check(name, schema, secret(name));
+		if (Object.keys(config.values).length > 0) configs[plugin] = config;
+	}
+	return configs;
 }
 
 /**

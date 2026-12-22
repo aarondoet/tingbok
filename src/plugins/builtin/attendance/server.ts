@@ -17,6 +17,7 @@ import {
 	statisticsOf,
 } from "./service.ts";
 import type { AttendanceExports } from "./types.ts";
+import manifest from "./manifest.ts";
 
 const clock = v.pipe(v.string(), v.regex(CLOCK_TIME));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -108,6 +109,7 @@ const declared = {
 };
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		// The people plugin is a required dependency: it runs whenever this plugin does.

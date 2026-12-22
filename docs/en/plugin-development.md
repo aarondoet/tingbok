@@ -261,6 +261,38 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 `ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
 
+## Environment variables
+
+A plugin declares the variables it reads in its manifest, each with a Valibot schema for its value: `env` for plain variables and `secrets` for confidential ones.
+
+```ts
+env: {
+  MYORG_BUDGET_LIMIT: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+  MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
+},
+secrets: {
+  MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)),
+},
+```
+
+The host reads each variable as text, trimmed, or undefined when it is unset or empty, and checks it with the schema when the app starts. A schema that accepts `undefined` makes the variable optional, and one that does not makes it required. A problem stops the start and names the variable, as a host variable does. `ctx.env` gives the plugin the schema's output, so the example above gives a number for the limit. A secret is read as the host's secrets are: the variable, a file named in `NAME_FILE`, or a mounted secret in the secrets directory, and its schema checks the value read. A name is upper case, does not end in `_FILE`, and has one owner: the build refuses a name that another plugin or the host already declares.
+
+An outbound allow-list is `outboundAllowList` from the SDK, a schema whose output is the parsed policy of ADR 0067. A plugin has at most one, and `ctx.http` applies it, so a private address is reached only when the operator names its host there; a plugin without one gets no private address and no plain HTTP. The calendar's `CALDAV_ALLOW_PRIVATE` and the printers' `PRINTER_ALLOW_PRIVATE` are declared this way.
+
+`defineServer` takes the manifest, and `ctx.env` is typed by it: each name has the type of its schema's output, and a name the manifest does not declare is a type error:
+
+```ts
+// server.ts
+import manifest from "./manifest.ts";
+
+export default defineServer({
+  manifest, // ctx.env.MYORG_BUDGET_LIMIT is a number
+  actions,
+  setup: (ctx) => { /* … */ },
+});
+```
+
+A manifest without variables gives `ctx.env` no names.
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.

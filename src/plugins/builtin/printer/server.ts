@@ -2,7 +2,7 @@ import { defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import {
+import manifest, {
 	globalSettings,
 	type PrinterSetting,
 	printerSetting,
@@ -163,6 +163,7 @@ function refOf(printer: StoredPrinter): PrinterRef {
 }
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the

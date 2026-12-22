@@ -110,7 +110,7 @@ export interface ActionContext {
 export type ActionSchemas = { input: GenericSchema; output?: GenericSchema };
 
 /**
- * A plugin's declared actions, by name (`defineServer({ actions })`). The host's typed client and
+ * A plugin's declared actions, by name (`defineServer({ manifest, actions })`). The host's typed client and
  * the setup's `ctx.actions.define` both take their names and schemas from here.
  */
 export type ActionDeclarations = Record<string, ActionSchemas>;
@@ -639,9 +639,34 @@ export interface Availability {
 	): void;
 }
 
+/**
+ * `ctx.env`: the values of the plugin's own environment variables and secrets (its manifest's `env` and `secrets`),
+ * as the host read them at startup: each is the output of its Valibot schema, so it is typed by the schema when the
+ * plugin reads it. A variable the operator did not set is `undefined` unless its schema allows that not at all.
+ * Secrets are given in full: never log them. An outbound allow-list is given as its parsed policy.
+ */
+export type PluginEnvValues = Readonly<Record<string, unknown>>;
+
+/** The Valibot schemas of a plugin's environment variables, by name: its manifest's `env` or `secrets`. */
+export type PluginEnvSchemas = Readonly<Record<string, GenericSchema>>;
+
+/**
+ * The type of `ctx.env` for a manifest's `env` and `secrets`: each name holds the output of its schema. A
+ * manifest that declares none gives `PluginEnvValues`'s loose type.
+ */
+export type PluginEnvOf<
+	Env extends PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas,
+> = {
+	readonly [K in keyof Env]: InferOutput<Env[K]>;
+} & {
+	readonly [K in keyof Secrets]: InferOutput<Secrets[K]>;
+};
+
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
 	A extends ActionDeclarations = ActionDeclarations,
+	Values extends PluginEnvValues = PluginEnvValues,
 > {
 	id: PluginId;
 	/** This plugin's own SemVer version. */
@@ -649,6 +674,8 @@ export interface ServerContext<
 	db: PluginDb;
 	logger: Logger;
 	config: Readonly<InstanceConfig>;
+	/** The plugin's own environment variables (see `PluginEnvOf`); typed when `defineServer` gets the manifest. */
+	env: Values;
 	settings: Settings<S>;
 	hooks: Hooks;
 	actions: Actions<A>;

@@ -5,7 +5,7 @@ import {
 	NO_OUTBOUND_POLICY,
 	OutboundPolicyError,
 	parseOutboundPolicy,
-} from "./outbound-policy.ts";
+} from "./policy.ts";
 
 /** The problems a list is refused for, or an empty array when it is valid. */
 function problemsOf(value: string): string[] {

@@ -65,7 +65,11 @@ const fake = (id: PluginId, version: string, exports: object) => ({
 		title: message,
 		description: message,
 	}),
-	server: defineServer({ actions: {}, setup: () => exports as never }) as never,
+	server: defineServer({
+		manifest: {},
+		actions: {},
+		setup: () => exports as never,
+	}) as never,
 });
 
 const fakeCalendar = fake(CALENDAR, "0.6.0", {

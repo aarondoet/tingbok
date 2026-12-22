@@ -8,6 +8,7 @@ import {
 	validateManifest,
 } from "./manifest.ts";
 import { definePlugin } from "./define.ts";
+import { outboundAllowList } from "../outbound/allow-list.ts";
 import type { PermissionDef } from "./permissions.ts";
 
 const label = (key: string) =>
@@ -245,5 +246,72 @@ describe("definePlugin", () => {
 			});
 		};
 		expect(neverCalled).toBeTypeOf("function");
+	});
+});
+
+describe("manifest environment variables", () => {
+	it("accepts schemas for env and secrets, and one outbound allow-list at most", () => {
+		expect(
+			codes({
+				...base(),
+				env: {
+					MYORG_BUDGET_LABEL: v.optional(v.string()),
+					MYORG_BUDGET_LIMIT: v.pipe(
+						v.string(),
+						v.transform(Number),
+						v.integer(),
+					),
+					MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
+				},
+				secrets: { MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)) },
+			}),
+		).toEqual([]);
+	});
+
+	it("refuses a name that is not upper case or that ends in _FILE", () => {
+		expect(
+			codes({
+				...base(),
+				env: { myorg_budget: v.string(), MYORG_BUDGET_FILE: v.string() },
+			}),
+		).toEqual([
+			["invalid-env", "env.myorg_budget"],
+			["invalid-env", "env.MYORG_BUDGET_FILE"],
+		]);
+	});
+
+	it("refuses a value that is not a Valibot schema", () => {
+		expect(
+			codes({
+				...base(),
+				env: { MYORG_BUDGET_A: { kind: "text" } as never },
+				secrets: { MYORG_BUDGET_B: "token" as never },
+			}),
+		).toEqual([
+			["invalid-env", "env.MYORG_BUDGET_A"],
+			["invalid-env", "secrets.MYORG_BUDGET_B"],
+		]);
+	});
+
+	it("refuses a name declared twice, in env or in secrets", () => {
+		expect(
+			codes({
+				...base(),
+				env: { MYORG_BUDGET_A: v.string() },
+				secrets: { MYORG_BUDGET_A: v.string() },
+			}),
+		).toEqual([["duplicate", "secrets.MYORG_BUDGET_A"]]);
+	});
+
+	it("refuses more than one outbound allow-list in a plugin, counting secrets", () => {
+		expect(
+			codes({
+				...base(),
+				env: {
+					MYORG_BUDGET_A_ALLOW_PRIVATE: outboundAllowList,
+				},
+				secrets: { MYORG_BUDGET_B_ALLOW_PRIVATE: outboundAllowList },
+			}),
+		).toEqual([["invalid-env", "env"]]);
 	});
 });

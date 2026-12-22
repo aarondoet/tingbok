@@ -261,6 +261,39 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 `ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
 
+## Umgebungsvariablen
+
+Ein Plugin erklärt die Variablen, die es liest, in seinem Manifest, jede mit einem Valibot-Schema für ihren Wert: `env` für gewöhnliche Variablen und `secrets` für vertrauliche.
+
+```ts
+env: {
+  MYORG_BUDGET_LIMIT: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+  MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
+},
+secrets: {
+  MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)),
+},
+```
+
+Der Host liest jede Variable als Text, ohne umgebende Leerzeichen, oder als `undefined`, wenn sie nicht gesetzt oder leer ist, und prüft sie beim Start mit dem Schema. Ein Schema, das `undefined` annimmt, macht die Variable optional; eines, das es nicht annimmt, macht sie erforderlich. Ein Problem verhindert den Start und nennt die Variable, wie bei einer Variable des Hosts. `ctx.env` gibt dem Plugin die Ausgabe des Schemas, im Beispiel also eine Zahl für das Limit. Ein Geheimnis wird wie die Geheimnisse des Hosts gelesen: aus der Variable, aus einer Datei in `NAME_FILE` oder aus einem eingebundenen Geheimnis im Geheimnisverzeichnis, und sein Schema prüft den gelesenen Wert. Ein Name ist groß geschrieben, endet nicht auf `_FILE` und hat genau einen Eigentümer: der Build lehnt einen Namen ab, den ein anderes Plugin oder der Host schon deklariert.
+
+Eine Erlaubnisliste für ausgehende Anfragen ist `outboundAllowList` aus dem SDK, ein Schema, dessen Ausgabe die geparste Richtlinie aus ADR 0067 ist. Ein Plugin hat höchstens eine, und `ctx.http` wendet sie an: eine private Adresse wird nur erreicht, wenn der Betreiber ihren Host dort nennt; ein Plugin ohne solche Liste bekommt weder private Adressen noch Klartext-HTTP. Die `CALDAV_ALLOW_PRIVATE` des Kalenders und die `PRINTER_ALLOW_PRIVATE` der Drucker sind so deklariert.
+
+`defineServer` nimmt das Manifest entgegen, und `ctx.env` wird dadurch typisiert: jeder Name hat den Typ der Ausgabe seines Schemas, und ein Name, den das Manifest nicht deklariert, ist ein Typfehler:
+
+```ts
+// server.ts
+import manifest from "./manifest.ts";
+
+export default defineServer({
+  manifest, // ctx.env.MYORG_BUDGET_LIMIT ist eine Zahl
+  actions,
+  setup: (ctx) => { /* … */ },
+});
+```
+
+Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
+
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.

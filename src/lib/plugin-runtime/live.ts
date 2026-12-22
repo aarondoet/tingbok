@@ -17,6 +17,7 @@ import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
 import { db } from "../server/db/index.ts";
 import { storage } from "../server/storage/index.ts";
+import { NO_OUTBOUND_POLICY } from "../server/http/outbound-policy.ts";
 import { loadPolicy } from "../server/permissions/index.ts";
 import {
 	allowsPluginActor,
@@ -428,13 +429,11 @@ export function livePermissionsAllows(
 }
 
 /**
- * The allow-list of a plugin's outgoing requests (ADR 0067): the printers use `PRINTER_ALLOW_PRIVATE`, every other
- * plugin the calendar's `CALDAV_ALLOW_PRIVATE`. Only the operator's variables decide; a plugin cannot widen them.
+ * The allow-list of a plugin's outgoing requests (ADR 0067): the `outbound` variable the plugin declares in its
+ * manifest, read by the operator at startup. A plugin without one gets the empty policy. A plugin cannot widen it.
  */
 function outboundPolicyOf(id: PluginId) {
-	return id === "builtin:printer"
-		? startupConfig().printer.policy
-		: startupConfig().caldav.policy;
+	return startupConfig().plugins[id]?.policy ?? NO_OUTBOUND_POLICY;
 }
 
 function contextFor(
@@ -453,6 +452,7 @@ function contextFor(
 			baseUrl: startupConfig().publicUrl,
 			timeZone: startupConfig().timezone.zone,
 		},
+		env: startupConfig().plugins[id]?.values ?? {},
 		settings: pluginSettings(
 			id,
 			settingsStore().forPlugin(id, entry.manifest.settings ?? {}),

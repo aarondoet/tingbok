@@ -96,6 +96,7 @@ describe("the confidentiality check", () => {
 	it("passes a plugin that reads the public version, rejects bad input, or needs more than public read", async () => {
 		const check = await withServer(
 			defineServer({
+				manifest: {},
 				actions: {
 					show: { input: v.object({}) },
 					boom: { input: v.object({}) },
@@ -142,6 +143,7 @@ describe("the confidentiality check", () => {
 	it("fails a plugin whose public-read action returns internal text", async () => {
 		const check = await withServer(
 			defineServer({
+				manifest: {},
 				actions: { leak: { input: v.object({}) } },
 				setup: ({ actions, protocols }) => {
 					actions.define("leak", {
@@ -173,7 +175,7 @@ describe("the SEO head check", () => {
 
 	it("passes a plugin that leaves the head alone", async () => {
 		const check = await find(
-			defineServer({ actions: {}, setup: () => {} }) as never,
+			defineServer({ manifest: {}, actions: {}, setup: () => {} }) as never,
 		);
 		await check.run();
 	});
@@ -181,6 +183,7 @@ describe("the SEO head check", () => {
 	it("fails a plugin whose head handler adds internal text", async () => {
 		const check = await find(
 			defineServer({
+				manifest: {},
 				actions: {},
 				setup: ({ hooks, protocols }) => {
 					hooks.wrap("seo.head", async (next, payload) => {

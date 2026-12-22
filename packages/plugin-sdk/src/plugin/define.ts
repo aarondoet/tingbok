@@ -5,6 +5,9 @@
 import type {
 	ActionDeclarations,
 	ClientContext,
+	PluginEnvOf,
+	PluginEnvSchemas,
+	PluginEnvValues,
 	ServerContext,
 	SettingsSchemas,
 } from "./context.ts";
@@ -12,10 +15,21 @@ import type { CallerExports, PluginExports } from "./exports.ts";
 import { type PluginManifest, validateManifest } from "./manifest.ts";
 
 /** Validates the manifest (an invalid one is a `ManifestValidationError`) and returns it typed. */
-export function definePlugin<S extends SettingsSchemas>(
-	manifest: PluginManifest<S>,
-): PluginManifest<S> {
+export function definePlugin<
+	S extends SettingsSchemas,
+	Env extends PluginEnvSchemas = PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas = PluginEnvSchemas,
+>(manifest: PluginManifest<S, Env, Secrets>): PluginManifest<S, Env, Secrets> {
 	return validateManifest(manifest);
+}
+
+/** The part of a manifest that `defineServer` reads to type `ctx.env`: its `env` and `secrets` schemas. */
+export interface PluginEnvDeclaration<
+	Env extends PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas,
+> {
+	readonly env?: Env;
+	readonly secrets?: Secrets;
 }
 
 /** What `setup` may return: the plugin's public API, or nothing. */
@@ -50,6 +64,7 @@ export interface ServerEntry<
 	S extends SettingsSchemas,
 	E,
 	A extends ActionDeclarations = ActionDeclarations,
+	Values extends PluginEnvValues = never,
 > {
 	readonly kind: "server";
 	readonly actions: A;
@@ -58,29 +73,32 @@ export interface ServerEntry<
 	 * names: `keyof A` is contravariant, so a typed entry would not be assignable to the generic entry.
 	 */
 	readonly pages: PageLoads;
-	readonly setup: Setup<ServerContext<S, A>, E>;
+	/**
+	 * `Values` is the type of `ctx.env`. It defaults to `never`, which every entry is assignable to (a context
+	 * whose `env` is `never` fits any other), so the host can hold entries of any plugin in one type.
+	 */
+	readonly setup: Setup<ServerContext<S, A, Values>, E>;
 }
 
-/** The server entry of a plugin that declares no actions. */
-export function defineServer<
-	S extends SettingsSchemas = SettingsSchemas,
-	E extends PluginExports[keyof PluginExports] | undefined = undefined,
->(setup: Setup<ServerContext<S, NoActions>, E>): ServerEntry<S, E, NoActions>;
+/**
+ * A plugin's server entry. `manifest` is the plugin's manifest: its `env` and `secrets` type `ctx.env`, and a name
+ * it does not declare is a type error. The host reads the manifest itself, so the entry does not need it to run.
+ */
 export function defineServer<
 	S extends SettingsSchemas = SettingsSchemas,
 	E extends PluginExports[keyof PluginExports] | undefined = undefined,
 	A extends ActionDeclarations = ActionDeclarations,
+	Env extends PluginEnvSchemas = Record<never, never>,
+	Secrets extends PluginEnvSchemas = Record<never, never>,
 >(options: {
+	manifest: PluginEnvDeclaration<Env, Secrets>;
 	actions: A;
 	pages?: PageLoads<A>;
-	setup: Setup<ServerContext<S, A>, E>;
-}): ServerEntry<S, E, A>;
+	setup: Setup<ServerContext<S, A, PluginEnvOf<Env, Secrets>>, E>;
+}): ServerEntry<S, E, A, PluginEnvOf<Env, Secrets>>;
 export function defineServer(
 	options: unknown,
 ): ServerEntry<SettingsSchemas, unknown> {
-	if (typeof options === "function") {
-		return { kind: "server", actions: {}, pages: {}, setup: options as never };
-	}
 	const {
 		actions,
 		pages = {},
