@@ -268,6 +268,14 @@ describe("the meeting planning", () => {
 			(await nextFor({ kind: "user", id: "reader" })).meetings[0],
 		).not.toHaveProperty("url");
 		// The same URL is what other plugins read through the export.
+		block.data.date = "2999-02-08 18:30"; // far ahead, so the dashboard lists it whenever the suite runs
+		await publish();
+		const upcoming = host.action(MEETINGS, "upcomingMeetings")!;
+		const listed = (await upcoming.def.handler(
+			{} as never,
+			{ db: host.db(MEETINGS), actor: { kind: "system" } } as never,
+		)) as { meetings: { url?: string }[] };
+		expect(listed.meetings[0]?.url).toBe(fallback);
 		const exported = host.exportsOf(MEETINGS) as MeetingsExports;
 		const { protocolId } = (await nextFor({ kind: "system" })).meetings[0]!;
 		expect(await exported.meetingUrlOf(protocolId!)).toBe(fallback);
