@@ -4,6 +4,8 @@
  * page is stale.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { readCatalogues } from "../src/lib/i18n/compiler/fs.ts";
 import { CORE_QUICK_FIXES } from "../src/lib/syntax/core-fixes.ts";
 import {
 	renderRuleSection,
@@ -16,8 +18,11 @@ const root = new URL("../", import.meta.url);
 const quickFixRules = new Set(Object.keys(CORE_QUICK_FIXES));
 
 for (const locale of ["en", "de"] as const) {
-	const messages: MessageFile = JSON.parse(
-		readFileSync(new URL(`messages/${locale}.json`, root), "utf8"),
+	const messages: MessageFile = Object.assign(
+		{},
+		...readCatalogues(fileURLToPath(new URL("messages", root)))
+			.filter((file) => file.locale === locale)
+			.map((file) => JSON.parse(file.text)),
 	);
 	const page = new URL(`docs/${locale}/diagnostics.md`, root);
 	const section = renderRuleSection({

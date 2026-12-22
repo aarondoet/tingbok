@@ -4,7 +4,9 @@
  * the anchor a help link targets is the heading's.
  */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readCatalogues } from "#lib/i18n/compiler/fs.ts";
 import { ruleHelpHref } from "#lib/editor/diagnostics/help.ts";
 import { CORE_QUICK_FIXES } from "./core-fixes.ts";
 import {
@@ -20,10 +22,18 @@ import { CORE_RULES } from "./rules.ts";
 const read = (path: string) =>
 	readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
-const messages = {
-	en: JSON.parse(read("messages/en.json")) as MessageFile,
-	de: JSON.parse(read("messages/de.json")) as MessageFile,
-};
+/** Core's messages of a locale: all the files of its catalogue, merged. */
+const catalogue = (locale: string) =>
+	Object.assign(
+		{},
+		...readCatalogues(
+			fileURLToPath(new URL("../../../messages", import.meta.url)),
+		)
+			.filter((file) => file.locale === locale)
+			.map((file) => JSON.parse(file.text)),
+	) as MessageFile;
+
+const messages = { en: catalogue("en"), de: catalogue("de") };
 const quickFixRules = new Set(Object.keys(CORE_QUICK_FIXES));
 
 const pages = {

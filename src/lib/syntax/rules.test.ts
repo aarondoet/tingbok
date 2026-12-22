@@ -2,8 +2,9 @@
  * The core rule catalogue: every rule of the table in the document format's lint section, with its
  * level and scope, and a message in both locales for each of them.
  */
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readCatalogues } from "#lib/i18n/compiler/fs.ts";
 import { CORE_RULES, coreRule } from "./rules.ts";
 
 /** The table of core rules: ID, level and scope, in the order of the rule table. */
@@ -48,8 +49,13 @@ const TABLE: readonly (readonly [string, string, string])[] = [
 ];
 
 function messagesOf(locale: "en" | "de"): Record<string, unknown> {
-	const url = new URL(`../../../messages/${locale}.json`, import.meta.url);
-	return JSON.parse(readFileSync(url, "utf8")) as Record<string, unknown>;
+	const dir = fileURLToPath(new URL("../../../messages", import.meta.url));
+	return Object.assign(
+		{},
+		...readCatalogues(dir)
+			.filter((file) => file.locale === locale)
+			.map((file) => JSON.parse(file.text)),
+	) as Record<string, unknown>;
 }
 
 describe("core rule catalogue", () => {
