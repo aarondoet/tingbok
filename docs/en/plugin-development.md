@@ -263,7 +263,21 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 ## Environment variables
 
-A plugin declares the variables it reads in its manifest, `env: { MYORG_BUDGET_TOKEN: { kind: "text", secret: true }, MYORG_BUDGET_ALLOW_PRIVATE: { kind: "outbound" } }`. The build collects them, the startup check validates them with the host's own variables, and the operator sets them as any other variable. `ctx.env` gives the plugin their values: a variable that is unset or empty is `undefined`, and a text value has its surrounding spaces removed. A `text` variable with `secret: true` may also be given as a file named in `NAME_FILE`, or as a mounted secret, as the host's secrets are. A plugin has at most one `outbound` variable, an allow-list of hosts in the form ADR 0067 describes. `ctx.http` applies it, so a private address is reached only when the operator names its host there; a plugin without one gets no private address and no plain HTTP. A variable name is upper case, does not end in `_FILE`, and has one owner: the build refuses a name that another plugin or the host already declares. The calendar's `CALDAV_ALLOW_PRIVATE` and the printers' `PRINTER_ALLOW_PRIVATE` are declared this way.
+A plugin declares the variables it reads in its manifest, each with a Valibot schema for its value: `env` for plain variables and `secrets` for confidential ones.
+
+```ts
+env: {
+  MYORG_BUDGET_LIMIT: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+  MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
+},
+secrets: {
+  MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)),
+},
+```
+
+The host reads each variable as text, trimmed, or undefined when it is unset or empty, and checks it with the schema when the app starts. A schema that accepts `undefined` makes the variable optional, and one that does not makes it required. A problem stops the start and names the variable, as a host variable does. `ctx.env` gives the plugin the schema's output, so the example above gives a number for the limit. A secret is read as the host's secrets are: the variable, a file named in `NAME_FILE`, or a mounted secret in the secrets directory, and its schema checks the value read. A name is upper case, does not end in `_FILE`, and has one owner: the build refuses a name that another plugin or the host already declares.
+
+An outbound allow-list is `outboundAllowList` from the SDK, a schema whose output is the parsed policy of ADR 0067. A plugin has at most one, and `ctx.http` applies it, so a private address is reached only when the operator names its host there; a plugin without one gets no private address and no plain HTTP. The calendar's `CALDAV_ALLOW_PRIVATE` and the printers' `PRINTER_ALLOW_PRIVATE` are declared this way.
 
 ## Navigation availability
 

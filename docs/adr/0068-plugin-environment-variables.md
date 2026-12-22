@@ -1,6 +1,6 @@
 # ADR 0068: Plugins declare their environment variables
 
-- Status: accepted
+- Status: accepted; the `kind` of a variable and its build-time checks are superseded by ADR 0069
 - Date: 2026-12-22
 
 ## Context

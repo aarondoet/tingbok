@@ -263,7 +263,21 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 ## Umgebungsvariablen
 
-Ein Plugin erklärt die Variablen, die es liest, in seinem Manifest: `env: { MYORG_BUDGET_TOKEN: { kind: "text", secret: true }, MYORG_BUDGET_ALLOW_PRIVATE: { kind: "outbound" } }`. Der Build sammelt sie, die Prüfung beim Start validiert sie zusammen mit den Variablen des Hosts, und der Betreiber setzt sie wie jede andere Variable. `ctx.env` gibt dem Plugin ihre Werte: eine nicht gesetzte oder leere Variable ist `undefined`, und ein Textwert verliert seine umgebenden Leerzeichen. Eine `text`-Variable mit `secret: true` darf auch als Datei in `NAME_FILE` oder als eingebundenes Geheimnis angegeben werden, wie die Geheimnisse des Hosts. Ein Plugin hat höchstens eine `outbound`-Variable, eine Erlaubnisliste von Hosts in der Form, die ADR 0067 beschreibt. `ctx.http` wendet sie an: eine private Adresse wird nur erreicht, wenn der Betreiber ihren Host dort nennt; ein Plugin ohne solche Variable bekommt weder private Adressen noch Klartext-HTTP. Ein Variablenname ist groß geschrieben, endet nicht auf `_FILE` und hat genau einen Eigentümer: der Build lehnt einen Namen ab, den ein anderes Plugin oder der Host schon deklariert. Die `CALDAV_ALLOW_PRIVATE` des Kalenders und die `PRINTER_ALLOW_PRIVATE` der Drucker sind so deklariert.
+Ein Plugin erklärt die Variablen, die es liest, in seinem Manifest, jede mit einem Valibot-Schema für ihren Wert: `env` für gewöhnliche Variablen und `secrets` für vertrauliche.
+
+```ts
+env: {
+  MYORG_BUDGET_LIMIT: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+  MYORG_BUDGET_ALLOW_PRIVATE: outboundAllowList,
+},
+secrets: {
+  MYORG_BUDGET_TOKEN: v.pipe(v.string(), v.minLength(20)),
+},
+```
+
+Der Host liest jede Variable als Text, ohne umgebende Leerzeichen, oder als `undefined`, wenn sie nicht gesetzt oder leer ist, und prüft sie beim Start mit dem Schema. Ein Schema, das `undefined` annimmt, macht die Variable optional; eines, das es nicht annimmt, macht sie erforderlich. Ein Problem verhindert den Start und nennt die Variable, wie bei einer Variable des Hosts. `ctx.env` gibt dem Plugin die Ausgabe des Schemas, im Beispiel also eine Zahl für das Limit. Ein Geheimnis wird wie die Geheimnisse des Hosts gelesen: aus der Variable, aus einer Datei in `NAME_FILE` oder aus einem eingebundenen Geheimnis im Geheimnisverzeichnis, und sein Schema prüft den gelesenen Wert. Ein Name ist groß geschrieben, endet nicht auf `_FILE` und hat genau einen Eigentümer: der Build lehnt einen Namen ab, den ein anderes Plugin oder der Host schon deklariert.
+
+Eine Erlaubnisliste für ausgehende Anfragen ist `outboundAllowList` aus dem SDK, ein Schema, dessen Ausgabe die geparste Richtlinie aus ADR 0067 ist. Ein Plugin hat höchstens eine, und `ctx.http` wendet sie an: eine private Adresse wird nur erreicht, wenn der Betreiber ihren Host dort nennt; ein Plugin ohne solche Liste bekommt weder private Adressen noch Klartext-HTTP. Die `CALDAV_ALLOW_PRIVATE` des Kalenders und die `PRINTER_ALLOW_PRIVATE` der Drucker sind so deklariert.
 
 ## Verfügbarkeit in der Navigation
 
