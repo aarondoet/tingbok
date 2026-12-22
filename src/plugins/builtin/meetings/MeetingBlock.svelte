@@ -1,8 +1,10 @@
 <!--
-	A meeting block in the text: its date, its title, its location and its agenda. The block is a plan for the
+	A meeting block in the text: its date, its title, its location, its online meeting URL and its agenda. The block is a plan for the
 	planned protocol the compile creates; the text shows what was written.
 -->
 <script lang="ts">
+	import { A } from "@tingbok/plugin-sdk/ui";
+	import { isMeetingUrl } from "./block.ts";
 	import { m } from "./i18n.gen.js";
 
 	const {
@@ -14,6 +16,12 @@
 	} = $props();
 
 	const text = (value: unknown) => (typeof value === "string" ? value : "");
+	/** The URL as a link only when it is a valid `https` URL: the text may hold anything while it is typed. */
+	const url = $derived(
+		isMeetingUrl(text(attributes.url).trim())
+			? text(attributes.url).trim()
+			: "",
+	);
 	const agenda = $derived(
 		Array.isArray(attributes.agenda)
 			? attributes.agenda.filter(
@@ -33,6 +41,10 @@
 		{#if text(attributes.location)}
 			<dt>{m.block_location()}</dt>
 			<dd>{text(attributes.location)}</dd>
+		{/if}
+		{#if url}
+			<dt>{m.block_url()}</dt>
+			<dd><A href={url}>{url}</A></dd>
 		{/if}
 	</dl>
 	{#if agenda.length > 0}

@@ -13,6 +13,7 @@
 		date: string;
 		title?: string;
 		location?: string;
+		url?: string;
 		protocolId?: string;
 		slug?: string;
 	};
@@ -56,6 +57,9 @@
 				<li>
 					<span class="font-medium">{meeting.date}</span>
 					<span>{details(meeting)}</span>
+					{#if meeting.url}
+						<A standalone href={meeting.url}>{m.join_online()}</A>
+					{/if}
 					{#if meeting.slug}
 						<A standalone href={`/protocols/${meeting.slug}`}>
 							{m.card_open()}

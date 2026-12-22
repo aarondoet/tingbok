@@ -10,13 +10,14 @@ Das Plugin **Sitzungen** plant die nächste Sitzung einer Sitzungsart aus dem Pr
 
 ## Eine Sitzung schreiben
 
-Ein Protokoll kann einen **meeting**-Block enthalten. Sein Vorspann nennt Datum und Uhrzeit und optional einen Titel, einen Ort und eine vorbereitete Tagesordnung. Notizen unter dem Block sind gewöhnlicher Text.
+Ein Protokoll kann einen **meeting**-Block enthalten. Sein Vorspann nennt Datum und Uhrzeit und optional einen Titel, einen Ort, eine Online-Sitzungs-URL und eine vorbereitete Tagesordnung. Notizen unter dem Block sind gewöhnlicher Text.
 
 ````markdown
 ```meeting
 date: 2027-02-01 19:00
 title: Vorstandssitzung
 location: Raum 2
+url: https://meet.example.org/vorstand
 agenda:
   - Haushalt
   - Planung
@@ -24,7 +25,8 @@ agenda:
 ````
 
 - **date** ist Pflicht: ein Tag (`2027-02-01`) oder ein Tag mit Uhrzeit (`2027-02-01 19:00`).
-- **title**, **location** und **agenda** sind optional.
+- **title**, **location**, **url** und **agenda** sind optional.
+- **url** ist der Link zu einer Online-Sitzung, bei beliebigem Anbieter (BigBlueButton, Jitsi, Zoom, Teams). Angenommen werden nur `https`-Links ohne Benutzername und Passwort, bis 2000 Zeichen. Das Plugin legt keine Räume an.
 - Eine Sitzung erhält ihre Nummer (`N-1`, `N-2`, …) beim Kompilieren des Protokolls; beim Schreiben des Blocks ist sie daher noch nicht bekannt.
 
 ## Was mit einer Sitzung geschieht
@@ -36,11 +38,11 @@ agenda:
 
 ## Die Karte „Nächste Sitzung“
 
-Die Seitenleiste eines Protokolls zeigt die Karte **Nächste Sitzung** mit den geplanten Sitzungen aus seinen Sitzungsblöcken. Leser, die die internen Teile des geplanten Protokolls lesen dürfen, erhalten auch einen Link dorthin. Alle anderen sehen nur Datum, Titel und Ort.
+Die Seitenleiste eines Protokolls zeigt die Karte **Nächste Sitzung** mit den geplanten Sitzungen aus seinen Sitzungsblöcken. Leser, die die internen Teile des geplanten Protokolls lesen dürfen, erhalten auch einen Link dorthin. Alle anderen sehen nur Datum, Titel und Ort. Der Link **Online teilnehmen** erscheint zusammen mit dem Link zum geplanten Protokoll, für Leser seiner internen Teile.
 
 ## Das Dashboard
 
-Das Dashboard zeigt eine Liste **Nächste Sitzungen**: die geplanten Sitzungen aller Sitzungsarten, die du lesen darfst, die nächste zuerst, mit Titel und Ort. Einen Link zum geplanten Protokoll sehen nur Leser seiner internen Teile; alle anderen sehen nur Datum, Titel und Ort.
+Das Dashboard zeigt eine Liste **Nächste Sitzungen**: die geplanten Sitzungen aller Sitzungsarten, die du lesen darfst, die nächste zuerst, mit Titel und Ort. Einen Link zum geplanten Protokoll sehen nur Leser seiner internen Teile; alle anderen sehen nur Datum, Titel und Ort. Der Link **Online teilnehmen** erscheint mit diesem Link, für Leser interner Teile.
 
 ## Kalender
 
@@ -49,9 +51,17 @@ Ist das Plugin **Kalender** aktiv, wird jede Sitzung zusätzlich ein Termin in K
 - **Sitzungen in Kalender übertragen** (je Sitzungstyp, standardmäßig an) schaltet die Termine ein oder aus. Eine geplante Sitzung erscheint als vorläufig, eine begonnene oder veröffentlichte als bestätigt.
 - **Kalenderpublikum** (je Sitzungstyp) bestimmt, wer die Termine erhält: alle, die den Typ lesen dürfen (Standard), oder die unter **Kalendergruppen** angegebenen Gruppen. Den gemeinsamen Kalender einer Sitzungsart wählt man in den Kalendereinstellungen.
 
+Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben; ändert sich nur der Standardwert des Typs, folgen die Termine bei ihrer nächsten Aktualisierung.
+
 Ohne das Plugin Kalender haben die Kalendereinstellungen keine Wirkung; Sitzungen funktionieren trotzdem.
+
+## Die URL der Online-Sitzung
+
+Eine Sitzung verwendet die **url** ihres Blocks. Eine Sitzung ohne eigene URL verwendet die **Standard-URL der Online-Sitzung** ihres Sitzungstyps (Einstellung je Sitzungstyp, standardmäßig leer); das gilt auch für Sitzungen aus einer Wiederholung. Ist das Plugin **E-Mail** aktiv, enthält die ICS-Datei einer Einladung die URL.
+
+Die URL steht im Text des Protokolls, ist dort also für alle lesbar, die den Text lesen dürfen. Die Karte, die Dashboard-Liste, die Kalendertermine und die Einladungen bieten sie als Link an.
 
 ## Einstellungen
 
 - **Vorlauf der Wiederholungen (Tage)** (Verwaltung, für die ganze Instanz): wie weit im Voraus die geplanten Protokolle wiederkehrender Typen angelegt werden, 1 bis 366 Tage.
-- **Sitzungen in Kalender übertragen**, **Kalenderpublikum**, **Kalendergruppen** und **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen** (je Sitzungstyp).
+- **Sitzungen in Kalender übertragen**, **Kalenderpublikum**, **Kalendergruppen**, **Standard-URL der Online-Sitzung** und **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen** (je Sitzungstyp).

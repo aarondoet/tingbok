@@ -100,4 +100,30 @@ describe("MeetingBlock", () => {
 		);
 		await expect.element(screen.getByText("Agenda")).not.toBeInTheDocument();
 	});
+
+	it("links the online meeting URL when it is a valid https URL", async () => {
+		const screen = await render(
+			MeetingBlock as never,
+			props({
+				date: "2027-02-01",
+				url: "https://meet.example.org/room",
+			}) as never,
+		);
+		await expect
+			.element(
+				screen.getByRole("link", { name: "https://meet.example.org/room" }),
+			)
+			.toHaveAttribute("href", "https://meet.example.org/room");
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("shows nothing for a URL that is not https", async () => {
+		const screen = await render(
+			MeetingBlock as never,
+			props({ date: "2027-02-01", url: "javascript:alert(1)" }) as never,
+		);
+		await expect
+			.element(screen.getByText("Online meeting"))
+			.not.toBeInTheDocument();
+	});
 });
