@@ -1,5 +1,5 @@
 import { defineServer } from "@tingbok/plugin-sdk";
-import manifest from "./manifest.ts";
+import manifest from "./manifest.js";
 
 type Library = { greet(name: string): string };
 

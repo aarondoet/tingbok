@@ -1,5 +1,5 @@
 import { defineServer } from "@tingbok/plugin-sdk";
-import manifest from "./manifest.ts";
+import manifest from "./manifest.js";
 
 /**
  * Version 1 exports `greet`. The exports are cast to `never`: augmenting `PluginExports` for a sample

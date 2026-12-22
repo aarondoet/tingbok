@@ -1,5 +1,5 @@
 import { defineServer } from "@tingbok/plugin-sdk";
-import manifest from "./manifest.ts";
+import manifest from "./manifest.js";
 import * as v from "valibot";
 
 const greetInput = v.object({ name: v.pipe(v.string(), v.minLength(1)) });
