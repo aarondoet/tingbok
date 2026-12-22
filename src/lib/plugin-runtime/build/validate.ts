@@ -46,6 +46,17 @@ export function validatePlugins(loaded: readonly LoadedPlugin[]): PluginIssue[] 
 		if (count > 1) add(id, `${count} plugin folders declare this id`);
 	}
 
+	const variables = new Map<string, string>();
+	for (const plugin of loaded) {
+		for (const name of Object.keys(plugin.definition.env ?? {})) {
+			const other = variables.get(name);
+			if (other !== undefined && other !== plugin.id) {
+				add(plugin.id, `env.${name} is also declared by ${other}; each variable has one owner`);
+			}
+			variables.set(name, plugin.id);
+		}
+	}
+
 	const bundled = new Map(loaded.map((p) => [p.id, p.definition.version]));
 	for (const plugin of loaded) {
 		const dependencies = plugin.definition.dependencies ?? {};

@@ -97,3 +97,28 @@ describe("validatePlugins", () => {
 		expect(validatePlugins([a, plugin("builtin:b", { version: "1.0.0" }), x])).toEqual([]);
 	});
 });
+
+describe("environment variables", () => {
+	it("refuses a variable that two plugins declare", () => {
+		const issues = validatePlugins([
+			plugin("builtin:printer", { env: { SHARED_ALLOW_PRIVATE: { kind: "outbound" } } }),
+			plugin("builtin:calendar", { env: { SHARED_ALLOW_PRIVATE: { kind: "outbound" } } }),
+		]);
+		expect(issues).toEqual([
+			{
+				plugin: "builtin:calendar",
+				message:
+					"env.SHARED_ALLOW_PRIVATE is also declared by builtin:printer; each variable has one owner",
+			},
+		]);
+	});
+
+	it("accepts variables that different plugins name differently", () => {
+		expect(
+			validatePlugins([
+				plugin("builtin:printer", { env: { PRINTER_ALLOW_PRIVATE: { kind: "outbound" } } }),
+				plugin("builtin:calendar", { env: { CALDAV_ALLOW_PRIVATE: { kind: "outbound" } } }),
+			]),
+		).toEqual([]);
+	});
+});
