@@ -19,6 +19,7 @@ import {
 	type MeetingPorts,
 	type MeetingTypeSettings,
 	ensureRecurrences,
+	meetingUrlOf,
 	nextMeetingsOf,
 	UPCOMING_LIMIT,
 	upcomingMeetingsOf,
@@ -144,6 +145,7 @@ const DEFAULTS: MeetingTypeSettings = {
 	pushToCalendars: true,
 	calendarAudience: "readers",
 	calendarGroups: [],
+	defaultUrl: "",
 	createAtCompile: true,
 };
 
@@ -605,5 +607,119 @@ describe("the recurrence pass", () => {
 			),
 		).toBe(true);
 		expect(count).toBe(created.length - 1);
+	});
+});
+
+describe("the online meeting URL", () => {
+	const withDefault = (protocols: ReturnType<typeof fakeProtocols>) =>
+		portsWith(protocols, {
+			typeSettings: async () => ({
+				...DEFAULTS,
+				defaultUrl: "https://meet.example.org/default",
+			}),
+		});
+
+	it("is stored from the block, follows a change and pushes the event again", async () => {
+		await clearLinks();
+		const protocols = fakeProtocols();
+		const ports = portsWith(protocols);
+		calendarCalls.upserts.length = 0;
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-60", { url: "https://meet.example.org/a" })],
+		});
+		expect(await meetingUrlOf(ports, "planned-new")).toBe(
+			"https://meet.example.org/a",
+		);
+		expect(calendarCalls.upserts).toEqual([
+			expect.objectContaining({ url: "https://meet.example.org/a" }),
+		]);
+		// The same URL again writes no event; a changed one does.
+		calendarCalls.upserts.length = 0;
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-60", { url: "https://meet.example.org/a" })],
+		});
+		expect(calendarCalls.upserts).toEqual([]);
+		await planMeetings(ports, {
+			protocolId: SOURCE,
+			typeId: BOARD,
+			meetings: [meetingOf("N-60", { url: "https://meet.example.org/b" })],
+		});
+		expect(calendarCalls.upserts).toEqual([
+			expect.objectContaining({ url: "https://meet.example.org/b" }),
+		]);
+	});
+
+	it("falls back to the type's default, also for a protocol without a meeting row", async () => {
+		await clearLinks();
+		const protocols = fakeProtocols();
+		expect(
+			await meetingUrlOf(portsWith(protocols), "planned-x"),
+		).toBeUndefined();
+		expect(await meetingUrlOf(withDefault(protocols), "planned-x")).toBe(
+			"https://meet.example.org/default",
+		);
+		expect(
+			await meetingUrlOf(withDefault(protocols), "missing"),
+		).toBeUndefined();
+	});
+
+	it("is listed in the card and the dashboard, own or default", async () => {
+		await clearLinks();
+		await host
+			.db(MEETINGS)
+			.insert(meeting)
+			.values([
+				{
+					id: "N-61",
+					sourceProtocolId: "u",
+					typeId: BOARD,
+					plannedProtocolId: "u-own",
+					date: "2027-03-01",
+					url: "https://meet.example.org/own",
+				},
+				{
+					id: "N-62",
+					sourceProtocolId: "u",
+					typeId: BOARD,
+					plannedProtocolId: "u-default",
+					date: "2027-03-02",
+				},
+			]);
+		const ports = withDefault(fakeProtocols());
+		const next = await nextMeetingsOf(ports, "u");
+		expect(next.map((item) => item.url)).toEqual([
+			"https://meet.example.org/own",
+			"https://meet.example.org/default",
+		]);
+		const upcoming = await upcomingMeetingsOf(ports, [BOARD]);
+		expect(upcoming.map((item) => item.url)).toEqual(
+			next.map((item) => item.url),
+		);
+	});
+
+	it("goes to the calendar event, but not to an event for everyone", async () => {
+		await clearLinks();
+		calendarCalls.upserts.length = 0;
+		const protocols = fakeProtocols();
+		await pushProtocolEvent(withDefault(protocols), "planned-e");
+		expect(calendarCalls.upserts[0]).toMatchObject({
+			url: "https://meet.example.org/default",
+		});
+		calendarCalls.upserts.length = 0;
+		await pushProtocolEvent(
+			{
+				...withDefault(protocols),
+				types: {
+					readers: async () => ({ everyone: true, groups: [] }),
+					readableBy: async () => [],
+				},
+			},
+			"planned-e",
+		);
+		expect(calendarCalls.upserts[0]).not.toHaveProperty("url");
 	});
 });

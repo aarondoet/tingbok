@@ -31,6 +31,29 @@ export function parseMeetingDate(
 	}
 }
 
+/** The longest online meeting URL. */
+export const MEETING_URL_MAX = 2000;
+
+/** Whether `text` is an absolute `https` URL without credentials in it. */
+export function isMeetingUrl(text: string): boolean {
+	try {
+		const url = new URL(text);
+		return (
+			url.protocol === "https:" && url.username === "" && url.password === ""
+		);
+	} catch {
+		return false;
+	}
+}
+
+/** An online meeting URL: `https`, no credentials, at most 2000 characters. */
+export const meetingUrl = v.pipe(
+	v.string(),
+	v.trim(),
+	v.maxLength(MEETING_URL_MAX),
+	v.check(isMeetingUrl, "meeting-url"),
+);
+
 const meetingDate = v.pipe(
 	v.string(),
 	v.check((text) => parseMeetingDate(text) !== undefined, "meeting-date"),
@@ -38,7 +61,7 @@ const meetingDate = v.pipe(
 
 /**
  * The front matter of the block. `id` is set by the compile (absent on a new block); `date` is required; the
- * title, the location and the agenda items are optional and go to the planned protocol.
+ * title, the location, the online meeting URL and the agenda items are optional and go to the planned protocol.
  */
 export const meetingBlock = v.object({
 	id: v.optional(
@@ -47,6 +70,7 @@ export const meetingBlock = v.object({
 	date: meetingDate,
 	title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
 	location: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+	url: v.optional(meetingUrl),
 	agenda: v.optional(
 		v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200))),
 		[],

@@ -48,6 +48,8 @@ export interface MeetingTypeSettings {
 	pushToCalendars: boolean;
 	calendarAudience: "readers" | "groups";
 	calendarGroups: string[];
+	/** The online meeting URL of the type's meetings that name none; empty for none. */
+	defaultUrl: string;
 	createAtCompile: boolean;
 }
 
@@ -128,6 +130,7 @@ export async function planMeetings(
 				date: found.data.date,
 				title: found.data.title ?? null,
 				location: found.data.location ?? null,
+				url: found.data.url ?? null,
 			})
 			.onConflictDoUpdate({
 				target: meeting.id,
@@ -136,8 +139,16 @@ export async function planMeetings(
 					date: found.data.date,
 					title: found.data.title ?? null,
 					location: found.data.location ?? null,
+					url: found.data.url ?? null,
 				},
 			});
+		// A changed URL is no front-matter change, so no hook rewrites the event: write it here.
+		if (
+			plannedId !== undefined &&
+			(row === undefined || row.url !== (found.data.url ?? null))
+		) {
+			await pushProtocolEvent(ports, plannedId);
+		}
 	}
 }
 
@@ -206,6 +217,46 @@ export async function planPublished(
 	await planMeetings(ports, input);
 }
 
+/** `{ url }` for a URL, nothing otherwise. */
+function urlField(url: string | undefined): { url?: string } {
+	return url === undefined ? {} : { url };
+}
+
+/** The online meeting URL of a meeting row: its own, else the default of its type. */
+async function effectiveUrl(
+	ports: MeetingPorts,
+	row: { url: string | null; typeId: string },
+): Promise<string | undefined> {
+	if (row.url !== null) return row.url;
+	return defaultUrlOf(ports, row.typeId);
+}
+
+/** The default online meeting URL of a type's meetings, when it sets one. */
+async function defaultUrlOf(
+	ports: MeetingPorts,
+	typeId: string,
+): Promise<string | undefined> {
+	const { defaultUrl } = await ports.typeSettings(typeId);
+	return defaultUrl === "" ? undefined : defaultUrl;
+}
+
+/**
+ * The online meeting URL of a protocol: the one of the meeting block that planned it, else the default of its
+ * type. Undefined when the protocol is gone or has none. The caller decides who may see it.
+ */
+export async function meetingUrlOf(
+	ports: MeetingPorts,
+	protocolId: string,
+): Promise<string | undefined> {
+	const protocol = await ports.protocols.get(protocolId);
+	if (protocol === undefined) return undefined;
+	const [link] = await ports.db
+		.select()
+		.from(meeting)
+		.where(eq(meeting.plannedProtocolId, protocolId));
+	return link?.url ?? defaultUrlOf(ports, protocol.typeId);
+}
+
 /** The meetings of a protocol that have a planned protocol still to come, for the "Next meeting" card. */
 export async function nextMeetingsOf(
 	ports: MeetingPorts,
@@ -216,6 +267,7 @@ export async function nextMeetingsOf(
 		date: string;
 		title?: string;
 		location?: string;
+		url?: string;
 		plannedProtocolId: string;
 		slug: string;
 	}[]
@@ -234,6 +286,7 @@ export async function nextMeetingsOf(
 			date: row.date,
 			...(row.title === null ? {} : { title: row.title }),
 			...(row.location === null ? {} : { location: row.location }),
+			...urlField(await effectiveUrl(ports, row)),
 			plannedProtocolId: row.plannedProtocolId,
 			slug: planned.slug,
 		});
@@ -249,6 +302,7 @@ export type UpcomingMeeting = {
 	date: string;
 	title?: string;
 	location?: string;
+	url?: string;
 	plannedProtocolId: string;
 	slug: string;
 };
@@ -280,6 +334,7 @@ export async function upcomingMeetingsOf(
 			date: row.date,
 			...(row.title === null ? {} : { title: row.title }),
 			...(row.location === null ? {} : { location: row.location }),
+			...urlField(await effectiveUrl(ports, row)),
 			plannedProtocolId: row.plannedProtocolId,
 			slug: planned.slug,
 		});
@@ -312,14 +367,20 @@ export async function pushProtocolEvent(
 		.from(meeting)
 		.where(eq(meeting.plannedProtocolId, protocolId));
 	const location = await locationOf(ports, protocolId);
+	const audience = await audienceOf(ports, protocol.typeId, settings);
+	// The URL is internal: an event for everyone (anonymous readers) leaves it out.
+	const url = audience.everyone
+		? undefined
+		: (link?.url ?? (await defaultUrlOf(ports, protocol.typeId)));
 	await calendar.upsertEvent(
 		{
 			sourceKey: protocolSourceKey(protocolId),
 			title: link?.title ?? type?.name ?? protocol.slug,
 			start: protocol.date,
 			...(location === undefined ? {} : { location }),
+			...urlField(url),
 			status: protocol.status === PLANNED ? "tentative" : "confirmed",
-			audience: await audienceOf(ports, protocol.typeId, settings),
+			audience,
 		},
 		{ protocolId },
 	);

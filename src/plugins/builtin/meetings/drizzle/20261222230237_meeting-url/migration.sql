@@ -1,0 +1,1 @@
+ALTER TABLE "plugin_builtin_meetings"."meeting" ADD COLUMN "url" text;

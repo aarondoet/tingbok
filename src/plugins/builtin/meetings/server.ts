@@ -10,6 +10,7 @@ import {
 	type MeetingPorts,
 	type MeetingTypeSettings,
 	ensureRecurrences,
+	meetingUrlOf,
 	nextMeetingsOf,
 	upcomingMeetingsOf,
 	planPublished,
@@ -19,6 +20,7 @@ import {
 } from "./service.ts";
 import { MEETING_SEQUENCE } from "./schema.ts";
 import { m } from "./i18n.gen.js";
+import type { MeetingsExports } from "./types.ts";
 
 /** Signed-in users see the upcoming meetings of the types they may read. */
 const PERMISSION_READ = "builtin:meetings.read";
@@ -38,6 +40,7 @@ const declared = {
 					date: v.string(),
 					title: v.optional(v.string()),
 					location: v.optional(v.string()),
+					url: v.optional(v.string()),
 					protocolId: v.optional(v.string()),
 					slug: v.optional(v.string()),
 				}),
@@ -54,6 +57,7 @@ const declared = {
 					date: v.string(),
 					title: v.optional(v.string()),
 					location: v.optional(v.string()),
+					url: v.optional(v.string()),
 					protocolId: v.optional(v.string()),
 					slug: v.optional(v.string()),
 				}),
@@ -177,6 +181,11 @@ export default defineServer({
 		// receive the meetings of the types they read.
 		calendar();
 
+		// What `builtin:mail` reads for the ICS of an invitation: the online meeting URL of a protocol.
+		const exported: MeetingsExports = {
+			meetingUrlOf: (protocolId: string) => meetingUrlOf(ports(), protocolId),
+		};
+
 		// The types the caller may read decide the meetings: anonymous callers and tokens read no type.
 		ctx.actions.define("upcomingMeetings", {
 			...declared.upcomingMeetings,
@@ -188,13 +197,21 @@ export default defineServer({
 					types.map((type) => type.id),
 				);
 				const listed = [];
-				for (const { plannedProtocolId, slug, ...rest } of meetings) {
+				for (const { plannedProtocolId, slug, url, ...rest } of meetings) {
 					const internal = await ctx.access.canReadInternal(
 						actor,
 						plannedProtocolId,
 					);
+					// The address and the online meeting URL go to readers of internal parts only.
 					listed.push(
-						internal ? { ...rest, protocolId: plannedProtocolId, slug } : rest,
+						internal
+							? {
+									...rest,
+									...(url === undefined ? {} : { url }),
+									protocolId: plannedProtocolId,
+									slug,
+								}
+							: rest,
 					);
 				}
 				return { meetings: listed };
@@ -212,11 +229,20 @@ export default defineServer({
 				);
 				const meetings = await nextMeetingsOf(ports(db), input.protocolId);
 				return {
-					meetings: meetings.map(({ plannedProtocolId, slug, ...rest }) =>
-						internal ? { ...rest, protocolId: plannedProtocolId, slug } : rest,
+					meetings: meetings.map(({ plannedProtocolId, slug, url, ...rest }) =>
+						internal
+							? {
+									...rest,
+									...(url === undefined ? {} : { url }),
+									protocolId: plannedProtocolId,
+									slug,
+								}
+							: rest,
 					),
 				};
 			},
 		});
+
+		return exported;
 	},
 });
