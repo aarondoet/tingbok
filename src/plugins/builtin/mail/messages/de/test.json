@@ -1,0 +1,30 @@
+{
+	"test_title": {
+		"message": "Testmail senden",
+		"description": "Überschrift des Formulars zum Senden einer Testmail."
+	},
+	"test_to": {
+		"message": "Empfängeradresse",
+		"description": "Bezeichnung des Feldes für die Adresse der Testmail."
+	},
+	"test_send": {
+		"message": "Testmail senden",
+		"description": "Schaltfläche, die die Testmail sendet."
+	},
+	"test_sent": {
+		"message": "Die Testmail wurde eingereiht.",
+		"description": "Hinweis nach dem Einreihen der Testmail."
+	},
+	"test_failed": {
+		"message": "Die Testmail konnte nicht eingereiht werden.",
+		"description": "Fehler, wenn die Testmail nicht eingereiht werden konnte."
+	},
+	"test_subject": {
+		"message": "Tingbok-Testmail",
+		"description": "Betreff der Testmail, die eine Administratorin oder ein Administrator sendet."
+	},
+	"test_body": {
+		"message": "Dies ist eine Testmail von Tingbok. Wenn Sie sie erhalten haben, funktioniert der ausgehende Mailversand.",
+		"description": "Text der Testmail, die eine Administratorin oder ein Administrator sendet."
+	}
+}

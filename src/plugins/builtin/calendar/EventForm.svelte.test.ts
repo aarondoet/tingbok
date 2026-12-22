@@ -13,7 +13,7 @@ import EventForm from "./EventForm.svelte";
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
 		await import("../../../../tests/helpers/plugin-client/mount.ts");
-	const { default: messages } = await import("./messages/en.json");
+	const { default: messages } = await import("./messages/english.ts");
 	return englishSamples(messages);
 });
 

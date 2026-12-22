@@ -1,0 +1,130 @@
+{
+	"picker_label": {
+		"message": "Calendar",
+		"description": "Label of the calendar picker field."
+	},
+	"picker_none": {
+		"message": "No calendar is available yet. Connect a calendar account first.",
+		"description": "Shown in the calendar picker when the user has no calendar to write to."
+	},
+	"load_failed": {
+		"message": "The calendars could not be loaded.",
+		"description": "Shown when the calendar list cannot be fetched."
+	},
+	"event_all_day": {
+		"message": "All day",
+		"description": "Shown for an all-day event in place of its times."
+	},
+	"event_flagged": {
+		"message": "Changed in the calendar. The app's version replaced the change.",
+		"description": "Shown on an event whose calendar copy was changed by someone else and overwritten by the app."
+	},
+	"events_empty": {
+		"message": "No events.",
+		"description": "Shown in the event list when there are no events."
+	},
+	"event_starts": {
+		"message": "Starts {$when}",
+		"description": "Text of an event's start time; {$when} is the start."
+	},
+	"event_ends": {
+		"message": "Ends {$when}",
+		"description": "Text of an event's end time; {$when} is the end."
+	},
+	"form_title": {
+		"message": "Title",
+		"description": "Label of the event title field."
+	},
+	"form_all_day": {
+		"message": "All day",
+		"description": "Label of the checkbox that makes an event last all day."
+	},
+	"form_start": {
+		"message": "Start",
+		"description": "Label of the event start field."
+	},
+	"form_start_hint": {
+		"message": "Date as YYYY-MM-DD, or date and time as YYYY-MM-DDTHH:MM",
+		"description": "Hint under the start field: the accepted formats."
+	},
+	"form_end": {
+		"message": "End (optional)",
+		"description": "Label of the optional event end field."
+	},
+	"form_location": {
+		"message": "Location (optional)",
+		"description": "Label of the optional location field."
+	},
+	"form_description": {
+		"message": "Description (optional)",
+		"description": "Label of the optional description field."
+	},
+	"form_submit": {
+		"message": "Create event",
+		"description": "Button that creates the event in the chosen calendar."
+	},
+	"form_created": {
+		"message": "The event was created.",
+		"description": "Announced after an event was created."
+	},
+	"form_title_required": {
+		"message": "Enter a title.",
+		"description": "Error shown when the event title is empty."
+	},
+	"upcoming_title": {
+		"message": "My upcoming",
+		"description": "Heading of the dashboard widget that lists the signed-in user's events of the next fourteen days."
+	},
+	"upcoming_intro": {
+		"message": "Your events for the next 14 days, from the calendars you chose to show.",
+		"description": "Explains which events the dashboard widget \"My upcoming\" lists."
+	},
+	"upcoming_loading": {
+		"message": "Loading your upcoming events.",
+		"description": "Announced while the dashboard widget \"My upcoming\" loads its events."
+	},
+	"block_title": {
+		"message": "Upcoming events",
+		"description": "Accessible name of the region of a calendar block (\"Upcoming\")."
+	},
+	"block_loading": {
+		"message": "The events are loading.",
+		"description": "Announced while a calendar block loads its events."
+	},
+	"block_empty": {
+		"message": "No events in this range.",
+		"description": "Shown in a calendar block that has no events in its time range."
+	},
+	"block_live_note": {
+		"message": "These events are read live from the shared calendars. Saving the draft writes them into the protocol as a list.",
+		"description": "Explains the live view of a calendar block in a draft."
+	},
+	"block_captured_note": {
+		"message": "This list was captured when the protocol was saved or published.",
+		"description": "Explains the captured list of a calendar block in a saved or published protocol."
+	},
+	"block_capture": {
+		"message": "Capture now",
+		"description": "Button that writes the current events of a calendar block into its body."
+	},
+	"block_capture_done": {
+		"message": "The events were captured into the protocol.",
+		"description": "Announced after a calendar block has captured its events."
+	},
+	"block_add_open": {
+		"message": "Add event",
+		"description": "Button that opens the form to add an event to a shared calendar from a calendar block."
+	},
+	"block_add_close": {
+		"message": "Hide the form",
+		"description": "Button that closes the add-event form of a calendar block."
+	},
+	"block_add_heading": {
+		"message": "New event in a shared calendar",
+		"description": "Heading of the add-event form inside a calendar block."
+	},
+	"block_list_label": {
+		"message": "Events",
+		"description": "Accessible name of the list of events in a calendar block."
+	}
+}

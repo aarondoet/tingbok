@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
-import en from "./messages/en.json" with { type: "json" };
+import en from "./messages/english.ts";
 
 vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_mail_", Object.keys(en)),

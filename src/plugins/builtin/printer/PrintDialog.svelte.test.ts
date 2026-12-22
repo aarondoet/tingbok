@@ -11,7 +11,7 @@ import PrintDialog from "./PrintDialog.svelte";
 vi.mock("./i18n.gen.js", async () => {
 	const { englishMessages } =
 		await import("../../../../tests/helpers/plugin-samples.ts");
-	const { default: messages } = await import("./messages/en.json");
+	const { default: messages } = await import("./messages/english.ts");
 	// A message is a text, or an object with the text and a note for translators.
 	const texts = Object.fromEntries(
 		Object.entries(messages).map(([key, value]) => [

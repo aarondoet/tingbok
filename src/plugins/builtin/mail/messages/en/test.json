@@ -1,0 +1,30 @@
+{
+	"test_title": {
+		"message": "Send a test mail",
+		"description": "Heading of the form that sends a test mail."
+	},
+	"test_to": {
+		"message": "Recipient address",
+		"description": "Label of the field that takes the address of the test mail."
+	},
+	"test_send": {
+		"message": "Send test mail",
+		"description": "Button that sends the test mail."
+	},
+	"test_sent": {
+		"message": "The test mail is queued.",
+		"description": "Notice after the test mail was queued."
+	},
+	"test_failed": {
+		"message": "The test mail could not be queued.",
+		"description": "Error shown when the test mail could not be queued."
+	},
+	"test_subject": {
+		"message": "Tingbok test mail",
+		"description": "Subject of the test mail sent by an administrator."
+	},
+	"test_body": {
+		"message": "This is a test mail from Tingbok. If you received it, outgoing mail works.",
+		"description": "Text of the test mail sent by an administrator."
+	}
+}

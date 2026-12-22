@@ -11,7 +11,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { encodeRequest, ipp, JOB_STATE } from "./ipp.ts";
-import en from "./messages/en.json" with { type: "json" };
+import en from "./messages/english.ts";
 import { BUILT_IN_DEFAULTS } from "./options.ts";
 import { printJob } from "./schema.ts";
 import {

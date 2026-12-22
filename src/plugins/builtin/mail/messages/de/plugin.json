@@ -1,0 +1,16 @@
+{
+	"title": "E-Mail",
+	"description": "Sendet das gespeicherte PDF eines veröffentlichten Protokolls an die Empfänger seiner Besprechungsart, verschickt Testmails und führt ein Versandprotokoll für Administratorinnen und Administratoren.",
+	"permission_manage": {
+		"message": "E-Mail verwalten",
+		"description": "Bezeichnung der Berechtigung, das Versandprotokoll zu lesen, fehlgeschlagene E-Mails erneut einzureihen und Testmails zu senden."
+	},
+	"rule_action_invitation": {
+		"message": "Einladung",
+		"description": "Titel der Regelaktion, die den Empfängern eine Einladung zu einer Sitzung mit deren Tagesordnung schickt."
+	},
+	"rule_action_lock_notice": {
+		"message": "Hinweis zur Tagesordnung gesperrt",
+		"description": "Titel der Regelaktion, die den Empfängern mitteilt, dass die Tagesordnung einer Sitzung gesperrt ist."
+	}
+}

@@ -1,0 +1,28 @@
+{
+	"title": "Printing",
+	"description": "Print protocols and their blocks on the printers the administrator configured, over IPP, and follow each job's status.",
+	"permission_print": {
+		"message": "Print protocols",
+		"description": "Label of the permission to print protocols and blocks."
+	},
+	"permission_manage": {
+		"message": "Manage printers",
+		"description": "Label of the permission to configure printers and test them."
+	},
+	"setting_printers": {
+		"message": "Printers",
+		"description": "Title of the global setting that lists the configured printers."
+	},
+	"setting_default_printer": {
+		"message": "Default printer",
+		"description": "Title of the setting for the printer that is chosen first."
+	},
+	"setting_max_copies": {
+		"message": "Maximum copies",
+		"description": "Title of the setting that caps the copies of one job."
+	},
+	"setting_preferred_printer": {
+		"message": "Preferred printer",
+		"description": "Title of the user setting for the printer that is chosen first for the user."
+	}
+}

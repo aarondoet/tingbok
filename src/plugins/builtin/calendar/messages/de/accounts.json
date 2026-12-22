@@ -1,0 +1,126 @@
+{
+	"accounts_heading": {
+		"message": "Kalenderkonten",
+		"description": "Heading of the user's own CalDAV accounts."
+	},
+	"accounts_none": {
+		"message": "Du hast noch keine Kalenderkonten.",
+		"description": "Shown when the user has no CalDAV account."
+	},
+	"account_add": {
+		"message": "Konto hinzufügen",
+		"description": "Heading of the form that adds a CalDAV account."
+	},
+	"account_edit": {
+		"message": "Konto {$label} bearbeiten",
+		"description": "Heading of the form that edits an existing account; {$label} is its name."
+	},
+	"account_label": {
+		"message": "Name",
+		"description": "Label of the account name field."
+	},
+	"account_server": {
+		"message": "Serveradresse",
+		"description": "Label of the CalDAV server address field."
+	},
+	"account_server_hint": {
+		"message": "Eine https://-Adresse eines CalDAV-Servers.",
+		"description": "Hint under the server address field."
+	},
+	"account_username": {
+		"message": "Benutzername",
+		"description": "Label of the CalDAV user name field."
+	},
+	"account_password": {
+		"message": "Passwort",
+		"description": "Label of the CalDAV password field."
+	},
+	"account_password_keep": {
+		"message": "Leer lassen, um das gespeicherte Passwort zu behalten.",
+		"description": "Hint under the password field when editing an account."
+	},
+	"account_test": {
+		"message": "Verbindung testen",
+		"description": "Button that checks the account and lists its calendars."
+	},
+	"account_save": {
+		"message": "Konto speichern",
+		"description": "Button that saves a CalDAV account."
+	},
+	"account_delete": {
+		"message": "Konto entfernen",
+		"description": "Button that removes a CalDAV account."
+	},
+	"account_delete_title": {
+		"message": "Dieses Konto entfernen?",
+		"description": "Title of the confirmation before an account is removed."
+	},
+	"account_delete_body": {
+		"message": "Seine Kalender werden nicht mehr genutzt. Termine, die dorthin geschrieben wurden, bleiben, bis sie entfernt werden.",
+		"description": "Explains what removing an account does to its calendars and events."
+	},
+	"account_delete_confirm": {
+		"message": "Konto entfernen",
+		"description": "Confirm button of the account removal dialog."
+	},
+	"account_tested": {
+		"message": "Verbunden. {$count} Kalender gefunden.",
+		"description": "Announced after a successful connection test; {$count} is the number of calendars."
+	},
+	"account_saved": {
+		"message": "Das Konto wurde gespeichert.",
+		"description": "Announced after an account was saved."
+	},
+	"account_removed": {
+		"message": "Das Konto wurde entfernt.",
+		"description": "Announced after an account was removed."
+	},
+	"calendar_pull": {
+		"message": "Termine aus diesem Kalender anzeigen",
+		"description": "Checkbox label: the app reads this calendar, so its Termine erscheinen unter „Meine nächsten Termine“ und in Kalenderblöcken."
+	},
+	"calendar_push": {
+		"message": "Termine hierhin senden",
+		"description": "Checkbox label: the app writes events to this calendar."
+	},
+	"calendar_default": {
+		"message": "Standard",
+		"description": "Label showing which calendar receives the events by default."
+	},
+	"calendar_make_default": {
+		"message": "Als Standard festlegen",
+		"description": "Button that makes a calendar the default for events."
+	},
+	"calendar_saved": {
+		"message": "Die Kalendereinstellungen wurden gespeichert.",
+		"description": "Announced after a calendar's flags were saved."
+	},
+	"kinds_heading": {
+		"message": "Was du erhältst",
+		"description": "Heading of the list of event kinds the user may receive."
+	},
+	"kinds_none": {
+		"message": "Noch werden keine Termine gesendet.",
+		"description": "Shown when no plugin has registered an event kind."
+	},
+	"kind_enabled": {
+		"message": "{$kind} erhalten",
+		"description": "Checkbox label to receive an event kind; {$kind} is the kind's name."
+	},
+	"kind_target": {
+		"message": "Kalender für {$kind}",
+		"description": "Label of the calendar picker for one event kind; {$kind} is its name."
+	},
+	"kind_target_default": {
+		"message": "Mein Standardkalender",
+		"description": "Option that sends an event kind to the user's default calendar."
+	},
+	"kind_saved": {
+		"message": "Deine Auswahl wurde gespeichert.",
+		"description": "Announced after an event kind choice was saved."
+	},
+	"kind_save": {
+		"message": "Speichern",
+		"description": "Button that saves the choice for one event kind."
+	}
+}

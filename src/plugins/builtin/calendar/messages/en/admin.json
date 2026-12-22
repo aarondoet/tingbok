@@ -1,0 +1,58 @@
+{
+	"admin_heading": {
+		"message": "Calendar settings",
+		"description": "Heading of the instance's calendar settings."
+	},
+	"admin_remove_mode": {
+		"message": "When an event is removed",
+		"description": "Label of the setting that says what happens to an event's calendar copies when the event is removed."
+	},
+	"admin_remove_delete": {
+		"message": "Delete it from the calendars",
+		"description": "Option: removing an event deletes its calendar copies."
+	},
+	"admin_remove_cancel": {
+		"message": "Keep it, marked as cancelled",
+		"description": "Option: removing an event marks its calendar copies as cancelled."
+	},
+	"admin_shared_none": {
+		"message": "No shared calendar. Add a shared account first.",
+		"description": "Shown when no shared calendar can receive events."
+	},
+	"admin_shared_calendar_none": {
+		"message": "None",
+		"description": "Option that sets no shared calendar."
+	},
+	"admin_settings_saved": {
+		"message": "The calendar settings were saved.",
+		"description": "Announced after the instance's calendar settings were saved."
+	},
+	"admin_shared_heading": {
+		"message": "Shared accounts",
+		"description": "Heading of the instance's shared CalDAV accounts."
+	},
+	"admin_shared_none_accounts": {
+		"message": "There are no shared accounts yet.",
+		"description": "Shown when the instance has no shared CalDAV account."
+	},
+	"admin_shared_add": {
+		"message": "Add a shared account",
+		"description": "Heading of the form that adds a shared CalDAV account."
+	},
+	"admin_shared_calendar_push": {
+		"message": "Send events here",
+		"description": "Checkbox label for a shared calendar: the app writes events to it."
+	},
+	"admin_shared_saved": {
+		"message": "The shared account was saved.",
+		"description": "Announced after a shared account was saved."
+	},
+	"admin_shared_removed": {
+		"message": "The shared account was removed.",
+		"description": "Announced after a shared account was removed."
+	},
+	"save_settings": {
+		"message": "Save settings",
+		"description": "Button that saves the instance's calendar settings."
+	}
+}

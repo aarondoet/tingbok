@@ -1,0 +1,94 @@
+{
+	"setting_smtp": {
+		"message": "SMTP server",
+		"description": "Title of the group of settings for the outgoing mail server."
+	},
+	"setting_smtp_host": {
+		"message": "Host",
+		"description": "Title of the setting for the SMTP server's host name."
+	},
+	"setting_smtp_port": {
+		"message": "Port",
+		"description": "Title of the setting for the SMTP server's port."
+	},
+	"setting_smtp_security": {
+		"message": "Connection security",
+		"description": "Title of the setting for how the connection to the SMTP server is secured."
+	},
+	"setting_smtp_user": {
+		"message": "User name",
+		"description": "Title of the setting for the user name used to log in to the SMTP server."
+	},
+	"setting_smtp_password": {
+		"message": "Password",
+		"description": "Title of the secret setting for the password used to log in to the SMTP server. The stored value is never shown again."
+	},
+	"setting_smtp_from": {
+		"message": "Sender address",
+		"description": "Title of the setting for the address mails are sent from."
+	},
+	"setting_sends_per_minute": {
+		"message": "Mails per minute",
+		"description": "Title of the setting that limits how many mails are sent per minute across the instance."
+	},
+	"setting_log_retention_days": {
+		"message": "Keep the delivery log for (days)",
+		"description": "Title of the setting for how many days the delivery log keeps its entries."
+	},
+	"setting_recipients": {
+		"message": "Recipients",
+		"description": "Title of the meeting type setting that lists who receives the published protocol."
+	},
+	"setting_recipient_target": {
+		"message": "Address or @handle",
+		"description": "Title of a recipient row: an email address, or the handle of a person or people group."
+	},
+	"setting_recipient_access": {
+		"message": "Version",
+		"description": "Title of a recipient row: which version of the protocol the recipient receives."
+	},
+	"setting_dry_run": {
+		"message": "Dry run",
+		"description": "Title of the meeting type setting that logs the mails of a publication without sending them."
+	},
+	"setting_templates": {
+		"message": "Templates",
+		"description": "Title of the meeting type setting that holds the subject and body templates per language."
+	},
+	"setting_template_en": {
+		"message": "English",
+		"description": "Title of the group of templates in English."
+	},
+	"setting_template_de": {
+		"message": "German",
+		"description": "Title of the group of templates in German."
+	},
+	"setting_template_subject": {
+		"message": "Subject",
+		"description": "Title of the template's subject line; Liquid variables are allowed."
+	},
+	"setting_template_body": {
+		"message": "Body",
+		"description": "Title of the template's text body; Liquid variables are allowed."
+	},
+	"access_public": {
+		"message": "Public version",
+		"description": "Label of the choice that sends the public version of a protocol."
+	},
+	"access_internal": {
+		"message": "Internal version",
+		"description": "Label of the choice that sends the internal version of a protocol, with the internal parts."
+	},
+	"security_starttls": {
+		"message": "STARTTLS",
+		"description": "Label of the connection security that upgrades a plain connection with STARTTLS."
+	},
+	"security_tls": {
+		"message": "TLS",
+		"description": "Label of the connection security that connects over TLS from the start."
+	},
+	"security_none": {
+		"message": "None (plain)",
+		"description": "Label of the connection security without encryption."
+	}
+}

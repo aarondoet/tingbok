@@ -11,7 +11,7 @@ import MailAdmin from "./MailAdmin.svelte";
 vi.mock("./i18n.gen.js", async () => {
 	const { englishMessages } =
 		await import("../../../../tests/helpers/plugin-samples.ts");
-	const { default: messages } = await import("./messages/en.json");
+	const { default: messages } = await import("./messages/english.ts");
 	const texts = Object.fromEntries(
 		Object.entries(messages).map(([key, value]) => [
 			key,

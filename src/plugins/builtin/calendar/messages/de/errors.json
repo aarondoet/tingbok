@@ -1,0 +1,54 @@
+{
+	"error_generic": {
+		"message": "Etwas ist schiefgegangen. Versuche es erneut.",
+		"description": "Fallback error message for a calendar action."
+	},
+	"error_sign_in_required": {
+		"message": "Melde dich an, um deine Kalender zu nutzen.",
+		"description": "Error: the action needs a signed-in user."
+	},
+	"error_account_unreachable": {
+		"message": "Der Server ist nicht erreichbar oder die Anmeldung ist fehlgeschlagen.",
+		"description": "Error: the CalDAV server is unreachable or refused the login."
+	},
+	"error_account_address_refused": {
+		"message": "Diese Serveradresse ist nicht erlaubt. Verwende eine https://-Adresse eines öffentlichen Servers.",
+		"description": "Error: the account address is refused by the address rules."
+	},
+	"error_password_required": {
+		"message": "Gib das Passwort ein.",
+		"description": "Error: a password is needed and none is stored."
+	},
+	"error_calendar_not_found": {
+		"message": "Dieser Kalender steht dir nicht zur Verfügung.",
+		"description": "Error: the calendar does not exist or the user may not use it."
+	},
+	"error_default_needs_push": {
+		"message": "Ein Standardkalender muss Termine empfangen.",
+		"description": "Error: the default calendar must be one that receives events."
+	},
+	"error_source_kind_unknown": {
+		"message": "Diese Art von Termin ist nicht bekannt.",
+		"description": "Error: the event kind is not registered."
+	},
+	"error_account_not_found": {
+		"message": "Dieses Konto gibt es nicht mehr.",
+		"description": "Error: the account was removed."
+	},
+	"error_calendar_not_shared": {
+		"message": "Dieser Block nennt einen Kalender, der nicht geteilt ist. Ein Protokoll zeigt nur geteilte Kalender.",
+		"description": "Angezeigt, wenn ein Block einen Kalender nennt, der kein geteilter Kalender ist; das Speichern oder Veröffentlichen wird abgelehnt."
+	},
+	"error_block_invalid": {
+		"message": "Die Einstellungen dieses Blocks sind ungültig.",
+		"description": "Angezeigt, wenn die Kopfdaten eines Kalenderblocks nicht gelesen werden können."
+	},
+	"error_protocol_not_found": {
+		"message": "Das Protokoll wurde nicht gefunden.",
+		"description": "Angezeigt, wenn das Protokoll eines Kalenderblocks nicht existiert."
+	},
+	"error_forbidden": {
+		"message": "Die Live-Termine dieses Entwurfs sind nicht verfügbar.",
+		"description": "Angezeigt, wenn die Leseberechtigung für den internen Text eines Entwurfs fehlt, den die Live-Termine brauchen."
+	}
+}

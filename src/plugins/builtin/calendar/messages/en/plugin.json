@@ -1,0 +1,33 @@
+{
+	"title": "Calendars",
+	"description": "Connect CalDAV calendar accounts, send the app's events (meetings, deadlines) to them and let people choose what they receive.",
+	"permission_read": {
+		"message": "Use calendars",
+		"description": "Label of the permission to connect your own calendar accounts and choose what they receive."
+	},
+	"permission_create_event": {
+		"message": "Create calendar events",
+		"description": "Label of the permission to create events in writable calendars."
+	},
+	"permission_shared_names": {
+		"message": "Read shared calendar names",
+		"description": "Label of the permission to see the names of the shared calendars, which a meeting type's settings list as receivers. Held by anyone who manages a meeting type."
+	},
+	"permission_manage": {
+		"message": "Manage shared calendars",
+		"description": "Label of the permission to configure shared calendar accounts and the instance's calendar settings."
+	},
+	"scope_own": {
+		"message": "Your calendar",
+		"description": "Scope label of a calendar that belongs to the signed-in user's own account."
+	},
+	"scope_shared": {
+		"message": "Shared",
+		"description": "Scope label of a calendar of the instance's shared account."
+	},
+	"setting_shared_calendar": {
+		"message": "Shared calendar",
+		"description": "Label of the meeting type setting that names the shared calendar for its events."
+	},
+	"docs_calendar": "Lists the upcoming events of shared calendars. The range is an ISO duration such as P30D (30 days) after the protocol's date."
+}

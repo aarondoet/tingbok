@@ -1,0 +1,94 @@
+{
+	"print_button": {
+		"message": "Print",
+		"description": "Button that opens the print dialog of a protocol."
+	},
+	"print_dialog_title": {
+		"message": "Print",
+		"description": "Title of the print dialog."
+	},
+	"print_printer": {
+		"message": "Printer",
+		"description": "Label of the printer choice in the print dialog."
+	},
+	"print_copies": {
+		"message": "Copies",
+		"description": "Label of the number of copies in the print dialog."
+	},
+	"print_sides": {
+		"message": "Sides",
+		"description": "Label of the sides choice in the print dialog."
+	},
+	"print_color": {
+		"message": "Colour",
+		"description": "Label of the colour mode choice in the print dialog."
+	},
+	"print_version": {
+		"message": "Version",
+		"description": "Label of the choice between the public and the internal version in the print dialog."
+	},
+	"print_submit": {
+		"message": "Print",
+		"description": "Submit button of the print dialog."
+	},
+	"print_cancel": {
+		"message": "Cancel",
+		"description": "Button that closes the print dialog without printing."
+	},
+	"print_queued": {
+		"message": "The job is queued.",
+		"description": "Announcement after a print job was queued."
+	},
+	"print_error": {
+		"message": "The job could not be queued: {$reason}",
+		"description": "Error shown when a print job could not be queued. {$reason} is the reason in short words."
+	},
+	"print_no_printer": {
+		"message": "No printer is configured.",
+		"description": "Shown in the print dialog when the administrator configured no printer."
+	},
+	"sides_one_sided": {
+		"message": "One-sided",
+		"description": "Choice of sides: one side of each sheet."
+	},
+	"sides_long_edge": {
+		"message": "Two-sided, long edge",
+		"description": "Choice of sides: both sides, turned on the long edge."
+	},
+	"sides_short_edge": {
+		"message": "Two-sided, short edge",
+		"description": "Choice of sides: both sides, turned on the short edge."
+	},
+	"color_color": {
+		"message": "Colour",
+		"description": "Choice of colour mode: colour."
+	},
+	"color_monochrome": {
+		"message": "Black and white",
+		"description": "Choice of colour mode: monochrome."
+	},
+	"version_public": {
+		"message": "Public",
+		"description": "Choice of the public version of a protocol."
+	},
+	"version_internal": {
+		"message": "Internal",
+		"description": "Choice of the internal version of a protocol."
+	},
+	"print_again": {
+		"message": "Print again",
+		"description": "Button that queues a new job for a job whose status is unknown."
+	},
+	"print_again_title": {
+		"message": "Print again?",
+		"description": "Title of the confirmation before printing a job again."
+	},
+	"print_again_message": {
+		"message": "The earlier job may already have printed. Printing again can print the document twice.",
+		"description": "Explains the risk of printing a job again when its status is unknown."
+	},
+	"print_again_confirm": {
+		"message": "Print again",
+		"description": "Confirm button of the print-again confirmation."
+	}
+}

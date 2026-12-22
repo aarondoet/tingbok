@@ -1,0 +1,16 @@
+{
+	"title": "Mail",
+	"description": "Send the stored PDF of a published protocol to the recipients of its meeting type, send test mail, and keep a delivery log for administrators.",
+	"permission_manage": {
+		"message": "Manage mail",
+		"description": "Label of the permission to read the mail delivery log, retry failed mails and send test mail."
+	},
+	"rule_action_invitation": {
+		"message": "Invitation",
+		"description": "Title of the rule action that mails an invitation to a meeting's recipients, with its agenda."
+	},
+	"rule_action_lock_notice": {
+		"message": "Agenda lock notice",
+		"description": "Title of the rule action that tells the recipients that a meeting's agenda is locked."
+	}
+}

@@ -1,0 +1,94 @@
+{
+	"setting_smtp": {
+		"message": "SMTP-Server",
+		"description": "Überschrift der Einstellungen für den ausgehenden Mailserver."
+	},
+	"setting_smtp_host": {
+		"message": "Host",
+		"description": "Bezeichnung der Einstellung für den Hostnamen des SMTP-Servers."
+	},
+	"setting_smtp_port": {
+		"message": "Port",
+		"description": "Bezeichnung der Einstellung für den Port des SMTP-Servers."
+	},
+	"setting_smtp_security": {
+		"message": "Verbindungssicherheit",
+		"description": "Bezeichnung der Einstellung, wie die Verbindung zum SMTP-Server gesichert wird."
+	},
+	"setting_smtp_user": {
+		"message": "Benutzername",
+		"description": "Bezeichnung der Einstellung für den Benutzernamen bei der Anmeldung am SMTP-Server."
+	},
+	"setting_smtp_password": {
+		"message": "Passwort",
+		"description": "Bezeichnung der geheimen Einstellung für das Passwort bei der Anmeldung am SMTP-Server. Der gespeicherte Wert wird nie wieder angezeigt."
+	},
+	"setting_smtp_from": {
+		"message": "Absenderadresse",
+		"description": "Bezeichnung der Einstellung für die Adresse, von der E-Mails gesendet werden."
+	},
+	"setting_sends_per_minute": {
+		"message": "E-Mails pro Minute",
+		"description": "Bezeichnung der Einstellung, die begrenzt, wie viele E-Mails pro Minute insgesamt gesendet werden."
+	},
+	"setting_log_retention_days": {
+		"message": "Versandprotokoll aufbewahren (Tage)",
+		"description": "Bezeichnung der Einstellung, wie viele Tage das Versandprotokoll seine Einträge behält."
+	},
+	"setting_recipients": {
+		"message": "Empfänger",
+		"description": "Bezeichnung der Einstellung der Besprechungsart, die festlegt, wer das veröffentlichte Protokoll erhält."
+	},
+	"setting_recipient_target": {
+		"message": "Adresse oder @Handle",
+		"description": "Bezeichnung einer Empfängerzeile: eine E-Mail-Adresse oder das Handle einer Person oder Personengruppe."
+	},
+	"setting_recipient_access": {
+		"message": "Fassung",
+		"description": "Bezeichnung einer Empfängerzeile: welche Fassung des Protokolls der Empfänger erhält."
+	},
+	"setting_dry_run": {
+		"message": "Probelauf",
+		"description": "Bezeichnung der Einstellung der Besprechungsart, die die E-Mails einer Veröffentlichung nur protokolliert, ohne sie zu senden."
+	},
+	"setting_templates": {
+		"message": "Vorlagen",
+		"description": "Bezeichnung der Einstellung der Besprechungsart mit Betreff und Text je Sprache."
+	},
+	"setting_template_en": {
+		"message": "Englisch",
+		"description": "Überschrift der englischen Vorlagen."
+	},
+	"setting_template_de": {
+		"message": "Deutsch",
+		"description": "Überschrift der deutschen Vorlagen."
+	},
+	"setting_template_subject": {
+		"message": "Betreff",
+		"description": "Bezeichnung der Betreffzeile der Vorlage; Liquid-Variablen sind erlaubt."
+	},
+	"setting_template_body": {
+		"message": "Text",
+		"description": "Bezeichnung des Textes der Vorlage; Liquid-Variablen sind erlaubt."
+	},
+	"access_public": {
+		"message": "Öffentliche Fassung",
+		"description": "Bezeichnung der Auswahl, die die öffentliche Fassung eines Protokolls sendet."
+	},
+	"access_internal": {
+		"message": "Interne Fassung",
+		"description": "Bezeichnung der Auswahl, die die interne Fassung mit den internen Teilen sendet."
+	},
+	"security_starttls": {
+		"message": "STARTTLS",
+		"description": "Bezeichnung der Verbindungssicherheit, die eine unverschlüsselte Verbindung mit STARTTLS absichert."
+	},
+	"security_tls": {
+		"message": "TLS",
+		"description": "Bezeichnung der Verbindungssicherheit, die von Beginn an per TLS verbindet."
+	},
+	"security_none": {
+		"message": "Keine (unverschlüsselt)",
+		"description": "Bezeichnung der Verbindungssicherheit ohne Verschlüsselung."
+	}
+}
