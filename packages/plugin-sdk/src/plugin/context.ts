@@ -647,9 +647,26 @@ export interface Availability {
  */
 export type PluginEnvValues = Readonly<Record<string, unknown>>;
 
+/** The Valibot schemas of a plugin's environment variables, by name: its manifest's `env` or `secrets`. */
+export type PluginEnvSchemas = Readonly<Record<string, GenericSchema>>;
+
+/**
+ * The type of `ctx.env` for a manifest's `env` and `secrets`: each name holds the output of its schema. A
+ * manifest that declares none gives `PluginEnvValues`'s loose type.
+ */
+export type PluginEnvOf<
+	Env extends PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas,
+> = {
+	readonly [K in keyof Env]: InferOutput<Env[K]>;
+} & {
+	readonly [K in keyof Secrets]: InferOutput<Secrets[K]>;
+};
+
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
 	A extends ActionDeclarations = ActionDeclarations,
+	Values extends PluginEnvValues = PluginEnvValues,
 > {
 	id: PluginId;
 	/** This plugin's own SemVer version. */
@@ -657,8 +674,8 @@ export interface ServerContext<
 	db: PluginDb;
 	logger: Logger;
 	config: Readonly<InstanceConfig>;
-	/** The plugin's own environment variables (see `PluginEnvValues`). */
-	env: PluginEnvValues;
+	/** The plugin's own environment variables (see `PluginEnvOf`); typed when `defineServer` gets the manifest. */
+	env: Values;
 	settings: Settings<S>;
 	hooks: Hooks;
 	actions: Actions<A>;

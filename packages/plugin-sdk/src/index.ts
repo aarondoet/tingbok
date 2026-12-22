@@ -17,7 +17,12 @@ export {
 	definePlugin,
 	type PageLoads,
 } from "./plugin/define.ts";
-export type { ClientEntry, NoActions, ServerEntry } from "./plugin/define.ts";
+export type {
+	ClientEntry,
+	NoActions,
+	PluginEnvDeclaration,
+	ServerEntry,
+} from "./plugin/define.ts";
 export { ActionAbort, ManifestValidationError } from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";

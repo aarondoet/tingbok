@@ -4,7 +4,7 @@
 import type { GenericSchema, ObjectEntries, ObjectSchema } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
 import type { SyntaxContribution } from "../syntax/types.ts";
-import type { SettingsSchemas } from "./context.ts";
+import type { PluginEnvSchemas, SettingsSchemas } from "./context.ts";
 import { type ManifestIssue, ManifestValidationError } from "./errors.ts";
 import type { HookPointDef } from "./hooks.ts";
 import { isPluginId, type PluginId } from "./id.ts";
@@ -22,7 +22,11 @@ export interface PluginDependencies {
 	recommended?: Record<PluginId, string>;
 }
 
-export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
+export interface PluginManifest<
+	S extends SettingsSchemas = SettingsSchemas,
+	Env extends PluginEnvSchemas = PluginEnvSchemas,
+	Secrets extends PluginEnvSchemas = PluginEnvSchemas,
+> {
 	id: PluginId;
 	/** SemVer 2.0, pre-releases allowed. */
 	version: string;
@@ -56,12 +60,12 @@ export interface PluginManifest<S extends SettingsSchemas = SettingsSchemas> {
 	 * value as text (trimmed, or undefined when unset or empty), runs the schema at startup, and gives the parsed
 	 * output to the plugin as `ctx.env`. A schema that accepts `undefined` makes the variable optional.
 	 */
-	env?: Readonly<Record<string, GenericSchema>>;
+	env?: Env;
 	/**
 	 * Confidential variables, by name, checked like `env`. Each may be given as the variable, as a file named in
 	 * `NAME_FILE`, or as a mounted secret in the secrets directory, as the host's own secrets are.
 	 */
-	secrets?: Readonly<Record<string, GenericSchema>>;
+	secrets?: Secrets;
 }
 
 /** A variable name: upper case letters, digits and underscores. */

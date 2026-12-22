@@ -45,7 +45,11 @@ import {
 	userOfToken,
 } from "./feed.ts";
 import { createKindRegistry, kindChoicesOf, saveKindChoice } from "./kinds.ts";
-import { globalSettings, REMOVE_MODES, typeSettings } from "./manifest.ts";
+import manifest, {
+	globalSettings,
+	REMOVE_MODES,
+	typeSettings,
+} from "./manifest.ts";
 import {
 	account,
 	calendar,
@@ -313,6 +317,7 @@ function typeIdOf(context: unknown): string | undefined {
 const nowInstant = () => Temporal.Now.instant();
 
 export default defineServer({
+	manifest,
 	actions: declared,
 	setup: (ctx) => {
 		const registry = createKindRegistry();

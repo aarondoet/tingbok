@@ -1,7 +1,15 @@
 import type { Component } from "svelte";
+import * as v from "valibot";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { ClientContext, ServerContext } from "./context.ts";
+import type {
+	ClientContext,
+	PluginEnvValues,
+	ServerContext,
+} from "./context.ts";
 import type { AccessChecker } from "../syntax/types.ts";
+import type { OutboundPolicy } from "../outbound/policy.ts";
+import { outboundAllowList } from "../outbound/allow-list.ts";
+import type { ServerEntry } from "./define.ts";
 import { defineClient, defineServer } from "./define.ts";
 
 describe("defineServer and defineClient", () => {
@@ -47,5 +55,43 @@ describe("defineServer pages", () => {
 				setup: () => undefined,
 			}),
 		).toThrow("The page / loads query, which is not a declared action");
+	});
+});
+
+describe("ctx.env", () => {
+	it("is typed by the output of each schema in the manifest's env and secrets", () => {
+		const declaration = {
+			env: {
+				LIMIT: v.optional(v.pipe(v.string(), v.transform(Number), v.integer())),
+				ALLOW_PRIVATE: outboundAllowList,
+			},
+			secrets: { TOKEN: v.pipe(v.string(), v.minLength(20)) },
+		};
+		const server = defineServer({
+			manifest: declaration,
+			actions: {},
+			setup: (ctx) => {
+				expectTypeOf(ctx.env.LIMIT).toEqualTypeOf<number | undefined>();
+				expectTypeOf(ctx.env.ALLOW_PRIVATE).toEqualTypeOf<OutboundPolicy>();
+				expectTypeOf(ctx.env.TOKEN).toEqualTypeOf<string>();
+				// @ts-expect-error a name the manifest does not declare is not in ctx.env
+				void ctx.env.UNDECLARED;
+			},
+		});
+		// The host holds every plugin's entry in one type, whatever its `env`.
+		const held: ServerEntry<never, unknown> = server;
+		expect(held.kind).toBe("server");
+	});
+
+	it("is the loose PluginEnvValues when the entry gets no manifest", () => {
+		defineServer((ctx) => {
+			expectTypeOf(ctx.env).toEqualTypeOf<PluginEnvValues>();
+		});
+		defineServer({
+			actions: {},
+			setup: (ctx) => {
+				expectTypeOf(ctx.env).toEqualTypeOf<PluginEnvValues>();
+			},
+		});
 	});
 });

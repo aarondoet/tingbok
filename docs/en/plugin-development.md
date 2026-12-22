@@ -279,6 +279,21 @@ The host reads each variable as text, trimmed, or undefined when it is unset or 
 
 An outbound allow-list is `outboundAllowList` from the SDK, a schema whose output is the parsed policy of ADR 0067. A plugin has at most one, and `ctx.http` applies it, so a private address is reached only when the operator names its host there; a plugin without one gets no private address and no plain HTTP. The calendar's `CALDAV_ALLOW_PRIVATE` and the printers' `PRINTER_ALLOW_PRIVATE` are declared this way.
 
+To type `ctx.env`, pass the manifest to `defineServer`. Each name then has the type of its schema's output, and a name the manifest does not declare is a type error:
+
+```ts
+// server.ts
+import manifest from "./manifest.ts";
+
+export default defineServer({
+  manifest, // ctx.env.MYORG_BUDGET_LIMIT is a number
+  actions,
+  setup: (ctx) => { /* … */ },
+});
+```
+
+Without `manifest`, `ctx.env` is a loose record of unknown values.
+
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.

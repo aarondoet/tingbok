@@ -279,6 +279,21 @@ Der Host liest jede Variable als Text, ohne umgebende Leerzeichen, oder als `und
 
 Eine Erlaubnisliste für ausgehende Anfragen ist `outboundAllowList` aus dem SDK, ein Schema, dessen Ausgabe die geparste Richtlinie aus ADR 0067 ist. Ein Plugin hat höchstens eine, und `ctx.http` wendet sie an: eine private Adresse wird nur erreicht, wenn der Betreiber ihren Host dort nennt; ein Plugin ohne solche Liste bekommt weder private Adressen noch Klartext-HTTP. Die `CALDAV_ALLOW_PRIVATE` des Kalenders und die `PRINTER_ALLOW_PRIVATE` der Drucker sind so deklariert.
 
+Um `ctx.env` zu typisieren, übergib das Manifest an `defineServer`. Jeder Name hat dann den Typ der Ausgabe seines Schemas, und ein Name, den das Manifest nicht deklariert, ist ein Typfehler:
+
+```ts
+// server.ts
+import manifest from "./manifest.ts";
+
+export default defineServer({
+  manifest, // ctx.env.MYORG_BUDGET_LIMIT ist eine Zahl
+  actions,
+  setup: (ctx) => { /* … */ },
+});
+```
+
+Ohne `manifest` ist `ctx.env` ein loses Verzeichnis unbekannter Werte.
+
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.

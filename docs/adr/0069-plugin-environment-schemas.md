@@ -21,6 +21,6 @@ Valibot schemas are code, so they cannot be written into the generated module th
 ## Consequences
 
 - A plugin states the value it accepts in Valibot, including required values, numbers and secrets with a minimum length. A value the schema rejects stops the start, as a host variable does.
-- `ctx.env` values are typed `unknown` in the SDK for now. Typing them from the manifest is a later change.
+- `ctx.env` is typed by the manifest's schemas when the entry passes the manifest as `defineServer({ manifest, … })`: each name is its schema's output, and a name the manifest does not declare is a type error. Without `manifest`, `ctx.env` is a loose record. (Amended 2026-12-22: the typing, which this bullet earlier left for later, is now in the SDK.)
 - The command-line bundles now include the plugin manifests and so the plugins' message modules. `npm run build` is the check: `build/config-check.js` must still start, and it does.
 - ADR 0068's `kind` field and its build-time validation of values are replaced by this ADR. Its names, owners and the generated module stay.
