@@ -16,22 +16,27 @@ export function pluginMessagePrefix(id: PluginId): string {
 	return `plugin_${namespace.replaceAll("-", "_")}_${name.replaceAll("-", "_")}_`;
 }
 
-/** The short keys of a plugin's own messages: the keys of every `messages/<locale>.json`, sorted. */
+/**
+ * The short keys of a plugin's own messages: the keys of every `messages/<locale>.json` and of
+ * every JSON file below a `messages/<locale>/` folder, sorted.
+ */
 export function ownMessageKeys(dir: string): string[] {
 	const folder = join(dir, PLUGIN_FOLDERS.messages);
 	if (!existsSync(folder)) return [];
 	const keys = new Set<string>();
-	for (const name of readdirSync(folder)) {
-		if (!name.endsWith(".json")) continue;
-		const catalogue: unknown = JSON.parse(
-			readFileSync(join(folder, name), "utf8"),
-		);
+	for (const entry of readdirSync(folder, {
+		recursive: true,
+		withFileTypes: true,
+	})) {
+		if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+		const path = join(entry.parentPath, entry.name);
+		const catalogue: unknown = JSON.parse(readFileSync(path, "utf8"));
 		if (
 			typeof catalogue !== "object" ||
 			catalogue === null ||
 			Array.isArray(catalogue)
 		) {
-			throw new Error(`${join(folder, name)} must be a JSON object`);
+			throw new Error(`${path} must be a JSON object`);
 		}
 		for (const key of Object.keys(catalogue)) keys.add(key);
 	}

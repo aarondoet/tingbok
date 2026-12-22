@@ -1,0 +1,94 @@
+{
+	"print_button": {
+		"message": "Drucken",
+		"description": "Schaltfläche, die den Druckdialog eines Protokolls öffnet."
+	},
+	"print_dialog_title": {
+		"message": "Drucken",
+		"description": "Titel des Druckdialogs."
+	},
+	"print_printer": {
+		"message": "Drucker",
+		"description": "Bezeichnung der Druckerwahl im Druckdialog."
+	},
+	"print_copies": {
+		"message": "Kopien",
+		"description": "Bezeichnung der Anzahl der Kopien im Druckdialog."
+	},
+	"print_sides": {
+		"message": "Seiten",
+		"description": "Bezeichnung der Seitenwahl im Druckdialog."
+	},
+	"print_color": {
+		"message": "Farbe",
+		"description": "Bezeichnung der Farbwahl im Druckdialog."
+	},
+	"print_version": {
+		"message": "Fassung",
+		"description": "Bezeichnung der Wahl zwischen öffentlicher und interner Fassung im Druckdialog."
+	},
+	"print_submit": {
+		"message": "Drucken",
+		"description": "Absendeschaltfläche des Druckdialogs."
+	},
+	"print_cancel": {
+		"message": "Abbrechen",
+		"description": "Schaltfläche, die den Druckdialog ohne Drucken schließt."
+	},
+	"print_queued": {
+		"message": "Der Auftrag ist eingereiht.",
+		"description": "Ankündigung, nachdem ein Druckauftrag eingereiht wurde."
+	},
+	"print_error": {
+		"message": "Der Auftrag konnte nicht eingereiht werden: {$reason}",
+		"description": "Fehler, wenn ein Druckauftrag nicht eingereiht werden konnte. {$reason} ist der Grund in knappen Worten."
+	},
+	"print_no_printer": {
+		"message": "Es ist kein Drucker eingerichtet.",
+		"description": "Im Druckdialog, wenn der Administrator keinen Drucker eingerichtet hat."
+	},
+	"sides_one_sided": {
+		"message": "Einseitig",
+		"description": "Seitenwahl: eine Seite je Blatt."
+	},
+	"sides_long_edge": {
+		"message": "Beidseitig, lange Kante",
+		"description": "Seitenwahl: beide Seiten, an der langen Kante gewendet."
+	},
+	"sides_short_edge": {
+		"message": "Beidseitig, kurze Kante",
+		"description": "Seitenwahl: beide Seiten, an der kurzen Kante gewendet."
+	},
+	"color_color": {
+		"message": "Farbe",
+		"description": "Farbwahl: farbig."
+	},
+	"color_monochrome": {
+		"message": "Schwarzweiß",
+		"description": "Farbwahl: schwarzweiß."
+	},
+	"version_public": {
+		"message": "Öffentlich",
+		"description": "Wahl der öffentlichen Fassung eines Protokolls."
+	},
+	"version_internal": {
+		"message": "Intern",
+		"description": "Wahl der internen Fassung eines Protokolls."
+	},
+	"print_again": {
+		"message": "Erneut drucken",
+		"description": "Schaltfläche, die einen neuen Auftrag für einen Auftrag mit unbekanntem Status einreiht."
+	},
+	"print_again_title": {
+		"message": "Erneut drucken?",
+		"description": "Titel der Bestätigung vor dem erneuten Drucken."
+	},
+	"print_again_message": {
+		"message": "Der frühere Auftrag könnte schon gedruckt worden sein. Erneutes Drucken kann das Dokument doppelt ausgeben.",
+		"description": "Erklärt das Risiko, einen Auftrag mit unbekanntem Status erneut zu drucken."
+	},
+	"print_again_confirm": {
+		"message": "Erneut drucken",
+		"description": "Bestätigungsschaltfläche der Bestätigung zum erneuten Drucken."
+	}
+}

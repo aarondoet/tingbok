@@ -1,0 +1,28 @@
+{
+	"title": "Drucken",
+	"description": "Protokolle und ihre Blöcke auf den vom Administrator eingerichteten Druckern über IPP drucken und den Status jedes Auftrags verfolgen.",
+	"permission_print": {
+		"message": "Protokolle drucken",
+		"description": "Bezeichnung der Berechtigung, Protokolle und Blöcke zu drucken."
+	},
+	"permission_manage": {
+		"message": "Drucker verwalten",
+		"description": "Bezeichnung der Berechtigung, Drucker einzurichten und zu prüfen."
+	},
+	"setting_printers": {
+		"message": "Drucker",
+		"description": "Titel der globalen Einstellung mit den eingerichteten Druckern."
+	},
+	"setting_default_printer": {
+		"message": "Standarddrucker",
+		"description": "Titel der Einstellung für den Drucker, der zuerst gewählt wird."
+	},
+	"setting_max_copies": {
+		"message": "Höchstzahl der Kopien",
+		"description": "Titel der Einstellung, die die Kopien eines Auftrags begrenzt."
+	},
+	"setting_preferred_printer": {
+		"message": "Bevorzugter Drucker",
+		"description": "Titel der Benutzereinstellung für den Drucker, der für die Person zuerst gewählt wird."
+	}
+}

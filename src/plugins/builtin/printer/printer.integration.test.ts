@@ -13,7 +13,7 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
-import en from "./messages/en.json" with { type: "json" };
+import en from "./messages/english.ts";
 import { JOB_STATE } from "./ipp.ts";
 import { printJob } from "./schema.ts";
 import type { PrinterExports } from "./types.ts";

@@ -1,0 +1,91 @@
+{
+	"api_keys_title": "API-Schlüssel",
+	"api_keys_intro": "API-Schlüssel erlauben einer Systemanbindung, Tingbok ohne Benutzerkonto anzusprechen. Jeder Schlüssel hat genau die angekreuzten Berechtigungen auf allen Besprechungstypen. Das Geheimnis wird nur einmal angezeigt, wenn der Schlüssel angelegt wird. Ein widerrufener Schlüssel wirkt sofort nicht mehr.",
+	"api_keys_caption": "API-Schlüssel mit Berechtigungen, Ablauf und letzter Nutzung",
+	"api_keys_none": "Noch keine API-Schlüssel.",
+	"api_keys_column_name": "Name",
+	"api_keys_column_start": "Geheimnis beginnt mit",
+	"api_keys_column_scopes": "Berechtigungen",
+	"api_keys_column_status": "Status",
+	"api_keys_column_expires": "Läuft ab",
+	"api_keys_column_last_used": "Zuletzt genutzt",
+	"api_keys_column_actions": "Aktionen",
+	"api_keys_status_active": "Aktiv",
+	"api_keys_status_expired": "Abgelaufen",
+	"api_keys_status_revoked": "Widerrufen",
+	"api_keys_expires_never": "Nie",
+	"api_keys_last_used_never": "Noch nicht genutzt",
+	"api_keys_time": "{$at :datetime}",
+	"api_keys_revoke": "Widerrufen",
+	"api_keys_revoke_title": "Diesen Schlüssel widerrufen?",
+	"api_keys_revoke_consequence": "Jede Anbindung, die diesen Schlüssel nutzt, funktioniert sofort nicht mehr. Das lässt sich nicht rückgängig machen.",
+	"api_keys_revoked": "Der Schlüssel wurde widerrufen.",
+	"api_keys_already_revoked": "Der Schlüssel war bereits widerrufen.",
+	"api_keys_create_heading": "Schlüssel anlegen",
+	"api_keys_field_name": "Name",
+	"api_keys_field_scopes": "Berechtigungen",
+	"api_keys_field_scopes_help": "Der Schlüssel hat genau diese Berechtigungen auf allen Besprechungstypen. Eine Berechtigung, die andere einschließt, gewährt diese ebenfalls.",
+	"api_keys_field_expiry": "Läuft ab",
+	"api_keys_expiry_none": "Nie",
+	"api_keys_expiry_30": "In 30 Tagen",
+	"api_keys_expiry_90": "In 90 Tagen",
+	"api_keys_expiry_365": "In 365 Tagen",
+	"api_keys_expiry_until": "An einem Datum",
+	"api_keys_field_until": "Gültig bis einschließlich (Datum)",
+	"api_keys_create_submit": "Schlüssel anlegen",
+	"api_keys_created_title": "Schlüssel angelegt: Geheimnis jetzt kopieren",
+	"api_keys_created_intro": "Das Geheimnis wird nur jetzt angezeigt. Tingbok speichert nur einen Hash davon.",
+	"api_keys_secret_label": "Geheimnis",
+	"api_keys_error_scopes": "Wähle mindestens eine Berechtigung.",
+	"api_keys_error_until": "Wähle ein Datum nach heute.",
+	"api_keys_field_until_hint": "Ein Datum, z. B. 2027-06-30.",
+	"api_docs_title": "REST-API",
+	"api_docs_intro": "Jeder Vorgang liegt unter /api/v1 und antwortet mit JSON; die Texte der Protokolle antworten mit Markdown. Jeder Vorgang nennt die Berechtigung, die er braucht. Melden Sie sich mit einem API-Schlüssel im Authorization-Header (Bearer) oder mit einer angemeldeten Sitzung an.",
+	"api_docs_version": "Dies ist Version 1 der API. Änderungen, die bestehende Clients brechen, bekommen ein neues Versionspräfix; Ergänzungen nicht.",
+	"api_docs_openapi": "OpenAPI-3.1-Dokument (JSON)",
+	"api_docs_permission": "Berechtigung",
+	"api_docs_permission_none": "keine",
+	"api_docs_accepts": "Akzeptiert",
+	"api_docs_accepts_anyone": "jeden",
+	"api_docs_accepts_key": "einen API-Schlüssel",
+	"api_docs_accepts_session": "eine angemeldete Sitzung",
+	"api_docs_accepts_both": "einen API-Schlüssel oder eine angemeldete Sitzung",
+	"api_docs_diagnostics": "Die Diagnosen eines Protokolls listen seine Warnungen und Fehler, so wie die Editoren sie zeigen. Eine ignorierte Diagnose bleibt in der Liste und nennt, ob eine Unterdrückung sie ignoriert, deren Geltungsbereich und Begründung. Die öffentliche Fassung listet die Diagnosen des öffentlichen Textes; die interne Fassung braucht die interne Berechtigung.",
+	"api_docs_empty": "Auf dieser Instanz sind keine Vorgänge verfügbar.",
+	"api_docs_receiver_heading": {
+		"message": "Webhooks empfangen",
+		"description": "Überschrift des Abschnitts zum Empfang von Webhooks in der REST-API-Dokumentation"
+	},
+	"api_docs_receiver_intro": {
+		"message": "Webhooks sind keine Vorgänge dieser API. Tingbok sendet sie an eine Adresse, die ein Administrator einrichtet. Dieser Abschnitt richtet sich an alle, die die empfangende Seite schreiben.",
+		"description": "Einleitung des Abschnitts zum Empfang von Webhooks in der REST-API-Dokumentation"
+	},
+	"api_docs_receiver_request": {
+		"message": "Jedes Ereignis ist eine POST-Anfrage mit einem JSON-Körper, der die Felder id, type, at und data hat. Der Körper enthält nur Metadaten und Links, niemals den Text eines Protokolls.",
+		"description": "Beschreibt die Anfrage, die ein Webhook-Empfänger erhält"
+	},
+	"api_docs_receiver_headers": {
+		"message": "Jede Anfrage trägt X-Event-Id, für jeden Endpunkt und jeden Versuch gleich; X-Timestamp, den Zeitpunkt des Versuchs in Unix-Sekunden; und X-Signature.",
+		"description": "Nennt die Header, die ein Webhook-Empfänger erhält"
+	},
+	"api_docs_receiver_verify": {
+		"message": "X-Signature ist sha256= gefolgt von der HMAC-SHA256 des Zeitstempels, eines Punktes und der exakten Bytes des Körpers, geschlüsselt mit dem Geheimnis des Endpunkts (es beginnt mit whsec_). Vergleichen Sie die Werte in konstanter Zeit und weisen Sie die Anfrage ab, wenn sie nicht übereinstimmen.",
+		"description": "Erklärt, wie ein Webhook-Empfänger die Signatur prüft"
+	},
+	"api_docs_receiver_tolerance": {
+		"message": "Weisen Sie eine Anfrage ab, deren Zeitstempel mehr als 300 Sekunden von Ihrer Uhr abweicht. So ist begrenzt, wie lange eine mitgeschnittene Anfrage erneut eingespielt werden kann.",
+		"description": "Erklärt die Toleranz des Zeitstempels, die ein Webhook-Empfänger anwendet"
+	},
+	"api_docs_receiver_answer": {
+		"message": "Antworten Sie innerhalb von 10 Sekunden mit einem Status 2xx. Jeder andere Status, eine Weiterleitung (Weiterleitungen werden nicht verfolgt) oder keine rechtzeitige Antwort zählt als fehlgeschlagener Versuch.",
+		"description": "Erklärt, was ein Webhook-Empfänger beantworten muss"
+	},
+	"api_docs_receiver_retries": {
+		"message": "Ein fehlgeschlagener Versuch wird nach wachsenden Pausen wiederholt, beginnend bei 30 Sekunden und höchstens einer Stunde, bis zu neun Versuche insgesamt. Nach dem letzten wird die Zustellung als fehlgeschlagen markiert, und ein Administrator kann sie erneut senden.",
+		"description": "Erklärt, wie oft eine fehlgeschlagene Webhook-Zustellung wiederholt wird"
+	},
+	"api_docs_receiver_duplicates": {
+		"message": "Die Zustellung erfolgt mindestens einmal: Dasselbe Ereignis kann mehr als einmal ankommen, und Ereignisse kommen nicht zwingend in der Reihenfolge an. Erkennen Sie Dubletten anhand von X-Event-Id und verarbeiten Sie jedes Ereignis einmal.",
+		"description": "Erklärt, dass ein Webhook-Empfänger Dubletten und vertauschte Reihenfolge verkraften muss"
+	}
+}

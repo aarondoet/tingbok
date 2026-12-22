@@ -1,0 +1,78 @@
+{
+	"feed_heading": {
+		"message": "Calendar feed",
+		"description": "Heading of the section with the subscription link to the user's events."
+	},
+	"feed_intro": {
+		"message": "Subscribe to your events in a calendar app with this link. It shows the events you receive; you need no calendar account of your own for it.",
+		"description": "Explains the subscription link of the calendar feed."
+	},
+	"feed_create": {
+		"message": "Create feed link",
+		"description": "Button that creates the subscription link of the calendar feed."
+	},
+	"feed_rotate": {
+		"message": "Rotate link",
+		"description": "Button that replaces the subscription link; the old link then stops working."
+	},
+	"feed_turn_off": {
+		"message": "Turn off feed",
+		"description": "Button that turns the calendar feed off, so its link stops working."
+	},
+	"feed_active": {
+		"message": "A feed link is active. It is not shown again for security: rotate it to get a new one.",
+		"description": "Shown while the user has a calendar feed link."
+	},
+	"feed_none": {
+		"message": "No feed link yet.",
+		"description": "Shown while the user has no calendar feed link."
+	},
+	"feed_webcal_label": {
+		"message": "Subscription link (calendar app)",
+		"description": "Label of the webcal:// subscription link, which calendar apps open."
+	},
+	"feed_https_label": {
+		"message": "Subscription link (web address)",
+		"description": "Label of the https:// address of the calendar feed."
+	},
+	"feed_shown_once": {
+		"message": "Copy this link now. It is shown only once.",
+		"description": "Hint under the new subscription links, which are shown only once."
+	},
+	"feed_created": {
+		"message": "The feed link was created.",
+		"description": "Notice after the calendar feed link is created."
+	},
+	"feed_rotated": {
+		"message": "The feed link was rotated. The old link no longer works.",
+		"description": "Notice after the calendar feed link is rotated."
+	},
+	"feed_turned_off": {
+		"message": "The calendar feed was turned off.",
+		"description": "Notice after the calendar feed is turned off."
+	},
+	"feed_rotate_title": {
+		"message": "Rotate the feed link?",
+		"description": "Title of the confirmation before a feed link is rotated."
+	},
+	"feed_rotate_body": {
+		"message": "The current link stops working at once. Calendar apps subscribed with it receive no updates until the new link is added.",
+		"description": "Explains what rotating the calendar feed link does."
+	},
+	"feed_rotate_confirm": {
+		"message": "Rotate link",
+		"description": "Confirm button of the rotation of the calendar feed link."
+	},
+	"feed_turn_off_title": {
+		"message": "Turn off the calendar feed?",
+		"description": "Title of the confirmation before the calendar feed is turned off."
+	},
+	"feed_turn_off_body": {
+		"message": "The link stops working at once. Calendar apps subscribed with it receive no updates.",
+		"description": "Explains what turning off the calendar feed does."
+	},
+	"feed_turn_off_confirm": {
+		"message": "Turn off feed",
+		"description": "Confirm button of turning off the calendar feed."
+	}
+}

@@ -35,6 +35,22 @@ describe("readCatalogues", () => {
 	it("returns nothing for a missing directory", () => {
 		expect(readCatalogues(join(scratch(), "missing"))).toEqual([]);
 	});
+
+	it("also reads the JSON files below a locale folder, at any depth", () => {
+		const dir = scratch();
+		mkdirSync(join(dir, "de", "admin"), { recursive: true });
+		writeFileSync(join(dir, "de.json"), '{"a":"A"}');
+		writeFileSync(join(dir, "de", "b.json"), '{"b":"B"}');
+		writeFileSync(join(dir, "de", "admin", "c.json"), '{"c":"C"}');
+		writeFileSync(join(dir, "de", "notes.md"), "x");
+		expect(
+			readCatalogues(dir).map(({ path, locale }) => [path, locale]),
+		).toEqual([
+			[join(dir, "de.json"), "de"],
+			[join(dir, "de", "admin", "c.json"), "de"],
+			[join(dir, "de", "b.json"), "de"],
+		]);
+	});
 });
 
 describe("readSource", () => {

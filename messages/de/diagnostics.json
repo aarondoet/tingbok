@@ -1,0 +1,251 @@
+{
+	"diagnostic_schema_invalid": {
+		"message": "Die Kopfdaten oder Attribute entsprechen nicht dem Schema des Blocktyps.",
+		"description": "Front matter or attributes fail the block type's schema, including required fields that are missing."
+	},
+	"diagnostic_date_missing": {
+		"message": "Das Protokoll hat kein Datum.",
+		"description": "The protocol's front matter has no date."
+	},
+	"diagnostic_date_ambiguous": {
+		"message": "Ein anderes Protokoll dieses Typs hat dasselbe Datum und dieselbe Uhrzeit, daher ist die Reihenfolge unklar.",
+		"description": "Another protocol of the same type has the same date and time, so their order is ambiguous."
+	},
+	"diagnostic_duplicate_id": {
+		"message": "Diese ID wird in diesem Protokoll mehr als einmal verwendet.",
+		"description": "The same ID is used more than once in this protocol."
+	},
+	"diagnostic_body_not_allowed": {
+		"message": "Dieser Blocktyp hat keinen Textkörper.",
+		"description": "The block type is declared without a body, but the block has one."
+	},
+	"diagnostic_lint_crashed": {
+		"message": "Die Prüfung {$check} des Plugins {$plugin} ist beim Prüfen dieses Textes fehlgeschlagen, daher fehlen ihre Ergebnisse.",
+		"description": "Eine Prüfung eines Plugins (sein Hook lintBody oder die Regel mit dieser ID) hat einen Fehler ausgelöst oder eine nicht deklarierte Meldung geliefert. Plugin und Prüfung werden genannt."
+	},
+	"diagnostic_unknown_block": {
+		"message": "Der Blocktyp {$lang} ist nicht bekannt. Sein Inhalt bleibt als Code erhalten und verhindert die Veröffentlichung.",
+		"description": "A fenced block names a type that is not registered, or belongs to a disabled plugin."
+	},
+	"diagnostic_nesting": {
+		"message": "{$inner} darf nicht in {$outer} stehen.",
+		"description": "The nesting rules of the block type do not allow it at this position."
+	},
+	"diagnostic_external_image": {
+		"message": "Dieses Bild ist kein Anhang dieses Protokolls. Hänge die Datei stattdessen dem Protokoll an.",
+		"description": "The image source is a URL, a data URL, a path or otherwise not an attachment of the protocol."
+	},
+	"diagnostic_image_attachment": {
+		"message": "Dieses Bild verweist nicht auf einen verwendbaren Anhang dieses Protokolls.",
+		"description": "The image names an unknown attachment, a file that is not an image, or an internal attachment in public text."
+	},
+	"diagnostic_image_alt": {
+		"message": "Diesem Bild fehlt der Alternativtext.",
+		"description": "The image has no alternative text for people who cannot see it."
+	},
+	"diagnostic_unknown_id": {
+		"message": "Diese ID kommt vorher nicht vor. Sie wurde vielleicht von woanders kopiert.",
+		"description": "The ID is not known from an earlier occurrence."
+	},
+	"diagnostic_unresolved_mention": {
+		"message": "Kein Anbieter kennt diesen Namen.",
+		"description": "No provider claims this mention, or the handle in assignees."
+	},
+	"diagnostic_ambiguous_mention": {
+		"message": "Zwei Anbieter gleicher Priorität beanspruchen diesen Namen.",
+		"description": "Two providers of the same priority claim the same mention."
+	},
+	"diagnostic_archived_reference": {
+		"message": "Dies verweist auf eine archivierte Person oder Personengruppe.",
+		"description": "The reference names a person or people group that has been archived."
+	},
+	"diagnostic_assignees_without_people": {
+		"message": "Zuständige brauchen das Personen-Plugin, das deaktiviert ist. Der Wert bleibt erhalten.",
+		"description": "Assignees are set, but the people plugin is disabled."
+	},
+	"diagnostic_vote_unknown_name": {
+		"message": "Dieser Name steht nicht auf der Anwesenheitsliste.",
+		"description": "The vote names someone who is not in the attendee list."
+	},
+	"diagnostic_guest_vote": {
+		"message": "Gäste stimmen nicht ab, daher zählt diese Stimme nicht.",
+		"description": "The vote is cast in the name of a guest."
+	},
+	"diagnostic_majority_placeholder_not_allowed": {
+		"message": "Der Mehrheitsplatzhalter M ist hier nicht erlaubt.",
+		"description": "The majority placeholder is used where the meeting type or the category does not allow it."
+	},
+	"diagnostic_majority_not_evaluable": {
+		"message": "Der Mehrheitsplatzhalter M kann nicht ausgewertet werden.",
+		"description": "The majority cannot be worked out, because the data it needs is not available."
+	},
+	"diagnostic_unknown_category": {
+		"message": "Diese Kategorie ist nicht definiert.",
+		"description": "The motion names a category that the meeting type does not define."
+	},
+	"diagnostic_unknown_proposer": {
+		"message": "Keine Person passt zu diesem Antragsteller, oder mehr als eine.",
+		"description": "The proposer matches no person, or two people of the same priority."
+	},
+	"diagnostic_proposer_absent": {
+		"message": "Dieser Antragsteller steht nicht auf der Anwesenheitsliste. Der Antrag kann trotzdem schriftlich eingereicht worden sein.",
+		"description": "The proposer is known but was not present."
+	},
+	"diagnostic_reminder_relative": {
+		"message": "Eine relative Erinnerung zählt ab dem Zeitpunkt, zu dem das Protokoll ein Entwurf wird, nicht ab jetzt.",
+		"description": "A relative reminder is calculated from the draft moment."
+	},
+	"diagnostic_reminder_in_past": {
+		"message": "Diese Erinnerung liegt in der Vergangenheit und wird übersprungen.",
+		"description": "The reminder time has already passed."
+	},
+	"diagnostic_unknown_key": {
+		"message": "Nichts verwendet den Kopfdaten-Schlüssel {$key}.",
+		"description": "No part of the system claims this front matter key."
+	},
+	"diagnostic_internal_title": {
+		"message": "Dieser interne Teil hat keinen öffentlichen Titel.",
+		"description": "An internal part has no title that readers without internal access can see."
+	},
+	"diagnostic_redundant_internal": {
+		"message": "Diese interne Markierung ist innerhalb eines internen Teils überflüssig.",
+		"description": "The internal marker repeats an internal scope that already covers this text."
+	},
+	"diagnostic_unknown_flag": {
+		"message": "Die Markierung {$flag} ist nicht bekannt. Vielleicht ist intern gemeint.",
+		"description": "An attribute block has a bare word that no part of the system knows."
+	},
+	"diagnostic_unknown_status": {
+		"message": "Das Kontrollkästchen-Zeichen {$char} ist nicht bekannt. Stattdessen wird das Attribut status verwendet.",
+		"description": "The task line uses a checkbox character that no plugin registers."
+	},
+	"diagnostic_malformed_attributes": {
+		"message": "Dieser Attributblock ist fehlerhaft, daher bleibt der Text der Zeile unverändert.",
+		"description": "Ein Attributblock am Ende einer Aufgabenzeile lässt sich nicht lesen; er bleibt als Text erhalten."
+	},
+	"diagnostic_status_reopened": {
+		"message": "Dieser Status geht auf einen früheren Zustand zurück, der Punkt ist daher wieder offen.",
+		"description": "The status changed back to an earlier state."
+	},
+	"diagnostic_id_body_changed": {
+		"message": "Diese ID steht bei einem sehr anderen Text. Sie ist vielleicht die Kopie eines anderen Punkts.",
+		"description": "The same ID now has a body that differs a lot from the earlier one."
+	},
+	"diagnostic_malformed_suppression": {
+		"message": "Diese Unterdrückung kann nicht gelesen werden und hat daher keine Wirkung.",
+		"description": "The suppression is malformed, names no rule, or has an invalid reason."
+	},
+	"diagnostic_unknown_rule_id": {
+		"message": "Die Unterdrückung nennt die Regel {$ruleId}, die es nicht gibt.",
+		"description": "The suppression names a rule that no core rule and no bundled plugin registers."
+	},
+	"diagnostic_unsuppressible": {
+		"message": "Diese Unterdrückung nennt eine kritische Regel, die sich nicht ignorieren lässt.",
+		"description": "The suppression names a critical rule, so it has no effect."
+	},
+	"diagnostic_suppression_needs_reason": {
+		"message": "Um diesen Fehler zu ignorieren, braucht es eine Begründung. Ohne sie hat die Unterdrückung keine Wirkung.",
+		"description": "The suppression names an error without a reason. The error stays, and its own message is shown."
+	},
+	"diagnostic_unused_suppression": {
+		"message": "Diese Unterdrückung trifft auf keine Meldung zu.",
+		"description": "A rule ID in the suppression matches no diagnostic."
+	},
+	"expand_unknown_type": {
+		"message": "Es gibt keine Abkürzung „{$name}“.",
+		"description": "The first word of a shorthand line names no block type; the line stays as typed"
+	},
+	"expand_no_field": {
+		"message": "„{$field}“ ist kein Feld dieses Typs, daher lässt die Abkürzung es weg.",
+		"description": "A token of a shorthand line names a field, or a mention or tag, that the block type does not have"
+	},
+	"expand_unknown_field": {
+		"message": "Der Schlüssel „{$field}“ ist kein Feld dieses Typs, daher lässt die Abkürzung ihn weg.",
+		"description": "A key:value token of a shorthand line names no field of the block type"
+	},
+	"expand_invalid_value": {
+		"message": "Der Wert für „{$field}“ ist nicht gültig.",
+		"description": "A shorthand value could not be converted or does not fit the field's schema"
+	},
+	"expand_taskline_lines": {
+		"message": "Dieser Typ wird als Aufgabenzeile geschrieben, die nur eine Textzeile fasst.",
+		"description": "A shorthand line for a task line has more than one line of body text"
+	},
+	"expand_body_not_allowed": {
+		"message": "„{$name}“ hat keinen Textkörper.",
+		"description": "A shorthand line gives body text to a block type that declares no body"
+	},
+	"expand_repeated": {
+		"message": "„{$field}“ ist mehrfach angegeben; es gilt der letzte Wert.",
+		"description": "A shorthand line sets the same field twice"
+	},
+	"expand_time_without_date": {
+		"message": "Die Uhrzeit hat in „{$field}“ kein Datum, an das sie angehängt wird.",
+		"description": "A shorthand line gives a time of day, but no date for its datetime field"
+	},
+	"quick_fix_replace_with": {
+		"message": "Ersetzen durch {$value}",
+		"description": "Schnellkorrektur, die den Wert im Text durch den angezeigten Wert ersetzt (Datum, Name, Markierung, Status, Anhang oder Blocktyp)."
+	},
+	"quick_fix_rename_to": {
+		"message": "Umbenennen in {$value}",
+		"description": "Schnellkorrektur, die einen Schlüssel des Vorspanns in den angezeigten Schlüssel umbenennt."
+	},
+	"quick_fix_move_after_block": {
+		"message": "Nach dem Block verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus einem Block nach dessen Ende verschiebt."
+	},
+	"quick_fix_move_after_internal": {
+		"message": "Nach dem internen Teil verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus einem internen Teil nach dessen Ende verschiebt."
+	},
+	"quick_fix_move_after_list": {
+		"message": "Nach der Liste verschieben",
+		"description": "Schnellkorrektur, die einen Listenpunkt nach der ganzen Liste aus ihr herausverschiebt."
+	},
+	"quick_fix_move_before_section": {
+		"message": "Vor den Abschnitt verschieben",
+		"description": "Schnellkorrektur, die einen Knoten aus dem Abschnitt einer internen Überschrift direkt vor die Überschrift verschiebt."
+	},
+	"lintentry_level_info": "Info",
+	"lintentry_level_warn": "Warnung",
+	"lintentry_level_error": "Fehler",
+	"lintentry_level_critical": "Muss behoben werden",
+	"lintentry_details": "Details",
+	"lintentry_rule": "Regel: {$ruleId}",
+	"lintentry_ignore_instance": "Diese Stelle ignorieren",
+	"lintentry_ignore_instance_named": "Diese Stelle ignorieren: {$message}",
+	"lintentry_ignore_allow": "Ignorieren und Veröffentlichen erlauben",
+	"lintentry_ignore_allow_named": "Ignorieren und Veröffentlichen erlauben: {$message}",
+	"lintentry_ignore_agenda_item": "In diesem Tagesordnungspunkt ignorieren",
+	"lintentry_ignore_agenda_item_named": "In diesem Tagesordnungspunkt ignorieren: {$message}",
+	"lintentry_ignore_block": "In diesem Block ignorieren",
+	"lintentry_ignore_block_named": "In diesem Block ignorieren: {$message}",
+	"lintentry_go_to_text": "Zur Textstelle",
+	"lintentry_go_to_text_named": "Zur Textstelle: {$message}",
+	"lintentry_remove_ignore": "Ignorieren aufheben",
+	"lintentry_remove_ignore_named": "Ignorieren aufheben: {$message}",
+	"lintentry_reason_label": "Grund für das Ignorieren dieses Fehlers (erforderlich)",
+	"lintentry_reason_counter": "{$count :integer} von {$max :integer} Zeichen",
+	"lintentry_critical_notice": "Das muss vor dem Veröffentlichen behoben werden. Es kann nicht ignoriert werden.",
+	"lintentry_help_link": "Mehr zu dieser Regel",
+	"lintentry_help_link_named": "Mehr zu dieser Regel: {$message}",
+	"lintentry_ignored": "Ignoriert",
+	"lintentry_ignored_reason": "Ignoriert: {$reason}",
+	"lintentry_entry_label": "{$level}: {$message}",
+	"lintentry_marker_label": "{$level}: {$message}. Details und Aktionen anzeigen",
+	"lintentry_popover_label": "Details zum Problem",
+	"lintentry_popover_close": "Schließen",
+	"lintentry_announce_ignored": "Ignoriert: {$message}",
+	"lintentry_announce_removed": "Ignorieren aufgehoben: {$message}",
+	"lintentry_announce_unchanged": "Der Text ignoriert das bereits: {$message}",
+	"lintentry_announce_unavailable": "Der Text hat sich geändert, die Aktion konnte nicht angewendet werden.",
+	"lintentry_announce_reason_required": "Gib einen Grund mit höchstens 200 Zeichen in einer Zeile ein.",
+	"lintentry_announce_reason_conflict": "Dieser Tagesordnungspunkt ignoriert bereits andere Regeln aus einem anderen Grund. Nutze stattdessen „Diese Stelle ignorieren“.",
+	"lintentry_announce_unwritable_reason": "Dieser Grund lässt sich in einer Überschrift nicht schreiben. Nutze stattdessen „Diese Stelle ignorieren“.",
+	"lintentry_announce_failed": "Die Änderung wurde abgelehnt, der Text ist unverändert.",
+	"lintentry_fix_named": "{$label}: {$message}",
+	"lintentry_announce_fixed": "Behoben: {$label}",
+	"lintentry_fixes_label": "Schnelle Korrekturen",
+	"lintentry_announce_none_left": "Keine Probleme mehr."
+}

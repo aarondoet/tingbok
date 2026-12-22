@@ -1,0 +1,79 @@
+{
+	"language_picker_label": {
+		"message": "Language",
+		"description": "Label of the language picker"
+	},
+	"language_picker_submit": {
+		"message": "Change language",
+		"description": "Button that applies the language chosen in the picker"
+	},
+	"language_option": {
+		"message": "{$name} ({$uiName}) {$coverage :percent maximumFractionDigits=0}",
+		"description": "A language in the picker: its own name, its name in the current language, and how much of the interface is translated"
+	},
+	"language_option_same_name": {
+		"message": "{$name} {$coverage :percent maximumFractionDigits=0}",
+		"description": "A language in the picker whose own name is the same as in the current language"
+	},
+	"language_picker_unavailable": {
+		"message": "This language is not available.",
+		"description": "Error when the chosen language cannot be used"
+	},
+	"theme_system": {
+		"message": "Theme: as the system",
+		"description": "Name of the theme button while the page follows the operating system's light or dark setting; pressing it switches to light"
+	},
+	"theme_light": {
+		"message": "Theme: light",
+		"description": "Name of the theme button while the light theme is chosen; pressing it switches to dark"
+	},
+	"theme_dark": {
+		"message": "Theme: dark",
+		"description": "Name of the theme button while the dark theme is chosen; pressing it switches to following the system"
+	},
+	"shell_menu": {
+		"message": "Menu",
+		"description": "Button on small screens that opens the navigation"
+	},
+	"shell_nav_main": {
+		"message": "Main",
+		"description": "Name of the main navigation (screen readers add “navigation”)"
+	},
+	"shell_skip_to_main": {
+		"message": "Skip to main content",
+		"description": "First link on every page, visible when focused with the keyboard; jumps past the navigation"
+	},
+	"shell_home": {
+		"message": "Home",
+		"description": "Link to the start page in the main navigation"
+	},
+	"shell_version": {
+		"message": "Tingbok {$version}",
+		"description": "In the page footer: the software's name and the running version, e.g. “Tingbok 1.4.0”"
+	},
+	"home_title": {
+		"message": "Home",
+		"description": "Heading and browser tab title of the start page"
+	},
+	"language_option_unavailable": {
+		"message": "{$locale} (no longer available)",
+		"description": "The saved language in the language picker when its language pack is disabled"
+	},
+	"dashboard_upcoming": "Upcoming meetings",
+	"dashboard_recent": "Recent protocols",
+	"dashboard_upcoming_none": "No upcoming meetings.",
+	"dashboard_recent_none": "No recent protocols.",
+	"dashboard_all_link": "All protocols",
+	"shell_more": {
+		"message": "More",
+		"description": "Button in the main navigation that opens the less used sections"
+	},
+	"shell_user_menu": {
+		"message": "Your account",
+		"description": "Accessible name of the menu of the signed-in user: settings, administration and sign-out"
+	},
+	"shell_administration": {
+		"message": "Administration",
+		"description": "Link to the administration area and the title of its sidebar"
+	}
+}

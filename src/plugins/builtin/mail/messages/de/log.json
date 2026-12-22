@@ -1,0 +1,98 @@
+{
+	"state_queued": {
+		"message": "Eingereiht",
+		"description": "Status einer E-Mail, die auf den Versand oder einen neuen Versuch wartet."
+	},
+	"state_sending": {
+		"message": "Wird gesendet",
+		"description": "Status einer E-Mail, deren Versand läuft."
+	},
+	"state_sent": {
+		"message": "Gesendet",
+		"description": "Status einer E-Mail, die der Mailserver angenommen hat."
+	},
+	"state_failed": {
+		"message": "Fehlgeschlagen",
+		"description": "Status einer E-Mail, die nach dem letzten Versuch nicht gesendet werden konnte."
+	},
+	"state_omitted": {
+		"message": "Nicht gesendet",
+		"description": "Status eines Empfängers, der ausgelassen wurde, etwa eine Person ohne Adresse."
+	},
+	"state_dry_run": {
+		"message": "Probelauf",
+		"description": "Status einer E-Mail, die ein Probelauf nur protokolliert hat."
+	},
+	"reason_invalid_target": {
+		"message": "Der Empfänger ist weder eine E-Mail-Adresse noch ein Handle.",
+		"description": "Erläuterung im Versandprotokoll für einen Empfänger, der nicht gelesen werden kann."
+	},
+	"reason_unknown_handle": {
+		"message": "Keine Person und keine Personengruppe hat dieses Handle.",
+		"description": "Erläuterung im Versandprotokoll für ein Handle, zu dem niemand gehört."
+	},
+	"reason_people_unavailable": {
+		"message": "Das Plugin „Personen“ ist nicht aktiviert, Handles können nicht aufgelöst werden.",
+		"description": "Erläuterung im Versandprotokoll für ein Handle, wenn das Plugin „Personen“ aus ist."
+	},
+	"reason_archived": {
+		"message": "Die Person oder Personengruppe ist archiviert.",
+		"description": "Erläuterung im Versandprotokoll für einen archivierten Empfänger."
+	},
+	"reason_no_address": {
+		"message": "Die Person hat keine E-Mail-Adresse.",
+		"description": "Erläuterung im Versandprotokoll für eine Person ohne Adresse."
+	},
+	"reason_no_template": {
+		"message": "Keine Vorlage ist vollständig, daher wurde diese Mail nicht gesendet.",
+		"description": "Erläuterung im Versandprotokoll, wenn eine Veröffentlichung keine brauchbare Vorlage hat."
+	},
+	"reason_no_pdf": {
+		"message": "Das PDF dieser Fassung konnte nicht erzeugt werden.",
+		"description": "Erläuterung im Versandprotokoll, wenn das gespeicherte PDF fehlt."
+	},
+	"reason_not_configured": {
+		"message": "E-Mail ist nicht eingerichtet: der SMTP-Server oder die Absenderadresse fehlt.",
+		"description": "Fehler im Versandprotokoll, wenn eine E-Mail ansteht, aber kein SMTP-Server gesetzt ist."
+	},
+	"log_title": {
+		"message": "Versandprotokoll",
+		"description": "Überschrift des Versandprotokolls für Administratorinnen und Administratoren."
+	},
+	"log_empty": {
+		"message": "Es wurde noch keine E-Mail eingereiht.",
+		"description": "Hinweis, wenn das Versandprotokoll leer ist."
+	},
+	"log_column_to": {
+		"message": "Empfänger",
+		"description": "Spaltenüberschrift: die Adresse, an die eine E-Mail geht."
+	},
+	"log_column_subject": {
+		"message": "Betreff",
+		"description": "Spaltenüberschrift: der Betreff der E-Mail."
+	},
+	"log_column_state": {
+		"message": "Status",
+		"description": "Spaltenüberschrift: der Zustand des Versands."
+	},
+	"log_column_attempts": {
+		"message": "Versuche",
+		"description": "Spaltenüberschrift: wie oft der Versand versucht wurde."
+	},
+	"log_column_created": {
+		"message": "Eingereiht am",
+		"description": "Spaltenüberschrift: wann die E-Mail eingereiht wurde."
+	},
+	"log_retry": {
+		"message": "Erneut versuchen",
+		"description": "Schaltfläche, die eine fehlgeschlagene E-Mail erneut einreiht."
+	},
+	"log_retry_done": {
+		"message": "Die E-Mail wurde erneut eingereiht.",
+		"description": "Hinweis nach dem erneuten Einreihen einer fehlgeschlagenen E-Mail."
+	},
+	"log_failed": {
+		"message": "Das Versandprotokoll konnte nicht geladen werden.",
+		"description": "Fehler, wenn das Versandprotokoll nicht geladen werden kann."
+	}
+}

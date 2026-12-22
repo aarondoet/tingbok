@@ -1,0 +1,58 @@
+{
+	"state_queued": {
+		"message": "Eingereiht",
+		"description": "Status eines Druckauftrags, der auf das Senden wartet."
+	},
+	"state_submitting": {
+		"message": "Wird gesendet",
+		"description": "Status eines Druckauftrags, der gerade an den Drucker gesendet wird."
+	},
+	"state_submitted": {
+		"message": "Wird gedruckt",
+		"description": "Status eines Druckauftrags, den der Drucker angenommen hat und noch nicht beendet hat."
+	},
+	"state_completed": {
+		"message": "Gedruckt",
+		"description": "Status eines Druckauftrags, den der Drucker beendet hat."
+	},
+	"state_aborted": {
+		"message": "Vom Drucker abgebrochen",
+		"description": "Status eines Druckauftrags, den der Drucker abgebrochen hat."
+	},
+	"state_canceled": {
+		"message": "Abgebrochen",
+		"description": "Status eines Druckauftrags, der abgebrochen wurde."
+	},
+	"state_failed": {
+		"message": "Nicht gedruckt",
+		"description": "Status eines Druckauftrags, der nicht gesendet werden konnte oder vom Drucker abgelehnt wurde."
+	},
+	"state_unknown": {
+		"message": "Status unbekannt",
+		"description": "Status eines Druckauftrags, dessen Verbindung nach dem Senden abbrach. Er könnte gedruckt worden sein und wird deshalb nie automatisch erneut gesendet."
+	},
+	"jobs_title": {
+		"message": "Druckaufträge",
+		"description": "Überschrift der Liste der Druckaufträge der Person."
+	},
+	"jobs_empty": {
+		"message": "Noch keine Druckaufträge.",
+		"description": "Wird angezeigt, wenn die Person keine Druckaufträge hat."
+	},
+	"jobs_column_job": {
+		"message": "Auftrag",
+		"description": "Spalte der Druckauftragsliste: der Name des Auftrags."
+	},
+	"jobs_column_printer": {
+		"message": "Drucker",
+		"description": "Spalte der Druckauftragsliste: der Drucker."
+	},
+	"jobs_column_status": {
+		"message": "Status",
+		"description": "Spalte der Druckauftragsliste: der Status."
+	},
+	"jobs_failed": {
+		"message": "Die Druckaufträge konnten nicht geladen werden.",
+		"description": "Printer message jobs_failed."
+	}
+}

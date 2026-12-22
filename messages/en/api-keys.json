@@ -1,0 +1,250 @@
+{
+	"api_keys_title": {
+		"message": "API keys",
+		"description": "Title of the API keys admin page and its sidebar entry"
+	},
+	"api_keys_intro": {
+		"message": "API keys let a system integration call Tingbok without a user. Each key holds exactly the permissions you tick, on every meeting type. The secret is shown once, when the key is created. Revoke a key to stop it at once.",
+		"description": "Introduction on the API keys page"
+	},
+	"api_keys_caption": {
+		"message": "API keys with their permissions, expiry and last use",
+		"description": "Table caption of the API keys list (screen readers)"
+	},
+	"api_keys_none": {
+		"message": "No API keys yet.",
+		"description": "Shown when no API key exists"
+	},
+	"api_keys_column_name": {
+		"message": "Name",
+		"description": "Column header: the key's name"
+	},
+	"api_keys_column_start": {
+		"message": "Secret starts with",
+		"description": "Column header: the first characters of the secret"
+	},
+	"api_keys_column_scopes": {
+		"message": "Permissions",
+		"description": "Column header: the permissions a key holds"
+	},
+	"api_keys_column_status": {
+		"message": "Status",
+		"description": "Column header: active, expired or revoked"
+	},
+	"api_keys_column_expires": {
+		"message": "Expires",
+		"description": "Column header: when the key expires"
+	},
+	"api_keys_column_last_used": {
+		"message": "Last used",
+		"description": "Column header: when the key last authenticated a request"
+	},
+	"api_keys_column_actions": {
+		"message": "Actions",
+		"description": "Column header: the actions of a key"
+	},
+	"api_keys_status_active": {
+		"message": "Active",
+		"description": "Status of an API key that works"
+	},
+	"api_keys_status_expired": {
+		"message": "Expired",
+		"description": "Status of an API key past its expiry"
+	},
+	"api_keys_status_revoked": {
+		"message": "Revoked",
+		"description": "Status of an API key an admin revoked"
+	},
+	"api_keys_expires_never": {
+		"message": "Never",
+		"description": "An API key that does not expire"
+	},
+	"api_keys_last_used_never": {
+		"message": "Not used yet",
+		"description": "An API key that has never authenticated a request"
+	},
+	"api_keys_time": {
+		"message": "{$at :datetime}",
+		"description": "A date and time in the API keys table"
+	},
+	"api_keys_revoke": {
+		"message": "Revoke",
+		"description": "Button: revoke an API key"
+	},
+	"api_keys_revoke_title": {
+		"message": "Revoke this key?",
+		"description": "Title of the dialog that confirms revoking an API key"
+	},
+	"api_keys_revoke_consequence": {
+		"message": "Every system that uses this key stops working at once. This cannot be undone.",
+		"description": "Consequence shown in the revoke dialog"
+	},
+	"api_keys_revoked": {
+		"message": "The key was revoked.",
+		"description": "Shown after revoking a key"
+	},
+	"api_keys_already_revoked": {
+		"message": "The key was already revoked.",
+		"description": "Shown when the key had been revoked before"
+	},
+	"api_keys_create_heading": {
+		"message": "Create a key",
+		"description": "Heading of the form that creates an API key"
+	},
+	"api_keys_field_name": {
+		"message": "Name",
+		"description": "Field: the name of the key, for the system that uses it"
+	},
+	"api_keys_field_scopes": {
+		"message": "Permissions",
+		"description": "Field: the permissions of the key (checkboxes)"
+	},
+	"api_keys_field_scopes_help": {
+		"message": "The key holds exactly these permissions on every meeting type. A permission that implies others also grants those.",
+		"description": "Help text under the permission checkboxes"
+	},
+	"api_keys_field_expiry": {
+		"message": "Expires",
+		"description": "Field: when the key expires"
+	},
+	"api_keys_expiry_none": {
+		"message": "Never",
+		"description": "Expiry choice: the key does not expire"
+	},
+	"api_keys_expiry_30": {
+		"message": "In 30 days",
+		"description": "Expiry choice: 30 days after creation"
+	},
+	"api_keys_expiry_90": {
+		"message": "In 90 days",
+		"description": "Expiry choice: 90 days after creation"
+	},
+	"api_keys_expiry_365": {
+		"message": "In 365 days",
+		"description": "Expiry choice: 365 days after creation"
+	},
+	"api_keys_expiry_until": {
+		"message": "On a date",
+		"description": "Expiry choice: valid through a date that the admin enters"
+	},
+	"api_keys_field_until": {
+		"message": "Valid through (date)",
+		"description": "Field: the last day a key works, for the date choice"
+	},
+	"api_keys_create_submit": {
+		"message": "Create key",
+		"description": "Button: create the API key"
+	},
+	"api_keys_created_title": {
+		"message": "Key created: copy the secret now",
+		"description": "Heading shown once after a key is created"
+	},
+	"api_keys_created_intro": {
+		"message": "This is the only time the secret is shown. Tingbok keeps only a hash of it.",
+		"description": "Explains that the secret is shown once"
+	},
+	"api_keys_secret_label": {
+		"message": "Secret",
+		"description": "Label of the box that holds the new secret"
+	},
+	"api_keys_error_scopes": {
+		"message": "Choose at least one permission.",
+		"description": "Field error: no permission chosen"
+	},
+	"api_keys_error_until": {
+		"message": "Choose a date after today.",
+		"description": "Field error: the valid-through date is missing or not in the future"
+	},
+	"api_keys_field_until_hint": {
+		"message": "A date, such as 2027-06-30.",
+		"description": "Hint under the valid-through date field"
+	},
+	"api_docs_title": {
+		"message": "REST API",
+		"description": "Heading and title of the REST API documentation page"
+	},
+	"api_docs_intro": {
+		"message": "Every operation is served under /api/v1 and answers JSON, except the protocol texts, which answer Markdown. Each operation names the permission it needs. Authenticate with an API key in the Authorization header (Bearer) or with a signed-in session.",
+		"description": "Introduction of the REST API documentation page"
+	},
+	"api_docs_version": {
+		"message": "This is version 1 of the API. Changes that break existing clients come with a new version prefix; additions do not.",
+		"description": "Versioning note of the REST API documentation page"
+	},
+	"api_docs_openapi": {
+		"message": "OpenAPI 3.1 document (JSON)",
+		"description": "Link to the generated OpenAPI document on the REST API documentation page"
+	},
+	"api_docs_permission": {
+		"message": "Permission",
+		"description": "Label of the permission an operation needs"
+	},
+	"api_docs_permission_none": {
+		"message": "none",
+		"description": "Shown when an operation needs no permission"
+	},
+	"api_docs_accepts": {
+		"message": "Accepts",
+		"description": "Label of the callers an operation accepts"
+	},
+	"api_docs_accepts_anyone": {
+		"message": "anyone",
+		"description": "An operation that anyone may call, within its permission"
+	},
+	"api_docs_accepts_key": {
+		"message": "an API key",
+		"description": "An operation that accepts an API key only"
+	},
+	"api_docs_accepts_session": {
+		"message": "a signed-in session",
+		"description": "An operation that accepts a signed-in session only"
+	},
+	"api_docs_accepts_both": {
+		"message": "an API key or a signed-in session",
+		"description": "An operation that accepts an API key or a signed-in session"
+	},
+	"api_docs_diagnostics": {
+		"message": "A protocol's diagnostics list its warnings and errors, as the editors show them. An ignored diagnostic stays in the list and says whether a suppression ignores it, the scope of the suppression and its reason. The public version lists the diagnostics of the public text; the internal version needs the internal permission.",
+		"description": "Note on the diagnostics endpoint and suppression state in the REST API documentation"
+	},
+	"api_docs_empty": {
+		"message": "No operations are available on this instance.",
+		"description": "Shown when the REST API documentation lists no operations"
+	},
+	"api_docs_receiver_heading": {
+		"message": "Receiving webhooks",
+		"description": "Heading of the section on receiving webhooks in the REST API documentation"
+	},
+	"api_docs_receiver_intro": {
+		"message": "Webhooks are not operations of this API. Tingbok sends them to an address that an administrator sets up. This section is for the people who write the receiving end.",
+		"description": "Introduction of the webhook receiver section of the REST API documentation"
+	},
+	"api_docs_receiver_request": {
+		"message": "Each event is a POST request with a JSON body that has the fields id, type, at and data. The body carries metadata and links only, never the text of a protocol.",
+		"description": "Describes the request a webhook receiver gets"
+	},
+	"api_docs_receiver_headers": {
+		"message": "Each request carries X-Event-Id, the same for every endpoint and every attempt; X-Timestamp, the time of the attempt in Unix seconds; and X-Signature.",
+		"description": "Names the headers a webhook receiver gets"
+	},
+	"api_docs_receiver_verify": {
+		"message": "X-Signature is sha256= followed by the HMAC-SHA256 of the timestamp, a dot and the exact bytes of the body, keyed with the endpoint's secret (it starts with whsec_). Compare the values in constant time, and refuse the request when they differ.",
+		"description": "Explains how a webhook receiver checks the signature"
+	},
+	"api_docs_receiver_tolerance": {
+		"message": "Refuse a request whose timestamp differs from your clock by more than 300 seconds. This limits how long a captured request can be replayed.",
+		"description": "Explains the timestamp tolerance a webhook receiver applies"
+	},
+	"api_docs_receiver_answer": {
+		"message": "Answer with a 2xx status within 10 seconds. Any other status, a redirect (redirects are not followed) or no answer in time counts as a failed attempt.",
+		"description": "Explains what a webhook receiver must answer"
+	},
+	"api_docs_receiver_retries": {
+		"message": "A failed attempt is retried after growing pauses, starting at 30 seconds and capped at one hour, up to nine attempts in total. After the last one the delivery is marked failed, and an administrator can send it again.",
+		"description": "Explains how often a failed webhook delivery is retried"
+	},
+	"api_docs_receiver_duplicates": {
+		"message": "Delivery is at least once: the same event can arrive more than once, and events do not arrive in a guaranteed order. Deduplicate on X-Event-Id and process each event once.",
+		"description": "Explains that a webhook receiver must tolerate duplicates and reordering"
+	}
+}

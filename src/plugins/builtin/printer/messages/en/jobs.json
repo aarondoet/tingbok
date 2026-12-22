@@ -1,0 +1,58 @@
+{
+	"state_queued": {
+		"message": "Queued",
+		"description": "Status of a print job that waits to be sent."
+	},
+	"state_submitting": {
+		"message": "Sending",
+		"description": "Status of a print job that is being sent to the printer."
+	},
+	"state_submitted": {
+		"message": "Printing",
+		"description": "Status of a print job the printer accepted and has not finished."
+	},
+	"state_completed": {
+		"message": "Printed",
+		"description": "Status of a print job the printer finished."
+	},
+	"state_aborted": {
+		"message": "Aborted by the printer",
+		"description": "Status of a print job the printer aborted."
+	},
+	"state_canceled": {
+		"message": "Canceled",
+		"description": "Status of a print job that was canceled."
+	},
+	"state_failed": {
+		"message": "Not printed",
+		"description": "Status of a print job that could not be sent or was refused by the printer."
+	},
+	"state_unknown": {
+		"message": "Status unknown",
+		"description": "Status of a print job whose connection broke after it was sent. It may have printed, so it is never sent again automatically."
+	},
+	"jobs_title": {
+		"message": "Print jobs",
+		"description": "Heading of the list of the user's print jobs."
+	},
+	"jobs_empty": {
+		"message": "No print jobs yet.",
+		"description": "Shown when the user has no print jobs."
+	},
+	"jobs_column_job": {
+		"message": "Job",
+		"description": "Column of the print job list: the job's name."
+	},
+	"jobs_column_printer": {
+		"message": "Printer",
+		"description": "Column of the print job list: the printer."
+	},
+	"jobs_column_status": {
+		"message": "Status",
+		"description": "Column of the print job list: the status."
+	},
+	"jobs_failed": {
+		"message": "The print jobs could not be loaded.",
+		"description": "Printer message jobs_failed."
+	}
+}

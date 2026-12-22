@@ -27,7 +27,7 @@ import {
 } from "../../../../tests/helpers/mailpit.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
-import en from "./messages/en.json" with { type: "json" };
+import en from "./messages/english.ts";
 import { globalSettings, typeSettings } from "./manifest.ts";
 import { type DeliveryState, delivery } from "./schema.ts";
 import {

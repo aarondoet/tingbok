@@ -1,0 +1,54 @@
+{
+	"error_generic": {
+		"message": "Something went wrong. Try again.",
+		"description": "Fallback error message for a calendar action."
+	},
+	"error_sign_in_required": {
+		"message": "Sign in to use your calendars.",
+		"description": "Error: the action needs a signed-in user."
+	},
+	"error_account_unreachable": {
+		"message": "The server could not be reached or the login failed.",
+		"description": "Error: the CalDAV server is unreachable or refused the login."
+	},
+	"error_account_address_refused": {
+		"message": "This server address is not allowed. Use an https:// address of a public server.",
+		"description": "Error: the account address is refused by the address rules."
+	},
+	"error_password_required": {
+		"message": "Enter the password.",
+		"description": "Error: a password is needed and none is stored."
+	},
+	"error_calendar_not_found": {
+		"message": "That calendar is not available to you.",
+		"description": "Error: the calendar does not exist or the user may not use it."
+	},
+	"error_default_needs_push": {
+		"message": "A default calendar must receive events.",
+		"description": "Error: the default calendar must be one that receives events."
+	},
+	"error_source_kind_unknown": {
+		"message": "That kind of event is not known.",
+		"description": "Error: the event kind is not registered."
+	},
+	"error_account_not_found": {
+		"message": "That account no longer exists.",
+		"description": "Error: the account was removed."
+	},
+	"error_calendar_not_shared": {
+		"message": "This block names a calendar that is not shared. A protocol can show only shared calendars.",
+		"description": "Shown when a block names a calendar that is not a shared calendar; the save or publish is refused."
+	},
+	"error_block_invalid": {
+		"message": "The settings of this block are not valid.",
+		"description": "Shown when the front matter of a calendar block cannot be read."
+	},
+	"error_protocol_not_found": {
+		"message": "The protocol was not found.",
+		"description": "Shown when the protocol of a calendar block does not exist."
+	},
+	"error_forbidden": {
+		"message": "The live events of this draft are not available to you.",
+		"description": "Shown when the reader may not read the internal text that a draft block needs for its live events."
+	}
+}

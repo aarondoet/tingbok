@@ -1,0 +1,39 @@
+{
+	"attachment_picker_title": "Insert an image",
+	"attachment_picker_intro": "Choose an image attached to this protocol, or upload one.",
+	"attachment_picker_list": "Images of this protocol",
+	"attachment_picker_empty": "This protocol has no images yet. Upload one to insert it.",
+	"attachment_picker_upload": "Upload an image",
+	"attachment_picker_inserted": "Inserted {$names}",
+	"attachments_title": "Attachments",
+	"attachments_empty": "This protocol has no attachments.",
+	"attachments_access_public": "Public",
+	"attachments_access_internal": "Internal",
+	"attachments_details": {
+		"message": "{$type}, {$size :unit unit=byte}",
+		"description": "Type and size of an attachment in the list, for example application/pdf, 12,345 bytes"
+	},
+	"attachments_remove": "Remove",
+	"attachments_remove_label": "Remove attachment {$name}",
+	"attachments_remove_title": "Remove the attachment “{$name}”?",
+	"attachments_remove_confirm": "Remove attachment",
+	"attachments_remove_consequence": "The file is deleted. Text that still refers to it will show an unknown attachment.",
+	"attachments_file": "File",
+	"attachments_access": "Who may download it",
+	"attachments_upload": "Upload attachment",
+	"admin_attachments_title": {
+		"message": "Attachments",
+		"description": "The title of the admin page for the attachment limits"
+	},
+	"admin_attachments_intro": "These limits apply to every protocol. They take effect for the next upload.",
+	"admin_attachments_saved": "The limits were saved.",
+	"admin_attachments_size": "Largest file (MiB)",
+	"admin_attachments_size_hint": "A whole number of mebibytes.",
+	"admin_attachments_types": "Allowed media types",
+	"admin_attachments_types_hint": "One media type per line, for example application/pdf.",
+	"admin_attachments_save": "Save limits",
+	"attachments_upload_failed": {
+		"message": "Could not upload the image as an attachment.",
+		"description": "Said when a pasted or dropped image could not be stored as an attachment"
+	}
+}

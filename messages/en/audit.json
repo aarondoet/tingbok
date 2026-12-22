@@ -1,0 +1,210 @@
+{
+	"audit_title": {
+		"message": "Audit log",
+		"description": "The title of the audit log page"
+	},
+	"audit_intro": {
+		"message": "Security-relevant actions, newest first. The application cannot change or delete entries.",
+		"description": "The introduction of the audit log page"
+	},
+	"audit_filters_title": {
+		"message": "Filter the entries",
+		"description": "The heading of the audit filter form"
+	},
+	"audit_filter_actor": {
+		"message": "Actor",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_actor_any": {
+		"message": "Any actor",
+		"description": "The actor filter's empty choice"
+	},
+	"audit_actor_user": {
+		"message": "User",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_token": {
+		"message": "Token",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_system": {
+		"message": "System",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_plugin": {
+		"message": "Plugin",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_actor_anonymous": {
+		"message": "Anonymous",
+		"description": "An actor kind of an audit entry"
+	},
+	"audit_filter_action": {
+		"message": "Action",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_action_hint": {
+		"message": "The exact action, for example core:auth.login",
+		"description": "The hint of the action filter"
+	},
+	"audit_filter_target": {
+		"message": "Target ID",
+		"description": "A filter of the audit log"
+	},
+	"audit_filter_from": {
+		"message": "From",
+		"description": "The first day of the date range filter"
+	},
+	"audit_filter_to": {
+		"message": "To",
+		"description": "The last day of the date range filter"
+	},
+	"audit_filter_dates_hint": {
+		"message": "Calendar days in the instance's time zone, both included. Dates as YYYY-MM-DD.",
+		"description": "The hint of the date range filter"
+	},
+	"audit_filter_apply": {
+		"message": "Show entries",
+		"description": "The button that applies the audit filters"
+	},
+	"audit_filter_clear": {
+		"message": "Clear filters",
+		"description": "A link that removes the audit filters"
+	},
+	"audit_export": {
+		"message": "Download as CSV",
+		"description": "A link that downloads the entries matching the filters"
+	},
+	"audit_newest": {
+		"message": "Newest entries",
+		"description": "A link back to the first page of the audit log"
+	},
+	"audit_older": {
+		"message": "Older entries",
+		"description": "A link to the next page of the audit log"
+	},
+	"audit_caption": {
+		"message": "Audit entries, newest first",
+		"description": "The caption of the audit table"
+	},
+	"audit_column_when": {
+		"message": "When",
+		"description": "A column of the audit table"
+	},
+	"audit_column_actor": {
+		"message": "Actor",
+		"description": "A column of the audit table"
+	},
+	"audit_column_action": {
+		"message": "Action",
+		"description": "A column of the audit table"
+	},
+	"audit_column_target": {
+		"message": "Target",
+		"description": "A column of the audit table"
+	},
+	"audit_details": {
+		"message": "Details",
+		"description": "A link that opens an audit entry's details"
+	},
+	"audit_details_of": {
+		"message": "Details of entry {$seq :integer}",
+		"description": "The accessible name of a details link"
+	},
+	"audit_empty": {
+		"message": "No entries match these filters.",
+		"description": "Shown when no audit entry matches"
+	},
+	"audit_drawer_title": {
+		"message": "Entry {$seq :integer}",
+		"description": "The title of the audit entry drawer"
+	},
+	"audit_detail_at": {
+		"message": "Time",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_actor": {
+		"message": "Actor",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_action": {
+		"message": "Action",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_target": {
+		"message": "Target",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_metadata": {
+		"message": "Details",
+		"description": "A field of an audit entry: its metadata as JSON"
+	},
+	"audit_detail_ip": {
+		"message": "Address",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_user_agent": {
+		"message": "Browser",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_request": {
+		"message": "Request ID",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_prev_hash": {
+		"message": "Previous hash",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_hash": {
+		"message": "Hash",
+		"description": "A field of an audit entry"
+	},
+	"audit_detail_none": {
+		"message": "None",
+		"description": "A field of an audit entry without a value"
+	},
+	"audit_verify_title": {
+		"message": "Verify the hash chain",
+		"description": "The heading of the verification section"
+	},
+	"audit_verify_intro": {
+		"message": "Recomputes every entry's hash and checks that each entry links to the one before it.",
+		"description": "The introduction of the verification section"
+	},
+	"audit_verify_button": {
+		"message": "Verify the chain",
+		"description": "The button that verifies the audit hash chain"
+	},
+	"audit_verify_ok": {
+		"message": "The chain is intact: {$count :integer} entries checked.",
+		"description": "The result of a successful verification"
+	},
+	"audit_verify_broken": {
+		"message": "The chain is broken at entry {$seq :integer}: {$reason}.",
+		"description": "The result of a failed verification; $reason explains it"
+	},
+	"audit_reason_hash": {
+		"message": "the entry was changed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_reason_link": {
+		"message": "an earlier entry was changed or removed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_reason_anchor": {
+		"message": "entries before it were removed",
+		"description": "A reason why the audit chain is broken"
+	},
+	"audit_error_invalid": {
+		"message": "The filter has values that the audit log cannot use.",
+		"description": "The error shown for an invalid filter"
+	},
+	"audit_time": {
+		"message": "{$at :datetime}",
+		"description": "A date and time in the audit log"
+	},
+	"audit_date_placeholder": {
+		"message": "YYYY-MM-DD",
+		"description": "The format of a date in the audit filter, as a placeholder"
+	}
+}

@@ -1,0 +1,58 @@
+{
+	"admin_heading": {
+		"message": "Kalendereinstellungen",
+		"description": "Heading of the instance's calendar settings."
+	},
+	"admin_remove_mode": {
+		"message": "Wenn ein Termin entfernt wird",
+		"description": "Label of the setting that says what happens to an event's calendar copies when the event is removed."
+	},
+	"admin_remove_delete": {
+		"message": "Aus den Kalendern löschen",
+		"description": "Option: removing an event deletes its calendar copies."
+	},
+	"admin_remove_cancel": {
+		"message": "Behalten, als abgesagt markiert",
+		"description": "Option: removing an event marks its calendar copies as cancelled."
+	},
+	"admin_shared_none": {
+		"message": "Kein gemeinsamer Kalender. Lege zuerst ein gemeinsames Konto an.",
+		"description": "Shown when no shared calendar can receive events."
+	},
+	"admin_shared_calendar_none": {
+		"message": "Keiner",
+		"description": "Option that sets no shared calendar."
+	},
+	"admin_settings_saved": {
+		"message": "Die Kalendereinstellungen wurden gespeichert.",
+		"description": "Announced after the instance's calendar settings were saved."
+	},
+	"admin_shared_heading": {
+		"message": "Gemeinsame Konten",
+		"description": "Heading of the instance's shared CalDAV accounts."
+	},
+	"admin_shared_none_accounts": {
+		"message": "Es gibt noch keine gemeinsamen Konten.",
+		"description": "Shown when the instance has no shared CalDAV account."
+	},
+	"admin_shared_add": {
+		"message": "Gemeinsames Konto hinzufügen",
+		"description": "Heading of the form that adds a shared CalDAV account."
+	},
+	"admin_shared_calendar_push": {
+		"message": "Termine hierhin senden",
+		"description": "Checkbox label for a shared calendar: the app writes events to it."
+	},
+	"admin_shared_saved": {
+		"message": "Das gemeinsame Konto wurde gespeichert.",
+		"description": "Announced after a shared account was saved."
+	},
+	"admin_shared_removed": {
+		"message": "Das gemeinsame Konto wurde entfernt.",
+		"description": "Announced after a shared account was removed."
+	},
+	"save_settings": {
+		"message": "Einstellungen speichern",
+		"description": "Button that saves the instance's calendar settings."
+	}
+}

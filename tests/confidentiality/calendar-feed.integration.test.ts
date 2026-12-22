@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
-import en from "../../src/plugins/builtin/calendar/messages/en.json" with { type: "json" };
+import en from "../../src/plugins/builtin/calendar/messages/english.ts";
 import type { CalendarExports } from "../../src/plugins/builtin/calendar/types.ts";
 import { ALL_INTERNAL_MARKERS, PUBLIC_MARKER } from "./fixtures.ts";
 

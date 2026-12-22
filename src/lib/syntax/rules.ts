@@ -1,6 +1,6 @@
 /*
  * The core rule catalogue: every rule the host itself reports, with its ID, level, scope and the
- * key of its message (in `messages/<locale>.json`). Plugins declare their own rules through the
+ * key of its message (in the `messages/` catalogues). Plugins declare their own rules through the
  * syntax contribution contract; core's rules live here.
  *
  * A rule's level decides whether its diagnostics block publishing and whether a suppression may
@@ -20,7 +20,7 @@ export interface CoreRule {
 	readonly id: string;
 	readonly level: DiagnosticLevel;
 	readonly scope: RuleScope;
-	/** The message key in `messages/<locale>.json`. */
+	/** The message key in the `messages/` catalogues. */
 	readonly message: string;
 	/** Former IDs that suppressions may still name. */
 	readonly aliases?: readonly string[];

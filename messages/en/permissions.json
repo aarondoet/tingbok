@@ -1,0 +1,270 @@
+{
+	"permission_protocol_read": {
+		"message": "Read protocols (public version)",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_read": {
+		"message": "See meeting types",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_read_internal": {
+		"message": "Read internal parts of protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_history_read": {
+		"message": "Read protocol history and authorship",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_create": {
+		"message": "Create protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_edit": {
+		"message": "Edit protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_publish": {
+		"message": "Publish protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_indexing": {
+		"message": "Choose whether search engines may index a protocol",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_history_restore": {
+		"message": "Restore earlier versions of protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_attachment_upload": {
+		"message": "Upload attachments",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_unpublish": {
+		"message": "Withdraw published protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_delete": {
+		"message": "Delete protocols",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_protocol_agenda_override": {
+		"message": "Change a locked agenda",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_manage": {
+		"message": "Manage the settings of a meeting type",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_meeting_type_admin": {
+		"message": "Create and delete meeting types and edit their access lists",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_audit_read": {
+		"message": "Read the audit log",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_permission_read": {
+		"message": "Read the permissions overview",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_plugin_manage": {
+		"message": "Manage plugins",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_webhook_manage": {
+		"message": "Manage webhooks",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_template_manage": {
+		"message": "Manage PDF templates",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_seo_manage": {
+		"message": "Manage the site settings for search engines",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_token_manage": {
+		"message": "Manage every API token",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_token_create": {
+		"message": "Create own API tokens",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_session_manage": {
+		"message": "Manage own sessions",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_locale_choose": {
+		"message": "Choose the language",
+		"description": "A permission in the permissions overview"
+	},
+	"permission_fixture_notes_read": {
+		"message": "Read the fixture plugin's notes",
+		"description": "A test-only permission of the fixture plugin in e2e builds"
+	},
+	"permission_fixture_notes_export": {
+		"message": "Export the fixture plugin's notes",
+		"description": "A test-only permission of the fixture plugin in e2e builds"
+	},
+	"permission_rule_admin": {
+		"message": "Admins",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_authenticated": {
+		"message": "Any signed-in user",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_anyone": {
+		"message": "Everyone, anonymous visitors included",
+		"description": "The rule of a permission in the permissions overview"
+	},
+	"permission_rule_level": {
+		"message": "{$level} or higher on the meeting type",
+		"description": "The rule of a permission on a meeting type; $level is an access level such as Public"
+	},
+	"permission_rule_any_type": {
+		"message": "{$level} or higher on at least one meeting type",
+		"description": "The rule of a global permission; $level is an access level"
+	},
+	"access_level_public": {
+		"message": "Public",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_internal": {
+		"message": "Internal",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_editorial": {
+		"message": "Editorial",
+		"description": "An access level of a meeting type"
+	},
+	"access_level_manage": {
+		"message": "Manage",
+		"description": "An access level of a meeting type"
+	},
+	"permissions_overview_title": {
+		"message": "Permissions",
+		"description": "The title of the permissions overview"
+	},
+	"permissions_overview_intro": {
+		"message": "Every permission this instance knows, with its rule, the permissions it implies and is implied by, and where it is checked. Read-only: the rules come from the code.",
+		"description": "The introduction of the permissions overview"
+	},
+	"permissions_overview_scope_global": {
+		"message": "Instance-wide",
+		"description": "The scope of a permission that is not tied to a meeting type"
+	},
+	"permissions_overview_scope_type": {
+		"message": "Per meeting type",
+		"description": "The scope of a permission that applies to each meeting type"
+	},
+	"permissions_overview_caption": {
+		"message": "Permissions, their rules and implications",
+		"description": "The caption of the permissions table"
+	},
+	"permissions_overview_column_permission": {
+		"message": "Permission",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_scope": {
+		"message": "Scope",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_rule": {
+		"message": "Rule",
+		"description": "A column of the permissions table"
+	},
+	"permissions_overview_column_implied_by": {
+		"message": "Implied by",
+		"description": "A column of the permissions table: the permissions that imply this one"
+	},
+	"permissions_overview_column_implies": {
+		"message": "Implies",
+		"description": "A column of the permissions table: the permissions this one implies"
+	},
+	"permissions_overview_column_uses": {
+		"message": "Checked in",
+		"description": "A column of the permissions table: the files that check the permission"
+	},
+	"permissions_overview_owner": {
+		"message": "Declared by {$owner}",
+		"description": "Who declared a permission in the permissions overview"
+	},
+	"permissions_overview_direct": {
+		"message": "Direct: {$ids}",
+		"description": "The permissions that imply or are implied directly, as a list of ids"
+	},
+	"permissions_overview_effective": {
+		"message": "All, including indirect: {$ids}",
+		"description": "All permissions that imply or are implied, including indirect ones, as a list of ids"
+	},
+	"permissions_overview_none": {
+		"message": "None",
+		"description": "No permission in a list of implications"
+	},
+	"permissions_overview_uses_none": {
+		"message": "Not checked anywhere yet",
+		"description": "A permission that no route or remote function checks yet"
+	},
+	"permissions_overview_warnings_title": {
+		"message": "Implications that grant nothing",
+		"description": "The heading of the warnings about unresolved implications"
+	},
+	"permissions_overview_warning": {
+		"message": "{$owner} implies {$target} from {$source}, which is not registered. This implication grants nothing.",
+		"description": "A warning about an implication whose source is not registered"
+	},
+	"permissions_overview_groups_title": {
+		"message": "Known groups",
+		"description": "The heading of the known groups table"
+	},
+	"permissions_overview_groups_intro": {
+		"message": "The groups that sign-ins sent, the admin group and the groups named in meeting type access lists. Group names are matched exactly.",
+		"description": "The introduction of the known groups table"
+	},
+	"permissions_overview_groups_caption": {
+		"message": "Known groups and where they are used",
+		"description": "The caption of the known groups table"
+	},
+	"permissions_overview_groups_none": {
+		"message": "No groups are known yet.",
+		"description": "Shown when the instance knows no group at all"
+	},
+	"permissions_overview_column_group": {
+		"message": "Group",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_column_last_seen": {
+		"message": "Last sent at sign-in",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_column_used_for": {
+		"message": "Used for",
+		"description": "A column of the known groups table"
+	},
+	"permissions_overview_last_seen_never": {
+		"message": "Not sent by any sign-in yet",
+		"description": "A group that no sign-in has sent yet"
+	},
+	"permissions_overview_last_seen": {
+		"message": "{$at :datetime}",
+		"description": "When a group was last sent at a sign-in"
+	},
+	"permissions_overview_group_admin": {
+		"message": "Admin group: administration of the instance",
+		"description": "A use of a group in the known groups table"
+	},
+	"permissions_overview_group_list": {
+		"message": "Access list of meeting type {$type}: {$level}",
+		"description": "A use of a group in the known groups table: an access list entry"
+	},
+	"permissions_overview_group_none": {
+		"message": "Not used",
+		"description": "A group that no access list or setting names"
+	},
+	"permission_attachment_manage": {
+		"message": "Manage the limits for attachments",
+		"description": "A permission in the permissions overview"
+	}
+}

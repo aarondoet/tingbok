@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { type FeedEnv, feedBody, feedTokenHash } from "./feed.ts";
-import en from "./messages/en.json" with { type: "json" };
+import en from "./messages/english.ts";
 import { feedToken } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
 

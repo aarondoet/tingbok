@@ -15,20 +15,30 @@ import {
 	type MessageSource,
 } from "./compile.ts";
 
-/** The `<locale>.json` files of a catalogue directory, sorted; none when it does not exist. */
+/**
+ * The catalogue files of a directory, sorted by path; none when it does not exist. A locale's
+ * messages are `<locale>.json`, files in a `<locale>/` folder (any depth, any file names), or both:
+ * the compiler merges them as if they were one file.
+ */
 export function readCatalogues(dir: string): MessageFile[] {
 	if (!existsSync(dir)) return [];
-	return readdirSync(dir)
-		.filter((name) => name.endsWith(".json"))
-		.sort()
-		.map((name) => {
-			const path = join(dir, name);
-			return {
-				path,
-				locale: name.slice(0, -".json".length),
-				text: readFileSync(path, "utf8"),
-			};
-		});
+	const files: MessageFile[] = [];
+	const add = (path: string, locale: string) =>
+		files.push({ path, locale, text: readFileSync(path, "utf8") });
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		if (entry.isFile() && entry.name.endsWith(".json")) {
+			add(join(dir, entry.name), entry.name.slice(0, -".json".length));
+		} else if (entry.isDirectory()) {
+			for (const child of readdirSync(join(dir, entry.name), {
+				recursive: true,
+				withFileTypes: true,
+			})) {
+				if (child.isFile() && child.name.endsWith(".json"))
+					add(join(child.parentPath, child.name), entry.name);
+			}
+		}
+	}
+	return files.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
 function listFiles(dir: string): string[] {

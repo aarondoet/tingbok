@@ -31,7 +31,7 @@ Files in the folder:
 | `server.ts` | `defineServer({ manifest, actions, setup })` |
 | `client.ts` | `defineClient(({ ui }) => …)` if it has UI, with `.svelte` components |
 | `schema.ts` + `drizzle/` | Its tables and migrations (step 4) |
-| `messages/en.json`, `messages/de.json` | Its own messages |
+| `messages/en.json`, `messages/de.json` | Its own messages. A large plugin may split them into topic files: `messages/en/<topic>.json`, `messages/de/<topic>.json` (both layouts may be mixed; the files of a locale are merged) |
 | `docs/en/<name>.md`, `docs/de/<name>.md` | Its guide |
 | `api.snapshot.json` | Generated public API (step 8) |
 | `testing.ts`, `*.test.ts` | Test helpers and tests |
@@ -99,7 +99,7 @@ Files in the folder:
 Follow `write-tests`.
 
 - **Conformance:** `conformanceChecks({ plugins: [plugin, …dependencies], id, database })` from `@tingbok/plugin-sdk/testing`. The `TestPlugin` is `{ manifest, server, migrations }`, where `migrations` is the absolute path of the `drizzle/` folder.
-- **Messages in tests:** `vi.mock("./i18n.gen.js", …)` with references built from `messages/en.json` (built-ins: `sampleMessages("plugin_<ns>_<name>_", Object.keys(en))` from `tests/helpers/plugin-samples.ts`). Call `setContextProvider` from `@tingbok/plugin-sdk/i18n` before rendering a component on the server.
+- **Messages in tests:** `vi.mock("./i18n.gen.js", …)` with references built from `messages/en.json` (built-ins: `sampleMessages("plugin_<ns>_<name>_", Object.keys(en))` from `tests/helpers/plugin-samples.ts`). A plugin that splits its messages into folders adds `messages/english.ts` (see `src/plugins/builtin/calendar/messages/`), which merges `en/**/*.json` with `import.meta.glob`, and imports that instead of `en.json`. Call `setContextProvider` from `@tingbok/plugin-sdk/i18n` before rendering a component on the server.
 - **Unit** tests of its logic (time, parsing, rules first), **integration** tests against its schema with `createTestHost` (`host.action`, `host.db`, `host.deliverEvents`, a `FakeClock`; role isolation: it cannot read core tables), **component** tests with `expectNoAxeViolations` and both pointers, an **e2e** journey, a **multi-instance** test for shared state (`multi-instance-test`), and **confidentiality** tests for every read path that touches protocol text.
 - Built-ins reach 100% coverage with the core layers (`useTestDatabase()` from `tests/helpers/postgres.ts`). A third-party plugin runs `npm test` in its own folder: without `DB_NAME` it starts a PostgreSQL container, otherwise it uses the `DB_*` variables.
 - Fakes for outside services: `startFakeCaldav`, `startFakePrinter`, `startFakeMail` from `@tingbok/plugin-sdk/testing`.

@@ -1,0 +1,251 @@
+{
+	"diagnostic_schema_invalid": {
+		"message": "The front matter or the attributes do not match the schema of the block type.",
+		"description": "Front matter or attributes fail the block type's schema, including required fields that are missing."
+	},
+	"diagnostic_date_missing": {
+		"message": "The protocol has no date.",
+		"description": "The protocol's front matter has no date."
+	},
+	"diagnostic_date_ambiguous": {
+		"message": "Another protocol of this type has the same date and time, so their order is unclear.",
+		"description": "Another protocol of the same type has the same date and time, so their order is ambiguous."
+	},
+	"diagnostic_duplicate_id": {
+		"message": "This ID is used more than once in this protocol.",
+		"description": "The same ID is used more than once in this protocol."
+	},
+	"diagnostic_body_not_allowed": {
+		"message": "This block type does not take a body.",
+		"description": "The block type is declared without a body, but the block has one."
+	},
+	"diagnostic_lint_crashed": {
+		"message": "The lint check {$check} of the plugin {$plugin} failed while checking this text, so its results are missing.",
+		"description": "A lint check of a plugin (its lintBody hook, or the rule named by its ID) threw an error or reported a diagnostic it did not declare. The plugin and the check are named."
+	},
+	"diagnostic_unknown_block": {
+		"message": "The block type {$lang} is not known. Its content is kept as code and blocks publishing.",
+		"description": "A fenced block names a type that is not registered, or belongs to a disabled plugin."
+	},
+	"diagnostic_nesting": {
+		"message": "{$inner} may not be inside {$outer}.",
+		"description": "The nesting rules of the block type do not allow it at this position."
+	},
+	"diagnostic_external_image": {
+		"message": "This image is not an attachment of this protocol. Attach the file to the protocol instead.",
+		"description": "The image source is a URL, a data URL, a path or otherwise not an attachment of the protocol."
+	},
+	"diagnostic_image_attachment": {
+		"message": "This image does not refer to a usable attachment of this protocol.",
+		"description": "The image names an unknown attachment, a file that is not an image, or an internal attachment in public text."
+	},
+	"diagnostic_image_alt": {
+		"message": "This image has no alternative text.",
+		"description": "The image has no alternative text for people who cannot see it."
+	},
+	"diagnostic_unknown_id": {
+		"message": "This ID has no earlier occurrence. It may have been copied from elsewhere.",
+		"description": "The ID is not known from an earlier occurrence."
+	},
+	"diagnostic_unresolved_mention": {
+		"message": "No provider knows this name.",
+		"description": "No provider claims this mention, or the handle in assignees."
+	},
+	"diagnostic_ambiguous_mention": {
+		"message": "Two providers of the same priority claim this name.",
+		"description": "Two providers of the same priority claim the same mention."
+	},
+	"diagnostic_archived_reference": {
+		"message": "This refers to an archived person or people group.",
+		"description": "The reference names a person or people group that has been archived."
+	},
+	"diagnostic_assignees_without_people": {
+		"message": "Assignees need the people plugin, which is disabled. The value is kept.",
+		"description": "Assignees are set, but the people plugin is disabled."
+	},
+	"diagnostic_vote_unknown_name": {
+		"message": "This name is not in the attendee list.",
+		"description": "The vote names someone who is not in the attendee list."
+	},
+	"diagnostic_guest_vote": {
+		"message": "Guests do not vote, so this vote does not count.",
+		"description": "The vote is cast in the name of a guest."
+	},
+	"diagnostic_majority_placeholder_not_allowed": {
+		"message": "The majority placeholder M is not allowed here.",
+		"description": "The majority placeholder is used where the meeting type or the category does not allow it."
+	},
+	"diagnostic_majority_not_evaluable": {
+		"message": "The majority placeholder M cannot be evaluated.",
+		"description": "The majority cannot be worked out, because the data it needs is not available."
+	},
+	"diagnostic_unknown_category": {
+		"message": "This category is not defined.",
+		"description": "The motion names a category that the meeting type does not define."
+	},
+	"diagnostic_unknown_proposer": {
+		"message": "No person matches this proposer, or more than one does.",
+		"description": "The proposer matches no person, or two people of the same priority."
+	},
+	"diagnostic_proposer_absent": {
+		"message": "This proposer is not in the attendee list. The motion may still have been filed in writing.",
+		"description": "The proposer is known but was not present."
+	},
+	"diagnostic_reminder_relative": {
+		"message": "A relative reminder counts from the moment the protocol becomes a draft, not from now.",
+		"description": "A relative reminder is calculated from the draft moment."
+	},
+	"diagnostic_reminder_in_past": {
+		"message": "This reminder lies in the past and will be skipped.",
+		"description": "The reminder time has already passed."
+	},
+	"diagnostic_unknown_key": {
+		"message": "Nothing uses the front matter key {$key}.",
+		"description": "No part of the system claims this front matter key."
+	},
+	"diagnostic_internal_title": {
+		"message": "This internal part has no public title.",
+		"description": "An internal part has no title that readers without internal access can see."
+	},
+	"diagnostic_redundant_internal": {
+		"message": "This internal marker is redundant inside an internal part.",
+		"description": "The internal marker repeats an internal scope that already covers this text."
+	},
+	"diagnostic_unknown_flag": {
+		"message": "The flag {$flag} is not known. It may be a typo for internal.",
+		"description": "An attribute block has a bare word that no part of the system knows."
+	},
+	"diagnostic_unknown_status": {
+		"message": "The checkbox character {$char} is not known. The status attribute is used instead.",
+		"description": "The task line uses a checkbox character that no plugin registers."
+	},
+	"diagnostic_malformed_attributes": {
+		"message": "This attribute block is malformed, so the line keeps its text as it is.",
+		"description": "A trailing attribute block of a task line does not parse; the block is kept as text."
+	},
+	"diagnostic_status_reopened": {
+		"message": "This status goes back to an earlier state, so the item is reopened.",
+		"description": "The status changed back to an earlier state."
+	},
+	"diagnostic_id_body_changed": {
+		"message": "This ID is used with a very different text. It may be a copy of another item.",
+		"description": "The same ID now has a body that differs a lot from the earlier one."
+	},
+	"diagnostic_malformed_suppression": {
+		"message": "This suppression cannot be read, so it has no effect.",
+		"description": "The suppression is malformed, names no rule, or has an invalid reason."
+	},
+	"diagnostic_unknown_rule_id": {
+		"message": "The suppression names the rule {$ruleId}, which does not exist.",
+		"description": "The suppression names a rule that no core rule and no bundled plugin registers."
+	},
+	"diagnostic_unsuppressible": {
+		"message": "This suppression names a critical rule, which cannot be ignored.",
+		"description": "The suppression names a critical rule, so it has no effect."
+	},
+	"diagnostic_suppression_needs_reason": {
+		"message": "Ignoring this error needs a reason, so the suppression has no effect.",
+		"description": "The suppression names an error without a reason. The error stays, and its own message is shown."
+	},
+	"diagnostic_unused_suppression": {
+		"message": "This suppression matches no diagnostic.",
+		"description": "A rule ID in the suppression matches no diagnostic."
+	},
+	"expand_unknown_type": {
+		"message": "There is no shorthand named “{$name}”.",
+		"description": "The first word of a shorthand line names no block type; the line stays as typed"
+	},
+	"expand_no_field": {
+		"message": "“{$field}” is not a field of this type, so the shorthand leaves it out.",
+		"description": "A token of a shorthand line names a field, or a mention or tag, that the block type does not have"
+	},
+	"expand_unknown_field": {
+		"message": "The key “{$field}” is not a field of this type, so the shorthand leaves it out.",
+		"description": "A key:value token of a shorthand line names no field of the block type"
+	},
+	"expand_invalid_value": {
+		"message": "The value for “{$field}” is not valid.",
+		"description": "A shorthand value could not be converted or does not fit the field's schema"
+	},
+	"expand_taskline_lines": {
+		"message": "This type is written as a task line, which holds one line of text.",
+		"description": "A shorthand line for a task line has more than one line of body text"
+	},
+	"expand_body_not_allowed": {
+		"message": "“{$name}” takes no body text.",
+		"description": "A shorthand line gives body text to a block type that declares no body"
+	},
+	"expand_repeated": {
+		"message": "“{$field}” is given more than once; the last value is used.",
+		"description": "A shorthand line sets the same field twice"
+	},
+	"expand_time_without_date": {
+		"message": "The time has no date to attach to in “{$field}”.",
+		"description": "A shorthand line gives a time of day, but no date for its datetime field"
+	},
+	"quick_fix_replace_with": {
+		"message": "Replace with {$value}",
+		"description": "A quick fix that replaces the value in the text with the value shown (a date, a name, a flag, a status, an attachment or a block name)."
+	},
+	"quick_fix_rename_to": {
+		"message": "Rename to {$value}",
+		"description": "A quick fix that renames a front-matter key to the key shown."
+	},
+	"quick_fix_move_after_block": {
+		"message": "Move after the block",
+		"description": "A quick fix that moves a node out of a block after the block ends."
+	},
+	"quick_fix_move_after_internal": {
+		"message": "Move after the internal part",
+		"description": "A quick fix that moves a node out of an internal part, after the part ends."
+	},
+	"quick_fix_move_after_list": {
+		"message": "Move after the list",
+		"description": "A quick fix that moves a list item out of a list, after the whole list."
+	},
+	"quick_fix_move_before_section": {
+		"message": "Move before the section",
+		"description": "A quick fix that moves a node out of an internal heading's section, to just above the heading."
+	},
+	"lintentry_level_info": "Info",
+	"lintentry_level_warn": "Warning",
+	"lintentry_level_error": "Error",
+	"lintentry_level_critical": "Must be fixed",
+	"lintentry_details": "Details",
+	"lintentry_rule": "Rule: {$ruleId}",
+	"lintentry_ignore_instance": "Ignore this instance",
+	"lintentry_ignore_instance_named": "Ignore this instance: {$message}",
+	"lintentry_ignore_allow": "Ignore and allow publishing",
+	"lintentry_ignore_allow_named": "Ignore and allow publishing: {$message}",
+	"lintentry_ignore_agenda_item": "Ignore in this agenda item",
+	"lintentry_ignore_agenda_item_named": "Ignore in this agenda item: {$message}",
+	"lintentry_ignore_block": "Ignore in this block",
+	"lintentry_ignore_block_named": "Ignore in this block: {$message}",
+	"lintentry_go_to_text": "Go to text",
+	"lintentry_go_to_text_named": "Go to text: {$message}",
+	"lintentry_remove_ignore": "Remove ignore",
+	"lintentry_remove_ignore_named": "Remove ignore: {$message}",
+	"lintentry_reason_label": "Reason for ignoring this error (required)",
+	"lintentry_reason_counter": "{$count :integer} of {$max :integer} characters",
+	"lintentry_critical_notice": "This must be fixed before publishing. It cannot be ignored.",
+	"lintentry_help_link": "Read about this rule",
+	"lintentry_help_link_named": "Read about this rule: {$message}",
+	"lintentry_ignored": "Ignored",
+	"lintentry_ignored_reason": "Ignored: {$reason}",
+	"lintentry_entry_label": "{$level}: {$message}",
+	"lintentry_marker_label": "{$level}: {$message}. Show details and actions",
+	"lintentry_popover_label": "Problem details",
+	"lintentry_popover_close": "Close",
+	"lintentry_announce_ignored": "Ignored: {$message}",
+	"lintentry_announce_removed": "Ignore removed: {$message}",
+	"lintentry_announce_unchanged": "The text already ignores this: {$message}",
+	"lintentry_announce_unavailable": "The text has changed and the action could not be applied.",
+	"lintentry_announce_reason_required": "Enter a reason of up to 200 characters on one line.",
+	"lintentry_announce_reason_conflict": "This agenda item already ignores other rules for a different reason. Use \"Ignore this instance\" instead.",
+	"lintentry_announce_unwritable_reason": "This reason cannot be written in a heading. Use \"Ignore this instance\" instead.",
+	"lintentry_announce_failed": "The change was refused and the text is unchanged.",
+	"lintentry_fix_named": "{$label}: {$message}",
+	"lintentry_announce_fixed": "Fixed: {$label}",
+	"lintentry_fixes_label": "Quick fixes",
+	"lintentry_announce_none_left": "No problems left."
+}

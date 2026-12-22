@@ -13,7 +13,7 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import en from "../../src/plugins/builtin/calendar/messages/en.json" with { type: "json" };
+import en from "../../src/plugins/builtin/calendar/messages/english.ts";
 import {
 	account,
 	calendar,

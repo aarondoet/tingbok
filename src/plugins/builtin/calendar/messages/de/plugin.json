@@ -1,0 +1,33 @@
+{
+	"title": "Kalender",
+	"description": "CalDAV-Kalenderkonten verbinden, die Termine der App (Besprechungen, Fristen) dorthin senden und festlegen lassen, was jede Person erhält.",
+	"permission_read": {
+		"message": "Kalender nutzen",
+		"description": "Label of the permission to connect your own calendar accounts and choose what they receive."
+	},
+	"permission_create_event": {
+		"message": "Kalendertermine anlegen",
+		"description": "Label of the permission to create events in writable calendars."
+	},
+	"permission_shared_names": {
+		"message": "Namen gemeinsamer Kalender lesen",
+		"description": "Label of the permission to see the names of the shared calendars, which a meeting type's settings list as receivers. Held by anyone who manages a meeting type."
+	},
+	"permission_manage": {
+		"message": "Gemeinsame Kalender verwalten",
+		"description": "Label of the permission to configure shared calendar accounts and the instance's calendar settings."
+	},
+	"scope_own": {
+		"message": "Dein Kalender",
+		"description": "Scope label of a calendar that belongs to the signed-in user's own account."
+	},
+	"scope_shared": {
+		"message": "Gemeinsam",
+		"description": "Scope label of a calendar of the instance's shared account."
+	},
+	"setting_shared_calendar": {
+		"message": "Gemeinsamer Kalender",
+		"description": "Bezeichnung der Einstellung eines Besprechungstyps, die den gemeinsamen Kalender für dessen Termine nennt."
+	},
+	"docs_calendar": "Listet die nächsten Termine gemeinsamer Kalender auf. Der Zeitraum ist eine ISO-Dauer ab dem Datum des Protokolls, zum Beispiel P30D (30 Tage)."
+}

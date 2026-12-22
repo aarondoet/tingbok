@@ -1,0 +1,118 @@
+{
+	"admin_title": {
+		"message": "Drucker",
+		"description": "Überschrift der Verwaltung der Drucker."
+	},
+	"admin_empty": {
+		"message": "Noch kein Drucker eingerichtet.",
+		"description": "Wird in der Verwaltung angezeigt, wenn kein Drucker eingerichtet ist."
+	},
+	"admin_add": {
+		"message": "Drucker hinzufügen",
+		"description": "Schaltfläche, die einen Drucker zur Liste hinzufügt."
+	},
+	"admin_remove": {
+		"message": "Entfernen",
+		"description": "Schaltfläche, die einen Drucker aus der Liste entfernt."
+	},
+	"admin_name": {
+		"message": "Name",
+		"description": "Bezeichnung des Namens eines Druckers in der Verwaltung."
+	},
+	"admin_uri": {
+		"message": "IPP-Adresse",
+		"description": "Bezeichnung der IPP-Adresse eines Druckers, zum Beispiel ipp://drucker.example/ipp/print."
+	},
+	"admin_save": {
+		"message": "Drucker speichern",
+		"description": "Schaltfläche, die die Druckerliste speichert."
+	},
+	"admin_test_connection": {
+		"message": "Verbindung prüfen",
+		"description": "Schaltfläche, die einen Drucker nach seinen Eigenschaften fragt."
+	},
+	"admin_test_page": {
+		"message": "Testseite drucken",
+		"description": "Schaltfläche, die eine Testseite auf einem Drucker druckt."
+	},
+	"admin_test_result": {
+		"message": "Druckerstatus: {$state}. Formate: {$formats}.",
+		"description": "Ergebnis einer Verbindungsprüfung. {$state} ist der Status des Druckers, {$formats} seine Dokumentformate."
+	},
+	"admin_test_failed": {
+		"message": "Der Drucker ist nicht erreichbar.",
+		"description": "Ergebnis einer fehlgeschlagenen Verbindungsprüfung."
+	},
+	"admin_test_page_queued": {
+		"message": "Die Testseite ist eingereiht.",
+		"description": "Ankündigung, nachdem eine Testseite eingereiht wurde."
+	},
+	"admin_remove_title": {
+		"message": "Diesen Drucker entfernen?",
+		"description": "Titel der Bestätigung vor dem Entfernen eines Druckers aus der Liste."
+	},
+	"admin_remove_message": {
+		"message": "Bereits eingereihte Aufträge behalten ihre Einstellungen. Neue Aufträge können ihn nicht mehr verwenden.",
+		"description": "Erklärt, was das Entfernen eines Druckers bewirkt."
+	},
+	"admin_remove_confirm": {
+		"message": "Drucker entfernen",
+		"description": "Bestätigungsschaltfläche der Entfernung."
+	},
+	"test_page_title": {
+		"message": "Tingbok-Testseite",
+		"description": "Überschrift der Testseite, die zur Prüfung eines Druckers gedruckt wird."
+	},
+	"test_page_printer": {
+		"message": "Drucker: {$name}",
+		"description": "Zeile der Testseite mit dem Namen des Druckers."
+	},
+	"test_page_time": {
+		"message": "Gesendet: {$time}",
+		"description": "Zeile der Testseite mit dem Zeitpunkt der Warteschlange (ISO 8601, UTC)."
+	},
+	"admin_saved": {
+		"message": "Die Drucker sind gespeichert.",
+		"description": "Printer message admin_saved."
+	},
+	"admin_failed": {
+		"message": "Die Drucker konnten nicht gespeichert oder geladen werden.",
+		"description": "Printer message admin_failed."
+	},
+	"admin_copies_overridable": {
+		"message": "Benutzer dürfen die Anzahl der Kopien ändern",
+		"description": "Printer message admin_copies_overridable."
+	},
+	"admin_allowed_groups": {
+		"message": "Erlaubte Gruppen",
+		"description": "Bezeichnung der Gruppen, die auf einem Drucker drucken dürfen, in der Druckerverwaltung."
+	},
+	"admin_allowed_groups_hint": {
+		"message": "Durch Kommas getrennt. Leer lassen für alle, die drucken dürfen; Administratorinnen und Administratoren dürfen immer.",
+		"description": "Hinweis unter dem Feld der erlaubten Gruppen eines Druckers."
+	},
+	"admin_raw_hint": {
+		"message": "Nur für Administratoren: wird mit jedem Auftrag dieses Druckers gesendet, sofern eine Druckoption dasselbe Attribut nicht schon setzt. Ganze Zahlen sowie true oder false werden als solche gesendet, anderer Text als Schlüsselwort.",
+		"description": "Erklärt die IPP-Attributzeilen eines Druckers."
+	},
+	"admin_raw_name": {
+		"message": "Attributname",
+		"description": "Bezeichnung des IPP-Attributnamens in einer Zeile der Zusatzattribute."
+	},
+	"admin_raw_value": {
+		"message": "Wert",
+		"description": "Bezeichnung des Wertes einer IPP-Attributzeile."
+	},
+	"admin_raw_add": {
+		"message": "IPP-Attribut hinzufügen",
+		"description": "Schaltfläche, die eine IPP-Attributzeile zu einem Drucker hinzufügt."
+	},
+	"admin_raw_remove": {
+		"message": "IPP-Attribut entfernen",
+		"description": "Schaltfläche, die eine IPP-Attributzeile von einem Drucker entfernt."
+	},
+	"admin_default_none": {
+		"message": "Kein Standarddrucker",
+		"description": "Printer message admin_default_none."
+	}
+}

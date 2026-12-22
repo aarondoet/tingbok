@@ -1,0 +1,34 @@
+{
+	"language_picker_label": "Sprache",
+	"language_picker_submit": "Sprache ändern",
+	"language_option": "{$name} ({$uiName}) {$coverage :percent maximumFractionDigits=0}",
+	"language_option_same_name": "{$name} {$coverage :percent maximumFractionDigits=0}",
+	"language_picker_unavailable": "Diese Sprache ist nicht verfügbar.",
+	"theme_system": "Darstellung: wie das System",
+	"theme_light": "Darstellung: hell",
+	"theme_dark": "Darstellung: dunkel",
+	"shell_menu": "Menü",
+	"shell_nav_main": "Haupt",
+	"shell_skip_to_main": "Zum Hauptinhalt springen",
+	"shell_home": "Startseite",
+	"shell_version": "Tingbok {$version}",
+	"home_title": "Startseite",
+	"language_option_unavailable": "{$locale} (nicht mehr verfügbar)",
+	"dashboard_upcoming": "Anstehende Sitzungen",
+	"dashboard_recent": "Neueste Protokolle",
+	"dashboard_upcoming_none": "Keine anstehenden Sitzungen.",
+	"dashboard_recent_none": "Keine neuen Protokolle.",
+	"dashboard_all_link": "Alle Protokolle",
+	"shell_more": {
+		"message": "Mehr",
+		"description": "Schaltfläche der Hauptnavigation, die die seltener genutzten Bereiche öffnet"
+	},
+	"shell_user_menu": {
+		"message": "Dein Konto",
+		"description": "Name des Menüs der angemeldeten Person: Einstellungen, Administration und Abmelden"
+	},
+	"shell_administration": {
+		"message": "Administration",
+		"description": "Link zum Administrationsbereich und Überschrift seiner Seitenleiste"
+	}
+}
