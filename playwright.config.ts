@@ -43,6 +43,12 @@ export function appEnv(port: number): Record<string, string> {
 		// Each test sends its own client address (tests/e2e/test.ts), so tests running in
 		// parallel never share the sign-in rate limit.
 		ADDRESS_HEADER: "X-Forwarded-For",
+		// Small pools: CI's database service keeps PostgreSQL's limit of 100 connections, and the shared
+		// server and each worker's own server run two instances apiece. With the defaults (10 for the
+		// core, 2 for each plugin, kept open for a minute) they ran out, the plugins' logins were
+		// refused, and the plugin admin journeys hung.
+		DB_POOL_MAX: "4",
+		PLUGIN_DB_IDLE_TIMEOUT_SECONDS: "2",
 	};
 }
 
