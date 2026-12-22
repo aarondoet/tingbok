@@ -4,6 +4,7 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { motionBlock } from "./block.ts";
 import {
+	issuedOnly,
 	motionsOf,
 	occurrencesOf,
 	stateOf,
@@ -79,6 +80,33 @@ describe("motionsOf", () => {
 		expect(found.appearances).toMatchObject([
 			{ motionId: "M-2", kind: "reference", access: "internal" },
 		]);
+	});
+});
+
+describe("issuedOnly", () => {
+	it("keeps the appearances of issued IDs only, in their order", () => {
+		const found = motionsOf(
+			tree(
+				[
+					motion("id: M-1"),
+					"## Money",
+					motion("id: M-2", "body", "decision"),
+					"See [[M-1]] and [[M-3]].",
+				].join("\n\n"),
+			),
+		);
+		const kept = issuedOnly(found, new Set(["M-1"]));
+		expect(
+			kept.appearances.map((entry) => [entry.motionId, entry.kind]),
+		).toEqual([
+			["M-1", "occurrence"],
+			["M-1", "reference"],
+		]);
+	});
+
+	it("keeps nothing when no ID was issued: a typed ID declares no motion", () => {
+		const found = motionsOf(tree(motion("id: M-9")));
+		expect(issuedOnly(found, new Set()).appearances).toEqual([]);
 	});
 });
 

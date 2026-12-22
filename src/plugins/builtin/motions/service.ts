@@ -85,6 +85,12 @@ export async function issueId(
 	return id;
 }
 
+/** The IDs the plugin has issued: the only IDs a text may refer to. */
+export async function issuedIds(db: PluginDb): Promise<Set<string>> {
+	const rows = await db.select({ id: motionIssued.id }).from(motionIssued);
+	return new Set(rows.map((row) => row.id));
+}
+
 /** Every ID given out or projected. */
 export async function knownIds(db: PluginDb): Promise<string[]> {
 	const issued = await db.select({ id: motionIssued.id }).from(motionIssued);

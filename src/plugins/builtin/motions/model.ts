@@ -221,6 +221,21 @@ export function occurrencesOf(motions: ProtocolMotions): Occurrence[] {
 }
 
 /**
+ * The appearances whose motion was issued by the plugin. An ID is written by the compile only: a typed ID that
+ * was never issued refers to no motion, so it creates none and counts for nothing.
+ */
+export function issuedOnly(
+	motions: ProtocolMotions,
+	issued: ReadonlySet<string>,
+): ProtocolMotions {
+	return {
+		appearances: motions.appearances.filter((entry) =>
+			issued.has(entry.motionId),
+		),
+	};
+}
+
+/**
  * The state of a motion from the values of its occurrences, earliest first: each one overrides what it
  * writes and inherits the rest.
  */

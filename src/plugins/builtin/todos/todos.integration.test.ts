@@ -23,6 +23,9 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
+import { TODO_SEQUENCE } from "./schema.ts";
+import { issueId } from "./service.ts";
 import en from "./messages/en.json" with { type: "json" };
 import manifest from "./manifest.ts";
 import peopleManifest from "../people/manifest.ts";
@@ -166,6 +169,44 @@ const host: TestHost = await createTestHost({
 	],
 });
 afterAll(() => host.close());
+
+/** The todo IDs the texts below refer to. The compile gives IDs out, so each one is issued before its text. */
+const TODO_IDS = [
+	"T-1",
+	"T-2",
+	"T-3",
+	"T-4",
+	"T-10",
+	"T-11",
+	"T-12",
+	"T-13",
+	"T-14",
+	"T-20",
+	"T-21",
+	"T-22",
+	"T-23",
+	"T-24",
+	"T-25",
+	"T-26",
+	"T-27",
+	"T-28",
+	"T-30",
+	"T-40",
+	"T-41",
+	"T-50",
+	"T-51",
+	"T-52",
+	"T-60",
+	"T-62",
+	"T-63",
+	"T-99",
+];
+await issueIds({
+	admin: host.admin,
+	sequence: TODO_SEQUENCE,
+	ids: TODO_IDS,
+	issue: () => host.db(TODOS).transaction((tx) => issueId(tx, "p-1")),
+});
 
 /** Runs an action as the host does: in a transaction of the plugin's connection. */
 async function call<T = Record<string, unknown>>(
@@ -322,6 +363,13 @@ describe("the projection", () => {
 		expect(host.enqueued.map((job) => job.name)).toContain(
 			"builtin:todos/scan",
 		);
+	});
+
+	it("creates no todo for a typed ID that was never issued", async () => {
+		const unissued = protocol("p-unissued", "2026-05-01");
+		write(unissued, "- [ ] Typed by hand {#T-9999 assignees=anna}");
+		await compile(unissued);
+		expect((await list()).todos.map((t) => t.id)).not.toContain("T-9999");
 	});
 
 	it("shows an internal todo only to a reader of internal parts", async () => {

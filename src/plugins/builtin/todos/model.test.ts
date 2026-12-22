@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
-import { occurrencesOf, stateOf, todosOf } from "./model.ts";
+import { issuedOnly, occurrencesOf, stateOf, todosOf } from "./model.ts";
 
 const registry = createSyntaxRegistry([
 	{
@@ -207,5 +207,30 @@ describe("what a program's tree may leave out", () => {
 			} as never).appearances;
 		expect(block({})).toEqual([]);
 		expect(block({ error: "bad" })).toEqual([]);
+	});
+});
+
+describe("issuedOnly", () => {
+	it("keeps the appearances of issued IDs only, in their order", () => {
+		const found = todosOf(
+			parse(
+				"- [ ] Pay {#T-1}\n- [ ] Call {#T-2}\n\nSee [[T-1]] and [[T-3]].\n",
+				registry.parseOptions,
+			) as never,
+		);
+		const kept = issuedOnly(found, new Set(["T-1"]));
+		expect(kept.appearances.map((entry) => [entry.todoId, entry.kind])).toEqual(
+			[
+				["T-1", "occurrence"],
+				["T-1", "reference"],
+			],
+		);
+	});
+
+	it("keeps nothing when no ID was issued: a typed ID declares no todo", () => {
+		const found = todosOf(
+			parse("- [ ] Pay {#T-9}\n", registry.parseOptions) as never,
+		);
+		expect(issuedOnly(found, new Set()).appearances).toEqual([]);
 	});
 });

@@ -19,7 +19,7 @@ import { carryCandidates, carryLines } from "./carry.ts";
 import { m } from "./i18n.gen.js";
 import { globalSettings, typeSettings, userSettings } from "./manifest.ts";
 import { todosHtml } from "./pdf.ts";
-import { stateOf, todosOf } from "./model.ts";
+import { issuedOnly, stateOf, todosOf } from "./model.ts";
 import {
 	type NotifyDeps,
 	oneOffInstant,
@@ -47,6 +47,7 @@ import type {} from "./types.ts";
 import {
 	type Changes,
 	issueId,
+	issuedIds,
 	knownIds,
 	load,
 	reconcile,
@@ -384,7 +385,7 @@ export default defineServer({
 						draft: summary.status !== "published",
 						draftedAt: summary.draftedAt?.toString() ?? null,
 					},
-					todos: todosOf(tree),
+					todos: issuedOnly(todosOf(tree), await issuedIds(ctx.db)),
 					agenda: (await ctx.protocols.readAgenda(protocolId)) ?? [],
 				},
 				emit,
