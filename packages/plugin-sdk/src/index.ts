@@ -40,6 +40,9 @@ export {
 } from "./plugin/manifest.ts";
 export type {
 	PluginDependencies,
+	PluginEnv,
+	PluginEnvKind,
+	PluginEnvVariable,
 	PluginManifest,
 	RuleActionDef,
 } from "./plugin/manifest.ts";

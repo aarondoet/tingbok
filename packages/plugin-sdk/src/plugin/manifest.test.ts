@@ -247,3 +247,61 @@ describe("definePlugin", () => {
 		expect(neverCalled).toBeTypeOf("function");
 	});
 });
+
+describe("manifest environment variables", () => {
+	it("accepts text and outbound variables, one outbound allow-list at most", () => {
+		expect(
+			codes({
+				...base(),
+				env: {
+					MYORG_BUDGET_TOKEN: { kind: "text", secret: true },
+					MYORG_BUDGET_LABEL: { kind: "text" },
+					MYORG_BUDGET_ALLOW_PRIVATE: { kind: "outbound" },
+				},
+			}),
+		).toEqual([]);
+	});
+
+	it("refuses a name that is not upper case or that ends in _FILE", () => {
+		expect(
+			codes({
+				...base(),
+				env: {
+					myorg_budget: { kind: "text" },
+					MYORG_BUDGET_FILE: { kind: "text" },
+				},
+			}),
+		).toEqual([
+			["invalid-env", "env.myorg_budget"],
+			["invalid-env", "env.MYORG_BUDGET_FILE"],
+		]);
+	});
+
+	it("refuses an unknown kind, a secret that is not text and a non-boolean secret flag", () => {
+		const issues = manifestIssues({
+			...base(),
+			env: {
+				MYORG_BUDGET_A: { kind: "number" as never },
+				MYORG_BUDGET_B: { kind: "outbound", secret: true },
+				MYORG_BUDGET_C: { kind: "text", secret: "yes" as never },
+			},
+		});
+		expect(issues.map((issue) => issue.path)).toEqual([
+			"env.MYORG_BUDGET_A.kind",
+			"env.MYORG_BUDGET_B.secret",
+			"env.MYORG_BUDGET_C.secret",
+		]);
+	});
+
+	it("refuses more than one outbound allow-list in a plugin", () => {
+		expect(
+			codes({
+				...base(),
+				env: {
+					MYORG_BUDGET_A_ALLOW_PRIVATE: { kind: "outbound" },
+					MYORG_BUDGET_B_ALLOW_PRIVATE: { kind: "outbound" },
+				},
+			}),
+		).toEqual([["invalid-env", "env"]]);
+	});
+});

@@ -639,6 +639,12 @@ export interface Availability {
 	): void;
 }
 
+/**
+ * `ctx.env`: the values of the plugin's own environment variables (its manifest's `env`), as the host read them at
+ * startup. A variable the operator did not set, or set empty, is undefined. Secrets are given in full: never log them.
+ */
+export type PluginEnvValues = Readonly<Record<string, string | undefined>>;
+
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
 	A extends ActionDeclarations = ActionDeclarations,
@@ -649,6 +655,8 @@ export interface ServerContext<
 	db: PluginDb;
 	logger: Logger;
 	config: Readonly<InstanceConfig>;
+	/** The plugin's own environment variables (see `PluginEnvValues`). */
+	env: PluginEnvValues;
 	settings: Settings<S>;
 	hooks: Hooks;
 	actions: Actions<A>;

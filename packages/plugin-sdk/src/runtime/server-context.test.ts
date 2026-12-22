@@ -57,6 +57,16 @@ describe("the server context", () => {
 		expect(s.timeZone).toHaveBeenCalledWith({ user: "u" });
 	});
 
+	it("gives the plugin its own environment values, and none when the host gives no values", () => {
+		expect(buildServerContext(services()).env).toEqual({});
+		expect(
+			buildServerContext({
+				...services(),
+				env: { MYORG_TOKEN: "t", MYORG_X: undefined },
+			}).env,
+		).toEqual({ MYORG_TOKEN: "t", MYORG_X: undefined });
+	});
+
 	it("registers its availability predicates with the host, under the plugin's own registrations", () => {
 		const s = services();
 		const ctx = buildServerContext(s);

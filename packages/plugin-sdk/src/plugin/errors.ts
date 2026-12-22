@@ -9,6 +9,7 @@ export type ManifestErrorCode =
 	| "invalid-hook-point"
 	| "invalid-rule-action"
 	| "invalid-field"
+	| "invalid-env"
 	| "duplicate";
 
 /** One validation problem: where it is, what kind it is and a readable explanation. */
