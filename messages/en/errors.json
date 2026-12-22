@@ -1,0 +1,106 @@
+{
+	"error_not_found_title": {
+		"message": "Page not found",
+		"description": "Heading of the error page for an address that does not exist (404)"
+	},
+	"error_not_found_text": {
+		"message": "This page does not exist or has moved. Check the address or start again from the home page.",
+		"description": "Text of the error page for an address that does not exist (404)"
+	},
+	"error_forbidden_title": {
+		"message": "No access",
+		"description": "Heading of the error page when the user may not open a page (403)"
+	},
+	"error_forbidden_text": {
+		"message": "You are not allowed to open this page. If you think you should be, ask an administrator.",
+		"description": "Text of the error page when the user may not open a page (403)"
+	},
+	"error_server_title": {
+		"message": "Something went wrong",
+		"description": "Heading of the error page for a server error (500 and other 5xx)"
+	},
+	"error_server_text": {
+		"message": "The server could not complete the request. Try again in a moment.",
+		"description": "Text of the error page for a server error (500 and other 5xx)"
+	},
+	"error_other_title": {
+		"message": "The request failed",
+		"description": "Heading of the error page for other errors (e.g. 400 or 405)"
+	},
+	"error_other_text": {
+		"message": "The server could not handle this request. Go back and try again, or start again from the home page.",
+		"description": "Text of the error page for other errors"
+	},
+	"error_status": {
+		"message": "Error {$status}",
+		"description": "Above the error page's heading: the HTTP status code, e.g. “Error 404”"
+	},
+	"error_home": {
+		"message": "Go to the home page",
+		"description": "Link on error pages back to the start page"
+	},
+	"error_code_invalid_input": {
+		"message": "The request was not valid.",
+		"description": "A typed error: a remote function received input that failed its schema"
+	},
+	"error_code_hook_aborted": {
+		"message": "A plugin refused this action.",
+		"description": "A typed error: a plugin vetoed the action in a before hook without a reason of its own"
+	},
+	"error_code_action_refused": {
+		"message": "A plugin refused this action.",
+		"description": "A typed error: a plugin refused an action without a reason of its own"
+	},
+	"error_code_unauthenticated": {
+		"message": "Sign in to do this.",
+		"description": "A typed error: the action needs a signed-in user"
+	},
+	"error_code_forbidden": {
+		"message": "You are not allowed to do this.",
+		"description": "A typed error: the signed-in user lacks the permission"
+	},
+	"error_code_plugin_not_found": {
+		"message": "The plugin is not part of this build.",
+		"description": "A typed error: the plugin is not bundled into this build"
+	},
+	"error_code_plugin_blocked": {
+		"message": "The plugin cannot run with the plugins that are enabled.",
+		"description": "A typed error: enabling the plugin would leave it unable to run"
+	},
+	"error_code_plugin_migration_failed": {
+		"message": "The plugin's database could not be set up, so it stays disabled.",
+		"description": "A typed error: the plugin's migrations failed"
+	},
+	"error_code_plugin_still_enabled": {
+		"message": "Disable the plugin before removing its data.",
+		"description": "A typed error: a plugin that runs cannot be purged"
+	},
+	"error_code_protocol_frozen": {
+		"message": "The protocol is published and its text cannot change.",
+		"description": "A typed error: the text of a publishing or published protocol cannot change"
+	},
+	"error_code_plugin_has_dependants": {
+		"message": "Other enabled plugins need this one. Disable them first.",
+		"description": "A typed error: a running plugin requires the plugin that should be disabled"
+	},
+	"error_code_meeting_type_not_found": "The meeting type does not exist (any more).",
+	"error_code_meeting_type_has_protocols": "The meeting type has protocols and cannot be deleted.",
+	"error_code_protocol_not_found": "The protocol does not exist.",
+	"error_code_version_not_found": "The version does not exist.",
+	"error_code_protocol_read_only": "The protocol is published and its text can no longer change.",
+	"error_code_invalid_transition": "The protocol cannot move to that status from its current one.",
+	"error_code_protocol_changed": "The protocol was changed by someone else. Reload the page and try again.",
+	"error_code_publish_blocked": "The protocol cannot be published yet: errors in its text must be fixed or ignored first.",
+	"error_code_publish_changed": "The protocol changed while it was being published, so it is a draft again. Try again.",
+	"error_code_attachment_not_found": "The attachment does not exist.",
+	"error_code_attachment_name_taken": "The protocol already has an attachment with this name.",
+	"error_code_attachment_invalid_name": "This is not a valid attachment name. It may not contain a colon, a slash, a backslash or two dots.",
+	"error_code_attachment_too_large": "The file is larger than the limit for attachments.",
+	"error_code_attachment_type_not_allowed": "Files of this type cannot be attached.",
+	"error_code_template_not_found": "The template does not exist.",
+	"error_code_template_name_taken": "Another template already has this name.",
+	"error_code_template_asset_not_found": "The template has no asset with this name.",
+	"error_code_seo_settings_changed": "Someone else changed these settings first. Reload the page and try again.",
+	"error_code_agenda_item_not_found": "The protocol has no agenda item with that anchor.",
+	"error_code_append_changes_agenda": "The text would add, remove or move an agenda item, so it was not appended. Append text that keeps the agenda as it is."
+}

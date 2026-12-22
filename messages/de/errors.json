@@ -1,0 +1,61 @@
+{
+	"error_not_found_title": "Seite nicht gefunden",
+	"error_not_found_text": "Diese Seite gibt es nicht oder sie ist umgezogen. Die Adresse prüfen oder auf der Startseite neu beginnen.",
+	"error_forbidden_title": "Kein Zugriff",
+	"error_forbidden_text": "Für diese Seite fehlt die Berechtigung. Wenn das nicht stimmt, bitte an die Administration wenden.",
+	"error_server_title": "Etwas ist schiefgegangen",
+	"error_server_text": "Der Server konnte die Anfrage nicht abschließen. Gleich noch einmal versuchen.",
+	"error_other_title": "Die Anfrage ist fehlgeschlagen",
+	"error_other_text": "Der Server konnte diese Anfrage nicht bearbeiten. Zurückgehen und es noch einmal versuchen oder auf der Startseite neu beginnen.",
+	"error_status": "Fehler {$status}",
+	"error_home": "Zur Startseite",
+	"error_code_invalid_input": "Die Anfrage war ungültig.",
+	"error_code_hook_aborted": "Ein Plugin hat diese Aktion abgelehnt.",
+	"error_code_action_refused": "Ein Plugin hat diese Aktion abgelehnt.",
+	"error_code_unauthenticated": "Dafür ist eine Anmeldung nötig.",
+	"error_code_forbidden": "Dafür fehlt die Berechtigung.",
+	"error_code_plugin_not_found": {
+		"message": "Das Plugin gehört nicht zu diesem Build.",
+		"description": "A typed error: the plugin is not bundled into this build"
+	},
+	"error_code_plugin_blocked": {
+		"message": "Das Plugin kann mit den aktivierten Plugins nicht laufen.",
+		"description": "A typed error: enabling the plugin would leave it unable to run"
+	},
+	"error_code_plugin_migration_failed": {
+		"message": "Die Datenbank des Plugins konnte nicht eingerichtet werden; es bleibt deaktiviert.",
+		"description": "A typed error: the plugin's migrations failed"
+	},
+	"error_code_plugin_still_enabled": {
+		"message": "Deaktiviere das Plugin, bevor seine Daten entfernt werden.",
+		"description": "A typed error: a plugin that runs cannot be purged"
+	},
+	"error_code_protocol_frozen": {
+		"message": "Das Protokoll ist veröffentlicht; sein Text kann nicht mehr geändert werden.",
+		"description": "A typed error: the text of a publishing or published protocol cannot change"
+	},
+	"error_code_plugin_has_dependants": {
+		"message": "Andere aktivierte Plugins brauchen dieses Plugin. Deaktiviere sie zuerst.",
+		"description": "A typed error: a running plugin requires the plugin that should be disabled"
+	},
+	"error_code_meeting_type_not_found": "Die Sitzungsart existiert nicht (mehr).",
+	"error_code_meeting_type_has_protocols": "Die Sitzungsart hat Protokolle und kann nicht gelöscht werden.",
+	"error_code_protocol_not_found": "Das Protokoll existiert nicht.",
+	"error_code_version_not_found": "Die Version existiert nicht.",
+	"error_code_protocol_read_only": "Das Protokoll ist veröffentlicht, sein Text kann nicht mehr geändert werden.",
+	"error_code_invalid_transition": "Das Protokoll kann aus seinem aktuellen Status nicht in diesen Status wechseln.",
+	"error_code_protocol_changed": "Das Protokoll wurde von jemand anderem geändert. Lade die Seite neu und versuche es erneut.",
+	"error_code_publish_blocked": "Das Protokoll kann noch nicht veröffentlicht werden: Fehler im Text müssen erst behoben oder ignoriert werden.",
+	"error_code_publish_changed": "Das Protokoll wurde während der Veröffentlichung geändert und ist wieder ein Entwurf. Bitte erneut versuchen.",
+	"error_code_attachment_not_found": "Der Anhang existiert nicht.",
+	"error_code_attachment_name_taken": "Das Protokoll hat bereits einen Anhang mit diesem Namen.",
+	"error_code_attachment_invalid_name": "Das ist kein gültiger Anhangsname. Er darf keinen Doppelpunkt, keinen Schrägstrich, keinen Rückwärtsschrägstrich und keine zwei Punkte enthalten.",
+	"error_code_attachment_too_large": "Die Datei ist größer als die Grenze für Anhänge.",
+	"error_code_attachment_type_not_allowed": "Dateien dieses Typs können nicht angehängt werden.",
+	"error_code_template_not_found": "Die Vorlage existiert nicht.",
+	"error_code_template_name_taken": "Eine andere Vorlage hat diesen Namen bereits.",
+	"error_code_template_asset_not_found": "Die Vorlage hat keine Datei mit diesem Namen.",
+	"error_code_seo_settings_changed": "Jemand anderes hat diese Einstellungen zuerst geändert. Lade die Seite neu und versuche es noch einmal.",
+	"error_code_agenda_item_not_found": "Das Protokoll hat keinen Tagesordnungspunkt mit diesem Anker.",
+	"error_code_append_changes_agenda": "Der Text würde einen Tagesordnungspunkt hinzufügen, entfernen oder verschieben, deshalb wurde er nicht angehängt. Hänge Text an, der die Tagesordnung unverändert lässt."
+}
