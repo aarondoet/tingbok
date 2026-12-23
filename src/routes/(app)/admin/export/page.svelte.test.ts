@@ -75,10 +75,10 @@ it("lists the exports with their states, and offers only a ready one for downloa
 	];
 	const screen = await render(Page);
 	const rows = screen.getByRole("row");
-	await expect.element(rows.nth(1)).toHaveTextContent("Ready");
-	await expect.element(rows.nth(1)).toHaveTextContent("2,048 byte");
-	await expect.element(rows.nth(2)).toHaveTextContent("Deleted account");
-	await expect.element(rows.nth(3)).toHaveTextContent("Failed");
+	await expect.element(rows.nth(1)).toMatchTextContent(/Ready/);
+	await expect.element(rows.nth(1)).toMatchTextContent(/2,048 byte/);
+	await expect.element(rows.nth(2)).toMatchTextContent(/Deleted account/);
+	await expect.element(rows.nth(3)).toMatchTextContent(/Failed/);
 	const buttons = screen.getByRole("button", { name: "Download" });
 	expect(buttons.elements()).toHaveLength(1);
 	const form = buttons.element().closest("form")!;
@@ -92,11 +92,11 @@ it("reports whether an export was requested or one is already active", async () 
 	const first = await render(Page);
 	await expect
 		.element(first.getByRole("status"))
-		.toHaveTextContent("The export was requested.");
+		.toMatchTextContent(/The export was requested./);
 	await first.unmount();
 	remote.result = { requested: false };
 	const second = await render(Page);
 	await expect
 		.element(second.getByRole("status"))
-		.toHaveTextContent("already waiting or running");
+		.toMatchTextContent(/already waiting or running/);
 });
