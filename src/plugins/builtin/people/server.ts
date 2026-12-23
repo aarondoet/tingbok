@@ -8,6 +8,14 @@ import {
 	PeopleError,
 	type PeopleErrorCode,
 } from "./service.ts";
+import { CSV_FILE_ERRORS } from "./csv.ts";
+import { MAX_CSV_BYTES } from "./csv-decode.ts";
+import {
+	createCsv,
+	CSV_FILES,
+	ROW_REASONS,
+	ROW_STATUSES,
+} from "./csv-import.ts";
 import { registerDatasets } from "./datasets.ts";
 import { guestAssign } from "./identity.ts";
 import { MAX_WEIGHT, PERSON_KINDS } from "./schema.ts";
@@ -86,6 +94,38 @@ const groupWithMembers = v.object({
 		}),
 	),
 });
+
+const csvInput = v.object({
+	file: v.picklist(CSV_FILES),
+	/** The decoded text of the file. */
+	text: v.pipe(v.string(), v.maxLength(MAX_CSV_BYTES)),
+});
+const csvOutput = v.union([
+	v.object({
+		ok: v.literal(true),
+		value: v.object({
+			rows: v.array(
+				v.object({
+					row: v.number(),
+					status: v.picklist(ROW_STATUSES),
+					label: v.string(),
+					group: v.optional(v.string()),
+					reason: v.optional(v.picklist(ROW_REASONS)),
+					detail: v.optional(v.string()),
+					changed: v.optional(v.array(v.string())),
+				}),
+			),
+			ignoredColumns: v.array(v.string()),
+			newGroups: v.array(v.string()),
+		}),
+	}),
+	v.object({
+		ok: v.literal(false),
+		/** `conflict`: the registry changed while the import ran, and nothing was imported. */
+		error: v.picklist([...CSV_FILE_ERRORS, "conflict"]),
+		row: v.optional(v.number()),
+	}),
+]);
 
 const declared = {
 	pickPeople: {
@@ -227,6 +267,12 @@ const declared = {
 		output: result(v.null()),
 	},
 	runBackfill: { input: v.object({}), output: v.null() },
+	previewCsv: { input: csvInput, output: csvOutput },
+	importCsv: { input: csvInput, output: csvOutput },
+	exportCsv: {
+		input: v.object({ file: v.picklist(CSV_FILES) }),
+		output: v.string(),
+	},
 } as const;
 
 export default defineServer({
@@ -709,6 +755,35 @@ export default defineServer({
 				await jobs.enqueue("backfill", {}, { key: "backfill:start" });
 				return null;
 			},
+		});
+
+		// -- Actions: CSV ---------------------------------------------------------------------------
+
+		const csv = createCsv({
+			service,
+			users: ctx.users,
+			audit: (tx, entry) => ctx.audit.write(tx, entry),
+		});
+		actions.define("previewCsv", {
+			...declared.previewCsv,
+			permission: "builtin:people.manage",
+			handler: ({ file, text: content }, { db }) =>
+				csv.preview(db, file, content),
+		});
+		actions.define("importCsv", {
+			...declared.importCsv,
+			permission: "builtin:people.manage",
+			handler: async ({ file, text: content }, { db, actor }) => {
+				const done = await attempt(db, (tx) =>
+					csv.run(tx, file, content, actorOf(actor)),
+				);
+				return done.ok ? done.value : { ok: false, error: "conflict" };
+			},
+		});
+		actions.define("exportCsv", {
+			...declared.exportCsv,
+			permission: "builtin:people.manage",
+			handler: ({ file }, { db, actor }) => csv.write(db, file, actorOf(actor)),
 		});
 
 		// -- Cards ----------------------------------------------------------------------------------

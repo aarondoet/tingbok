@@ -4,14 +4,17 @@
 			"archivePerson": "builtin:people.manage",
 			"createGroup": "builtin:people.manage",
 			"createPerson": "builtin:people.manage",
+			"exportCsv": "builtin:people.manage",
 			"forgetPerson": "builtin:people.manage",
 			"getGroup": "builtin:people.read",
 			"getPerson": "builtin:people.manage",
+			"importCsv": "builtin:people.manage",
 			"linkPerson": "builtin:people.manage",
 			"listGroups": "builtin:people.read",
 			"listPeople": "builtin:people.manage",
 			"mergePeople": "builtin:people.manage",
 			"pickPeople": "builtin:people.read",
+			"previewCsv": "builtin:people.manage",
 			"restorePerson": "builtin:people.manage",
 			"runBackfill": "builtin:people.manage",
 			"searchAccounts": "builtin:people.manage",
@@ -164,5 +167,5 @@
 		}
 	},
 	"id": "builtin:people",
-	"version": "0.4.0"
+	"version": "0.5.0"
 }

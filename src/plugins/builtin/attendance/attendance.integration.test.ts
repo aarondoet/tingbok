@@ -297,7 +297,7 @@ describe("the attendance manifest", () => {
 	it("requires the people plugin and attaches the P namespace to the attendees list", async () => {
 		const manifest = (await import("./manifest.ts")).default;
 		expect(manifest.dependencies?.required).toEqual({
-			"builtin:people": "^0.4.0",
+			"builtin:people": "^0.5.0",
 		});
 		expect(syntaxContributions(manifest)[0]?.identity).toMatchObject({
 			namespace: "P",
