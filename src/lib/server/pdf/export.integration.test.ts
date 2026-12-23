@@ -702,6 +702,7 @@ describe("the public page of a protocol", () => {
 			}
 			expect(Object.keys(data).sort()).toEqual(
 				[
+					"badges",
 					"date",
 					"frontTitle",
 					"outline",

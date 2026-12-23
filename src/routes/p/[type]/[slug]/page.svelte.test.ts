@@ -11,6 +11,7 @@ const base = {
 	type: "b",
 	typeName: "Board",
 	date: "2026-12-24",
+	badges: [],
 };
 
 describe("the public protocol page", () => {
