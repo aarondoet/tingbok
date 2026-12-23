@@ -71,7 +71,7 @@ test("an admin creates an export and downloads it once @no-js", async ({
 });
 
 test("a member is refused the data export", async ({ page }) => {
-	await signInWithGroups(page, "Mia Member", ["member"]);
+	await signInWithGroups(page, "Rita Refused", ["member"]);
 	const response = await page.goto("/admin/export");
 	expect(response?.status()).toBe(403);
 });
