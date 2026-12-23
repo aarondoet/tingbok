@@ -204,7 +204,7 @@ describe("confidentiality of the meetings read paths", () => {
 
 	it("the approval badge and its event carry no internal text and no reference", async () => {
 		const set = host.action(MEETINGS, "setApproval")!;
-		await host.db(MEETINGS).transaction((tx) =>
+		await host.db(MEETINGS).transaction(async (tx) =>
 			set.def.handler(
 				{
 					protocolId: APPROVED,

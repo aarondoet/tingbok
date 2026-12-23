@@ -507,7 +507,7 @@ describe("the actions' connections", () => {
 
 describe("the approval without builtin:motions", () => {
 	const run = (name: string, input: Record<string, unknown>) =>
-		host.db(MEETINGS).transaction((tx) =>
+		host.db(MEETINGS).transaction(async (tx) =>
 			host.action(MEETINGS, name)!.def.handler(
 				input as never,
 				{

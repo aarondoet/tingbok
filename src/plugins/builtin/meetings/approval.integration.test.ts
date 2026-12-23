@@ -156,7 +156,7 @@ async function call<T>(
 	const action = host.action(MEETINGS, name)!;
 	return (await host
 		.db(MEETINGS)
-		.transaction((tx) =>
+		.transaction(async (tx) =>
 			action.def.handler(input as never, { db: tx, actor } as never),
 		)) as T;
 }
