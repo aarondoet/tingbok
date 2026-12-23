@@ -179,6 +179,32 @@ describe("the public page", () => {
 		},
 	);
 
+	it("shows the plugins' badges as the anonymous actor sees them, and they change the ETag", async () => {
+		const linked = await published();
+		const { slug } = await published();
+		const before = await page(slug);
+		expect(before.data.badges).toEqual([]);
+		setActivePlugins([PLUGIN]);
+		const seen: unknown[] = [];
+		hookEngine.hooksFor(PLUGIN).collect("protocol.badges", (payload) => {
+			seen.push(payload.actor);
+			return [{ label: "Approved", tone: "success", protocolId: linked.id }];
+		});
+		const after = await page(slug);
+		expect(seen).toEqual([{ kind: "anonymous" }]);
+		expect(after.data.badges).toEqual([
+			{
+				label: "Approved",
+				tone: "success",
+				link: {
+					href: `/p/ob/${linked.slug}`,
+					text: "Open board, 2027-02-01 19:00",
+				},
+			},
+		]);
+		expect(after.headers.etag).not.toBe(before.headers.etag);
+	});
+
 	it("lets the most specific level win and a plugin override both ways", async () => {
 		const { slug } = await published({ indexing: "index" });
 		await setType({ indexing: "noindex" });

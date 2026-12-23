@@ -736,6 +736,11 @@ export type SlotName =
 	| "protocol.sidebar"
 	| "protocol.toolbar"
 	| "protocol.footer"
+	/**
+	 * Below the read-only view of the app's protocol page (a published protocol, or a reader who does not open
+	 * the editors). Props: `protocolId`, `typeId`, `status`, and `canEdit`: whether the reader holds
+	 * `core:protocol.edit` on the protocol, whatever its status (the server checks again).
+	 */
 	| "protocol.view.footer"
 	| "editor.toolbar.insert"
 	| "editor.toolbar.extra"

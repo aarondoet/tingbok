@@ -105,6 +105,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"mention.suggest": ["collect"],
 	"lint.directory": ["collect"],
 	"lint.occurrences": ["collect"],
+	"protocol.badges": ["collect"],
 	"seo.indexing": ["resolve"],
 	"seo.head": ["wrap"],
 	"seo.robots-txt": ["wrap"],

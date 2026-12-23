@@ -140,7 +140,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	},
 	"src/routes/(app)/protocols/[slug]/+page.server.ts": {
 		returns: "text",
-		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it. The editors' lint also gets the dates of the other protocols of the type the reader may read (metadata, for the date-ambiguity rule; `sameDateProtocols`)",
+		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it. The editors' lint also gets the dates of the other protocols of the type the reader may read (metadata, for the date-ambiguity rule; `sameDateProtocols`). The plugins' badges (`protocolBadges`, ADR 0070) are metadata the plugins answer for the reader; a badge links another protocol only when the reader holds core:protocol.read on it, with its public label (type name and date)",
 	},
 	"src/routes/(app)/protocols/[slug]/history/+page.ts": {
 		returns: "text",
@@ -172,7 +172,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	},
 	"src/routes/p/[type]/[slug]/+page.server.ts": {
 		returns: "text",
-		gate: "readProtocolText as the anonymous actor with the public version, for every reader: only a published protocol of a type with anonymous read, anything else is a 404; the data holds the title, the slug and the outline of the public text",
+		gate: "readProtocolText as the anonymous actor with the public version, for every reader: only a published protocol of a type with anonymous read, anything else is a 404; the data holds the title, the slug and the outline of the public text, and the plugins' badges as the anonymous actor gets them (`protocolBadges`: a linked protocol only when it is published and the anonymous actor may read it, with its public label)",
 	},
 	"src/routes/p/[type]/[slug]/export.pdf/+server.ts": {
 		returns: "text",

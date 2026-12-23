@@ -66,5 +66,6 @@
 	"protocol_action_unpublish": "Veröffentlichung zurücknehmen",
 	"protocol_unpublish_title": "Veröffentlichung von {$name} zurücknehmen?",
 	"protocol_unpublish_consequence": "Das Protokoll wird wieder ein Entwurf, die gespeicherten PDFs werden entfernt. Es kann danach erneut veröffentlicht werden.",
-	"protocol_unpublish_confirm": "Veröffentlichung zurücknehmen"
+	"protocol_unpublish_confirm": "Veröffentlichung zurücknehmen",
+	"protocol_badges_label": "Status"
 }

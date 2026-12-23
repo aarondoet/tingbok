@@ -90,6 +90,22 @@ export interface RobotsTxtData {
 
 type ProtocolRefPayload = { protocolId: string; typeId: string };
 
+/**
+ * A badge a plugin shows under a protocol's title, on the protocol page and on the public page (rendered on the
+ * server, so it needs no JavaScript). It is metadata for everyone who may read the protocol: never internal text.
+ */
+export interface ProtocolBadge {
+	/** The whole meaning, in the reader's language (the plugin's messages resolve in the request's locale). */
+	label: string;
+	/** Supports the text with a colour; it never carries meaning alone. */
+	tone: "neutral" | "success" | "warning";
+	/**
+	 * A protocol the badge refers to. Core adds a link with that protocol's public label only when the reader may
+	 * read it there (the public page links only a published protocol that anonymous readers may read).
+	 */
+	protocolId?: string;
+}
+
 /** The hook points core exposes, with typed payloads. */
 export interface CoreHookPoints {
 	"protocol.create": HookSpec<
@@ -290,6 +306,21 @@ export interface CoreHookPoints {
 		MentionContext & { query: string },
 		"collect",
 		MentionClaim[]
+	>;
+	/**
+	 * The badges of a protocol for `actor`: the signed-in reader on the protocol page, the anonymous actor on the
+	 * public page (which is the same for everyone). Every handler answers with a list; the lists are joined in
+	 * dependency order. It runs on every page view, so a handler must be quick.
+	 */
+	"protocol.badges": HookSpec<
+		ProtocolRefPayload & {
+			actor: {
+				kind: "user" | "token" | "system" | "anonymous";
+				id?: string;
+			};
+		},
+		"collect",
+		ProtocolBadge[]
 	>;
 	/**
 	 * The people directory the lint checks mentions against: the handles of the people and people groups

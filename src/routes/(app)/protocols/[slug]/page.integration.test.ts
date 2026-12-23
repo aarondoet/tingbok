@@ -245,10 +245,13 @@ describe("the protocol page", () => {
 			})
 			.where(eq(protocol.id, made!.id));
 		const data = await loadFor(editor, made!.slug);
+		// The editor still holds the editing right, for what plugins do below the read-only view.
 		expect(data).toMatchObject({
 			status: "published",
 			canEdit: false,
+			isEditor: true,
 			openEditors: false,
+			badges: [],
 		});
 		expect(JSON.stringify(data.outline)).toContain("Internal words");
 	});
