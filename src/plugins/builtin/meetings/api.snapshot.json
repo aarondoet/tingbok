@@ -1,13 +1,18 @@
 {
 	"api": {
 		"actions": {
+			"approvalForm": "core:protocol.edit",
 			"nextMeetings": "core:protocol.read",
+			"setApproval": "core:protocol.edit",
 			"upcomingMeetings": "builtin:meetings.read"
 		},
-		"events": {},
+		"events": {
+			"protocol.approval-changed": "event"
+		},
 		"exports": {
 			"client": {},
 			"server": {
+				"approveByCirculation": "(protocolId: string, reference?: string | undefined) => Promise<{ approved: boolean; }>",
 				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>"
 			}
 		},
@@ -143,5 +148,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

@@ -1,0 +1,288 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "314d2e52-1660-4bd1-9401-0e5df41eb856",
+	"prevIds": ["45c622b6-6769-4980-b4f1-a314f8c1af70"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_meetings", "approval"],
+			"writes": [
+				"s|tbl|plugin_builtin_meetings.approval",
+				"n|tbl|plugin_builtin_meetings.approval",
+				"e|tbl|plugin_builtin_meetings.approval",
+				"n|rel|plugin_builtin_meetings.approval",
+				"n|type|plugin_builtin_meetings.approval",
+				"n|rel|plugin_builtin_meetings.approval_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_meetings"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_meetings",
+				"approval",
+				"approval_motion_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_meetings.approval_motion_id",
+				"n|idx|plugin_builtin_meetings.approval_motion_id",
+				"e|idx|plugin_builtin_meetings.approval_motion_id",
+				"n|rel|plugin_builtin_meetings.approval_motion_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_meetings.approval",
+				"n|sch|plugin_builtin_meetings",
+				"n|col|plugin_builtin_meetings.approval.motion_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_meetings",
+				"approval",
+				"approval_approving_protocol_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_meetings.approval_approving_protocol_id",
+				"n|idx|plugin_builtin_meetings.approval_approving_protocol_id",
+				"e|idx|plugin_builtin_meetings.approval_approving_protocol_id",
+				"n|rel|plugin_builtin_meetings.approval_approving_protocol_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_meetings.approval",
+				"n|sch|plugin_builtin_meetings",
+				"n|col|plugin_builtin_meetings.approval.approving_protocol_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"name": "approval",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "kind",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approved_on",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approving_protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "reference",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "motion_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "text_hash",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "stale",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "false",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_motion_id",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "motion_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_approving_protocol_id",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "approving_protocol_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_pkey",
+				"columns": ["protocol_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_kind",
+				"value": "\"kind\" IS NULL OR \"kind\" IN ('meeting', 'circulation')",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_meeting_date",
+				"value": "(\"kind\" = 'meeting') = (\"approved_on\" IS NOT NULL)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_hash",
+				"value": "\"kind\" IS NULL OR \"text_hash\" IS NOT NULL",
+				"entityType": "checks"
+			}
+		}
+	]
+}

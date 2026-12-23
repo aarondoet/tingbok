@@ -54,6 +54,8 @@ const block = meetingBlock({
 
 /** A draft: it has no published text, and its public meeting and internal meeting are in its current text. */
 const DRAFT = "protocol-board-draft";
+/** A published protocol without meeting blocks, for the approval without `builtin:motions`. */
+const PUBLISHED = "protocol-board-published";
 const draftBlocks = [
 	{
 		pluginId: MEETINGS,
@@ -87,6 +89,15 @@ const protocols = [
 		publicText: "",
 		internalText: "",
 		blocks: draftBlocks,
+	},
+	{
+		id: PUBLISHED,
+		slug: "board-2026-12-01",
+		typeId: BOARD,
+		date: "2026-12-01",
+		status: "published" as const,
+		publicText: "## Minutes\n",
+		internalText: "## Minutes\n",
 	},
 ];
 
@@ -492,4 +503,43 @@ describe("the actions' connections", () => {
 			expect.objectContaining({ meetings: expect.any(Array) }),
 		]);
 	}, 10_000);
+});
+
+describe("the approval without builtin:motions", () => {
+	const run = (name: string, input: Record<string, unknown>) =>
+		host.db(MEETINGS).transaction((tx) =>
+			host.action(MEETINGS, name)!.def.handler(
+				input as never,
+				{
+					db: tx,
+					actor: { kind: "user", id: "editor" },
+				} as never,
+			),
+		);
+
+	it("offers no motions and refuses an approval motion", async () => {
+		const form = (await run("approvalForm", { protocolId: PUBLISHED })) as {
+			motions?: unknown;
+			approval: unknown;
+		};
+		expect(form).not.toHaveProperty("motions");
+		expect(form.approval).toEqual({ state: "unapproved" });
+		await expect(
+			run("setApproval", {
+				protocolId: PUBLISHED,
+				kind: "motion",
+				motionId: "M-1",
+			}),
+		).rejects.toMatchObject({ name: "ActionAbort" });
+	});
+
+	it("approves by hand", async () => {
+		await expect(
+			run("setApproval", {
+				protocolId: PUBLISHED,
+				kind: "meeting",
+				date: "2026-12-01",
+			}),
+		).resolves.toEqual({ state: "approved", date: "2026-12-01", stale: false });
+	});
 });

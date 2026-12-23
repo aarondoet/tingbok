@@ -20,6 +20,7 @@
 			"client": {},
 			"server": {
 				"(value)": "PeopleExports | SearchExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | MeetingsExports | MotionsExports | undefined",
+				"approveByCirculation": "(protocolId: string, reference?: string | undefined) => Promise<{ approved: boolean; }>",
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"beginSync": "(kind: string) => Promise<string>",
 				"buildICS": "(entries: IcsEntry[]) => string",

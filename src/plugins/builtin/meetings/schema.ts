@@ -1,4 +1,5 @@
-import { pgSchema, text } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, index, pgSchema, text } from "drizzle-orm/pg-core";
 
 /*
  * The tables of `builtin:meetings`, in the plugin's own schema.
@@ -31,3 +32,44 @@ export const meeting = meetingsSchema.table("meeting", {
 	/** The block's online meeting URL (`https`); the type's default applies when it is empty. */
 	url: text("url"),
 });
+
+/**
+ * The approval of a protocol's minutes, a fact beside its frozen text. `kind` is `meeting` (approved on
+ * `approvedOn`, optionally at `approvingProtocolId`), `circulation` (with an optional `reference`) or null: not
+ * approved, while a linked `motionId` may still approve it. `textHash` is the SHA-256 of the public text the
+ * approval was given for; a republish with another text sets `stale`.
+ */
+export const approval = meetingsSchema.table(
+	"approval",
+	{
+		protocolId: text("protocol_id").primaryKey(),
+		kind: text("kind"),
+		/** `YYYY-MM-DD`. */
+		approvedOn: text("approved_on"),
+		approvingProtocolId: text("approving_protocol_id"),
+		reference: text("reference"),
+		/** The approval motion (`M-<n>`) of `builtin:motions` the approval follows. */
+		motionId: text("motion_id"),
+		textHash: text("text_hash"),
+		stale: boolean("stale").notNull().default(false),
+	},
+	(table) => [
+		check(
+			"approval_kind",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`${table.kind} IS NULL OR ${table.kind} IN ('meeting', 'circulation')`,
+		),
+		check(
+			"approval_meeting_date",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`(${table.kind} = 'meeting') = (${table.approvedOn} IS NOT NULL)`,
+		),
+		check(
+			"approval_hash",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`${table.kind} IS NULL OR ${table.textHash} IS NOT NULL`,
+		),
+		index("approval_motion_id").on(table.motionId),
+		index("approval_approving_protocol_id").on(table.approvingProtocolId),
+	],
+);

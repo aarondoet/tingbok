@@ -58,5 +58,41 @@
 		"description": "Name of the permission that lets a signed-in user see the upcoming meetings on the dashboard."
 	},
 	"noscript_list": "This list is loaded in the browser and needs JavaScript.",
-	"docs_meeting": "Plans the next meeting. Its protocol is created from the date, the title, the location, the online meeting URL and the agenda."
+	"docs_meeting": "Plans the next meeting. Its protocol is created from the date, the title, the location, the online meeting URL and the agenda.",
+	"approval_badge_unapproved": {
+		"message": "Minutes not yet approved",
+		"description": "Badge under the title of a published protocol whose minutes nobody has approved yet."
+	},
+	"approval_badge_approved": {
+		"message": "Minutes approved on {$date :date}",
+		"description": "Badge under the title of a published protocol: the date its minutes were approved (usually at the next meeting)."
+	},
+	"approval_badge_stale": {
+		"message": "Minutes approved on {$date :date}, but changed since",
+		"description": "Badge under the title of a protocol that was republished with another text after its minutes were approved."
+	},
+	"approval_badge_circulation": {
+		"message": "Minutes approved by circulation",
+		"description": "Badge under the title of a published protocol whose minutes were approved by a written vote outside a meeting."
+	},
+	"approval_badge_circulation_stale": {
+		"message": "Minutes approved by circulation, but changed since",
+		"description": "Badge under the title of a protocol that was republished with another text after its minutes were approved by circulation."
+	},
+	"approval_error_not_published": {
+		"message": "Only the minutes of a published protocol can be approved.",
+		"description": "Error when an editor sets the approval of a protocol that is not published."
+	},
+	"approval_error_date_before": {
+		"message": "The approval cannot be earlier than the meeting.",
+		"description": "Error when the approval date lies before the protocol's own date."
+	},
+	"approval_error_protocol": {
+		"message": "Choose a later protocol of the same meeting type.",
+		"description": "Error when the chosen approving protocol is not a later, readable protocol of the same type."
+	},
+	"approval_error_motion": {
+		"message": "Choose a motion of this meeting type raised on or after the meeting.",
+		"description": "Error when the chosen approval motion is unknown, of another type or older than the protocol."
+	}
 }
