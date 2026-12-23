@@ -45,7 +45,7 @@ A record is:
 
 ### The runner
 
-The SDK's server runtime has **`createDatasetRunner({ registrations, transact })`**. The application and the testkit build it from the same code, and only core calls it in this step. The runner:
+The SDK's server runtime has **`createDatasetRunner({ registrations, transact, reasons })`**. The application and the testkit build it from the same code, and only core calls it in this step. `reasons` are the messages of the import errors the runner reports itself (the SDK's `ui_dataset_record_invalid` and `ui_dataset_record_duplicate`): the application passes its compiled messages, and the testkit passes references whose text is their key, because plain Node loads the runtime and the testkit and cannot resolve message modules. The runner:
 
 - lists the datasets of the active plugins (`all()`), with their label, owners, schema version and what they support;
 - runs every handler in one transaction on the owning plugin's connection;
