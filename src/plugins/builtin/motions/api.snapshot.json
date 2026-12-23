@@ -21,41 +21,8 @@
 		"exports": {
 			"client": {},
 			"server": {
-				"(value)": "PeopleExports | SearchExports | AttendanceExports | PrinterExports | MailExports | CalendarExports | MeetingsExports | undefined",
-				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
-				"beginSync": "(kind: string) => Promise<string>",
-				"buildICS": "(entries: IcsEntry[]) => string",
-				"canPrint": "(actor: PrinterActor) => Promise<boolean>",
-				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
-				"endSync": "(kind: string, syncRun: string) => Promise<void>",
-				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
-				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
-				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
-				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
-				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
-				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
-				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
-				"isConfigured": "() => Promise<boolean>",
-				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
-				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
-				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
-				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
-				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
-				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
-				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
-				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
-				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
-				"registerSourceKind": "(kind: CalendarSourceKind) => void",
-				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
-				"removeEvent": "(sourceKey: string) => Promise<void>",
-				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
-				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>",
-				"syncNow": "(userId: string) => Promise<void>",
-				"toPlainText": "(markdown: string) => PlainText",
-				"upsertEntry": "(input: SearchEntryInput, options?: { syncRun?: string | undefined; } | undefined) => Promise<void>",
-				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>",
-				"userIdOf": "(personId: string) => Promise<string | undefined>",
-				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
+				"decisionOf": "(motionId: string) => Promise<MotionDecision | undefined>",
+				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>"
 			}
 		},
 		"frontmatter": {},
@@ -385,5 +352,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.5.0"
+	"version": "0.6.0"
 }
