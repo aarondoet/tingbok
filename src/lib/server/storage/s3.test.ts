@@ -48,7 +48,7 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({
 
 import { dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-const { createS3Storage } = await import("./s3.ts");
+const { createS3Storage, partSizeOf } = await import("./s3.ts");
 
 const options = {
 	endpoint: "http://s3.internal:9000",
@@ -104,6 +104,12 @@ describe("createS3Storage", () => {
 				},
 			},
 		]);
+	});
+
+	it("grows the parts of an upload with the file, so there are never more than S3 allows", () => {
+		expect(partSizeOf(1)).toBe(16 * 1024 * 1024);
+		const terabytes = 5 * 1024 ** 4;
+		expect(terabytes / partSizeOf(terabytes)).toBeLessThanOrEqual(10_000);
 	});
 
 	it("reads an object as a stream with its length", async () => {

@@ -5,7 +5,15 @@
  * they touch the disk (keys.ts), which keeps every path inside the root.
  */
 import { createReadStream } from "node:fs";
-import { mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
+import {
+	copyFile,
+	mkdir,
+	open,
+	readdir,
+	rename,
+	rm,
+	stat,
+} from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { Temporal } from "#lib/time/temporal.ts";
 import { uuidv7 } from "../db/uuid.ts";
@@ -38,20 +46,32 @@ export function createLocalStorage({
 		return join(root, key);
 	}
 
+	/** Lets `write` fill a temporary file and renames it to the key's path. */
+	async function place(
+		key: string,
+		write: (temporary: string) => Promise<void>,
+	): Promise<void> {
+		const path = pathOf(key);
+		const temporary = join(root, TEMPORARY_PREFIX, uuidv7());
+		await mkdir(dirname(temporary), { recursive: true });
+		try {
+			await write(temporary);
+			await mkdir(dirname(path), { recursive: true });
+			await rename(temporary, path);
+		} catch (error) {
+			// Whatever failed, the temporary file must not stay behind to be found later.
+			await rm(temporary, { force: true });
+			throw error;
+		}
+	}
+
 	return {
 		async put(key, bytes) {
-			const path = pathOf(key);
-			const temporary = join(root, TEMPORARY_PREFIX, uuidv7());
-			await mkdir(dirname(temporary), { recursive: true });
-			try {
-				await writeSynced(temporary, bytes);
-				await mkdir(dirname(path), { recursive: true });
-				await rename(temporary, path);
-			} catch (error) {
-				// Whatever failed, the temporary file must not stay behind to be found later.
-				await rm(temporary, { force: true });
-				throw error;
-			}
+			await place(key, (temporary) => writeSynced(temporary, bytes));
+		},
+
+		async putFile(key, source) {
+			await place(key, (temporary) => copySynced(source, temporary));
 		},
 
 		async get(key) {
@@ -92,6 +112,17 @@ async function writeSynced(path: string, bytes: Uint8Array): Promise<void> {
 	const handle = await open(path, "wx");
 	try {
 		await handle.writeFile(bytes);
+		await handle.sync();
+	} finally {
+		await handle.close();
+	}
+}
+
+/** Copies a file and syncs the copy to disk before it is renamed into place. */
+async function copySynced(source: string, path: string): Promise<void> {
+	await copyFile(source, path);
+	const handle = await open(path, "r+");
+	try {
 		await handle.sync();
 	} finally {
 		await handle.close();

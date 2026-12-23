@@ -3,6 +3,8 @@
  * through the AWS SDK for JavaScript v3. A PUT is atomic on the server, so `put` writes the final
  * key directly. Signed links are presigned GET URLs.
  */
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import {
 	DeleteObjectCommand,
@@ -11,6 +13,7 @@ import {
 	PutObjectCommand,
 	S3Client,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { instantFromDate } from "#lib/time/interop.ts";
 import { assertValidKey } from "./keys.ts";
@@ -25,6 +28,16 @@ export type S3StorageOptions = {
 	secretAccessKey: string;
 	forcePathStyle: boolean;
 };
+
+/** The smallest part of a multipart upload; larger files use larger parts, to stay below `MAX_PARTS`. */
+const PART_BYTES = 16 * 1024 * 1024;
+/** S3 allows 10 000 parts; a little room for the rounding. */
+const MAX_PARTS = 9_000;
+
+/** The part size for a file of `size` bytes. */
+export function partSizeOf(size: number): number {
+	return Math.max(PART_BYTES, Math.ceil(size / MAX_PARTS));
+}
 
 export function createS3Storage(options: S3StorageOptions): Storage {
 	const { bucket } = options;
@@ -53,6 +66,23 @@ export function createS3Storage(options: S3StorageOptions): Storage {
 					ContentType: mime,
 				}),
 			);
+		},
+
+		async putFile(key, path, { mime }) {
+			assertValidKey(key);
+			const { size } = await stat(path);
+			// The object appears when the upload completes; a failed upload removes its parts.
+			await new Upload({
+				client,
+				params: {
+					Bucket: bucket,
+					Key: key,
+					Body: createReadStream(path),
+					ContentType: mime,
+				},
+				partSize: partSizeOf(size),
+				queueSize: 2,
+			}).done();
 		},
 
 		async get(key) {

@@ -3,6 +3,9 @@
  * the local directory in the unit layer, S3 in the integration layer. Adapters differ in how a
  * signed link is opened, so each one brings its own `openLink`.
  */
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	InvalidKeyError,
@@ -69,6 +72,37 @@ export function storageContract(
 			const { body, size } = await storage.get("files/large");
 			expect(size).toBe(large.byteLength);
 			expect((await drain(body)).byteLength).toBe(large.byteLength);
+		});
+
+		it("stores a file of the disk intact, whether it is empty, small or larger than one part", async () => {
+			const directory = await mkdtemp(join(tmpdir(), "tingbok-put-file-"));
+			try {
+				for (const size of [0, 5, 17 * 1024 * 1024]) {
+					const path = join(directory, `file-${size}`);
+					await writeFile(path, new Uint8Array(size).fill(9));
+					await storage.putFile(`files/from-disk-${size}`, path, {
+						mime: "application/zip",
+					});
+					const stored = await storage.get(`files/from-disk-${size}`);
+					expect(stored.size).toBe(size);
+					const bytes = await drain(stored.body);
+					expect(bytes.byteLength).toBe(size);
+					expect(bytes.every((byte) => byte === 9)).toBe(true);
+				}
+			} finally {
+				await rm(directory, { recursive: true, force: true });
+			}
+		});
+
+		it("stores nothing when the file of the disk is missing", async () => {
+			await expect(
+				storage.putFile("files/no-source", join(tmpdir(), "no-such-file"), {
+					mime: "application/zip",
+				}),
+			).rejects.toThrow("ENOENT");
+			await expect(storage.get("files/no-source")).rejects.toBeInstanceOf(
+				StorageNotFoundError,
+			);
 		});
 
 		it("replaces the object under a key that is written again", async () => {
@@ -141,6 +175,9 @@ export function storageContract(
 		])("refuses %s for every operation", async (_label, key) => {
 			await expect(
 				storage.put(key, BYTES, { mime: "text/plain" }),
+			).rejects.toBeInstanceOf(InvalidKeyError);
+			await expect(
+				storage.putFile(key, "/dev/null", { mime: "text/plain" }),
 			).rejects.toBeInstanceOf(InvalidKeyError);
 			await expect(storage.get(key)).rejects.toBeInstanceOf(InvalidKeyError);
 			await expect(storage.delete(key)).rejects.toBeInstanceOf(InvalidKeyError);
