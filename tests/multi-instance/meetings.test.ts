@@ -121,3 +121,53 @@ it("compiles a meeting block once on two instances, and plans its protocol once"
 		},
 	]);
 });
+
+it("serialises an approval set on two instances at once: one row, and each change audited once", async () => {
+	await activate(a!.url);
+	await activate(b!.url);
+	await until(async () => {
+		const response = await fetch(`${b!.url}/test/plugin-pages`);
+		const state = (await response.json()) as { active: string[] };
+		return state.active.includes("builtin:meetings");
+	});
+	// raw-sql: a published protocol with its frozen public text, as publishing leaves it.
+	const [minutes] = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown,
+			published_markdown_public, starts_at_local)
+		VALUES (${`mtg-${randomUUID().slice(0, 8)}-2999-01-01`}, ${typeId}, 'published', now(), now(),
+			${"## Budget\n"}, ${"## Budget\n"}, '2999-01-01 19:00:00')
+		RETURNING id`;
+	const minutesId = minutes!.id as string;
+	const approve = async (url: string, input: Record<string, unknown>) => {
+		const response = await fetch(
+			`${url}/test/meetings?${new URLSearchParams({ op: "approval", input: JSON.stringify({ protocolId: minutesId, ...input }) })}`,
+		);
+		expect(response.status).toBe(200);
+	};
+
+	// Each round, both instances set the same approval at once; the rounds alternate between the two kinds.
+	const rounds = 8;
+	for (let round = 0; round < rounds; round++) {
+		const input =
+			round % 2 === 0
+				? { kind: "meeting", date: "2999-02-01" }
+				: { kind: "circulation", reference: "Vote" };
+		await Promise.all([approve(a!.url, input), approve(b!.url, input)]);
+	}
+
+	const rows = await database.sql`
+		SELECT kind FROM plugin_builtin_meetings.approval WHERE protocol_id = ${minutesId}`;
+	expect(rows).toHaveLength(1);
+	// raw-sql: the plugin's own audit log, read as the migrating login.
+	const audited = await database.sql`
+		SELECT data FROM plugin_builtin_meetings._audit
+		WHERE action = 'approval.changed' AND subject = ${minutesId} ORDER BY id`;
+	const states = audited.map((row) => (row.data as { state: string }).state);
+	// Under the protocol's lock the second write of a round sees the first one and changes nothing.
+	expect(states).toEqual(
+		Array.from({ length: rounds }, (_, round) =>
+			round % 2 === 0 ? "approved" : "circulation",
+		),
+	);
+	expect(rows[0]!.kind).toBe("circulation");
+});
