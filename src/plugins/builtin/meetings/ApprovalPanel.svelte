@@ -11,6 +11,7 @@
 	import {
 		Alert,
 		Button,
+		ConfirmDialog,
 		DatePicker,
 		Field,
 		Input,
@@ -19,6 +20,7 @@
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import { APPROVAL_REFERENCE_MAX } from "./approval-limits.ts";
 	import { m } from "./i18n.gen.js";
 
 	type Props = {
@@ -43,6 +45,8 @@
 	let saving = $state(false);
 	let error = $state<string | undefined>();
 	let saved = $state(false);
+	/** A change that clears an approval or a motion link, waiting for its confirmation. */
+	let clearing = $state.raw<{ protocolId: string; kind: "none" }>();
 
 	/** The form's fields from an approval: what it is now, so saving unchanged changes nothing. */
 	function fill(current: Approval) {
@@ -107,7 +111,11 @@
 		}
 	}
 
-	async function save(event: SubmitEvent) {
+	/** Whether an approval is anything but "not approved, no motion linked": clearing it needs a confirmation. */
+	const isSet = (approval: Approval) =>
+		approval.state !== "unapproved" || approval.motionId !== undefined;
+
+	function save(event: SubmitEvent) {
 		event.preventDefault();
 		error = undefined;
 		saved = false;
@@ -116,6 +124,15 @@
 			error = m.approval_incomplete();
 			return;
 		}
+		if (input.kind === "none" && isSet(form!.approval)) {
+			clearing = { protocolId, kind: "none" };
+			return;
+		}
+		void write(input);
+	}
+
+	async function write(input: NonNullable<ReturnType<typeof change>>) {
+		clearing = undefined;
 		saving = true;
 		try {
 			const approval = await actions.setApproval(input);
@@ -130,18 +147,23 @@
 	}
 
 	/** A protocol of the select: its date, and its title when it has one. */
-	const protocolLabel = (entry: Form["protocols"][number]) =>
-		entry.title === undefined ? entry.date : `${entry.date} · ${entry.title}`;
+	function protocolLabel(entry: Form["protocols"][number]): string {
+		const date = Temporal.PlainDate.from(entry.date);
+		return entry.title === undefined
+			? m.approval_protocol_option_untitled({ date })
+			: m.approval_protocol_option({ title: entry.title, date });
+	}
 
 	/** What an approval is, in words. */
 	function currentText(approval: Approval): string {
 		if (approval.state === "approved") {
-			const on = m.approval_current_approved({
-				date: Temporal.PlainDate.from(approval.date!),
-			});
+			const date = Temporal.PlainDate.from(approval.date!);
 			return approval.motionId === undefined
-				? on
-				: `${on} ${m.approval_current_motion({ motion: approval.motionId })}`;
+				? m.approval_current_approved({ date })
+				: m.approval_current_approved_motion({
+						date,
+						motion: approval.motionId,
+					});
 		}
 		if (approval.state === "circulation") {
 			return approval.reference === undefined
@@ -220,7 +242,7 @@
 						label={m.approval_reference()}
 						hint={m.approval_reference_hint()}
 					>
-						<Input bind:value={reference} maxlength={200} />
+						<Input bind:value={reference} maxlength={APPROVAL_REFERENCE_MAX} />
 					</Field>
 				{:else if kind === "motion"}
 					<Field
@@ -256,4 +278,16 @@
 			</form>
 		{/if}
 	</section>
+	{#if clearing !== undefined}
+		{@const input = clearing}
+		<ConfirmDialog
+			title={m.approval_clear_title()}
+			confirmLabel={m.approval_clear_confirm()}
+			danger
+			onconfirm={() => void write(input)}
+			onabort={() => (clearing = undefined)}
+		>
+			<P>{m.approval_clear_body()}</P>
+		</ConfirmDialog>
+	{/if}
 {/if}

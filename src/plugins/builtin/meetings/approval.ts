@@ -71,8 +71,7 @@ export interface ApprovalPorts {
 
 const SYSTEM: Actor = { kind: "system" };
 
-/** The longest reference of an approval by circulation. */
-export const APPROVAL_REFERENCE_MAX = 200;
+export { APPROVAL_REFERENCE_MAX } from "./approval-limits.ts";
 
 /** The audit action of every change of an approval. */
 export const APPROVAL_AUDIT = "approval.changed";

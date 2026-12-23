@@ -138,7 +138,7 @@ describe("ApprovalPanel", () => {
 		await userEvent.tab();
 		await screen
 			.getByRole("combobox", { name: /Protocol of that meeting/ })
-			.selectOptions("2027-03-02 · Spring meeting");
+			.selectOptions("Spring meeting (2027-03-02)");
 		await forEachPointer(async () => {
 			await expectNoAxeViolations(screen.container);
 		});
@@ -252,7 +252,7 @@ describe("ApprovalPanel", () => {
 		]);
 	});
 
-	it("clears the approval", async () => {
+	it("clears the approval once it is confirmed", async () => {
 		const { call, screen } = await show({
 			form: async () => ({
 				...baseForm,
@@ -261,8 +261,35 @@ describe("ApprovalPanel", () => {
 		});
 		await screen.getByRole("radio", { name: "Not approved" }).click();
 		await screen.getByRole("button", { name: "Save approval" }).click();
+		const dialog = screen.getByRole("dialog");
+		await expect
+			.element(dialog.getByText("Clear the approval?"))
+			.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+		expect(setCalls(call)).toEqual([]);
+		await dialog.getByRole("button", { name: "Clear approval" }).click();
 		await expect.element(screen.getByText("Not approved yet.")).toBeVisible();
 		expect(setCalls(call)).toEqual([{ protocolId: "p-minutes", kind: "none" }]);
+	});
+
+	it("keeps a linked motion when clearing it is cancelled", async () => {
+		const { call, screen } = await show({
+			form: async () => ({
+				...baseForm,
+				approval: { state: "unapproved", motionId: "M-7", stale: false },
+			}),
+		});
+		await screen.getByRole("radio", { name: "Not approved" }).click();
+		await screen.getByRole("button", { name: "Save approval" }).click();
+		await screen
+			.getByRole("dialog")
+			.getByRole("button", { name: "Cancel" })
+			.click();
+		await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+		expect(setCalls(call)).toEqual([]);
+		await expect
+			.element(screen.getByText(/once motion M-7 is accepted/))
+			.toBeVisible();
 	});
 
 	it("shows an approval that follows a motion and one that went stale", async () => {
@@ -278,7 +305,9 @@ describe("ApprovalPanel", () => {
 			}),
 		});
 		await expect
-			.element(screen.getByText(/It follows motion M-7\./))
+			.element(
+				screen.getByText("Approved on 2027-02-02, following motion M-7."),
+			)
 			.toBeVisible();
 		await expect
 			.element(screen.getByText(/published again with another text/))

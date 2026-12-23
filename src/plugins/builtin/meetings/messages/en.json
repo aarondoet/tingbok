@@ -106,9 +106,9 @@
 		"message": "Approved on {$date :date}.",
 		"description": "The current approval in the panel: the date the minutes were approved."
 	},
-	"approval_current_motion": {
-		"message": "It follows motion {$motion}.",
-		"description": "Added after the approval date when the approval comes from an approval motion; $motion is its ID such as M-12."
+	"approval_current_approved_motion": {
+		"message": "Approved on {$date :date}, following motion {$motion}.",
+		"description": "The current approval in the panel when it comes from an approval motion: the date it was accepted and the motion's ID such as M-12."
 	},
 	"approval_current_circulation": "Approved by circulation.",
 	"approval_current_circulation_reference": {
@@ -130,6 +130,14 @@
 	"approval_protocol": "Protocol of that meeting",
 	"approval_protocol_hint": "Optional. Readers who may read it get a link to it.",
 	"approval_protocol_none": "None",
+	"approval_protocol_option": {
+		"message": "{$title} ({$date :date})",
+		"description": "An entry of the list of approving protocols: the protocol's title and its meeting date."
+	},
+	"approval_protocol_option_untitled": {
+		"message": "{$date :date}",
+		"description": "An entry of the list of approving protocols that has no title: its meeting date."
+	},
 	"approval_reference": "Reference",
 	"approval_reference_hint": "Optional, for example the date of the written vote. Only editors see it.",
 	"approval_motion": "Approval motion",
@@ -140,6 +148,9 @@
 		"description": "An entry of the list of approval motions: the motion's ID and the date it was first raised."
 	},
 	"approval_save": "Save approval",
+	"approval_clear_title": "Clear the approval?",
+	"approval_clear_body": "The minutes will count as not approved. The reference or the linked approval motion is removed; the audit log keeps the previous approval.",
+	"approval_clear_confirm": "Clear approval",
 	"approval_saved": "The approval was saved.",
 	"approval_failed": "The approval could not be saved.",
 	"approval_incomplete": "Fill in the required field first."
