@@ -123,3 +123,71 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await expect(page.getByText(MEETING_DATE).first()).toBeVisible();
 	await expectAccessible();
 });
+
+test("an editor approves the minutes of a published protocol, and the badge says so on the protocol page and the public page", async ({
+	page,
+	browser,
+	baseURL,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	await signInAdmin(page, "Alma Approval");
+	const { id, shortName } = await createType(page);
+	await page.getByRole("checkbox", { name: "Read without signing in" }).check();
+	await page.getByRole("button", { name: "Save settings" }).click();
+	await expect(page.getByText("The settings are saved.")).toBeVisible();
+
+	// A published protocol of the type.
+	await page.goto("/protocols/new");
+	await page.getByRole("combobox", { name: "Meeting type" }).selectOption(id);
+	await page.getByRole("textbox", { name: "Date" }).fill(PROTOCOL_DATE);
+	await page.getByRole("button", { name: "Create protocol" }).click();
+	const slug = `${shortName}-${PROTOCOL_DATE}`;
+	const path = `/protocols/${slug}`;
+	await expect(page).toHaveURL(new RegExp(`${path}$`));
+	await page.getByRole("button", { name: "Start meeting" }).click();
+	await addAuthor(page);
+	await page.getByRole("button", { name: "Compile draft" }).click();
+	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
+	await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+	await page.getByRole("button", { name: "Publish…" }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Publish protocol" })
+		.click();
+	await expect(
+		page.getByText("This protocol is published and cannot be edited."),
+	).toBeVisible();
+
+	// Not approved yet: the badge says so, and the panel below the text sets the approval.
+	await gotoHydrated(path);
+	const badges = page.getByRole("list", { name: "Status" });
+	await expect(badges.getByText("Minutes not yet approved")).toBeVisible();
+	const panel = page.getByRole("region", { name: "Approval of the minutes" });
+	await panel.getByRole("radio", { name: "At a meeting" }).check();
+	await panel
+		.getByRole("textbox", { name: /Date of the approval/ })
+		.fill("2027-01-05");
+	await panel
+		.getByRole("textbox", { name: /Date of the approval/ })
+		.press("Tab");
+	await panel.getByRole("button", { name: "Save approval" }).click();
+	await expect(panel.getByText("The approval was saved.")).toBeVisible();
+	await expectAccessible();
+
+	// The badge is rendered on the server: after a reload, and on the public page without JavaScript.
+	await gotoHydrated(path);
+	await expect(badges.getByText(/Minutes approved on/)).toBeVisible();
+	const visitor = await browser.newContext({
+		baseURL,
+		javaScriptEnabled: false,
+	});
+	const anonymous = await visitor.newPage();
+	await anonymous.goto(`/p/${shortName}/${slug}`);
+	await expect(
+		anonymous
+			.getByRole("list", { name: "Status" })
+			.getByText(/Minutes approved on/),
+	).toBeVisible();
+	await visitor.close();
+});
