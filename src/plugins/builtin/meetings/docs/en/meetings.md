@@ -61,6 +61,21 @@ A meeting uses the **url** of its block. A meeting without one uses the type's *
 
 The URL is written in the text of the protocol, so everyone who can read that text can read it there. The card, the dashboard list, the calendar events and the invitations are the places that offer it as a link.
 
+## Approving the minutes
+
+The minutes of a published protocol are usually approved later, at the next meeting. The approval is recorded beside the protocol; it never changes the published text.
+
+- **The badge** under the title of a published protocol shows the state to everyone who may read it, on the protocol page and on the public page: *Minutes not yet approved*, *Minutes approved on* a date, *Minutes approved by circulation*, or, after a change, *… but changed since*. When the approval names the protocol of the approving meeting, readers who may read that protocol get a link to it.
+- **The Approval of the minutes panel** below a published protocol lets everyone who may edit the protocol set the approval. It needs JavaScript. The choices are:
+  - **At a meeting**: the date of the approval (not before the meeting itself) and, optionally, the protocol of that meeting, chosen from the later protocols of the same meeting type.
+  - **By circulation**: an optional reference, such as the date of the written vote. Only editors see the reference; the badge does not show it.
+  - **By an approval motion** (with the **Motions** plugin enabled): a motion of the same meeting type raised on or after the meeting. The approval then follows the motion: once the motion is accepted, the minutes count as approved on the date of the protocol that accepted it; if it is declined, undecided again or deleted, they count as not approved. Only motions decided in the public text count. Setting the approval by hand removes the link to the motion.
+  - **Not approved** clears the approval.
+- **Republishing.** Unpublishing keeps the approval. When the protocol is published again with a different public text, the approval is marked as changed since, until an editor sets it again. Publishing the same text again keeps it as it was.
+- **Webhooks** can subscribe to `builtin:meetings/protocol.approval-changed`. Its data holds the protocol's ID, the state (`approved`, `circulation`, `stale` or `unapproved`) and, for an approval at a meeting, the date and the ID of the approving protocol, never any text. Every change is also written to the audit log.
+- **An agenda item for the approval**: add "Approval of the previous minutes" to the meeting type's *Agenda before the protocol's own items*, and every new protocol of the type starts with it.
+- The PDF stored at publication is not changed by a later approval, so it carries no badge.
+
 ## Settings
 
 - **Recurrence horizon (days)** (administrator, instance-wide): how far ahead the planned protocols of recurring types are created, from 1 to 366 days.
