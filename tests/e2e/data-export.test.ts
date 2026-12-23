@@ -24,7 +24,7 @@ async function signInWithGroups(
 test("an admin creates an export and downloads it once @no-js", async ({
 	page,
 	expectAccessible,
-}) => {
+}, testInfo) => {
 	test.setTimeout(90_000);
 	const name = await signInWithGroups(page, "Edda Export", ["admin"]);
 	// Only this test's own export: another browser project may run the same journey beside it.
@@ -51,7 +51,9 @@ test("an admin creates an export and downloads it once @no-js", async ({
 		download.click(),
 	]);
 	expect(file.suggestedFilename()).toMatch(/^tingbok-export-.+\.zip$/);
-	const files = await readZip(await readFile(await file.path()));
+	const zip = testInfo.outputPath("export.zip");
+	await file.saveAs(zip);
+	const files = await readZip(await readFile(zip));
 	const manifest = JSON.parse(zipText(files, "manifest.json")) as {
 		format: string;
 		datasets: { key: string }[];

@@ -116,7 +116,7 @@ test("a changed group set is recorded, and the CSV download carries it", async (
 	page,
 	browser,
 	expectAccessible,
-}) => {
+}, testInfo) => {
 	// The user signs in from a browser of its own, and its groups change at the provider.
 	const email = unique("greta");
 	const id = await upsertMockUser({
@@ -169,7 +169,9 @@ test("a changed group set is recorded, and the CSV download carries it", async (
 	expect(download.suggestedFilename()).toMatch(
 		/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/,
 	);
-	const bytes = await readFile((await download.path())!);
+	const csv = testInfo.outputPath("audit.csv");
+	await download.saveAs(csv);
+	const bytes = await readFile(csv);
 	expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 	const text = bytes.subarray(3).toString("utf8");
 	expect(text.split("\r\n")[0]).toMatch(/^seq,at,actor_kind,/);
