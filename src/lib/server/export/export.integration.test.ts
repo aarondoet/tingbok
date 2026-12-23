@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { buffer } from "node:stream/consumers";
 import * as Y from "@y/y";
 import { eq } from "drizzle-orm";
 import * as v from "valibot";
@@ -33,10 +34,18 @@ import {
 	user,
 } from "../db/schema/index.ts";
 import { startPermissions, stopPermissions } from "../permissions/index.ts";
-import { registrations } from "#lib/plugin-runtime/instance.ts";
+import {
+	registrations,
+	setActivePlugins,
+} from "#lib/plugin-runtime/instance.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { startStorage, stopStorage, storage } from "../storage/index.ts";
+import {
+	startStorage,
+	StorageNotFoundError,
+	stopStorage,
+	storage,
+} from "../storage/index.ts";
 import {
 	cleanupExports,
 	downloadExport,
@@ -47,12 +56,23 @@ import {
 	type RunDeps,
 	runExport,
 } from "./exports.ts";
-import { exportRunDeps, instanceDatasets } from "./index.ts";
+import { exportRunDeps, instanceDatasets, protocolZipDeps } from "./index.ts";
+import { writeInstanceZip } from "./instance-zip.ts";
 import { exportJobs } from "./jobs.ts";
+import { protocolZip } from "./protocol-zip.ts";
+import { createZip } from "./zip.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
 vi.mock("#lib/server/startup.ts", () => ({ config: () => state.config }));
+// The fixture plugin of these tests has no database login of its own.
+vi.mock("#lib/plugin-runtime/instance.ts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("#lib/plugin-runtime/instance.ts")>()),
+	runInPluginTransaction: (
+		_plugin: string,
+		fn: (tx: never) => Promise<unknown>,
+	) => db().transaction((tx) => fn(tx as never)),
+}));
 vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
 const state = vi.hoisted(() => ({ config: undefined as never }));
 state.config = config as never;
@@ -244,6 +264,65 @@ describe("the protocol ZIP", () => {
 	});
 });
 
+describe("a protocol ZIP that cannot be finished", () => {
+	const zipOf = (extra: object) =>
+		protocolZip(
+			{
+				...protocolZipDeps({ can: () => true } as never),
+				log: { warn },
+				...extra,
+			},
+			{
+				protocol: { id: protocol.id },
+				actor: { kind: "system" },
+				version: "internal",
+			},
+		);
+	const warn = vi.fn();
+
+	it("breaks the download off when storage fails", async () => {
+		const zip = await zipOf({
+			storage: {
+				get: async () => {
+					throw new Error("storage down");
+				},
+			},
+		});
+		await expect(buffer(zip!.stream)).rejects.toThrow("storage down");
+	});
+
+	it("names a missing file in the manifest without a path, and logs it", async () => {
+		const zip = await zipOf({
+			storage: {
+				get: async (key: string) => {
+					throw new StorageNotFoundError(key);
+				},
+			},
+		});
+		const files = await readZip(await buffer(zip!.stream));
+		expect([...files.keys()]).toEqual([
+			"protocol.internal.md",
+			"manifest.json",
+		]);
+		expect(
+			JSON.parse(zipText(files, "manifest.json")).attachments,
+		).toMatchObject([{ path: null }, { path: null }]);
+		expect(warn).toHaveBeenCalledWith(
+			{ protocolId: protocol.id, missing: 2 },
+			expect.any(String),
+		);
+	});
+
+	it("is not found when the protocol goes while it is read", async () => {
+		const ghost = { id: randomUUID(), slug: "x", typeId, status: "publishing" };
+		expect(
+			await zipOf({
+				database: { query: { protocol: { findFirst: async () => ghost } } },
+			}),
+		).toBeUndefined();
+	});
+});
+
 describe("the instance export", () => {
 	const enqueued: { name: string; data: object }[] = [];
 	const enqueue = async (name: string, data: object) => {
@@ -311,6 +390,43 @@ describe("the instance export", () => {
 		expect(await audited(id!)).toEqual(["core:instance-export.requested"]);
 		expect(await listExports(db())).toMatchObject([
 			{ id, state: "queued", requestedBy: "Ada", expiresAt: null, size: null },
+		]);
+
+		await run(id!);
+		await db().update(instanceExport).set({ requestedBy: null });
+		const [listed] = await listExports(db());
+		expect(listed).toMatchObject({ state: "ready", requestedBy: null });
+		expect(listed!.size).toBeGreaterThan(0);
+		expect(listed!.expiresAt).not.toBeNull();
+	});
+
+	it("leaves out a protocol that was deleted while it ran", async () => {
+		const zip = createZip(START);
+		const bytes = buffer(zip.output);
+		const ghost = { id: randomUUID(), at: START, owners: {} };
+		const manifest = await writeInstanceZip(
+			{
+				...exportRunDeps().zip,
+				datasets: {
+					all: () => [
+						{
+							key: "core/protocols",
+							plugin: "core",
+							name: "protocols",
+							schemaVersion: 1,
+						} as never,
+					],
+					list: async () => ({ refs: [ghost] }),
+					export: async () => [{ ...ghost, data: {} }],
+				},
+			},
+			zip,
+			START,
+		);
+		expect(manifest).toMatchObject({ protocols: 0, missingFiles: [] });
+		expect([...(await readZip(await bytes)).keys()]).toEqual([
+			"data/core/protocols.jsonl",
+			"manifest.json",
 		]);
 	});
 
@@ -556,14 +672,17 @@ describe("the instance export", () => {
 						: { refs: [ref("3")] },
 			export: async (ids) => ids.map((id) => ({ ...ref(id), data: { n: id } })),
 		});
-		const { setActivePlugins } =
-			await import("#lib/plugin-runtime/instance.ts");
 		setActivePlugins([plugin]);
 		try {
 			expect(instanceDatasets.all().at(-1)).toMatchObject({
 				key: "test:notes/notes",
 				plugin: "test:notes",
 			});
+			const { body } = await claim(await ready());
+			const zip = await readZip(await bytesOf(body));
+			expect(
+				zipLines(zip, "data/test.notes/notes.jsonl").map((entry) => entry.id),
+			).toEqual(["1", "3"]);
 		} finally {
 			setActivePlugins([]);
 			registrations.forget(plugin);
@@ -655,6 +774,62 @@ describe("core's datasets", () => {
 		} while (cursor);
 		return ids;
 	};
+
+	beforeAll(async () => {
+		// raw-sql: a second type and a planned protocol without a start time, a stored user setting, and a
+		// value of a scope the plugin has no settings for.
+		const [other] = await database.sql`
+			INSERT INTO meeting_type (name, short_name) VALUES ('Staff', 'Staff') RETURNING id`;
+		await database.sql`
+			INSERT INTO protocol (slug, type_id, starts_at_local, date_only)
+			VALUES ('staff-2027-01-10', ${other!.id}, '2027-01-10 00:00', true)`;
+		await database.sql`
+			INSERT INTO user_setting (user_id, key, value) VALUES (${ADA}, 'protocol.layout', '"split"')`;
+		await db()
+			.insert(pluginSetting)
+			.values({
+				pluginId: "builtin:people",
+				scope: "user",
+				scopeId: ADA,
+				value: { old: "SECRET-old" },
+			});
+		// The app announces the types it writes; these came by SQL, so the cached access lists start anew.
+		stopPermissions();
+		startPermissions(config);
+	});
+
+	it("writes the ZIP of a protocol that is not published yet", async () => {
+		const zip = await protocolZip(
+			protocolZipDeps({ can: () => true } as never),
+			{
+				protocol: { slug: "staff-2027-01-10" },
+				actor: { kind: "system" },
+				version: null,
+			},
+		);
+		const files = await readZip(await buffer(zip!.stream));
+		expect(JSON.parse(zipText(files, "manifest.json")).protocol).toMatchObject({
+			status: "planned",
+			date: "2027-01-10",
+			publishedAt: null,
+		});
+	});
+
+	it("exports user settings, and no value a plugin's schema does not know", async () => {
+		expect(await instanceDatasets.export("core/users", [ADA])).toMatchObject([
+			{
+				data: {
+					email: "ada@example.org",
+					settings: { "protocol.layout": "split" },
+				},
+			},
+		]);
+		expect(
+			await instanceDatasets.export("core/plugin-settings", [
+				`builtin:people|user|${ADA}`,
+			]),
+		).toMatchObject([{ data: { values: {}, secretsSet: [] } }]);
+	});
 
 	it("pages through every record once, and exports the asked ones", async () => {
 		for (const { key } of instanceDatasets.all()) {

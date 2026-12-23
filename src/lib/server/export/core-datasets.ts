@@ -137,7 +137,7 @@ function plainValues(
 	if (manifest === undefined) return { values: null, secretsSet: [] };
 	const schema = manifest.settings?.[scope];
 	const fields = schema === undefined ? [] : settingsFields(schema);
-	const stored = (value ?? {}) as Values;
+	const stored = value as Values;
 	return {
 		values: withoutSecrets(fields, stored),
 		secretsSet: secretsSet(fields, stored),
@@ -202,7 +202,7 @@ function wholeTable<Row>(
 		async page(tx, { after, limit }) {
 			return (await all(tx))
 				.map((row) => ({ row, id: idOf(row) }))
-				.sort((a, b) => (a.id < b.id ? -1 : 1))
+				.sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
 				.filter(({ id }) => after === undefined || id > after)
 				.slice(0, limit)
 				.map(({ row }) => row);
