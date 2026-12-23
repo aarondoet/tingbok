@@ -174,14 +174,14 @@ describe("SourceEditor", () => {
 		});
 		await userEvent.click(contentOf(screen.container));
 		await userEvent.keyboard("See #bud");
-		await vi.waitFor(() =>
-			expect(
-				document.querySelector(".cm-tooltip-autocomplete")?.textContent,
-			).toContain("#budget"),
-		);
-		expect(
-			document.querySelector(".cm-tooltip-autocomplete")?.textContent,
-		).not.toContain("#agenda-items");
+		// The list opens at the "#" with every tag and is filtered as the word grows.
+		await vi.waitFor(() => {
+			const list = document.querySelector(
+				".cm-tooltip-autocomplete",
+			)?.textContent;
+			expect(list).toContain("#budget");
+			expect(list).not.toContain("#agenda-items");
+		});
 		// CodeMirror ignores an accept key within its interaction delay (75 ms) of the list opening.
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		await userEvent.keyboard("{Enter}");

@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { appEnv } from "./playwright.config.ts";
+import { browserConnection } from "./tests/helpers/isolated-browser.ts";
 
 /*
  * The plugin matrix (tests/matrix/): a smoke journey for each plugin configuration, through two instances
@@ -15,6 +16,7 @@ const MOCK_OIDC_URL = `http://localhost:${MOCK_OIDC_PORT}`;
 
 export default defineConfig({
 	testDir: "tests/matrix",
+	globalSetup: "./tests/helpers/isolated-browser.ts",
 	// Each configuration starts with a migrated database and sets its own plugins; a run stays serial.
 	workers: 1,
 	// One configuration is a few dozen requests and page loads, and it may restart its plugins.
@@ -27,7 +29,11 @@ export default defineConfig({
 				["junit", { outputFile: "test-results/plugin-matrix-junit.xml" }],
 			]
 		: [["list"]],
-	use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+	use: {
+		baseURL: `http://127.0.0.1:${PORT}`,
+		trace: "retain-on-failure",
+		connectOptions: browserConnection(process.env),
+	},
 	projects: [
 		{
 			name: "plugin-matrix",

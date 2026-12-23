@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
+import { browserConnection } from "./tests/helpers/isolated-browser.ts";
 import viteConfig from "./vite.config.ts";
 
 /*
@@ -17,7 +18,9 @@ import viteConfig from "./vite.config.ts";
  * The component layer runs first, the other layers after it (`sequence.groupOrder`). Starting a
  * Docker container (Testcontainers, in integration tests) adds a network interface, and Chromium
  * then cancels every request in flight (ERR_NETWORK_CHANGED): test modules the browser was still
- * loading fail to import. So no container may start while browser tests run.
+ * loading fail to import. So no container may start while browser tests run. Outside CI, the browser
+ * is also shielded from every other container on the machine: it runs in a container with a network
+ * of its own (tests/helpers/isolated-browser.ts; `TINGBOK_LOCAL_BROWSER=1` uses the installed one).
  * Every exclusion below is listed with its reason in COVERAGE_EXCEPTIONS.md.
  */
 
@@ -151,11 +154,14 @@ export default mergeConfig(
 						name: "component",
 						sequence: { groupOrder: 0 },
 						include: COMPONENT,
+						globalSetup: ["tests/helpers/isolated-browser.ts"],
 						setupFiles: ["tests/helpers/component-setup.ts"],
 						browser: {
 							enabled: true,
 							headless: true,
-							provider: playwright(),
+							provider: playwright({
+								connectOptions: browserConnection(process.env),
+							}),
 							instances: [{ browser: "chromium" }],
 							commands: {
 								setPointer: (await import("./tests/helpers/pointer-command.ts"))

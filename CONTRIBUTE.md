@@ -8,7 +8,7 @@ This guide is for everyone who changes the code: people and coding agents alike.
 2. Install dependencies: `npm ci`.
 3. Start the development database: `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL 19 on port 5432, Mailpit on 1025/8025). The app migrates it when it starts; `npm run seed` adds demo data.
 4. Start the app: `npm run dev`, then open <http://localhost:5173>. `.env.development` holds matching settings; put local overrides in `.env.development.local` (git-ignored).
-5. Install the Playwright browsers once for the browser tests: `npx playwright install chromium firefox webkit`.
+5. Install Chromium once, for the tests that render PDFs: `npx playwright install chromium`. The browser tests use browsers in a container instead; see "Test browsers".
 
 ## Everyday commands
 
@@ -168,11 +168,21 @@ Pages and remote functions that only tests need live under `src/routes/(test)/`.
 
 ### Component gallery and visual check
 
-`/dev/components` (development and e2e builds only) renders every gallery example. The e2e tests run axe on it in light and dark, English and German, and the visual project compares a screenshot of each example with its baseline. Screenshots depend on the system fonts, so the baselines come from CI's Playwright image: `npm run test:visual` builds the app and runs the tests on this machine with the browser in that image (Docker with host networking; `npm run verify` runs it too). After a deliberate visual change, refresh the baselines with `npm run test:visual -- --update-snapshots` and commit the changed images under `tests/e2e/__screenshots__/`.
+`/dev/components` (development and e2e builds only) renders every gallery example. The e2e tests run axe on it in light and dark, English and German, and the visual project compares a screenshot of each example with its baseline. Screenshots depend on the system fonts, so the baselines come from CI's Playwright image: `npm run test:visual` builds the app and runs them with the browser in that image (`npm run verify` runs it too). After a deliberate visual change, refresh the baselines with `npm run test:visual -- --update-snapshots` and commit the changed images under `tests/e2e/__screenshots__/`.
 
 The end-to-end tests start the production build through `tests/e2e/server.ts`, which gives it a database of its own: a scratch database on the server named by `DB_*` when `DB_NAME` is set (CI), otherwise a Testcontainers `postgres:19` (Docker needed). The app migrates it at startup.
 
-Tests are deterministic: inject the clock, seed randomness, never use the network. In one Vitest run the component layer runs first and the other layers after it: starting a Docker container (Testcontainers) adds a network interface, and Chromium then cancels the requests it has in flight, so a container must never start while browser tests load. Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
+Tests are deterministic: inject the clock, seed randomness, never use the network. In one Vitest run the component layer runs first and the other layers after it: starting a Docker container (Testcontainers) adds a network interface, and Chromium then cancels the requests it has in flight, so a container must never start while browser tests load. CI relies on this order; locally the browsers are shielded as well (see "Test browsers"). Write tests first for logic-heavy code. E2E and multi-instance tests are required per journey but do not count toward coverage.
+
+### Test browsers
+
+Outside CI, the component, end-to-end, plugin matrix and visual tests run their browsers in a container of CI's Playwright image (`tests/helpers/isolated-browser.ts`; Docker needed). The app and the test runner stay on your machine, and the browsers reach every `localhost` port through Playwright's connection.
+
+The reason is the network: when any container or Docker network on the machine starts or stops, also one of another project, Chromium fails the requests that still wait for a connection (`ERR_NETWORK_CHANGED`), and a page misses some of its modules. The network inside the browsers' container does not change.
+
+- The container starts with the test run and ends with it, also when the run is killed. The first run downloads the image.
+- `TINGBOK_LOCAL_BROWSER=1` uses the browsers installed on your machine instead (`npx playwright install chromium firefox webkit`), for example to watch a test: `TINGBOK_LOCAL_BROWSER=1 npx playwright test --headed`. The visual tests ignore it, because their baselines need the image's fonts.
+- `download.path()` does not work with a browser in a container. Use `download.saveAs(testInfo.outputPath("name"))` or `download.createReadStream()`.
 
 ## Screenshots
 
