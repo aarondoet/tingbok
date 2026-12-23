@@ -28,6 +28,9 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 
 | Package | Why |
 | --- | --- |
+| `yazl` (development, with `@types/yazl`) | Writes the protocol ZIP and the instance export (ADR 0073): streaming, with ZIP64 for archives above 4 GB. Bundled into the server code. Not in the image. Chosen by the project owner on 2026-12-23. |
+| `yauzl` (development, with `@types/yauzl`) | Reads those archives in tests only. |
+| `@aws-sdk/lib-storage` (development) | The multipart upload behind `Storage.putFile` on S3 (ADR 0073), for files above the limit of one PUT. Same release line as `@aws-sdk/client-s3`, its peer. Bundled into the server code. |
 | `@sveltejs/package` (development) | Builds the SDK's `dist/` with JavaScript, declarations and `.svelte` sources (ADR 0043). Not in the image. |
 | `liquidjs` (development) | The Liquid engine for the PDF templates (P7-1). Bundled into the server code; templates cannot read files (`include` has no file system) and rendering is limited in time and memory. Not in the image. |
 | `nodemailer` (development, with `@types/nodemailer`, in `src/plugins/builtin/mail/package.json`) | The SMTP transport of `builtin:mail` (P8-9). Verified in ADR 0001 and bundled into the server code, so it is not in the image's runtime dependencies. The plugin folder is a workspace, so `npm ci` installs it there. Chosen by the project owner on 2026-12-14. |

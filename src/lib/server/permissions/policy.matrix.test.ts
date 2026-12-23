@@ -50,6 +50,7 @@ const MATRIX: [PermissionId, PermissionScope, Requirement][] = [
 	["core:permission.read", "global", "admin"],
 	["core:plugin.manage", "global", "admin"],
 	["core:webhook.manage", "global", "admin"],
+	["core:instance.export", "global", "admin"],
 	["core:template.manage", "global", "admin"],
 	["core:seo.manage", "global", "admin"],
 	["core:token.manage", "global", "admin"],

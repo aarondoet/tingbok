@@ -29,7 +29,7 @@ If the public list is empty, everyone who is signed in has the public level. Who
 
 ## For administrators only
 
-Creating and deleting meeting types, their access lists, plugins, API keys, webhooks, PDF templates, the limits for attachments, the settings for search engines, the audit log and the permissions page.
+Creating and deleting meeting types, their access lists, plugins, API keys, webhooks, the data export, PDF templates, the limits for attachments, the settings for search engines, the audit log and the permissions page.
 
 ## Without signing in
 

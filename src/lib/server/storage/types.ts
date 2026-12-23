@@ -24,6 +24,12 @@ export interface Storage {
 	 */
 	put(key: string, bytes: Uint8Array, options: { mime: string }): Promise<void>;
 
+	/**
+	 * Writes a file of the local disk under `key`, as atomic as `put` but streamed, so its size is not
+	 * bounded by the memory. Throws when the key is invalid or the file cannot be read.
+	 */
+	putFile(key: string, path: string, options: { mime: string }): Promise<void>;
+
 	/** Reads an object. Throws `StorageNotFoundError` when there is none. */
 	get(key: string): Promise<StoredBytes>;
 

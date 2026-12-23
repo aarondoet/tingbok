@@ -266,5 +266,9 @@
 	"permission_attachment_manage": {
 		"message": "Manage the limits for attachments",
 		"description": "A permission in the permissions overview"
+	},
+	"permission_instance_export": {
+		"message": "Export all data of the instance",
+		"description": "A permission in the permissions overview"
 	}
 }

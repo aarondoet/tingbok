@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
 		registerRuleHandlers: vi.fn(),
 		registerWebhookDeps: vi.fn(),
 		webhookJobs: vi.fn(async () => [{ name: "core:webhooks/deliver" }]),
+		exportJobs: vi.fn(async () => [{ name: "core:export/run" }]),
 		storage: vi.fn(() => "storage-client"),
 		auth: vi.fn(() => "authentication"),
 	};
@@ -48,6 +49,8 @@ vi.mock("../db/index.ts", () => ({ db: mocks.db }));
 vi.mock("../auth/index.ts", () => ({ auth: mocks.auth }));
 vi.mock("../storage/index.ts", () => ({ storage: mocks.storage }));
 vi.mock("../storage/jobs.ts", () => ({ storageJobs: mocks.storageJobs }));
+vi.mock("../export/index.ts", () => ({ exportRunDeps: "export-deps" }));
+vi.mock("../export/jobs.ts", () => ({ exportJobs: mocks.exportJobs }));
 vi.mock("../collab/compaction.ts", () => ({ collabJobs: mocks.collabJobs }));
 vi.mock("../indexer/index.ts", () => ({
 	indexerJobs: mocks.indexerJobs,
@@ -155,6 +158,7 @@ describe("startJobs", () => {
 				{ name: "core:indexer/compile" },
 				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
+				{ name: "core:export/run" },
 				{ name: "core:rules/fire" },
 				{ name: "core:auth/test" },
 			],
@@ -182,6 +186,8 @@ describe("startJobs", () => {
 		expect(lazyJobs()).toBe(mocks.jobs);
 		expect(mocks.rateLimitJobs).toHaveBeenCalledWith({ database: "app-pool" });
 		expect(mocks.rulesJobs).toHaveBeenCalled();
+		// The exports resolve their dependencies when a job runs.
+		expect(mocks.exportJobs).toHaveBeenCalledWith("export-deps");
 		expect(mocks.registerRuleHandlers).toHaveBeenCalledWith(
 			expect.any(Function),
 		);
@@ -225,6 +231,7 @@ describe("startJobs", () => {
 				{ name: "core:indexer/compile" },
 				{ name: "core:protocols/publish-recovery" },
 				{ name: "storage:cleanup/test" },
+				{ name: "core:export/run" },
 				{ name: "core:rules/fire" },
 				{ name: "core:auth/test" },
 			],

@@ -80,3 +80,7 @@ The minutes of a published protocol are usually approved later, at the next meet
 
 - **Recurrence horizon (days)** (administrator, instance-wide): how far ahead the planned protocols of recurring types are created, from 1 to 366 days.
 - **Push meetings to calendars**, **Calendar audience**, **Calendar groups**, **Default online meeting URL** and **Plan the next meeting at each compile of a draft** (per meeting type).
+
+## In the data export
+
+An administrator's data export contains the data sets `meetings` (each meeting block with the protocol it planned) and `approvals` (the approvals of minutes). The age of a meeting counts from its date, the age of an approval from the date of its protocol.

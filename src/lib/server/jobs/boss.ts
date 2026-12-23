@@ -42,7 +42,7 @@ export function pgOptions(connection: DbConnectionOptions, max: number) {
 }
 
 /** The queue's policy for a definition. `stately` lets a singleton key deduplicate. */
-function queueOptions(definition: JobDefinition) {
+export function queueOptions(definition: JobDefinition) {
 	const { retry } = definition;
 	return {
 		policy: definition.keyed ? ("stately" as const) : ("standard" as const),
@@ -53,6 +53,12 @@ function queueOptions(definition: JobDefinition) {
 		...(retry.maxDelaySeconds === undefined
 			? {}
 			: { retryDelayMax: retry.maxDelaySeconds }),
+		...(definition.timeoutSeconds === undefined
+			? {}
+			: { expireInSeconds: definition.timeoutSeconds }),
+		...(definition.heartbeatSeconds === undefined
+			? {}
+			: { heartbeatSeconds: definition.heartbeatSeconds }),
 		deadLetter: deadLetterName(definition.name),
 	};
 }

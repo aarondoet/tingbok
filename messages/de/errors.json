@@ -57,5 +57,7 @@
 	"error_code_template_asset_not_found": "Die Vorlage hat keine Datei mit diesem Namen.",
 	"error_code_seo_settings_changed": "Jemand anderes hat diese Einstellungen zuerst geändert. Lade die Seite neu und versuche es noch einmal.",
 	"error_code_agenda_item_not_found": "Das Protokoll hat keinen Tagesordnungspunkt mit diesem Anker.",
-	"error_code_append_changes_agenda": "Der Text würde einen Tagesordnungspunkt hinzufügen, entfernen oder verschieben, deshalb wurde er nicht angehängt. Hänge Text an, der die Tagesordnung unverändert lässt."
+	"error_code_append_changes_agenda": "Der Text würde einen Tagesordnungspunkt hinzufügen, entfernen oder verschieben, deshalb wurde er nicht angehängt. Hänge Text an, der die Tagesordnung unverändert lässt.",
+	"error_code_export_not_found": "Dieser Export existiert nicht oder seine Datei fehlt.",
+	"error_code_export_unavailable": "Dieser Export kann nicht heruntergeladen werden: Er ist nicht bereit, wird gerade heruntergeladen, wurde bereits heruntergeladen oder ist abgelaufen."
 }

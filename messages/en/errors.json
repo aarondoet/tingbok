@@ -102,5 +102,13 @@
 	"error_code_template_asset_not_found": "The template has no asset with this name.",
 	"error_code_seo_settings_changed": "Someone else changed these settings first. Reload the page and try again.",
 	"error_code_agenda_item_not_found": "The protocol has no agenda item with that anchor.",
-	"error_code_append_changes_agenda": "The text would add, remove or move an agenda item, so it was not appended. Append text that keeps the agenda as it is."
+	"error_code_append_changes_agenda": "The text would add, remove or move an agenda item, so it was not appended. Append text that keeps the agenda as it is.",
+	"error_code_export_not_found": {
+		"message": "This export does not exist or its file is gone.",
+		"description": "Shown when a data export cannot be found"
+	},
+	"error_code_export_unavailable": {
+		"message": "This export cannot be downloaded: it is not ready, is being downloaded, was already downloaded or has expired.",
+		"description": "Shown when a data export cannot be downloaded (any more)"
+	}
 }

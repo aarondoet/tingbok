@@ -142,4 +142,14 @@ export const relations = defineRelations(schema, (r) => ({
 			optional: false,
 		}),
 	},
+	instanceExport: {
+		file: r.one.storedFile({
+			from: r.instanceExport.fileId,
+			to: r.storedFile.id,
+		}),
+		requester: r.one.user({
+			from: r.instanceExport.requestedBy,
+			to: r.user.id,
+		}),
+	},
 }));

@@ -129,6 +129,9 @@ export const ROUTE_PAGES: Record<string, readonly SweepPage[]> = {
 	[`${APP}/admin/audit/+page.svelte`]: [
 		{ name: "the audit log", path: "/admin/audit" },
 	],
+	[`${APP}/admin/export/+page.svelte`]: [
+		{ name: "the data export", path: "/admin/export" },
+	],
 	[`${APP}/admin/permissions/+page.svelte`]: [
 		{ name: "the permissions overview", path: "/admin/permissions" },
 	],

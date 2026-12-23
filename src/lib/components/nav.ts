@@ -97,6 +97,11 @@ function adminPage(id: AdminSectionId): Link {
 				label: m.webhooks_title(),
 				href: resolve("/(app)/admin/webhooks"),
 			};
+		case "export":
+			return {
+				label: m.export_title(),
+				href: resolve("/(app)/admin/export"),
+			};
 	}
 }
 

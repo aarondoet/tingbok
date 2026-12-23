@@ -17,6 +17,7 @@ export const TEXT_ENTRIES: readonly string[] = [
 	"src/routes/(app)/protocols/[slug]/history/+page.server.ts",
 	"src/routes/(app)/protocols/[slug]/blocks/[ref]/export.pdf/+server.ts",
 	"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts",
+	"src/routes/(app)/protocols/[slug]/export.zip/+server.ts",
 	"src/routes/api/v1/[...path]/+server.ts",
 ];
 
@@ -85,5 +86,10 @@ export const EXEMPT_ENTRIES: Readonly<
 		reason:
 			"test builds only: returns the raw collaboration document for the collaboration harness, by design",
 		test: "tests/multi-instance/collab-attribution.test.ts",
+	},
+	"src/routes/(app)/admin/export/[id]/download/+server.ts": {
+		reason:
+			"a POST for admins that uses the export up and holds all data, internal text included, by design; everyone else is refused",
+		test: "src/lib/server/export/export.integration.test.ts",
 	},
 };

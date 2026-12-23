@@ -22,6 +22,8 @@ Meeting types, protocols with filters and pages, and for each protocol its text,
 
 `GET /api/v1/protocols/{id}/markdown` answers the **public** version by default, even for a reader of internal parts. Ask for `?version=internal` to get the internal version. A caller without the internal permission gets 403 for that version, never the public text in its place.
 
+`GET /api/v1/protocols/{id}/export.zip` answers a ZIP with the text, the attachments and a `manifest.json`. The same rules apply: the public version by default, and `?version=internal` for the whole text and every attachment. The [data export](data-export.md#the-zip-of-one-protocol) page describes the files.
+
 ## Writing
 
 Two operations write, and only with an API key:

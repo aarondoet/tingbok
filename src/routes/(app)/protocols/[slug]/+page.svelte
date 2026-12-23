@@ -149,6 +149,16 @@
 				{m.protocol_view_pdf_internal_link()}
 			</A>
 		{/if}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
+		<A standalone href={`${page.url.pathname}/export.zip`}>
+			{m.protocol_view_zip_link()}
+		</A>
+		{#if data.canInternal}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
+			<A standalone href={`${page.url.pathname}/export.zip?version=internal`}>
+				{m.protocol_view_zip_internal_link()}
+			</A>
+		{/if}
 	</P>
 
 	{#if data.status === "published" || data.status === "publishing"}

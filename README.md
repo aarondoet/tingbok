@@ -295,11 +295,11 @@ Changes that must trigger something afterwards (hooks, webhooks, mail, calendar 
 
 Files (attachments, exports, template assets) are kept outside the database. `STORAGE_BACKEND=local` (the default) keeps them in the directory `STORAGE_LOCAL_DIR`, which must be a volume that every instance mounts; the compose files create one. `STORAGE_BACKEND=s3` keeps them in an S3-compatible bucket: set `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID` and the secret `STORAGE_S3_SECRET_ACCESS_KEY`, and `STORAGE_S3_ENDPOINT` for a server other than AWS (`STORAGE_S3_FORCE_PATH_STYLE=1` for most self-hosted servers). Every instance must use the same backend and location.
 
-An upload is recorded before its bytes are written, and linked only when the change that needs it commits. Two background jobs clean up after failures: uploads that never completed are removed after `STORAGE_PENDING_GRACE_SECONDS` (default 3600), and objects that no record names are removed after `STORAGE_ORPHAN_GRACE_SECONDS` (default 86400). Nothing is removed while a change might still need it.
+An upload is recorded before its bytes are written, and linked only when the change that needs it commits. Two background jobs clean up after failures: uploads that never completed are removed after `STORAGE_PENDING_GRACE_SECONDS` (default 3600), and objects that no record names are removed after `STORAGE_ORPHAN_GRACE_SECONDS` (default 86400). Nothing is removed while a change might still need it. A data export is written to the temporary directory of the instance that builds it (`TMPDIR`, usually `/tmp`) before it goes to the storage, so that directory needs room for the whole file. With S3, large exports are uploaded in parts; add a lifecycle rule to the bucket that aborts incomplete multipart uploads after a day, because an upload cut off by a crash leaves parts behind.
 
 ### Backups
 
-Back up the database with `pg_dump` and copy the stored files: the directory of `STORAGE_LOCAL_DIR`, or the bucket. Restore both together, so that every file a restored record names is present. There is no separate export.
+Back up the database with `pg_dump` and copy the stored files: the directory of `STORAGE_LOCAL_DIR`, or the bucket. Restore both together, so that every file a restored record names is present. The data export of the administration area (one ZIP with the protocols, attachments, accounts and settings, for reading elsewhere) is not a backup: it leaves out secrets, logs and version histories.
 
 ### Upgrading
 

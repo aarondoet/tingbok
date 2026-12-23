@@ -94,10 +94,11 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT g.name, (SELECT count(*)::int FROM meeting_type) AS types, (SELECT count(*)::int FROM meeting_type_access) AS lists FROM user_group ug JOIN "group" g ON g.id = ug.group_id`,
 		).toEqual([{ name: "board", types: 1, lists: 0 }]);
-		// raw-sql: the backfill clears the watermark, so the scheduled reindex queues the protocol for its tags.
+		// raw-sql: the newest migration only adds the exports' table, so the protocol stays indexed.
 		expect(await database.sql`SELECT indexed_up_to_id FROM protocol`).toEqual([
-			{ indexed_up_to_id: null },
+			{ indexed_up_to_id: "7" },
 		]);
+		expect(await database.sql`SELECT id FROM instance_export`).toEqual([]);
 	});
 });
 

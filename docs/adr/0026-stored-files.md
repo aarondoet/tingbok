@@ -21,6 +21,7 @@ Two facts shaped the design. The local-disk adapter has no URLs of its own, whil
 
 **Interface.** `src/lib/server/storage/` exports a `Storage` interface with:
 - `put(key, bytes, { mime })`: atomic per adapter (a reader sees the whole object or nothing);
+- `putFile(key, path, { mime })`: the same for a file on the local disk, streamed instead of held in memory (added with ADR 0073; S3 uses a multipart upload);
 - `get(key)`: a readable stream and the size, or a not-found error;
 - `delete(key)`: idempotent, a missing object is not an error;
 - `list(prefix)`: keys with their last-modified instants, for the orphan sweep;

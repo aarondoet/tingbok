@@ -13,6 +13,7 @@ export const HELP_TOPICS = {
 	searchEngines: "/docs/search-engines",
 	apiKeys: "/docs/api-keys",
 	webhooks: "/docs/webhooks",
+	dataExport: "/docs/data-export",
 } as const;
 
 export type HelpTopic = keyof typeof HELP_TOPICS;

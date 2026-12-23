@@ -65,5 +65,6 @@
 	"permissions_overview_group_admin": "Administrationsgruppe: Verwaltung der Instanz",
 	"permissions_overview_group_list": "Zugriffsliste der Sitzungsart {$type}: {$level}",
 	"permissions_overview_group_none": "Nicht verwendet",
-	"permission_attachment_manage": "Die Grenzen für Anhänge verwalten"
+	"permission_attachment_manage": "Die Grenzen für Anhänge verwalten",
+	"permission_instance_export": "Alle Daten der Instanz exportieren"
 }

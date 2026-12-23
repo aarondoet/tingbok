@@ -8,6 +8,7 @@ import {
 	PeopleError,
 	type PeopleErrorCode,
 } from "./service.ts";
+import { registerDatasets } from "./datasets.ts";
 import { guestAssign } from "./identity.ts";
 import { MAX_WEIGHT, PERSON_KINDS } from "./schema.ts";
 import {
@@ -233,6 +234,7 @@ export default defineServer({
 	actions: declared,
 	setup: (ctx) => {
 		const { actions, hooks, jobs, settings } = ctx;
+		registerDatasets(ctx.datasets);
 		const points = definePoints(ctx);
 		const service = createPeopleService({
 			ctx,

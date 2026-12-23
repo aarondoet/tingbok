@@ -99,5 +99,13 @@
 	"approval_clear_confirm": "Genehmigung aufheben",
 	"approval_saved": "Die Genehmigung wurde gespeichert.",
 	"approval_failed": "Die Genehmigung konnte nicht gespeichert werden.",
-	"approval_incomplete": "Fülle zuerst das Pflichtfeld aus."
+	"approval_incomplete": "Fülle zuerst das Pflichtfeld aus.",
+	"dataset_meetings": {
+		"message": "Geplante Sitzungen",
+		"description": "Eine Art von Daten im Export der Instanz"
+	},
+	"dataset_approvals": {
+		"message": "Genehmigungen von Protokollen",
+		"description": "Eine Art von Daten im Export der Instanz"
+	}
 }

@@ -40,6 +40,13 @@ export type JobDefinition<Data extends object = object> = {
 	keyed?: boolean;
 	/** Concurrent jobs of this definition on one instance. Default 1. */
 	concurrency?: number;
+	/** The longest one attempt may take, up to 24 hours; then it fails and is retried. Default 15 minutes. */
+	timeoutSeconds?: number;
+	/**
+	 * The worker reports that it is alive at half this interval (at least 10 seconds), and an attempt whose
+	 * worker went silent fails and is retried. Without it, only the timeout notices a crashed instance.
+	 */
+	heartbeatSeconds?: number;
 	/**
 	 * A cron schedule in `tz` (an IANA zone). The queue fires it once across all instances, and only
 	 * on instances that run the schedule. Without it, any existing schedule is removed.

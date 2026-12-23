@@ -24,11 +24,11 @@ import {
 import type { I18nKey } from "../i18n/types.ts";
 import type { PluginId } from "../plugin/id.ts";
 import { Temporal } from "../time/index.ts";
-import type { RegisteredDataset, Registrations } from "./registrations.ts";
+import type { DatasetSource, RegisteredDataset } from "./registrations.ts";
 
-/** Runs `fn` in one transaction on the plugin's own connection. */
-export type DatasetTransaction = <T>(
-	plugin: PluginId,
+/** Runs `fn` in one transaction on the source's own connection: the plugin's, or core's. */
+export type DatasetTransaction<Source extends DatasetSource = PluginId> = <T>(
+	plugin: Source,
 	fn: (tx: PluginDb) => Promise<T>,
 ) => Promise<T>;
 
@@ -54,9 +54,9 @@ export class DatasetContractError extends Error {
 
 /** A dataset as the runner lists it: what it is and what it supports. */
 export interface DatasetInfo {
-	/** `<plugin>/<name>`. */
+	/** `<plugin>/<name>`, or `core/<name>`. */
 	readonly key: string;
-	readonly plugin: PluginId;
+	readonly plugin: DatasetSource;
 	readonly name: string;
 	readonly label: I18nKey;
 	readonly owners: readonly DatasetOwnerKind[];
@@ -97,9 +97,13 @@ export interface DatasetRunner {
 	): Promise<DatasetImportReport>;
 }
 
-export interface DatasetRunnerDeps {
-	registrations: Pick<Registrations, "datasets" | "dataset">;
-	transact: DatasetTransaction;
+export interface DatasetRunnerDeps<Source extends DatasetSource = PluginId> {
+	/** The data sets to run: a plugin registry, or one that adds core's own. */
+	registrations: {
+		datasets(): RegisteredDataset<Source>[];
+		dataset(key: string): RegisteredDataset<Source> | undefined;
+	};
+	transact: DatasetTransaction<Source>;
 	/**
 	 * The reasons of the import errors the runner reports itself: the SDK's messages
 	 * `ui_dataset_record_invalid` and `ui_dataset_record_duplicate`. The host passes its compiled messages,
@@ -128,12 +132,15 @@ const ENVELOPE = v.object({
 	data: v.unknown(),
 });
 
-export function createDatasetRunner({
+/** A data set of any source. */
+type AnyDataset = RegisteredDataset<DatasetSource>;
+
+export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 	registrations,
 	transact,
 	reasons,
-}: DatasetRunnerDeps): DatasetRunner {
-	function find(key: string): RegisteredDataset {
+}: DatasetRunnerDeps<Source>): DatasetRunner {
+	function find(key: string): RegisteredDataset<Source> {
 		const entry = registrations.dataset(key);
 		if (entry === undefined) {
 			throw new DatasetError("unknown-dataset", `No active dataset ${key}`);
@@ -143,7 +150,7 @@ export function createDatasetRunner({
 
 	/** Runs `fn` in the plugin's transaction, rolled back afterwards when `dryRun` is set. */
 	async function write<T>(
-		entry: RegisteredDataset,
+		entry: RegisteredDataset<Source>,
 		dryRun: boolean,
 		fn: (tx: PluginDb) => Promise<T>,
 	): Promise<T> {
@@ -284,7 +291,7 @@ export function createDatasetRunner({
 }
 
 /** Refuses a query the dataset cannot answer, before its handler runs. */
-function checkQuery(entry: RegisteredDataset, query: DatasetQuery): void {
+function checkQuery(entry: AnyDataset, query: DatasetQuery): void {
 	const { limit, owner, olderThan, cursor } = query;
 	if (!Number.isSafeInteger(limit) || limit < 1 || limit > DATASET_PAGE_LIMIT) {
 		throw invalidQuery(
@@ -311,7 +318,7 @@ function checkQuery(entry: RegisteredDataset, query: DatasetQuery): void {
 
 /** Checks that a page keeps to the query: its size, its owner and its age. */
 function checkPage(
-	entry: RegisteredDataset,
+	entry: AnyDataset,
 	query: DatasetQuery,
 	page: DatasetPage,
 ): DatasetPage {
@@ -354,18 +361,18 @@ function ownedBy(
 	return ref.owners[owner.kind]?.includes(owner.id) ?? false;
 }
 
-function contract(entry: RegisteredDataset, what: string) {
+function contract(entry: AnyDataset, what: string) {
 	return new DatasetContractError(`The dataset ${entry.key} ${what}`);
 }
 
-function invalidQuery(entry: RegisteredDataset, what: string) {
+function invalidQuery(entry: AnyDataset, what: string) {
 	return new DatasetError(
 		"invalid-query",
 		`The dataset ${entry.key} needs ${what}`,
 	);
 }
 
-function unsupported(entry: RegisteredDataset, operation: string) {
+function unsupported(entry: AnyDataset, operation: string) {
 	return new DatasetError(
 		"unsupported",
 		`The dataset ${entry.key} does not support ${operation}`,

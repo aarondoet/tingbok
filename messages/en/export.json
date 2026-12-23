@@ -1,0 +1,154 @@
+{
+	"dataset_core_meeting_types": {
+		"message": "Meeting types",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_core_protocols": {
+		"message": "Protocols",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_core_users": {
+		"message": "User accounts",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_core_pdf_templates": {
+		"message": "PDF templates",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_core_instance_settings": {
+		"message": "Instance settings",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_core_plugin_settings": {
+		"message": "Plugin settings",
+		"description": "A kind of data in the instance export"
+	},
+	"export_title": {
+		"message": "Data export",
+		"description": "Title of the administration page and its navigation entry"
+	},
+	"export_intro": {
+		"message": "Creates one ZIP file with all data of this instance: every protocol with its internal text and attachments, meeting types, accounts and settings. Passwords, tokens and other secrets are never included.",
+		"description": "Introduction of the data export page"
+	},
+	"export_warning": {
+		"message": "The file contains internal and personal data. Store it safely and delete it when you no longer need it.",
+		"description": "Warning on the data export page"
+	},
+	"export_contents_heading": {
+		"message": "Contents",
+		"description": "Heading above the list of the kinds of data in the export"
+	},
+	"export_create_heading": {
+		"message": "Create an export",
+		"description": "Heading above the button that starts an export"
+	},
+	"export_create_help": {
+		"message": "The export is built in the background and can take a while. It can be downloaded once, within 24 hours after it is finished.",
+		"description": "Explains how an export works"
+	},
+	"export_create": {
+		"message": "Create export",
+		"description": "Button that starts an export"
+	},
+	"export_requested": {
+		"message": "The export was requested. Reload this page to see when it is ready.",
+		"description": "Shown after an export was started"
+	},
+	"export_already_active": {
+		"message": "An export is already waiting or running.",
+		"description": "Shown when an export was started while another one is not finished"
+	},
+	"export_list_heading": {
+		"message": "Recent exports",
+		"description": "Heading above the table of exports"
+	},
+	"export_caption": {
+		"message": "The latest data exports with their state",
+		"description": "Caption of the table of exports, for screen readers"
+	},
+	"export_column_requested": {
+		"message": "Requested",
+		"description": "Column heading: when an export was requested"
+	},
+	"export_column_by": {
+		"message": "By",
+		"description": "Column heading: who requested an export"
+	},
+	"export_column_state": {
+		"message": "State",
+		"description": "Column heading: the state of an export"
+	},
+	"export_column_size": {
+		"message": "Size",
+		"description": "Column heading: the size of the export's file"
+	},
+	"export_column_expires": {
+		"message": "Available until",
+		"description": "Column heading: until when an export can be downloaded"
+	},
+	"export_column_actions": {
+		"message": "Actions",
+		"description": "Column heading of the table of exports"
+	},
+	"export_none": {
+		"message": "No exports yet.",
+		"description": "Shown instead of the table's rows when there are no exports"
+	},
+	"export_unknown_user": {
+		"message": "Deleted account",
+		"description": "Shown when the account that requested an export no longer exists"
+	},
+	"export_state_queued": {
+		"message": "Waiting",
+		"description": "State of an export"
+	},
+	"export_state_running": {
+		"message": "Running",
+		"description": "State of an export"
+	},
+	"export_state_ready": {
+		"message": "Ready",
+		"description": "State of an export"
+	},
+	"export_state_downloading": {
+		"message": "Being downloaded",
+		"description": "State of an export"
+	},
+	"export_state_downloaded": {
+		"message": "Downloaded",
+		"description": "State of an export"
+	},
+	"export_state_expired": {
+		"message": "Expired",
+		"description": "State of an export: it was not downloaded in time"
+	},
+	"export_state_failed": {
+		"message": "Failed",
+		"description": "State of an export"
+	},
+	"export_download": {
+		"message": "Download",
+		"description": "Button that downloads an export; it works once"
+	},
+	"export_reload": {
+		"message": "Reload the list",
+		"description": "Link that loads the data export page again"
+	},
+	"protocol_view_zip_link": {
+		"message": "Download ZIP (public version)",
+		"description": "Link on a protocol's page: the public text and attachments as a ZIP file"
+	},
+	"protocol_view_zip_internal_link": {
+		"message": "Download ZIP (internal version)",
+		"description": "Link on a protocol's page: the full text and all attachments as a ZIP file"
+	},
+	"export_time": {
+		"message": "{$at :datetime}",
+		"description": "A point in time in the table of exports"
+	},
+	"export_size": {
+		"message": "{$size :unit unit=byte}",
+		"description": "The size of an export's file"
+	}
+}

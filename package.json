@@ -57,6 +57,7 @@
 	"devDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
 		"@aws-sdk/client-s3": "^3.1185.0",
+		"@aws-sdk/lib-storage": "^3.1185.0",
 		"@aws-sdk/s3-request-presigner": "^3.1185.0",
 		"@better-auth/api-key": "1.7.29",
 		"@better-auth/drizzle-adapter": "^1.7.29",
@@ -83,6 +84,8 @@
 		"@types/node": "^26.6.11",
 		"@types/semver": "^7.8.0",
 		"@types/ws": "^8.18.2",
+		"@types/yauzl": "^3.4.0",
+		"@types/yazl": "^3.3.1",
 		"@valibot/to-json-schema": "^1.8.1",
 		"@vitest/browser": "^5.1.2",
 		"@vitest/browser-playwright": "^5.1.2",
@@ -149,7 +152,9 @@
 		"vitest": "^5.1.2",
 		"vitest-browser-svelte": "^3.1.0",
 		"ws": "8.23.1",
-		"yaml": "^2.9.1"
+		"yaml": "^2.9.1",
+		"yauzl": "^3.4.0",
+		"yazl": "^3.3.1"
 	},
 	"version": "0.0.0",
 	"imports": {

@@ -246,12 +246,12 @@ function downloadResponse(file: Download): Response {
 	return new Response(Readable.toWeb(file.stream) as ReadableStream, {
 		headers: {
 			"content-type": file.mime,
-			"content-length": String(file.size),
+			...(file.size !== undefined && { "content-length": String(file.size) }),
 			"content-disposition": `${inline ? "inline" : "attachment"}; ${dispositionName(file.name)}`,
 			"x-content-type-options": "nosniff",
 			"content-security-policy": "sandbox; default-src 'none'",
 			"cross-origin-resource-policy": "same-origin",
-			etag: `"${file.sha256}"`,
+			...(file.sha256 !== undefined && { etag: `"${file.sha256}"` }),
 			"cache-control": "private, no-cache",
 		},
 	});

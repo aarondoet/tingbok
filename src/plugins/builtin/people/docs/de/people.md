@@ -37,3 +37,7 @@ Ein Mitglied kann außerdem ein **Stimmgewicht** haben: eine ganze Zahl von 1 bi
 - **Gäste in Auswahllisten und Erwähnungen vorschlagen** (`showGuestsInSuggestions`, standardmäßig an).
 
 Andere Plugins können eine Gruppe als Einstellung verwenden: Eine Texteinstellung mit dem Widget `people-group` zeigt eine Gruppenauswahl.
+
+## Im Datenexport
+
+Der Datenexport der Verwaltung enthält die Datenbestände `people` und `groups` (mit Mitgliedern, Rollen und Stimmgewichten). Das Alter einer Person oder Gruppe zählt ab der Archivierung, oder ab dem Anlegen, solange sie verwendet wird.
