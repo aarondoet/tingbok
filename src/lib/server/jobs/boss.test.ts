@@ -4,6 +4,7 @@ import {
 	pgOptions,
 	queueErrorListener,
 	queueName,
+	queueOptions,
 	workOptions,
 } from "./boss.ts";
 import type { JobDefinition } from "./types.ts";
@@ -40,6 +41,22 @@ describe("workOptions", () => {
 		);
 		expect(options).toEqual({ localConcurrency: 2 });
 		expect(options).not.toHaveProperty("pollingIntervalSeconds");
+	});
+});
+
+describe("queueOptions", () => {
+	it("leaves the time limits to pg-boss, unless a job sets its own", () => {
+		const usual = queueOptions(definition("core:audit/purge"));
+		expect(usual).not.toHaveProperty("expireInSeconds");
+		expect(usual).not.toHaveProperty("heartbeatSeconds");
+		expect(
+			queueOptions(
+				definition("core:export/run", {
+					timeoutSeconds: 21_600,
+					heartbeatSeconds: 60,
+				}),
+			),
+		).toMatchObject({ expireInSeconds: 21_600, heartbeatSeconds: 60 });
 	});
 });
 
