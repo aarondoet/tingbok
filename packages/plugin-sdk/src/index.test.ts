@@ -6,6 +6,8 @@ it("exports the authoring helpers and runtime values", () => {
 	expect(Object.keys(sdk).sort()).toEqual(
 		[
 			"ActionAbort",
+			"DATASET_OWNER_KINDS",
+			"DATASET_PAGE_LIMIT",
 			"BUILTIN_NAMESPACE",
 			"HookAbort",
 			"LEVELS",

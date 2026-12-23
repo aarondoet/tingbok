@@ -140,7 +140,7 @@ The testkit runs your plugins with the same runtime the application uses: the sa
 
 | Import | What it gives you |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` and `FakeClock`, and in-process fakes of the services plugins talk to: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) and `startFakeMail` (an SMTP server that records what it receives). |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` and `FakeClock`, and in-process fakes of the services plugins talk to: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) and `startFakeMail` (an SMTP server that records what it receives). |
 | `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, a Vite plugin for Vitest that gives the SDK's components their texts and processes the theme stylesheet. |
 | `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | The runtime itself, for tests of its pieces (`/runtime/database` is Node only). |
 
@@ -297,6 +297,47 @@ A manifest without variables gives `ctx.env` no names.
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.
+
+## Datasets
+
+A plugin that keeps data about people, protocols or meeting types describes each of its data sets with `ctx.datasets.register(definition)` in `defineServer`. Retention, the bulk export, the import and the person export work through these descriptions and never read your tables. The key is `<plugin>/<name>`, and `name` is a lowercase word.
+
+```ts
+datasets.register({
+	name: "notes",
+	label: m.dataset_notes,
+	owners: ["person", "protocol"], // the kinds its records can be listed by
+	schemaVersion: 1, // raise it when the shape of `data` changes
+	schema: v.object({ title: v.string(), author: v.nullable(v.string()) }),
+	list: async ({ limit, cursor, owner, olderThan }, { db }) => ({ refs, cursor: next }),
+	export: async (ids, { db }) => records,
+	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
+	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
+	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+});
+```
+
+- A **record** is `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` is the instant its age is measured from, and you document what it means for your dataset (a meeting date, the last activity, a sending time). `owners` lists the ids of the persons, protocols or meeting types it belongs to. `data` holds JSON values only and matches `schema`. The schema is the documented shape of the export.
+- **`list`** answers one page of references (`{ id, at, owners }`), at most `limit` (1 to 1000), and a `cursor` when there are more. It keeps to the query: only the given owner's records, and only records whose `at` is earlier than `olderThan`.
+- **`export`** answers the records of the ids it is given and leaves out unknown ids.
+- **`purge`** applies its effect and answers the ids it changed. `delete` removes the records. `forget` removes the personal data, after which a record is no longer listed for its person, and needs the owner kind `person`. An id already purged is skipped.
+- **`import`** creates or updates records whose data the host has already validated. Importing the same records again reports them as `unchanged`. A record you cannot import is an error with an `I18nKey` reason.
+- Every handler gets `db`, a transaction on your own connection, and is idempotent. For a **dry run** the host runs your handler as for real and rolls the transaction back. `dryRun` is `true` then, so skip what happens outside the database (stored files, enqueued jobs).
+
+The host checks what a handler answers: a reference outside the query, an exported id it did not ask for, or data that does not match the schema is an error in the plugin.
+
+**Testing.** `host.datasets` calls your datasets through the same runner the application uses. `datasetChecks` gives one set of checks per dataset. `setup` builds a fresh host with records written for each check, some older than `cutoff` and some not, and for each owner kind an owner of some of the records:
+
+```ts
+for (const check of datasetChecks({
+	dataset: "acme:budget/notes",
+	setup: async () => ({ host: await freshHostWithNotes(), cutoff, owners: { person: "p-1", protocol: "r-1" } }),
+})) {
+	it(check.name, check.run);
+}
+```
+
+They check paging without repeats, the age and owner filters, the export against the schema, that dry runs change nothing and report the real run, the purge effect and a second purge, and that an export imports back unchanged.
 
 ## Signatures
 

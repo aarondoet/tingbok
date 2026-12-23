@@ -27,6 +27,10 @@ import {
 } from "./jobs.ts";
 import type { IdentityAssign } from "../syntax/types.ts";
 import type { AvailabilityActor } from "../plugin/context.ts";
+import {
+	DATASET_OWNER_KINDS,
+	type DatasetDefinition,
+} from "../plugin/datasets.ts";
 
 /** A predicate of `ctx.availability.define`. */
 export type AvailabilityPredicate = (
@@ -39,6 +43,9 @@ export class RegistrationError extends Error {}
 
 /** A name of an availability: lowercase words, digits and dashes, as a plugin writes it in code. */
 const AVAILABILITY_NAME = /^[a-z][a-z0-9-]{0,62}$/;
+
+/** A name of a dataset: lowercase words, digits and dashes, as for availabilities. */
+const DATASET_NAME = /^[a-z][a-z0-9-]{0,62}$/;
 
 const ACTION_NAME = /^[a-zA-Z][a-zA-Z0-9-]*$/;
 const EVENT_NAME = /^[a-z][a-z0-9.-]*$/;
@@ -142,6 +149,14 @@ export type PluginRegistrations = {
 	availability: {
 		define(name: string, predicate: AvailabilityPredicate): void;
 	};
+	datasets: { register(definition: DatasetDefinition): void };
+};
+
+/** One of a plugin's data sets, by its key (`<plugin>/<name>`). */
+export type RegisteredDataset = {
+	key: string;
+	plugin: PluginId;
+	definition: DatasetDefinition;
 };
 
 /** One of a plugin's availability predicates, by its answer key (`<plugin>/<name>`). */
@@ -185,9 +200,40 @@ export type Registrations = {
 	identityAssignOf(plugin: PluginId): IdentityAssign | undefined;
 	/** The availability predicates of the active plugins. */
 	availabilityPredicates(): RegisteredAvailability[];
+	/** The data sets of the active plugins, in the order they were registered. */
+	datasets(): RegisteredDataset[];
+	/** The data set under a key (`<plugin>/<name>`), when its plugin is active. */
+	dataset(key: string): RegisteredDataset | undefined;
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
 	forget(plugin: PluginId): void;
 };
+
+/** What is wrong with a dataset definition, as the end of a sentence; `undefined` when nothing is. */
+function datasetProblem(definition: DatasetDefinition): string | undefined {
+	if (!DATASET_NAME.test(definition.name)) return "is not a lowercase name";
+	const { owners } = definition;
+	if (owners.length === 0) return "names no owner kind";
+	if (owners.some((kind) => !DATASET_OWNER_KINDS.includes(kind))) {
+		return "names an unknown owner kind";
+	}
+	if (new Set(owners).size !== owners.length) {
+		return "names an owner kind twice";
+	}
+	if (
+		!Number.isSafeInteger(definition.schemaVersion) ||
+		definition.schemaVersion < 1
+	) {
+		return "has a schema version that is not a positive integer";
+	}
+	const effect = definition.purge?.effect;
+	if (effect !== undefined && effect !== "delete" && effect !== "forget") {
+		return "has an unknown purge effect";
+	}
+	if (effect === "forget" && !owners.includes("person")) {
+		return "forgets without the owner kind person";
+	}
+	return undefined;
+}
 
 /** Parses a route path like `/items/:id` into segments; throws for a malformed path. */
 export function parseRoutePath(path: string): Segment[] {
@@ -250,6 +296,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const sitemaps: RegisteredSitemapSource[] = [];
 	const identities = new Map<PluginId, IdentityAssign>();
 	const availabilities = new Map<string, RegisteredAvailability>();
+	const datasets = new Map<string, RegisteredDataset>();
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -414,6 +461,23 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					availabilities.set(key, { key, plugin, predicate });
 				},
 			},
+			datasets: {
+				register(definition) {
+					const key = `${plugin}/${definition.name}`;
+					const problem = datasetProblem(definition);
+					if (problem !== undefined) {
+						throw new RegistrationError(
+							`${plugin} registered the dataset "${definition.name}", which ${problem}`,
+						);
+					}
+					if (datasets.has(key)) {
+						throw new RegistrationError(
+							`${plugin} registered the dataset "${definition.name}" twice`,
+						);
+					}
+					datasets.set(key, { key, plugin, definition });
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -480,6 +544,12 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			active(plugin) ? identities.get(plugin) : undefined,
 		availabilityPredicates: () =>
 			[...availabilities.values()].filter((entry) => active(entry.plugin)),
+		datasets: () =>
+			[...datasets.values()].filter((entry) => active(entry.plugin)),
+		dataset(key) {
+			const entry = datasets.get(key);
+			return entry !== undefined && active(entry.plugin) ? entry : undefined;
+		},
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {
 			for (const key of [...actions.keys()]) {
@@ -500,6 +570,9 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			identities.delete(plugin);
 			for (const key of [...availabilities.keys()]) {
 				if (key.startsWith(`${plugin}/`)) availabilities.delete(key);
+			}
+			for (const [key, entry] of [...datasets]) {
+				if (entry.plugin === plugin) datasets.delete(key);
 			}
 		},
 	};

@@ -23,6 +23,8 @@ export type {
 	PluginEnvDeclaration,
 	ServerEntry,
 } from "./plugin/define.ts";
+export type * from "./plugin/datasets.ts";
+export { DATASET_OWNER_KINDS, DATASET_PAGE_LIMIT } from "./plugin/datasets.ts";
 export { ActionAbort, ManifestValidationError } from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";

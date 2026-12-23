@@ -23,6 +23,7 @@ import type {
 import type { Temporal } from "../time/index.ts";
 import type { AccessChecker, IdentityAssign } from "../syntax/types.ts";
 import type { AvailabilityPredicate } from "./registrations.ts";
+import type { DatasetDefinition } from "../plugin/datasets.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -53,6 +54,7 @@ export type ContextRegistrations = Pick<
 	availability: {
 		define(name: string, predicate: AvailabilityPredicate): void;
 	};
+	datasets: { register(definition: DatasetDefinition): void };
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(
@@ -212,6 +214,10 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		availability: {
 			define: (name: string, predicate: AvailabilityPredicate) =>
 				registrations.availability.define(name, predicate),
+		},
+		datasets: {
+			register: (definition: DatasetDefinition) =>
+				registrations.datasets.register(definition),
 		},
 		seo: {
 			indexing: services.indexing ?? unavailable("seo", ["indexing"]).indexing,

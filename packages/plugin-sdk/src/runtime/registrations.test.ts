@@ -9,6 +9,7 @@ import {
 	type RegistrationDeps,
 } from "./registrations.ts";
 import { Temporal } from "../time/index.ts";
+import type { DatasetDefinition } from "../plugin/datasets.ts";
 
 const TODOS = "builtin:todos" as PluginId;
 const OTHER = "builtin:other" as PluginId;
@@ -403,6 +404,80 @@ describe("availability predicates", () => {
 		expect(() => todos.availability.define("", predicate)).toThrow(
 			"not a lowercase name",
 		);
+	});
+});
+
+describe("datasets", () => {
+	const dataset = (overrides: Partial<DatasetDefinition> = {}) =>
+		({
+			name: "items",
+			label: { key: "label" } as never,
+			owners: ["person"],
+			schemaVersion: 1,
+			schema: v.object({}),
+			list: async () => ({ refs: [] }),
+			export: async () => [],
+			...overrides,
+		}) as DatasetDefinition;
+
+	it("keys each dataset by its plugin, lists the active plugins' only and drops them when forgotten", () => {
+		const { registrations, todos } = setup([TODOS]);
+		const items = dataset();
+		todos.datasets.register(items);
+		registrations.registrar(OTHER).datasets.register(dataset());
+		expect(registrations.datasets()).toEqual([
+			{ key: `${TODOS}/items`, plugin: TODOS, definition: items },
+		]);
+		expect(registrations.dataset(`${TODOS}/items`)?.definition).toBe(items);
+		expect(registrations.dataset(`${OTHER}/items`)).toBeUndefined();
+		expect(registrations.dataset(`${TODOS}/missing`)).toBeUndefined();
+		expect(() => todos.datasets.register(dataset())).toThrow("twice");
+		registrations.forget(TODOS);
+		expect(registrations.datasets()).toEqual([]);
+		expect(registrations.dataset(`${OTHER}/items`)).toBeUndefined();
+	});
+
+	it.each([
+		[{ name: "Items" }, "not a lowercase name"],
+		[{ owners: [] }, "names no owner kind"],
+		[{ owners: ["group"] }, "unknown owner kind"],
+		[{ owners: ["person", "person"] }, "owner kind twice"],
+		[{ schemaVersion: 0 }, "not a positive integer"],
+		[{ schemaVersion: 1.5 }, "not a positive integer"],
+		[
+			{ purge: { effect: "archive", run: async () => [] } },
+			"unknown purge effect",
+		],
+		[
+			{
+				owners: ["protocol"],
+				purge: { effect: "forget", run: async () => [] },
+			},
+			"forgets without the owner kind person",
+		],
+	])("refuses a definition with %o", (overrides, message) => {
+		const { todos } = setup([TODOS]);
+		expect(() =>
+			todos.datasets.register(dataset(overrides as Partial<DatasetDefinition>)),
+		).toThrow(message);
+	});
+
+	it("accepts each purge effect, and forget with the owner kind person", () => {
+		const { registrations, todos } = setup([TODOS]);
+		todos.datasets.register(
+			dataset({ purge: { effect: "forget", run: async () => [] } }),
+		);
+		todos.datasets.register(
+			dataset({
+				name: "other",
+				owners: ["protocol", "meetingType"],
+				purge: { effect: "delete", run: async () => [] },
+			}),
+		);
+		expect(registrations.datasets().map((entry) => entry.key)).toEqual([
+			`${TODOS}/items`,
+			`${TODOS}/other`,
+		]);
 	});
 });
 

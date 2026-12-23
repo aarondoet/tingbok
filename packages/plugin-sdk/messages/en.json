@@ -255,5 +255,13 @@
 	"ui_combobox_add": {
 		"message": "Add “{$text}”",
 		"description": "Option in a combobox that adds the typed text as a new choice (free text)"
+	},
+	"ui_dataset_record_invalid": {
+		"message": "The record does not match the format of this data set.",
+		"description": "Import report: a record that was left out because its data does not have the shape the data set expects"
+	},
+	"ui_dataset_record_duplicate": {
+		"message": "The record appears more than once in the import.",
+		"description": "Import report: a record that was left out because another record with the same id came earlier in the same import"
 	}
 }

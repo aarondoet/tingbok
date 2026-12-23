@@ -1,0 +1,435 @@
+import { describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
+import type { PluginDb } from "../plugin/context.ts";
+import type {
+	DatasetDefinition,
+	DatasetRecord,
+	DatasetRef,
+} from "../plugin/datasets.ts";
+import type { PluginId } from "../plugin/id.ts";
+import { Temporal } from "../time/index.ts";
+import {
+	createDatasetRunner,
+	DatasetContractError,
+	DatasetError,
+	type DatasetTransaction,
+} from "./datasets.ts";
+import { createRegistrations, type RegistrationDeps } from "./registrations.ts";
+
+const PLUGIN = "example:items" as PluginId;
+const KEY = `${PLUGIN}/items`;
+const SYSTEM = { kind: "system" } as const;
+const at = (day: number) =>
+	Temporal.Instant.from(`2026-12-${String(day).padStart(2, "0")}T12:00:00Z`);
+const TX = { tx: true } as unknown as PluginDb;
+
+const ref = (id: string, day = 1, person = ["p-1"]): DatasetRef => ({
+	id,
+	at: at(day),
+	owners: { person },
+});
+const record = (id: string, data: unknown = { title: id }): DatasetRecord => ({
+	...ref(id),
+	data,
+});
+
+/** A schema whose output differs from its input, to see that the runner hands on the parsed output. */
+const schema = v.object({
+	title: v.pipe(
+		v.string(),
+		v.transform((title) => title.toUpperCase()),
+	),
+});
+
+function setup(overrides: Partial<DatasetDefinition> = {}) {
+	const registrations = createRegistrations({
+		isActive: () => true,
+	} as unknown as RegistrationDeps);
+	const definition: DatasetDefinition = {
+		name: "items",
+		label: { key: "items" } as never,
+		owners: ["person", "protocol"],
+		schemaVersion: 2,
+		schema,
+		list: vi.fn(async () => ({ refs: [] })),
+		export: vi.fn(async () => []),
+		...overrides,
+	};
+	registrations.registrar(PLUGIN).datasets.register(definition);
+	const outcomes: string[] = [];
+	const transact: DatasetTransaction = async (plugin, fn) => {
+		expect(plugin).toBe(PLUGIN);
+		try {
+			const result = await fn(TX);
+			outcomes.push("commit");
+			return result;
+		} catch (error) {
+			outcomes.push("rollback");
+			throw error;
+		}
+	};
+	return {
+		definition,
+		outcomes,
+		runner: createDatasetRunner({
+			registrations,
+			transact,
+			reasons: {
+				invalid: { key: "ui_dataset_record_invalid" } as never,
+				duplicate: { key: "ui_dataset_record_duplicate" } as never,
+			},
+		}),
+	};
+}
+
+describe("listing the datasets", () => {
+	it("says what each dataset supports", () => {
+		const bare = setup().runner;
+		expect(bare.all()).toEqual([
+			{
+				key: KEY,
+				plugin: PLUGIN,
+				name: "items",
+				label: { key: "items" },
+				owners: ["person", "protocol"],
+				schemaVersion: 2,
+				importable: false,
+				summarizes: false,
+			},
+		]);
+		const full = setup({
+			purge: { effect: "forget", run: async () => [] },
+			import: async () => ({
+				created: [],
+				updated: [],
+				unchanged: [],
+				errors: [],
+			}),
+			summarize: () => "",
+		}).runner;
+		expect(full.all()[0]).toMatchObject({
+			purge: "forget",
+			importable: true,
+			summarizes: true,
+		});
+	});
+
+	it("refuses a dataset that is unknown or whose plugin is inactive", async () => {
+		const { runner } = setup();
+		await expect(
+			runner.list("example:items/other", { limit: 1 }),
+		).rejects.toThrow(expect.objectContaining({ code: "unknown-dataset" }));
+		await expect(runner.export("other/items", [])).rejects.toBeInstanceOf(
+			DatasetError,
+		);
+	});
+});
+
+describe("list", () => {
+	it("passes the query and a transaction to the handler and answers the page without extra fields", async () => {
+		const list = vi.fn(async () => ({
+			refs: [{ ...ref("a", 1), extra: true } as DatasetRef],
+			cursor: "next",
+		}));
+		const { runner, outcomes } = setup({ list });
+		const query = {
+			limit: 2,
+			cursor: "c",
+			owner: { kind: "person" as const, id: "p-1" },
+			olderThan: at(2),
+		};
+		await expect(runner.list(KEY, query)).resolves.toEqual({
+			refs: [ref("a", 1)],
+			cursor: "next",
+		});
+		expect(list).toHaveBeenCalledWith(query, { db: TX });
+		expect(outcomes).toEqual(["commit"]);
+	});
+
+	it("answers a last page without a cursor", async () => {
+		const { runner } = setup({
+			list: async () => ({ refs: [ref("a")] }),
+		});
+		await expect(runner.list(KEY, { limit: 1000 })).resolves.toEqual({
+			refs: [ref("a")],
+		});
+	});
+
+	it.each([
+		[{ limit: 0 }, "a limit from 1 to 1000"],
+		[{ limit: 1001 }, "a limit from 1 to 1000"],
+		[{ limit: 1.5 }, "a limit from 1 to 1000"],
+		[
+			{ limit: 1, owner: { kind: "meetingType", id: "t" } },
+			"no listing by meetingType",
+		],
+		[{ limit: 1, owner: { kind: "person", id: "" } }, "an owner id"],
+		[
+			{ limit: 1, olderThan: "2026-12-01T00:00:00Z" },
+			"olderThan as an instant",
+		],
+		[{ limit: 1, cursor: 3 }, "a cursor from a previous page"],
+	])("refuses the query %o before the handler runs", async (query, message) => {
+		const { runner, definition } = setup();
+		const refusal = runner.list(KEY, query as never);
+		await expect(refusal).rejects.toThrow(message);
+		await expect(refusal).rejects.toMatchObject({ code: "invalid-query" });
+		expect(definition.list).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		[
+			"more references than the limit",
+			{ limit: 1 },
+			{ refs: [ref("a"), ref("b")] },
+		],
+		["a cursor that is not a string", { limit: 1 }, { refs: [], cursor: 1 }],
+		["a reference that is invalid", { limit: 1 }, { refs: [{ id: "a" }] }],
+		[
+			"which the owner does not own",
+			{ limit: 1, owner: { kind: "person", id: "p-2" } },
+			{ refs: [ref("a")] },
+		],
+		[
+			"which the owner does not own",
+			{ limit: 1, owner: { kind: "protocol", id: "r-1" } },
+			{ refs: [ref("a")] },
+		],
+		[
+			"which is not old enough",
+			{ limit: 1, olderThan: at(3) },
+			{ refs: [ref("a", 3)] },
+		],
+	])(
+		"treats a page with %s as a bug in the plugin",
+		async (message, query, page) => {
+			const { runner } = setup({ list: async () => page as never });
+			const failure = runner.list(KEY, query as never);
+			await expect(failure).rejects.toThrow(message);
+			await expect(failure).rejects.toBeInstanceOf(DatasetContractError);
+		},
+	);
+});
+
+describe("export", () => {
+	it("answers the records with their data parsed by the schema", async () => {
+		const exporter = vi.fn(async () => [record("a"), record("b")]);
+		const { runner } = setup({ export: exporter });
+		await expect(runner.export(KEY, ["a", "b", "c"])).resolves.toEqual([
+			record("a", { title: "A" }),
+			record("b", { title: "B" }),
+		]);
+		expect(exporter).toHaveBeenCalledWith(["a", "b", "c"], { db: TX });
+	});
+
+	it.each([
+		["whose envelope is invalid", [{ id: "a", data: {} }]],
+		["which was not asked for or came twice", [record("x")]],
+		["which was not asked for or came twice", [record("a"), record("a")]],
+		["whose data does not match its schema", [record("a", { title: 1 })]],
+	])("treats a record %s as a bug in the plugin", async (message, records) => {
+		const { runner } = setup({ export: async () => records as never });
+		const failure = runner.export(KEY, ["a"]);
+		await expect(failure).rejects.toThrow(message);
+		await expect(failure).rejects.toBeInstanceOf(DatasetContractError);
+	});
+});
+
+describe("summarize", () => {
+	it("answers the dataset's summary in the given locale, or nothing without one", () => {
+		const summarize = vi.fn(() => "# A");
+		expect(
+			setup({ summarize }).runner.summarize(KEY, record("a"), { locale: "de" }),
+		).toBe("# A");
+		expect(summarize).toHaveBeenCalledWith(record("a"), { locale: "de" });
+		expect(
+			setup().runner.summarize(KEY, record("a"), { locale: "en" }),
+		).toBeUndefined();
+	});
+});
+
+describe("purge", () => {
+	it("refuses a dataset without a purge", async () => {
+		await expect(
+			setup().runner.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+		).rejects.toMatchObject({ code: "unsupported" });
+	});
+
+	it("runs the purge in a transaction it commits, and answers each changed id once", async () => {
+		const run = vi.fn(async () => ["a", "a"]);
+		const { runner, outcomes } = setup({ purge: { effect: "delete", run } });
+		await expect(
+			runner.purge(KEY, { ids: ["a", "b"], actor: SYSTEM }),
+		).resolves.toEqual(["a"]);
+		expect(run).toHaveBeenCalledWith(["a", "b"], {
+			db: TX,
+			actor: SYSTEM,
+			dryRun: false,
+		});
+		expect(outcomes).toEqual(["commit"]);
+	});
+
+	it("rolls a dry run back and answers what the real run would have changed", async () => {
+		const run = vi.fn(async () => ["b"]);
+		const { runner, outcomes } = setup({ purge: { effect: "delete", run } });
+		await expect(
+			runner.purge(KEY, { ids: ["a", "b"], actor: SYSTEM, dryRun: true }),
+		).resolves.toEqual(["b"]);
+		expect(run).toHaveBeenCalledWith(["a", "b"], {
+			db: TX,
+			actor: SYSTEM,
+			dryRun: true,
+		});
+		expect(outcomes).toEqual(["rollback"]);
+	});
+
+	it("treats a purged id that was not asked for as a bug in the plugin", async () => {
+		const { runner } = setup({
+			purge: { effect: "delete", run: async () => ["x"] },
+		});
+		await expect(
+			runner.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+		).rejects.toBeInstanceOf(DatasetContractError);
+	});
+
+	it("passes a failure of the handler on, after rolling back", async () => {
+		const { runner, outcomes } = setup({
+			purge: {
+				effect: "delete",
+				run: async () => {
+					throw new Error("disk full");
+				},
+			},
+		});
+		await expect(
+			runner.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+		).rejects.toThrow("disk full");
+		expect(outcomes).toEqual(["rollback"]);
+	});
+});
+
+describe("import", () => {
+	const report = (overrides = {}) => ({
+		created: [],
+		updated: [],
+		unchanged: [],
+		errors: [],
+		...overrides,
+	});
+
+	it("refuses a dataset without an import, and another schema version", async () => {
+		await expect(
+			setup().runner.import(KEY, {
+				schemaVersion: 2,
+				records: [],
+				actor: SYSTEM,
+			}),
+		).rejects.toMatchObject({ code: "unsupported" });
+		const importer = vi.fn(async () => report());
+		await expect(
+			setup({ import: importer }).runner.import(KEY, {
+				schemaVersion: 1,
+				records: [],
+				actor: SYSTEM,
+			}),
+		).rejects.toMatchObject({ code: "schema-version" });
+		expect(importer).not.toHaveBeenCalled();
+	});
+
+	it("passes the valid records with their parsed data on and reports the others", async () => {
+		const importer = vi.fn(async () =>
+			report({
+				created: ["a"],
+				updated: ["b"],
+				unchanged: [],
+				errors: [{ id: "c", reason: { key: "taken" } }],
+			}),
+		);
+		const { runner, outcomes } = setup({ import: importer });
+		const result = await runner.import(KEY, {
+			schemaVersion: 2,
+			records: [
+				record("a"),
+				record("b"),
+				record("c"),
+				record("a"),
+				record("d", { title: 4 }),
+				{ id: "", data: {} },
+				{ id: 5 },
+				null,
+			] as never,
+			actor: SYSTEM,
+		});
+		expect(importer).toHaveBeenCalledWith(
+			[
+				record("a", { title: "A" }),
+				record("b", { title: "B" }),
+				record("c", { title: "C" }),
+			],
+			{ db: TX, actor: SYSTEM, dryRun: false },
+		);
+		expect(result).toEqual({
+			created: ["a"],
+			updated: ["b"],
+			unchanged: [],
+			errors: [
+				{
+					id: "a",
+					reason: expect.objectContaining({
+						key: "ui_dataset_record_duplicate",
+					}),
+				},
+				{
+					id: "d",
+					reason: expect.objectContaining({ key: "ui_dataset_record_invalid" }),
+				},
+				{
+					id: "#5",
+					reason: expect.objectContaining({ key: "ui_dataset_record_invalid" }),
+				},
+				{
+					id: "#6",
+					reason: expect.objectContaining({ key: "ui_dataset_record_invalid" }),
+				},
+				{
+					id: "#7",
+					reason: expect.objectContaining({ key: "ui_dataset_record_invalid" }),
+				},
+				{ id: "c", reason: { key: "taken" } },
+			],
+		});
+		expect(outcomes).toEqual(["commit"]);
+	});
+
+	it("rolls a dry run back with the real run's report", async () => {
+		const importer = vi.fn(async () => report({ created: ["a"] }));
+		const { runner, outcomes } = setup({ import: importer });
+		await expect(
+			runner.import(KEY, {
+				schemaVersion: 2,
+				records: [record("a")],
+				actor: SYSTEM,
+				dryRun: true,
+			}),
+		).resolves.toEqual(report({ created: ["a"] }));
+		expect(importer).toHaveBeenCalledWith(expect.anything(), {
+			db: TX,
+			actor: SYSTEM,
+			dryRun: true,
+		});
+		expect(outcomes).toEqual(["rollback"]);
+	});
+
+	it("treats a report of an id that was not imported as a bug in the plugin", async () => {
+		const { runner } = setup({
+			import: async () => report({ unchanged: ["x"] }),
+		});
+		await expect(
+			runner.import(KEY, {
+				schemaVersion: 2,
+				records: [record("a")],
+				actor: SYSTEM,
+			}),
+		).rejects.toBeInstanceOf(DatasetContractError);
+	});
+});

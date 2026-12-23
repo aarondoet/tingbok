@@ -12,8 +12,10 @@ import { outboxHandlers } from "../server/outbox/index.ts";
 import {
 	activePluginIds,
 	connectTimezoneHook,
+	datasets,
 	hookEngine,
 	recordDeadLetter,
+	registrations,
 	setActivePlugins,
 } from "./instance.ts";
 
@@ -59,6 +61,29 @@ describe("the events of the engine", () => {
 			tx,
 			expect.objectContaining({ name: "core:user.created" }),
 		);
+	});
+});
+
+describe("datasets", () => {
+	it("lists the datasets of the active plugins from the instance's registrations", () => {
+		registrations.registrar(PLUGIN).datasets.register({
+			name: "items",
+			label: { key: "items" } as never,
+			owners: ["person"],
+			schemaVersion: 1,
+			schema: v.object({}),
+			list: async () => ({ refs: [] }),
+			export: async () => [],
+		});
+		try {
+			expect(datasets.all()).toEqual([]);
+			setActivePlugins([PLUGIN]);
+			expect(datasets.all().map((entry) => entry.key)).toEqual([
+				`${PLUGIN}/items`,
+			]);
+		} finally {
+			registrations.forget(PLUGIN);
+		}
 	});
 });
 

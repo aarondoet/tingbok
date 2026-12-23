@@ -140,7 +140,7 @@ Das Testkit führt deine Plugins mit derselben Laufzeit aus wie die Anwendung: m
 
 | Import | Was du bekommst |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `databaseFromEnv` und `FakeClock`, dazu nachgebildete Dienste im Prozess, mit denen Plugins sprechen: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) und `startFakeMail` (ein SMTP-Server, der festhält, was er empfängt). |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` und `FakeClock`, dazu nachgebildete Dienste im Prozess, mit denen Plugins sprechen: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) und `startFakeMail` (ein SMTP-Server, der festhält, was er empfängt). |
 | `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, ein Vite-Plugin für Vitest, das den Komponenten des SDK ihre Texte gibt und das Stylesheet des Themes verarbeitet. |
 | `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | Die Laufzeit selbst, für Tests ihrer Teile (`/runtime/database` nur unter Node). |
 
@@ -298,6 +298,47 @@ Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.
+
+## Datenbestände
+
+Ein Plugin, das Daten über Personen, Protokolle oder Sitzungsarten hält, beschreibt jeden seiner Datenbestände mit `ctx.datasets.register(definition)` in `defineServer`. Aufbewahrungsfristen, der Gesamtexport, der Import und der Export der Daten einer Person arbeiten über diese Beschreibungen und lesen nie deine Tabellen. Der Schlüssel ist `<plugin>/<name>`, und `name` ist ein kleingeschriebenes Wort.
+
+```ts
+datasets.register({
+	name: "notes",
+	label: m.dataset_notes,
+	owners: ["person", "protocol"], // wonach sich die Einträge auflisten lassen
+	schemaVersion: 1, // erhöhen, wenn sich der Aufbau von `data` ändert
+	schema: v.object({ title: v.string(), author: v.nullable(v.string()) }),
+	list: async ({ limit, cursor, owner, olderThan }, { db }) => ({ refs, cursor: next }),
+	export: async (ids, { db }) => records,
+	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
+	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
+	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+});
+```
+
+- Ein **Eintrag** ist `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` ist der Zeitpunkt, ab dem sein Alter zählt; was er bedeutet, beschreibst du für deinen Datenbestand (ein Sitzungsdatum, die letzte Aktivität, ein Versandzeitpunkt). `owners` nennt die IDs der Personen, Protokolle oder Sitzungsarten, zu denen er gehört. `data` enthält nur JSON-Werte und passt zu `schema`. Das Schema ist der dokumentierte Aufbau des Exports.
+- **`list`** liefert eine Seite von Verweisen (`{ id, at, owners }`), höchstens `limit` (1 bis 1000), und einen `cursor`, wenn es weitere gibt. Die Antwort hält sich an die Anfrage: nur die Einträge des genannten Eigentümers und nur Einträge, deren `at` vor `olderThan` liegt.
+- **`export`** liefert die Einträge der übergebenen IDs und lässt unbekannte IDs weg.
+- **`purge`** wendet seine Wirkung an und liefert die geänderten IDs. `delete` entfernt die Einträge. `forget` entfernt die personenbezogenen Daten, danach wird ein Eintrag nicht mehr für seine Person aufgelistet; dafür braucht der Datenbestand die Eigentümerart `person`. Eine bereits bereinigte ID wird übersprungen.
+- **`import`** legt Einträge an oder ändert sie; ihre Daten hat der Host schon geprüft. Ein zweiter Import derselben Einträge meldet sie als `unchanged`. Ein Eintrag, den du nicht importieren kannst, ist ein Fehler mit einem `I18nKey` als Grund.
+- Jede Funktion bekommt `db`, eine Transaktion auf deiner eigenen Verbindung, und ist idempotent: Ein wiederholter Aufruf ändert nichts weiter. Für einen **Probelauf** führt der Host deine Funktion wie echt aus und rollt die Transaktion danach zurück. `dryRun` ist dann `true`; überspringe also, was außerhalb der Datenbank geschieht (gespeicherte Dateien, eingereihte Jobs).
+
+Der Host prüft die Antworten: Ein Verweis außerhalb der Anfrage, eine exportierte ID, nach der nicht gefragt wurde, oder Daten, die nicht zum Schema passen, sind ein Fehler im Plugin.
+
+**Tests.** `host.datasets` ruft deine Datenbestände über denselben Ablauf auf wie die Anwendung. `datasetChecks` liefert je Datenbestand eine Reihe von Prüfungen. `setup` baut für jede Prüfung einen frischen Host mit geschriebenen Einträgen, einige älter als `cutoff` und einige nicht, und nennt für jede Eigentümerart einen Eigentümer einiger, aber nicht aller Einträge:
+
+```ts
+for (const check of datasetChecks({
+	dataset: "acme:budget/notes",
+	setup: async () => ({ host: await freshHostWithNotes(), cutoff, owners: { person: "p-1", protocol: "r-1" } }),
+})) {
+	it(check.name, check.run);
+}
+```
+
+Sie prüfen das Blättern ohne Wiederholungen, die Filter nach Alter und Eigentümer, den Export gegen das Schema, dass Probeläufe nichts ändern und dasselbe melden wie der echte Lauf, die Wirkung des Bereinigens und ein zweites Bereinigen, und dass ein Export unverändert wieder importiert wird.
 
 ## Signaturen
 

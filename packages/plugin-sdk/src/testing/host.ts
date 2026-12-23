@@ -67,6 +67,11 @@ import {
 	type RegisteredRoute,
 	type Registrations,
 } from "../runtime/registrations.ts";
+import {
+	createDatasetRunner,
+	type DatasetRunner,
+} from "../runtime/datasets.ts";
+import type { I18nKey } from "../i18n/types.ts";
 import { FakeClock } from "./clock.ts";
 import { Temporal } from "../time/index.ts";
 import * as v from "valibot";
@@ -259,6 +264,11 @@ export interface TestHost {
 	identityAssign(id: PluginId): IdentityAssign | undefined;
 	/** The availability predicates of the running plugins, keyed `<plugin>/<name>` (the root layout asks them). */
 	availabilityPredicates(): RegisteredAvailability[];
+	/**
+	 * The datasets of the running plugins (`ctx.datasets`), through the runner the app uses: each handler runs
+	 * in a transaction on its plugin's connection, and dry runs are rolled back.
+	 */
+	readonly datasets: DatasetRunner;
 	/** The actions and routes a running plugin registered. */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
@@ -277,6 +287,14 @@ export interface TestHost {
 	/** Runs every `after` handler once for each recorded event whose name it listens to. */
 	deliverEvents(): Promise<void>;
 	close(): Promise<void>;
+}
+
+/**
+ * A message reference whose text is its key. The testkit is loaded by plain Node, where the compiled messages
+ * do not resolve, and tests compare reasons by their key.
+ */
+function keyReference(key: string): I18nKey {
+	return Object.assign(() => key, { key, parts: () => [key] }) as I18nKey;
 }
 
 /** The fixed key of the testkit's plugin role passwords (tests only). */
@@ -1058,6 +1076,14 @@ export async function createTestHost(
 		action: (id, name) => registrations.action(id, name),
 		identityAssign: (id) => registrations.identityAssignOf(id),
 		availabilityPredicates: () => registrations.availabilityPredicates(),
+		datasets: createDatasetRunner({
+			registrations,
+			transact: (id, fn) => pluginDatabase(id).transaction(fn),
+			reasons: {
+				invalid: keyReference("ui_dataset_record_invalid"),
+				duplicate: keyReference("ui_dataset_record_duplicate"),
+			},
+		}),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,
