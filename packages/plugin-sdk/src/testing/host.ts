@@ -71,6 +71,7 @@ import {
 	createDatasetRunner,
 	type DatasetRunner,
 } from "../runtime/datasets.ts";
+import type { I18nKey } from "../i18n/types.ts";
 import { FakeClock } from "./clock.ts";
 import { Temporal } from "../time/index.ts";
 import * as v from "valibot";
@@ -286,6 +287,14 @@ export interface TestHost {
 	/** Runs every `after` handler once for each recorded event whose name it listens to. */
 	deliverEvents(): Promise<void>;
 	close(): Promise<void>;
+}
+
+/**
+ * A message reference whose text is its key. The testkit is loaded by plain Node, where the compiled messages
+ * do not resolve, and tests compare reasons by their key.
+ */
+function keyReference(key: string): I18nKey {
+	return Object.assign(() => key, { key, parts: () => [key] }) as I18nKey;
 }
 
 /** The fixed key of the testkit's plugin role passwords (tests only). */
@@ -1070,6 +1079,10 @@ export async function createTestHost(
 		datasets: createDatasetRunner({
 			registrations,
 			transact: (id, fn) => pluginDatabase(id).transaction(fn),
+			reasons: {
+				invalid: keyReference("ui_dataset_record_invalid"),
+				duplicate: keyReference("ui_dataset_record_duplicate"),
+			},
 		}),
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),

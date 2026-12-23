@@ -118,6 +118,29 @@ describe("the dataset checks", () => {
 		);
 	});
 
+	it("reports an invalid imported record with the SDK's reason, whose text in the testkit is its key", async () => {
+		const { host } = await setup();
+		try {
+			const report = await host.datasets.import(`${NOTES}/titles`, {
+				schemaVersion: 1,
+				records: [
+					{ id: "n1", at: day(1), owners: {}, data: { title: "" } },
+					{ id: "n1", at: day(1), owners: {}, data: { title: "One" } },
+					{ id: "n1", at: day(1), owners: {}, data: { title: "One" } },
+				],
+				actor: { kind: "system" },
+			});
+			expect(report.unchanged).toEqual(["n1"]);
+			const [invalid, duplicate] = report.errors;
+			expect(invalid!.reason()).toBe("ui_dataset_record_invalid");
+			expect(duplicate!.reason.parts()).toEqual([
+				"ui_dataset_record_duplicate",
+			]);
+		} finally {
+			await host.close();
+		}
+	});
+
 	it("catches a dataset that answers the same cursor again", async () => {
 		const checks = datasetChecks({ dataset: `${NOTES}/broken-paging`, setup });
 		await expect(checkNamed(checks, "once across pages").run()).rejects.toThrow(

@@ -71,7 +71,14 @@ function setup(overrides: Partial<DatasetDefinition> = {}) {
 	return {
 		definition,
 		outcomes,
-		runner: createDatasetRunner({ registrations, transact }),
+		runner: createDatasetRunner({
+			registrations,
+			transact,
+			reasons: {
+				invalid: { key: "ui_dataset_record_invalid" } as never,
+				duplicate: { key: "ui_dataset_record_duplicate" } as never,
+			},
+		}),
 	};
 }
 

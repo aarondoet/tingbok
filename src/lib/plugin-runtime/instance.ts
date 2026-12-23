@@ -5,6 +5,7 @@
  * is applied, only core's hooks run.
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { m } from "#lib/i18n/generated/messages.js";
 import { setTimezoneResolver } from "#lib/time/timezone.ts";
 import { auditHookFailed } from "../server/audit/core.ts";
 import type { AuditRequest } from "../server/audit/log.ts";
@@ -128,6 +129,10 @@ export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
 export const datasets: DatasetRunner = createDatasetRunner({
 	registrations,
 	transact: runInPluginTransaction,
+	reasons: {
+		invalid: m.ui_dataset_record_invalid,
+		duplicate: m.ui_dataset_record_duplicate,
+	},
 });
 
 /**

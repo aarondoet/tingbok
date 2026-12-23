@@ -24,8 +24,6 @@ import {
 import type { I18nKey } from "../i18n/types.ts";
 import type { PluginId } from "../plugin/id.ts";
 import { Temporal } from "../time/index.ts";
-import duplicateRecord from "virtual:i18n/m/ui_dataset_record_duplicate";
-import invalidRecord from "virtual:i18n/m/ui_dataset_record_invalid";
 import type { RegisteredDataset, Registrations } from "./registrations.ts";
 
 /** Runs `fn` in one transaction on the plugin's own connection. */
@@ -102,6 +100,12 @@ export interface DatasetRunner {
 export interface DatasetRunnerDeps {
 	registrations: Pick<Registrations, "datasets" | "dataset">;
 	transact: DatasetTransaction;
+	/**
+	 * The reasons of the import errors the runner reports itself: the SDK's messages
+	 * `ui_dataset_record_invalid` and `ui_dataset_record_duplicate`. The host passes its compiled messages,
+	 * because this module is loaded by plain Node too, where message modules do not resolve.
+	 */
+	reasons: { invalid: I18nKey; duplicate: I18nKey };
 }
 
 /** Thrown inside a dry run's transaction to roll it back; carries the handler's answer out. */
@@ -127,6 +131,7 @@ const ENVELOPE = v.object({
 export function createDatasetRunner({
 	registrations,
 	transact,
+	reasons,
 }: DatasetRunnerDeps): DatasetRunner {
 	function find(key: string): RegisteredDataset {
 		const entry = registrations.dataset(key);
@@ -246,9 +251,9 @@ export function createDatasetRunner({
 					: undefined;
 				const id = idOf(record, index);
 				if (!envelope.success || !data?.success) {
-					errors.push({ id, reason: invalidRecord });
+					errors.push({ id, reason: reasons.invalid });
 				} else if (ids.has(id)) {
-					errors.push({ id, reason: duplicateRecord });
+					errors.push({ id, reason: reasons.duplicate });
 				} else {
 					ids.add(id);
 					valid.push({ ...record, data: data.output });
