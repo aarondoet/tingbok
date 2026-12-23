@@ -20,7 +20,7 @@ import {
 	type Extension,
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { forceLinting, linter, lintGutter } from "@codemirror/lint";
+import { linter, lintGutter } from "@codemirror/lint";
 import { yCollab, yUndoManagerKeymap, ySyncAnnotation } from "@y/codemirror";
 import * as Y from "@y/y";
 import type { Awareness } from "@y/protocols/awareness";
@@ -36,7 +36,7 @@ import {
 } from "./authorship.ts";
 import { blockNameSource, wikiIdSource } from "./autocomplete.ts";
 import { createEntryRenderer } from "./entries.ts";
-import { editorDiagnosticsOf } from "./lint.ts";
+import { asksForLint, editorDiagnosticsOf, relint } from "./lint.ts";
 import { diagnosticItems } from "../diagnostics/items.ts";
 import { FIX_REFRESH_MS } from "../diagnostics/quickfixes.ts";
 import type { QuickFixes } from "../diagnostics/quickfixes.ts";
@@ -261,7 +261,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 							(item) => entries.render({ current: item }),
 						);
 					},
-					{ delay: 300 },
+					{ delay: 300, needsRefresh: asksForLint },
 				),
 				autocompletion({
 					override: [
@@ -296,7 +296,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const refresh =
 		options.quickFixes === undefined
 			? undefined
-			: setInterval(() => forceLinting(view), FIX_REFRESH_MS);
+			: setInterval(() => relint(view), FIX_REFRESH_MS);
 	return {
 		view,
 		showAuthorship(spans) {
@@ -331,7 +331,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			});
 			// The entries show their actions only to those who may edit.
 			if (changed) {
-				forceLinting(view);
+				relint(view);
 			}
 		},
 		destroy() {

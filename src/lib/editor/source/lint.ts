@@ -4,11 +4,34 @@
  * icon, so no meaning rests on colour alone. The actions of a diagnostic (ignore, quick fixes) come
  * with their own tasks (P4-18, P4-22).
  */
-import type { Diagnostic as EditorDiagnostic } from "@codemirror/lint";
+import {
+	type Diagnostic as EditorDiagnostic,
+	forceLinting,
+} from "@codemirror/lint";
+import { StateEffect } from "@codemirror/state";
+import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { Diagnostic, DiagnosticLevel } from "#lib/syntax/diagnostics.ts";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import { diagnosticItems, type DiagnosticItem } from "../diagnostics/items.ts";
 import { messageText } from "./messages.ts";
+
+const lintAgain = StateEffect.define<null>();
+
+/** The linter's `needsRefresh`: whether an update asks for a lint of the same text. */
+export function asksForLint(update: ViewUpdate): boolean {
+	return update.transactions.some((transaction) =>
+		transaction.effects.some((effect) => effect.is(lintAgain)),
+	);
+}
+
+/**
+ * Lints now, also when the text has not changed. `forceLinting` alone only brings a pending lint forward and
+ * does nothing in an idle editor, so the effect asks for one first.
+ */
+export function relint(view: EditorView): void {
+	view.dispatch({ effects: lintAgain.of(null) });
+	forceLinting(view);
+}
 
 /** The marker's severity per level: critical is shown as an error, the level label says which. */
 const SEVERITY: Record<DiagnosticLevel, EditorDiagnostic["severity"]> = {

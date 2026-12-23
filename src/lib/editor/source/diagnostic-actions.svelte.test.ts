@@ -129,21 +129,23 @@ describe("the diagnostics' actions in the source editor", () => {
 			name: /^Ignore this instance/,
 		});
 		await expect.element(button).toBeVisible();
-		ytext.delete(ytext.toString().indexOf("![]"), 10);
-		// The edit re-renders the entry, so the button can be replaced while a click is on its way: the click is
-		// retried on the new button until the answer shows (a click on the old one detaches it).
-		await vi.waitFor(async () => {
-			await screen
-				.getByRole("button", { name: /^Ignore this instance/ })
-				.click();
-			await expect
-				.element(
-					screen.getByText(
-						"The text has changed and the action could not be applied.",
-					),
-				)
-				.toBeInTheDocument();
-		});
+		// The collaborator's edit arrives as the click does. The next lint, 300 ms later, removes the entry, so
+		// an edit before the click would race with it.
+		button
+			.element()
+			.addEventListener(
+				"click",
+				() => ytext.delete(ytext.toString().indexOf("![]"), 10),
+				{ capture: true, once: true },
+			);
+		await button.click();
+		await expect
+			.element(
+				screen.getByText(
+					"The text has changed and the action could not be applied.",
+				),
+			)
+			.toBeInTheDocument();
 	});
 
 	it("opens the panel with the keyboard, shows the entries in the gutter tooltip, and closes with Escape", async () => {
@@ -314,6 +316,10 @@ describe("quick fixes in the source editor", () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 		try {
 			const { screen } = await openFixable();
+			// The first lint is over, so none is pending when the minute passes.
+			await expect
+				.element(screen.getByRole("button", { name: /^Replace with motion: / }))
+				.toBeVisible();
 			let linted = 0;
 			const { quickFixes: spy } = { quickFixes };
 			const original = spy.fixesOf;
@@ -328,6 +334,35 @@ describe("quick fixes in the source editor", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("shows and hides the fixes when the edit permission changes", async () => {
+		const { screen } = await openFixable();
+		const fix = screen.getByRole("button", { name: /^Replace with motion: / });
+		await expect.element(fix).toBeVisible();
+		await screen.rerender({ readOnly: true });
+		await expect.poll(() => fix.elements()).toEqual([]);
+		await screen.rerender({ readOnly: false });
+		await expect.element(fix).toBeVisible();
+	});
+
+	it("keeps the focus in an entry when the list is drawn again", async () => {
+		const { screen, ytext } = await openFixable();
+		const fixes = screen.getByRole("button", {
+			name: /^Replace with motion: /,
+		});
+		await expect.element(fixes).toBeVisible();
+		const focused = fixes.element() as HTMLElement;
+		focused.focus();
+		// A collaborator adds a problem before it, then removes it again.
+		const added = "```motoin\ntitle: Rent\n```\n\n";
+		const at = ytext.toString().indexOf("```motoin");
+		ytext.insert(at, added);
+		await expect.poll(() => fixes.elements().length).toBe(2);
+		expect(document.activeElement).toBe(focused);
+		ytext.delete(at, added.length);
+		await expect.poll(() => fixes.elements().length).toBe(1);
+		expect(document.activeElement).toBe(focused);
 	});
 
 	it("shows no fixes to a reader without edit permission", async () => {

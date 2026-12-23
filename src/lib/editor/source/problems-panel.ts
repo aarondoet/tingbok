@@ -46,6 +46,27 @@ interface Row {
 	readonly signature: string;
 }
 
+/**
+ * Makes `order` the children of the list. A child that stays is not taken out, because that would take the
+ * focus from a button or a field in it.
+ */
+function showInOrder(list: HTMLElement, order: readonly HTMLElement[]): void {
+	const kept = new Set<Element>(order);
+	for (const child of [...list.children]) {
+		if (!kept.has(child)) {
+			child.remove();
+		}
+	}
+	let next = list.firstElementChild;
+	for (const child of order) {
+		if (child === next) {
+			next = child.nextElementSibling;
+		} else {
+			list.insertBefore(child, next);
+		}
+	}
+}
+
 /** The panel of one editor. */
 export interface PanelController {
 	readonly dom: HTMLElement;
@@ -128,7 +149,7 @@ export function createProblemsPanel(
 				order.push(li);
 			}
 			rows = next;
-			list.replaceChildren(...order);
+			showInOrder(list, order);
 			entries.prune();
 			entries.restoreFocus();
 		},
