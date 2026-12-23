@@ -69,7 +69,8 @@ test("a change the lock refuses says why and locks the editors at once, without 
 	// Anna adds a heading: her page is not yet locked, so the change is sent, and the server refuses it.
 	await source(page).click();
 	await page.keyboard.press("Control+End");
-	await page.keyboard.type("\n## Zero\n");
+	// One edit: typed key by key, the refusal can lock the editor after "## " and leave an empty heading.
+	await page.keyboard.insertText("\n## Zero\n");
 	await expect(shown(page)).toHaveText(
 		/^Not saved: the agenda is locked, so this change to its headings was refused\./,
 	);
