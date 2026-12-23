@@ -16,7 +16,8 @@
   | tooling | `tests/tooling/` | lint and format setup, scripts (not in coverage) |
 
 - **Write tests first** for logic-heavy code: the document format, recurrence, time zone resolution, outcome rules, hooks, permissions, the outbox and storage.
-- **No container during browser tests:** the component layer runs first (`sequence.groupOrder` in `vitest.config.ts`), because starting a Docker container makes Chromium cancel its in-flight requests. Start containers only in the other layers.
+- **No container during browser tests:** the component layer runs first (`sequence.groupOrder` in `vitest.config.ts`), because starting a Docker container makes Chromium cancel its in-flight requests. Start containers only in the other layers. CI relies on this order.
+- **Local browser runs use browsers in a container** with a network of its own (`tests/helpers/isolated-browser.ts`), so containers starting or stopping on the machine cannot fail them. `TINGBOK_LOCAL_BROWSER=1` uses the installed browsers (`--headed`, `--ui`). `download.path()` does not work there: use `saveAs` or `createReadStream`.
 - **Deterministic:** inject the clock (`FakeClock` from `tests/helpers/clock.ts`), seed randomness, no external network.
 - **Database:** `useTestDatabase()` from `tests/helpers/postgres.ts` gives each test file its own scratch database. Without `DB_NAME` set, a Testcontainers `postgres:19` is started; with it, the `DB_*` variables point at an external server (the user needs `CREATEDB`).
 - **UI:** component tests check rendering, variants, keyboard, focus, events, both pointer modes (`forEachPointer`) and axe (`expectNoAxeViolations`). E2E tests use the `test` from `tests/e2e/test.ts` with `loginAs`, `expectAccessible` and `gotoHydrated` (wait for hydration before using JavaScript behaviour).
