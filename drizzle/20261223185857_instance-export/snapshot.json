@@ -1,0 +1,440 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "34ed189f-442e-4040-9fdf-d2ba9a00a8b0",
+  "prevIds": [
+    "321e633d-281c-4914-a270-5c7ee89b0905"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "instance_export"
+      ],
+      "writes": [
+        "s|tbl|public.instance_export",
+        "n|tbl|public.instance_export",
+        "e|tbl|public.instance_export",
+        "n|rel|public.instance_export",
+        "n|type|public.instance_export",
+        "n|rel|public.instance_export_pkey",
+        "n|rel|public.instance_export_file_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "instance_export",
+        "instance_export_one_active"
+      ],
+      "writes": [
+        "s|idx|public.instance_export_one_active",
+        "n|idx|public.instance_export_one_active",
+        "e|idx|public.instance_export_one_active",
+        "n|rel|public.instance_export_one_active"
+      ],
+      "reads": [
+        "n|tbl|public.instance_export",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "instance_export",
+        "instance_export_requested_at"
+      ],
+      "writes": [
+        "s|idx|public.instance_export_requested_at",
+        "n|idx|public.instance_export_requested_at",
+        "e|idx|public.instance_export_requested_at",
+        "n|rel|public.instance_export_requested_at"
+      ],
+      "reads": [
+        "n|tbl|public.instance_export",
+        "n|sch|public",
+        "n|col|public.instance_export.requested_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "instance_export"
+      ],
+      "writes": [
+        "s|fk|public.instance_export.instance_export_requested_by_user_id_fkey",
+        "n|fk|public.instance_export.instance_export_requested_by_user_id_fkey",
+        "e|fk|public.instance_export.instance_export_requested_by_user_id_fkey",
+        "n|con|public.instance_export.instance_export_requested_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.instance_export",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.instance_export.requested_by",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "instance_export"
+      ],
+      "writes": [
+        "s|fk|public.instance_export.instance_export_file_id_stored_file_id_fkey",
+        "n|fk|public.instance_export.instance_export_file_id_stored_file_id_fkey",
+        "e|fk|public.instance_export.instance_export_file_id_stored_file_id_fkey",
+        "n|con|public.instance_export.instance_export_file_id_stored_file_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.instance_export",
+        "n|sch|public",
+        "n|tbl|public.stored_file",
+        "n|sch|public",
+        "n|col|public.instance_export.file_id",
+        "n|col|public.stored_file.id",
+        "e|uniqueness|public.stored_file.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "instance_export",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'queued'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "requested_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "requested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "run_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "finished_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "claim_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "claim_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_one_active",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(true)",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"state\" IN ('queued', 'running')",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_requested_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "requested_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_requested_by_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "requested_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_file_id_stored_file_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "stored_file",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_file_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_state",
+        "value": "\"state\" IN ('queued', 'running', 'ready', 'downloading', 'downloaded', 'expired', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_file",
+        "value": "(\"state\" IN ('ready', 'downloading')) = (\"file_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_expiry",
+        "value": "\"file_id\" IS NULL OR \"expires_at\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "instance_export",
+        "name": "instance_export_claim",
+        "value": "(\"state\" = 'downloading') = (\"claim_id\" IS NOT NULL) AND (\"claim_id\" IS NULL) = (\"claim_until\" IS NULL)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
