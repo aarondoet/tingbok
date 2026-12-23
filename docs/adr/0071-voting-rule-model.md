@@ -43,7 +43,7 @@ A category's `rule` becomes:
 - **`builtin:people`**: a group membership gets an optional `weight`. The weight of a member is their membership weight in the meeting type's expected-members group, 1 without one.
 - **`builtin:attendance`**: an `attendees` entry may carry `weight` (overrides the group weight for that protocol) and `proxyFor: [handle or id, …]`. While the holder is present, each represented member counts as present (heads and weight) for quorum and bases. A represented person counts once even when named twice or present themselves (both are lint warnings), and only members count. A per-meeting-type setting `maxProxies` limits the proxies per holder; more is a lint error. A guest may hold proxies; the guest does not count, the represented members do.
 - **Per-meeting-type quorum** in attendance's settings (`quorum: { min?, num/den/strict?, weighted? }`) drives a live "quorate / not quorate" indicator in the attendance panel, which also shows heads and weight for a chosen time.
-- **Exports** (additive): `countAt(protocolId, time?)` and `countNow(protocolId, time?)` give `members` (heads present, represented included), `weight`, `represented`, `guests`; `weightsAt(protocolId, time?)` gives the weight each present voter casts (their own plus that of the people they represent); `expectedWeight(typeId)`; `quorumOf(typeId)`.
+- **Exports** (additive): `countAt(protocolId, time?)` and `countNow(protocolId, time?)` give `members` (heads present, represented included), `weight`, `represented`, `guests`; `votersNow(protocolId, time?)` gives each present voter, from the current text, with the heads and the weight they cast (their own plus those of the people they represent); `expectedWeight(typeId)`; `quorumOf(typeId)`.
 
 ### Motions
 
@@ -57,7 +57,7 @@ A category's `rule` becomes:
 ## Consequences
 
 - Organisations with shares, proxies or double majorities can record their rules without scripting; the rule model stays declarative and composable.
-- Minor version bumps of `builtin:people`, `builtin:attendance` and `builtin:motions` (new settings, front-matter keys, block fields and exports), with updated API snapshots. The SDK's `MotionCategoryLint` keeps its shape: `present` and `members` are derived from the conditions and the quorum.
+- Minor version bumps of `builtin:people`, `builtin:attendance` and `builtin:motions` (new settings, front-matter keys, block fields and exports), with updated API snapshots. In the SDK, `MotionCategoryLint` keeps `present` and `members` (derived from the conditions and the quorum) and gains the optional `castingVote` and `weighted`; `MotionLintData` gains the optional `belowQuorum` (the motion IDs whose vote the server found below quorum). Both changes are additive.
 - The settings form for categories edits a list of conditions instead of one rule.
 - Head counts at a time need recorded arrival and departure times; without them every attendee counts for the whole meeting.
 - A later voting plugin (ballots, circulation, polls) reuses the conditions and the attendance exports instead of a rule model of its own. A rule engine open to plugins is still not offered.
