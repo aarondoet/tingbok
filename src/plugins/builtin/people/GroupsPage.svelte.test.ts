@@ -120,6 +120,16 @@ describe("GroupsPage", () => {
 		await screen.getByRole("combobox", { name: "Add members" }).fill("gerda");
 		await screen.getByRole("option", { name: /Gerda Guest/ }).click();
 		await expect.element(screen.getByText("Role of Gerda Guest")).toBeVisible();
+		// Removing someone just picked takes them out of the picker too; picking again brings them back.
+		await screen
+			.getByRole("list")
+			.getByRole("button", { name: "Remove Gerda Guest" })
+			.click();
+		await expect
+			.element(screen.getByText("Role of Gerda Guest"))
+			.not.toBeInTheDocument();
+		await screen.getByRole("combobox", { name: "Add members" }).fill("gerda");
+		await screen.getByRole("option", { name: /Gerda Guest/ }).click();
 		await expect
 			.element(
 				screen.getByRole("textbox", { name: "Vote weight of Gerda Guest" }),
