@@ -19,6 +19,7 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 		sitemap: { register: vi.fn() },
 		identity: { assign: vi.fn() },
 		availability: { define: vi.fn() },
+		datasets: { register: vi.fn() },
 	};
 	return {
 		id,
@@ -76,6 +77,17 @@ describe("the server context", () => {
 			(s.registrations as unknown as { availability: { define: unknown } })
 				.availability.define,
 		).toHaveBeenCalledWith("jobs", predicate);
+	});
+
+	it("registers its datasets with the host, under the plugin's own registrations", () => {
+		const s = services();
+		const ctx = buildServerContext(s);
+		const definition = { name: "items" } as never;
+		ctx.datasets.register(definition);
+		expect(
+			(s.registrations as unknown as { datasets: { register: unknown } })
+				.datasets.register,
+		).toHaveBeenCalledWith(definition);
 	});
 
 	it("opens the plugin's own database when it is first used", () => {

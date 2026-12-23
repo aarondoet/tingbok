@@ -31,6 +31,7 @@ import type {
 	PluginExports,
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
+import type { Datasets } from "./datasets.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
 export type PluginDb = PgAsyncDatabase<PgQueryResultHKT, EmptyRelations>;
@@ -704,6 +705,11 @@ export interface ServerContext<
 	 * `ctx.availability(name)` (see `Availability`).
 	 */
 	availability: Availability;
+	/**
+	 * Registers the plugin's data sets for retention, export, import and the person export (see
+	 * `DatasetDefinition`, ADR 0072).
+	 */
+	datasets: Datasets;
 	auth: Auth;
 	users: Users;
 	/** Whether an actor may read the internal parts of a protocol. */
