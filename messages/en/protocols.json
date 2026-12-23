@@ -66,5 +66,9 @@
 	"protocol_action_unpublish": "Unpublish",
 	"protocol_unpublish_title": "Unpublish {$name}?",
 	"protocol_unpublish_consequence": "The protocol becomes a draft again and its stored PDFs are removed. It can be published again afterwards.",
-	"protocol_unpublish_confirm": "Unpublish protocol"
+	"protocol_unpublish_confirm": "Unpublish protocol",
+	"protocol_badges_label": {
+		"message": "Status",
+		"description": "The accessible name of the list of badges under a protocol's title (such as the approval of its minutes)"
+	}
 }

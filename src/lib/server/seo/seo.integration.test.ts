@@ -179,6 +179,61 @@ describe("the public page", () => {
 		},
 	);
 
+	it("shows the plugins' badges as the anonymous actor sees them, and they change the ETag", async () => {
+		const linked = await published();
+		const { slug } = await published();
+		const before = await page(slug);
+		expect(before.data.badges).toEqual([]);
+		setActivePlugins([PLUGIN]);
+		const seen: unknown[] = [];
+		hookEngine.hooksFor(PLUGIN).collect("protocol.badges", (payload) => {
+			seen.push(payload.actor);
+			return [{ label: "Approved", tone: "success", protocolId: linked.id }];
+		});
+		const after = await page(slug);
+		expect(seen).toEqual([{ kind: "anonymous" }]);
+		expect(after.data.badges).toEqual([
+			{
+				label: "Approved",
+				tone: "success",
+				link: {
+					href: `/p/ob/${linked.slug}`,
+					text: "Open board, 2027-02-01 19:00",
+				},
+			},
+		]);
+		expect(after.headers.etag).not.toBe(before.headers.etag);
+	});
+
+	it("links no badge to a draft or to a protocol the anonymous reader may not read", async () => {
+		const draft = await published();
+		// raw-sql: the linked protocol was unpublished again.
+		await database.sql`UPDATE protocol SET status = 'draft' WHERE id = ${draft.id}`;
+		counter += 1;
+		// raw-sql: a published protocol of a type anonymous readers may not read.
+		const [closedType] = await database.sql`
+			INSERT INTO meeting_type (name, short_name) VALUES ('Closed board', ${`cb${counter}`}) RETURNING id`;
+		const [closed] = await database.sql`
+			INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown,
+				published_markdown_public, starts_at_local)
+			VALUES (${`cb${counter}-2027-02-01`}, ${closedType!.id}, 'published', now(), now(), 'x', 'x',
+				'2027-02-01 19:00:00') RETURNING id`;
+		const { slug } = await published();
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).collect("protocol.badges", () => [
+			{ label: "At a draft", tone: "success", protocolId: draft.id },
+			{
+				label: "At a closed protocol",
+				tone: "success",
+				protocolId: closed!.id as string,
+			},
+		]);
+		expect((await page(slug)).data.badges).toEqual([
+			{ label: "At a draft", tone: "success" },
+			{ label: "At a closed protocol", tone: "success" },
+		]);
+	});
+
 	it("lets the most specific level win and a plugin override both ways", async () => {
 		const { slug } = await published({ indexing: "index" });
 		await setType({ indexing: "noindex" });

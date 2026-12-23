@@ -81,6 +81,7 @@ describe("hook payload typing", () => {
 			| "mention.suggest"
 			| "lint.directory"
 			| "lint.occurrences"
+			| "protocol.badges"
 		>();
 	});
 

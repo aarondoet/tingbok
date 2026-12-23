@@ -61,6 +61,21 @@ Eine Sitzung verwendet die **url** ihres Blocks. Eine Sitzung ohne eigene URL ve
 
 Die URL steht im Text des Protokolls, ist dort also für alle lesbar, die den Text lesen dürfen. Die Karte, die Dashboard-Liste, die Kalendertermine und die Einladungen bieten sie als Link an.
 
+## Das Protokoll genehmigen
+
+Ein veröffentlichtes Protokoll wird meist später genehmigt, in der nächsten Sitzung. Die Genehmigung wird neben dem Protokoll festgehalten; sie ändert den veröffentlichten Text nie.
+
+- **Das Abzeichen** unter dem Titel eines veröffentlichten Protokolls zeigt den Stand allen, die es lesen dürfen, auf der Protokollseite und auf der öffentlichen Seite: *Protokoll noch nicht genehmigt*, *Protokoll genehmigt am* einem Datum, *Protokoll im Umlaufverfahren genehmigt* oder, nach einer Änderung, *…, seitdem aber geändert*. Nennt die Genehmigung das Protokoll der genehmigenden Sitzung, bekommen alle, die dieses Protokoll lesen dürfen, einen Link darauf.
+- **Der Bereich „Genehmigung des Protokolls“** unter einem veröffentlichten Protokoll lässt alle, die das Protokoll bearbeiten dürfen, die Genehmigung festlegen. Er braucht JavaScript. Zur Wahl stehen:
+  - **In einer Sitzung**: das Datum der Genehmigung (nicht vor der Sitzung selbst) und optional das Protokoll dieser Sitzung, aus den späteren Protokollen derselben Sitzungsart.
+  - **Im Umlaufverfahren**: ein optionaler Verweis, etwa das Datum der schriftlichen Abstimmung. Nur Bearbeitende sehen den Verweis; das Abzeichen zeigt ihn nicht.
+  - **Durch einen Genehmigungsantrag** (wenn das Plugin **Anträge** aktiv ist): ein Antrag derselben Sitzungsart, gestellt am Tag der Sitzung oder danach. Die Genehmigung folgt dann dem Antrag: Sobald er angenommen ist, gilt das Protokoll als genehmigt, mit dem Datum des Protokolls, das ihn angenommen hat; wird er abgelehnt, wieder offen oder gelöscht, gilt es als nicht genehmigt. Es zählen nur Entscheidungen im öffentlichen Text eines veröffentlichten Protokolls: eine Entscheidung in einem Entwurf zählt, sobald dieses Protokoll veröffentlicht ist. Eine von Hand festgelegte Genehmigung löst die Verbindung zum Antrag.
+  - **Nicht genehmigt** hebt die Genehmigung auf.
+- **Erneut veröffentlichen.** Beim Zurückziehen der Veröffentlichung bleibt die Genehmigung erhalten. Wird das Protokoll mit anderem öffentlichem Text erneut veröffentlicht, gilt die Genehmigung als „seitdem geändert“, bis sie neu festgelegt wird. Derselbe Text lässt sie unverändert.
+- **Webhooks** können `builtin:meetings/protocol.approval-changed` abonnieren. Die Daten enthalten die ID des Protokolls, den Stand (`approved`, `circulation`, `stale` oder `unapproved`) und bei einer Genehmigung in einer Sitzung das Datum und die ID des genehmigenden Protokolls, nie Text. Jede Änderung steht außerdem im Prüfprotokoll.
+- **Ein Tagesordnungspunkt für die Genehmigung**: Trage „Genehmigung des letzten Protokolls“ in die *Tagesordnung vor den eigenen Punkten des Protokolls* der Sitzungsart ein, dann beginnt jedes neue Protokoll der Sitzungsart damit.
+- Das bei der Veröffentlichung gespeicherte PDF ändert sich durch eine spätere Genehmigung nicht und trägt daher kein Abzeichen.
+
 ## Einstellungen
 
 - **Vorlauf der Wiederholungen (Tage)** (Verwaltung, für die ganze Instanz): wie weit im Voraus die geplanten Protokolle wiederkehrender Typen angelegt werden, 1 bis 366 Tage.

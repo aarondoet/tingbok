@@ -19,6 +19,8 @@
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
 	import AgendaLockBanner from "#lib/protocols/AgendaLockBanner.svelte";
+	import ProtocolBadges from "#lib/protocols/ProtocolBadges.svelte";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";
@@ -63,6 +65,7 @@
 		{/if}
 		<HelpLink topic="editors" subject={m.docs_subject_protocols()} />
 	</div>
+	<ProtocolBadges badges={data.badges} />
 
 	{#if data.actions.length > 0}
 		<div class="flex flex-wrap items-center gap-2">
@@ -211,10 +214,22 @@
 				canEdit={data.canEdit}
 			/>
 		</div>
-	{:else if data.outline.length === 0}
-		<P>{m.protocol_view_empty()}</P>
 	{:else}
-		<OutlineView items={data.outline} />
+		{#if data.outline.length === 0}
+			<P>{m.protocol_view_empty()}</P>
+		{:else}
+			<OutlineView items={data.outline} />
+		{/if}
+		<!-- Below the read-only view: what plugins add to a protocol that is not edited here (such as the approval of published minutes). -->
+		<Slot
+			name="protocol.view.footer"
+			props={{
+				protocolId: data.id,
+				typeId: data.typeId,
+				status: data.status,
+				canEdit: data.isEditor,
+			}}
+		/>
 	{/if}
 
 	{#if data.canIndexing}

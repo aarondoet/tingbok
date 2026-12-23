@@ -9,6 +9,7 @@ import {
 } from "#lib/plugin-runtime/client/syntax.ts";
 import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
+import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Page from "./+page.svelte";
@@ -149,6 +150,8 @@ const base = {
 	hasInternal: false,
 	canInternal: false,
 	canEdit: false,
+	isEditor: false,
+	badges: [],
 	showPublic: true,
 	openEditors: false,
 	outline,
@@ -329,6 +332,95 @@ describe("the protocol page", () => {
 		await expect
 			.element(screen.getByRole("complementary", { name: "Protocol details" }))
 			.toBeVisible();
+	});
+
+	it("shows the plugins' badges under the title", async () => {
+		const screen = await renderWith(Page, {
+			data: {
+				...base,
+				badges: [
+					{
+						label: "Approved on 5 Jan 2027",
+						tone: "success",
+						link: {
+							href: "/protocols/board-2027-01-05",
+							text: "Board, 2027-01-05",
+						},
+					},
+				],
+			},
+		} as never);
+		await expect
+			.element(screen.getByRole("list", { name: "Status" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("link", { name: "Board, 2027-01-05" }))
+			.toHaveAttribute("href", "/protocols/board-2027-01-05");
+	});
+
+	const footerRuntime = () =>
+		new ClientRuntime(
+			[
+				{
+					id: "acme:footer",
+					version: "1.0.0",
+					manifest: { id: "acme:footer", version: "1.0.0" } as never,
+					entry: {
+						kind: "client",
+						setup: (ctx: { ui: { slot: (...args: unknown[]) => void } }) => {
+							ctx.ui.slot("protocol.view.footer", PropsProbe, { order: 1 });
+						},
+					} as never,
+				},
+			] as never,
+			undefined,
+		);
+
+	it("shows what plugins add below the read-only view, with the reader's editing right", async () => {
+		const screen = await renderWith(Provide, {
+			props: {
+				runtime: footerRuntime(),
+				target: Page as never,
+				props: {
+					data: { ...base, status: "published", isEditor: true },
+				},
+			},
+		});
+		const probe = screen.container.querySelector("[data-props]");
+		expect(JSON.parse(probe!.textContent!)).toEqual({
+			protocolId: base.id,
+			typeId: "t-board",
+			status: "published",
+			canEdit: true,
+		});
+	});
+
+	it("shows the view footer below an empty read-only view too, and not beside the editors", async () => {
+		const empty = await renderWith(Provide, {
+			props: {
+				runtime: footerRuntime(),
+				target: Page as never,
+				props: { data: { ...base, outline: [] } },
+			},
+		});
+		expect(empty.container.querySelector("[data-props]")).not.toBeNull();
+		empty.unmount();
+		const editing = await renderWith(Provide, {
+			props: {
+				runtime: footerRuntime(),
+				target: Page as never,
+				props: {
+					data: {
+						...base,
+						status: "planned",
+						canInternal: true,
+						canEdit: true,
+						openEditors: true,
+					},
+				},
+			},
+		});
+		expect(editing.container.querySelector("[data-props]")).toBeNull();
 	});
 
 	it("shows the actions plugins add to the protocol toolbar", async () => {

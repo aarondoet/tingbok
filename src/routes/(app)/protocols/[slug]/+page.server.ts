@@ -24,6 +24,7 @@ import {
 } from "#lib/server/protocol-access/access.ts";
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
+import { protocolBadges } from "#lib/server/protocols/badges.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -60,7 +61,10 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		published: frozen,
 	};
 	const canInternal = policy.can(actor, "core:protocol.read-internal", ref);
-	const canEdit = !frozen && policy.can(actor, "core:protocol.edit", ref);
+	// Editing rights on the protocol whatever its status: plugins below the read-only view act on a frozen
+	// protocol without changing its text (such as approving its minutes).
+	const isEditor = policy.can(actor, "core:protocol.edit", ref);
+	const canEdit = !frozen && isEditor;
 	const canPublish =
 		row.status === "draft" && policy.can(actor, "core:protocol.publish", ref);
 	const canUnpublish =
@@ -124,6 +128,16 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		hasInternal: row.hasInternal,
 		canInternal,
 		canEdit,
+		isEditor,
+		/** What the plugins say about the protocol, under its title (ADR 0070). */
+		badges: await protocolBadges(
+			{
+				database: db(),
+				policy,
+				run: (point, payload) => hookEngine.core.run(point, payload),
+			},
+			{ protocolId: row.id, typeId: row.typeId, actor, page: "app" },
+		),
 		/** The people the editors' lint checks mentions against; only editors get the list. */
 		directory: canEdit
 			? await lintDirectoryFrom((point, payload) =>

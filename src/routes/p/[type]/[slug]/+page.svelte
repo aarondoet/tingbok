@@ -8,6 +8,7 @@
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
+	import ProtocolBadges from "#lib/protocols/ProtocolBadges.svelte";
 	import { publicPath } from "#lib/protocols/public-path.ts";
 	import type { PageProps } from "./$types";
 
@@ -24,6 +25,7 @@
 
 <div class="flex flex-col gap-2">
 	<Heading level={1}>{title}</Heading>
+	<ProtocolBadges badges={data.badges} />
 	<P>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a download link to the export route -->
 		<A standalone href={`${publicPath(data.type, data.slug)}/export.pdf`}>

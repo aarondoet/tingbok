@@ -66,12 +66,15 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.7.0",
+	version: "0.8.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
-	// Calendar events are written through the calendar plugin only; without it meetings work as before.
-	dependencies: { optional: { "builtin:calendar": "^0.6.0" } },
+	// Calendar events are written through the calendar plugin only; without it meetings work as before. Without
+	// motions an approval is set by hand only (no approval motion).
+	dependencies: {
+		optional: { "builtin:calendar": "^0.6.0", "builtin:motions": "^0.6.0" },
+	},
 	permissions: [
 		{
 			id: "builtin:meetings.read",

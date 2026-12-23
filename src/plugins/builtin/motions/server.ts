@@ -49,7 +49,8 @@ import {
 	updateProtocol,
 } from "./service.ts";
 import { sheetHead, sheetPage } from "./sheet.ts";
-import type {} from "./types.ts";
+import { decisionOf, motionsOfType } from "./decision.ts";
+import type { MotionsExports } from "./types.ts";
 import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
 
 /** Signed-in users see the motions of what they may read. */
@@ -1099,5 +1100,12 @@ export default defineServer({
 				return { unknownCategory: false };
 			},
 		});
+
+		// What `builtin:meetings` reads to follow an approval motion and to offer motions in its picker.
+		const exported: MotionsExports = {
+			decisionOf: (motionId) => decisionOf(ctx.db, motionId),
+			motionsOfType: (input) => motionsOfType(ctx.db, input),
+		};
+		return exported;
 	},
 });

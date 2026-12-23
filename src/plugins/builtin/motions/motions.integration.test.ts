@@ -32,6 +32,7 @@ import peopleManifest from "../people/manifest.ts";
 import peopleServer from "../people/server.ts";
 import type { CardDto, MotionDto, PlaceDto } from "./actions.ts";
 import type { Category } from "./category.ts";
+import type { MotionsExports } from "./types.ts";
 import manifest from "./manifest.ts";
 import server from "./server.ts";
 
@@ -220,6 +221,9 @@ const MOTION_IDS = [
 	"M-51",
 	"M-52",
 	"M-53",
+	"M-60",
+	"M-61",
+	"M-62",
 	"M-404",
 ];
 await issueIds({
@@ -724,6 +728,68 @@ describe("the exports", () => {
 		expect(found.headers.get("content-disposition")).toContain("p-6.pdf");
 		await expect(found.text()).resolves.toBe("%PDF");
 		expect((await run("M-31")).status).toBe(404);
+	});
+
+	it("tells another plugin where a motion was decided and lists a type's motions without text", async () => {
+		const earlier = write(
+			protocol("p-60", "2028-01-03"),
+			"## Votes",
+			"",
+			...motion("id: M-60"),
+			...motion("id: M-61; status: accepted"),
+		);
+		const later = write(
+			protocol("p-61", "2028-02-07"),
+			"## Votes",
+			"",
+			...motion("id: M-60; status: accepted"),
+			...motion("id: M-61; status: accepted"),
+		);
+		const club = write(
+			protocol("p-62", "2028-01-10", "club"),
+			...motion("id: M-62"),
+		);
+		// A decision in an unpublished protocol does not count until that protocol is published.
+		const draft = write(
+			protocol("p-63", "2028-03-06"),
+			...motion("id: M-60; status: declined"),
+		);
+		for (const made of [earlier, later]) made.status = "published";
+		for (const made of [earlier, later, club, draft]) await compile(made);
+		const api = host.exportsOf(MOTIONS) as MotionsExports;
+		await expect(api.decisionOf("M-60")).resolves.toEqual({
+			status: "accepted",
+			protocolId: "p-61",
+			date: "2028-02-07",
+		});
+		draft.status = "published";
+		await fire("protocol.publish", { protocolId: "p-63", typeId: "board" });
+		await expect(api.decisionOf("M-60")).resolves.toEqual({
+			status: "declined",
+			protocolId: "p-63",
+			date: "2028-03-06",
+		});
+		expect(await outbox()).toContainEqual([
+			"builtin:motions/motion.changed",
+			{ motionIds: ["M-60"] },
+		]);
+		// Repeating the status in a later protocol does not move the decision.
+		await expect(api.decisionOf("M-61")).resolves.toEqual({
+			status: "accepted",
+			protocolId: "p-60",
+			date: "2028-01-03",
+		});
+		await expect(api.decisionOf("M-62")).resolves.toEqual({});
+		await expect(api.decisionOf("M-9999")).resolves.toBeUndefined();
+		await expect(
+			api.motionsOfType({ typeId: "board", from: "2028-01-01" }),
+		).resolves.toEqual([
+			{ motionId: "M-60", createdOn: "2028-01-03" },
+			{ motionId: "M-61", createdOn: "2028-01-03" },
+		]);
+		await expect(
+			api.motionsOfType({ typeId: "board", from: "2028-01-04" }),
+		).resolves.toEqual([]);
 	});
 });
 

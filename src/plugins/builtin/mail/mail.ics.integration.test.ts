@@ -89,7 +89,7 @@ const meetingsMessages = sampleMessages("plugin_builtin_meetings_", [
 const fakeMeetings: TestPlugin = {
 	manifest: definePlugin({
 		id: MEETINGS,
-		version: "0.7.0",
+		version: "0.8.0",
 		apiVersion: "^0.0.0",
 		title: meetingsMessages.m.title as never,
 		description: meetingsMessages.m.description as never,

@@ -3,6 +3,10 @@
  * dashboard's list (`upcomingMeetings`). A reader without internal access gets the meetings of the public parts only:
  * never a meeting that sits inside an internal scope, never a marker of an internal scope, and never the address of
  * a planned protocol. Each internal scope carries a marker, so a leak on either path shows.
+ *
+ * The approval of the minutes adds the badge (`protocol.badges`, for every reader, the anonymous one included) and
+ * the webhook event `protocol.approval-changed`: both carry the state and the date only, never the internal text
+ * and never the reference an editor wrote. The approval panel's actions require `core:protocol.edit`.
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
@@ -26,6 +30,8 @@ vi.mock("../../src/plugins/builtin/meetings/i18n.gen.js", () =>
 const MEETINGS = "builtin:meetings" as PluginId;
 const BOARD = "type-board";
 const SOURCE = "protocol-board-source";
+/** A published protocol with internal parts, approved by circulation with a reference that names them. */
+const APPROVED = "protocol-board-approved";
 /** A stand-in transaction: the testkit's hook engine only needs an object for the after points. */
 const TX = {} as never;
 
@@ -87,6 +93,15 @@ beforeAll(async () => {
 				publicText: PUBLIC_MARKER,
 				internalText: `${PUBLIC_MARKER} ${ALL_INTERNAL_MARKERS.join(" ")}`,
 				blocks: [publicMeeting, internalMeeting],
+			},
+			{
+				id: APPROVED,
+				slug: "board-2999-03-01",
+				typeId: BOARD,
+				date: "2999-03-01",
+				status: "published",
+				publicText: PUBLIC_MARKER,
+				internalText: `${PUBLIC_MARKER} ${ALL_INTERNAL_MARKERS.join(" ")}`,
 			},
 		],
 		types: [
@@ -185,5 +200,31 @@ describe("confidentiality of the meetings read paths", () => {
 			.from(meeting)
 			.where(eq(meeting.sourceProtocolId, SOURCE));
 		expect(rows.map((row) => row.id)).toEqual(["N-1"]);
+	});
+
+	it("the approval badge and its event carry no internal text and no reference", async () => {
+		const set = host.action(MEETINGS, "setApproval")!;
+		await host.db(MEETINGS).transaction(async (tx) =>
+			set.def.handler(
+				{
+					protocolId: APPROVED,
+					kind: "circulation",
+					reference: ALL_INTERNAL_MARKERS.join(" "),
+				} as never,
+				{ db: tx, actor: { kind: "user", id: "editor" } } as never,
+			),
+		);
+		const badges = await host.hooks.core.run("protocol.badges", {
+			protocolId: APPROVED,
+			typeId: BOARD,
+			actor: { kind: "anonymous" },
+		});
+		expect(badges).not.toEqual([]);
+		expect(markersIn(badges)).toEqual([]);
+		// raw-sql: the plugin's own outbox (the webhook payloads), read as the migrating login.
+		const events =
+			await host.admin`SELECT payload FROM plugin_builtin_meetings._outbox WHERE name = 'builtin:meetings/protocol.approval-changed'`;
+		expect(events).toHaveLength(1);
+		expect(markersIn(events)).toEqual([]);
 	});
 });

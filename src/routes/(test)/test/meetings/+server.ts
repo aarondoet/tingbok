@@ -1,5 +1,13 @@
 import { error, json } from "@sveltejs/kit";
+import { callAction } from "#lib/plugin-runtime/actions.ts";
+import {
+	registrations,
+	runInPluginTransaction,
+} from "#lib/plugin-runtime/instance.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
+import { db } from "#lib/server/db/index.ts";
+import { loadPolicy } from "#lib/server/permissions/index.ts";
+import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import { compileProtocol } from "#lib/server/indexer/compile.ts";
 import { instanceIndexerDeps } from "#lib/server/indexer/index.ts";
 import type { RequestHandler } from "./$types";
@@ -15,6 +23,8 @@ const PLUGIN = "builtin:meetings" as const;
 /**
  * Test-only. `?op=compile&protocol=<id>` compiles the protocol on this instance, as the compile of a draft does,
  * and answers its status. `?op=type-settings&type=<id>&patch=<JSON>` writes a meeting type's settings.
+ * `?op=approval&input=<JSON>` sets a protocol's approval on this instance through the plugin's `setApproval`
+ * action, as the system, and answers the approval.
  */
 async function handle(url: URL) {
 	switch (url.searchParams.get("op")) {
@@ -38,6 +48,19 @@ async function handle(url: URL) {
 				.type(url.searchParams.get("type") ?? "")
 				.set(patch as never, { actor: { kind: "user", id: "test-admin" } });
 			return json({ ok: true, marker: MARKER });
+		}
+		case "approval": {
+			const approval = await callAction({
+				registrations,
+				transact: runInPluginTransaction,
+				plugin: PLUGIN,
+				name: "setApproval",
+				input: JSON.parse(url.searchParams.get("input") ?? "{}"),
+				actor: { kind: "system" },
+				policy: await loadPolicy(),
+				...resourceRefsOf(db),
+			});
+			return json({ approval, marker: MARKER });
 		}
 		default:
 			return error(400);

@@ -1,4 +1,4 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
@@ -21,14 +21,98 @@ import {
 import { MEETING_SEQUENCE } from "./schema.ts";
 import { m } from "./i18n.gen.js";
 import type { MeetingsExports } from "./types.ts";
+import {
+	APPROVAL_REFERENCE_MAX,
+	type ApprovalPorts,
+	checkRepublished,
+	followMotions,
+	forgetProtocol,
+	readApproval,
+	setApproval,
+	stateOf,
+} from "./approval.ts";
+import { approvalBadge } from "./badge.ts";
 
 /** Signed-in users see the upcoming meetings of the types they may read. */
 const PERMISSION_READ = "builtin:meetings.read";
+
+/** Editors of a protocol set its approval. */
+const PERMISSION_EDIT = "core:protocol.edit";
+
+/** At most this many later protocols are offered as the approving one. */
+const APPROVING_CHOICES = 200;
+
+const isoDate = v.pipe(v.string(), v.isoDate());
+
+/** The reference of an approval by circulation, from an editor or a plugin: trimmed, and none when empty. */
+const circulationReference = v.optional(
+	v.pipe(
+		v.string(),
+		v.trim(),
+		v.maxLength(APPROVAL_REFERENCE_MAX),
+		v.transform((text) => (text === "" ? undefined : text)),
+	),
+);
+
+/** An approval as the editors' panel reads it. */
+const approvalOutput = v.object({
+	state: v.picklist(["unapproved", "approved", "circulation"]),
+	date: v.optional(v.string()),
+	approvingProtocolId: v.optional(v.string()),
+	reference: v.optional(v.string()),
+	motionId: v.optional(v.string()),
+	stale: v.optional(v.boolean()),
+});
 
 /** The job that creates the planned protocols of the recurrences, once a day. */
 const RECURRENCE_JOB = "recurrence";
 
 const declared = {
+	// The approval panel below a published protocol: its approval and what an editor may choose from.
+	approvalForm: {
+		input: v.object({ protocolId: v.string() }),
+		output: v.object({
+			published: v.boolean(),
+			/** The protocol's date: an approval is never earlier. */
+			minDate: v.string(),
+			approval: approvalOutput,
+			/** The later protocols of the type the editor may read. */
+			protocols: v.array(
+				v.object({
+					protocolId: v.string(),
+					date: v.string(),
+					title: v.optional(v.string()),
+				}),
+			),
+			/** The motions of the type raised since; absent without `builtin:motions`. */
+			motions: v.optional(
+				v.array(v.object({ motionId: v.string(), createdOn: v.string() })),
+			),
+		}),
+	},
+	// Sets, changes or clears a published protocol's approval.
+	setApproval: {
+		input: v.variant("kind", [
+			v.object({
+				protocolId: v.string(),
+				kind: v.literal("meeting"),
+				date: isoDate,
+				approvingProtocolId: v.optional(v.pipe(v.string(), v.minLength(1))),
+			}),
+			v.object({
+				protocolId: v.string(),
+				kind: v.literal("circulation"),
+				reference: circulationReference,
+			}),
+			v.object({
+				protocolId: v.string(),
+				kind: v.literal("motion"),
+				motionId: v.pipe(v.string(), v.regex(/^M-\d+$/)),
+			}),
+			v.object({ protocolId: v.string(), kind: v.literal("none") }),
+		]),
+		output: approvalOutput,
+	},
 	// The card of a protocol: its meetings still to come. Anyone who may read the protocol sees the meeting; the
 	// planned protocol's address only goes to readers of its internal parts.
 	nextMeetings: {
@@ -181,9 +265,168 @@ export default defineServer({
 		// receive the meetings of the types they read.
 		calendar();
 
+		// -- The approval of the minutes ----------------------------------------------------------------
+
+		const approvalChanged = ctx.events.define(
+			"protocol.approval-changed",
+			v.object({
+				protocolId: v.string(),
+				state: v.picklist(["approved", "circulation", "stale", "unapproved"]),
+				date: v.optional(v.string()),
+				approvingProtocolId: v.optional(v.string()),
+			}),
+		);
+		const approvals = (db: ApprovalPorts["db"] = ctx.db): ApprovalPorts => ({
+			db,
+			publicText: (protocolId) =>
+				ctx.protocols.readText(protocolId, { version: "public" }),
+			motions: () => ctx.plugins.get("builtin:motions"),
+			emit: (tx, event) => approvalChanged.emit(tx, event),
+			audit: (tx, entry) => ctx.audit.write(tx, entry),
+		});
+
+		/** The protocol, which must be published to be approved. */
+		const published = async (protocolId: string) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary?.status !== "published") {
+				throw new ActionAbort(m.approval_error_not_published);
+			}
+			return summary;
+		};
+		const dateOf = (date: { toString(): string }) =>
+			date.toString().slice(0, 10);
+
+		/** Why an editor's approval of a published protocol is refused, if it is. */
+		const refusalOf = async (
+			input: v.InferOutput<typeof declared.setApproval.input>,
+			summary: { id: string; typeId: string; date: { toString(): string } },
+			actor: { kind: string; id?: string },
+		) => {
+			const minDate = dateOf(summary.date);
+			if (input.kind === "motion") {
+				const choices =
+					(await ctx.plugins
+						.get("builtin:motions")
+						?.motionsOfType({ typeId: summary.typeId, from: minDate })) ?? [];
+				return choices.some((choice) => choice.motionId === input.motionId)
+					? undefined
+					: m.approval_error_motion;
+			}
+			if (input.kind !== "meeting") return undefined;
+			if (input.date < minDate) return m.approval_error_date_before;
+			const approving = input.approvingProtocolId;
+			if (approving === undefined) return undefined;
+			const other = await ctx.protocols.get(approving);
+			const valid =
+				other !== undefined &&
+				other.id !== summary.id &&
+				other.typeId === summary.typeId &&
+				other.status !== "planned" &&
+				dateOf(other.date) >= minDate &&
+				(await ctx.access.canRead(actor, other.id));
+			return valid ? undefined : m.approval_error_protocol;
+		};
+
+		ctx.hooks.after(
+			"protocol.publish",
+			async ({ protocolId }) => {
+				await checkRepublished(approvals(), protocolId);
+			},
+			{ id: "approval-republished" },
+		);
+		ctx.hooks.after(
+			"protocol.delete",
+			async ({ protocolId }) => {
+				await forgetProtocol(approvals(), protocolId);
+			},
+			{ id: "approval-deleted" },
+		);
+		ctx.hooks.after("builtin:motions/motion.changed", async ({ motionIds }) => {
+			await followMotions(approvals(), motionIds);
+		});
+		ctx.hooks.after("builtin:motions/motion.deleted", async ({ motionId }) => {
+			await followMotions(approvals(), [motionId]);
+		});
+
+		// The badge of a published protocol, for everyone who may read it: the state and the date, never the
+		// reference text. Core links the approving protocol only for readers who may read it.
+		ctx.hooks.collect("protocol.badges", async ({ protocolId }) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary?.status !== "published") return undefined;
+			return [approvalBadge(stateOf(await readApproval(ctx.db, protocolId)))];
+		});
+
+		ctx.actions.define("approvalForm", {
+			...declared.approvalForm,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async ({ protocolId }, { actor, db }) => {
+				const summary = await ctx.protocols.get(protocolId);
+				// The host checked the protocol exists before the permission.
+				const minDate = dateOf(summary!.date);
+				const found = await ctx.protocols.find({
+					typeId: summary!.typeId,
+					dateFrom: Temporal.PlainDate.from(minDate),
+					limit: APPROVING_CHOICES,
+				});
+				const protocols = [];
+				for (const other of found.protocols) {
+					if (other.id === protocolId || other.status === "planned") continue;
+					if (!(await ctx.access.canRead(actor, other.id))) continue;
+					protocols.push({
+						protocolId: other.id,
+						date: dateOf(other.date),
+						...(other.title === undefined ? {} : { title: other.title }),
+					});
+				}
+				const motions = await ctx.plugins
+					.get("builtin:motions")
+					?.motionsOfType({ typeId: summary!.typeId, from: minDate });
+				return {
+					published: summary!.status === "published",
+					minDate,
+					// The reference text goes to editors only, which this action requires.
+					approval: stateOf(await readApproval(db, protocolId)),
+					protocols,
+					...(motions === undefined ? {} : { motions }),
+				};
+			},
+		});
+
+		ctx.actions.define("setApproval", {
+			...declared.setApproval,
+			permission: PERMISSION_EDIT,
+			protocol: "protocolId",
+			handler: async (input, { actor, db }) => {
+				const summary = await published(input.protocolId);
+				const refusal = await refusalOf(input, summary, actor);
+				if (refusal !== undefined) throw new ActionAbort(refusal);
+				const { protocolId, ...change } = input;
+				return setApproval(approvals(db), db, { protocolId, change, actor });
+			},
+		});
+
 		// What `builtin:mail` reads for the ICS of an invitation: the online meeting URL of a protocol.
 		const exported: MeetingsExports = {
 			meetingUrlOf: (protocolId: string) => meetingUrlOf(ports(), protocolId),
+			// What a circulation plugin calls when a resolution by circulation approved the minutes.
+			approveByCirculation: async (protocolId, given) => {
+				// The same check as the action's: a reference that is too long throws.
+				const reference = v.parse(circulationReference, given);
+				const summary = await ctx.protocols.get(protocolId);
+				if (summary?.status !== "published") return { approved: false };
+				await ctx.db.transaction((tx) =>
+					setApproval(approvals(tx), tx, {
+						protocolId,
+						change: {
+							kind: "circulation",
+							...(reference === undefined ? {} : { reference }),
+						},
+						actor: { kind: "system" },
+					}),
+				);
+				return { approved: true };
+			},
 		};
 
 		// The types the caller may read decide the meetings: anonymous callers and tokens read no type.
