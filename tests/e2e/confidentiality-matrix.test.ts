@@ -10,6 +10,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { readPdf } from "../helpers/pdf.ts";
+import { readZip } from "../helpers/zip.ts";
 import { loginAs } from "../helpers/login.ts";
 import {
 	METADATA_ENTRIES,
@@ -141,8 +142,14 @@ function leaksIn(where: string, text: string): string[] {
 /** Reads a response: a PDF through its text (the bytes are compressed), anything else as text. */
 async function answerText(
 	response: import("@playwright/test").APIResponse,
-	kind: "pdf" | "text",
+	kind: "pdf" | "zip" | "text",
 ): Promise<string> {
+	if (kind === "zip" && response.ok()) {
+		// The names count too: an internal attachment's name is internal.
+		return [...(await readZip(await response.body()))]
+			.map(([name, bytes]) => `${name}\n${bytes.toString("utf8")}`)
+			.join("\n");
+	}
 	if (kind === "pdf") {
 		try {
 			return (await readPdf(new Uint8Array(await response.body()))).text;
@@ -194,7 +201,7 @@ test.describe("the confidentiality matrix", () => {
 				entries: readonly string[],
 				label: string,
 				url: string,
-				kind: "pdf" | "text" = "text",
+				kind: "pdf" | "zip" | "text" = "text",
 				requestHeaders: Record<string, string> = headers,
 			): Promise<string> {
 				const response = await page.request.get(url, {
@@ -264,6 +271,20 @@ test.describe("the confidentiality matrix", () => {
 					`/protocols/${seeded.slug}/export.pdf?version=internal`,
 					"pdf",
 				);
+				for (const query of ["", "?version=internal"]) {
+					await check(
+						["src/routes/(app)/protocols/[slug]/export.zip/+server.ts"],
+						"the protocol ZIP",
+						`/protocols/${seeded.slug}/export.zip${query}`,
+						"zip",
+					);
+					await check(
+						["src/routes/api/v1/[...path]/+server.ts"],
+						"the REST API ZIP",
+						`/api/v1/protocols/${seeded.protocolId}/export.zip${query}`,
+						"zip",
+					);
+				}
 				await check(
 					[
 						"src/routes/(app)/protocols/[slug]/blocks/[ref]/export.pdf/+server.ts",

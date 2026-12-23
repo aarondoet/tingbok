@@ -77,16 +77,44 @@ export async function stageUpload(
 	}
 	const bytes = await readWithin(input.body, input.policy.maxBytes);
 	const sha256 = createHash("sha256").update(bytes).digest("hex");
-	const reserved = await reserveStoredFile(deps, { kind: input.kind, mime });
+	return stage(
+		deps,
+		{ kind: input.kind, mime, size: bytes.byteLength, sha256 },
+		(key) => deps.storage.put(key, bytes, { mime }),
+	);
+}
+
+/**
+ * The same for a file the server wrote to its own disk (an instance export): streamed, not held in memory.
+ * The caller measured the size and the digest while it wrote the file.
+ */
+export function stageFile(
+	deps: StoredFileDeps,
+	{ path, ...facts }: StagedFacts & { path: string },
+): Promise<StagedFile> {
+	return stage(deps, facts, (key) =>
+		deps.storage.putFile(key, path, { mime: facts.mime }),
+	);
+}
+
+type StagedFacts = { kind: string; mime: string; size: number; sha256: string };
+
+/** Reserves the row and writes the object. A write that fails abandons the reservation. */
+async function stage(
+	deps: StoredFileDeps,
+	{ kind, mime, size, sha256 }: StagedFacts,
+	write: (key: string) => Promise<void>,
+): Promise<StagedFile> {
+	const reserved = await reserveStoredFile(deps, { kind, mime });
 	try {
-		await deps.storage.put(reserved.storageKey, bytes, { mime });
+		await write(reserved.storageKey);
 	} catch (error) {
 		// The original error is the one to report; if the abandon fails too, cleanup removes the
 		// row after its grace period.
 		await abandonReservation(deps, reserved.id).catch(() => undefined);
 		throw error;
 	}
-	return { ...reserved, mime, size: bytes.byteLength, sha256 };
+	return { ...reserved, mime, size, sha256 };
 }
 
 async function readWithin(

@@ -1,3 +1,4 @@
+import { readZip } from "../helpers/zip.ts";
 import { expect, test } from "./test.ts";
 import { draftProtocol, signInAdmin } from "./draft.ts";
 
@@ -31,6 +32,15 @@ test("a draft is published, read-only with a stored PDF, and unpublished again",
 	expect(first.status()).toBe(200);
 	expect((await first.body()).subarray(0, 4).toString()).toBe("%PDF");
 	expect((await first.body()).equals(await second.body())).toBe(true);
+
+	// The ZIP holds the public text beside its description.
+	const link = page.getByRole("link", { name: "Download ZIP (public" });
+	const zip = await page.request.get((await link.getAttribute("href"))!);
+	expect(zip.status()).toBe(200);
+	expect([...(await readZip(await zip.body())).keys()]).toEqual([
+		"protocol.public.md",
+		"manifest.json",
+	]);
 
 	// Unpublishing asks first, then returns to a draft with its editors.
 	await page.getByRole("button", { name: "Unpublish" }).click();

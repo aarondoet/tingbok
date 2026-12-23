@@ -18,6 +18,7 @@ registerPermission({
 	uses: [
 		"src/lib/server/api/operations.ts",
 		"src/lib/server/attachments/service.ts",
+		"src/lib/server/export/protocol-zip.ts",
 		"src/lib/server/meeting-types/readable.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/pdf/plugin-export.ts",
@@ -55,6 +56,7 @@ registerPermission({
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
 		"src/lib/server/collab/server.ts",
+		"src/lib/server/export/protocol-zip.ts",
 		"src/lib/server/indexer/tags.ts",
 		"src/lib/server/meeting-types/readable.ts",
 		"src/lib/server/pdf/export.ts",
@@ -65,6 +67,7 @@ registerPermission({
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",
 		"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts",
+		"src/routes/(app)/protocols/[slug]/export.zip/+server.ts",
 	],
 });
 registerPermission({
@@ -260,6 +263,18 @@ registerPermission({
 		"src/lib/remote/webhooks.remote.ts",
 		"src/lib/server/webhooks/endpoints.ts",
 		"src/routes/(app)/admin/webhooks/+page.server.ts",
+	],
+});
+registerPermission({
+	id: "core:instance.export",
+	scope: "global",
+	rule: { admin: true },
+	label: m.permission_instance_export,
+	uses: [
+		"src/lib/admin-sections.ts",
+		"src/lib/remote/export.remote.ts",
+		"src/routes/(app)/admin/export/+page.server.ts",
+		"src/routes/(app)/admin/export/[id]/download/+server.ts",
 	],
 });
 registerPermission({

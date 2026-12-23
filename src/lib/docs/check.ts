@@ -38,6 +38,7 @@ export const REQUIRED_PAGES: readonly string[] = [
 	"search-engines",
 	"api-keys",
 	"webhooks",
+	"data-export",
 	"installing-plugins",
 	"multiple-instances",
 	"rest-api",

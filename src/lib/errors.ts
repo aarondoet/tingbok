@@ -54,6 +54,8 @@ export const ERROR_STATUS = {
 	"seo-settings-changed": 409,
 	"agenda-item-not-found": 404,
 	"append-changes-agenda": 400,
+	"export-not-found": 404,
+	"export-unavailable": 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -91,6 +93,8 @@ export const errorMessages: Record<ErrorCode, () => string> = {
 	"seo-settings-changed": m.error_code_seo_settings_changed,
 	"agenda-item-not-found": m.error_code_agenda_item_not_found,
 	"append-changes-agenda": m.error_code_append_changes_agenda,
+	"export-not-found": m.error_code_export_not_found,
+	"export-unavailable": m.error_code_export_unavailable,
 };
 
 /** A failed remote call as SvelteKit rejects it: the status, and the body a typed error carries. */

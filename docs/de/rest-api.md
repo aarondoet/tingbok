@@ -22,6 +22,8 @@ Sitzungsarten, Protokolle mit Filtern und Seiten, und zu jedem Protokoll Text, T
 
 `GET /api/v1/protocols/{id}/markdown` liefert standardmäßig die **öffentliche** Fassung, auch wenn der Aufrufer interne Teile lesen darf. Mit `?version=internal` kommt die interne Fassung. Wer sie nicht lesen darf, bekommt dafür 403 und nie stattdessen den öffentlichen Text.
 
+`GET /api/v1/protocols/{id}/export.zip` liefert ein ZIP mit dem Text, den Anhängen und einer `manifest.json`. Es gelten dieselben Regeln: standardmäßig die öffentliche Fassung, mit `?version=internal` der ganze Text und alle Anhänge. Die Seite [Datenexport](data-export.md#the-zip-of-one-protocol) beschreibt die Dateien.
+
 ## Schreiben
 
 Zwei Operationen schreiben, und nur mit einem API-Schlüssel:

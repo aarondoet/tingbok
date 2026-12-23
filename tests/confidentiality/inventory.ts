@@ -43,6 +43,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 		returns: "none",
 		gate: "core:template.manage (admin); the preview renders a fixed sample text, never a protocol",
 	},
+	"src/lib/remote/export.remote.ts": {
+		returns: "none",
+		gate: "core:instance.export (admin) on every function; the names of the kinds of data and the states of exports, never their contents",
+	},
 	"src/lib/remote/history.remote.ts": {
 		returns: "metadata",
 		gate: "core:protocol.edit on the protocol; the forms redirect to the history page and carry no text",
@@ -101,6 +105,12 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/admin/templates/[id]/assets/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/webhooks/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/webhooks/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/export/+page.server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/export/+page.ts": NO_PROTOCOL_DATA,
+	"src/routes/(app)/admin/export/[id]/download/+server.ts": {
+		returns: "text",
+		gate: "core:instance.export (admin); the finished export of all data, internal text included by design (ADR 0073), read as the system through readProtocolText; one download, audited",
+	},
 	"src/routes/(app)/admin/audit/+page.server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/+page.ts": NO_PROTOCOL_DATA,
 	"src/routes/(app)/admin/audit/export/+server.ts": {
@@ -157,6 +167,10 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/protocols/[slug]/export.pdf/+server.ts": {
 		returns: "text",
 		gate: "`readProtocolText` with the requested version; `version=internal` needs core:protocol.read-internal (403), the default is public; a stored export is served for its own version only",
+	},
+	"src/routes/(app)/protocols/[slug]/export.zip/+server.ts": {
+		returns: "text",
+		gate: "`readProtocolText` with the requested version; `version=internal` needs core:protocol.read-internal (403), the default is public; the public ZIP holds the public attachments only and its manifest does not name internal ones",
 	},
 	"src/routes/(app)/protocols/[slug]/attachments/+server.ts": {
 		returns: "metadata",

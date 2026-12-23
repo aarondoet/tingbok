@@ -14,6 +14,7 @@ export const ADMIN_SECTIONS = [
 	{ id: "attachments", permission: "core:attachment.manage" },
 	{ id: "api-keys", permission: "core:token.manage" },
 	{ id: "webhooks", permission: "core:webhook.manage" },
+	{ id: "export", permission: "core:instance.export" },
 ] as const satisfies readonly { id: string; permission: PermissionId }[];
 
 export type AdminSectionId = (typeof ADMIN_SECTIONS)[number]["id"];

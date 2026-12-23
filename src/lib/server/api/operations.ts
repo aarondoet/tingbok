@@ -36,6 +36,8 @@ import {
 	listAttachments,
 	mayDownload,
 } from "../attachments/index.ts";
+import { protocolZipDeps } from "../export/index.ts";
+import { protocolZip } from "../export/protocol-zip.ts";
 import { StorageNotFoundError, storage } from "../storage/index.ts";
 import type { Readable } from "node:stream";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -128,15 +130,16 @@ export type ApiOperation = {
 	): Promise<unknown>;
 };
 
-/** A stored file that a `download` operation answers with its bytes. */
+/** A file that a `download` operation answers with its bytes: a stored one, or one written while it is sent. */
 export type Download = {
 	stream: Readable;
 	/** The name the file has in the protocol (its download name). */
 	name: string;
 	mime: string;
-	size: number;
-	/** The digest of the bytes (a committed file has one). */
-	sha256: string;
+	/** The length; unknown for a file written while it is sent. */
+	size?: number;
+	/** The digest of the bytes (a committed file has one); without it there is no `ETag`. */
+	sha256?: string;
 };
 
 const id = v.pipe(v.string(), v.regex(UUID, "A UUID"));
@@ -503,6 +506,35 @@ const getAttachmentFile: ApiOperation = {
 	},
 };
 
+/**
+ * A protocol as a ZIP (ADR 0073). Missing when the reader may not read the protocol; the internal version
+ * without the internal scope is refused.
+ */
+const exportProtocolZip: ApiOperation = {
+	method: "GET",
+	path: "/protocols/{id}/export.zip",
+	tag: "protocols",
+	summary:
+		"Download a protocol as a ZIP: its Markdown text, its attachments and a manifest",
+	permission: "core:protocol.read",
+	params: idParams,
+	query: versionQuery,
+	download: true,
+	async run(input, ctx) {
+		const zip = await protocolZip(protocolZipDeps(ctx.policy, ctx.deps), {
+			protocol: { id: input.params.id! },
+			actor: ctx.actor,
+			version: (input.query.version as string | undefined) ?? null,
+		});
+		if (zip === undefined) return undefined;
+		return {
+			stream: zip.stream,
+			name: zip.filename,
+			mime: "application/zip",
+		} satisfies Download;
+	},
+};
+
 const AuditItemView = v.object({
 	id: v.string(),
 	seq: v.number(),
@@ -753,6 +785,7 @@ export const CORE_OPERATIONS: readonly ApiOperation[] = [
 	listAgenda,
 	listAttachmentsOp,
 	getAttachmentFile,
+	exportProtocolZip,
 	getDiagnostics,
 	appendToItemOp,
 	publishOp,

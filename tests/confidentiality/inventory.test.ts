@@ -67,17 +67,20 @@ describe("the route inventory", () => {
 				? file.replace(/\+page\.ts$/, "+page.server.ts")
 				: file;
 			const source = readFileSync(join(root, gated), "utf8");
+			/** Whether the route calls a function of a module that reads through `readProtocolText`. */
+			const through = (call: string, module: string) =>
+				source.includes(call) &&
+				readFileSync(join(root, module), "utf8").includes("readProtocolText");
 			expect(
 				source.includes("__TEST_ROUTES__") ||
 					source.includes("readProtocolText") ||
 					// The history readers of `protocol-access` check `core:history.read` themselves.
 					source.includes("readVersion") ||
 					// The export routes hand over to `exportProtocolPdf`, which reads through `readProtocolText`.
-					(source.includes("pdfResponse") &&
-						readFileSync(
-							join(root, "src/lib/server/pdf/export.ts"),
-							"utf8",
-						).includes("readProtocolText")),
+					through("pdfResponse", "src/lib/server/pdf/export.ts") ||
+					through("protocolZip(", "src/lib/server/export/protocol-zip.ts") ||
+					// The download of a finished export, which the job built (`instance-zip.ts`).
+					through("downloadExport(", "src/lib/server/export/instance-zip.ts"),
 				gated,
 			).toBe(true);
 		}

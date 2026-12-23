@@ -921,6 +921,37 @@ describe("the audit log and the attachment files", () => {
 		expect(reader.body).toBe("%PDF-internal");
 	});
 
+	it("answers a protocol as a ZIP, the internal version only to a reader of internal text", async () => {
+		const id = await fixtureProtocol({ published: true });
+		const visitor = await get(`/protocols/${id}/export.zip`);
+		expect(visitor.status).toBe(200);
+		expect(visitor.headers.get("content-type")).toBe("application/zip");
+		expect(visitor.headers.get("content-disposition")).toMatch(
+			/^attachment;.*\.zip/,
+		);
+		// Written while it is sent: neither its length nor its digest is known.
+		expect(visitor.headers.has("content-length")).toBe(false);
+		expect(visitor.headers.has("etag")).toBe(false);
+		expect(
+			(
+				await get(`/protocols/${id}/export.zip?version=internal`, {
+					actor: member,
+				})
+			).status,
+		).toBe(403);
+		const internal = await get(`/protocols/${id}/export.zip?version=internal`, {
+			actor: board,
+		});
+		expect(internal.status).toBe(200);
+		expect(internal.headers.get("content-disposition")).toContain(
+			"-internal.zip",
+		);
+		expect(
+			(await get(`/protocols/${randomUUID()}/export.zip`, { actor: board }))
+				.status,
+		).toBe(404);
+	});
+
 	it("answers a raster image inline and a missing file as a missing attachment", async () => {
 		const id = await fixtureProtocol({ published: true });
 		const image = await attach(

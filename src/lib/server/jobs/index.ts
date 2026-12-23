@@ -12,6 +12,8 @@ import { auth } from "../auth/index.ts";
 import { backgroundRefreshJobs } from "../auth/background-refresh.ts";
 import { collabJobs } from "../collab/compaction.ts";
 import { pluginDbJobs } from "../../plugin-runtime/db.ts";
+import { exportRunDeps } from "../export/index.ts";
+import { exportJobs } from "../export/jobs.ts";
 import { compileJobs } from "../indexer/compile.ts";
 import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
@@ -106,6 +108,7 @@ export async function startJobs(
 			config: config.storage,
 			log,
 		})),
+		...(await exportJobs(exportRunDeps)),
 		...(await rulesJobs(() => ({
 			database: db(),
 			hooks: hookEngine.core,

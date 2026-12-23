@@ -325,6 +325,8 @@ datasets.register({
 - **`import`** legt Einträge an oder ändert sie; ihre Daten hat der Host schon geprüft. Ein zweiter Import derselben Einträge meldet sie als `unchanged`. Ein Eintrag, den du nicht importieren kannst, ist ein Fehler mit einem `I18nKey` als Grund.
 - Jede Funktion bekommt `db`, eine Transaktion auf deiner eigenen Verbindung, und ist idempotent: Ein wiederholter Aufruf ändert nichts weiter. Für einen **Probelauf** führt der Host deine Funktion wie echt aus und rollt die Transaktion danach zurück. `dryRun` ist dann `true`; überspringe also, was außerhalb der Datenbank geschieht (gespeicherte Dateien, eingereihte Jobs).
 
+**Der Datenexport** im Verwaltungsbereich schreibt jeden Datenbestand der laufenden Plugins nach `data/<ns>.<name>/<datenbestand>.jsonl`, einen Eintrag je Zeile, nur für Administratoren. Schreibe nie ein Passwort, ein Token oder ein anderes Geheimnis in `data`. Daten, die sich aus dem Text der Protokolle neu aufbauen lassen (eine Projektion), brauchen für den Export keinen Datenbestand.
+
 Der Host prüft die Antworten: Ein Verweis außerhalb der Anfrage, eine exportierte ID, nach der nicht gefragt wurde, oder Daten, die nicht zum Schema passen, sind ein Fehler im Plugin.
 
 **Tests.** `host.datasets` ruft deine Datenbestände über denselben Ablauf auf wie die Anwendung. `datasetChecks` liefert je Datenbestand eine Reihe von Prüfungen. `setup` baut für jede Prüfung einen frischen Host mit geschriebenen Einträgen, einige älter als `cutoff` und einige nicht, und nennt für jede Eigentümerart einen Eigentümer einiger, aber nicht aller Einträge:

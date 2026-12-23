@@ -324,6 +324,8 @@ datasets.register({
 - **`import`** creates or updates records whose data the host has already validated. Importing the same records again reports them as `unchanged`. A record you cannot import is an error with an `I18nKey` reason.
 - Every handler gets `db`, a transaction on your own connection, and is idempotent. For a **dry run** the host runs your handler as for real and rolls the transaction back. `dryRun` is `true` then, so skip what happens outside the database (stored files, enqueued jobs).
 
+**The data export** of the administration area writes every dataset of the running plugins to `data/<ns>.<name>/<dataset>.jsonl`, one record per line, for admins only. Never put a password, a token or another secret into `data`. Data that is rebuilt from the protocols' text (a projection) needs no dataset for the export.
+
 The host checks what a handler answers: a reference outside the query, an exported id it did not ask for, or data that does not match the schema is an error in the plugin.
 
 **Testing.** `host.datasets` calls your datasets through the same runner the application uses. `datasetChecks` gives one set of checks per dataset. `setup` builds a fresh host with records written for each check, some older than `cutoff` and some not, and for each owner kind an owner of some of the records:

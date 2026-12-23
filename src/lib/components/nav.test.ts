@@ -69,6 +69,7 @@ it("opens the administration pages in sidebar order, each with its title", () =>
 		{ label: "Attachments", href: "/admin/attachments", current: false },
 		{ label: "API keys", href: "/admin/api-keys", current: false },
 		{ label: "Webhooks", href: "/admin/webhooks", current: false },
+		{ label: "Data export", href: "/admin/export", current: false },
 	]);
 });
 

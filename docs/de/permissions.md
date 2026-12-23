@@ -29,7 +29,7 @@ Ist die öffentliche Liste leer, haben alle Angemeldeten die Stufe „Öffentlic
 
 ## Nur für die Administration
 
-Sitzungsarten anlegen und löschen, ihre Zugriffslisten, Plugins, API-Schlüssel, Webhooks, PDF-Vorlagen, die Grenzen für Anhänge, die Einstellungen für Suchmaschinen, das Prüfprotokoll und die Seite mit den Berechtigungen.
+Sitzungsarten anlegen und löschen, ihre Zugriffslisten, Plugins, API-Schlüssel, Webhooks, der Datenexport, PDF-Vorlagen, die Grenzen für Anhänge, die Einstellungen für Suchmaschinen, das Prüfprotokoll und die Seite mit den Berechtigungen.
 
 ## Ohne Anmeldung
 

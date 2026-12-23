@@ -637,3 +637,34 @@ export function auditWebhookChanged(
 		clock,
 	);
 }
+
+/**
+ * An export of all instance data (`core:instance-export.requested`, `core:instance-export.download-started`
+ * and `core:instance-export.downloaded`, when every byte was sent): who took a copy of everything, and when.
+ */
+export function auditInstanceExport(
+	tx: Transaction,
+	{
+		action,
+		exportId,
+		userId,
+		request,
+	}: {
+		action: "requested" | "download-started" | "downloaded";
+		exportId: string;
+		userId: string;
+		request: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: `core:instance-export.${action}`,
+			actor: { kind: "user", id: userId },
+			target: { kind: "instance-export", id: exportId },
+			request,
+		},
+		clock,
+	);
+}
