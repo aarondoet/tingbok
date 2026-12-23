@@ -41,6 +41,7 @@
 				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
 				"listPrinters": "(actor: PrinterActor) => Promise<PrinterChoice[]>",
 				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
+				"memberWeights": "(groupId: string) => Promise<{ personId: string; weight: number; }[]>",
 				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
@@ -476,5 +477,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

@@ -1,6 +1,6 @@
 <!--
 	The Groups admin page: the people groups, the form to add one and the editor of the chosen group's
-	members and their roles. A group grants no permissions. The page needs JavaScript.
+	members, their roles and vote weights. A group grants no permissions. The page needs JavaScript.
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
@@ -32,6 +32,8 @@
 	let groups = $state<Summary[]>([]);
 	let group = $state<Group | undefined>();
 	let roles = $state<Record<string, string>>({});
+	/** The vote weight as typed; empty means 1. */
+	let weights = $state<Record<string, string>>({});
 	let order = $state<string[]>([]);
 	let added = $state<ComboboxOption[]>([]);
 	let failure = $state(false);
@@ -59,6 +61,18 @@
 				member.role ?? "",
 			]),
 		);
+		weights = Object.fromEntries(
+			(group?.members ?? []).map((member) => [
+				member.personId,
+				member.weight === null ? "" : String(member.weight),
+			]),
+		);
+	}
+
+	/** A typed weight: empty for 1, otherwise the number (the server refuses one that is not valid). */
+	function weightOf(personId: string): { weight?: number } {
+		const typed = weights[personId]?.trim() ?? "";
+		return typed === "" ? {} : { weight: Number(typed) };
 	}
 
 	async function run(
@@ -124,6 +138,7 @@
 				members: rows.map((personId) => ({
 					personId,
 					...(roles[personId]?.trim() ? { role: roles[personId] } : {}),
+					...weightOf(personId),
 				})),
 			}),
 		);
@@ -201,6 +216,12 @@
 							<span>{names.get(personId)!}</span>
 							<Field label={m.member_role({ name: names.get(personId)! })}>
 								<Input bind:value={roles[personId]} />
+							</Field>
+							<Field
+								label={m.member_weight({ name: names.get(personId)! })}
+								hint={m.member_weight_hint()}
+							>
+								<Input inputmode="numeric" bind:value={weights[personId]} />
 							</Field>
 							<Button
 								color="secondary"

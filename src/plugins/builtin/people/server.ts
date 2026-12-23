@@ -9,7 +9,7 @@ import {
 	type PeopleErrorCode,
 } from "./service.ts";
 import { guestAssign } from "./identity.ts";
-import { PERSON_KINDS } from "./schema.ts";
+import { MAX_WEIGHT, PERSON_KINDS } from "./schema.ts";
 import {
 	GROUP_KIND,
 	groupEntry,
@@ -78,7 +78,11 @@ const groupWithMembers = v.object({
 	...groupSummary.entries,
 	reminders: v.boolean(),
 	members: v.array(
-		v.object({ ...summary.entries, role: v.nullable(v.string()) }),
+		v.object({
+			...summary.entries,
+			role: v.nullable(v.string()),
+			weight: v.nullable(v.number()),
+		}),
 	),
 });
 
@@ -204,7 +208,20 @@ const declared = {
 	setGroupMembers: {
 		input: v.object({
 			groupId: v.string(),
-			members: v.array(v.object({ personId, role: optionalText(100) })),
+			members: v.array(
+				v.object({
+					personId,
+					role: optionalText(100),
+					weight: v.optional(
+						v.pipe(
+							v.number(),
+							v.integer(),
+							v.minValue(1),
+							v.maxValue(MAX_WEIGHT),
+						),
+					),
+				}),
+			),
 		}),
 		output: result(v.null()),
 	},
@@ -733,7 +750,11 @@ export default defineServer({
 				.catch(() => undefined);
 			if (!group) return null;
 			const rows = await db
-				.select({ id: person.id, role: peopleGroupMember.role })
+				.select({
+					id: person.id,
+					role: peopleGroupMember.role,
+					weight: peopleGroupMember.weight,
+				})
 				.from(peopleGroupMember)
 				.innerJoin(person, eq(person.id, peopleGroupMember.personId))
 				.where(eq(peopleGroupMember.groupId, groupId))
@@ -741,7 +762,7 @@ export default defineServer({
 			const members = [];
 			for (const row of rows) {
 				const found = await service.getPerson(db, { personId: row.id });
-				members.push({ ...found!, role: row.role });
+				members.push({ ...found!, role: row.role, weight: row.weight });
 			}
 			return {
 				groupId: group.id,
@@ -775,6 +796,7 @@ export default defineServer({
 			listPeople: (options) => service.listPeople(ctx.db, options),
 			membersOf: (groupId, options) =>
 				service.membersOf(ctx.db, groupId, options),
+			memberWeights: (groupId) => service.memberWeights(ctx.db, groupId),
 			expand: (handles) => service.expand(ctx.db, handles),
 			recipientsOf: (refs) => service.recipientsOf(ctx.db, refs, "en"),
 			userIdOf: (id) => service.userIdOf(ctx.db, id),

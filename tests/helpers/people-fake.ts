@@ -23,7 +23,7 @@ type Group = {
 	description?: string;
 	archived: boolean;
 	reminders: boolean;
-	members: { personId: string; role: string | null }[];
+	members: { personId: string; role: string | null; weight?: number | null }[];
 };
 
 export type PeopleFake = ReturnType<typeof createPeopleFake>;
@@ -66,7 +66,7 @@ export function createPeopleFake() {
 			description: "The board",
 			archived: false,
 			reminders: true,
-			members: [{ personId: "P-1", role: "chair" }],
+			members: [{ personId: "P-1", role: "chair", weight: 3 }],
 		},
 	];
 	const calls: { name: string; input: any }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any -- recorded as given
@@ -237,6 +237,7 @@ export function createPeopleFake() {
 					members: g.members.map((member) => ({
 						...summary(find(member.personId)!),
 						role: member.role,
+						weight: member.weight ?? null,
 					})),
 				};
 			}
@@ -255,10 +256,13 @@ export function createPeopleFake() {
 			}
 			case "setGroupMembers":
 				groups.find((g) => g.groupId === input.groupId)!.members =
-					input.members.map((member: { personId: string; role?: string }) => ({
-						personId: member.personId,
-						role: member.role ?? null,
-					}));
+					input.members.map(
+						(member: { personId: string; role?: string; weight?: number }) => ({
+							personId: member.personId,
+							role: member.role ?? null,
+							weight: member.weight ?? null,
+						}),
+					);
 				return ok();
 			case "setGroupArchived":
 				groups.find((g) => g.groupId === input.groupId)!.archived =

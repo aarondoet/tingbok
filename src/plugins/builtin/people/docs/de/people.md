@@ -29,6 +29,8 @@ Zusammenführen, Verknüpfen und Vergessen werden protokolliert und müssen best
 
 Eine Gruppe hat ein Handle, einen Namen, eine optionale Beschreibung und Mitglieder mit optionaler **Rolle** (zum Beispiel `chair`). Gruppen enthalten nur Personen, keine anderen Gruppen. Eine Gruppe lässt sich zu ihren Mitgliedern auflösen, wahlweise nach Rolle gefiltert, ohne Doppelte und ohne zusammengeführte Personen.
 
+Ein Mitglied kann außerdem ein **Stimmgewicht** haben: eine ganze Zahl von 1 bis 1.000.000, für Anteile oder mehrere Stimmen (125/1000 als 125 eingeben). Leer bedeutet 1. Anwesenheit und Anträge nutzen die Gewichte der Gruppe der erwarteten Mitglieder einer Sitzungsart für gewichtete Abstimmungsarten.
+
 ## Einstellungen
 
 - **Für jedes Konto ein Mitglied anlegen** (`autoCreatePeople`, standardmäßig an).

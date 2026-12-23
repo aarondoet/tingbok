@@ -1,0 +1,74 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "7edb8d77-e811-480b-bdde-51b12adee95c",
+	"prevIds": ["e63e95d1-ce14-42e4-b315-1c42251d9c86"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_people",
+				"people_group_member",
+				"weight"
+			],
+			"writes": [
+				"s|col|plugin_builtin_people.people_group_member.weight",
+				"n|col|plugin_builtin_people.people_group_member.weight",
+				"e|col|plugin_builtin_people.people_group_member.weight"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"n|sch|plugin_builtin_people"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_people",
+				"people_group_member"
+			],
+			"writes": [
+				"s|ck|plugin_builtin_people.people_group_member.people_group_member_weight",
+				"n|ck|plugin_builtin_people.people_group_member.people_group_member_weight",
+				"e|ck|plugin_builtin_people.people_group_member.people_group_member_weight",
+				"n|con|plugin_builtin_people.people_group_member.people_group_member_weight"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_people.people_group_member",
+				"n|sch|plugin_builtin_people",
+				"n|col|plugin_builtin_people.people_group_member.weight"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_people",
+				"table": "people_group_member",
+				"name": "weight",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_people",
+				"table": "people_group_member",
+				"name": "people_group_member_weight",
+				"value": "\"weight\" BETWEEN 1 AND 1000000",
+				"entityType": "checks"
+			}
+		}
+	]
+}

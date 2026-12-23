@@ -53,7 +53,7 @@ export default definePlugin({
 	// is not evaluated, without a printer there is no print action.
 	dependencies: {
 		optional: {
-			"builtin:people": "^0.3.1",
+			"builtin:people": "^0.4.0",
 			"builtin:attendance": "^0.5.0",
 			"builtin:printer": "^0.2.0",
 			"builtin:search": "^0.1.0",

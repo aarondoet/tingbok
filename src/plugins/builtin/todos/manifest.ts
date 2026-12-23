@@ -150,7 +150,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.7.0",
+	version: "0.8.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -158,7 +158,7 @@ export default definePlugin({
 	// mail no reminders. Todos work otherwise.
 	dependencies: {
 		optional: {
-			"builtin:people": "^0.3.0",
+			"builtin:people": "^0.4.0",
 			"builtin:calendar": "^0.6.0",
 			"builtin:mail": "^0.5.0",
 			"builtin:search": "^0.1.0",
