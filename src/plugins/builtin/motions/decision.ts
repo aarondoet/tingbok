@@ -1,7 +1,8 @@
 /*
  * What other plugins read about a motion's decision (`builtin:meetings` follows an approval motion): the status
- * its public occurrences add up to, and the protocol where that status was written. Internal occurrences are left
- * out, so nothing decided inside an internal part reaches a public reader through another plugin.
+ * its published public occurrences add up to, and the protocol where that status was written. Internal occurrences
+ * and those of unpublished protocols are left out, so nothing decided inside an internal part or a draft reaches a
+ * public reader through another plugin.
  */
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { and, asc, eq, gte } from "drizzle-orm";
@@ -11,15 +12,15 @@ import type { MotionDecision } from "./types.ts";
 import type { StoredOccurrence } from "./view.ts";
 
 /**
- * The decision of sorted occurrences: the last public occurrence that changed the status. An occurrence that
- * repeats the status does not move the decision.
+ * The decision of sorted occurrences: the last published public occurrence that changed the status. An occurrence
+ * that repeats the status does not move the decision.
  */
 export function publicDecisionOf(
-	occurrences: readonly StoredOccurrence[],
+	occurrences: readonly (StoredOccurrence & { draft: boolean })[],
 ): MotionDecision {
 	let decision: MotionDecision = {};
 	for (const occurrence of occurrences) {
-		if (occurrence.access !== "public") continue;
+		if (occurrence.access !== "public" || occurrence.draft) continue;
 		const status = occurrence.values.status;
 		if (status === undefined || status === decision.status) continue;
 		decision = {

@@ -749,13 +749,30 @@ describe("the exports", () => {
 			protocol("p-62", "2028-01-10", "club"),
 			...motion("id: M-62"),
 		);
-		for (const made of [earlier, later, club]) await compile(made);
+		// A decision in an unpublished protocol does not count until that protocol is published.
+		const draft = write(
+			protocol("p-63", "2028-03-06"),
+			...motion("id: M-60; status: declined"),
+		);
+		for (const made of [earlier, later]) made.status = "published";
+		for (const made of [earlier, later, club, draft]) await compile(made);
 		const api = host.exportsOf(MOTIONS) as MotionsExports;
 		await expect(api.decisionOf("M-60")).resolves.toEqual({
 			status: "accepted",
 			protocolId: "p-61",
 			date: "2028-02-07",
 		});
+		draft.status = "published";
+		await fire("protocol.publish", { protocolId: "p-63", typeId: "board" });
+		await expect(api.decisionOf("M-60")).resolves.toEqual({
+			status: "declined",
+			protocolId: "p-63",
+			date: "2028-03-06",
+		});
+		expect(await outbox()).toContainEqual([
+			"builtin:motions/motion.changed",
+			{ motionIds: ["M-60"] },
+		]);
 		// Repeating the status in a later protocol does not move the decision.
 		await expect(api.decisionOf("M-61")).resolves.toEqual({
 			status: "accepted",

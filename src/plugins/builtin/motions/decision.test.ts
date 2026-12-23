@@ -7,15 +7,16 @@ const at = (
 	startsAt: string,
 	values: StoredOccurrence["values"],
 	access: "public" | "internal" = "public",
-): StoredOccurrence =>
-	({
-		protocolId,
-		position: 0,
-		access,
-		startsAt,
-		typeId: "board",
-		values,
-	}) as StoredOccurrence;
+	draft = false,
+): StoredOccurrence & { draft: boolean } => ({
+	protocolId,
+	position: 0,
+	access,
+	startsAt,
+	typeId: "board",
+	draft,
+	values,
+});
 
 describe("publicDecisionOf", () => {
 	it("is undecided without a status", () => {
@@ -44,6 +45,15 @@ describe("publicDecisionOf", () => {
 			publicDecisionOf([
 				at("p-1", "2027-01-04", { status: "declined" }),
 				at("p-2", "2027-02-01", { status: "accepted" }, "internal"),
+			]),
+		).toEqual({ status: "declined", protocolId: "p-1", date: "2027-01-04" });
+	});
+
+	it("never counts an occurrence in an unpublished protocol", () => {
+		expect(
+			publicDecisionOf([
+				at("p-1", "2027-01-04", { status: "declined" }),
+				at("p-2", "2027-02-01", { status: "accepted" }, "public", true),
 			]),
 		).toEqual({ status: "declined", protocolId: "p-1", date: "2027-01-04" });
 	});

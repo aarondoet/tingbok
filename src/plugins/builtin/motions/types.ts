@@ -18,7 +18,7 @@ export type MotionDecision =
 
 /** The server-side exports of `builtin:motions`. */
 export interface MotionsExports {
-	/** The decision of a motion (`M-<n>`), or `undefined` when no motion has this ID. */
+	/** The decision of a motion (`M-<n>`) in published public text, or `undefined` when no motion has this ID. */
 	decisionOf(motionId: string): Promise<MotionDecision | undefined>;
 	/**
 	 * The motions a meeting type raised on or after `from` (`YYYY-MM-DD`), oldest first, at most 200: their IDs

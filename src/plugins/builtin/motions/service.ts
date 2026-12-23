@@ -37,7 +37,8 @@ export interface AppearanceEntry extends AppearanceRow {
 /** Everything stored about one motion. */
 export interface Stored {
 	motion: MotionRow;
-	occurrences: StoredOccurrence[];
+	/** With whether their protocol is unpublished, as `draft`. */
+	occurrences: (StoredOccurrence & { draft: boolean })[];
 	appearances: AppearanceEntry[];
 }
 
