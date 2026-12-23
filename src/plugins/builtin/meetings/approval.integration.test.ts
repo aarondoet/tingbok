@@ -690,6 +690,16 @@ describe("the circulation export", () => {
 			state: "circulation",
 			stale: false,
 		});
+		await expect(
+			api.approveByCirculation(MINUTES.id, "x".repeat(201)),
+		).rejects.toThrow();
+		await api.approveByCirculation(MINUTES.id, "  Vote 5  ");
+		expect((await form()).approval).toMatchObject({ reference: "Vote 5" });
+		await api.approveByCirculation(MINUTES.id, "   ");
+		expect((await form()).approval).toEqual({
+			state: "circulation",
+			stale: false,
+		});
 		expect((await audit()).at(-1)).toMatchObject({ actor_kind: "system" });
 	});
 });
@@ -703,6 +713,28 @@ describe("the approval table", () => {
 			{ kind: "circulation", approved_on: "2027-01-01", text_hash: "h" },
 		],
 		["an approval without the text's hash", { kind: "circulation" }],
+		["a row without an approval and without a motion", {}],
+		[
+			"a reference without a circulation",
+			{
+				kind: "meeting",
+				approved_on: "2027-01-01",
+				reference: "Vote",
+				text_hash: "h",
+			},
+		],
+		[
+			"an empty reference",
+			{ kind: "circulation", reference: "", text_hash: "h" },
+		],
+		[
+			"a reference that is too long",
+			{ kind: "circulation", reference: "x".repeat(201), text_hash: "h" },
+		],
+		[
+			"an approving protocol without a meeting approval",
+			{ kind: "circulation", approving_protocol_id: "p-x", text_hash: "h" },
+		],
 	])("refuses %s", async (_name, row) => {
 		const values = { protocol_id: "p-check", ...row };
 		// raw-sql: an insert that breaks a check constraint, as the migrating login.

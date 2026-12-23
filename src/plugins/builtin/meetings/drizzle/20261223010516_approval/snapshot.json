@@ -2,7 +2,7 @@
 	"type": "diff",
 	"version": "10",
 	"dialect": "postgres",
-	"id": "314d2e52-1660-4bd1-9401-0e5df41eb856",
+	"id": "6872e662-561b-4d50-b739-8ca28d6fa659",
 	"prevIds": ["45c622b6-6769-4980-b4f1-a314f8c1af70"],
 	"footprints": [
 		{
@@ -281,6 +281,36 @@
 				"table": "approval",
 				"name": "approval_hash",
 				"value": "\"kind\" IS NULL OR \"text_hash\" IS NOT NULL",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_present",
+				"value": "\"kind\" IS NOT NULL OR \"motion_id\" IS NOT NULL",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_reference",
+				"value": "\"reference\" IS NULL OR (\"kind\" = 'circulation' AND char_length(\"reference\") BETWEEN 1 AND 200)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "approval",
+				"name": "approval_approving_protocol",
+				"value": "\"approving_protocol_id\" IS NULL OR \"kind\" = 'meeting'",
 				"entityType": "checks"
 			}
 		}

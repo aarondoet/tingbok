@@ -69,6 +69,21 @@ export const approval = meetingsSchema.table(
 			// raw-sql: a check constraint, which Drizzle takes only as SQL.
 			sql`${table.kind} IS NULL OR ${table.textHash} IS NOT NULL`,
 		),
+		check(
+			"approval_present",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`${table.kind} IS NOT NULL OR ${table.motionId} IS NOT NULL`,
+		),
+		check(
+			"approval_reference",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`${table.reference} IS NULL OR (${table.kind} = 'circulation' AND char_length(${table.reference}) BETWEEN 1 AND 200)`,
+		),
+		check(
+			"approval_approving_protocol",
+			// raw-sql: a check constraint, which Drizzle takes only as SQL.
+			sql`${table.approvingProtocolId} IS NULL OR ${table.kind} = 'meeting'`,
+		),
 		index("approval_motion_id").on(table.motionId),
 		index("approval_approving_protocol_id").on(table.approvingProtocolId),
 	],

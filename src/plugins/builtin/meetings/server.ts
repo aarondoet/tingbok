@@ -44,6 +44,16 @@ const APPROVING_CHOICES = 200;
 
 const isoDate = v.pipe(v.string(), v.isoDate());
 
+/** The reference of an approval by circulation, from an editor or a plugin: trimmed, and none when empty. */
+const circulationReference = v.optional(
+	v.pipe(
+		v.string(),
+		v.trim(),
+		v.maxLength(APPROVAL_REFERENCE_MAX),
+		v.transform((text) => (text === "" ? undefined : text)),
+	),
+);
+
 /** An approval as the editors' panel reads it. */
 const approvalOutput = v.object({
 	state: v.picklist(["unapproved", "approved", "circulation"]),
@@ -92,9 +102,7 @@ const declared = {
 			v.object({
 				protocolId: v.string(),
 				kind: v.literal("circulation"),
-				reference: v.optional(
-					v.pipe(v.string(), v.trim(), v.maxLength(APPROVAL_REFERENCE_MAX)),
-				),
+				reference: circulationReference,
 			}),
 			v.object({
 				protocolId: v.string(),
@@ -402,7 +410,9 @@ export default defineServer({
 		const exported: MeetingsExports = {
 			meetingUrlOf: (protocolId: string) => meetingUrlOf(ports(), protocolId),
 			// What a circulation plugin calls when a resolution by circulation approved the minutes.
-			approveByCirculation: async (protocolId, reference) => {
+			approveByCirculation: async (protocolId, given) => {
+				// The same check as the action's: a reference that is too long throws.
+				const reference = v.parse(circulationReference, given);
 				const summary = await ctx.protocols.get(protocolId);
 				if (summary?.status !== "published") return { approved: false };
 				await ctx.db.transaction((tx) =>

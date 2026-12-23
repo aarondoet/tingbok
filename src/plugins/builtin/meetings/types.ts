@@ -11,8 +11,8 @@ export interface MeetingsExports {
 	meetingUrlOf(protocolId: string): Promise<string | undefined>;
 	/**
 	 * Records that a resolution by circulation approved the minutes of a published protocol, with an optional
-	 * reference (at most 200 characters; shown to editors, never on the badge). It replaces any other approval
-	 * and its motion link. `approved` is false when the protocol is not published (or unknown).
+	 * reference (trimmed, at most 200 characters, else it throws; shown to editors, never on the badge). It replaces
+	 * any other approval and its motion link. `approved` is false when the protocol is not published (or unknown).
 	 */
 	approveByCirculation(
 		protocolId: string,
