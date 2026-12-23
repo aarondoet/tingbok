@@ -5,10 +5,13 @@ import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { motionBlock } from "./block.ts";
 import {
 	issuedOnly,
+	motionBlocksOf,
 	motionsOf,
 	occurrencesOf,
 	stateOf,
+	talliesOf,
 	tallyOf,
+	voteTimesOf,
 	votersOf,
 	votesValue,
 } from "./model.ts";
@@ -80,6 +83,57 @@ describe("motionsOf", () => {
 		expect(found.appearances).toMatchObject([
 			{ motionId: "M-2", kind: "reference", access: "internal" },
 		]);
+	});
+});
+
+describe("the vote's time, weighted votes and casting vote", () => {
+	it("reads them when they are well formed", () => {
+		const found = motionsOf(
+			tree(
+				[
+					motion(
+						'id: M-1\nvotes: 5/5/0\nweightedVotes: 60/40/0\ntime: "19:05"\ncasting: for',
+					),
+					motion(
+						'id: M-2\nvotes: 1/0/0\nweightedVotes: 6/4\ntime: "25:00"\ncasting: maybe',
+					),
+				].join("\n\n"),
+			),
+		);
+		const [first, second] = occurrencesOf(found);
+		expect(first!.values).toMatchObject({
+			weightedVotes: "60/40/0",
+			time: "19:05",
+			casting: "for",
+		});
+		expect(second!.values).not.toHaveProperty("weightedVotes");
+		expect(second!.values).not.toHaveProperty("time");
+		expect(second!.values).not.toHaveProperty("casting");
+	});
+
+	it("counts every named voter as one head without the attendance, and no weights", () => {
+		expect(
+			talliesOf({ for: ["anna", "ben"], against: ["carl"] }, undefined),
+		).toEqual({
+			heads: { for: 2, against: 1, abstain: 0 },
+		});
+	});
+
+	it("collects the times of the votes in a tree, each once", () => {
+		expect(
+			voteTimesOf(
+				tree(
+					[
+						motion('id: M-1\ntime: "19:05"'),
+						"> " + motion('id: M-2\ntime: "19:05"').replaceAll("\n", "\n> "),
+						motion('id: M-3\ntime: "20:30"', "Paint it", "decision"),
+						motion('id: M-4\ntime: "7pm"'),
+						motion("id: M-5"),
+						"```js\nconst time = 1;\n```",
+					].join("\n\n"),
+				),
+			),
+		).toEqual(["19:05", "20:30"]);
 	});
 });
 
@@ -209,5 +263,6 @@ describe("a tree made by hand", () => {
 		const found = occurrencesOf(motionsOf(made));
 		expect(found.map((entry) => entry.motionId)).toEqual(["M-1"]);
 		expect(found[0]!.values.body).toBe(undefined);
+		expect(motionBlocksOf(made)).toEqual([{}, { id: "M-1" }]);
 	});
 });

@@ -1,8 +1,12 @@
 /*
  * The plugin's own lint rules, beside the core rules about motions. `builtin:motions/
  * outside-proposer-group` (warn): the meeting type limits proposers to a people group and one is not in it.
- * `builtin:motions/vote-total` (info): more votes were counted than members are listed as attending. Both
- * are pure: the people and the type's settings come with the rule context.
+ * `builtin:motions/vote-total` (info): more votes were counted than members are listed as attending.
+ * `builtin:motions/below-quorum` (warn): a vote was taken below its category's quorum.
+ * `builtin:motions/casting-vote` (warn): a casting vote is given where the category allows none, or where
+ * the votes are not tied. `builtin:motions/weighted-votes` (warn): votes by weight are given where the
+ * category counts no weights. All are pure: the people, the type's settings and the quorum come with the rule
+ * context.
  */
 import {
 	attendeesOf,
@@ -13,14 +17,23 @@ import {
 	attendanceOf,
 } from "@tingbok/plugin-sdk";
 import { parse as parseYaml } from "yaml";
-import { isMotionLang, votesValue } from "./model.ts";
-import { PLACEHOLDER } from "./block.ts";
+import { isMotionLang, tallyOf, votesValue } from "./model.ts";
+import { COMPACT_VOTES, PLACEHOLDER } from "./block.ts";
 
 export const PROPOSER_GROUP_RULE = "builtin:motions/outside-proposer-group";
 export const PROPOSER_GROUP_MESSAGE =
 	"plugin_builtin_motions_outside_proposer_group";
 export const VOTE_TOTAL_RULE = "builtin:motions/vote-total";
 export const VOTE_TOTAL_MESSAGE = "plugin_builtin_motions_vote_total";
+export const BELOW_QUORUM_RULE = "builtin:motions/below-quorum";
+export const BELOW_QUORUM_MESSAGE = "plugin_builtin_motions_vote_below_quorum";
+export const CASTING_RULE = "builtin:motions/casting-vote";
+export const CASTING_NOT_ALLOWED_MESSAGE =
+	"plugin_builtin_motions_casting_not_allowed";
+export const CASTING_NO_TIE_MESSAGE = "plugin_builtin_motions_casting_no_tie";
+export const WEIGHTED_VOTES_RULE = "builtin:motions/weighted-votes";
+export const WEIGHTED_VOTES_MESSAGE =
+	"plugin_builtin_motions_weighted_votes_unused";
 
 type Position = {
 	start: { line: number; offset?: number };
@@ -146,6 +159,108 @@ export function voteTotal(
 							key: VOTE_TOTAL_MESSAGE,
 							inputs: { total, members },
 						},
+					},
+				];
+	});
+}
+
+export function belowQuorum(
+	tree: SyntaxRoot,
+	ctx: RuleContext,
+): PluginDiagnostic[] {
+	const below = new Set(ctx.motions?.belowQuorum ?? []);
+	return motionsIn(tree).flatMap(({ data, anchor }) =>
+		typeof data.id === "string" &&
+		below.has(data.id) &&
+		votesValue(data.votes) !== undefined
+			? [
+					{
+						ruleId: BELOW_QUORUM_RULE,
+						anchor,
+						message: { key: BELOW_QUORUM_MESSAGE, inputs: { id: data.id } },
+					},
+				]
+			: [],
+	);
+}
+
+/** Whether counts that are known show more for than against or the other way round. */
+function untied(votes: unknown): boolean {
+	const value = votesValue(votes);
+	const tally = value === undefined ? undefined : tallyOf(value);
+	return (
+		tally !== undefined &&
+		typeof tally.for === "number" &&
+		tally.for !== tally.against
+	);
+}
+
+/** The category that judges a motion: its own, the one it inherits, or the type's default. */
+function categoryOf(
+	data: Record<string, unknown>,
+	motions: NonNullable<RuleContext["motions"]>,
+) {
+	const key =
+		(typeof data.category === "string" ? data.category : undefined) ??
+		(typeof data.id === "string"
+			? motions.inheritedCategories[data.id]
+			: undefined) ??
+		motions.type.defaultCategory;
+	return motions.categories.find((entry) => entry.key === key);
+}
+
+export function castingVote(
+	tree: SyntaxRoot,
+	ctx: RuleContext,
+): PluginDiagnostic[] {
+	const motions = ctx.motions;
+	if (motions === undefined) return [];
+	return motionsIn(tree).flatMap(({ data, anchor }): PluginDiagnostic[] => {
+		if (data.casting === undefined) return [];
+		// An unknown category is another rule's warning.
+		const category = categoryOf(data, motions);
+		if (category === undefined) return [];
+		const weighted =
+			typeof data.weightedVotes === "string" &&
+			COMPACT_VOTES.test(data.weightedVotes)
+				? data.weightedVotes
+				: undefined;
+		// Named votes of a weighted category tie or not by weights only the server knows.
+		const counted = category.weighted === true ? weighted : data.votes;
+		const message =
+			category.castingVote !== true
+				? CASTING_NOT_ALLOWED_MESSAGE
+				: untied(counted)
+					? CASTING_NO_TIE_MESSAGE
+					: undefined;
+		return message === undefined
+			? []
+			: [
+					{
+						ruleId: CASTING_RULE,
+						anchor,
+						message: { key: message, inputs: {} },
+					},
+				];
+	});
+}
+
+export function weightedVotes(
+	tree: SyntaxRoot,
+	ctx: RuleContext,
+): PluginDiagnostic[] {
+	const motions = ctx.motions;
+	if (motions === undefined) return [];
+	return motionsIn(tree).flatMap(({ data, anchor }): PluginDiagnostic[] => {
+		if (data.weightedVotes === undefined) return [];
+		const category = categoryOf(data, motions);
+		return category === undefined || category.weighted === true
+			? []
+			: [
+					{
+						ruleId: WEIGHTED_VOTES_RULE,
+						anchor,
+						message: { key: WEIGHTED_VOTES_MESSAGE, inputs: {} },
 					},
 				];
 	});

@@ -40,6 +40,8 @@ const REASONS: Record<ProposalReason, () => string> = {
 	"no-members": m.reason_no_members,
 	quorum: m.reason_quorum,
 	placeholder: m.reason_placeholder,
+	"weighted-votes": m.reason_weighted_votes,
+	casting: m.reason_casting,
 	"placeholder-not-allowed": m.reason_placeholder_not_allowed,
 	"unknown-category": m.reason_unknown_category,
 };

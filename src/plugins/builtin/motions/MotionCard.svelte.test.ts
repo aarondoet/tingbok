@@ -124,6 +124,83 @@ describe("the motion card", () => {
 		});
 	});
 
+	it("shows the votes by weight and warns below a presumed quorum", async () => {
+		const { screen } = await mount({
+			card: () => ({
+				...full,
+				weightedTally: { for: 120, against: 30, abstain: 10 },
+				outcome: { status: "accepted", yes: 2, belowQuorum: true },
+				weighted: true,
+				castingVote: true,
+			}),
+		});
+		await expect
+			.element(screen.getByText(/By vote weight: .*120 for, 30 against/))
+			.toBeVisible();
+		await expect.element(screen.getByText(/Not quorate\./)).toBeVisible();
+		await screen.getByText("Record vote").click();
+		await expect
+			.element(screen.getByRole("textbox", { name: "Votes by weight" }))
+			.toBeVisible();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("records the time, the votes by weight and the casting vote, and removes emptied ones", async () => {
+		const { screen, call } = await mount({
+			card: () => ({ ...full, weighted: true, castingVote: true }),
+			record: () => ({ changed: true }),
+			pickPeople: () => ({ people: [], groups: [] }),
+		});
+		await screen.getByText("Record vote").click();
+		await screen
+			.getByRole("textbox", { name: "Time of the vote" })
+			.fill("19:05");
+		await screen
+			.getByRole("textbox", { name: "Votes by weight" })
+			.fill("120/30/10");
+		await screen
+			.getByRole("combobox", { name: "Chair's casting vote" })
+			.selectOptions("for");
+		await screen.getByRole("button", { name: "Save vote" }).click();
+		await settle();
+		expect(call.mock.calls.find((entry) => entry[1] === "record")![2]).toEqual({
+			protocolId: "p-1",
+			id: "M-4",
+			time: "19:05",
+			weightedVotes: "120/30/10",
+			casting: "for",
+		});
+	});
+
+	it("removes an emptied time, votes by weight and casting vote", async () => {
+		const { screen, call } = await mount({
+			card: () => ({
+				...full,
+				time: "19:05",
+				weightedVotes: "120/30/10",
+				casting: "against",
+			}),
+			record: () => ({ changed: true }),
+			pickPeople: () => ({ people: [], groups: [] }),
+		});
+		await screen.getByText("Record vote").click();
+		// The fields stay while they hold a value, even where the category no longer reads it.
+		await screen.getByRole("textbox", { name: "Time of the vote" }).fill("");
+		await screen.getByRole("textbox", { name: "Votes by weight" }).fill("");
+		await screen
+			.getByRole("combobox", { name: "Chair's casting vote" })
+			.selectOptions("");
+		await screen.getByRole("button", { name: "Save vote" }).click();
+		await settle();
+		expect(call.mock.calls.find((entry) => entry[1] === "record")![2]).toEqual({
+			protocolId: "p-1",
+			id: "M-4",
+			time: null,
+			weightedVotes: null,
+			casting: null,
+		});
+	});
+
 	it("sends the proposers that are left after one was removed", async () => {
 		const { screen, call } = await mount({
 			card: () => ({ ...full, votes: undefined, tally: undefined }),

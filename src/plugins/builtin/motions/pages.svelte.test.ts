@@ -454,9 +454,14 @@ describe("the vote categories", () => {
 				key: "simple",
 				label: "Simple majority",
 				rule: {
-					basis: "cast",
-					threshold: { num: 1, den: 2, strict: true },
-					abstentions: "ignore",
+					conditions: [
+						{
+							kind: "share",
+							basis: "cast",
+							threshold: { num: 1, den: 2, strict: true },
+							abstentions: "ignore",
+						},
+					],
 				},
 				autoApply: false,
 			},
@@ -468,39 +473,79 @@ describe("the vote categories", () => {
 			categories: () => stored,
 			saveCategories: () => ({ inUse: [] }),
 		});
+		// The stored category shows its one condition.
+		const first = screen.getByRole("group", { name: "Category 1" });
+		await expect
+			.element(first.getByRole("group", { name: "Condition 1" }))
+			.toBeVisible();
 		await screen.getByRole("button", { name: "Add category" }).click();
 		await screen.getByRole("button", { name: "Save categories" }).click();
 		await expect.element(screen.getByText(/Check this category/)).toBeVisible();
 
 		await screen.getByRole("textbox", { name: "Name" }).nth(1).fill("Two");
 		await screen.getByRole("textbox", { name: "Key" }).nth(1).fill("two");
-		await screen
-			.getByRole("checkbox", { name: "Limit the abstentions" })
-			.nth(1)
+		const second = screen.getByRole("group", { name: "Category 2" });
+		await second
+			.getByRole("button", { name: "Add a condition to category 2" })
 			.click();
+		await second
+			.getByRole("button", { name: "Add a condition to category 2" })
+			.click();
+		await second
+			.getByRole("combobox", { name: "Quorum", exact: true })
+			.selectOptions("own");
 		await forEachPointer(async () => {
 			await expectNoAxeViolationsInBothThemes(screen.container);
 		});
-		const second = screen.getByRole("group", { name: "Category 2" });
-		const field = (name: string) =>
-			second.getByRole("textbox", { name, exact: true });
-		await field("Yes votes needed: numerator").fill("2");
-		await field("Denominator").fill("3");
-		await field("At most: numerator").fill("1");
-		await field("Limit denominator").fill("4");
-		await field("Quorum").fill("3");
+		const condition = (number: number) =>
+			second.getByRole("group", { name: `Condition ${number}` });
+		const field = (number: number, name: string) =>
+			condition(number).getByRole("textbox", { name, exact: true });
+		await field(1, "Yes votes needed: numerator").fill("2");
+		await field(1, "Denominator").fill("3");
 		for (const [name, value] of [
 			["Of", "present"],
 			["Abstentions", "against"],
-			["Limit of", "members"],
 		] as const) {
-			await second
+			await condition(1)
 				.getByRole("combobox", { name, exact: true })
 				.selectOptions(value);
 		}
+		await condition(1)
+			.getByRole("checkbox", {
+				name: "The fraction must be exceeded, not only reached",
+			})
+			.click();
+		await condition(2)
+			.getByRole("combobox", { name: "Kind" })
+			.selectOptions("abstentions");
+		await field(2, "At most: numerator").fill("1");
+		await field(2, "Limit denominator").fill("4");
+		await condition(2)
+			.getByRole("combobox", { name: "Limit of", exact: true })
+			.selectOptions("members");
+		await condition(2)
+			.getByRole("checkbox", { name: "Must stay below the limit" })
+			.click();
+		await condition(3)
+			.getByRole("combobox", { name: "Kind" })
+			.selectOptions("count");
+		await field(3, "Yes votes at least").fill("3");
+		await condition(3)
+			.getByRole("checkbox", { name: "Count vote weights instead of heads" })
+			.click();
+		await second
+			.getByRole("textbox", { name: "Least number of members present" })
+			.fill("3");
+		await second
+			.getByRole("textbox", { name: "Share of all members: numerator" })
+			.fill("1");
+		await second.getByRole("textbox", { name: "Share denominator" }).fill("2");
 		for (const name of [
-			"The fraction must be exceeded, not only reached",
-			"Must stay below the limit",
+			"More than the share, not only reaching it",
+			"Share by vote weight instead of heads",
+			"Presumed: below the quorum, still propose the outcome, with a warning",
+			"The chair's casting vote decides a tie",
 			"Write the outcome into the protocol automatically",
 			"Allow the majority placeholder M",
 		]) {
@@ -509,7 +554,80 @@ describe("the vote categories", () => {
 		await screen.getByRole("button", { name: "Save categories" }).click();
 		await expect.element(screen.getByText("Saved.")).toBeVisible();
 		expect(call.mock.lastCall![2]).toMatchObject({
-			categories: [{ key: "simple" }, { key: "two", label: "Two" }],
+			categories: [
+				{
+					key: "simple",
+					rule: { conditions: [{ kind: "share", basis: "cast" }] },
+				},
+				{
+					key: "two",
+					label: "Two",
+					rule: {
+						conditions: [
+							{
+								kind: "share",
+								basis: "present",
+								threshold: { num: 2, den: 3, strict: false },
+								abstentions: "against",
+							},
+							{
+								kind: "abstentions",
+								max: { num: 1, den: 4, strict: true },
+								of: "members",
+							},
+							{ kind: "count", min: 3, weighted: true },
+						],
+						quorum: {
+							min: 3,
+							fraction: { num: 1, den: 2, strict: true },
+							weighted: true,
+							presumed: true,
+						},
+						tie: "chair",
+					},
+					autoApply: true,
+					allowMajorityPlaceholder: true,
+				},
+			],
+		});
+	});
+
+	it("removes a condition, and offers no removal of the last one", async () => {
+		const { screen, call } = await mount(MotionCategories, {
+			categories: () => stored,
+			saveCategories: () => ({ inUse: [] }),
+		});
+		const first = screen.getByRole("group", { name: "Category 1" });
+		await expect
+			.element(first.getByRole("button", { name: "Remove condition 1" }))
+			.not.toBeInTheDocument();
+		await first
+			.getByRole("button", { name: "Add a condition to category 1" })
+			.click();
+		await first
+			.getByRole("group", { name: "Condition 2" })
+			.getByRole("combobox", { name: "Kind" })
+			.selectOptions("count");
+		await first.getByRole("button", { name: "Remove condition 1" }).click();
+		await first
+			.getByRole("combobox", { name: "Quorum", exact: true })
+			.selectOptions("meeting");
+		await expect
+			.element(
+				first.getByRole("textbox", { name: "Least number of members present" }),
+			)
+			.not.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Save categories" }).click();
+		await expect.element(screen.getByText("Saved.")).toBeVisible();
+		expect(call.mock.lastCall![2]).toMatchObject({
+			categories: [
+				{
+					rule: {
+						conditions: [{ kind: "count", min: 1 }],
+						quorum: { meeting: true },
+					},
+				},
+			],
 		});
 	});
 

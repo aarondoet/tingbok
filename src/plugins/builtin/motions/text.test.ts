@@ -4,7 +4,7 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import en from "./messages/en.json" with { type: "json" };
 import { votesSchema } from "./block.ts";
-import { populationsOf } from "./category.ts";
+import { isWeighted, legacyToRule, populationsOf } from "./category.ts";
 import { votesText } from "./labels.ts";
 import manifest from "./manifest.ts";
 import { syntaxContributions } from "@tingbok/plugin-sdk";
@@ -32,13 +32,60 @@ describe("votes that list voters", () => {
 describe("the head counts a rule reads", () => {
 	it("counts an abstention limit without a basis against the votes cast", () => {
 		expect(
-			populationsOf({
-				basis: "cast",
-				threshold: { num: 1, den: 2 },
-				abstentions: "ignore",
-				maxAbstention: { num: 1, den: 2 },
-			}),
+			populationsOf(
+				legacyToRule({
+					basis: "cast",
+					threshold: { num: 1, den: 2 },
+					abstentions: "ignore",
+					maxAbstention: { num: 1, den: 2 },
+				}),
+			),
 		).toEqual({ present: false, members: false });
+	});
+
+	it("reads the bases of the conditions and the quorum", () => {
+		const share = {
+			kind: "share",
+			basis: "cast",
+			threshold: { num: 1, den: 2 },
+			abstentions: "ignore",
+		} as const;
+		expect(
+			populationsOf({
+				conditions: [
+					share,
+					{ kind: "abstentions", max: { num: 1, den: 2 }, of: "members" },
+				],
+			}),
+		).toEqual({ present: false, members: true });
+		expect(
+			populationsOf({
+				conditions: [{ kind: "count", min: 1 }],
+				quorum: { min: 3 },
+			}),
+		).toEqual({ present: true, members: false });
+		expect(
+			populationsOf({
+				conditions: [share],
+				quorum: { fraction: { num: 1, den: 2 } },
+			}),
+		).toEqual({ present: true, members: true });
+		expect(
+			populationsOf({ conditions: [share], quorum: { meeting: true } }),
+		).toEqual({ present: true, members: false });
+		expect(isWeighted({ conditions: [share] })).toBe(false);
+		expect(isWeighted({ conditions: [share], quorum: { meeting: true } })).toBe(
+			false,
+		);
+		expect(
+			isWeighted({
+				conditions: [share],
+				quorum: { fraction: { num: 1, den: 2 }, weighted: true },
+			}),
+		).toBe(true);
+		expect(isWeighted({ conditions: [{ ...share, weighted: true }] })).toBe(
+			true,
+		);
 	});
 });
 

@@ -6,9 +6,14 @@ const simple: Category = {
 	key: "simple",
 	label: "Simple majority",
 	rule: {
-		basis: "cast",
-		threshold: { num: 1, den: 2, strict: true },
-		abstentions: "ignore",
+		conditions: [
+			{
+				kind: "share",
+				basis: "cast",
+				threshold: { num: 1, den: 2, strict: true },
+				abstentions: "ignore",
+			},
+		],
 	},
 	autoApply: false,
 	allowMajorityPlaceholder: true,
@@ -22,7 +27,7 @@ const strictOnly: Category = {
 const facts = (over: Partial<ProposalFacts> = {}): ProposalFacts => ({
 	categories: [simple, strictOnly],
 	type: { allowMajorityPlaceholder: true },
-	population: {},
+	at: () => ({ population: {} }),
 	isGuest: (name) => name === "gus",
 	...over,
 });
@@ -91,6 +96,86 @@ describe("proposalOf", () => {
 		).toEqual({ status: undefined, reason: "placeholder-not-allowed" });
 		expect(
 			proposalOf({ votes: { for: "M" }, category: "simple" }, facts()).outcome,
+		).toEqual({ status: undefined, reason: "placeholder-not-allowed" });
+	});
+
+	it("counts the voters a name stands for, and the weights, at the time of the vote", () => {
+		const weighted: Category = {
+			...simple,
+			key: "weighted",
+			rule: {
+				conditions: [
+					...simple.rule.conditions,
+					{
+						kind: "share",
+						basis: "members",
+						threshold: { num: 1, den: 2, strict: true },
+						abstentions: "ignore",
+						weighted: true,
+					},
+				],
+				tie: "chair",
+			},
+		};
+		const voters: Record<string, { heads: number; weight: number }> = {
+			anna: { heads: 2, weight: 60 },
+			bea: { heads: 1, weight: 10 },
+		};
+		const at = (time?: string) =>
+			time === "19:00"
+				? {
+						population: { members: 5, membersWeight: 100 },
+						voterOf: (name: string) => voters[name],
+					}
+				: { population: {} };
+		expect(
+			proposalOf(
+				{
+					votes: { for: ["anna"], against: ["bea", "gus"] },
+					category: "weighted",
+					time: "19:00",
+				},
+				facts({ categories: [weighted], at }),
+			),
+		).toEqual({
+			category: { key: "weighted", label: "Simple majority", isDefault: false },
+			tally: { for: 2, against: 1, abstain: 0 },
+			weightedTally: { for: 60, against: 10, abstain: 0 },
+			outcome: { status: "accepted", yes: 2, weightedYes: 60 },
+		});
+		// Without the voters, a weighted condition has no outcome; compact weighted votes give one.
+		expect(
+			proposalOf(
+				{ votes: { for: ["anna"] }, category: "weighted" },
+				facts({ categories: [weighted], at }),
+			).outcome,
+		).toEqual({ status: undefined, reason: "no-members" });
+		expect(
+			proposalOf(
+				{
+					votes: "3/3/0",
+					weightedVotes: "51/49/0",
+					casting: "for",
+					category: "weighted",
+					time: "19:00",
+				},
+				facts({ categories: [weighted], at }),
+			).outcome,
+		).toEqual({ status: "accepted", yes: 3, weightedYes: 51 });
+		// M in the weighted votes needs the category and the type to allow the placeholder.
+		expect(
+			proposalOf(
+				{
+					votes: "3/1/0",
+					weightedVotes: "M/1/0",
+					category: "weighted",
+					time: "19:00",
+				},
+				facts({
+					categories: [{ ...weighted, allowMajorityPlaceholder: false }],
+					at,
+				}),
+			).outcome,
 		).toEqual({ status: undefined, reason: "placeholder-not-allowed" });
 	});
 });

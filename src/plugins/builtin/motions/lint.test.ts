@@ -8,7 +8,16 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { parse } from "../../../lib/syntax/parse.ts";
 import { lintRoot } from "../../../lib/syntax/lint.ts";
-import { outsideProposerGroup, voteTotal } from "./lint.ts";
+import {
+	BELOW_QUORUM_RULE,
+	belowQuorum,
+	CASTING_RULE,
+	castingVote,
+	outsideProposerGroup,
+	voteTotal,
+	WEIGHTED_VOTES_RULE,
+	weightedVotes,
+} from "./lint.ts";
 import manifest from "./manifest.ts";
 
 const registry = createSyntaxRegistry(
@@ -113,6 +122,139 @@ describe("blocks the rules cannot read", () => {
 				context(true),
 			),
 		).toEqual([]);
+	});
+});
+
+describe("votes below the quorum", () => {
+	const quorate = (below: string[] | undefined) =>
+		({
+			motions: { ...(below === undefined ? {} : { belowQuorum: below }) },
+		}) as unknown as RuleContext;
+
+	it("warns about a vote the server found below the quorum", () => {
+		const text = [
+			motion("id: M-1\nvotes: 1/0/0"),
+			motion("id: M-2\nvotes: 1/0/0"),
+			motion("id: M-3"),
+			motion("votes: 1/0/0"),
+		].join("\n");
+		expect(belowQuorum(tree(text), quorate(["M-1", "M-3"]))).toEqual([
+			{
+				ruleId: BELOW_QUORUM_RULE,
+				anchor: expect.any(Object),
+				message: {
+					key: "plugin_builtin_motions_vote_below_quorum",
+					inputs: { id: "M-1" },
+				},
+			},
+		]);
+		expect(belowQuorum(tree(text), quorate(undefined))).toEqual([]);
+		expect(belowQuorum(tree(text), {} as RuleContext)).toEqual([]);
+	});
+});
+
+describe("the casting vote", () => {
+	const categories = [
+		{ key: "chair", castingVote: true },
+		{ key: "plain" },
+		{ key: "shares", castingVote: true, weighted: true },
+	];
+	const withCategories = (defaultCategory?: string) =>
+		({
+			motions: {
+				categories,
+				type: defaultCategory === undefined ? {} : { defaultCategory },
+				inheritedCategories: { "M-9": "plain" },
+			},
+		}) as unknown as RuleContext;
+	const messages = (text: string, ctx = withCategories("chair")) =>
+		castingVote(tree(text), ctx).map((found) => {
+			expect(found.ruleId).toBe(CASTING_RULE);
+			// The motion the warning is anchored to, by the ID its text gives.
+			const { start, end } = found.anchor!.offsets!;
+			const id = /id: (M-\d+)/.exec(text.slice(start, end))?.[1] ?? "new";
+			return [id, found.message.key];
+		});
+
+	it("warns where the category allows none, and where the votes are not tied", () => {
+		expect(
+			messages(
+				[
+					motion("id: M-1\nvotes: 2/2/1\ncasting: for"),
+					motion("id: M-2\nvotes: 3/2/0\ncasting: for"),
+					motion("id: M-3\nvotes: 2/2/0\ncasting: for\ncategory: plain"),
+					// Inherits its category from an earlier occurrence.
+					motion("id: M-9\nvotes: 2/2/0\ncasting: against"),
+					motion("id: M-4\nvotes: 3/2/0"),
+				].join("\n"),
+			),
+		).toEqual([
+			["M-2", "plugin_builtin_motions_casting_no_tie"],
+			["M-3", "plugin_builtin_motions_casting_not_allowed"],
+			["M-9", "plugin_builtin_motions_casting_not_allowed"],
+		]);
+	});
+
+	it("reads a weighted category's tie from the votes by weight, and leaves alone what it cannot tell", () => {
+		expect(
+			messages(
+				[
+					motion(
+						"id: M-1\nvotes: 3/2/0\nweightedVotes: 4/4/0\ncasting: for\ncategory: shares",
+					),
+					motion(
+						"id: M-2\nvotes: 2/2/0\nweightedVotes: 5/4/0\ncasting: for\ncategory: shares",
+					),
+					// Named votes without weights, `M`, and a category nobody knows.
+					motion(
+						"id: M-3\nvotes: { for: [anna], against: [bea, gus] }\ncasting: for\ncategory: shares",
+					),
+					motion("id: M-4\nvotes: M/2/0\ncasting: for"),
+					motion("id: M-5\nvotes: 3/2/0\ncasting: for\ncategory: gone"),
+					motion("votes: 3/2/0\ncasting: for"),
+				].join("\n"),
+			),
+		).toEqual([
+			["M-2", "plugin_builtin_motions_casting_no_tie"],
+			["new", "plugin_builtin_motions_casting_no_tie"],
+		]);
+		expect(
+			messages(motion("id: M-1\nvotes: 3/2/0\ncasting: for"), withCategories()),
+		).toEqual([]);
+		expect(
+			castingVote(tree(motion("casting: for")), {} as RuleContext),
+		).toEqual([]);
+	});
+});
+
+describe("votes by weight", () => {
+	it("warns where the category counts no weights, and leaves an unknown category to another rule", () => {
+		const ctx = {
+			motions: {
+				categories: [{ key: "plain" }, { key: "shares", weighted: true }],
+				type: { defaultCategory: "plain" },
+				inheritedCategories: {},
+			},
+		} as unknown as RuleContext;
+		const text = [
+			motion("id: M-1\nvotes: 2/1/0\nweightedVotes: 5/1/0"),
+			motion("id: M-2\nvotes: 2/1/0\nweightedVotes: 5/1/0\ncategory: shares"),
+			motion("id: M-3\nvotes: 2/1/0\nweightedVotes: 5/1/0\ncategory: gone"),
+			motion("id: M-4\nvotes: 2/1/0"),
+		].join("\n");
+		const found = weightedVotes(tree(text), ctx);
+		expect(found).toHaveLength(1);
+		expect(found[0]).toMatchObject({
+			ruleId: WEIGHTED_VOTES_RULE,
+			message: { key: "plugin_builtin_motions_weighted_votes_unused" },
+		});
+		expect(
+			text.slice(
+				found[0]!.anchor!.offsets!.start,
+				found[0]!.anchor!.offsets!.end,
+			),
+		).toContain("id: M-1");
+		expect(weightedVotes(tree(text), {} as RuleContext)).toEqual([]);
 	});
 });
 

@@ -4,7 +4,7 @@
  */
 import { PLACEHOLDER } from "./block.ts";
 import { type Category, effectiveCategory } from "./category.ts";
-import { type MotionValues, tallyOf } from "./model.ts";
+import { type MotionValues, talliesOf, type VoterWeight } from "./model.ts";
 import {
 	outcomeOf,
 	type Outcome,
@@ -19,10 +19,18 @@ export interface TypeRules {
 	allowMajorityPlaceholder: boolean;
 }
 
+/** The attendance at the time of a vote: the head counts, and the voters when they are known. */
+export interface AttendanceAt {
+	population: Population;
+	/** The voter a name in a named vote means; absent while the attendance is not known. */
+	voterOf?: (name: string) => VoterWeight | undefined;
+}
+
 export interface ProposalFacts {
 	categories: readonly Category[];
 	type: TypeRules;
-	population: Population;
+	/** The attendance at a time of the meeting (`HH:mm`), the whole meeting's without one. */
+	at(time?: string): AttendanceAt;
 	/** Whether a name in a list of voters is a guest's, who does not vote. */
 	isGuest(name: string): boolean;
 }
@@ -42,6 +50,8 @@ export interface Proposal {
 	/** The effective category; without a label it is not one of the instance's. */
 	category?: { key: string; label?: string; isDefault: boolean };
 	tally?: Tally;
+	/** The tally by weight, when it is known. */
+	weightedTally?: Tally;
 	/** Only for a motion with votes and a category. */
 	outcome?: Proposed;
 }
@@ -72,27 +82,44 @@ export function proposalOf(
 		facts.type.defaultCategory,
 	);
 	const found = facts.categories.find((entry) => entry.key === category?.key);
-	const tally =
+	const attendance = facts.at(values.time);
+	const tallies =
 		values.votes === undefined
 			? undefined
-			: tallyOf(values.votes, facts.isGuest);
+			: talliesOf(values.votes, values.weightedVotes, {
+					isGuest: facts.isGuest,
+					...(attendance.voterOf === undefined
+						? {}
+						: { voterOf: attendance.voterOf }),
+				});
 	const proposal: Proposal = {
 		...(category === undefined ? {} : { category }),
-		...(tally === undefined ? {} : { tally }),
+		...(tallies === undefined ? {} : { tally: tallies.heads }),
+		...(tallies?.weighted === undefined
+			? {}
+			: { weightedTally: tallies.weighted }),
 	};
 	if (values.votes === undefined || category === undefined) return proposal;
 	if (found === undefined) {
 		return { ...proposal, outcome: refused("unknown-category") };
 	}
-	const placeholder = tally === undefined || tally.for === PLACEHOLDER;
+	const placeholder =
+		tallies === undefined ||
+		tallies.heads.for === PLACEHOLDER ||
+		tallies.weighted?.for === PLACEHOLDER;
 	const allowed =
 		found.allowMajorityPlaceholder === true &&
 		facts.type.allowMajorityPlaceholder;
-	if (placeholder && (tally === undefined || !allowed)) {
+	if (placeholder && (tallies === undefined || !allowed)) {
 		return { ...proposal, outcome: refused("placeholder-not-allowed") };
 	}
 	return {
 		...proposal,
-		outcome: outcomeOf(found.rule, tally!, facts.population),
+		outcome: outcomeOf(
+			found.rule,
+			tallies!,
+			attendance.population,
+			values.casting,
+		),
 	};
 }

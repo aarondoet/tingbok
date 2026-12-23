@@ -4,6 +4,8 @@
  */
 import type { NodeAccess, SyntaxNode, SyntaxRoot } from "@tingbok/plugin-sdk";
 import {
+	CASTING,
+	type Casting,
 	COMPACT_VOTES,
 	DECISION_ALIAS,
 	MOTION_ID,
@@ -12,14 +14,20 @@ import {
 	PLACEHOLDER,
 	STATUSES,
 	type VoteOption,
+	VOTE_TIME,
 	type Votes,
 } from "./block.ts";
-import type { Tally } from "./outcome.ts";
+import type { Tallies, Tally } from "./outcome.ts";
 
 /** The values one occurrence writes itself. What it leaves out, it inherits. */
 export interface MotionValues {
 	status?: MotionStatus;
 	votes?: Votes;
+	/** The compact votes by weight. */
+	weightedVotes?: string;
+	/** When the vote took place, `HH:mm`. */
+	time?: string;
+	casting?: Casting;
 	category?: string;
 	/** As written, without `@`, in order. */
 	proposers?: string[];
@@ -53,6 +61,9 @@ export interface ProtocolMotions {
 export interface MotionState {
 	status?: MotionStatus;
 	votes?: Votes;
+	weightedVotes?: string;
+	time?: string;
+	casting?: Casting;
 	category?: string;
 	proposers: string[];
 	tags: string[];
@@ -149,6 +160,23 @@ function valuesOf(
 		STATUSES.find((candidate) => candidate === fields.status),
 	);
 	put("votes", votesValue(fields.votes));
+	put(
+		"weightedVotes",
+		typeof fields.weightedVotes === "string" &&
+			COMPACT_VOTES.test(fields.weightedVotes)
+			? fields.weightedVotes
+			: undefined,
+	);
+	put(
+		"time",
+		typeof fields.time === "string" && VOTE_TIME.test(fields.time)
+			? fields.time
+			: undefined,
+	);
+	put(
+		"casting",
+		CASTING.find((candidate) => candidate === fields.casting),
+	);
 	const category = fields.category;
 	put(
 		"category",
@@ -283,4 +311,74 @@ export function tallyOf(
 		if (!isGuest(name)) counts[option] += 1;
 	}
 	return counts;
+}
+
+/** What one name in a named vote stands for: its heads (itself and those it represents) and their weight. */
+export interface VoterWeight {
+	heads: number;
+	weight: number;
+}
+
+/**
+ * The tallies of a vote, by heads and by weight. Compact votes give the heads, and `weightedVotes` the weights.
+ * Named votes give both from the voters at the time of the vote: a name counts for the heads and the weight it
+ * stands for (a proxy holder for those it represents too). A name that is no voter counts one head, unless it
+ * is a guest's, and leaves the weight unknown; so does a vote without the voters. Undefined where `tallyOf` is.
+ */
+export function talliesOf(
+	votes: Votes,
+	weightedVotes: string | undefined,
+	options: {
+		isGuest?: (name: string) => boolean;
+		/** The voter a name means; absent when the attendance is not known. */
+		voterOf?: (name: string) => VoterWeight | undefined;
+	} = {},
+): Tallies | undefined {
+	const isGuest = options.isGuest ?? (() => false);
+	const heads = tallyOf(votes, isGuest);
+	if (heads === undefined) return undefined;
+	if (typeof votes === "string") {
+		const weighted =
+			weightedVotes === undefined ? undefined : tallyOf(weightedVotes);
+		return { heads, ...(weighted === undefined ? {} : { weighted }) };
+	}
+	const voterOf = options.voterOf;
+	const counts = { for: 0, against: 0, abstain: 0 };
+	const weights = { for: 0, against: 0, abstain: 0 };
+	let known = voterOf !== undefined;
+	for (const [option, name] of votersOf(votes)) {
+		const voter = voterOf?.(name);
+		if (voter !== undefined) {
+			counts[option] += voter.heads;
+			weights[option] += voter.weight;
+		} else if (!isGuest(name)) {
+			counts[option] += 1;
+			known = false;
+		}
+	}
+	return { heads: counts, ...(known ? { weighted: weights } : {}) };
+}
+
+/** The front matter of every motion block of a tree, nested ones included, in the order of the text. */
+export function motionBlocksOf(tree: SyntaxRoot): Record<string, unknown>[] {
+	const found: Record<string, unknown>[] = [];
+	const visit = (node: Node) => {
+		if (node.type === "block" && isMotionLang(node.lang)) {
+			found.push(
+				(node.frontMatter as { data?: Record<string, unknown> } | undefined)
+					?.data ?? {},
+			);
+		}
+		for (const child of (node.children ?? []) as Node[]) visit(child);
+	};
+	for (const child of tree.children as Node[]) visit(child);
+	return found;
+}
+
+/** The times of the votes the motion blocks of a tree record, each once. */
+export function voteTimesOf(tree: SyntaxRoot): string[] {
+	const times = motionBlocksOf(tree).flatMap(({ time }) =>
+		typeof time === "string" && VOTE_TIME.test(time) ? [time] : [],
+	);
+	return [...new Set(times)];
 }

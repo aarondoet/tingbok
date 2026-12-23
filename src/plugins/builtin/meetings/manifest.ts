@@ -73,7 +73,7 @@ export default definePlugin({
 	// Calendar events are written through the calendar plugin only; without it meetings work as before. Without
 	// motions an approval is set by hand only (no approval motion).
 	dependencies: {
-		optional: { "builtin:calendar": "^0.6.0", "builtin:motions": "^0.6.0" },
+		optional: { "builtin:calendar": "^0.6.0", "builtin:motions": "^0.7.0" },
 	},
 	permissions: [
 		{

@@ -5,6 +5,7 @@ import {
 	type MotionLintData,
 	type MotionPersonLint,
 } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
 	declared,
@@ -14,7 +15,7 @@ import {
 	status,
 } from "./actions.ts";
 import { MOTION_ID, MOTION_LANG } from "./block.ts";
-import { type Category, populationsOf } from "./category.ts";
+import { type Category, isWeighted, populationsOf } from "./category.ts";
 import { m } from "./i18n.gen.js";
 import { motion as motionTable } from "./schema.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
@@ -22,12 +23,20 @@ import {
 	fieldValues,
 	isMotionLang,
 	issuedOnly,
+	motionBlocksOf,
 	type MotionValues,
 	motionsOf,
 	occurrencesOf,
 	stateOf,
+	voteTimesOf,
 } from "./model.ts";
-import { namedCategory, type ProposalFacts, proposalOf } from "./proposal.ts";
+import {
+	type AttendanceAt,
+	namedCategory,
+	type ProposalFacts,
+	proposalOf,
+	type Proposed,
+} from "./proposal.ts";
 import {
 	loadMotionRows,
 	MOTION_KIND,
@@ -122,7 +131,7 @@ export default defineServer({
 				};
 			});
 
-		/** The head counts of a protocol's current text; what nobody recorded is left out. */
+		/** The head counts of a protocol's current text (the whole meeting's); what nobody recorded is left out. */
 		const headCounts = async (protocolId: string, typeId: string) => {
 			const found = attendance();
 			if (found === undefined) return {};
@@ -136,21 +145,78 @@ export default defineServer({
 			};
 		};
 
-		/** What judges the motions of one protocol. */
+		/**
+		 * The attendance of a protocol's current text at each of the given vote times and for the whole meeting:
+		 * the head counts with proxies and weights, the type's quorum and the voters by name. What nobody recorded
+		 * is left out; without the attendance plugin nothing is known.
+		 */
+		const attendanceFor = async (
+			protocolId: string,
+			typeId: string,
+			everyone: readonly Person[] | undefined,
+			times: readonly string[],
+		): Promise<ProposalFacts["at"]> => {
+			const found = attendance();
+			if (found === undefined) return () => ({ population: {} });
+			const [now, members, membersWeight, quorum] = await Promise.all([
+				found.headcountNow(protocolId),
+				found.expectedMembers(typeId),
+				found.expectedWeight(typeId),
+				found.quorumOf(typeId),
+			]);
+			const recorded = now.total > 0;
+			const byTime = new Map<string, AttendanceAt>();
+			for (const time of ["", ...new Set(times)]) {
+				const at = time === "" ? undefined : time;
+				const [count, voters] = await Promise.all([
+					found.countNow(protocolId, at),
+					found.votersNow(protocolId, at),
+				]);
+				const byPerson = new Map(
+					voters.map((voter) => [voter.person.personId, voter] as const),
+				);
+				byTime.set(time, {
+					population: {
+						...(recorded
+							? { present: count.members, presentWeight: count.weight }
+							: {}),
+						...(members === undefined ? {} : { members }),
+						...(membersWeight === undefined ? {} : { membersWeight }),
+						meetingQuorum: quorum ?? null,
+					},
+					// Attendance requires the people plugin, so the registry is there whenever attendance is.
+					...(recorded
+						? {
+								voterOf: (name: string) => {
+									const person = matchPerson(everyone!, name);
+									return person === undefined
+										? undefined
+										: byPerson.get(person.personId);
+								},
+							}
+						: {}),
+				});
+			}
+			// A time written after the facts were read counts the whole meeting.
+			return (time) => byTime.get(time ?? "") ?? byTime.get("")!;
+		};
+
+		/** What judges the motions of one protocol, at the given vote times. */
 		const factsFor = async (
 			protocolId: string,
 			typeId: string,
 			everyone: readonly Person[] | undefined,
+			times: readonly string[] = [],
 		): Promise<ProposalFacts> => {
-			const [{ categories }, type, population] = await Promise.all([
+			const [{ categories }, type, at] = await Promise.all([
 				global(),
 				settingsOf(typeId),
-				headCounts(protocolId, typeId),
+				attendanceFor(protocolId, typeId, everyone, times),
 			]);
 			return {
 				categories,
 				type,
-				population,
+				at,
 				isGuest: (name) =>
 					everyone !== undefined &&
 					matchPerson(everyone, name)?.kind === "guest",
@@ -565,10 +631,16 @@ export default defineServer({
 					input.protocolId,
 					summary.typeId,
 					everyone,
+					state.time === undefined ? [] : [state.time],
 				);
 				const proposal = proposalOf(
 					{
 						...(state.votes === undefined ? {} : { votes: state.votes }),
+						...(state.weightedVotes === undefined
+							? {}
+							: { weightedVotes: state.weightedVotes }),
+						...(state.time === undefined ? {} : { time: state.time }),
+						...(state.casting === undefined ? {} : { casting: state.casting }),
 						...(state.category === undefined
 							? {}
 							: { category: state.category }),
@@ -593,6 +665,20 @@ export default defineServer({
 						: { category: proposal.category }),
 					proposers: proposersOf(state.proposers, everyone),
 					...(proposal.tally === undefined ? {} : { tally: proposal.tally }),
+					...(proposal.weightedTally === undefined
+						? {}
+						: { weightedTally: proposal.weightedTally }),
+					...(state.time === undefined ? {} : { time: state.time }),
+					...(state.weightedVotes === undefined
+						? {}
+						: { weightedVotes: state.weightedVotes }),
+					...(state.casting === undefined ? {} : { casting: state.casting }),
+					...(category === undefined
+						? {}
+						: {
+								weighted: isWeighted(category.rule),
+								castingVote: category.rule.tie === "chair",
+							}),
 					...(proposal.outcome === undefined
 						? {}
 						: { outcome: proposal.outcome }),
@@ -632,6 +718,26 @@ export default defineServer({
 			return person.handle ?? person.displayName;
 		};
 
+		/** The wall-clock time (`HH:mm`) in the protocol's zone while it is the meeting's day; else nothing. */
+		const currentTime = async (protocolId: string) => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return undefined;
+			const zone = await ctx.time.getTimezone({
+				protocolId,
+				typeId: summary.typeId,
+			});
+			const here = Temporal.Now.instant().toZonedDateTimeISO(zone);
+			if (
+				Temporal.PlainDate.compare(
+					here.toPlainDate(),
+					Temporal.PlainDate.from(summary.date),
+				) !== 0
+			) {
+				return undefined;
+			}
+			return here.toPlainTime().toString({ smallestUnit: "minute" });
+		};
+
 		ctx.actions.define("record", {
 			...declared.record,
 			permission: PERMISSION_EDIT,
@@ -641,6 +747,10 @@ export default defineServer({
 					input.proposers === undefined
 						? undefined
 						: [...new Set(await Promise.all(input.proposers.map(writtenName)))];
+				const now =
+					input.votes !== undefined && input.time === undefined
+						? await currentTime(input.protocolId)
+						: undefined;
 				const written = await editMotion(
 					input.protocolId,
 					input.id,
@@ -648,6 +758,12 @@ export default defineServer({
 					(data) => {
 						const next: Record<string, unknown> = { ...data };
 						if (input.votes !== undefined) next.votes = input.votes;
+						for (const key of ["weightedVotes", "time", "casting"] as const) {
+							const value = input[key];
+							if (value === null) delete next[key];
+							else if (value !== undefined) next[key] = value;
+						}
+						if (now !== undefined && next.time === undefined) next.time = now;
 						if (input.status === "open") delete next.status;
 						else if (input.status !== undefined) next.status = input.status;
 						if (proposers !== undefined) {
@@ -669,6 +785,39 @@ export default defineServer({
 			},
 		});
 
+		/** The motions of a protocol's text whose recorded vote was taken below their category's quorum. */
+		const belowQuorumIn = async (
+			protocolId: string,
+			typeId: string,
+			everyone: readonly Person[] | undefined,
+			inherited: ReadonlyMap<string, MotionValues>,
+			version: "public" | "internal",
+		): Promise<string[]> => {
+			const tree = await ctx.protocols.readTree(protocolId, { version });
+			if (tree === undefined) return [];
+			const facts = await factsFor(
+				protocolId,
+				typeId,
+				everyone,
+				voteTimesOf(tree),
+			);
+			return motionBlocksOf(tree).flatMap((data) => {
+				const own = fieldValues(data);
+				if (typeof data.id !== "string" || own.votes === undefined) return [];
+				const category = own.category ?? inherited.get(data.id)?.category;
+				const { outcome } = proposalOf(
+					{ ...own, ...(category ? { category } : {}) },
+					facts,
+				);
+				return outcome !== undefined &&
+					(outcome.status === undefined
+						? outcome.reason === "quorum"
+						: outcome.belowQuorum === true)
+					? [data.id]
+					: [];
+			});
+		};
+
 		/**
 		 * Writes the proposed outcome into the motions of a protocol that have votes and no status of their
 		 * own: those `wanted` picks. A second run finds the status and writes nothing.
@@ -676,14 +825,18 @@ export default defineServer({
 		const applyOutcomes = async (
 			protocolId: string,
 			actor: Actor,
-			wanted: (id: unknown, category: Category) => boolean,
+			wanted: (id: unknown, category: Category, outcome: Proposed) => boolean,
 		) => {
 			const summary = await ctx.protocols.get(protocolId);
 			if (summary === undefined) return { changed: false };
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: "internal",
+			});
 			const facts = await factsFor(
 				protocolId,
 				summary.typeId,
 				await registry(),
+				tree === undefined ? [] : voteTimesOf(tree),
 			);
 			if (facts.categories.length === 0) return { changed: false };
 			const inherited = await inheritedFor(
@@ -703,18 +856,18 @@ export default defineServer({
 					const category =
 						own.category ?? inherited.get(String(data.id))?.category;
 					const proposal = proposalOf(
-						{ votes: own.votes, ...(category ? { category } : {}) },
+						{ ...own, ...(category ? { category } : {}) },
 						facts,
 					);
 					const found = facts.categories.find(
 						(entry) => entry.key === proposal.category?.key,
 					);
-					const outcome = proposal.outcome?.status;
+					const outcome = proposal.outcome;
 					return found === undefined ||
-						outcome === undefined ||
-						!wanted(data.id, found)
+						outcome?.status === undefined ||
+						!wanted(data.id, found, outcome)
 						? undefined
-						: { data: { ...data, status: outcome } };
+						: { data: { ...data, status: outcome.status } };
 				},
 			});
 		};
@@ -748,7 +901,9 @@ export default defineServer({
 			await applyOutcomes(
 				protocolId,
 				{ kind: "system" },
-				(_id, category) => category.autoApply,
+				// Below a presumed quorum the outcome is only proposed: someone decides by applying it.
+				(_id, category, outcome) =>
+					category.autoApply && !("belowQuorum" in outcome),
 			);
 		});
 
@@ -831,11 +986,23 @@ export default defineServer({
 					: [],
 			);
 			const inherited = await inheritedFor(protocolId, startsAt, actor);
+			const belowQuorum = await belowQuorumIn(
+				protocolId,
+				summary.typeId,
+				everyone,
+				inherited,
+				// The reader is told only about the motions of the text they may read.
+				(await ctx.access.canReadInternal(actor, protocolId))
+					? "internal"
+					: "public",
+			);
 			const motions: MotionLintData = {
 				categories: categories.map((category) => ({
 					key: category.key,
 					majorityPlaceholder: category.allowMajorityPlaceholder === true,
 					...populationsOf(category.rule),
+					castingVote: category.rule.tie === "chair",
+					weighted: isWeighted(category.rule),
 				})),
 				type: {
 					...(type.defaultCategory
@@ -866,6 +1033,7 @@ export default defineServer({
 						values.category === undefined ? [] : [[id, values.category]],
 					),
 				),
+				...(belowQuorum.length === 0 ? {} : { belowQuorum }),
 			};
 			return { ...all, motions };
 		});
