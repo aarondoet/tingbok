@@ -80,3 +80,7 @@ Ein veröffentlichtes Protokoll wird meist später genehmigt, in der nächsten S
 
 - **Vorlauf der Wiederholungen (Tage)** (Verwaltung, für die ganze Instanz): wie weit im Voraus die geplanten Protokolle wiederkehrender Typen angelegt werden, 1 bis 366 Tage.
 - **Sitzungen in Kalender übertragen**, **Kalenderpublikum**, **Kalendergruppen**, **Standard-URL der Online-Sitzung** und **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen** (je Sitzungstyp).
+
+## Im Datenexport
+
+Der Datenexport der Verwaltung enthält die Datenbestände `meetings` (jeder Sitzungsblock mit dem Protokoll, das er geplant hat) und `approvals` (die Genehmigungen von Protokollen). Das Alter einer Sitzung zählt ab ihrem Datum, das einer Genehmigung ab dem Datum ihres Protokolls.

@@ -153,5 +153,13 @@
 	"approval_clear_confirm": "Clear approval",
 	"approval_saved": "The approval was saved.",
 	"approval_failed": "The approval could not be saved.",
-	"approval_incomplete": "Fill in the required field first."
+	"approval_incomplete": "Fill in the required field first.",
+	"dataset_meetings": {
+		"message": "Planned meetings",
+		"description": "A kind of data in the instance export"
+	},
+	"dataset_approvals": {
+		"message": "Approvals of minutes",
+		"description": "A kind of data in the instance export"
+	}
 }

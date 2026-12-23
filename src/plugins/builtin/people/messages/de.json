@@ -115,5 +115,7 @@
 	"error_generic": "Die Aktion ist fehlgeschlagen.",
 	"column_id": "ID",
 	"search_kind_person": "Person",
-	"search_kind_group": "Personengruppe"
+	"search_kind_group": "Personengruppe",
+	"dataset_people": "Personen",
+	"dataset_groups": "Personengruppen"
 }

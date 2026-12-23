@@ -3,6 +3,7 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG } from "./block.ts";
+import { registerDatasets } from "./datasets.ts";
 import { meetingsIn } from "./model.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
@@ -189,6 +190,11 @@ export default defineServer({
 				now: () => Temporal.Now.instant(),
 			};
 		};
+
+		registerDatasets(ctx.datasets, {
+			protocol: (protocolId) => ctx.protocols.get(protocolId),
+			timeZone: () => ctx.time.getTimezone(),
+		});
 
 		// The identity of a meeting block is the next value of the plugin's sequence, written `N-<n>`. The compile
 		// asks once for each new block, so every block gets its own number.

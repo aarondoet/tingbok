@@ -37,3 +37,7 @@ A member can also have a **vote weight**: a whole number from 1 to 1,000,000, fo
 - **Suggest guests in pickers and mentions** (`showGuestsInSuggestions`, on by default).
 
 Other plugins can use a group as a setting: a text setting with the widget `people-group` shows a group picker.
+
+## In the data export
+
+An administrator's data export contains the data sets `people` and `groups` (with their members, roles and vote weights). The age of a person or group counts from when it was archived, or from when it was created while it is in use.

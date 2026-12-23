@@ -115,5 +115,7 @@
 	"error_generic": "The action failed.",
 	"column_id": "ID",
 	"search_kind_person": "Person",
-	"search_kind_group": "People group"
+	"search_kind_group": "People group",
+	"dataset_people": "People",
+	"dataset_groups": "People groups"
 }
