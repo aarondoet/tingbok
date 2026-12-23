@@ -152,10 +152,13 @@ export type PluginRegistrations = {
 	datasets: { register(definition: DatasetDefinition): void };
 };
 
-/** One of a plugin's data sets, by its key (`<plugin>/<name>`). */
-export type RegisteredDataset = {
+/** Where a data set comes from: a plugin, or core itself (its accounts, protocols, …; ADR 0073). */
+export type DatasetSource = PluginId | "core";
+
+/** One data set, by its key (`<plugin>/<name>`, or `core/<name>` for core's own). */
+export type RegisteredDataset<Source extends DatasetSource = PluginId> = {
 	key: string;
-	plugin: PluginId;
+	plugin: Source;
 	definition: DatasetDefinition;
 };
 
