@@ -1,8 +1,8 @@
 /*
  * The testkit (`@tingbok/plugin-sdk/testing`): a deterministic clock and an in-process host over a real
- * PostgreSQL, for plugin tests, the conformance checks every plugin passes, and in-process fakes of the
- * services plugins talk to (a printer, a CalDAV server and a mail server). The Vite preset follows in this
- * package.
+ * PostgreSQL, for plugin tests, the conformance checks every plugin passes, the checks of its datasets,
+ * and in-process fakes of the services plugins talk to (a printer, a CalDAV server and a mail server). The
+ * Vite preset follows in this package.
  */
 export { FakeClock } from "./clock.ts";
 export {
@@ -11,6 +11,11 @@ export {
 	conformanceChecks,
 	type SyntaxHarness,
 } from "./conformance.ts";
+export {
+	type DatasetCheckOptions,
+	type DatasetSeed,
+	datasetChecks,
+} from "./datasets.ts";
 export {
 	createTestHost,
 	databaseFromEnv,
