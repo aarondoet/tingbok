@@ -28,7 +28,9 @@ import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
 import { cancelPluginJob, enqueuePluginJob } from "./queue.ts";
 import {
+	createDatasetRunner,
 	createRegistrations,
+	type DatasetRunner,
 	type Registrations,
 } from "@tingbok/plugin-sdk/runtime/server";
 
@@ -118,6 +120,15 @@ export const registrations: Registrations = createRegistrations({
 /** Runs a transaction on a plugin's own connection. */
 export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
 	pluginDb(config(), plugin).transaction(fn);
+
+/**
+ * The data sets of the active plugins (`ctx.datasets`, ADR 0072), for core's retention, bulk export, import
+ * and person export. Each handler runs in a transaction on its plugin's own connection.
+ */
+export const datasets: DatasetRunner = createDatasetRunner({
+	registrations,
+	transact: runInPluginTransaction,
+});
 
 /**
  * Checks a bearer token for plugin routes: accepted with the actor of an API key that is active now

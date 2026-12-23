@@ -66,5 +66,7 @@
 	"ui_settings_form_own_value": "Eigener Wert: {$label}",
 	"ui_settings_form_number_off": "Ausgeschaltet: {$label}",
 	"ui_settings_form_choose": "Auswählen …",
-	"ui_combobox_add": "„{$text}“ hinzufügen"
+	"ui_combobox_add": "„{$text}“ hinzufügen",
+	"ui_dataset_record_invalid": "Der Eintrag passt nicht zum Format dieses Datenbestands.",
+	"ui_dataset_record_duplicate": "Der Eintrag kommt im Import mehr als einmal vor."
 }
