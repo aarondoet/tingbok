@@ -94,5 +94,53 @@
 	"approval_error_motion": {
 		"message": "Choose a motion of this meeting type raised on or after the meeting.",
 		"description": "Error when the chosen approval motion is unknown, of another type or older than the protocol."
-	}
+	},
+	"approval_title": {
+		"message": "Approval of the minutes",
+		"description": "Heading of the panel below a published protocol where editors record that its minutes were approved."
+	},
+	"approval_noscript": "Setting the approval needs JavaScript. The state is shown under the title.",
+	"approval_load_failed": "The approval could not be loaded.",
+	"approval_loading": "Loading the approval…",
+	"approval_current_approved": {
+		"message": "Approved on {$date :date}.",
+		"description": "The current approval in the panel: the date the minutes were approved."
+	},
+	"approval_current_motion": {
+		"message": "It follows motion {$motion}.",
+		"description": "Added after the approval date when the approval comes from an approval motion; $motion is its ID such as M-12."
+	},
+	"approval_current_circulation": "Approved by circulation.",
+	"approval_current_circulation_reference": {
+		"message": "Approved by circulation ({$reference}).",
+		"description": "The current approval by circulation with the reference an editor wrote, such as the date of the written vote."
+	},
+	"approval_current_none": "Not approved yet.",
+	"approval_current_waiting": {
+		"message": "Not approved yet: it counts as approved once motion {$motion} is accepted.",
+		"description": "The current state when an approval motion is linked but not accepted yet."
+	},
+	"approval_stale_hint": "The protocol was published again with another text after it was approved. Set the approval again once the new text is approved.",
+	"approval_kind_label": "How were the minutes approved?",
+	"approval_kind_meeting": "At a meeting",
+	"approval_kind_circulation": "By circulation",
+	"approval_kind_motion": "By an approval motion",
+	"approval_kind_none": "Not approved",
+	"approval_date": "Date of the approval",
+	"approval_protocol": "Protocol of that meeting",
+	"approval_protocol_hint": "Optional. Readers who may read it get a link to it.",
+	"approval_protocol_none": "None",
+	"approval_reference": "Reference",
+	"approval_reference_hint": "Optional, for example the date of the written vote. Only editors see it.",
+	"approval_motion": "Approval motion",
+	"approval_motion_hint": "The approval follows the motion: it counts once the motion is accepted.",
+	"approval_motion_choose": "Choose a motion",
+	"approval_motion_option": {
+		"message": "{$motion} (raised on {$date :date})",
+		"description": "An entry of the list of approval motions: the motion's ID and the date it was first raised."
+	},
+	"approval_save": "Save approval",
+	"approval_saved": "The approval was saved.",
+	"approval_failed": "The approval could not be saved.",
+	"approval_incomplete": "Fill in the required field first."
 }
