@@ -31,6 +31,26 @@ A group has a handle, a name, an optional description and members with an option
 
 A member can also have a **vote weight**: a whole number from 1 to 1,000,000, for shares or several votes (enter 125/1000 as 125). Empty means 1. Attendance and motions use the weights of a meeting type's expected-members group for weighted vote categories.
 
+## Import and export (CSV)
+
+At the bottom of the **People** and **Groups** pages you can export the registry as a CSV file and import such a file. Choosing a file only checks it: a preview shows for every row whether it is new, changed, skipped or has an error. Nothing is saved until you press **Import**. Rows with errors are left out and the others are imported. Importing the same file again changes nothing.
+
+The first row holds the column names, in any order. The import reads commas, semicolons and tabs as separators, and the encodings UTF-8, UTF-16 (with a byte order mark) and Windows-1252, so it reads what Excel and LibreOffice save. A file has at most 2000 rows and 256 KB; split a larger one.
+
+**People:** `handle`, `name`, `kind` (`member`, `guest` or `contact`; empty means guest for a new person), `email`, `locale`, `note`, `reminders` (`yes` or `no`) and `archived`.
+
+- A row is about the person with its **handle**, otherwise with its **email**. A row with neither is matched by the **exact name** (and kind, if given). If several people match, the row is an error; add a handle or an email.
+- **An empty cell or a missing column keeps the stored value.** To clear a field, edit the person.
+- A new **member** needs the email of an existing account. Changing a member's name, email or language counts as editing it by hand, so the account no longer refreshes that field.
+- The import never changes a handle or a kind, and never archives, restores or removes anyone. Archived and forgotten people and rows marked as `archived` are skipped. A row about a merged person applies to the person they were merged into.
+
+**Memberships:** `group` (the group's handle), `group_name`, `handle`, `email`, `name`, `role` and `weight`, one row per group and person.
+
+- The person must exist already, so import the people first. They are found in the same way.
+- Members are added, or get the new role and vote weight. **Nobody is removed.** A group that does not exist is created and needs a `group_name` in one of its rows; the name of an existing group is not changed.
+
+The export has the same columns. It leaves out forgotten people and archived groups. A cell that a spreadsheet would run as a formula starts with an apostrophe, which the import removes. Imports and exports are recorded in the audit log. An exported file contains email addresses and notes, so keep it as safe as the registry itself.
+
 ## Settings
 
 - **Create a member for every account** (`autoCreatePeople`, on by default).

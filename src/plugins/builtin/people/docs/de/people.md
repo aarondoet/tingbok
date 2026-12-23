@@ -31,6 +31,26 @@ Eine Gruppe hat ein Handle, einen Namen, eine optionale Beschreibung und Mitglie
 
 Ein Mitglied kann außerdem ein **Stimmgewicht** haben: eine ganze Zahl von 1 bis 1.000.000, für Anteile oder mehrere Stimmen (125/1000 als 125 eingeben). Leer bedeutet 1. Anwesenheit und Anträge nutzen die Gewichte der Gruppe der erwarteten Mitglieder einer Sitzungsart für gewichtete Abstimmungsarten.
 
+## Import und Export (CSV)
+
+Unten auf den Seiten **Personen** und **Gruppen** kannst du das Verzeichnis als CSV-Datei exportieren und eine solche Datei importieren. Das Wählen einer Datei prüft sie nur: Eine Vorschau zeigt für jede Zeile, ob sie neu ist, etwas ändert, übersprungen wird oder einen Fehler hat. Gespeichert wird erst, wenn du **Importieren** drückst. Zeilen mit Fehlern werden ausgelassen, die übrigen importiert. Dieselbe Datei noch einmal zu importieren, ändert nichts.
+
+Die erste Zeile enthält die Spaltennamen in beliebiger Reihenfolge. Der Import liest Kommas, Semikolons und Tabulatoren als Trennzeichen und die Kodierungen UTF-8, UTF-16 (mit Byte Order Mark) und Windows-1252, also das, was Excel und LibreOffice speichern. Eine Datei hat höchstens 2000 Zeilen und 256 KB; teile eine größere auf.
+
+**Personen:** `handle` (Kürzel), `name`, `kind` (`member` für Mitglied, `guest` für Gast oder `contact` für Kontakt; leer bedeutet bei einer neuen Person Gast), `email`, `locale` (Sprache), `note` (Notiz), `reminders` (Erinnerungen, `yes` oder `no`) und `archived` (archiviert).
+
+- Eine Zeile betrifft die Person mit ihrem **Kürzel**, sonst die mit ihrer **E-Mail**. Eine Zeile ohne beides wird über den **genauen Namen** (und die Art, falls angegeben) zugeordnet. Passen mehrere Personen, ist die Zeile ein Fehler; ergänze ein Kürzel oder eine E-Mail.
+- **Eine leere Zelle oder eine fehlende Spalte lässt den gespeicherten Wert stehen.** Um ein Feld zu leeren, bearbeite die Person.
+- Ein neues **Mitglied** braucht die E-Mail eines vorhandenen Kontos. Geänderte Namen, E-Mails oder Sprachen eines Mitglieds gelten als von Hand bearbeitet, das Konto aktualisiert das Feld also nicht mehr.
+- Der Import ändert nie ein Kürzel oder eine Art und archiviert oder entfernt niemanden und stellt niemanden wieder her. Archivierte und vergessene Personen sowie als `archived` markierte Zeilen werden übersprungen. Eine Zeile zu einer zusammengeführten Person gilt für die Person, mit der sie zusammengeführt wurde.
+
+**Mitgliedschaften:** `group` (das Kürzel der Gruppe), `group_name` (Name der Gruppe), `handle`, `email`, `name`, `role` (Rolle) und `weight` (Stimmgewicht), eine Zeile je Gruppe und Person.
+
+- Die Person muss bereits vorhanden sein, importiere also zuerst die Personen. Sie wird auf dieselbe Weise gefunden.
+- Mitglieder werden ergänzt oder bekommen die neue Rolle und das neue Stimmgewicht. **Niemand wird entfernt.** Eine Gruppe, die es nicht gibt, wird angelegt und braucht in einer ihrer Zeilen einen `group_name`; der Name einer vorhandenen Gruppe wird nicht geändert.
+
+Der Export hat dieselben Spalten. Vergessene Personen und archivierte Gruppen fehlen darin. Eine Zelle, die eine Tabellenkalkulation als Formel ausführen würde, beginnt mit einem Apostroph, den der Import wieder entfernt. Importe und Exporte stehen im Audit-Protokoll. Eine exportierte Datei enthält E-Mail-Adressen und Notizen; bewahre sie so sicher auf wie das Verzeichnis selbst.
+
 ## Einstellungen
 
 - **Für jedes Konto ein Mitglied anlegen** (`autoCreatePeople`, standardmäßig an).

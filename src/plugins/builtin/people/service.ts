@@ -8,6 +8,7 @@ import type {
 	DirectoryEntry,
 	PluginDb,
 	ServerContext,
+	UserRecord,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import {
@@ -481,6 +482,52 @@ export function createPeopleService(deps: Deps) {
 		return { personId: created.id };
 	}
 
+	/**
+	 * Creates the member of an account from a list (the CSV import). Fields that differ from the account's
+	 * count as edited by hand, so the account no longer changes them.
+	 */
+	async function createMember(
+		tx: PluginDb,
+		account: UserRecord,
+		input: Omit<CreateInput, "kind" | "email">,
+		actor: Actor,
+	): Promise<PersonRef> {
+		const { displayName } = input;
+		const locale = input.locale ?? account.locale;
+		const row = await insertPerson(
+			tx,
+			{
+				displayName,
+				kind: "member",
+				userId: account.id,
+				email: account.email,
+				locale,
+				note: input.note ?? null,
+				reminders: input.reminders ?? true,
+				detached: [
+					...(displayName === account.name ? [] : ["displayName"]),
+					...(locale === account.locale ? [] : ["locale"]),
+				],
+				createdBy: who(actor),
+			},
+			input.handle !== undefined
+				? { exact: input.handle }
+				: { base: handleBaseOf(account) },
+		);
+		// The account got its member from a sign-in in the meantime.
+		if (!row) throw new PeopleError("user-linked");
+		await audit(tx, actor, "person.created", row.id, {
+			kind: "member",
+			userId: account.id,
+		});
+		await emit(tx, points.created, {
+			personId: row.id,
+			kind: "member",
+			userId: account.id,
+		});
+		return { personId: row.id };
+	}
+
 	type PersonPatch = {
 		displayName?: string;
 		email?: string | null;
@@ -776,6 +823,12 @@ export function createPeopleService(deps: Deps) {
 		actor: Actor,
 	): Promise<void> {
 		await requireGroup(tx, groupId);
+		// The members are replaced as a whole, so two writers of one group take turns.
+		await tx
+			.select({ id: peopleGroup.id })
+			.from(peopleGroup)
+			.where(eq(peopleGroup.id, groupId))
+			.for("update");
 		const wanted = new Map<
 			string,
 			{ role: string | undefined; weight: number | undefined }
@@ -1131,6 +1184,7 @@ export function createPeopleService(deps: Deps) {
 		backfillPage,
 		namedLike,
 		createPerson,
+		createMember,
 		updatePerson,
 		archivePerson,
 		restorePerson,

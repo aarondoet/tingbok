@@ -141,4 +141,66 @@ test.describe("the people pages", () => {
 		).toBeVisible();
 		await expectAccessible();
 	});
+
+	test("imports people and memberships from CSV files and exports them", async ({
+		page,
+		gotoHydrated,
+		expectAccessible,
+	}) => {
+		const { suffix } = await signInAsAdmin(page);
+		await gotoHydrated("/x/builtin/people");
+		const choose = (name: string, lines: string[], encoding?: "latin1") =>
+			page.getByLabel("Choose a CSV file to check").setInputFiles({
+				name,
+				mimeType: "text/csv",
+				buffer: Buffer.from(lines.join("\r\n"), encoding),
+			});
+		// A list as Excel saves it in German: semicolons and Windows-1252.
+		const people = [
+			"handle;name;email",
+			`ida-${suffix};Ida Jürgens ${suffix};ida-${suffix}@example.org`,
+			`;Jon Größe ${suffix};`,
+			`;Broken ${suffix};not an address`,
+		];
+		await choose("people.csv", people, "latin1");
+		await expect(
+			page.getByText("New: 2. Changed: 0. Skipped: 0. With errors: 1."),
+		).toBeVisible();
+		await expect(
+			page.getByRole("rowheader", { name: `Ida Jürgens ${suffix}` }),
+		).toBeVisible();
+		await expectAccessible();
+		await page.getByRole("button", { name: "Import", exact: true }).click();
+		await expect(page.getByText("Imported from people.csv")).toBeVisible();
+
+		await choose("people.csv", people, "latin1");
+		await expect(
+			page.getByText("New: 0. Changed: 0. Skipped: 2. With errors: 1."),
+		).toBeVisible();
+
+		const download = page.waitForEvent("download");
+		await page.getByRole("button", { name: "Export people" }).click();
+		const file = await download;
+		expect(file.suggestedFilename()).toBe("people.csv");
+		const chunks: Buffer[] = [];
+		for await (const chunk of await file.createReadStream()) {
+			chunks.push(chunk as Buffer);
+		}
+		expect(Buffer.concat(chunks).toString("utf8")).toContain(
+			`Jon Größe ${suffix}`,
+		);
+
+		await gotoHydrated("/x/builtin/people/groups");
+		await choose("memberships.csv", [
+			"group,group_name,handle,role",
+			`crew-${suffix},Crew ${suffix},ida-${suffix},chair`,
+		]);
+		await expect(page.getByText(`New groups: @crew-${suffix}`)).toBeVisible();
+		await expectAccessible();
+		await page.getByRole("button", { name: "Import", exact: true }).click();
+		await page.getByRole("button", { name: `Open Crew ${suffix}` }).click();
+		await expect(
+			page.getByRole("textbox", { name: `Role of Ida Jürgens ${suffix}` }),
+		).toHaveValue("chair");
+	});
 });

@@ -21,6 +21,7 @@
 		toast,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import CsvPanel from "./CsvPanel.svelte";
 	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
 	import PersonPicker from "./PersonPicker.svelte";
@@ -89,6 +90,12 @@
 		await load();
 		await open(group!.groupId);
 		return true;
+	}
+
+	/** After an import: the list, and the open group with its new members. */
+	async function imported() {
+		await load();
+		if (group) await open(group.groupId);
 	}
 
 	async function create(event: SubmitEvent) {
@@ -263,6 +270,8 @@
 			<div><Button type="submit">{m.group_add()}</Button></div>
 		</form>
 	</section>
+
+	<CsvPanel file="memberships" onimported={imported} />
 {/if}
 
 {#snippet nameCell(row: Summary)}

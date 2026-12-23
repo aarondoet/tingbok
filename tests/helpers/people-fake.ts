@@ -268,6 +268,22 @@ export function createPeopleFake() {
 				groups.find((g) => g.groupId === input.groupId)!.archived =
 					input.archived;
 				return ok();
+			case "previewCsv":
+			case "importCsv": {
+				// One new row per line after the header, named by its first cell.
+				const lines = (input.text as string).trim().split("\n").slice(1);
+				return ok({
+					rows: lines.map((line, index) => ({
+						row: index + 2,
+						status: "create",
+						label: line.split(",")[0],
+					})),
+					ignoredColumns: [],
+					newGroups: [],
+				});
+			}
+			case "exportCsv":
+				return "\uFEFFhandle,name\r\n";
 			default:
 				throw new Error(`The fake has no action ${name}`);
 		}

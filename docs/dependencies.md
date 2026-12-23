@@ -34,6 +34,7 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | `@sveltejs/package` (development) | Builds the SDK's `dist/` with JavaScript, declarations and `.svelte` sources (ADR 0043). Not in the image. |
 | `liquidjs` (development) | The Liquid engine for the PDF templates (P7-1). Bundled into the server code; templates cannot read files (`include` has no file system) and rendering is limited in time and memory. Not in the image. |
 | `nodemailer` (development, with `@types/nodemailer`, in `src/plugins/builtin/mail/package.json`) | The SMTP transport of `builtin:mail` (P8-9). Verified in ADR 0001 and bundled into the server code, so it is not in the image's runtime dependencies. The plugin folder is a workspace, so `npm ci` installs it there. Chosen by the project owner on 2026-12-14. |
+| `papaparse` (development, with `@types/papaparse`, in `src/plugins/builtin/people/package.json`) | Reads and writes the CSV files of `builtin:people` (B6). Bundled into the server code. Not in the image. The plugin gives it its own pattern for cells that spreadsheets run as formulas, because the built-in one misses cells with line breaks. Chosen by the project owner on 2026-12-23. |
 | `remark-rehype`, `rehype-sanitize`, `rehype-stringify` (development) | Turn the Markdown tree into sanitised HTML for the editor preview (P5-9) and the PDF and print HTML (P7-1). They are bundled into the client and server code. Not in the image. |
 
 ## In-repo replacements and extensions

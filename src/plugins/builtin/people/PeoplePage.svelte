@@ -24,6 +24,7 @@
 		toast,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import CsvPanel from "./CsvPanel.svelte";
 	import { m } from "./i18n.gen.js";
 	import PersonChip from "./PersonChip.svelte";
 	import PersonPicker from "./PersonPicker.svelte";
@@ -495,6 +496,8 @@
 			<div><Button type="submit">{m.create()}</Button></div>
 		</form>
 	</section>
+
+	<CsvPanel file="people" onimported={load} />
 {/if}
 
 {#snippet nameCell(row: PersonSummary)}

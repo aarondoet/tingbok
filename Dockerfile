@@ -11,6 +11,7 @@ COPY package.json package-lock.json ./
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 COPY src/plugins/builtin/mail/package.json src/plugins/builtin/mail/
 COPY src/plugins/builtin/calendar/package.json src/plugins/builtin/calendar/
+COPY src/plugins/builtin/people/package.json src/plugins/builtin/people/
 RUN npm ci --ignore-scripts
 
 # ── build: the app, the server entry and the command-line entries ─────────
