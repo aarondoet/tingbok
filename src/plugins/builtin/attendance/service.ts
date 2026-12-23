@@ -11,6 +11,7 @@ import {
 	attendanceAt,
 	headcount,
 	type PresentEntry,
+	type Represented,
 	wasPresent,
 } from "./model.ts";
 import { attendance, attendeeEntry, PERSON_ID } from "./schema.ts";
@@ -24,6 +25,26 @@ export type People = Pick<
 
 /** The time window and role of an entry, as the rows keep them. */
 type Window = Pick<PresentEntry, "from" | "until" | "role">;
+
+/** The people an entry represents, resolved in the written order; names that resolve to nobody are left out. */
+async function proxiesOf(
+	written: readonly string[] | undefined,
+	people: People,
+): Promise<Represented[] | undefined> {
+	if (written === undefined) return undefined;
+	const resolved: Represented[] = [];
+	for (const name of written) {
+		const person = await handleOf(name, people);
+		if (person !== undefined) {
+			resolved.push({
+				personId: person.personId,
+				displayName: person.displayName,
+				kind: person.kind,
+			});
+		}
+	}
+	return resolved.length === 0 ? undefined : resolved;
+}
 
 /**
  * Resolves one raw entry of the list to the person it names. Undefined for an entry that is not
@@ -40,11 +61,19 @@ export async function resolveEntry(
 
 	const person = await personOf(entry, people);
 	if (person === undefined) return undefined;
+	const proxyFor =
+		typeof entry === "string"
+			? undefined
+			: await proxiesOf(entry.proxyFor, people);
+	const weight =
+		typeof entry === "object" && "weight" in entry ? entry.weight : undefined;
 	return {
 		personId: person.personId,
 		displayName: person.displayName,
 		kind: person.kind,
 		...window,
+		...(weight === undefined ? {} : { weight }),
+		...(proxyFor === undefined ? {} : { proxyFor }),
 	};
 }
 
@@ -126,6 +155,8 @@ export async function rebuildProtocol(
 				fromTime: entry.from ?? null,
 				untilTime: entry.until ?? null,
 				role: entry.role ?? null,
+				weight: entry.weight ?? null,
+				proxyFor: entry.proxyFor?.map((proxy) => proxy.personId) ?? null,
 			})),
 		);
 	});
@@ -154,9 +185,10 @@ export async function entriesOf(
 		.from(attendance)
 		.where(eq(attendance.protocolId, protocolId));
 	const live: PresentEntry[] = [];
-	for (const row of rows) {
+	for (const row of rows.sort((a, b) => a.position - b.position)) {
 		const person = await people.getPerson({ personId: row.personId });
 		if (person === undefined) continue;
+		const proxyFor = await proxiesOf(row.proxyFor ?? undefined, people);
 		live.push({
 			personId: person.personId,
 			displayName: person.displayName,
@@ -164,6 +196,8 @@ export async function entriesOf(
 			...(row.fromTime === null ? {} : { from: row.fromTime }),
 			...(row.untilTime === null ? {} : { until: row.untilTime }),
 			...(row.role === null ? {} : { role: row.role }),
+			...(row.weight === null ? {} : { weight: row.weight }),
+			...(proxyFor === undefined ? {} : { proxyFor }),
 		});
 	}
 	return attendanceAt(live, time);
@@ -173,7 +207,7 @@ export async function entriesOf(
 export function exportsOf(
 	db: () => PluginDb,
 	people: People,
-): Omit<AttendanceExports, "expectedMembers" | "headcountNow"> {
+): Pick<AttendanceExports, "attendanceAt" | "headcount" | "wasPresent"> {
 	return {
 		attendanceAt: async (protocolId, time) =>
 			(await entriesOf(db, people, protocolId, time)).map(

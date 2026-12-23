@@ -10,6 +10,38 @@ export interface AttendanceEntry {
 	role?: string;
 }
 
+/** The counts of a protocol at a time, proxies included. */
+export interface AttendanceCount {
+	/** The members present, with the members represented by proxy. */
+	members: number;
+	/** Their vote weight: each member's weight for the meeting, 1 unless the group or the entry gives one. */
+	weight: number;
+	/** How many of `members` are represented by proxy. */
+	represented: number;
+	/** The guests and contacts present, who do not vote. */
+	guests: number;
+}
+
+/** One voter at a time: a member present or a proxy holder, with the heads and weight its vote stands for. */
+export interface AttendanceVoter {
+	person: { personId: string };
+	/** Whether the voter is a member; a guest holding proxies votes only for the people it represents. */
+	member: boolean;
+	heads: number;
+	weight: number;
+	represented: { personId: string }[];
+}
+
+/**
+ * A meeting type's quorum: at least `min` members present, and the members present reaching a fraction of
+ * all members (of their heads or, with `weighted`, of their weight); `strict` means more than the fraction.
+ */
+export interface AttendanceQuorum {
+	min?: number;
+	fraction?: { num: number; den: number; strict?: boolean };
+	weighted?: boolean;
+}
+
 /** The exports of `builtin:attendance` (`HH:mm` times on the protocol's date). */
 export interface AttendanceExports {
 	attendanceAt(protocolId: string, time?: string): Promise<AttendanceEntry[]>;
@@ -34,6 +66,16 @@ export interface AttendanceExports {
 	headcountNow(
 		protocolId: string,
 	): Promise<{ members: number; guests: number; total: number }>;
+	/** The counts at `time` (the whole meeting without one), from the rows like `headcount`. */
+	countAt(protocolId: string, time?: string): Promise<AttendanceCount>;
+	/** The counts at `time` of the protocol's current text, like `headcountNow`. */
+	countNow(protocolId: string, time?: string): Promise<AttendanceCount>;
+	/** The voters at `time` of the protocol's current text: who votes, for how many heads and what weight. */
+	votersNow(protocolId: string, time?: string): Promise<AttendanceVoter[]>;
+	/** The vote weight of all members of the meeting type's expected-members group; undefined like `expectedMembers`. */
+	expectedWeight(typeId: string): Promise<number | undefined>;
+	/** The meeting type's quorum; undefined while it sets none. */
+	quorumOf(typeId: string): Promise<AttendanceQuorum | undefined>;
 }
 
 declare module "@tingbok/plugin-sdk" {

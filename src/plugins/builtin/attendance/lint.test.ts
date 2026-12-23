@@ -4,6 +4,12 @@ import {
 	ARCHIVED_PERSON_MESSAGE,
 	ARCHIVED_PERSON_RULE,
 	archivedPerson,
+	PROXY_LIMIT_RULE,
+	PROXY_PRESENT_RULE,
+	PROXY_TWICE_RULE,
+	proxyLimit,
+	proxyPresent,
+	proxyTwice,
 	sameNameGuest,
 	SAME_NAME_GUEST_RULE,
 } from "./lint.ts";
@@ -229,5 +235,96 @@ describe("attendeesOf", () => {
 		expect(attendeesOf(protocolWith("attendees: anna", { value: 3 }))).toEqual(
 			[],
 		);
+	});
+});
+
+describe("the proxy rules", () => {
+	const anchor = { startLine: 1, endLine: 5, offsets: { start: 0, end: 60 } };
+	const withMax = (maxProxies: unknown) =>
+		({ settings: { meetingType: { maxProxies } } }) as unknown as RuleContext;
+	const list = [
+		"attendees:",
+		"  - anna",
+		"  - person: ben",
+		"    proxyFor: [carl, Dora, dora, anna]",
+		"  - guest: Erik",
+		"    id: P-9",
+		"    proxyFor: [carl, 7]",
+		"  - guest: Fay",
+		"    proxyFor: [gus]",
+		"  - 42",
+	].join("\n");
+
+	it("errs on an entry that holds more proxies than the meeting type allows, each name once", () => {
+		expect(proxyLimit(protocolWith(list), withMax(2))).toEqual([
+			{
+				ruleId: PROXY_LIMIT_RULE,
+				anchor,
+				message: {
+					key: "plugin_builtin_attendance_proxy_limit",
+					inputs: { name: "ben", count: 3, max: 2 },
+				},
+			},
+		]);
+		expect(proxyLimit(protocolWith(list), withMax(0))).toHaveLength(3);
+		expect(proxyLimit(protocolWith(list), withMax(3))).toEqual([]);
+	});
+
+	it("sets no limit without the setting, a number or front matter offsets", () => {
+		expect(proxyLimit(protocolWith(list), withMax(undefined))).toEqual([]);
+		expect(proxyLimit(protocolWith(list), withMax("2"))).toEqual([]);
+		expect(
+			proxyLimit(protocolWith(list), { settings: undefined } as never),
+		).toEqual([]);
+		expect(
+			proxyLimit(protocolWith(list, { position: undefined }), withMax(0)),
+		).toEqual([]);
+	});
+
+	it("warns once per person represented twice", () => {
+		expect(proxyTwice(protocolWith(list))).toEqual([
+			{
+				ruleId: PROXY_TWICE_RULE,
+				anchor,
+				message: {
+					key: "plugin_builtin_attendance_proxy_twice",
+					inputs: { name: "dora" },
+				},
+			},
+			{
+				ruleId: PROXY_TWICE_RULE,
+				anchor,
+				message: {
+					key: "plugin_builtin_attendance_proxy_twice",
+					inputs: { name: "carl" },
+				},
+			},
+		]);
+	});
+
+	it("warns about a represented person who is listed as present, by handle, id or guest name", () => {
+		const present = [
+			"attendees:",
+			"  - anna",
+			"  - guest: Fay",
+			"  - person: ben",
+			"    proxyFor: [ANNA, p-9, fay, nobody]",
+			"  - guest: Erik",
+			"    id: P-9",
+		].join("\n");
+		expect(proxyPresent(protocolWith(present))).toEqual(
+			["ANNA", "p-9", "fay"].map((name) => ({
+				ruleId: PROXY_PRESENT_RULE,
+				anchor,
+				message: {
+					key: "plugin_builtin_attendance_proxy_present",
+					inputs: { name },
+				},
+			})),
+		);
+		expect(
+			proxyPresent(protocolWith(present, { position: undefined })),
+		).toEqual([]);
+		expect(proxyTwice(protocolWith("attendees: [anna]"))).toEqual([]);
 	});
 });

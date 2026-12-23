@@ -5,6 +5,11 @@
  * Archived people do not count, because a new guest cannot be one of them. `builtin:attendance/
  * archived-person`: an entry that names an archived person by handle gets the hint "… is archived"; the
  * entry still counts in the history. Both are pure: the directory comes with the rule context.
+ *
+ * The proxy rules: `builtin:attendance/proxy-limit` (error) when an entry holds more proxies than the
+ * meeting type's `maxProxies`; `builtin:attendance/proxy-twice` (warn) when a person is represented more
+ * than once, and `builtin:attendance/proxy-present` (warn) when a represented person is listed as present.
+ * A person counts once either way.
  */
 import type {
 	PluginDiagnostic,
@@ -122,5 +127,111 @@ export function archivedPerson(
 		ruleId: ARCHIVED_PERSON_RULE,
 		anchor,
 		message: { key: ARCHIVED_PERSON_MESSAGE, inputs: { name } },
+	}));
+}
+
+export const PROXY_LIMIT_RULE = "builtin:attendance/proxy-limit";
+export const PROXY_LIMIT_MESSAGE = "plugin_builtin_attendance_proxy_limit";
+export const PROXY_TWICE_RULE = "builtin:attendance/proxy-twice";
+export const PROXY_TWICE_MESSAGE = "plugin_builtin_attendance_proxy_twice";
+export const PROXY_PRESENT_RULE = "builtin:attendance/proxy-present";
+export const PROXY_PRESENT_MESSAGE = "plugin_builtin_attendance_proxy_present";
+
+/** The name an entry is written with: a handle, a person, or a guest's id or name. */
+function writtenOf(raw: unknown): string | undefined {
+	const handle = handleOf(raw);
+	if (handle !== undefined) return handle;
+	if (typeof raw !== "object" || raw === null) return undefined;
+	const entry = raw as { guest?: unknown; id?: unknown };
+	if (typeof entry.id === "string") return entry.id.trim();
+	return typeof entry.guest === "string" ? entry.guest.trim() : undefined;
+}
+
+/** The names an entry holds proxies for, as written. */
+function proxiesOf(raw: unknown): string[] {
+	if (typeof raw !== "object" || raw === null) return [];
+	const list = (raw as { proxyFor?: unknown }).proxyFor;
+	return Array.isArray(list)
+		? list.filter((name): name is string => typeof name === "string")
+		: [];
+}
+
+/** The meeting type's limit of proxies per holder; undefined while it sets none. */
+function maxProxiesOf(ctx: RuleContext): number | undefined {
+	const settings = ctx.settings as
+		{ meetingType?: { maxProxies?: unknown } } | undefined;
+	const max = settings?.meetingType?.maxProxies;
+	return typeof max === "number" ? max : undefined;
+}
+
+/** An entry holds more proxies than the meeting type allows (error, anchored to the front matter). */
+export function proxyLimit(
+	tree: SyntaxRoot,
+	ctx: RuleContext,
+): PluginDiagnostic[] {
+	const anchor = frontMatterAnchor(tree);
+	const max = maxProxiesOf(ctx);
+	if (anchor === undefined || max === undefined) return [];
+	return attendeesOf(tree).flatMap((raw): PluginDiagnostic[] => {
+		const count = new Set(proxiesOf(raw).map(keyOf)).size;
+		const name = writtenOf(raw);
+		return count <= max || name === undefined
+			? []
+			: [
+					{
+						ruleId: PROXY_LIMIT_RULE,
+						anchor,
+						message: {
+							key: PROXY_LIMIT_MESSAGE,
+							inputs: { name, count, max },
+						},
+					},
+				];
+	});
+}
+
+/**
+ * A person is represented more than once (by two entries, or twice in one list), or is represented and
+ * listed as present: either way they count once. Names are compared as written, without case.
+ */
+export function proxyTwice(tree: SyntaxRoot): PluginDiagnostic[] {
+	return proxyNames(tree, "twice");
+}
+
+export function proxyPresent(tree: SyntaxRoot): PluginDiagnostic[] {
+	return proxyNames(tree, "present");
+}
+
+function proxyNames(
+	tree: SyntaxRoot,
+	which: "twice" | "present",
+): PluginDiagnostic[] {
+	const anchor = frontMatterAnchor(tree);
+	if (anchor === undefined) return [];
+	const list = attendeesOf(tree);
+	const present = new Set(
+		list.flatMap((raw) => {
+			const name = writtenOf(raw);
+			return name === undefined ? [] : [keyOf(name)];
+		}),
+	);
+	const seen = new Set<string>();
+	const hinted = new Map<string, string>();
+	for (const raw of list) {
+		for (const name of proxiesOf(raw)) {
+			const key = keyOf(name);
+			if (which === "present" ? present.has(key) : seen.has(key)) {
+				hinted.set(key, name);
+			}
+			seen.add(key);
+		}
+	}
+	return [...hinted.values()].map((name) => ({
+		ruleId: which === "present" ? PROXY_PRESENT_RULE : PROXY_TWICE_RULE,
+		anchor,
+		message: {
+			key: which === "present" ? PROXY_PRESENT_MESSAGE : PROXY_TWICE_MESSAGE,
+			inputs: { name },
+		},
 	}));
 }

@@ -19,6 +19,30 @@ Jedes Protokoll hat in seiner Seitenleiste das Feld **Anwesenheit**, neben dem T
 
 Änderungen werden als Liste `attendees` im Kopf des Protokolltextes geschrieben, so wie es die Bearbeitung auch tut; der Text bleibt die einzige Quelle.
 
+## Stimmgewichte und Vollmachten
+
+Für gewichtete Abstimmungen (Anteile, mehrere Stimmen je Mitglied) kommt das **Stimmgewicht** eines Mitglieds aus der Gruppe der erwarteten Mitglieder der Sitzungsart (Personen, *Gruppen*: das Gewicht jedes Mitglieds). Ein Eintrag der Anwesenheitsliste kann für eine Sitzung ein anderes Gewicht angeben. Ohne beides ist das Gewicht 1.
+
+Ein abwesendes Mitglied kann **per Vollmacht vertreten** werden: wer die Vollmacht hält, führt es unter `proxyFor` auf.
+
+```yaml
+attendees:
+  - person: anna
+    weight: 125
+    proxyFor: [ben, P-4]
+  - guest: Max Muster
+    id: P-9
+    proxyFor: [carla]
+```
+
+Solange die bevollmächtigte Person anwesend ist, zählt jede vertretene Person mit ihrem Gewicht als anwesend, für die Beschlussfähigkeit und für Abstimmungsarten, die die anwesenden Mitglieder zählen. Bei namentlichen Abstimmungen zählt der Name der bevollmächtigten Person für sie selbst und für alle, die sie vertritt. Auch ein Gast kann Vollmachten halten: der Gast zählt nicht, die vertretenen Personen schon. Es zählen nur Mitglieder; eine vertretene Person zählt einmal, auch wenn zwei Einträge sie nennen oder sie selbst anwesend ist (beides ergibt eine Warnung). Eine Sitzungsart kann begrenzen, wie viele Vollmachten eine Person halten darf (*Vollmachten je teilnehmender Person*); mehr ist ein Fehler.
+
+## Beschlussfähigkeit
+
+Eine Sitzungsart kann in den Einstellungen der Anwesenheit eine **Beschlussfähigkeit** festlegen: eine Mindestzahl anwesender Mitglieder und einen Anteil aller Mitglieder (zum Beispiel mehr als 1/2), nach Köpfen oder nach Stimmgewicht. „Alle Mitglieder“ sind die Mitglieder der Gruppe der erwarteten Mitglieder.
+
+Der Abschnitt **Anwesend** im Bereich zeigt die anwesenden Mitglieder (mit Vollmachten), ihr Stimmgewicht, die Gäste und ob die Sitzung beschlussfähig ist. Am Tag der Sitzung zählt er zur aktuellen Uhrzeit, sodass Mitglieder berücksichtigt werden, die gekommen oder gegangen sind; wähle eine andere Uhrzeit, um es für diesen Zeitpunkt zu prüfen, oder **Ganze Sitzung** für alle, die irgendwann anwesend waren. Ankunft und Weggang zählen nur, wo ihre Uhrzeiten erfasst sind.
+
 ## Gäste mit gleichem Namen
 
 Erhält ein neuer Gast den Namen einer Person aus dem Register, erscheint der Hinweis „Eine Person namens … existiert: dieselbe Person?“. Beide werden nie automatisch zusammengeführt: ist es dieselbe Person, nimm sie aus dem Register. Archivierte Personen zählen dabei nicht.

@@ -40,13 +40,24 @@ type Entry = {
 	kind: "member" | "guest" | "contact";
 	from?: string;
 	until?: string;
+	weight?: number;
+	proxyFor?: { personId: string; displayName: string }[];
+};
+
+type View = { now?: string; entries: Entry[]; expected: unknown[] };
+
+/** What the count action answers unless a test gives another answer: one member, no quorum set. */
+const plainCount = {
+	count: { members: 1, weight: 1, represented: 0, guests: 0 },
+	all: {},
 };
 
 /** The attendance a fake server answers, and every action the panel calls. */
 function fakeServer(
-	view: { entries: Entry[]; expected: unknown[] },
+	view: View,
 	refuse: string[] = [],
 	picks: { people: unknown[]; groups: unknown[] } = { people: [], groups: [] },
+	counted: unknown = plainCount,
 ) {
 	const calls: { action: string; input: unknown }[] = [];
 	const call = vi.fn(
@@ -56,6 +67,7 @@ function fakeServer(
 			if (action === "listAttendance") return view;
 			if (action === "addGuest") return { personId: "P-9", changed: true };
 			if (action === "pickPeople") return picks;
+			if (action === "count") return counted;
 			return { changed: true };
 		},
 	);
@@ -106,15 +118,21 @@ function runtimeWith(
 }
 
 async function show(
-	view: { entries: Entry[]; expected: unknown[] },
+	view: View,
 	options: {
 		canEdit?: boolean;
 		refuse?: string[];
 		picks?: { people: unknown[]; groups: unknown[] };
 		withPeople?: boolean;
+		counted?: unknown;
 	} = {},
 ) {
-	const server = fakeServer(view, options.refuse, options.picks);
+	const server = fakeServer(
+		view,
+		options.refuse,
+		options.picks,
+		options.counted,
+	);
 	const screen = await render(Provide, {
 		props: {
 			runtime: runtimeWith(server.call, options.withPeople ?? true),
@@ -417,5 +435,121 @@ describe("AttendancePanel", () => {
 			{ canEdit: false },
 		);
 		await expectNoAxeViolations(screen.container);
+	});
+
+	it("shows the counts with proxies and weight, and that the meeting is quorate", async () => {
+		const { calls, screen } = await show(
+			{
+				now: "19:05",
+				entries: [
+					{
+						...anna,
+						weight: 5,
+						proxyFor: [
+							{ personId: "P-4", displayName: "Dora" },
+							{ personId: "P-5", displayName: "Emil" },
+						],
+					},
+				],
+				expected: [],
+			},
+			{
+				counted: {
+					count: { members: 3, weight: 7, represented: 2, guests: 1 },
+					all: { members: 4, weight: 9 },
+					quorum: { fraction: { num: 1, den: 2, strict: true } },
+					state: { status: "met", heads: 3 },
+				},
+			},
+		);
+		await expect.element(screen.getByText("Quorate")).toBeVisible();
+		await expect
+			.element(screen.getByText("{{3 members present}}", { exact: false }))
+			.toBeVisible();
+		await expect.element(screen.getByText("Of them by proxy: 2")).toBeVisible();
+		await expect.element(screen.getByText("Vote weight: 7")).toBeVisible();
+		await expect.element(screen.getByText("Guests: 1")).toBeVisible();
+		await expect
+			.element(
+				screen.getByText("{{Needs 3 members present}}", { exact: false }),
+			)
+			.toBeVisible();
+		await expect.element(screen.getByText("Vote weight: 5")).toBeVisible();
+		await expect
+			.element(screen.getByText(/^Votes by proxy for Dora.+Emil$/))
+			.toBeVisible();
+		expect(calls.find((call) => call.action === "count")!.input).toEqual({
+			protocolId: "proto-1",
+			time: "19:05",
+		});
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("counts the whole meeting on request", async () => {
+		const { calls, screen } = await show({
+			now: "19:05",
+			entries: [anna],
+			expected: [],
+		});
+		await expect
+			.element(screen.getByText("{{1 member present}}", { exact: false }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("Of them by proxy", { exact: false }))
+			.not.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Whole meeting" }).click();
+		await vi.waitFor(() =>
+			expect(
+				calls.filter((call) => call.action === "count").at(-1)!.input,
+			).toEqual({ protocolId: "proto-1" }),
+		);
+		await expect
+			.element(screen.getByRole("button", { name: "Whole meeting" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("says when the meeting is not quorate, with the weight it needs", async () => {
+		const { screen } = await show(
+			{ entries: [anna], expected: [] },
+			{
+				counted: {
+					count: { members: 1, weight: 1, represented: 0, guests: 0 },
+					all: { members: 4, weight: 9 },
+					quorum: { min: 2, fraction: { num: 1, den: 2 }, weighted: true },
+					state: { status: "not-met", heads: 2, weight: 5 },
+				},
+			},
+		);
+		await expect.element(screen.getByText("Not quorate")).toBeVisible();
+		await expect
+			.element(screen.getByText("Needs a vote weight of 5"))
+			.toBeVisible();
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("says when the quorum cannot be known, and when counting fails", async () => {
+		const unknown = await show(
+			{ entries: [], expected: [] },
+			{
+				counted: {
+					...plainCount,
+					quorum: { fraction: { num: 1, den: 2 } },
+					state: { status: "unknown" },
+				},
+			},
+		);
+		await expect
+			.element(unknown.screen.getByText("Quorum not known", { exact: false }))
+			.toBeVisible();
+		unknown.screen.unmount();
+		const failing = await show(
+			{ entries: [], expected: [] },
+			{ refuse: ["count"] },
+		);
+		await expect
+			.element(
+				failing.screen.getByText("Attendance could not be saved.").first(),
+			)
+			.toBeVisible();
 	});
 });

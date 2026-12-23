@@ -1,0 +1,79 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "473315e5-e1ce-4b61-874d-b6084b8a003d",
+	"prevIds": ["60d61d2d-fe07-4b5b-b6ef-904cd1ecdf30"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_attendance",
+				"attendance",
+				"weight"
+			],
+			"writes": [
+				"s|col|plugin_builtin_attendance.attendance.weight",
+				"n|col|plugin_builtin_attendance.attendance.weight",
+				"e|col|plugin_builtin_attendance.attendance.weight"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_attendance.attendance",
+				"n|sch|plugin_builtin_attendance"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_attendance",
+				"attendance",
+				"proxy_for"
+			],
+			"writes": [
+				"s|col|plugin_builtin_attendance.attendance.proxy_for",
+				"n|col|plugin_builtin_attendance.attendance.proxy_for",
+				"e|col|plugin_builtin_attendance.attendance.proxy_for"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_attendance.attendance",
+				"n|sch|plugin_builtin_attendance"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"table": "attendance",
+				"name": "weight",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"table": "attendance",
+				"name": "proxy_for",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 1,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

@@ -19,6 +19,30 @@ Every protocol has an **Attendance** panel in its sidebar, beside the text. It i
 
 Changes are written into the protocol's text as an `attendees` list in the front matter, the same way the editors write it, so the text stays the single source of truth.
 
+## Vote weights and proxies
+
+For weighted votes (shares, several votes per member), a member's **vote weight** comes from the meeting type's expected-members group (People, *Groups*: the weight of each member). An attendee entry can give another weight for one meeting. Without either the weight is 1.
+
+A member who is absent can be **represented by proxy**: the attendee who holds the proxy lists them under `proxyFor`.
+
+```yaml
+attendees:
+  - person: anna
+    weight: 125
+    proxyFor: [ben, P-4]
+  - guest: Max Muster
+    id: P-9
+    proxyFor: [carla]
+```
+
+While the holder is present, each person they represent counts as present, with their weight, for the quorum and for vote categories that count the members present. In named votes the holder's name counts for the holder and for everyone they represent. A guest may hold proxies: the guest does not count, the people they represent do. Only members count; a represented person counts once, even when two attendees name them or they are present themselves (both give a warning). A meeting type can limit the proxies one attendee may hold (*Proxies per attendee*); more is an error.
+
+## Quorum
+
+A meeting type can set a **quorum** in its attendance settings: a least number of members present, and a share of all members (for example more than 1/2), counted by heads or by vote weight. "All members" are the members of the expected-members group.
+
+The panel's **Present** section shows the members present (with proxies), their vote weight, the guests, and whether the meeting is quorate. On the day of the meeting it counts at the current time, so members who arrived or left are taken into account; choose another time to check it then, or **Whole meeting** for everyone who attended at any time. Arrivals and departures count only where their times are recorded.
+
 ## Guests with the same name
 
 A new guest whose name matches a person in the registry gets the hint "A person named … exists: same person?". The two are never merged automatically: if it is the same person, add that person from the registry instead. Archived people do not count.
