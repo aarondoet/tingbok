@@ -253,12 +253,15 @@ describe("weights and proxies in the rows", () => {
 		const ben = await member("Ben", "u-ben");
 		const cleo = await member("Cleo", "u-cleo");
 		const guest = await createPerson({ displayName: "Gil", kind: "guest" });
+		const hal = await createPerson({ displayName: "Hal", kind: "guest" });
 		await index(
 			"p-proxies",
 			[
 				"attendees:",
 				`  - { person: ${ben}, weight: 4, until: "20:00", proxyFor: [${cleo}, nobody, ${guest}] }`,
 				`  - { guest: Gil, id: ${guest}, proxyFor: [${cleo}] }`,
+				// Nobody this list names resolves, so the row keeps no proxies.
+				`  - { guest: Hal, id: ${hal}, proxyFor: [nobody] }`,
 			].join("\n"),
 		);
 		const rows = await host
@@ -273,18 +276,19 @@ describe("weights and proxies in the rows", () => {
 		).toEqual([
 			[4, [cleo, guest]],
 			[null, [cleo]],
+			[null, null],
 		]);
 		// The type sets no expected group, so no group weighs anyone: Ben 4, Cleo 1.
 		await expect(attendanceExports().countAt("p-proxies")).resolves.toEqual({
 			members: 2,
 			weight: 5,
 			represented: 1,
-			guests: 1,
+			guests: 2,
 		});
 		// After Ben left, the guest votes for Cleo.
 		await expect(
 			attendanceExports().countAt("p-proxies", "20:00"),
-		).resolves.toEqual({ members: 1, weight: 1, represented: 1, guests: 1 });
+		).resolves.toEqual({ members: 1, weight: 1, represented: 1, guests: 2 });
 		expect(ben).not.toBe(cleo);
 	});
 });

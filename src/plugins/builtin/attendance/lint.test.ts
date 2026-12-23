@@ -253,6 +253,8 @@ describe("the proxy rules", () => {
 		"  - guest: Fay",
 		"    proxyFor: [gus]",
 		"  - 42",
+		// No name to report the entry by.
+		"  - proxyFor: [hal, ida]",
 	].join("\n");
 
 	it("errs on an entry that holds more proxies than the meeting type allows, each name once", () => {

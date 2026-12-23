@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../../app.css";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
@@ -506,6 +507,14 @@ describe("AttendancePanel", () => {
 		await expect
 			.element(screen.getByRole("button", { name: "Whole meeting" }))
 			.not.toBeInTheDocument();
+		// A time typed in counts the attendance at that time again.
+		await screen.getByRole("textbox", { name: "At" }).fill("8:30 PM");
+		await userEvent.keyboard("{Tab}");
+		await vi.waitFor(() =>
+			expect(
+				calls.filter((call) => call.action === "count").at(-1)!.input,
+			).toEqual({ protocolId: "proto-1", time: "20:30" }),
+		);
 	});
 
 	it("says when the meeting is not quorate, with the weight it needs", async () => {

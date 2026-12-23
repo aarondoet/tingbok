@@ -39,18 +39,23 @@
 	let counted = $state<Counted | undefined>(undefined);
 	let failed = $state(false);
 
+	// The time, the protocol and the version are what the counts follow; the call itself is not tracked,
+	// since the host's remote call keeps reactive state of its own.
 	$effect(() => {
 		const time = at?.toString({ smallestUnit: "minute" });
+		const input = { protocolId, ...(time === undefined ? {} : { time }) };
 		void version;
-		actions
-			.count({ protocolId, ...(time === undefined ? {} : { time }) })
-			.then((result) => {
-				counted = result;
-				failed = false;
-			})
-			.catch(() => {
-				failed = true;
-			});
+		untrack(() =>
+			actions
+				.count(input)
+				.then((result) => {
+					counted = result;
+					failed = false;
+				})
+				.catch(() => {
+					failed = true;
+				}),
+		);
 	});
 </script>
 

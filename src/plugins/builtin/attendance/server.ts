@@ -396,15 +396,16 @@ export default defineServer({
 				const typeId = await typeOf(input.protocolId);
 				const entries = await sourceEntries(readTree, people, input.protocolId);
 				const count = countAt(entries, await weightsOf(typeId), input.time);
-				const all = typeId === undefined ? undefined : await allOf(typeId);
+				const all =
+					(typeId === undefined ? undefined : await allOf(typeId)) ?? {};
 				const quorum =
 					typeId === undefined ? undefined : await quorumFor(typeId);
 				return {
 					count,
-					all: all ?? {},
+					all,
 					...(quorum === undefined
 						? {}
-						: { quorum, state: quorumState(quorum, count, all ?? {}) }),
+						: { quorum, state: quorumState(quorum, count, all) }),
 				};
 			},
 		});
