@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { browserConnection } from "./tests/helpers/isolated-browser.ts";
 
 /*
  * End-to-end tests run against the production build (`npm run build` first; `npm run test:e2e`
@@ -9,8 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
  * - dev-server: the development server with a plugin folder of its own (dev-hot-reload.test.ts), which starts
  *   `vite dev` itself and so runs in a project of its own
  * - visual: screenshots of the component gallery (`visual.test.ts`), compared with baselines made in
- *   CI's Playwright image. It runs in CI (inside that image) and through `npm run test:visual`,
- *   which runs the browser in that image (scripts/test-visual.ts); elsewhere system fonts differ.
+ *   CI's Playwright image. It runs in CI and through `npm run test:visual`.
+ * Outside CI, the browsers of every project run in CI's Playwright image, in a container with a network of
+ * its own (tests/helpers/isolated-browser.ts); `TINGBOK_LOCAL_BROWSER=1` uses the installed ones.
  */
 
 const PORT = 4173;
@@ -21,8 +23,6 @@ const VISUAL = /visual\.test\.ts$/;
 /** The development server test: it starts `vite dev` with a plugin folder of its own (its own project). */
 const DEV_SERVER = /dev-hot-reload\.test\.ts$/;
 const visual = !!process.env.CI || process.env.TINGBOK_VISUAL === "1";
-/** The browser server in CI's Playwright image, started by scripts/test-visual.ts. */
-const visualBrowser = process.env.TINGBOK_VISUAL_BROWSER;
 
 /** The environment of an app instance that `tests/e2e/server.ts` starts on `port`. */
 export function appEnv(port: number): Record<string, string> {
@@ -54,8 +54,11 @@ export function appEnv(port: number): Record<string, string> {
 
 export default defineConfig({
 	testDir: "tests/e2e",
-	// Enables the sample plugin once the instance is up (tests/e2e/global-setup.ts).
-	globalSetup: "./tests/e2e/global-setup.ts",
+	// Starts the browsers, and enables the sample plugin once the instance is up (tests/e2e/global-setup.ts).
+	globalSetup: [
+		"./tests/helpers/isolated-browser.ts",
+		"./tests/e2e/global-setup.ts",
+	],
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI
@@ -65,7 +68,11 @@ export default defineConfig({
 				["html", { open: "never" }],
 			]
 		: [["list"]],
-	use: { baseURL: BASE_URL, trace: "retain-on-failure" },
+	use: {
+		baseURL: BASE_URL,
+		trace: "retain-on-failure",
+		connectOptions: browserConnection(process.env),
+	},
 	projects: [
 		{
 			name: "chromium",
@@ -104,9 +111,6 @@ export default defineConfig({
 							...devices["Desktop Chrome"],
 							locale: "en-GB",
 							colorScheme: "light" as const,
-							connectOptions: visualBrowser
-								? { wsEndpoint: visualBrowser }
-								: undefined,
 						},
 						snapshotPathTemplate:
 							"{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
