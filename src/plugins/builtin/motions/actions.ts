@@ -2,7 +2,14 @@
  * The actions of `builtin:motions` as the client sees them: their inputs, outputs and the DTOs.
  */
 import * as v from "valibot";
-import { COMPACT_VOTES, MOTION_ID, STATUSES, votesSchema } from "./block.ts";
+import {
+	CASTING,
+	COMPACT_VOTES,
+	MOTION_ID,
+	STATUSES,
+	VOTE_TIME,
+	votesSchema,
+} from "./block.ts";
 import { categoriesSchema } from "./category.ts";
 
 export const status = v.picklist(STATUSES);
@@ -71,7 +78,13 @@ const place = v.object({
 export type PlaceDto = v.InferOutput<typeof place>;
 
 const proposed = v.union([
-	v.object({ status, yes: v.number() }),
+	v.object({
+		status,
+		yes: v.number(),
+		weightedYes: v.optional(v.number()),
+		/** The quorum is not met and the category presumes it: decided, with a warning. */
+		belowQuorum: v.optional(v.literal(true)),
+	}),
 	v.object({
 		status: v.undefined(),
 		reason: v.picklist([
@@ -79,11 +92,19 @@ const proposed = v.union([
 			"no-members",
 			"quorum",
 			"placeholder",
+			"weighted-votes",
+			"casting",
 			"placeholder-not-allowed",
 			"unknown-category",
 		]),
 	}),
 ]);
+
+const tallyView = v.object({
+	for: v.union([v.number(), v.literal("M")]),
+	against: v.number(),
+	abstain: v.number(),
+});
 
 const card = v.object({
 	/** Whether proposers resolve to people. */
@@ -95,14 +116,18 @@ const card = v.object({
 	votes: v.optional(votesSchema),
 	category: v.optional(categoryView),
 	proposers: v.array(proposerView),
-	/** The counts, guests left out. */
-	tally: v.optional(
-		v.object({
-			for: v.union([v.number(), v.literal("M")]),
-			against: v.number(),
-			abstain: v.number(),
-		}),
-	),
+	/** The counts, guests left out; proxy holders count for those they represent. */
+	tally: v.optional(tallyView),
+	/** The counts by vote weight, when they are known. */
+	weightedTally: v.optional(tallyView),
+	/** The vote's own time, weighted votes and casting vote, as the card's record form edits them. */
+	time: v.optional(v.string()),
+	weightedVotes: v.optional(v.string()),
+	casting: v.optional(v.picklist(CASTING)),
+	/** The category counts vote weights, so the record form offers weighted votes. */
+	weighted: v.optional(v.boolean()),
+	/** The category lets the chair's casting vote decide a tie. */
+	castingVote: v.optional(v.boolean()),
 	outcome: v.optional(proposed),
 	/** The type and the category both allow the majority placeholder `M`. */
 	majorityPlaceholder: v.boolean(),
@@ -125,6 +150,17 @@ export const declared = {
 			protocolId: v.string(),
 			id: motionId,
 			votes: v.optional(v.pipe(v.string(), v.regex(COMPACT_VOTES))),
+			/** `null` removes the weighted votes. */
+			weightedVotes: v.optional(
+				v.nullable(v.pipe(v.string(), v.regex(COMPACT_VOTES))),
+			),
+			/**
+			 * The time of the vote; `null` removes it. Votes recorded without one on the meeting's day get the
+			 * current time.
+			 */
+			time: v.optional(v.nullable(v.pipe(v.string(), v.regex(VOTE_TIME)))),
+			/** `null` removes the casting vote. */
+			casting: v.optional(v.nullable(v.picklist(CASTING))),
 			/** `open` removes the status. */
 			status: v.optional(v.picklist([...STATUSES, "open"])),
 			/** `person:<id>` as the picker gives it, or a name as written. */

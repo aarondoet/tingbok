@@ -92,6 +92,9 @@ export const peopleGroup = pgTable("people_group", {
 		.default(sql`now()`), // raw-sql: a default or check constraint that Drizzle has no builder for.
 });
 
+/** The largest vote weight of a group member. */
+export const MAX_WEIGHT = 1_000_000;
+
 export const peopleGroupMember = pgTable(
 	"people_group_member",
 	{
@@ -103,10 +106,16 @@ export const peopleGroupMember = pgTable(
 			.references(() => person.id),
 		role: text("role"),
 		position: integer("position").notNull().default(0),
+		/** The member's vote weight (shares, several votes); absent means 1. */
+		weight: integer("weight"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.groupId, table.personId] }),
 		index("people_group_member_person").on(table.personId),
+		check(
+			"people_group_member_weight",
+			sql`${table.weight} BETWEEN 1 AND ${sql.raw(String(MAX_WEIGHT))}`, // raw-sql: a default or check constraint that Drizzle has no builder for.
+		),
 	],
 );
 

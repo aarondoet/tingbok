@@ -1,7 +1,15 @@
 import { defineServer } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
+	countAt,
+	type GroupWeight,
 	headcount,
+	liveTime,
+	type PresentEntry,
+	quorumOfSetting,
+	quorumState,
+	votersAt,
 	withGuest,
 	withGuestId,
 	withPresence,
@@ -9,6 +17,7 @@ import {
 } from "./model.ts";
 import { CLOCK_TIME, PERSON_ID } from "./schema.ts";
 import {
+	entriesOf,
 	exportsOf,
 	forgetProtocol,
 	type People,
@@ -18,12 +27,24 @@ import {
 } from "./service.ts";
 import type { AttendanceExports } from "./types.ts";
 import manifest from "./manifest.ts";
+import { typeSettings } from "./settings.ts";
 
 const clock = v.pipe(v.string(), v.regex(CLOCK_TIME));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const kind = v.picklist(["member", "guest", "contact"]);
 const personId = v.pipe(v.string(), v.regex(PERSON_ID));
 const changed = v.object({ changed: v.boolean() });
+const fraction = v.object({
+	num: v.number(),
+	den: v.number(),
+	strict: v.optional(v.boolean()),
+});
+const countView = v.object({
+	members: v.number(),
+	weight: v.number(),
+	represented: v.number(),
+	guests: v.number(),
+});
 
 const entryView = v.object({
 	personId: v.string(),
@@ -32,6 +53,10 @@ const entryView = v.object({
 	from: v.optional(v.string()),
 	until: v.optional(v.string()),
 	role: v.optional(v.string()),
+	weight: v.optional(v.number()),
+	proxyFor: v.optional(
+		v.array(v.object({ personId: v.string(), displayName: v.string() })),
+	),
 });
 
 const declared = {
@@ -63,10 +88,12 @@ const declared = {
 		}),
 		output: v.object({ personId: v.string(), changed: v.boolean() }),
 	},
-	// The read checks `core:protocol.read-internal`: the attendees are part of the protocol's text.
+	// The read checks `core:protocol.read-internal`: the attendees are part of the protocol's text. `now` is
+	// the wall-clock time in the protocol's zone on the meeting's day, for the live counts.
 	listAttendance: {
 		input: v.object({ protocolId: v.string() }),
 		output: v.object({
+			now: v.optional(v.string()),
 			entries: v.array(entryView),
 			expected: v.array(
 				v.object({
@@ -74,6 +101,32 @@ const declared = {
 					displayName: v.string(),
 					kind,
 					present: v.boolean(),
+				}),
+			),
+		}),
+	},
+	// The counts of the current text at a time (the whole meeting without one) and the type's quorum, read
+	// with `core:protocol.read-internal` like the list.
+	count: {
+		input: v.object({ protocolId: v.string(), time: v.optional(clock) }),
+		output: v.object({
+			count: countView,
+			all: v.object({
+				members: v.optional(v.number()),
+				weight: v.optional(v.number()),
+			}),
+			quorum: v.optional(
+				v.object({
+					min: v.optional(v.number()),
+					fraction: v.optional(fraction),
+					weighted: v.optional(v.boolean()),
+				}),
+			),
+			state: v.optional(
+				v.object({
+					status: v.picklist(["met", "not-met", "unknown"]),
+					heads: v.optional(v.number()),
+					weight: v.optional(v.number()),
 				}),
 			),
 		}),
@@ -154,13 +207,59 @@ export default defineServer({
 				}));
 		});
 
+		const settingsOf = async (typeId: string) =>
+			v.parse(typeSettings, await ctx.settings.type(typeId).get());
+		const groupOf = async (typeId: string) => {
+			const { expectedGroup } = await settingsOf(typeId);
+			return expectedGroup === undefined || expectedGroup === ""
+				? undefined
+				: expectedGroup;
+		};
 		// The expected members of a meeting type: the active members of its people group, if one is set.
 		const expectedOf = async (typeId: string) => {
-			const { expectedGroup } = await ctx.settings.type(typeId).get();
-			return typeof expectedGroup === "string" && expectedGroup !== ""
-				? required().listPeople({ groupId: expectedGroup })
-				: [];
+			const group = await groupOf(typeId);
+			return group === undefined
+				? []
+				: required().listPeople({ groupId: group });
 		};
+		// The vote weights of the type's expected-members group; 1 for anyone it does not weigh.
+		const weightsOf = async (
+			typeId: string | undefined,
+		): Promise<GroupWeight> => {
+			const group = typeId === undefined ? undefined : await groupOf(typeId);
+			const weights = new Map(
+				group === undefined
+					? []
+					: (await required().memberWeights(group)).map(
+							(entry) => [entry.personId, entry.weight] as const,
+						),
+			);
+			return (personId) => weights.get(personId) ?? 1;
+		};
+		const typeOf = async (protocolId: string) =>
+			(await ctx.protocols.get(protocolId))?.typeId;
+		// The members of the expected group and their weight; undefined while it has no members.
+		const allOf = async (typeId: string) => {
+			const members = (await expectedOf(typeId)).filter(
+				(person) => person.kind === "member",
+			);
+			if (members.length === 0) return undefined;
+			const weight = await weightsOf(typeId);
+			return {
+				members: members.length,
+				weight: members.reduce(
+					(sum, person) => sum + weight(person.personId),
+					0,
+				),
+			};
+		};
+		const quorumFor = async (typeId: string) =>
+			quorumOfSetting((await settingsOf(typeId)).quorum);
+		const countFor = async (
+			protocolId: string,
+			entries: readonly PresentEntry[],
+			time?: string,
+		) => countAt(entries, await weightsOf(await typeOf(protocolId)), time);
 
 		ctx.actions.define("setPresent", {
 			...declared.setPresent,
@@ -236,7 +335,19 @@ export default defineServer({
 				const entries = await sourceEntries(readTree, people, input.protocolId);
 				const expected =
 					protocol === undefined ? [] : await expectedOf(protocol.typeId);
+				const now =
+					protocol === undefined
+						? undefined
+						: liveTime(
+								Temporal.PlainDate.from(protocol.date),
+								Temporal.Now.instant(),
+								await ctx.time.getTimezone({
+									protocolId: input.protocolId,
+									typeId: protocol.typeId,
+								}),
+							);
 				return {
+					...(now === undefined ? {} : { now }),
 					entries: entries.map(
 						({
 							personId: id,
@@ -245,6 +356,8 @@ export default defineServer({
 							from,
 							until,
 							role,
+							weight,
+							proxyFor,
 						}) => ({
 							personId: id,
 							displayName,
@@ -252,6 +365,15 @@ export default defineServer({
 							...(from === undefined ? {} : { from }),
 							...(until === undefined ? {} : { until }),
 							...(role === undefined ? {} : { role }),
+							...(weight === undefined ? {} : { weight }),
+							...(proxyFor === undefined
+								? {}
+								: {
+										proxyFor: proxyFor.map(({ personId, displayName }) => ({
+											personId,
+											displayName,
+										})),
+									}),
 						}),
 					),
 					expected: expected.map((member) => ({
@@ -262,6 +384,28 @@ export default defineServer({
 							(entry) => entry.personId === member.personId,
 						),
 					})),
+				};
+			},
+		});
+
+		ctx.actions.define("count", {
+			...declared.count,
+			permission: "core:protocol.read-internal",
+			protocol: "protocolId",
+			handler: async (input) => {
+				const typeId = await typeOf(input.protocolId);
+				const entries = await sourceEntries(readTree, people, input.protocolId);
+				const count = countAt(entries, await weightsOf(typeId), input.time);
+				const all =
+					(typeId === undefined ? undefined : await allOf(typeId)) ?? {};
+				const quorum =
+					typeId === undefined ? undefined : await quorumFor(typeId);
+				return {
+					count,
+					all,
+					...(quorum === undefined
+						? {}
+						: { quorum, state: quorumState(quorum, count, all) }),
 				};
 			},
 		});
@@ -303,6 +447,32 @@ export default defineServer({
 
 		const exported: AttendanceExports = {
 			...exportsOf(() => ctx.db, people),
+			countAt: async (protocolId, time) =>
+				countFor(
+					protocolId,
+					await entriesOf(() => ctx.db, people, protocolId),
+					time,
+				),
+			countNow: async (protocolId, time) =>
+				countFor(
+					protocolId,
+					await sourceEntries(readTree, people, protocolId),
+					time,
+				),
+			votersNow: async (protocolId, time) =>
+				votersAt(
+					await sourceEntries(readTree, people, protocolId),
+					await weightsOf(await typeOf(protocolId)),
+					time,
+				).map((voter) => ({
+					person: { personId: voter.personId },
+					member: voter.member,
+					heads: voter.heads,
+					weight: voter.weight,
+					represented: voter.represented.map((personId) => ({ personId })),
+				})),
+			expectedWeight: async (typeId) => (await allOf(typeId))?.weight,
+			quorumOf: quorumFor,
 			headcountNow: async (protocolId) =>
 				headcount(await sourceEntries(readTree, people, protocolId)),
 			// Guests and contacts of the group do not count, as in `headcount().members`.

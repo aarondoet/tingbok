@@ -18,6 +18,8 @@
 		kind: "member" | "guest" | "contact";
 		from?: string;
 		until?: string;
+		weight?: number;
+		proxyFor?: { personId: string; displayName: string }[];
 	};
 
 	const {
@@ -50,6 +52,16 @@
 			<Badge>{m.panel_guest()}</Badge>
 		{/if}
 	</div>
+	{#if entry.weight !== undefined}
+		<p class="text-sm">{m.panel_entry_weight({ weight: entry.weight })}</p>
+	{/if}
+	{#if entry.proxyFor !== undefined}
+		<p class="text-sm">
+			{m.panel_entry_proxies({
+				names: entry.proxyFor.map((proxy) => proxy.displayName),
+			})}
+		</p>
+	{/if}
 	{#if canEdit}
 		<div class="flex flex-wrap items-end gap-3">
 			<Field label={m.panel_arrived()}>

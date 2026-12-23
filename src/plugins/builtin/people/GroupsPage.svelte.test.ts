@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../../app.css";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
@@ -119,14 +120,48 @@ describe("GroupsPage", () => {
 		await screen.getByRole("combobox", { name: "Add members" }).fill("gerda");
 		await screen.getByRole("option", { name: /Gerda Guest/ }).click();
 		await expect.element(screen.getByText("Role of Gerda Guest")).toBeVisible();
+		// Removing someone just picked takes them out of the picker too; picking again brings them back.
+		await screen
+			.getByRole("list")
+			.getByRole("button", { name: "Remove Gerda Guest" })
+			.click();
+		await expect
+			.element(screen.getByText("Role of Gerda Guest"))
+			.not.toBeInTheDocument();
+		await screen.getByRole("combobox", { name: "Add members" }).fill("gerda");
+		await screen.getByRole("option", { name: /Gerda Guest/ }).click();
+		await expect
+			.element(
+				screen.getByRole("textbox", { name: "Vote weight of Gerda Guest" }),
+			)
+			.toHaveValue("");
+		await userEvent.keyboard("{Escape}");
+		await screen.getByRole("button", { name: "Save members" }).click();
+		await expect.poll(() => fake.named("setGroupMembers")).toHaveLength(1);
+		expect(fake.named("setGroupMembers")[0]!.input.members).toEqual([
+			{ personId: "P-1", role: "deputy", weight: 3 },
+			{ personId: "P-2" },
+		]);
+		await screen
+			.getByRole("textbox", { name: "Vote weight of Gerda Guest" })
+			.fill(" 125 ");
+		await screen
+			.getByRole("textbox", { name: "Vote weight of Jane Doe" })
+			.fill("");
+		await screen.getByRole("button", { name: "Save members" }).click();
+		await expect.poll(() => fake.named("setGroupMembers")).toHaveLength(2);
+		expect(fake.named("setGroupMembers")[1]!.input.members).toEqual([
+			{ personId: "P-1", role: "deputy" },
+			{ personId: "P-2", weight: 125 },
+		]);
 		await screen.getByRole("button", { name: "Remove Jane Doe" }).click();
 		await expect
 			.element(screen.getByRole("textbox", { name: "Role of Jane Doe" }))
 			.not.toBeInTheDocument();
 		await screen.getByRole("button", { name: "Save members" }).click();
-		await expect.poll(() => fake.named("setGroupMembers")).toHaveLength(1);
-		expect(fake.named("setGroupMembers")[0]!.input.members).toEqual([
-			{ personId: "P-2" },
+		await expect.poll(() => fake.named("setGroupMembers")).toHaveLength(3);
+		expect(fake.named("setGroupMembers")[2]!.input.members).toEqual([
+			{ personId: "P-2", weight: 125 },
 		]);
 	});
 

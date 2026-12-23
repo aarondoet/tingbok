@@ -57,5 +57,47 @@
 	"stats_rate_value": {
 		"message": "{$rate :percent maximumFractionDigits=0}",
 		"description": "A person's attendance rate: the share of the counted protocols they attended."
+	},
+	"setting_max_proxies": {
+		"message": "Proxies per attendee",
+		"description": "Title of the meeting-type setting: how many people one attendee may represent by proxy."
+	},
+	"setting_max_proxies_hint": "The most people one attendee may vote for by proxy. Empty means no limit.",
+	"setting_quorum": "Quorum",
+	"setting_quorum_hint": "When the meeting is quorate: at least the least number of members present, and the members present reaching the share of all members (both numbers of the share are needed). Proxies count as present.",
+	"setting_quorum_min": "Least number of members present",
+	"setting_quorum_num": "Share of all members: numerator",
+	"setting_quorum_den": "Share of all members: denominator",
+	"setting_quorum_strict": "More than the share (not only reaching it)",
+	"setting_quorum_weighted": "Share by vote weight instead of heads",
+	"proxy_limit": {
+		"message": "{$name} holds {$count} proxies, more than the {$max} allowed.",
+		"description": "Error on the attendees list. {$name} is the holder as written; {$count} the proxies held; {$max} the meeting type's limit."
+	},
+	"proxy_twice": {
+		"message": "{$name} is represented more than once: the proxy counts once.",
+		"description": "Warning on the attendees list. {$name} is the represented person as written."
+	},
+	"proxy_present": {
+		"message": "{$name} is present and also represented: the person counts once.",
+		"description": "Warning on the attendees list. {$name} is the represented person as written."
+	},
+	"panel_count_title": "Present",
+	"panel_count_at": "At",
+	"panel_count_at_hint": "Empty: everyone who attended at any time.",
+	"panel_count_whole": "Whole meeting",
+	"panel_count_members": ".input {$count :integer}\n.match $count\none {{{$count} member present}}\n* {{{$count} members present}}",
+	"panel_count_represented": "Of them by proxy: {$count :integer}",
+	"panel_count_weight": "Vote weight: {$weight :integer}",
+	"panel_count_guests": "Guests: {$count :integer}",
+	"panel_quorate": "Quorate",
+	"panel_not_quorate": "Not quorate",
+	"panel_quorum_unknown": "Quorum not known: the meeting type has no expected members",
+	"panel_quorum_heads": ".input {$count :integer}\n.match $count\none {{Needs {$count} member present}}\n* {{Needs {$count} members present}}",
+	"panel_quorum_weight": "Needs a vote weight of {$weight :integer}",
+	"panel_entry_weight": "Vote weight: {$weight :integer}",
+	"panel_entry_proxies": {
+		"message": "Votes by proxy for {$names :list}",
+		"description": "Under an attendee: the people the attendee represents. {$names} is the list of their names."
 	}
 }

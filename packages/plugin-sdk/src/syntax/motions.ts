@@ -12,6 +12,10 @@ export interface MotionCategoryLint {
 	/** Whether its rule reads the number of members present, and the number of all members. */
 	readonly present: boolean;
 	readonly members: boolean;
+	/** Whether the chair's casting vote may decide a tie. */
+	readonly castingVote?: boolean;
+	/** Whether its rule counts vote weights. */
+	readonly weighted?: boolean;
 }
 
 /** A person of the registry, as the rules about voters and proposers need them. */
@@ -39,6 +43,11 @@ export interface MotionLintData {
 	readonly people?: readonly MotionPersonLint[];
 	/** The category that earlier occurrences gave a motion, by its ID. */
 	readonly inheritedCategories: Readonly<Record<string, string>>;
+	/**
+	 * The motions, by ID, whose recorded vote was taken below their category's quorum, as the stored text
+	 * and the attendance give it.
+	 */
+	readonly belowQuorum?: readonly string[];
 }
 
 const key = (text: string) => text.replace(/^@/, "").toLowerCase();

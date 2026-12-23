@@ -1,0 +1,2 @@
+ALTER TABLE "plugin_builtin_people"."people_group_member" ADD COLUMN "weight" integer;--> statement-breakpoint
+ALTER TABLE "plugin_builtin_people"."people_group_member" ADD CONSTRAINT "people_group_member_weight" CHECK ("weight" BETWEEN 1 AND 1000000);

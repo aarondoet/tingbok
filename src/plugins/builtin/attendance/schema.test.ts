@@ -46,3 +46,26 @@ describe("the attendee entry schema", () => {
 		expect(PERSON_ID.test("P-1")).toBe(true);
 	});
 });
+
+describe("weights and proxies in an attendee entry", () => {
+	const valid = (entry: unknown) => v.safeParse(attendeeEntry, entry).success;
+
+	it("accepts a person's weight and anyone's proxies", () => {
+		expect(
+			valid({ person: "anna", weight: 125, proxyFor: ["ben", "P-4"] }),
+		).toBe(true);
+		expect(valid({ guest: "Max", id: "P-9", proxyFor: ["ben"] })).toBe(true);
+	});
+
+	it("ignores a weight on a guest, and refuses a weight that is not a whole number from 1 to 1,000,000 and an empty proxy list", () => {
+		expect(valid({ guest: "Max", weight: 2 })).toBe(true);
+		expect(v.parse(attendeeEntry, { guest: "Max", weight: 2 })).toEqual({
+			guest: "Max",
+		});
+		for (const weight of [0, 1.5, 1_000_001]) {
+			expect(valid({ person: "anna", weight })).toBe(false);
+		}
+		expect(valid({ person: "anna", proxyFor: [] })).toBe(false);
+		expect(valid({ person: "anna", proxyFor: [""] })).toBe(false);
+	});
+});

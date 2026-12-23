@@ -100,6 +100,8 @@
 	"group_no_members": "Diese Gruppe hat keine Mitglieder.",
 	"group_add_members": "Mitglieder hinzufügen",
 	"member_role": "Rolle von {$name}",
+	"member_weight": "Stimmgewicht von {$name}",
+	"member_weight_hint": "Anteile oder Stimmen; leer bedeutet 1.",
 	"member_remove": "{$name} entfernen",
 	"group_save_members": "Mitglieder speichern",
 	"group_archive": "Gruppe archivieren",

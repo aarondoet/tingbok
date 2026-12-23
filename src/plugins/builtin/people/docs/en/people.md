@@ -29,6 +29,8 @@ Merge, link and forget are audited and ask for confirmation.
 
 A group has a handle, a name, an optional description and members with an optional **role** (for example `chair`). Groups contain people only, not other groups. A group can be expanded to its members, optionally filtered by role, with duplicates and merged people removed.
 
+A member can also have a **vote weight**: a whole number from 1 to 1,000,000, for shares or several votes (enter 125/1000 as 125). Empty means 1. Attendance and motions use the weights of a meeting type's expected-members group for weighted vote categories.
+
 ## Settings
 
 - **Create a member for every account** (`autoCreatePeople`, on by default).

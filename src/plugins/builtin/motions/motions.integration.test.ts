@@ -13,6 +13,7 @@ import {
 	type TestProtocol,
 } from "@tingbok/plugin-sdk/testing";
 import { fileURLToPath } from "node:url";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
 	agendaOf,
@@ -49,9 +50,14 @@ const NOBODY = { kind: "anonymous" } as const;
 const category = (over: Partial<Category> & { key: string }): Category => ({
 	label: over.key,
 	rule: {
-		basis: "cast",
-		threshold: { num: 1, den: 2, strict: true },
-		abstentions: "ignore",
+		conditions: [
+			{
+				kind: "share",
+				basis: "cast",
+				threshold: { num: 1, den: 2, strict: true },
+				abstentions: "ignore",
+			},
+		],
 	},
 	autoApply: false,
 	...over,
@@ -66,11 +72,30 @@ const categories: Category[] = [
 	category({ key: "auto", label: "Automatic", autoApply: true }),
 	category({
 		key: "present",
+		// Stored in the shape categories had before conditions: it is read as one share condition.
 		rule: {
 			basis: "present",
 			threshold: { num: 1, den: 2, strict: true },
 			abstentions: "ignore",
+		} as unknown as Category["rule"],
+	}),
+	category({
+		key: "weighted",
+		// More than half of the weight cast, the meeting's quorum presumed, the chair breaking a tie.
+		rule: {
+			conditions: [
+				{
+					kind: "share",
+					basis: "cast",
+					threshold: { num: 1, den: 2, strict: true },
+					abstentions: "ignore",
+					weighted: true,
+				},
+			],
+			quorum: { meeting: true, presumed: true },
+			tie: "chair",
 		},
+		autoApply: true,
 	}),
 ];
 
@@ -224,6 +249,10 @@ const MOTION_IDS = [
 	"M-60",
 	"M-61",
 	"M-62",
+	"M-63",
+	"M-64",
+	"M-65",
+	"M-66",
 	"M-404",
 ];
 await issueIds({
@@ -559,6 +588,7 @@ describe("categories and outcomes", () => {
 			"simple",
 			"auto",
 			"present",
+			"weighted",
 		]);
 		await expect(
 			call("saveCategories", { categories: categories.slice(1) }),
@@ -612,6 +642,8 @@ describe("the lint and the mentions", () => {
 					majorityPlaceholder: false,
 					present: true,
 					members: false,
+					castingVote: false,
+					weighted: false,
 				},
 			]),
 			type: {
@@ -1146,6 +1178,260 @@ describe("a motion with little around it", () => {
 			category: "present",
 		});
 		expect(found.outcome).toBeDefined();
+	});
+});
+
+describe("weights, proxies and the time of a vote", () => {
+	// The club's members: Dan with three votes, Eve, and Fay, whom Eve represents until she leaves at 19:30.
+	const setUp = async () => {
+		const ids: Record<string, string> = {};
+		for (const handle of ["dan", "eve", "fay"]) {
+			await call(
+				"createPerson",
+				{ displayName: handle.toUpperCase(), handle, kind: "guest" },
+				ADMIN,
+				PEOPLE,
+			);
+			// raw-sql: a member needs an account, which the test host has no action for.
+			await host.admin`UPDATE plugin_builtin_people.person SET kind = 'member', user_id = ${`u-${handle}`} WHERE handle = ${handle}`;
+			const [found] = await call<{ personId: string }[]>(
+				"listPeople",
+				{ query: handle },
+				ADMIN,
+				PEOPLE,
+			);
+			ids[handle] = found!.personId;
+		}
+		await call(
+			"createGroup",
+			{ handle: "club-members", displayName: "Club members" },
+			ADMIN,
+			PEOPLE,
+		);
+		const groups = await call<{ groupId: string; handle: string }[]>(
+			"listGroups",
+			{},
+			ADMIN,
+			PEOPLE,
+		);
+		const groupId = groups.find(
+			(group) => group.handle === "club-members",
+		)!.groupId;
+		await call(
+			"setGroupMembers",
+			{
+				groupId,
+				members: [
+					{ personId: ids.dan, weight: 3 },
+					{ personId: ids.eve },
+					{ personId: ids.fay },
+				],
+			},
+			ADMIN,
+			PEOPLE,
+		);
+		await host
+			.settingsOf("builtin:attendance" as PluginId)!
+			.type("club")
+			.set(
+				{ expectedGroup: groupId, quorum: { min: 2 } } as never,
+				{} as never,
+			);
+	};
+
+	const club = protocol("p-17", "2026-12-23", "club");
+	const text = (...motions: string[][]) =>
+		write(
+			club,
+			"---",
+			"attendees:",
+			"  - dan",
+			'  - { person: eve, until: "19:30", proxyFor: [fay] }',
+			"---",
+			"",
+			...motions.flat(),
+		);
+
+	it("sums named votes by weight at the time of the vote, and proposes below a presumed quorum without applying", async () => {
+		await setUp();
+		const meeting = text(
+			motion(
+				'id: M-63; votes: { for: [dan], against: [eve] }; time: "19:00"; category: weighted',
+			),
+			motion(
+				'id: M-64; votes: 1/0/0; weightedVotes: 3/0/0; time: "20:00"; category: weighted',
+			),
+		);
+		await compile(meeting);
+		// The lint hears which votes fell below the quorum, from the text the reader may read.
+		const lintData = async (protocolId: string, actor: object) => {
+			const answers = (await host.hooks.run(
+				"lint.occurrences" as never,
+				{ protocolId, actor } as never,
+			)) as unknown as { namespace: string; motions?: MotionLintData }[];
+			return answers.find((answer) => answer.namespace === "M")!.motions!;
+		};
+		for (const actor of [ADMIN, { kind: "system" }]) {
+			const found = await lintData("p-17", actor);
+			expect(found.belowQuorum).toEqual(["M-64"]);
+			expect(found.categories).toContainEqual(
+				expect.objectContaining({
+					key: "weighted",
+					castingVote: true,
+					weighted: true,
+				}),
+			);
+		}
+		const empty = protocol("p-18", "2026-12-22", "club");
+		expect(await lintData(empty.id, ADMIN)).not.toHaveProperty("belowQuorum");
+		await expect(
+			call("apply", { protocolId: empty.id, id: "M-63" }),
+		).resolves.toEqual({ changed: false });
+		// Nothing recorded and no category: the card judges nothing.
+		const bare = await card(empty, { id: "M-63", votes: "1/0/0" });
+		expect(bare).not.toHaveProperty("category");
+		expect(bare).not.toHaveProperty("weighted");
+		expect(bare).not.toHaveProperty("outcome");
+		// At 19:00 Eve votes for Fay too: two heads against one, but three votes by weight against two.
+		const early = await card(meeting, {
+			id: "M-63",
+			votes: { for: ["dan"], against: ["eve"] },
+			time: "19:00",
+			category: "weighted",
+		});
+		expect(early).toMatchObject({
+			tally: { for: 1, against: 2, abstain: 0 },
+			weightedTally: { for: 3, against: 2, abstain: 0 },
+			outcome: { status: "accepted", yes: 1, weightedYes: 3 },
+			time: "19:00",
+			weighted: true,
+			castingVote: true,
+		});
+		expect(early.outcome).not.toHaveProperty("belowQuorum");
+		// At 20:00 only Dan is left: below the quorum of two, which the category presumes.
+		const late = await card(meeting, {
+			id: "M-64",
+			votes: "1/0/0",
+			weightedVotes: "3/0/0",
+			time: "20:00",
+			category: "weighted",
+		});
+		expect(late).toMatchObject({
+			weightedVotes: "3/0/0",
+			outcome: { status: "accepted", belowQuorum: true },
+		});
+		await fire("protocol.before-compile", {
+			protocolId: "p-17",
+			typeId: "club",
+		});
+		expect(club.blocks!.map((block) => block.data.status)).toEqual([
+			"accepted",
+			undefined,
+		]);
+		// Applying it on request writes it all the same.
+		await expect(
+			call("apply", { protocolId: "p-17", id: "M-64" }),
+		).resolves.toEqual({ changed: true });
+		// A motion without a number, and one without a category, are judged by nobody.
+		text(
+			motion("votes: 1/0/0"),
+			motion('id: M-65; votes: 1/0/0; time: "20:00"'),
+			// A vote that waits for the weight of a stranger's vote is no vote below the quorum.
+			motion(
+				"id: M-66; votes: { for: [dan, Stranger], against: [eve] }; category: weighted",
+			),
+		);
+		expect(await lintData("p-17", ADMIN)).not.toHaveProperty("belowQuorum");
+	});
+
+	it("asks for the chair's casting vote on a tie, and records it", async () => {
+		const meeting = text(
+			motion(
+				"id: M-65; votes: 2/2/0; weightedVotes: 2/2/0; category: weighted",
+			),
+		);
+		await compile(meeting);
+		const tie = await card(meeting, {
+			id: "M-65",
+			votes: "2/2/0",
+			weightedVotes: "2/2/0",
+			category: "weighted",
+		});
+		expect(tie.outcome).toEqual({ reason: "casting" });
+		await call("record", { protocolId: "p-17", id: "M-65", casting: "for" });
+		expect(club.blocks![0]!.data.casting).toBe("for");
+		const decided = await card(meeting, {
+			...club.blocks![0]!.data,
+		});
+		expect(decided).toMatchObject({
+			casting: "for",
+			outcome: { status: "accepted" },
+		});
+		await call("record", { protocolId: "p-17", id: "M-65", casting: null });
+		expect(club.blocks![0]!.data).not.toHaveProperty("casting");
+	});
+
+	it("fills in the time of votes recorded on the meeting's day, and removes a time on request", async () => {
+		const meeting = text(motion("id: M-66; category: weighted"));
+		await compile(meeting);
+		const now = vi
+			.spyOn(Temporal.Now, "instant")
+			.mockReturnValue(Temporal.Instant.from("2026-12-23T19:15:30Z"));
+		try {
+			await call("record", { protocolId: "p-17", id: "M-66", votes: "2/1/0" });
+			expect(club.blocks![0]!.data).toMatchObject({
+				votes: "2/1/0",
+				time: "19:15",
+			});
+			// A time of its own stays.
+			await call("record", {
+				protocolId: "p-17",
+				id: "M-66",
+				votes: "2/1/0",
+				weightedVotes: "4/1/0",
+				time: "19:10",
+			});
+			expect(club.blocks![0]!.data).toMatchObject({
+				time: "19:10",
+				weightedVotes: "4/1/0",
+			});
+			await call("record", {
+				protocolId: "p-17",
+				id: "M-66",
+				votes: "2/1/0",
+				weightedVotes: null,
+				time: null,
+			});
+			expect(club.blocks![0]!.data).toEqual({
+				id: "M-66",
+				category: "weighted",
+				votes: "2/1/0",
+			});
+			// On another day nothing is filled in; nor for a protocol that does not exist.
+			now.mockReturnValue(Temporal.Instant.from("2026-12-24T19:15:30Z"));
+			await call("record", { protocolId: "p-17", id: "M-66", votes: "3/1/0" });
+			expect(club.blocks![0]!.data).not.toHaveProperty("time");
+			await expect(
+				call("record", { protocolId: "p-never", id: "M-66", votes: "3/1/0" }),
+			).resolves.toEqual({ changed: false });
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("counts the whole meeting for a time written after the attendance was read", async () => {
+		const meeting = text(
+			motion(
+				'id: M-63; votes: 3/0/0; weightedVotes: 3/0/0; time: "19:00"; category: weighted',
+			),
+		);
+		await compile(meeting);
+		// The block now says 21:00, which the text the facts came from does not.
+		club.blocks![0]!.data = { ...club.blocks![0]!.data, time: "21:00" };
+		await expect(
+			call("apply", { protocolId: "p-17", id: "M-63" }),
+		).resolves.toEqual({ changed: true });
+		expect(club.blocks![0]!.data.status).toBe("accepted");
 	});
 });
 

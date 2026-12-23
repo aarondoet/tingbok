@@ -30,6 +30,10 @@ export const attendance = attendanceSchema.table(
 		fromTime: text("from_time"),
 		untilTime: text("until_time"),
 		role: text("role"),
+		/** The entry's own vote weight, overriding the group's; absent when it gives none. */
+		weight: integer("weight"),
+		/** The people the entry holds proxies for, resolved to person ids; absent when none. */
+		proxyFor: text("proxy_for").array(),
 	},
 	(table) => [
 		primaryKey({ columns: [table.protocolId, table.position] }),
@@ -43,24 +47,47 @@ export const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 /** A person id as the people plugin assigns it (`P-<n>`). */
 export const PERSON_ID = /^P-\d+$/;
 
+/** The largest vote weight, as for a group member in the people registry. */
+export const MAX_WEIGHT = 1_000_000;
+
 const clock = v.pipe(v.string(), v.regex(CLOCK_TIME));
 const role = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
+const handleOrId = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(1),
+	v.maxLength(64),
+);
 
-/** The optional times and role every attendee entry may carry. */
+/** The people an attendee votes for by proxy: handles or person ids. */
+export const proxyList = v.pipe(
+	v.array(handleOrId),
+	v.minLength(1),
+	v.maxLength(100),
+);
+
+/** The optional times, role and proxies every attendee entry may carry. */
 const window = {
 	from: v.optional(clock),
 	until: v.optional(clock),
 	role: v.optional(role),
+	proxyFor: v.optional(proxyList),
 };
 
 /**
  * One entry of the `attendees` front-matter list: a handle (shorthand for `{ person }`), a person by
- * handle or id, or a guest with a name and, once assigned, its id.
+ * handle or id, or a guest with a name and, once assigned, its id. A person may carry a vote weight for
+ * this meeting; any entry may hold proxies (`proxyFor`), and a guest holding them votes for the people
+ * it represents, not for itself.
  */
 export const attendeeEntry = v.union([
 	v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(32)),
 	v.object({
-		person: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64)),
+		person: handleOrId,
+		/** The person's vote weight in this meeting, instead of the one of the expected-members group. */
+		weight: v.optional(
+			v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_WEIGHT)),
+		),
 		...window,
 	}),
 	v.object({

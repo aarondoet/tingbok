@@ -33,6 +33,7 @@
 				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
 				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
+				"memberWeights": "(groupId: string) => Promise<{ personId: string; weight: number; }[]>",
 				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
@@ -163,5 +164,5 @@
 		}
 	},
 	"id": "builtin:people",
-	"version": "0.3.3"
+	"version": "0.4.0"
 }

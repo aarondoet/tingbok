@@ -60,6 +60,10 @@ export interface PeopleExports {
 		groupId?: string;
 	}): Promise<PersonSummary[]>;
 	membersOf(groupId: string, options?: { role?: string }): Promise<PersonRef[]>;
+	/** The vote weight of each active member of a group: the membership's weight, 1 without one. */
+	memberWeights(
+		groupId: string,
+	): Promise<{ personId: string; weight: number }[]>;
 	expand(handles: readonly string[]): Promise<PersonRef[]>;
 	recipientsOf(
 		refs: readonly PersonRef[],

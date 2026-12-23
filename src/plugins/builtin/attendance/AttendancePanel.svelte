@@ -1,6 +1,7 @@
 <!--
 	The attendance panel of a protocol, in its sidebar: the expected members of the meeting type as a
-	checklist, the attendees with their arrival and departure times, and the guests. Editors change the
+	checklist, the counts and the quorum at a time, the attendees with their arrival and departure times,
+	weights and proxies, and the guests. Editors change the
 	attendance; a reader of the internal parts sees it read-only. Needs JavaScript.
 -->
 <script lang="ts">
@@ -20,6 +21,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
 	import AttendeeRow from "./AttendeeRow.svelte";
+	import QuorumStatus from "./QuorumStatus.svelte";
 	import { m } from "./i18n.gen.js";
 
 	const { protocolId, canEdit }: { protocolId: string; canEdit: boolean } =
@@ -36,9 +38,11 @@
 	let chosen = $state<ComboboxOption[]>([]);
 	let guestName = $state("");
 	let guestNote = $state("");
+	let version = $state(0);
 
 	async function load(): Promise<void> {
 		view = await actions.listAttendance({ protocolId });
+		version += 1;
 	}
 
 	/** Runs one change, then reads the attendance again. A refused change is reported, not thrown. */
@@ -111,6 +115,8 @@
 	{#if view === undefined}
 		{#if !failed}<p class="text-sm">{m.panel_loading()}</p>{/if}
 	{:else}
+		<QuorumStatus {protocolId} now={view.now} {version} />
+
 		{#if view.expected.length > 0}
 			<Heading level={3}>{m.panel_expected()}</Heading>
 			<ul class="flex flex-col gap-2">

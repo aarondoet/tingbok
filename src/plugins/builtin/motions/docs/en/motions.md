@@ -28,6 +28,9 @@ We buy a new shed.
 | `status` | `accepted` or `declined`. Leave it out while the motion is undecided. |
 | `votes` | For, against and abstained: `5/1/2`, or names per choice: `{for: [anna], against: [ben]}`. |
 | `category` | The vote category that judges the votes. |
+| `weightedVotes` | For, against and abstained by vote weight, such as shares: `120/30/10`. Only for a category that counts weights; named votes are summed by themselves. |
+| `time` | When the vote was taken, as `HH:mm`. The attendance at that time counts. |
+| `casting` | The chair's casting vote on a tie: `for` or `against`. Only for a category that allows it. |
 | `proposers` | Who filed the motion: handles or names. |
 | `tags` | Words to mark it with; `#tag` in the text does the same. |
 
@@ -35,19 +38,29 @@ In the editor, `motion @anna 5/1/2 accepted` writes the block for you.
 
 A motion gets its number (`M-1`, `M-2`, …) when the protocol is saved. Repeat the number in a later protocol to carry the motion on; what you leave out is taken over from before. Write `[[M-1]]` to refer to it. Never type a number that no motion has been given yet: that is an error, which blocks publishing, and it creates no motion. Motions are always public: they cannot stand in an internal part.
 
-Under a motion in the editor's preview, **Record vote** changes the votes, the status and the proposers.
+Under a motion in the editor's preview, **Record vote** changes the votes, the time of the vote, the votes by weight, the casting vote, the status and the proposers. Recording votes on the meeting's day without a time fills in the current time.
 
 ## Vote categories
 
-An administrator defines the categories on the **Plugins** page under *Vote categories*. A category says:
+An administrator defines the categories on the **Plugins** page under *Vote categories*. A category has one or more **conditions**, and a motion is carried only when all of them hold. A condition is one of:
 
-- how large the share of yes votes must be, and of what: the votes cast, the members present or all members,
-- whether the share must be *reached* or *exceeded* (a simple majority is more than half, so a tie is not carried),
-- whether abstentions count as no,
-- optionally how many abstentions are allowed at most, and how many members must be present,
+- **a share of yes votes**: how large, and of what (the votes cast, the members present or all members), whether it must be *reached* or *exceeded* (a simple majority is more than half, so a tie is not carried), and whether abstentions count as no;
+- **a least number of yes votes**, such as at least 3;
+- **at most so many abstentions**, as a share of the votes cast, the members present or all members.
+
+Each condition counts heads or **vote weights** (see Attendance: a member can hold several votes, such as shares). For example, "two thirds of the votes cast and more than half of all shares" is two conditions.
+
+A category can also have:
+
+- a **quorum**: none, the meeting's (the one set for the meeting type under Attendance), or its own (a least number of members present, a share of all members, or both, by heads or by weight). Without a quorum there is no outcome. A *presumed* quorum still proposes the outcome, with a warning, and never applies it by itself;
+- the **chair's casting vote**, which decides an exact tie: record it as `casting` with the votes;
 - whether the outcome is written into the protocol automatically.
 
-Guests do not vote and are not counted.
+The members present are counted at the time of the vote (`time`), or over the whole meeting when it has none. A member someone holds a proxy for counts as present, and the holder's named vote counts for them too. Guests do not vote and are not counted.
+
+Categories saved before conditions existed keep their meaning: they read as one share condition, plus a limit on abstentions and a quorum if they had one.
+
+The editor warns about a vote taken below the quorum, a casting vote without a tie or where the category allows none, and votes by weight where the category counts no weights.
 
 A motion with votes and a category but no status shows the **proposed outcome**, with **Apply** to write it. A category that applies itself writes it when the protocol is saved.
 

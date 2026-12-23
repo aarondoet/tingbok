@@ -78,7 +78,7 @@ let emitDeleted: (id: string) => Promise<void>;
 const fakeMotions: TestPlugin = {
 	manifest: definePlugin({
 		id: MOTIONS,
-		version: "0.6.0",
+		version: "0.7.0",
 		apiVersion: "^0.0.0",
 		title: motionMessages.m.title as never,
 		description: motionMessages.m.description as never,

@@ -60,83 +60,278 @@
 										"schema": "string"
 									},
 									"rule": {
-										"entries": {
-											"abstentions": {
-												"options": [
-													"ignore",
-													"against"
-												],
-												"schema": "picklist"
-											},
-											"basis": {
-												"options": [
-													"cast",
-													"present",
-													"members"
-												],
-												"schema": "picklist"
-											},
-											"maxAbstention": {
-												"schema": "optional",
-												"wrapped": {
-													"entries": {
-														"den": {
-															"schema": "number"
-														},
-														"num": {
-															"schema": "number"
-														},
-														"of": {
-															"schema": "optional",
-															"wrapped": {
-																"options": [
-																	"cast",
-																	"present",
-																	"members"
-																],
-																"schema": "picklist"
-															}
-														},
-														"strict": {
-															"schema": "optional",
-															"wrapped": {
-																"schema": "boolean"
-															}
-														}
-													},
-													"schema": "object"
-												}
-											},
-											"quorum": {
-												"schema": "optional",
-												"wrapped": {
-													"entries": {
-														"min": {
-															"schema": "number"
-														}
-													},
-													"schema": "object"
-												}
-											},
-											"threshold": {
+										"options": [
+											{
 												"entries": {
-													"den": {
-														"schema": "number"
+													"conditions": {
+														"item": {
+															"options": [
+																{
+																	"entries": {
+																		"abstentions": {
+																			"options": [
+																				"ignore",
+																				"against"
+																			],
+																			"schema": "picklist"
+																		},
+																		"basis": {
+																			"options": [
+																				"cast",
+																				"present",
+																				"members"
+																			],
+																			"schema": "picklist"
+																		},
+																		"kind": {
+																			"schema": "literal"
+																		},
+																		"threshold": {
+																			"entries": {
+																				"den": {
+																					"schema": "number"
+																				},
+																				"num": {
+																					"schema": "number"
+																				},
+																				"strict": {
+																					"schema": "optional",
+																					"wrapped": {
+																						"schema": "boolean"
+																					}
+																				}
+																			},
+																			"schema": "object"
+																		},
+																		"weighted": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		}
+																	},
+																	"schema": "object"
+																},
+																{
+																	"entries": {
+																		"kind": {
+																			"schema": "literal"
+																		},
+																		"min": {
+																			"schema": "number"
+																		},
+																		"weighted": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		}
+																	},
+																	"schema": "object"
+																},
+																{
+																	"entries": {
+																		"kind": {
+																			"schema": "literal"
+																		},
+																		"max": {
+																			"entries": {
+																				"den": {
+																					"schema": "number"
+																				},
+																				"num": {
+																					"schema": "number"
+																				},
+																				"strict": {
+																					"schema": "optional",
+																					"wrapped": {
+																						"schema": "boolean"
+																					}
+																				}
+																			},
+																			"schema": "object"
+																		},
+																		"of": {
+																			"options": [
+																				"cast",
+																				"present",
+																				"members"
+																			],
+																			"schema": "picklist"
+																		},
+																		"weighted": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		}
+																	},
+																	"schema": "object"
+																}
+															],
+															"schema": "variant"
+														},
+														"schema": "array"
 													},
-													"num": {
-														"schema": "number"
-													},
-													"strict": {
+													"quorum": {
 														"schema": "optional",
 														"wrapped": {
-															"schema": "boolean"
+															"options": [
+																{
+																	"entries": {
+																		"meeting": {
+																			"schema": "literal"
+																		},
+																		"presumed": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		}
+																	},
+																	"schema": "object"
+																},
+																{
+																	"entries": {
+																		"fraction": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"entries": {
+																					"den": {
+																						"schema": "number"
+																					},
+																					"num": {
+																						"schema": "number"
+																					},
+																					"strict": {
+																						"schema": "optional",
+																						"wrapped": {
+																							"schema": "boolean"
+																						}
+																					}
+																				},
+																				"schema": "object"
+																			}
+																		},
+																		"min": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "number"
+																			}
+																		},
+																		"presumed": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		},
+																		"weighted": {
+																			"schema": "optional",
+																			"wrapped": {
+																				"schema": "boolean"
+																			}
+																		}
+																	},
+																	"schema": "object"
+																}
+															],
+															"schema": "union"
+														}
+													},
+													"tie": {
+														"schema": "optional",
+														"wrapped": {
+															"options": [
+																"declined",
+																"chair"
+															],
+															"schema": "picklist"
 														}
 													}
 												},
 												"schema": "object"
+											},
+											{
+												"entries": {
+													"abstentions": {
+														"options": [
+															"ignore",
+															"against"
+														],
+														"schema": "picklist"
+													},
+													"basis": {
+														"options": [
+															"cast",
+															"present",
+															"members"
+														],
+														"schema": "picklist"
+													},
+													"maxAbstention": {
+														"schema": "optional",
+														"wrapped": {
+															"entries": {
+																"den": {
+																	"schema": "number"
+																},
+																"num": {
+																	"schema": "number"
+																},
+																"of": {
+																	"schema": "optional",
+																	"wrapped": {
+																		"options": [
+																			"cast",
+																			"present",
+																			"members"
+																		],
+																		"schema": "picklist"
+																	}
+																},
+																"strict": {
+																	"schema": "optional",
+																	"wrapped": {
+																		"schema": "boolean"
+																	}
+																}
+															},
+															"schema": "object"
+														}
+													},
+													"quorum": {
+														"schema": "optional",
+														"wrapped": {
+															"entries": {
+																"min": {
+																	"schema": "number"
+																}
+															},
+															"schema": "object"
+														}
+													},
+													"threshold": {
+														"entries": {
+															"den": {
+																"schema": "number"
+															},
+															"num": {
+																"schema": "number"
+															},
+															"strict": {
+																"schema": "optional",
+																"wrapped": {
+																	"schema": "boolean"
+																}
+															}
+														},
+														"schema": "object"
+													}
+												},
+												"schema": "object"
 											}
-										},
-										"schema": "object"
+										],
+										"schema": "union"
 									}
 								},
 								"schema": "object"
@@ -228,6 +423,21 @@
 						"check": "function",
 						"id": "builtin:motions/vote-total",
 						"level": "info"
+					},
+					{
+						"check": "function",
+						"id": "builtin:motions/below-quorum",
+						"level": "warn"
+					},
+					{
+						"check": "function",
+						"id": "builtin:motions/casting-vote",
+						"level": "warn"
+					},
+					{
+						"check": "function",
+						"id": "builtin:motions/weighted-votes",
+						"level": "warn"
 					}
 				],
 				"schema": {
@@ -236,6 +446,16 @@
 							"schema": "optional",
 							"wrapped": {
 								"schema": "string"
+							}
+						},
+						"casting": {
+							"schema": "optional",
+							"wrapped": {
+								"options": [
+									"for",
+									"against"
+								],
+								"schema": "picklist"
 							}
 						},
 						"category": {
@@ -276,6 +496,12 @@
 									"schema": "string"
 								},
 								"schema": "array"
+							}
+						},
+						"time": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
 							}
 						},
 						"votes": {
@@ -344,6 +570,12 @@
 								],
 								"schema": "union"
 							}
+						},
+						"weightedVotes": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
+							}
 						}
 					},
 					"schema": "object"
@@ -352,5 +584,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.6.0"
+	"version": "0.7.0"
 }

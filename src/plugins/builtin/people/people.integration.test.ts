@@ -7,6 +7,7 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import { sql } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
+import * as v from "valibot";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
@@ -436,6 +437,75 @@ describe("merging", () => {
 				])
 			).recipients,
 		).toHaveLength(1);
+	});
+});
+
+describe("vote weights", () => {
+	it("stores a member's weight, gives 1 without one, and resolves merged members to the root", async () => {
+		const make = async (displayName: string, handle: string) =>
+			(
+				await ok<{ personId: string }>("createPerson", {
+					displayName,
+					kind: "contact",
+					handle,
+				})
+			).personId;
+		const owner = await make("Owner One", "owner1");
+		const other = await make("Owner Two", "owner2");
+		const merged = await make("Owner Three", "owner3");
+		const group = await ok<{ groupId: string }>("createGroup", {
+			handle: "owners",
+			displayName: "Owners",
+		});
+		await ok("setGroupMembers", {
+			groupId: group.groupId,
+			members: [
+				{ personId: owner, weight: 125 },
+				{ personId: other, weight: 1 },
+				{ personId: merged, weight: 40 },
+			],
+		});
+		const card = await plain<{
+			members: { personId: string; weight: number | null }[];
+		}>("getGroup", { groupId: group.groupId });
+		// A weight of 1 is stored as none.
+		expect(card.members.map((member) => member.weight)).toEqual([
+			125,
+			null,
+			40,
+		]);
+		expect(await exportsOf().memberWeights(group.groupId)).toEqual([
+			{ personId: owner, weight: 125 },
+			{ personId: other, weight: 1 },
+			{ personId: merged, weight: 40 },
+		]);
+		await ok("mergePeople", { fromPersonId: merged, intoPersonId: owner });
+		expect(await exportsOf().memberWeights(group.groupId)).toEqual([
+			{ personId: owner, weight: 125 },
+			{ personId: other, weight: 1 },
+		]);
+		const audit = await rows(
+			`SELECT data FROM plugin_builtin_people._audit WHERE action = 'group.members-set' AND subject = '${group.groupId}'`,
+		);
+		expect(audit[0]!.data).toMatchObject({
+			weightsBefore: {},
+			weightsAfter: { [owner]: 125, [merged]: 40 },
+		});
+	});
+
+	it("refuses a weight that is not a whole number from 1 to 1,000,000, also in the database", async () => {
+		const action = host.action(ID, "setGroupMembers")!;
+		for (const weight of [0, 1.5, 1_000_001]) {
+			expect(
+				v.safeParse(action.def.input, {
+					groupId: "g",
+					members: [{ personId: "P-1", weight }],
+				}).success,
+			).toBe(false);
+		}
+		await expect(
+			rows(`UPDATE plugin_builtin_people.people_group_member SET weight = 0`),
+		).rejects.toThrow(/people_group_member_weight/);
 	});
 });
 

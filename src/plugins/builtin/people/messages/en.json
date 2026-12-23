@@ -100,6 +100,8 @@
 	"group_no_members": "This group has no members.",
 	"group_add_members": "Add members",
 	"member_role": "Role of {$name}",
+	"member_weight": "Vote weight of {$name}",
+	"member_weight_hint": "Shares or votes; empty means 1.",
 	"member_remove": "Remove {$name}",
 	"group_save_members": "Save members",
 	"group_archive": "Archive group",

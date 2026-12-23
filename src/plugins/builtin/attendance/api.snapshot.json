@@ -2,6 +2,7 @@
 	"api": {
 		"actions": {
 			"addGuest": "core:protocol.edit",
+			"count": "core:protocol.read-internal",
 			"listAttendance": "core:protocol.read-internal",
 			"setPresent": "core:protocol.edit",
 			"setTimes": "core:protocol.edit",
@@ -13,9 +14,14 @@
 			"client": {},
 			"server": {
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
+				"countAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceCount>",
+				"countNow": "(protocolId: string, time?: string | undefined) => Promise<AttendanceCount>",
 				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
+				"expectedWeight": "(typeId: string) => Promise<number | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
 				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
+				"quorumOf": "(typeId: string) => Promise<AttendanceQuorum | undefined>",
+				"votersNow": "(protocolId: string, time?: string | undefined) => Promise<AttendanceVoter[]>",
 				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
 			}
 		},
@@ -39,6 +45,15 @@
 									"person": {
 										"schema": "string"
 									},
+									"proxyFor": {
+										"schema": "optional",
+										"wrapped": {
+											"item": {
+												"schema": "string"
+											},
+											"schema": "array"
+										}
+									},
 									"role": {
 										"schema": "optional",
 										"wrapped": {
@@ -49,6 +64,12 @@
 										"schema": "optional",
 										"wrapped": {
 											"schema": "string"
+										}
+									},
+									"weight": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "number"
 										}
 									}
 								},
@@ -69,6 +90,15 @@
 										"schema": "optional",
 										"wrapped": {
 											"schema": "string"
+										}
+									},
+									"proxyFor": {
+										"schema": "optional",
+										"wrapped": {
+											"item": {
+												"schema": "string"
+											},
+											"schema": "array"
 										}
 									},
 									"role": {
@@ -111,6 +141,50 @@
 						"wrapped": {
 							"schema": "string"
 						}
+					},
+					"maxProxies": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"quorum": {
+						"schema": "optional",
+						"wrapped": {
+							"entries": {
+								"den": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "number"
+									}
+								},
+								"min": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "number"
+									}
+								},
+								"num": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "number"
+									}
+								},
+								"strict": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "boolean"
+									}
+								},
+								"weighted": {
+									"schema": "optional",
+									"wrapped": {
+										"schema": "boolean"
+									}
+								}
+							},
+							"schema": "object"
+						}
 					}
 				},
 				"schema": "object"
@@ -137,10 +211,25 @@
 					"check": "function",
 					"id": "builtin:attendance/archived-person",
 					"level": "info"
+				},
+				{
+					"check": "function",
+					"id": "builtin:attendance/proxy-limit",
+					"level": "error"
+				},
+				{
+					"check": "function",
+					"id": "builtin:attendance/proxy-twice",
+					"level": "warn"
+				},
+				{
+					"check": "function",
+					"id": "builtin:attendance/proxy-present",
+					"level": "warn"
 				}
 			]
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.5.1"
+	"version": "0.6.0"
 }

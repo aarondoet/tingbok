@@ -21,10 +21,21 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { untrack } from "svelte";
 	import type { CardDto } from "./actions.ts";
-	import { MOTION_ID, PLACEHOLDER, STATUSES } from "./block.ts";
+	import {
+		CASTING,
+		type Casting,
+		MOTION_ID,
+		PLACEHOLDER,
+		STATUSES,
+	} from "./block.ts";
 	import CategoryLine from "./CategoryLine.svelte";
 	import { m } from "./i18n.gen.js";
-	import { reasonText, statusColour, statusLabel } from "./labels.ts";
+	import {
+		reasonText,
+		statusColour,
+		statusLabel,
+		votesText,
+	} from "./labels.ts";
 	import Proposers from "./Proposers.svelte";
 	import VoteBar from "./VoteBar.svelte";
 
@@ -61,6 +72,9 @@
 		against: "",
 		abstain: "",
 		status: "",
+		time: "",
+		weightedVotes: "",
+		casting: "",
 		proposers: [] as ComboboxOption[],
 	});
 	let form = $state(blank());
@@ -82,6 +96,9 @@
 			next.abstain = String(found.tally.abstain);
 		}
 		next.status = found.status ?? "open";
+		next.time = found.time ?? "";
+		next.weightedVotes = found.weightedVotes ?? "";
+		next.casting = found.casting ?? "";
 		next.proposers = found.proposers.map((proposer) => ({
 			value: proposer.person
 				? `person:${proposer.person.personId}`
@@ -137,11 +154,19 @@
 			form.abstain !== filled.abstain;
 		const values = (list: ComboboxOption[]) => list.map((entry) => entry.value);
 		const proposers = values($state.snapshot(form.proposers));
+		// An emptied field removes its value from the block.
+		const optional = (key: "time" | "weightedVotes") =>
+			form[key] === filled[key] ? {} : { [key]: form[key].trim() || null };
 		void write(() =>
 			actions.record({
 				protocolId,
 				id: id!,
 				...(changedVotes ? { votes } : {}),
+				...optional("time"),
+				...optional("weightedVotes"),
+				...(form.casting === filled.casting
+					? {}
+					: { casting: (form.casting || null) as Casting | null }),
 				...(form.status === filled.status
 					? {}
 					: { status: form.status as "open" }),
@@ -191,6 +216,15 @@
 		{#if card.votes}
 			<VoteBar votes={card.votes} tally={card.tally} />
 		{/if}
+		{#if card.weightedTally}
+			<p>
+				{m.votes_weighted({
+					votes: votesText(
+						`${card.weightedTally.for}/${card.weightedTally.against}/${card.weightedTally.abstain}`,
+					),
+				})}
+			</p>
+		{/if}
 		{#if card.status === undefined && card.outcome}
 			{#if card.outcome.status}
 				<p class="flex flex-wrap items-center gap-2">
@@ -208,6 +242,9 @@
 						</Button>
 					{/if}
 				</p>
+				{#if card.outcome.belowQuorum}
+					<Alert kind="warning">{m.below_quorum()}</Alert>
+				{/if}
 			{:else}
 				<p>{reasonText(card.outcome.reason)}</p>
 			{/if}
@@ -250,6 +287,39 @@
 								<!-- v8 ignore stop -->
 							</Select>
 						</Field>
+					</div>
+					<div class="flex flex-wrap items-end gap-2">
+						<Field label={m.vote_time()} hint={m.vote_time_hint()}>
+							<Input
+								bind:value={form.time}
+								pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+								inputmode="numeric"
+								class="w-20"
+							/>
+						</Field>
+						{#if card.weighted || form.weightedVotes}
+							<Field label={m.weighted_votes()} hint={m.weighted_votes_hint()}>
+								<Input
+									bind:value={form.weightedVotes}
+									pattern="(M|[0-9]+)/(M|[0-9]+)/(M|[0-9]+)"
+									class="w-32"
+								/>
+							</Field>
+						{/if}
+						{#if card.castingVote || form.casting}
+							<Field label={m.casting_label()}>
+								<Select bind:value={form.casting}>
+									<option value="">{m.casting_none()}</option>
+									<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the sides are fixed -->
+									{#each CASTING as side (side)}
+										<option value={side}>
+											{side === "for" ? m.votes_for() : m.votes_against()}
+										</option>
+									{/each}
+									<!-- v8 ignore stop -->
+								</Select>
+							</Field>
+						{/if}
 					</div>
 					{#if PersonPicker && card.people}
 						<Field label={m.proposers_label()}>

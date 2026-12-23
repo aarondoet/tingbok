@@ -57,6 +57,14 @@ export const votesSchema = v.union([
 
 export type Votes = v.InferOutput<typeof votesSchema>;
 
+/** The time of a vote on the protocol's date, `HH:mm`. */
+export const VOTE_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+/** The chair's casting vote on a tie. */
+export const CASTING = ["for", "against"] as const;
+
+export type Casting = (typeof CASTING)[number];
+
 /** The fields of a motion. All are optional: a later occurrence inherits what it leaves out. */
 export const motionBlock = v.object({
 	id: v.optional(
@@ -64,6 +72,12 @@ export const motionBlock = v.object({
 	),
 	status: v.optional(v.picklist(STATUSES)),
 	votes: v.optional(votesSchema),
+	/** The votes by weight, `for/against/abstain`, for a category with weighted conditions. */
+	weightedVotes: v.optional(v.pipe(v.string(), v.regex(COMPACT_VOTES))),
+	/** When the vote took place: quorum and bases count the attendance at that time. */
+	time: v.optional(v.pipe(v.string(), v.regex(VOTE_TIME))),
+	/** The chair's casting vote, which decides a tie in a category that allows one. */
+	casting: v.optional(v.picklist(CASTING)),
 	category: v.optional(
 		v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
 	),

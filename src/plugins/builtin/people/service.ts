@@ -768,15 +768,25 @@ export function createPeopleService(deps: Deps) {
 	async function setMembers(
 		tx: PluginDb,
 		groupId: string,
-		members: readonly { personId: string; role?: string | undefined }[],
+		members: readonly {
+			personId: string;
+			role?: string | undefined;
+			weight?: number | undefined;
+		}[],
 		actor: Actor,
 	): Promise<void> {
 		await requireGroup(tx, groupId);
-		const wanted = new Map<string, string | undefined>();
+		const wanted = new Map<
+			string,
+			{ role: string | undefined; weight: number | undefined }
+		>();
 		for (const member of members) {
 			const root = await rootRow(tx, member.personId);
 			if (!root) throw new PeopleError("group-member-unknown");
-			wanted.set(root.id, member.role?.trim() || undefined);
+			wanted.set(root.id, {
+				role: member.role?.trim() || undefined,
+				weight: member.weight === 1 ? undefined : member.weight,
+			});
 		}
 		const current = await tx
 			.select()
@@ -796,19 +806,18 @@ export function createPeopleService(deps: Deps) {
 			);
 		}
 		let position = 0;
-		for (const [personId, role] of wanted) {
+		for (const [personId, { role, weight }] of wanted) {
+			const values = { role: role ?? null, weight: weight ?? null, position };
 			await tx
 				.insert(peopleGroupMember)
-				.values({ groupId, personId, role: role ?? null, position })
+				.values({ groupId, personId, ...values })
 				.onConflictDoUpdate({
 					target: [peopleGroupMember.groupId, peopleGroupMember.personId],
-					set: { role: role ?? null, position },
+					set: values,
 				});
 			position += 1;
 		}
-		const before = new Map(
-			current.map((row) => [row.personId, row.role ?? undefined]),
-		);
+		const before = new Map(current.map((row) => [row.personId, row]));
 		for (const row of removed) {
 			await emit(tx, points.membershipRemoved, {
 				groupId,
@@ -816,7 +825,7 @@ export function createPeopleService(deps: Deps) {
 				...(row.role ? { role: row.role } : {}),
 			});
 		}
-		for (const [personId, role] of wanted) {
+		for (const [personId, { role }] of wanted) {
 			if (!before.has(personId)) {
 				await emit(tx, points.membershipAdded, {
 					groupId,
@@ -825,9 +834,24 @@ export function createPeopleService(deps: Deps) {
 				});
 			}
 		}
+		// The audit keeps the role (or nothing) per member, and the weights that are not 1 apart.
+		const weightsOf = (
+			entries: Iterable<[string, { weight: number | null | undefined }]>,
+		) =>
+			Object.fromEntries(
+				[...entries].flatMap(([id, entry]) =>
+					entry.weight == null ? [] : [[id, entry.weight]],
+				),
+			);
 		await audit(tx, actor, "group.members-set", groupId, {
-			before: Object.fromEntries(before),
-			after: Object.fromEntries(wanted),
+			before: Object.fromEntries(
+				[...before].map(([id, row]) => [id, row.role ?? undefined]),
+			),
+			after: Object.fromEntries(
+				[...wanted].map(([id, entry]) => [id, entry.role]),
+			),
+			weightsBefore: weightsOf(before),
+			weightsAfter: weightsOf(wanted),
 			count: wantedIds.length,
 		});
 	}
@@ -927,6 +951,36 @@ export function createPeopleService(deps: Deps) {
 			db,
 			rows.map((row) => row.mergedInto ?? row.id),
 		);
+	}
+
+	/**
+	 * The vote weight of each active member of a group (merge-resolved): the membership's weight, 1 without
+	 * one. A person who is a member under two merged identities keeps the first membership's weight.
+	 */
+	async function memberWeights(
+		db: PluginDb,
+		groupId: string,
+	): Promise<{ personId: string; weight: number }[]> {
+		const rows = await db
+			.select({
+				id: person.id,
+				mergedInto: person.mergedInto,
+				weight: peopleGroupMember.weight,
+			})
+			.from(peopleGroupMember)
+			.innerJoin(person, eq(person.id, peopleGroupMember.personId))
+			.where(eq(peopleGroupMember.groupId, groupId))
+			.orderBy(asc(peopleGroupMember.position), asc(person.id));
+		const weights = new Map<string, number>();
+		for (const row of rows) {
+			const root = row.mergedInto ?? row.id;
+			if (!weights.has(root)) weights.set(root, row.weight ?? 1);
+		}
+		const active = await activeRoots(db, [...weights.keys()]);
+		return active.map(({ personId }) => ({
+			personId,
+			weight: weights.get(personId)!,
+		}));
 	}
 
 	/** The distinct, active people among these root ids, in first-seen order. */
@@ -1092,6 +1146,7 @@ export function createPeopleService(deps: Deps) {
 		listPeople,
 		directory,
 		membersOf,
+		memberWeights,
 		expand,
 		recipientsOf,
 		userIdOf,

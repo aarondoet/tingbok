@@ -4,18 +4,25 @@ import { m } from "./i18n.gen.js";
 import {
 	ARCHIVED_PERSON_RULE,
 	archivedPerson,
+	PROXY_LIMIT_RULE,
+	PROXY_PRESENT_RULE,
+	PROXY_TWICE_RULE,
+	proxyLimit,
+	proxyPresent,
+	proxyTwice,
 	sameNameGuest,
 	SAME_NAME_GUEST_RULE,
 } from "./lint.ts";
 import { attendeeEntry } from "./schema.ts";
+import { typeSettings } from "./settings.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.5.1",
+	version: "0.6.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
-	dependencies: { required: { "builtin:people": "^0.3.0" } },
+	dependencies: { required: { "builtin:people": "^0.4.0" } },
 	// Opens the statistics page, which lists the meeting types the caller may read internally. Each
 	// type's figures still need `core:protocol.read-internal` on that type.
 	permissions: [
@@ -28,16 +35,7 @@ export default definePlugin({
 	],
 	// Optional: a protocol without attendance has no such key, and an absent key must not block publishing.
 	frontmatter: { attendees: v.optional(v.array(attendeeEntry)) },
-	// The expected members of a meeting type: a people group whose active members form the checklist.
-	settings: {
-		meetingType: v.object({
-			expectedGroup: v.pipe(
-				v.optional(v.string()),
-				v.metadata({ widget: "people-group" }),
-				v.title("plugin_builtin_attendance_setting_expected_group"),
-			),
-		}),
-	},
+	settings: { meetingType: typeSettings },
 	// The ID pass hands the `P` identities of the `attendees` entries to this plugin's server handler
 	// (`ctx.identity.assign`); the manifest's assign is the fallback and owns nothing.
 	syntax: {
@@ -59,6 +57,9 @@ export default definePlugin({
 				level: "info",
 				check: archivedPerson,
 			},
+			{ id: PROXY_LIMIT_RULE, level: "error", check: proxyLimit },
+			{ id: PROXY_TWICE_RULE, level: "warn", check: proxyTwice },
+			{ id: PROXY_PRESENT_RULE, level: "warn", check: proxyPresent },
 		],
 	},
 	docs: { dir: "docs" },

@@ -10,10 +10,16 @@ import {
 import { categoriesSchema } from "./category.ts";
 import { m } from "./i18n.gen.js";
 import {
+	BELOW_QUORUM_RULE,
+	belowQuorum,
+	CASTING_RULE,
+	castingVote,
 	outsideProposerGroup,
 	PROPOSER_GROUP_RULE,
 	VOTE_TOTAL_RULE,
 	voteTotal,
+	WEIGHTED_VOTES_RULE,
+	weightedVotes,
 } from "./lint.ts";
 
 /** The instance settings. The categories have a panel of their own, which guards a category that is in use. */
@@ -45,7 +51,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.6.0",
+	version: "0.7.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -53,8 +59,8 @@ export default definePlugin({
 	// is not evaluated, without a printer there is no print action.
 	dependencies: {
 		optional: {
-			"builtin:people": "^0.3.1",
-			"builtin:attendance": "^0.5.0",
+			"builtin:people": "^0.4.0",
+			"builtin:attendance": "^0.6.0",
 			"builtin:printer": "^0.2.0",
 			"builtin:search": "^0.1.0",
 		},
@@ -114,6 +120,9 @@ export default definePlugin({
 					check: outsideProposerGroup,
 				},
 				{ id: VOTE_TOTAL_RULE, level: "info", check: voteTotal },
+				{ id: BELOW_QUORUM_RULE, level: "warn", check: belowQuorum },
+				{ id: CASTING_RULE, level: "warn", check: castingVote },
+				{ id: WEIGHTED_VOTES_RULE, level: "warn", check: weightedVotes },
 			],
 		},
 	],

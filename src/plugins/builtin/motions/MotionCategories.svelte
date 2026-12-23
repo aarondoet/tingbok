@@ -1,6 +1,7 @@
 <!--
-	The vote categories of the instance, on the plugin admin page. A category that is a meeting type's default
-	cannot be removed. Needs JavaScript.
+	The vote categories of the instance, on the plugin admin page: each with its conditions, which must all
+	hold, its quorum and whether the chair's casting vote decides a tie. A category that is a meeting type's
+	default cannot be removed. Needs JavaScript.
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
@@ -20,18 +21,13 @@
 		categoriesOf,
 		type CategoryDraft,
 		draftOf,
+		emptyCondition,
 		emptyDraft,
 	} from "./categories.ts";
-	import { BASES } from "./category.ts";
+	import ConditionFields from "./ConditionFields.svelte";
 	import { m } from "./i18n.gen.js";
 
 	const actions = usePluginActions("builtin:motions");
-
-	const basisLabel = {
-		cast: m.basis_cast,
-		present: m.basis_present,
-		members: m.basis_members,
-	};
 
 	let drafts = $state<CategoryDraft[] | undefined>();
 	let failed = $state(false);
@@ -109,68 +105,75 @@
 							<Input bind:value={draft.key} />
 						</Field>
 					</div>
-					<div class="flex flex-wrap items-end gap-2">
-						<Field label={m.threshold_num()}>
-							<Input bind:value={draft.num} inputmode="numeric" class="w-20" />
-						</Field>
-						<Field label={m.threshold_den()}>
-							<Input bind:value={draft.den} inputmode="numeric" class="w-20" />
-						</Field>
-						<Field label={m.basis_label()}>
-							<Select bind:value={draft.basis}>
-								<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the bases are fixed -->
-								{#each BASES as basis (basis)}
-									<option value={basis}>{basisLabel[basis]()}</option>
-								{/each}
-								<!-- v8 ignore stop -->
-							</Select>
-						</Field>
-						<Field label={m.abstentions_label()}>
-							<Select bind:value={draft.abstentions}>
-								<option value="ignore">{m.abstentions_ignore()}</option>
-								<option value="against">{m.abstentions_against()}</option>
-							</Select>
-						</Field>
-					</div>
-					<Checkbox bind:checked={draft.strict}>
-						{m.threshold_strict()}
-					</Checkbox>
+					<P class="text-sm">{m.conditions_hint()}</P>
+					{#each draft.conditions, place (place)}
+						<ConditionFields
+							bind:condition={draft.conditions[place]!}
+							number={place + 1}
+							onremove={draft.conditions.length > 1
+								? () => draft.conditions.splice(place, 1)
+								: undefined}
+						/>
+					{/each}
 					<div>
-						<Checkbox bind:checked={draft.limit}>{m.limit_label()}</Checkbox>
+						<Button
+							type="button"
+							color="secondary"
+							onclick={() => draft.conditions.push(emptyCondition())}
+						>
+							{m.condition_add({ number })}
+						</Button>
 					</div>
-					{#if draft.limit}
+					<Field label={m.quorum_label()}>
+						<Select bind:value={draft.quorum}>
+							<option value="none">{m.quorum_none()}</option>
+							<option value="own">{m.quorum_own()}</option>
+							<option value="meeting">{m.quorum_meeting()}</option>
+						</Select>
+					</Field>
+					{#if draft.quorum === "own"}
 						<div class="flex flex-wrap items-end gap-2">
-							<Field label={m.limit_num()}>
+							<Field label={m.quorum_min()} hint={m.quorum_hint()}>
 								<Input
-									bind:value={draft.limitNum}
+									bind:value={draft.quorumMin}
 									inputmode="numeric"
 									class="w-20"
 								/>
 							</Field>
-							<Field label={m.limit_den()}>
+							<Field label={m.quorum_num()}>
 								<Input
-									bind:value={draft.limitDen}
+									bind:value={draft.quorumNum}
 									inputmode="numeric"
 									class="w-20"
 								/>
 							</Field>
-							<Field label={m.limit_of()}>
-								<Select bind:value={draft.limitOf}>
-									<!-- v8 ignore start -- generated fallbacks of interpolated names and values: the bases are fixed -->
-									{#each BASES as basis (basis)}
-										<option value={basis}>{basisLabel[basis]()}</option>
-									{/each}
-									<!-- v8 ignore stop -->
-								</Select>
+							<Field label={m.quorum_den()}>
+								<Input
+									bind:value={draft.quorumDen}
+									inputmode="numeric"
+									class="w-20"
+								/>
 							</Field>
-							<Checkbox bind:checked={draft.limitStrict}>
-								{m.limit_strict()}
+						</div>
+						<div class="flex flex-col gap-1">
+							<Checkbox bind:checked={draft.quorumStrict}>
+								{m.quorum_strict()}
+							</Checkbox>
+							<Checkbox bind:checked={draft.quorumWeighted}>
+								{m.quorum_weighted()}
 							</Checkbox>
 						</div>
 					{/if}
-					<Field label={m.quorum_label()} hint={m.quorum_hint()}>
-						<Input bind:value={draft.quorum} inputmode="numeric" class="w-20" />
-					</Field>
+					{#if draft.quorum !== "none"}
+						<div>
+							<Checkbox bind:checked={draft.presumed}>
+								{m.quorum_presumed()}
+							</Checkbox>
+						</div>
+					{/if}
+					<div>
+						<Checkbox bind:checked={draft.casting}>{m.casting_vote()}</Checkbox>
+					</div>
 					<Checkbox bind:checked={draft.autoApply}>{m.auto_apply()}</Checkbox>
 					<div>
 						<Checkbox bind:checked={draft.allowMajorityPlaceholder}>

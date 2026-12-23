@@ -1,7 +1,14 @@
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
 import {
 	attendanceAt,
+	countAt,
 	headcount,
+	liveTime,
+	neededFor,
+	quorumOfSetting,
+	quorumState,
+	votersAt,
 	type PresentEntry,
 	personIdOf,
 	presentAt,
@@ -206,5 +213,224 @@ describe("completing a guest's id", () => {
 
 	it("adds a guest without an id when none is given yet", () => {
 		expect(withGuest(undefined, "Max")).toEqual([{ guest: "Max" }]);
+	});
+});
+
+const proxy = (personId: string, kind: PresentEntry["kind"] = "member") => ({
+	personId,
+	displayName: personId,
+	kind,
+});
+
+describe("votersAt and countAt", () => {
+	const weights: Record<string, number> = { "P-1": 3, "P-4": 10 };
+	const groupWeight = (personId: string) => weights[personId] ?? 1;
+
+	it("counts members once with the group weight, and guests apart", () => {
+		const entries = [
+			entry("P-1", "member"),
+			entry("P-1", "member", { from: "20:00" }),
+			entry("P-2", "member"),
+			entry("G-1", "guest"),
+		];
+		expect(countAt(entries, groupWeight)).toEqual({
+			members: 2,
+			weight: 4,
+			represented: 0,
+			guests: 1,
+		});
+		expect(votersAt(entries, groupWeight).map((v) => v.personId)).toEqual([
+			"P-1",
+			"P-2",
+		]);
+	});
+
+	it("lets the first entry that gives a weight win over the group, present or not", () => {
+		const entries = [
+			entry("P-1", "member", { from: "18:00", until: "19:00", weight: 7 }),
+			entry("P-1", "member", { from: "20:00", weight: 9 }),
+			entry("P-2", "member", { weight: 2 }),
+		];
+		expect(countAt(entries, groupWeight, "20:30")).toMatchObject({
+			members: 2,
+			weight: 9,
+		});
+	});
+
+	it("counts a proxy while its holder is present, for a member who is absent and not yet represented", () => {
+		const entries = [
+			entry("P-1", "member", {
+				until: "20:00",
+				proxyFor: [
+					proxy("P-4"),
+					proxy("P-5"),
+					proxy("P-2"),
+					proxy("C-1", "contact"),
+				],
+			}),
+			entry("P-2", "member"),
+			entry("G-1", "guest", { proxyFor: [proxy("P-4"), proxy("P-6")] }),
+		];
+		const voters = votersAt(entries, groupWeight, "19:00");
+		expect(voters).toEqual([
+			{
+				personId: "P-1",
+				member: true,
+				heads: 3,
+				weight: 3 + 10 + 1,
+				represented: ["P-4", "P-5"],
+			},
+			{ personId: "P-2", member: true, heads: 1, weight: 1, represented: [] },
+			{
+				personId: "G-1",
+				member: false,
+				heads: 1,
+				weight: 1,
+				represented: ["P-6"],
+			},
+		]);
+		expect(countAt(entries, groupWeight, "19:00")).toEqual({
+			members: 5,
+			weight: 16,
+			represented: 3,
+			guests: 1,
+		});
+		// After the holder left, the guest takes over P-4.
+		expect(votersAt(entries, groupWeight, "20:00")).toEqual([
+			{ personId: "P-2", member: true, heads: 1, weight: 1, represented: [] },
+			{
+				personId: "G-1",
+				member: false,
+				heads: 2,
+				weight: 11,
+				represented: ["P-4", "P-6"],
+			},
+		]);
+	});
+
+	it("leaves out a guest without proxies", () => {
+		expect(votersAt([entry("G-1", "guest")], groupWeight)).toEqual([]);
+	});
+});
+
+describe("quorumOfSetting", () => {
+	it("needs a least number or a whole fraction", () => {
+		expect(quorumOfSetting(undefined)).toBeUndefined();
+		expect(quorumOfSetting({})).toBeUndefined();
+		expect(quorumOfSetting({ num: 1, weighted: true })).toBeUndefined();
+		expect(quorumOfSetting({ num: 3, den: 2 })).toBeUndefined();
+		expect(quorumOfSetting({ min: 5, num: 1, weighted: true })).toEqual({
+			min: 5,
+		});
+		expect(
+			quorumOfSetting({ num: 1, den: 2, strict: true, weighted: true }),
+		).toEqual({ fraction: { num: 1, den: 2, strict: true }, weighted: true });
+		expect(quorumOfSetting({ num: 1, den: 3, strict: false })).toEqual({
+			fraction: { num: 1, den: 3 },
+		});
+	});
+});
+
+describe("neededFor", () => {
+	it("gives the least part that reaches the fraction, or exceeds it when strict", () => {
+		expect(neededFor({ num: 1, den: 2 }, 10)).toBe(5);
+		expect(neededFor({ num: 1, den: 2, strict: true }, 10)).toBe(6);
+		expect(neededFor({ num: 1, den: 2, strict: true }, 9)).toBe(5);
+		expect(neededFor({ num: 1, den: 3 }, 10)).toBe(4);
+		expect(neededFor({ num: 2, den: 3 }, 9)).toBe(6);
+		expect(neededFor({ num: 0, den: 1 }, 9)).toBe(0);
+	});
+});
+
+describe("quorumState", () => {
+	const count = { members: 6, weight: 400 };
+
+	it("checks the least number of heads", () => {
+		expect(quorumState({ min: 6 }, count, {})).toEqual({
+			status: "met",
+			heads: 6,
+		});
+		expect(quorumState({ min: 7 }, count, {})).toEqual({
+			status: "not-met",
+			heads: 7,
+		});
+	});
+
+	it("takes the larger need of the least number and a fraction of heads", () => {
+		const fraction = { num: 1, den: 2, strict: true };
+		expect(quorumState({ min: 3, fraction }, count, { members: 10 })).toEqual({
+			status: "met",
+			heads: 6,
+		});
+		expect(quorumState({ min: 7, fraction }, count, { members: 10 })).toEqual({
+			status: "not-met",
+			heads: 7,
+		});
+	});
+
+	it("checks a weighted fraction against the weight and the least number against heads", () => {
+		const quorum = {
+			min: 5,
+			fraction: { num: 1, den: 2, strict: true },
+			weighted: true,
+		};
+		expect(quorumState(quorum, count, { weight: 1000 })).toEqual({
+			status: "not-met",
+			heads: 5,
+			weight: 501,
+		});
+		expect(quorumState(quorum, count, { weight: 799 })).toEqual({
+			status: "met",
+			heads: 5,
+			weight: 400,
+		});
+	});
+
+	it("does not know a fraction without its whole", () => {
+		const fraction = { num: 1, den: 2 };
+		expect(quorumState({ fraction }, count, {})).toEqual({
+			status: "unknown",
+		});
+		expect(quorumState({ fraction }, count, { members: 0 })).toEqual({
+			status: "unknown",
+		});
+		expect(
+			quorumState({ fraction, weighted: true }, count, { members: 10 }),
+		).toEqual({ status: "unknown" });
+	});
+});
+
+describe("liveTime", () => {
+	const date = Temporal.PlainDate.from("2027-03-28");
+
+	it("gives the wall-clock time in the zone on the meeting's day, across the change to summer time", () => {
+		// 00:30 UTC is 01:30 in Berlin (winter time); 01:30 UTC is 03:30 (summer time from 02:00).
+		expect(
+			liveTime(
+				date,
+				Temporal.Instant.from("2027-03-28T00:30:00Z"),
+				"Europe/Berlin",
+			),
+		).toBe("01:30");
+		expect(
+			liveTime(
+				date,
+				Temporal.Instant.from("2027-03-28T01:30:00Z"),
+				"Europe/Berlin",
+			),
+		).toBe("03:30");
+	});
+
+	it("gives nothing on another day in the zone", () => {
+		expect(
+			liveTime(
+				date,
+				Temporal.Instant.from("2027-03-27T22:59:00Z"),
+				"Europe/Berlin",
+			),
+		).toBeUndefined();
+		expect(
+			liveTime(date, Temporal.Instant.from("2027-03-28T23:00:00Z"), "UTC"),
+		).toBe("23:00");
 	});
 });

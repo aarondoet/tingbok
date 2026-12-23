@@ -57,5 +57,47 @@
 	"stats_rate_value": {
 		"message": "{$rate :percent maximumFractionDigits=0}",
 		"description": "A person's attendance rate: the share of the counted protocols they attended."
+	},
+	"setting_max_proxies": {
+		"message": "Vollmachten je teilnehmender Person",
+		"description": "Titel der Einstellung der Sitzungsart: wie viele Personen eine teilnehmende Person per Vollmacht vertreten darf."
+	},
+	"setting_max_proxies_hint": "Höchstens so viele Personen darf eine teilnehmende Person per Vollmacht vertreten. Leer heißt ohne Grenze.",
+	"setting_quorum": "Beschlussfähigkeit",
+	"setting_quorum_hint": "Wann die Sitzung beschlussfähig ist: mindestens die Mindestzahl anwesender Mitglieder, und die anwesenden Mitglieder erreichen den Anteil aller Mitglieder (beide Zahlen des Anteils sind nötig). Vollmachten zählen als anwesend.",
+	"setting_quorum_min": "Mindestzahl anwesender Mitglieder",
+	"setting_quorum_num": "Anteil aller Mitglieder: Zähler",
+	"setting_quorum_den": "Anteil aller Mitglieder: Nenner",
+	"setting_quorum_strict": "Mehr als der Anteil (nicht nur erreicht)",
+	"setting_quorum_weighted": "Anteil nach Stimmgewicht statt nach Köpfen",
+	"proxy_limit": {
+		"message": "{$name} hält {$count} Vollmachten, mehr als die erlaubten {$max}.",
+		"description": "Fehler in der Anwesenheitsliste. {$name} ist die bevollmächtigte Person wie geschrieben; {$count} die Zahl der Vollmachten; {$max} die Grenze der Sitzungsart."
+	},
+	"proxy_twice": {
+		"message": "{$name} wird mehr als einmal vertreten: die Vollmacht zählt einmal.",
+		"description": "Warnung in der Anwesenheitsliste. {$name} ist die vertretene Person wie geschrieben."
+	},
+	"proxy_present": {
+		"message": "{$name} ist anwesend und wird zugleich vertreten: die Person zählt einmal.",
+		"description": "Warnung in der Anwesenheitsliste. {$name} ist die vertretene Person wie geschrieben."
+	},
+	"panel_count_title": "Anwesend",
+	"panel_count_at": "Um",
+	"panel_count_at_hint": "Leer: alle, die irgendwann anwesend waren.",
+	"panel_count_whole": "Ganze Sitzung",
+	"panel_count_members": ".input {$count :integer}\n.match $count\none {{{$count} Mitglied anwesend}}\n* {{{$count} Mitglieder anwesend}}",
+	"panel_count_represented": "Davon per Vollmacht: {$count :integer}",
+	"panel_count_weight": "Stimmgewicht: {$weight :integer}",
+	"panel_count_guests": "Gäste: {$count :integer}",
+	"panel_quorate": "Beschlussfähig",
+	"panel_not_quorate": "Nicht beschlussfähig",
+	"panel_quorum_unknown": "Beschlussfähigkeit unbekannt: die Sitzungsart hat keine erwarteten Mitglieder",
+	"panel_quorum_heads": ".input {$count :integer}\n.match $count\none {{Braucht {$count} anwesendes Mitglied}}\n* {{Braucht {$count} anwesende Mitglieder}}",
+	"panel_quorum_weight": "Braucht ein Stimmgewicht von {$weight :integer}",
+	"panel_entry_weight": "Stimmgewicht: {$weight :integer}",
+	"panel_entry_proxies": {
+		"message": "Stimmt per Vollmacht für {$names :list}",
+		"description": "Unter einer teilnehmenden Person: die Personen, die sie vertritt. {$names} ist die Liste ihrer Namen."
 	}
 }

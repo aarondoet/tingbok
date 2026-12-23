@@ -1,5 +1,6 @@
 import type { AttendanceExports } from "./types.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./i18n.gen.js", () => ({
@@ -27,6 +28,9 @@ function fakeContext() {
 		resolveHandle: vi.fn(async () => undefined),
 		createGuest: vi.fn(async () => ({ personId: "P-77" })),
 		listPeople: vi.fn(async () => []),
+		memberWeights: vi.fn(
+			async () => [] as { personId: string; weight: number }[],
+		),
 	};
 	const ctx = {
 		id: "builtin:attendance" as PluginId,
@@ -63,6 +67,7 @@ function fakeContext() {
 			get: vi.fn(async () => undefined) as never,
 			editFrontMatter: vi.fn(async () => ({ changed: true })),
 		},
+		time: { getTimezone: vi.fn(async () => "Europe/Berlin") },
 		types: {
 			readableBy: vi.fn(
 				async () => [] as { id: string; name: string; shortName: string }[],
@@ -317,7 +322,10 @@ describe("the attendance server entry", () => {
 				},
 			],
 		})) as never;
-		ctx.protocols.get = vi.fn(async () => ({ typeId: "board" })) as never;
+		ctx.protocols.get = vi.fn(async () => ({
+			typeId: "board",
+			date: Temporal.PlainDate.from("2026-01-05"),
+		})) as never;
 		ctx.settings.type = vi.fn(() => ({
 			get: async () => ({ expectedGroup: "G-1" }),
 		}));
@@ -429,7 +437,10 @@ describe("the attendance server entry", () => {
 
 	it("lists no expected members for a type whose group setting is empty", async () => {
 		const { ctx, actions, people } = fakeContext();
-		ctx.protocols.get = vi.fn(async () => ({ typeId: "board" })) as never;
+		ctx.protocols.get = vi.fn(async () => ({
+			typeId: "board",
+			date: Temporal.PlainDate.from("2026-01-05"),
+		})) as never;
 		ctx.settings.type = vi.fn(() => ({
 			get: async () => ({ expectedGroup: "" }),
 		}));
@@ -558,6 +569,246 @@ describe("the types action", () => {
 		expect(fake.ctx.types.readableBy).toHaveBeenCalledWith({
 			kind: "user",
 			id: "u-1",
+		});
+	});
+});
+
+describe("weights, proxies and the quorum", () => {
+	/** A protocol of type "board" on 2027-03-28 with weights, a proxy and a late arrival. */
+	function weighted() {
+		const fake = fakeContext();
+		const { ctx, people } = fake;
+		ctx.protocols.readTree = vi.fn(async () => ({
+			type: "root",
+			children: [
+				{
+					type: "yaml",
+					value: [
+						"attendees:",
+						"  - person: anna",
+						"    weight: 5",
+						"    proxyFor: [carl, nobody]",
+						"  - person: bea",
+						"    from: '19:00'",
+						"  - guest: Gus",
+						"    id: P-7",
+					].join("\n"),
+				},
+			],
+		})) as never;
+		ctx.protocols.get = vi.fn(async () => ({
+			typeId: "board",
+			date: Temporal.PlainDate.from("2027-03-28"),
+		})) as never;
+		const registry: Record<string, { displayName: string; kind: string }> = {
+			"P-1": { displayName: "Anna", kind: "member" },
+			"P-2": { displayName: "Bea", kind: "member" },
+			"P-3": { displayName: "Carl", kind: "member" },
+			"P-7": { displayName: "Gus", kind: "guest" },
+		};
+		const handles: Record<string, string> = {
+			anna: "P-1",
+			bea: "P-2",
+			carl: "P-3",
+		};
+		people.resolveHandle = vi.fn(async (handle: string) =>
+			handles[handle] === undefined
+				? undefined
+				: {
+						type: "person",
+						personId: handles[handle],
+						...registry[handles[handle]!],
+					},
+		) as never;
+		people.getPerson = vi.fn(async ({ personId }: { personId: string }) =>
+			registry[personId] === undefined
+				? undefined
+				: { personId, ...registry[personId] },
+		) as never;
+		people.listPeople = vi.fn(async () =>
+			["P-1", "P-2", "P-3", "P-4", "P-7"].map((personId) => ({
+				personId,
+				displayName: personId,
+				kind: personId === "P-7" ? "guest" : "member",
+			})),
+		) as never;
+		people.memberWeights = vi.fn(async () => [
+			{ personId: "P-2", weight: 2 },
+			{ personId: "P-3", weight: 3 },
+			{ personId: "P-4", weight: 10 },
+		]);
+		let settings: Record<string, unknown> = {
+			expectedGroup: "G-1",
+			quorum: { num: 1, den: 2, strict: true },
+		};
+		ctx.settings.type = vi.fn(() => ({ get: async () => settings }));
+		return {
+			...fake,
+			settingsAre: (next: Record<string, unknown>) => {
+				settings = next;
+			},
+		};
+	}
+
+	it("declares the count action with the internal read of the protocol it names", async () => {
+		const { ctx, actions } = weighted();
+		await setup(ctx);
+		expect(actions.count).toMatchObject({
+			permission: "core:protocol.read-internal",
+			protocol: "protocolId",
+		});
+	});
+
+	it("counts heads and weight at a time with proxies, and checks the type's quorum", async () => {
+		const { ctx, actions, settingsAre } = weighted();
+		await setup(ctx);
+		const count = (time?: string) =>
+			actions.count!.handler(
+				{ protocolId: "p-1", ...(time === undefined ? {} : { time }) },
+				{ db: {}, actor: USER },
+			);
+		// Anna (5) and Carl by proxy (3); Bea arrives at 19:00. All members: 4 heads, 1 + 2 + 3 + 10.
+		await expect(count("18:00")).resolves.toEqual({
+			count: { members: 2, weight: 8, represented: 1, guests: 1 },
+			all: { members: 4, weight: 16 },
+			quorum: { fraction: { num: 1, den: 2, strict: true } },
+			state: { status: "not-met", heads: 3 },
+		});
+		await expect(count()).resolves.toMatchObject({
+			count: { members: 3, weight: 10 },
+			state: { status: "met", heads: 3 },
+		});
+		settingsAre({
+			expectedGroup: "G-1",
+			quorum: { num: 1, den: 2, weighted: true },
+		});
+		await expect(count("19:00")).resolves.toMatchObject({
+			state: { status: "met", weight: 8 },
+		});
+		settingsAre({});
+		await expect(count()).resolves.toEqual({
+			count: { members: 3, weight: 7, represented: 1, guests: 1 },
+			all: {},
+		});
+	});
+
+	it("counts with weight 1 for a protocol that no longer exists", async () => {
+		const { ctx, actions } = weighted();
+		ctx.protocols.get = vi.fn(async () => undefined) as never;
+		await setup(ctx);
+		await expect(
+			actions.count!.handler({ protocolId: "p-1" }, { db: {}, actor: USER }),
+		).resolves.toEqual({
+			count: { members: 3, weight: 7, represented: 1, guests: 1 },
+			all: {},
+		});
+	});
+
+	it("lists an entry's weight and proxies, and the time of day while the meeting's date is today", async () => {
+		const { ctx, actions } = weighted();
+		await setup(ctx);
+		const now = vi
+			.spyOn(Temporal.Now, "instant")
+			.mockReturnValue(Temporal.Instant.from("2027-03-28T17:05:00Z"));
+		try {
+			const listed = (await actions.listAttendance!.handler(
+				{ protocolId: "p-1" },
+				{ db: {}, actor: USER },
+			)) as { now?: string; entries: unknown[] };
+			expect(listed.now).toBe("19:05");
+			expect(listed.entries[0]).toEqual({
+				personId: "P-1",
+				displayName: "Anna",
+				kind: "member",
+				weight: 5,
+				proxyFor: [{ personId: "P-3", displayName: "Carl" }],
+			});
+			expect(ctx.time.getTimezone).toHaveBeenCalledWith({
+				protocolId: "p-1",
+				typeId: "board",
+			});
+			now.mockReturnValue(Temporal.Instant.from("2027-03-29T17:05:00Z"));
+			expect(
+				(
+					(await actions.listAttendance!.handler(
+						{ protocolId: "p-1" },
+						{ db: {}, actor: USER },
+					)) as { now?: string }
+				).now,
+			).toBeUndefined();
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("exports the counts and voters of the current text, the members' weight and the quorum", async () => {
+		const { ctx, settingsAre } = weighted();
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.countNow("p-1", "18:00")).resolves.toEqual({
+			members: 2,
+			weight: 8,
+			represented: 1,
+			guests: 1,
+		});
+		await expect(exported.votersNow("p-1")).resolves.toEqual([
+			{
+				person: { personId: "P-1" },
+				member: true,
+				heads: 2,
+				weight: 8,
+				represented: [{ personId: "P-3" }],
+			},
+			{
+				person: { personId: "P-2" },
+				member: true,
+				heads: 1,
+				weight: 2,
+				represented: [],
+			},
+		]);
+		await expect(exported.expectedWeight("board")).resolves.toBe(16);
+		await expect(exported.quorumOf("board")).resolves.toEqual({
+			fraction: { num: 1, den: 2, strict: true },
+		});
+		settingsAre({});
+		await expect(exported.expectedWeight("board")).resolves.toBeUndefined();
+		await expect(exported.quorumOf("board")).resolves.toBeUndefined();
+	});
+
+	it("exports the counts at a time from the rows, in their order", async () => {
+		const { ctx } = weighted();
+		Object.assign(ctx.db, {
+			select: vi.fn(() => ({
+				from: () => ({
+					where: async () => [
+						{
+							position: 1,
+							personId: "P-2",
+							fromTime: "19:00",
+							untilTime: null,
+							role: null,
+							weight: null,
+							proxyFor: null,
+						},
+						{
+							position: 0,
+							personId: "P-1",
+							fromTime: null,
+							untilTime: null,
+							role: null,
+							weight: 5,
+							proxyFor: ["P-3", "P-404"],
+						},
+					],
+				}),
+			})),
+		});
+		const exported = (await setup(ctx)) as unknown as AttendanceExports;
+		await expect(exported.countAt("p-1", "19:30")).resolves.toEqual({
+			members: 3,
+			weight: 10,
+			represented: 1,
+			guests: 0,
 		});
 	});
 });
