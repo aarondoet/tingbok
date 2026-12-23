@@ -204,4 +204,21 @@ describe("GroupsPage", () => {
 			fake.named("setGroupArchived").map((call) => call.input.archived),
 		).toEqual([true, false]);
 	});
+
+	it("reloads the list and the open group after an import", async () => {
+		const { fake, screen } = await open();
+		const choose = async () => {
+			await userEvent.upload(
+				screen.getByLabelText("Choose a CSV file to check"),
+				new File(["group,name\nboard,Ida"], "m.csv", { type: "text/csv" }),
+			);
+			await screen.getByRole("button", { name: "Import", exact: true }).click();
+		};
+		await choose();
+		await expect.poll(() => fake.named("listGroups")).toHaveLength(2);
+		expect(fake.named("getGroup")).toHaveLength(0);
+		await screen.getByRole("button", { name: "Open Executive" }).click();
+		await choose();
+		await expect.poll(() => fake.named("getGroup")).toHaveLength(2);
+	});
 });
