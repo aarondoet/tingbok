@@ -536,18 +536,3 @@ export async function removeSource(
 		await env.reconcileQueued(tx, { sourceKey, change: newId() });
 	});
 }
-
-/**
- * Reconciles one stored source again (its audience, its users' choices): queues its first batch, which runs in
- * its own transaction and queues the rest.
- */
-export async function reconcileSource(
-	db: PluginDb,
-	env: SourceEnv,
-	sourceKey: string,
-): Promise<void> {
-	await db.transaction(async (tx) => {
-		// Source rows are never deleted (links and tasks reference them), so the source exists.
-		await env.reconcileQueued(tx, { sourceKey, change: newId() });
-	});
-}
