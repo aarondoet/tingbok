@@ -41,7 +41,7 @@ It gathers what Tingbok and its plugins hold about the person, everyone who was 
 - **Internal texts** are included only if you may read them yourself. Otherwise the record is there without its text, and the summary says how many texts were left out. Ask someone who may read them to export again if the person should get everything.
 - **A plugin that cannot export its data** is named in the summary under "Not included".
 
-The export does not contain the text of protocols and who wrote which part of it (including votes by name), the events of connected calendars and the choices for a calendar feed, API keys, mails to an address that is not linked to the person, and copies in calendars and backups.
+The export does not contain the text of protocols and who wrote which part of it (including votes by name), the events of connected calendars and the choices for a calendar feed, API keys, the text of mails (their subject, address and state are included), mails to an address that is not linked to the person, and copies in calendars and backups.
 
 A forgotten person cannot be exported. Only one export runs at a time. Each one is recorded in the audit log; the file itself is not kept on the server.
 

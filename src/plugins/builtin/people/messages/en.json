@@ -193,5 +193,5 @@
 	"export_others": ".input {$count :integer}\n.match $count\none {{{$count} entry about other people was removed.}}\n* {{{$count} entries about other people were removed.}}",
 	"export_internal": ".input {$count :integer}\n.match $count\none {{{$count} internal text was left out because the person who made this export may not read it.}}\n* {{{$count} internal texts were left out because the person who made this export may not read them.}}",
 	"export_not_included": "Not included",
-	"export_not_covered": "This export does not contain the text of protocols and who wrote which part of it, the events of connected calendars, API keys, mails to an address that is not linked to the person, and copies in calendars and backups."
+	"export_not_covered": "This export does not contain the text of protocols and who wrote which part of it, the events of connected calendars, API keys, the text of mails, mails to an address that is not linked to the person, and copies in calendars and backups."
 }

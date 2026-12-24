@@ -62,5 +62,5 @@ The archive is built in the action and answered to the browser; it is never stor
 - An additive change to the SDK (`user`, `disclose`, `DatasetInfo.discloses`). A plugin that keeps data about people should implement `disclose` and `summarize`.
 - Two users may get different files for the same person. The summary says how many internal texts were left out, and someone who may read them can export again.
 - Free text can still name other people, so the guide asks for a look at the file before it is handed over.
-- Not covered: the text of protocols, who wrote which part of them, API keys, mails to an address that is not linked to the person, and copies in calendars and backups.
+- Not covered: the text of protocols, who wrote which part of them, API keys, the text of mails, mails to an address that is not linked to the person, and copies in calendars and backups.
 - The datasets are read one after the other in transactions of their own, so the file is no snapshot of one instant.

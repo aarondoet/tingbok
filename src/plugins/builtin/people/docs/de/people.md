@@ -41,7 +41,7 @@ Der Export sammelt, was Tingbok und seine Plugins über die Person, über alle i
 - **Interne Texte** sind nur enthalten, wenn du sie selbst lesen darfst. Sonst steht der Eintrag ohne seinen Text da, und die Übersicht nennt die Zahl der ausgelassenen Texte. Soll die Person alles bekommen, lass jemanden exportieren, der sie lesen darf.
 - **Ein Plugin, das seine Daten nicht exportieren kann**, steht in der Übersicht unter „Nicht enthalten“.
 
-Der Export enthält nicht: den Text von Protokollen und wer welchen Teil geschrieben hat (auch namentliche Abstimmungen), die Termine verbundener Kalender und die Auswahl für einen Kalender-Feed, API-Schlüssel, Mails an eine Adresse, die nicht mit der Person verknüpft ist, sowie Kopien in Kalendern und Backups.
+Der Export enthält nicht: den Text von Protokollen und wer welchen Teil geschrieben hat (auch namentliche Abstimmungen), die Termine verbundener Kalender und die Auswahl für einen Kalender-Feed, API-Schlüssel, den Text von Mails (Betreff, Adresse und Status sind enthalten), Mails an eine Adresse, die nicht mit der Person verknüpft ist, sowie Kopien in Kalendern und Backups.
 
 Eine vergessene Person lässt sich nicht exportieren. Es läuft immer nur ein Export. Jeder steht im Audit-Protokoll; die Datei selbst bleibt nicht auf dem Server.
 
