@@ -45,7 +45,7 @@ All of them stay out of the instance export (`bulkExport: false`), so ADR 0073 i
 | `builtin:calendar/accounts` | `user` | A user's CalDAV accounts with their calendars; never the password |
 | `builtin:printer/jobs` | `user` | The print jobs a user asked for |
 
-**Retention** exempts them: the calendar accounts as configuration, the others as logs with a lifetime of their own. The owners a log names do not count as references, so a person whom only a log names is still unreferenced, as before.
+**Retention** exempts them all, each for its reason: the groups, sessions and calendar accounts go with their account; the audit log and the mail log are logs with an age limit of their own; the print jobs are never deleted, as before. The owners a log names do not count as references, so a person whom only a log names is still unreferenced, as before.
 
 ### The export
 

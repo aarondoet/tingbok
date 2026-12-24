@@ -58,6 +58,7 @@ Schaltest du das Plugin aus, gelten seine Sperren nicht mehr, und es findet kein
 
 - **Das Prüfprotokoll.** Sein Alter legt der Betreiber mit `AUDIT_RETENTION_DAYS` fest. Wird eine Person vergessen, behält es den alten Namen, die E-Mail und die Notiz, bis seine Einträge gelöscht werden.
 - **Das Protokoll des Mailversands.** Es hat eine eigene Einstellung im Plugin E-Mail.
+- **Druckaufträge.** Das Plugin Drucker behält die Liste seiner Aufträge.
 - **Kopien an anderen Orten**: Backups, verschickte Mails, Kalendereinträge, heruntergeladene PDFs und Exporte.
 
 Jede Änderung an einer Regel, Ausnahme oder Sperre und jede Löschung steht im Prüfprotokoll.

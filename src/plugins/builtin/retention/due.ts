@@ -2,7 +2,7 @@
  * Which records are due (ADR 0074). The preview and the run ask the same functions, so what an administrator
  * confirms is what a run marks. A record is due when a policy covers it, it is older than the policy's age, no
  * legal hold keeps it, and its dataset's purge, tried as a dry run, would change it. A person must also appear in
- * no other dataset.
+ * no other dataset but a log.
  */
 import type {
 	DatasetConsumer,
@@ -11,6 +11,7 @@ import type {
 	ProtocolReader,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { EXEMPT } from "./decisions.ts";
 import { PEOPLE, type Policy, type PolicyStatus, PROTOCOLS } from "./types.ts";
 
 /** The references read at once, which is also the number of records one dry run checks. */
@@ -59,8 +60,9 @@ export function daysFor(
 }
 
 /**
- * Every person some dataset names as an owner, other than the registry of people itself. Data keeps the id it was
- * written with, so a person who was merged counts for the one they were merged into.
+ * Every person some dataset names as an owner, other than the registry of people itself. A log does not count: it
+ * would keep everyone it mentions until its own entries are gone. Data keeps the id it was written with, so a person
+ * who was merged counts for the one they were merged into.
  */
 export async function referencedPeople({
 	datasets,
@@ -68,7 +70,8 @@ export async function referencedPeople({
 }: Pick<DueDeps, "datasets" | "personOf">): Promise<Set<string>> {
 	const found = new Set<string>();
 	for (const { key, owners } of datasets.all()) {
-		if (key === PEOPLE || !owners.includes("person")) continue;
+		if (key === PEOPLE || EXEMPT[key] === "log") continue;
+		if (!owners.includes("person")) continue;
 		let cursor: string | undefined;
 		do {
 			const page = await datasets.list(key, {

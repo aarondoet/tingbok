@@ -6,19 +6,33 @@
 
 /**
  * `configuration`: the instance's configuration, which does not age. `protocol`: the records follow their
- * protocol and go with it.
+ * protocol and go with it. `account`: they follow their account. `log`: a log with an age limit of its own.
+ * `unsupported`: the plugin deletes none, as for any other dataset without a purge.
  */
-export type ExemptReason = "configuration" | "protocol";
+export const EXEMPT_REASONS = [
+	"configuration",
+	"protocol",
+	"account",
+	"log",
+	"unsupported",
+] as const;
+export type ExemptReason = (typeof EXEMPT_REASONS)[number];
 
 export const EXEMPT: Readonly<Record<string, ExemptReason>> = {
 	"core/meeting-types": "configuration",
 	"core/pdf-templates": "configuration",
 	"core/instance-settings": "configuration",
 	"core/plugin-settings": "configuration",
+	"core/user-groups": "account",
+	"core/sessions": "account",
+	"core/audit-log": "log",
 	"builtin:people/groups": "configuration",
 	"builtin:meetings/meetings": "protocol",
 	"builtin:meetings/approvals": "protocol",
 	"builtin:todos/todos": "protocol",
 	"builtin:motions/motions": "protocol",
 	"builtin:attendance/attendance": "protocol",
+	"builtin:mail/deliveries": "log",
+	"builtin:calendar/accounts": "account",
+	"builtin:printer/jobs": "unsupported",
 };

@@ -19,7 +19,13 @@ describe("the people other data names", () => {
 		const asked: unknown[] = [];
 		const found = await referencedPeople({
 			datasets: {
-				all: () => [{ key: "x:y/z", owners: ["person"] }],
+				all: () => [
+					{ key: "x:y/z", owners: ["person"] },
+					// What a log mentions does not count, and the registry itself does not either.
+					{ key: "builtin:mail/deliveries", owners: ["person"] },
+					{ key: "builtin:people/people", owners: ["person"] },
+					{ key: "x:y/other", owners: ["protocol"] },
+				],
 				list: async (_key: string, query: unknown) => {
 					asked.push(query);
 					return pages[asked.length - 1];
