@@ -122,5 +122,13 @@
 	"kind_save": {
 		"message": "Speichern",
 		"description": "Button that saves the choice for one event kind."
+	},
+	"export_account": {
+		"message": "Kalenderkonto {$label}",
+		"description": "A heading in the summary of a person export."
+	},
+	"export_calendars": {
+		"message": "Kalender",
+		"description": "A label in the summary of a person export."
 	}
 }

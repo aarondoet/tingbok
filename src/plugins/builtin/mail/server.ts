@@ -1,6 +1,7 @@
 import { defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
+import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import manifest, {
 	globalSettings,
@@ -112,6 +113,7 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
+		registerDatasets(ctx.datasets, { access: ctx.access });
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
 		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
 		const deps = (db: MailDeps["db"] = ctx.db): MailDeps => ({

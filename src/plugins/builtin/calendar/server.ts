@@ -21,6 +21,7 @@ import {
 	discoverCalendars,
 	connectionReason,
 } from "./dav.ts";
+import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import {
 	BLOCK_LANG,
@@ -319,6 +320,7 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
+		registerDatasets(ctx.datasets);
 		const registry = createKindRegistry();
 		const settings = ctx.settings.global;
 		const readGlobal = async () =>
