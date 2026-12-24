@@ -292,6 +292,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(test)/test/plugin-db/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/plugin-pages/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/ratelimit/+server.ts": NO_PROTOCOL_DATA,
+	"src/routes/(test)/test/retention/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/settings/+server.ts": NO_PROTOCOL_DATA,
 	"src/routes/(test)/test/temporal/+page.ts": NO_PROTOCOL_DATA,
 };
