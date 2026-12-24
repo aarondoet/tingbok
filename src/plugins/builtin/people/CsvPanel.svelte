@@ -21,6 +21,7 @@
 		statusText,
 	} from "./csv-text.ts";
 	import { m } from "./i18n.gen.js";
+	import { saveFile } from "./save-file.ts";
 
 	type Props = {
 		file: CsvFile;
@@ -116,14 +117,10 @@
 		failure = undefined;
 		try {
 			const content = await actions.exportCsv({ file });
-			const url = URL.createObjectURL(
-				new Blob([content], { type: "text/csv;charset=utf-8" }),
-			);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = `${file}.csv`;
-			link.click();
-			URL.revokeObjectURL(url);
+			saveFile(content, {
+				name: `${file}.csv`,
+				type: "text/csv;charset=utf-8",
+			});
 		} catch {
 			fail("failed");
 		} finally {

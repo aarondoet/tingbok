@@ -11,6 +11,7 @@ const messages: Record<string, () => string> = {
 	forgotten: m.error_forgotten,
 	"group-member-unknown": m.error_group_member_unknown,
 	merged: m.error_merged,
+	"export-busy": m.error_export_busy,
 };
 
 /** The text for the code of a refused action; `reasons` are the texts of a denied archiving. */

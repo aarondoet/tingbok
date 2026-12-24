@@ -180,5 +180,18 @@
 	"csv_reason_group_name_missing": "Eine neue Gruppe braucht einen Namen in group_name",
 	"csv_reason_person_unknown": "Die Person existiert nicht; zuerst die Personen importieren",
 	"export_role": "Rolle",
-	"export_weight": "Stimmgewicht"
+	"export_weight": "Stimmgewicht",
+	"error_export_busy": "Gerade läuft ein anderer Export. Versuche es gleich noch einmal.",
+	"export_person": "Daten exportieren",
+	"export_hint": "Eine ZIP-Datei mit allem, was über diese Person gespeichert ist, zum Beispiel für eine Auskunft nach der DSGVO.",
+	"export_done": "{$name} wurde heruntergeladen. Sieh die Datei durch, bevor du sie weitergibst: Freitexte können andere Personen nennen.",
+	"export_failed": "Die Daten konnten nicht exportiert werden.",
+	"export_internal_you": ".input {$count :integer}\n.match $count\none {{{$count} interner Text wurde ausgelassen, weil du ihn nicht lesen darfst. Wer ihn lesen darf, kann den Export wiederholen.}}\n* {{{$count} interne Texte wurden ausgelassen, weil du sie nicht lesen darfst. Wer sie lesen darf, kann den Export wiederholen.}}",
+	"export_not_included_list": "Nicht enthalten, weil diese Daten sich nicht exportieren lassen: {$names}",
+	"export_title": "Daten über {$name}",
+	"export_intro": "Erstellt am {$at :datetime}. Diese Übersicht zeigt, was über dich gespeichert ist. Der Ordner data enthält dieselben Einträge vollständig als JSON-Dateien.",
+	"export_others": ".input {$count :integer}\n.match $count\none {{{$count} Angabe über andere Personen wurde entfernt.}}\n* {{{$count} Angaben über andere Personen wurden entfernt.}}",
+	"export_internal": ".input {$count :integer}\n.match $count\none {{{$count} interner Text wurde ausgelassen, weil ihn die Person, die diesen Export erstellt hat, nicht lesen darf.}}\n* {{{$count} interne Texte wurden ausgelassen, weil sie die Person, die diesen Export erstellt hat, nicht lesen darf.}}",
+	"export_not_included": "Nicht enthalten",
+	"export_not_covered": "Dieser Export enthält nicht: den Text von Protokollen und wer welchen Teil geschrieben hat, die Termine verbundener Kalender, API-Schlüssel, Mails an eine Adresse, die nicht mit der Person verknüpft ist, sowie Kopien in Kalendern und Backups."
 }

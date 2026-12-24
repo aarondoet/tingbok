@@ -1,7 +1,7 @@
 <!--
 	The People admin page: a searchable list of people, the form to add one and the card of the chosen
 	person with its critical actions (archive, merge, link to an account, forget), each behind a
-	confirmation. The page needs JavaScript. Reading the list needs `builtin:people.manage`.
+	confirmation, and the export of their data. The page needs JavaScript. Reading the list needs `builtin:people.manage`.
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
@@ -25,6 +25,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
 	import CsvPanel from "./CsvPanel.svelte";
+	import ExportPerson from "./ExportPerson.svelte";
 	import { m } from "./i18n.gen.js";
 	import PersonChip from "./PersonChip.svelte";
 	import PersonPicker from "./PersonPicker.svelte";
@@ -464,6 +465,11 @@
 						<Button color="danger" onclick={forget}>{m.forget()}</Button>
 					{/if}
 				</div>
+				{#if !card.forgotten}
+					{#key card.personId}
+						<ExportPerson personId={card.personId} />
+					{/key}
+				{/if}
 			{/if}
 		</section>
 	{/if}

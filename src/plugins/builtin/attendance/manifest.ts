@@ -22,7 +22,7 @@ export default definePlugin({
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
-	dependencies: { required: { "builtin:people": "^0.5.0" } },
+	dependencies: { required: { "builtin:people": "^0.6.0" } },
 	// Opens the statistics page, which lists the meeting types the caller may read internally. Each
 	// type's figures still need `core:protocol.read-internal` on that type.
 	permissions: [
