@@ -31,7 +31,9 @@ import {
 	instanceExport,
 	meetingType,
 	pluginSetting,
+	protocol as protocolTable,
 	user,
+	userGroupSync,
 } from "../db/schema/index.ts";
 import { startPermissions, stopPermissions } from "../permissions/index.ts";
 import {
@@ -56,6 +58,7 @@ import {
 	type RunDeps,
 	runExport,
 } from "./exports.ts";
+import { auditActorOf } from "./core-datasets.ts";
 import { exportRunDeps, instanceDatasets, protocolZipDeps } from "./index.ts";
 import { writeInstanceZip } from "./instance-zip.ts";
 import { exportJobs } from "./jobs.ts";
@@ -72,6 +75,11 @@ vi.mock("#lib/plugin-runtime/instance.ts", async (importOriginal) => ({
 		_plugin: string,
 		fn: (tx: never) => Promise<unknown>,
 	) => db().transaction((tx) => fn(tx as never)),
+}));
+// Purging a protocol emits an event, whose delivery needs the queue.
+vi.mock("../jobs/index.ts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../jobs/index.ts")>()),
+	jobs: () => ({ enqueue: async () => "job" }),
 }));
 vi.mock("$app/server", () => import("../../../../tests/helpers/app-server.ts"));
 const state = vi.hoisted(() => ({ config: undefined as never }));
@@ -414,6 +422,7 @@ describe("the instance export", () => {
 							plugin: "core",
 							name: "protocols",
 							schemaVersion: 1,
+							bulkExport: true,
 						} as never,
 					],
 					list: async () => ({ refs: [ghost] }),
@@ -844,6 +853,111 @@ describe("core's datasets", () => {
 			).toEqual([...all].sort());
 			expect(await instanceDatasets.export(key, ["missing"])).toEqual([]);
 		}
+	});
+
+	it("names protocols and accounts for an admin's lists", async () => {
+		expect(
+			await instanceDatasets.titles("core/protocols", [protocol.id]),
+		).toEqual(new Map([[protocol.id, protocol.slug]]));
+		expect(
+			[...(await instanceDatasets.titles("core/users", [ADA])).values()][0],
+		).toBeTypeOf("string");
+	});
+
+	it("measures an account's age from its last sign-in or group refresh, else from its creation", async () => {
+		const seen = Temporal.Instant.from("2026-11-01T08:00:00Z");
+		const [row] = await db()
+			.insert(user)
+			.values({ name: "Idle", email: "idle@example.org", locale: "en" })
+			.returning({ id: user.id, createdAt: user.createdAt });
+		const atOf = async () =>
+			(await instanceDatasets.export("core/users", [row!.id]))[0]!.at;
+		expect((await atOf()).epochMilliseconds).toBe(row!.createdAt.getTime());
+		await db()
+			.insert(userGroupSync)
+			.values({ userId: row!.id, refreshedAt: seen });
+		expect((await atOf()).equals(seen)).toBe(true);
+		const purge = (dryRun: boolean) =>
+			instanceDatasets.purge("core/users", {
+				ids: [row!.id, "not-a-uuid"],
+				actor: { kind: "user", id: ADA },
+				dryRun,
+			});
+		expect(await purge(true)).toEqual([row!.id]);
+		expect(await atOf()).toBeDefined();
+		expect(await purge(false)).toEqual([row!.id]);
+		expect(await instanceDatasets.export("core/users", [row!.id])).toEqual([]);
+	});
+
+	it("lists and purges only the files that nothing links", async () => {
+		const linked = await stored("a", "text/plain");
+		await attach(`${randomUUID()}.txt`, "public", linked);
+		const setting = await stored("b", "text/plain");
+		// raw-sql: a setting that names a file, as the favicon's icons do.
+		await database.sql`
+			INSERT INTO instance_setting (key, value)
+			VALUES ('test.icons', ${database.sql.json({ icons: { "32": setting } })})`;
+		const left = [
+			await stored("c", "text/plain"),
+			await stored("d", "text/plain"),
+		];
+		const key = "core/stored-files";
+		const listed = await walk(key);
+		expect(listed).toEqual(expect.arrayContaining(left));
+		expect(listed).not.toContain(linked);
+		expect(listed).not.toContain(setting);
+		expect(
+			await walk(key, {
+				olderThan: Temporal.Instant.from("2020-01-01T00:00Z"),
+			}),
+		).toEqual([]);
+		const purge = (dryRun: boolean) =>
+			instanceDatasets.purge(key, {
+				ids: [...left, linked, setting],
+				actor: { kind: "system" },
+				dryRun,
+			});
+		expect((await purge(true)).sort()).toEqual([...left].sort());
+		expect((await purge(false)).sort()).toEqual([...left].sort());
+		expect(await purge(false)).toEqual([]);
+		const states = await db().query.storedFile.findMany({
+			columns: { id: true, state: true },
+			where: { id: { in: [left[0]!, linked] } },
+		});
+		expect(states).toEqual(
+			expect.arrayContaining([
+				{ id: left[0], state: "deleting" },
+				{ id: linked, state: "committed" },
+			]),
+		);
+	});
+
+	it("purges a protocol as an ordinary deletion", async () => {
+		const extra = await db()
+			.insert(protocolTable)
+			.values({ slug: "board-2020-01-01", typeId })
+			.returning({ id: protocolTable.id });
+		const id = extra[0]!.id;
+		const purge = (dryRun: boolean) =>
+			instanceDatasets.purge("core/protocols", {
+				ids: [id],
+				actor: { kind: "user" },
+				dryRun,
+			});
+		expect(await purge(true)).toEqual([id]);
+		expect(await purge(false)).toEqual([id]);
+		expect(await purge(false)).toEqual([]);
+	});
+
+	it("names the actor of a purge for the audit log", () => {
+		expect(auditActorOf({ kind: "user", id: ADA })).toEqual({
+			kind: "user",
+			id: ADA,
+		});
+		expect(auditActorOf({ kind: "token" })).toEqual({ kind: "system" });
+		expect(auditActorOf({ kind: "anonymous", id: "x" })).toEqual({
+			kind: "anonymous",
+		});
 	});
 
 	it("filters by owner and age", async () => {

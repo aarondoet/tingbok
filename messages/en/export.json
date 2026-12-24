@@ -23,6 +23,10 @@
 		"message": "Plugin settings",
 		"description": "A kind of data in the instance export"
 	},
+	"dataset_core_stored_files": {
+		"message": "Leftover files",
+		"description": "A kind of data for retention: stored files that nothing links any more"
+	},
 	"export_title": {
 		"message": "Data export",
 		"description": "Title of the administration page and its navigation entry"

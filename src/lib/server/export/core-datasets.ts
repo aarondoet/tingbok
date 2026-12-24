@@ -1,13 +1,14 @@
 /*
  * Core's own data as datasets (ADR 0072, ADR 0073): meeting types, protocols (their metadata; the text is in
- * the protocol folders), accounts, PDF templates and settings. They run through the same runner as the
- * plugins' datasets, on core's connection. A core dataset may name no owner kind, because settings and
+ * the protocol folders), accounts, PDF templates and settings, and the stored files that nothing links any more
+ * (only for retention, ADR 0074). They run through the same runner as the plugins' datasets, on core's connection. A core dataset may name no owner kind, because settings and
  * templates belong to nobody and an account is not a person of the people plugin.
  *
  * Nothing here returns a secret: sessions, tokens and keys are not read at all, and a secret plugin setting is
  * only named as set.
  */
 import type {
+	DatasetActor,
 	DatasetDefinition,
 	DatasetQuery,
 	DatasetRecord,
@@ -25,7 +26,9 @@ import * as v from "valibot";
 import { m } from "#lib/i18n/generated/messages.js";
 import { instantFromDate } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import type { AuditActor } from "../audit/log.ts";
 import type { Transaction } from "../db/client.ts";
+import { markStoredFileDeleting } from "../storage/stored-file.ts";
 import { PROTOCOL_STATUSES } from "../db/schema/protocol.ts";
 import { uuidv7Instant } from "../db/uuid.ts";
 import { dateTextOf } from "../protocols/list.ts";
@@ -318,7 +321,23 @@ const PROTOCOL_COLUMNS = {
 	updatedAt: true,
 } as const;
 
-function protocols(timeZone: () => Promise<string>): DatasetDefinition {
+/**
+ * Applies `one` to each id in turn and answers the ids it changed. Every id is attempted in the runner's one
+ * transaction, so `one` must refuse a record before it writes anything.
+ */
+async function changedBy(
+	ids: readonly string[],
+	one: (id: string) => Promise<boolean>,
+): Promise<string[]> {
+	const changed: string[] = [];
+	for (const id of uuids([...ids])) if (await one(id)) changed.push(id);
+	return changed;
+}
+
+function protocols(
+	timeZone: () => Promise<string>,
+	purgeProtocol: PurgeRecord,
+): DatasetDefinition {
 	const find = (
 		tx: Transaction,
 		where: { ids: string[] } | { after?: string; owner: DatasetQuery["owner"] },
@@ -362,6 +381,14 @@ function protocols(timeZone: () => Promise<string>): DatasetDefinition {
 		owners: ["protocol", "meetingType"],
 		schemaVersion: 1,
 		schema: ProtocolData,
+		title: ({ data }) => (data as v.InferOutput<typeof ProtocolData>).slug,
+		purge: {
+			effect: "delete",
+			run: (ids, { db, actor, dryRun }) =>
+				changedBy(ids, (id) =>
+					purgeProtocol(own(db), id, { actor: auditActorOf(actor), dryRun }),
+				),
+		},
 		...handlersOf<Row>({
 			page: async (tx, { after, limit, owner }) =>
 				zoned(await find(tx, { after, owner }, limit)),
@@ -404,14 +431,24 @@ function protocols(timeZone: () => Promise<string>): DatasetDefinition {
 	};
 }
 
-function users(): DatasetDefinition {
-	type Row = Awaited<
-		ReturnType<Transaction["query"]["user"]["findMany"]>
-	>[number];
-	// An account's age counts from its last change. better-auth's columns are `Date`s.
+function users(purgeUser: PurgeRecord): DatasetDefinition {
+	const find = (
+		tx: Transaction,
+		where: { id: { gt: string } | { in: string[] } } | Record<never, never>,
+		limit?: number,
+	) =>
+		tx.query.user.findMany({
+			with: { groupSync: { columns: { refreshedAt: true } } },
+			where,
+			orderBy: { id: "asc" },
+			...(limit === undefined ? {} : { limit }),
+		});
+	type Row = Awaited<ReturnType<typeof find>>[number];
+	// An account's age counts from its last activity: every sign-in and every refresh of the groups, which only a
+	// request of the user triggers, sets `refreshed_at`. One that never synced counts from its creation.
 	const ref = (row: Row): DatasetRef => ({
 		id: row.id,
-		at: instantFromDate(row.updatedAt),
+		at: row.groupSync?.refreshedAt ?? instantFromDate(row.createdAt),
 		owners: {},
 	});
 	return {
@@ -420,15 +457,18 @@ function users(): DatasetDefinition {
 		owners: [],
 		schemaVersion: 1,
 		schema: UserData,
+		title: ({ data }) => (data as v.InferOutput<typeof UserData>).name,
+		purge: {
+			effect: "delete",
+			run: (ids, { db, actor, dryRun }) =>
+				changedBy(ids, (id) =>
+					purgeUser(own(db), id, { actor: auditActorOf(actor), dryRun }),
+				),
+		},
 		...handlersOf<Row>({
 			page: (tx, { after, limit }) =>
-				tx.query.user.findMany({
-					where: after === undefined ? {} : { id: { gt: after } },
-					orderBy: { id: "asc" },
-					limit,
-				}),
-			byIds: (tx, ids) =>
-				tx.query.user.findMany({ where: { id: { in: uuids(ids) } } }),
+				find(tx, after === undefined ? {} : { id: { gt: after } }, limit),
+			byIds: (tx, ids) => find(tx, { id: { in: uuids(ids) } }),
 			ref,
 			async records(tx, rows) {
 				const settings = await tx.query.userSetting.findMany({
@@ -583,19 +623,146 @@ function pluginSettings(manifests: Manifests): DatasetDefinition {
 	};
 }
 
+const StoredFileData = v.object({
+	/** What the file was for (`attachment`, `export`, …). */
+	kind: v.string(),
+	mime: v.string(),
+	size: v.number(),
+	sha256: v.string(),
+});
+
+/** The committed files among `ids` (all without it) that nothing links, by id. */
+async function unlinkedFiles(
+	tx: Transaction,
+	range: { after?: string; limit?: number; ids?: string[] },
+) {
+	const rows = await tx.query.storedFile.findMany({
+		where: {
+			AND: [
+				{ state: "committed" },
+				range.ids === undefined ? {} : { id: { in: range.ids } },
+				range.after === undefined ? {} : { id: { gt: range.after } },
+				{ NOT: { attachments: true } },
+				{ NOT: { exports: true } },
+				{ NOT: { templateAssets: true } },
+				{ NOT: { pluginFiles: true } },
+				{ NOT: { instanceExports: true } },
+			],
+		},
+		orderBy: { id: "asc" },
+		...(range.limit === undefined ? {} : { limit: range.limit }),
+	});
+	return rows;
+}
+
+/** The ids named anywhere in the instance settings: the share image and the favicon are linked only there. */
+async function idsInSettings(tx: Transaction): Promise<Set<string>> {
+	const settings = await tx.query.instanceSetting.findMany({
+		columns: { value: true },
+	});
+	return new Set(
+		JSON.stringify(settings.map((row) => row.value)).match(
+			/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g,
+		),
+	);
+}
+
+/** Files whose record is gone. An app of an earlier release left them when it deleted a protocol. */
+function storedFiles(clock: () => Temporal.Instant): DatasetDefinition {
+	type Row = Awaited<ReturnType<typeof unlinkedFiles>>[number];
+	const ref = (row: Row): DatasetRef => ({
+		id: row.id,
+		at: row.createdAt,
+		owners: {},
+	});
+	const byIds = async (tx: Transaction, ids: string[]) => {
+		const kept = await idsInSettings(tx);
+		return unlinkedFiles(tx, {
+			ids: uuids(ids).filter((id) => !kept.has(id)),
+		});
+	};
+	return {
+		name: "stored-files",
+		label: m.dataset_core_stored_files,
+		owners: [],
+		schemaVersion: 1,
+		schema: StoredFileData,
+		bulkExport: false,
+		purge: {
+			effect: "delete",
+			async run(ids, { db }) {
+				const rows = await byIds(own(db), [...ids]);
+				for (const { id } of rows) {
+					await markStoredFileDeleting(own(db), id, clock());
+				}
+				return rows.map(({ id }) => id);
+			},
+		},
+		async list({ cursor, limit, olderThan }, { db }) {
+			const kept = await idsInSettings(own(db));
+			const rows = await unlinkedFiles(own(db), {
+				after: cursor,
+				limit: limit + 1,
+			});
+			const page = rows.slice(0, limit);
+			return {
+				refs: page
+					.filter(({ id }) => !kept.has(id))
+					.map(ref)
+					.filter(
+						({ at }) =>
+							olderThan === undefined ||
+							Temporal.Instant.compare(at, olderThan) < 0,
+					),
+				...(rows.length > limit ? { cursor: page.at(-1)!.id } : {}),
+			};
+		},
+		async export(ids, { db }) {
+			return (await byIds(own(db), [...ids])).map((row) => ({
+				...ref(row),
+				createdAt: row.createdAt,
+				// A committed file has both (a check of the table).
+				data: {
+					kind: row.kind,
+					mime: row.mime,
+					size: row.size!,
+					sha256: row.sha256!,
+				},
+			}));
+		},
+	};
+}
+
+/** The actor of a purge as the audit log names it: a user or key without an id cannot be named. */
+export function auditActorOf({ kind, id }: DatasetActor): AuditActor {
+	if (kind === "system" || kind === "anonymous") return { kind };
+	return id === undefined ? { kind: "system" } : { kind, id };
+}
+
+/** Deletes one record in the transaction; false when it is gone or must stay. It refuses before it writes. */
+export type PurgeRecord = (
+	tx: Transaction,
+	id: string,
+	options: { actor: AuditActor; dryRun: boolean },
+) => Promise<boolean>;
+
 /** Core's datasets, under the keys `core/<name>`. */
 export function coreDatasets(deps: {
 	manifests: Manifests;
 	/** The instance's time zone, for the age of a protocol. */
 	timeZone: () => Promise<string>;
+	purgeProtocol: PurgeRecord;
+	purgeUser: PurgeRecord;
+	clock: () => Temporal.Instant;
 }): RegisteredDataset<"core">[] {
 	return [
 		meetingTypes(deps.manifests),
-		protocols(deps.timeZone),
-		users(),
+		protocols(deps.timeZone, deps.purgeProtocol),
+		users(deps.purgeUser),
 		pdfTemplates(),
 		instanceSettings(),
 		pluginSettings(deps.manifests),
+		storedFiles(deps.clock),
 	].map((definition) => ({
 		key: `core/${definition.name}`,
 		plugin: "core",
