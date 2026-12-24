@@ -99,5 +99,6 @@
 	"panel_entry_proxies": {
 		"message": "Votes by proxy for {$names :list}",
 		"description": "Under an attendee: the people the attendee represents. {$names} is the list of their names."
-	}
+	},
+	"dataset_attendance": "Attendance"
 }

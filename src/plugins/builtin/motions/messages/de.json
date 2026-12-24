@@ -149,5 +149,6 @@
 	"weighted_votes": "Stimmen nach Gewicht",
 	"weighted_votes_hint": "Dafür, dagegen und enthalten als summierte Gewichte, etwa 120/30/10. Namentliche Stimmen werden von selbst summiert.",
 	"casting_label": "Stichentscheid der Sitzungsleitung",
-	"casting_none": "Keiner"
+	"casting_none": "Keiner",
+	"dataset_motions": "Anträge"
 }

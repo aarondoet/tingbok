@@ -15,6 +15,7 @@ import {
 	withPresence,
 	withTimes,
 } from "./model.ts";
+import { registerDatasets } from "./datasets.ts";
 import { CLOCK_TIME, PERSON_ID } from "./schema.ts";
 import {
 	entriesOf,
@@ -165,6 +166,10 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
+		registerDatasets(ctx.datasets, {
+			protocol: (protocolId) => ctx.protocols.get(protocolId),
+			timeZone: () => ctx.time.getTimezone(),
+		});
 		// The people plugin is a required dependency: it runs whenever this plugin does.
 		const required = () => {
 			const people = ctx.plugins.get("builtin:people");

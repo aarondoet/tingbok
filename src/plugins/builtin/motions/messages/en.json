@@ -149,5 +149,6 @@
 	"weighted_votes": "Votes by weight",
 	"weighted_votes_hint": "For, against and abstained as summed weights, such as 120/30/10. Named votes are summed by themselves.",
 	"casting_label": "Chair's casting vote",
-	"casting_none": "None"
+	"casting_none": "None",
+	"dataset_motions": "Motions"
 }

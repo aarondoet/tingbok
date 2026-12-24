@@ -717,6 +717,48 @@ export function createPeopleService(deps: Deps) {
 		await emit(tx, points.forgotten, { personId: row.id });
 	}
 
+	/**
+	 * Forgets people for a retention run: only the archived ones, and guests without a handle, which nothing but a
+	 * protocol's own entry can name. Anyone else, a merged and a forgotten person is skipped. The records merged into
+	 * a person hold the same person's data, so they are cleared as well.
+	 */
+	async function forgetUnused(
+		tx: PluginDb,
+		ids: readonly string[],
+		actor: Actor,
+	): Promise<string[]> {
+		const rows = await tx
+			.select()
+			.from(person)
+			.where(
+				and(
+					inArray(person.id, [...ids]),
+					isNull(person.mergedInto),
+					isNull(person.forgottenAt),
+					or(
+						isNotNull(person.archivedAt),
+						and(eq(person.kind, "guest"), isNull(person.handle)),
+					),
+				),
+			)
+			.orderBy(asc(person.id))
+			.for("update");
+		for (const row of rows) {
+			await forgetPerson(tx, row.id, actor);
+			await tx
+				.update(person)
+				.set({
+					note: null,
+					email: null,
+					locale: null,
+					displayName: sql`${person.id}`, // raw-sql: each merged record gets its own id as its name, as a forgotten person does.
+					forgottenAt: now(),
+				})
+				.where(and(eq(person.mergedInto, row.id), isNull(person.forgottenAt)));
+		}
+		return rows.map((row) => row.id);
+	}
+
 	// -- Groups -------------------------------------------------------------------------------------
 
 	async function requireGroup(
@@ -1191,6 +1233,7 @@ export function createPeopleService(deps: Deps) {
 		mergePeople,
 		linkToAccount,
 		forgetPerson,
+		forgetUnused,
 		createGroup,
 		updateGroup,
 		setGroupArchived,

@@ -114,5 +114,6 @@
 	"search_facet_tags": "Schlagwort",
 	"search_facet_due": "Fälligkeit",
 	"docs_todo": "Ein Todo mit mehr Text, als in eine Zeile passt. Ein kurzes Todo ist eine Aufgabenzeile; beide sind dieselbe Art von Eintrag und haben dieselben Felder.",
-	"docs_todos": "Listet an dieser Stelle Todos aus früheren Protokollen auf. Die Liste ist immer aktuell und wird nicht im Text gespeichert."
+	"docs_todos": "Listet an dieser Stelle Todos aus früheren Protokollen auf. Die Liste ist immer aktuell und wird nicht im Text gespeichert.",
+	"dataset_todos": "Todos"
 }

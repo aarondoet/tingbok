@@ -16,6 +16,7 @@ import {
 } from "./actions.ts";
 import { MOTION_ID, MOTION_LANG } from "./block.ts";
 import { type Category, isWeighted, populationsOf } from "./category.ts";
+import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import { motion as motionTable } from "./schema.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
@@ -87,6 +88,15 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
+		registerDatasets(ctx.datasets, {
+			personOf: async (handle) => {
+				const found = await ctx.plugins
+					.get("builtin:people")
+					?.resolveHandle(handle.replace(/^@/, ""));
+				return found?.type === "person" ? found.personId : undefined;
+			},
+			timeZone: () => ctx.time.getTimezone(),
+		});
 		const people = () => ctx.plugins.get("builtin:people");
 		const attendance = () => ctx.plugins.get("builtin:attendance");
 		const printer = () => ctx.plugins.get("builtin:printer");

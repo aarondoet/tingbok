@@ -99,5 +99,6 @@
 	"panel_entry_proxies": {
 		"message": "Stimmt per Vollmacht für {$names :list}",
 		"description": "Unter einer teilnehmenden Person: die Personen, die sie vertritt. {$names} ist die Liste ihrer Namen."
-	}
+	},
+	"dataset_attendance": "Anwesenheit"
 }
