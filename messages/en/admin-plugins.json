@@ -107,6 +107,14 @@
 		"message": "Used by {$names}.",
 		"description": "The plugins that depend on this one"
 	},
+	"admin_plugins_datasets_read": {
+		"message": "It can read all data of this instance and of its plugins.",
+		"description": "What a plugin's manifest lets it do with the instance's data"
+	},
+	"admin_plugins_datasets_purge": {
+		"message": "It can read and delete all data of this instance and of its plugins.",
+		"description": "What a plugin's manifest lets it do with the instance's data"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Requires {$dependency} {$range}",
 		"description": "A required dependency with its range"

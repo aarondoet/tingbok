@@ -98,6 +98,14 @@
 		"message": "Genutzt von {$names}.",
 		"description": "The plugins that depend on this one"
 	},
+	"admin_plugins_datasets_read": {
+		"message": "Es kann alle Daten dieser Instanz und ihrer Plugins lesen.",
+		"description": "What a plugin's manifest lets it do with the instance's data"
+	},
+	"admin_plugins_datasets_purge": {
+		"message": "Es kann alle Daten dieser Instanz und ihrer Plugins lesen und löschen.",
+		"description": "What a plugin's manifest lets it do with the instance's data"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Benötigt {$dependency} {$range}",
 		"description": "A required dependency with its range"

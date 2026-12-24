@@ -280,13 +280,13 @@ export default defineServer({
 	actions: declared,
 	setup: (ctx) => {
 		const { actions, hooks, jobs, settings } = ctx;
-		registerDatasets(ctx.datasets);
 		const points = definePoints(ctx);
 		const service = createPeopleService({
 			ctx,
 			points,
 			now: () => Temporal.Now.instant(),
 		});
+		registerDatasets(ctx.datasets, { forgetUnused: service.forgetUnused });
 
 		/** Runs `fn` in a savepoint so a refusal rolls back its partial writes, and reports the refusal as a result. */
 		async function attempt<T>(

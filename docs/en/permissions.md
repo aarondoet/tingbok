@@ -23,7 +23,7 @@ Each meeting type has four lists of groups. A person has the highest level that 
 | Create and edit protocols, upload attachments, restore versions | no | no | yes | yes |
 | Publish, choose whether search engines may list a protocol | no | no | yes | yes |
 | Change the meeting type's settings | no | no | no | yes |
-| Unpublish, change a locked agenda | no | no | no | yes |
+| Unpublish or delete a protocol, change a locked agenda | no | no | no | yes |
 
 If the public list is empty, everyone who is signed in has the public level. Whoever may edit may also read internal parts: people write in the same text, so it cannot be shared in pieces.
 

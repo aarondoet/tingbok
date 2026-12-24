@@ -82,6 +82,49 @@ export function auditGroupsChanged(
 	);
 }
 
+/** `core:user.deleted`: an account that was no longer used was deleted (ADR 0074). */
+export function auditUserDeleted(
+	tx: Transaction,
+	{ userId, actor }: { userId: string; actor: AuditActor },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:user.deleted",
+			actor,
+			target: { kind: "user", id: userId },
+		},
+		clock,
+	);
+}
+
+/**
+ * `core:dataset.purged`: a plugin purged records of a dataset (ADR 0074): which plugin, on whose behalf and how
+ * many. The dataset's own handler audits each record it changes.
+ */
+export function auditDatasetPurged(
+	tx: Transaction,
+	{
+		plugin,
+		dataset,
+		count,
+		actor,
+	}: { plugin: string; dataset: string; count: number; actor: AuditActor },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:dataset.purged",
+			actor,
+			target: { kind: "dataset", id: dataset },
+			metadata: { plugin, count },
+		},
+		clock,
+	);
+}
+
 /** `core:session.ended-others`: the user signed out on every other browser. */
 export function auditOtherSessionsEnded(
 	tx: Transaction,

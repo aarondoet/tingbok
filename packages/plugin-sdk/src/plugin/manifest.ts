@@ -6,6 +6,7 @@ import type { I18nKey } from "../i18n/types.ts";
 import type { SyntaxContribution } from "../syntax/types.ts";
 import type { PluginEnvSchemas, SettingsSchemas } from "./context.ts";
 import { type ManifestIssue, ManifestValidationError } from "./errors.ts";
+import type { DatasetAccess } from "./datasets.ts";
 import type { HookPointDef } from "./hooks.ts";
 import { isPluginId, type PluginId } from "./id.ts";
 import { isOutboundAllowList } from "../outbound/allow-list.ts";
@@ -53,6 +54,11 @@ export interface PluginManifest<
 	 * contribution for each; read them with `syntaxContributions`.
 	 */
 	syntax?: SyntaxContribution | readonly SyntaxContribution[];
+	/**
+	 * What the plugin may do with the datasets of core and of the other plugins through `ctx.datasets`: `read`
+	 * them, or read and `purge` them. Without it the plugin can only register its own. Admins see it.
+	 */
+	datasetAccess?: DatasetAccess;
 	/** Localized markdown pages for `/docs`. */
 	docs?: { dir: string };
 	/**
@@ -147,6 +153,15 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 				message: "must be a message reference such as m.title",
 			});
 		}
+	}
+
+	const access: unknown = manifest.datasetAccess;
+	if (access !== undefined && access !== "read" && access !== "purge") {
+		add({
+			code: "invalid-field",
+			path: "datasetAccess",
+			message: `"${String(access)}" is not a dataset access: use read or purge`,
+		});
 	}
 
 	const seenDependencies = new Set<string>();

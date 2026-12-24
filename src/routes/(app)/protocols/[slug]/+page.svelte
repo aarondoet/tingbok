@@ -6,6 +6,7 @@
 <script lang="ts">
 	import {
 		A,
+		Alert,
 		Badge,
 		Button,
 		ConfirmDialog,
@@ -24,23 +25,33 @@
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";
-	import { setContext } from "svelte";
+	import { onMount, setContext } from "svelte";
 	import { ATTACHMENT_BASE, attachmentPath } from "#lib/attachments.ts";
 	import SearchEnginesForm from "#lib/protocols/SearchEnginesForm.svelte";
 	import AttachmentsPanel from "#lib/protocols/AttachmentsPanel.svelte";
 	import {
 		compile,
+		remove,
 		reopen,
 		start,
 		unpublish,
 	} from "#lib/remote/protocols.remote.ts";
-	import { ProtocolAction } from "#lib/remote/protocols.schema.ts";
+	import {
+		DeleteProtocol,
+		ProtocolAction,
+	} from "#lib/remote/protocols.schema.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
 
 	// Images in the text load through the protocol's attachment route.
 	setContext(ATTACHMENT_BASE, attachmentPath(data.slug, "").slice(0, -1));
+
+	// The dialog asks only when JavaScript runs: until then the delete button leads to the confirmation page.
+	let asks = $state(false);
+	onMount(() => {
+		asks = true;
+	});
 
 	const statusLabel = $derived(
 		{
@@ -261,4 +272,27 @@
 		attachments={data.attachments}
 		canUpload={data.canUpload}
 	/>
+
+	{#if data.canDelete}
+		<Form form={remove.preflight(DeleteProtocol)}>
+			{#snippet confirmation({ confirm, abort })}
+				<ConfirmDialog
+					title={m.protocol_delete_title({ name: title })}
+					confirmLabel={m.protocol_action_delete()}
+					danger
+					onconfirm={confirm}
+					onabort={abort}
+				>
+					{m.protocol_delete_consequence()}
+				</ConfirmDialog>
+			{/snippet}
+			{#each remove.fields.allIssues() as issue, index (index)}
+				<Alert kind="danger" role="alert">{issue.message}</Alert>
+			{/each}
+			<input {...remove.fields.protocolId.as("hidden", data.id)} />
+			<input {...remove.fields.version.as("hidden", String(data.version))} />
+			<input {...remove.fields.confirmed.as("hidden", asks ? "yes" : "no")} />
+			<Button type="submit" color="danger">{m.protocol_action_delete()}</Button>
+		</Form>
+	{/if}
 </div>

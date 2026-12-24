@@ -3,11 +3,15 @@
  * checked on the meeting type, and the server module makes the change in one transaction with its
  * audit entry. The transaction is opened in the handler, so the redirect comes after the commit.
  */
-import { redirect } from "@sveltejs/kit";
+import { invalid, isHttpError, redirect } from "@sveltejs/kit";
 import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { db, transaction } from "#lib/server/db/index.ts";
-import { enqueueCompile } from "#lib/server/indexer/compile.ts";
+import {
+	enqueueCompile,
+	reconcileDeleted,
+} from "#lib/server/indexer/compile.ts";
+import { instanceIndexerDeps } from "#lib/server/indexer/index.ts";
 import { jobs } from "#lib/server/jobs/index.ts";
 import { performAction } from "#lib/server/protocols/status.ts";
 import type { LifecycleAction } from "#lib/protocols/lifecycle.ts";
@@ -18,8 +22,13 @@ import {
 } from "#lib/server/protocols/publish.ts";
 import { instancePublishDeps } from "#lib/server/protocols/publish-instance.ts";
 import { createProtocol } from "#lib/server/protocols/create.ts";
+import { deleteProtocol } from "#lib/server/protocols/delete.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
-import { CreateProtocol, ProtocolAction } from "./protocols.schema.ts";
+import {
+	CreateProtocol,
+	DeleteProtocol,
+	ProtocolAction,
+} from "./protocols.schema.ts";
 
 /**
  * Creates a protocol of a meeting type (`core:protocol.create` on the type) and opens its page. The
@@ -147,5 +156,45 @@ export const unpublish = remoteForm(
 			where: { id: input.protocolId },
 		});
 		redirect(303, `/protocols/${row!.slug}`);
+	},
+);
+
+/**
+ * "Delete protocol", from the page's dialog or from the confirmation page. A request that nobody confirmed
+ * (the page's button without JavaScript) changes nothing and opens the confirmation page.
+ */
+export const remove = remoteForm(
+	DeleteProtocol,
+	{
+		permission: "core:protocol.delete",
+		resource: protocolResource,
+		write: false,
+	},
+	async (input, { event }) => {
+		if (input.confirmed !== "yes") {
+			const row = await db().query.protocol.findFirst({
+				columns: { slug: true },
+				where: { id: input.protocolId },
+			});
+			redirect(303, `/protocols/${row!.slug}/delete`);
+		}
+		const deletion = transaction((tx) =>
+			deleteProtocol(tx, input.protocolId, {
+				hooks: hookEngine.core,
+				reconcile: async (inner, id) =>
+					reconcileDeleted(await instanceIndexerDeps(), inner, id),
+				actor: { kind: "user", id: event.locals.user!.id },
+				request: auditRequestOf(event),
+				expectedVersion: input.version,
+			}),
+		);
+		await deletion.catch((caught: unknown) => {
+			// A plugin's veto, such as a legal hold: its reason belongs on the page, beside the button.
+			if (isHttpError(caught) && caught.body.code === "hook-aborted") {
+				invalid(caught.body.message);
+			}
+			throw caught;
+		});
+		redirect(303, "/protocols?deleted=1");
 	},
 );

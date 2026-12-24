@@ -4,12 +4,18 @@ import type { PluginDb } from "@tingbok/plugin-sdk";
 import { m } from "#lib/i18n/generated/messages.js";
 import { bundled } from "#lib/plugin-runtime/bundled.ts";
 import {
+	hookEngine,
 	registrations,
 	runInPluginTransaction,
 } from "#lib/plugin-runtime/instance.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
+import { deleteUnusedUser } from "../auth/delete.ts";
+import { hookUserEvents } from "../auth/events.ts";
 import { db } from "../db/index.ts";
+import { reconcileDeleted } from "../indexer/compile.ts";
+import { instanceIndexerDeps } from "../indexer/index.ts";
+import { purgeProtocol } from "../protocols/purge.ts";
 import { logger } from "../log.ts";
 import type { Policy } from "../permissions/policy.ts";
 import {
@@ -29,6 +35,23 @@ const core = new Map(
 	coreDatasets({
 		manifests: () => bundled.map((entry) => entry.manifest),
 		timeZone: () => getTimezone(),
+		clock,
+		purgeProtocol: (tx, id, options) =>
+			purgeProtocol(
+				{
+					hooks: hookEngine.core,
+					reconcile: async (inner, protocolId) =>
+						reconcileDeleted(await instanceIndexerDeps(), inner, protocolId),
+				},
+				tx,
+				id,
+				options,
+			),
+		purgeUser: (tx, id, { actor }) =>
+			deleteUnusedUser(tx, id, actor, {
+				events: hookUserEvents(hookEngine.core),
+				clock,
+			}),
 	}).map((entry) => [entry.key, entry]),
 );
 

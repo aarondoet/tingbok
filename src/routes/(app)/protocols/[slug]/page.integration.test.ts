@@ -250,6 +250,7 @@ describe("the protocol page", () => {
 			status: "published",
 			canEdit: false,
 			isEditor: true,
+			canDelete: true,
 			openEditors: false,
 			badges: [],
 		});
@@ -284,6 +285,7 @@ describe("the protocol page", () => {
 		const data = await loadFor(member, made!.slug);
 		expect(data).toMatchObject({
 			canInternal: false,
+			canDelete: false,
 			canEdit: false,
 			directory: [],
 			pluginRules: { settings: {} },

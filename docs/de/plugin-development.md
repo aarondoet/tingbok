@@ -315,6 +315,7 @@ datasets.register({
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
 	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+	title: (record) => record.data.title, // optional, ein kurzer Name für Listen
 });
 ```
 
@@ -325,7 +326,18 @@ datasets.register({
 - **`import`** legt Einträge an oder ändert sie; ihre Daten hat der Host schon geprüft. Ein zweiter Import derselben Einträge meldet sie als `unchanged`. Ein Eintrag, den du nicht importieren kannst, ist ein Fehler mit einem `I18nKey` als Grund.
 - Jede Funktion bekommt `db`, eine Transaktion auf deiner eigenen Verbindung, und ist idempotent: Ein wiederholter Aufruf ändert nichts weiter. Für einen **Probelauf** führt der Host deine Funktion wie echt aus und rollt die Transaktion danach zurück. `dryRun` ist dann `true`; überspringe also, was außerhalb der Datenbank geschieht (gespeicherte Dateien, eingereihte Jobs).
 
-**Der Datenexport** im Verwaltungsbereich schreibt jeden Datenbestand der laufenden Plugins nach `data/<ns>.<name>/<datenbestand>.jsonl`, einen Eintrag je Zeile, nur für Administratoren. Schreibe nie ein Passwort, ein Token oder ein anderes Geheimnis in `data`. Daten, die sich aus dem Text der Protokolle neu aufbauen lassen (eine Projektion), brauchen für den Export keinen Datenbestand.
+**Der Datenexport** im Verwaltungsbereich schreibt jeden Datenbestand der laufenden Plugins nach `data/<ns>.<name>/<datenbestand>.jsonl`, einen Eintrag je Zeile, nur für Administratoren. Schreibe nie ein Passwort, ein Token oder ein anderes Geheimnis in `data`. Daten, die sich aus dem Text der Protokolle neu aufbauen lassen (eine Projektion), werden nicht exportiert: Setze bei ihrem Datenbestand `bulkExport: false`. Der Datenbestand lohnt sich trotzdem, denn er zeigt, welche Personen die Daten nennen.
+
+**Die Aufbewahrung** bietet für jeden Datenbestand mit `purge` Regeln nach Alter an; überlege dir also `at` und die Wirkung gut. Ein Datenbestand mit der Eigentümerart `meetingType` bekommt Regeln je Sitzungsart. Ein Eintrag, der ein Protokoll mit rechtlicher Sperre nennt, wird nicht bereinigt, und eine Person, die ein Datenbestand als Eigentümer nennt, wird nicht durch eine Regel vergessen.
+
+**Die Datenbestände anderer aufrufen.** Ein Plugin, das mit den Daten des Kerns und anderer Plugins arbeitet, gibt im Manifest `datasetAccess` an: `"read"`, oder `"purge"` zum Lesen und Bereinigen. Admins sehen das auf der Plugin-Seite. Dann hat `ctx.datasets` diese Aufrufe; ohne die Angabe werfen sie einen `DatasetAccessError`:
+
+- `all()` nennt die Datenbestände des Kerns (`core/<name>`) und der laufenden Plugins und was jeder unterstützt.
+- `list(key, query)` und `export(key, ids)` liefern Verweise und Einträge.
+- `titles(key, ids)` liefert einen kurzen Namen je Eintrag: den `title` des Datenbestands oder die ID.
+- `purge(key, { ids, actor, dryRun })` liefert die geänderten IDs. Der Host schreibt für eine Bereinigung, die etwas geändert hat, einen Eintrag ins Prüfprotokoll.
+
+Jeder Aufruf hat eine eigene Transaktion auf der Verbindung des Eigentümers. Er ist nie atomar mit deinen eigenen Änderungen; sorge also dafür, dass sich jeder Schritt wiederholen lässt.
 
 Der Host prüft die Antworten: Ein Verweis außerhalb der Anfrage, eine exportierte ID, nach der nicht gefragt wurde, oder Daten, die nicht zum Schema passen, sind ein Fehler im Plugin.
 

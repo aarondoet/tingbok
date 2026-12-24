@@ -15,7 +15,7 @@ import { bus } from "../server/bus/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import type { Config } from "../server/config.ts";
 import type { Database } from "../server/db/client.ts";
-import { db } from "../server/db/index.ts";
+import { db, transaction } from "../server/db/index.ts";
 import { storage } from "../server/storage/index.ts";
 import { NO_OUTBOUND_POLICY } from "../server/http/outbound-policy.ts";
 import { loadPolicy } from "../server/permissions/index.ts";
@@ -97,6 +97,10 @@ import {
 	type SetupEntry,
 	setUpServers,
 } from "@tingbok/plugin-sdk/runtime";
+import { createDatasetConsumer } from "@tingbok/plugin-sdk/runtime/server";
+import { auditDatasetPurged } from "../server/audit/core.ts";
+import { auditActorOf } from "../server/export/core-datasets.ts";
+import { instanceDatasets } from "../server/export/index.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
@@ -502,6 +506,15 @@ function contextFor(
 			}),
 			livePluginStoredExport.bind(null, id),
 		),
+		datasets: createDatasetConsumer({
+			plugin: id,
+			access: entry.manifest.datasetAccess,
+			runner: () => instanceDatasets,
+			purged: async (purge) => {
+				const actor = auditActorOf(purge.actor);
+				await transaction((tx) => auditDatasetPurged(tx, { ...purge, actor }));
+			},
+		}),
 		text: { toPlainText },
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),

@@ -37,6 +37,7 @@ const BUILT_IN = [
 	"builtin:motions",
 	"builtin:people",
 	"builtin:printer",
+	"builtin:retention",
 	"builtin:search",
 	"builtin:todos",
 ];

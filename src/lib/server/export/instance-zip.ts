@@ -104,6 +104,7 @@ export async function writeInstanceZip(
 	const protocolIds: string[] = [];
 	const fileIds = new Set<string>();
 	for (const info of deps.datasets.all()) {
+		if (!info.bulkExport) continue;
 		let records = 0;
 		const lines = async function* () {
 			for await (const record of recordsOf(deps.datasets, info.key)) {

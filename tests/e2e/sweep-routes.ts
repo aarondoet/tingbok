@@ -101,6 +101,13 @@ export const ROUTE_PAGES: Record<string, readonly SweepPage[]> = {
 			noJs: true,
 		},
 	],
+	[`${APP}/protocols/[slug]/delete/+page.svelte`]: [
+		{
+			name: "the confirmation page of deleting a protocol",
+			path: ({ draft }) => `/protocols/${draft}/delete`,
+			noJs: true,
+		},
+	],
 	[`${APP}/protocols/[slug]/history/+page.svelte`]: [
 		{
 			name: "the history of a protocol",
@@ -251,6 +258,7 @@ export const PLUGIN_PAGES: Record<string, readonly SweepPage[]> = {
 	],
 	// The printer is off in this suite: `printer-link.test.ts` sweeps its page on an instance of its own.
 	"printer /jobs": [],
+	"retention /": [{ name: "the retention", path: "/x/builtin/retention" }],
 	"search /": [
 		{
 			name: "the search",

@@ -41,3 +41,10 @@ export const ProtocolAction = v.object({
 	),
 });
 export type ProtocolAction = v.InferOutput<typeof ProtocolAction>;
+
+/** Deleting a protocol: `confirmed` is "yes" once the user has confirmed, in the dialog or on the confirmation page. */
+export const DeleteProtocol = v.object({
+	...ProtocolAction.entries,
+	confirmed: v.optional(v.picklist(["yes", "no"]), "no"),
+});
+export type DeleteProtocol = v.InferOutput<typeof DeleteProtocol>;

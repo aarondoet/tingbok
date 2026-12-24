@@ -67,5 +67,11 @@
 	"protocol_unpublish_title": "Veröffentlichung von {$name} zurücknehmen?",
 	"protocol_unpublish_consequence": "Das Protokoll wird wieder ein Entwurf, die gespeicherten PDFs werden entfernt. Es kann danach erneut veröffentlicht werden.",
 	"protocol_unpublish_confirm": "Veröffentlichung zurücknehmen",
+	"protocol_action_delete": "Protokoll löschen",
+	"protocol_delete_title": "{$name} löschen?",
+	"protocol_delete_consequence": "Text, Verlauf, Anhänge und gespeicherte PDFs werden endgültig gelöscht, ebenso alles, was darin entstanden ist, etwa Aufgaben. Das lässt sich nicht rückgängig machen.",
+	"protocol_delete_publishing": "Dieses Protokoll wird gerade veröffentlicht. Es kann danach gelöscht werden.",
+	"protocol_delete_back": "Zurück zum Protokoll",
+	"protocols_deleted": "Das Protokoll wurde gelöscht.",
 	"protocol_badges_label": "Status"
 }

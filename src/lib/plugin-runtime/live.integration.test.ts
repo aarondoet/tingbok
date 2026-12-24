@@ -258,7 +258,7 @@ describe("the plugin servers of this instance", () => {
 		{
 			id: ok,
 			version: "1.0.0",
-			manifest: manifestOf(ok),
+			manifest: { ...manifestOf(ok), datasetAccess: "purge" },
 			entry: {
 				actions: { ping: {} as never },
 				setup: (ctx) => {
@@ -342,6 +342,51 @@ describe("the plugin servers of this instance", () => {
 		).resolves.toEqual({
 			deleted: true,
 		});
+	});
+
+	it("purges a dataset of this instance for a plugin that declares it, and audits which plugin did", async () => {
+		const ctx = captured.ctx!;
+		const [type] = await db()
+			.insert(meetingType)
+			.values({
+				name: "Live purge",
+				shortName: "lpu",
+				agendaStart: [],
+				agendaEnd: [],
+			})
+			.returning({ id: meetingType.id });
+		const { protocolId } = await ctx.protocols!.createPlanned({
+			typeId: type!.id,
+			originKey: "live-purge-1",
+			date: Temporal.PlainDate.from("2027-01-05"),
+		});
+		const purge = (dryRun: boolean) =>
+			ctx.datasets.purge("core/protocols", {
+				ids: [protocolId],
+				actor: { kind: "system" },
+				dryRun,
+			});
+		const audited = () =>
+			db().query.auditLog.findMany({
+				where: { action: "core:dataset.purged" },
+			});
+		const stored = () =>
+			db().query.protocol.findFirst({ where: { id: protocolId } });
+
+		await expect(purge(true)).resolves.toEqual([protocolId]);
+		expect(await stored()).toBeDefined();
+		expect(await audited()).toEqual([]);
+
+		await expect(purge(false)).resolves.toEqual([protocolId]);
+		expect(await stored()).toBeUndefined();
+		expect(await audited()).toMatchObject([
+			{
+				actorKind: "system",
+				targetKind: "dataset",
+				targetId: "core/protocols",
+				metadata: { plugin: ok, count: 1 },
+			},
+		]);
 	});
 
 	it("lets a plugin reach another plugin's exports only while that plugin runs", () => {
@@ -579,6 +624,7 @@ describe("the first boot on this instance", () => {
 				"builtin:todos",
 				"builtin:motions",
 				"builtin:search",
+				"builtin:retention",
 			],
 			skipped: [],
 		});

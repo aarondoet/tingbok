@@ -3,6 +3,7 @@ import type { PluginId } from "@tingbok/plugin-sdk";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import {
 	adminView,
+	datasetAccessText,
 	dependencyText,
 	hintText,
 	reasonText,
@@ -179,6 +180,7 @@ describe("the admin page's view of a plugin", () => {
 			],
 			dependents: [id("fixture:c")],
 			degradedDependents: [],
+			datasetAccess: "read",
 			hasMigrations: false,
 			hasData: true,
 		});
@@ -202,7 +204,15 @@ describe("the admin page's view of a plugin", () => {
 			],
 			dependents: ["fixture:c"],
 			degradedDependents: [],
+			datasetAccess:
+				"It can read all data of this instance and of its plugins.",
 			hasData: true,
 		});
+	});
+
+	it("says when a plugin may delete data as well", () => {
+		expect(datasetAccessText("purge")).toBe(
+			"It can read and delete all data of this instance and of its plugins.",
+		);
 	});
 });

@@ -115,6 +115,7 @@ const seeded = {
 	typeId: "",
 	spareTypeId: "",
 	protocolId: "",
+	spareProtocolId: "",
 	endpointId: "",
 	deleteEndpointId: "",
 };
@@ -189,6 +190,9 @@ beforeAll(async () => {
 	const protocol = await newProtocol(seeded.typeId, "2026-12-24");
 	seeded.protocolId = protocol.id;
 	await writeText(protocol.id);
+	const spare = await newProtocol(seeded.typeId, "2026-12-27");
+	seeded.spareProtocolId = spare.id;
+	await writeText(spare.id);
 	// The admin creates two endpoints: one the calls use, one that the deletion removes.
 	const admin = LEVELS.admin;
 	const adminCall = { locals: admin as never, database: db() };
@@ -339,6 +343,13 @@ function callsFor(): Call[] {
 		{
 			name: "protocols.unpublish",
 			run: form(protocols.unpublish, { protocolId }),
+		},
+		{
+			name: "protocols.remove",
+			run: form(protocols.remove, {
+				protocolId: seeded.spareProtocolId,
+				confirmed: "yes",
+			}),
 		},
 		{
 			name: "seo.setIndexing",

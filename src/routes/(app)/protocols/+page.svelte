@@ -47,6 +47,10 @@
 		{/if}
 	</div>
 
+	{#if data.deleted}
+		<P role="status">{m.protocols_deleted()}</P>
+	{/if}
+
 	<form method="GET" class="flex flex-wrap items-end gap-2" role="search">
 		<Field label={m.protocols_filter_type()}>
 			<Select name="type">

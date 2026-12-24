@@ -707,7 +707,8 @@ export interface ServerContext<
 	availability: Availability;
 	/**
 	 * Registers the plugin's data sets for retention, export, import and the person export (see
-	 * `DatasetDefinition`, ADR 0072).
+	 * `DatasetDefinition`, ADR 0072), and calls every dataset of the instance when the manifest declares
+	 * `datasetAccess` (ADR 0074).
 	 */
 	datasets: Datasets;
 	auth: Auth;

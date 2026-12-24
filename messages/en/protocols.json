@@ -67,6 +67,12 @@
 	"protocol_unpublish_title": "Unpublish {$name}?",
 	"protocol_unpublish_consequence": "The protocol becomes a draft again and its stored PDFs are removed. It can be published again afterwards.",
 	"protocol_unpublish_confirm": "Unpublish protocol",
+	"protocol_action_delete": "Delete protocol",
+	"protocol_delete_title": "Delete {$name}?",
+	"protocol_delete_consequence": "Its text, history, attachments and stored PDFs are deleted for good, and so is everything that started in it, such as its todos. This cannot be undone.",
+	"protocol_delete_publishing": "This protocol is being published. It can be deleted when that has finished.",
+	"protocol_delete_back": "Back to the protocol",
+	"protocols_deleted": "The protocol was deleted.",
 	"protocol_badges_label": {
 		"message": "Status",
 		"description": "The accessible name of the list of badges under a protocol's title (such as the approval of its minutes)"

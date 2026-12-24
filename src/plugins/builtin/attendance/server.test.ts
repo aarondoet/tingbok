@@ -68,6 +68,8 @@ function fakeContext() {
 			editFrontMatter: vi.fn(async () => ({ changed: true })),
 		},
 		time: { getTimezone: vi.fn(async () => "Europe/Berlin") },
+		// The dataset has an integration test of its own.
+		datasets: { register: vi.fn() },
 		types: {
 			readableBy: vi.fn(
 				async () => [] as { id: string; name: string; shortName: string }[],

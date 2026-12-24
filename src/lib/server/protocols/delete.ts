@@ -1,16 +1,17 @@
 /*
- * Deleting a protocol (P6-8): the row, its audit entry and the `protocol.delete` hook, in the
+ * Deleting a protocol (P6-8, ADR 0074): the row, its audit entry and the `protocol.delete` hook, in the
  * caller's transaction. The agenda items, attachments, exports and rule runs go with the row (they
- * cascade); the stored files are left to the cleanup jobs. There is no page for it yet: the service
- * is the operation the hook belongs to, ready for the delete action.
+ * cascade); the files of its attachments and exports are marked, and the cleanup job removes them.
  */
 import { eq } from "drizzle-orm";
 import type { AuditActor, AuditRequest } from "../audit/log.ts";
 import { auditProtocolDeleted } from "../audit/core.ts";
 import { emit } from "../outbox/index.ts";
-
+import { markStoredFileDeleting } from "../storage/stored-file.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import type { Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
+import { raise } from "../errors.ts";
 import { type CoreHooks, runBefore } from "../hook-points.ts";
 
 export type DeleteChange = {
@@ -19,25 +20,58 @@ export type DeleteChange = {
 	reconcile: (tx: Transaction, protocolId: string) => Promise<void>;
 	actor: AuditActor;
 	request?: AuditRequest;
+	/** The version the caller saw; the deletion is refused with `protocol-changed` when it moved on. */
+	expectedVersion?: number;
+	clock?: () => Temporal.Instant;
 };
 
 /**
- * Deletes a protocol; false when there is none with this id. A `protocol.delete` handler may veto
- * (before anything changes); the `after` event is recorded with the deletion.
+ * Deletes a protocol; false when there is none with this id. One that is being published is refused
+ * (`invalid-transition`). A `protocol.delete` handler may veto (before anything changes); the `after`
+ * event is recorded with the deletion.
  */
 export async function deleteProtocol(
 	tx: Transaction,
 	protocolId: string,
 	change: DeleteChange,
 ): Promise<boolean> {
-	const row = await tx.query.protocol.findFirst({ where: { id: protocolId } });
+	// The lock keeps a publication from starting meanwhile.
+	const [row] = await tx
+		.select({
+			id: protocol.id,
+			typeId: protocol.typeId,
+			slug: protocol.slug,
+			status: protocol.status,
+			version: protocol.version,
+			startsAtLocal: protocol.startsAtLocal,
+		})
+		.from(protocol)
+		.where(eq(protocol.id, protocolId))
+		.for("update");
 	if (!row) return false;
+	if (row.status === "publishing") raise("invalid-transition");
+	if (
+		change.expectedVersion !== undefined &&
+		change.expectedVersion !== row.version
+	) {
+		raise("protocol-changed");
+	}
 	await runBefore(change.hooks, "protocol.delete", {
 		protocolId,
 		typeId: row.typeId,
 	});
 	// The items it originated go with it, with everything scheduled for them.
 	await change.reconcile(tx, protocolId);
+	const linked = {
+		columns: { fileId: true },
+		where: { protocolId },
+	} as const;
+	const files = [
+		...(await tx.query.protocolAttachment.findMany(linked)),
+		...(await tx.query.protocolExport.findMany(linked)),
+	];
+	const now = (change.clock ?? (() => Temporal.Now.instant()))();
+	for (const { fileId } of files) await markStoredFileDeleting(tx, fileId, now);
 	await tx.delete(protocol).where(eq(protocol.id, protocolId));
 	await auditProtocolDeleted(tx, {
 		actor: change.actor,

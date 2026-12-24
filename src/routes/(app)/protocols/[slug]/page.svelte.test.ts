@@ -41,14 +41,25 @@ vi.mock("#lib/editor/connection/room.ts", () => {
 	return { RoomConnection };
 });
 // The attachments panel's remove form is not under test here (AttachmentsPanel.svelte.test.ts).
-const submitted = vi.hoisted(() => ({ count: 0 }));
+const submitted = vi.hoisted(() => ({
+	count: 0,
+	confirmed: null as unknown,
+	issues: [] as { message: string }[],
+}));
 vi.mock("#lib/remote/protocols.remote.ts", () => {
 	const form = () => ({
 		pending: 0,
 		fields: {
-			allIssues: () => [],
+			allIssues: () => submitted.issues,
 			protocolId: { as: (type: string, value: string) => ({ type, value }) },
 			version: { as: (type: string, value: string) => ({ type, value }) },
+			confirmed: {
+				as: (type: string, value: string) => ({
+					type,
+					value,
+					name: "confirmed",
+				}),
+			},
 		},
 		enhance: (callback: (instance: unknown) => unknown) => ({
 			method: "POST",
@@ -58,6 +69,9 @@ vi.mock("#lib/remote/protocols.remote.ts", () => {
 					element: event.currentTarget,
 					submit: () => {
 						submitted.count += 1;
+						submitted.confirmed = new FormData(
+							event.target as HTMLFormElement,
+						).get("confirmed");
 						return Object.assign(Promise.resolve(true), { updates: () => {} });
 					},
 				});
@@ -72,6 +86,7 @@ vi.mock("#lib/remote/protocols.remote.ts", () => {
 		compile: form(),
 		reopen: form(),
 		unpublish: form(),
+		remove: form(),
 		publish: form(),
 	};
 });
@@ -162,6 +177,7 @@ const base = {
 	canUpload: false,
 	canPublish: false,
 	canUnpublish: false,
+	canDelete: false,
 	indexing: "index",
 };
 
@@ -596,6 +612,46 @@ describe("the protocol page", () => {
 			.getByRole("button", { name: "Unpublish protocol" })
 			.click();
 		expect(submitted.count).toBe(1);
+	});
+
+	it("deletes a protocol after a confirmation, for those who may", async () => {
+		const screen = await renderWith(WithConfirmations, {
+			component: Page,
+			data: { ...base, canDelete: true },
+		} as never);
+		submitted.count = 0;
+		const button = screen.getByRole("button", { name: "Delete protocol" });
+		await button.click();
+		const dialog = screen.getByRole("dialog", {
+			name: "Delete Board, 2026-12-24?",
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		expect(submitted.count).toBe(0);
+		await button.click();
+		await dialog.getByRole("button", { name: "Delete protocol" }).click();
+		expect(submitted).toMatchObject({ count: 1, confirmed: "yes" });
+	});
+
+	it("says why a deletion was refused", async () => {
+		submitted.issues = [{ message: "It is under a legal hold." }];
+		try {
+			const screen = await renderWith(Page, {
+				data: { ...base, canDelete: true },
+			} as never);
+			await expect
+				.element(screen.getByText("It is under a legal hold."))
+				.toBeVisible();
+		} finally {
+			submitted.issues = [];
+		}
+	});
+
+	it("offers no delete action to anyone else", async () => {
+		const screen = await renderWith(Page, { data: base } as never);
+		expect(
+			screen.getByRole("button", { name: "Delete protocol" }).query(),
+		).toBeNull();
 	});
 
 	it("offers no unpublish action to anyone else", async () => {

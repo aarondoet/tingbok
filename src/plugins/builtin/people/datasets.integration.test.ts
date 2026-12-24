@@ -118,3 +118,43 @@ it("exports a group with its members in order, and an archived person", async ()
 		await host.close();
 	}
 });
+
+it("forgets only archived people and guests without a handle, with the records merged into them", async () => {
+	const { host } = await setup();
+	try {
+		const db = host.db(ID);
+		const base = {
+			displayName: "Name",
+			email: "x@example.org",
+			createdBy: "u",
+		};
+		await db.insert(person).values([
+			{ ...base, id: "P-10", kind: "member", userId: "u-10" },
+			{ ...base, id: "P-11", kind: "guest", handle: "guest" },
+			{ ...base, id: "P-12", kind: "contact" },
+			{ ...base, id: "P-13", kind: "contact", archivedAt: day(1) },
+			{ ...base, id: "P-14", kind: "contact", mergedInto: "P-13" },
+		]);
+		const ids = ["P-10", "P-11", "P-12", "P-13", "P-14", "P-99"];
+		expect(await host.datasets.titles(`${ID}/people`, ["P-13"])).toEqual(
+			new Map([["P-13", "Name"]]),
+		);
+		expect(
+			await host.datasets.purge(`${ID}/people`, {
+				ids,
+				actor: { kind: "system" },
+			}),
+		).toEqual(["P-13"]);
+		const rows = await db.select().from(person);
+		const cleared = rows.filter((row) => row.forgottenAt !== null);
+		expect(cleared.map((row) => row.id).sort()).toEqual(["P-13", "P-14"]);
+		for (const row of cleared) {
+			expect(row).toMatchObject({ displayName: row.id, email: null });
+		}
+		expect(
+			(await host.datasets.export(`${ID}/people`, ["P-13"]))[0]!.owners,
+		).toEqual({});
+	} finally {
+		await host.close();
+	}
+});

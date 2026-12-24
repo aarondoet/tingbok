@@ -63,14 +63,18 @@ import {
 import {
 	createRegistrations,
 	type RegisteredAction,
+	type DatasetSource,
 	type RegisteredAvailability,
+	type RegisteredDataset,
 	type RegisteredRoute,
 	type Registrations,
 } from "../runtime/registrations.ts";
 import {
+	createDatasetConsumer,
 	createDatasetRunner,
 	type DatasetRunner,
 } from "../runtime/datasets.ts";
+import type { DatasetDefinition } from "../plugin/datasets.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import { FakeClock } from "./clock.ts";
 import { Temporal } from "../time/index.ts";
@@ -131,6 +135,11 @@ export interface TestHostOptions {
 	 * does not provide it; a test passes the host's own converter.
 	 */
 	text?: ServerContext["text"];
+	/**
+	 * Core's datasets (`core/<name>`), for a plugin that calls every dataset of the instance (`datasetAccess`).
+	 * Their handlers run in a transaction of the migrating login. Without them there are only the plugins' datasets.
+	 */
+	coreDatasets?: readonly DatasetDefinition[];
 	/**
 	 * Answers `ctx.permissions.allows` for a test that needs a refusal. The testkit has no policy rules, so by
 	 * default every signed-in user holds every permission; a `false` answer here refuses the check.
@@ -231,6 +240,13 @@ export interface RecordedBlockWrite {
 		| undefined;
 }
 
+/** A purge of a dataset that changed something (the app audits it as `core:dataset.purged`). */
+export interface RecordedPurge {
+	plugin: PluginId;
+	dataset: string;
+	count: number;
+}
+
 /** A line the testkit's logger recorded. */
 export interface LogEntry {
 	level: "debug" | "info" | "warn" | "error";
@@ -269,6 +285,8 @@ export interface TestHost {
 	 * in a transaction on its plugin's connection, and dry runs are rolled back.
 	 */
 	readonly datasets: DatasetRunner;
+	/** The purges the plugins made through `ctx.datasets`, which the app audits. */
+	readonly purges: readonly RecordedPurge[];
 	/** The actions and routes a running plugin registered. */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
@@ -996,6 +1014,32 @@ export async function createTestHost(
 			return cancelled;
 		},
 	});
+	// The datasets of the running plugins and the test's core datasets, through the runner the app uses.
+	const coreDatasets = new Map(
+		(options.coreDatasets ?? []).map((definition) => [
+			`core/${definition.name}`,
+			{ key: `core/${definition.name}`, plugin: "core" as const, definition },
+		]),
+	);
+	const datasets = createDatasetRunner<DatasetSource>({
+		registrations: {
+			datasets: (): RegisteredDataset<DatasetSource>[] => [
+				...coreDatasets.values(),
+				...registrations.datasets(),
+			],
+			dataset: (key) => coreDatasets.get(key) ?? registrations.dataset(key),
+		},
+		transact: (source, fn) =>
+			(source === "core"
+				? (drizzle({ client: admin }) as PluginDb)
+				: pluginDatabase(source)
+			).transaction(fn),
+		reasons: {
+			invalid: keyReference("ui_dataset_record_invalid"),
+			duplicate: keyReference("ui_dataset_record_duplicate"),
+		},
+	});
+	const purges: RecordedPurge[] = [];
 	const entries = order.flatMap((id) => {
 		const plugin = byId.get(id)!;
 		return plugin.server
@@ -1034,6 +1078,14 @@ export async function createTestHost(
 				rateLimit: fakeRateLimit(clock.now),
 				secrets: fakeSecrets(entry.id),
 				http: fakeHttp(),
+				datasets: createDatasetConsumer({
+					plugin: entry.id,
+					access: entry.manifest.datasetAccess,
+					runner: () => datasets,
+					purged: async ({ plugin, dataset, count }) => {
+						purges.push({ plugin, dataset, count });
+					},
+				}),
 				timeZone: async () => timeZone,
 				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
 				...(options.text ? { text: options.text } : {}),
@@ -1076,14 +1128,8 @@ export async function createTestHost(
 		action: (id, name) => registrations.action(id, name),
 		identityAssign: (id) => registrations.identityAssignOf(id),
 		availabilityPredicates: () => registrations.availabilityPredicates(),
-		datasets: createDatasetRunner({
-			registrations,
-			transact: (id, fn) => pluginDatabase(id).transaction(fn),
-			reasons: {
-				invalid: keyReference("ui_dataset_record_invalid"),
-				duplicate: keyReference("ui_dataset_record_duplicate"),
-			},
-		}),
+		datasets,
+		purges,
 		surfaces: (id) => registrations.surfaces(id),
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,

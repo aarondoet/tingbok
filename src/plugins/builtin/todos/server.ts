@@ -16,6 +16,7 @@ import {
 } from "./block.ts";
 import { syncDeadline } from "./calendar.ts";
 import { carryCandidates, carryLines } from "./carry.ts";
+import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import manifest, {
 	globalSettings,
@@ -196,6 +197,15 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
+		registerDatasets(ctx.datasets, {
+			personOf: async (handle) => {
+				const found = await ctx.plugins
+					.get("builtin:people")
+					?.resolveHandle(handle.replace(/^@/, ""));
+				return found?.type === "person" ? found.personId : undefined;
+			},
+			timeZone: () => ctx.time.getTimezone(),
+		});
 		const people = () => ctx.plugins.get("builtin:people");
 		// The calendar is optional and may start after this plugin; its source kinds are per process, so the kind
 		// is registered on every lookup (an idempotent write).

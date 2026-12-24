@@ -132,6 +132,7 @@ const plugins = [
 		dependencies: [],
 		dependents: ["fixture:beta"],
 		degradedDependents: [],
+		datasetAccess: "It can read all data of this instance and of its plugins.",
 		hasData: true,
 	},
 ];
@@ -166,6 +167,13 @@ describe("the plugin admin page", () => {
 			.element(page.getByText("Recommended: enable fixture:gamma."))
 			.toBeVisible();
 		await expect.element(page.getByText("Used by fixture:beta.")).toBeVisible();
+		await expect
+			.element(
+				page.getByText(
+					"It can read all data of this instance and of its plugins.",
+				),
+			)
+			.toBeVisible();
 		await expect
 			.element(
 				page.getByText(

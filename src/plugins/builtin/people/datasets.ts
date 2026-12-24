@@ -3,6 +3,7 @@
  * archived, or from when it was created while it is not.
  */
 import type {
+	DatasetActor,
 	DatasetPage,
 	DatasetQuery,
 	DatasetRef,
@@ -101,10 +102,13 @@ function pageOf<Row extends { id: string }>(
 	return rows.length > limit ? { refs, cursor: refs.at(-1)!.id } : { refs };
 }
 
-const personRef = (row: Aged): DatasetRef => ({
+/** A forgotten person holds no personal data any more, so the record has no owner. */
+const personRef = (
+	row: Aged & { forgottenAt: Temporal.Instant | null },
+): DatasetRef => ({
 	id: row.id,
 	at: atOf(row),
-	owners: { person: [row.id] },
+	owners: row.forgottenAt === null ? { person: [row.id] } : {},
 });
 
 /** The members of groups, in their order. */
@@ -117,13 +121,31 @@ async function membersOf(db: PluginDb, groupIds: string[]) {
 	return (groupId: string) => rows.filter((row) => row.groupId === groupId);
 }
 
-export function registerDatasets(datasets: Datasets): void {
+/** What the datasets need of the plugin's service. */
+export type DatasetPorts = {
+	/** Forgets the people of these ids that may be forgotten without asking; answers those it changed. */
+	forgetUnused(
+		tx: PluginDb,
+		ids: readonly string[],
+		actor: DatasetActor,
+	): Promise<string[]>;
+};
+
+export function registerDatasets(
+	datasets: Datasets,
+	ports: DatasetPorts,
+): void {
 	datasets.register({
 		name: "people",
 		label: m.dataset_people,
 		owners: ["person"],
 		schemaVersion: 1,
 		schema: PersonData,
+		title: (record) => record.data.displayName,
+		purge: {
+			effect: "forget",
+			run: (ids, { db, actor }) => ports.forgetUnused(db, ids, actor),
+		},
 		async list(query, { db }) {
 			const rows = await db
 				.select()
@@ -133,7 +155,7 @@ export function registerDatasets(datasets: Datasets): void {
 						rangeOf(person, query),
 						query.owner === undefined
 							? undefined
-							: eq(person.id, query.owner.id),
+							: and(eq(person.id, query.owner.id), isNull(person.forgottenAt)),
 					),
 				)
 				.orderBy(asc(person.id))

@@ -38,6 +38,11 @@ export const CONFIGURATIONS: readonly Configuration[] = [
 		plugins: ["builtin:people", "builtin:todos"],
 	},
 	{ name: "motions alone", plugins: ["builtin:motions"] },
+	{ name: "retention alone", plugins: ["builtin:retention"] },
+	{
+		name: "retention with people",
+		plugins: ["builtin:people", "builtin:retention"],
+	},
 	{ name: "search alone", plugins: ["builtin:search"] },
 	{
 		name: "people with search",
@@ -64,6 +69,7 @@ function allBuiltIns(): readonly string[] {
 		"builtin:todos",
 		"builtin:motions",
 		"builtin:search",
+		"builtin:retention",
 	];
 }
 
@@ -107,5 +113,10 @@ export const SURFACES: readonly Surface[] = [
 		plugin: "builtin:search",
 		paths: ["/x/builtin/search"],
 		nav: ["/x/builtin/search"],
+	},
+	{
+		plugin: "builtin:retention",
+		paths: ["/x/builtin/retention"],
+		nav: ["/x/builtin/retention"],
 	},
 ];

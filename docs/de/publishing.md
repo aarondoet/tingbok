@@ -34,6 +34,12 @@ Ein veröffentlichtes Protokoll können alle lesen, die die Sitzungsart lesen d�
 
 Ein veröffentlichtes Protokoll kann niemand bearbeiten. Wer für die Sitzungsart den Zugriff **Verwalten** hat, kann die Veröffentlichung zurücknehmen: Das Protokoll wird wieder ein Entwurf, und seine gespeicherten PDFs werden entfernt. Veröffentliche es nach der Korrektur erneut. Der Verlauf behält jede veröffentlichte Version. Verschickte Mails lassen sich nicht zurückholen.
 
+## Ein Protokoll löschen
+
+Wer für die Sitzungsart den Zugriff **Verwalten** hat, kann auf der Seite des Protokolls **Protokoll löschen** wählen, in jedem Status außer während der Veröffentlichung. Text, Verlauf, Anhänge und gespeicherte PDFs sind dann endgültig weg, ebenso was in dem Protokoll entstanden ist, etwa Aufgaben. Nur ein Backup bringt sie zurück. Verschickte oder heruntergeladene Kopien bleiben davon unberührt.
+
+Das Plugin **Aufbewahrung** kann alte Protokolle nach Regeln löschen, und eine rechtliche Sperre dort verhindert jede Löschung.
+
 ## PDFs
 
 **PDF herunterladen** liefert die öffentliche Fassung, **Internes PDF herunterladen** die interne, wenn du sie lesen darfst. Vor der Veröffentlichung entsteht das PDF aus dem aktuellen Text und trägt seinen Status als Wasserzeichen, zum Beispiel „ENTWURF“. Danach bekommen alle die gespeicherte Datei, die sich nie mehr ändert. Auf der internen Fassung steht, dass sie nicht zur Weitergabe bestimmt ist.

@@ -4,7 +4,7 @@
  * assembled from fragments.
  */
 import { m } from "#lib/i18n/generated/messages.js";
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { DatasetAccess, PluginId } from "@tingbok/plugin-sdk";
 import type { DependencyView, PluginView } from "./catalogue.ts";
 import type {
 	BlockReason,
@@ -128,8 +128,17 @@ export function adminView(plugin: PluginView): AdminPluginView {
 		dependencies: plugin.dependencies.map(dependencyText),
 		dependents: plugin.dependents,
 		degradedDependents: plugin.degradedDependents,
+		datasetAccess:
+			plugin.datasetAccess && datasetAccessText(plugin.datasetAccess),
 		hasData: plugin.hasData,
 	};
+}
+
+/** What a plugin may do with the instance's datasets (ADR 0074). */
+export function datasetAccessText(access: DatasetAccess): string {
+	return access === "purge"
+		? m.admin_plugins_datasets_purge()
+		: m.admin_plugins_datasets_read();
 }
 
 /** What the admin page renders for one plugin. */
@@ -148,5 +157,7 @@ export type AdminPluginView = {
 	dependencies: { relation: string; state: string }[];
 	dependents: PluginId[];
 	degradedDependents: PluginId[];
+	/** What it may do with the instance's datasets; undefined when its manifest declares no access. */
+	datasetAccess: string | undefined;
 	hasData: boolean;
 };

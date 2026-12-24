@@ -84,6 +84,15 @@ describe("manifest validation", () => {
 		}
 	});
 
+	it("accepts the dataset accesses and rejects any other", () => {
+		for (const datasetAccess of ["read", "purge"] as const) {
+			expect(manifestIssues({ ...base(), datasetAccess })).toEqual([]);
+		}
+		expect(
+			manifestIssues({ ...base(), datasetAccess: "write" as never }),
+		).toMatchObject([{ code: "invalid-field", path: "datasetAccess" }]);
+	});
+
 	it("rejects titles that are not message references", () => {
 		expect(
 			codes({

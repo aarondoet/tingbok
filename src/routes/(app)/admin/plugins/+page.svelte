@@ -184,6 +184,9 @@
 									})}
 								</div>
 							{/if}
+							{#if plugin.datasetAccess}
+								<div class="text-muted">{plugin.datasetAccess}</div>
+							{/if}
 							{#if plugin.reasons.length > 0}
 								<Ul>
 									{#each plugin.reasons as reason, index (index)}

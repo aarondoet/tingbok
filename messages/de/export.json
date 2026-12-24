@@ -5,6 +5,7 @@
 	"dataset_core_pdf_templates": "PDF-Vorlagen",
 	"dataset_core_instance_settings": "Einstellungen der Instanz",
 	"dataset_core_plugin_settings": "Plugin-Einstellungen",
+	"dataset_core_stored_files": "Übrig gebliebene Dateien",
 	"export_title": "Datenexport",
 	"export_intro": "Erstellt eine ZIP-Datei mit allen Daten dieser Instanz: jedes Protokoll mit internem Text und Anhängen, Sitzungsarten, Konten und Einstellungen. Passwörter, Tokens und andere Geheimnisse sind nie enthalten.",
 	"export_warning": "Die Datei enthält interne und personenbezogene Daten. Bewahre sie sicher auf und lösche sie, wenn du sie nicht mehr brauchst.",

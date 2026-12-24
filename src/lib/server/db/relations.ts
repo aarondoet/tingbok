@@ -108,6 +108,20 @@ export const relations = defineRelations(schema, (r) => ({
 			optional: false,
 		}),
 	},
+	storedFile: {
+		attachments: r.many.protocolAttachment(),
+		exports: r.many.protocolExport(),
+		templateAssets: r.many.pdfTemplateAsset(),
+		pluginFiles: r.many.pluginFile(),
+		instanceExports: r.many.instanceExport(),
+	},
+	pluginFile: {
+		file: r.one.storedFile({
+			from: r.pluginFile.fileId,
+			to: r.storedFile.id,
+			optional: false,
+		}),
+	},
 	ruleRun: {
 		protocol: r.one.protocol({
 			from: r.ruleRun.protocolId,

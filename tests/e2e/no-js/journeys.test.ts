@@ -227,6 +227,29 @@ test(
 );
 
 test(
+	"a protocol is deleted from its confirmation page",
+	{ tag: ["@no-js"] },
+	async ({ page, javaScriptEnabled, expectAccessible }) => {
+		await signInAdmin(page);
+		const created = await page.request.get("/test/editor-protocol");
+		const { slug } = (await created.json()) as { slug: string };
+		await page.goto(`/protocols/${slug}`);
+		// Without JavaScript the button cannot ask, so it leads to the page; with it, the page is opened directly.
+		if (javaScriptEnabled) await page.goto(`/protocols/${slug}/delete`);
+		else await page.getByRole("button", { name: "Delete protocol" }).click();
+		await expect(page).toHaveURL(new RegExp(`/protocols/${slug}/delete$`));
+		await expect(page.getByRole("heading", { level: 1 })).toContainText(
+			"Delete Editor",
+		);
+		await expectNoScriptOnlyLinks(page);
+		await expectAccessible();
+		await page.getByRole("button", { name: "Delete protocol" }).click();
+		await expect(page.getByText("The protocol was deleted.")).toBeVisible();
+		expect((await page.request.get(`/protocols/${slug}`)).status()).toBe(404);
+	},
+);
+
+test(
 	"a link that needs JavaScript is caught",
 	{ tag: ["@no-js"] },
 	async ({ page }) => {

@@ -30,7 +30,7 @@ Es gibt vier Listen mit Gruppen. Die Gruppen kommen aus der Anmeldung deiner Org
 | Öffentlich | veröffentlichte Protokolle und die öffentliche Fassung lesen |
 | Intern | zusätzlich interne Teile, den Verlauf und interne Anhänge lesen |
 | Redaktion | zusätzlich Protokolle anlegen, bearbeiten und veröffentlichen |
-| Verwalten | zusätzlich die Sitzungsart ändern, Veröffentlichungen zurücknehmen und eine gesperrte Tagesordnung ändern |
+| Verwalten | zusätzlich die Sitzungsart ändern, Veröffentlichungen zurücknehmen, Protokolle löschen und eine gesperrte Tagesordnung ändern |
 
 Jede Stufe enthält die darüber. **Eine leere öffentliche Liste bedeutet, dass alle Angemeldeten die öffentliche Fassung lesen dürfen.** Administratorinnen und Administratoren dürfen immer alles.
 
