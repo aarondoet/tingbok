@@ -13,4 +13,5 @@ export const plugins: readonly string[] = [
 	"src/plugins/builtin/todos",
 	"src/plugins/builtin/motions",
 	"src/plugins/builtin/search",
+	"src/plugins/builtin/retention",
 ];

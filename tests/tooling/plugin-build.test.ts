@@ -52,6 +52,7 @@ describe("the plugin build in development", () => {
 				["builtin:todos", "plugin_builtin_todos_title"],
 				["builtin:motions", "plugin_builtin_motions_title"],
 				["builtin:search", "plugin_builtin_search_title"],
+				["builtin:retention", "plugin_builtin_retention_title"],
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
@@ -71,6 +72,7 @@ describe("the plugin build in development", () => {
 				"builtin:todos",
 				"builtin:motions",
 				"builtin:search",
+				"builtin:retention",
 				"fixture:sample",
 			]);
 		} finally {
@@ -103,6 +105,7 @@ describe("the plugin build in development", () => {
 				"builtin:todos",
 				"builtin:motions",
 				"builtin:search",
+				"builtin:retention",
 			]);
 		} finally {
 			await server.close();

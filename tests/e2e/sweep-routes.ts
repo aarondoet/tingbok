@@ -258,6 +258,7 @@ export const PLUGIN_PAGES: Record<string, readonly SweepPage[]> = {
 	],
 	// The printer is off in this suite: `printer-link.test.ts` sweeps its page on an instance of its own.
 	"printer /jobs": [],
+	"retention /": [{ name: "the retention", path: "/x/builtin/retention" }],
 	"search /": [
 		{
 			name: "the search",
