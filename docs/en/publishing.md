@@ -34,6 +34,12 @@ A published protocol can be read by everyone who may read its meeting type. If t
 
 Nobody can edit a published protocol. People with **Manage** access to the meeting type can choose **Unpublish**: the protocol becomes a draft again and its stored PDFs are removed. After the correction, publish it again. The history keeps every published version. Mail that was sent cannot be called back.
 
+## Deleting a protocol
+
+People with **Manage** access to the meeting type can choose **Delete protocol** on its page, in any status except while it is being published. The text, the history, the attachments and the stored PDFs are gone for good, and so is what started in the protocol, such as its todos. Only a backup brings them back. Copies that were sent or downloaded are not affected.
+
+The **Retention** plugin can delete old protocols by rules, and a legal hold there prevents every deletion.
+
 ## PDFs
 
 **Download PDF** gives the public version, and **Download the internal PDF** the internal one, if you may read it. Before publishing, the PDF is made from the current text and carries its status as a watermark, such as "DRAFT". After publishing, everyone gets the stored file, which never changes. The internal version says on its pages that it is not for distribution.

@@ -69,7 +69,7 @@
 	"protocol_unpublish_confirm": "Veröffentlichung zurücknehmen",
 	"protocol_action_delete": "Protokoll löschen",
 	"protocol_delete_title": "{$name} löschen?",
-	"protocol_delete_consequence": "Text, Verlauf, Anhänge und gespeicherte PDFs werden endgültig gelöscht, ebenso alles, was darin entstanden ist, etwa Todos. Das lässt sich nicht rückgängig machen.",
+	"protocol_delete_consequence": "Text, Verlauf, Anhänge und gespeicherte PDFs werden endgültig gelöscht, ebenso alles, was darin entstanden ist, etwa Aufgaben. Das lässt sich nicht rückgängig machen.",
 	"protocol_delete_publishing": "Dieses Protokoll wird gerade veröffentlicht. Es kann danach gelöscht werden.",
 	"protocol_delete_back": "Zurück zum Protokoll",
 	"protocols_deleted": "Das Protokoll wurde gelöscht.",

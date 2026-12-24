@@ -23,7 +23,7 @@ Jede Sitzungsart hat vier Listen mit Gruppen. Eine Person hat die höchste Stufe
 | Protokolle anlegen und bearbeiten, Anhänge hochladen, Versionen wiederherstellen | nein | nein | ja | ja |
 | Veröffentlichen, Aufnahme eines Protokolls in Suchmaschinen wählen | nein | nein | ja | ja |
 | Einstellungen der Sitzungsart ändern | nein | nein | nein | ja |
-| Veröffentlichung zurücknehmen, gesperrte Tagesordnung ändern | nein | nein | nein | ja |
+| Veröffentlichung zurücknehmen, ein Protokoll löschen, gesperrte Tagesordnung ändern | nein | nein | nein | ja |
 
 Ist die öffentliche Liste leer, haben alle Angemeldeten die Stufe „Öffentlich“. Wer bearbeiten darf, darf auch interne Teile lesen: Alle schreiben im selben Text, er lässt sich also nicht stückweise teilen.
 

@@ -30,7 +30,7 @@ There are four lists of groups. The groups come from your organisation's sign-in
 | Public | read published protocols and the public version |
 | Internal | also read internal parts, the history and internal attachments |
 | Editorial | also create, edit and publish protocols |
-| Manage | also change the meeting type, unpublish protocols and change a locked agenda |
+| Manage | also change the meeting type, unpublish and delete protocols, and change a locked agenda |
 
 Each level includes the ones above it in the table. **An empty public list means that everyone who signs in may read the public version.** Administrators may always do everything.
 

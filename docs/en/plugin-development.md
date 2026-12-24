@@ -314,6 +314,7 @@ datasets.register({
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
 	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+	title: (record) => record.data.title, // optional, a short name for lists
 });
 ```
 
@@ -324,7 +325,18 @@ datasets.register({
 - **`import`** creates or updates records whose data the host has already validated. Importing the same records again reports them as `unchanged`. A record you cannot import is an error with an `I18nKey` reason.
 - Every handler gets `db`, a transaction on your own connection, and is idempotent. For a **dry run** the host runs your handler as for real and rolls the transaction back. `dryRun` is `true` then, so skip what happens outside the database (stored files, enqueued jobs).
 
-**The data export** of the administration area writes every dataset of the running plugins to `data/<ns>.<name>/<dataset>.jsonl`, one record per line, for admins only. Never put a password, a token or another secret into `data`. Data that is rebuilt from the protocols' text (a projection) needs no dataset for the export.
+**The data export** of the administration area writes every dataset of the running plugins to `data/<ns>.<name>/<dataset>.jsonl`, one record per line, for admins only. Never put a password, a token or another secret into `data`. Data that is rebuilt from the protocols' text (a projection) is not exported: set `bulkExport: false` on its dataset. The dataset is still worth having, because it shows which people the data names.
+
+**Retention** offers rules by age for every dataset with a `purge`, so think about `at` and the effect. A dataset with the owner kind `meetingType` gets rules per meeting type. A record that lists a protocol under a legal hold is not purged, and a person whom a dataset lists as an owner is not forgotten by a rule.
+
+**Calling the datasets of others.** A plugin that works on the data of core and of other plugins declares `datasetAccess` in its manifest: `"read"`, or `"purge"` for reading and purging. Admins see it on the plugin page. Then `ctx.datasets` has these calls; without the declaration they throw a `DatasetAccessError`:
+
+- `all()` lists the datasets of core (`core/<name>`) and of the running plugins, with what each supports.
+- `list(key, query)` and `export(key, ids)` answer references and records.
+- `titles(key, ids)` answers a short name per record: the dataset's `title`, or the id.
+- `purge(key, { ids, actor, dryRun })` answers the ids that were changed. The host writes an audit entry for a purge that changed something.
+
+Each call has a transaction of its own on the connection of the dataset's owner. It is never atomic with your own writes, so make every step repeatable.
 
 The host checks what a handler answers: a reference outside the query, an exported id it did not ask for, or data that does not match the schema is an error in the plugin.
 
