@@ -56,6 +56,18 @@ export function gitEnvironment(
 }
 
 /**
+ * The npm arguments that install a plugin's dependencies from its own lockfile, without scripts. In a
+ * subdirectory, the repository around the plugin may be an npm workspace that lists it; npm would then
+ * install the whole workspace from the repository's lockfile, so workspaces are switched off.
+ */
+export function installArgs(spec: PluginSpec): string[] {
+	const args = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"];
+	return spec.kind === "git" && spec.subdir !== undefined
+		? [...args, "--workspaces=false"]
+		: args;
+}
+
+/**
  * The `plugins.local.ts` the builder writes into its scratch copy: one `path:` entry per plugin folder,
  * relative to the scratch root, in the order of the `--plugin` flags.
  */

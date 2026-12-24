@@ -18,7 +18,7 @@ export type UpdateResult =
 			status: "current" | "newer";
 			/** The pinned version, or the pinned commit when the pin is a commit. */
 			pinned: string;
-			/** The newest release tag, `vX.Y.Z`. */
+			/** The newest release tag, `vX.Y.Z` or `<subdir>/vX.Y.Z`. */
 			newest: string;
 			/** The newest release's commit date (`YYYY-MM-DD`), or undefined when it cannot be read. */
 			released: string | undefined;
@@ -36,6 +36,7 @@ export type UpdateResult =
  * - A release tag `vX.Y.Z` (or a pre-release tag) is newer when the newest release is a higher version.
  * - A full commit SHA is current when the newest release tag points at that commit, otherwise newer.
  * - A branch, or a tag that is not `vX.Y.Z`, is reported as not checked.
+ * - A plugin in a subdirectory with release tags of its own (`<subdir>/vX.Y.Z`) is compared with those.
  *
  * Throws when the remote has no release tag, or when the ref is neither a tag nor a branch.
  */
@@ -43,9 +44,10 @@ export async function checkUpdate(
 	ref: string | undefined,
 	refs: readonly RemoteRef[],
 	releaseDate: (commit: string) => Promise<string | undefined>,
+	subdir?: string,
 ): Promise<UpdateResult> {
-	const newest = newestReleaseTag(refs);
-	if (newest === undefined || newest.kind !== "tag") {
+	const newest = newestReleaseTag(refs, subdir);
+	if (newest === undefined) {
 		throw new Error("the repository has no release tag vX.Y.Z");
 	}
 	const released = await releaseDate(newest.commit);
@@ -58,7 +60,7 @@ export async function checkUpdate(
 	if (ref === undefined || ref === "latest") {
 		return current(`${newest.tag} (latest)`);
 	}
-	const pinned = resolveRef(refs, ref);
+	const pinned = resolveRef(refs, ref, subdir);
 	if (pinned.kind === "branch") {
 		return {
 			status: "not-checked",

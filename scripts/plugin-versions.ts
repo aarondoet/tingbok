@@ -111,11 +111,17 @@ function requireCommit(cwd: string, base: string): void {
 	}
 }
 
-/** The newest release tag of the repository that holds `dir`, or `undefined` (also without a repository). */
+/**
+ * The newest release tag of the plugin in `dir`, or `undefined` (also without a repository): the tags of
+ * its folder in the repository (`<subdir>/vX.Y.Z`), or failing that those of the repository.
+ */
 function releaseTagOf(dir: string): string | undefined {
 	const refs = tryGit(dir, ["show-ref", "--tags", "--dereference"]);
-	const newest = newestReleaseTag(parseLsRemote(refs ?? ""));
-	return newest?.kind === "tag" ? newest.tag : undefined;
+	const prefix = tryGit(dir, ["rev-parse", "--show-prefix"])?.trim();
+	return newestReleaseTag(
+		parseLsRemote(refs ?? ""),
+		prefix ? prefix.replace(/\/$/, "") : undefined,
+	)?.tag;
 }
 
 /**

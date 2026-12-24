@@ -31,21 +31,24 @@ export type LocalEntry =
 /** A ref advertised by a remote: `refs/tags/<tag>` or `refs/heads/<branch>`, with its commit. */
 export type RemoteRef = { name: string; sha: string };
 
+/** A tag: its full name, and the version it names (without a subdirectory and the leading `v`). */
+export type TagSource = {
+	kind: "tag";
+	tag: string;
+	version: string;
+	commit: string;
+	reproducible: true;
+};
+
 /** The result of resolving a ref: what the build compiles and whether it is reproducible. */
 export type ResolvedSource =
-	| {
-			kind: "tag";
-			tag: string;
-			version: string;
-			commit: string;
-			reproducible: true;
-	  }
+	| TagSource
 	| { kind: "commit"; commit: string; reproducible: true }
 	| { kind: "branch"; branch: string; commit: string; reproducible: false };
 
 const GITHUB_PREFIX = "github.com/";
 const HTTPS_PREFIX = "https://";
-const RELEASE_TAG = /^refs\/tags\/v(\d+\.\d+\.\d+)$/;
+const RELEASE_NAME = /^v(\d+\.\d+\.\d+)$/;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 /** Parses one specifier. Throws an error that quotes the specifier and states the problem. */
@@ -197,13 +200,18 @@ async function runGit(args: readonly string[]): Promise<string> {
  * Resolves a ref against a remote's refs. An omitted ref or `latest` is the newest release tag
  * `vX.Y.Z` (pre-releases are skipped). A full commit SHA is taken as it is. Any other name is a
  * tag, or failing that a branch, which is reported as not reproducible.
+ *
+ * A plugin in a subdirectory may have release tags of its own, `<subdir>/vX.Y.Z`, so that the
+ * plugins of one repository are released independently. They come first: the ref `v1.2.0` is the tag
+ * `<subdir>/v1.2.0` when it exists, otherwise the repository's tag `v1.2.0`.
  */
 export function resolveRef(
 	refs: readonly RemoteRef[],
 	ref: string | undefined,
+	subdir?: string,
 ): ResolvedSource {
 	if (ref === undefined || ref === "latest") {
-		const newest = newestReleaseTag(refs);
+		const newest = newestReleaseTag(refs, subdir);
 		if (newest === undefined) {
 			throw new Error("the repository has no release tag vX.Y.Z; name a ref");
 		}
@@ -211,8 +219,11 @@ export function resolveRef(
 	}
 	if (COMMIT_SHA.test(ref))
 		return { kind: "commit", commit: ref, reproducible: true };
-	const tag = refs.find((entry) => entry.name === `refs/tags/${ref}`);
-	if (tag) return tagSource(ref, tag.sha);
+	const names = subdir === undefined ? [ref] : [`${subdir}/${ref}`, ref];
+	for (const name of names) {
+		const tag = refs.find((entry) => entry.name === `refs/tags/${name}`);
+		if (tag) return tagSource(name, tag.sha, subdir);
+	}
 	const branch = refs.find((entry) => entry.name === `refs/heads/${ref}`);
 	if (branch)
 		return {
@@ -226,28 +237,62 @@ export function resolveRef(
 	);
 }
 
-/** The newest release tag `vX.Y.Z` of a remote (pre-releases are skipped), or undefined. */
+/**
+ * The newest release tag of a remote (pre-releases are skipped), or undefined: of the subdirectory
+ * (`<subdir>/vX.Y.Z`) when it has release tags of its own, otherwise of the repository (`vX.Y.Z`).
+ */
 export function newestReleaseTag(
 	refs: readonly RemoteRef[],
-): ResolvedSource | undefined {
-	const releases = refs
-		.map((entry) => ({ entry, match: RELEASE_TAG.exec(entry.name) }))
+	subdir?: string,
+): TagSource | undefined {
+	return (
+		(subdir === undefined ? undefined : newestTagUnder(refs, `${subdir}/`)) ??
+		newestTagUnder(refs, "")
+	);
+}
+
+/** The newest release tag `<prefix>vX.Y.Z`, or undefined. */
+export function newestTagUnder(
+	refs: readonly RemoteRef[],
+	prefix: string,
+): TagSource | undefined {
+	const start = `refs/tags/${prefix}`;
+	const [newest] = refs
+		.filter((entry) => entry.name.startsWith(start))
+		.map(({ name, sha }) => ({
+			sha,
+			version: RELEASE_NAME.exec(name.slice(start.length))?.[1],
+		}))
 		.filter(
-			(item): item is { entry: RemoteRef; match: RegExpExecArray } =>
-				item.match !== null,
+			(item): item is { sha: string; version: string } =>
+				item.version !== undefined,
 		)
-		.sort((a, b) => semver.rcompare(a.match[1]!, b.match[1]!));
-	const newest = releases[0];
+		.sort((a, b) => semver.rcompare(a.version, b.version));
 	return newest
-		? tagSource(newest.match[0].slice("refs/tags/".length), newest.entry.sha)
+		? {
+				kind: "tag",
+				tag: `${prefix}v${newest.version}`,
+				version: newest.version,
+				commit: newest.sha,
+				reproducible: true,
+			}
 		: undefined;
 }
 
-function tagSource(tag: string, commit: string): ResolvedSource {
+/** A tag as a source; its version is its name without the subdirectory and the leading `v`. */
+function tagSource(
+	tag: string,
+	commit: string,
+	subdir: string | undefined,
+): TagSource {
+	const own = `${subdir}/`;
 	return {
 		kind: "tag",
 		tag,
-		version: tag.replace(/^v/, ""),
+		version: (tag.startsWith(own) ? tag.slice(own.length) : tag).replace(
+			/^v/,
+			"",
+		),
 		commit,
 		reproducible: true,
 	};
@@ -296,8 +341,8 @@ export type PluginFacts = {
 	version: string;
 	/** The manifest's `apiVersion`, a semver range over the SDK version. */
 	apiVersion: string;
-	/** The release tag the plugin was resolved from, when it was resolved from a tag. */
-	tag: string | undefined;
+	/** The tag the plugin was resolved from and the version it names, when it was resolved from a tag. */
+	tag: Pick<TagSource, "tag" | "version"> | undefined;
 	/** The release SDK's version. */
 	sdkVersion: string;
 	/** Whether the plugin folder holds the lockfile of its kind (`lockfileOf`). */
@@ -315,12 +360,9 @@ export function checkPlugin(facts: PluginFacts): string[] {
 	if (facts.id.split(":")[0] === "builtin") {
 		reasons.push("its namespace builtin is reserved for the built-in plugins");
 	}
-	if (
-		facts.tag !== undefined &&
-		facts.tag.replace(/^v/, "") !== facts.version
-	) {
+	if (facts.tag !== undefined && facts.tag.version !== facts.version) {
 		reasons.push(
-			`its manifest version ${facts.version} does not equal the tag ${facts.tag}`,
+			`its manifest version ${facts.version} does not equal the tag ${facts.tag.tag}`,
 		);
 	}
 	if (semver.validRange(facts.apiVersion) === null) {
