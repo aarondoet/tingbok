@@ -10,17 +10,18 @@ import type { Temporal } from "../time/index.ts";
 import type { PluginDb } from "./context.ts";
 import type { PluginId } from "./id.ts";
 
-/** The kinds of owner a record can be listed by. */
-export type DatasetOwnerKind = "person" | "protocol" | "meetingType";
+/** The kinds of owner a record can be listed by; `user` is the id of an account. */
+export type DatasetOwnerKind = "person" | "protocol" | "meetingType" | "user";
 
 /** Every owner kind, in a fixed order. */
 export const DATASET_OWNER_KINDS: readonly DatasetOwnerKind[] = [
 	"person",
 	"protocol",
 	"meetingType",
+	"user",
 ];
 
-/** The owners of a record, by kind: the ids of the persons, protocols or meeting types it belongs to. */
+/** The owners of a record, by kind: the ids of the persons, protocols, meeting types or accounts it belongs to. */
 export type DatasetOwners = {
 	readonly [K in DatasetOwnerKind]?: readonly string[];
 };
@@ -91,6 +92,47 @@ export interface DatasetWriteContext extends DatasetReadContext {
  */
 export type DatasetPurgeEffect = "delete" | "forget";
 
+/**
+ * The one a person export is about, by every id they have: a person's own id and those merged into it, and the
+ * accounts linked to them.
+ */
+export interface DatasetSubject {
+	readonly person?: readonly string[];
+	readonly user?: readonly string[];
+}
+
+/** What `disclose` gets: who asks, and about whom. */
+export interface DatasetDiscloseContext extends DatasetReadContext {
+	/** The user who exports. Text they may not read themselves is left out. */
+	readonly actor: DatasetActor;
+	readonly subject: DatasetSubject;
+}
+
+/** A record's data as it may be given to its subject, with what was taken out of it. */
+export interface DatasetDisclosure<T = unknown> {
+	/** Still matches the dataset's schema. */
+	readonly data: T;
+	/** How many entries about other people were removed. */
+	readonly others: number;
+	/** How many texts were removed because the actor may not read them. */
+	readonly internal: number;
+}
+
+/** How `summarize` writes: the options a message function takes. */
+export interface DatasetSummaryOptions {
+	readonly locale: string;
+	/** The zone instants are shown in. */
+	readonly timeZone: string;
+}
+
+/** A record of a person export: the disclosed data, and its owners without anyone but the subject. */
+export interface DisclosedRecord extends DatasetRecord {
+	readonly others: number;
+	readonly internal: number;
+	/** The dataset's `summarize` for the disclosed data, when it has one. */
+	readonly summary?: string;
+}
+
 /** The report of an import, by record id. */
 export interface DatasetImportReport {
 	readonly created: readonly string[];
@@ -149,10 +191,22 @@ export interface DatasetDefinition<S extends GenericSchema = GenericSchema> {
 	 * texts, which the export holds anyway. Default: exported.
 	 */
 	readonly bulkExport?: boolean;
-	/** A readable summary of a record in Markdown, in the given locale (for the person export). */
+	/**
+	 * The record's data as it may be given to a person it belongs to (the person export): without what names
+	 * anyone else, and without text the actor may not read. Without it the dataset is left out of the person
+	 * export, which names it as not included.
+	 */
+	disclose?(
+		record: DatasetRecord<InferOutput<S>>,
+		context: DatasetDiscloseContext,
+	): Promise<DatasetDisclosure<InferInput<S>>>;
+	/**
+	 * A readable summary of a record in Markdown, in the given locale (for the person export, which passes the
+	 * disclosed data). `summarySection` writes one.
+	 */
 	summarize?(
 		record: DatasetRecord<InferOutput<S>>,
-		options: { readonly locale: string },
+		options: DatasetSummaryOptions,
 	): string;
 }
 
@@ -169,8 +223,21 @@ export interface DatasetInfo {
 	readonly purge?: DatasetPurgeEffect;
 	readonly importable: boolean;
 	readonly summarizes: boolean;
+	/** Whether its records can be given to the person they are about. */
+	readonly discloses: boolean;
 	/** Whether the instance export contains it. */
 	readonly bulkExport: boolean;
+}
+
+/** What a person export asks a dataset for. */
+export interface DiscloseOptions {
+	readonly ids: readonly string[];
+	readonly subject: DatasetSubject;
+	readonly actor: DatasetActor;
+	/** The language of the summaries. */
+	readonly locale: string;
+	/** The zone the instants of the summaries are shown in. */
+	readonly timeZone: string;
 }
 
 /**
@@ -193,6 +260,11 @@ export interface DatasetConsumer {
 	export(key: string, ids: readonly string[]): Promise<DatasetRecord[]>;
 	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
 	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
+	/**
+	 * The records of these ids as they may be given to `subject` by `actor`, with their summaries in `locale` and `timeZone`. A
+	 * record the subject does not own is left out. Throws for a dataset that does not disclose (`DatasetInfo`).
+	 */
+	disclose(key: string, options: DiscloseOptions): Promise<DisclosedRecord[]>;
 	/**
 	 * Purges the records of these ids and answers the ids that were changed. Needs `datasetAccess: "purge"`. The
 	 * host audits a purge that changed something. A dry run answers the same and changes nothing.

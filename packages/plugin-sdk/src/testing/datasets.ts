@@ -123,6 +123,40 @@ export function datasetChecks(
 				);
 			},
 		),
+		named(
+			"discloses an owner's records without naming anyone else",
+			async ({ runner, info, owners }) => {
+				if (!info.discloses) return;
+				const all = await walk(runner, key, {});
+				for (const kind of ["person", "user"] as const) {
+					const id = owners[kind];
+					if (id === undefined) continue;
+					const own = all.filter((ref) => ref.owners[kind]?.includes(id));
+					const disclosed = await runner.disclose(key, {
+						ids: ids(all),
+						subject: { [kind]: [id] },
+						actor,
+						locale: "en",
+						timeZone: "UTC",
+					});
+					assert.deepEqual(
+						ids(disclosed),
+						ids(own),
+						`every record of the ${kind} ${id} is disclosed, and no other`,
+					);
+					const others = new Set(all.flatMap((ref) => ref.owners[kind] ?? []));
+					others.delete(id);
+					for (const { id: record, data } of disclosed) {
+						const named = textsIn(data).find((text) => others.has(text));
+						assert.equal(
+							named,
+							undefined,
+							`the disclosed record ${record} names the ${kind} ${named}`,
+						);
+					}
+				}
+			},
+		),
 		...purgeChecks(named, key, actor),
 		...importChecks(named, key, actor),
 	];
@@ -279,6 +313,13 @@ function importChecks(named: Named, key: string, actor: DatasetActor) {
 			},
 		),
 	];
+}
+
+/** Every text in a JSON value, at any depth. */
+function textsIn(value: unknown): string[] {
+	if (typeof value === "string") return [value];
+	if (typeof value !== "object" || value === null) return [];
+	return Object.values(value).flatMap(textsIn);
 }
 
 /** Runs one check on a fresh seed and closes its host afterwards. */

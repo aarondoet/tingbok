@@ -219,7 +219,14 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		datasets: {
 			...(services.datasets ??
-				unavailable("datasets", ["all", "list", "export", "titles", "purge"])),
+				unavailable("datasets", [
+					"all",
+					"list",
+					"export",
+					"titles",
+					"disclose",
+					"purge",
+				])),
 			register: (definition: DatasetDefinition) =>
 				registrations.datasets.register(definition),
 		},

@@ -24,7 +24,8 @@ import manifest from "./manifest.ts";
 /*
  * The dataset fixture's table and datasets. `notes` can be deleted and imported, `authorship` forgets the
  * author, `titles` imports titles but cannot be purged. `broken-import` refuses every record it imports and
- * `broken-paging` answers the same cursor on every page: the testkit's dataset checks must catch both.
+ * `broken-paging` answers the same cursor on every page, and `broken-disclosure` names another person: the
+ * testkit's dataset checks must catch them.
  */
 
 export const notes = pgSchema("plugin_example_notes").table("notes", {
@@ -188,7 +189,9 @@ export default defineServer({
 				}
 				return report;
 			},
-			summarize: (record) => `## ${record.data.title}`,
+			// A note is its author's alone.
+			disclose: async ({ data }) => ({ data, others: 0, internal: 0 }),
+			summarize: (record) => `### ${record.data.title}`,
 		});
 
 		const authored = isNotNull(notes.author);
@@ -197,15 +200,14 @@ export default defineServer({
 			at: atOf(note),
 			owners: { person: [note.author!] },
 		});
-		datasets.register({
-			name: "authorship",
+		const authorsBase = {
 			label: messageReference("plugin_example_notes_authorship"),
-			owners: ["person"],
+			owners: ["person"] as const,
 			schemaVersion: 1,
 			schema: v.object({ author: v.string() }),
-			list: async (query, { db }) =>
+			list: async (query: DatasetQuery, { db }: { db: PluginDb }) =>
 				pageOf(await page(db, query, [authored]), authorRef),
-			export: async (ids, { db }) =>
+			export: async (ids: readonly string[], { db }: { db: PluginDb }) =>
 				(
 					await db
 						.select()
@@ -215,6 +217,19 @@ export default defineServer({
 					...authorRef(note),
 					data: { author: note.author! },
 				})),
+		};
+		datasets.register({
+			...authorsBase,
+			name: "broken-disclosure",
+			disclose: async () => ({
+				data: { author: "p-2" },
+				others: 0,
+				internal: 0,
+			}),
+		});
+		datasets.register({
+			...authorsBase,
+			name: "authorship",
 			purge: {
 				effect: "forget",
 				run: async (ids, { db }) =>

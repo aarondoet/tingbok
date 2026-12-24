@@ -21,6 +21,10 @@ import {
 	type DatasetQuery,
 	type DatasetRecord,
 	type DatasetRef,
+	type DatasetSubject,
+	type DatasetSummaryOptions,
+	type DisclosedRecord,
+	type DiscloseOptions,
 } from "../plugin/datasets.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { PluginId } from "../plugin/id.ts";
@@ -64,11 +68,13 @@ export interface DatasetRunner {
 	export(key: string, ids: readonly string[]): Promise<DatasetRecord[]>;
 	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
 	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
+	/** The records of these ids that the subject owns, as they may be given to the subject by the actor. */
+	disclose(key: string, options: DiscloseOptions): Promise<DisclosedRecord[]>;
 	/** The Markdown summary of an exported record, or `undefined` when the dataset has none. */
 	summarize(
 		key: string,
 		record: DatasetRecord,
-		options: { locale: string },
+		options: DatasetSummaryOptions,
 	): string | undefined;
 	/** Purges the records of these ids; answers the ids that were changed. */
 	purge(
@@ -115,6 +121,7 @@ const OWNERS = v.strictObject(
 	),
 );
 const REF = v.object({ id: ID, at: INSTANT, owners: OWNERS });
+const COUNT = v.pipe(v.number(), v.integer(), v.minValue(0));
 const ENVELOPE = v.object({
 	...REF.entries,
 	createdAt: v.optional(INSTANT),
@@ -201,6 +208,7 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 				...(definition.purge ? { purge: definition.purge.effect } : {}),
 				importable: definition.import !== undefined,
 				summarizes: definition.summarize !== undefined,
+				discloses: definition.disclose !== undefined,
 				bulkExport: definition.bulkExport !== false,
 			})),
 
@@ -223,6 +231,51 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 				titles.set(record.id, definition.title?.(record) ?? record.id);
 			}
 			return titles;
+		},
+
+		async disclose(key, { ids, subject, actor, locale, timeZone }) {
+			const entry = find(key);
+			const { definition } = entry;
+			if (definition.disclose === undefined) {
+				throw unsupported(entry, "disclose");
+			}
+			const disclose = definition.disclose.bind(definition);
+			const own = (await exportRecords(key, ids)).filter((record) =>
+				belongsTo(record, subject),
+			);
+			return transact(entry.plugin, async (db) => {
+				const disclosed: DisclosedRecord[] = [];
+				for (const record of own) {
+					const answer = await disclose(record, { db, actor, subject });
+					const data = v.safeParse(definition.schema, answer.data);
+					if (
+						!data.success ||
+						!v.is(COUNT, answer.others) ||
+						!v.is(COUNT, answer.internal)
+					) {
+						throw contract(
+							entry,
+							`disclosed the record ${record.id} in a form that is invalid`,
+						);
+					}
+					const reduced: DatasetRecord = {
+						...record,
+						owners: ownersFor(record, subject),
+						data: data.output,
+					};
+					const summary = definition.summarize?.(reduced, {
+						locale,
+						timeZone,
+					});
+					disclosed.push({
+						...reduced,
+						others: answer.others,
+						internal: answer.internal,
+						...(summary === undefined ? {} : { summary }),
+					});
+				}
+				return disclosed;
+			});
 		},
 
 		summarize(key, record, options) {
@@ -339,6 +392,7 @@ export function createDatasetConsumer({
 		list: async (key, query) => allowed("read").list(key, query),
 		export: async (key, ids) => allowed("read").export(key, ids),
 		titles: async (key, ids) => allowed("read").titles(key, ids),
+		disclose: async (key, options) => allowed("read").disclose(key, options),
 		async purge(key, options) {
 			const ids = await allowed("purge").purge(key, options);
 			if (ids.length > 0 && !options.dryRun) {
@@ -423,6 +477,25 @@ function ownedBy(
 	owner: NonNullable<DatasetQuery["owner"]>,
 ): boolean {
 	return ref.owners[owner.kind]?.includes(owner.id) ?? false;
+}
+
+/** Whether the subject owns the record under one of their ids. */
+function belongsTo(ref: DatasetRef, subject: DatasetSubject): boolean {
+	return (["person", "user"] as const).some((kind) =>
+		ref.owners[kind]?.some((id) => subject[kind]?.includes(id)),
+	);
+}
+
+/** The record's owners without the people and accounts that are not the subject. */
+function ownersFor(
+	{ owners }: DatasetRef,
+	subject: DatasetSubject,
+): DatasetRef["owners"] {
+	const only = (kind: "person" | "user") =>
+		owners[kind] === undefined
+			? {}
+			: { [kind]: owners[kind].filter((id) => subject[kind]?.includes(id)) };
+	return { ...owners, ...only("person"), ...only("user") };
 }
 
 function contract(entry: AnyDataset, what: string) {
