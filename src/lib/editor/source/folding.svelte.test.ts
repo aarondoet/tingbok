@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import {
 	expectNoAxeViolations,
@@ -14,9 +14,6 @@ import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
 import SourceEditor from "./SourceEditor.svelte";
 
 useLocale("en");
-
-// The linter runs 300 ms after the editor starts; the grace period keeps the locale set until it has.
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const registry = createSyntaxRegistry([]);
 

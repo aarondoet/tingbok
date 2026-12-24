@@ -5,7 +5,7 @@ import {
 	encodeAwarenessUpdate,
 } from "@y/protocols/awareness";
 import * as v from "valibot";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import {
@@ -18,8 +18,6 @@ import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import VisualEditor from "./VisualEditor.svelte";
 
 useLocale("en");
-
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const registry = createSyntaxRegistry([
 	{

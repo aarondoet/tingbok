@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
@@ -15,8 +15,6 @@ import * as v from "valibot";
 import VisualEditor from "./VisualEditor.svelte";
 
 useLocale("en");
-
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const registry = createSyntaxRegistry([]);
 
@@ -186,8 +184,13 @@ describe("the diagnostic markers of the visual editor", () => {
 	it("tells the user when the text changed under the action", async () => {
 		const { screen, ytext } = await open();
 		await screen.getByRole("button", { name: /Show details/ }).click();
+		const ignore = screen.getByRole("button", {
+			name: /^Ignore this instance/,
+		});
+		await expect.element(ignore).toBeVisible();
+		// At once after the change: the next lint, 300 ms later, closes the popover.
 		ytext.delete(ytext.toString().indexOf("![]"), 10);
-		await screen.getByRole("button", { name: /^Ignore this instance/ }).click();
+		(ignore.element() as HTMLElement).click();
 		await expect
 			.element(
 				screen.getByText(
