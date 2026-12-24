@@ -47,10 +47,10 @@ const ADDRESS = "198.51.100.7";
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Signs a new user with `groups` in on A; returns the mock user's id and the cookies. */
-async function signInNew(name: string, groups: string[]) {
+async function signInNew(name: string, groups: string[], address = ADDRESS) {
 	const id = `mi-${randomUUID()}`;
 	mockUser(mock, id, { name, email: `${id}@example.org`, groups });
-	const cookies = await signIn(mock, id, a, a, ADDRESS);
+	const cookies = await signIn(mock, id, a, a, address);
 	return { id, cookies };
 }
 
@@ -93,6 +93,31 @@ describe("refreshing the groups on two instances", () => {
 		});
 		// The session is gone from the database, so A no longer knows it either.
 		expect(await visit(a, cookies, "Rex Revoked")).toEqual({
+			location: "/login?error=signed-out",
+		});
+	});
+
+	it("explains the ended session at the next page load on A when a background request on B ended it", async () => {
+		const { id, cookies } = await signInNew(
+			"Bea Background",
+			["member"],
+			// Its own address: sign-ins are limited per address.
+			"198.51.100.8",
+		);
+		mock.mock.revoke(id);
+		await wait(1100);
+		// Any request that is not a page load: the user does not see its answer.
+		const background = await send(b, "/no-such-endpoint", {
+			cookies,
+			address: ADDRESS,
+			form: {},
+		});
+		cookies.take(background);
+		const explained = await send(a, "/", { cookies, address: ADDRESS });
+		expect(explained.headers.get("location")).toBe("/login?error=signed-out");
+		// It is explained once: that answer clears the cookie.
+		cookies.take(explained);
+		expect(await visit(a, cookies, "Bea Background")).toEqual({
 			signedIn: false,
 		});
 	});
@@ -108,7 +133,7 @@ describe("refreshing the groups on two instances", () => {
 			location: "/login?error=session-expired",
 		});
 		expect(await visit(a, cookies, "Otto Outage")).toEqual({
-			signedIn: false,
+			location: "/login?error=signed-out",
 		});
 	});
 });

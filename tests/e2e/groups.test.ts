@@ -95,7 +95,10 @@ test(
 				{ timeout: 15_000 },
 			)
 			.toBe("/login");
-		expect(new URL(page.url()).searchParams.get("error")).toBe("session-ended");
+		// A widget's request may have noticed first; the page load after it only knows that the session is gone.
+		expect(["session-ended", "signed-out"]).toContain(
+			new URL(page.url()).searchParams.get("error"),
+		);
 		await expect(page.getByRole("main").getByRole("alert")).toContainText(
 			"Your session has ended",
 		);

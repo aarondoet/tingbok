@@ -23,15 +23,21 @@ export function returnPath(value: unknown): string {
 /**
  * What the sign-in page explains: signing in did not complete (`failed`, `rate-limited`), or the
  * session ended because the provider no longer confirms the user (`session-ended`) or could not be
- * reached for too long (`session-expired`).
+ * reached for too long (`session-expired`), or it ended earlier for a reason that is no longer known
+ * (`signed-out`).
  */
 export type LoginProblem =
-	"failed" | "rate-limited" | "session-ended" | "session-expired";
+	| "failed"
+	| "rate-limited"
+	| "session-ended"
+	| "session-expired"
+	| "signed-out";
 
 const PROBLEMS: ReadonlySet<string> = new Set([
 	"rate-limited",
 	"session-ended",
 	"session-expired",
+	"signed-out",
 ]);
 
 /** The sign-in page, returning to `to` afterwards, with a problem to show. */

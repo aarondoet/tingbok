@@ -620,6 +620,18 @@ describe("events", () => {
 		}
 		await act("resyncAll", {}, SYSTEM);
 		await runQueued();
+		const before = host.enqueued.length;
+		await host.runJob(CAL, "resync", { after: `${CONSUMER}/bulk:97` });
+		await host.runJob(CAL, "resync", { after: `${CONSUMER}/bulk:97` });
+		// Queued directly (no event is delivered here), under one key per event: the queue keeps one waiting.
+		const keysOf98 = host.enqueued
+			.slice(before)
+			.map((job) => job.key)
+			.filter((key) => key?.includes("/bulk:98"));
+		expect(keysOf98).toEqual([
+			`reconcile:${CONSUMER}/bulk:98:resync`,
+			`reconcile:${CONSUMER}/bulk:98:resync`,
+		]);
 		await host.runJob(CAL, "resync", { everyone: true });
 		await host.runJob(CAL, "resync", { groups: ["staff"] });
 		await host.runJob(CAL, "resync", { after: `${CONSUMER}/bulk:98` });

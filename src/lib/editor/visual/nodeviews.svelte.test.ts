@@ -3,7 +3,7 @@ import { Awareness } from "@y/protocols/awareness";
 import type { Node as ProseNode, NodeType } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { DecorationSet, EditorView, type NodeView } from "@tiptap/pm/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
@@ -20,8 +20,6 @@ import VisualEditor from "./VisualEditor.svelte";
 import { nodeViewsFor } from "./nodeviews.ts";
 
 useLocale("en");
-
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 /** Fold controls of a page that has no collapsed headings. */
 const noFold: FoldControls = {

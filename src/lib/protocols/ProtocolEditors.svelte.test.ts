@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { m } from "#lib/i18n/generated/messages.js";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -65,9 +65,6 @@ vi.mock("#lib/remote/layout.remote.ts", () => ({
 }));
 
 useLocale("en");
-
-// The editors report after they start; the grace period runs while the locale is still set.
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 /** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
 /** Renders the editors with a syntax registry (core alone unless the test names plugins). */
@@ -143,6 +140,21 @@ describe("the editors of a protocol", () => {
 			draftedAt: Temporal.Instant.from("2026-01-01T09:00:00Z"),
 		});
 		expect(rooms.options).not.toHaveLength(0);
+	});
+
+	it("marks a problem the protocol's type reports in the visual editor", async () => {
+		rooms.options.length = 0;
+		const screen = await renderEditors({
+			...base,
+			canEdit: true,
+			layout: "visual",
+		});
+		// The type requires an author, so only its lint rules find this problem.
+		const source = rooms.options.at(-1)!.doc.get("source");
+		source.insert(0, "---\ndate: 2026-01-01\n---\n\nIntro\n");
+		await expect
+			.element(screen.getByRole("button", { name: /schema.*Show details/ }))
+			.toBeInTheDocument();
 	});
 
 	it("reverts the layout and says so when the store refuses it", async () => {

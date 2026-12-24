@@ -158,6 +158,36 @@ describe("two instances", () => {
 	});
 });
 
+describe("two instances resyncing", () => {
+	it("queue one waiting batch per event, whichever of them noticed a new user", async () => {
+		const before = [first, second].map((host) => host.enqueued.length);
+		const keysOf = (name: string) =>
+			[first, second].map((host, index) =>
+				host.enqueued
+					.slice(before[index])
+					.filter((job) => job.name === `${CAL}/${name}`)
+					.map((job) => job.key),
+			);
+		for (const [host, userId] of [
+			[first, "u-one"],
+			[second, "u-two"],
+		] as const) {
+			await host.hooks.run("user.created", { userId }, {
+				tx: host.db(CAL) as never,
+			} as never);
+			await host.deliverEvents();
+			await host.runJob(CAL, "resync", {});
+		}
+		// The queue keeps one waiting job per key, in the database that the instances share.
+		expect(new Set(keysOf("resync").flat())).toEqual(
+			new Set(["resync-everyone"]),
+		);
+		const [onFirst, onSecond] = keysOf("reconcile");
+		expect(onFirst).toEqual([`reconcile:${CONSUMER}/meeting:7:resync`]);
+		expect(onSecond).toEqual(onFirst);
+	});
+});
+
 describe("two instances pulling one calendar", () => {
 	it("apply one answer, so the event appears once on both", async () => {
 		const [work] = await act<{ id: string }[]>(first, "calendars", {});

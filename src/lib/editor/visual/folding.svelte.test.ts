@@ -1,7 +1,7 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import * as v from "valibot";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
@@ -11,8 +11,6 @@ import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
 import VisualEditor from "./VisualEditor.svelte";
 
 useLocale("en");
-
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const registry = createSyntaxRegistry([
 	{

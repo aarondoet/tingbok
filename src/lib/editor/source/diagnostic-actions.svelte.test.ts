@@ -1,6 +1,6 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
@@ -15,9 +15,6 @@ import * as v from "valibot";
 import SourceEditor from "./SourceEditor.svelte";
 
 useLocale("en");
-
-// The linter reports 300 ms after a change; let it finish while the locale is still set.
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const registry = createSyntaxRegistry([]);
 

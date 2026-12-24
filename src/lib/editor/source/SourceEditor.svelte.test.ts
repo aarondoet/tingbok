@@ -1,7 +1,7 @@
 import * as Y from "@y/y";
 import { Awareness } from "@y/protocols/awareness";
 import * as v from "valibot";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
@@ -16,10 +16,6 @@ import type { AuthorSpan } from "./authorship.ts";
 import SourceEditor from "./SourceEditor.svelte";
 
 useLocale("en");
-
-// The linter reports 300 ms after the editor starts or changes. A test that ends first would let that
-// report render after its locale is gone, so the grace period runs while the locale is still set.
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const todo: SyntaxContribution = {
 	lang: "todo",

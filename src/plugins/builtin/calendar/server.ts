@@ -64,7 +64,6 @@ import {
 	parseSourceKey,
 	type ReconcileBatch,
 	reconcileBatch,
-	reconcileSource,
 	removeSource,
 	type SourceEnv,
 	upsertSource,
@@ -648,7 +647,9 @@ export default defineServer({
 		};
 		/**
 		 * Reconciles the stored events one page at a time: all of them, or those of one kind, or those whose
-		 * audience names a group or everyone. Each event is reconciled in its own transaction.
+		 * audience names a group or everyone. A resync changes no event, so it needs no outbox point: it queues
+		 * the first batch of each event as a job. While that job waits, another resync of the event adds none,
+		 * because the batch reads the event, its audience and the users' choices when it runs.
 		 */
 		ctx.jobs.define<ResyncJob>("resync", async (job) => {
 			const pageSize = 100;
@@ -685,8 +686,13 @@ export default defineServer({
 						(audience.groups ?? []).some((group) =>
 							job.groups!.includes(group),
 						));
-				if (matches)
-					await reconcileSource(ctx.db, sourceEnvWith(), row.sourceKey);
+				if (matches) {
+					await ctx.jobs.enqueue(
+						"reconcile",
+						{ sourceKey: row.sourceKey, change: newId() },
+						{ key: `reconcile:${row.sourceKey}:resync` },
+					);
+				}
 			}
 			if (rows.length === pageSize) {
 				const last = rows[rows.length - 1]!.sourceKey;
@@ -698,23 +704,22 @@ export default defineServer({
 			}
 		});
 
-		// Core events: a user's groups, accounts and sign-in change who receives what.
+		// Core events: a user's groups, accounts and sign-in change who receives what. They arrive after the
+		// change is committed, so a resync that is still waiting covers it, and its key adds no second one.
 		ctx.hooks.after("group.changed", async ({ added, removed }) => {
 			const changed = [...added, ...removed];
 			if (changed.length === 0) return;
 			await ctx.jobs.enqueue(
 				"resync",
 				{ groups: changed },
-				{
-					key: `resync-groups:${changed.sort().join(",")}:${nowInstant().toString()}`,
-				},
+				{ key: `resync-groups:${changed.sort().join(",")}` },
 			);
 		});
 		ctx.hooks.after("user.created", async () => {
 			await ctx.jobs.enqueue(
 				"resync",
 				{ everyone: true },
-				{ key: `resync-everyone:${nowInstant().toString()}` },
+				{ key: "resync-everyone" },
 			);
 		});
 		ctx.hooks.after("user.deleted", async ({ userId }) => {

@@ -1,5 +1,5 @@
 import { Temporal } from "#lib/time/temporal.ts";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
@@ -108,9 +108,6 @@ vi.mock("#lib/remote/layout.remote.ts", () => ({
 }));
 
 useLocale("en");
-
-// The editors report after they start; the grace period runs while the locale is still set.
-afterEach(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
 const outline = [
 	{

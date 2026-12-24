@@ -1,6 +1,6 @@
 # ADR 0064: Batched reconciliation of calendar events
 
-- Status: accepted
+- Status: accepted (decision 5 added 2026-12-24)
 - Date: 2026-12-19
 
 ## Context
@@ -9,10 +9,11 @@ A plugin writes a calendar event with `upsertEvent` (a meeting's protocol, a tod
 
 ## Decision
 
-1. **The write only stores the source row and queues a batch.** `upsertSource` and `removeSource` write the row and record an outbox point (`source.reconcile`) in their transaction; its after handler queues the `reconcile` job. The key holds a fresh change token, so a later change, or a resync, is never deduplicated against an earlier chain.
+1. **The write only stores the source row and queues a batch.** `upsertSource` and `removeSource` write the row and record an outbox point (`source.reconcile`) in their transaction; its after handler queues the `reconcile` job. The key holds a fresh change token, so a later change is never deduplicated against an earlier chain.
 2. **A batch reconciles one page of users.** For an `everyone` audience a batch takes `RECONCILE_BATCH` (200) users from the user list after the cursor, queues the puts of their targets, removes the links of their calendars that should no longer hold the event, and queues the next page in the same transaction. The shared calendar is handled in the first batch. Any other audience is one batch over its listed users and group members.
 3. **Targets are computed per user.** A user's target depends only on that user's kind setting and calendars (and the shared calendar, once per event), so a page can be reconciled on its own. The lock on the source key still serialises the batches of one event.
 4. **A batch reads the row when it runs.** A chain may run after a newer change has been written; it then writes the latest audience, which is idempotent with the newer chain.
+5. **A resync queues its batches directly, one waiting per event.** A resync (a new user, a changed group, a changed setting, **Resync all**) changes no event, so it records no outbox point: it queues the first `reconcile` job of each matching event under the key `reconcile:<event>:resync`. The queue drops a second one while the first still waits, which loses nothing because of decision 4; one that is already running does not block the next. The resyncs after a new user or a changed group have fixed keys for the same reason. Before this, every new user wrote one outbox event per `everyone` event; in one end-to-end run 40 events caused 3,477 of them, and the events of all other plugins waited over a minute behind them.
 
 ## Consequences
 

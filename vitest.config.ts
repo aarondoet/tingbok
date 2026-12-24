@@ -152,7 +152,8 @@ export default mergeConfig(
 					},
 					test: {
 						name: "component",
-						sequence: { groupOrder: 0 },
+						// "list" runs the setup file's afterEach, which unmounts, before a test file's own.
+						sequence: { groupOrder: 0, hooks: "list" },
 						include: COMPONENT,
 						globalSetup: ["tests/helpers/isolated-browser.ts"],
 						setupFiles: ["tests/helpers/component-setup.ts"],

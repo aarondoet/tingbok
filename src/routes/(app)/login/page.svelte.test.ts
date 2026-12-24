@@ -42,6 +42,7 @@ it("shows the rate-limit notice", async () => {
 it.each([
 	["session-ended", "das Konto nicht mehr bestätigt"],
 	["session-expired", "eine Weile nicht erreichbar war"],
+	["signed-out", "Die Sitzung wurde beendet. Zum Fortfahren"],
 ])("explains why the session has ended (%s)", async (problem, text) => {
 	const screen = await render(Page, {
 		data: { redirect: "/", problem },
