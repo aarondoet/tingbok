@@ -178,5 +178,7 @@
 	"csv_reason_group_missing": "Keine Gruppe",
 	"csv_reason_group_is_person": "Das Kürzel der Gruppe gehört {$name}",
 	"csv_reason_group_name_missing": "Eine neue Gruppe braucht einen Namen in group_name",
-	"csv_reason_person_unknown": "Die Person existiert nicht; zuerst die Personen importieren"
+	"csv_reason_person_unknown": "Die Person existiert nicht; zuerst die Personen importieren",
+	"export_role": "Rolle",
+	"export_weight": "Stimmgewicht"
 }

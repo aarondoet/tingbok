@@ -205,6 +205,7 @@ export default defineServer({
 				return found?.type === "person" ? found.personId : undefined;
 			},
 			timeZone: () => ctx.time.getTimezone(),
+			access: ctx.access,
 		});
 		const people = () => ctx.plugins.get("builtin:people");
 		// The calendar is optional and may start after this plugin; its source kinds are per process, so the kind

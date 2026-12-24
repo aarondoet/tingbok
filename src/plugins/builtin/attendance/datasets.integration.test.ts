@@ -7,6 +7,7 @@ import {
 	type TestPlugin,
 } from "@tingbok/plugin-sdk/testing";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
@@ -104,6 +105,64 @@ it("belongs to the attendee and to whom they held a proxy for", async () => {
 				data: { proxyFor: ["P-1"], role: null },
 			},
 		]);
+	} finally {
+		await host.close();
+	}
+});
+
+it("tells attendees and the represented about themselves alone", async () => {
+	const { host } = await setup();
+	try {
+		const db = host.db(ID);
+		await db
+			.update(attendance)
+			.set({
+				role: "chair",
+				fromTime: "18:00",
+				weight: 3,
+				proxyFor: ["P-1", "P-3"],
+			})
+			.where(eq(attendance.protocolId, "r-1"));
+		const disclosed = async (
+			person: string,
+			ids: string[],
+			kind: "user" | "system",
+		) =>
+			host.datasets.disclose(KEY, {
+				ids,
+				subject: { person: [person] },
+				actor: { kind },
+				locale: "en",
+				timeZone: "UTC",
+			});
+		const none = { from: null, until: null, role: null, weight: null };
+
+		const [attended] = await disclosed("P-2", ["r-1/0"], "system");
+		expect(attended).toMatchObject({
+			others: 2,
+			internal: 0,
+			data: { personId: "P-2", role: "chair", weight: 3, proxyFor: [] },
+		});
+		expect(attended!.summary).toContain("export\\_attended");
+
+		const [reduced] = await disclosed("P-2", ["r-1/0"], "user");
+		expect(reduced).toMatchObject({
+			others: 2,
+			internal: 1,
+			data: { personId: "P-2", ...none },
+		});
+		// Nothing is withheld where nothing is recorded.
+		const [plain] = await disclosed("P-2", ["r-2/0"], "user");
+		expect(plain).toMatchObject({ others: 0, internal: 0 });
+
+		const [represented] = await disclosed("P-1", ["r-1/0"], "system");
+		expect(represented).toMatchObject({
+			others: 2,
+			internal: 0,
+			owners: { person: ["P-1"] },
+			data: { personId: null, displayName: null, ...none, proxyFor: ["P-1"] },
+		});
+		expect(represented!.summary).toContain("export\\_represented");
 	} finally {
 		await host.close();
 	}

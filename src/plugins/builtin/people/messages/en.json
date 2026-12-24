@@ -178,5 +178,7 @@
 	"csv_reason_group_missing": "No group",
 	"csv_reason_group_is_person": "The group's handle belongs to {$name}",
 	"csv_reason_group_name_missing": "A new group needs a name in group_name",
-	"csv_reason_person_unknown": "The person does not exist; import people first"
+	"csv_reason_person_unknown": "The person does not exist; import people first",
+	"export_role": "Role",
+	"export_weight": "Vote weight"
 }

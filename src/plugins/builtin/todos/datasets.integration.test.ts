@@ -8,7 +8,7 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { fileURLToPath } from "node:url";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import peopleManifest from "../people/manifest.ts";
@@ -16,7 +16,12 @@ import { handleClaim, person } from "../people/schema.ts";
 import peopleServer from "../people/server.ts";
 import en from "./messages/en.json" with { type: "json" };
 import manifest from "./manifest.ts";
-import { todo, todoOccurrence } from "./schema.ts";
+import {
+	todo,
+	todoAppearance,
+	todoOccurrence,
+	todoProtocol,
+} from "./schema.ts";
 import server from "./server.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -45,10 +50,21 @@ async function setup(plugins = [people, own]): Promise<DatasetSeed> {
 	const host = await createTestHost({
 		plugins,
 		database: databaseFromEnv(database.env),
+		protocols: ["r-1", "r-2", "r-3"].map((id) => ({
+			id,
+			slug: id,
+			typeId: "board",
+			date: "2026-12-01",
+			status: "published" as const,
+			publicText: "",
+			internalText: "",
+		})),
 	});
 	const db = host.db(ID);
 	await db.delete(todoOccurrence);
 	await db.delete(todo);
+	await db.delete(todoAppearance);
+	await db.delete(todoProtocol);
 	if (plugins.includes(people)) {
 		const registry = host.db(PEOPLE);
 		await registry.delete(handleClaim);
@@ -89,6 +105,14 @@ async function setup(plugins = [people, own]): Promise<DatasetSeed> {
 			assignees: ["nobody"],
 		},
 	]);
+	await db.insert(todoProtocol).values(
+		["r-1", "r-2", "r-3"].map((protocolId, index) => ({
+			protocolId,
+			typeId: "board",
+			startsAt: `2026-12-0${index + 1}T18:00:00`,
+			draft: false,
+		})),
+	);
 	await db.insert(todoOccurrence).values([
 		{
 			protocolId: "r-1",
@@ -100,6 +124,16 @@ async function setup(plugins = [people, own]): Promise<DatasetSeed> {
 		{ protocolId: "r-2", position: 0, todoId: "T-2", access: "public" },
 		{ protocolId: "r-3", position: 0, todoId: "T-1", access: "public" },
 	]);
+	await db.insert(todoAppearance).values(
+		["T-1", "T-2", "T-1"].map((todoId, index) => ({
+			protocolId: `r-${index + 1}`,
+			position: 0,
+			todoId,
+			kind: "occurrence",
+			access: "public",
+			agendaIndex: 0,
+		})),
+	);
 	return {
 		host,
 		cutoff: Temporal.Instant.from("2026-12-10T00:00:00Z"),
@@ -137,4 +171,111 @@ it("names no people without the people plugin", async () => {
 	} finally {
 		await host.close();
 	}
+});
+
+describe("the disclosure of a todo", () => {
+	const user = { kind: "user", id: "u-1" } as const;
+	const system = { kind: "system" } as const;
+
+	/** T-1 as Ada gets it, after its occurrences were replaced by these. */
+	async function disclosed(
+		occurrences: {
+			access: string;
+			assignees?: string[];
+			body?: string;
+			due?: string;
+			tags?: string[];
+		}[],
+		actor: { kind: "user" | "system" | "anonymous"; id?: string } = user,
+	) {
+		const { host } = await setup();
+		try {
+			const db = host.db(ID);
+			await db.delete(todoOccurrence);
+			await db.delete(todoAppearance);
+			await db.insert(todoOccurrence).values(
+				occurrences.map((values, index) => ({
+					protocolId: `r-${index + 1}`,
+					position: 0,
+					todoId: "T-1",
+					...values,
+				})),
+			);
+			await db.insert(todoAppearance).values(
+				occurrences.map(({ access }, index) => ({
+					protocolId: `r-${index + 1}`,
+					position: 0,
+					todoId: "T-1",
+					kind: "occurrence",
+					access,
+					agendaIndex: 0,
+				})),
+			);
+			const [record] = await host.datasets.disclose(KEY, {
+				ids: ["T-1"],
+				subject: { person: ["P-1"] },
+				actor,
+				locale: "en",
+				timeZone: "UTC",
+			});
+			return record!;
+		} finally {
+			await host.close();
+		}
+	}
+
+	it("keeps the person and removes the others", async () => {
+		const record = await disclosed([
+			{
+				access: "public",
+				assignees: ["ada", "max", "nobody"],
+				body: "Order chairs",
+				due: "2026-12-20",
+				tags: ["hall"],
+			},
+		]);
+		expect(record).toMatchObject({
+			others: 2,
+			internal: 0,
+			owners: { person: ["P-1"] },
+			data: {
+				assignees: ["ada"],
+				body: "Order chairs",
+				status: "open",
+				due: "2026-12-20",
+			},
+		});
+		expect(record.summary).toContain("Order chairs");
+		expect(record.summary).toContain("hall");
+		expect(record.summary).toContain("export\\_due");
+	});
+
+	it("gives the state the exporting user may read", async () => {
+		const occurrences = [
+			{ access: "internal", assignees: ["ada"], body: "SECRET" },
+			{ access: "public", body: "Public text" },
+		];
+		const partly = await disclosed(occurrences);
+		expect(partly).toMatchObject({
+			internal: 1,
+			data: { body: "Public text" },
+		});
+		expect(JSON.stringify(partly)).not.toContain("SECRET");
+		const whole = await disclosed(occurrences, system);
+		expect(whole).toMatchObject({ internal: 0, data: { body: "Public text" } });
+	});
+
+	it("leaves the text out when the exporting user may not read it", async () => {
+		const occurrences = [
+			{ access: "internal", assignees: ["ada", "max"], body: "SECRET" },
+		];
+		const record = await disclosed(occurrences);
+		expect(record).toMatchObject({
+			others: 0,
+			internal: 1,
+			data: { status: null, assignees: [], tags: [], body: null },
+		});
+		expect(JSON.stringify(record)).not.toContain("SECRET");
+		expect(record.summary).toContain("export\\_withheld");
+	});
 });

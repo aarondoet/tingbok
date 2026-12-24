@@ -100,5 +100,11 @@
 		"message": "Stimmt per Vollmacht für {$names :list}",
 		"description": "Unter einer teilnehmenden Person: die Personen, die sie vertritt. {$names} ist die Liste ihrer Namen."
 	},
-	"dataset_attendance": "Anwesenheit"
+	"dataset_attendance": "Anwesenheit",
+	"export_attended": "Anwesend am {$at :date}",
+	"export_represented": "Durch Vollmacht vertreten am {$at :date}",
+	"export_name": "Name",
+	"export_role": "Rolle",
+	"export_weight": "Stimmgewicht",
+	"export_protocol": "ID des Protokolls"
 }

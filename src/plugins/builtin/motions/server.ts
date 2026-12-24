@@ -96,6 +96,16 @@ export default defineServer({
 				return found?.type === "person" ? found.personId : undefined;
 			},
 			timeZone: () => ctx.time.getTimezone(),
+			seenBy: async (db, actor, motionId) => {
+				const [seen] = await visible(db, actor, [motionId]);
+				return seen === undefined
+					? undefined
+					: {
+							state: seen.view.state,
+							partly:
+								seen.view.occurrences.length < seen.stored.occurrences.length,
+						};
+			},
 		});
 		const people = () => ctx.plugins.get("builtin:people");
 		const attendance = () => ctx.plugins.get("builtin:attendance");

@@ -6,6 +6,7 @@ import {
 	type DatasetSeed,
 } from "@tingbok/plugin-sdk/testing";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
@@ -154,6 +155,70 @@ it("forgets only archived people and guests without a handle, with the records m
 		expect(
 			(await host.datasets.export(`${ID}/people`, ["P-13"]))[0]!.owners,
 		).toEqual({});
+	} finally {
+		await host.close();
+	}
+});
+
+it("discloses a person's own record and memberships only", async () => {
+	const { host } = await setup();
+	try {
+		const db = host.db(ID);
+		await db
+			.update(person)
+			.set({
+				createdBy: "u-admin",
+				note: "Likes tea",
+				archivedAt: day(2),
+			})
+			.where(eq(person.id, "P-1"));
+		const disclosed = async (name: string, user: string[]) => {
+			const [record] = await host.datasets.disclose(`${ID}/${name}`, {
+				ids: ["P-1", "g-1"],
+				subject: { person: ["P-1"], user },
+				actor: { kind: "user", id: "u-admin" },
+				locale: "en",
+				timeZone: "UTC",
+			});
+			return record!;
+		};
+		const own = await disclosed("people", ["u-ada"]);
+		expect(own).toMatchObject({
+			others: 1,
+			data: { createdBy: null, note: "Likes tea" },
+		});
+		expect(own.summary).toContain("Likes tea");
+		expect(own.summary).toContain("status\\_archived");
+		expect(await disclosed("people", ["u-admin"])).toMatchObject({
+			others: 0,
+			data: { createdBy: "u-admin" },
+		});
+		const group = await disclosed("groups", []);
+		expect(group).toMatchObject({
+			others: 2,
+			owners: { person: ["P-1"] },
+			data: {
+				createdBy: null,
+				members: [{ personId: "P-1", role: "Chair", weight: 3 }],
+			},
+		});
+		expect(group.summary).toContain("Chair");
+	} finally {
+		await host.close();
+	}
+});
+
+it("says nothing about who created a record the system created, or one already cleared", async () => {
+	const { host } = await setup();
+	try {
+		const [record] = await host.datasets.disclose(`${ID}/people`, {
+			ids: ["P-2"],
+			subject: { person: ["P-2"] },
+			actor: { kind: "system" },
+			locale: "en",
+			timeZone: "UTC",
+		});
+		expect(record).toMatchObject({ others: 0, data: { createdBy: "system" } });
 	} finally {
 		await host.close();
 	}

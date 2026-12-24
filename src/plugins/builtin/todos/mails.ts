@@ -39,7 +39,7 @@ export interface Mail {
 	text: string;
 }
 
-const STATUS_NAMES: Record<TodoStatus, typeof m.status_open> = {
+export const STATUS_NAMES: Record<TodoStatus, typeof m.status_open> = {
 	open: m.status_open,
 	"in-progress": m.status_in_progress,
 	waiting: m.status_waiting,

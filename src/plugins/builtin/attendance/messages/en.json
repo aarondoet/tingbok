@@ -100,5 +100,17 @@
 		"message": "Votes by proxy for {$names :list}",
 		"description": "Under an attendee: the people the attendee represents. {$names} is the list of their names."
 	},
-	"dataset_attendance": "Attendance"
+	"dataset_attendance": "Attendance",
+	"export_attended": {
+		"message": "Attended on {$at :date}",
+		"description": "A heading in the summary of a person export"
+	},
+	"export_represented": {
+		"message": "Represented by proxy on {$at :date}",
+		"description": "A heading in the summary of a person export"
+	},
+	"export_name": "Name",
+	"export_role": "Role",
+	"export_weight": "Vote weight",
+	"export_protocol": "ID of the protocol"
 }
