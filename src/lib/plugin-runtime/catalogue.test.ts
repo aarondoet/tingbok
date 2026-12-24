@@ -182,7 +182,14 @@ describe("catalogue", () => {
 
 	it("treats a plugin without a resolved state as disabled", () => {
 		const [view] = catalogue({
-			plugins: [{ ...alpha, hasMigrations: true, hasData: true }],
+			plugins: [
+				{
+					...alpha,
+					manifest: { ...alpha.manifest, datasetAccess: "purge" },
+					hasMigrations: true,
+					hasData: true,
+				},
+			],
 			rows: [],
 			resolution: {
 				order: [],
@@ -193,6 +200,7 @@ describe("catalogue", () => {
 		expect(view).toMatchObject({
 			status: "disabled",
 			enabled: false,
+			datasetAccess: "purge",
 			hasMigrations: true,
 			hasData: true,
 			dependents: [],
