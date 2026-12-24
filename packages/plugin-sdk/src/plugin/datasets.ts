@@ -8,6 +8,7 @@ import type { GenericSchema, InferInput, InferOutput } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
 import type { PluginDb } from "./context.ts";
+import type { PluginId } from "./id.ts";
 
 /** The kinds of owner a record can be listed by. */
 export type DatasetOwnerKind = "person" | "protocol" | "meetingType";
@@ -141,6 +142,13 @@ export interface DatasetDefinition<S extends GenericSchema = GenericSchema> {
 		records: readonly DatasetRecord<InferOutput<S>>[],
 		context: DatasetWriteContext,
 	): Promise<DatasetImportReport>;
+	/** A short plain name of a record, for the lists an admin reads (a slug, a person's name). */
+	title?(record: DatasetRecord<InferOutput<S>>): string;
+	/**
+	 * `false` keeps the dataset out of the instance export: for a projection that is rebuilt from the protocol
+	 * texts, which the export holds anyway. Default: exported.
+	 */
+	readonly bulkExport?: boolean;
 	/** A readable summary of a record in Markdown, in the given locale (for the person export). */
 	summarize?(
 		record: DatasetRecord<InferOutput<S>>,
@@ -148,7 +156,61 @@ export interface DatasetDefinition<S extends GenericSchema = GenericSchema> {
 	): string;
 }
 
-/** `ctx.datasets`: registers the plugin's data sets (see `DatasetDefinition`). */
-export interface Datasets {
+/** A dataset as a caller sees it: what it is and what it supports. */
+export interface DatasetInfo {
+	/** `<plugin>/<name>`, or `core/<name>`. */
+	readonly key: string;
+	readonly plugin: PluginId | "core";
+	readonly name: string;
+	readonly label: I18nKey;
+	readonly owners: readonly DatasetOwnerKind[];
+	readonly schemaVersion: number;
+	/** The purge effect, when the dataset can be purged. */
+	readonly purge?: DatasetPurgeEffect;
+	readonly importable: boolean;
+	readonly summarizes: boolean;
+	/** Whether the instance export contains it. */
+	readonly bulkExport: boolean;
+}
+
+/**
+ * What a plugin may do with the datasets of core and of the other plugins (`datasetAccess` in its manifest):
+ * read them, or read and purge them.
+ */
+export type DatasetAccess = "read" | "purge";
+
+/**
+ * The calls on every dataset of the instance, for a plugin whose manifest declares `datasetAccess`; without it
+ * each of them throws. Each call runs in a transaction of its own on the connection of the dataset's owner, so it
+ * is never atomic with the caller's own writes: a caller must be able to repeat it.
+ */
+export interface DatasetConsumer {
+	/** The datasets of core and of the active plugins. */
+	all(): DatasetInfo[];
+	/** One page of references; a page may hold fewer than the limit and still name a cursor. */
+	list(key: string, query: DatasetQuery): Promise<DatasetPage>;
+	/** The records of these ids; an id that does not exist is left out. */
+	export(key: string, ids: readonly string[]): Promise<DatasetRecord[]>;
+	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
+	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
+	/**
+	 * Purges the records of these ids and answers the ids that were changed. Needs `datasetAccess: "purge"`. The
+	 * host audits a purge that changed something. A dry run answers the same and changes nothing.
+	 */
+	purge(
+		key: string,
+		options: {
+			ids: readonly string[];
+			actor: DatasetActor;
+			dryRun?: boolean;
+		},
+	): Promise<string[]>;
+}
+
+/**
+ * `ctx.datasets`: registers the plugin's data sets (see `DatasetDefinition`), and calls every dataset of the
+ * instance for a plugin that declares `datasetAccess` (see `DatasetConsumer`).
+ */
+export interface Datasets extends DatasetConsumer {
 	register<S extends GenericSchema>(definition: DatasetDefinition<S>): void;
 }

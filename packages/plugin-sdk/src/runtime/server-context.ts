@@ -23,7 +23,7 @@ import type {
 import type { Temporal } from "../time/index.ts";
 import type { AccessChecker, IdentityAssign } from "../syntax/types.ts";
 import type { AvailabilityPredicate } from "./registrations.ts";
-import type { DatasetDefinition } from "../plugin/datasets.ts";
+import type { DatasetConsumer, DatasetDefinition } from "../plugin/datasets.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -134,6 +134,8 @@ export type ContextServices = {
 	indexing?: ServerContext["seo"]["indexing"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: unknown): Promise<string>;
+	/** The calls on every dataset (`ctx.datasets`, ADR 0074); unavailable when the host does not provide them. */
+	datasets?: DatasetConsumer;
 	/** The plain text of Markdown (`ctx.text`); unavailable when the host does not provide one. */
 	text?: ServerContext["text"];
 };
@@ -216,6 +218,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				registrations.availability.define(name, predicate),
 		},
 		datasets: {
+			...(services.datasets ??
+				unavailable("datasets", ["all", "list", "export", "titles", "purge"])),
 			register: (definition: DatasetDefinition) =>
 				registrations.datasets.register(definition),
 		},

@@ -9,7 +9,9 @@ import type {
 import type { PluginId } from "../plugin/id.ts";
 import { Temporal } from "../time/index.ts";
 import {
+	createDatasetConsumer,
 	createDatasetRunner,
+	DatasetAccessError,
 	DatasetContractError,
 	DatasetError,
 	type DatasetTransaction,
@@ -95,6 +97,7 @@ describe("listing the datasets", () => {
 				schemaVersion: 2,
 				importable: false,
 				summarizes: false,
+				bulkExport: true,
 			},
 		]);
 		const full = setup({
@@ -106,11 +109,13 @@ describe("listing the datasets", () => {
 				errors: [],
 			}),
 			summarize: () => "",
+			bulkExport: false,
 		}).runner;
 		expect(full.all()[0]).toMatchObject({
 			purge: "forget",
 			importable: true,
 			summarizes: true,
+			bulkExport: false,
 		});
 	});
 
@@ -431,5 +436,87 @@ describe("import", () => {
 				actor: SYSTEM,
 			}),
 		).rejects.toBeInstanceOf(DatasetContractError);
+	});
+});
+
+describe("titles", () => {
+	it("names records by their title, else by their id, and asks nothing for no ids", async () => {
+		const exporter = vi.fn(async (ids: readonly string[]) =>
+			ids.map((id) => record(id)),
+		);
+		const plain = setup({ export: exporter }).runner;
+		expect(await plain.titles(KEY, ["a"])).toEqual(new Map([["a", "a"]]));
+		expect(await plain.titles(KEY, [])).toEqual(new Map());
+		expect(exporter).toHaveBeenCalledOnce();
+		const titled = setup({
+			export: exporter,
+			title: ({ data }) => (data as { title: string }).title,
+		}).runner;
+		expect(await titled.titles(KEY, ["a"])).toEqual(new Map([["a", "A"]]));
+	});
+});
+
+describe("a plugin's calls on every dataset", () => {
+	const consumer = (access: "read" | "purge" | undefined) => {
+		const purge = vi.fn(async (ids: readonly string[]) =>
+			ids.filter((id) => id !== "gone"),
+		);
+		const { runner } = setup({
+			purge: { effect: "delete", run: purge },
+			list: async () => ({ refs: [ref("a")] }),
+			export: async (ids) => ids.map((id) => record(id)),
+		});
+		const purged = vi.fn(async () => {});
+		return {
+			purged,
+			calls: createDatasetConsumer({
+				plugin: "example:keeper" as PluginId,
+				access,
+				runner: () => runner,
+				purged,
+			}),
+		};
+	};
+
+	it("refuses every call without the declared access", async () => {
+		const { calls } = consumer(undefined);
+		expect(() => calls.all()).toThrow(DatasetAccessError);
+		for (const call of [
+			calls.list(KEY, { limit: 1 }),
+			calls.export(KEY, []),
+			calls.titles(KEY, []),
+			calls.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+		]) {
+			await expect(call).rejects.toThrow(DatasetAccessError);
+		}
+	});
+
+	it("reads with the access read, and does not purge", async () => {
+		const { calls, purged } = consumer("read");
+		expect(calls.all()).toHaveLength(1);
+		expect((await calls.list(KEY, { limit: 1 })).refs).toHaveLength(1);
+		expect(await calls.export(KEY, ["a"])).toHaveLength(1);
+		expect(await calls.titles(KEY, ["a"])).toHaveProperty("size", 1);
+		await expect(
+			calls.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+		).rejects.toThrow('datasetAccess: "purge"');
+		expect(purged).not.toHaveBeenCalled();
+	});
+
+	it("reports a purge that changed something, and no dry run", async () => {
+		const { calls, purged } = consumer("purge");
+		expect(calls.all()).toHaveLength(1);
+		const ask = (ids: string[], dryRun?: boolean) =>
+			calls.purge(KEY, { ids, actor: SYSTEM, ...(dryRun ? { dryRun } : {}) });
+		expect(await ask(["a", "gone"], true)).toEqual(["a"]);
+		expect(await ask(["gone"])).toEqual([]);
+		expect(purged).not.toHaveBeenCalled();
+		expect(await ask(["a", "b", "gone"])).toEqual(["a", "b"]);
+		expect(purged).toHaveBeenCalledExactlyOnceWith({
+			plugin: "example:keeper",
+			dataset: KEY,
+			count: 2,
+			actor: SYSTEM,
+		});
 	});
 });

@@ -11,12 +11,13 @@ import type { PluginDb } from "../plugin/context.ts";
 import {
 	DATASET_OWNER_KINDS,
 	DATASET_PAGE_LIMIT,
+	type DatasetAccess,
 	type DatasetActor,
+	type DatasetConsumer,
 	type DatasetImportError,
 	type DatasetImportReport,
-	type DatasetOwnerKind,
+	type DatasetInfo,
 	type DatasetPage,
-	type DatasetPurgeEffect,
 	type DatasetQuery,
 	type DatasetRecord,
 	type DatasetRef,
@@ -52,20 +53,7 @@ export class DatasetContractError extends Error {
 	override name = "DatasetContractError";
 }
 
-/** A dataset as the runner lists it: what it is and what it supports. */
-export interface DatasetInfo {
-	/** `<plugin>/<name>`, or `core/<name>`. */
-	readonly key: string;
-	readonly plugin: DatasetSource;
-	readonly name: string;
-	readonly label: I18nKey;
-	readonly owners: readonly DatasetOwnerKind[];
-	readonly schemaVersion: number;
-	/** The purge effect, when the dataset can be purged. */
-	readonly purge?: DatasetPurgeEffect;
-	readonly importable: boolean;
-	readonly summarizes: boolean;
-}
+export type { DatasetInfo } from "../plugin/datasets.ts";
 
 export interface DatasetRunner {
 	/** The datasets of the active plugins. */
@@ -74,6 +62,8 @@ export interface DatasetRunner {
 	list(key: string, query: DatasetQuery): Promise<DatasetPage>;
 	/** The records of these ids, their data parsed by the schema. */
 	export(key: string, ids: readonly string[]): Promise<DatasetRecord[]>;
+	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
+	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
 	/** The Markdown summary of an exported record, or `undefined` when the dataset has none. */
 	summarize(
 		key: string,
@@ -166,6 +156,39 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 		}
 	}
 
+	async function exportRecords(
+		key: string,
+		ids: readonly string[],
+	): Promise<DatasetRecord[]> {
+		const entry = find(key);
+		const asked = new Set(ids);
+		const records = await transact(entry.plugin, (db) =>
+			entry.definition.export(ids, { db }),
+		);
+		const seen = new Set<string>();
+		return records.map((record) => {
+			const envelope = v.safeParse(ENVELOPE, record);
+			if (!envelope.success) {
+				throw contract(entry, "exported a record whose envelope is invalid");
+			}
+			if (!asked.has(record.id) || seen.has(record.id)) {
+				throw contract(
+					entry,
+					`exported the record ${record.id}, which was not asked for or came twice`,
+				);
+			}
+			seen.add(record.id);
+			const data = v.safeParse(entry.definition.schema, record.data);
+			if (!data.success) {
+				throw contract(
+					entry,
+					`exported the record ${record.id}, whose data does not match its schema`,
+				);
+			}
+			return { ...record, data: data.output };
+		});
+	}
+
 	return {
 		all: () =>
 			registrations.datasets().map(({ key, plugin, definition }) => ({
@@ -178,6 +201,7 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 				...(definition.purge ? { purge: definition.purge.effect } : {}),
 				importable: definition.import !== undefined,
 				summarizes: definition.summarize !== undefined,
+				bulkExport: definition.bulkExport !== false,
 			})),
 
 		async list(key, query) {
@@ -189,34 +213,16 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 			return checkPage(entry, query, page);
 		},
 
-		async export(key, ids) {
-			const entry = find(key);
-			const asked = new Set(ids);
-			const records = await transact(entry.plugin, (db) =>
-				entry.definition.export(ids, { db }),
-			);
-			const seen = new Set<string>();
-			return records.map((record) => {
-				const envelope = v.safeParse(ENVELOPE, record);
-				if (!envelope.success) {
-					throw contract(entry, "exported a record whose envelope is invalid");
-				}
-				if (!asked.has(record.id) || seen.has(record.id)) {
-					throw contract(
-						entry,
-						`exported the record ${record.id}, which was not asked for or came twice`,
-					);
-				}
-				seen.add(record.id);
-				const data = v.safeParse(entry.definition.schema, record.data);
-				if (!data.success) {
-					throw contract(
-						entry,
-						`exported the record ${record.id}, whose data does not match its schema`,
-					);
-				}
-				return { ...record, data: data.output };
-			});
+		export: exportRecords,
+
+		async titles(key, ids) {
+			const { definition } = find(key);
+			const titles = new Map<string, string>();
+			if (ids.length === 0) return titles;
+			for (const record of await exportRecords(key, ids)) {
+				titles.set(record.id, definition.title?.(record) ?? record.id);
+			}
+			return titles;
 		},
 
 		summarize(key, record, options) {
@@ -286,6 +292,64 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 				unchanged: [...report.unchanged],
 				errors: [...errors, ...report.errors],
 			};
+		},
+	};
+}
+
+/** A plugin called a dataset of another owner without declaring the access in its manifest. */
+export class DatasetAccessError extends Error {
+	override name = "DatasetAccessError";
+	constructor(plugin: PluginId, needed: DatasetAccess) {
+		super(
+			`${plugin} calls the instance's datasets, which needs datasetAccess: "${needed}" in its manifest`,
+		);
+	}
+}
+
+export interface DatasetConsumerDeps {
+	plugin: PluginId;
+	/** The manifest's `datasetAccess`. */
+	access: DatasetAccess | undefined;
+	/** The runner over every dataset of the instance, read at each call. */
+	runner: () => DatasetRunner;
+	/** Audits a real purge that changed something. */
+	purged(entry: {
+		plugin: PluginId;
+		dataset: string;
+		count: number;
+		actor: DatasetActor;
+	}): Promise<void>;
+}
+
+/** The dataset calls of one plugin (`ctx.datasets`), refused without the access its manifest declares. */
+export function createDatasetConsumer({
+	plugin,
+	access,
+	runner,
+	purged,
+}: DatasetConsumerDeps): DatasetConsumer {
+	const allowed = (needed: DatasetAccess): DatasetRunner => {
+		if (access !== "purge" && access !== needed) {
+			throw new DatasetAccessError(plugin, needed);
+		}
+		return runner();
+	};
+	return {
+		all: () => allowed("read").all(),
+		list: async (key, query) => allowed("read").list(key, query),
+		export: async (key, ids) => allowed("read").export(key, ids),
+		titles: async (key, ids) => allowed("read").titles(key, ids),
+		async purge(key, options) {
+			const ids = await allowed("purge").purge(key, options);
+			if (ids.length > 0 && !options.dryRun) {
+				await purged({
+					plugin,
+					dataset: key,
+					count: ids.length,
+					actor: options.actor,
+				});
+			}
+			return ids;
 		},
 	};
 }
