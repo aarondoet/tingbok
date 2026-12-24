@@ -29,6 +29,8 @@ export const METADATA_ENTRIES: readonly string[] = [
 	"src/routes/(app)/meeting-types/[id]/+page.server.ts",
 	"src/routes/(app)/protocols/+page.ts",
 	"src/routes/(app)/protocols/+page.server.ts",
+	"src/routes/(app)/protocols/[slug]/delete/+page.ts",
+	"src/routes/(app)/protocols/[slug]/delete/+page.server.ts",
 	"src/routes/(app)/+page.server.ts",
 	"src/routes/(app)/protocols/[slug]/attachments/+server.ts",
 	"src/routes/(app)/protocols/[slug]/attachments/[name]/+server.ts",

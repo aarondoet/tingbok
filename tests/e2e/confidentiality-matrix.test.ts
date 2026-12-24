@@ -260,6 +260,14 @@ test.describe("the confidentiality matrix", () => {
 					`/protocols/${seeded.slug}/history`,
 				);
 				await check(
+					[
+						"src/routes/(app)/protocols/[slug]/delete/+page.ts",
+						"src/routes/(app)/protocols/[slug]/delete/+page.server.ts",
+					],
+					"the confirmation page of a deletion",
+					`/protocols/${seeded.slug}/delete`,
+				);
+				await check(
 					["src/routes/(app)/protocols/[slug]/export.pdf/+server.ts"],
 					"the protocol PDF",
 					`/protocols/${seeded.slug}/export.pdf`,

@@ -64,7 +64,7 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/lib/remote/plugins.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/protocols.remote.ts": {
 		returns: "metadata",
-		gate: "core:protocol.create on the meeting type; the reply redirects to the new protocol's page and carries no text",
+		gate: "core:protocol.create on the meeting type, core:protocol.edit, .publish, .unpublish or .delete on the protocol; every reply redirects and carries no text",
 	},
 	"src/lib/remote/session.remote.ts": NO_PROTOCOL_DATA,
 	"src/lib/remote/seo.remote.ts": {
@@ -151,6 +151,14 @@ export const ROUTE_INVENTORY: Record<string, RouteEntry> = {
 	"src/routes/(app)/protocols/[slug]/+page.server.ts": {
 		returns: "text",
 		gate: "readProtocolText: the public version unless the reader has core:protocol.read-internal; the internal version is never requested without it. The editors' lint also gets the dates of the other protocols of the type the reader may read (metadata, for the date-ambiguity rule; `sameDateProtocols`). The plugins' badges (`protocolBadges`, ADR 0070) are metadata the plugins answer for the reader; a badge links another protocol only when the reader holds core:protocol.read on it, with its public label (type name and date)",
+	},
+	"src/routes/(app)/protocols/[slug]/delete/+page.ts": {
+		returns: "metadata",
+		gate: "passes the server load's data through unchanged: the type name and the date",
+	},
+	"src/routes/(app)/protocols/[slug]/delete/+page.server.ts": {
+		returns: "metadata",
+		gate: "core:protocol.delete on the protocol's type; the type name, the date and the slug, never text",
 	},
 	"src/routes/(app)/protocols/[slug]/history/+page.ts": {
 		returns: "text",

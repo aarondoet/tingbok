@@ -165,4 +165,14 @@ describe("the protocol list page", () => {
 		expect(status?.value).toBe("planned");
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
+
+	it("says that a protocol was deleted when it opens after a deletion", async () => {
+		const screen = await render(Page, {
+			data: { ...data, deleted: true },
+		} as never);
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("The protocol was deleted.");
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
 });

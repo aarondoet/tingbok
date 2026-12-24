@@ -178,4 +178,10 @@ describe("the dashboard lists", () => {
 		]);
 		expect(lists.recent).toEqual([]);
 	});
+
+	it("tells the page that a protocol was deleted, and keeps that out of the page links", async () => {
+		const list = await loadWith(member, "?deleted=1&status=draft");
+		expect(list).toMatchObject({ deleted: true, query: "status=draft" });
+		expect((await loadWith(member)).deleted).toBe(false);
+	});
 });

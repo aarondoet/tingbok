@@ -176,6 +176,11 @@ registerPermission({
 	scope: "type",
 	rule: { level: "manage" },
 	label: m.permission_protocol_delete,
+	uses: [
+		"src/lib/remote/protocols.remote.ts",
+		"src/routes/(app)/protocols/[slug]/+page.server.ts",
+		"src/routes/(app)/protocols/[slug]/delete/+page.server.ts",
+	],
 });
 registerPermission({
 	id: "core:protocol.agenda.override",

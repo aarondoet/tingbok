@@ -101,6 +101,13 @@ export const ROUTE_PAGES: Record<string, readonly SweepPage[]> = {
 			noJs: true,
 		},
 	],
+	[`${APP}/protocols/[slug]/delete/+page.svelte`]: [
+		{
+			name: "the confirmation page of deleting a protocol",
+			path: ({ draft }) => `/protocols/${draft}/delete`,
+			noJs: true,
+		},
+	],
 	[`${APP}/protocols/[slug]/history/+page.svelte`]: [
 		{
 			name: "the history of a protocol",

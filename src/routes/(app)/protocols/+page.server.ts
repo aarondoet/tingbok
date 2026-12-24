@@ -35,9 +35,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// The query of the filters without the page, so the page links keep the filters (serialisable).
 	const params = new URLSearchParams(url.searchParams);
 	params.delete("page");
+	params.delete("deleted");
 	return {
 		...list,
 		page: filters.page,
+		/** Whether the page opened after a protocol was deleted. */
+		deleted: url.searchParams.get("deleted") === "1",
 		query: params.toString(),
 		types: types.map((type) => ({
 			...type,

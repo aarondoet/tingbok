@@ -4,7 +4,9 @@
  */
 import * as Y from "@y/y";
 import { isHttpError, isRedirect } from "@sveltejs/kit";
+import { HookAbort } from "@tingbok/plugin-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { configFor } from "../../../tests/helpers/db.ts";
 import { noHooks } from "../../../tests/helpers/hooks.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -25,7 +27,8 @@ import {
 } from "../server/permissions/index.ts";
 import { startStorage, stopStorage, storage } from "../server/storage/index.ts";
 import { instancePublishDeps } from "../server/protocols/publish-instance.ts";
-import { publish, unpublish } from "./protocols.remote.ts";
+import { publish, remove, unpublish } from "./protocols.remote.ts";
+import { load as loadDelete } from "../../routes/(app)/protocols/[slug]/delete/+page.server.ts";
 
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 vi.mock("#lib/server/startup.ts", () => ({ config: () => state.config }));
@@ -220,6 +223,92 @@ describe("the unpublish form", () => {
 		expect(
 			await db().query.protocolExport.findMany({ where: { protocolId: id } }),
 		).toEqual([]);
+	});
+});
+
+describe("the delete form and its confirmation page", () => {
+	const confirmationPage = (slug: string, locals: object) =>
+		loadDelete({
+			locals,
+			params: { slug },
+			url: new URL(`http://localhost/protocols/${slug}/delete`),
+		} as never) as Promise<unknown>;
+
+	it("opens the confirmation page until the deletion is confirmed, and then deletes", async () => {
+		const { id, slug } = await draft();
+		expect(
+			await redirectOf(
+				submitForm(remove, { protocolId: id }, { locals: manager as never }),
+			),
+		).toBe(`/protocols/${slug}/delete`);
+		expect(await confirmationPage(slug, manager)).toMatchObject({
+			id,
+			slug,
+			typeName: "Board",
+			publishing: false,
+		});
+		const confirmed = { protocolId: id, confirmed: "yes" };
+		expect(
+			await refusalOf(
+				submitForm(
+					remove,
+					{ ...confirmed, version: "999" },
+					{ locals: manager as never },
+				),
+			),
+		).toBe(409);
+		expect(
+			await redirectOf(
+				submitForm(remove, confirmed, { locals: manager as never }),
+			),
+		).toBe("/protocols?deleted=1");
+		expect(
+			await db().query.protocol.findFirst({ where: { id } }),
+		).toBeUndefined();
+		expect(await refusalOf(confirmationPage(slug, manager))).toBe(404);
+	});
+
+	it("gives a plugin's veto as the reason beside the button, and keeps the protocol", async () => {
+		const { id } = await draft();
+		const veto = vi.spyOn(hookEngine.core, "run").mockImplementation((async (
+			point: string,
+		) => {
+			if (point === "protocol.delete") {
+				throw new HookAbort((() => "Under a legal hold.") as never);
+			}
+		}) as never);
+		try {
+			const refused = await submitForm(
+				remove,
+				{ protocolId: id, confirmed: "yes" },
+				{ locals: manager as never },
+			);
+			expect(refused.issues).toEqual([
+				{ message: "Under a legal hold.", path: [] },
+			]);
+		} finally {
+			veto.mockRestore();
+		}
+		expect(
+			await db().query.protocol.findFirst({ where: { id } }),
+		).toBeDefined();
+	});
+
+	it("is for managers: an editor is refused both, and a visitor signs in first", async () => {
+		const { id, slug } = await draft();
+		expect(
+			await refusalOf(
+				submitForm(
+					remove,
+					{ protocolId: id, confirmed: "yes" },
+					{ locals: editor as never },
+				),
+			),
+		).toBe(403);
+		expect(await refusalOf(confirmationPage(slug, editor))).toBe(403);
+		expect(
+			await redirectOf(confirmationPage(slug, { i18n: { locale: "en" } })),
+		).toContain("/login");
 	});
 });
 

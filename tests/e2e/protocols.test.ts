@@ -175,3 +175,22 @@ test("a planned protocol opens with its agenda items collapsed, with and without
 		await plain.close();
 	}
 });
+
+test("a protocol is deleted after the dialog asks", async ({
+	page,
+	gotoHydrated,
+}) => {
+	await signInAdmin(page, "deleter");
+	const created = await page.request.get("/test/editor-protocol");
+	const { slug } = (await created.json()) as { slug: string };
+	await gotoHydrated(`/protocols/${slug}`);
+	const button = page.getByRole("button", { name: "Delete protocol" });
+	await button.click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect(page).toHaveURL(new RegExp(`/protocols/${slug}$`));
+	await button.click();
+	await dialog.getByRole("button", { name: "Delete protocol" }).click();
+	await expect(page.getByText("The protocol was deleted.")).toBeVisible();
+	expect((await page.request.get(`/protocols/${slug}`)).status()).toBe(404);
+});

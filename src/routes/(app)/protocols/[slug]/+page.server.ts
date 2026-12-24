@@ -70,6 +70,9 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 	const canUnpublish =
 		row.status === "published" &&
 		policy.can(actor, "core:protocol.unpublish", ref);
+	const canDelete =
+		row.status !== "publishing" &&
+		policy.can(actor, "core:protocol.delete", ref);
 	// The protocol's own setting, then its type's, then the instance's, then the plugins' (SPEC 10.9).
 	const indexing = await indexingOfRow(
 		{ hooks: hookEngine.core, instanceNoindex: instanceNoindex() },
@@ -159,6 +162,7 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 			: { earlierOccurrences: [], knownNamespaces: [] },
 		canPublish,
 		canUnpublish,
+		canDelete,
 		indexing: indexing.index ? ("index" as const) : ("noindex" as const),
 		indexingSource: indexing.source,
 		ownIndexing: row.indexing,
