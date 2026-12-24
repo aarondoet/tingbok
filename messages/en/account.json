@@ -39,6 +39,10 @@
 		"message": "Your session has ended because your organisation's sign-in could not be reached for a while. Sign in again to continue.",
 		"description": "Shown on the sign-in page after Tingbok ended the session because the identity provider could not be reached for longer than allowed"
 	},
+	"login_signed_out": {
+		"message": "Your session has ended. Sign in again to continue.",
+		"description": "Shown on the sign-in page when the browser still had a session that was ended earlier, for example by signing out everywhere else or by the identity provider"
+	},
 	"no_groups_title": {
 		"message": "No groups received",
 		"description": "Heading and browser tab title of the page shown after signing in when the identity provider sent no groups for the user"

@@ -60,7 +60,12 @@ describe("the sign-in page's data", () => {
 
 describe("the sign-in page on the server", () => {
 	const html = (
-		problem?: "failed" | "rate-limited" | "session-ended" | "session-expired",
+		problem?:
+			| "failed"
+			| "rate-limited"
+			| "session-ended"
+			| "session-expired"
+			| "signed-out",
 	) =>
 		render(Page, {
 			props: { data: { redirect: "/protocols", problem } } as never,
@@ -80,5 +85,6 @@ describe("the sign-in page on the server", () => {
 		expect(html("rate-limited")).toContain("Too many sign-in attempts.");
 		expect(html("session-ended")).toContain("no longer confirms your account");
 		expect(html("session-expired")).toContain("could not be reached");
+		expect(html("signed-out")).toContain("Your session has ended. Sign in");
 	});
 });

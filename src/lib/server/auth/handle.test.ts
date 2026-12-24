@@ -34,15 +34,21 @@ vi.mock("./index.ts", () => ({
 function event(
 	path: string,
 	headers: Record<string, string> = {},
-	{ method = "GET", isRemoteRequest = false } = {},
+	{
+		method = "GET",
+		isRemoteRequest = false,
+		isDataRequest = false,
+		cookie = undefined as string | undefined,
+	} = {},
 ) {
 	return {
 		url: new URL(`http://localhost:4173${path}`),
 		request: new Request(`http://localhost:4173${path}`, { headers, method }),
 		getClientAddress: () => "203.0.113.9",
 		locals: {} as App.Locals,
-		cookies: { delete: vi.fn() },
+		cookies: { delete: vi.fn(), get: vi.fn(() => cookie) },
 		isRemoteRequest,
+		isDataRequest,
 	} as unknown as RequestEvent;
 }
 
@@ -59,6 +65,23 @@ const signedIn = {
 		session: { id: "s1", token: "secret" },
 	},
 };
+
+/** better-auth's answer to a cookie whose session does not exist: no session, and the cookie's removal. */
+const deadCookie = () => ({
+	headers: new Headers({
+		"set-cookie": "__Secure-tingbok.session_token=; Max-Age=0; Path=/",
+	}),
+	response: null,
+});
+
+/** Requests the page sends on its own, whose answer the user does not see. */
+const BACKGROUND: [Record<string, string>, Parameters<typeof event>[2]][] = [
+	[{}, { isRemoteRequest: true }],
+	[{}, { method: "POST" }],
+	[{}, { method: "HEAD", isRemoteRequest: true }],
+	[{ "sec-fetch-dest": "empty" }, {}],
+	[{ "sec-fetch-dest": "image" }, {}],
+];
 
 describe("withClientAddress", () => {
 	it("replaces X-Forwarded-For with the address adapter-node determined", () => {
@@ -213,23 +236,79 @@ describe("handleAuth", () => {
 		});
 	});
 
-	it("goes on signed out for other requests when the session ended", async () => {
-		for (const options of [
-			{ isRemoteRequest: true },
-			{ method: "POST" },
-			{ method: "HEAD", isRemoteRequest: true },
-		]) {
+	it("goes on signed out for other requests when the session ended, and leaves the cookie", async () => {
+		for (const [headers, options] of BACKGROUND) {
 			getSession.mockResolvedValueOnce(signedIn);
 			current.mockResolvedValueOnce({ kind: "ended", reason: "expired" });
-			const e = event("/_app/remote/x", {}, options);
+			const e = event("/_app/remote/x", headers, options);
 			const page = new Response("401", { status: 401 });
+			const label = JSON.stringify([headers, options]);
 			expect(
 				await handleAuth({ event: e, resolve: async () => page }),
-				JSON.stringify(options),
+				label,
 			).toBe(page);
-			expect(e.locals.user).toBeUndefined();
-			expect(e.cookies.delete).toHaveBeenCalledOnce();
+			expect(e.locals.user, label).toBeUndefined();
+			expect(e.cookies.delete, label).not.toHaveBeenCalled();
 		}
+	});
+
+	it("sends the next page load to the sign-in page when the cookie's session no longer exists", async () => {
+		for (const [headers, options] of [
+			[{}, {}],
+			[{ "sec-fetch-dest": "document" }, {}],
+			[{ "sec-fetch-dest": "empty" }, { isDataRequest: true }],
+		] as const) {
+			getSession.mockResolvedValueOnce(deadCookie());
+			const e = event("/meetings?type=board", headers, {
+				...options,
+				cookie: "dead",
+			});
+			const resolve = vi.fn();
+			const thrown = await Promise.resolve(
+				handleAuth({ event: e, resolve }),
+			).catch((error: unknown) => error);
+			expect(isRedirect(thrown)).toBe(true);
+			expect(thrown).toMatchObject({
+				status: 303,
+				location: "/login?redirect=%2Fmeetings%3Ftype%3Dboard&error=signed-out",
+			});
+			expect(resolve).not.toHaveBeenCalled();
+			expect(e.cookies.get).toHaveBeenCalledWith(
+				"__Secure-tingbok.session_token",
+			);
+			expect(e.cookies.delete).toHaveBeenCalledWith(
+				"__Secure-tingbok.session_token",
+				{ path: "/", httpOnly: true, sameSite: "lax", secure: true },
+			);
+		}
+	});
+
+	it("keeps a dead cookie on other requests, so that the next page load can explain it", async () => {
+		for (const [headers, options] of BACKGROUND) {
+			getSession.mockResolvedValueOnce(deadCookie());
+			const e = event("/_app/remote/x", headers, {
+				...options,
+				cookie: "dead",
+			});
+			const response = await handleAuth({
+				event: e,
+				resolve: async () => new Response("401", { status: 401 }),
+			});
+			const label = JSON.stringify([headers, options]);
+			expect(e.locals.user, label).toBeUndefined();
+			expect(e.cookies.delete, label).not.toHaveBeenCalled();
+			expect(response.headers.getSetCookie(), label).toEqual([]);
+		}
+	});
+
+	it("shows the sign-in page itself with a dead cookie, and clears it", async () => {
+		getSession.mockResolvedValueOnce(deadCookie());
+		const e = event("/login?redirect=%2Fmeetings", {}, { cookie: "dead" });
+		const page = new Response("sign in");
+		expect(await handleAuth({ event: e, resolve: async () => page })).toBe(
+			page,
+		);
+		expect(e.cookies.delete).toHaveBeenCalledOnce();
 	});
 
 	it("clears a cookie without the Secure flag over plain http", async () => {

@@ -37,8 +37,10 @@ export function authHeaders(
  * gets its renewed cookie on the response.
  *
  * The groups are refreshed at the provider first when they are older than the refresh interval. If
- * that ends the user's sessions, the request goes on signed out with the cookie cleared; a page
- * request is sent to the sign-in page, which says why the session has ended.
+ * that ends the user's sessions, a page request is sent to the sign-in page, which says why the session
+ * has ended, and the cookie is cleared. Any other request goes on signed out and leaves the cookie: the
+ * user does not see its answer, so the next page load finds a cookie without a session and sends the
+ * user to the sign-in page then (ADR 0023).
  */
 export const handleAuth: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
@@ -61,20 +63,12 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		const { user, session } = found;
 		const current = await auth().groups.current(user.id);
 		if (current.kind === "ended") {
-			const { name, attributes } = (await auth().$context).authCookies
-				.sessionToken;
-			event.cookies.delete(name, {
-				path: "/",
-				httpOnly: true,
-				sameSite: "lax",
-				secure: attributes.secure ?? false,
-			});
 			if (isPageRequest(event)) {
-				const { pathname, search } = event.url;
+				await clearSessionCookie(event);
 				redirect(
 					303,
 					loginPath(
-						`${pathname}${search}`,
+						`${pathname}${event.url.search}`,
 						current.reason === "expired" ? "session-expired" : "session-ended",
 					),
 				);
@@ -89,6 +83,18 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 			groups: current.groups,
 		};
 		event.locals.session = { id: session.id };
+	} else if (await hasSessionCookie(event)) {
+		if (isPageRequest(event)) {
+			await clearSessionCookie(event);
+			if (pathname !== "/login") {
+				redirect(
+					303,
+					loginPath(`${pathname}${event.url.search}`, "signed-out"),
+				);
+			}
+		}
+		// Without better-auth's own headers, which would clear the cookie on every request.
+		return resolve(event);
 	}
 	const response = await resolve(event);
 	for (const cookie of headers.getSetCookie()) {
@@ -97,12 +103,41 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-/** A request for a page (or its data), which can be sent elsewhere; not a remote function call. */
+async function hasSessionCookie(
+	event: Pick<RequestEvent, "cookies">,
+): Promise<boolean> {
+	const { name } = (await auth().$context).authCookies.sessionToken;
+	return event.cookies.get(name) !== undefined;
+}
+
+async function clearSessionCookie(
+	event: Pick<RequestEvent, "cookies">,
+): Promise<void> {
+	const { name, attributes } = (await auth().$context).authCookies.sessionToken;
+	event.cookies.delete(name, {
+		path: "/",
+		httpOnly: true,
+		sameSite: "lax",
+		secure: attributes.secure ?? false,
+	});
+}
+
+/**
+ * A request for a page (or its data), which can be sent elsewhere: not a remote function call, and not
+ * something a page loads on its own, such as an image. Browsers name the destination over HTTPS and on
+ * localhost; without the header, every other GET counts as a page.
+ */
 function isPageRequest(
-	event: Pick<RequestEvent, "request" | "isRemoteRequest">,
+	event: Pick<RequestEvent, "request" | "isRemoteRequest" | "isDataRequest">,
 ): boolean {
-	const { method } = event.request;
-	return (method === "GET" || method === "HEAD") && !event.isRemoteRequest;
+	const { method, headers } = event.request;
+	if ((method !== "GET" && method !== "HEAD") || event.isRemoteRequest) {
+		return false;
+	}
+	const destination = headers.get("sec-fetch-dest");
+	return (
+		event.isDataRequest || destination === null || destination === "document"
+	);
 }
 
 /** The longest failure reason recorded (it may come from the provider's redirect). */
