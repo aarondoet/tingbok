@@ -102,6 +102,7 @@ describe("the dataset checks", () => {
 			"dataset example:notes/notes: lists only the records older than an instant",
 			"dataset example:notes/notes: lists only an owner's records, for each owner kind",
 			"dataset example:notes/notes: exports every listed record, against its schema",
+			"dataset example:notes/notes: discloses an owner's records without naming anyone else",
 			"dataset example:notes/notes: a dry-run purge changes nothing and reports the real run",
 			"dataset example:notes/notes: purging applies its effect, and again changes nothing",
 			"dataset example:notes/notes: a dry-run import changes nothing and reports the real run",
@@ -146,6 +147,16 @@ describe("the dataset checks", () => {
 		await expect(checkNamed(checks, "once across pages").run()).rejects.toThrow(
 			"answers the same cursor twice",
 		);
+	});
+
+	it("catches a disclosure that names another person", async () => {
+		const checks = datasetChecks({
+			dataset: `${NOTES}/broken-disclosure`,
+			setup,
+		});
+		await expect(
+			checkNamed(checks, "without naming anyone else").run(),
+		).rejects.toThrow("the disclosed record n1 names the person p-2");
 	});
 
 	it("needs a setup that names an owner of each kind and spreads the records around the cutoff", async () => {

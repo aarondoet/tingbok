@@ -1,19 +1,21 @@
 /*
  * Core's own data as datasets (ADR 0072, ADR 0073): meeting types, protocols (their metadata; the text is in
  * the protocol folders), accounts, PDF templates and settings, and the stored files that nothing links any more
- * (only for retention, ADR 0074). They run through the same runner as the plugins' datasets, on core's connection. A core dataset may name no owner kind, because settings and
- * templates belong to nobody and an account is not a person of the people plugin.
+ * (only for retention, ADR 0074). `account-datasets.ts` adds what else belongs to an account. They run through the
+ * same runner as the plugins' datasets, on core's connection. A core dataset may name no owner kind, because
+ * settings and templates belong to nobody.
  *
- * Nothing here returns a secret: sessions, tokens and keys are not read at all, and a secret plugin setting is
- * only named as set.
+ * Nothing here returns a secret: tokens and keys are not read at all, and a secret plugin setting is only named
+ * as set.
  */
-import type {
-	DatasetActor,
-	DatasetDefinition,
-	DatasetQuery,
-	DatasetRecord,
-	DatasetRef,
-	PluginManifest,
+import {
+	summarySection,
+	type DatasetActor,
+	type DatasetDefinition,
+	type DatasetQuery,
+	type DatasetRecord,
+	type DatasetRef,
+	type PluginManifest,
 } from "@tingbok/plugin-sdk";
 import {
 	secretsSet,
@@ -32,8 +34,15 @@ import { markStoredFileDeleting } from "../storage/stored-file.ts";
 import { PROTOCOL_STATUSES } from "../db/schema/protocol.ts";
 import { uuidv7Instant } from "../db/uuid.ts";
 import { dateTextOf } from "../protocols/list.ts";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+import { accountDatasets } from "./account-datasets.ts";
+import {
+	handlersOf,
+	own,
+	text,
+	uuids,
+	whole,
+	wholeTable,
+} from "./dataset-source.ts";
 
 /** The stored values of a plugin's settings, without its secrets. */
 const PluginValues = v.object({
@@ -127,6 +136,11 @@ const PluginSettingData = v.object({
 });
 
 type SettingScope = "global" | "user" | "meetingType";
+/** The values of settings as one text, or nothing when there are none. */
+const jsonOrNone = (values: Record<string, unknown> | null) =>
+	values === null || Object.keys(values).length === 0
+		? undefined
+		: JSON.stringify(values);
 type Manifests = () => readonly Pick<PluginManifest, "id" | "settings">[];
 
 /** A plugin's stored values without its secrets, by its own schema. */
@@ -146,80 +160,6 @@ function plainValues(
 		secretsSet: secretsSet(fields, stored),
 	};
 }
-
-/** The handlers of a dataset whose rows are read in the order of their id. */
-type Source<Row> = {
-	/** The rows after `after`, by id, at most `limit`; only those of the owner when the query names one. */
-	page(
-		tx: Transaction,
-		range: {
-			after: string | undefined;
-			limit: number;
-			owner: DatasetQuery["owner"];
-		},
-	): Promise<Row[]>;
-	/** The rows with these ids. */
-	byIds(tx: Transaction, ids: string[]): Promise<Row[]>;
-	ref(row: Row): DatasetRef;
-	/** The records of rows, with what they need from other tables. */
-	records(tx: Transaction, rows: Row[]): Promise<DatasetRecord[]>;
-};
-
-/** Core's handlers get core's own transaction: the runner's `transact` opens it for the source `core`. */
-const own = (db: unknown): Transaction => db as Transaction;
-
-function handlersOf<Row>(
-	source: Source<Row>,
-): Pick<DatasetDefinition, "list" | "export"> {
-	return {
-		async list({ cursor, limit, owner, olderThan }, { db }) {
-			const rows = await source.page(own(db), {
-				after: cursor,
-				limit: limit + 1,
-				owner,
-			});
-			const refs = rows.slice(0, limit).map((row) => source.ref(row));
-			const last = refs.at(-1);
-			return {
-				refs: refs.filter(
-					(ref) =>
-						olderThan === undefined ||
-						Temporal.Instant.compare(ref.at, olderThan) < 0,
-				),
-				...(rows.length > limit && last ? { cursor: last.id } : {}),
-			};
-		},
-		async export(ids, { db }) {
-			const rows = await source.byIds(own(db), [...ids]);
-			return source.records(own(db), rows);
-		},
-	};
-}
-
-/** A small table read whole: its rows in the order of their id, cut to the asked range. */
-function wholeTable<Row>(
-	all: (tx: Transaction) => Promise<Row[]>,
-	idOf: (row: Row) => string,
-): Pick<Source<Row>, "page" | "byIds"> {
-	return {
-		async page(tx, { after, limit }) {
-			return (await all(tx))
-				.map((row) => ({ row, id: idOf(row) }))
-				.sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
-				.filter(({ id }) => after === undefined || id > after)
-				.slice(0, limit)
-				.map(({ row }) => row);
-		},
-		async byIds(tx, ids) {
-			const asked = new Set(ids);
-			return (await all(tx)).filter((row) => asked.has(idOf(row)));
-		},
-	};
-}
-
-const uuids = (ids: string[]) => ids.filter((id) => UUID.test(id));
-const text = (value: { toString(): string } | null) =>
-	value === null ? null : value.toString();
 
 function meetingTypes(manifests: Manifests): DatasetDefinition {
 	type Row = Awaited<
@@ -434,7 +374,9 @@ function protocols(
 function users(purgeUser: PurgeRecord): DatasetDefinition {
 	const find = (
 		tx: Transaction,
-		where: { id: { gt: string } | { in: string[] } } | Record<never, never>,
+		where:
+			| { id: { gt: string } | { in: string[] } }
+			| { AND: { id?: { gt: string } | string }[] },
 		limit?: number,
 	) =>
 		tx.query.user.findMany({
@@ -449,15 +391,36 @@ function users(purgeUser: PurgeRecord): DatasetDefinition {
 	const ref = (row: Row): DatasetRef => ({
 		id: row.id,
 		at: row.groupSync?.refreshedAt ?? instantFromDate(row.createdAt),
-		owners: {},
+		owners: { user: [row.id] },
 	});
 	return {
 		name: "users",
 		label: m.dataset_core_users,
-		owners: [],
+		owners: ["user"],
 		schemaVersion: 1,
 		schema: UserData,
 		title: ({ data }) => (data as v.InferOutput<typeof UserData>).name,
+		disclose: whole,
+		summarize({ id, data, createdAt, at }, options) {
+			const account = data as v.InferOutput<typeof UserData>;
+			return summarySection(m.person_export_account({}, options), [
+				[m.person_export_name({}, options), account.name],
+				[m.person_export_email({}, options), account.email],
+				[m.person_export_username({}, options), account.username],
+				[m.person_export_language({}, options), account.locale],
+				[m.person_export_id({}, options), id],
+				[
+					m.person_export_created({}, options),
+					// Every account has its creation.
+					m.person_export_at({ at: createdAt! }, options),
+				],
+				[
+					m.person_export_last_active({}, options),
+					m.person_export_at({ at }, options),
+				],
+				[m.person_export_settings({}, options), jsonOrNone(account.settings)],
+			]);
+		},
 		purge: {
 			effect: "delete",
 			run: (ids, { db, actor, dryRun }) =>
@@ -466,8 +429,19 @@ function users(purgeUser: PurgeRecord): DatasetDefinition {
 				),
 		},
 		...handlersOf<Row>({
-			page: (tx, { after, limit }) =>
-				find(tx, after === undefined ? {} : { id: { gt: after } }, limit),
+			page: async (tx, { after, limit, owner }) =>
+				owner !== undefined && uuids([owner.id]).length === 0
+					? []
+					: find(
+							tx,
+							{
+								AND: [
+									after === undefined ? {} : { id: { gt: after } },
+									owner === undefined ? {} : { id: owner.id },
+								],
+							},
+							limit,
+						),
 			byIds: (tx, ids) => find(tx, { id: { in: uuids(ids) } }),
 			ref,
 			async records(tx, rows) {
@@ -597,16 +571,31 @@ function pluginSettings(manifests: Manifests): DatasetDefinition {
 	const ref = (row: Row): DatasetRef => ({
 		id: idOf(row),
 		at: row.updatedAt,
-		owners: {},
+		owners: row.scope === "user" ? { user: [row.scopeId] } : {},
 	});
 	return {
 		name: "plugin-settings",
 		label: m.dataset_core_plugin_settings,
-		owners: [],
+		owners: ["user"],
 		schemaVersion: 1,
 		schema: PluginSettingData,
+		disclose: whole,
+		summarize({ data }, options) {
+			const setting = data as v.InferOutput<typeof PluginSettingData>;
+			return summarySection(
+				m.person_export_plugin_settings({ plugin: setting.pluginId }, options),
+				[
+					[m.person_export_settings({}, options), jsonOrNone(setting.values)],
+					[m.person_export_secrets({}, options), setting.secretsSet.join(", ")],
+				],
+			);
+		},
 		...handlersOf<Row>({
-			...wholeTable<Row>((tx) => tx.query.pluginSetting.findMany(), idOf),
+			...wholeTable<Row>(
+				(tx) => tx.query.pluginSetting.findMany(),
+				idOf,
+				(row, userId) => row.scope === "user" && row.scopeId === userId,
+			),
 			ref,
 			records: async (_tx, rows) =>
 				rows.map((row) => ({
@@ -763,6 +752,7 @@ export function coreDatasets(deps: {
 		instanceSettings(),
 		pluginSettings(deps.manifests),
 		storedFiles(deps.clock),
+		...accountDatasets(),
 	].map((definition) => ({
 		key: `core/${definition.name}`,
 		plugin: "core",

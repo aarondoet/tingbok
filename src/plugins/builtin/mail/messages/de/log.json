@@ -94,5 +94,17 @@
 	"log_failed": {
 		"message": "Das Versandprotokoll konnte nicht geladen werden.",
 		"description": "Fehler, wenn das Versandprotokoll nicht geladen werden kann."
+	},
+	"dataset_deliveries": {
+		"message": "Mails",
+		"description": "Das Mail-Protokoll als Art von Daten."
+	},
+	"export_mail": {
+		"message": "Mail vom {$at :datetime}",
+		"description": "A heading in the summary of a person export."
+	},
+	"export_requested": {
+		"message": "Mail an eine andere Person, veranlasst am {$at :datetime}",
+		"description": "A heading in the summary of a person export."
 	}
 }

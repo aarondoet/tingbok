@@ -4,13 +4,13 @@ import { m } from "./i18n.gen.js";
 import { PLACEHOLDER } from "./block.ts";
 import type { ProposalReason } from "./proposal.ts";
 
-const STATUS = {
+export const STATUS_NAMES = {
 	accepted: m.status_accepted,
 	declined: m.status_declined,
 } as const;
 
 export const statusLabel = (status: MotionStatus | undefined): string =>
-	status === undefined ? m.status_undecided() : STATUS[status]();
+	status === undefined ? m.status_undecided() : STATUS_NAMES[status]();
 
 export const STATUS_COLOURS = {
 	accepted: "success",

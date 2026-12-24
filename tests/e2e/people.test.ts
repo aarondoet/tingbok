@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
+import { readZip, zipText } from "../helpers/zip.ts";
 import { test } from "./test.ts";
 
 /*
@@ -140,6 +142,62 @@ test.describe("the people pages", () => {
 			page.getByRole("heading", { level: 2, name: "The Team" }),
 		).toBeVisible();
 		await expectAccessible();
+	});
+
+	test("exports a person's data in their language", async ({
+		page,
+		gotoHydrated,
+		expectAccessible,
+	}, testInfo) => {
+		const { suffix, email } = await signInAsAdmin(page);
+		const exported = async () => {
+			const download = page.waitForEvent("download");
+			await page.getByRole("button", { name: "Export data" }).click();
+			const file = await download;
+			const path = testInfo.outputPath(file.suggestedFilename());
+			await file.saveAs(path);
+			await expect(page.getByText("was downloaded.")).toBeVisible();
+			return readZip(await readFile(path));
+		};
+
+		// The member is made shortly after the sign-in.
+		const own = page
+			.getByRole("table", { name: "People" })
+			.getByRole("button", {
+				name: new RegExp(`Paula People ${suffix}`),
+			});
+		await expect(async () => {
+			await gotoHydrated("/x/builtin/people");
+			await expect(own).toBeVisible({ timeout: 1000 });
+		}).toPass({ timeout: 20_000 });
+		await own.click();
+		const member = await exported();
+		await expectAccessible();
+		const summary = zipText(member, "summary.md");
+		expect(summary).toContain(`# Data about Paula People ${suffix}`);
+		expect(summary).toContain("### User account");
+		expect(summary).toContain("core:auth.login");
+		expect(zipText(member, "data/core/users.json")).toContain(email);
+		expect(JSON.parse(zipText(member, "data/core/sessions.json"))).toHaveLength(
+			1,
+		);
+
+		const name = `Greta Gast ${suffix}`;
+		await page
+			.getByRole("region", { name: "Add person" })
+			.getByRole("textbox")
+			.first()
+			.fill(name);
+		await page.getByRole("button", { name: "Create person" }).click();
+		const card = page.getByRole("region", { name: /Person P-\d+/ });
+		await expect(card.getByText(name)).toBeVisible();
+		await card.getByRole("button", { name: "Edit" }).click();
+		await card.getByRole("textbox", { name: "Language" }).fill("de");
+		await card.getByRole("button", { name: "Save" }).click();
+		await expect(card.getByRole("button", { name: "Edit" })).toBeVisible();
+		expect(zipText(await exported(), "summary.md")).toContain(
+			`# Daten über ${name}`,
+		);
 	});
 
 	test("imports people and memberships from CSV files and exports them", async ({

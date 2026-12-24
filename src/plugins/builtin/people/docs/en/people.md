@@ -25,6 +25,26 @@ The **People** and **Groups** pages in the navigation are for admins and everyon
 
 Merge, link and forget are audited and ask for confirmation.
 
+## Exporting a person's data
+
+Anyone can ask you what you have stored about them, for example under the GDPR. **Export data** on the person's card downloads a ZIP file that you can hand over:
+
+- `summary.md` lists the data in the person's language: the one on the card, else the one of their account, else yours.
+- The folder `data` holds the same records in full, as JSON files, one per kind of data.
+- `manifest.json` names the kinds of data and how many records each has.
+
+It gathers what Tingbok and its plugins hold about the person, everyone who was merged into them and their accounts: the entry in the registry, group memberships, todos, motions, attendance, mails, the account with its settings, groups and sessions, calendar accounts, print jobs and audit log entries. Passwords and other secrets are never included.
+
+**Before you hand it over, look through it.**
+
+- **Other people** are removed: a group shows only this person's membership, and a todo only this person among the assignees. The summary says how many entries were removed. Free text, such as a note or the text of a todo, is not changed and can still name others.
+- **Internal texts** are included only if you may read them yourself. Otherwise the record is there without its text, and the summary says how many texts were left out. Ask someone who may read them to export again if the person should get everything.
+- **A plugin that cannot export its data** is named in the summary under "Not included".
+
+The export does not contain the text of protocols and who wrote which part of it (including votes by name), the events of connected calendars and the choices for a calendar feed, API keys, the text of mails (their subject, address and state are included), mails to an address that is not linked to the person, and copies in calendars and backups.
+
+A forgotten person cannot be exported. Only one export runs at a time. Each one is recorded in the audit log; the file itself is not kept on the server.
+
 ## Groups
 
 A group has a handle, a name, an optional description and members with an optional **role** (for example `chair`). Groups contain people only, not other groups. A group can be expanded to its members, optionally filtered by role, with duplicates and merged people removed.

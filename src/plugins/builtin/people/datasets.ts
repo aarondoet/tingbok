@@ -2,13 +2,15 @@
  * The plugin's datasets (`ctx.datasets`): `people` and `groups`. A record's age counts from when it was
  * archived, or from when it was created while it is not.
  */
-import type {
-	DatasetActor,
-	DatasetPage,
-	DatasetQuery,
-	DatasetRef,
-	Datasets,
-	PluginDb,
+import {
+	type DatasetActor,
+	type DatasetPage,
+	type DatasetQuery,
+	type DatasetRef,
+	type Datasets,
+	type DatasetSubject,
+	type PluginDb,
+	summarySection,
 } from "@tingbok/plugin-sdk";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import {
@@ -47,7 +49,8 @@ const PersonData = v.object({
 	mergedInto: v.nullable(v.string()),
 	archivedAt: v.nullable(v.string()),
 	forgottenAt: v.nullable(v.string()),
-	createdBy: v.string(),
+	/** Null in a person export when it was someone else. */
+	createdBy: v.nullable(v.string()),
 });
 
 const GroupData = v.object({
@@ -56,7 +59,8 @@ const GroupData = v.object({
 	description: v.nullable(v.string()),
 	reminders: v.boolean(),
 	archivedAt: v.nullable(v.string()),
-	createdBy: v.string(),
+	/** Null in a person export when it was someone else. */
+	createdBy: v.nullable(v.string()),
 	members: v.array(
 		v.object({
 			personId: v.string(),
@@ -121,6 +125,21 @@ async function membersOf(db: PluginDb, groupIds: string[]) {
 	return (groupId: string) => rows.filter((row) => row.groupId === groupId);
 }
 
+/** Who created a record, as its subject may see it: only themselves. `system` names nobody. */
+function createdByFor(createdBy: string | null, subject: DatasetSubject) {
+	const hidden =
+		createdBy !== null &&
+		createdBy !== "system" &&
+		!subject.user?.includes(createdBy);
+	return { createdBy: hidden ? null : createdBy, others: Number(hidden) };
+}
+
+const KIND_NAMES = {
+	member: m.kind_member,
+	guest: m.kind_guest,
+	contact: m.kind_contact,
+} as const;
+
 /** What the datasets need of the plugin's service. */
 export type DatasetPorts = {
 	/** Forgets the people of these ids that may be forgotten without asking; answers those it changed. */
@@ -142,6 +161,24 @@ export function registerDatasets(
 		schemaVersion: 1,
 		schema: PersonData,
 		title: (record) => record.data.displayName,
+		async disclose({ data }, { subject }) {
+			const { createdBy, others } = createdByFor(data.createdBy, subject);
+			return { data: { ...data, createdBy }, others, internal: 0 };
+		},
+		summarize({ id, data }, options) {
+			return summarySection(m.person_card({ id }, options), [
+				[m.field_display_name({}, options), data.displayName],
+				[m.field_handle({}, options), data.handle],
+				[m.field_kind({}, options), KIND_NAMES[data.kind]({}, options)],
+				[m.field_email({}, options), data.email],
+				[m.field_locale({}, options), data.locale],
+				[m.field_note({}, options), data.note],
+				[
+					m.column_status({}, options),
+					data.archivedAt === null ? null : m.status_archived({}, options),
+				],
+			]);
+		},
 		purge: {
 			effect: "forget",
 			run: (ids, { db, actor }) => ports.forgetUnused(db, ids, actor),
@@ -195,6 +232,33 @@ export function registerDatasets(
 		owners: ["person"],
 		schemaVersion: 1,
 		schema: GroupData,
+		async disclose({ data }, { subject }) {
+			const { createdBy, others } = createdByFor(data.createdBy, subject);
+			const members = data.members.filter(({ personId }) =>
+				subject.person?.includes(personId),
+			);
+			return {
+				data: { ...data, createdBy, members },
+				others: others + data.members.length - members.length,
+				internal: 0,
+			};
+		},
+		summarize({ data }, options) {
+			return summarySection(
+				m.group_label({ name: data.displayName }, options),
+				[
+					[m.group_field_handle({}, options), data.handle],
+					[m.group_field_description({}, options), data.description],
+					...data.members.flatMap(
+						({ role, weight }) =>
+							[
+								[m.export_role({}, options), role],
+								[m.export_weight({}, options), weight],
+							] as const,
+					),
+				],
+			);
+		},
 		async list(query, { db }) {
 			const rows = await db
 				.select()

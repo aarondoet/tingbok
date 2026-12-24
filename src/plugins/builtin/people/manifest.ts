@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.5.0",
+	version: "0.6.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -60,4 +60,6 @@ export default definePlugin({
 		{ name: "person.resolve-extra", modes: ["collect"] },
 	],
 	docs: { dir: "docs" },
+	// The export of a person's data reads what every dataset holds about them (ADR 0075).
+	datasetAccess: "read",
 });

@@ -314,12 +314,14 @@ datasets.register({
 	export: async (ids, { db }) => records,
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
-	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+	disclose: async ({ data }, { db, actor, subject }) => ({ data, others: 0, internal: 0 }), // optional
+	summarize: ({ data }, options) =>
+		summarySection(m.note({}, options), [[m.note_title({}, options), data.title]]), // optional, Markdown
 	title: (record) => record.data.title, // optional, ein kurzer Name für Listen
 });
 ```
 
-- Ein **Eintrag** ist `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` ist der Zeitpunkt, ab dem sein Alter zählt; was er bedeutet, beschreibst du für deinen Datenbestand (ein Sitzungsdatum, die letzte Aktivität, ein Versandzeitpunkt). `owners` nennt die IDs der Personen, Protokolle oder Sitzungsarten, zu denen er gehört. `data` enthält nur JSON-Werte und passt zu `schema`. Das Schema ist der dokumentierte Aufbau des Exports.
+- Ein **Eintrag** ist `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` ist der Zeitpunkt, ab dem sein Alter zählt; was er bedeutet, beschreibst du für deinen Datenbestand (ein Sitzungsdatum, die letzte Aktivität, ein Versandzeitpunkt). `owners` nennt die IDs dessen, wozu er gehört, nach Art: `person`, `protocol`, `meetingType` oder `user` (die ID eines Kontos). `data` enthält nur JSON-Werte und passt zu `schema`. Das Schema ist der dokumentierte Aufbau des Exports.
 - **`list`** liefert eine Seite von Verweisen (`{ id, at, owners }`), höchstens `limit` (1 bis 1000), und einen `cursor`, wenn es weitere gibt. Die Antwort hält sich an die Anfrage: nur die Einträge des genannten Eigentümers und nur Einträge, deren `at` vor `olderThan` liegt.
 - **`export`** liefert die Einträge der übergebenen IDs und lässt unbekannte IDs weg.
 - **`purge`** wendet seine Wirkung an und liefert die geänderten IDs. `delete` entfernt die Einträge. `forget` entfernt die personenbezogenen Daten, danach wird ein Eintrag nicht mehr für seine Person aufgelistet; dafür braucht der Datenbestand die Eigentümerart `person`. Eine bereits bereinigte ID wird übersprungen.
@@ -328,6 +330,11 @@ datasets.register({
 
 **Der Datenexport** im Verwaltungsbereich schreibt jeden Datenbestand der laufenden Plugins nach `data/<ns>.<name>/<datenbestand>.jsonl`, einen Eintrag je Zeile, nur für Administratoren. Schreibe nie ein Passwort, ein Token oder ein anderes Geheimnis in `data`. Daten, die sich aus dem Text der Protokolle neu aufbauen lassen (eine Projektion), werden nicht exportiert: Setze bei ihrem Datenbestand `bulkExport: false`. Der Datenbestand lohnt sich trotzdem, denn er zeigt, welche Personen die Daten nennen.
 
+**Der Export der Daten einer Person** (auf der Karte der Person im Plugin Personen) fragt jeden Datenbestand mit der Eigentümerart `person` oder `user` nach den Einträgen einer Person. Die Datei bekommt diese Person, deshalb entscheidet der Datenbestand, was darin stehen darf:
+
+- **`disclose(record, { db, actor, subject })`** liefert `{ data, others, internal }`. `subject` enthält alle IDs der Person (`person` und `user`). Entferne alles, was andere nennt, und zähle es in `others`. Entferne Text, den `actor`, also wer exportiert, nicht lesen darf (frage `ctx.access.canReadInternal`), und zähle ihn in `internal`. Die Daten müssen weiter zu `schema` passen; ein Feld, das du entfernen kannst, muss also `null` erlauben. Ein Datenbestand ohne `disclose` wird als nicht enthalten genannt, und seine Einträge werden nie weitergegeben.
+- **`summarize(record, options)`** bekommt den bereinigten Eintrag und liefert Markdown für die Person. Gib `options` (`locale` und `timeZone`) an deine Nachrichtenfunktionen weiter. `summarySection(titel, felder)` aus dem SDK schreibt eine Überschrift und eine Zeile je Feld, lässt leere Werte weg und maskiert den Text.
+
 **Die Aufbewahrung** bietet für jeden Datenbestand mit `purge` Regeln nach Alter an; überlege dir also `at` und die Wirkung gut. Ein Datenbestand mit der Eigentümerart `meetingType` bekommt Regeln je Sitzungsart. Ein Eintrag, der ein Protokoll mit rechtlicher Sperre nennt, wird nicht bereinigt, und eine Person, die ein Datenbestand als Eigentümer nennt, wird nicht durch eine Regel vergessen.
 
 **Die Datenbestände anderer aufrufen.** Ein Plugin, das mit den Daten des Kerns und anderer Plugins arbeitet, gibt im Manifest `datasetAccess` an: `"read"`, oder `"purge"` zum Lesen und Bereinigen. Admins sehen das auf der Plugin-Seite. Dann hat `ctx.datasets` diese Aufrufe; ohne die Angabe werfen sie einen `DatasetAccessError`:
@@ -335,6 +342,7 @@ datasets.register({
 - `all()` nennt die Datenbestände des Kerns (`core/<name>`) und der laufenden Plugins und was jeder unterstützt.
 - `list(key, query)` und `export(key, ids)` liefern Verweise und Einträge.
 - `titles(key, ids)` liefert einen kurzen Namen je Eintrag: den `title` des Datenbestands oder die ID.
+- `disclose(key, { ids, subject, actor, locale, timeZone })` liefert die Einträge dieser IDs so, wie die Person sie bekommen darf, mit `others`, `internal` und der `summary`. Einträge, die nicht zur Person gehören, fehlen; bei einem Datenbestand ohne `disclose` (`discloses` in `all()`) wirft der Aufruf einen Fehler.
 - `purge(key, { ids, actor, dryRun })` liefert die geänderten IDs. Der Host schreibt für eine Bereinigung, die etwas geändert hat, einen Eintrag ins Prüfprotokoll.
 
 Jeder Aufruf hat eine eigene Transaktion auf der Verbindung des Eigentümers. Er ist nie atomar mit deinen eigenen Änderungen; sorge also dafür, dass sich jeder Schritt wiederholen lässt.

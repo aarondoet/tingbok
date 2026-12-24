@@ -169,6 +169,7 @@ export default defineServer({
 		registerDatasets(ctx.datasets, {
 			protocol: (protocolId) => ctx.protocols.get(protocolId),
 			timeZone: () => ctx.time.getTimezone(),
+			access: ctx.access,
 		});
 		// The people plugin is a required dependency: it runs whenever this plugin does.
 		const required = () => {

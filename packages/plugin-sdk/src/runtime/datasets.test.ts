@@ -97,6 +97,7 @@ describe("listing the datasets", () => {
 				schemaVersion: 2,
 				importable: false,
 				summarizes: false,
+				discloses: false,
 				bulkExport: true,
 			},
 		]);
@@ -109,12 +110,14 @@ describe("listing the datasets", () => {
 				errors: [],
 			}),
 			summarize: () => "",
+			disclose: async () => ({ data: {}, others: 0, internal: 0 }),
 			bulkExport: false,
 		}).runner;
 		expect(full.all()[0]).toMatchObject({
 			purge: "forget",
 			importable: true,
 			summarizes: true,
+			discloses: true,
 			bulkExport: false,
 		});
 	});
@@ -244,12 +247,112 @@ describe("summarize", () => {
 	it("answers the dataset's summary in the given locale, or nothing without one", () => {
 		const summarize = vi.fn(() => "# A");
 		expect(
-			setup({ summarize }).runner.summarize(KEY, record("a"), { locale: "de" }),
+			setup({ summarize }).runner.summarize(KEY, record("a"), {
+				locale: "de",
+				timeZone: "UTC",
+			}),
 		).toBe("# A");
-		expect(summarize).toHaveBeenCalledWith(record("a"), { locale: "de" });
+		expect(summarize).toHaveBeenCalledWith(record("a"), {
+			locale: "de",
+			timeZone: "UTC",
+		});
 		expect(
-			setup().runner.summarize(KEY, record("a"), { locale: "en" }),
+			setup().runner.summarize(KEY, record("a"), {
+				locale: "en",
+				timeZone: "UTC",
+			}),
 		).toBeUndefined();
+	});
+});
+
+describe("disclose", () => {
+	const options = {
+		ids: ["a", "b"],
+		subject: { person: ["p-1"], user: ["u-1"] },
+		actor: { kind: "user", id: "admin" },
+		locale: "de",
+		timeZone: "UTC",
+	} as const;
+
+	it("refuses a dataset that does not say what may be given away", async () => {
+		await expect(setup().runner.disclose(KEY, options)).rejects.toMatchObject({
+			code: "unsupported",
+		});
+	});
+
+	it("answers the subject's records, reduced and summarized, and never another's", async () => {
+		const records: DatasetRecord[] = [
+			{
+				...record("a"),
+				owners: { person: ["p-1", "p-2"], protocol: ["r"], user: ["u-2"] },
+			},
+			{ ...record("b"), owners: { person: ["p-2"], protocol: ["r"] } },
+			{ ...record("c"), owners: { user: ["u-1"] } },
+			{ ...record("d"), owners: {} },
+		];
+		const disclose = vi.fn(async () => ({
+			data: { title: "less" },
+			others: 2,
+			internal: 1,
+		}));
+		const { runner } = setup({
+			export: async () => records,
+			disclose,
+			summarize: ({ data }, { locale, timeZone }) =>
+				`${(data as { title: string }).title} ${locale} ${timeZone}`,
+		});
+		expect(
+			await runner.disclose(KEY, { ...options, ids: ["a", "b", "c", "d"] }),
+		).toEqual([
+			{
+				...record("a"),
+				owners: { person: ["p-1"], protocol: ["r"], user: [] },
+				data: { title: "LESS" },
+				others: 2,
+				internal: 1,
+				summary: "LESS de UTC",
+			},
+			{
+				...record("c"),
+				owners: { user: ["u-1"] },
+				data: { title: "LESS" },
+				others: 2,
+				internal: 1,
+				summary: "LESS de UTC",
+			},
+		]);
+		expect(disclose).toHaveBeenCalledTimes(2);
+		expect(disclose).toHaveBeenCalledWith(
+			expect.objectContaining({ id: "a", data: { title: "A" } }),
+			{ db: TX, actor: options.actor, subject: options.subject },
+		);
+	});
+
+	it("has no summary without the dataset's own", async () => {
+		const { runner } = setup({
+			export: async () => [record("a")],
+			disclose: async ({ data }) => ({
+				data: data as never,
+				others: 0,
+				internal: 0,
+			}),
+		});
+		const [only] = await runner.disclose(KEY, { ...options, ids: ["a"] });
+		expect(only).not.toHaveProperty("summary");
+	});
+
+	it.each([
+		{ data: { title: 4 }, others: 0, internal: 0 },
+		{ data: { title: "a" }, others: -1, internal: 0 },
+		{ data: { title: "a" }, others: 0, internal: 0.5 },
+	])("treats the disclosure %j as a bug in the plugin", async (answer) => {
+		const { runner } = setup({
+			export: async () => [record("a")],
+			disclose: async () => answer as never,
+		});
+		await expect(
+			runner.disclose(KEY, { ...options, ids: ["a"] }),
+		).rejects.toBeInstanceOf(DatasetContractError);
 	});
 });
 
@@ -485,6 +588,13 @@ describe("a plugin's calls on every dataset", () => {
 			calls.list(KEY, { limit: 1 }),
 			calls.export(KEY, []),
 			calls.titles(KEY, []),
+			calls.disclose(KEY, {
+				ids: ["a"],
+				subject: { person: ["p-1"] },
+				actor: SYSTEM,
+				locale: "en",
+				timeZone: "UTC",
+			}),
 			calls.purge(KEY, { ids: ["a"], actor: SYSTEM }),
 		]) {
 			await expect(call).rejects.toThrow(DatasetAccessError);

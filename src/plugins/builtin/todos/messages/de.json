@@ -115,5 +115,12 @@
 	"search_facet_due": "Fälligkeit",
 	"docs_todo": "Ein Todo mit mehr Text, als in eine Zeile passt. Ein kurzes Todo ist eine Aufgabenzeile; beide sind dieselbe Art von Eintrag und haben dieselben Felder.",
 	"docs_todos": "Listet an dieser Stelle Todos aus früheren Protokollen auf. Die Liste ist immer aktuell und wird nicht im Text gespeichert.",
-	"dataset_todos": "Todos"
+	"dataset_todos": "Todos",
+	"export_todo": "Todo {$id} vom {$date :date}",
+	"export_text": "Text",
+	"export_tags": "Schlagwörter",
+	"export_due": "Fällig",
+	"export_day": "{$date :date}",
+	"export_protocol": "ID des Protokolls",
+	"export_withheld": "Interner Text, ausgelassen"
 }

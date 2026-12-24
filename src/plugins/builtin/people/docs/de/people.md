@@ -25,6 +25,26 @@ Die Seiten **Personen** und **Gruppen** in der Navigation sind für Admins und a
 
 Zusammenführen, Verknüpfen und Vergessen werden protokolliert und müssen bestätigt werden.
 
+## Daten einer Person exportieren
+
+Jede Person kann von dir wissen wollen, was über sie gespeichert ist, zum Beispiel nach der DSGVO. **Daten exportieren** auf der Karte der Person lädt eine ZIP-Datei herunter, die du weitergeben kannst:
+
+- `summary.md` zeigt die Daten in der Sprache der Person: der auf der Karte, sonst der ihres Kontos, sonst deiner.
+- Der Ordner `data` enthält dieselben Einträge vollständig als JSON-Dateien, eine je Art von Daten.
+- `manifest.json` nennt die Arten von Daten und die Zahl ihrer Einträge.
+
+Der Export sammelt, was Tingbok und seine Plugins über die Person, über alle in sie zusammengeführten Personen und über deren Konten speichern: den Eintrag im Verzeichnis, Mitgliedschaften in Gruppen, Aufgaben, Anträge, Anwesenheit, Mails, das Konto mit Einstellungen, Gruppen und Sitzungen, Kalenderkonten, Druckaufträge und Einträge im Audit-Protokoll. Passwörter und andere Geheimnisse sind nie enthalten.
+
+**Sieh die Datei durch, bevor du sie weitergibst.**
+
+- **Andere Personen** werden entfernt: Eine Gruppe zeigt nur die Mitgliedschaft dieser Person, eine Aufgabe unter den Zuständigen nur diese Person. Die Übersicht nennt die Zahl der entfernten Angaben. Freitexte wie eine Notiz oder der Text einer Aufgabe bleiben unverändert und können weiterhin andere nennen.
+- **Interne Texte** sind nur enthalten, wenn du sie selbst lesen darfst. Sonst steht der Eintrag ohne seinen Text da, und die Übersicht nennt die Zahl der ausgelassenen Texte. Soll die Person alles bekommen, lass jemanden exportieren, der sie lesen darf.
+- **Ein Plugin, das seine Daten nicht exportieren kann**, steht in der Übersicht unter „Nicht enthalten“.
+
+Der Export enthält nicht: den Text von Protokollen und wer welchen Teil geschrieben hat (auch namentliche Abstimmungen), die Termine verbundener Kalender und die Auswahl für einen Kalender-Feed, API-Schlüssel, den Text von Mails (Betreff, Adresse und Status sind enthalten), Mails an eine Adresse, die nicht mit der Person verknüpft ist, sowie Kopien in Kalendern und Backups.
+
+Eine vergessene Person lässt sich nicht exportieren. Es läuft immer nur ein Export. Jeder steht im Audit-Protokoll; die Datei selbst bleibt nicht auf dem Server.
+
 ## Gruppen
 
 Eine Gruppe hat ein Handle, einen Namen, eine optionale Beschreibung und Mitglieder mit optionaler **Rolle** (zum Beispiel `chair`). Gruppen enthalten nur Personen, keine anderen Gruppen. Eine Gruppe lässt sich zu ihren Mitgliedern auflösen, wahlweise nach Rolle gefiltert, ohne Doppelte und ohne zusammengeführte Personen.

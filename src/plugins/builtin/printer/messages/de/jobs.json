@@ -54,5 +54,9 @@
 	"jobs_failed": {
 		"message": "Die Druckaufträge konnten nicht geladen werden.",
 		"description": "Printer message jobs_failed."
+	},
+	"export_job": {
+		"message": "Druckauftrag vom {$at :datetime}",
+		"description": "A heading in the summary of a person export."
 	}
 }

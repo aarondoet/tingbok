@@ -5,6 +5,7 @@
 			"createGroup": "builtin:people.manage",
 			"createPerson": "builtin:people.manage",
 			"exportCsv": "builtin:people.manage",
+			"exportPerson": "builtin:people.manage",
 			"forgetPerson": "builtin:people.manage",
 			"getGroup": "builtin:people.read",
 			"getPerson": "builtin:people.manage",
@@ -167,5 +168,5 @@
 		}
 	},
 	"id": "builtin:people",
-	"version": "0.5.0"
+	"version": "0.6.0"
 }

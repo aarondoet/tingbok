@@ -115,5 +115,18 @@
 	"search_facet_due": "Due date",
 	"docs_todo": "A todo with more text than fits on one line. A short todo is a task line; both are the same kind of item and take the same fields.",
 	"docs_todos": "Lists todos from earlier protocols where the block stands. The list is always current and is not stored in the text.",
-	"dataset_todos": "Todos"
+	"dataset_todos": "Todos",
+	"export_todo": {
+		"message": "Todo {$id} of {$date :date}",
+		"description": "A heading in the summary of a person export"
+	},
+	"export_text": "Text",
+	"export_tags": "Tags",
+	"export_due": "Due",
+	"export_day": "{$date :date}",
+	"export_protocol": "ID of the protocol",
+	"export_withheld": {
+		"message": "Internal text, left out",
+		"description": "Stands for a text in the summary of a person export that the exporting user may not read"
+	}
 }

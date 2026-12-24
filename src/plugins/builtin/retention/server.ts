@@ -2,6 +2,7 @@ import { defineServer, HookAbort, type PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
+import { EXEMPT_REASONS } from "./decisions.ts";
 import { type DueDeps, duePages } from "./due.ts";
 import { m } from "./i18n.gen.js";
 import manifest, { globalSettings } from "./manifest.ts";
@@ -72,9 +73,7 @@ const declared = {
 					key: v.string(),
 					label: v.string(),
 					effect: v.optional(v.picklist(["delete", "forget"])),
-					exempt: v.optional(
-						v.picklist(["configuration", "protocol", "unsupported"]),
-					),
+					exempt: v.optional(v.picklist(EXEMPT_REASONS)),
 					byType: v.boolean(),
 					byStatus: v.boolean(),
 					policies,

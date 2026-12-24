@@ -3,11 +3,20 @@
  * instance export, which holds the texts, and cannot be purged: a motion follows its protocols. A motion belongs to
  * the people its occurrences name as proposers, now or earlier, and its age counts from the day it was raised.
  */
-import type { DatasetRef, Datasets, PluginDb } from "@tingbok/plugin-sdk";
+import {
+	type DatasetActor,
+	type DatasetRef,
+	type Datasets,
+	type PluginDb,
+	summarySection,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, eq, exists, gt, inArray, or } from "drizzle-orm";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+import type { MotionStatus } from "./block.ts";
+import { STATUS_NAMES } from "./labels.ts";
+import type { MotionState } from "./model.ts";
 import { motion, motionOccurrence } from "./schema.ts";
 
 /** What the dataset needs of the plugin's context. */
@@ -15,6 +24,12 @@ export type DatasetPorts = {
 	/** The person a handle stands for now; undefined for a plain name and without the people plugin. */
 	personOf(handle: string): Promise<string | undefined>;
 	timeZone(): Promise<string>;
+	/** What the actor may see of a motion, and whether some occurrence is hidden; undefined when they see none. */
+	seenBy(
+		db: PluginDb,
+		actor: DatasetActor,
+		motionId: string,
+	): Promise<{ state: MotionState; partly: boolean } | undefined>;
 };
 
 const MotionData = v.object({
@@ -27,7 +42,8 @@ const MotionData = v.object({
 	/** Handles or names, as written; a name alone names no person of the registry. */
 	proposers: v.array(v.string()),
 	tags: v.array(v.string()),
-	body: v.string(),
+	/** Null in a person export when the exporting user may not read the motion. */
+	body: v.nullable(v.string()),
 });
 
 type Row = typeof motion.$inferSelect;
@@ -93,6 +109,69 @@ export function registerDatasets(
 		schemaVersion: 1,
 		schema: MotionData,
 		bulkExport: false,
+		// The exporting user gets what the motion's page shows them, and of its proposers only the person.
+		async disclose({ id, data }, { db, actor, subject }) {
+			const seen = await ports.seenBy(db, actor, id);
+			if (seen === undefined) {
+				return {
+					data: {
+						...data,
+						status: null,
+						category: null,
+						proposers: [],
+						tags: [],
+						body: null,
+					},
+					others: 0,
+					internal: 1,
+				};
+			}
+			const { state, partly } = seen;
+			const own: string[] = [];
+			for (const name of state.proposers) {
+				const person = await ports.personOf(name);
+				if (person !== undefined && subject.person?.includes(person)) {
+					own.push(name);
+				}
+			}
+			return {
+				data: {
+					...data,
+					status: state.status ?? null,
+					category: partly ? (state.category ?? null) : data.category,
+					proposers: own,
+					tags: state.tags,
+					body: state.body,
+				},
+				others: state.proposers.length - own.length,
+				internal: Number(partly),
+			};
+		},
+		summarize({ id, data }, options) {
+			return summarySection(
+				m.export_motion(
+					{ id, date: Temporal.PlainDate.from(data.createdOn.slice(0, 10)) },
+					options,
+				),
+				[
+					[
+						m.export_text({}, options),
+						data.body ?? m.export_withheld({}, options),
+					],
+					[
+						m.status_label({}, options),
+						data.status !== null
+							? STATUS_NAMES[data.status as MotionStatus]({}, options)
+							: data.body !== null
+								? m.status_undecided({}, options)
+								: null,
+					],
+					[m.filter_category({}, options), data.category],
+					[m.search_facet_tags({}, options), data.tags.join(", ")],
+					[m.export_protocol({}, options), data.originProtocolId],
+				],
+			);
+		},
 		// People are found through their handles and the age is a wall-clock day, so both are compared here: a page
 		// may answer fewer references than asked for, with a cursor.
 		async list({ cursor, limit, owner, olderThan }, { db }) {

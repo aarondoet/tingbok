@@ -313,12 +313,14 @@ datasets.register({
 	export: async (ids, { db }) => records,
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
-	summarize: (record, { locale }) => `## ${record.data.title}`, // optional, Markdown
+	disclose: async ({ data }, { db, actor, subject }) => ({ data, others: 0, internal: 0 }), // optional
+	summarize: ({ data }, options) =>
+		summarySection(m.note({}, options), [[m.note_title({}, options), data.title]]), // optional, Markdown
 	title: (record) => record.data.title, // optional, a short name for lists
 });
 ```
 
-- A **record** is `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` is the instant its age is measured from, and you document what it means for your dataset (a meeting date, the last activity, a sending time). `owners` lists the ids of the persons, protocols or meeting types it belongs to. `data` holds JSON values only and matches `schema`. The schema is the documented shape of the export.
+- A **record** is `{ id, at, owners, createdAt?, updatedAt?, data }`. `at` is the instant its age is measured from, and you document what it means for your dataset (a meeting date, the last activity, a sending time). `owners` lists the ids of what it belongs to, by kind: `person`, `protocol`, `meetingType` or `user` (the id of an account). `data` holds JSON values only and matches `schema`. The schema is the documented shape of the export.
 - **`list`** answers one page of references (`{ id, at, owners }`), at most `limit` (1 to 1000), and a `cursor` when there are more. It keeps to the query: only the given owner's records, and only records whose `at` is earlier than `olderThan`.
 - **`export`** answers the records of the ids it is given and leaves out unknown ids.
 - **`purge`** applies its effect and answers the ids it changed. `delete` removes the records. `forget` removes the personal data, after which a record is no longer listed for its person, and needs the owner kind `person`. An id already purged is skipped.
@@ -327,6 +329,11 @@ datasets.register({
 
 **The data export** of the administration area writes every dataset of the running plugins to `data/<ns>.<name>/<dataset>.jsonl`, one record per line, for admins only. Never put a password, a token or another secret into `data`. Data that is rebuilt from the protocols' text (a projection) is not exported: set `bulkExport: false` on its dataset. The dataset is still worth having, because it shows which people the data names.
 
+**The export of a person's data** (on the person card of the People plugin) asks every dataset with the owner kind `person` or `user` for the records of one person. The file is given to that person, so the dataset decides what may be in it:
+
+- **`disclose(record, { db, actor, subject })`** answers `{ data, others, internal }`. `subject` holds every id of the person (`person` and `user`). Remove everything that names someone else and count it in `others`. Remove text that `actor`, the user who exports, may not read (ask `ctx.access.canReadInternal`) and count it in `internal`. The data must still match `schema`, so make a field you may remove nullable. A dataset without `disclose` is named as not included, and its records are never passed on.
+- **`summarize(record, options)`** gets the disclosed record and answers Markdown for the person. Pass `options` (`locale` and `timeZone`) on to your message functions. `summarySection(title, fields)` from the SDK writes a heading and one line per field, leaves out empty values and escapes the text.
+
 **Retention** offers rules by age for every dataset with a `purge`, so think about `at` and the effect. A dataset with the owner kind `meetingType` gets rules per meeting type. A record that lists a protocol under a legal hold is not purged, and a person whom a dataset lists as an owner is not forgotten by a rule.
 
 **Calling the datasets of others.** A plugin that works on the data of core and of other plugins declares `datasetAccess` in its manifest: `"read"`, or `"purge"` for reading and purging. Admins see it on the plugin page. Then `ctx.datasets` has these calls; without the declaration they throw a `DatasetAccessError`:
@@ -334,6 +341,7 @@ datasets.register({
 - `all()` lists the datasets of core (`core/<name>`) and of the running plugins, with what each supports.
 - `list(key, query)` and `export(key, ids)` answer references and records.
 - `titles(key, ids)` answers a short name per record: the dataset's `title`, or the id.
+- `disclose(key, { ids, subject, actor, locale, timeZone })` answers the records of these ids as the subject may get them, with `others`, `internal` and the `summary`. It leaves out records that do not belong to the subject and throws for a dataset without `disclose` (`discloses` in `all()`).
 - `purge(key, { ids, actor, dryRun })` answers the ids that were changed. The host writes an audit entry for a purge that changed something.
 
 Each call has a transaction of its own on the connection of the dataset's owner. It is never atomic with your own writes, so make every step repeatable.

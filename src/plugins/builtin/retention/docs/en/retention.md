@@ -58,6 +58,7 @@ If you turn the plugin off, its holds no longer apply, and no run takes place. T
 
 - **The audit log.** The operator sets its age with `AUDIT_RETENTION_DAYS`. When a person is forgotten, the log keeps the old name, email and note until its entries are purged.
 - **The mail log.** It has a setting of its own in the Mail plugin.
+- **Print jobs.** The Printer plugin keeps the list of its jobs.
 - **Copies elsewhere**: backups, sent mail, calendar entries, downloaded PDFs and exports.
 
 Every change of a rule, exemption, hold and every purge is in the audit log.

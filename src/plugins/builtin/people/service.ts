@@ -51,7 +51,8 @@ export type PeopleErrorCode =
 	| "forgotten"
 	| "archive-denied"
 	| "group-member-unknown"
-	| "merged";
+	| "merged"
+	| "export-busy";
 
 export class PeopleError extends Error {
 	override name = "PeopleError";

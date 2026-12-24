@@ -147,7 +147,7 @@ describe("the server context", () => {
 			users: ["get", "list", "search", "withGroups"],
 			secrets: ["seal", "open"],
 			http: ["fetch"],
-			datasets: ["all", "list", "export", "titles", "purge"],
+			datasets: ["all", "list", "export", "titles", "disclose", "purge"],
 		};
 		for (const [service, methods] of Object.entries(missing)) {
 			for (const method of methods) {

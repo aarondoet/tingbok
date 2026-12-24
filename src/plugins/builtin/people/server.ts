@@ -17,6 +17,7 @@ import {
 	ROW_STATUSES,
 } from "./csv-import.ts";
 import { registerDatasets } from "./datasets.ts";
+import { exportPerson } from "./person-export.ts";
 import { guestAssign } from "./identity.ts";
 import { MAX_WEIGHT, PERSON_KINDS } from "./schema.ts";
 import {
@@ -203,6 +204,19 @@ const declared = {
 		output: result(v.null()),
 	},
 	forgetPerson: { input: v.object({ personId }), output: result(v.null()) },
+	exportPerson: {
+		input: v.object({ personId }),
+		output: result(
+			v.object({
+				filename: v.string(),
+				/** The archive's bytes in base64. */
+				zip: v.string(),
+				others: v.number(),
+				internal: v.number(),
+				notIncluded: v.array(v.string()),
+			}),
+		),
+	},
 	searchAccounts: {
 		input: v.object({ query: v.string() }),
 		output: v.array(
@@ -674,6 +688,26 @@ export default defineServer({
 				attempt(db, async (tx) => {
 					await service.forgetPerson(tx, input.personId, actorOf(actor));
 					return null;
+				}),
+		});
+		actions.define("exportPerson", {
+			...declared.exportPerson,
+			permission: "builtin:people.manage",
+			handler: (input, { db, actor }) =>
+				attempt(db, async (tx) => {
+					const { zip, ...rest } = await exportPerson(
+						{
+							service,
+							datasets: ctx.datasets,
+							users: ctx.users,
+							audit: (inner, entry) => ctx.audit.write(inner, entry),
+							timeZone: () => ctx.time.getTimezone(),
+							now: () => Temporal.Now.instant(),
+						},
+						tx,
+						{ personId: input.personId, actor },
+					);
+					return { ...rest, zip: zip.toString("base64") };
 				}),
 		});
 		actions.define("searchAccounts", {

@@ -41,7 +41,7 @@ export type DatasetView = {
 	/** What a purge does; absent for a dataset no policy can be given for. */
 	effect?: "delete" | "forget";
 	/** Why there is no policy: decided for our own datasets, `unsupported` for another plugin's. */
-	exempt?: ExemptReason | "unsupported";
+	exempt?: ExemptReason;
 	byType: boolean;
 	byStatus: boolean;
 	policies: Policy[];

@@ -53,6 +53,8 @@
 	"exempt_column_reason": "Grund",
 	"exempt_configuration": "Konfiguration der Instanz, die nicht veraltet.",
 	"exempt_protocol": "Wird mit seinem Protokoll gelöscht.",
+	"exempt_account": "Gehört zu einem Konto und wird mit ihm gelöscht.",
+	"exempt_log": "Ein Protokoll mit eigener Altersgrenze, siehe unten.",
 	"exempt_unsupported": "Das Plugin bietet kein Löschen an.",
 	"exempt_audit": "Das Prüfprotokoll gehört nicht dazu: Sein Alter legt der Betreiber mit AUDIT_RETENTION_DAYS fest. Es enthält auch die alten Angaben vergessener Personen.",
 	"exempt_mail": "Das Mail-Protokoll hat eine eigene Einstellung beim Plugin E-Mail.",

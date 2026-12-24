@@ -15,6 +15,8 @@
 	const reasonText: Record<Row["reason"], () => string> = {
 		configuration: m.exempt_configuration,
 		protocol: m.exempt_protocol,
+		account: m.exempt_account,
+		log: m.exempt_log,
 		unsupported: m.exempt_unsupported,
 	};
 </script>

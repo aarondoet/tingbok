@@ -37,6 +37,8 @@ it("exports the authoring helpers and runtime values", () => {
 			"parseOutboundPolicy",
 			"readOutboundPolicy",
 			"satisfiesRange",
+			"summarySection",
+			"summaryText",
 			"syntaxContributions",
 			"validateManifest",
 		].sort(),

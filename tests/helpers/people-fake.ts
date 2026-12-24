@@ -206,6 +206,14 @@ export function createPeopleFake() {
 				});
 				return ok();
 			}
+			case "exportPerson":
+				return ok({
+					filename: `${input.personId}.zip`,
+					zip: btoa("PK-zip"),
+					others: 0,
+					internal: 0,
+					notIncluded: [],
+				});
 			case "searchAccounts":
 				return [
 					{

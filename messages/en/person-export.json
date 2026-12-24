@@ -1,0 +1,48 @@
+{
+	"dataset_core_user_groups": {
+		"message": "Groups from the identity provider",
+		"description": "A kind of data in a person export"
+	},
+	"dataset_core_sessions": {
+		"message": "Sessions",
+		"description": "A kind of data in a person export: the browsers an account is signed in with"
+	},
+	"dataset_core_audit_log": {
+		"message": "Audit log",
+		"description": "A kind of data in a person export"
+	},
+	"person_export_account": {
+		"message": "User account",
+		"description": "A heading in the summary of a person export"
+	},
+	"person_export_name": "Name",
+	"person_export_email": "Email",
+	"person_export_username": "Username",
+	"person_export_language": "Language",
+	"person_export_id": "ID",
+	"person_export_created": "Created",
+	"person_export_last_active": "Last active",
+	"person_export_settings": "Settings",
+	"person_export_secrets": "Secret settings that are set (values not included)",
+	"person_export_at": {
+		"message": "{$at :datetime}",
+		"description": "A date and time in the summary of a person export"
+	},
+	"person_export_plugin_settings": "Settings of the plugin {$plugin}",
+	"person_export_groups": {
+		"message": "Groups",
+		"description": "A heading in the summary of a person export"
+	},
+	"person_export_group_names": "Member of",
+	"person_export_session": "Signed in {$at :datetime}",
+	"person_export_ip": "IP address",
+	"person_export_browser": "Browser",
+	"person_export_audit": {
+		"message": "{$at :datetime}: {$action}",
+		"description": "A heading in the summary of a person export: when, and the action's technical name"
+	},
+	"person_export_target": {
+		"message": "Concerns",
+		"description": "What an audit entry is about, by its technical name"
+	}
+}

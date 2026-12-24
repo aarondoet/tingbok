@@ -94,5 +94,17 @@
 	"log_failed": {
 		"message": "The delivery log could not be loaded.",
 		"description": "Error shown when the delivery log cannot be loaded."
+	},
+	"dataset_deliveries": {
+		"message": "Mails",
+		"description": "The mail log as a kind of data, in the retention rules and a person export."
+	},
+	"export_mail": {
+		"message": "Mail of {$at :datetime}",
+		"description": "A heading in the summary of a person export."
+	},
+	"export_requested": {
+		"message": "Mail to someone else, asked for on {$at :datetime}",
+		"description": "A heading in the summary of a person export."
 	}
 }

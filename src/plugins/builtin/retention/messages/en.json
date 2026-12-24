@@ -53,6 +53,8 @@
 	"exempt_column_reason": "Reason",
 	"exempt_configuration": "Configuration of the instance, which does not age.",
 	"exempt_protocol": "Goes with its protocol.",
+	"exempt_account": "Belongs to an account and goes with it.",
+	"exempt_log": "A log with an age limit of its own, see below.",
 	"exempt_unsupported": "Its plugin offers no deletion.",
 	"exempt_audit": "The audit log is not covered here: the operator sets its age with AUDIT_RETENTION_DAYS. It also keeps the old values of people who were forgotten.",
 	"exempt_mail": "The mail log has a setting of its own in the settings of the Mail plugin.",

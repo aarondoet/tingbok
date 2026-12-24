@@ -150,5 +150,9 @@
 	"weighted_votes_hint": "Dafür, dagegen und enthalten als summierte Gewichte, etwa 120/30/10. Namentliche Stimmen werden von selbst summiert.",
 	"casting_label": "Stichentscheid der Sitzungsleitung",
 	"casting_none": "Keiner",
-	"dataset_motions": "Anträge"
+	"dataset_motions": "Anträge",
+	"export_motion": "Antrag {$id} vom {$date :date}",
+	"export_text": "Text",
+	"export_protocol": "ID des Protokolls",
+	"export_withheld": "Interner Text, ausgelassen"
 }
