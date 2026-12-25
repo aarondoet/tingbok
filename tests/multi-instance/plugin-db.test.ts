@@ -50,7 +50,9 @@ it("relays each plugin event to the core outbox once, across both instances", as
 		call<{ relayed: number }>(a!.url, "op=relay"),
 		call<{ relayed: number }>(b!.url, "op=relay"),
 	]);
-	expect(onA.relayed + onB.relayed).toBe(40);
+	// The relay counts every plugin's events, and the search plugin adds one of its own some seconds after the
+	// start. That each event of this plugin arrived once is what the outbox shows.
+	expect(onA.relayed + onB.relayed).toBeGreaterThanOrEqual(40);
 	const [row] = await database.sql`
 		SELECT count(*)::int AS n FROM event_outbox WHERE name = 'fixture:multi.ping'`;
 	expect(row!.n).toBe(40);

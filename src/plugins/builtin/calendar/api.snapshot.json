@@ -17,13 +17,15 @@
 			"saveSettings": "builtin:calendar.manage",
 			"saveSharedAccount": "builtin:calendar.manage",
 			"saveSourceKind": "builtin:calendar.read",
+			"saveTypeSettings": "core:meeting-type.manage",
 			"setCalendar": "builtin:calendar.read",
 			"settings": "builtin:calendar.manage",
 			"sharedAccounts": "builtin:calendar.manage",
 			"sharedCalendarNames": "builtin:calendar.shared-names",
 			"sourceKinds": "builtin:calendar.read",
 			"testAccount": "builtin:calendar.read",
-			"turnOffFeed": "builtin:calendar.read"
+			"turnOffFeed": "builtin:calendar.read",
+			"typeSettings": "core:meeting-type.manage"
 		},
 		"events": {},
 		"exports": {
@@ -168,5 +170,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.6.0"
+	"version": "0.7.0"
 }

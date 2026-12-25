@@ -429,13 +429,14 @@ export interface TypeReader {
 	): Promise<TypeSummary[]>;
 	/**
 	 * Who may read a type's protocols, for a plugin that addresses them (a calendar audience): `everyone` when the
-	 * type's public list is empty, so every signed-in user may read it; otherwise `groups`, the SSO groups of the
-	 * public, internal, editorial and manage lists. `undefined` for an unknown type. The system actor only.
+	 * type's public list is empty, so every signed-in user may read it. `groups` holds the SSO groups of the public,
+	 * internal, editorial and manage lists in both cases, so check `everyone` first: the groups are all the readers
+	 * only when it is false. `undefined` for an unknown type. The system actor only.
 	 */
 	readers(typeId: string): Promise<TypeReaders | undefined>;
 }
 
-/** The readers of a meeting type: everyone signed in, or the SSO groups named on its access lists. */
+/** The readers of a meeting type: whether everyone signed in reads it, and the SSO groups named on its access lists. */
 export interface TypeReaders {
 	everyone: boolean;
 	groups: string[];

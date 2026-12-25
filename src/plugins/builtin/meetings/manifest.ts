@@ -66,14 +66,14 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.9.0",
+	version: "0.10.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
 	// Calendar events are written through the calendar plugin only; without it meetings work as before. Without
 	// motions an approval is set by hand only (no approval motion).
 	dependencies: {
-		optional: { "builtin:calendar": "^0.6.0", "builtin:motions": "^0.7.0" },
+		optional: { "builtin:calendar": "^0.7.0", "builtin:motions": "^0.7.0" },
 	},
 	// Another plugin may supply the online meeting URL of a meeting (one that runs the rooms).
 	hookPoints: [{ name: "meeting.url", modes: ["resolve"] }],

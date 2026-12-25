@@ -29,5 +29,12 @@
 		"message": "Gemeinsamer Kalender",
 		"description": "Bezeichnung der Einstellung eines Besprechungstyps, die den gemeinsamen Kalender für dessen Termine nennt."
 	},
-	"docs_calendar": "Listet die nächsten Termine gemeinsamer Kalender auf. Der Zeitraum ist eine ISO-Dauer ab dem Datum des Protokolls, zum Beispiel P30D (30 Tage)."
+	"docs_calendar": "Listet die nächsten Termine gemeinsamer Kalender auf. Der Zeitraum ist eine ISO-Dauer ab dem Datum des Protokolls, zum Beispiel P30D (30 Tage).",
+	"type_settings_hint": {
+		"message": "Der Team-Kalender, der die Sitzungen dieser Art erhält. Eine neue Auswahl verschiebt auch die kommenden.",
+		"description": "Hinweis unter dem gemeinsamen Kalender im Formular der Sitzungsart."
+	},
+	"type_settings_loading": "Die Kalendereinstellungen werden geladen…",
+	"type_settings_load_failed": "Die Kalendereinstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die Kalendereinstellungen wurden gespeichert."
 }

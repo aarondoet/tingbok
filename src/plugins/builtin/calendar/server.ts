@@ -6,7 +6,7 @@ import {
 	type PluginDb,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	calendarsFor,
@@ -67,9 +67,11 @@ import {
 	reconcileBatch,
 	removeSource,
 	type SourceEnv,
+	type StoredPayload,
 	upsertSource,
 } from "./source.ts";
 import type {
+	CalendarAudience,
 	CalendarEventInput,
 	CalendarExports,
 	TimezoneContext,
@@ -82,6 +84,8 @@ const PERMISSION_READ = "builtin:calendar.read";
 const PERMISSION_CREATE = "builtin:calendar.create-event";
 const PERMISSION_MANAGE = "builtin:calendar.manage";
 const PERMISSION_SHARED_NAMES = "builtin:calendar.shared-names";
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
 const PLUGIN_ID = "builtin:calendar";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
@@ -210,6 +214,15 @@ const declared = {
 			v.object({ id: v.string(), displayName: v.string(), push: v.boolean() }),
 		),
 	},
+	// The section of the meeting type form: the type's shared calendar, an empty text for none.
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: v.object({ sharedCalendarId: v.string() }),
+	},
+	saveTypeSettings: {
+		input: v.object({ typeId: v.string(), sharedCalendarId: v.string() }),
+		output: v.object({}),
+	},
 	saveSharedAccount: {
 		input: v.object({ id: v.optional(id), ...accountInput.entries }),
 		output: accountViewSchema,
@@ -307,12 +320,6 @@ const declared = {
 	},
 };
 
-/** The meeting type a time zone context names, if it names one. */
-function typeIdOf(context: unknown): string | undefined {
-	const typeId = (context as { typeId?: unknown } | null | undefined)?.typeId;
-	return typeof typeId === "string" ? typeId : undefined;
-}
-
 /** The time zone-free instant of now, as the job and the rows store it. */
 const nowInstant = () => Temporal.Now.instant();
 
@@ -325,15 +332,19 @@ export default defineServer({
 		const settings = ctx.settings.global;
 		const readGlobal = async () =>
 			v.parse(globalSettings, await settings.get());
-		// The shared calendar of the meeting type a source event names in its time zone context, if one is set.
+		// The meeting type of a source event: the one its time zone context names, else the type of the protocol it names.
+		const typeIdOf = async (context: unknown): Promise<string | undefined> => {
+			const { typeId, protocolId } = (context ?? {}) as TimezoneContext;
+			if (typeId !== undefined || protocolId === undefined) return typeId;
+			return (await ctx.protocols.get(protocolId))?.typeId;
+		};
+		// The shared calendar a meeting type sends its events to, if one is set.
+		const sharedCalendarOfType = async (typeId: string) =>
+			v.parse(typeSettings, await ctx.settings.type(typeId).get())
+				.sharedCalendarId;
 		const sharedCalendarOf = async (context: unknown) => {
-			const typeId = typeIdOf(context);
-			if (typeId === undefined) return undefined;
-			const values = v.parse(
-				typeSettings,
-				await ctx.settings.type(typeId).get(),
-			);
-			return values.sharedCalendarId;
+			const typeId = await typeIdOf(context);
+			return typeId === undefined ? undefined : sharedCalendarOfType(typeId);
 		};
 
 		/** A check that a kind is registered (events of an unknown kind are refused). */
@@ -646,10 +657,12 @@ export default defineServer({
 			kindKey?: string;
 			everyone?: boolean;
 			groups?: string[];
+			/** The events of this meeting type that go to its shared calendar and start today or later. */
+			typeId?: string;
 		};
 		/**
 		 * Reconciles the stored events one page at a time: all of them, or those of one kind, or those whose
-		 * audience names a group or everyone. A resync changes no event, so it needs no outbox point: it queues
+		 * audience names a group or everyone, or the upcoming ones of a meeting type. A resync changes no event, so it needs no outbox point: it queues
 		 * the first batch of each event as a job. While that job waits, another resync of the event adds none,
 		 * because the batch reads the event, its audience and the users' choices when it runs.
 		 */
@@ -658,13 +671,20 @@ export default defineServer({
 			const filtered =
 				job.kindKey !== undefined ||
 				job.everyone === true ||
-				job.groups !== undefined;
+				job.groups !== undefined ||
+				job.typeId !== undefined;
+			const today = nowInstant()
+				.toZonedDateTimeISO(await ctx.time.getTimezone())
+				.toPlainDate()
+				.toString();
 			const rows = await ctx.db
 				.select({
 					sourceKey: sourceEvent.sourceKey,
 					audience: sourceEvent.audience,
 					pluginId: sourceEvent.pluginId,
 					kind: sourceEvent.kind,
+					payload: sourceEvent.payload,
+					context: sourceEvent.context,
 				})
 				.from(sourceEvent)
 				.where(
@@ -675,10 +695,7 @@ export default defineServer({
 				.orderBy(sourceEvent.sourceKey)
 				.limit(pageSize);
 			for (const row of rows) {
-				const audience = row.audience as {
-					everyone?: boolean;
-					groups?: string[];
-				};
+				const audience = row.audience as CalendarAudience;
 				const matches =
 					!filtered ||
 					(job.kindKey !== undefined &&
@@ -687,7 +704,11 @@ export default defineServer({
 					(job.groups !== undefined &&
 						(audience.groups ?? []).some((group) =>
 							job.groups!.includes(group),
-						));
+						)) ||
+					(job.typeId !== undefined &&
+						audience.sharedCalendar === true &&
+						(row.payload as StoredPayload).start.slice(0, 10) >= today &&
+						(await typeIdOf(row.context)) === job.typeId);
 				if (matches) {
 					await ctx.jobs.enqueue(
 						"reconcile",
@@ -722,6 +743,15 @@ export default defineServer({
 				"resync",
 				{ everyone: true },
 				{ key: "resync-everyone" },
+			);
+		});
+		// A type's events move to its new shared calendar: a resync writes them there and removes them from the old one.
+		ctx.hooks.after("settings.changed", async (change) => {
+			if (change.pluginId !== ctx.id || change.scope !== "meetingType") return;
+			await ctx.jobs.enqueue(
+				"resync",
+				{ typeId: change.scopeId! },
+				{ key: `resync-type:${change.scopeId!}` },
 			);
 		});
 		ctx.hooks.after("user.deleted", async ({ userId }) => {
@@ -891,6 +921,51 @@ export default defineServer({
 						push: calendar.push,
 					})),
 				),
+		});
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => ({
+				sharedCalendarId: (await sharedCalendarOfType(typeId)) ?? "",
+			}),
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId, sharedCalendarId }, { db, actor }) => {
+				const stored = (await sharedCalendarOfType(typeId)) ?? "";
+				// An unchanged choice is kept, also when its calendar stopped receiving events meanwhile.
+				if (sharedCalendarId === stored) return {};
+				if (sharedCalendarId !== "") {
+					const [found] = await db
+						.select({ id: calendar.id })
+						.from(calendar)
+						.where(
+							and(
+								eq(calendar.id, sharedCalendarId),
+								isNull(calendar.ownerId),
+								eq(calendar.push, true),
+							),
+						);
+					if (found === undefined) {
+						throw new ActionAbort(m.error_calendar_not_found);
+					}
+				}
+				// `null` clears a setting.
+				await ctx.settings
+					.type(typeId)
+					.set({ sharedCalendarId: sharedCalendarId || null } as never);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return {};
+			},
 		});
 
 		ctx.actions.define("saveSharedAccount", {

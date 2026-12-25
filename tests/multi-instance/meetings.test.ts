@@ -7,7 +7,8 @@ import { PUBLIC_URL } from "./session.ts";
 /*
  * `builtin:meetings` on two instances: a draft with a meeting block is compiled on both at once. The compile
  * is serialised per protocol, so the block gets one number, the meeting is recorded once, and the planned
- * protocol it creates is created once, whichever instance runs the compile hook.
+ * protocol it creates is created once, whichever instance runs the compile hook. The calendar events of a type's
+ * coming protocols follow its settings, whichever instance they were changed on.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -35,9 +36,15 @@ const protocolId = protocol!.id as string;
  * Activates the meetings plugin on an instance (the test route's admin command). The people and attendance
  * plugins stay on: the route cannot disable people while attendance depends on it.
  */
-async function activate(url: string): Promise<void> {
+async function activate(url: string, ...others: string[]): Promise<void> {
+	const plugins = [
+		"builtin:people",
+		"builtin:attendance",
+		...others,
+		"builtin:meetings",
+	];
 	const response = await fetch(
-		`${url}/test/plugin-pages?active=${encodeURIComponent("builtin:people,builtin:attendance,builtin:meetings")}`,
+		`${url}/test/plugin-pages?${new URLSearchParams({ active: plugins.join(",") })}`,
 	);
 	expect(response.status).toBe(200);
 }
@@ -170,4 +177,70 @@ it("serialises an approval set on two instances at once: one row, and each chang
 		),
 	);
 	expect(rows[0]!.kind).toBe("circulation");
+});
+
+it("lets the calendar events of coming protocols follow the type's settings, changed on two instances at once", async () => {
+	for (const { url } of [a!, b!]) await activate(url, "builtin:calendar");
+	// raw-sql: a type of its own with two coming protocols and one that is over, which no hook has seen.
+	const [own] = await database.sql`
+		INSERT INTO meeting_type (name, short_name) VALUES ('Events', 'EV') RETURNING id`;
+	const ownId = own!.id as string;
+	await announceMeetingType([a!, b!], ownId);
+	const added = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, starts_at_local)
+		VALUES ('ev-2999-01-01', ${ownId}, 'planned', '2999-01-01 19:00:00'),
+			('ev-2999-02-01', ${ownId}, 'planned', '2999-02-01 19:00:00'),
+			('ev-2000-01-01', ${ownId}, 'planned', '2000-01-01 19:00:00')
+		RETURNING id, slug`;
+	const coming = added
+		.filter((row) => (row.slug as string).startsWith("ev-2999"))
+		.map((row) => `builtin:meetings/meeting:${row.id as string}`)
+		.sort();
+	const set = async (url: string, patch: Record<string, unknown>) => {
+		const response = await fetch(
+			`${url}/test/meetings?${new URLSearchParams({ op: "type-settings", type: ownId, patch: JSON.stringify(patch) })}`,
+		);
+		expect(response.status).toBe(200);
+	};
+	/** The events of the type's protocols, as the calendar plugin holds them. */
+	const events = async () =>
+		(
+			await database.sql`
+				SELECT source_key, audience, removed FROM plugin_builtin_calendar.source_event
+				WHERE source_key IN ${database.sql(added.map((row) => `builtin:meetings/meeting:${row.id as string}`))}
+				ORDER BY source_key`
+		).map((row) => ({ ...row }));
+	const settled = (groups: string[], removed: boolean) =>
+		until(async () => {
+			const found = await events();
+			return (
+				found.length === coming.length &&
+				found.every(
+					(event) =>
+						event.removed === removed &&
+						(event.audience as { groups: string[] }).groups.join() ===
+							groups.join(),
+				)
+			);
+		}, 30_000);
+
+	await set(a!.url, { calendarAudience: "groups", calendarGroups: ["board"] });
+	await settled(["board"], false);
+	expect((await events()).map((event) => event.source_key)).toEqual(coming);
+
+	// Both instances change the groups at once: the events end with whichever was stored last.
+	await Promise.all([
+		set(a!.url, { calendarGroups: ["staff"] }),
+		set(b!.url, { calendarGroups: ["guests"] }),
+	]);
+	// raw-sql: the type's stored settings, which the events must match.
+	const [row] = await database.sql`
+		SELECT plugin_config FROM meeting_type WHERE id = ${ownId}`;
+	const { calendarGroups } = (
+		row!.plugin_config as Record<string, { calendarGroups: string[] }>
+	)["builtin:meetings"]!;
+	await settled(calendarGroups, false);
+
+	await set(b!.url, { pushToCalendars: false });
+	await settled(calendarGroups, true);
 });

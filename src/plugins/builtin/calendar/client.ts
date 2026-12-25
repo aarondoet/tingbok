@@ -3,6 +3,7 @@ import AdminCalendars from "./AdminCalendars.svelte";
 import BlockEvents from "./BlockEvents.svelte";
 import CalendarBadge from "./CalendarBadge.svelte";
 import CalendarPicker from "./CalendarPicker.svelte";
+import CalendarTypeSettings from "./CalendarTypeSettings.svelte";
 import EventForm from "./EventForm.svelte";
 import EventList from "./EventList.svelte";
 import EventRow from "./EventRow.svelte";
@@ -16,6 +17,8 @@ export default defineClient(({ ui }) => {
 	ui.settingsPanel("user", UserCalendars);
 	ui.settingsPanel("admin", AdminCalendars);
 	ui.settingWidget("calendar-shared", SharedCalendarWidget);
+	// The meeting type form: the type's shared calendar, after the section of the meetings plugin.
+	ui.slot("type.form.section", CalendarTypeSettings, { order: 30 });
 	// "My upcoming" on the dashboard: the user's own events, from the calendars they chose to show.
 	ui.dashboardWidget(UpcomingWidget);
 	// The "Upcoming" block, under its name and its alias: a renderer is looked up by the name the fence writes.

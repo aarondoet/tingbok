@@ -6,7 +6,7 @@
 <script lang="ts">
 	import type { SettingWidgetProps } from "@tingbok/plugin-sdk";
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
-	import { Alert, Field, Select } from "@tingbok/plugin-sdk/ui";
+	import { Alert, Field, P, Select } from "@tingbok/plugin-sdk/ui";
 	import { onMount, untrack } from "svelte";
 	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
@@ -61,5 +61,5 @@
 {#if failure}
 	<Alert kind="danger">{failure}</Alert>
 {:else if ready && receivers.length === 0}
-	<p>{m.admin_shared_none()}</p>
+	<P>{m.admin_shared_none()}</P>
 {/if}

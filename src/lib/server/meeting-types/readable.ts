@@ -47,8 +47,8 @@ export function typeSummaryOf<
 }
 
 /**
- * Who reads a type's protocols (`ctx.types.readers`): everyone signed in when the public list is empty, otherwise
- * the groups of every list. The lists are the policy's own rows (`meeting_type_access`).
+ * Who reads a type's protocols (`ctx.types.readers`): everyone signed in when the public list is empty, and in any
+ * case the groups of every list. The lists are the policy's own rows (`meeting_type_access`).
  */
 export async function readersOf(
 	database: Database,
@@ -63,11 +63,8 @@ export async function readersOf(
 		columns: { level: true, groupName: true },
 		where: { typeId },
 	});
-	if (!rows.some((row) => row.level === "public")) {
-		return { everyone: true, groups: [] };
-	}
 	return {
-		everyone: false,
+		everyone: !rows.some((row) => row.level === "public"),
 		groups: [...new Set(rows.map((row) => row.groupName))].sort(),
 	};
 }

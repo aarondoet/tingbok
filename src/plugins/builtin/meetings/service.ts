@@ -29,6 +29,7 @@ import {
 /** The protocol services this plugin uses. */
 export type MeetingProtocols = Pick<
 	ServerContext["protocols"],
+	| "find"
 	| "get"
 	| "readText"
 	| "getType"
@@ -76,6 +77,14 @@ export interface MeetingPorts {
 }
 
 const SYSTEM = { kind: "system" as const };
+
+/** Today in the instance zone. */
+async function todayOf(ports: MeetingPorts): Promise<Temporal.PlainDate> {
+	return ports
+		.now()
+		.toZonedDateTimeISO(await ports.timeZone())
+		.toPlainDate();
+}
 
 /** A `planned` protocol, as the status says; anything else has started. */
 const PLANNED = "planned";
@@ -330,8 +339,7 @@ export async function upcomingMeetingsOf(
 	typeIds: readonly string[],
 ): Promise<UpcomingMeeting[]> {
 	if (typeIds.length === 0) return [];
-	const zone = await ports.timeZone();
-	const today = ports.now().toZonedDateTimeISO(zone).toPlainDate().toString();
+	const today = (await todayOf(ports)).toString();
 	const rows = await ports.db
 		.select()
 		.from(meeting)
@@ -410,6 +418,35 @@ export async function pushProtocolEvent(
 	);
 }
 
+/** The per-type settings that the calendar events of a type's protocols follow. */
+export const EVENT_SETTINGS: readonly string[] = [
+	"pushToCalendars",
+	"calendarAudience",
+	"calendarGroups",
+	"defaultUrl",
+] satisfies (keyof MeetingTypeSettings)[];
+
+/** How many protocols one run of the job that rewrites a type's events handles. */
+export const EVENTS_PAGE = 50;
+
+/**
+ * Rewrites (or removes) the calendar events of a type's protocols from today on, one page of them, by the settings
+ * as they are now. An event that would not change is left alone. Returns the cursor of the next page, if any.
+ */
+export async function refreshUpcomingEvents(
+	ports: MeetingPorts,
+	input: { typeId: string; after?: string },
+): Promise<string | undefined> {
+	if (ports.calendar === undefined) return undefined;
+	const page = await ports.protocols.find({
+		...input,
+		dateFrom: await todayOf(ports),
+		limit: EVENTS_PAGE,
+	});
+	for (const { id } of page.protocols) await pushProtocolEvent(ports, id);
+	return page.next;
+}
+
 /** The audience of a type's meetings: its readers, or the groups its settings name. */
 export async function audienceOf(
 	ports: MeetingPorts,
@@ -466,8 +503,7 @@ export async function removeProtocolEvent(
  * nothing. Returns the number of protocols created.
  */
 export async function ensureRecurrences(ports: MeetingPorts): Promise<number> {
-	const zone = await ports.timeZone();
-	const today = ports.now().toZonedDateTimeISO(zone).toPlainDate();
+	const today = await todayOf(ports);
 	const horizon = today.add({ days: await ports.recurrenceDaysAhead() });
 	let created = 0;
 	for (const type of await ports.types.readableBy(SYSTEM)) {
