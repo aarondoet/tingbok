@@ -126,6 +126,14 @@ function declaredDependencies(
 	);
 }
 
+/** The type of the published protocol the confidentiality checks read: its public version is open to everyone. */
+const PUBLIC_TYPE = {
+	id: "conformance",
+	name: "Conformance",
+	shortName: "CF",
+	anonymousRead: true,
+};
+
 /** Runs `fn` on a host of the given plugins and closes it afterwards. */
 async function withHost<T>(
 	options: ConformanceOptions,
@@ -544,6 +552,8 @@ async function checkConfidentiality(
 	const protocols = [
 		{
 			id: protocolId,
+			typeId: PUBLIC_TYPE.id,
+			publishedAt: "2026-01-06T10:00:00Z",
 			publicText: `## Open\n\n${PUBLIC_MARKER}\n`,
 			internalText: `## Open\n\n${PUBLIC_MARKER}\n\n\`\`\`internal\n${INTERNAL_MARKER}\n\`\`\`\n`,
 		},
@@ -551,6 +561,7 @@ async function checkConfidentiality(
 	const host = await createTestHost({
 		plugins: options.plugins,
 		database: await options.database(),
+		types: [PUBLIC_TYPE],
 		protocols,
 	});
 	try {
@@ -613,9 +624,12 @@ async function checkSeoHead(options: ConformanceOptions): Promise<void> {
 	const host = await createTestHost({
 		plugins: options.plugins,
 		database: await options.database(),
+		types: [PUBLIC_TYPE],
 		protocols: [
 			{
 				id: protocolId,
+				typeId: PUBLIC_TYPE.id,
+				publishedAt: "2026-01-06T10:00:00Z",
 				publicText: `## Open\n\n${PUBLIC_MARKER}\n`,
 				internalText: `## Open\n\n${PUBLIC_MARKER}\n\n\`\`\`internal\n${INTERNAL_MARKER}\n\`\`\`\n`,
 			},
@@ -635,7 +649,7 @@ async function checkSeoHead(options: ConformanceOptions): Promise<void> {
 		const head = await host.hooks.run(
 			"seo.head",
 			{
-				page: { kind: "protocol", protocolId, typeId: "conformance" },
+				page: { kind: "protocol", protocolId, typeId: PUBLIC_TYPE.id },
 				locale: "en",
 			},
 			{ inner: () => Promise.resolve(base) },
