@@ -5,13 +5,14 @@ import { expect, test } from "./test.ts";
 import { signInAdmin } from "./draft.ts";
 
 /*
- * The meetings journeys of `builtin:meetings`: an administrator writes a meeting block into a draft, the type
- * plans the next meeting at each compile, and the sidebar of the draft and the dashboard list that meeting.
+ * The meetings journeys of `builtin:meetings`: an administrator sets up the meetings of a type in its form
+ * and writes a meeting block into a draft, the type plans the next meeting at each compile, and the sidebar of the draft and the dashboard list that meeting.
  * The date is far in the future, so the journey does not depend on when the suite runs.
  */
 
 const MEETING_DATE = "2999-03-01 18:00";
 const PROTOCOL_DATE = "2026-12-24";
+const MEETING_URL = "https://meet.example.org/board";
 
 /** Creates a meeting type through its plain form; returns its id and its short name. */
 async function createType(page: Page) {
@@ -59,17 +60,47 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await signInAdmin(page, "Mira Meetings");
 	const { id, shortName } = await createType(page);
 
-	// The type plans the next meeting at each compile of a draft, and its calendar push is off: a public type's
-	// audience is everyone, which the calendar writes per user, and the users of a shared test database pile up.
-	// The journey tests the planning and the card; the calendar events are tested in the integration tests.
-	// (The test route writes the type's settings.)
-	const patch = encodeURIComponent(
-		JSON.stringify({ createAtCompile: true, pushToCalendars: false }),
-	);
-	const set = await page.request.get(
-		`/test/meetings?op=type-settings&type=${id}&patch=${patch}`,
-	);
-	expect(set.status()).toBe(200);
+	// The type plans the next meeting at each compile of a draft, and its meetings go to a group without members: a
+	// public type's audience is everyone, which the calendar writes per user, and the users of a shared test
+	// database pile up. The calendar events themselves are tested in the integration tests.
+	await gotoHydrated(`/meeting-types/${id}`);
+	const settings = page.getByRole("group", { name: "Meetings", exact: true });
+	await settings
+		.getByRole("checkbox", {
+			name: "Plan the next meeting at each compile of a draft",
+		})
+		.check();
+	await settings
+		.getByRole("textbox", { name: "Default online meeting URL" })
+		.fill(MEETING_URL);
+	await settings
+		.getByRole("combobox", { name: "Calendar audience" })
+		.selectOption("groups");
+	const groups = settings.getByRole("combobox", { name: "Calendar groups" });
+	await groups.fill(`nobody-${shortName}`);
+	await page
+		.getByRole("option", { name: new RegExp(`nobody-${shortName}`) })
+		.click();
+	await expectAccessible();
+	await page.getByRole("button", { name: "Save settings" }).click();
+	await expect(
+		settings.getByText("The meeting settings were saved."),
+	).toBeVisible();
+
+	// What was saved is there again after a reload; a link that is not allowed is refused at its field.
+	await gotoHydrated(`/meeting-types/${id}`);
+	const url = settings.getByRole("textbox", {
+		name: "Default online meeting URL",
+	});
+	await expect(url).toHaveValue(MEETING_URL);
+	await expect(
+		settings.getByRole("button", { name: new RegExp(`nobody-${shortName}`) }),
+	).toBeVisible();
+	await url.fill("http://meet.example.org");
+	await page.getByRole("button", { name: "Save settings" }).click();
+	await expect(
+		settings.getByText(/The meeting settings were not saved/),
+	).toBeVisible();
 
 	// A draft with a meeting block, compiled: the block gets its number and the planned protocol is created.
 	await page.goto("/protocols/new");
@@ -104,6 +135,9 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await expect(
 		details.getByRole("link", { name: "Open the planned protocol" }),
 	).toBeVisible();
+	await expect(
+		details.getByRole("link", { name: "Join online" }),
+	).toHaveAttribute("href", MEETING_URL);
 	await expectAccessible();
 
 	// Publishing keeps the same planned protocol; the dashboard lists the meeting among the upcoming ones.
