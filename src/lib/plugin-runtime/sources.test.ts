@@ -12,6 +12,9 @@ import {
 	type PluginFacts,
 	resolveRef,
 	specFromLocalEntry,
+	newestReleaseTag,
+	newestTagUnder,
+	type TagSource,
 } from "./sources.ts";
 
 const env = {
@@ -375,12 +378,72 @@ describe("resolveRef", () => {
 	});
 });
 
+describe("the release tags of a plugin in a subdirectory", () => {
+	const app = { name: "refs/tags/v1.4.0", sha: "app" };
+	const refs = [
+		app,
+		{ name: "refs/tags/plugins/feeds/v0.9.0", sha: "feeds-old" },
+		{ name: "refs/tags/plugins/feeds/v0.10.0", sha: "feeds-new" },
+		{ name: "refs/tags/plugins/feeds/v1.0.0-rc.1", sha: "feeds-rc" },
+		{ name: "refs/tags/plugins/chat/v2.0.0", sha: "chat" },
+		{ name: "refs/heads/main", sha: "head" },
+	];
+	const feeds = "plugins/feeds";
+
+	it("come before the repository's: the newest one for an omitted ref, and the named one", () => {
+		const newest = {
+			kind: "tag",
+			tag: "plugins/feeds/v0.10.0",
+			version: "0.10.0",
+			commit: "feeds-new",
+			reproducible: true,
+		};
+		expect(resolveRef(refs, undefined, feeds)).toEqual(newest);
+		expect(resolveRef(refs, "latest", feeds)).toEqual(newest);
+		expect(resolveRef(refs, "v0.9.0", feeds)).toMatchObject({
+			tag: "plugins/feeds/v0.9.0",
+			version: "0.9.0",
+			commit: "feeds-old",
+		});
+	});
+
+	it("may be written in full", () => {
+		expect(resolveRef(refs, "plugins/feeds/v0.9.0", feeds)).toEqual(
+			resolveRef(refs, "v0.9.0", feeds),
+		);
+	});
+
+	it("fall back to the repository's tags and branches", () => {
+		expect(resolveRef(refs, "v1.4.0", feeds)).toMatchObject({
+			tag: "v1.4.0",
+			version: "1.4.0",
+			commit: "app",
+		});
+		expect(resolveRef(refs, undefined, "plugins/polls")).toMatchObject({
+			tag: "v1.4.0",
+		});
+		expect(resolveRef(refs, "main", feeds)).toMatchObject({ kind: "branch" });
+	});
+
+	it("are not taken for the repository's own", () => {
+		expect(newestReleaseTag(refs)).toMatchObject({ tag: "v1.4.0" });
+		expect(newestReleaseTag(refs.slice(1))).toBeUndefined();
+	});
+
+	it("can be asked for without the fallback", () => {
+		expect(newestTagUnder(refs, "plugins/chat/")).toMatchObject({
+			tag: "plugins/chat/v2.0.0",
+		});
+		expect(newestTagUnder(refs, "plugins/polls/")).toBeUndefined();
+	});
+});
+
 const facts: PluginFacts = {
 	spec: "github.com/acme/budget@v1.2.0",
 	id: "acme:budget",
 	version: "1.2.0",
 	apiVersion: "^1.0.0",
-	tag: "v1.2.0",
+	tag: { tag: "v1.2.0", version: "1.2.0" },
 	sdkVersion: "1.4.0",
 	hasLockfile: true,
 	dependencies: { "date-fns": "^4.0.0" },
@@ -433,6 +496,12 @@ describe("checkPlugin", () => {
 	});
 
 	it("accepts a tag written without its leading v", () => {
-		expect(checkPlugin({ ...facts, tag: "1.2.0" })).toEqual([]);
+		const { version } = resolveRef(
+			[{ name: "refs/tags/1.2.0", sha: "x" }],
+			"1.2.0",
+		) as TagSource;
+		expect(checkPlugin({ ...facts, tag: { tag: "1.2.0", version } })).toEqual(
+			[],
+		);
 	});
 });

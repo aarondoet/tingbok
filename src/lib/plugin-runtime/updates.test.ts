@@ -132,6 +132,28 @@ describe("checkUpdate", () => {
 		).rejects.toThrow(/no release tag/);
 	});
 
+	it("compares a plugin in a subdirectory with its own release tags", async () => {
+		const own = [
+			...(await refs()),
+			{ name: "refs/tags/plugins/lib/v0.1.0", sha: fixture.first },
+			{ name: "refs/tags/plugins/lib/v0.2.0", sha: fixture.second },
+		];
+		expect(await checkUpdate("v0.1.0", own, dates, "plugins/lib")).toEqual({
+			status: "newer",
+			pinned: "plugins/lib/v0.1.0",
+			newest: "plugins/lib/v0.2.0",
+			released: "2026-03-04",
+		});
+		expect(
+			await checkUpdate("v0.2.0", own, dates, "plugins/lib"),
+		).toMatchObject({ status: "current" });
+		// Without a subdirectory, those tags are not the repository's releases.
+		expect(await checkUpdate("v1.1.0", own, dates)).toMatchObject({
+			status: "current",
+			newest: "v1.1.0",
+		});
+	});
+
 	it("reports an unknown release date as undefined", async () => {
 		expect(
 			await checkUpdate("v1.0.0", await refs(), async () => undefined),

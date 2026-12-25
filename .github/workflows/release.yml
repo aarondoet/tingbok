@@ -2,6 +2,8 @@ name: Release
 
 # Flow A (default): every push to master keeps the "Release vX.Y.Z" pull request up to date
 # (release:pr); merging it changes the version, and release:tag pushes the tag vX.Y.Z.
+# The pull request also releases the official plugins that have changesets, each with a version and a
+# tag plugins/<name>/vX.Y.Z of its own; release-plugin.yml publishes them.
 # Flow B: "Run workflow" with flow = cut releases immediately (release:cut).
 # Both stop at the tag: the tag run of ci.yml builds, scans and publishes the image and the GitHub
 # Release. With dry_run (the default for manual runs) they only print the version, the notes and
@@ -56,19 +58,19 @@ jobs:
         run: |
           node scripts/release/preview.ts --json > "$RUNNER_TEMP/preview.json"
           node scripts/release/summary.ts "$RUNNER_TEMP/preview.json" "Release pull request" >> "$GITHUB_STEP_SUMMARY"
-          echo "tag=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))?.tag ?? ""' "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
+          echo "title=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))?.title ?? ""' "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
       - if: github.event_name == 'workflow_dispatch'
         run: |
           echo "Dry run: nothing was pushed."
           cat "$GITHUB_STEP_SUMMARY"
-      - if: github.event_name == 'push' && steps.preview.outputs.tag != '' && env.HAS_RELEASE_TOKEN != 'true'
+      - if: github.event_name == 'push' && steps.preview.outputs.title != '' && env.HAS_RELEASE_TOKEN != 'true'
         run: echo "::notice::RELEASE_TOKEN is not set, so the Release pull request is not opened (see CONTRIBUTE.md, Releases)."
-      - if: github.event_name == 'push' && steps.preview.outputs.tag != '' && env.HAS_RELEASE_TOKEN == 'true'
+      - if: github.event_name == 'push' && steps.preview.outputs.title != '' && env.HAS_RELEASE_TOKEN == 'true'
         uses: changesets/action@v2.1.2
         with:
           version: npm run release:version
-          title: Release ${{ steps.preview.outputs.tag }}
-          commit: "chore(release): ${{ steps.preview.outputs.tag }}"
+          title: Release ${{ steps.preview.outputs.title }}
+          commit: "chore(release): ${{ steps.preview.outputs.title }}"
           github-token: ${{ secrets.RELEASE_TOKEN }}
 
   release-tag:
@@ -81,28 +83,41 @@ jobs:
         with:
           fetch-depth: 2
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - id: version
         run: |
+          tags=""
           now="$(node -p 'require("./package.json").version')"
           before="$(git show HEAD^1:package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
-          echo "now=$now" >> "$GITHUB_OUTPUT"
-          if [ "$now" = "$before" ]; then
-            echo "The version did not change ($now); nothing to tag."
-          elif git ls-remote --exit-code --tags origin "refs/tags/v$now" > /dev/null; then
-            echo "v$now already exists; nothing to do."
-          else
-            echo "tag=v$now" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.version.outputs.tag != '' && env.HAS_RELEASE_TOKEN != 'true'
-        run: echo "::notice::The version changed to ${{ steps.version.outputs.now }}, but RELEASE_TOKEN is not set, so ${{ steps.version.outputs.tag }} is not pushed (see CONTRIBUTE.md, Releases)."
-      - if: steps.version.outputs.tag != '' && env.HAS_RELEASE_TOKEN == 'true'
+          if [ "$now" != "$before" ]; then tags="v$now"; fi
+          plugins="$(node scripts/release/plugin-release.ts tags HEAD^1)"
+          new=""
+          for tag in $tags $plugins; do
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+              echo "$tag already exists; nothing to do."
+            else
+              new="$new $tag"
+            fi
+          done
+          if [ -z "$new" ]; then echo "No new version to tag (the app is at $now)."; fi
+          echo "tags=${new# }" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.tags != '' && env.HAS_RELEASE_TOKEN != 'true'
         env:
-          TAG: ${{ steps.version.outputs.tag }}
+          TAGS: ${{ steps.version.outputs.tags }}
+        run: echo "::notice::RELEASE_TOKEN is not set, so $TAGS is not pushed (see CONTRIBUTE.md, Releases)."
+      # One push per tag: GitHub starts no workflows for more than three tags pushed at once.
+      - if: steps.version.outputs.tags != '' && env.HAS_RELEASE_TOKEN == 'true'
+        env:
+          TAGS: ${{ steps.version.outputs.tags }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "$TAG"
-          git push origin "refs/tags/$TAG"
+          for tag in $TAGS; do
+            git tag -a "$tag" -m "$tag"
+            git push origin "refs/tags/$tag"
+          done
 
   release-cut:
     name: release:cut
@@ -144,11 +159,15 @@ jobs:
         env:
           BUMP: ${{ inputs.bump_override != 'from-changesets' && inputs.bump_override || '' }}
         run: |
-          tag="v$(npm run --silent release:version -- --bump "$BUMP")"
+          tags="$(npm run --silent release:version -- --bump "$BUMP")"
+          title="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).title' "$RUNNER_TEMP/preview.json")"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore(release): $tag"
-          git tag -a "$tag" -m "$tag"
+          git commit -m "chore(release): $title"
           git push origin HEAD:master
-          git push origin "refs/tags/$tag"
+          # One push per tag: GitHub starts no workflows for more than three tags pushed at once.
+          for tag in $tags; do
+            git tag -a "$tag" -m "$tag"
+            git push origin "refs/tags/$tag"
+          done

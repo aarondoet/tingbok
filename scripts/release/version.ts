@@ -1,8 +1,9 @@
 /**
  * `npm run release:version [-- --bump major|minor|patch] [--no-lock]`: applies the pending
- * changesets: bumps the version, writes CHANGELOG.md (upgrade notes first) and syncs
- * package-lock.json. `--bump` raises the bump to at least that level (it adds a changeset without
- * text). Prints the new version; exits with 3 when there is nothing to release.
+ * changesets: bumps the versions of the app and of the official plugins they name, writes each one's
+ * CHANGELOG.md (upgrade notes first) and syncs package-lock.json. `--bump` raises the app's bump to at
+ * least that level (it adds a changeset without text). Prints the release tags, one per line and the
+ * app's first; exits with 3 when there is nothing to release.
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -10,6 +11,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { moveUpgradeNotes } from "./notes.ts";
+import {
+	type PluginRelease,
+	pluginVersions,
+	syncPluginVersion,
+} from "./plugins.ts";
 
 const BUMPS = ["major", "minor", "patch"] as const;
 type Bump = (typeof BUMPS)[number];
@@ -58,11 +64,30 @@ export function syncSdkVersion(cwd: string, appVersion: string): void {
 	writeFileSync(file, `${JSON.stringify(manifest, null, "\t")}\n`);
 }
 
+/** What a release consists of: the app's new version, if it has one, and the plugins with a new version. */
+export type Release = { app?: string; plugins: PluginRelease[] };
+
+/** Moves the upgrade notes of a changelog's newest version to its top. */
+function tidyChangelog(dir: string): void {
+	const changelog = join(dir, "CHANGELOG.md");
+	if (!existsSync(changelog)) return;
+	writeFileSync(changelog, moveUpgradeNotes(readFileSync(changelog, "utf8")));
+}
+
+/** The release tags, the app's first. */
+export function releaseTags({ app, plugins }: Release): string[] {
+	return [
+		...(app === undefined ? [] : [`v${app}`]),
+		...plugins.map((plugin) => plugin.tag),
+	];
+}
+
 export function version(
 	cwd: string,
 	options: { bump?: Bump; lock: boolean },
-): string | undefined {
+): Release | undefined {
 	const before = readVersion(cwd);
+	const pluginsBefore = pluginVersions(cwd);
 	if (!options.bump && pendingChangesets(cwd).length === 0) return undefined;
 	if (options.bump) {
 		const file = join(
@@ -81,11 +106,18 @@ export function version(
 		},
 	);
 	const after = readVersion(cwd);
-	if (after === before) return undefined;
-	syncSdkVersion(cwd, after);
-	const changelog = join(cwd, "CHANGELOG.md");
-	if (existsSync(changelog)) {
-		writeFileSync(changelog, moveUpgradeNotes(readFileSync(changelog, "utf8")));
+	const plugins = [...pluginVersions(cwd).values()].filter(
+		(plugin) => plugin.version !== pluginsBefore.get(plugin.folder)?.version,
+	);
+	if (after === before && plugins.length === 0) return undefined;
+	if (after !== before) {
+		syncSdkVersion(cwd, after);
+		tidyChangelog(cwd);
+	}
+	for (const { folder, version: to } of plugins) {
+		const dir = join(cwd, folder);
+		syncPluginVersion(dir, { from: pluginsBefore.get(folder)!.version, to });
+		tidyChangelog(dir);
 	}
 	if (options.lock) {
 		execFileSync(
@@ -103,7 +135,7 @@ export function version(
 			},
 		);
 	}
-	return after;
+	return { app: after === before ? undefined : after, plugins };
 }
 
 if (import.meta.main) {
@@ -112,5 +144,5 @@ if (import.meta.main) {
 		console.error("Nothing to release: there are no pending changesets.");
 		process.exit(3);
 	}
-	console.log(next);
+	console.log(releaseTags(next).join("\n"));
 }

@@ -3,6 +3,7 @@ import {
 	copiedIntoScratch,
 	describeResolved,
 	gitEnvironment,
+	installArgs,
 	parseBuildSpecs,
 	pluginSourcesJson,
 	pluginsLocalSource,
@@ -37,6 +38,18 @@ describe("the specifiers of tingbok-build", () => {
 		expect(() => parseBuildSpecs(["ftp://example.org/x"])).toThrow(
 			/expected path:<folder>/,
 		);
+	});
+});
+
+describe("the installation of a plugin", () => {
+	it("runs no scripts, and ignores a workspace around a plugin in a subdirectory", () => {
+		const args = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"];
+		for (const whole of ["github.com/acme/budget", "npm:tingbok-budget"]) {
+			expect(installArgs(parseSpecifier(whole))).toEqual(args);
+		}
+		expect(
+			installArgs(parseSpecifier("github.com/acme/tingbok/plugins/budget")),
+		).toEqual([...args, "--workspaces=false"]);
 	});
 });
 

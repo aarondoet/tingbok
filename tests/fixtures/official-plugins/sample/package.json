@@ -1,0 +1,27 @@
+{
+	"name": "@tingbok/plugin-sample",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "tingbok:sample",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"devDependencies": {
+		"yaml": "^2.9.1"
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}

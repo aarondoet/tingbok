@@ -304,6 +304,44 @@ describe("plugin-versions for a plugin outside the host", () => {
 		);
 	}, 60_000);
 
+	it("compares a plugin in a subfolder with the release tags of that folder", async () => {
+		const repository = mkdtempSync(join(tmpdir(), "plugin-versions-mono-"));
+		const inRepository = (...args: string[]) =>
+			execFileSync("git", [...GIT, "-c", "tag.gpgsign=false", ...args], {
+				cwd: repository,
+				stdio: "pipe",
+			});
+		try {
+			const folder = join(repository, "plugins/lib");
+			cpSync(plugin, folder, {
+				recursive: true,
+				filter: (path) => !/\/(\.git|node_modules)$/.test(path),
+			});
+			symlinkSync(
+				join(REPO, "node_modules"),
+				join(repository, "node_modules"),
+				"dir",
+			);
+			writeFileSync(join(repository, ".gitignore"), "node_modules\n");
+			inRepository("init", "-q");
+			inRepository("add", "-A");
+			inRepository("commit", "-q", "-m", "plugin");
+			inRepository("tag", "v9.0.0");
+			inRepository("tag", "plugins/lib/v1.3.0");
+			const [result] = await runPluginChecks({
+				root: host,
+				entries: [folder],
+				base: undefined,
+				write: false,
+				external,
+			});
+			expect(result!.messages[0]).toBe("compared with plugins/lib/v1.3.0");
+			expect(result!.ok).toBe(true);
+		} finally {
+			rmSync(repository, { recursive: true, force: true });
+		}
+	}, 60_000);
+
 	it("says how to write a stale snapshot from the host", async () => {
 		setManifest("1.4.0", false);
 		const [stale] = await checkExternal();

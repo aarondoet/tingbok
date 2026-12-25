@@ -1,6 +1,6 @@
 ---
 name: add-plugin
-description: Create a new plugin, built-in (in this repository), third-party (its own repository, from the SDK template) or test fixture, with its manifest, server and client entries, own database schema, actions, environment variables, messages, docs and tests, using only the public SDK.
+description: Create a new plugin, built-in (in this repository), official (`plugins/`, not in the default build), third-party (its own repository, from the SDK template) or test fixture, with its manifest, server and client entries, own database schema, actions, environment variables, messages, docs and tests, using only the public SDK.
 ---
 
 # Add a plugin
@@ -12,7 +12,8 @@ Read `.claude/rules/plugins.md` first. Every plugin uses **only the public SDK**
 | Kind | Where it lives | Id | Registered in |
 | --- | --- | --- | --- |
 | **Built-in** | `src/plugins/builtin/<name>/` | `builtin:<name>` | `plugins.config.ts` (append-only) |
-| **Third-party** (and official `tingbok:` ones) | a repository of its own, outside any host checkout | `<namespace>:<name>`, never `builtin` | the host's git-ignored `plugins.local.ts` in development, the image builder in production |
+| **Official** | `plugins/<name>/` | `tingbok:<name>` | nowhere: the scripts and CI find the folder; for development, your git-ignored `plugins.local.ts` |
+| **Third-party** | a repository of its own, outside any host checkout | `<namespace>:<name>`, never `builtin` | the host's git-ignored `plugins.local.ts` in development, the image builder in production |
 | **Test fixture** | `tests/fixtures/plugins/<name>/` | any | joins the build only with `TINGBOK_TEST_ROUTES=1` |
 
 Ask first (`ask-first.md`) if the plugin needs a new SDK surface, a core change or a data-model change in core: new SDK surface must be additive and is listed in the pull request.
@@ -92,7 +93,8 @@ Files in the folder:
 ## 7. Register it
 
 - **Built-in:** append the folder to `plugins.config.ts`; add the id to a configuration in `tests/matrix/configurations.ts` (`tests/tooling/plugin-matrix.test.ts` fails otherwise); add each page to `tests/e2e/sweep-routes.ts` (and the guide at `/docs/plugins/builtin/<name>`); add a row to `docs/progress.md` in the same pull request; add a `docs/decisions.md` line and an ADR where the owner decided something (`write-adr`).
-- **Third-party:** nothing in this repository changes. Operators name it with a specifier (`github.com/<owner>/<repo>[/<subdir>][@<ref>]`, `https://…`, `npm:<package>`, `path:<folder>`); a release is a git tag `vX.Y.Z` equal to the manifest `version`, with a committed `package-lock.json` and no runtime dependency that cannot be bundled (ADR 0045).
+- **Official:** nothing to register. Follow "Official plugins" in `CONTRIBUTE.md` (copy the shape of `tests/fixtures/official-plugins/sample`): version `0.0.0` in `package.json` and the manifest, the SDK and the host's packages as optional peer dependencies, bundled packages as `devDependencies`, a lockfile of its own (`npm install --package-lock-only --workspaces=false` in the folder) and `npm install` in the root for the root lockfile. Its end-to-end tests in `tests/e2e/` cover each page with `expectAccessible`. Add a row to `docs/progress.md`.
+- **Third-party:** nothing in this repository changes. Operators name it with a specifier (`github.com/<owner>/<repo>[/<subdir>][@<ref>]`, `https://…`, `npm:<package>`, `path:<folder>`); a release is a git tag `vX.Y.Z` (or `<subdir>/vX.Y.Z`, ADR 0076) equal to the manifest `version`, with a committed `package-lock.json` and no runtime dependency that cannot be bundled (ADR 0045).
 
 ## 8. Tests
 
@@ -106,7 +108,7 @@ Follow `write-tests`.
 
 ## 9. Finish
 
-1. **API snapshot and version:** `npm run plugin:api` writes `api.snapshot.json` of the built-ins. For a third-party plugin run `node scripts/plugin-versions.ts --plugin <folder> --write` in the host (the check is `tingbok-plugin check --host <path>`) and commit the snapshot in the plugin. A change to actions, hooks, settings, permissions, events, syntax or exports bumps the manifest `version` (before 1.0 any change is a minor bump; ADR 0042). `npm run plugin:versions` checks it, as the `plugin-versions` CI job does.
-2. **Changeset** for a built-in (`add-changeset`); a third-party plugin keeps its own changelog.
+1. **API snapshot and version:** `npm run plugin:api` writes `api.snapshot.json` of the built-ins. For a third-party plugin run `node scripts/plugin-versions.ts --plugin <folder> --write` in the host (the check is `tingbok-plugin check --host <path>`) and commit the snapshot in the plugin. A change to actions, hooks, settings, permissions, events, syntax or exports bumps the manifest `version` (before 1.0 any change is a minor bump; ADR 0042). `npm run plugin:versions` checks it, as the `plugin-versions` CI job does. **Official:** `npm run official:api` writes the snapshot, and the changeset raises the version, never you; `npm run official:check` checks both.
+2. **Changeset** for a built-in, naming `"tingbok"`, or for an official plugin, naming `"@tingbok/plugin-<name>"` (`add-changeset`); a third-party plugin keeps its own changelog.
 3. **Verify:** built-in `npm run verify` (`run-verify`); also `npm run plugin:env`/`plugin:actions` when the manifest or actions changed (`npm run check` runs them). Third-party: `npm run typecheck`, `npm test`, `npx tingbok-plugin check`.
 4. Branch, commits and pull request as `.claude/CLAUDE.md` says (built-in).

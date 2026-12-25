@@ -30,5 +30,7 @@ Read `.claude/rules/changesets.md` first.
    Upgrade: set `SESSION_MAX_AGE_SECONDS` to keep the previous lifetime of 24 hours.
    ```
 
+   A change to an official plugin (`plugins/<name>/`) names its package instead, `"@tingbok/plugin-<name>": minor`. When a pull request changes both, write one file for each.
+
 3. Write for users and admins: what changed and what it means for them, in plain English. No task IDs, file names or internal jargon.
 4. Commit the file in the same pull request as the change.

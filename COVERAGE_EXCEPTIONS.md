@@ -45,3 +45,15 @@ An inline hint (`/* v8 ignore next -- <reason> */`, `start`/`stop`, `if`/`else`)
 | `src/plugins/builtin/motions/MotionsPage.svelte` | Three `v8 ignore` regions in the template: the fallbacks the Svelte compiler adds to each meeting type, status and category `<option>`. | The statuses are a constant, the rest comes typed from the server; the null paths never run. |
 | `src/plugins/builtin/retention/HoldPanel.svelte` | Two `v8 ignore` regions in the template: the fallbacks and update checks the Svelte compiler adds to each meeting type and protocol `<option>`. | Both lists come typed from the server; the null and re-render paths never run. |
 | `src/plugins/builtin/retention/PolicyEditor.svelte` | Two `v8 ignore` regions in the template: the fallbacks and update checks the Svelte compiler adds to each status and meeting type `<option>`. | The statuses are a constant and the types come typed from the server; the null and re-render paths never run. |
+
+## Official plugins
+
+The official plugins (`plugins/`) have a coverage gate of their own at 100% (`npm run official:test`), because they are not part of the default build. These patterns are excluded in `vitest.official.config.ts` (`officialCoverageExclude`); a tooling test checks that the two lists match.
+
+| Pattern | Reason |
+| --- | --- |
+| `**/node_modules/**` | A plugin's own installed dependencies. |
+| `**/*.d.ts` | Type declarations only; no runtime code. |
+| `**/*.test.ts` | The tests themselves. |
+| `**/i18n.gen.*` | Generated message modules; their generator is tested instead. |
+| `**/drizzle/**` | A plugin's migrations (SQL and snapshots): the integration tests run them. |

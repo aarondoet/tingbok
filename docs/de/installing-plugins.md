@@ -64,12 +64,30 @@ Bei einer vorhandenen Installation behältst du deine eigene Compose-Datei und e
 
 `<ref>` kann sein:
 
-- ein Release-Tag wie `v1.2.0` (empfohlen);
+- ein Release-Tag wie `v1.2.0` (empfohlen). Bei einem Plugin in einem Unterordner ist das der eigene Tag des Unterordners, falls es ihn gibt, etwa `budget/v1.2.0` für `github.com/acme/plugins/budget@v1.2.0`, sonst der des Repositorys;
 - ein vollständiger Commit-SHA, der sich nie ändert;
 - ein Branch, den das Build-Protokoll als nicht reproduzierbar meldet;
-- nichts oder `latest`: der neueste Release-Tag zum Zeitpunkt des Builds.
+- nichts oder `latest`: der neueste Release-Tag des Plugins zum Zeitpunkt des Builds.
 
 Das `Dockerfile` ist deine Lock-Datei: Ist jedes Plugin auf einen Tag oder Commit festgelegt (und npm-Pakete auf eine genaue Version), baut es wieder denselben Plugin-Code.
+
+## Offizielle Plugins
+
+Das Tingbok-Projekt pflegt einige Plugins, die nicht jede Installation braucht. Ihre Ids beginnen mit `tingbok:`, und sie liegen im Ordner [`plugins/`](https://github.com/aarondoet/tingbok/tree/master/plugins) des Tingbok-Repositorys. Im Image der App sind sie nicht enthalten. Du fügst sie hinzu, aktivierst und aktualisierst sie wie jedes andere Plugin; die Beispiele verwenden ein Plugin namens `feeds`.
+
+- **Hinzufügen:** Nenne im `Dockerfile` seinen Ordner und eine Version, dann baue und starte wie oben.
+
+  ```Dockerfile
+  RUN tingbok-build \
+          --plugin github.com/aarondoet/tingbok/plugins/feeds@v1.2.0
+  ```
+
+- **Aktivieren:** Aktiviert wird es auf der Plugin-Seite der Administration, siehe [Ein Plugin aktivieren](#ein-plugin-aktivieren).
+- **Aktualisieren:** Erhöhe die Version im `Dockerfile` und baue neu, siehe [Aktualisieren](#aktualisieren).
+
+Jedes offizielle Plugin hat eine eigene Version, unabhängig von der App: `v1.2.0` oben ist die Version des Plugins, veröffentlicht unter dem Tag `plugins/feeds/v1.2.0`. Die [Release-Seite](https://github.com/aarondoet/tingbok/releases) führt die Releases der Plugins mit ihren Hinweisen neben denen der App auf.
+
+Der Name `tingbok:` beweist nichts: Jedes Plugin kann ihn verwenden. Offiziell ist ein Plugin, das du von `github.com/aarondoet/tingbok` installierst.
 
 ## Private Repositories
 

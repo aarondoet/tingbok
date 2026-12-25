@@ -64,12 +64,30 @@ For an existing deployment, keep your own compose file and replace the app's `im
 
 `<ref>` can be:
 
-- a release tag such as `v1.2.0` (recommended);
+- a release tag such as `v1.2.0` (recommended). For a plugin in a subfolder this is the subfolder's own tag when it exists, such as `budget/v1.2.0` for `github.com/acme/plugins/budget@v1.2.0`, and otherwise the repository's;
 - a full commit SHA, which never changes;
 - a branch, which the build log reports as not reproducible;
-- nothing, or `latest`: the newest release tag at the time of the build.
+- nothing, or `latest`: the plugin's newest release tag at the time of the build.
 
 The `Dockerfile` is your lock file: with every plugin pinned to a tag or commit (and npm packages to an exact version), it builds the same plugin code again.
+
+## Official plugins
+
+The Tingbok project maintains some plugins that not every installation needs. They have ids starting with `tingbok:` and live in the folder [`plugins/`](https://github.com/aarondoet/tingbok/tree/master/plugins) of the Tingbok repository. The app image does not contain them. You add, enable and upgrade them like any other plugin; the examples use a plugin named `feeds`.
+
+- **Add:** name its folder and a version in the `Dockerfile`, then build and start as above.
+
+  ```Dockerfile
+  RUN tingbok-build \
+          --plugin github.com/aarondoet/tingbok/plugins/feeds@v1.2.0
+  ```
+
+- **Enable:** an admin enables it on the plugin administration page, see [Enabling a plugin](#enabling-a-plugin).
+- **Upgrade:** raise the version in the `Dockerfile` and rebuild, see [Updates](#updates).
+
+Each official plugin has a version of its own, independent of the app's: `v1.2.0` above is the version of the plugin, released under the tag `plugins/feeds/v1.2.0`. The [releases page](https://github.com/aarondoet/tingbok/releases) lists the plugins' releases with their notes beside those of the app.
+
+The name `tingbok:` proves nothing: any plugin can use it. An official plugin is one you install from `github.com/aarondoet/tingbok`.
 
 ## Private repositories
 

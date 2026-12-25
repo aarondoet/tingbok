@@ -36,9 +36,12 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run docs:rules` | Regenerate the rule section of `docs/en/diagnostics.md` and `docs/de/diagnostics.md` from the core catalogue; see "Documentation of the core rules" |
 | `npm run plugin:api` | Write the public-API snapshot (`api.snapshot.json`) of each built-in plugin; commit it with the change |
 | `npm run plugin:versions` | Check the snapshots and versions against `BASE` (default `origin/master`), as the `plugin-versions` job does |
+| `npm run official:check` / `official:api` | Check the official plugins (rules, API snapshot, pending version) / write their API snapshots; see "Official plugins" |
+| `npm run official:test` | Unit, component and integration tests of the official plugins, with their own 100% coverage gate |
+| `npm run official:test:installed` | Build the app with the official plugins through the image builder (replaces `build/`; `official:install` is this step alone), then run their multi-instance and end-to-end tests on it |
 | `npm run cli -- lint <file>` | Lint one protocol with the core rules and print its diagnostics (`--json`, `--meeting-type <file.json>`); exit 1 on an error or critical diagnostic, 2 on a usage or read error. Generates the message modules first |
 | `npm run changeset` | Add a changeset (a changelog entry) |
-| `npm run release:preview` | Show the next version, its notes and its image tags (changes nothing) |
+| `npm run release:preview` | Show the next versions (app and official plugins), their notes and the image tags (changes nothing) |
 
 ## Repository map
 
@@ -49,6 +52,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `src/lib/time/` | Temporal (`temporal.ts`), `Date` conversions (`interop.ts`), time zones (`getTimezone()` in `timezone.ts`) and Valibot codecs (`valibot.ts`) |
 | `plugins.config.ts` | The built-in plugins (their folders or npm package names); the build reads it through `src/lib/plugin-runtime/build/` (plugin folders, manifest validation, virtual modules) and `server/vite-plugins.ts` |
 | `scripts/tingbok-build.ts`, `src/lib/plugin-runtime/builder.ts` | The image builder (`tingbok-build`, in the `builder` stage of the Dockerfile): it fetches, checks and builds `--plugin` specifiers into a scratch copy of the release; the pure parts (specifier rules, token handling, `plugins.local.ts` text) are in the module. `scripts/plugin-install-smoke.ts` is the `plugin:install-smoke` job; the fixture plugin is `tests/fixtures/builder/plugin-repo` |
+| `plugins/` | The official plugins (`tingbok:`), one npm workspace per folder; not part of the default build. See "Official plugins" |
+| `scripts/official-plugins.ts`, `scripts/official/` | The checks of the official plugins and their build through the image builder. `tests/fixtures/official-plugins/sample` stands in for one, so the pipeline is tested without them; `vitest.official.config.ts` and `playwright.official.config.ts` run their tests |
 | `packages/plugin-sdk/src/tooling/` | Node-only helpers for the plugin build and `tingbok-plugin i18n` (`@tingbok/plugin-sdk/tooling`): the `tingbokPlugin` field, the message prefix and `i18n.gen` |
 | `src/lib/server/bus/` | The bus between instances: the `Bus` interface (`types.ts`), `createBus` and the instance's bus (`index.ts`), the PostgreSQL implementation (`postgres.ts`, the only file that may use `pg_notify` and `LISTEN`) and the `cached()` helper (`cache.ts`); import only from `index.ts` |
 | `src/lib/server/outbox/` | The transactional outbox: `emit(tx, event)`, the handler registry (`outboxHandlers`), the dispatcher and delivery jobs, redelivery of dead deliveries (`core.ts` holds the logic with injected dependencies, `index.ts` the instance's functions) |
@@ -107,13 +112,30 @@ The app shows the Markdown pages of `docs/en/` and `docs/de/` at `/docs`, with t
 - **Anchors.** A heading has its English anchor in every language. In a file, link to the anchor that the target file's own heading has (`webhooks.md#ereignisse`), as on GitHub; the app translates it.
 - **Generated parts.** A comment such as `<!-- generated:block-types -->` is replaced by Markdown made from the syntax registry (`src/lib/docs/generated.ts`): `block-types` and `task-statuses` in the cheat sheet, `plugin-rules` on the diagnostics page. A block type describes itself with `docs` in its syntax contribution.
 - **Context help.** Links from the app to the documentation use a topic of `src/lib/docs/help.ts`; a test checks that its anchor exists.
-- **The check.** `npm run docs:completeness-check` fails on a page missing in a language, headings that differ, a broken link, a missing required page, a built-in plugin without a guide, or a built-in block type without documentation.
+- **The check.** `npm run docs:completeness-check` fails on a page missing in a language, headings that differ, a broken link, a missing required page, a built-in or official plugin without a guide, or a built-in block type without documentation.
 
 ### Documentation of the core rules
 
 The core lint rules are documented on the diagnostics page of each locale (`docs/en/diagnostics.md`, `docs/de/diagnostics.md`), one heading per rule ID. The headings between the `rules:begin` and `rules:end` markers are generated from the core catalogue (`src/lib/syntax/rules.ts`), its messages and the quick-fix table: after adding or changing a core rule, run `npm run docs:rules` and commit the two pages. The unit test `src/lib/syntax/rule-docs.test.ts` fails while a committed page is stale, and when a rule lacks its heading in either locale. The prose around the generated section is written by hand. The rules of the running plugins follow in a generated part of the page.
 
 A plugin outside this repository has its own guide, [`docs/en/plugin-development.md`](docs/en/plugin-development.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/en/installing-plugins.md`](docs/en/installing-plugins.md) describes.
+
+## Official plugins
+
+An official plugin (`tingbok:<name>`) has the quality standards of a built-in one, but is not compiled in: operators install it like a third-party plugin. It lives in `plugins/<name>/` and is never listed in `plugins.config.ts`. **Neither the app nor the image builder has a special case for it.** What a plugin needs from the host is a public, additive change of the SDK, listed in the pull request.
+
+`npm run official:check` enforces the shape of the folder:
+
+- The id is `tingbok:<name>` and the package `@tingbok/plugin-<name>`, with `"private": true`. It is an npm workspace of this repository, picked up by its folder.
+- It has a `package-lock.json` of its own, because the builder installs the folder by itself. Write it with `npm install --package-lock-only --workspaces=false` in the folder. The root lockfile changes too (`npm install`).
+- Packages it bundles are `devDependencies`. The SDK, and every package the SDK takes from the host (such as `valibot`), is an **optional peer dependency**, so that no second copy is installed.
+- Its shipped code imports only the public SDK, its own files and its declared packages. Tests may use the repository's helpers.
+- Its version is the same in `package.json`, the manifest and the lockfile. Only the release step changes it: a new plugin starts at `0.0.0`, and its first changeset (minor) releases `0.1.0`.
+- `api.snapshot.json` is current (`npm run official:api`), and the pending changesets raise the version far enough for what changed in the API since the plugin's last release.
+
+Its tests lie in the plugin's folder: `*.test.ts`, `*.svelte.test.ts` and `*.integration.test.ts` next to the code, `tests/multi-instance/` and `tests/e2e/`. They do not count toward the app's coverage; `npm run official:test` has a 100% gate of its own. The multi-instance and end-to-end tests run on a build made as an operator makes it: `npm run official:test:installed` puts the plugins into a scratch git repository with their release tags and lets `tingbok-build` install them from there.
+
+For development with hot reload, list the plugin in your git-ignored `plugins.local.ts`: `export default [{ path: "plugins/<name>" }];`. Each plugin needs a guide in English and German (`docs/<locale>/<name>.md`), which `docs:completeness-check` requires.
 
 ## Testing
 
@@ -204,20 +226,22 @@ Every decision of the project owner that others must know is recorded in `docs/d
 
 ## Releases
 
-Releases are cut only by the project owner. Versions follow semantic versioning; the root `package.json` `version` is the app's version.
+Releases are cut only by the project owner. Versions follow semantic versioning; the root `package.json` `version` is the app's version. Each official plugin has a version of its own.
 
 ### Changesets and the changelog
 
 Every pull request that changes something users or admins notice adds a changeset with `npm run changeset` (see `.claude/skills/add-changeset`): the bump (major for breaking changes or when an admin must act, minor for features, patch for fixes) and a short English text for users and admins. A breaking or operator-relevant change adds a paragraph starting with `Upgrade:`. Pull requests that nobody outside development notices carry the `no-changeset` label instead; the `changeset-check` job requires one or the other.
 
-When a release is made, the pending changesets become the new version and a section of `CHANGELOG.md`: upgrade notes first, then Major, Minor and Patch changes. That section is also the GitHub Release notes. `CHANGELOG.md` is generated; never edit it by hand. There is no changelog page in the app.
+A changeset names what it releases: `"tingbok"` for the app, `"@tingbok/plugin-<name>"` for an official plugin. A change to both needs an entry for each, preferably in two files with their own text. A pull request that changes an official plugin's folder needs a changeset for that plugin.
 
-`npm run release:preview` prints the next version, its notes and its image tags without changing anything.
+When a release is made, the pending changesets become the new version and a section of `CHANGELOG.md`: upgrade notes first, then Major, Minor and Patch changes. That section is also the GitHub Release notes. An official plugin's changesets go to the `CHANGELOG.md` in its folder. Every `CHANGELOG.md` is generated; never edit one by hand. There is no changelog page in the app.
+
+`npm run release:preview` prints the next versions, their notes and the image tags without changing anything.
 
 ### Cutting a release
 
-- **Release pull request (default).** On every push to `master`, `release:pr` opens or updates a pull request "Release vX.Y.Z" with the version bump and the changelog. Merging it is the release: `release:tag` pushes the tag `vX.Y.Z`, and the tag run of CI tests, builds, scans and publishes. Only the owner merges it.
-- **One click.** Actions → Release → Run workflow, with `flow` = `cut`. It versions, commits `chore(release): vX.Y.Z` to `master`, tags and pushes. `bump_override` raises the bump to at least the chosen level (for a release without changesets, for example). `dry_run` is on by default and only prints the version, the notes and the tags; switch it off to release.
+- **Release pull request (default).** On every push to `master`, `release:pr` opens or updates a pull request "Release vX.Y.Z" with the version bump and the changelog. It also covers the official plugins that have pending changesets, and its title names every version. Merging it is the release of all of them: `release:tag` pushes the tag `vX.Y.Z` when the app's version changed, and a tag `plugins/<name>/vX.Y.Z` for each changed plugin. The tag run of CI tests, builds, scans and publishes the app. Only the owner merges it.
+- **One click.** Actions → Release → Run workflow, with `flow` = `cut`. It versions, commits `chore(release): vX.Y.Z` to `master`, tags and pushes. `bump_override` raises the app's bump to at least the chosen level (for a release without changesets, for example). `dry_run` is on by default and only prints the version, the notes and the tags; switch it off to release.
 - **Preview the Release pull request:** Run workflow with `flow` = `pr` (always a dry run).
 
 Both flows share the concurrency group `release`, so they never overlap. Rerunning them is safe: an existing tag is skipped, and `release:publish` only adds what is missing.
@@ -229,6 +253,8 @@ The tag run of `ci.yml` (`release:publish`) checks that the tag matches `package
 - tags the scanned image `ghcr.io/aarondoet/tingbok` as `X.Y.Z`, `X.Y`, `X` and `latest`. `X.Y.Z` is immutable: the job fails if it already exists with a different digest;
 - creates or updates the GitHub Release `vX.Y.Z` with those notes and attaches the SBOM (`sbom.cdx.json`).
 
+The tag of an official plugin runs `release-plugin.yml` (job `release:plugin`) instead. It checks that the tag names the plugin's version, takes the notes from the plugin's `CHANGELOG.md`, builds the app with the plugin from that very tag, and creates or updates the GitHub Release, which never becomes the repository's "latest". There is no package: operators build from the tag.
+
 Every push to `master` also publishes `edge` and `sha-<short>`; every other build publishes `sha-<short>`. Pull requests only build and scan.
 
 ### Repository setup
@@ -236,7 +262,7 @@ Every push to `master` also publishes `edge` and `sha-<short>`; every other buil
 These settings are made once, by an admin:
 
 1. **`RELEASE_TOKEN`.** Pushes, tags and pull requests made with the workflow's built-in token start no further workflows, so the release flows use a personal access token. Create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens) for this repository only, with the permissions *Contents: read and write* and *Pull requests: read and write*, owned by a repository admin (the rulesets let admins push the release commit and tags). Save it as the Actions secret `RELEASE_TOKEN` (repository Settings → Secrets and variables → Actions). Without it, `release:pr` and `release:tag` skip with a notice and `release:cut` works only as a dry run. Renew it before it expires.
-2. **Rulesets.** `.github/rulesets/master.json` protects `master` (see "Continuous integration" below). `.github/rulesets/tags.json` protects the `v*` tags: only admins (and so `RELEASE_TOKEN`) may create, move or delete them. Create or update them with `gh api` as shown below.
+2. **Rulesets.** `.github/rulesets/master.json` protects `master` (see "Continuous integration" below). `.github/rulesets/tags.json` protects the `v*` tags and the plugins' `plugins/*/v*` tags: only admins (and so `RELEASE_TOKEN`) may create, move or delete them. Create or update them with `gh api` as shown below.
 3. **Container package.** After the first push, open the package `tingbok` (GitHub profile → Packages) → Package settings: link it to this repository, give the repository's Actions *write* access, make sure no other repository has write access, and set its visibility to public. GHCR has no protected tags; the immutability check in `release:publish` guards `X.Y.Z`.
 4. **Labels.** The `no-changeset` label must exist.
 5. **Runners.** The workflows use GitHub-hosted `ubuntu-latest` runners; images are built for `linux/amd64` with Buildx.
@@ -286,11 +312,13 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | test | `test:multi-instance` | Tests with several app instances (the `app-build` artifact) on one database, against a `postgres:19` service container. |
 | test | `test:e2e` | Playwright in the Playwright image, against the production build from `build:app`: Chromium, the smoke journeys in Firefox and WebKit, the no-JavaScript journeys and the visual check of the component gallery. |
 | test | `coverage:gate` | Runs the unit, component and integration layers in one Vitest run (like `npm test`) and fails below 100% of their combined coverage. Merging the layer jobs' reports would miscount Svelte components, whose server and browser builds map some statements differently. It uploads the Cobertura and JUnit reports as the `coverage` artifact and writes a summary table to the job summary. |
-| check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. |
+| check | `changeset-check` | Pull requests only: a new changeset, or the `no-changeset` label. A changed official plugin needs a changeset that names it. |
 | check | `plugin-versions` | Pull requests only: the public-API snapshots of the built-in plugins match their code, and their versions follow the base commit (`npm run plugin:api` writes the snapshots). |
-| build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. |
+| test | `official-plugins` | The official plugins and the fixture that stands in for one: `official:check` and `official:test` (100% coverage), against a `postgres:19` service container. |
+| test | `official-plugins:installed` | `official:test:installed`: builds the app with them through the image builder and runs their multi-instance and end-to-end tests. |
+| build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. Fails when it contains an official plugin. |
 | build | `build:image` | The Docker image (Buildx, default target). Pull requests: build only, handed on as an artifact. Pushes: pushed to GHCR as `sha-<short>`, plus `edge` from `master`. Needs `packages: write`. |
-| verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix. |
+| verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix, and when the image contains test-only code or an official plugin. |
 | verify-image | `sbom` | CycloneDX SBOM of the built image, kept as the `sbom` artifact. |
 | release | `release:publish` | Tags `v*` only: see "Releases". Not a required check. |
 
@@ -318,6 +346,6 @@ gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name == "master") | .id
 gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input .github/rulesets/master.json
 ```
 
-`.github/workflows/release.yml` holds the release jobs `release:pr`, `release:tag` and `release:cut` (see "Releases"); they are not required checks.
+`.github/workflows/release.yml` holds the release jobs `release:pr`, `release:tag` and `release:cut` (see "Releases"), and `.github/workflows/release-plugin.yml` the job `release:plugin`; they are not required checks.
 
 When a job is added, renamed or removed, update `ci.yml`, the ruleset file and the table above in the same pull request, then apply the ruleset after the merge.

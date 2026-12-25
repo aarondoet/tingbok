@@ -193,3 +193,9 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P10-6 | Upgrade path test | open |  |
 | P10-7 | Finish README and CONTRIBUTE | open |  |
 | P10-8 | First release | open | Cut by the project owner. |
+
+## Official plugins
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| O0 | Pipeline for official plugins | ✅ done | Decided 2026-12-24 in `docs/decisions.md` and ADR 0076. Built: release tags per subfolder in the image builder and the update check, `plugins/` with `official:check`, `official:test` and `official:test:installed` (CI jobs `official-plugins` and `official-plugins:installed`), the check that the default build and image contain none, plugin versions in the Release pull request, `release-plugin.yml`, and the operator and author docs. Proven with a fixture plugin; the release workflows are verified by their scripts' tests only, as no release exists yet. |

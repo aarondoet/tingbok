@@ -45,6 +45,7 @@ import {
 	copiedIntoScratch,
 	describeResolved,
 	gitEnvironment,
+	installArgs,
 	parseBuildSpecs,
 	PLUGIN_SOURCES_FILE,
 	pluginSourcesJson,
@@ -182,13 +183,17 @@ async function outdated(
 				const refs = await listRemoteRefs(spec.url, (args) =>
 					git(args, gitEnv),
 				);
-				const result = await checkUpdate(spec.ref, refs, (commit) =>
-					commitDate(
-						(args, cwd) => git(args, gitEnv, cwd),
-						spec.url,
-						commit,
-						join(scratch, String(index)),
-					),
+				const result = await checkUpdate(
+					spec.ref,
+					refs,
+					(commit) =>
+						commitDate(
+							(args, cwd) => git(args, gitEnv, cwd),
+							spec.url,
+							commit,
+							join(scratch, String(index)),
+						),
+					spec.subdir,
 				);
 				if (result.status === "not-checked") {
 					console.log(`${text}: not checked (${result.reason})`);
@@ -262,7 +267,7 @@ async function main(): Promise<void> {
 				const refs = await listRemoteRefs(spec.url, (args) =>
 					git(args, gitEnv),
 				);
-				resolved = resolveRef(refs, spec.ref);
+				resolved = resolveRef(refs, spec.ref, spec.subdir);
 				pluginDir = await fetchGit(spec, resolved, dir, gitEnv);
 				console.log(describeResolved(spec, resolved));
 			} else if (spec.kind === "npm") {
@@ -273,12 +278,7 @@ async function main(): Promise<void> {
 			if (!existsSync(join(pluginDir, lockfile.file))) {
 				fail(`plugin ${pkg.id} (${spec.text}): ${lockfile.missing}`);
 			}
-			run(
-				"npm",
-				["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-				pluginDir,
-				gitEnv,
-			);
+			run("npm", installArgs(spec), pluginDir, gitEnv);
 			built.push({
 				spec,
 				folder: loadPluginFolders(host, [relative(host, pluginDir)])[0]!,
@@ -319,7 +319,7 @@ async function main(): Promise<void> {
 						id: folder.id,
 						version: module.default.version,
 						apiVersion: module.default.apiVersion,
-						tag: resolved?.kind === "tag" ? resolved.tag : undefined,
+						tag: resolved?.kind === "tag" ? resolved : undefined,
 						sdkVersion,
 						hasLockfile: existsSync(
 							join(folder.dir, lockfileOf(spec.kind).file),

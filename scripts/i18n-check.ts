@@ -1,14 +1,14 @@
 /**
  * Checks the message catalogues (CI job `i18n-check`):
  * - every catalogue compiles without errors or warnings (warnings count as errors here);
- * - core is complete in English and German;
+ * - core, the built-in plugins and the official plugins (`plugins/`) are complete in English and German;
  * - every key referenced in code (`m.<key>` in a module that imports the generated messages, and
  *   `virtual:i18n/m/<key>`) exists.
  * Unused keys are listed but do not fail the check.
  * Usage: node scripts/i18n-check.ts
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { compile } from "../src/lib/i18n/compiler/compile.ts";
 import { plugins as configured } from "../plugins.config.ts";
 import {
@@ -23,6 +23,7 @@ import {
 	type PluginFolder,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { pluginMessagePrefix } from "../packages/plugin-sdk/src/tooling/index.ts";
+import { testedPlugins } from "./official/folders.ts";
 
 export const REQUIRED_LOCALES = ["en", "de"] as const;
 
@@ -65,25 +66,38 @@ export function referencedKeys(source: string): Set<string> {
 export type CheckResult = { errors: string[]; unused: string[] };
 
 /**
- * Whether a key must exist in every required locale: core's and the built-in plugins' keys do;
- * a third-party plugin needs one locale only.
+ * Whether a key must exist in every required locale: core's keys and those of the built-in plugins and
+ * the `complete` ones (the official plugins) do; a third-party plugin needs one locale only.
  */
 function mustBeComplete(
 	key: string,
 	folders: readonly PluginFolder[],
+	complete: ReadonlySet<string>,
 ): boolean {
 	const owner = folders.find((folder) =>
 		key.startsWith(pluginMessagePrefix(folder.id)),
 	);
-	return owner === undefined || owner.id.startsWith("builtin:");
+	return (
+		owner === undefined ||
+		owner.id.startsWith("builtin:") ||
+		complete.has(owner.dir)
+	);
 }
 
 export function checkCatalogues(
 	root: string,
 	codeDirs: string[] = ["src", "packages"],
 	pluginEntries: readonly string[] = [],
+	/** Further plugins, by folder, that must be complete in every required locale. */
+	completeEntries: readonly string[] = [],
 ): CheckResult {
-	const folders = loadPluginFolders(root, pluginEntries);
+	const folders = loadPluginFolders(root, [
+		...pluginEntries,
+		...completeEntries,
+	]);
+	const complete = new Set(
+		completeEntries.map((entry) => resolve(root, entry)),
+	);
 	const result = compile(
 		[
 			readCoreSource(root),
@@ -93,7 +107,7 @@ export function checkCatalogues(
 	);
 	const errors = result.diagnostics.map((d) => formatDiagnostic(d, root));
 	for (const [key, locales] of result.locales) {
-		if (!mustBeComplete(key, folders)) continue;
+		if (!mustBeComplete(key, folders, complete)) continue;
 		const missing = REQUIRED_LOCALES.filter((locale) => !locales.has(locale));
 		if (missing.length > 0)
 			errors.push(`error: ${key} is missing in ${missing.join(", ")}`);
@@ -118,6 +132,7 @@ if (import.meta.main) {
 		process.cwd(),
 		undefined,
 		configured,
+		testedPlugins(process.cwd()),
 	);
 	for (const key of unused) console.log(`note: the message ${key} is not used`);
 	for (const error of errors) console.error(error);

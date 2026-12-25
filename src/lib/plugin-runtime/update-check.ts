@@ -124,8 +124,12 @@ export async function checkPlugins(
 			}
 			try {
 				const refs = await listRemoteRefs(record.url, (args) => git(args));
-				const result = await checkUpdate(record.ref, refs, (commit) =>
-					commitDate(git, record.url, commit, join(dir, String(index))),
+				const result = await checkUpdate(
+					record.ref,
+					refs,
+					(commit) =>
+						commitDate(git, record.url, commit, join(dir, String(index))),
+					record.subdir,
 				);
 				rows.push(
 					result.status === "not-checked"
