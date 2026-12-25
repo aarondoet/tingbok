@@ -1,0 +1,35 @@
+{
+	"name": "@tingbok/plugin-online-meetings",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "tingbok:online-meetings",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"devDependencies": {
+		"jose": "^6.2.19"
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"drizzle-orm": "*",
+		"svelte": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"drizzle-orm": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}

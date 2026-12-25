@@ -1,0 +1,72 @@
+{
+	"title": "Online meetings",
+	"description": "Rooms for meetings on your own Jitsi or BigBlueButton server, with a join link that opens shortly before the start.",
+	"heading": {
+		"message": "Online meeting",
+		"description": "The heading of the panel beside a protocol and of the join page."
+	},
+	"join": {
+		"message": "Join the online meeting (opens in a new tab)",
+		"description": "The link that takes a person to the video conference."
+	},
+	"early": {
+		"message": "You can join from {$opens :datetime}.",
+		"description": "opens is the day and time at which the room of the meeting opens."
+	},
+	"reload": {
+		"message": "Open this page again then. If JavaScript is on, the link appears by itself.",
+		"description": "Below the time at which the room opens."
+	},
+	"ended": "This online meeting is over.",
+	"none": {
+		"message": "There is no online meeting here that you can join.",
+		"description": "On the join page, for a protocol without an online meeting and for people who may not join it."
+	},
+	"failed": {
+		"message": "The video server did not let you in. Wait a few seconds and try again. If it keeps happening, tell your administrator.",
+		"description": "Shown after a person tried to join and the video server could not be reached or refused."
+	},
+	"load_failed": "The online meeting could not be loaded.",
+	"open_protocol": {
+		"message": "Open the protocol",
+		"description": "The link from the join page to the protocol of the meeting."
+	},
+	"noscript": {
+		"message": "Go to the online meeting, if there is one",
+		"description": "The link shown beside a protocol when JavaScript is off."
+	},
+	"provider": {
+		"message": "Video server",
+		"description": "The setting of a meeting type that chooses the software its online meetings run on."
+	},
+	"provider_none": "No online meetings",
+	"provider_jitsi": "Jitsi Meet",
+	"provider_bigbluebutton": "BigBlueButton",
+	"open_minutes": "Minutes the room opens before the start",
+	"open_minutes_hint": "From 0 to 1440. A meeting without a time is open all day.",
+	"jitsi_url": "Address of the Jitsi server",
+	"jitsi_url_hint": "For example https://meet.example.org",
+	"jitsi_app_id": "App ID",
+	"jitsi_app_id_hint": "Only for a server that requires tokens. Without one, anybody who knows the address of a room can enter it.",
+	"jitsi_secret": "App secret",
+	"bbb_url": "Address of the BigBlueButton server",
+	"bbb_url_hint": "As “bbb-conf --secret” shows it, for example https://bbb.example.org/bigbluebutton/",
+	"bbb_secret": "Shared secret",
+	"secret_stored": {
+		"message": "A secret is stored. Leave this empty to keep it. Enter it again when you change the address.",
+		"description": "The hint below the field of a secret that has been saved before."
+	},
+	"settings_loading": "Loading the settings of the online meetings …",
+	"settings_load_failed": "The settings of the online meetings could not be loaded.",
+	"settings_saved": "The settings of the online meetings were saved.",
+	"settings_save_failed": "The settings of the online meetings could not be saved.",
+	"settings_not_saved": {
+		"message": "The settings of the online meetings were not saved. Check the marked field.",
+		"description": "Shown when a field of the section is missing or not valid."
+	},
+	"problem_open_minutes": "Enter a whole number from 0 to 1440.",
+	"problem_jitsi_url": "Enter an address that starts with https:// and has nothing after the name of the server.",
+	"problem_jitsi_secret": "Enter the secret that belongs to this address and app ID.",
+	"problem_bbb_url": "Enter an address that starts with https://, without a user name and without parameters.",
+	"problem_bbb_secret": "Enter the secret that belongs to this address."
+}

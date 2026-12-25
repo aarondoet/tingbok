@@ -1,0 +1,75 @@
+{
+	"api": {
+		"actions": {
+			"saveTypeSettings": "core:meeting-type.manage",
+			"status": "core:protocol.read",
+			"typeSettings": "core:meeting-type.manage"
+		},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {},
+		"ruleActions": {},
+		"settings": {
+			"meetingType": {
+				"entries": {
+					"bbbSecret": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"bbbUrl": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"jitsiAppId": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"jitsiSecret": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"jitsiUrl": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"openMinutes": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"provider": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"none",
+								"jitsi",
+								"bigbluebutton"
+							],
+							"schema": "picklist"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "tingbok:online-meetings",
+	"version": "0.0.0"
+}
