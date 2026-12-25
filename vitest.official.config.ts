@@ -1,6 +1,7 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
 import { testedPlugins } from "./scripts/official/folders.ts";
+import { browserDependencies } from "./tests/helpers/browser-dependencies.ts";
 import { browserConnection } from "./tests/helpers/isolated-browser.ts";
 import { officialMessages } from "./tests/helpers/official-messages.ts";
 import { setPointer } from "./tests/helpers/pointer-command.ts";
@@ -38,6 +39,9 @@ export const officialCoverageExclude = [
 export default mergeConfig(
 	{
 		...viteConfig,
+		// Vitest names its caches after the projects: without a folder of its own, this run and the app's would
+		// overwrite each other's while both run.
+		cacheDir: "node_modules/.vite-official",
 		// Before the app's own message resolver, which does not know the plugins' keys.
 		plugins: [
 			officialMessages(import.meta.dirname, folders),
@@ -52,7 +56,8 @@ export default mergeConfig(
 				exclude: officialCoverageExclude,
 				thresholds: { 100: true },
 				reporter: ["text", "json-summary", "cobertura"],
-				reportsDirectory: "coverage/official",
+				// Not in coverage/, which the app's test run empties.
+				reportsDirectory: ".vitest/coverage-official",
 			},
 			projects: [
 				{
@@ -73,6 +78,7 @@ export default mergeConfig(
 				},
 				{
 					extends: true,
+					optimizeDeps: { include: browserDependencies },
 					test: {
 						name: "component",
 						sequence: { groupOrder: 0, hooks: "list" },
