@@ -54,10 +54,23 @@ describe("the readers of a meeting type", () => {
 		).toBeUndefined();
 	});
 
-	it("is everyone who is signed in when the public list is empty", async () => {
+	it("is everyone who is signed in when the public list is empty, with the groups the other lists name", async () => {
 		const id = await typeWith("Open", {
 			public: [],
 			internal: ["board"],
+			editorial: ["editors", "board"],
+			manage: [],
+		});
+		expect(await readersOf(db, id)).toEqual({
+			everyone: true,
+			groups: ["board", "editors"],
+		});
+	});
+
+	it("is everyone, without groups, when no list names one", async () => {
+		const id = await typeWith("Bare", {
+			public: [],
+			internal: [],
 			editorial: [],
 			manage: [],
 		});
