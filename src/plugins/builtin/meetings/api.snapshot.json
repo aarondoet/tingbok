@@ -3,7 +3,9 @@
 		"actions": {
 			"approvalForm": "core:protocol.edit",
 			"nextMeetings": "core:protocol.read",
+			"saveTypeSettings": "core:meeting-type.manage",
 			"setApproval": "core:protocol.edit",
+			"typeSettings": "core:meeting-type.manage",
 			"upcomingMeetings": "builtin:meetings.read"
 		},
 		"events": {
@@ -155,5 +157,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.9.0"
+	"version": "0.10.0"
 }

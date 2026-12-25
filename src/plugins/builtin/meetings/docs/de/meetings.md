@@ -49,9 +49,11 @@ Das Dashboard zeigt eine Liste **Nächste Sitzungen**: die geplanten Sitzungen a
 Ist das Plugin **Kalender** aktiv, wird jede Sitzung zusätzlich ein Termin in Kalendern:
 
 - **Sitzungen in Kalender übertragen** (je Sitzungstyp, standardmäßig an) schaltet die Termine ein oder aus. Eine geplante Sitzung erscheint als vorläufig, eine begonnene oder veröffentlichte als bestätigt.
-- **Kalenderpublikum** (je Sitzungstyp) bestimmt, wer die Termine erhält: alle, die den Typ lesen dürfen (Standard), oder die unter **Kalendergruppen** angegebenen Gruppen. Den gemeinsamen Kalender einer Sitzungsart wählt man in den Kalendereinstellungen.
+- **Kalenderpublikum** (je Sitzungstyp) bestimmt, wer die Termine erhält: alle, die den Typ lesen dürfen (Standard), oder die unter **Kalendergruppen** angegebenen Gruppen. Der Team-Kalender einer Sitzungsart ist ihr **Gemeinsamer Kalender**, der auf derselben Seite unter **Kalender** gewählt wird; er erhält die Sitzungen bei beiden Einstellungen. Ist keine Gruppe angegeben, erhält nur er sie.
 
-Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben; ändert sich nur der Standardwert des Typs oder die URL eines anderen Plugins, folgen die Termine bei ihrer nächsten Aktualisierung.
+Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben.
+
+Ändert sich eine dieser Einstellungen oder die Standard-URL des Typs, folgen die Termine seiner Sitzungen ab heute kurz darauf: Sie werden neu geschrieben oder bei Personen entfernt, die sie nicht mehr erhalten sollen. Termine vergangener Sitzungen bleiben, wie sie sind. Ändert sich nur die URL eines anderen Plugins, folgen die Termine bei ihrer nächsten Aktualisierung.
 
 Ohne das Plugin Kalender haben die Kalendereinstellungen keine Wirkung; Sitzungen funktionieren trotzdem.
 
@@ -79,7 +81,7 @@ Ein veröffentlichtes Protokoll wird meist später genehmigt, in der nächsten S
 ## Einstellungen
 
 - **Vorlauf der Wiederholungen (Tage)** (Verwaltung, für die ganze Instanz): wie weit im Voraus die geplanten Protokolle wiederkehrender Typen angelegt werden, 1 bis 366 Tage.
-- **Sitzungen in Kalender übertragen**, **Kalenderpublikum**, **Kalendergruppen**, **Standard-URL der Online-Sitzung** und **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen** (je Sitzungstyp).
+- **Standard-URL der Online-Sitzung**, **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen**, **Sitzungen in Kalender übertragen**, **Kalenderpublikum** und **Kalendergruppen** (je Sitzungstyp): auf der Seite der Sitzungsart unter **Sitzungen**, für alle, die sie verwalten. Sie werden mit der Schaltfläche **Einstellungen speichern** der Seite gespeichert und brauchen JavaScript. Die drei Kalendereinstellungen erscheinen nur, wenn das Plugin Kalender aktiv ist. Das Feld für die Gruppen schlägt die Gruppen aus den Zugriffslisten der Sitzungsart vor; jede andere Gruppe lässt sich eintippen, genau so, wie die Anmeldung sie nennt.
 
 ## Im Datenexport
 

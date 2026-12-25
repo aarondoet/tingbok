@@ -49,9 +49,11 @@ The dashboard shows a **Next meetings** list: the planned meetings of every meet
 With the **Calendar** plugin enabled, each meeting also becomes an event in calendars:
 
 - **Push meetings to calendars** (per meeting type, on by default) turns the events on or off. A planned meeting is shown as tentative, and a meeting that has started or been published as confirmed.
-- **Calendar audience** (per meeting type) chooses who receives the events: everyone who can read the type (the default), or the groups listed under **Calendar groups**. A meeting type's shared calendar is chosen in the calendar settings.
+- **Calendar audience** (per meeting type) chooses who receives the events: everyone who can read the type (the default), or the groups listed under **Calendar groups**. The team calendar of a meeting type is its **Shared calendar**, chosen on the same page under **Calendars**; it receives the meetings with either audience. Without any group, only the shared calendar receives them.
 
-The online meeting URL is written to the event as its URL, except for events that go to everyone. When the URL of a meeting changes, its event is rewritten; when only the type's default or the URL of another plugin changes, the events follow at their next update.
+The online meeting URL is written to the event as its URL, except for events that go to everyone. When the URL of a meeting changes, its event is rewritten.
+
+When one of these settings or the type's default URL changes, the events of the type's meetings from today on follow shortly after: they are rewritten, or removed for people who should no longer receive them. Events of past meetings stay as they are. When only the URL of another plugin changes, the events follow at their next update.
 
 Without the Calendar plugin, the calendar settings have no effect and meetings still work.
 
@@ -79,7 +81,7 @@ The minutes of a published protocol are usually approved later, at the next meet
 ## Settings
 
 - **Recurrence horizon (days)** (administrator, instance-wide): how far ahead the planned protocols of recurring types are created, from 1 to 366 days.
-- **Push meetings to calendars**, **Calendar audience**, **Calendar groups**, **Default online meeting URL** and **Plan the next meeting at each compile of a draft** (per meeting type).
+- **Default online meeting URL**, **Plan the next meeting at each compile of a draft**, **Push meetings to calendars**, **Calendar audience** and **Calendar groups** (per meeting type): on the page of the meeting type, under **Meetings**, for everyone who manages the type. They are saved with the page's **Save settings** button and need JavaScript. The three calendar settings are shown only while the Calendar plugin is enabled. The field for the groups suggests those on the type's access lists; any other group can be typed, exactly as the sign-in names it.
 
 ## In the data export
 

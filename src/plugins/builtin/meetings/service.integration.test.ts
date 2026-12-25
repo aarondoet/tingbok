@@ -19,12 +19,14 @@ import {
 	type MeetingPorts,
 	type MeetingTypeSettings,
 	ensureRecurrences,
+	EVENTS_PAGE,
 	meetingUrlOf,
 	nextMeetingsOf,
 	UPCOMING_LIMIT,
 	upcomingMeetingsOf,
 	planMeetings,
 	pushProtocolEvent,
+	refreshUpcomingEvents,
 	removeMissingMeetings,
 	removeProtocolEvent,
 } from "./service.ts";
@@ -55,7 +57,7 @@ const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.6.0",
+		version: "0.7.0",
 		apiVersion: "^0.0.0",
 		title: calendarMessages.m.title as never,
 		description: calendarMessages.m.description as never,
@@ -126,6 +128,11 @@ function fakeProtocols() {
 					},
 		),
 		readText: vi.fn(async (id: string) => texts.get(id)),
+		find: vi.fn(
+			async (): Promise<{ protocols: { id: string }[]; next?: string }> => ({
+				protocols: [],
+			}),
+		),
 		getType: vi.fn(async (typeId: string) =>
 			typeId === "untyped"
 				? undefined
@@ -535,6 +542,61 @@ describe("the calendar event of a protocol", () => {
 	});
 });
 
+describe("the events of a type's coming protocols", () => {
+	it("are written again by the current settings, a page at a time, from today in the instance zone", async () => {
+		const protocols = fakeProtocols();
+		protocols.find.mockResolvedValueOnce({
+			protocols: [{ id: "first" }, { id: "second" }],
+			next: "cursor",
+		});
+		const ports = portsWith(protocols, {
+			timeZone: async () => "Pacific/Auckland",
+			// Already the next day in Auckland.
+			now: () => Temporal.Instant.from("2027-01-01T20:00:00Z"),
+		});
+		calendarCalls.upserts.length = 0;
+		expect(await refreshUpcomingEvents(ports, { typeId: BOARD })).toBe(
+			"cursor",
+		);
+		expect(calendarCalls.upserts.map((event) => event.sourceKey)).toEqual([
+			"builtin:meetings/meeting:first",
+			"builtin:meetings/meeting:second",
+		]);
+		expect(protocols.find).toHaveBeenLastCalledWith({
+			typeId: BOARD,
+			dateFrom: Temporal.PlainDate.from("2027-01-02"),
+			limit: EVENTS_PAGE,
+		});
+		expect(
+			await refreshUpcomingEvents(ports, { typeId: BOARD, after: "cursor" }),
+		).toBeUndefined();
+		expect(protocols.find).toHaveBeenLastCalledWith(
+			expect.objectContaining({ after: "cursor" }),
+		);
+	});
+
+	it("are removed once pushes are off, and nothing is read without the calendar plugin", async () => {
+		const protocols = fakeProtocols();
+		protocols.find.mockResolvedValue({ protocols: [{ id: "coming" }] });
+		calendarCalls.removes.length = 0;
+		await refreshUpcomingEvents(
+			portsWith(protocols, {
+				typeSettings: async () => ({ ...DEFAULTS, pushToCalendars: false }),
+			}),
+			{ typeId: BOARD },
+		);
+		expect(calendarCalls.removes).toEqual(["builtin:meetings/meeting:coming"]);
+		protocols.find.mockClear();
+		expect(
+			await refreshUpcomingEvents(
+				portsWith(protocols, { calendar: undefined }),
+				{ typeId: BOARD },
+			),
+		).toBeUndefined();
+		expect(protocols.find).not.toHaveBeenCalled();
+	});
+});
+
 describe("the audience of a meeting's calendar event", () => {
 	it("is the groups the settings name, or the groups or everyone of the readers", async () => {
 		const protocols = fakeProtocols();
@@ -556,7 +618,7 @@ describe("the audience of a meeting's calendar event", () => {
 		});
 		expect(
 			await audienceOf(
-				readers({ everyone: true, groups: [] }),
+				readers({ everyone: true, groups: ["board"] }),
 				BOARD,
 				DEFAULTS,
 			),

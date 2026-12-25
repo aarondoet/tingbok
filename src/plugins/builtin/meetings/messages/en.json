@@ -161,5 +161,30 @@
 	"dataset_approvals": {
 		"message": "Approvals of minutes",
 		"description": "A kind of data in the instance export"
+	},
+	"type_settings_loading": "Loading the meeting settings…",
+	"type_settings_load_failed": "The meeting settings could not be loaded.",
+	"type_settings_saved": "The meeting settings were saved.",
+	"type_settings_not_saved": {
+		"message": "The meeting settings were not saved. Check the marked field.",
+		"description": "Shown in the meeting type form after a save was refused because of a field, which shows its own error."
+	},
+	"type_settings_save_failed": "The meeting settings could not be saved.",
+	"default_url_hint": {
+		"message": "The link for meetings that have none of their own. It starts with https://.",
+		"description": "Hint below the default online meeting URL in the meeting type form."
+	},
+	"default_url_invalid": "Enter an https:// link without a user name or password, or leave the field empty.",
+	"calendar_changes_hint": {
+		"message": "Changes also apply to the calendar events of meetings from today on.",
+		"description": "Note below the calendar settings of a meeting type: existing events of coming meetings are updated after saving."
+	},
+	"calendar_groups_hint": {
+		"message": "Group names must match those of the sign-in exactly, including upper and lower case.",
+		"description": "Hint below the field that lists the groups that receive the calendar events."
+	},
+	"calendar_groups_none": {
+		"message": "Without a group, only the shared calendar of the meeting type receives the meetings, if one is chosen.",
+		"description": "Note shown while the calendar audience is groups and no group is entered."
 	}
 }

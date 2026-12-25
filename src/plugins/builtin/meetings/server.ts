@@ -9,14 +9,15 @@ import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type MeetingCalendar,
 	type MeetingPorts,
-	type MeetingTypeSettings,
 	ensureRecurrences,
+	EVENT_SETTINGS,
 	meetingUrlOf,
 	nextMeetingsOf,
 	upcomingMeetingsOf,
 	planPublished,
 	pushProtocolEvent,
 	reconcileCompiled,
+	refreshUpcomingEvents,
 	removeProtocolEvent,
 } from "./service.ts";
 import { MEETING_SEQUENCE } from "./schema.ts";
@@ -39,6 +40,9 @@ const PERMISSION_READ = "builtin:meetings.read";
 
 /** Editors of a protocol set its approval. */
 const PERMISSION_EDIT = "core:protocol.edit";
+
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
 
 /** At most this many later protocols are offered as the approving one. */
 const APPROVING_CHOICES = 200;
@@ -68,7 +72,45 @@ const approvalOutput = v.object({
 /** The job that creates the planned protocols of the recurrences, once a day. */
 const RECURRENCE_JOB = "recurrence";
 
+/** The job that rewrites the calendar events of a type's coming protocols, a page at a time. */
+const EVENTS_JOB = "type-events";
+
+type EventsJob = { typeId: string; after?: string };
+
+/** The calendar settings of a type, as its form reads and saves them. */
+const calendarForm = v.object({
+	pushToCalendars: v.boolean(),
+	calendarAudience: v.picklist(["readers", "groups"]),
+	calendarGroups: v.array(v.string()),
+});
+
 const declared = {
+	// The section of the meeting type form: the type's settings. Those for the calendar are left out while
+	// `builtin:calendar` does not run, and a save without them keeps what is stored.
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: v.object({
+			defaultUrl: v.string(),
+			createAtCompile: v.boolean(),
+			calendar: v.optional(
+				v.object({
+					...calendarForm.entries,
+					/** The groups on the type's access lists, to choose the audience from. */
+					knownGroups: v.array(v.string()),
+				}),
+			),
+		}),
+	},
+	saveTypeSettings: {
+		input: v.object({
+			typeId: v.string(),
+			defaultUrl: v.string(),
+			createAtCompile: v.boolean(),
+			calendar: v.optional(calendarForm),
+		}),
+		/** Nothing is saved when the URL is not allowed. */
+		output: v.object({ invalidUrl: v.boolean() }),
+	},
 	// The approval panel below a published protocol: its approval and what an editor may choose from.
 	approvalForm: {
 		input: v.object({ protocolId: v.string() }),
@@ -185,6 +227,9 @@ export default defineServer({
 			return undefined;
 		};
 
+		const settingsOf = async (typeId: string) =>
+			v.parse(typeSettings, await ctx.settings.type(typeId).get());
+
 		// The queries of an action run on the action's own connection (the handler's `db`): an action holds that
 		// connection in its transaction, so a query on the plugin's pool would wait for a second connection, and
 		// two such actions at once would wait for each other (the pool has two).
@@ -195,11 +240,7 @@ export default defineServer({
 				protocols: ctx.protocols,
 				types: ctx.types,
 				...(found === undefined ? {} : { calendar: found }),
-				typeSettings: async (typeId) =>
-					v.parse(
-						typeSettings,
-						await ctx.settings.type(typeId).get(),
-					) as MeetingTypeSettings,
+				typeSettings: settingsOf,
 				suppliedUrl,
 				recurrenceDaysAhead: async () =>
 					v.parse(globalSettings, await ctx.settings.global.get())
@@ -283,6 +324,26 @@ export default defineServer({
 		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
 			if (pluginId !== ctx.id) return;
 			await ctx.jobs.enqueue(RECURRENCE_JOB, {}, { key: RECURRENCE_JOB });
+		});
+
+		// The events follow the type's settings: a change rewrites those of the protocols from today on. The hook
+		// comes after the settings are stored, and each page reads them when it runs, so a change made while a page
+		// waits needs no second one: the key holds the page.
+		const refreshEvents = async (job: EventsJob) => {
+			await ctx.jobs.enqueue(EVENTS_JOB, job, {
+				key: `${job.typeId}:${job.after ?? ""}`,
+			});
+		};
+		ctx.jobs.define<EventsJob>(EVENTS_JOB, async (job) => {
+			const after = await refreshUpcomingEvents(ports(), job);
+			if (after !== undefined) {
+				await refreshEvents({ typeId: job.typeId, after });
+			}
+		});
+		ctx.hooks.after("settings.changed", async (change) => {
+			if (change.pluginId !== ctx.id || change.scope !== "meetingType") return;
+			if (!change.changed.some((key) => EVENT_SETTINGS.includes(key))) return;
+			await refreshEvents({ typeId: change.scopeId! });
 		});
 
 		// Registers the calendar's "Meetings" source kind when the calendar runs at setup; users choose whether they
@@ -427,6 +488,49 @@ export default defineServer({
 				if (refusal !== undefined) throw new ActionAbort(refusal);
 				const { protocolId, ...change } = input;
 				return setApproval(approvals(db), db, { protocolId, change, actor });
+			},
+		});
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => {
+				const { defaultUrl, createAtCompile, ...forCalendar } =
+					await settingsOf(typeId);
+				if (calendar() === undefined) return { defaultUrl, createAtCompile };
+				// The host checked that the type exists before the permission.
+				const { groups } = (await ctx.types.readers(typeId))!;
+				return {
+					defaultUrl,
+					createAtCompile,
+					calendar: { ...forCalendar, knownGroups: groups },
+				};
+			},
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async (
+				{ typeId, calendar: forCalendar, ...rest },
+				{ db, actor },
+			) => {
+				const url = v.safeParse(
+					typeSettings.entries.defaultUrl,
+					rest.defaultUrl,
+				);
+				if (!url.success) return { invalidUrl: true };
+				await ctx.settings
+					.type(typeId)
+					.set({ ...rest, defaultUrl: url.output, ...forCalendar });
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return { invalidUrl: false };
 			},
 		});
 

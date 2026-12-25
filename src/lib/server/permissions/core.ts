@@ -206,6 +206,7 @@ registerPermission({
 	uses: [
 		"src/lib/remote/meeting-types.remote.ts",
 		"src/plugins/builtin/calendar/server.ts",
+		"src/plugins/builtin/meetings/server.ts",
 		"src/plugins/builtin/motions/server.ts",
 		"src/routes/(app)/meeting-types/+page.server.ts",
 		"src/routes/(app)/meeting-types/[id]/+page.server.ts",

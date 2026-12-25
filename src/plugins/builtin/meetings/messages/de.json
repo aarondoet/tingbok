@@ -107,5 +107,30 @@
 	"dataset_approvals": {
 		"message": "Genehmigungen von Protokollen",
 		"description": "Eine Art von Daten im Export der Instanz"
+	},
+	"type_settings_loading": "Die Sitzungseinstellungen werden geladen…",
+	"type_settings_load_failed": "Die Sitzungseinstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die Sitzungseinstellungen wurden gespeichert.",
+	"type_settings_not_saved": {
+		"message": "Die Sitzungseinstellungen wurden nicht gespeichert. Prüfe das markierte Feld.",
+		"description": "Erscheint im Formular der Sitzungsart, wenn das Speichern wegen eines Felds abgelehnt wurde; das Feld zeigt seinen Fehler."
+	},
+	"type_settings_save_failed": "Die Sitzungseinstellungen konnten nicht gespeichert werden.",
+	"default_url_hint": {
+		"message": "Der Link für Sitzungen ohne eigenen Link. Er beginnt mit https://.",
+		"description": "Hinweis unter der Standard-URL der Online-Sitzung im Formular der Sitzungsart."
+	},
+	"default_url_invalid": "Gib einen https://-Link ohne Benutzername und Passwort ein oder lass das Feld leer.",
+	"calendar_changes_hint": {
+		"message": "Änderungen gelten auch für die Kalendertermine der Sitzungen ab heute.",
+		"description": "Hinweis unter den Kalendereinstellungen einer Sitzungsart: Bestehende Termine kommender Sitzungen werden nach dem Speichern aktualisiert."
+	},
+	"calendar_groups_hint": {
+		"message": "Die Gruppennamen müssen genau denen der Anmeldung entsprechen, auch in Groß- und Kleinschreibung.",
+		"description": "Hinweis unter dem Feld mit den Gruppen, die die Kalendertermine erhalten."
+	},
+	"calendar_groups_none": {
+		"message": "Ohne Gruppe erhält nur der gemeinsame Kalender der Sitzungsart die Sitzungen, falls einer gewählt ist.",
+		"description": "Hinweis, solange das Kalenderpublikum Gruppen ist und keine Gruppe eingetragen ist."
 	}
 }
