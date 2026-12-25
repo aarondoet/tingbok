@@ -140,7 +140,7 @@ The testkit runs your plugins with the same runtime the application uses: the sa
 
 | Import | What it gives you |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` and `FakeClock`, and in-process fakes of the services plugins talk to: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) and `startFakeMail` (an SMTP server that records what it receives). |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` and `FakeClock`, and in-process fakes of the services plugins talk to: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV), `startFakeMail` (an SMTP server that records what it receives) and `startFakeBigBlueButton` (the `create` and `join` calls of a BigBlueButton server). |
 | `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, a Vite plugin for Vitest that gives the SDK's components their texts and processes the theme stylesheet. |
 | `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | The runtime itself, for tests of its pieces (`/runtime/database` is Node only). |
 
@@ -255,7 +255,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 ## Protocols, access and other plugins
 
 - `manifest.syntax` is one syntax contribution or a list of them, for a plugin that declares several block types. `syntaxContributions(manifest)` reads either.
-- `ctx.access.canRead(actor, protocolId)` and `canReadInternal` say what an actor may read. Ask both before returning anything from a protocol.
+- `ctx.access.canRead(actor, protocolId)` and `canReadInternal` say what an actor may read. Ask both before returning anything from a protocol. `canEdit` says whether the actor may edit the protocol (`core:protocol.edit`, also while its text is frozen), for a route or a handler that treats editors differently. An action that only editors may call names the permission instead.
 - `ctx.protocols.readAgenda(protocolId)` lists the agenda items with their public-safe titles, and `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` appends Markdown to one of them as a structured edit.
 - `ProtocolSummary.draftedAt` is when a protocol first became a draft.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Ask `ctx.access.canRead({ kind: "anonymous" }, id)` before you show one: a `permission.check` hook may refuse it.
@@ -507,7 +507,7 @@ Users suppress your diagnostics like core ones, with the forms of the syntax ref
 
 The testkit checks these rules through the host's document engine: `conformanceChecks({ …, syntax })` takes a `SyntaxHarness` (lint, parse, serialize, the samples and the context), which the host supplies. It fails a rule outside the namespace, a rule without a check or `lintBody`, a rule whose check is not pure, a diagnostic that no suppression form reaches, a critical diagnostic that a suppression takes effect on, and a quick fix that does not remove its diagnostic.
 
-**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system actor only), and the check fails when a handler returns the marker. A plugin that reads `version: "internal"` must filter for readers without internal read (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes.
+**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system actor only), and the check fails when a handler returns the marker. A plugin that reads `version: "internal"` must filter for readers without internal read (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` names the accounts that read internal parts and the ones that edit (`ctx.access`).
 
 ## Sample plugins
 
