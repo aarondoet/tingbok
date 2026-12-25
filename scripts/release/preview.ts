@@ -1,7 +1,7 @@
 /**
  * `npm run release:preview [-- --bump major|minor|patch] [--json]`: shows what the next release
- * would be (version, release notes, image tags) without changing anything. It applies the pending
- * changesets in a temporary copy of the release-relevant files.
+ * would be (the versions, release notes and tags of the app and the official plugins) without changing
+ * anything. It applies the pending changesets in a temporary copy of the release-relevant files.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -13,16 +13,37 @@ import {
 	rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { OFFICIAL_DIR, officialPlugins } from "../official/folders.ts";
 import { extractSection, releaseImageTags } from "./notes.ts";
+import { pluginNotes, type PluginRelease } from "./plugins.ts";
 import { parseArgs, version } from "./version.ts";
 
-export type Preview = {
+export type AppPreview = {
 	version: string;
 	tag: string;
 	notes: string;
 	imageTags: string[];
 };
+
+export type Preview = {
+	/** What is released, for a title: `v1.4.0, feeds v0.2.0`. */
+	title: string;
+	/** The app's release; undefined when only plugins are released. */
+	app?: AppPreview;
+	plugins: (PluginRelease & { notes: string })[];
+};
+
+/** A release in a few words: the app's tag, then each plugin with its version. */
+export function releaseTitle(
+	app: string | undefined,
+	plugins: readonly PluginRelease[],
+): string {
+	return [
+		...(app === undefined ? [] : [`v${app}`]),
+		...plugins.map(({ folder, version }) => `${basename(folder)} v${version}`),
+	].join(", ");
+}
 
 export function preview(
 	root: string,
@@ -48,6 +69,12 @@ export function preview(
 					cpSync(join(root, manifest), join(copy, manifest));
 			}
 		}
+		for (const folder of officialPlugins(root)) {
+			cpSync(join(root, folder), join(copy, OFFICIAL_DIR, basename(folder)), {
+				recursive: true,
+				filter: (path) => !path.includes("/node_modules"),
+			});
+		}
 		const git = (...args: string[]) =>
 			execFileSync("git", args, { cwd: copy, stdio: "ignore" });
 		git("init", "-q", "-b", "master");
@@ -64,14 +91,26 @@ export function preview(
 		);
 		const next = version(copy, { bump, lock: false });
 		if (next === undefined) return undefined;
-		const notes =
-			extractSection(readFileSync(join(copy, "CHANGELOG.md"), "utf8"), next) ??
-			"";
+		const { app, plugins } = next;
 		return {
-			version: next,
-			tag: `v${next}`,
-			notes,
-			imageTags: releaseImageTags(next),
+			title: releaseTitle(app, plugins),
+			app:
+				app === undefined
+					? undefined
+					: {
+							version: app,
+							tag: `v${app}`,
+							notes:
+								extractSection(
+									readFileSync(join(copy, "CHANGELOG.md"), "utf8"),
+									app,
+								) ?? "",
+							imageTags: releaseImageTags(app),
+						},
+			plugins: plugins.map((plugin) => ({
+				...plugin,
+				notes: pluginNotes(copy, plugin) ?? "",
+			})),
 		};
 	} finally {
 		rmSync(copy, { recursive: true, force: true });
@@ -86,8 +125,12 @@ if (import.meta.main) {
 	} else if (!result) {
 		console.log("Nothing to release: there are no pending changesets.");
 	} else {
-		console.log(`Next release: ${result.tag}\n`);
-		console.log(`Image tags: ${result.imageTags.join(", ")}\n`);
-		console.log(`Release notes:\n\n${result.notes}`);
+		console.log(`Next release: ${result.title}\n`);
+		if (result.app) {
+			console.log(`Image tags: ${result.app.imageTags.join(", ")}\n`);
+			console.log(`Release notes:\n\n${result.app.notes}`);
+		}
+		for (const { tag, notes } of result.plugins)
+			console.log(`\nPlugin release ${tag}:\n\n${notes}`);
 	}
 }

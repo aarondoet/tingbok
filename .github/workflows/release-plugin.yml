@@ -1,0 +1,43 @@
+name: Release plugin
+
+# A tag plugins/<name>/vX.Y.Z (pushed by release.yml) publishes one official plugin: the tag must name the
+# plugin's current version, the image builder must build the plugin from this very tag, and the GitHub Release
+# gets the notes from the plugin's CHANGELOG.md. There is no package to upload: operators build from the tag.
+
+on:
+  push:
+    tags: ["plugins/*/v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release-plugin:
+    name: release:plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - name: Release notes (fails when the tag is not the plugin's version or has no notes)
+        run: node scripts/release/plugin-release.ts notes "$TAG" "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/notes.md"
+      - run: npm run official:check
+      - name: Build the app with the plugin from its tag
+        run: node scripts/tingbok-build.ts --plugin "github.com/$GITHUB_REPOSITORY/${TAG%/*}@${TAG##*/}"
+      # "Latest" stays with the app's own release.
+      - name: Create or update the GitHub Release
+        run: |
+          title="${TAG#plugins/}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "${title/\// }" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --verify-tag --latest=false --title "${title/\// }" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

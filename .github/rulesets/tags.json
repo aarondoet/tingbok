@@ -3,7 +3,10 @@
 	"target": "tag",
 	"enforcement": "active",
 	"conditions": {
-		"ref_name": { "include": ["refs/tags/v*"], "exclude": [] }
+		"ref_name": {
+			"include": ["refs/tags/v*", "refs/tags/plugins/*/v*"],
+			"exclude": []
+		}
 	},
 	"bypass_actors": [
 		{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
