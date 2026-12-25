@@ -97,6 +97,7 @@
 		"@vitest/browser": "^5.1.2",
 		"@vitest/browser-playwright": "^5.1.2",
 		"@vitest/coverage-v8": "^5.1.2",
+		"@xmldom/xmldom": "^0.9.12",
 		"@y/codemirror": "0.0.0-4",
 		"@y/protocols": "1.0.6-rc.1",
 		"@y/y": "14.0.0-rc.30",

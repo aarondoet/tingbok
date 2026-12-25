@@ -4,6 +4,10 @@ Each folder here is one official plugin of Tingbok, with the id `tingbok:<folder
 
 The namespace `tingbok:` is only a convention. The app and the image builder have no special case for it, and they do not reserve it: what you install is decided by the repository you name.
 
+| Plugin | What it does |
+| --- | --- |
+| [`feeds`](feeds/docs/en/feeds.md) | Atom and RSS feeds of the newly published public protocols |
+
 ## Working on a plugin
 
 Create one as the `add-plugin` skill describes. "Official plugins" in [CONTRIBUTE.md](../CONTRIBUTE.md#official-plugins) has the rules, the commands and the release flow.
