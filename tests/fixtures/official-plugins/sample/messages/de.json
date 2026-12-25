@@ -1,0 +1,5 @@
+{
+	"title": "Offizielles Beispiel",
+	"description": "Ein Plugin, das nicht im Standard-Image enthalten ist.",
+	"permission_greet": "Personen begrüßen"
+}

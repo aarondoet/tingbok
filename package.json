@@ -6,6 +6,7 @@
 		".",
 		"packages/*",
 		"tools/*",
+		"plugins/*",
 		"src/plugins/builtin/mail",
 		"src/plugins/builtin/calendar",
 		"src/plugins/builtin/people"
@@ -31,7 +32,7 @@
 		"test:e2e": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test",
 		"test:plugin-matrix": "TINGBOK_TEST_ROUTES=1 npm run build && playwright test -c playwright.matrix.config.ts",
 		"test:visual": "TINGBOK_TEST_ROUTES=1 npm run build && TINGBOK_VISUAL=1 playwright test --project=visual",
-		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run docs:completeness-check && npm run test:tooling && npm test && npm run test:e2e && playwright test -c playwright.matrix.config.ts && TINGBOK_VISUAL=1 playwright test --project=visual",
+		"verify": "npm run check && npm run lint && npm run format:check && npm run i18n:check && npm run docs:completeness-check && npm run official:check && npm run test:tooling && npm test && npm run official:test && npm run test:e2e && playwright test -c playwright.matrix.config.ts && TINGBOK_VISUAL=1 playwright test --project=visual && npm run official:test:installed",
 		"dev": "vite dev",
 		"mock-oidc": "node tools/mock-oidc/src/cli.ts",
 		"build": "vite build && node scripts/plugin-migrations.ts && vite build -c vite.server.config.ts",
@@ -51,6 +52,11 @@
 		"plugin:env": "node scripts/plugin-env.ts",
 		"plugin:api": "node scripts/plugin-versions.ts --write",
 		"plugin:versions": "node scripts/plugin-versions.ts",
+		"official:check": "node scripts/official-plugins.ts check",
+		"official:api": "node scripts/official-plugins.ts api",
+		"official:install": "node scripts/official-plugins.ts install",
+		"official:test": "vitest run -c vitest.official.config.ts --project unit --project component --project integration --coverage",
+		"official:test:installed": "TINGBOK_TEST_ROUTES=1 npm run official:install && vitest run -c vitest.official.config.ts --project multi-instance && playwright test -c playwright.official.config.ts",
 		"cli": "npm run --silent i18n:gen > /dev/null && npm run --silent plugin:env > /dev/null && node scripts/cli.ts",
 		"docs:rules": "node scripts/docs-rules.ts",
 		"docs:completeness-check": "node scripts/docs-check.ts && vitest run --project unit src/lib/docs/cheat-sheet.test.ts"

@@ -19,5 +19,7 @@ playwright-report/
 secrets/
 docker-compose*.yml
 deploy/
+# Official plugins are installed by the operator, through tingbok-build. They are never in the default image.
+plugins/
 # Markdown in the root (README and other documents) is not needed by the build.
 *.md

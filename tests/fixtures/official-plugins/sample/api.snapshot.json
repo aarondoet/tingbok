@@ -1,0 +1,24 @@
+{
+	"api": {
+		"actions": {
+			"greet": "tingbok:sample.greet"
+		},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:sample.greet": {
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"settings": {},
+		"syntax": {}
+	},
+	"id": "tingbok:sample",
+	"version": "0.0.0"
+}

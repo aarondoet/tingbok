@@ -15,6 +15,7 @@ import {
 	TEST_PACKS,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
+import { testedPlugins } from "./official/folders.ts";
 
 const root = process.cwd();
 const folders = loadPluginFolders(root, pluginEntries(configured, process.env));
@@ -23,14 +24,15 @@ const result = generateCore(root, {
 });
 for (const d of result.diagnostics) console.error(formatDiagnostic(d, root));
 if (result.diagnostics.some((d) => d.level === "error")) process.exit(1);
-// The sample plugin's and the language packs' typed modules are written too, so that svelte-check sees the
-// fixtures in a build without test routes (their messages are compiled only into test builds).
+// The sample plugin's, the language packs' and the official plugins' typed modules are written too, so that
+// svelte-check sees them in a build that does not have them (their messages are compiled elsewhere).
 for (const folder of [
 	...folders,
 	...loadPluginFolders(root, [
 		SAMPLE_PLUGIN,
 		...TEST_PACKS,
 		...EXAMPLE_PLUGINS,
+		...testedPlugins(root),
 	]),
 ]) {
 	writePluginI18n(folder.dir);

@@ -117,6 +117,13 @@ const restrictedSyntaxTz: Linter.RuleEntry = [
 	},
 ];
 
+/** The code of the app, the plugin SDK and the official plugins. */
+const PRODUCT_CODE = [
+	"src/**/*.{ts,svelte}",
+	"packages/*/src/**/*.{ts,svelte}",
+	"plugins/**/*.{ts,svelte}",
+];
+
 export default defineConfig(
 	globalIgnores([
 		".svelte-kit/",
@@ -180,20 +187,20 @@ export default defineConfig(
 	},
 	{
 		// Notifications go through the `Bus` interface; tests may use the driver directly.
-		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		files: PRODUCT_CODE,
 		ignores: ["src/lib/server/bus/postgres.ts", "**/*.test.ts"],
 		rules: { "tingbok/no-bus-transport": "error" },
 	},
 	{
 		// Only the permission policy looks at groups (tests may build and inspect snapshots).
-		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		files: PRODUCT_CODE,
 		ignores: ["src/lib/server/permissions/**", "**/*.test.ts"],
 		rules: { "tingbok/no-group-checks": "error" },
 	},
 	{
 		// Protocol text is read only through `readProtocolText` (confidentiality rule). The database
 		// definitions and the module that owns the text tables are the only other places.
-		files: ["src/**/*.{ts,svelte}", "packages/*/src/**/*.{ts,svelte}"],
+		files: PRODUCT_CODE,
 		ignores: [
 			"src/lib/server/protocol-access/**",
 			"src/lib/server/db/**",

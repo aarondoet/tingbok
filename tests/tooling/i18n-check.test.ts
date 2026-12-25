@@ -89,6 +89,19 @@ describe("checkCatalogues", () => {
 		).toEqual(["error: plugin_builtin_notes_title is missing in de"]);
 	});
 
+	it("requires the plugins named as complete to be in German, whatever their namespace", () => {
+		const root = project({
+			"plugins/feeds/package.json": JSON.stringify({
+				tingbokPlugin: { id: "tingbok:feeds", manifest: "./manifest.ts" },
+			}),
+			"plugins/feeds/manifest.ts": "",
+			"plugins/feeds/messages/en.json": '{ "title": "T" }',
+		});
+		expect(
+			checkCatalogues(root, undefined, [], ["plugins/feeds"]).errors,
+		).toEqual(["error: plugin_tingbok_feeds_title is missing in de"]);
+	});
+
 	it("passes on this repository", () => {
 		const output = execFileSync("node", ["scripts/i18n-check.ts"], {
 			encoding: "utf8",

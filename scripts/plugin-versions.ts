@@ -40,6 +40,7 @@ import {
 	loadPluginFolders,
 	messageSources,
 	pluginEntries,
+	type PluginFolder,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import {
 	newestReleaseTag,
@@ -86,6 +87,15 @@ export type PluginChecksOptions = {
 	 * `apiVersion` must admit `sdkVersion`, the host's SDK version.
 	 */
 	external?: { sdkVersion: string };
+	/**
+	 * How a plugin is released, when its version is raised by the release step and not in the change itself
+	 * (the official plugins): the tag to compare with (none before the first release), and the version the
+	 * pending changesets lead to, which has to be high enough.
+	 */
+	release?: (folder: PluginFolder) => {
+		tag: string | undefined;
+		next: (version: string) => string;
+	};
 };
 
 /** The output of a git command run in `cwd`, or `undefined` when it fails. */
@@ -144,6 +154,7 @@ export async function runPluginChecks({
 	base,
 	write,
 	external,
+	release,
 }: PluginChecksOptions): Promise<PluginCheck[]> {
 	const folders = loadPluginFolders(root, entries);
 	if (folders.length === 0) return [];
@@ -206,7 +217,12 @@ export async function runPluginChecks({
 		let ok = true;
 		const committed = existsSync(file) ? readFileSync(file, "utf8") : undefined;
 		// A plugin outside the host is compared with its own repository, and says with what.
-		const from = external ? (base ?? releaseTagOf(folder.dir)) : base;
+		const released = release?.(folder);
+		const from = released
+			? released.tag
+			: external
+				? (base ?? releaseTagOf(folder.dir))
+				: base;
 		if (external) {
 			messages.push(
 				from === undefined
@@ -216,7 +232,9 @@ export async function runPluginChecks({
 		}
 		if (committed !== text) {
 			const command = external
-				? `node scripts/plugin-versions.ts --plugin ${folder.dir} --write in the host`
+				? release
+					? "npm run official:api"
+					: `node scripts/plugin-versions.ts --plugin ${folder.dir} --write in the host`
 				: "npm run plugin:api";
 			messages.push(
 				`${shown} is missing or out of date: run ${command} and commit it`,
@@ -229,7 +247,10 @@ export async function runPluginChecks({
 				: external
 					? snapshotAtBase(folder.dir, from, SNAPSHOT_FILE)
 					: snapshotAtBase(root, from, shown);
-		const check = checkApiVersion(previous, snapshot);
+		const check = checkApiVersion(previous, {
+			...snapshot,
+			version: released?.next(snapshot.version) ?? snapshot.version,
+		});
 		messages.push(check.message);
 		// A warning never fails the check: it tells the author a removal skipped the deprecation notice.
 		for (const warning of check.warnings) messages.push(`warning: ${warning}`);
