@@ -16,7 +16,6 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,6 +38,7 @@ import {
 	parseSpecifier,
 	resolveRef,
 } from "../src/lib/plugin-runtime/sources.ts";
+import { linkNodeModules } from "../src/lib/plugin-runtime/scratch-modules.ts";
 import { checkUpdate, commitDate } from "../src/lib/plugin-runtime/updates.ts";
 import {
 	GITHUB_TOKEN_SECRET,
@@ -250,7 +250,7 @@ async function main(): Promise<void> {
 			recursive: true,
 			filter: (path) => copiedIntoScratch(root, path),
 		});
-		symlinkSync(join(root, "node_modules"), join(host, "node_modules"), "dir");
+		linkNodeModules(join(root, "node_modules"), join(host, "node_modules"));
 
 		// Fetch, install and read each plugin. They live in a hidden folder of the scratch host, so that
 		// their imports of the SDK resolve through the host's node_modules.
