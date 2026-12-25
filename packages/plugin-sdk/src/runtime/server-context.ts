@@ -126,7 +126,7 @@ export type ContextServices = {
 	secrets?: ServerContext["secrets"];
 	/** The guarded outgoing HTTP client (`ctx.http`); unavailable when the host does not provide one. */
 	http?: ServerContext["http"];
-	/** The internal-read check (`ctx.access`); unavailable when the host does not provide one. */
+	/** The read and edit checks of a protocol (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
 	/** The actor-aware permission check (`ctx.permissions.allows`); when absent, every check is refused. */
 	permissionsAllows?: ServerContext["permissions"]["allows"];
@@ -194,7 +194,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
 		access:
-			services.access ?? unavailable("access", ["canRead", "canReadInternal"]),
+			services.access ??
+			unavailable("access", ["canRead", "canReadInternal", "canEdit"]),
 		types: services.types ?? unavailable("types", ["readableBy", "readers"]),
 		protocols:
 			services.protocols ??

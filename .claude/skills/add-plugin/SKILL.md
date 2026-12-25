@@ -64,7 +64,7 @@ Files in the folder:
 
 ## 4. Database
 
-1. `schema.ts` uses `pgSchema("plugin_<ns>_<name>")` (hyphens become underscores; `pluginSchemaName` in the SDK is the rule). The host creates the schema and the login role; the migration does not.
+1. `schema.ts` uses `pgSchema("plugin_<ns>_<name>")` (the id with `:` as `_`; hyphens stay, unlike in message keys; `pluginSchemaName` in the SDK is the rule). The host creates the schema and the login role; the migration does not.
 2. Generate the migration: drizzle-kit needs a config that points at the plugin schema and lives where `drizzle-kit` resolves, i.e. in the plugin's own folder (third-party) or briefly in the host root (built-in; delete it afterwards):
 
    ```ts

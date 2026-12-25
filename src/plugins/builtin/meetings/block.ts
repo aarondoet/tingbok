@@ -46,6 +46,16 @@ export function isMeetingUrl(text: string): boolean {
 	}
 }
 
+/**
+ * Whether another plugin may supply `text` as the URL of a meeting: a URL a block could name, or one of this site
+ * (`baseUrl`), which may run on plain `http`.
+ */
+export function isSuppliedUrl(text: string, baseUrl: string): boolean {
+	if (text.length > MEETING_URL_MAX) return false;
+	const { origin } = new URL(baseUrl);
+	return isMeetingUrl(text) || text === origin || text.startsWith(`${origin}/`);
+}
+
 /** An online meeting URL: `https`, no credentials, at most 2000 characters. */
 export const meetingUrl = v.pipe(
 	v.string(),

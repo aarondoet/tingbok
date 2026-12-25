@@ -1,8 +1,4 @@
-import {
-	ActionAbort,
-	defineServer,
-	type ServerContext,
-} from "@tingbok/plugin-sdk";
+import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { assigneesOf, handleResolver, mineResolver } from "./assignees.ts";
@@ -36,6 +32,7 @@ import {
 	type Actor,
 	byDue,
 	filterTodos,
+	type ReadAccess,
 	rightsFor,
 	type VisibleTodo,
 	visibleTodos,
@@ -189,9 +186,6 @@ const declared = {
 		}),
 	},
 };
-
-/** Who may read which protocol, as the lists ask it. */
-type Access = ServerContext["access"];
 
 export default defineServer({
 	manifest,
@@ -630,7 +624,7 @@ export default defineServer({
 			db: typeof ctx.db,
 			actor: Actor,
 			ids?: readonly string[],
-			access: Access = ctx.access,
+			access: ReadAccess = ctx.access,
 		) => visibleTodos(access, actor, (await load(db, ids)).values());
 
 		ctx.actions.define("list", {
@@ -772,7 +766,7 @@ export default defineServer({
 			protocolId: string,
 			attributes: unknown,
 			actor: Actor,
-			access: Access = ctx.access,
+			access: ReadAccess = ctx.access,
 		) => {
 			const none = { invalid: false, assigneeIgnored: false, todos: [] };
 			const parsed = v.safeParse(todosBlock, attributes);
@@ -825,7 +819,7 @@ export default defineServer({
 		const exportAccess = (
 			typeId: string,
 			version: "public" | "internal",
-		): Access => {
+		): ReadAccess => {
 			const sameType = async (protocolId: string) =>
 				(await ctx.protocols.get(protocolId))?.typeId === typeId;
 			return {

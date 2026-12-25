@@ -761,7 +761,7 @@ export interface ServerContext<
 	datasets: Datasets;
 	auth: Auth;
 	users: Users;
-	/** Whether an actor may read the internal parts of a protocol. */
+	/** Whether an actor may read a protocol, read its internal parts, or edit it. */
 	access: AccessChecker;
 	/** The meeting types a plugin may list (`ctx.types.readableBy`). */
 	types: TypeReader;

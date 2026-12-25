@@ -24,7 +24,14 @@
 				}
 			}
 		},
-		"hookPoints": {},
+		"hookPoints": {
+			"meeting.url": {
+				"modes": [
+					"resolve"
+				],
+				"name": "meeting.url"
+			}
+		},
 		"permissions": {
 			"builtin:meetings.read": {
 				"rule": {
@@ -148,5 +155,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.8.0"
+	"version": "0.9.0"
 }

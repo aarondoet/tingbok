@@ -1,5 +1,5 @@
 import type { MeetingsExports } from "./types.ts";
-import type { PluginId } from "@tingbok/plugin-sdk";
+import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -21,6 +21,7 @@ vi.mock("./i18n.gen.js", () =>
 
 const MEETINGS = "builtin:meetings" as PluginId;
 const CALENDAR = "builtin:calendar" as PluginId;
+const ROOMS = "acme:rooms" as PluginId;
 const BOARD = "type-board";
 const PROTOCOL = "protocol-board-1";
 /** A stand-in transaction: the testkit's hook engine only needs an object for the after points. */
@@ -137,6 +138,30 @@ const fakeCalendar: TestPlugin = {
 	} as never,
 };
 
+/** What the fake rooms plugin supplies as the URL of a meeting. */
+const rooms = { url: undefined as unknown, asked: [] as unknown[] };
+
+/** A plugin that runs rooms: it supplies the URLs through the hook point of `builtin:meetings`. */
+const fakeRooms: TestPlugin = {
+	manifest: definePlugin({
+		id: ROOMS,
+		version: "1.0.0",
+		apiVersion: "^0.0.0",
+		title: calendarMessages.m.title as never,
+		description: calendarMessages.m.description as never,
+		dependencies: { required: { [MEETINGS]: "*" } },
+	}),
+	server: {
+		actions: {},
+		setup: (ctx: ServerContext) => {
+			ctx.hooks.resolve("builtin:meetings/meeting.url", (input) => {
+				rooms.asked.push(input);
+				return rooms.url as string | undefined;
+			});
+		},
+	} as never,
+};
+
 beforeAll(async () => {
 	const manifest = await import("./manifest.ts");
 	const server = await import("./server.ts");
@@ -148,6 +173,7 @@ beforeAll(async () => {
 				server: server.default as never,
 				migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
 			},
+			fakeRooms,
 		],
 		database: databaseFromEnv(database.env),
 		protocols,
@@ -295,6 +321,30 @@ describe("the meeting planning", () => {
 		expect((await nextFor({ kind: "system" })).meetings[0]).not.toHaveProperty(
 			"url",
 		);
+	});
+
+	it("takes the URL another plugin supplies before the type's default, and ignores one that is not allowed", async () => {
+		const supplied = "https://rooms.example.org/board";
+		const fallback = "https://meet.example.org/default";
+		await setTypeSettings({ defaultUrl: fallback });
+		rooms.url = supplied;
+		rooms.asked = [];
+		const [listed] = (await nextFor({ kind: "system" })).meetings;
+		expect(listed).toMatchObject({ url: supplied });
+		expect(rooms.asked).toEqual([
+			{ protocolId: listed!.protocolId, typeId: BOARD },
+		]);
+		expect(
+			(await nextFor({ kind: "user", id: "reader" })).meetings[0],
+		).not.toHaveProperty("url");
+		for (const refused of ["http://rooms.example.org", "javascript:1", 7]) {
+			rooms.url = refused;
+			expect((await nextFor({ kind: "system" })).meetings[0]).toMatchObject({
+				url: fallback,
+			});
+		}
+		rooms.url = undefined;
+		await setTypeSettings({ defaultUrl: "" });
 	});
 
 	it("lists the upcoming meetings of the types the caller may read, with the planned address for internal readers only", async () => {

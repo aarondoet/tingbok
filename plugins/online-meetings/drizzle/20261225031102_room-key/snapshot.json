@@ -1,0 +1,88 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "e603b770-29db-40b3-8ba2-73059e98d02d",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_online-meetings"],
+			"writes": [
+				"s|sch|plugin_tingbok_online-meetings",
+				"n|sch|plugin_tingbok_online-meetings",
+				"e|sch|plugin_tingbok_online-meetings"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_tingbok_online-meetings",
+				"room_key"
+			],
+			"writes": [
+				"s|tbl|plugin_tingbok_online-meetings.room_key",
+				"n|tbl|plugin_tingbok_online-meetings.room_key",
+				"e|tbl|plugin_tingbok_online-meetings.room_key",
+				"n|rel|plugin_tingbok_online-meetings.room_key",
+				"n|type|plugin_tingbok_online-meetings.room_key",
+				"n|rel|plugin_tingbok_online-meetings.room_key_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_online-meetings"]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_online-meetings",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_online-meetings",
+			"name": "room_key",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_online-meetings",
+			"table": "room_key",
+			"name": "single",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "true",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_online-meetings",
+			"table": "room_key",
+			"name": "sealed",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_online-meetings",
+			"table": "room_key",
+			"name": "room_key_pkey",
+			"columns": ["single"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_online-meetings",
+			"table": "room_key",
+			"name": "room_key_single",
+			"value": "\"single\"",
+			"entityType": "checks"
+		}
+	]
+}

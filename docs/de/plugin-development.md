@@ -140,7 +140,7 @@ Das Testkit führt deine Plugins mit derselben Laufzeit aus wie die Anwendung: m
 
 | Import | Was du bekommst |
 | --- | --- |
-| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` und `FakeClock`, dazu nachgebildete Dienste im Prozess, mit denen Plugins sprechen: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV) und `startFakeMail` (ein SMTP-Server, der festhält, was er empfängt). |
+| `@tingbok/plugin-sdk/testing` | `createTestHost`, `conformanceChecks`, `datasetChecks`, `databaseFromEnv` und `FakeClock`, dazu nachgebildete Dienste im Prozess, mit denen Plugins sprechen: `startFakePrinter` (IPP), `startFakeCaldav` (CalDAV), `startFakeMail` (ein SMTP-Server, der festhält, was er empfängt) und `startFakeBigBlueButton` (die Aufrufe `create` und `join` eines BigBlueButton-Servers). |
 | `@tingbok/plugin-sdk/testing/vite` | `pluginTesting({})`, ein Vite-Plugin für Vitest, das den Komponenten des SDK ihre Texte gibt und das Stylesheet des Themes verarbeitet. |
 | `@tingbok/plugin-sdk/runtime`, `/runtime/server`, `/runtime/database` | Die Laufzeit selbst, für Tests ihrer Teile (`/runtime/database` nur unter Node). |
 
@@ -255,7 +255,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 ## Protokolle, Zugriff und andere Plugins
 
 - `manifest.syntax` ist ein Syntaxbeitrag oder eine Liste davon, für ein Plugin mit mehreren Blocktypen. `syntaxContributions(manifest)` liest beides.
-- `ctx.access.canRead(actor, protocolId)` und `canReadInternal` sagen, was jemand lesen darf. Frage beide, bevor du etwas aus einem Protokoll zurückgibst.
+- `ctx.access.canRead(actor, protocolId)` und `canReadInternal` sagen, was jemand lesen darf. Frage beide, bevor du etwas aus einem Protokoll zurückgibst. `canEdit` sagt, ob jemand das Protokoll bearbeiten darf (`core:protocol.edit`, auch solange der Text eingefroren ist), für eine Route oder einen Handler, der Bearbeitende anders behandelt. Eine Aktion, die nur Bearbeitende aufrufen dürfen, nennt stattdessen die Berechtigung.
 - `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` fügt an einen davon Markdown als strukturierte Änderung an.
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Frage `ctx.access.canRead({ kind: "anonymous" }, id)`, bevor du eines zeigst: Ein `permission.check`-Hook kann es ablehnen.
@@ -508,7 +508,7 @@ Ignoriert werden deine Meldungen wie die des Kerns, mit den Formen der Syntax: e
 
 Das Testkit prüft diese Regeln mit dem Dokumentkern des Hosts: `conformanceChecks({ …, syntax })` nimmt ein `SyntaxHarness` (Prüfen, Einlesen, Schreiben, die Beispiele und den Kontext), das der Host bereitstellt. Es lässt durchfallen: eine Regel außerhalb des Namensraums, eine Regel ohne `check` oder `lintBody`, eine Regel, deren Prüfung nicht rein ist, eine Meldung, die keine Form der Ignorierung erreicht, eine kritische Meldung, bei der eine Ignorierung wirkt, und eine Schnellkorrektur, die ihre Meldung nicht beseitigt.
 
-**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an das System), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das `version: "internal"` liest, muss für alle ohne internen Zugriff filtern (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins.
+**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an das System), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das `version: "internal"` liest, muss für alle ohne internen Zugriff filtern (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` nennt die Konten, die interne Teile lesen, und die, die bearbeiten (`ctx.access`).
 
 ## Beispiel-Plugins
 

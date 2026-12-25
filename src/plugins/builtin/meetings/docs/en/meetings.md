@@ -26,7 +26,7 @@ agenda:
 
 - **date** is required: a day (`2027-02-01`), or a day and a time (`2027-02-01 19:00`).
 - **title**, **location**, **url** and **agenda** are optional.
-- **url** is the link to an online meeting, from any provider (BigBlueButton, Jitsi, Zoom, Teams). Only `https` links without a user name or password are accepted, up to 2000 characters. The plugin does not create rooms.
+- **url** is the link to an online meeting, from any provider (BigBlueButton, Jitsi, Zoom, Teams). Only `https` links without a user name or password are accepted, up to 2000 characters. This plugin does not create rooms; another plugin can (see below).
 - A meeting gets its number (`N-1`, `N-2`, …) when the protocol is compiled, so it is not known while the block is being typed.
 
 ## What happens to a meeting
@@ -51,15 +51,15 @@ With the **Calendar** plugin enabled, each meeting also becomes an event in cale
 - **Push meetings to calendars** (per meeting type, on by default) turns the events on or off. A planned meeting is shown as tentative, and a meeting that has started or been published as confirmed.
 - **Calendar audience** (per meeting type) chooses who receives the events: everyone who can read the type (the default), or the groups listed under **Calendar groups**. A meeting type's shared calendar is chosen in the calendar settings.
 
-The online meeting URL is written to the event as its URL, except for events that go to everyone. When the URL of a meeting changes, its event is rewritten; when only the type's default changes, the events follow at their next update.
+The online meeting URL is written to the event as its URL, except for events that go to everyone. When the URL of a meeting changes, its event is rewritten; when only the type's default or the URL of another plugin changes, the events follow at their next update.
 
 Without the Calendar plugin, the calendar settings have no effect and meetings still work.
 
 ## The online meeting URL
 
-A meeting uses the **url** of its block. A meeting without one uses the type's **Default online meeting URL** (a per-meeting-type setting, empty by default), which also applies to meetings created by a recurrence. With the **Mail** plugin enabled, the ICS file of an invitation carries the URL.
+A meeting uses the **url** of its block. Without one, a plugin that runs online meetings, such as **Online meetings**, can supply the URL; otherwise the meeting uses the type's **Default online meeting URL** (a per-meeting-type setting, empty by default). Both also apply to meetings created by a recurrence. With the **Mail** plugin enabled, the ICS file of an invitation carries the URL.
 
-The URL is written in the text of the protocol, so everyone who can read that text can read it there. The card, the dashboard list, the calendar events and the invitations are the places that offer it as a link.
+A URL in a block is part of the text of the protocol, so everyone who can read that text can read it there. A supplied or default URL is never written into the text. The card, the dashboard list, the calendar events and the invitations are the places that offer it as a link.
 
 ## Approving the minutes
 

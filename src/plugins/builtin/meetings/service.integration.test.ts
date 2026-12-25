@@ -171,6 +171,7 @@ function portsWith(
 			registerSourceKind: () => {},
 		} as never,
 		typeSettings: async () => DEFAULTS,
+		suppliedUrl: async () => undefined,
 		recurrenceDaysAhead: async () => 14,
 		timeZone: async () => "UTC",
 		now: () => Temporal.Instant.from("2027-01-01T10:00:00Z"),
@@ -699,6 +700,52 @@ describe("the online meeting URL", () => {
 		expect(upcoming.map((item) => item.url)).toEqual(
 			next.map((item) => item.url),
 		);
+	});
+
+	it("comes from another plugin when the block names none, before the type's default", async () => {
+		await clearLinks();
+		const plannedBy = (id: string, url?: string) => ({
+			id,
+			sourceProtocolId: "s",
+			typeId: BOARD,
+			plannedProtocolId: `s-${id}`,
+			date: "2027-03-01",
+			...(url === undefined ? {} : { url }),
+		});
+		await host
+			.db(MEETINGS)
+			.insert(meeting)
+			.values([
+				plannedBy("N-63", "https://meet.example.org/own"),
+				plannedBy("N-64"),
+			]);
+		const asked: unknown[] = [];
+		const ports: MeetingPorts = {
+			...withDefault(fakeProtocols()),
+			suppliedUrl: async (input) => {
+				asked.push(input);
+				return `https://rooms.example.org/${input.protocolId}`;
+			},
+		};
+		const urls = [
+			"https://meet.example.org/own",
+			"https://rooms.example.org/s-N-64",
+		];
+		expect((await nextMeetingsOf(ports, "s")).map((item) => item.url)).toEqual(
+			urls,
+		);
+		expect(
+			(await upcomingMeetingsOf(ports, [BOARD])).map((item) => item.url),
+		).toEqual(urls);
+		expect(await meetingUrlOf(ports, "s-N-63")).toBe(urls[0]);
+		// A protocol without a meeting row, such as one of a recurrence, is asked for as well.
+		expect(await meetingUrlOf(ports, "recurring")).toBe(
+			"https://rooms.example.org/recurring",
+		);
+		expect(asked.at(-1)).toEqual({ protocolId: "recurring", typeId: BOARD });
+		calendarCalls.upserts.length = 0;
+		await pushProtocolEvent(ports, "s-N-64");
+		expect(calendarCalls.upserts[0]).toMatchObject({ url: urls[1] });
 	});
 
 	it("goes to the calendar event, but not to an event for everyone", async () => {

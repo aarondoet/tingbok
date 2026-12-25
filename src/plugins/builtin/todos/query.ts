@@ -12,9 +12,15 @@ export type Actor = {
 	id?: string;
 };
 
+/** The checks a list of todos needs: who may read a protocol, and its internal parts. */
+export type ReadAccess = Pick<
+	ServerContext["access"],
+	"canRead" | "canReadInternal"
+>;
+
 /** What the actor may read of each protocol, asked once per protocol. */
 export async function rightsFor(
-	access: ServerContext["access"],
+	access: ReadAccess,
 	actor: Actor,
 	protocolIds: Iterable<string>,
 ): Promise<(protocolId: string) => Rights> {
@@ -37,7 +43,7 @@ export interface VisibleTodo {
 
 /** The todos the actor may see, each with what they see of it. */
 export async function visibleTodos(
-	access: ServerContext["access"],
+	access: ReadAccess,
 	actor: Actor,
 	stored: Iterable<Stored>,
 ): Promise<VisibleTodo[]> {

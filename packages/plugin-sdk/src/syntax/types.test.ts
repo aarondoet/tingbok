@@ -35,6 +35,13 @@ describe("syntax contribution types", () => {
 		).toEqualTypeOf<Promise<boolean>>();
 	});
 
+	it("checks edits through ctx.access.canEdit", () => {
+		const access = typeStub<AccessChecker>();
+		expectTypeOf(access.canEdit({ kind: "user", id: "u" }, "p")).toEqualTypeOf<
+			Promise<boolean>
+		>();
+	});
+
 	it("accepts a block type, shorthand, identity and lint rules", () => {
 		const contribution: SyntaxContribution = {
 			lang: "budget",

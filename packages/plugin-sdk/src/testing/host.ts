@@ -125,10 +125,19 @@ export interface TestHostOptions {
 	userGroups?: Readonly<Record<string, readonly string[]>>;
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
-	 * does not model protocols. The internal-read check grants internal read to the `system` actor only, and an
-	 * anonymous visitor reads the published protocols of the `types` that allow anonymous reading.
+	 * does not model protocols. The internal-read check grants internal read to the `system` actor and to the
+	 * accounts in `protocolAccess`, and an anonymous
+	 * visitor reads the published protocols of the `types` that allow anonymous reading.
 	 */
 	protocols?: readonly TestProtocol[];
+	/**
+	 * The accounts that may read the internal parts of the protocols, and the ones that may edit them (editors
+	 * read internal parts as well), by user id. Without it no account may do either.
+	 */
+	protocolAccess?: {
+		internal?: readonly string[];
+		edit?: readonly string[];
+	};
 	/**
 	 * The meeting types `ctx.types` serves: their readers (for a calendar audience) and recurrence. Without them the
 	 * reader is unavailable, as for a host that does not model meeting types.
@@ -658,8 +667,11 @@ function fakeProtocolReader(
 
 /** `ctx.protocols` over fixed protocols, and the access checks that go with them (`ctx.access`). */
 function fakeProtocolServices(
-	protocols: readonly TestProtocol[],
-	types: readonly TestType[],
+	{
+		protocols = [],
+		types = [],
+		protocolAccess: { internal = [], edit = [] } = {},
+	}: Pick<TestHostOptions, "protocols" | "types" | "protocolAccess">,
 	recorded: {
 		blockWrites: RecordedBlockWrite[];
 		itemAppends: RecordedItemAppend[];
@@ -671,12 +683,22 @@ function fakeProtocolServices(
 		recorded.itemAppends,
 		types,
 	);
+	const listed = (
+		actor: { kind: string; id?: string },
+		accounts: readonly string[],
+	) =>
+		actor.kind === "user" &&
+		actor.id !== undefined &&
+		accounts.includes(actor.id);
 	return {
 		protocols: reader,
 		access: {
 			canRead: async (actor, protocolId) =>
 				actor.kind !== "anonymous" || isPublic(reader, types, protocolId),
-			canReadInternal: async (actor) => actor.kind === "system",
+			canReadInternal: async (actor) =>
+				actor.kind === "system" || listed(actor, [...internal, ...edit]),
+			// The host refuses the system actor here: a plugin edits as the system through `ctx.protocols`.
+			canEdit: async (actor) => listed(actor, edit),
 		},
 	};
 }
@@ -1218,7 +1240,7 @@ export async function createTestHost(
 				...(options.text ? { text: options.text } : {}),
 				...fakeSeo(options.siteName ?? "Tingbok", options.protocols ?? []),
 				...(options.protocols
-					? fakeProtocolServices(options.protocols, options.types ?? [], {
+					? fakeProtocolServices(options, {
 							blockWrites,
 							itemAppends,
 						})

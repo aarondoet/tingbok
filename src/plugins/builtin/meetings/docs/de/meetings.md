@@ -26,7 +26,7 @@ agenda:
 
 - **date** ist Pflicht: ein Tag (`2027-02-01`) oder ein Tag mit Uhrzeit (`2027-02-01 19:00`).
 - **title**, **location**, **url** und **agenda** sind optional.
-- **url** ist der Link zu einer Online-Sitzung, bei beliebigem Anbieter (BigBlueButton, Jitsi, Zoom, Teams). Angenommen werden nur `https`-Links ohne Benutzername und Passwort, bis 2000 Zeichen. Das Plugin legt keine Räume an.
+- **url** ist der Link zu einer Online-Sitzung, bei beliebigem Anbieter (BigBlueButton, Jitsi, Zoom, Teams). Angenommen werden nur `https`-Links ohne Benutzername und Passwort, bis 2000 Zeichen. Dieses Plugin legt keine Räume an; ein anderes Plugin kann das (siehe unten).
 - Eine Sitzung erhält ihre Nummer (`N-1`, `N-2`, …) beim Kompilieren des Protokolls; beim Schreiben des Blocks ist sie daher noch nicht bekannt.
 
 ## Was mit einer Sitzung geschieht
@@ -51,15 +51,15 @@ Ist das Plugin **Kalender** aktiv, wird jede Sitzung zusätzlich ein Termin in K
 - **Sitzungen in Kalender übertragen** (je Sitzungstyp, standardmäßig an) schaltet die Termine ein oder aus. Eine geplante Sitzung erscheint als vorläufig, eine begonnene oder veröffentlichte als bestätigt.
 - **Kalenderpublikum** (je Sitzungstyp) bestimmt, wer die Termine erhält: alle, die den Typ lesen dürfen (Standard), oder die unter **Kalendergruppen** angegebenen Gruppen. Den gemeinsamen Kalender einer Sitzungsart wählt man in den Kalendereinstellungen.
 
-Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben; ändert sich nur der Standardwert des Typs, folgen die Termine bei ihrer nächsten Aktualisierung.
+Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben; ändert sich nur der Standardwert des Typs oder die URL eines anderen Plugins, folgen die Termine bei ihrer nächsten Aktualisierung.
 
 Ohne das Plugin Kalender haben die Kalendereinstellungen keine Wirkung; Sitzungen funktionieren trotzdem.
 
 ## Die URL der Online-Sitzung
 
-Eine Sitzung verwendet die **url** ihres Blocks. Eine Sitzung ohne eigene URL verwendet die **Standard-URL der Online-Sitzung** ihres Sitzungstyps (Einstellung je Sitzungstyp, standardmäßig leer); das gilt auch für Sitzungen aus einer Wiederholung. Ist das Plugin **E-Mail** aktiv, enthält die ICS-Datei einer Einladung die URL.
+Eine Sitzung verwendet die **url** ihres Blocks. Ohne eigene URL kann ein Plugin, das Online-Sitzungen betreibt, etwa **Online-Sitzungen**, die URL liefern; sonst verwendet die Sitzung die **Standard-URL der Online-Sitzung** ihres Sitzungstyps (Einstellung je Sitzungstyp, standardmäßig leer). Beides gilt auch für Sitzungen aus einer Wiederholung. Ist das Plugin **E-Mail** aktiv, enthält die ICS-Datei einer Einladung die URL.
 
-Die URL steht im Text des Protokolls, ist dort also für alle lesbar, die den Text lesen dürfen. Die Karte, die Dashboard-Liste, die Kalendertermine und die Einladungen bieten sie als Link an.
+Eine URL in einem Block ist Teil des Protokolltexts und dort für alle lesbar, die den Text lesen dürfen. Eine gelieferte URL und die Standard-URL werden nie in den Text geschrieben. Die Karte, die Dashboard-Liste, die Kalendertermine und die Einladungen bieten sie als Link an.
 
 ## Das Protokoll genehmigen
 

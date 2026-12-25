@@ -7,6 +7,7 @@ The namespace `tingbok:` is only a convention. The app and the image builder hav
 | Plugin | What it does |
 | --- | --- |
 | [`feeds`](feeds/docs/en/feeds.md) | Atom and RSS feeds of the newly published public protocols |
+| [`online-meetings`](online-meetings/docs/en/online-meetings.md) | Rooms for meetings on your own Jitsi or BigBlueButton server |
 
 ## Working on a plugin
 

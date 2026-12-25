@@ -140,7 +140,7 @@ describe("the server context", () => {
 		>;
 		const missing = {
 			storage: ["put", "get", "delete"],
-			access: ["canRead", "canReadInternal"],
+			access: ["canRead", "canReadInternal", "canEdit"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing", "site"],
 			types: ["readableBy"],
