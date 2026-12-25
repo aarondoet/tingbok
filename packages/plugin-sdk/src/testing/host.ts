@@ -117,13 +117,16 @@ export interface TestHostOptions {
 	timeZone?: string;
 	/** The instance base URL. Default: `http://localhost`. */
 	baseUrl?: string;
+	/** The site's name (`ctx.seo.site`). Default: `Tingbok`. */
+	siteName?: string;
 	/** The accounts `ctx.users` serves. Without them the directory is empty. */
 	users?: readonly UserRecord[];
 	/** The groups of each account, for `ctx.permissions.allows` (a group check). Without them nobody is in a group. */
 	userGroups?: Readonly<Record<string, readonly string[]>>;
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
-	 * does not model protocols. The internal-read check grants internal read to the `system` actor only.
+	 * does not model protocols. The internal-read check grants internal read to the `system` actor only, and an
+	 * anonymous visitor reads the published protocols of the `types` that allow anonymous reading.
 	 */
 	protocols?: readonly TestProtocol[];
 	/**
@@ -168,6 +171,8 @@ export interface TestProtocol {
 	slug?: string;
 	typeId?: string;
 	title?: string;
+	/** The protocol's search-engine setting (`ctx.seo.indexing`); without it the instance's default, `index`. */
+	indexing?: "index" | "noindex";
 	/** When the protocol was published, as an ISO instant; absent for a protocol that is not published. */
 	publishedAt?: string;
 	/** When the protocol first became a draft, as an ISO instant. */
@@ -339,6 +344,40 @@ function fakeTypeReader(types: readonly TestType[]): ServerContext["types"] {
 	};
 }
 
+/** `ctx.seo` over the fixed protocols: what the host registers from a plugin is not modelled, only what it reads. */
+function fakeSeo(
+	siteName: string,
+	protocols: readonly TestProtocol[],
+): Pick<ServerContext["seo"], "indexing" | "site"> {
+	return {
+		site: async () => ({ name: siteName }),
+		indexing: async (page) => {
+			if (page.kind === "plugin-page")
+				return { index: true, source: "instance" };
+			const found = protocols.find(({ id }) => id === page.protocolId);
+			if (found === undefined) return { index: false, source: "protocol" };
+			return found.indexing === undefined
+				? { index: true, source: "instance" }
+				: { index: found.indexing === "index", source: "protocol" };
+		},
+	};
+}
+
+/** Whether an anonymous visitor may read a fake protocol: published, of a type that allows anonymous reading. */
+async function isPublic(
+	reader: ProtocolReader,
+	types: readonly TestType[],
+	protocolId: string,
+): Promise<boolean> {
+	const found = await reader.get(protocolId);
+	return (
+		found?.status === "published" &&
+		types.some(
+			(type) => type.id === found.typeId && type.anonymousRead === true,
+		)
+	);
+}
+
 /** `ctx.protocols` over fixed protocols: the public text, or the full one for `version: "internal"`. */
 /** A copy of a tree without its internal nodes, as the public version is read. */
 function publicNodes<T extends SyntaxNode>(node: T): T {
@@ -495,17 +534,23 @@ function fakeProtocolReader(
 			itemAppends.push(input);
 			return { changed: true };
 		},
-		// A type is known when a fake protocol names it.
-		getType: async (typeId) =>
-			protocols.some((protocol) => protocol.typeId === typeId)
-				? {
-						id: typeId,
-						name: typeId,
-						shortName: typeId,
-						anonymousRead:
-							types.find((type) => type.id === typeId)?.anonymousRead === true,
-					}
-				: undefined,
+		// A type is known when the test gives it or a fake protocol names it.
+		getType: async (typeId) => {
+			const type = types.find((candidate) => candidate.id === typeId);
+			if (
+				type === undefined &&
+				!protocols.some((protocol) => protocol.typeId === typeId)
+			) {
+				return undefined;
+			}
+			const name = type?.name ?? typeId;
+			return {
+				id: typeId,
+				name,
+				shortName: type?.shortName ?? name,
+				anonymousRead: type?.anonymousRead === true,
+			};
+		},
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
 		// only to the system actor (the same rule as the host's reader).
 		exportPdf: async ({ protocolId: id, version, blockRef, actor }) => {
@@ -537,34 +582,52 @@ function fakeProtocolReader(
 				.map((p) => p.id)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
-		find: async ({ typeId, status, dateFrom, dateTo, after, limit }) => {
+		find: async ({
+			typeId,
+			status,
+			dateFrom,
+			dateTo,
+			publicOnly = false,
+			order = "date",
+			after,
+			limit,
+		}) => {
 			if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
 				throw new RangeError("limit must be 1 to 200");
 			}
-			const afterId = after?.split("|")[1];
-			const ids = [...protocols.map((p) => p.id), ...planned.keys()].sort();
-			const matching: { summary: ProtocolSummary; listed: string }[] = [];
-			for (const id of ids) {
-				if (afterId !== undefined && id <= afterId) continue;
+			const byPublish = order === "published";
+			const matching: { summary: ProtocolSummary; key: string }[] = [];
+			for (const id of [...protocols.map((p) => p.id), ...planned.keys()]) {
 				const summary = (await reader.get(id))!;
 				// The listed day as the host compares it: the first ten characters of the ISO form.
 				const listed = summary.date.toString().slice(0, 10);
+				if (byPublish && summary.publishedAt === undefined) continue;
+				if (publicOnly && !(await isPublic(reader, types, id))) continue;
 				if (
 					(typeId === undefined || summary.typeId === typeId) &&
 					(status === undefined || summary.status === status) &&
 					(dateFrom === undefined || listed >= dateFrom.toString()) &&
 					(dateTo === undefined || listed <= dateTo.toString())
 				) {
-					matching.push({ summary, listed });
+					// The order by publish time has nine decimals, so that the text sorts as the time does.
+					const at = summary.publishedAt?.toString({
+						fractionalSecondDigits: 9,
+					});
+					matching.push({ summary, key: `${byPublish ? at : listed}|${id}` });
 				}
 			}
-			const page = matching.slice(0, limit);
+			const direction = byPublish ? -1 : 1;
+			const ordered = matching
+				.sort((a, b) => (a.key < b.key ? -direction : direction))
+				.filter(
+					({ key }) =>
+						after === undefined || (byPublish ? key < after : key > after),
+				);
+			const page = ordered.slice(0, limit);
 			const last = page[page.length - 1];
 			return {
 				protocols: page.map((row) => row.summary),
-				...(matching.length > limit
-					? { next: `${last!.listed}|${last!.summary.id}` }
-					: {}),
+				...(ordered.length > limit ? { next: last!.key } : {}),
 			};
 		},
 		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
@@ -591,6 +654,31 @@ function fakeProtocolReader(
 		},
 	};
 	return reader;
+}
+
+/** `ctx.protocols` over fixed protocols, and the access checks that go with them (`ctx.access`). */
+function fakeProtocolServices(
+	protocols: readonly TestProtocol[],
+	types: readonly TestType[],
+	recorded: {
+		blockWrites: RecordedBlockWrite[];
+		itemAppends: RecordedItemAppend[];
+	},
+): { protocols: ProtocolReader; access: ServerContext["access"] } {
+	const reader = fakeProtocolReader(
+		protocols,
+		recorded.blockWrites,
+		recorded.itemAppends,
+		types,
+	);
+	return {
+		protocols: reader,
+		access: {
+			canRead: async (actor, protocolId) =>
+				actor.kind !== "anonymous" || isPublic(reader, types, protocolId),
+			canReadInternal: async (actor) => actor.kind === "system",
+		},
+	};
 }
 
 /**
@@ -1128,19 +1216,12 @@ export async function createTestHost(
 				timeZone: async () => timeZone,
 				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
 				...(options.text ? { text: options.text } : {}),
+				...fakeSeo(options.siteName ?? "Tingbok", options.protocols ?? []),
 				...(options.protocols
-					? {
-							protocols: fakeProtocolReader(
-								options.protocols,
-								blockWrites,
-								itemAppends,
-								options.types ?? [],
-							),
-							access: {
-								canRead: async (actor) => actor.kind !== "anonymous",
-								canReadInternal: async (actor) => actor.kind === "system",
-							},
-						}
+					? fakeProtocolServices(options.protocols, options.types ?? [], {
+							blockWrites,
+							itemAppends,
+						})
 					: {}),
 			}),
 		log: logger,

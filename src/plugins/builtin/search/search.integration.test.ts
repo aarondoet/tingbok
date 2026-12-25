@@ -1201,7 +1201,7 @@ describe("search edge cases", () => {
 			},
 			"harbour",
 		);
-		expect(found.rows.map((row) => row.title)).toEqual(["club 2026-06-01"]);
+		expect(found.rows.map((row) => row.title)).toEqual(["Club 2026-06-01"]);
 	});
 
 	it("reports no rebuild time before the index was ever rebuilt", async () => {

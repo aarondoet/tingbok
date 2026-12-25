@@ -339,7 +339,7 @@ describe("the projection", () => {
 			["T-2", true, "open"],
 		]);
 		expect(todos[0]).toMatchObject({
-			typeName: "board",
+			typeName: "Board",
 			body: "Get a quote",
 			due: "2099-03-20",
 			assignees: [
@@ -531,7 +531,7 @@ describe("reading", () => {
 		// Only earlier protocols count.
 		expect((await query({})).todos).toEqual(["T-10", "T-11", "T-12"]);
 		expect((await query({ status: "open" })).todos).toEqual(["T-10"]);
-		expect((await query({ type: "board" })).todos).toEqual([
+		expect((await query({ type: "BM" })).todos).toEqual([
 			"T-10",
 			"T-11",
 			"T-12",
@@ -958,7 +958,7 @@ describe("a protocol that says little", () => {
 		);
 		expect(found.todo.typeName).toBe("");
 		expect(found.places).toEqual([
-			expect.objectContaining({ title: "p-60", typeName: "board" }),
+			expect.objectContaining({ title: "p-60", typeName: "Board" }),
 		]);
 		expect(found.places[0]).not.toHaveProperty("agendaTitle");
 		expect(found.places[0]).not.toHaveProperty("agendaAnchor");
