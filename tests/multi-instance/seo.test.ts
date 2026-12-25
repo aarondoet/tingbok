@@ -14,7 +14,12 @@ import {
 	startMockOidc,
 } from "@tingbok/mock-oidc";
 import { useTestDatabase } from "../helpers/postgres.ts";
-import { type Instance, startInstances, until } from "./harness.ts";
+import {
+	announceMeetingType,
+	type Instance,
+	startInstances,
+	until,
+} from "./harness.ts";
 import { jar, mockUser, PUBLIC_URL, send, signIn } from "./session.ts";
 
 const database = await useTestDatabase();
@@ -58,6 +63,7 @@ it("a protocol's indexing choice and the site name saved on one instance are eff
 	const [type] = await database.sql`
 		INSERT INTO meeting_type (name, short_name, anonymous_read)
 		VALUES (${`Open ${suffix}`}, ${shortName}, true) RETURNING id`;
+	await announceMeetingType([first, second], type!.id as string);
 	// raw-sql: see above.
 	const [row] = await database.sql`
 		INSERT INTO protocol (slug, type_id, status, drafted_at, published_at, published_markdown,
