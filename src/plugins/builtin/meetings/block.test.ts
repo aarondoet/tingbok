@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import {
 	isMeetingUrl,
+	isSuppliedUrl,
 	meetingBlock,
 	MEETING_ID,
 	MEETING_URL_MAX,
@@ -83,8 +84,24 @@ describe("the online meeting URL", () => {
 			expect(isMeetingUrl(text)).toBe(false);
 		}
 		const long = `https://meet.example.org/${"a".repeat(MEETING_URL_MAX)}`;
+		expect(isSuppliedUrl(long, "https://site.example.org")).toBe(false);
 		expect(
 			v.safeParse(meetingBlock, { date: "2027-02-01", url: long }).success,
 		).toBe(false);
+	});
+
+	it("accepts a URL of this site from another plugin, also without https", () => {
+		const site = "http://localhost:5173/";
+		expect(isSuppliedUrl("https://meet.example.org/a", site)).toBe(true);
+		expect(isSuppliedUrl("http://localhost:5173", site)).toBe(true);
+		expect(isSuppliedUrl("http://localhost:5173/x/a?b=1", site)).toBe(true);
+		for (const text of [
+			"http://localhost:51730/x",
+			"http://meet.example.org/a",
+			"http://user@localhost:5173/x",
+			"/x/a",
+		]) {
+			expect(isSuppliedUrl(text, site)).toBe(false);
+		}
 	});
 });

@@ -2,11 +2,14 @@
  * The public types of `builtin:meetings`: what other plugins read through `ctx.plugins.get("builtin:meetings")`.
  */
 
+import type { HookSpec } from "@tingbok/plugin-sdk";
+
 /** The server-side exports of `builtin:meetings`. */
 export interface MeetingsExports {
 	/**
-	 * The online meeting URL of a protocol: the one of the meeting block that planned it, else the default of its
-	 * type. Undefined when there is none. The URL is internal: the caller decides who may receive it.
+	 * The online meeting URL of a protocol: the one of the meeting block that planned it, else the one another
+	 * plugin supplies (`builtin:meetings/meeting.url`), else the default of its type. Undefined when there is
+	 * none. The URL is internal: the caller decides who may receive it.
 	 */
 	meetingUrlOf(protocolId: string): Promise<string | undefined>;
 	/**
@@ -23,6 +26,20 @@ export interface MeetingsExports {
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:meetings": MeetingsExports;
+	}
+	interface PluginHookPoints {
+		/**
+		 * Supplies the online meeting URL of a protocol whose meeting block names none; it goes before the default of
+		 * the meeting type. Asked each time the URL is shown or sent, so a handler answers from its own data and never
+		 * waits for another server. The URL is an `https` one without credentials, or one of this site, of at most
+		 * 2000 characters; any other is ignored. The same URL goes to every reader of the internal parts, to the
+		 * calendar events and to the invitations, so it must not be personal.
+		 */
+		"builtin:meetings/meeting.url": HookSpec<
+			{ protocolId: string; typeId: string },
+			"resolve",
+			string
+		>;
 	}
 	interface PluginEvents {
 		/**

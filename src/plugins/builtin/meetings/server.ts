@@ -2,7 +2,7 @@ import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
-import { BLOCK_LANG } from "./block.ts";
+import { BLOCK_LANG, isSuppliedUrl } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
 import { meetingsIn } from "./model.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
@@ -168,6 +168,23 @@ export default defineServer({
 			return found;
 		};
 
+		const urlPoint = ctx.hooks.defineHook(
+			"meeting.url",
+			v.object({ protocolId: v.string(), typeId: v.string() }),
+		);
+		const suppliedUrl: MeetingPorts["suppliedUrl"] = async (input) => {
+			const url: unknown = await ctx.hooks.run(urlPoint, input);
+			if (url === undefined) return undefined;
+			if (typeof url === "string" && isSuppliedUrl(url, ctx.config.baseUrl)) {
+				return url;
+			}
+			ctx.logger.warn(
+				{ protocolId: input.protocolId },
+				"A plugin supplied an online meeting URL that is not allowed; it is ignored",
+			);
+			return undefined;
+		};
+
 		// The queries of an action run on the action's own connection (the handler's `db`): an action holds that
 		// connection in its transaction, so a query on the plugin's pool would wait for a second connection, and
 		// two such actions at once would wait for each other (the pool has two).
@@ -183,6 +200,7 @@ export default defineServer({
 						typeSettings,
 						await ctx.settings.type(typeId).get(),
 					) as MeetingTypeSettings,
+				suppliedUrl,
 				recurrenceDaysAhead: async () =>
 					v.parse(globalSettings, await ctx.settings.global.get())
 						.recurrenceDaysAhead,

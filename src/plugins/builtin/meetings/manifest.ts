@@ -66,7 +66,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.8.0",
+	version: "0.9.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -75,6 +75,8 @@ export default definePlugin({
 	dependencies: {
 		optional: { "builtin:calendar": "^0.6.0", "builtin:motions": "^0.7.0" },
 	},
+	// Another plugin may supply the online meeting URL of a meeting (one that runs the rooms).
+	hookPoints: [{ name: "meeting.url", modes: ["resolve"] }],
 	permissions: [
 		{
 			id: "builtin:meetings.read",
