@@ -354,6 +354,50 @@ describe("the testkit's protocol reader", () => {
 		}
 	});
 
+	it("grants internal read and editing to the accounts named in protocolAccess", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [{ id: "a", publicText: "open", internalText: "secret" }],
+			protocolAccess: { internal: ["board"], edit: ["recorder"] },
+		});
+		try {
+			const { access } = captured!;
+			const rights = async (actor: { kind: string; id?: string }) => [
+				await access.canReadInternal(actor, "a"),
+				await access.canEdit(actor, "a"),
+			];
+			expect(await rights({ kind: "user", id: "board" })).toEqual([
+				true,
+				false,
+			]);
+			// Whoever edits a protocol reads its internal parts as well.
+			expect(await rights({ kind: "user", id: "recorder" })).toEqual([
+				true,
+				true,
+			]);
+			expect(await rights({ kind: "user", id: "member" })).toEqual([
+				false,
+				false,
+			]);
+			expect(await rights({ kind: "user" })).toEqual([false, false]);
+			expect(await rights({ kind: "anonymous" })).toEqual([false, false]);
+			// As in the host, the system edits through `ctx.protocols` and not through this check.
+			expect(await rights({ kind: "system" })).toEqual([true, false]);
+		} finally {
+			await host.close();
+		}
+	});
+
 	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
 		const given: TestProtocol[] = [
 			{ id: "b", publicText: "open", internalText: "open+secret" },

@@ -16,6 +16,7 @@ import { loadTypeAccess } from "../permissions/type-access.ts";
 import type { Actor } from "../permissions/types.ts";
 import {
 	accessChecker,
+	canEdit,
 	canRead,
 	attributionOf,
 	canReadInternal,
@@ -346,6 +347,25 @@ describe("canRead", () => {
 	});
 });
 
+describe("canEdit", () => {
+	it("is true only for actors who may edit the protocol", async () => {
+		const id = await newProtocol();
+		const check = (actor: { kind: string; id?: string }, protocolId = id) =>
+			canEdit(deps, actor, protocolId);
+		await expect(check({ kind: "user", id: "recorder" })).resolves.toBe(true);
+		// Reading internal parts is not enough.
+		await expect(check({ kind: "user", id: "board" })).resolves.toBe(false);
+		await expect(check({ kind: "user", id: "member" })).resolves.toBe(false);
+		await expect(check({ kind: "user", id: "gone" })).resolves.toBe(false);
+		await expect(check({ kind: "anonymous" })).resolves.toBe(false);
+		await expect(check({ kind: "system" })).resolves.toBe(false);
+		await expect(check({ kind: "token", id: "t" })).resolves.toBe(false);
+		await expect(
+			check({ kind: "user", id: "recorder" }, MISSING),
+		).resolves.toBe(false);
+	});
+});
+
 describe("accessChecker", () => {
 	it("answers a plugin's internal-read question as canReadInternal does", async () => {
 		const id = await newProtocol();
@@ -358,6 +378,9 @@ describe("accessChecker", () => {
 		).resolves.toBe(false);
 		await expect(
 			check.canRead({ kind: "user", id: "member" }, id),
+		).resolves.toBe(true);
+		await expect(
+			check.canEdit({ kind: "user", id: "recorder" }, id),
 		).resolves.toBe(true);
 	});
 });

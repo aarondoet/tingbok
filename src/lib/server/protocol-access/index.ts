@@ -12,6 +12,7 @@ import type { ProtocolAccessDeps } from "./access.ts";
 export {
 	accessChecker,
 	attributionOf,
+	canEdit,
 	canReadInternal,
 	protocolReader,
 	readProtocolText,

@@ -102,6 +102,7 @@ registerPermission({
 		"src/lib/remote/protocols.remote.ts",
 		"src/lib/server/api/operations.ts",
 		"src/lib/server/collab/access.ts",
+		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/plugins/builtin/attendance/server.ts",

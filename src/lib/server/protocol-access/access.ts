@@ -240,12 +240,27 @@ export async function canRead(
 	return policy.can(who, "core:protocol.read", refOf(row));
 }
 
+/** Whether a plugin's actor holds the edit permission on a protocol (`ctx.access.canEdit`). */
+export async function canEdit(
+	deps: ProtocolAccessDeps,
+	actor: { kind: string; id?: string },
+	protocolId: string,
+): Promise<boolean> {
+	const row = await protocolRow(deps.database, protocolId);
+	if (!row) return false;
+	const who = await policyActor(deps, actor);
+	if (!who) return false;
+	const policy = await deps.loadPolicy();
+	return policy.can(who, "core:protocol.edit", refOf(row));
+}
+
 /** The access checks of plugins (`ctx.access`) over the protocol's policy. */
 export function accessChecker(deps: ProtocolAccessDeps): AccessChecker {
 	return {
 		canRead: (actor, protocolId) => canRead(deps, actor, protocolId),
 		canReadInternal: (actor, protocolId) =>
 			canReadInternal(deps, actor, protocolId),
+		canEdit: (actor, protocolId) => canEdit(deps, actor, protocolId),
 	};
 }
 

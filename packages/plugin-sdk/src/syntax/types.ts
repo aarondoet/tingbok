@@ -360,7 +360,7 @@ export interface SyntaxContribution {
 	transforms?: ((tree: SyntaxRoot, ctx: Context) => void)[];
 }
 
-/** Checks what an actor may read of a protocol (`ctx.access`). */
+/** Checks what an actor may do with a protocol (`ctx.access`). */
 export interface AccessChecker {
 	/** Whether the actor may read the protocol at all (its public version). */
 	canRead(
@@ -368,6 +368,14 @@ export interface AccessChecker {
 		protocolId: string,
 	): Promise<boolean>;
 	canReadInternal(
+		actor: { kind: string; id?: string },
+		protocolId: string,
+	): Promise<boolean>;
+	/**
+	 * Whether the actor holds `core:protocol.edit` on the protocol, whatever its status: a published
+	 * protocol has editors too, although its text is frozen.
+	 */
+	canEdit(
 		actor: { kind: string; id?: string },
 		protocolId: string,
 	): Promise<boolean>;
