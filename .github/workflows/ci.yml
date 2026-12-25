@@ -402,6 +402,80 @@ jobs:
             test-results/*.xml
           retention-days: 30
 
+  # ── official plugins: plugins/ is not in the default build, so it has checks and tests of its own ─
+  # Both jobs also take the fixture tests/fixtures/official-plugins/sample, which stands in for one.
+  official-plugins:
+    name: official-plugins
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    steps:
+      # The API check compares each plugin with its newest release tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: npm run official:check
+      - run: npx playwright install chromium
+      - run: npm run official:test -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit-official-plugins.xml
+      - uses: ./.github/actions/upload-test-results
+        with:
+          name: official-plugins
+
+  # Installs the plugins as an operator does (the image builder's command, from release tags of a git
+  # repository) and runs their multi-instance and end-to-end tests on that build.
+  official-plugins-installed:
+    name: official-plugins:installed
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npx playwright install chromium
+      - run: npm run official:test:installed
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: official-plugins-report
+          path: |
+            test-results/
+          retention-days: 14
+
   # ── build ───────────────────────────────────────────────────────────────
   build-app:
     name: build:app
@@ -418,6 +492,8 @@ jobs:
           TINGBOK_TEST_ROUTES: "1"
       # The mock OIDC provider is for development and tests only and must never be bundled.
       - run: node scripts/check-no-mock.ts build
+      # The official plugins are installed by the operator, never part of the default build.
+      - run: node scripts/check-no-official-plugins.ts build
       - uses: actions/upload-artifact@v7
         with:
           name: app-build
@@ -497,11 +573,11 @@ jobs:
         with:
           image: ${{ needs.build-image.outputs.image }}
           digest: ${{ needs.build-image.outputs.digest }}
-      # The runtime image's app directory must contain neither the mock OIDC provider nor test routes.
+      # The runtime image's app directory must contain no mock OIDC provider, test route or official plugin.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - name: No mock or test-only code in the image
+      - name: No mock, test-only code or official plugin in the image
         env:
           REF: ${{ steps.ref.outputs.ref }}
           INPUT: ${{ steps.ref.outputs.input }}
@@ -518,6 +594,7 @@ jobs:
           docker rm "$container" >/dev/null
           node scripts/check-no-mock.ts "$RUNNER_TEMP/image-fs/app"
           node scripts/check-no-test-routes.ts "$RUNNER_TEMP/image-fs/app"
+          node scripts/check-no-official-plugins.ts "$RUNNER_TEMP/image-fs/app"
       # Fails on HIGH and CRITICAL vulnerabilities that have a fixed version.
       - uses: aquasecurity/trivy-action@v0.36.0
         with:

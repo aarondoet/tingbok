@@ -88,6 +88,14 @@
 						"integration_id": 15368
 					},
 					{
+						"context": "official-plugins",
+						"integration_id": 15368
+					},
+					{
+						"context": "official-plugins:installed",
+						"integration_id": 15368
+					},
+					{
 						"context": "build:app",
 						"integration_id": 15368
 					},
