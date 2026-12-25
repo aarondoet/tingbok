@@ -8,6 +8,14 @@ export type IconLink = {
 	sizes?: string;
 };
 
+/** A link to another form of the site's content, such as a feed. */
+export type AlternateLink = {
+	rel: "alternate";
+	type: string;
+	href: string;
+	title?: string;
+};
+
 export type HeadData = {
 	/** The whole document title; absent when the page sets its own (`DocumentTitle`, the app frame). */
 	title?: string;
@@ -18,4 +26,5 @@ export type HeadData = {
 	/** The serialised JSON-LD, safe inside a script element. */
 	jsonLd: string | undefined;
 	icons: IconLink[];
+	links: AlternateLink[];
 };

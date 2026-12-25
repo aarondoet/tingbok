@@ -4,7 +4,7 @@
  * `SeoHead` component renders. Sources are public-safe by construction: protocol metadata, the type
  * name, public agenda titles, `published_at` and the site settings, never document text.
  */
-import type { SeoHead, SeoPageRef } from "@tingbok/plugin-sdk";
+import type { SeoAppPageRef, SeoHead, SeoPageRef } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import {
 	DEFAULT_FAVICON_PATH,
@@ -243,6 +243,28 @@ const HeadSchema = v.pipe(
 				),
 			),
 		),
+		links: v.optional(
+			v.pipe(
+				v.array(
+					v.object({
+						rel: v.literal("alternate"),
+						type: v.pipe(
+							v.string(),
+							v.regex(/^[a-z]+\/[a-z0-9.+-]+$/),
+							v.maxLength(100),
+						),
+						href: HttpUrl,
+						title: v.optional(v.pipe(v.string(), v.maxLength(200))),
+					}),
+				),
+				v.maxLength(20),
+				v.check(
+					(links) =>
+						new Set(links.map((link) => link.href)).size === links.length,
+					"has a duplicate link",
+				),
+			),
+		),
 		jsonLd: v.array(v.record(v.string(), v.unknown())),
 	}),
 	v.check((head) => {
@@ -268,7 +290,7 @@ export function validatedHead(candidate: unknown, core: SeoHead): SeoHead {
 /** Runs the `seo.head` wrap point around the core head. */
 export async function headWithHooks(
 	hooks: CoreHooks,
-	page: SeoPageRef,
+	page: SeoPageRef | SeoAppPageRef,
 	locale: string,
 	core: SeoHead,
 ): Promise<SeoHead> {
@@ -291,9 +313,8 @@ export async function headWithHooks(
 
 // ---- What the component renders -------------------------------------------------------------
 
-/** The head of a page that is not public: no title (the page sets it), noindex, the site's icons and canonical. */
-export function privateHeadData(site: SiteContext, path: string): HeadData {
-	const head = siteHead(site, { canonical: absoluteUrl(site.origin, path) });
+/** A page of the app: no title (the page sets it), and always noindex. */
+function appHeadData(site: SiteContext, head: SeoHead): HeadData {
 	return {
 		...headData(
 			head,
@@ -304,6 +325,36 @@ export function privateHeadData(site: SiteContext, path: string): HeadData {
 		),
 		title: undefined,
 	};
+}
+
+/** The core head of a page that is not public: the site's description, image, icons and canonical address. */
+const appHead = (site: SiteContext, path: string): SeoHead =>
+	siteHead(site, { canonical: absoluteUrl(site.origin, path) });
+
+/** The head of a page that is not public: no title (the page sets it), noindex, the site's icons and canonical. */
+export function privateHeadData(site: SiteContext, path: string): HeadData {
+	return appHeadData(site, appHead(site, path));
+}
+
+/**
+ * The head of a page of the app that visitors reach without signing in (the start and the sign-in page): the
+ * private head, which plugins may extend through `seo.head`, for example with links to feeds. It stays noindex.
+ */
+export async function appPageHeadData(
+	hooks: CoreHooks,
+	site: SiteContext,
+	page: SeoAppPageRef["page"],
+	path: string,
+): Promise<HeadData> {
+	return appHeadData(
+		site,
+		await headWithHooks(
+			hooks,
+			{ kind: "app-page", page },
+			site.locale,
+			appHead(site, path),
+		),
+	);
 }
 
 /** Flattens a head and the indexing decision. A noindex decision forces `noindex, nofollow`. */
@@ -329,5 +380,6 @@ export function headData(
 		tags,
 		jsonLd: head.jsonLd.length > 0 ? serialize(head.jsonLd) : undefined,
 		icons,
+		links: head.links ?? [],
 	};
 }

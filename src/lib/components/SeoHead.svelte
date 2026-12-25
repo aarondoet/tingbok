@@ -1,7 +1,7 @@
 <!--
 	The search-engine and sharing head of a page (§10.9), rendered on the server so that it is complete
-	without JavaScript: description, canonical, robots, Open Graph and further tags, JSON-LD and the
-	icons. The title is rendered here only when the head carries one (public pages); other pages set it
+	without JavaScript: description, canonical, robots, Open Graph and further tags, JSON-LD, the icons
+	and the links to other forms of the content (feeds). The title is rendered here only when the head carries one (public pages); other pages set it
 	through `DocumentTitle` or the app frame.
 -->
 <script lang="ts">
@@ -32,6 +32,14 @@
 				href={icon.href}
 				type={icon.type}
 				sizes={icon.sizes}
+			/>
+		{/each}
+		{#each seo.links as link (link.href)}
+			<link
+				rel={link.rel}
+				type={link.type}
+				href={link.href}
+				title={link.title}
 			/>
 		{/each}
 		{#if seo.jsonLd}

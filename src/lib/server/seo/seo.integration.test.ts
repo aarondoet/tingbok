@@ -38,6 +38,7 @@ import { startPermissions, stopPermissions } from "../permissions/index.ts";
 import { startJobs, stopJobs } from "../jobs/index.ts";
 import { startStorage, stopStorage } from "../storage/index.ts";
 import {
+	appPageSeo,
 	downloadRobotsOf,
 	instanceNoindex,
 	instanceIndexing,
@@ -194,6 +195,31 @@ describe("what plugins read about search engines and the site", () => {
 	it("gives the site's name", async () => {
 		const { value } = await seoSettings();
 		expect(await seo.site()).toEqual({ name: value.siteName });
+	});
+});
+
+describe("the start and the sign-in page", () => {
+	it("carry the links a plugin adds, and stay noindex", async () => {
+		const read = () => appPageSeo("start", { locale: "en", path: "/" });
+		expect(await read()).toMatchObject({ links: [], title: undefined });
+		setActivePlugins([PLUGIN]);
+		const link = {
+			rel: "alternate",
+			type: "application/atom+xml",
+			href: "https://t.example.org/atom.xml",
+		};
+		const pages: unknown[] = [];
+		hookEngine
+			.hooksFor(PLUGIN)
+			.wrap("seo.head", async (next, { page: asked }) => {
+				pages.push(asked);
+				return { ...((await next()) as object), links: [link] };
+			});
+		expect(await read()).toMatchObject({
+			links: [link],
+			robots: "noindex, nofollow",
+		});
+		expect(pages).toEqual([{ kind: "app-page", page: "start" }]);
 	});
 });
 

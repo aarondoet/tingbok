@@ -1,5 +1,7 @@
 /** Search-engine and sharing metadata: the instance's dependencies. Import from here. */
 import { hookEngine, registrations } from "../../plugin-runtime/instance.ts";
+import type { SeoAppPageRef } from "@tingbok/plugin-sdk";
+import { appPageHeadData, type HeadData } from "./head.ts";
 import { etagOf, type SitemapDeps } from "./sitemap.ts";
 import { bus, cached } from "../bus/index.ts";
 import { db } from "../db/index.ts";
@@ -29,6 +31,20 @@ export { seoSetting, SEO_SETTINGS_TOPIC } from "./settings.ts";
 /** The current settings of this instance (bus-invalidated cache). */
 export function seoSettings(): Promise<StoredSeoSettings> {
 	return readSeoSettings({ database: db(), cached });
+}
+
+/** The head of the start or the sign-in page, with what the plugins add to it. */
+export async function appPageSeo(
+	page: SeoAppPageRef["page"],
+	{ locale, path }: { locale: string; path: string },
+): Promise<HeadData> {
+	const { value: settings } = await seoSettings();
+	return appPageHeadData(
+		hookEngine.core,
+		{ origin: config().publicUrl, locale, settings },
+		page,
+		path,
+	);
 }
 
 /** Saves the settings in `tx` with the instance's bus and hooks. */

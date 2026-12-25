@@ -13,6 +13,14 @@ const full: HeadData = {
 		{ name: "twitter:card", content: "summary" },
 	],
 	icons: [{ rel: "icon", href: "/brand/icon.svg", type: "image/svg+xml" }],
+	links: [
+		{
+			rel: "alternate",
+			type: "application/atom+xml",
+			href: "https://example.test/atom.xml",
+			title: "New protocols",
+		},
+	],
 	jsonLd: '{"@context":"https://schema.org"}',
 };
 
@@ -32,6 +40,9 @@ it("renders the whole head into the document", async () => {
 	expect(q('link[href="/brand/icon.svg"]')?.getAttribute("href")).toBe(
 		"/brand/icon.svg",
 	);
+	const feed = q('link[rel="alternate"][type="application/atom+xml"]');
+	expect(feed?.getAttribute("href")).toBe("https://example.test/atom.xml");
+	expect(feed?.getAttribute("title")).toBe("New protocols");
 	expect(q('script[type="application/ld+json"]')?.textContent).toBe(
 		full.jsonLd,
 	);
@@ -46,6 +57,7 @@ it("leaves out what the head does not carry, and renders nothing without a head"
 		jsonLd: undefined,
 		tags: [],
 		icons: [],
+		links: [],
 		canonical: "https://example.test/sparse",
 	};
 	const screen = await render(SeoHead, { seo: sparse });
