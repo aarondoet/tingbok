@@ -114,7 +114,7 @@ const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.6.0",
+		version: "0.7.0",
 		apiVersion: "^0.0.0",
 		title: calendarMessages.m.title as never,
 		description: calendarMessages.m.description as never,

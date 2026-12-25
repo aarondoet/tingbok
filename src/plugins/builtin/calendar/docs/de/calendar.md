@@ -62,10 +62,11 @@ Ein entfernter Termin folgt der Einstellung der Administration: er fehlt, oder e
 
 Unter **Einstellungen → Kalender** können Administrierende **gemeinsame Konten** für Team-Kalender hinzufügen, mit denselben Einstellungen wie ein persönliches Konto, und deren Kalender als Empfänger von Terminen markieren.
 
-Administrierende legen außerdem fest:
+Administrierende legen außerdem fest, was geschieht, **wenn ein Termin entfernt wird**: aus den Kalendern löschen, oder behalten und als abgesagt markieren (`STATUS:CANCELLED`). Das Behalten lässt eine Spur des Termins bei den Personen, die ihn erhalten haben.
 
-- **Wenn ein Termin entfernt wird**: aus den Kalendern löschen, oder behalten und als abgesagt markieren (`STATUS:CANCELLED`). Das Behalten lässt eine Spur des Termins bei den Personen, die ihn erhalten haben.
-- **Gemeinsamer Kalender** einer Sitzungsart (in den Einstellungen der Sitzungsart): der Team-Kalender, der die Termine dieser Art für alle Mitglieder des Teams erhält. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt. Eine Sitzungsart ohne einen solchen Kalender sendet nichts an einen gemeinsamen Kalender.
+Alle, die eine Sitzungsart verwalten, können auf deren Seite unter **Kalender** ihren **Gemeinsamen Kalender** wählen: den Team-Kalender, der die Termine dieser Art für alle Mitglieder des Teams erhält, etwa ihre Sitzungen. Gewählt werden kann nur ein Kalender eines gemeinsamen Kontos, der Termine empfängt. Eine Sitzungsart ohne einen solchen Kalender sendet nichts an einen gemeinsamen Kalender.
+
+Ändert sich die Auswahl, ziehen die Termine der Sitzungsart ab heute in den neuen Kalender um: Sie werden dort eingetragen und aus dem alten entfernt, wie es die Einstellung für entfernte Termine vorgibt. Vergangene Termine bleiben, wo sie sind. Der Bereich braucht JavaScript und wird mit der Schaltfläche **Einstellungen speichern** der Sitzungsart gespeichert.
 
 ## So bleiben Termine aktuell
 
@@ -84,7 +85,7 @@ Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen
 Plugins schreiben Termine über die Exporte von `builtin:calendar`:
 
 - `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können.
-- `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Erneutes Schreiben desselben Termins aktualisiert ihn.
+- `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Der gemeinsame Kalender ist der der Sitzungsart, die der Kontext des Termins nennt, oder der Sitzungsart des Protokolls, das er nennt. Erneutes Schreiben desselben Termins aktualisiert ihn.
 - `removeEvent` entfernt einen Termin über seinen Quellschlüssel.
 
 Die Komponente `CalendarPicker` bietet einem Plugin eine Kalenderwahl; `EventForm`, `EventList` und `CalendarBadge` zeigen Termine an und legen sie an. Diese Komponenten brauchen das Plugin Kalender; ohne es sollte das nutzende Plugin sie ausblenden.

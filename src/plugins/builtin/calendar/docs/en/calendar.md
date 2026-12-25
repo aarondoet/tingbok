@@ -62,10 +62,11 @@ A removed event follows the administrator's setting: it is left out, or kept as 
 
 Under **Settings → Calendars** an administrator can add **shared accounts** for team calendars, with the same settings as a personal account, and mark their calendars as receiving events.
 
-An administrator also chooses:
+An administrator also chooses what happens **when an event is removed**: delete it from the calendars, or keep it and mark it as cancelled (`STATUS:CANCELLED`). Keeping it leaves a record of the event for the people who received it.
 
-- **When an event is removed**: delete it from the calendars, or keep it and mark it as cancelled (`STATUS:CANCELLED`). Keeping it leaves a record of the event for the people who received it.
-- **Shared calendar** of a meeting type (in the meeting type's settings): the team calendar that receives the events of that type meant for everyone who shares it. Only a calendar of a shared account that receives events can be chosen. A meeting type without one sends nothing to a shared calendar.
+Everyone who manages a meeting type can choose its **Shared calendar** on the meeting type's page, under **Calendars**: the team calendar that receives the events of that type meant for everyone who shares it, such as its meetings. Only a calendar of a shared account that receives events can be chosen. A meeting type without one sends nothing to a shared calendar.
+
+When the choice changes, the type's events from today on move to the new calendar: they are written there and removed from the old one, as the setting for removed events says. Past events stay where they are. The section needs JavaScript and is saved with the meeting type's **Save settings** button.
 
 ## How events are kept up to date
 
@@ -84,7 +85,7 @@ A calendar server address must be an `https://` address without a user name in i
 Plugins write events through the exports of `builtin:calendar`:
 
 - `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose.
-- `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, and its audience: users, groups, everyone, or the shared calendar. Writing the same event again updates it.
+- `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it.
 - `removeEvent` removes an event by its source key.
 
 The `CalendarPicker` component lets a plugin offer a calendar choice; the `EventForm`, `EventList` and `CalendarBadge` components show events and create them. These components need the Calendar plugin; without it, the plugin that uses them should hide them.
