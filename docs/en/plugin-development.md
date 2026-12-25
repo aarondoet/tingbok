@@ -247,6 +247,8 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `settings.changed` | after | a plugin's settings change in a scope, in the transaction that stores them; the outbox event is `core:settings.changed` | `pluginId`, `scope` (`global`, `user` or `meetingType`), `scopeId?`, `changed` (the names of the keys, never their values). A plugin receives it for its own settings and those of the plugins it declares as dependencies |
 | `protocol.badges` | collect | the protocol page (for the signed-in reader) and the public page (for the anonymous actor, since that page is the same for everyone), on every view | `protocolId`, `typeId`, `actor`; answer with a list of `{ label, tone, protocolId? }`: `label` is the whole meaning in the reader's language, `tone` (`neutral`, `success`, `warning`) only supports it. Core renders the badges under the title on the server. For `protocolId`, core adds a link with that protocol's public label only when the reader may read it there. A badge is public metadata, never internal text; keep the handler quick |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
+| `seo.head` | wrap | the head of a public page, and of the start and the sign-in page of the app | `page` (`protocol`, `plugin-page` or `app-page`), `locale`; call `next()` and return its head with your changes, such as `links` to a feed (`rel: "alternate"`, a media type, an absolute address and a title). Core checks the result and uses its own head when it is invalid. Whether a page is indexed is not part of it |
+| `seo.indexing-changed` | after | a change of a search-engine setting: a protocol's, a meeting type's or the site's | `scope` (`protocol`, `type` or `settings`), `id?` |
 
 **Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.
 
@@ -256,7 +258,22 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 - `ctx.access.canRead(actor, protocolId)` and `canReadInternal` say what an actor may read. Ask both before returning anything from a protocol.
 - `ctx.protocols.readAgenda(protocolId)` lists the agenda items with their public-safe titles, and `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` appends Markdown to one of them as a structured edit.
 - `ProtocolSummary.draftedAt` is when a protocol first became a draft.
+- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Ask `ctx.access.canRead({ kind: "anonymous" }, id)` before you show one: a `permission.check` hook may refuse it.
+- `ctx.seo.indexing(page)` is the decision whether search engines may list a page, after every setting and hook. Leave out of a public list what may not be listed. `ctx.seo.site()` gives the name of the site.
 - `builtin:people` shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
+
+## Caching
+
+`ctx.cache.cached(key, load, { invalidatedBy, ttl })` keeps the result of `load` in the memory of the instance until one of its topics is invalidated, at most for `ttl` (30 seconds without it). `ctx.cache.invalidate(tx, topic)` drops the topic's values on every instance when `tx` commits. Keys and topics belong to your plugin alone.
+
+```ts
+const entries = await ctx.cache.cached("entries", loadEntries, {
+	invalidatedBy: "feeds",
+});
+ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"));
+```
+
+An `after` handler runs a moment after the change, so a cached value can be that much behind. Never decide with it what someone may read. A key must not contain unchecked input from a request, or a visitor could fill the memory.
 
 ## HTTP routes
 
