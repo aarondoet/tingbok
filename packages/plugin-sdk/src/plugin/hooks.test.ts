@@ -14,11 +14,18 @@ import {
 	type Hooks,
 } from "./hooks.ts";
 
-declare module "./hooks.ts" {
+// Through the index, as a plugin does it: two entry points would not see each other's points.
+declare module "../index.ts" {
 	interface PluginHookPoints {
 		"test:todos/todo.created": HookSpec<{ todoId: string }, "after">;
 	}
 }
+
+/** Core's own points: the type check of the whole app also sees the points of the built-in plugins. */
+type CoreHookName<M extends HookMode> = Exclude<
+	HookName<M>,
+	`${string}:${string}/${string}`
+>;
 
 const hooks = typeStub<Hooks>();
 const reason = Object.assign(() => "No", {
@@ -73,10 +80,10 @@ describe("hook payload typing", () => {
 		hooks.after("time.timezone", () => {});
 		// @ts-expect-error: unknown points are rejected
 		hooks.after("protocol.nope", () => {});
-		expectTypeOf<HookName<"resolve">>().toEqualTypeOf<
+		expectTypeOf<CoreHookName<"resolve">>().toEqualTypeOf<
 			"time.timezone" | "permission.check" | "seo.indexing"
 		>();
-		expectTypeOf<HookName<"collect">>().toEqualTypeOf<
+		expectTypeOf<CoreHookName<"collect">>().toEqualTypeOf<
 			| "mention.resolve"
 			| "mention.suggest"
 			| "lint.directory"
