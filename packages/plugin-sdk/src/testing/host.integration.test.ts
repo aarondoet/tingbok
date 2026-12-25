@@ -781,6 +781,93 @@ describe("the testkit's protocol finder", () => {
 			await host.close();
 		}
 	});
+
+	it("finds the public protocols by their last publish, and says what a visitor may read and a search engine index", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const text = { publicText: "open", internalText: "open" };
+		const given: TestProtocol[] = [
+			{ id: "a", typeId: "open", publishedAt: "2026-01-06T10:00:00Z", ...text },
+			{ id: "c", typeId: "open", publishedAt: "2026-01-06T10:00:00Z", ...text },
+			{
+				id: "b",
+				typeId: "open",
+				publishedAt: "2026-01-06T10:00:00.5Z",
+				indexing: "noindex",
+				...text,
+			},
+			{ id: "d", typeId: "open", indexing: "index", ...text },
+			{ id: "e", typeId: "shut", publishedAt: "2026-01-07T10:00:00Z", ...text },
+		];
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			siteName: "Student council",
+			types: [
+				{ id: "open", name: "Open", shortName: "O", anonymousRead: true },
+				{ id: "shut", name: "Shut" },
+			],
+			protocols: given,
+		});
+		try {
+			const { protocols, access, seo } = captured!;
+			const options = { order: "published", publicOnly: true } as const;
+			const first = await protocols.find({ ...options, limit: 2 });
+			expect(first.protocols.map((p) => p.id)).toEqual(["b", "c"]);
+			const second = await protocols.find({
+				...options,
+				limit: 2,
+				after: first.next,
+			});
+			expect(second.protocols.map((p) => p.id)).toEqual(["a"]);
+			expect(second.next).toBeUndefined();
+			const all = await protocols.find({ order: "published", limit: 10 });
+			expect(all.protocols.map((p) => p.id)).toEqual(["e", "b", "c", "a"]);
+
+			expect(await protocols.getType("open")).toEqual({
+				id: "open",
+				name: "Open",
+				shortName: "O",
+				anonymousRead: true,
+			});
+			expect(await protocols.getType("shut")).toEqual({
+				id: "shut",
+				name: "Shut",
+				shortName: "Shut",
+				anonymousRead: false,
+			});
+
+			const visitor = { kind: "anonymous" } as const;
+			const readable = await Promise.all(
+				["a", "d", "e", "zz"].map((id) => access.canRead(visitor, id)),
+			);
+			expect(readable).toEqual([true, false, false, false]);
+
+			expect(await seo.site()).toEqual({ name: "Student council" });
+			const indexed = (protocolId: string) =>
+				seo.indexing({ kind: "protocol", protocolId, typeId: "open" });
+			expect(await indexed("a")).toEqual({ index: true, source: "instance" });
+			expect(await indexed("b")).toEqual({ index: false, source: "protocol" });
+			expect(await indexed("d")).toEqual({ index: true, source: "protocol" });
+			expect(await indexed("zz")).toEqual({ index: false, source: "protocol" });
+			expect(
+				await seo.indexing({
+					kind: "plugin-page",
+					pluginId: "example:hello",
+					path: "/p/x/example/hello",
+				}),
+			).toEqual({ index: true, source: "instance" });
+		} finally {
+			await host.close();
+		}
+	});
 });
 
 describe("fake protocols in the testkit", () => {
@@ -995,6 +1082,61 @@ describe("the testkit's rate limit", () => {
 				allowed: true,
 				count: 1,
 			});
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's cache", () => {
+	const database = useTestDatabase();
+	it("keeps a value until its topic is invalidated or its time to live ends, and never a failure", async () => {
+		const clock = new FakeClock("2026-01-05T09:00:00Z");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const hello = await load("example-hello");
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			clock,
+		});
+		try {
+			const { cache, db } = captured!;
+			let loads = 0;
+			const load = async () => ++loads;
+			const read = () => cache.cached("n", load, { invalidatedBy: "numbers" });
+			expect(await read()).toBe(1);
+			expect(await read()).toBe(1);
+			await cache.invalidate(db, "other");
+			expect(await read()).toBe(1);
+			await cache.invalidate(db, "numbers");
+			expect(await read()).toBe(2);
+			clock.advance(Temporal.Duration.from({ seconds: 30 }));
+			expect(await read()).toBe(3);
+
+			const slow = () =>
+				cache.cached("slow", load, {
+					invalidatedBy: ["numbers", "slow"],
+					ttl: { minutes: 5 },
+				});
+			expect(await slow()).toBe(4);
+			clock.advance(Temporal.Duration.from({ seconds: 60 }));
+			expect(await slow()).toBe(4);
+
+			const options = { invalidatedBy: "numbers" };
+			const failing = async (): Promise<number> => {
+				throw new Error("no database");
+			};
+			await expect(cache.cached("bad", failing, options)).rejects.toThrow(
+				"no database",
+			);
+			expect(await cache.cached("bad", load, options)).toBe(5);
 		} finally {
 			await host.close();
 		}

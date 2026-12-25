@@ -23,12 +23,16 @@ import { createProtocol } from "#lib/server/protocols/create.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { load } from "./+page.server.ts";
 
+const state = vi.hoisted(() => ({ config: undefined as unknown }));
+vi.mock("#lib/server/startup.ts", () => ({ config: () => state.config }));
+
 vi.mock("$app/server", () => import("../../../tests/helpers/app-server.ts"));
 
 useLocale("en");
 
 const database = await useTestDatabase();
 const config = configFor(database);
+state.config = config;
 const silent = {
 	info: () => {},
 	warn: () => {},
@@ -83,12 +87,13 @@ afterAll(async () => {
 });
 
 it("lists the readable upcoming protocols of the signed-in user", async () => {
-	const data = (await load({ locals: member } as never)) as Exclude<
-		Awaited<ReturnType<typeof load>>,
-		void
-	>;
+	const data = (await load({
+		locals: member,
+		url: new URL("http://localhost/"),
+	} as never)) as Exclude<Awaited<ReturnType<typeof load>>, void>;
 	expect(data.upcoming.map((row: { slug: string }) => row.slug)).toEqual([
 		"dboard-2999-01-05",
 	]);
 	expect(data.recent).toEqual([]);
+	expect(data.seo).toMatchObject({ robots: "noindex, nofollow", links: [] });
 });

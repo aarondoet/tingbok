@@ -247,6 +247,8 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `settings.changed` | after | eine Änderung der Einstellungen eines Plugins in einem Geltungsbereich, in der Transaktion, die sie speichert; das Ereignis heißt `core:settings.changed` | `pluginId`, `scope` (`global`, `user` oder `meetingType`), `scopeId?`, `changed` (die Namen der Schlüssel, nie ihre Werte). Ein Plugin bekommt es für seine eigenen Einstellungen und die der Plugins, die es als Abhängigkeit erklärt |
 | `protocol.badges` | collect | die Protokollseite (für die angemeldete Person) und die öffentliche Seite (für den anonymen Akteur, weil sie für alle gleich ist), bei jedem Aufruf | `protocolId`, `typeId`, `actor`; antworte mit einer Liste von `{ label, tone, protocolId? }`: `label` trägt die ganze Bedeutung in der Sprache der lesenden Person, `tone` (`neutral`, `success`, `warning`) unterstützt sie nur. Der Kern zeigt die Abzeichen auf dem Server unter dem Titel. Zu `protocolId` setzt der Kern einen Link mit der öffentlichen Bezeichnung dieses Protokolls, nur wenn die lesende Person es dort lesen darf. Ein Abzeichen ist öffentliche Metadaten, nie interner Text; halte den Handler schnell |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; gib eine IANA-Zeitzone zurück oder nichts, um die Frage dem nächsten Handler und der Zeitzone der Instanz zu überlassen |
+| `seo.head` | wrap | den Kopf einer öffentlichen Seite sowie der Start- und der Anmeldeseite der App | `page` (`protocol`, `plugin-page` oder `app-page`), `locale`; rufe `next()` auf und gib dessen Kopf mit deinen Änderungen zurück, etwa mit `links` zu einem Feed (`rel: "alternate"`, ein Medientyp, eine absolute Adresse und ein Titel). Der Kern prüft das Ergebnis und nimmt seinen eigenen Kopf, wenn es ungültig ist. Ob eine Seite indexiert wird, gehört nicht dazu |
+| `seo.indexing-changed` | after | eine Änderung der Einstellungen für Suchmaschinen: eines Protokolls, einer Sitzungsart oder der Website | `scope` (`protocol`, `type` oder `settings`), `id?` |
 
 **Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert.
 
@@ -256,7 +258,22 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 - `ctx.access.canRead(actor, protocolId)` und `canReadInternal` sagen, was jemand lesen darf. Frage beide, bevor du etwas aus einem Protokoll zurückgibst.
 - `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` fügt an einen davon Markdown als strukturierte Änderung an.
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
+- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Frage `ctx.access.canRead({ kind: "anonymous" }, id)`, bevor du eines zeigst: Ein `permission.check`-Hook kann es ablehnen.
+- `ctx.seo.indexing(page)` ist die Entscheidung, ob Suchmaschinen eine Seite aufnehmen dürfen, nach allen Einstellungen und Hooks. Lass in einer öffentlichen Liste weg, was nicht aufgenommen werden darf. `ctx.seo.site()` gibt den Namen der Website.
 - `builtin:people` zeigt, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
+
+## Zwischenspeichern
+
+`ctx.cache.cached(key, load, { invalidatedBy, ttl })` behält das Ergebnis von `load` im Speicher der Instanz, bis eines seiner Themen verworfen wird, höchstens für `ttl` (ohne Angabe 30 Sekunden). `ctx.cache.invalidate(tx, topic)` verwirft die Werte des Themas auf jeder Instanz, sobald `tx` festgeschrieben ist. Schlüssel und Themen gehören nur deinem Plugin.
+
+```ts
+const entries = await ctx.cache.cached("entries", loadEntries, {
+	invalidatedBy: "feeds",
+});
+ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"));
+```
+
+Ein `after`-Handler läuft einen Moment nach der Änderung; so lange kann ein gespeicherter Wert veraltet sein. Entscheide damit nie, was jemand lesen darf. Ein Schlüssel darf keine ungeprüfte Eingabe aus einer Anfrage enthalten, sonst könnte ein Besucher den Speicher füllen.
 
 ## HTTP-Routen
 

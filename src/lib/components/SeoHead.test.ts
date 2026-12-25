@@ -13,6 +13,14 @@ const full: HeadData = {
 		{ name: "twitter:card", content: "summary" },
 	],
 	icons: [{ rel: "icon", href: "/brand/icon.svg", type: "image/svg+xml" }],
+	links: [
+		{
+			rel: "alternate",
+			type: "application/atom+xml",
+			href: "https://example.test/atom.xml",
+			title: "New protocols",
+		},
+	],
 	jsonLd: '{"@context":"https://schema.org"}',
 };
 
@@ -23,6 +31,9 @@ it("renders on the server with the same content, so the head is complete without
 	expect(html).toContain('property="og:title"');
 	expect(html).toContain('name="twitter:card"');
 	expect(html).toContain('<script type="application/ld+json">');
+	expect(html).toContain(
+		'<link rel="alternate" type="application/atom+xml" href="https://example.test/atom.xml" title="New protocols"',
+	);
 	const sparse = renderOnServer(SeoHead, {
 		props: {
 			seo: {

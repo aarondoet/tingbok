@@ -1,38 +1,54 @@
 import { isRedirect } from "@sveltejs/kit";
 import { render } from "svelte/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import Page from "./+page.svelte";
 import { load as loadServer } from "./+page.server.ts";
 import { load } from "./+page.ts";
 
+vi.mock("#lib/server/seo/index.ts", () => ({
+	appPageSeo: async (page: string, input: object) => ({ page, ...input }),
+}));
+
 useLocale("en");
+
+const seo = { page: "sign-in", locale: "en", path: "/login" };
 
 const serverData = (query: string, user?: App.Locals["user"]) =>
 	loadServer({
-		locals: { user } as App.Locals,
+		locals: { user, i18n: { locale: "en" } } as App.Locals,
 		url: new URL(`http://localhost/login${query}`),
 	} as never);
 
 describe("the sign-in page's data", () => {
-	it("keeps a same-site return path and names the problem", () => {
-		expect(serverData("?redirect=%2Fprotocols&error=rate-limited")).toEqual({
+	it("keeps a same-site return path and names the problem", async () => {
+		expect(
+			await serverData("?redirect=%2Fprotocols&error=rate-limited"),
+		).toEqual({
 			redirect: "/protocols",
 			problem: "rate-limited",
+			seo,
 		});
 		expect(
-			serverData("?redirect=https%3A%2F%2Fevil.example&error=access_denied"),
+			await serverData(
+				"?redirect=https%3A%2F%2Fevil.example&error=access_denied",
+			),
 		).toEqual({
 			redirect: "/",
 			problem: "failed",
+			seo,
 		});
-		expect(serverData("")).toEqual({ redirect: "/", problem: undefined });
+		expect(await serverData("")).toEqual({
+			redirect: "/",
+			problem: undefined,
+			seo,
+		});
 	});
 
-	it("sends someone already signed in straight on", () => {
+	it("sends someone already signed in straight on", async () => {
 		let thrown: unknown;
 		try {
-			serverData("?redirect=%2Fprotocols", {
+			await serverData("?redirect=%2Fprotocols", {
 				id: "u1",
 				name: "Ida",
 				email: "ida@example.org",

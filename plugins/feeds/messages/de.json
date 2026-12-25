@@ -1,0 +1,40 @@
+{
+	"title": "Feeds",
+	"description": "Atom- und RSS-Feeds neu veröffentlichter öffentlicher Protokolle, für die ganze Website und für jede Sitzungsart.",
+	"setting_language": {
+		"message": "Sprache der Feeds",
+		"description": "Titel einer Instanzeinstellung: die Sprache, in der erzeugter Text in den Feeds steht, en oder de."
+	},
+	"setting_entries": {
+		"message": "Einträge je Feed",
+		"description": "Titel einer Instanzeinstellung: wie viele Protokolle ein Feed höchstens nennt."
+	},
+	"feed_title": {
+		"message": "{$site}: veröffentlichte Protokolle",
+		"description": "Der Name des Feeds der ganzen Website, wie ihn ein Feedreader nennt. site ist der Name der Website."
+	},
+	"feed_title_type": {
+		"message": "{$site}: veröffentlichte Protokolle, {$type}",
+		"description": "Der Name des Feeds einer Sitzungsart, wie ihn ein Feedreader nennt. type ist der Name der Sitzungsart."
+	},
+	"feed_description": {
+		"message": "Neu veröffentlichte Protokolle, das neueste zuerst.",
+		"description": "Was der Feed enthält, wie ihn ein Feedreader unter dem Namen beschreibt."
+	},
+	"entry_title": {
+		"message": "{$type}, {$date}",
+		"description": "Der Titel eines Protokolls ohne eigenen Titel. date ist ein bereits ausgeschriebenes Datum."
+	},
+	"entry_date": {
+		"message": "{$date :date}",
+		"description": "Der Tag einer Sitzung."
+	},
+	"entry_datetime": {
+		"message": "{$date :datetime}",
+		"description": "Tag und Uhrzeit einer Sitzung."
+	},
+	"link_title": {
+		"message": "{$feed} ({$format})",
+		"description": "Der Name des Links zu einem Feed im Kopf einer Seite. feed ist der Name des Feeds, format ist Atom oder RSS."
+	}
+}

@@ -1,9 +1,13 @@
 import { render } from "svelte/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import Page from "./+page.svelte";
 import { load } from "./+page.ts";
 import { load as loadServer } from "./+page.server.ts";
+
+vi.mock("#lib/server/seo/index.ts", () => ({
+	appPageSeo: async (page: string, input: object) => ({ page, ...input }),
+}));
 
 useLocale("en");
 
@@ -26,10 +30,16 @@ it("gives the start page its title and keeps the server data", () => {
 	expect(data.upcoming).toEqual([]);
 });
 
-it("shows no protocols to a visitor who is not signed in", async () => {
-	expect(await loadServer({ locals: {} } as never)).toEqual({
+it("shows no protocols to a visitor who is not signed in, and gives the page its head", async () => {
+	expect(
+		await loadServer({
+			locals: { i18n: { locale: "en" } },
+			url: new URL("http://localhost/"),
+		} as never),
+	).toEqual({
 		upcoming: [],
 		recent: [],
+		seo: { page: "start", locale: "en", path: "/" },
 	});
 });
 

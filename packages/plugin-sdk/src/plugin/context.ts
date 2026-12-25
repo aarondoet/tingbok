@@ -288,6 +288,35 @@ export interface RateLimit {
 	consume(rule: RateLimitRule): Promise<RateLimitDecision>;
 }
 
+/** How `ctx.cache.cached` keeps a value. */
+export interface CacheOptions {
+	/** The plugin's topics that drop the value: `invalidate` with one of them clears it on every instance. */
+	invalidatedBy: string | readonly string[];
+	/** How long the value is used at most, as the safety net for a lost invalidation. Default: 30 seconds. */
+	ttl?: Temporal.DurationLike;
+}
+
+/**
+ * `ctx.cache`: a cache in each instance for values that are expensive to compute and that any instance may
+ * change. Every write path that changes such a value calls `invalidate` with its topic; the time to live
+ * covers what no event reports. Keys and topics are the plugin's own (the host prefixes them). Use a small,
+ * fixed set of keys: never a key made from unchecked input, because an entry is kept until its topic is
+ * invalidated. Never cache what one reader may see and another may not.
+ */
+export interface PluginCache {
+	/** The value for `key`: cached, or loaded by `loader` (concurrent callers share one load; a failure is not kept). */
+	cached<T>(
+		key: string,
+		loader: () => Promise<T>,
+		options: CacheOptions,
+	): Promise<T>;
+	/**
+	 * Drops the values of a topic on every instance once `tx` commits. In an `after` handler, which has no
+	 * transaction, pass `ctx.db`: the message is then sent at once.
+	 */
+	invalidate(tx: PluginDb, topic: string): Promise<void>;
+}
+
 export interface UserRecord {
 	id: string;
 	/** The identity provider's preferred username, when it sent one. */
@@ -524,15 +553,21 @@ export interface ProtocolReader {
 	/**
 	 * The summaries (no text, no titles of internal parts) of the protocols that match, read as the system
 	 * actor. Ordered by date (the start, else the date in the slug, as `date` reports it), then id. The
-	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page,
-	 * and `limit` is 1 to 200. A plugin that shows a summary to a reader checks that reader with `ctx.access`
-	 * first: the reader may know that a protocol exists, but not more than the policy allows.
+	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page with
+	 * the same `order`, and `limit` is 1 to 200. `order: "published"` lists the protocols that were published by
+	 * their last publish, newest first. `publicOnly` keeps the protocols that have a public page: published, of a
+	 * type that allows anonymous reading (ask `ctx.access.canRead` for the anonymous actor before showing one).
+	 * A plugin that shows a summary to a reader checks that reader with `ctx.access` first: the reader may know
+	 * that a protocol exists, but not more than the policy allows.
 	 */
 	find(options: {
 		typeId?: string;
 		status?: ProtocolStatus;
 		dateFrom?: Temporal.PlainDate;
 		dateTo?: Temporal.PlainDate;
+		publicOnly?: boolean;
+		/** `date` by default. */
+		order?: "date" | "published";
 		after?: string;
 		limit: number;
 	}): Promise<{ protocols: ProtocolSummary[]; next?: string }>;
@@ -597,8 +632,19 @@ export interface SitemapSource {
 	list(range: { offset: number; limit: number }): Promise<SitemapEntry[]>;
 }
 
+/** What the admin set for the whole site under "Search engines and sharing". */
+export interface SiteInfo {
+	/** The site's name, as public pages show it. */
+	name: string;
+}
+
 export interface Seo {
-	/** The resolved decision for a page: the protocol, type and instance levels and the plugins' hooks. */
+	/** The site's public facts (cached; `seo.indexing-changed` with the scope `settings` reports a change). */
+	site(): Promise<SiteInfo>;
+	/**
+	 * The resolved decision for a page: the protocol, type and instance levels and the plugins' hooks. A
+	 * protocol that does not exist is not indexed.
+	 */
 	indexing(page: SeoPageRef): Promise<{
 		index: boolean;
 		source: "instance" | "type" | "protocol" | "plugin";
@@ -687,6 +733,8 @@ export interface ServerContext<
 	storage: Storage;
 	/** Database-backed rate limits, counted across every instance (see `RateLimit`). */
 	rateLimit: RateLimit;
+	/** Values computed once per instance and dropped on every instance (see `PluginCache`). */
+	cache: PluginCache;
 	/** Encrypts values the plugin stores in its own tables (see `Secrets`). */
 	secrets: Secrets;
 	/** The one outgoing HTTP client (see `OutboundHttp`). */

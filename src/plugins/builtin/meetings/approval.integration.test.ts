@@ -238,10 +238,10 @@ describe("the approval panel", () => {
 			approval: { state: "unapproved" },
 			protocols: [
 				{ protocolId: "p-draft", date: "2027-01-12" },
-				{ protocolId: "p-gone", date: "2027-01-26" },
-				{ protocolId: "p-later", date: "2027-03-02", title: "Spring meeting" },
-				{ protocolId: "p-next", date: "2027-02-02" },
 				{ protocolId: "p-second", date: "2027-01-19" },
+				{ protocolId: "p-gone", date: "2027-01-26" },
+				{ protocolId: "p-next", date: "2027-02-02" },
+				{ protocolId: "p-later", date: "2027-03-02", title: "Spring meeting" },
 			],
 			motions: [
 				{ motionId: "M-7", createdOn: "2027-02-02" },

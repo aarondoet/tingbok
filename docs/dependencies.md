@@ -30,6 +30,7 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | --- | --- |
 | `yazl` (development, with `@types/yazl`) | Writes the protocol ZIP and the instance export (ADR 0073) and, in `builtin:people`, the export of a person's data (ADR 0075): streaming, with ZIP64 for archives above 4 GB. Bundled into the server code. Not in the image. Chosen by the project owner on 2026-12-23. |
 | `yauzl` (development, with `@types/yauzl`) | Reads those archives in tests only. |
+| `@xmldom/xmldom` (development) | Reads the Atom and RSS documents of `tingbok:feeds` in tests only, so that their validity is checked by a parser that did not write them (`tests/helpers/feed-validity.ts`). Chosen by the project owner on 2026-12-25. |
 | `@aws-sdk/lib-storage` (development) | The multipart upload behind `Storage.putFile` on S3 (ADR 0073), for files above the limit of one PUT. Same release line as `@aws-sdk/client-s3`, its peer. Bundled into the server code. |
 | `@sveltejs/package` (development) | Builds the SDK's `dist/` with JavaScript, declarations and `.svelte` sources (ADR 0043). Not in the image. |
 | `liquidjs` (development) | The Liquid engine for the PDF templates (P7-1). Bundled into the server code; templates cannot read files (`include` has no file system) and rendering is limited in time and memory. Not in the image. |

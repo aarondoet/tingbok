@@ -1,0 +1,40 @@
+{
+	"title": "Feeds",
+	"description": "Atom and RSS feeds of newly published public protocols, for the whole site and for each meeting type.",
+	"setting_language": {
+		"message": "Language of the feeds",
+		"description": "Title of an instance setting: the language in which generated text in the feeds is written, en or de."
+	},
+	"setting_entries": {
+		"message": "Entries per feed",
+		"description": "Title of an instance setting: how many protocols a feed lists at most."
+	},
+	"feed_title": {
+		"message": "{$site}: published protocols",
+		"description": "The name of the feed of the whole site, as a feed reader lists it. site is the name of the site."
+	},
+	"feed_title_type": {
+		"message": "{$site}: published protocols, {$type}",
+		"description": "The name of the feed of one meeting type, as a feed reader lists it. type is the name of the meeting type."
+	},
+	"feed_description": {
+		"message": "Newly published protocols, the latest first.",
+		"description": "What the feed holds, as a feed reader shows it under the feed's name."
+	},
+	"entry_title": {
+		"message": "{$type}, {$date}",
+		"description": "The title of a protocol without a title of its own. date is a date that is already written out."
+	},
+	"entry_date": {
+		"message": "{$date :date}",
+		"description": "The day of a meeting."
+	},
+	"entry_datetime": {
+		"message": "{$date :datetime}",
+		"description": "The day and time of a meeting."
+	},
+	"link_title": {
+		"message": "{$feed} ({$format})",
+		"description": "The name of a feed's link in a page's head. feed is the feed's name, format is Atom or RSS."
+	}
+}

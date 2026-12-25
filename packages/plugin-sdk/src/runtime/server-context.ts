@@ -120,6 +120,8 @@ export type ContextServices = {
 	storage?: ServerContext["storage"];
 	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
 	rateLimit?: ServerContext["rateLimit"];
+	/** The cache with invalidation on every instance (`ctx.cache`); unavailable when the host does not provide one. */
+	cache?: ServerContext["cache"];
 	/** The sealing of plugin secrets (`ctx.secrets`); unavailable when the host does not provide one. */
 	secrets?: ServerContext["secrets"];
 	/** The guarded outgoing HTTP client (`ctx.http`); unavailable when the host does not provide one. */
@@ -132,6 +134,8 @@ export type ContextServices = {
 	types?: TypeReader;
 	/** The resolved indexing decision of a page (`ctx.seo.indexing`); unavailable when the host does not provide one. */
 	indexing?: ServerContext["seo"]["indexing"];
+	/** The site's public facts (`ctx.seo.site`); unavailable when the host does not provide them. */
+	site?: ServerContext["seo"]["site"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: unknown): Promise<string>;
 	/** The calls on every dataset (`ctx.datasets`, ADR 0074); unavailable when the host does not provide them. */
@@ -186,6 +190,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		storage:
 			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
+		cache: services.cache ?? unavailable("cache", ["cached", "invalidate"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
 		access:
@@ -232,6 +237,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		seo: {
 			indexing: services.indexing ?? unavailable("seo", ["indexing"]).indexing,
+			site: services.site ?? unavailable("seo", ["site"]).site,
 			registerSitemapSource: (source: SitemapSource) =>
 				registrations.sitemap.register(source),
 		},

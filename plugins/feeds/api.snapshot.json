@@ -1,0 +1,40 @@
+{
+	"api": {
+		"actions": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {},
+		"ruleActions": {},
+		"settings": {
+			"global": {
+				"entries": {
+					"entries": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"language": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"en",
+								"de"
+							],
+							"schema": "picklist"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"syntax": {}
+	},
+	"id": "tingbok:feeds",
+	"version": "0.0.0"
+}

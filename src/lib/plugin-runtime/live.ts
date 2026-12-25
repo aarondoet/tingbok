@@ -67,6 +67,7 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
+import { pluginCache } from "./cache.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
 import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
@@ -101,6 +102,8 @@ import { createDatasetConsumer } from "@tingbok/plugin-sdk/runtime/server";
 import { auditDatasetPurged } from "../server/audit/core.ts";
 import { auditActorOf } from "../server/export/core-datasets.ts";
 import { instanceDatasets } from "../server/export/index.ts";
+import { pluginSeo } from "../server/seo/plugin.ts";
+import { instanceNoindex, seoSettings } from "../server/seo/index.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
@@ -476,6 +479,7 @@ function contextFor(
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
+		cache: pluginCache(id),
 		secrets: pluginSecrets(id, startupConfig().settingsEncryptionKey.reveal()),
 		http: pluginOutboundHttp({
 			policy: outboundPolicyOf(id),
@@ -516,6 +520,14 @@ function contextFor(
 			},
 		}),
 		text: { toPlainText },
+		...pluginSeo({
+			decision: () => ({
+				database: db(),
+				hooks: hookEngine.core,
+				instanceNoindex: instanceNoindex(),
+			}),
+			settings: seoSettings,
+		}),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({

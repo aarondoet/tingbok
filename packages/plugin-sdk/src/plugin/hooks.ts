@@ -64,6 +64,23 @@ export type SeoPageRef =
 	| { kind: "protocol"; protocolId: string; typeId: string }
 	| { kind: "plugin-page"; pluginId: string; path: string };
 
+/**
+ * A page of the app itself that visitors reach without signing in (`seo.head`). Its indexing is not asked for:
+ * such a page is never indexed.
+ */
+export type SeoAppPageRef = { kind: "app-page"; page: "start" | "sign-in" };
+
+/** A link to another form of what the site publishes, such as a feed (`<link rel="alternate">`). */
+export interface SeoLink {
+	rel: "alternate";
+	/** The media type of the target, such as `application/atom+xml`. */
+	type: string;
+	/** An absolute http(s) URL. */
+	href: string;
+	/** Names the link for the reader, in the page's language; at most 200 characters. */
+	title?: string;
+}
+
 /** The head data of a public page (`seo.head`). */
 export interface SeoHead {
 	/** Without the " · <site name>" suffix. */
@@ -78,6 +95,8 @@ export interface SeoHead {
 	openGraph: Record<string, string | string[]>;
 	/** Further tags; `robots` and `googlebot` names are not allowed. */
 	meta: { name?: string; property?: string; content: string }[];
+	/** Links to other forms of the site's content, at most 20, each address once. */
+	links?: SeoLink[];
 	/** Nodes of the one JSON-LD `@graph`. */
 	jsonLd: Record<string, unknown>[];
 }
@@ -357,10 +376,14 @@ export interface CoreHookPoints {
 		"index" | "noindex"
 	>;
 	/**
-	 * Extends or replaces the head data of a public page. Core validates the result and uses its own
-	 * head when it is invalid. Index or noindex is not part of it (see `seo.indexing`).
+	 * Extends or replaces the head data of a public page, or of the start or sign-in page of the app. Core
+	 * validates the result and uses its own head when it is invalid. Index or noindex is not part of it (see
+	 * `seo.indexing`), and pages of the app are always noindex.
 	 */
-	"seo.head": HookSpec<{ page: SeoPageRef; locale: string }, "wrap">;
+	"seo.head": HookSpec<
+		{ page: SeoPageRef | SeoAppPageRef; locale: string },
+		"wrap"
+	>;
 	/** Changes the generated `robots.txt`; the core allow-list and the sitemap line cannot be removed. */
 	"seo.robots-txt": HookSpec<RobotsTxtData, "wrap">;
 	/** A search-engine setting changed: a protocol's, a meeting type's or the site settings. */

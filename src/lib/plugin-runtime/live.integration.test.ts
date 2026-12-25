@@ -320,6 +320,47 @@ describe("the plugin servers of this instance", () => {
 		await db().delete(user);
 	});
 
+	it("gives a plugin the cache of this instance: a committed invalidation from its own connection drops the value", async () => {
+		const ctx = captured.ctx!;
+		await commandDeps(config).provision(ok, undefined);
+		let loads = 0;
+		const read = () =>
+			ctx.cache.cached("n", async () => ++loads, {
+				invalidatedBy: "numbers",
+				ttl: { hours: 1 },
+			});
+		expect(await read()).toBe(1);
+		await expect(
+			ctx.db.transaction(async (tx) => {
+				await ctx.cache.invalidate(tx, "numbers");
+				throw new Error("rolled back");
+			}),
+		).rejects.toThrow("rolled back");
+		await ctx.cache.invalidate(ctx.db, "others");
+		expect(await read()).toBe(1);
+		await ctx.db.transaction((tx) => ctx.cache.invalidate(tx, "numbers"));
+		await vi.waitFor(async () => expect(await read()).toBe(2), 10_000);
+	});
+
+	it("tells a plugin the name of this site and whether search engines may list a page", async () => {
+		const { seo } = captured.ctx!;
+		await expect(seo.site()).resolves.toEqual({ name: "Tingbok" });
+		const page = { kind: "plugin-page", pluginId: ok, path: "/p/x" } as const;
+		await expect(seo.indexing(page)).resolves.toEqual({
+			index: true,
+			source: "instance",
+		});
+		current.config = { ...config, seoNoindex: true };
+		try {
+			await expect(seo.indexing(page)).resolves.toEqual({
+				index: false,
+				source: "instance",
+			});
+		} finally {
+			current.config = config;
+		}
+	});
+
 	it("hands a plugin the planned protocols of this instance: one is created and deleted on the database", async () => {
 		const ctx = captured.ctx!;
 		const [type] = await db()

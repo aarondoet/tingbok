@@ -4,6 +4,7 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { DEFAULT_SEO_SETTINGS, type SeoSettings } from "#lib/seo/settings.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import {
+	appPageHeadData,
 	headData,
 	headWithHooks,
 	iconLinks,
@@ -160,9 +161,16 @@ describe("validatedHead", () => {
 		core = protocolHead(site(), facts);
 	});
 
+	const link = {
+		rel: "alternate",
+		type: "application/atom+xml",
+		href: "https://t.example.org/atom.xml",
+	};
+
 	it("accepts a valid extension", () => {
 		const extended = {
 			...core,
+			links: [{ ...link, title: "Feed" }],
 			jsonLd: [...core.jsonLd, { "@type": "Place", name: "x" }],
 			meta: [{ name: "author", content: "Club" }],
 		};
@@ -188,6 +196,10 @@ describe("validatedHead", () => {
 				meta: [{ property: "og:title", content: "y" }],
 			},
 		],
+		["a link of another kind", { links: [{ ...link, rel: "stylesheet" }] }],
+		["a link that is not absolute", { links: [{ ...link, href: "/a.xml" }] }],
+		["a link without a media type", { links: [{ ...link, type: "atom" }] }],
+		["a link given twice", { links: [link, link] }],
 		["no object", "text"],
 	])("falls back to the core head for %s", (_name, patch) => {
 		const candidate = typeof patch === "string" ? patch : { ...core, ...patch };
@@ -232,6 +244,40 @@ describe("headWithHooks", () => {
 	});
 });
 
+describe("appPageHeadData", () => {
+	useLocale("en");
+
+	it("asks the plugins for the head of a page of the app, and keeps it untitled and noindex", async () => {
+		const link = {
+			rel: "alternate",
+			type: "application/atom+xml",
+			href: "https://t.example.org/atom.xml",
+		};
+		const run = vi.fn(async (_point, _payload, options) => ({
+			...(await options.inner()),
+			title: "Taken over",
+			links: [link],
+		}));
+		const data = await appPageHeadData(
+			{ run } as never,
+			site(),
+			"sign-in",
+			"/login",
+		);
+		expect(run).toHaveBeenCalledWith(
+			"seo.head",
+			{ page: { kind: "app-page", page: "sign-in" }, locale: "en" },
+			expect.anything(),
+		);
+		expect(data).toMatchObject({
+			title: undefined,
+			robots: "noindex, nofollow",
+			canonical: "https://t.example.org/login",
+			links: [link],
+		});
+	});
+});
+
 describe("headData", () => {
 	useLocale("en");
 
@@ -252,6 +298,7 @@ describe("headData", () => {
 			content: "article",
 		});
 		expect(data.jsonLd).toContain('"@graph"');
+		expect(data.links).toEqual([]);
 		const indexable = headData(
 			{
 				...core,
