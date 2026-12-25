@@ -1001,6 +1001,61 @@ describe("the testkit's rate limit", () => {
 	});
 });
 
+describe("the testkit's cache", () => {
+	const database = useTestDatabase();
+	it("keeps a value until its topic is invalidated or its time to live ends, and never a failure", async () => {
+		const clock = new FakeClock("2026-01-05T09:00:00Z");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const hello = await load("example-hello");
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			clock,
+		});
+		try {
+			const { cache, db } = captured!;
+			let loads = 0;
+			const load = async () => ++loads;
+			const read = () => cache.cached("n", load, { invalidatedBy: "numbers" });
+			expect(await read()).toBe(1);
+			expect(await read()).toBe(1);
+			await cache.invalidate(db, "other");
+			expect(await read()).toBe(1);
+			await cache.invalidate(db, "numbers");
+			expect(await read()).toBe(2);
+			clock.advance(Temporal.Duration.from({ seconds: 30 }));
+			expect(await read()).toBe(3);
+
+			const slow = () =>
+				cache.cached("slow", load, {
+					invalidatedBy: ["numbers", "slow"],
+					ttl: { minutes: 5 },
+				});
+			expect(await slow()).toBe(4);
+			clock.advance(Temporal.Duration.from({ seconds: 60 }));
+			expect(await slow()).toBe(4);
+
+			const options = { invalidatedBy: "numbers" };
+			const failing = async (): Promise<number> => {
+				throw new Error("no database");
+			};
+			await expect(cache.cached("bad", failing, options)).rejects.toThrow(
+				"no database",
+			);
+			expect(await cache.cached("bad", load, options)).toBe(5);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("the testkit's secrets, outgoing requests and group members", () => {
 	const database = useTestDatabase();
 	it("seals a value for one plugin and scope, finds the members of a group and sends requests", async () => {

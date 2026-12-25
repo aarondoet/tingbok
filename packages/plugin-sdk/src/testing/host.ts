@@ -11,6 +11,7 @@ import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
 import type { IdentityAssign } from "../syntax/types.ts";
 import type {
 	ActionDeclarations,
+	CacheOptions,
 	OutboundHttp,
 	ProtocolReader,
 	AgendaEntry,
@@ -639,6 +640,43 @@ function fakeRateLimit(
 }
 
 /**
+ * `ctx.cache` of one plugin, over the testkit's clock: the same rules as the host for one instance (a value is
+ * dropped by its topics and after its time to live). An invalidation applies at once: the testkit has one
+ * instance and does not wait for the transaction.
+ */
+function fakeCache(clock: () => Temporal.Instant): ServerContext["cache"] {
+	const entries = new Map<
+		string,
+		{ value: Promise<unknown>; until: Temporal.Instant; topics: string[] }
+	>();
+	return {
+		cached<T>(
+			key: string,
+			loader: () => Promise<T>,
+			{ invalidatedBy, ttl = { seconds: 30 } }: CacheOptions,
+		): Promise<T> {
+			const hit = entries.get(key);
+			if (hit && Temporal.Instant.compare(clock(), hit.until) < 0) {
+				return hit.value as Promise<T>;
+			}
+			const value = loader();
+			entries.set(key, {
+				value,
+				until: clock().add(ttl),
+				topics: [invalidatedBy].flat(),
+			});
+			value.catch(() => entries.delete(key));
+			return value;
+		},
+		invalidate: async (_tx, topic) => {
+			for (const [key, entry] of entries) {
+				if (entry.topics.includes(topic)) entries.delete(key);
+			}
+		},
+	};
+}
+
+/**
  * `ctx.permissions.allows` over fixed groups: the system passes; a user passes when no group is named, or
  * when the user holds one of them; anonymous and token actors are refused. The testkit has no policy
  * rules, so every signed-in user holds the permissions the rules would grant them.
@@ -1076,6 +1114,7 @@ export async function createTestHost(
 				),
 				storage: fakeStorage(),
 				rateLimit: fakeRateLimit(clock.now),
+				cache: fakeCache(clock.now),
 				secrets: fakeSecrets(entry.id),
 				http: fakeHttp(),
 				datasets: createDatasetConsumer({

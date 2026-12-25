@@ -146,6 +146,7 @@ describe("the server context", () => {
 			types: ["readableBy"],
 			users: ["get", "list", "search", "withGroups"],
 			secrets: ["seal", "open"],
+			cache: ["cached", "invalidate"],
 			http: ["fetch"],
 			datasets: ["all", "list", "export", "titles", "disclose", "purge"],
 		};

@@ -120,6 +120,8 @@ export type ContextServices = {
 	storage?: ServerContext["storage"];
 	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
 	rateLimit?: ServerContext["rateLimit"];
+	/** The cache with invalidation on every instance (`ctx.cache`); unavailable when the host does not provide one. */
+	cache?: ServerContext["cache"];
 	/** The sealing of plugin secrets (`ctx.secrets`); unavailable when the host does not provide one. */
 	secrets?: ServerContext["secrets"];
 	/** The guarded outgoing HTTP client (`ctx.http`); unavailable when the host does not provide one. */
@@ -186,6 +188,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		storage:
 			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
+		cache: services.cache ?? unavailable("cache", ["cached", "invalidate"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
 		access:

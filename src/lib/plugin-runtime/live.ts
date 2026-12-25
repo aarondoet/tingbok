@@ -67,6 +67,7 @@ import {
 	sourceOf,
 } from "./bundled.ts";
 import { catalogue, type PluginView } from "./catalogue.ts";
+import { pluginCache } from "./cache.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
 import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
@@ -476,6 +477,7 @@ function contextFor(
 		timeZone: (context) => getTimezone(context as TimezoneContext),
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
+		cache: pluginCache(id),
 		secrets: pluginSecrets(id, startupConfig().settingsEncryptionKey.reveal()),
 		http: pluginOutboundHttp({
 			policy: outboundPolicyOf(id),

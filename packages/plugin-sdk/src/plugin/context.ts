@@ -288,6 +288,35 @@ export interface RateLimit {
 	consume(rule: RateLimitRule): Promise<RateLimitDecision>;
 }
 
+/** How `ctx.cache.cached` keeps a value. */
+export interface CacheOptions {
+	/** The plugin's topics that drop the value: `invalidate` with one of them clears it on every instance. */
+	invalidatedBy: string | readonly string[];
+	/** How long the value is used at most, as the safety net for a lost invalidation. Default: 30 seconds. */
+	ttl?: Temporal.DurationLike;
+}
+
+/**
+ * `ctx.cache`: a cache in each instance for values that are expensive to compute and that any instance may
+ * change. Every write path that changes such a value calls `invalidate` with its topic; the time to live
+ * covers what no event reports. Keys and topics are the plugin's own (the host prefixes them). Use a small,
+ * fixed set of keys: never a key made from unchecked input, because an entry is kept until its topic is
+ * invalidated. Never cache what one reader may see and another may not.
+ */
+export interface PluginCache {
+	/** The value for `key`: cached, or loaded by `loader` (concurrent callers share one load; a failure is not kept). */
+	cached<T>(
+		key: string,
+		loader: () => Promise<T>,
+		options: CacheOptions,
+	): Promise<T>;
+	/**
+	 * Drops the values of a topic on every instance once `tx` commits. In an `after` handler, which has no
+	 * transaction, pass `ctx.db`: the message is then sent at once.
+	 */
+	invalidate(tx: PluginDb, topic: string): Promise<void>;
+}
+
 export interface UserRecord {
 	id: string;
 	/** The identity provider's preferred username, when it sent one. */
@@ -687,6 +716,8 @@ export interface ServerContext<
 	storage: Storage;
 	/** Database-backed rate limits, counted across every instance (see `RateLimit`). */
 	rateLimit: RateLimit;
+	/** Values computed once per instance and dropped on every instance (see `PluginCache`). */
+	cache: PluginCache;
 	/** Encrypts values the plugin stores in its own tables (see `Secrets`). */
 	secrets: Secrets;
 	/** The one outgoing HTTP client (see `OutboundHttp`). */
