@@ -102,6 +102,8 @@ import { createDatasetConsumer } from "@tingbok/plugin-sdk/runtime/server";
 import { auditDatasetPurged } from "../server/audit/core.ts";
 import { auditActorOf } from "../server/export/core-datasets.ts";
 import { instanceDatasets } from "../server/export/index.ts";
+import { pluginSeo } from "../server/seo/plugin.ts";
+import { instanceNoindex, seoSettings } from "../server/seo/index.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
@@ -518,6 +520,14 @@ function contextFor(
 			},
 		}),
 		text: { toPlainText },
+		...pluginSeo({
+			decision: () => ({
+				database: db(),
+				hooks: hookEngine.core,
+				instanceNoindex: instanceNoindex(),
+			}),
+			settings: seoSettings,
+		}),
 		access: accessChecker(protocols),
 		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({

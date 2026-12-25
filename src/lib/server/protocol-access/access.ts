@@ -17,9 +17,18 @@ import type { CurrentGroups } from "../auth/groups.ts";
 import type { BlameSegment } from "../collab/attribution.ts";
 import type { SameDate } from "#lib/syntax/lint.ts";
 import { blame } from "../collab/attribution.ts";
-import { and, asc, eq, type SQL, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	type SQL,
+	sql,
+} from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { protocol } from "../db/schema/index.ts";
+import { meetingType, protocol } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
@@ -277,10 +286,19 @@ function cursorOf(row: SummaryRow): string {
 	return `${dateOf(row).toString().slice(0, 10)}|${row.id}`;
 }
 
-function parseCursor(cursor: string): { date: string; id: string } {
-	const match = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/.exec(cursor);
+/** The cursor of a page ordered by the publish time, which every row of such a page has. */
+function publishCursorOf(row: SummaryRow): string {
+	return `${row.publishedAt!.toString()}|${row.id}`;
+}
+
+const DATE_CURSOR = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f-]{36})$/;
+const PUBLISH_CURSOR =
+	/^(\d{4}-\d{2}-\d{2}T[\d:]{8}(?:\.\d+)?Z)\|([0-9a-f-]{36})$/;
+
+function parseCursor(cursor: string, form: RegExp): { at: string; id: string } {
+	const match = form.exec(cursor);
 	if (!match) throw new RangeError("invalid protocol cursor");
-	return { date: match[1]!, id: match[2]! };
+	return { at: match[1]!, id: match[2]! };
 }
 
 function summaryOf(row: SummaryRow): ProtocolSummary {
@@ -299,12 +317,22 @@ function summaryOf(row: SummaryRow): ProtocolSummary {
 type FindInput = Parameters<ProtocolReader["find"]>[0];
 
 /**
- * The summaries of the protocols that match, ordered by listed date then id (`find` in the SDK). The listed date
- * is the start or, for a planned protocol without one, the date in its slug: the same rule as `dateOf`, in SQL.
+ * The summaries of the protocols that match (`find` in the SDK): ordered by listed date then id, or by the last
+ * publish, newest first. The listed date is the start or, for a planned protocol without one, the date in its slug:
+ * the same rule as `dateOf`, in SQL.
  */
 async function findProtocols(
 	database: Database,
-	{ typeId, status, dateFrom, dateTo, after, limit }: FindInput,
+	{
+		typeId,
+		status,
+		dateFrom,
+		dateTo,
+		publicOnly = false,
+		order = "date",
+		after,
+		limit,
+	}: FindInput,
 ): ReturnType<ProtocolReader["find"]> {
 	if (!Number.isInteger(limit) || limit < 1 || limit > FIND_MAX_LIMIT) {
 		throw new RangeError(`limit must be 1 to ${FIND_MAX_LIMIT}`);
@@ -322,15 +350,33 @@ async function findProtocols(
 		// raw-sql: the listed-date expression, compared with a bound date.
 		conditions.push(sql`${listed} <= ${dateTo.toString()}::date`);
 	}
-	if (after !== undefined) {
-		const cursor = parseCursor(after);
-		// raw-sql: a keyset cursor over the row (listed date, id), which db.query cannot express.
+	const byPublish = order === "published";
+	if (publicOnly) {
 		conditions.push(
-			sql`(${listed}, ${protocol.id}) > (${cursor.date}::date, ${cursor.id}::uuid)`,
+			eq(protocol.status, "published"),
+			inArray(
+				protocol.typeId,
+				database
+					.select({ id: meetingType.id })
+					.from(meetingType)
+					.where(eq(meetingType.anonymousRead, true)),
+			),
 		);
 	}
-	// raw-sql: the listed-date expression as the sort key (see `listed`).
-	const order = sql`${listed}`;
+	if (byPublish) conditions.push(isNotNull(protocol.publishedAt));
+	if (after !== undefined) {
+		const { at, id } = parseCursor(
+			after,
+			byPublish ? PUBLISH_CURSOR : DATE_CURSOR,
+		);
+		conditions.push(
+			byPublish
+				? // raw-sql: a keyset cursor over the row (publish time, id), which db.query cannot express.
+					sql`(${protocol.publishedAt}, ${protocol.id}) < (${at}::timestamptz, ${id}::uuid)`
+				: // raw-sql: a keyset cursor over the row (listed date, id), which db.query cannot express.
+					sql`(${listed}, ${protocol.id}) > (${at}::date, ${id}::uuid)`,
+		);
+	}
 	// One more row than the page size tells whether there is a next page.
 	const rows: SummaryRow[] = await database
 		.select({
@@ -346,12 +392,18 @@ async function findProtocols(
 		})
 		.from(protocol)
 		.where(conditions.length > 0 ? and(...conditions) : undefined)
-		.orderBy(order, asc(protocol.id))
+		.orderBy(
+			...(byPublish
+				? [desc(protocol.publishedAt), desc(protocol.id)]
+				: [listed, asc(protocol.id)]),
+		)
 		.limit(limit + 1);
 	const page = rows.slice(0, limit);
 	return {
 		protocols: page.map((row) => summaryOf(row)),
-		...(rows.length > limit ? { next: cursorOf(page[limit - 1]!) } : {}),
+		...(rows.length > limit
+			? { next: (byPublish ? publishCursorOf : cursorOf)(page[limit - 1]!) }
+			: {}),
 	};
 }
 

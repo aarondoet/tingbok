@@ -553,15 +553,21 @@ export interface ProtocolReader {
 	/**
 	 * The summaries (no text, no titles of internal parts) of the protocols that match, read as the system
 	 * actor. Ordered by date (the start, else the date in the slug, as `date` reports it), then id. The
-	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page,
-	 * and `limit` is 1 to 200. A plugin that shows a summary to a reader checks that reader with `ctx.access`
-	 * first: the reader may know that a protocol exists, but not more than the policy allows.
+	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page with
+	 * the same `order`, and `limit` is 1 to 200. `order: "published"` lists the protocols that were published by
+	 * their last publish, newest first. `publicOnly` keeps the protocols that have a public page: published, of a
+	 * type that allows anonymous reading (ask `ctx.access.canRead` for the anonymous actor before showing one).
+	 * A plugin that shows a summary to a reader checks that reader with `ctx.access` first: the reader may know
+	 * that a protocol exists, but not more than the policy allows.
 	 */
 	find(options: {
 		typeId?: string;
 		status?: ProtocolStatus;
 		dateFrom?: Temporal.PlainDate;
 		dateTo?: Temporal.PlainDate;
+		publicOnly?: boolean;
+		/** `date` by default. */
+		order?: "date" | "published";
 		after?: string;
 		limit: number;
 	}): Promise<{ protocols: ProtocolSummary[]; next?: string }>;
@@ -626,8 +632,19 @@ export interface SitemapSource {
 	list(range: { offset: number; limit: number }): Promise<SitemapEntry[]>;
 }
 
+/** What the admin set for the whole site under "Search engines and sharing". */
+export interface SiteInfo {
+	/** The site's name, as public pages show it. */
+	name: string;
+}
+
 export interface Seo {
-	/** The resolved decision for a page: the protocol, type and instance levels and the plugins' hooks. */
+	/** The site's public facts (cached; `seo.indexing-changed` with the scope `settings` reports a change). */
+	site(): Promise<SiteInfo>;
+	/**
+	 * The resolved decision for a page: the protocol, type and instance levels and the plugins' hooks. A
+	 * protocol that does not exist is not indexed.
+	 */
 	indexing(page: SeoPageRef): Promise<{
 		index: boolean;
 		source: "instance" | "type" | "protocol" | "plugin";

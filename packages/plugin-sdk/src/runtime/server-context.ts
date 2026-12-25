@@ -134,6 +134,8 @@ export type ContextServices = {
 	types?: TypeReader;
 	/** The resolved indexing decision of a page (`ctx.seo.indexing`); unavailable when the host does not provide one. */
 	indexing?: ServerContext["seo"]["indexing"];
+	/** The site's public facts (`ctx.seo.site`); unavailable when the host does not provide them. */
+	site?: ServerContext["seo"]["site"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: unknown): Promise<string>;
 	/** The calls on every dataset (`ctx.datasets`, ADR 0074); unavailable when the host does not provide them. */
@@ -235,6 +237,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		},
 		seo: {
 			indexing: services.indexing ?? unavailable("seo", ["indexing"]).indexing,
+			site: services.site ?? unavailable("seo", ["site"]).site,
 			registerSitemapSource: (source: SitemapSource) =>
 				registrations.sitemap.register(source),
 		},

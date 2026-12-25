@@ -142,7 +142,7 @@ describe("the server context", () => {
 			storage: ["put", "get", "delete"],
 			access: ["canRead", "canReadInternal"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
-			seo: ["indexing"],
+			seo: ["indexing", "site"],
 			types: ["readableBy"],
 			users: ["get", "list", "search", "withGroups"],
 			secrets: ["seal", "open"],

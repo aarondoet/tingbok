@@ -151,7 +151,8 @@ async function newProtocol(
 	patch: Patch = {},
 ): Promise<string> {
 	counter += 1;
-	const slug = `bm-2026-12-${String(counter).padStart(2, "0")}`;
+	const day = Temporal.PlainDate.from("2026-11-30").add({ days: counter });
+	const slug = `bm-${day}`;
 	// raw-sql: a protocol row, then the columns the test sets (status, start, frozen text).
 	const [row] = await database.sql`
 		INSERT INTO protocol (slug, type_id) VALUES (${slug}, ${typeId}) RETURNING id`;
@@ -658,6 +659,67 @@ describe("protocolReader.find", () => {
 		const second = await finder.find({ typeId, limit: 2, after: first.next });
 		expect(second.protocols.map((p) => p.id)).toEqual(order.slice(2));
 		expect(second.next).toBeUndefined();
+	});
+
+	it("finds the protocols with a public page by their last publish, newest first, and pages with a cursor", async () => {
+		// raw-sql: meeting types of their own; one allows anonymous reading.
+		const [open] = await database.sql`
+			INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Find open', 'FO', true) RETURNING id`;
+		// raw-sql: see above.
+		const [shut] = await database.sql`
+			INSERT INTO meeting_type (name, short_name, anonymous_read) VALUES ('Find shut', 'FS', false) RETURNING id`;
+		const publishedAt = async (typeId: string, at: string) => {
+			const id = await newProtocol(typeId, {
+				status: "published",
+				publishedMarkdown: "# Full",
+				publishedMarkdownPublic: "# Public",
+			});
+			// raw-sql: the publish time is given, to the microsecond the database keeps.
+			await database.sql`UPDATE protocol SET published_at = ${at}::timestamptz WHERE id = ${id}`;
+			return id;
+		};
+		const typeId = open!.id as string;
+		const first = await publishedAt(typeId, "2031-05-01T10:00:00.000001Z");
+		const last = await publishedAt(typeId, "2031-05-01T10:00:00.000002Z");
+		const same = await publishedAt(typeId, "2031-05-01T10:00:00.000002Z");
+		const draft = await newProtocol(typeId, { status: "draft" });
+		const hidden = await publishedAt(
+			shut!.id as string,
+			"2031-05-02T10:00:00Z",
+		);
+		const newest = [last, same].sort().reverse();
+		const options = { order: "published", publicOnly: true } as const;
+
+		const all = await finder.find({ ...options, typeId, limit: 10 });
+		expect(all.protocols.map((p) => p.id)).toEqual([...newest, first]);
+		expect(all.next).toBeUndefined();
+
+		// Page by page over every type: the cursor keeps the microseconds, and nothing repeats or is left out.
+		const paged: string[] = [];
+		let after: string | undefined;
+		do {
+			const page = await finder.find({ ...options, after, limit: 1 });
+			paged.push(...page.protocols.map((p) => p.id));
+			after = page.next;
+		} while (after !== undefined);
+		expect(
+			paged.filter((id) => all.protocols.some((p) => p.id === id)),
+		).toEqual([...newest, first]);
+		expect(new Set(paged).size).toBe(paged.length);
+		expect(paged).not.toContain(draft);
+		expect(paged).not.toContain(hidden);
+
+		// The order alone leaves out what was never published, and keeps the types without a public page.
+		const wide = await finder.find({ order: "published", limit: 200 });
+		expect(wide.protocols[0]!.id).toBe(hidden);
+		expect(wide.protocols.map((p) => p.id)).not.toContain(draft);
+		// A cursor belongs to its order.
+		await expect(
+			finder.find({ limit: 1, after: `2031-05-01T10:00:00Z|${first}` }),
+		).rejects.toThrow("invalid protocol cursor");
+		await expect(
+			finder.find({ ...options, limit: 1, after: `2031-05-01|${first}` }),
+		).rejects.toThrow("invalid protocol cursor");
 	});
 
 	it("refuses a page size outside 1 to 200 and a cursor it did not give", async () => {

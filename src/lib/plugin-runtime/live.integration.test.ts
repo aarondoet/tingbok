@@ -342,6 +342,25 @@ describe("the plugin servers of this instance", () => {
 		await vi.waitFor(async () => expect(await read()).toBe(2), 10_000);
 	});
 
+	it("tells a plugin the name of this site and whether search engines may list a page", async () => {
+		const { seo } = captured.ctx!;
+		await expect(seo.site()).resolves.toEqual({ name: "Tingbok" });
+		const page = { kind: "plugin-page", pluginId: ok, path: "/p/x" } as const;
+		await expect(seo.indexing(page)).resolves.toEqual({
+			index: true,
+			source: "instance",
+		});
+		current.config = { ...config, seoNoindex: true };
+		try {
+			await expect(seo.indexing(page)).resolves.toEqual({
+				index: false,
+				source: "instance",
+			});
+		} finally {
+			current.config = config;
+		}
+	});
+
 	it("hands a plugin the planned protocols of this instance: one is created and deleted on the database", async () => {
 		const ctx = captured.ctx!;
 		const [type] = await db()

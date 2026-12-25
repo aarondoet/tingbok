@@ -39,11 +39,13 @@ import { startJobs, stopJobs } from "../jobs/index.ts";
 import { startStorage, stopStorage } from "../storage/index.ts";
 import {
 	downloadRobotsOf,
+	instanceNoindex,
 	instanceIndexing,
 	saveSettings,
 	seoSettings,
 	sitemapDeps,
 } from "./index.ts";
+import { pluginSeo } from "./plugin.ts";
 import { protocolSitemap } from "./sitemap.ts";
 import { setProtocolIndexing } from "./protocol-setting.ts";
 
@@ -141,6 +143,58 @@ afterAll(async () => {
 	await stopJobs();
 	await stopBus();
 	await stopDatabase();
+});
+
+describe("what plugins read about search engines and the site", () => {
+	const seo = pluginSeo({
+		decision: () => ({
+			database: db(),
+			hooks: hookEngine.core,
+			instanceNoindex: instanceNoindex(),
+		}),
+		settings: seoSettings,
+	});
+
+	it("is the decision of the page itself, for a protocol and for a plugin's page", async () => {
+		const { id } = await published();
+		const hidden = await published({ indexing: "noindex" });
+		const ask = (protocolId: string) =>
+			seo.indexing({ kind: "protocol", protocolId, typeId });
+		expect(await ask(id)).toEqual({ index: true, source: "instance" });
+		expect(await ask(hidden.id)).toEqual({ index: false, source: "protocol" });
+		await setType({ indexing: "noindex" });
+		expect(await ask(id)).toEqual({ index: false, source: "type" });
+		const page = {
+			kind: "plugin-page",
+			pluginId: PLUGIN,
+			path: "/p/x/fixture/seo/hello",
+		} as const;
+		expect(await seo.indexing(page)).toEqual({
+			index: true,
+			source: "instance",
+		});
+		setActivePlugins([PLUGIN]);
+		hookEngine.hooksFor(PLUGIN).resolve("seo.indexing", () => "noindex");
+		expect(await seo.indexing(page)).toEqual({
+			index: false,
+			source: "plugin",
+		});
+	});
+
+	it("does not index a protocol that is gone", async () => {
+		expect(
+			await seo.indexing({
+				kind: "protocol",
+				protocolId: "00000000-0000-7000-8000-00000000dead",
+				typeId,
+			}),
+		).toEqual({ index: false, source: "protocol" });
+	});
+
+	it("gives the site's name", async () => {
+		const { value } = await seoSettings();
+		expect(await seo.site()).toEqual({ name: value.siteName });
+	});
 });
 
 describe("the public page", () => {
