@@ -396,7 +396,7 @@ Prüfe das Plugin dann aus seinem Ordner:
 npx tingbok-plugin check --host ../tingbok
 ```
 
-Neben den Prüfungen des Ordners stellt das sicher, dass die `apiVersion` des Manifests das SDK des Hosts zulässt, dass der Schnappschuss aktuell ist und dass die Version auf den neuesten Release-Tag `vX.Y.Z` des Plugins folgt. `BASE=<Commit oder Tag>` vergleicht mit einem anderen Commit, zum Beispiel auf einem Wartungsbranch. Ohne Release-Tag gilt das Plugin als neu; die CI muss die Tags also holen.
+Neben den Prüfungen des Ordners stellt das sicher, dass die `apiVersion` des Manifests das SDK des Hosts zulässt, dass der Schnappschuss aktuell ist und dass die Version auf den neuesten Release-Tag des Plugins folgt (`vX.Y.Z` oder `<Unterordner>/vX.Y.Z`). `BASE=<Commit oder Tag>` vergleicht mit einem anderen Commit, zum Beispiel auf einem Wartungsbranch. Ohne Release-Tag gilt das Plugin als neu; die CI muss die Tags also holen.
 
 Routen und Jobs gehören nicht zum Schnappschuss. Ein Typ wird so verglichen, wie TypeScript ihn ausgibt; einen Typalias umzubenennen zählt also als Änderung. Der Schnappschuss führt `setup` einmal mit Platzhalterdiensten aus: Benutze die Datenbank und andere Dienste des Hosts in Aktionen und Handlern, nie während `setup` läuft.
 
@@ -412,6 +412,8 @@ Ein Release ist ein Git-Tag `vX.Y.Z`, dessen Manifest die `version` `X.Y.Z` hat.
 4. Beschreibe die Änderungen in den Notizen eines GitHub-Releases zu dem Tag; das ist das Änderungsprotokoll des Plugins.
 
 Betreiber legen den Tag fest.
+
+**Mehrere Plugins in einem Repository.** Gib jedem Plugin einen Ordner mit eigener `package.json`, eigener `package-lock.json` und eigener Version und setze seine Release-Tags als `<Unterordner>/vX.Y.Z`, zum Beispiel `budget/v1.2.0` für den Ordner `budget`. Betreiber schreiben weiterhin `github.com/acme/plugins/budget@v1.2.0`: Der Image-Builder und die Update-Prüfung suchen zuerst den Tag des Unterordners, dann den Tag `v1.2.0` des Repositorys. Ein Repository, das alle Plugins gemeinsam veröffentlicht, kann bei einfachen Tags `vX.Y.Z` bleiben. Ist das Repository ein npm-Workspace, erzeuge jede Lock-Datei mit `npm install --package-lock-only --workspaces=false` im Ordner des Plugins, denn sonst trägt npm das Plugin nur in die Lock-Datei der Wurzel ein. Pushe die Tags einzeln, wenn für jeden ein Workflow laufen soll: Bei mehr als drei Tags in einem Push startet GitHub keinen.
 
 **Zusätzlich auf npm zu veröffentlichen** ist freiwillig. npm veröffentlicht `package-lock.json` nie; das Paket braucht deshalb eine Kopie davon als `npm-shrinkwrap.json`. Entferne vorher `"private": true` aus `package.json`. Committe die Kopie nicht.
 

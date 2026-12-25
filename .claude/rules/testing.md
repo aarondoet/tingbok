@@ -1,6 +1,7 @@
 # Testing
 
 - **100% coverage** (statements, branches, functions, lines) of `src/**` and `packages/*/src/**`, merged across the unit, component and integration layers. `npm test` fails below it. Exclusions and inline ignore hints need an entry in `COVERAGE_EXCEPTIONS.md` with a reason (lint rule `tingbok/coverage-ignore-exception`). Prefer a test.
+- **Official plugins** (`plugins/`) are not in the default build and have a 100% gate of their own: `npm run official:test`; their multi-instance and e2e tests run on a build made by the image builder (`npm run official:test:installed`). See "Official plugins" in `CONTRIBUTE.md`.
 - **Layers** (`vitest.config.ts`, `playwright.config.ts`):
 
   | Layer | Files | Runs in |

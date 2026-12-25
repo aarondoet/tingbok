@@ -2,11 +2,13 @@
 paths:
   - "src/plugins/**"
   - "packages/plugin-sdk/**"
+  - "plugins/**"
 ---
 
 # Plugins
 
 - Built-in plugins (`src/plugins/builtin/<name>/`) use **only the public SDK** (`packages/plugin-sdk`), exactly like third-party plugins. No private shortcuts into core.
+- Official plugins (`plugins/<name>/`, `tingbok:<name>`) meet the same standards but are not in the default build: never list them in `plugins.config.ts`, and never add a special case for them to the app or the image builder. `npm run official:check` enforces their shape (see "Official plugins" in `CONTRIBUTE.md`).
 - Plugins are bundled at build time (listed in `plugins.config.ts`, append-only) and enabled or disabled at runtime by admins. A disabled plugin's routes, actions, hooks, slots and messages are inactive on every instance; enablement changes propagate over the bus.
 - **Database isolation:** each plugin has its own PostgreSQL schema and login role (`plugin_<ns>_<name>`) with its own small pool. A plugin never reads or writes tables it does not own; it reaches other data through the SDK (`ctx.protocols`, `ctx.people`, hooks). Core reads plugin data only through the plugin's public API.
 - **Client calls** go through the generic `callPluginAction` remote function to actions the plugin registers with Valibot schemas and a permission. Plugin HTTP routes exist only for external APIs, webhooks and feeds.

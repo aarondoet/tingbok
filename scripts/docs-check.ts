@@ -1,6 +1,6 @@
 /*
  * Checks that the documentation is complete (CI job `docs:completeness-check`): every page of core and of the
- * built-in plugins exists in English and German, with a valid front matter, the same headings and links that
+ * built-in and official plugins exists in English and German, with a valid front matter, the same headings and links that
  * reach their target. The rules are in `src/lib/docs/check.ts`. The npm script also runs the cheat-sheet test,
  * which fails when a block type lacks documentation.
  * Usage: node scripts/docs-check.ts
@@ -10,10 +10,11 @@ import { join } from "node:path";
 import { plugins as configured } from "../plugins.config.ts";
 import { checkDocs } from "../src/lib/docs/check.ts";
 import type { DocFile } from "../src/lib/docs/library.ts";
+import { officialPlugins } from "./official/folders.ts";
 import { pluginDocFiles } from "../src/lib/plugin-runtime/build/docs.ts";
 import { loadPluginFolders } from "../src/lib/plugin-runtime/build/sources.ts";
 
-/** Core's pages (`docs/<locale>/*.md`) and those of the built-in plugins (`docs/` in their folder). */
+/** Core's pages (`docs/<locale>/*.md`) and those of the built-in and official plugins (`docs/` in their folder). */
 export function docFiles(root: string): {
 	files: DocFile[];
 	plugins: string[];
@@ -28,10 +29,13 @@ export function docFiles(root: string): {
 				text: readFileSync(join(dir, name), "utf8"),
 			}));
 	});
-	const builtIn = loadPluginFolders(root, configured).filter(({ id }) =>
-		id.startsWith("builtin:"),
-	);
-	const guides = builtIn.flatMap(({ id, dir }) =>
+	const documented = [
+		...loadPluginFolders(root, configured).filter(({ id }) =>
+			id.startsWith("builtin:"),
+		),
+		...loadPluginFolders(root, officialPlugins(root)),
+	];
+	const guides = documented.flatMap(({ id, dir }) =>
 		pluginDocFiles(dir, { dir: "docs" }).map(({ locale, page, file }) => ({
 			plugin: id,
 			locale,
@@ -39,7 +43,10 @@ export function docFiles(root: string): {
 			text: readFileSync(file, "utf8"),
 		})),
 	);
-	return { files: [...core, ...guides], plugins: builtIn.map(({ id }) => id) };
+	return {
+		files: [...core, ...guides],
+		plugins: documented.map(({ id }) => id),
+	};
 }
 
 if (import.meta.main) {

@@ -395,7 +395,7 @@ Then check the plugin, from its folder:
 npx tingbok-plugin check --host ../tingbok
 ```
 
-Besides the folder checks, this verifies that the manifest's `apiVersion` admits the host's SDK, that the snapshot is up to date, and that the version follows the plugin's newest release tag `vX.Y.Z`. `BASE=<commit or tag>` compares with another commit, for example on a maintenance branch. Without a release tag the plugin counts as new, so CI must fetch the tags.
+Besides the folder checks, this verifies that the manifest's `apiVersion` admits the host's SDK, that the snapshot is up to date, and that the version follows the plugin's newest release tag (`vX.Y.Z`, or `<subfolder>/vX.Y.Z`). `BASE=<commit or tag>` compares with another commit, for example on a maintenance branch. Without a release tag the plugin counts as new, so CI must fetch the tags.
 
 Routes and jobs are not part of the snapshot. A type is compared as TypeScript prints it, so renaming a type alias counts as a change. The snapshot generator runs `setup` once with stub services: use the database and other host services in actions and handlers, never while `setup` runs.
 
@@ -411,6 +411,8 @@ A release is a git tag `vX.Y.Z` whose manifest `version` is `X.Y.Z`.
 4. Describe the changes in the notes of a GitHub Release for the tag; that is the plugin's changelog.
 
 Operators pin the tag.
+
+**Several plugins in one repository.** Give each plugin a folder with its own `package.json`, `package-lock.json` and version, and tag its releases `<subfolder>/vX.Y.Z`, for example `budget/v1.2.0` for the folder `budget`. Operators still write `github.com/acme/plugins/budget@v1.2.0`: the image builder and the update check look for the subfolder's tag first, then for the repository's tag `v1.2.0`. A repository that releases all its plugins together can keep using plain `vX.Y.Z` tags. If the repository is an npm workspace, write each lockfile with `npm install --package-lock-only --workspaces=false` in the plugin's folder, because npm otherwise records the plugin only in the root lockfile. Push the tags one at a time when a workflow should run for each: GitHub starts none for more than three tags pushed at once.
 
 **Publishing to npm** as well is optional. npm never publishes `package-lock.json`, so the package needs a copy of it as `npm-shrinkwrap.json`; remove `"private": true` from `package.json` first. Do not commit the copy.
 
