@@ -84,6 +84,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"document.draft-saved": ["after"],
 	"agenda.lock": ["before"],
 	"type.save": ["before", "after"],
+	"type.access-changed": ["after"],
 	"rule.fire": ["before", "after"],
 	"rule.action": ["after"],
 	"export.pdf.context": ["before"],

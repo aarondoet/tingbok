@@ -49,7 +49,7 @@ The dashboard shows a **Next meetings** list: the planned meetings of every meet
 With the **Calendar** plugin enabled, each meeting also becomes an event in calendars:
 
 - **Push meetings to calendars** (per meeting type, on by default) turns the events on or off. A planned meeting is shown as tentative, and a meeting that has started or been published as confirmed.
-- **Calendar audience** (per meeting type) chooses who receives the events: everyone who can read the type (the default), or the groups listed under **Calendar groups**. The team calendar of a meeting type is its **Shared calendar**, chosen on the same page under **Calendars**; it receives the meetings with either audience. Without any group, only the shared calendar receives them.
+- **Calendar audience** (per meeting type) chooses who receives the events: everyone who can read the type (the default), or the groups listed under **Calendar groups**. The team calendar of a meeting type is its **Shared calendar**, chosen on the same page under **Calendars**; it receives the meetings with either audience. Without any group, only the shared calendar receives them. When the access lists of the meeting type change, the events of the meetings from today on follow: new readers receive them, and they are removed from the calendars of people who may no longer read the type (or marked as cancelled there, if the administrator chose that for removed events). Past events stay as they are.
 
 The online meeting URL is written to the event as its URL, except for events that go to everyone. When the URL of a meeting changes, its event is rewritten.
 

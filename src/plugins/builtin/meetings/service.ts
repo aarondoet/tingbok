@@ -431,7 +431,7 @@ export const EVENTS_PAGE = 50;
 
 /**
  * Rewrites (or removes) the calendar events of a type's protocols from today on, one page of them, by the settings
- * as they are now. An event that would not change is left alone. Returns the cursor of the next page, if any.
+ * and the readers as they are now. An event that would not change is left alone. Returns the cursor of the next page, if any.
  */
 export async function refreshUpcomingEvents(
 	ports: MeetingPorts,

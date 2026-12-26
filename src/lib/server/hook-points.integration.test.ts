@@ -39,6 +39,7 @@ import { runBefore } from "./hook-points.ts";
 import { indexProtocol, coreRegistry } from "./indexer/index.ts";
 import {
 	createMeetingType,
+	replaceAccessLists,
 	type Settings,
 	updateMeetingType,
 } from "./meeting-types/admin.ts";
@@ -310,6 +311,37 @@ describe("type.save", () => {
 		await harness.deliver();
 		await harness.deliver();
 		expect(seen).toEqual([{ typeId: id }, { typeId: id }]);
+	});
+});
+
+describe("type.access-changed", () => {
+	it("emits once for each change of the lists, and not for the same groups in another order", async () => {
+		const seen = recordAfter("type.access-changed");
+		const change = { hooks: harness.hooks, actor: system };
+		const id = await db.transaction((tx) =>
+			createMeetingType(tx, { name: "Access", shortName: "AC" }, "en", change),
+		);
+		const none = { public: [], internal: [], editorial: [], manage: [] };
+		const replace = (lists: Partial<Record<keyof typeof none, string[]>>) =>
+			db.transaction((tx) =>
+				replaceAccessLists(tx, id, { ...none, ...lists }, change),
+			);
+		const emitted = async () => {
+			await harness.deliver();
+			return seen.splice(0);
+		};
+
+		await replace({});
+		expect(await emitted()).toEqual([]);
+		await replace({ public: ["board", "staff"] });
+		expect(await emitted()).toEqual([{ typeId: id }]);
+		await replace({ public: ["staff", "board", "staff"] });
+		expect(await emitted()).toEqual([]);
+		// One group replaced, one moved to another list, one removed.
+		await replace({ public: ["board", "guests"] });
+		await replace({ public: ["board"], internal: ["guests"] });
+		await replace({ public: ["board"] });
+		expect(await emitted()).toHaveLength(3);
 	});
 });
 
