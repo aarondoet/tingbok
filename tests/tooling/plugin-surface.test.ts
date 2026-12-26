@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import type { EditorExtension } from "@tingbok/plugin-sdk";
 import { plugins as builtins } from "../../plugins.config.ts";
 import { CORE_MODES } from "../../packages/plugin-sdk/src/runtime/hooks.ts";
 import { SNAPSHOT_COMPILER_OPTIONS } from "../../packages/plugin-sdk/src/tooling/api-generate.ts";
@@ -36,7 +37,7 @@ const GAPS = {
 	/** `ReplaceableComponent`s that no page offers for replacement. */
 	overrides: [] as string[],
 	/** `UiExtensions` methods whose registrations nothing reads. */
-	ui: ["editor"], // B12
+	ui: [] as string[],
 	/** Fields of a navigation entry that the navigation does not show. */
 	navigation: [] as string[],
 	/** Fields of a syntax contribution that nothing reads. */
@@ -67,7 +68,7 @@ const UI_CONSUMERS: Record<string, () => boolean> = {
 		renderedSlots().has("settings.user"),
 	dashboardWidget: () => renderedSlots().has("dashboard.widget"),
 	settingWidget: () => usesRuntime("settingWidgets"),
-	editor: () => usesRuntime("editorExtensions"),
+	editor: () => usesRuntime("editorExtensions") && usesRuntime("fieldWidget"),
 	render: () => usesRuntime("renderer"),
 };
 
@@ -173,6 +174,7 @@ describe("the fixture plugin", () => {
 			sampleMessages("plugin_example_surface_", Object.keys(texts)),
 		);
 		const component = () => ({ default: {} });
+		vi.doMock("../fixtures/plugins/example-surface/DueField.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Header.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Row.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", component);
@@ -187,6 +189,8 @@ describe("the fixture plugin", () => {
 		).default;
 		const used = new Set<string>();
 		const replaced = new Set<string>();
+		const extensions: EditorExtension[] = [];
+		const fields: string[] = [];
 		const slot = (name: string) => used.add(name.replace(/:.*/, ":*"));
 		await entry.setup({
 			ui: {
@@ -196,10 +200,19 @@ describe("the fixture plugin", () => {
 				dashboardWidget: () => slot("dashboard.widget"),
 				settingWidget: (name: string) => slot(`settings.widget:${name}`),
 				navItem: () => {},
+				editor: {
+					extension: (extension: EditorExtension) => extensions.push(extension),
+					fieldWidget: (lang: string, field: string) =>
+						fields.push(`${lang}.${field}`),
+				},
 				render: () => {},
 			},
 		} as never);
 		expect([...used].sort()).toEqual([...renderedSlots()].sort());
 		expect([...replaced].sort()).toEqual([...replaceableComponents()].sort());
+		expect(extensions.map((extension) => Object.keys(extension))).toEqual([
+			["visual", "source"],
+		]);
+		expect(fields).toEqual(["todo.due"]);
 	});
 });
