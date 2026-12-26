@@ -272,7 +272,7 @@ jobs:
     # install with apt on the runner. Its tag follows the @playwright/test version (a tooling test
     # checks it). User 1001 is the runner user, which Firefox needs to own HOME.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --user 1001
     # The app migrates a scratch database on this server at startup (tests/e2e/server.ts).
     services:
@@ -323,7 +323,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-resolute
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --user 1001
     services:
       postgres:

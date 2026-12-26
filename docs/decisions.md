@@ -33,6 +33,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 - **Caddy is the round-robin proxy of the multi-instance example** (2026-12-02): `caddy:2.11`, `deploy/caddy/Caddyfile` (moved from `deploy/Caddyfile` on 2026-12-07), `lb_policy round_robin`, health checks on `/readyz` (changed from `/healthz` on 2026-12-07).
 - **The coverage gate runs all test layers in one Vitest run** (2026-12-02): `coverage:gate` runs `npm test` with PostgreSQL and Chromium, so it agrees with `npm run verify`. The required check names are unchanged.
 - **Secrets can always be given as a variable, a file or a mounted secret** (2026-12-03): enforced by `tests/tooling/secrets.test.ts`; the rule is in `.claude/rules/code-style.md`.
+- **Dependency update** (owner, 2026-12-26): every dependency moved to its newest version within its major; the versions in [ADR 0001](adr/0001-stack-pins.md) are current. pg-boss 12.43 migrates the queue's schema from 48 to 49, and builds with a pg-boss before 12.41 refuse to start on it. TypeScript stays on 6 (`typescript-eslint` supports only `<6.1`) and `@sveltejs/package` on 3 (version 4 needs TypeScript 7.1 and changes the layout of `dist/`, ADR 0043).
 
 ## Plugin API versioning
 
