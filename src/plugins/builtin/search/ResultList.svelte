@@ -27,7 +27,7 @@
 				{#each row.badges as badge (badge.label)}
 					<Badge>
 						<Icon name={badge.icon} class="size-3" />
-						{textOf(badge.label)}
+						<span>{textOf(badge.label)}</span>
 					</Badge>
 				{/each}
 			</p>

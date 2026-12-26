@@ -14,6 +14,7 @@ import {
 } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
+import Marker from "../../../../tests/helpers/plugin-client/Text.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
 import { icons } from "@tingbok/plugin-sdk/ui";
@@ -1414,7 +1415,10 @@ describe("the tools of plugins in the visual editor", () => {
 		const { ytext, awareness } = room("Body");
 		const screen = await render(Provide, {
 			props: {
-				runtime: runtimeWithSlots({ "editor.toolbar.insert": EditorTools }),
+				runtime: runtimeWithSlots({
+					"editor.toolbar.insert": EditorTools,
+					"editor.toolbar.extra": Marker,
+				}),
 				target: VisualEditor as never,
 				props: {
 					ytext,
@@ -1435,6 +1439,12 @@ describe("the tools of plugins in the visual editor", () => {
 		[...container.querySelectorAll<HTMLElement>(".visual-tool")]
 			.filter((tool) => tool.tabIndex === 0)
 			.map((tool) => tool.textContent?.trim());
+
+	it("ends the toolbar with what plugins add to its end", async () => {
+		const { container } = await show();
+		const toolbar = container.querySelector('[role="toolbar"]')!;
+		expect(toolbar.lastElementChild?.matches("[data-text]")).toBe(true);
+	});
 
 	it("shares the toolbar's one tab stop and arrow keys with them", async () => {
 		const { container } = await show();

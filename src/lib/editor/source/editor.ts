@@ -329,7 +329,8 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			const blocks = blocksOf(text, registry);
 			const { head } = view.state.selection.main;
 			const next = blocks.find((block) => block.start > head);
-			const from = next?.start ?? blocks.at(-1)?.end ?? 0;
+			// An empty text counts as one empty block.
+			const from = next?.start ?? blocks.at(-1)!.end;
 			const before = next || from === 0 ? "" : "\n\n";
 			view.dispatch({
 				changes: {

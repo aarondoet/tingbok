@@ -3,6 +3,9 @@ import { createRawSnippet } from "svelte";
 import { render } from "svelte/server";
 import { expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import Provide from "../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../tests/helpers/plugin-client/slots.ts";
+import UserEntry from "../../../tests/helpers/plugin-client/UserEntry.svelte";
 import AppFrame from "./AppFrame.svelte";
 
 // The remote form outside a request: a stand-in with the same shape.
@@ -81,4 +84,28 @@ it("offers the first administration section in both user menus to an administrat
 	expect(html.match(/href="\/admin\/audit"/g)).toHaveLength(2);
 	expect(html).not.toContain('href="/admin/plugins"');
 	expect(html.match(/>\s*Administration\s*</g)).toHaveLength(2);
+});
+
+it("renders the navigation icons and the user menu entries of plugins without JavaScript", () => {
+	const html = render(Provide, {
+		props: {
+			runtime: runtimeWithSlots({ "nav.user": UserEntry }),
+			target: AppFrame,
+			props: {
+				pathname: "/",
+				user: { name: "Ida Integration" },
+				version: "1.2.3",
+				languages: [{ locale: "en", label: "English 100 %" }],
+				locale: "en",
+				pluginNav: [{ label: "Todos", href: "/x/builtin/todos", icon: "star" }],
+				children: createRawSnippet(() => ({ render: () => "<h1>x</h1>" })),
+			},
+		},
+	}).body.replaceAll(/<!--.*?-->/g, "");
+	expect(html).toMatch(
+		/<a href="\/x\/builtin\/todos"[^>]*><svg aria-hidden="true"[\s\S]*?<\/svg>\s*Todos<\/a>/,
+	);
+	expect(html).toMatch(
+		/<a href="\/plugins\/acme\/tokens"[^>]*>API tokens<\/a>/,
+	);
 });
