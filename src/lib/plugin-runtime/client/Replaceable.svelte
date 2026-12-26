@@ -3,22 +3,22 @@
 	and receives the one below it as `Original`, so it can decorate what it replaces. Without a client
 	runtime the host component renders.
 -->
-<script lang="ts">
-	import { getContext } from "svelte";
-	import type { ReplaceableComponent } from "@tingbok/plugin-sdk";
+<script lang="ts" generics="Key extends ReplaceableComponent">
+	import { type Component, getContext } from "svelte";
+	import type {
+		ReplaceableComponent,
+		ReplaceableProps,
+	} from "@tingbok/plugin-sdk";
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import { chainOf } from "./chain.ts";
-	import type { AnyComponent, ClientRuntime } from "./runtime.ts";
+	import type { ClientRuntime } from "./runtime.ts";
 
-	const {
-		key,
-		component,
-		props = {},
-	}: {
-		key: ReplaceableComponent;
-		component: AnyComponent;
-		props?: Record<string, unknown>;
-	} = $props();
+	type Props = {
+		key: Key;
+		component: Component<ReplaceableProps[Key]>;
+		props: ReplaceableProps[Key];
+	};
+	const { key, component, props }: Props = $props();
 
 	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 	const Top = $derived(

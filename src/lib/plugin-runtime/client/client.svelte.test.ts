@@ -138,34 +138,42 @@ describe("Replaceable", () => {
 			props: {
 				runtime,
 				target: Replaceable,
-				props: { key: "TodoRow", component: Text, props: { text: "host" } },
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "host" },
+				},
 			},
 		});
 		expect(texts(plain.container)).toEqual(["host"]);
-		const bare = await render(Replaceable, {
-			props: { key: "TodoRow", component: Text, props: { text: "host" } },
+		const bare = await render(Provide, {
+			props: {
+				target: Replaceable,
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "host" },
+				},
+			},
 		});
 		expect(texts(bare.container)).toEqual(["host"]);
-	});
-
-	it("renders the host component without props when it takes none", async () => {
-		const screen = await render(Replaceable, {
-			props: { key: "TodoRow", component: Text },
-		});
-		expect(screen.container.querySelector("[data-text]")).not.toBeNull();
 	});
 
 	it("renders an override with the component it replaces as Original", async () => {
 		const runtime = new ClientRuntime([
 			plugin("builtin:todos", "1.0.0", (ctx) => {
-				ctx.ui.override("TodoRow", Wrap);
+				ctx.ui.override("ProtocolHeader", Wrap);
 			}),
 		]);
 		const screen = await render(Provide, {
 			props: {
 				runtime,
 				target: Replaceable,
-				props: { key: "TodoRow", component: Text, props: { text: "row" } },
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "row" },
+				},
 			},
 		});
 		expect(
@@ -175,14 +183,22 @@ describe("Replaceable", () => {
 
 	it("chains several overrides, the last one outermost", async () => {
 		const runtime = new ClientRuntime([
-			plugin("builtin:one", "1.0.0", (ctx) => ctx.ui.override("TodoRow", Wrap)),
-			plugin("builtin:two", "1.0.0", (ctx) => ctx.ui.override("TodoRow", Wrap)),
+			plugin("builtin:one", "1.0.0", (ctx) =>
+				ctx.ui.override("ProtocolHeader", Wrap),
+			),
+			plugin("builtin:two", "1.0.0", (ctx) =>
+				ctx.ui.override("ProtocolHeader", Wrap),
+			),
 		]);
 		const screen = await render(Provide, {
 			props: {
 				runtime,
 				target: Replaceable,
-				props: { key: "TodoRow", component: Text, props: { text: "deep" } },
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "deep" },
+				},
 			},
 		});
 		expect(screen.container.querySelectorAll("p.wrap")).toHaveLength(2);

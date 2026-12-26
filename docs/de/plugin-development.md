@@ -345,6 +345,30 @@ Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
 **Symbole.** Wo das SDK ein `icon` nimmt (ein Navigationseintrag, ein Suchergebnis oder dessen Kennzeichen, ein Eintrag des Einfügen-Menüs), ist es entweder ein Name aus dem Satz des SDK (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` und weitere, siehe `icons` in `@tingbok/plugin-sdk/ui`) oder die Pfaddaten einer eigenen Zeichnung für eine Fläche von 16 × 16, etwa `"M2 2h12v12H2z"`. Ein unbekannter Name zeichnet nichts. Ein Symbol trägt nie allein die Bedeutung. In eigenen Komponenten zeichnest du eines mit `<Icon name="star" />`.
 
+## Teile der App ersetzen
+
+`ctx.ui.override(name, component)` ersetzt eine Komponente der App durch deine. Der Typ `ReplaceableProps` des SDK nennt die Komponenten und ihre Props:
+
+| Komponente | Was sie ist | Was deine ausgeben muss |
+| --- | --- | --- |
+| `ProtocolHeader` | der Titel einer Protokollseite mit dem Status und die Kennzeichen der Plugins | `title` als einzige `h1` der Seite und den Status |
+| `ProtocolRow` | eine Zeile der Protokollliste | eine `TableRow` mit vier Zellen: das Datum, das Protokoll (ein Link auf `href`), sein Typ und sein Status |
+
+Deine Komponente bekommt dieselben Props und die ersetzte Komponente als `Original`. Ergänze möglichst das Original, denn dann vertragen sich die Ersetzungen mehrerer Plugins (das zuletzt geladene Plugin liegt außen):
+
+```svelte
+<script lang="ts">
+	import type { OverrideProps } from "@tingbok/plugin-sdk";
+
+	const { Original, ...props }: OverrideProps<"ProtocolHeader"> = $props();
+</script>
+
+<Original {...props} />
+<p>{m.signed_by({ count: 2 })}</p>
+```
+
+Eine Ersetzung wird auch auf dem Server ausgegeben und muss deshalb ohne JavaScript funktionieren. Die Knöpfe und Links einer Protokollseite (starten, zusammenstellen, veröffentlichen, Fassungen, Downloads) gehören nicht zum Kopf; eine Ersetzung kann sie also nicht entfernen. Willst du einer Seite nur etwas hinzufügen, ist ein Slot wie `protocol.header` einfacher.
+
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.

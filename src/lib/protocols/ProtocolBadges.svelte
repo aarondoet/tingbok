@@ -8,7 +8,7 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 
 	type Props = {
-		badges: {
+		badges: readonly {
 			label: string;
 			tone: "neutral" | "success" | "warning";
 			link?: { href: string; text: string };

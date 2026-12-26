@@ -23,7 +23,7 @@ import type {
 	SyntaxRoot,
 } from "../syntax/types.ts";
 import type { Temporal } from "../time/index.ts";
-import type { Hooks, SeoPageRef } from "./hooks.ts";
+import type { Hooks, ProtocolBadge, SeoPageRef } from "./hooks.ts";
 import type { PluginId } from "./id.ts";
 import type {
 	PluginAccess,
@@ -942,9 +942,57 @@ export interface TypeFormSectionProps {
 	registerSave: (save: () => Promise<boolean>) => () => void;
 }
 
-/** Host components that may be replaced by `override`. */
-export type ReplaceableComponent =
-	"ProtocolHeader" | "ProtocolCard" | "TodoRow";
+/** The head of a protocol's page: its title, status and badges. The page's buttons and links are not part of it. */
+export interface ProtocolHeaderProps {
+	protocolId: string;
+	typeId: string;
+	/** The title of the page, in the reader's language. An override renders it as the page's one `h1`. */
+	title: string;
+	/** `planned`, `in-progress`, `draft`, `publishing` or `published`. */
+	status: string;
+	/** The name of the status in the reader's language. */
+	statusLabel: string;
+	/** Whether the text has internal parts; false for a reader who may not read them. */
+	hasInternal: boolean;
+	/** The badges of the plugins (`protocol.badges`), each with the link its reader may follow. */
+	badges: readonly {
+		label: string;
+		tone: ProtocolBadge["tone"];
+		link?: { href: string; text: string };
+	}[];
+}
+
+/**
+ * A row of the protocol list. An override renders one table row (`TableRow`) with four cells: the date, the
+ * protocol, its type and its status.
+ */
+export interface ProtocolRowProps {
+	protocolId: string;
+	/** The address of the protocol's page. */
+	href: string;
+	/** The name in the address, which the list shows for the protocol. */
+	slug: string;
+	/** `2026-12-24`, or `2026-12-24 19:00` when the start is known. */
+	date: string;
+	typeName: string;
+	/** `planned`, `in-progress`, `draft`, `publishing` or `published`. */
+	status: string;
+	/** The name of the status in the reader's language. */
+	statusLabel: string;
+	hasInternal: boolean;
+}
+
+/** The host components that `override` may replace, and the props of each. */
+export interface ReplaceableProps {
+	ProtocolHeader: ProtocolHeaderProps;
+	ProtocolRow: ProtocolRowProps;
+}
+
+export type ReplaceableComponent = keyof ReplaceableProps;
+
+/** What an override gets: the props of the component it replaces, and that component as `Original`. */
+export type OverrideProps<Key extends ReplaceableComponent> =
+	ReplaceableProps[Key] & { Original: Component<ReplaceableProps[Key]> };
 
 export interface RouteOptions {
 	/** Mounts the page under `/p/x/<ns>/<name>/…` for anonymous readers. */
@@ -961,10 +1009,13 @@ export interface UiExtensions {
 		component: SlotComponent<Name>,
 		options?: SlotOptions,
 	): void;
-	/** Replaces a replaceable host component; the original is passed as `Original`. */
-	override(
-		key: ReplaceableComponent,
-		component: Component<any>, // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/**
+	 * Replaces a host component. Render `Original` with the props you were given to add to it, instead of
+	 * replacing it: overrides of several plugins then work together.
+	 */
+	override<Key extends ReplaceableComponent>(
+		key: Key,
+		component: Component<OverrideProps<Key>> | Component<Record<string, never>>,
 	): void;
 	/** Adds a page under `/x/<ns>/<name>/…`. */
 	route(path: string, page: Component<any>, options?: RouteOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props

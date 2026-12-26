@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import OwnRow from "../../../../tests/helpers/plugin-client/OwnRow.svelte";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithOverrides } from "../../../../tests/helpers/plugin-client/slots.ts";
 import Page from "./+page.svelte";
 
 useLocale("en");
@@ -58,6 +62,37 @@ describe("the protocol list page", () => {
 		await expect
 			.element(screen.getByRole("link", { name: "New protocol" }))
 			.toHaveAttribute("href", "/protocols/new");
+	});
+
+	it("lets a plugin replace the rows of the table", async () => {
+		const show = (row: unknown) =>
+			render(Provide, {
+				props: {
+					runtime: runtimeWithOverrides({ ProtocolRow: row as never }),
+					target: Page as never,
+					props: { data },
+				},
+			});
+		const own = await show(OwnRow);
+		await expect
+			.element(own.getByRole("link", { name: "Minutes of 2026-12-24 19:00" }))
+			.toHaveAttribute("href", "/protocols/board-2026-12-24");
+		expect(own.getByRole("row").all()).toHaveLength(2);
+		await expectNoAxeViolationsInBothThemes(own.container);
+		own.unmount();
+
+		const probed = await show(PropsProbe);
+		const probe = probed.container.querySelector("[data-props]")!;
+		expect(JSON.parse(probe.textContent!)).toEqual({
+			protocolId: rows[0]!.id,
+			href: "/protocols/board-2026-12-24",
+			slug: "board-2026-12-24",
+			date: "2026-12-24 19:00",
+			typeName: "Board",
+			status: "planned",
+			statusLabel: "Planned",
+			hasInternal: true,
+		});
 	});
 
 	it("names every status, and marks a protocol with internal parts", async () => {

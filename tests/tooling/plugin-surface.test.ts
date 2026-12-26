@@ -34,7 +34,7 @@ const GAPS = {
 	/** `SlotName`s that no page renders. */
 	slots: ["pdf.section"], // B13: becomes a server hook
 	/** `ReplaceableComponent`s that no page offers for replacement. */
-	overrides: ["ProtocolHeader", "ProtocolCard", "TodoRow"], // B11
+	overrides: [] as string[],
 	/** `UiExtensions` methods whose registrations nothing reads. */
 	ui: ["editor"], // B12
 	/** Fields of a navigation entry that the navigation does not show. */
@@ -165,7 +165,7 @@ describe("hook points", () => {
 });
 
 describe("the fixture plugin", () => {
-	it("adds something to every slot the host renders", async () => {
+	it("adds something to every slot the host renders and replaces every replaceable component", async () => {
 		const texts = JSON.parse(
 			readFileSync(join(ROOT, FIXTURE, "messages/en.json"), "utf8"),
 		) as Record<string, string>;
@@ -173,6 +173,8 @@ describe("the fixture plugin", () => {
 			sampleMessages("plugin_example_surface_", Object.keys(texts)),
 		);
 		const component = () => ({ default: {} });
+		vi.doMock("../fixtures/plugins/example-surface/Header.svelte", component);
+		vi.doMock("../fixtures/plugins/example-surface/Row.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Tool.svelte", component);
 		vi.doMock(
@@ -184,10 +186,12 @@ describe("the fixture plugin", () => {
 			await import("../fixtures/plugins/example-surface/client.ts")
 		).default;
 		const used = new Set<string>();
+		const replaced = new Set<string>();
 		const slot = (name: string) => used.add(name.replace(/:.*/, ":*"));
 		await entry.setup({
 			ui: {
 				slot,
+				override: (key: string) => replaced.add(key),
 				settingsPanel: (scope: string) => slot(`settings.${scope}`),
 				dashboardWidget: () => slot("dashboard.widget"),
 				settingWidget: (name: string) => slot(`settings.widget:${name}`),
@@ -196,5 +200,6 @@ describe("the fixture plugin", () => {
 			},
 		} as never);
 		expect([...used].sort()).toEqual([...renderedSlots()].sort());
+		expect([...replaced].sort()).toEqual([...replaceableComponents()].sort());
 	});
 });

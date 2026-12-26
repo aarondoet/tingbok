@@ -11,16 +11,16 @@
 		Button,
 		ConfirmDialog,
 		Form,
-		Heading,
 		NoScriptNotice,
 		P,
 	} from "@tingbok/plugin-sdk/ui";
-	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
 	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
 	import AgendaLockBanner from "#lib/protocols/AgendaLockBanner.svelte";
-	import ProtocolBadges from "#lib/protocols/ProtocolBadges.svelte";
+	import ProtocolHeader from "#lib/protocols/ProtocolHeader.svelte";
+	import { statusLabel } from "#lib/protocols/status.ts";
+	import Replaceable from "#lib/plugin-runtime/client/Replaceable.svelte";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
@@ -53,15 +53,6 @@
 		asks = true;
 	});
 
-	const statusLabel = $derived(
-		{
-			planned: m.protocols_status_planned(),
-			"in-progress": m.protocols_status_in_progress(),
-			draft: m.protocols_status_draft(),
-			publishing: m.protocols_status_publishing(),
-			published: m.protocols_status_published(),
-		}[data.status],
-	);
 	const title = $derived(
 		m.protocol_view_title({ type: data.typeName, date: data.date }),
 	);
@@ -75,15 +66,19 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<div class="flex flex-wrap items-baseline gap-2">
-		<Heading level={1}>{title}</Heading>
-		<Badge>{statusLabel}</Badge>
-		{#if data.hasInternal}
-			<Badge color="warning">{m.protocols_internal_chip()}</Badge>
-		{/if}
-		<HelpLink topic="editors" subject={m.docs_subject_protocols()} />
-	</div>
-	<ProtocolBadges badges={data.badges} />
+	<Replaceable
+		key="ProtocolHeader"
+		component={ProtocolHeader}
+		props={{
+			protocolId: data.id,
+			typeId: data.typeId,
+			title,
+			status: data.status,
+			statusLabel: statusLabel(data.status),
+			hasInternal: data.hasInternal,
+			badges: data.badges,
+		}}
+	/>
 	<Slot name="protocol.header" props={slotProps} />
 
 	{#if data.actions.length > 0}
