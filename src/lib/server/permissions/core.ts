@@ -205,6 +205,7 @@ registerPermission({
 	impliedBy: ["core:meeting-type.admin"],
 	uses: [
 		"src/lib/remote/meeting-types.remote.ts",
+		"src/plugins/builtin/attendance/server.ts",
 		"src/plugins/builtin/calendar/server.ts",
 		"src/plugins/builtin/meetings/server.ts",
 		"src/plugins/builtin/motions/server.ts",

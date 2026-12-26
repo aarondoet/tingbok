@@ -29,6 +29,10 @@ import {
 import type { AttendanceExports } from "./types.ts";
 import manifest from "./manifest.ts";
 import { typeSettings } from "./settings.ts";
+import { formOf, PROBLEMS, settingsOfForm, typeForm } from "./type-form.ts";
+
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
 
 const clock = v.pipe(v.string(), v.regex(CLOCK_TIME));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,6 +65,16 @@ const entryView = v.object({
 });
 
 const declared = {
+	// The plugin's section of the meeting type form.
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: typeForm,
+	},
+	saveTypeSettings: {
+		input: v.object({ typeId: v.string(), ...typeForm.entries }),
+		/** The field nothing was saved for. */
+		output: v.object({ problem: v.optional(v.picklist(PROBLEMS)) }),
+	},
 	// The actions that change a protocol check `core:protocol.edit` for the protocol they name; the write
 	// checks the user again with their current groups, and refuses a published protocol.
 	setPresent: {
@@ -266,6 +280,30 @@ export default defineServer({
 			entries: readonly PresentEntry[],
 			time?: string,
 		) => countAt(entries, await weightsOf(await typeOf(protocolId)), time);
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => formOf(await settingsOf(typeId)),
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId, ...form }, { db, actor }) => {
+				const { problem, settings } = settingsOfForm(form);
+				if (problem !== undefined) return { problem };
+				await ctx.settings.type(typeId).set(settings as never);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return {};
+			},
+		});
 
 		ctx.actions.define("setPresent", {
 			...declared.setPresent,

@@ -18,7 +18,7 @@ import { typeSettings } from "./settings.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.6.0",
+	version: "0.7.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

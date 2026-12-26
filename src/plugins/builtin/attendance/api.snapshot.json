@@ -4,9 +4,11 @@
 			"addGuest": "core:protocol.edit",
 			"count": "core:protocol.read-internal",
 			"listAttendance": "core:protocol.read-internal",
+			"saveTypeSettings": "core:meeting-type.manage",
 			"setPresent": "core:protocol.edit",
 			"setTimes": "core:protocol.edit",
 			"statistics": "core:protocol.read-internal",
+			"typeSettings": "core:meeting-type.manage",
 			"types": "builtin:attendance.statistics"
 		},
 		"events": {},
@@ -231,5 +233,5 @@
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.6.0"
+	"version": "0.7.0"
 }
