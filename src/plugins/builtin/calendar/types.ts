@@ -1,7 +1,7 @@
 /*
  * The public types of `builtin:calendar`: what other plugins pass to its exports, and what its exports answer.
  */
-import type { I18nKey } from "@tingbok/plugin-sdk";
+import type { I18nKey, TimezoneContext } from "@tingbok/plugin-sdk";
 import type { Component } from "svelte";
 import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
@@ -57,13 +57,6 @@ export interface CalendarRef {
 }
 
 /** The exports of `builtin:calendar`, for other plugins (`ctx.plugins.get("builtin:calendar")`). */
-/** The time zone context of an event: the protocol, meeting type or user its wall-clock times belong to. */
-export type TimezoneContext = {
-	protocolId?: string;
-	typeId?: string;
-	userId?: string;
-};
-
 export interface CalendarExports {
 	/** Writes an event for everyone its audience names. Idempotent: the same source key updates the same event. */
 	upsertEvent(

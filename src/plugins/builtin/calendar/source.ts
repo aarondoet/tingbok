@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import type { PluginDb } from "@tingbok/plugin-sdk";
+import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { calendar, kindSetting, link, sourceEvent, task } from "./schema.ts";
 import type { CalendarAudience, CalendarEventInput } from "./types.ts";
 import { type WallClock, wallClockOf, wallClockText } from "./values.ts";
@@ -24,7 +24,9 @@ export interface SourceEnv {
 		list(options: { after?: string; limit: number }): Promise<{ id: string }[]>;
 	};
 	/** The shared calendar that `sharedCalendar` events of a source go to: the one its meeting type names, if any. */
-	sharedCalendarOf(context: unknown): Promise<string | undefined>;
+	sharedCalendarOf(
+		context: TimezoneContext | null,
+	): Promise<string | undefined>;
 	/** The registered default of a source kind (`<plugin>/<kind>`), or false when it is not registered. */
 	kindDefault(kindKey: string): boolean;
 	/** Records the task's outbox point in the transaction; its after handler starts the push. */
@@ -49,7 +51,7 @@ export interface SourceRow {
 	kind: string;
 	payload: unknown;
 	audience: unknown;
-	context: unknown;
+	context: TimezoneContext | null;
 	removed: boolean;
 	updatedAt: string;
 }
@@ -461,7 +463,7 @@ export async function upsertSource(
 	db: PluginDb,
 	env: SourceEnv,
 	input: CalendarEventInput,
-	context: unknown,
+	context: TimezoneContext | undefined,
 	callerId: string,
 	kindKnown: (kindKey: string) => boolean,
 ): Promise<void> {

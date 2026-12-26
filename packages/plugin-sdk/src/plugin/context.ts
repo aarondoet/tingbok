@@ -711,6 +711,17 @@ export type PluginEnvOf<
 	readonly [K in keyof Secrets]: InferOutput<Secrets[K]>;
 };
 
+/**
+ * What a time zone is asked for (`ctx.time.getTimezone`), by id. The `time.timezone` hook gets the same ids; give
+ * all that are known, so that a handler can decide by any of them.
+ */
+export interface TimezoneContext {
+	protocolId?: string;
+	/** The id of the meeting type. */
+	typeId?: string;
+	userId?: string;
+}
+
 export interface ServerContext<
 	S extends SettingsSchemas = SettingsSchemas,
 	A extends ActionDeclarations = ActionDeclarations,
@@ -767,7 +778,8 @@ export interface ServerContext<
 	/** The meeting types a plugin may list (`ctx.types.readableBy`). */
 	types: TypeReader;
 	protocols: ProtocolReader;
-	time: { getTimezone(context?: unknown): Promise<string> };
+	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */
+	time: { getTimezone(context?: TimezoneContext): Promise<string> };
 	seo: Seo;
 	/** Plain text of Markdown (`ctx.text.toPlainText`), the text search indexes. */
 	text: TextService;

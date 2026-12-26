@@ -54,8 +54,8 @@ describe("the server context", () => {
 		expect(ctx.plugins).toBe(s.plugins);
 		expect(await ctx.auth.localeOf("user-1")).toBe("de");
 		expect(s.localeOf).toHaveBeenCalledWith("user-1");
-		expect(await ctx.time.getTimezone({ user: "u" })).toBe("Europe/Berlin");
-		expect(s.timeZone).toHaveBeenCalledWith({ user: "u" });
+		expect(await ctx.time.getTimezone({ userId: "u" })).toBe("Europe/Berlin");
+		expect(s.timeZone).toHaveBeenCalledWith({ userId: "u" });
 	});
 
 	it("gives the plugin its own environment values, and none when the host gives no values", () => {

@@ -5,7 +5,7 @@
  * groups or everyone, for the source kinds the user enabled; shared-calendar events stay in the shared calendar.
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { PluginDb } from "@tingbok/plugin-sdk";
+import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq } from "drizzle-orm";
 import type { IcsEntry, IcsStatus } from "./ics.ts";
@@ -26,7 +26,7 @@ export interface FeedEnv {
 	/** Whether a removed event is left in the feed as cancelled, or left out. */
 	removeMode(): Promise<"delete" | "cancel">;
 	/** The time zone of a source event's context (the same zone its CalDAV copy is written in). */
-	zoneOf(context: unknown): Promise<string>;
+	zoneOf(context: TimezoneContext | null): Promise<string>;
 	/** The ids of the users in any of the given groups (SSO group names). */
 	withGroups(groups: readonly string[]): Promise<string[]>;
 	/** The registered default of a source kind (`<plugin>/<kind>`). */

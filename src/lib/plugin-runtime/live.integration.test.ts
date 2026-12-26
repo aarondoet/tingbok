@@ -30,8 +30,8 @@ import { startStorage } from "../server/storage/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { closePluginPools, pluginSchemas } from "./db.ts";
-import { registrations } from "./instance.ts";
-import { getTimezone } from "../../lib/time/timezone.ts";
+import { connectTimezoneHook, registrations } from "./instance.ts";
+import { getTimezone, setTimezoneResolver } from "../../lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { meetingType } from "../server/db/schema/index.ts";
 import {
@@ -318,6 +318,33 @@ describe("the plugin servers of this instance", () => {
 			ctx.auth.localeOf("00000000-0000-7000-8000-000000000002"),
 		).rejects.toThrow(/has a saved language/);
 		await db().delete(user);
+	});
+
+	it("asks the time zone hook with the ids a plugin gives", async () => {
+		const ctx = captured.ctx!;
+		const seen: unknown[] = [];
+		connectTimezoneHook({
+			core: {
+				run: async (_point: string, payload: unknown) => {
+					seen.push(payload);
+					return "Asia/Tokyo";
+				},
+			},
+		} as never);
+		try {
+			await expect(
+				ctx.time.getTimezone({ protocolId: "p", typeId: "t", userId: "u" }),
+			).resolves.toBe("Asia/Tokyo");
+			await ctx.time.getTimezone({ typeId: "t" });
+			await ctx.time.getTimezone();
+		} finally {
+			setTimezoneResolver(undefined);
+		}
+		expect(seen).toEqual([
+			{ protocolId: "p", typeId: "t", userId: "u" },
+			{ typeId: "t" },
+			{},
+		]);
 	});
 
 	it("gives a plugin the cache of this instance: a committed invalidation from its own connection drops the value", async () => {

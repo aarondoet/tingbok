@@ -13,6 +13,7 @@ import type { PluginId } from "../plugin/id.ts";
 import type {
 	ProtocolReader,
 	SitemapSource,
+	TimezoneContext,
 	TypeReader,
 } from "../plugin/context.ts";
 import type {
@@ -137,7 +138,7 @@ export type ContextServices = {
 	/** The site's public facts (`ctx.seo.site`); unavailable when the host does not provide them. */
 	site?: ServerContext["seo"]["site"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
-	timeZone(context?: unknown): Promise<string>;
+	timeZone(context?: TimezoneContext): Promise<string>;
 	/** The calls on every dataset (`ctx.datasets`, ADR 0074); unavailable when the host does not provide them. */
 	datasets?: DatasetConsumer;
 	/** The plain text of Markdown (`ctx.text`); unavailable when the host does not provide one. */

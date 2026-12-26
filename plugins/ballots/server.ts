@@ -131,8 +131,8 @@ export default defineServer({
 				date,
 				now,
 				await ctx.time.getTimezone({
-					protocol: { id: protocolId },
-					meetingType: { id: typeId },
+					protocolId,
+					typeId,
 				}),
 			);
 			const present = await attendance().votersNow(protocolId, voteTime);

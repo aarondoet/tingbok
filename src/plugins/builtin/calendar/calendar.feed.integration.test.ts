@@ -419,9 +419,7 @@ describe("the feed's times", () => {
 			baseUrl: BASE,
 			removeMode: async () => "delete",
 			zoneOf: async (context) =>
-				(context as { typeId?: string } | undefined)?.typeId === "type-berlin"
-					? "Europe/Berlin"
-					: "UTC",
+				context?.typeId === "type-berlin" ? "Europe/Berlin" : "UTC",
 			withGroups: async () => [],
 			kindDefault: () => true,
 		};
