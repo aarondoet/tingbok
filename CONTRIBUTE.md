@@ -120,6 +120,12 @@ The core lint rules are documented on the diagnostics page of each locale (`docs
 
 A plugin outside this repository has its own guide, [`docs/en/plugin-development.md`](docs/en/plugin-development.md): the workspace next to a checkout of this repository, the `tingbok-plugin` command, testing and releases. Operators install such plugins as [`docs/en/installing-plugins.md`](docs/en/installing-plugins.md) describes.
 
+### The plugin contract
+
+Every part of the contract has a consumer: a slot, override, hook step or field that is typed in the SDK and that the host never uses looks usable and does nothing. `tests/tooling/plugin-surface.test.ts` compares the contract with the host's code. Its list `GAPS` names what is still open and the task that closes it; new parts of the contract come with their consumer, not with an entry there. The fixture plugin `tests/fixtures/plugins/example-surface` uses each extension point once and joins test builds, disabled.
+
+A plugin offers a surface of its own as well: read and write exports, an event for each change, a veto before each important action, and slots on its pages (see the `add-plugin` skill).
+
 ## Official plugins
 
 An official plugin (`tingbok:<name>`) has the quality standards of a built-in one, but is not compiled in: operators install it like a third-party plugin. It lives in `plugins/<name>/` and is never listed in `plugins.config.ts`. **Neither the app nor the image builder has a special case for it.** What a plugin needs from the host is a public, additive change of the SDK, listed in the pull request.

@@ -203,6 +203,7 @@ Sie prüfen, dass
 - das Manifest gültig ist und die eigene ID des Plugins nennt;
 - sich die Abhängigkeiten des Plugins auflösen lassen und es läuft;
 - jede erklärte Berechtigung ohne Konflikt registriert ist;
+- `setup` jeden Hook-Punkt definiert, den das Manifest nennt;
 - es sich mit jeder Abhängigkeit unterhalb, innerhalb und oberhalb ihres Versionsbereichs richtig verhält;
 - eine zweite Bereitstellung keine Migration mehr anwendet;
 - seine Datenbankrolle das eigene Schema und den Ausgang für Ereignisse erreicht und sonst nichts;
@@ -415,7 +416,7 @@ Prüfe das Plugin dann aus seinem Ordner:
 npx tingbok-plugin check --host ../tingbok
 ```
 
-Neben den Prüfungen des Ordners stellt das sicher, dass die `apiVersion` des Manifests das SDK des Hosts zulässt, dass der Schnappschuss aktuell ist und dass die Version auf den neuesten Release-Tag des Plugins folgt (`vX.Y.Z` oder `<Unterordner>/vX.Y.Z`). `BASE=<Commit oder Tag>` vergleicht mit einem anderen Commit, zum Beispiel auf einem Wartungsbranch. Ohne Release-Tag gilt das Plugin als neu; die CI muss die Tags also holen.
+Neben den Prüfungen des Ordners stellt das sicher, dass die `apiVersion` des Manifests das SDK des Hosts zulässt, dass der Schnappschuss aktuell ist und dass die Version auf den neuesten Release-Tag des Plugins folgt (`vX.Y.Z` oder `<Unterordner>/vX.Y.Z`). `BASE=<Commit oder Tag>` vergleicht mit einem anderen Commit, zum Beispiel auf einem Wartungsbranch. Ohne Release-Tag gilt das Plugin als neu; die CI muss die Tags also holen. Die Prüfung warnt außerdem vor einem Hook-Punkt, den das Manifest nennt und den dein Code nie auslöst.
 
 Routen und Jobs gehören nicht zum Schnappschuss. Ein Typ wird so verglichen, wie TypeScript ihn ausgibt; einen Typalias umzubenennen zählt also als Änderung. Der Schnappschuss führt `setup` einmal mit Platzhalterdiensten aus: Benutze die Datenbank und andere Dienste des Hosts in Aktionen und Handlern, nie während `setup` läuft.
 

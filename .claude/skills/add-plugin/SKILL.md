@@ -62,6 +62,15 @@ Files in the folder:
 - **Actions** (client calls): `actions: { name: { input, output } }` in `defineServer`, then `ctx.actions.define(name, { input, output, permission, handler })` in `setup`. Valibot schemas, a permission on each. The client calls them through `callPluginAction` (`usePluginActions`). Writes run in one transaction; side effects go through the outbox. Plugin HTTP routes (`ctx.routes.add`, under `/api/v1/plugins/<ns>/<name>/`) are only for external APIs, webhooks and feeds.
 - Options objects for any method with three or more parameters.
 
+**Offer a surface of its own.** Other plugins can only build on what this one offers, and their authors cannot change it. A new plugin therefore ships:
+
+- **read and write exports** (returned from `setup`, typed in `types.ts`) for what its pages can show and do;
+- **an event** (`after` point) for each change that others may react to;
+- **a veto** (`collect` point whose handlers return a reason) before each important action, such as deciding, sending or deleting;
+- **slots** on its own pages and cards, once the SDK has plugin-owned slots (B15).
+
+Declare each point in the manifest's `hookPoints` and fire it: a declared point that nothing fires is reported by `npm run plugin:versions` and fails `tests/tooling/plugin-surface.test.ts`.
+
 ## 4. Database
 
 1. `schema.ts` uses `pgSchema("plugin_<ns>_<name>")` (the id with `:` as `_`; hyphens stay, unlike in message keys; `pluginSchemaName` in the SDK is the rule). The host creates the schema and the login role; the migration does not.

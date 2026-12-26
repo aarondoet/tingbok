@@ -194,6 +194,14 @@ The state of every task. A task is done when its pull request is merged, its acc
 | P10-7 | Finish README and CONTRIBUTE | open |  |
 | P10-8 | First release | open | Cut by the project owner. |
 
+## Further built-in work
+
+A plugin contract that external plugins do not have to wait for, decided 2026-12-26 (`docs/decisions.md`).
+
+| Task | Summary | Status | Notes |
+| --- | --- | --- | --- |
+| B9 | Contract guard | ✅ done | `tests/tooling/plugin-surface.test.ts` compares the plugin contract with what the host consumes; its list `GAPS` names what is open, with the task that closes it (B10 to B13). The conformance suite checks that `setup` defines every declared hook point, and the version check warns of one that is never fired. Removed: `ctx.permissions.can` and `require`, and the `before` step of `protocol.update-meta`, none of which ever worked. The API snapshots of todos and retention no longer list the exports of other plugins. The fixture `example-surface` uses each extension point. |
+
 ## Official plugins
 
 | Task | Summary | Status | Notes |

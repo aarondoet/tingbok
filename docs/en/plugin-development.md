@@ -203,6 +203,7 @@ They check that:
 - the manifest is valid and names the plugin's own id;
 - the plugin resolves its dependencies and runs;
 - every permission it declares is registered, without conflicts;
+- `setup` defines every hook point the manifest declares;
 - it behaves correctly with each dependency below, inside and above its range;
 - a second provisioning applies no migration;
 - its database role reaches its own schema and outbox and nothing else;
@@ -414,7 +415,7 @@ Then check the plugin, from its folder:
 npx tingbok-plugin check --host ../tingbok
 ```
 
-Besides the folder checks, this verifies that the manifest's `apiVersion` admits the host's SDK, that the snapshot is up to date, and that the version follows the plugin's newest release tag (`vX.Y.Z`, or `<subfolder>/vX.Y.Z`). `BASE=<commit or tag>` compares with another commit, for example on a maintenance branch. Without a release tag the plugin counts as new, so CI must fetch the tags.
+Besides the folder checks, this verifies that the manifest's `apiVersion` admits the host's SDK, that the snapshot is up to date, and that the version follows the plugin's newest release tag (`vX.Y.Z`, or `<subfolder>/vX.Y.Z`). `BASE=<commit or tag>` compares with another commit, for example on a maintenance branch. Without a release tag the plugin counts as new, so CI must fetch the tags. The check also warns of a hook point that the manifest declares and your code never fires.
 
 Routes and jobs are not part of the snapshot. A type is compared as TypeScript prints it, so renaming a type alias counts as a change. The snapshot generator runs `setup` once with stub services: use the database and other host services in actions and handlers, never while `setup` runs.
 
