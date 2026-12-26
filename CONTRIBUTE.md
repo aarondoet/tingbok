@@ -158,6 +158,7 @@ Helpers in `tests/helpers/`:
 
 - `useTestDatabase()` gives each test file its own scratch database. Without `DB_NAME`, a Testcontainers `postgres:19` is started (Docker needed). With `DB_NAME` set, the `DB_*` variables point at a server whose user may create databases.
 - `configFor(database, extra?)` (`tests/helpers/db.ts`) turns a scratch database into the app's configuration; `useTestRole(database)` creates a throwaway login (the test server's user then also needs `CREATEROLE`). Migrate a scratch database with `migrateDatabase(config.db)` before using the schema.
+- `reservePort()` (`tests/helpers/ports.ts`) gives a port for a server that a test starts in another process. No other test file gets it while yours runs; a port from `listen(0)` can be taken before the server listens on it.
 - `FakeClock` for deterministic time (from `@tingbok/plugin-sdk/testing`, re-exported here).
 - The plugin testkit (`@tingbok/plugin-sdk/testing`): `createTestHost` runs plugins with the app's own runtime over a real database, and `conformanceChecks` gives a plugin the checks every plugin passes. Its test-only sample plugins are in `tests/fixtures/plugins/`.
 - `tests/helpers/permissions.ts` builds access lists, snapshots, actors and resources for policy tests.

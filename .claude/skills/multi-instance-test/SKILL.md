@@ -24,6 +24,7 @@ The harness (`tests/multi-instance/harness.ts`) provides:
 - `startInstances(count, database, env)`: processes of `build/server.js`, one port each, one shared storage directory (override with `STORAGE_LOCAL_DIR`), stopped after the file. They migrate at startup under the migration lock.
 - `startProxy(instances)`: a round-robin HTTP proxy like a load balancer without sticky sessions. It skips an instance that refuses connections, answers 502 when none is left, and adds `x-instance: <index>` to responses.
 - `kill(instance, signal = "SIGKILL")` and `restart(instance)`: crash an instance and bring it back on its old port.
+- For a process you start yourself, take its port from `reservePort()` (`tests/helpers/ports.ts`), as the harness does.
 - `until(check, timeout)`: a bounded poll instead of a sleep.
 
 `npm run test:multi-instance` builds first (with the test routes); CI uses the `app-build` artifact. Queue schedules fire once a minute at the earliest: to test a cron job, set its row in `pgboss.schedule` to `* * * * *` (see `storage-jobs.test.ts`) and poll. Existing files show the patterns: `ratelimit.test.ts` (shared limit), `bus.test.ts` (cache invalidation), `auth.test.ts` (sessions), `migrate.test.ts` (migration once), `storage-jobs.test.ts` (cron once, cleanup after a crash), `harness.test.ts` (the harness itself).
