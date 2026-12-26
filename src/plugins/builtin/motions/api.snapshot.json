@@ -22,7 +22,9 @@
 			"client": {},
 			"server": {
 				"decisionOf": "(motionId: string) => Promise<MotionDecision | undefined>",
-				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>"
+				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
+				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
+				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>"
 			}
 		},
 		"frontmatter": {},
@@ -584,5 +586,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

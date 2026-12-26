@@ -15,7 +15,12 @@ import {
 	status,
 } from "./actions.ts";
 import { MOTION_ID, MOTION_LANG } from "./block.ts";
-import { type Category, isWeighted, populationsOf } from "./category.ts";
+import {
+	type Category,
+	effectiveCategory,
+	isWeighted,
+	populationsOf,
+} from "./category.ts";
 import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import { motion as motionTable } from "./schema.ts";
@@ -60,7 +65,7 @@ import {
 } from "./service.ts";
 import { sheetHead, sheetPage } from "./sheet.ts";
 import { decisionOf, motionsOfType } from "./decision.ts";
-import type { MotionsExports } from "./types.ts";
+import type { MotionInText, MotionsExports } from "./types.ts";
 import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
 
 /** Signed-in users see the motions of what they may read. */
@@ -1289,10 +1294,73 @@ export default defineServer({
 			},
 		});
 
-		// What `builtin:meetings` reads to follow an approval motion and to offer motions in its picker.
+		// What `builtin:meetings` reads to follow an approval motion and to offer motions in its picker, and what a
+		// plugin that runs votes reads and writes.
 		const exported: MotionsExports = {
 			decisionOf: (motionId) => decisionOf(ctx.db, motionId),
 			motionsOfType: (input) => motionsOfType(ctx.db, input),
+			motionsIn: async (protocolId) => {
+				const summary = await ctx.protocols.get(protocolId);
+				const tree = await ctx.protocols.readTree(protocolId, {
+					version: "public",
+				});
+				if (summary === undefined || tree === undefined) return [];
+				const [{ categories }, { defaultCategory }, issued, inherited] =
+					await Promise.all([
+						global(),
+						settingsOf(summary.typeId),
+						issuedIds(ctx.db),
+						inheritedFor(protocolId, summary.date.toString(), {
+							kind: "system",
+						}),
+					]);
+				const found = new Map<string, MotionInText>();
+				for (const { motionId, values } of occurrencesOf(
+					issuedOnly(motionsOf(tree), issued),
+				)) {
+					if (found.has(motionId)) continue;
+					const category = effectiveCategory(
+						values.category ?? inherited.get(motionId)?.category,
+						defaultCategory,
+					);
+					const rule = categories.find(
+						(entry) => entry.key === category?.key,
+					)?.rule;
+					found.set(motionId, {
+						motionId,
+						body: values.body ?? "",
+						...(values.status === undefined ? {} : { status: values.status }),
+						voted: values.votes !== undefined,
+						weighted: rule !== undefined && isWeighted(rule),
+					});
+				}
+				return [...found.values()];
+			},
+			recordVote: async ({
+				protocolId,
+				motionId,
+				votes,
+				weightedVotes,
+				time,
+				actor,
+			}) => {
+				let found = false;
+				await editMotion(protocolId, motionId, actor, (data) => {
+					found = true;
+					const next: Record<string, unknown> = { ...data, votes };
+					// The rest of an earlier vote goes with it.
+					delete next.casting;
+					for (const [key, value] of [
+						["weightedVotes", weightedVotes],
+						["time", time],
+					] as const) {
+						if (value === undefined) delete next[key];
+						else next[key] = value;
+					}
+					return next;
+				});
+				return { found };
+			},
 		};
 		return exported;
 	},
