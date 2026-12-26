@@ -1,0 +1,6 @@
+{
+	"title": "Oberfläche",
+	"description": "Ein Beispielplugin, das jeden Erweiterungspunkt verwendet.",
+	"permission_use": "Das Oberflächenbeispiel verwenden",
+	"marker": "Vom Oberflächenbeispiel hinzugefügt"
+}

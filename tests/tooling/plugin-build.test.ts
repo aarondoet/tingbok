@@ -56,6 +56,7 @@ describe("the plugin build in development", () => {
 				["fixture:sample", "plugin_fixture_sample_title"],
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
+				["example:surface", "plugin_example_surface_title"],
 			]);
 			const migrations = (await server.ssrLoadModule(
 				"virtual:plugins/migrations",

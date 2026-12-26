@@ -1,0 +1,12 @@
+{
+	"name": "tingbok-example-surface",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "example:surface",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	}
+}

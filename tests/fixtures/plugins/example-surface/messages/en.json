@@ -1,0 +1,6 @@
+{
+	"title": "Surface",
+	"description": "A sample plugin that uses every extension point.",
+	"permission_use": "Use the surface sample",
+	"marker": "Added by the surface sample"
+}

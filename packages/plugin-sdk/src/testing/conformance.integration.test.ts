@@ -25,6 +25,13 @@ vi.mock("../../../../tests/fixtures/plugins/example-lib-v1/i18n.gen.js", () =>
 vi.mock("../../../../tests/fixtures/plugins/example-consumer/i18n.gen.js", () =>
 	sampleMessages("plugin_example_consumer_", ["title", "description"]),
 );
+vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
+	sampleMessages("plugin_example_surface_", [
+		"title",
+		"description",
+		"permission_use",
+	]),
+);
 
 vi.mock("../../../../tests/fixtures/plugins/example-leaky/i18n.gen.js", () =>
 	sampleMessages("plugin_example_leaky_", ["title", "description"]),
@@ -46,13 +53,15 @@ const plugins = await Promise.all([
 	load("example-hello"),
 	load("example-lib-v1"),
 	load("example-consumer"),
+	load("example-surface"),
 ]);
 
-// Each sample runs the conformance checks against the other two, on its own scratch database.
+// Each sample runs the conformance checks against the others, on its own scratch database.
 for (const id of [
 	"example:hello",
 	"example:lib",
 	"example:consumer",
+	"example:surface",
 ] as const) {
 	describe(`conformance of ${id}`, () => {
 		const database = useTestDatabase();

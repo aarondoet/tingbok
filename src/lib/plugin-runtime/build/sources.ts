@@ -33,6 +33,12 @@ export const TEST_PACKS = [
 ] as const;
 
 /**
+ * The plugin that uses every extension point of the SDK once, compiled into test builds only. It starts
+ * disabled, so a test that needs it enables it.
+ */
+export const SURFACE_PLUGIN = "tests/fixtures/plugins/example-surface";
+
+/**
  * The testkit's example plugins, fixtures of the repository's tests only. Their typed message modules
  * are written for type checking, as the sample's are, so the typecheck needs no build.
  */
@@ -57,7 +63,7 @@ export type PluginFolder = PluginPackage & {
 };
 
 /**
- * The entries of a build: the configured plugins, plus the sample plugin in test builds. Each
+ * The entries of a build: the configured plugins, plus the test-only plugins in test builds. Each
  * entry is a plugin folder (relative to the repository root) or an npm package name.
  */
 export function pluginEntries(
@@ -65,7 +71,7 @@ export function pluginEntries(
 	env: Record<string, string | undefined>,
 ): string[] {
 	return env.TINGBOK_TEST_ROUTES === "1"
-		? [...configured, SAMPLE_PLUGIN, ...TEST_PACKS]
+		? [...configured, SAMPLE_PLUGIN, ...TEST_PACKS, SURFACE_PLUGIN]
 		: [...configured];
 }
 

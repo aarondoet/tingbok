@@ -12,6 +12,7 @@ import {
 	pluginEntries,
 	EXAMPLE_PLUGINS,
 	SAMPLE_PLUGIN,
+	SURFACE_PLUGIN,
 	TEST_PACKS,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
@@ -31,6 +32,7 @@ for (const folder of [
 	...loadPluginFolders(root, [
 		SAMPLE_PLUGIN,
 		...TEST_PACKS,
+		SURFACE_PLUGIN,
 		...EXAMPLE_PLUGINS,
 		...testedPlugins(root),
 	]),
