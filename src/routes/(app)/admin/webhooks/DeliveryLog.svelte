@@ -58,7 +58,7 @@
 	</TableHead>
 	<TableBody>
 		{#each log as delivery (delivery.id)}
-			{@const again = redeliverWebhook.for(delivery.id)}
+			{const again = $derived(redeliverWebhook.for(delivery.id))}
 			<TableRow>
 				<TableCell>{m.api_keys_time({ at: delivery.createdAt })}</TableCell>
 				<TableCell><code>{delivery.type}</code></TableCell>

@@ -86,8 +86,8 @@
 	</TableHead>
 	<TableBody>
 		{#each list as endpoint (endpoint.id)}
-			{@const rotate = rotateWebhookSecret.for(endpoint.id)}
-			{@const remove = deleteWebhook.for(endpoint.id)}
+			{const rotate = $derived(rotateWebhookSecret.for(endpoint.id))}
+			{const remove = $derived(deleteWebhook.for(endpoint.id))}
 			<TableRow>
 				<TableCell><span class="break-all">{endpoint.url}</span></TableCell>
 				<TableCell>
@@ -148,7 +148,7 @@
 </Table>
 
 {#each list as endpoint (endpoint.id)}
-	{@const edit = updateWebhook.for(endpoint.id)}
+	{const edit = $derived(updateWebhook.for(endpoint.id))}
 	<details
 		class="mt-2"
 		open={edit.result !== undefined || Boolean(edit.fields.allIssues()?.length)}

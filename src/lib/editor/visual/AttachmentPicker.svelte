@@ -67,7 +67,7 @@
 			</ul>
 		{/if}
 		{#if onUpload}
-			{@const store = onUpload}
+			{const store = $derived(onUpload)}
 			<label class="grid gap-1">
 				<span>{m.attachment_picker_upload()}</span>
 				<input

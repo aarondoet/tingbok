@@ -45,7 +45,7 @@
 
 {#each nodes as node, index (index)}
 	{#if node.type === "element" && node.tagName === "img"}
-		{@const image = imageOf(node)}
+		{const image = $derived(imageOf(node))}
 		{#if image}
 			<img
 				{...image}

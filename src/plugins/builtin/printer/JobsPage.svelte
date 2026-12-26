@@ -102,7 +102,7 @@
 		</TableHead>
 		<TableBody>
 			{#each jobs as job (job.id)}
-				{@const label = stateText[job.state]()}
+				{const label = $derived(stateText[job.state]())}
 				<TableRow>
 					<TableCell>{job.jobName}</TableCell>
 					<TableCell>{job.printerName}</TableCell>
@@ -126,7 +126,7 @@
 {/if}
 
 {#if confirming !== undefined}
-	{@const target = confirming}
+	{const target = $derived(confirming)}
 	<ConfirmDialog
 		title={m.print_again_title()}
 		confirmLabel={m.print_again_confirm()}

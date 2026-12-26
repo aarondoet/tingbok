@@ -4,7 +4,7 @@
 
 <main>
 	<svelte:boundary>
-		{@const user = await whoami()}
+		{const user = $derived(await whoami())}
 		<p data-testid="whoami">{user.name} {user.email}</p>
 		<p data-testid="whoami-groups">{user.groups.join(",")}</p>
 		{#snippet failed(error)}

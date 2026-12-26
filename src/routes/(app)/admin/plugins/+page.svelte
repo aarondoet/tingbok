@@ -252,7 +252,7 @@
 									</Button>
 								</Form>
 							{:else}
-								{@const purged = purge.for(plugin.id).result}
+								{const purged = $derived(purge.for(plugin.id).result)}
 								<Form
 									form={enable.for(plugin.id)}
 									enhance={enableFor(plugin.id)}
@@ -412,7 +412,7 @@
 			</noscript>
 			<div hidden={!hydrated}>
 				{#each data.plugins as plugin (plugin.id)}
-					{@const settings = data.settings[plugin.id]}
+					{const settings = $derived(data.settings[plugin.id])}
 					{#if settings}
 						<section
 							aria-labelledby={settingsIdOf(plugin.id)}

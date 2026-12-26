@@ -159,9 +159,9 @@
 		aria-label={m.source_editor_toolbar()}
 	>
 		{#if editor !== undefined}
-			{@const current = editor}
+			{const current = $derived(editor)}
 			{#if loadAuthorship !== undefined}
-				{@const load = loadAuthorship}
+				{const load = $derived(loadAuthorship)}
 				<Button
 					type="button"
 					color="secondary"

@@ -16,7 +16,7 @@
 </script>
 
 {#if found}
-	{@const Page = found.page}
+	{const Page = $derived(found.page)}
 	<PluginScope plugin={found.plugin}>
 		<Page params={found.params} data={pageData} />
 	</PluginScope>

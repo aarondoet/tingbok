@@ -1306,9 +1306,9 @@
 
 <div class="visual-editor" bind:this={frame}>
 	{#if live}
-		{@const mounted = live}
+		{const mounted = $derived(live)}
 		{#if tagMenu !== undefined}
-			{@const menu = tagMenu}
+			{const menu = $derived(tagMenu)}
 			<div
 				id={tagListId}
 				class="visual-tag-menu"
@@ -1320,8 +1320,7 @@
 				{#each menu.options as option, index (index)}
 					<div
 						id="{tagListId}-{index}"
-						class="visual-tag-option"
-						class:active={index === menu.active}
+						class={["visual-tag-option", { active: index === menu.active }]}
 						role="option"
 						tabindex="-1"
 						aria-selected={index === menu.active}
@@ -1433,7 +1432,7 @@
 	{/if}
 	<div class="visual-editor-host" bind:this={host}></div>
 	{#if popover !== undefined}
-		{@const open = popover}
+		{const open = $derived(popover)}
 		<div
 			bind:this={popoverBox}
 			class="diagnostic-popover"

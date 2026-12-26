@@ -324,7 +324,7 @@
 	</form>
 
 	{#if removing !== undefined}
-		{@const target = removing}
+		{const target = $derived(removing)}
 		<ConfirmDialog
 			title={m.admin_remove_title()}
 			confirmLabel={m.admin_remove_confirm()}

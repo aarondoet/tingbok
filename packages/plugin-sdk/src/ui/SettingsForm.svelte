@@ -413,7 +413,7 @@
 		</fieldset>
 	{:else}
 		<!-- `custom` settings are never rendered, so what is left is a list of rows. -->
-		{@const rows = field as Extract<FieldDef, { kind: "rows" }>}
+		{const rows = $derived(field as Extract<FieldDef, { kind: "rows" }>)}
 		<div class="grid gap-3">
 			{#each container[field.key] as Container[] as row, index (index)}
 				<fieldset class="grid gap-2 rounded border p-2">
@@ -468,7 +468,7 @@
 {/if}
 
 {#if pending}
-	{@const dialog = pending}
+	{const dialog = $derived(pending)}
 	<ConfirmDialog
 		title={formClearTitle({ label: labelOf(dialog.field) })}
 		confirmLabel={formClearConfirm()}
