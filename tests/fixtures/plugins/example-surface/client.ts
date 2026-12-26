@@ -1,6 +1,8 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import { m } from "./i18n.gen.js";
+import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
+import Row from "./Row.svelte";
 import Tool from "./Tool.svelte";
 import UserEntry from "./UserEntry.svelte";
 import Widget from "./Widget.svelte";
@@ -21,6 +23,8 @@ export default defineClient(({ ui }) => {
 	ui.slot("editor.toolbar.extra", Tool);
 	ui.slot("type.form.section", Marker);
 	ui.slot("block.actions:todos", Marker);
+	ui.override("ProtocolHeader", Header);
+	ui.override("ProtocolRow", Row);
 	ui.dashboardWidget(Marker);
 	ui.settingsPanel("user", Marker);
 	ui.settingsPanel("admin", Marker);

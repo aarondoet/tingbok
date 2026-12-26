@@ -345,6 +345,30 @@ A manifest without variables gives `ctx.env` no names.
 
 **Icons.** Wherever the SDK takes an `icon` (a navigation entry, a search result or badge, an entry of the Insert menu), it is either a name of the SDK's set (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` and others, see `icons` in `@tingbok/plugin-sdk/ui`) or the path data of your own drawing for a 16 × 16 view box, such as `"M2 2h12v12H2z"`. An unknown name draws nothing. An icon never carries the meaning alone. Your own components draw one with `<Icon name="star" />`.
 
+## Replacing parts of the app
+
+`ctx.ui.override(name, component)` replaces a component of the app with yours. The type `ReplaceableProps` of the SDK lists the components and their props:
+
+| Component | What it is | What yours must render |
+| --- | --- | --- |
+| `ProtocolHeader` | the title of a protocol's page with its status, and the badges of the plugins | the `title` as the page's one `h1`, and the status |
+| `ProtocolRow` | a row of the protocol list | one `TableRow` with four cells: the date, the protocol (a link to `href`), its type and its status |
+
+Your component gets the same props, and the component it replaces as `Original`. Add to the original where you can, because overrides of several plugins then work together (the plugin that loads last is outermost):
+
+```svelte
+<script lang="ts">
+	import type { OverrideProps } from "@tingbok/plugin-sdk";
+
+	const { Original, ...props }: OverrideProps<"ProtocolHeader"> = $props();
+</script>
+
+<Original {...props} />
+<p>{m.signed_by({ count: 2 })}</p>
+```
+
+An override is rendered on the server too, so it must work without JavaScript. The buttons and links of a protocol's page (start, compile, publish, versions, downloads) are not part of the header, so an override cannot remove them. For something that only adds to a page, a slot such as `protocol.header` is simpler.
+
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.

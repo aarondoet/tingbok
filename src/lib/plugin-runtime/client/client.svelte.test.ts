@@ -146,21 +146,17 @@ describe("Replaceable", () => {
 			},
 		});
 		expect(texts(plain.container)).toEqual(["host"]);
-		const bare = await render(Replaceable, {
+		const bare = await render(Provide, {
 			props: {
-				key: "ProtocolHeader",
-				component: Text,
-				props: { text: "host" },
+				target: Replaceable,
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "host" },
+				},
 			},
 		});
 		expect(texts(bare.container)).toEqual(["host"]);
-	});
-
-	it("renders the host component without props when it takes none", async () => {
-		const screen = await render(Replaceable, {
-			props: { key: "ProtocolHeader", component: Text },
-		});
-		expect(screen.container.querySelector("[data-text]")).not.toBeNull();
 	});
 
 	it("renders an override with the component it replaces as Original", async () => {

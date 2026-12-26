@@ -11,7 +11,11 @@ import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
 import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
-import { runtimeWithSlots } from "../../../../../tests/helpers/plugin-client/slots.ts";
+import ExtendedHeader from "../../../../../tests/helpers/plugin-client/ExtendedHeader.svelte";
+import {
+	runtimeWithOverrides,
+	runtimeWithSlots,
+} from "../../../../../tests/helpers/plugin-client/slots.ts";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Page from "./+page.svelte";
 
@@ -378,6 +382,40 @@ describe("the protocol page", () => {
 			]);
 			await screen.unmount();
 		}
+	});
+
+	it("lets a plugin replace the header, and keeps the buttons of the page whatever it renders", async () => {
+		const show = (header: unknown) =>
+			renderWith(Provide, {
+				props: {
+					runtime: runtimeWithOverrides({ ProtocolHeader: header as never }),
+					target: Page as never,
+					props: {
+						data: { ...base, status: "planned", actions: ["start"] },
+					},
+				},
+			});
+		const extended = await show(ExtendedHeader);
+		await expect
+			.element(extended.getByRole("heading", { level: 1 }))
+			.toHaveTextContent("Board, 2026-12-24");
+		await expect.element(extended.getByText("Signed by 2 of 3")).toBeVisible();
+		await extended.unmount();
+
+		const own = await show(PropsProbe);
+		const probe = own.container.querySelector("[data-props]")!;
+		expect(JSON.parse(probe.textContent!)).toEqual({
+			protocolId: base.id,
+			typeId: "t-board",
+			title: "Board, 2026-12-24",
+			status: "planned",
+			statusLabel: "Planned",
+			hasInternal: false,
+			badges: [],
+		});
+		await expect
+			.element(own.getByRole("button", { name: "Start meeting" }))
+			.toBeVisible();
 	});
 
 	it("shows the plugins' badges under the title", async () => {

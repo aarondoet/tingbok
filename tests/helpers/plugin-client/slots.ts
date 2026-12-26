@@ -1,11 +1,17 @@
-/* A client runtime whose plugins add the given components to slots, for the tests of what renders a slot. */
+/*
+ * A client runtime whose plugin adds the given components to slots or replaces host components with them, for
+ * the tests of what renders a slot or a replaceable component.
+ */
 import type { Component } from "svelte";
-import type { SlotName } from "@tingbok/plugin-sdk";
+import type { ReplaceableComponent, SlotName } from "@tingbok/plugin-sdk";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 
-/** One plugin, `acme:slots`, that adds each component to the slot it is listed under. */
-export function runtimeWithSlots(
-	slots: Partial<Record<SlotName, Component<any>>>, // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props
+type Any = Component<any>;
+type Register = (name: string, component: unknown) => void;
+
+function runtimeOf(
+	register: (ui: { slot: Register; override: Register }) => void,
 ): ClientRuntime {
 	const id = "acme:slots";
 	return new ClientRuntime(
@@ -16,18 +22,31 @@ export function runtimeWithSlots(
 				manifest: { id, version: "1.0.0" },
 				entry: {
 					kind: "client",
-					setup: ({
-						ui,
-					}: {
-						ui: { slot: (name: string, component: unknown) => void };
-					}) => {
-						for (const [name, component] of Object.entries(slots)) {
-							ui.slot(name, component);
-						}
-					},
+					setup: (ctx: { ui: { slot: Register; override: Register } }) =>
+						register(ctx.ui),
 				},
 			},
 		] as never,
 		undefined,
 	);
 }
+
+/** One plugin that adds each component to the slot it is listed under. */
+export const runtimeWithSlots = (
+	slots: Partial<Record<SlotName, Any>>,
+): ClientRuntime =>
+	runtimeOf((ui) => {
+		for (const [name, component] of Object.entries(slots)) {
+			ui.slot(name, component);
+		}
+	});
+
+/** One plugin that replaces each host component it is listed under. */
+export const runtimeWithOverrides = (
+	overrides: Partial<Record<ReplaceableComponent, Any>>,
+): ClientRuntime =>
+	runtimeOf((ui) => {
+		for (const [key, component] of Object.entries(overrides)) {
+			ui.override(key, component);
+		}
+	});

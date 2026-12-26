@@ -5,7 +5,6 @@
 <script lang="ts">
 	import {
 		A,
-		Badge,
 		Button,
 		Field,
 		Heading,
@@ -16,12 +15,13 @@
 		Table,
 		TableBody,
 		TableCaption,
-		TableCell,
 		TableHead,
 		TableHeaderCell,
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
 	import { SvelteURLSearchParams } from "svelte/reactivity";
+	import Replaceable from "#lib/plugin-runtime/client/Replaceable.svelte";
+	import ProtocolRow from "#lib/protocols/ProtocolRow.svelte";
 	import { statusLabel } from "#lib/protocols/status.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
@@ -110,22 +110,20 @@
 			</TableHead>
 			<TableBody>
 				{#each data.rows as row (row.id)}
-					<TableRow>
-						<TableCell>{row.date}</TableCell>
-						<TableCell>
-							<A
-								standalone
-								href={resolve("/(app)/protocols/[slug]", { slug: row.slug })}
-							>
-								{row.slug}
-							</A>
-							{#if row.hasInternal}
-								<Badge color="warning">{m.protocols_internal_chip()}</Badge>
-							{/if}
-						</TableCell>
-						<TableCell>{row.typeName}</TableCell>
-						<TableCell><Badge>{statusLabel(row.status)}</Badge></TableCell>
-					</TableRow>
+					<Replaceable
+						key="ProtocolRow"
+						component={ProtocolRow}
+						props={{
+							protocolId: row.id,
+							href: resolve("/(app)/protocols/[slug]", { slug: row.slug }),
+							slug: row.slug,
+							date: row.date,
+							typeName: row.typeName,
+							status: row.status,
+							statusLabel: statusLabel(row.status),
+							hasInternal: row.hasInternal,
+						}}
+					/>
 				{/each}
 			</TableBody>
 		</Table>

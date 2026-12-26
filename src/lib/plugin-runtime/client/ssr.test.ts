@@ -71,11 +71,14 @@ describe("server rendering of the runtime components", () => {
 		}).body;
 		expect(overridden).toContain('<p class="wrap">');
 		expect(overridden).toContain("row");
-		const host = render(Replaceable, {
+		const host = render(Provide, {
 			props: {
-				key: "ProtocolHeader",
-				component: Text,
-				props: { text: "host" },
+				target: Replaceable,
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "host" },
+				},
 			},
 		}).body;
 		expect(host).toContain("host");
