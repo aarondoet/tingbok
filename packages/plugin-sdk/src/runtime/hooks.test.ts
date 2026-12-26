@@ -862,7 +862,9 @@ describe("plugin-defined points", () => {
 	it("forgets a removed plugin's definitions", () => {
 		const { engine } = setup();
 		engine.hooksFor(A).defineHook("tick", v.object({}));
+		expect(engine.defined("test:alpha/tick")).toBe(true);
 		engine.removePlugin(A);
+		expect(engine.defined("test:alpha/tick")).toBe(false);
 		expect(() =>
 			engine.hooksFor(A).defineHook("tick", v.object({})),
 		).not.toThrow();

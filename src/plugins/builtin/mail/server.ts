@@ -154,6 +154,8 @@ export default defineServer({
 	actions: declared,
 	setup: (ctx) => {
 		registerDatasets(ctx.datasets, { access: ctx.access });
+		// Defines the mail's hook points now, so they exist before the first mail is written.
+		const hooks = mailHooks(ctx);
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
 		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
 		const deps = (db: MailDeps["db"] = ctx.db): MailDeps => ({
@@ -223,7 +225,7 @@ export default defineServer({
 			},
 			protocols: ctx.protocols,
 			people: () => ctx.plugins.get("builtin:people"),
-			...mailHooks(ctx),
+			...hooks,
 		});
 
 		// A publication mails its recipients. The `after` handler runs at least once; the keys make a repeat a no-op.

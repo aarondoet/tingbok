@@ -141,10 +141,10 @@ export interface CoreHookPoints {
 	"protocol.update-meta": HookSpec<
 		ProtocolRefPayload & {
 			title?: string;
-			/** The ISO text, as the schedule changed in the indexer (an `after` event only). */
+			/** The ISO text, as the schedule changed in the indexer. */
 			date?: Temporal.PlainDate | Temporal.PlainDateTime | string;
 		},
-		"before" | "after"
+		"after"
 	>;
 	/** Plugins may apply system edits before the room is locked. */
 	"protocol.before-publish": HookSpec<ProtocolRefPayload, "before">;

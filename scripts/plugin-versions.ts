@@ -7,6 +7,7 @@
  *   1. the committed snapshot equals the generated one, so an API change is always written down;
  *   2. the version follows the snapshot of the base commit: a removal or change needs a major bump,
  *      an addition a minor bump, and the version never goes down (`checkApiVersion`).
+ * It also warns of a hook point that the manifest declares and the plugin's code never fires.
  *
  * Usage: `node scripts/plugin-versions.ts` checks the built-ins of `plugins.config.ts` against `BASE`
  * (default `origin/master`); `node scripts/plugin-versions.ts --write` writes their snapshots (`npm run plugin:api`).
@@ -31,6 +32,7 @@ import {
 	SNAPSHOT_COMPILER_OPTIONS,
 	type SetupEntry,
 } from "../packages/plugin-sdk/src/tooling/api-generate.ts";
+import { unfiredHookPoints } from "../packages/plugin-sdk/src/tooling/hook-points.ts";
 import type { PluginManifest } from "../packages/plugin-sdk/src/plugin/manifest.ts";
 import { satisfiesRange } from "../packages/plugin-sdk/src/plugin/version.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
@@ -264,6 +266,12 @@ export async function runPluginChecks({
 		// A warning never fails the check: it tells the author a removal skipped the deprecation notice.
 		for (const warning of check.warnings) messages.push(`warning: ${warning}`);
 		if (!check.ok) ok = false;
+		const points = (manifest.hookPoints ?? []).map((point) => point.name);
+		for (const name of unfiredHookPoints(program, folder.dir, points)) {
+			messages.push(
+				`warning: the hook point ${name} is declared, but nothing fires it`,
+			);
+		}
 		if (external) {
 			const { sdkVersion } = external;
 			const admitted = satisfiesRange(sdkVersion, manifest.apiVersion);
