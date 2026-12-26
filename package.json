@@ -115,7 +115,7 @@
 		"jose": "^6.2.19",
 		"lib0": "1.0.0-rc.37",
 		"liquidjs": "^10.31.0",
-		"magic-string": "^0.30.21",
+		"magic-string": "^1.5.3",
 		"mdast-util-from-markdown": "^2.1.0",
 		"mdast-util-gfm-autolink-literal": "^2.1.2",
 		"mdast-util-gfm-footnote": "^2.1.0",
