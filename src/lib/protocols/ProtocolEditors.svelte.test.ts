@@ -9,7 +9,11 @@ import {
 	clientSyntaxRegistry,
 	SYNTAX_CONTEXT,
 } from "#lib/plugin-runtime/client/syntax.ts";
+import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import { runtimeWithEditor } from "../../../tests/helpers/plugin-client/slots.ts";
+import { m as todos } from "../../plugins/builtin/todos/i18n.gen.js";
+import ReminderField from "../../plugins/builtin/todos/ReminderField.svelte";
 import ProtocolEditors from "./ProtocolEditors.svelte";
 
 /** The dialog's confirm button; the bar's button that opens the dialog is "Publish…". */
@@ -71,10 +75,14 @@ useLocale("en");
 const renderEditors = (
 	props: ComponentProps<typeof ProtocolEditors>,
 	registry = clientSyntaxRegistry([]),
+	runtime?: ReturnType<typeof runtimeWithEditor>,
 ) =>
 	render(ProtocolEditors, {
 		props,
-		context: new Map([[SYNTAX_CONTEXT, registry]]),
+		context: new Map<symbol, unknown>([
+			[SYNTAX_CONTEXT, registry],
+			[RUNTIME_CONTEXT, runtime],
+		]),
 	});
 
 const base = {
@@ -155,6 +163,32 @@ describe("the editors of a protocol", () => {
 		await expect
 			.element(screen.getByRole("button", { name: /schema.*Show details/ }))
 			.toBeInTheDocument();
+	});
+
+	it("tells a plugin's control of a field when the protocol was drafted", async () => {
+		const runtime = runtimeWithEditor((editor) =>
+			editor.fieldWidget("todo", "remind", ReminderField),
+		);
+		const show = async (draftedAt: Temporal.Instant | null) => {
+			const screen = await renderEditors(
+				{ ...base, canEdit: true, layout: "visual", draftedAt },
+				clientSyntaxRegistry(["builtin:todos"]),
+				runtime,
+			);
+			const source = rooms.options.at(-1)!.doc.get("source");
+			source.insert(0, "```todo\n---\nremind: +1d\n---\nCall Max\n```\n");
+			await userEvent.click(
+				screen.getByRole("button", { name: todos.remind_convert() }),
+			);
+			const text = source.toString();
+			await screen.unmount();
+			return text;
+		};
+		expect(await show(Temporal.Instant.from("2026-01-01T09:00:00Z"))).toContain(
+			"remind: 2026-01-02",
+		);
+		// Not drafted yet: it counts from now.
+		expect(await show(null)).toMatch(/remind: \d{4}-\d{2}-\d{2}/);
 	});
 
 	it("reverts the layout and says so when the store refuses it", async () => {
