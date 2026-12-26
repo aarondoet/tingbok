@@ -11,7 +11,7 @@
  */
 import * as Y from "@y/y";
 import type { ProtocolReader } from "@tingbok/plugin-sdk";
-import { agendaOf, type AgendaRow } from "../indexer/project.ts";
+import { agendaOf, type AgendaRow } from "#lib/syntax/agenda.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { raise } from "../errors.ts";

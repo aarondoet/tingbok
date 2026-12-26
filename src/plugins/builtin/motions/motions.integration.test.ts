@@ -15,10 +15,8 @@ import {
 import { fileURLToPath } from "node:url";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import {
-	agendaOf,
-	indexableTree,
-} from "../../../lib/server/indexer/project.ts";
+import { indexableTree } from "../../../lib/server/indexer/project.ts";
+import { agendaOf } from "../../../lib/syntax/agenda.ts";
 import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
