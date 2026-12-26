@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	pickTemplate,
@@ -36,11 +37,15 @@ describe("renderTemplate", () => {
 		).toBe("R&D <x> & <b>");
 	});
 
-	it("cannot read the file system: an include finds no file", async () => {
-		await expect(
-			renderTemplate("{% include 'secret.txt' %}", variables),
-		).rejects.toThrow();
-	});
+	it.each(["include", "render", "layout"])(
+		"cannot read the file system: %s does not find a file that exists",
+		async (tag) => {
+			expect(existsSync("package.json")).toBe(true);
+			await expect(
+				renderTemplate(`{% ${tag} 'package.json' %}`, variables),
+			).rejects.toThrow(/Failed to lookup/);
+		},
+	);
 
 	it("refuses an unknown filter rather than skipping it", async () => {
 		await expect(

@@ -8,6 +8,8 @@ import { DEFAULT_LOCALE, TEMPLATE_LOCALES } from "./types.ts";
 
 const engine = new Liquid({
 	strictFilters: true,
+	// Templates live in memory: without this, `include`, `render` and `layout` read files of the working directory.
+	templates: {},
 	jsTruthy: true,
 	renderLimit: 1_000,
 	memoryLimit: 1_000_000,
