@@ -267,6 +267,7 @@ export default {
 		expect(exportMembers(program, paths[0]!)).toEqual({});
 	});
 
+	// Compiles the SDK's own sources, which takes longer than the default limit beside the other tests.
 	it("has no members for a server entry that returns nothing, also when another plugin declares its exports", () => {
 		const sdk = join(import.meta.dirname, "../plugin");
 		const { paths, program } = programOf({
@@ -280,7 +281,7 @@ declare module "${sdk}/exports.ts" {
 export default defineServer({ manifest: {}, actions: {}, setup: () => {} });`,
 		});
 		expect(exportMembers(program, paths[0]!)).toEqual({});
-	});
+	}, 30_000);
 
 	it("records a value that is not an object as one member", () => {
 		const { paths, program } = programOf({

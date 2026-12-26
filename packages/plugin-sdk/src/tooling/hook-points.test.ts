@@ -30,7 +30,8 @@ function unfired(body: string, declared: string[]): string[] {
 	return unfiredHookPoints(program, dir, declared);
 }
 
-describe("unfiredHookPoints", () => {
+// Each test compiles the SDK's own sources, which takes longer beside the other tests.
+describe("unfiredHookPoints", { timeout: 30_000 }, () => {
 	it("accepts a handle that is kept in a variable and run", () => {
 		expect(
 			unfired(
