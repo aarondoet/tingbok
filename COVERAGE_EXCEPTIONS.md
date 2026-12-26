@@ -45,6 +45,7 @@ An inline hint (`/* v8 ignore next -- <reason> */`, `start`/`stop`, `if`/`else`)
 | `src/plugins/builtin/motions/MotionsPage.svelte` | Three `v8 ignore` regions in the template: the fallbacks the Svelte compiler adds to each meeting type, status and category `<option>`. | The statuses are a constant, the rest comes typed from the server; the null paths never run. |
 | `src/plugins/builtin/retention/HoldPanel.svelte` | Two `v8 ignore` regions in the template: the fallbacks and update checks the Svelte compiler adds to each meeting type and protocol `<option>`. | Both lists come typed from the server; the null and re-render paths never run. |
 | `src/plugins/builtin/retention/PolicyEditor.svelte` | Two `v8 ignore` regions in the template: the fallbacks and update checks the Svelte compiler adds to each status and meeting type `<option>`. | The statuses are a constant and the types come typed from the server; the null and re-render paths never run. |
+| `plugins/ballots/OpenVote.svelte` | One `v8 ignore` region in the template: the fallbacks and update checks the Svelte compiler adds to each motion's `<option>`. | The motions come typed from the server; the null path never runs. |
 
 ## Official plugins
 

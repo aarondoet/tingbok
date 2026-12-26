@@ -1,0 +1,871 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "6804a4b6-7bbc-4d74-b787-c5410e155a60",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_ballots"],
+			"writes": [
+				"s|sch|plugin_tingbok_ballots",
+				"n|sch|plugin_tingbok_ballots",
+				"e|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "ballot"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ballots.ballot",
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"e|tbl|plugin_tingbok_ballots.ballot",
+				"n|rel|plugin_tingbok_ballots.ballot",
+				"n|type|plugin_tingbok_ballots.ballot",
+				"n|rel|plugin_tingbok_ballots.ballot_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ballots"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "named_vote"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ballots.named_vote",
+				"n|tbl|plugin_tingbok_ballots.named_vote",
+				"e|tbl|plugin_tingbok_ballots.named_vote",
+				"n|rel|plugin_tingbok_ballots.named_vote",
+				"n|type|plugin_tingbok_ballots.named_vote",
+				"n|rel|plugin_tingbok_ballots.named_vote_pkey",
+				"n|rel|plugin_tingbok_ballots.named_vote_id_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_ballots"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "spent_token"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ballots.spent_token",
+				"n|tbl|plugin_tingbok_ballots.spent_token",
+				"e|tbl|plugin_tingbok_ballots.spent_token",
+				"n|rel|plugin_tingbok_ballots.spent_token",
+				"n|type|plugin_tingbok_ballots.spent_token",
+				"n|rel|plugin_tingbok_ballots.spent_token_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ballots"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "voter"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ballots.voter",
+				"n|tbl|plugin_tingbok_ballots.voter",
+				"e|tbl|plugin_tingbok_ballots.voter",
+				"n|rel|plugin_tingbok_ballots.voter",
+				"n|type|plugin_tingbok_ballots.voter",
+				"n|rel|plugin_tingbok_ballots.voter_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ballots"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"ballot_open_motion"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_ballots.ballot_open_motion",
+				"n|idx|plugin_tingbok_ballots.ballot_open_motion",
+				"e|idx|plugin_tingbok_ballots.ballot_open_motion",
+				"n|rel|plugin_tingbok_ballots.ballot_open_motion"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.protocol_id",
+				"n|col|plugin_tingbok_ballots.ballot.motion_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"ballot_open_subject"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"n|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"e|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"n|rel|plugin_tingbok_ballots.ballot_open_subject"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.subject_ref"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"ballot_protocol"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_ballots.ballot_protocol",
+				"n|idx|plugin_tingbok_ballots.ballot_protocol",
+				"e|idx|plugin_tingbok_ballots.ballot_protocol",
+				"n|rel|plugin_tingbok_ballots.ballot_protocol"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.protocol_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "named_vote"],
+			"writes": [
+				"s|fk|plugin_tingbok_ballots.named_vote.named_vote_ballot_id_person_id_voter_ballot_id_person_id_fkey",
+				"n|fk|plugin_tingbok_ballots.named_vote.named_vote_ballot_id_person_id_voter_ballot_id_person_id_fkey",
+				"e|fk|plugin_tingbok_ballots.named_vote.named_vote_ballot_id_person_id_voter_ballot_id_person_id_fkey",
+				"n|con|plugin_tingbok_ballots.named_vote.named_vote_ballot_id_person_id_voter_ballot_id_person_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.named_vote",
+				"n|sch|plugin_tingbok_ballots",
+				"n|tbl|plugin_tingbok_ballots.voter",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.named_vote.ballot_id",
+				"n|col|plugin_tingbok_ballots.named_vote.person_id",
+				"n|col|plugin_tingbok_ballots.voter.ballot_id",
+				"n|col|plugin_tingbok_ballots.voter.person_id",
+				"e|uniqueness|plugin_tingbok_ballots.voter.ballot_id.person_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "spent_token"],
+			"writes": [
+				"s|fk|plugin_tingbok_ballots.spent_token.spent_token_ballot_id_ballot_id_fkey",
+				"n|fk|plugin_tingbok_ballots.spent_token.spent_token_ballot_id_ballot_id_fkey",
+				"e|fk|plugin_tingbok_ballots.spent_token.spent_token_ballot_id_ballot_id_fkey",
+				"n|con|plugin_tingbok_ballots.spent_token.spent_token_ballot_id_ballot_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.spent_token",
+				"n|sch|plugin_tingbok_ballots",
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.spent_token.ballot_id",
+				"n|col|plugin_tingbok_ballots.ballot.id",
+				"e|uniqueness|plugin_tingbok_ballots.ballot.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "voter"],
+			"writes": [
+				"s|fk|plugin_tingbok_ballots.voter.voter_ballot_id_ballot_id_fkey",
+				"n|fk|plugin_tingbok_ballots.voter.voter_ballot_id_ballot_id_fkey",
+				"e|fk|plugin_tingbok_ballots.voter.voter_ballot_id_ballot_id_fkey",
+				"n|con|plugin_tingbok_ballots.voter.voter_ballot_id_ballot_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.voter",
+				"n|sch|plugin_tingbok_ballots",
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.voter.ballot_id",
+				"n|col|plugin_tingbok_ballots.ballot.id",
+				"e|uniqueness|plugin_tingbok_ballots.ballot.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_ballots",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"name": "ballot",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"name": "named_vote",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"name": "spent_token",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"name": "voter",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "id",
+			"type": "uuid",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "motion_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "subject_ref",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "question",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "mode",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "state",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "'open'",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "weighted",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "vote_time",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "opened_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "opened_by",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "closes_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "closed_at",
+			"type": "timestamp with time zone",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "closed_by",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "heads",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "weight",
+			"type": "bigint",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "for",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "against",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "abstain",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "weighted_votes",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "public_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "sealed_key",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "written",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "id",
+			"type": "uuid",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "gen_random_uuid()",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "ballot_id",
+			"type": "uuid",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "option",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "by_editor",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "spent_token",
+			"name": "ballot_id",
+			"type": "uuid",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "spent_token",
+			"name": "token",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "ballot_id",
+			"type": "uuid",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "heads",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "weight",
+			"type": "bigint",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "represented",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "issued",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_open_motion",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "motion_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": "\"state\" = 'open'",
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_open_subject",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "subject_ref",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": "\"state\" = 'open'",
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_protocol",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "named_vote_ballot_id_person_id_voter_ballot_id_person_id_fkey",
+			"nameExplicit": false,
+			"columns": ["ballot_id", "person_id"],
+			"schemaTo": "plugin_tingbok_ballots",
+			"tableTo": "voter",
+			"columnsTo": ["ballot_id", "person_id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "spent_token",
+			"name": "spent_token_ballot_id_ballot_id_fkey",
+			"nameExplicit": false,
+			"columns": ["ballot_id"],
+			"schemaTo": "plugin_tingbok_ballots",
+			"tableTo": "ballot",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "voter_ballot_id_ballot_id_fkey",
+			"nameExplicit": false,
+			"columns": ["ballot_id"],
+			"schemaTo": "plugin_tingbok_ballots",
+			"tableTo": "ballot",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "named_vote_pkey",
+			"columns": ["ballot_id", "person_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "spent_token",
+			"name": "spent_token_pkey",
+			"columns": ["ballot_id", "token"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "voter",
+			"name": "voter_pkey",
+			"columns": ["ballot_id", "person_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "named_vote_id_key",
+			"nameExplicit": false,
+			"columns": ["id"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_subject",
+			"value": "(\"subject_ref\" IS NULL) = (\"protocol_id\" IS NOT NULL AND \"motion_id\" IS NOT NULL)",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_mode",
+			"value": "\"mode\" IN ('counts', 'roll-call', 'named', 'secret')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_state",
+			"value": "\"state\" IN ('open', 'closed', 'cancelled')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "ballot",
+			"name": "ballot_key",
+			"value": "(\"sealed_key\" IS NOT NULL) = (\"mode\" = 'secret' AND \"state\" = 'open')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_ballots",
+			"table": "named_vote",
+			"name": "named_vote_option",
+			"value": "\"option\" IN ('for', 'against', 'abstain')",
+			"entityType": "checks"
+		}
+	]
+}

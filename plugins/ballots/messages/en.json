@@ -1,0 +1,196 @@
+{
+	"title": "Ballots",
+	"description": "Votes on motions during a meeting: counted in the room, by roll call, or on people's own devices, by name or in secret.",
+	"heading": {
+		"message": "Votes",
+		"description": "The heading of the page and of the panel with the votes of a protocol."
+	},
+	"option_for": {
+		"message": "For",
+		"description": "An option of a vote, on a button."
+	},
+	"option_against": {
+		"message": "Against",
+		"description": "An option of a vote, on a button."
+	},
+	"option_abstain": {
+		"message": "Abstain",
+		"description": "An option of a vote, on a button."
+	},
+	"mode_counts": {
+		"message": "Count in the room",
+		"description": "A way to vote."
+	},
+	"mode_counts_hint": "You count raised hands or ballot papers and enter the numbers. The protocol gets the numbers.",
+	"mode_roll_call": {
+		"message": "Roll call",
+		"description": "A way to vote: the minute taker calls each voter."
+	},
+	"mode_roll_call_hint": "You call the voters one by one and enter what they say. The protocol gets the names.",
+	"mode_named": {
+		"message": "On devices, by name",
+		"description": "A way to vote."
+	},
+	"mode_named_hint": "Everyone votes on their own device, and you can enter votes for others. The protocol gets the names.",
+	"mode_secret": {
+		"message": "On devices, in secret",
+		"description": "A way to vote."
+	},
+	"mode_secret_hint": "Everyone votes on their own device, and you can add votes on paper. The protocol gets only the numbers, and nobody's vote is stored with their name.",
+	"problem_locked": "The protocol is published, so nothing can be voted on in it any more.",
+	"problem_gone": "This motion is not in the protocol any more.",
+	"problem_decided": "The protocol already says whether this motion was accepted. Remove the status from the motion to vote again.",
+	"problem_no_voters": "The attendance lists nobody who may vote right now. Record who is present first, or count in the room.",
+	"problem_too_many_voters": "A motion can list 200 names at most, and there are more voters. Vote in secret or count in the room.",
+	"problem_same_name": "Two voters have the same name and could not be told apart in the protocol. Give one of them a handle.",
+	"problem_weighted": "The category of this motion counts vote weights, and a weight could give away who voted how. Vote by name or count in the room.",
+	"problem_too_many_proxies": "One person represents too many others for a secret vote on devices.",
+	"problem_already_open": "There is already an open vote on this motion.",
+	"counts_text": {
+		"message": "{$for :integer} for, {$against :integer} against, {$abstain :integer} abstentions",
+		"description": "The result of a vote."
+	},
+	"weighted_text": {
+		"message": "By weight (for/against/abstain): {$votes}",
+		"description": "votes are three numbers, such as 120/30/10."
+	},
+	"vote_on": {
+		"message": "Vote on {$id}",
+		"description": "A link under a motion in the preview; id is its number, such as M-12."
+	},
+	"open_now": {
+		"message": "{$id} is being voted on.",
+		"description": "id is the number of a motion."
+	},
+	"turnout": "{$voted :integer} of {$heads :integer} votes cast.",
+	"vote_now": {
+		"message": "Vote now",
+		"description": "The link from the protocol to the page where a voter votes."
+	},
+	"open_page": "Go to the votes",
+	"back_to_protocol": "Back to the protocol",
+	"load_failed": "The votes could not be loaded. What you see may be out of date.",
+	"none": "There are no votes here yet.",
+	"vote_heading": {
+		"message": "Vote on {$id}",
+		"description": "The heading of one vote; id is the number of the motion."
+	},
+	"state_open": {
+		"message": "Open",
+		"description": "The state of a vote."
+	},
+	"state_closed": {
+		"message": "Closed",
+		"description": "The state of a vote."
+	},
+	"write_failed": "The result could not be written into the protocol. The protocol may be published, or the motion may be gone.",
+	"write_pending": "The result is being written into the protocol.",
+	"write_again": "Write it now",
+	"confirm_vote": {
+		"message": "Vote “{$option}” on {$id}?",
+		"description": "option is For, Against or Abstain; id is the number of the motion."
+	},
+	"confirm_vote_button": "Cast this vote",
+	"confirm_vote_text": "Your vote is final. You cannot change it afterwards.",
+	"paper_of": "Vote {$number :integer} of {$count :integer}: you also vote for the people you represent, each vote on its own.",
+	"vote_for_others": "Your vote counts {$heads :integer} times: for you and the people you represent.",
+	"vote_prompt": "How do you vote?",
+	"your_vote": {
+		"message": "Your vote on {$id}",
+		"description": "The name of the group of vote buttons, for screen readers."
+	},
+	"secret_note": "This vote is secret. It is sent without your name, and only this browser can cast it. Do not clear its data until you have voted.",
+	"voted": "Your vote has been cast.",
+	"collecting": "Preparing your ballot paper…",
+	"papers_elsewhere": "Your ballot paper for this vote is in another browser or on another device. You can only vote there.",
+	"papers_failed": "Your ballot paper could not be prepared.",
+	"try_again": "Try again",
+	"vote_failed": "No answer arrived, so it is not certain that your vote was counted. Vote again: it counts only once.",
+	"vote_closed": "Your vote was not counted, because the vote is over or you may not vote in it.",
+	"count_keys": "On one of the large buttons, the keys 1, 2 and 3 add a vote, and Backspace takes the last one back.",
+	"add_one": {
+		"message": "{$option} +1",
+		"description": "A large button that adds one vote for an option."
+	},
+	"undo": "Take the last one back",
+	"roll_call_keys": "On the buttons of a voter, the keys 1, 2 and 3 choose an option and go on to the next voter.",
+	"voter_heads": {
+		"message": "{$name} ({$heads :integer} votes)",
+		"description": "Somebody who also votes for people they represent."
+	},
+	"status_voted": {
+		"message": "Has voted",
+		"description": "Beside a voter who voted on their own device."
+	},
+	"status_papers": {
+		"message": "votes on a device",
+		"description": "Beside the name of a voter in a secret vote."
+	},
+	"no_account": {
+		"message": "no account",
+		"description": "Beside the name of a voter who cannot vote on a device."
+	},
+	"enter_for_others": "Enter the votes of people who do not vote on a device.",
+	"enter_refused": "This vote was not stored. The person may have voted in the meantime.",
+	"on_paper": "Up to {$count :integer} votes can be cast on paper, by voters who do not vote on a device.",
+	"paper_votes": "Votes on paper",
+	"votes_in_room": "Votes in the room",
+	"weights": "Votes by weight",
+	"weights_hint": "The category of this motion counts vote weights. Enter the sum of the weights for each option.",
+	"voters": {
+		"message": "Voters ({$heads :integer} votes)",
+		"description": "Opens the list of the people who may vote."
+	},
+	"voters_fixed": "Who may vote is fixed when the vote opens. To add someone who arrives later, discard the vote and open it again.",
+	"not_a_number": "Enter whole numbers only, with six digits at most.",
+	"too_many_on_paper": "These are more votes on paper than there are voters without a device.",
+	"already_over": "This vote is already over.",
+	"change_failed": "That did not work. Try again.",
+	"more_votes_than_voters": "You counted {$votes :integer} votes, but the attendance lists only {$heads :integer} at the start of the vote.",
+	"close_vote": "Close the vote",
+	"cancel_vote": "Discard the vote",
+	"confirm_close": {
+		"message": "Close the vote on {$id}?",
+		"description": "id is the number of the motion."
+	},
+	"confirm_close_text": "Nobody can vote after that, and the result is written into the protocol.",
+	"confirm_cancel": {
+		"message": "Discard the vote on {$id}?",
+		"description": "id is the number of the motion."
+	},
+	"confirm_cancel_text": "All votes cast so far are deleted, and the protocol stays as it is.",
+	"new_vote": "New vote",
+	"motion": "Motion",
+	"motion_choice": {
+		"message": "{$id}: {$text}",
+		"description": "An entry of the list of motions: the number and the start of the text."
+	},
+	"motion_voted": {
+		"message": "{$id}: {$text} (has votes, which are replaced)",
+		"description": "An entry of the list of motions, for a motion with votes in the protocol."
+	},
+	"no_motions": "There is no undecided motion to vote on. A new motion gets its number when the protocol is saved.",
+	"how": "How to vote",
+	"no_attendance": "The attendance lists nobody who may vote right now, so you can only count in the room.",
+	"open_vote": "Open the vote",
+	"dataset_votes": {
+		"message": "Named votes",
+		"description": "A set of data, in the lists of the retention rules and the person export."
+	},
+	"export_voted": {
+		"message": "Voted in a named vote that closed on {$at :datetime}",
+		"description": "A heading in the export of a person's data."
+	},
+	"export_represented": {
+		"message": "Represented in a named vote that closed on {$at :datetime}",
+		"description": "A heading in the export of a person's data."
+	},
+	"export_question": {
+		"message": "Text",
+		"description": "The text that was voted on."
+	},
+	"export_option": "Vote",
+	"export_motion": "Motion",
+	"export_protocol": "Protocol",
+	"export_weight": "Weight"
+}

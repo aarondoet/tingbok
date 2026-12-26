@@ -1,0 +1,656 @@
+import { defineServer } from "@tingbok/plugin-sdk";
+import type { PluginDb, PluginExports } from "@tingbok/plugin-sdk";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import { eq } from "drizzle-orm";
+import * as v from "valibot";
+import {
+	type BallotView,
+	castInput,
+	castOutput,
+	declared,
+	type OpenProblem,
+	PAPERS_MAX,
+} from "./actions.ts";
+import { registerDatasets } from "./datasets.ts";
+import {
+	type BallotRow,
+	cancelBallot,
+	castPaper,
+	closeBallot,
+	type Closing,
+	enterVote,
+	issuePapers,
+	type Loaded,
+	loadBallots,
+	openBallot,
+	votedHeads,
+	voteNamed,
+} from "./engine.ts";
+import manifest from "./manifest.ts";
+import {
+	areDistinct,
+	compactOf,
+	type Counts,
+	isNamed,
+	type Mode,
+	NAMES_MAX,
+	namesOf,
+	voteTimeOf,
+} from "./model.ts";
+import { ballot, type Written } from "./schema.ts";
+import type {
+	BallotEvent,
+	BallotsExports,
+	BallotSummary,
+	Voter,
+} from "./types.ts";
+
+/** Running a vote writes into the protocol. */
+const PERMISSION_EDIT = "core:protocol.edit";
+const PERMISSION_READ = "core:protocol.read";
+
+const LOCKED = ["publishing", "published"];
+
+type Actor = {
+	kind: "user" | "token" | "system" | "anonymous";
+	id?: string;
+};
+type Person = NonNullable<
+	Awaited<ReturnType<PluginExports["builtin:people"]["getPerson"]>>
+>;
+
+const countsOf = (row: BallotRow): Counts => ({
+	for: row.for,
+	against: row.against,
+	abstain: row.abstain,
+});
+
+const eventOf = (row: BallotRow): BallotEvent => ({
+	ballotId: row.id,
+	...(row.protocolId === null ? {} : { protocolId: row.protocolId }),
+	...(row.motionId === null ? {} : { motionId: row.motionId }),
+	...(row.subjectRef === null ? {} : { ref: row.subjectRef }),
+});
+
+export default defineServer({
+	manifest,
+	actions: declared,
+	pages: { "/votes": { load: "overview" } },
+	setup: (ctx) => {
+		registerDatasets(ctx.datasets);
+
+		// Required dependencies: they run whenever this plugin does.
+		const people = () => ctx.plugins.get("builtin:people")!;
+		const attendance = () => ctx.plugins.get("builtin:attendance")!;
+		const motions = () => ctx.plugins.get("builtin:motions")!;
+
+		const eventSchema = v.object({
+			ballotId: v.string(),
+			protocolId: v.optional(v.string()),
+			motionId: v.optional(v.string()),
+			ref: v.optional(v.string()),
+		});
+		const opened = ctx.events.define("ballot.opened", eventSchema);
+		const closed = ctx.events.define("ballot.closed", eventSchema);
+		const cancelled = ctx.events.define("ballot.cancelled", eventSchema);
+
+		const rowOf = async (db: PluginDb, ballotId: string) => {
+			const [row] = await db
+				.select()
+				.from(ballot)
+				.where(eq(ballot.id, ballotId));
+			return row;
+		};
+
+		/** Whether a ballot is one of the protocol the permission was checked for. */
+		const isOf = async (
+			db: PluginDb,
+			{ protocol, ballot: ballotId }: { protocol: string; ballot: string },
+		) => (await rowOf(db, ballotId))?.protocolId === protocol;
+
+		/** The person of an account, if it has one. */
+		const personOf = async (actor: Actor): Promise<string | undefined> =>
+			actor.kind === "user"
+				? (await people().personOfUser(actor.id!))?.personId
+				: undefined;
+
+		/** What a motion lists for a person, as its proposers are written. */
+		const writtenName = (person: Person) => person.handle ?? person.displayName;
+
+		/**
+		 * Who may vote in a protocol now: the voters of its attendance at the time of the vote, with the people they
+		 * hold a proxy for.
+		 */
+		const electorateOf = async (
+			protocolId: string,
+			typeId: string,
+			date: Temporal.PlainDate | Temporal.PlainDateTime,
+		) => {
+			const now = Temporal.Now.instant();
+			const voteTime = voteTimeOf(
+				date,
+				now,
+				await ctx.time.getTimezone({
+					protocol: { id: protocolId },
+					meetingType: { id: typeId },
+				}),
+			);
+			const present = await attendance().votersNow(protocolId, voteTime);
+			const voters: (Voter & { person: Person })[] = [];
+			for (const { person, heads, weight, represented } of present) {
+				voters.push({
+					personId: person.personId,
+					heads,
+					weight,
+					represented: represented.map((entry) => entry.personId),
+					person: (await people().getPerson(person))!,
+				});
+			}
+			return { now, voteTime, voters };
+		};
+
+		const voterView = async (
+			person: Person,
+			{ heads, weight }: { heads: number; weight: number },
+		) => ({
+			personId: person.personId,
+			name: person.displayName,
+			heads,
+			weight,
+			hasAccount: (await people().userIdOf(person.personId)) !== undefined,
+		});
+
+		// -- What a reader sees ---------------------------------------------------------------------------
+
+		const viewOf = async (
+			loaded: Loaded,
+			{ personId, canEdit }: { personId: string | undefined; canEdit: boolean },
+		): Promise<BallotView> => {
+			const { ballot: row, voters } = loaded;
+			const isOpen = row.state === "open";
+			const own = voters.find((entry) => entry.personId === personId);
+			const onDevices = row.mode === "named" || row.mode === "secret";
+			const view: BallotView = {
+				id: row.id,
+				motionId: row.motionId!,
+				question: row.question,
+				mode: row.mode,
+				state: row.state as "open" | "closed",
+				...(row.voteTime === null ? {} : { voteTime: row.voteTime }),
+				weighted: row.weighted,
+				heads: row.heads,
+				voted: votedHeads(loaded),
+			};
+			if (!isOpen) {
+				return {
+					...view,
+					result: {
+						counts: countsOf(row),
+						...(row.weighted && row.weightedVotes !== null
+							? { weightedVotes: row.weightedVotes }
+							: {}),
+					},
+					written: row.written!,
+				};
+			}
+			if (own !== undefined && onDevices) {
+				view.mine = {
+					personId: own.personId,
+					heads: own.heads,
+					status:
+						own.vote === undefined && own.issued === null ? "open" : "done",
+					...(row.publicKey === null ? {} : { publicKey: row.publicKey }),
+				};
+			}
+			if (canEdit) {
+				view.voters = [];
+				for (const entry of voters) {
+					const person = await people().getPerson(entry);
+					if (person === undefined) continue;
+					view.voters.push({
+						...(await voterView(person, entry)),
+						// The row's own person, also after a merge: it is what the vote is entered for.
+						personId: entry.personId,
+						status:
+							entry.issued !== null
+								? "papers"
+								: entry.vote === undefined
+									? "missing"
+									: entry.vote.byEditor
+										? "entered"
+										: "voted",
+						...(entry.vote?.byEditor === true
+							? { option: entry.vote.option }
+							: {}),
+					});
+				}
+				view.voters.sort((a, b) => a.name.localeCompare(b.name));
+			}
+			return view;
+		};
+
+		ctx.actions.define("overview", {
+			...declared.overview,
+			permission: PERMISSION_READ,
+			protocol: "protocol",
+			handler: async ({ protocol }, { db, actor }) => {
+				const summary = await ctx.protocols.get(protocol);
+				if (summary === undefined) {
+					return { live: false, canEdit: false, ballots: [] };
+				}
+				const canEdit = await ctx.access.canEdit(actor, protocol);
+				const readsAll =
+					canEdit || (await ctx.access.canReadInternal(actor, protocol));
+				const personId = await personOf(actor);
+				const ballots: BallotView[] = [];
+				for (const loaded of await loadBallots(db, { protocolId: protocol })) {
+					if (loaded.ballot.state === "cancelled") continue;
+					// Who reads only the public version sees the ballots they vote in, and no others.
+					if (
+						!readsAll &&
+						!loaded.voters.some((entry) => entry.personId === personId)
+					) {
+						continue;
+					}
+					ballots.push(await viewOf(loaded, { personId, canEdit }));
+				}
+				return {
+					slug: summary.slug,
+					live: !LOCKED.includes(summary.status),
+					canEdit,
+					ballots,
+				};
+			},
+		});
+
+		// -- Opening --------------------------------------------------------------------------------------
+
+		ctx.actions.define("prepare", {
+			...declared.prepare,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async ({ protocol }) => {
+				const summary = (await ctx.protocols.get(protocol))!;
+				const { voters } = await electorateOf(
+					protocol,
+					summary.typeId,
+					summary.date,
+				);
+				return {
+					locked: LOCKED.includes(summary.status),
+					motions: (await motions().motionsIn(protocol)).map(
+						({ status, ...motion }) => ({
+							...motion,
+							decided: status !== undefined,
+						}),
+					),
+					voters: await Promise.all(
+						voters.map((entry) => voterView(entry.person, entry)),
+					),
+				};
+			},
+		});
+
+		/** Why these voters cannot vote this way. */
+		const problemOf = (
+			mode: Mode,
+			voters: readonly (Voter & { person: Person })[],
+			weighted: boolean,
+		): OpenProblem | undefined => {
+			if (mode === "counts") return undefined;
+			if (voters.length === 0) return "no-voters";
+			if (mode === "secret") {
+				if (weighted) return "weighted";
+				return voters.some((entry) => entry.heads > PAPERS_MAX)
+					? "too-many-proxies"
+					: undefined;
+			}
+			if (voters.length > NAMES_MAX) return "too-many-voters";
+			return areDistinct(voters.map(({ person }) => writtenName(person)))
+				? undefined
+				: "same-name";
+		};
+
+		ctx.actions.define("open", {
+			...declared.open,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async ({ protocol, motion, mode }, { db, actor }) => {
+				const summary = (await ctx.protocols.get(protocol))!;
+				if (LOCKED.includes(summary.status)) return { problem: "locked" };
+				const found = (await motions().motionsIn(protocol)).find(
+					(entry) => entry.motionId === motion,
+				);
+				if (found === undefined) return { problem: "gone" };
+				if (found.status !== undefined) return { problem: "decided" };
+				const { now, voteTime, voters } = await electorateOf(
+					protocol,
+					summary.typeId,
+					summary.date,
+				);
+				const problem = problemOf(mode, voters, found.weighted);
+				if (problem !== undefined) return { problem };
+				const ballotId = await openBallot(db, ctx.secrets, {
+					subject: { kind: "motion", protocolId: protocol, motionId: motion },
+					question: found.body,
+					mode,
+					voters,
+					weighted: found.weighted,
+					voteTime,
+					openedBy: actor.id,
+					now,
+				});
+				if (ballotId === undefined) return { problem: "already-open" };
+				await opened.emit(db, {
+					ballotId,
+					protocolId: protocol,
+					motionId: motion,
+				});
+				await ctx.audit.write(db, {
+					action: "ballot.opened",
+					subject: protocol,
+					data: { motion, mode },
+					actor,
+				});
+				return {};
+			},
+		});
+
+		// -- Voting ---------------------------------------------------------------------------------------
+
+		ctx.actions.define("vote", {
+			...declared.vote,
+			permission: PERMISSION_READ,
+			protocol: "protocol",
+			handler: async (input, { db, actor }) => {
+				const personId = await personOf(actor);
+				if (personId === undefined) return { outcome: "not-a-voter" };
+				if (!(await isOf(db, input))) return { outcome: "closed" };
+				return {
+					outcome: await voteNamed(db, {
+						ballotId: input.ballot,
+						personId,
+						option: input.option,
+					}),
+				};
+			},
+		});
+
+		ctx.actions.define("enter", {
+			...declared.enter,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async (input, { db }) =>
+				(await isOf(db, input))
+					? {
+							outcome: await enterVote(db, {
+								ballotId: input.ballot,
+								personId: input.person,
+								option: input.option,
+							}),
+						}
+					: { outcome: "closed" },
+		});
+
+		// Nothing is logged or audited when somebody collects papers or uses one: a time would help to match them.
+		ctx.actions.define("papers", {
+			...declared.papers,
+			permission: PERMISSION_READ,
+			protocol: "protocol",
+			handler: async (input, { db, actor }) => {
+				const personId = await personOf(actor);
+				if (personId === undefined) return { outcome: "not-a-voter" };
+				if (!(await isOf(db, input))) return { outcome: "closed" };
+				return issuePapers(db, ctx.secrets, {
+					ballotId: input.ballot,
+					personId,
+					blinded: input.blinded,
+				});
+			},
+		});
+
+		/*
+		 * The votes of a secret ballot. The route is public, because the browser sends them without its session: the
+		 * signature on the paper is what lets a vote count. There is no limit per address, since counting one would
+		 * store the address of a voter with the time of the vote.
+		 */
+		ctx.routes.add({
+			method: "POST",
+			path: "/cast",
+			auth: "public",
+			input: castInput,
+			output: castOutput,
+			handler: async ({ ballot: ballotId, ...paper }, { db }) => ({
+				outcome: await castPaper(db, { ballotId, ...paper }),
+			}),
+		});
+
+		// -- Closing --------------------------------------------------------------------------------------
+
+		/** Closes a ballot and tells everyone; what follows from it happens after the change is stored. */
+		const close = async (db: PluginDb, closing: Closing) => {
+			const result = await closeBallot(db, closing);
+			if (result.outcome === "closed") {
+				await closed.emit(db, eventOf(result.ballot));
+			}
+			return result;
+		};
+
+		ctx.actions.define("close", {
+			...declared.close,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async (input, { db, actor }) => {
+				if (!(await isOf(db, input))) return { outcome: "gone" };
+				const result = await close(db, {
+					ballotId: input.ballot,
+					counts: input.counts,
+					weightedVotes: input.weightedVotes,
+					closedBy: actor.id,
+					now: Temporal.Now.instant(),
+				});
+				if (result.outcome === "closed") {
+					await ctx.audit.write(db, {
+						action: "ballot.closed",
+						subject: input.protocol,
+						data: {
+							motion: result.ballot.motionId,
+							mode: result.ballot.mode,
+							votes: compactOf(countsOf(result.ballot)),
+						},
+						actor,
+					});
+				}
+				return { outcome: result.outcome };
+			},
+		});
+
+		const cancel = async (
+			db: PluginDb,
+			ballotId: string,
+			closedBy?: string,
+		) => {
+			const now = Temporal.Now.instant();
+			if (!(await cancelBallot(db, { ballotId, closedBy, now }))) return false;
+			await cancelled.emit(db, eventOf((await rowOf(db, ballotId))!));
+			return true;
+		};
+
+		ctx.actions.define("cancel", {
+			...declared.cancel,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async (input, { db, actor }) => {
+				if (
+					!(await isOf(db, input)) ||
+					!(await cancel(db, input.ballot, actor.id))
+				) {
+					return { outcome: "gone" };
+				}
+				await ctx.audit.write(db, {
+					action: "ballot.cancelled",
+					subject: input.protocol,
+					actor,
+				});
+				return { outcome: "done" };
+			},
+		});
+
+		// -- The result in the protocol -------------------------------------------------------------------
+
+		/** The votes as the motion lists them: names of a named ballot, else the counts. */
+		const votesOf = async ({ ballot: row, voters }: Loaded) => {
+			if (!isNamed(row.mode)) return compactOf(countsOf(row));
+			const votes = [];
+			for (const { personId, vote } of voters) {
+				const person = await people().getPerson({ personId });
+				votes.push({
+					// Closing keeps only the voters who voted.
+					option: vote!.option,
+					name: person === undefined ? personId : writtenName(person),
+				});
+			}
+			return namesOf(votes);
+		};
+
+		/**
+		 * Writes the result of a closed ballot into its motion, once. A protocol that takes no more changes, or lost
+		 * the motion, leaves the result `failed`; anything else is thrown and tried again. Runs in a transaction: the
+		 * lock on the ballot makes two attempts at the same time wait for each other.
+		 */
+		const writeResult = async (
+			db: PluginDb,
+			ballotId: string,
+		): Promise<boolean> => {
+			await db
+				.select({ id: ballot.id })
+				.from(ballot)
+				.where(eq(ballot.id, ballotId))
+				.for("no key update");
+			const [loaded] = await loadBallots(db, { ballotId });
+			if (loaded === undefined || loaded.ballot.written === null) return false;
+			const { ballot: row } = loaded;
+			if (row.written === "written") return true;
+			const protocolId = row.protocolId!;
+			const summary = await ctx.protocols.get(protocolId);
+			let written: Written = "failed";
+			if (summary !== undefined && summary.status !== "published") {
+				const { found } = await motions().recordVote({
+					protocolId,
+					motionId: row.motionId!,
+					votes: await votesOf(loaded),
+					// Named votes get their weights from the attendance, like any vote of a motion.
+					...(isNamed(row.mode) || row.weightedVotes === null
+						? {}
+						: { weightedVotes: row.weightedVotes }),
+					...(row.voteTime === null ? {} : { time: row.voteTime }),
+					actor: { kind: "system" },
+				});
+				if (found) written = "written";
+			}
+			await db.update(ballot).set({ written }).where(eq(ballot.id, ballotId));
+			return written === "written";
+		};
+
+		// The page asks for this itself once the ballot is closed (`write`), since an event can take a minute to
+		// arrive. The event writes the result when nobody did.
+		ctx.hooks.after("tingbok:ballots/ballot.closed", async ({ ballotId }) => {
+			await ctx.db.transaction((tx) => writeResult(tx, ballotId));
+		});
+
+		ctx.actions.define("write", {
+			...declared.write,
+			permission: PERMISSION_EDIT,
+			protocol: "protocol",
+			handler: async (input, { db }) => ({
+				written:
+					(await isOf(db, input)) && (await writeResult(db, input.ballot)),
+			}),
+		});
+
+		// A deleted protocol keeps no ballots.
+		ctx.hooks.after("protocol.delete", async ({ protocolId }) => {
+			await ctx.db.delete(ballot).where(eq(ballot.protocolId, protocolId));
+		});
+
+		// -- Ballots that close by themselves -------------------------------------------------------------
+
+		ctx.jobs.define<{ ballotId: string }>("close-due", async ({ ballotId }) => {
+			await ctx.db.transaction((tx) =>
+				close(tx, { ballotId, now: Temporal.Now.instant() }),
+			);
+		});
+		const scheduleClosing = (ballotId: string, closesAt: Temporal.Instant) =>
+			ctx.jobs.enqueue(
+				"close-due",
+				{ ballotId },
+				{ key: ballotId, startAfter: closesAt },
+			);
+		// The job is queued as soon as the ballot is stored; the event does it again in case that got lost.
+		ctx.hooks.after("tingbok:ballots/ballot.opened", async ({ ballotId }) => {
+			const row = await rowOf(ctx.db, ballotId);
+			if (row?.state !== "open" || row.closesAt === null) return;
+			await scheduleClosing(ballotId, row.closesAt);
+		});
+
+		// -- The engine for other plugins -----------------------------------------------------------------
+
+		const summaryOf = (loaded: Loaded): BallotSummary => {
+			const { ballot: row } = loaded;
+			return {
+				ballotId: row.id,
+				state: row.state,
+				mode: row.mode,
+				heads: row.heads,
+				weight: row.weight,
+				voted: votedHeads(loaded),
+				...(row.publicKey === null ? {} : { publicKey: row.publicKey }),
+				...(row.state === "closed"
+					? {
+							result: {
+								counts: countsOf(row),
+								...(row.weightedVotes === null
+									? {}
+									: { weightedVotes: row.weightedVotes }),
+							},
+						}
+					: {}),
+			};
+		};
+
+		const exported: BallotsExports = {
+			open: async ({ ref, ...input }) => {
+				const ballotId = await ctx.db.transaction(async (tx) => {
+					const id = await openBallot(tx, ctx.secrets, {
+						...input,
+						subject: { kind: "other", ref },
+						now: Temporal.Now.instant(),
+					});
+					if (id !== undefined) await opened.emit(tx, { ballotId: id, ref });
+					return id;
+				});
+				if (ballotId === undefined) return undefined;
+				if (input.closesAt !== undefined) {
+					await scheduleClosing(ballotId, input.closesAt);
+				}
+				return { ballotId };
+			},
+			get: async (ballotId) => {
+				const [loaded] = await loadBallots(ctx.db, { ballotId });
+				return loaded === undefined ? undefined : summaryOf(loaded);
+			},
+			vote: (input) => ctx.db.transaction((tx) => voteNamed(tx, input)),
+			issue: (input) =>
+				ctx.db.transaction((tx) => issuePapers(tx, ctx.secrets, input)),
+			cast: (input) => ctx.db.transaction((tx) => castPaper(tx, input)),
+			close: async (ballotId) =>
+				(
+					await ctx.db.transaction((tx) =>
+						close(tx, { ballotId, now: Temporal.Now.instant() }),
+					)
+				).outcome,
+			cancel: (ballotId) => ctx.db.transaction((tx) => cancel(tx, ballotId)),
+		};
+		return exported;
+	},
+});

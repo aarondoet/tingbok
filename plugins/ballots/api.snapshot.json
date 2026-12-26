@@ -1,0 +1,40 @@
+{
+	"api": {
+		"actions": {
+			"cancel": "core:protocol.edit",
+			"close": "core:protocol.edit",
+			"enter": "core:protocol.edit",
+			"open": "core:protocol.edit",
+			"overview": "core:protocol.read",
+			"papers": "core:protocol.read",
+			"prepare": "core:protocol.edit",
+			"vote": "core:protocol.read",
+			"write": "core:protocol.edit"
+		},
+		"events": {
+			"ballot.cancelled": "event",
+			"ballot.closed": "event",
+			"ballot.opened": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {
+				"cancel": "(ballotId: string) => Promise<boolean>",
+				"cast": "(input: { ballotId: string; token: string; signature: string; option: \"for\" | \"against\" | \"abstain\"; }) => Promise<CastOutcome>",
+				"close": "(ballotId: string) => Promise<\"closed\" | \"gone\" | \"too-many\">",
+				"get": "(ballotId: string) => Promise<BallotSummary | undefined>",
+				"issue": "(input: { ballotId: string; personId: string; blinded: readonly string[]; }) => Promise<IssueOutcome>",
+				"open": "(input: { ref: string; question: string; mode: \"named\" | \"secret\"; voters: readonly Voter[]; closesAt?: Instant | undefined; }) => Promise<{ ballotId: string; } | undefined>",
+				"vote": "(input: { ballotId: string; personId: string; option: \"for\" | \"against\" | \"abstain\"; }) => Promise<VoteOutcome>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {},
+		"ruleActions": {},
+		"settings": {},
+		"syntax": {}
+	},
+	"id": "tingbok:ballots",
+	"version": "0.0.0"
+}
