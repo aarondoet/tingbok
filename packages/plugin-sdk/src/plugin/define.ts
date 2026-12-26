@@ -11,7 +11,7 @@ import type {
 	ServerContext,
 	SettingsSchemas,
 } from "./context.ts";
-import type { CallerExports, PluginExports } from "./exports.ts";
+import type { CallerExports } from "./exports.ts";
 import { type PluginManifest, validateManifest } from "./manifest.ts";
 
 /** Validates the manifest (an invalid one is a `ManifestValidationError`) and returns it typed. */
@@ -84,9 +84,11 @@ export interface ServerEntry<
  * A plugin's server entry. `manifest` is the plugin's manifest: its `env` and `secrets` type `ctx.env`, and a name
  * it does not declare is a type error. The host reads the manifest itself, so the entry does not need it to run.
  */
+// No constraint on `E`: a setup that returns nothing must infer `void`, not the union of every plugin's exports
+// (the constraint's fallback, which would leak into every plugin's API snapshot).
 export function defineServer<
 	S extends SettingsSchemas = SettingsSchemas,
-	E extends PluginExports[keyof PluginExports] | undefined = undefined,
+	E = undefined,
 	A extends ActionDeclarations = ActionDeclarations,
 	Env extends PluginEnvSchemas = Record<never, never>,
 	Secrets extends PluginEnvSchemas = Record<never, never>,
@@ -124,8 +126,7 @@ export interface ClientEntry<E> {
 	readonly setup: Setup<ClientContext, E>;
 }
 
-// No constraint on `E`: a setup that returns nothing must infer `void`, not the union of every plugin's client
-// exports (the constraint's fallback, which would leak into every plugin's API snapshot).
+// No constraint on `E`, as for `defineServer`.
 export function defineClient<E = undefined>(
 	setup: Setup<ClientContext, E>,
 ): ClientEntry<E> {

@@ -267,6 +267,21 @@ export default {
 		expect(exportMembers(program, paths[0]!)).toEqual({});
 	});
 
+	it("has no members for a server entry that returns nothing, also when another plugin declares its exports", () => {
+		const sdk = join(import.meta.dirname, "../plugin");
+		const { paths, program } = programOf({
+			"none.ts": `
+import { defineServer } from "${sdk}/define.ts";
+declare module "${sdk}/exports.ts" {
+	interface PluginExports {
+		"builtin:other": { theirs(): string };
+	}
+}
+export default defineServer({ manifest: {}, actions: {}, setup: () => {} });`,
+		});
+		expect(exportMembers(program, paths[0]!)).toEqual({});
+	});
+
 	it("records a value that is not an object as one member", () => {
 		const { paths, program } = programOf({
 			"never.ts":
