@@ -369,6 +369,47 @@ Deine Komponente bekommt dieselben Props und die ersetzte Komponente als `Origin
 
 Eine Ersetzung wird auch auf dem Server ausgegeben und muss deshalb ohne JavaScript funktionieren. Die Knöpfe und Links einer Protokollseite (starten, zusammenstellen, veröffentlichen, Fassungen, Downloads) gehören nicht zum Kopf; eine Ersetzung kann sie also nicht entfernen. Willst du einer Seite nur etwas hinzufügen, ist ein Slot wie `protocol.header` einfacher.
 
+## Die Editoren erweitern
+
+`ctx.ui.editor.extension({ visual, source })` erweitert den visuellen Editor, den Quelltexteditor oder beide. Jeder Teil ist ein eigenes Modul mit einer Funktion als Standardexport. Die App lädt es, wenn ein Editor dieser Art geöffnet wird; die Bibliotheken der Editoren liegen also nicht auf jeder Seite:
+
+```ts
+// client.ts
+ui.editor.extension({
+	visual: () => import("./visual.ts"),
+	source: () => import("./source.ts"),
+});
+```
+
+```ts
+// visual.ts
+import {
+	pmKeymap,
+	type VisualEditorSetup,
+} from "@tingbok/plugin-sdk/editor";
+
+const setup: VisualEditorSetup = ({ announce }) => ({
+	plugins: [
+		pmKeymap.keymap({
+			"Mod-Shift-y": () => {
+				announce(m.done());
+				return true;
+			},
+		}),
+	],
+});
+export default setup;
+```
+
+- **Importiere die Bibliotheken aus `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` und weitere) und nur in diesen Modulen. ProseMirror und CodeMirror vergleichen Klassen; eine zweite Kopie funktioniert deshalb nicht.
+- **Die Funktion bekommt** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (frage jedes Mal, es ändert sich), `announce(message)` für Screenreader und im visuellen Editor `setField(getPos, key, value)`, das ein Feld des Blocks schreibt, den eine Knotenansicht zeigt.
+- **Der visuelle Teil liefert** `plugins` (ProseMirror-Plugins: Tasten, Dekorationen, eigener Zustand) und `nodeViews` (deine eigene Ansicht eines Blocktyps, nach seinem `lang`, anstelle des erzeugten Formulars).
+- **Der Quelltextteil liefert** eine CodeMirror-Erweiterung. Sie kommt nach denen der App; umgib sie mit `cmState.Prec`, wenn sie zuerst kommen muss.
+- **Der Markdown-Text ist das Dokument.** Eine Erweiterung kann keine Knoten- oder Auszeichnungstypen hinzufügen, und ein ProseMirror-Plugin mit `appendTransaction` oder `filterTransaction` wird abgelehnt. Um den Text zu ändern, sende eine Transaktion über die Ansicht; sie wird wie eine Eingabe in den Text geschrieben, und das Rückgängigmachen der App nimmt sie zurück.
+- **Eine Erweiterung, die sich nicht laden oder einfügen lässt, wird weggelassen**, mit einem Fehler in der Konsole des Browsers, und der Editor funktioniert ohne sie. Ein Plugin, das erst später scheitert, während jemand schreibt, wird nicht abgefangen; teste es also.
+
+`ctx.ui.editor.fieldWidget(lang, field, component)` ersetzt das Bedienelement eines Felds in dem Formular, das der visuelle Editor für einen Blocktyp zeigt, deinen oder den eines anderen Plugins. Die Komponente bekommt `FieldWidgetProps`: Gib deinem Eingabefeld die `id`, damit die Beschriftung des Formulars zu ihm gehört, zeige `value` und rufe `onchange` mit dem neuen Wert auf (`undefined` entfernt das Feld). Der Wert kommt aus dem Text und kann deshalb jeden Typ haben. Scheitert die Komponente, zeigt das Formular sein eigenes Bedienelement.
+
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.

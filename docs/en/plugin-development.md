@@ -369,6 +369,47 @@ Your component gets the same props, and the component it replaces as `Original`.
 
 An override is rendered on the server too, so it must work without JavaScript. The buttons and links of a protocol's page (start, compile, publish, versions, downloads) are not part of the header, so an override cannot remove them. For something that only adds to a page, a slot such as `protocol.header` is simpler.
 
+## Extending the editors
+
+`ctx.ui.editor.extension({ visual, source })` adds to the visual editor, the source editor or both. Each part is a module of its own with a function as its default export. The app loads it when an editor of that kind opens, so the editor libraries are not on every page:
+
+```ts
+// client.ts
+ui.editor.extension({
+	visual: () => import("./visual.ts"),
+	source: () => import("./source.ts"),
+});
+```
+
+```ts
+// visual.ts
+import {
+	pmKeymap,
+	type VisualEditorSetup,
+} from "@tingbok/plugin-sdk/editor";
+
+const setup: VisualEditorSetup = ({ announce }) => ({
+	plugins: [
+		pmKeymap.keymap({
+			"Mod-Shift-y": () => {
+				announce(m.done());
+				return true;
+			},
+		}),
+	],
+});
+export default setup;
+```
+
+- **Import the libraries from `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` and others), and only in these modules. ProseMirror and CodeMirror compare classes, so a second copy of them does not work.
+- **The setup function gets** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (ask each time, it changes), `announce(message)` for screen readers and, in the visual editor, `setField(getPos, key, value)`, which writes a field of the block a node view shows.
+- **The visual part returns** `plugins` (ProseMirror plugins: keys, decorations, state of your own) and `nodeViews` (your own view of a block type, by its `lang`, in place of the generated form).
+- **The source part returns** a CodeMirror extension. It comes after the app's own, so wrap it in `cmState.Prec` when it must come first.
+- **The Markdown text is the document.** An extension cannot add node or mark types, and a ProseMirror plugin with `appendTransaction` or `filterTransaction` is refused. To change the text, dispatch a transaction on the view; it is written into the text like the user's own edits, and the app's undo takes it back.
+- **An extension that cannot be loaded or added is left out**, with an error in the browser's console, and the editor works without it. A plugin that fails later, while somebody types, is not caught, so test it.
+
+`ctx.ui.editor.fieldWidget(lang, field, component)` replaces the control of one field in the form the visual editor shows for a block type, yours or another plugin's. The component gets `FieldWidgetProps`: give your input the `id`, so that the form's label names it, show `value`, and call `onchange` with the new one (`undefined` removes the field). The value comes from the text, so it can be of any type. When the component fails, the form shows its own control.
+
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.
