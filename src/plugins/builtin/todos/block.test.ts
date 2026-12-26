@@ -1,6 +1,8 @@
 import { safeParse } from "valibot";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
 import {
+	explicitReminder,
 	isReminder,
 	listOf,
 	parseDate,
@@ -53,6 +55,25 @@ describe("the fields of a todo", () => {
 		expect(isReminder("2026-12-24 18:00")).toBe(true);
 		expect(isReminder("2026-12-24 25:00")).toBe(false);
 		expect(isReminder("+2y")).toBe(false);
+	});
+});
+
+describe("the fixed time of a relative reminder", () => {
+	const from = Temporal.Instant.from("2026-03-28T17:00:00Z");
+	const at = (value: unknown) => explicitReminder(value, from, "Europe/Berlin");
+
+	it("adds the offset in the protocol's zone, also across a change of the clocks", () => {
+		expect(at("+30m")).toBe("2026-03-28 18:30");
+		// The clocks go forward in the night: a day keeps the time of day, 24 hours do not.
+		expect(at("+1d")).toBe("2026-03-29 18:00");
+		expect(at("+24h")).toBe("2026-03-29 19:00");
+		expect(at("+2w")).toBe("2026-04-11 18:00");
+	});
+
+	it("is nothing for any other value", () => {
+		for (const value of ["2026-12-24", "+2y", "", undefined, 10]) {
+			expect(at(value)).toBeUndefined();
+		}
 	});
 });
 

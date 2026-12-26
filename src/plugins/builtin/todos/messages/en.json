@@ -4,6 +4,8 @@
 	"permission_read": "See todos",
 	"insert_todo": "Todo",
 	"insert_todos": "List of todos",
+	"remind_relative": "Relative times are calculated from the moment the protocol becomes a draft, not now.",
+	"remind_convert": "Convert to explicit time",
 	"setting_carry_over": "Carried over into a new protocol",
 	"setting_carry_open": "Open todos",
 	"setting_carry_in_progress": "Todos in progress",

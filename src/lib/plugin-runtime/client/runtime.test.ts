@@ -307,7 +307,7 @@ describe("overrides, navigation, renderers and editor extensions", () => {
 	});
 
 	it("collects editor extensions with their plugin", () => {
-		const extension = { name: "highlight" };
+		const extension = { visual: async () => ({ default: () => ({}) }) };
 		const runtime = new ClientRuntime([
 			plugin("builtin:one", "1.0.0", (ctx) =>
 				ctx.ui.editor.extension(extension),
@@ -316,6 +316,29 @@ describe("overrides, navigation, renderers and editor extensions", () => {
 		expect(runtime.editorExtensions()).toEqual([
 			{ plugin: "builtin:one", extension },
 		]);
+	});
+
+	it("gives a field the control of the last plugin that names it", () => {
+		const [a, b, c] = [page("a"), page("b"), page("c")];
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) => {
+				ctx.ui.editor.fieldWidget("todo", "due", a);
+				ctx.ui.editor.fieldWidget("todo", "remind", b);
+			}),
+			plugin("builtin:two", "1.0.0", (ctx) =>
+				ctx.ui.editor.fieldWidget("todo", "due", c),
+			),
+		]);
+		expect(runtime.fieldWidget("todo", "due")).toEqual({
+			plugin: "builtin:two",
+			component: c,
+		});
+		expect(runtime.fieldWidget("todo", "remind")).toEqual({
+			plugin: "builtin:one",
+			component: b,
+		});
+		expect(runtime.fieldWidget("todo", "status")).toBeUndefined();
+		expect(runtime.fieldWidget("motion", "due")).toBeUndefined();
 	});
 });
 

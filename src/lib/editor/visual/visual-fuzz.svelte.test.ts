@@ -9,7 +9,8 @@
  */
 import * as Y from "@y/y";
 import { describe, expect, it } from "vitest";
-import { EditorView } from "@tiptap/pm/view";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet, EditorView } from "@tiptap/pm/view";
 import { random } from "../../../../tests/collab/harness.ts";
 import { VisualBridge } from "../bridge/bridge.ts";
 import { createSessionUndo } from "../undo.ts";
@@ -145,8 +146,14 @@ function sourceStep(client: Client, next: () => number): void {
 	}
 }
 
+/** Changes an extension wants to make once the current step is over. */
+const queued: (() => void)[] = [];
+
 /** Runs one seeded run and checks the invariants at its end. */
-function runSeed(seed: number): void {
+function runSeed(
+	seed: number,
+	plugins: (view: () => EditorView) => readonly Plugin[] = () => [],
+): void {
 	const next = random(seed);
 	const [a, b] = pair(seed);
 	const host = document.createElement("div");
@@ -159,6 +166,7 @@ function runSeed(seed: number): void {
 		},
 	});
 	a.bridge.subscribe(() => view.updateState(a.bridge.state));
+	a.bridge.setPlugins(plugins(() => view));
 	for (let step = 0; step < STEPS; step += 1) {
 		const roll = next();
 		if (roll < 0.3) visualStep(view, next);
@@ -168,11 +176,13 @@ function runSeed(seed: number): void {
 		else if (roll < 0.62) a.bridge.redo();
 		else if (roll < 0.9) deliver(a, next);
 		else deliver(b, next);
+		for (const change of queued.splice(0)) change();
 	}
 	// Drain the network, then exchange the states, as a reconnect does.
 	while (a.inbox.length > 0 || b.inbox.length > 0) {
 		deliver(a, next);
 		deliver(b, next);
+		for (const change of queued.splice(0)) change();
 	}
 	Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc), NETWORK);
 	Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc), NETWORK);
@@ -188,6 +198,58 @@ describe("the convergence fuzz through the editor", () => {
 	for (const seed of SEEDS) {
 		it(`converges for seed ${seed}`, () => {
 			runSeed(seed);
+		});
+	}
+});
+
+/** What an extension of a plugin may do: state and decorations of its own, and changes it dispatches. */
+function extension(seed: number) {
+	return (view: () => EditorView): Plugin[] => {
+		const next = random(seed + 1000);
+		let changing = false;
+		const key = new PluginKey<number>("acme");
+		return [
+			new Plugin<number>({
+				key,
+				state: {
+					init: () => 0,
+					apply: (tr, count) => (tr.docChanged ? count + 1 : count),
+				},
+				props: {
+					decorations: (state) =>
+						DecorationSet.create(
+							state.doc,
+							Array.from({ length: state.doc.childCount }, (_, index) =>
+								Decoration.widget(
+									state.doc.resolve(0).posAtIndex(index, 0),
+									() => document.createElement("i"),
+								),
+							),
+						),
+				},
+				view: () => ({
+					update(current, before) {
+						if (changing || current.state.doc.eq(before.doc)) return;
+						if (next() > 0.1) return;
+						changing = true;
+						// Not inside the update: the bridge may still be taking in a change of the text.
+						queued.push(() => {
+							view().dispatch(
+								view().state.tr.insertText("x", randomPosition(view(), next)),
+							);
+							changing = false;
+						});
+					},
+				}),
+			}),
+		];
+	};
+}
+
+describe("the convergence fuzz with an extension of a plugin", () => {
+	for (const seed of SEEDS) {
+		it(`converges for seed ${seed}`, () => {
+			runSeed(seed, extension(seed));
 		});
 	}
 });

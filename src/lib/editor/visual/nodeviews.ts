@@ -8,7 +8,12 @@
  * The views touch the document only through ProseMirror transactions; the bridge writes them.
  */
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import type { EditorView, NodeView } from "@tiptap/pm/view";
+import type {
+	EditorView,
+	NodeView,
+	NodeViewConstructor,
+} from "@tiptap/pm/view";
+import type { MountWidget } from "./field-widget.svelte.ts";
 import type { GenericSchema } from "valibot";
 import { m } from "#lib/i18n/generated/messages.js";
 import { type FormField, formFieldsOf } from "#lib/syntax/frontmatter-edit.ts";
@@ -17,7 +22,6 @@ import { PROTOCOL_FRONT_MATTER, typeNodeName } from "../bridge/schema.ts";
 import { agendaCount, agendaPositionAt } from "./positions.ts";
 import type { FoldControls } from "./folding.ts";
 import {
-	type AssistFor,
 	type WriteFrontMatter,
 	frontMatterForm,
 	frontMatterOf,
@@ -32,6 +36,9 @@ export type NodeViewFactory = (
 	getPos: () => number | undefined,
 ) => NodeView;
 
+/** Node views by a name: the node type's in the editor, the block type's `lang` in an extension. */
+export type NodeViews = Readonly<Record<string, NodeViewConstructor>>;
+
 /** What a node view calls the editor for: an agenda item moved to a position. */
 export interface NodeViewActions {
 	/** Moves the agenda item at a block index to an agenda position. */
@@ -42,11 +49,8 @@ export interface NodeViewActions {
 	readonly fold: FoldControls;
 	/** Writes one key of a front matter through the structured-edit path (ADR 0052). */
 	editFrontMatter: WriteFrontMatter;
-	/**
-	 * The wall-clock time a relative reminder offset (`+10h`) stands for, if the text is one. Without it
-	 * the form of a `todo` block offers no conversion.
-	 */
-	explicitReminder?(offset: string): string | undefined;
+	/** The plugin's control of a field in the form of a block type, if one has any. */
+	fieldWidget?(lang: string, key: string): MountWidget | undefined;
 	/** The schema of the protocol's own front matter; without one its form has no fields. */
 	readonly protocolSchema?: GenericSchema;
 	/** Whether the agenda's order is locked for this user: its move controls are then disabled. */
@@ -385,19 +389,31 @@ export function nodeViewsFor(
 	return views;
 }
 
-/** Under a `todo` block's relative `remind`: when it counts from, and the button that fixes the time. */
-function reminderAssist(actions: NodeViewActions): AssistFor {
-	return (key, value) => {
-		const offset = typeof value === "string" ? value : "";
-		if (key !== "remind" || actions.explicitReminder?.(offset) === undefined) {
-			return undefined;
-		}
-		return {
-			hint: m.visual_editor_remind_relative(),
-			label: m.visual_editor_remind_convert(),
-			value: () => actions.explicitReminder?.(offset),
+/**
+ * The host's node views with those of a plugin in place of them, by the `lang` of the block type. A plugin's view
+ * that fails gives way to the host's, so the block stays readable and editable.
+ */
+export function withNodeViews(
+	host: NodeViews,
+	own: NodeViews,
+	failed: (error: unknown) => void,
+): NodeViews {
+	const views: Record<string, NodeViewConstructor> = { ...host };
+	for (const [lang, view] of Object.entries(own)) {
+		const name = typeNodeName(lang);
+		const original = host[name];
+		// A block type that is not enabled now has no node, so there is nothing to show.
+		if (original === undefined) continue;
+		views[name] = (...args) => {
+			try {
+				return view(...args);
+			} catch (error) {
+				failed(error);
+				return original(...args);
+			}
 		};
-	};
+	}
+	return views;
 }
 
 /** The node view of a block type: its form and its body. */
@@ -413,7 +429,7 @@ export function typeNodeView(
 		fields,
 		(key, value) =>
 			writeFrontMatterKey(view, getPos, actions.editFrontMatter, key, value),
-		lang === "todo" ? reminderAssist(actions) : undefined,
+		(key) => actions.fieldWidget?.(lang, key),
 	);
 	form.sync(frontMatterOf(node));
 	const { dom, contentDOM, chip } = blockView(
@@ -450,6 +466,9 @@ export function typeNodeView(
 			return (
 				!contentDOM.contains(mutation.target) && mutation.target !== contentDOM
 			);
+		},
+		destroy() {
+			form.destroy();
 		},
 	};
 }

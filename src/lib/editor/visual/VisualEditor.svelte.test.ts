@@ -5,7 +5,9 @@ import {
 	encodeAwarenessUpdate,
 } from "@y/protocols/awareness";
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { EditorView } from "@tiptap/pm/view";
+import { describe, expect, it, vi } from "vitest";
+import type { UiExtensions, VisualEditorContext } from "@tingbok/plugin-sdk";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import {
@@ -16,7 +18,12 @@ import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
 import Marker from "../../../../tests/helpers/plugin-client/Text.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
-import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
+import FieldProbe from "../../../../tests/helpers/plugin-client/FieldProbe.svelte";
+import {
+	runtimeWithEditor,
+	runtimeWithSlots,
+} from "../../../../tests/helpers/plugin-client/slots.ts";
+import { pmState, pmView } from "@tingbok/plugin-sdk/editor";
 import { icons } from "@tingbok/plugin-sdk/ui";
 import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -1496,5 +1503,160 @@ describe("the tools of plugins in the visual editor", () => {
 		toolButton(container, "Force").click();
 		await settle();
 		expect(ytext.toString()).toBe("Body");
+	});
+});
+
+describe("VisualEditor, extended by plugins", () => {
+	const TODO = "## One\n\n```todo\n---\nstatus: open\n---\nCall Max\n```\n";
+	const show = async (
+		register: (editor: UiExtensions["editor"]) => void,
+		extra: Record<string, unknown> = {},
+	) => {
+		const { ytext, awareness } = room(TODO);
+		const props = {
+			ytext,
+			awareness,
+			registry,
+			user,
+			locale: "en",
+			timeZone: "UTC",
+			protocolId: "p-1",
+			...extra,
+		};
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWithEditor(register),
+				target: VisualEditor as never,
+				props,
+			},
+		});
+		await settle();
+		return { screen, props, ytext, container: screen.container as HTMLElement };
+	};
+	const marked = (name: string) =>
+		new pmState.Plugin({
+			key: new pmState.PluginKey(name),
+			props: { attributes: { [`data-${name}`]: "" } },
+		});
+
+	it("adds their plugins and views of block types, with what they need to know", async () => {
+		let context: VisualEditorContext | undefined;
+		const { container, ytext, screen, props } = await show((editor) =>
+			editor.extension({
+				visual: async () => ({
+					default: (given) => {
+						context = given;
+						return {
+							plugins: [marked("acme")],
+							nodeViews: {
+								todo: (_node, _view, getPos) => {
+									const dom = document.createElement("button");
+									dom.textContent = "Finish";
+									dom.onclick = () => given.setField(getPos, "status", "done");
+									return { dom };
+								},
+							},
+						};
+					},
+				}),
+			}),
+		);
+		expect(contentOf(container).hasAttribute("data-acme")).toBe(true);
+		expect(context).toMatchObject({
+			protocolId: "p-1",
+			locale: "en",
+			timeZone: "UTC",
+		});
+		expect(context!.isReadOnly()).toBe(false);
+		context!.announce("Said by a plugin");
+		await expect
+			.element(screen.getByText("Said by a plugin"))
+			.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Finish" }).click();
+		expect(ytext.toString()).toBe(TODO.replace("open", "done"));
+		// `render` takes a lone `props` as the wrapper of the props, so the component's own `props` stands inside it.
+		await screen.rerender({
+			props: { props: { ...props, readOnly: true } },
+		} as never);
+		expect(context!.isReadOnly()).toBe(true);
+	});
+
+	it("leaves out what does not work, and keeps the rest and the editor", async () => {
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		const plugin = marked("acme");
+		const { container, ytext } = await show((editor) => {
+			editor.extension({
+				visual: async () => ({ default: () => ({ plugins: [plugin] }) }),
+			});
+			// The same key twice cannot be used in one editor.
+			editor.extension({
+				visual: async () => ({
+					default: () => ({ plugins: [plugin, marked("twice")] }),
+				}),
+			});
+			editor.extension({
+				visual: async () => ({
+					default: () => ({
+						nodeViews: {
+							todo: () => {
+								throw new Error("no view");
+							},
+						},
+					}),
+				}),
+			});
+		});
+		const content = contentOf(container);
+		expect(content.hasAttribute("data-acme")).toBe(true);
+		expect(content.hasAttribute("data-twice")).toBe(false);
+		expect(content.querySelector(".visual-form")).not.toBeNull();
+		expect(log.mock.calls.map(([, error]) => (error as Error).message)).toEqual(
+			[expect.stringContaining("keyed plugin"), "no view"],
+		);
+		log.mockRestore();
+		content.focus();
+		await userEvent.keyboard("x");
+		await settle();
+		expect(ytext.toString()).toContain("x");
+	});
+
+	it("does not add an extension that arrives after the editor is gone", async () => {
+		let arrive = () => {};
+		const setup = vi.fn(() => ({ plugins: [marked("late")] }));
+		const { screen, container } = await show((editor) =>
+			editor.extension({
+				visual: () =>
+					new Promise((resolve) => {
+						arrive = () => resolve({ default: setup });
+					}),
+			}),
+		);
+		const content = contentOf(container);
+		await screen.unmount();
+		arrive();
+		await settle();
+		expect(setup).toHaveBeenCalled();
+		expect(content.hasAttribute("data-late")).toBe(false);
+	});
+
+	it("uses their control of a field, and the generated one without a protocol", async () => {
+		const register = (editor: UiExtensions["editor"]) =>
+			editor.fieldWidget("todo", "status", FieldProbe);
+		const { screen, ytext, container } = await show(register);
+		const field = screen.getByRole("textbox", { name: "status" });
+		await expect.element(field).toHaveValue("open");
+		await field.fill("done");
+		await userEvent.keyboard("{Tab}");
+		expect(ytext.toString()).toBe(TODO.replace("open", "done"));
+		await expectNoAxeViolations(container);
+		await screen.unmount();
+		const without = await show(register, { protocolId: undefined });
+		await expect
+			.element(without.screen.getByRole("combobox", { name: "status" }))
+			.toHaveValue("open");
+	});
+
+	it("shares its copies of the libraries with them", () => {
+		expect(pmView.EditorView).toBe(EditorView);
 	});
 });

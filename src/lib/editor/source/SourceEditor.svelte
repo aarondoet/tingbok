@@ -5,7 +5,7 @@
 	control is a button with its text, so the editor is operable from the keyboard alone.
 -->
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { getContext, onMount } from "svelte";
 	import type { CompletionSource } from "@codemirror/autocomplete";
 	import type { Awareness } from "@y/protocols/awareness";
 	import type * as Y from "@y/y";
@@ -17,7 +17,10 @@
 	import type { FoldStore } from "../fold.svelte.ts";
 	import type { AgendaLock } from "../agenda-lock.ts";
 	import { type AuthorSpan, authorLegend } from "./authorship.ts";
+	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { addEach, loadSourceExtensions, logFailure } from "../extensions.ts";
 	import SourceTool from "./SourceTool.svelte";
 	import {
 		createSourceEditor,
@@ -85,6 +88,10 @@
 	let host: HTMLDivElement | undefined = $state();
 	let editor: SourceEditor | undefined = $state();
 	let announcement = $state("");
+	const announce = (message: string) => {
+		announcement = message;
+	};
+	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 	let problems = $state(0);
 	let authorship = $state<AuthorSpan[] | null>(null);
 	let authorshipBusy = $state(false);
@@ -109,15 +116,37 @@
 			agendaLock,
 			onImageFiles,
 			foldIdPrefix: `${uid}-source-fold`,
-			announce: (message) => {
-				announcement = message;
-			},
+			announce,
 			onProblems: (count) => {
 				problems = count;
 			},
 		});
 		editor = created;
-		return () => created.destroy();
+		let open = true;
+		if (protocolId !== undefined && runtime !== undefined) {
+			void loadSourceExtensions(
+				runtime.editorExtensions(),
+				{
+					protocolId,
+					locale: lint.context.locale,
+					timeZone: lint.context.timeZone,
+					isReadOnly: () => readOnly,
+					announce,
+				},
+				logFailure,
+			).then((loaded) => {
+				if (!open) return;
+				addEach(
+					loaded,
+					(used) => created.setPluginExtensions(used.map(({ value }) => value)),
+					logFailure,
+				);
+			});
+		}
+		return () => {
+			open = false;
+			created.destroy();
+		};
 	});
 
 	// A request to go to a place in the text moves the cursor there.

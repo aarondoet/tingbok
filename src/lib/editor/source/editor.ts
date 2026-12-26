@@ -114,6 +114,8 @@ export type SourceEditor = {
 	goTo(offset: number): void;
 	/** Inserts Markdown as a block of its own after the block the cursor is in, unless the text is read-only. */
 	insertBlock(markdown: string): void;
+	/** Replaces what plugins add to the editor. */
+	setPluginExtensions(extensions: readonly Extension[]): void;
 	/** Makes the text read-only, or writable again. */
 	setReadOnly(readOnly: boolean): void;
 	/** Sets the agenda lock of this user (see `agendaLock`). */
@@ -193,6 +195,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 	const folds = options.folds ?? createFoldStore(ytext, registry);
 	awareness.setLocalStateField("user", options.user);
 	const readOnlyState = new Compartment();
+	const pluginState = new Compartment();
 	let readOnlyNow = options.readOnly ?? false;
 	let agendaLockNow = options.agendaLock;
 	let lastItems: ReturnType<typeof diagnosticItems> = [];
@@ -291,6 +294,7 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 					labelOf: labelsOf(registry),
 					announce: options.announce,
 				}),
+				pluginState.of([]),
 			],
 		}),
 	});
@@ -341,6 +345,9 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 				scrollIntoView: true,
 			});
 			view.focus();
+		},
+		setPluginExtensions(extensions) {
+			view.dispatch({ effects: pluginState.reconfigure([...extensions]) });
 		},
 		setAgendaLock(lock) {
 			agendaLockNow = lock;

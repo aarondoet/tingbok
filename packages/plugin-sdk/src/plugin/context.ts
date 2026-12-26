@@ -14,6 +14,7 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { EmptyRelations } from "drizzle-orm";
 import type { Component, Snippet } from "svelte";
 import type { Auth } from "../auth/index.ts";
+import type { EditorExtension } from "../editor/types.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
 import type {
@@ -929,6 +930,28 @@ export interface SettingWidgetProps {
 	onchange: (value: string) => void;
 }
 
+/** What the visual editor's form hands to the control of a field (see `ui.editor.fieldWidget`). */
+export interface FieldWidgetProps {
+	/** The id of your input: the form shows the field's label, which names the element with this id. */
+	id: string;
+	/**
+	 * The field's value as the front matter's YAML gives it, `undefined` when the field is missing. It follows the
+	 * text, also while others edit it, and may be of any type: a user can write anything into the text.
+	 */
+	value: unknown;
+	required: boolean;
+	/** Writes a new value into the text; `undefined` removes the field. */
+	onchange: (value: unknown) => void;
+	/** The protocol being edited. */
+	protocolId: string;
+	/** The locale of the page. */
+	locale: string;
+	/** The time zone of the protocol. */
+	timeZone: string;
+	/** When the protocol first became a draft, once it has. */
+	draftedAt?: Temporal.Instant;
+}
+
 /**
  * What the meeting type form hands to the components of its `type.form.section` slot. A section that keeps
  * its own settings registers a save with `registerSave`: the form saves the type first and, when that
@@ -1032,8 +1055,20 @@ export interface UiExtensions {
 	/** The control the settings form shows for a text field with `widget: name` (see `SettingWidgetProps`). */
 	settingWidget(name: string, component: Component<SettingWidgetProps>): void;
 	editor: {
-		/** A Tiptap or CodeMirror extension. */
-		extension(extension: unknown): void;
+		/**
+		 * Adds to the visual editor, the source editor or both. Each part is a module of its own, which the app
+		 * loads when an editor opens.
+		 */
+		extension(extension: EditorExtension): void;
+		/**
+		 * The control of one field in the form the visual editor shows for blocks of type `lang`, in place of the
+		 * one the field's schema gives. The last plugin that names the field wins.
+		 */
+		fieldWidget(
+			lang: string,
+			field: string,
+			component: Component<FieldWidgetProps>,
+		): void;
 	};
 	/** A preview or read-only renderer for a block type. */
 	render(lang: string, component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props

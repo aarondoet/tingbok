@@ -4,6 +4,8 @@
 	"permission_read": "Aufgaben sehen",
 	"insert_todo": "Aufgabe",
 	"insert_todos": "Aufgabenliste",
+	"remind_relative": "Relative Zeiten zählen ab dem Zeitpunkt, an dem das Protokoll zum Entwurf wird, nicht ab jetzt.",
+	"remind_convert": "In feste Zeit umwandeln",
 	"setting_carry_over": "In ein neues Protokoll übernommen",
 	"setting_carry_open": "Offene Aufgaben",
 	"setting_carry_in_progress": "Aufgaben in Arbeit",

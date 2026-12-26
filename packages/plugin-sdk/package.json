@@ -25,6 +25,10 @@
 			"svelte": "./src/client/index.ts",
 			"default": "./src/client/index.ts"
 		},
+		"./editor": {
+			"svelte": "./src/editor/index.ts",
+			"default": "./src/editor/index.ts"
+		},
 		"./i18n": {
 			"svelte": "./src/i18n/index.ts",
 			"default": "./src/i18n/index.ts"
@@ -69,6 +73,13 @@
 	},
 	"peerDependencies": {
 		"@aarondoet/svelte-enhanced-form": "^4.0.0",
+		"@codemirror/autocomplete": "^6.20.4",
+		"@codemirror/commands": "^6.11.2",
+		"@codemirror/language": "^6.13.1",
+		"@codemirror/lint": "^6.9.8",
+		"@codemirror/state": "^6.7.6",
+		"@codemirror/view": "^6.44.3",
+		"@tiptap/pm": "^3.35.2",
 		"drizzle-orm": "^1.0.0-rc.6",
 		"postgres": "^4.2.0",
 		"semver": "^7.6.0",
@@ -80,6 +91,27 @@
 		"vite": "^8.4.0"
 	},
 	"peerDependenciesMeta": {
+		"@codemirror/autocomplete": {
+			"optional": true
+		},
+		"@codemirror/commands": {
+			"optional": true
+		},
+		"@codemirror/language": {
+			"optional": true
+		},
+		"@codemirror/lint": {
+			"optional": true
+		},
+		"@codemirror/state": {
+			"optional": true
+		},
+		"@codemirror/view": {
+			"optional": true
+		},
+		"@tiptap/pm": {
+			"optional": true
+		},
 		"temporal-polyfill": {
 			"optional": true
 		},

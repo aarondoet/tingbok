@@ -10,6 +10,7 @@
  * export default defineClient((ctx) => { ctx.ui.navItem(…); });
  * ```
  */
+export type * from "./editor/types.ts";
 export type * from "./plugin/context.ts";
 export {
 	defineClient,

@@ -378,6 +378,7 @@
 				{goTo}
 				{attachments}
 				{tags}
+				draftedAt={draftedAt ?? undefined}
 				onUpload={canUpload ? uploadAttachments : undefined}
 			/>
 		{/if}
