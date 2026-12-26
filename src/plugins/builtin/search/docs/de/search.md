@@ -41,4 +41,4 @@ Ist die anonyme Suche eingeschaltet, können Besucherinnen und Besucher der öff
 
 Der Abschnitt **Suche** der Plugin-Einstellungen zeigt, wie viele Einträge jede Art hat und wann der Index zuletzt neu aufgebaut wurde. **Index neu aufbauen** baut den ganzen Index im Hintergrund neu auf; die Zahlen aktualisieren sich danach. Während des Neuaufbaus funktioniert die Suche weiter.
 
-Eine Änderung der **Sprache** einer Gremienart ändert, wie ihre Texte gestammt werden (Wortformen des Deutschen oder Englischen). Die Einträge werden im Hintergrund neu geschrieben, sodass die neue Sprache kurz nach der Änderung für alle Ergebnisse gilt.
+Alle, die einen Sitzungstyp verwalten, können seine **Sprache** im Abschnitt **Suche** auf der Seite des Sitzungstyps wählen; ohne Auswahl gilt die Standardsprache der Instanz. Eine Änderung bestimmt, wie seine Texte gestammt werden (Wortformen des Deutschen oder Englischen). Die Einträge werden im Hintergrund neu geschrieben, sodass die neue Sprache kurz nach der Änderung für alle Ergebnisse gilt.

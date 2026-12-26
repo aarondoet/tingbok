@@ -38,7 +38,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:search",
-	version: "0.1.0",
+	version: "0.2.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

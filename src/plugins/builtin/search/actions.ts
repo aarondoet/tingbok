@@ -4,6 +4,7 @@
  * lists, `from` and `to` dates, `page`, and `facet.<key>` with comma-separated values.
  */
 import * as v from "valibot";
+import { languageSchema } from "./language.ts";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -87,6 +88,21 @@ export const declared = {
 	rebuild: {
 		input: v.object({}),
 		output: v.object({ started: v.boolean() }),
+	},
+	/** The plugin's section of the meeting type form: the type's own language, absent for the instance's default. */
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: v.object({
+			language: v.optional(languageSchema),
+			defaultLanguage: languageSchema,
+		}),
+	},
+	saveTypeSettings: {
+		input: v.object({
+			typeId: v.string(),
+			language: v.optional(languageSchema),
+		}),
+		output: v.object({ saved: v.boolean() }),
 	},
 	/** Whether the public search page and its header field are offered: anonymous search is on and a type allows it. */
 	availability: {

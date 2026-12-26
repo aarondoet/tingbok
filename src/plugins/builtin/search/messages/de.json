@@ -48,5 +48,14 @@
 	"admin_rebuilt_never": "Der Index wurde noch nie neu aufgebaut.",
 	"admin_rebuild": "Index neu aufbauen",
 	"admin_rebuild_started": "Der Neuaufbau läuft. Die Zahlen aktualisieren sich danach.",
-	"loading": "Lädt …"
+	"loading": "Lädt …",
+	"type_settings_loading": "Die Sucheinstellungen werden geladen …",
+	"type_settings_load_failed": "Die Sucheinstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die Sucheinstellungen wurden gespeichert.",
+	"type_settings_save_failed": "Die Sucheinstellungen konnten nicht gespeichert werden.",
+	"type_language_default": {
+		"message": "Standard der Instanz ({$language})",
+		"description": "Die Auswahl, die die Sprache der Instanzeinstellungen übernimmt. {$language} ist der Name dieser Sprache."
+	},
+	"type_language_hint": "Wie Wörter in den Texten dieses Typs gefunden werden. Nach einer Änderung werden die Einträge im Hintergrund neu geschrieben."
 }
