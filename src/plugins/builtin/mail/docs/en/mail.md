@@ -24,7 +24,7 @@ Mail needs a mail server (SMTP). Without one, nothing is sent, and publishing st
 - **Dry run**: the mails are written to the log as *dry run* and nothing is sent. Use it to check the recipients before a live run.
 - **Templates**: a subject and a body for each language. A type with recipients needs one complete template, in English or in German; the other one is optional. A recipient gets the template in its own language when that is complete; otherwise the English one if it is complete, otherwise the German one.
 
-Templates use Liquid syntax. The variables are `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` or `internal`), `recipient.address` and `recipient.locale`. For example: `Minutes: {{ protocol.title }}`.
+Templates use Liquid syntax. The variables are `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` or `internal`), `recipient.address` and `recipient.locale`. For example: `Minutes: {{ protocol.title }}`. A template that cannot be rendered, for example because a tag is not closed or a filter does not exist, is refused with the reason at its field. A misspelled variable is not an error: it comes out empty. Templates cannot include files.
 
 ## What is sent
 
@@ -51,7 +51,7 @@ A meeting type can send mail from its **rules** (see the meeting type's rule edi
 - **Send an invitation** sends the meeting's agenda to its recipients when the rule fires. The agenda is the protocol's *public* version, so no internal part leaves the instance. Each invitation rule has its own recipients and its own subject and body.
 - **Send an agenda-lock notice** tells its recipients that the agenda is locked. Place it on a rule whose trigger is **After the agenda is locked**: it is sent once the agenda has been locked, after the rule's offset if it has one. It has its own recipients and text, too.
 
-Both rules use the same settings as the publish mailing: one line per recipient (an address or a handle), and a complete subject and body in English or German. The templates may also use `{{ agenda }}`, the public agenda text. Each invitation is queued once per rule run and recipient, so a rule that fires again queues nothing new. Mails are sent after the run has been saved.
+Both rules use the same settings as the publish mailing: one line per recipient (an address or a handle), and a complete subject and body in English or German. The templates may also use `{{ agenda }}`, the public agenda text. A rule with a template that cannot be rendered is not saved. Each invitation is queued once per rule run and recipient, so a rule that fires again queues nothing new. Mails are sent after the run has been saved.
 
 In the rule editor, **Preview** renders the invitation or notice for a protocol of the type in the language you choose, without sending anything. **Send a test to me** sends it to your own address, so you can check how it looks. Both need the permission to manage mail.
 

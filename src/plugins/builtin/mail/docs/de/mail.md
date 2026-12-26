@@ -24,7 +24,7 @@ Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nich
 - **Probelauf**: Die Mails werden als *Probelauf* im Protokoll eingetragen, und nichts wird gesendet. So lassen sich die Empfänger vor dem echten Versand prüfen.
 - **Vorlagen**: ein Betreff und ein Text je Sprache. Eine Sitzungsart mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
 
-Die Vorlagen verwenden die Liquid-Syntax. Die Variablen sind `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` oder `internal`), `recipient.address` und `recipient.locale`. Zum Beispiel: `Protokoll: {{ protocol.title }}`.
+Die Vorlagen verwenden die Liquid-Syntax. Die Variablen sind `protocol.id`, `protocol.slug`, `protocol.title`, `protocol.date`, `type.name`, `access` (`public` oder `internal`), `recipient.address` und `recipient.locale`. Zum Beispiel: `Protokoll: {{ protocol.title }}`. Eine Vorlage, die sich nicht rendern lässt, etwa weil ein Tag nicht geschlossen ist oder es einen Filter nicht gibt, wird mit dem Grund am Feld abgelehnt. Eine falsch geschriebene Variable ist kein Fehler: Sie bleibt leer. Vorlagen können keine Dateien einbinden.
 
 ## Was gesendet wird
 
@@ -51,7 +51,7 @@ Ein Sitzungstyp kann über seine **Regeln** Mails senden (siehe Regeleditor des 
 - **Einladung senden** schickt die Tagesordnung der Sitzung an ihre Empfänger, wenn die Regel auslöst. Die Tagesordnung ist die *öffentliche* Fassung des Protokolls, sodass kein interner Teil die Instanz verlässt. Jede Einladungsregel hat eigene Empfänger sowie einen eigenen Betreff und Text.
 - **Hinweis zur gesperrten Tagesordnung senden** teilt seinen Empfängern mit, dass die Tagesordnung gesperrt ist. Hänge sie an eine Regel mit dem Auslöser **Nachdem die Tagesordnung gesperrt wurde**: Sie wird nach der Sperre gesendet, nach dem Abstand der Regel, falls einer eingestellt ist. Auch sie hat eigene Empfänger und einen eigenen Text.
 
-Beide Regeln verwenden dieselben Einstellungen wie der Versand bei der Veröffentlichung: eine Zeile je Empfänger (eine Adresse oder ein Handle) sowie einen vollständigen Betreff und Text auf Englisch oder Deutsch. Die Vorlagen können außerdem `{{ agenda }}` verwenden, den öffentlichen Text der Tagesordnung. Jede Einladung wird je Regellauf und Empfänger einmal eingereiht; löst eine Regel erneut aus, wird nichts neu eingereiht. Die Mails werden nach dem Speichern des Laufs gesendet.
+Beide Regeln verwenden dieselben Einstellungen wie der Versand bei der Veröffentlichung: eine Zeile je Empfänger (eine Adresse oder ein Handle) sowie einen vollständigen Betreff und Text auf Englisch oder Deutsch. Die Vorlagen können außerdem `{{ agenda }}` verwenden, den öffentlichen Text der Tagesordnung. Eine Regel mit einer Vorlage, die sich nicht rendern lässt, wird nicht gespeichert. Jede Einladung wird je Regellauf und Empfänger einmal eingereiht; löst eine Regel erneut aus, wird nichts neu eingereiht. Die Mails werden nach dem Speichern des Laufs gesendet.
 
 Im Regeleditor rendert **Vorschau** die Einladung oder den Hinweis für ein Protokoll des Typs in der gewählten Sprache, ohne etwas zu senden. **Test an mich senden** schickt sie an deine eigene Adresse, damit du das Ergebnis prüfen kannst. Beides braucht die Berechtigung, E-Mails zu verwalten.
 
