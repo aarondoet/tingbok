@@ -23,7 +23,7 @@ The table holds the current versions; they were last updated on 2026-12-26 (`doc
 | Driver | `postgres` (postgres.js) | 4.4.0 | v4 line (since 2026-10-29); Drizzle detects v4 explicitly |
 | Jobs | `pg-boss` | 12.43.0 | brings its own `pg` pool |
 | Auth | `better-auth` | 1.7.32 | with `@better-auth/drizzle-adapter` 1.7.32, `@better-auth/api-key` 1.7.32; schema CLI is the `auth` package of the same version |
-| Collaboration | `@y/y` | 14.0.0-rc.30 (exact) | with `@y/protocols` 1.0.6-rc.1 and `@y/codemirror` 0.0.0-4 (exact); `lib0` 1.0.0-rc.37 |
+| Collaboration | `@y/y` | 14.0.0-rc.31 (exact) | with `@y/protocols` 1.0.6-rc.1 and `@y/codemirror` 0.0.0-4 (exact); `lib0` 1.0.0-rc.37 |
 | WebSocket | `ws` | 8.23.4 | |
 | Validation | `valibot` | 1.6.0 | `@valibot/to-json-schema` 1.8.1 |
 | Time | native `Temporal` | Node 26 | `temporal-polyfill` 1.0.9 for runtimes without it |

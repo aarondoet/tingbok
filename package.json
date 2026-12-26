@@ -100,7 +100,7 @@
 		"@xmldom/xmldom": "^0.9.12",
 		"@y/codemirror": "0.0.0-4",
 		"@y/protocols": "1.0.6-rc.1",
-		"@y/y": "14.0.0-rc.30",
+		"@y/y": "14.0.0-rc.31",
 		"axe-core": "^4.14.1",
 		"better-auth": "^1.7.29",
 		"devalue": "^6.0.4",

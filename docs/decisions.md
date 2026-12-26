@@ -142,7 +142,7 @@ Open questions are listed with their options in [`docs/open-questions.md`](open-
 
 ## Libraries
 
-- **Yjs 14 release candidates, pinned exactly** (2026-12-02): `@y/y` 14.0.0-rc.30 with `@y/protocols` and `@y/codemirror`. Yjs stays behind the `AttributionStore` interface until 14.0 is final. [ADR 0007](adr/0007-collaboration-server.md)
+- **Yjs 14 release candidates, pinned exactly** (2026-12-02): `@y/y` 14.0.0-rc.31 (since 2026-12-26) with `@y/protocols` and `@y/codemirror`. Yjs stays behind the `AttributionStore` interface until 14.0 is final. [ADR 0007](adr/0007-collaboration-server.md)
 - **In-repo IPP encoder** (2026-12-02): no usable npm library (`ipp` uses `arguments.callee`, `@sealsystems/ipp` depends on `moment`, `ipp-encoder` is unmaintained). A small RFC 8010 encoder, about 70 lines, listed in `docs/dependencies.md`; tested against CUPS' `ippeveprinter`.
 
 ## Stored files, observability, bus, plugins
