@@ -314,6 +314,37 @@ export default defineServer({
 ```
 
 A manifest without variables gives `ctx.env` no names.
+
+## Slots
+
+`ctx.ui.slot(name, component, { order, when })` in `defineClient` adds a component of yours to a place in the app. Several plugins can use the same slot; `order` sorts the entries, and `when` is a function that hides yours while it answers `false`. Slots are client components: they need JavaScript, and they load their data through your actions. The type `SlotProps` of the SDK lists every slot with its props, and `SlotComponent<"protocol.sidebar">` is the type of a component for one.
+
+| Slot | Where | Props |
+| --- | --- | --- |
+| `nav.main` | the search field of the navigation, for signed-in users | none |
+| `nav.user` | the menu of the signed-in user, before "Sign out" | `Item`: render each entry with it (`<Item href="…">…</Item>`), so it works with the menu's keys. The slot is rendered for wide and for small screens, so avoid fixed ids |
+| `dashboard.widget` | a section of the start page (also `ctx.ui.dashboardWidget`) | none |
+| `protocol.header` | below the title of a protocol's page | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.sidebar` | beside the text of a protocol's page, below it on small screens, with the editors and with the read-only view | as `protocol.header`, and `editing`: whether the editors are open |
+| `protocol.toolbar` | the actions above the text of a protocol's page | `protocolId`, `hasInternal`, `canEdit` |
+| `protocol.footer` | the end of a protocol's page, with the editors and with the read-only view | as `protocol.header` |
+| `protocol.view.footer` | directly below the read-only view | `protocolId`, `typeId`, `status`, `canEdit`: here whether the reader holds `core:protocol.edit`, whatever the status |
+| `editor.toolbar.insert` | the toolbar of the visual editor after the Insert menu, and the start of the source editor's | `protocolId`, `editor` (`visual` or `source`), `canEdit`, `Tool`, `insert` |
+| `editor.toolbar.extra` | the end of both toolbars | as `editor.toolbar.insert` |
+| `agenda.item.actions` | below the heading of each agenda item, in the read-only view and in the editors' preview (not in its public version) | `protocolId`, `anchor` (as `ctx.protocols.appendToItem` takes it), `title`, `canEdit` |
+| `block.actions:<lang>` | below a block of that type in the editors' preview | `protocolId`, `lang`, `source`, `attributes`, `body` |
+| `type.form.section` | a section of the meeting type form | `TypeFormSectionProps` |
+| `settings.admin`, `settings.user` | your section of the administration and of the user's settings (use `ctx.ui.settingsPanel`) | none |
+| `settings.widget:<name>` | the control of a setting (use `ctx.ui.settingWidget`) | `SettingWidgetProps` |
+| `docs.sidebar` | the end of the documentation's sidebar | none |
+| `public.header` | the header of the public pages | none |
+
+- **The rights are for display only.** `canEdit` and `canReadInternal` tell you what to show. Your actions check the rights again.
+- **Show nothing when there is nothing to show.** A reader without internal access sees the sidebar of a published protocol too. When your panel has nothing for them, render no element at all; the app hides the sidebar and an agenda item's actions when they are empty.
+- **Toolbar buttons** use the `Tool` you are given, so they look like the others and take part in the arrow keys: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` makes it a switch. `insert` puts Markdown as a block of its own after the block the cursor is in, and does nothing while the text is read-only.
+
+**Icons.** Wherever the SDK takes an `icon` (a navigation entry, a search result or badge, an entry of the Insert menu), it is either a name of the SDK's set (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` and others, see `icons` in `@tingbok/plugin-sdk/ui`) or the path data of your own drawing for a 16 × 16 view box, such as `"M2 2h12v12H2z"`. An unknown name draws nothing. An icon never carries the meaning alone. Your own components draw one with `<Icon name="star" />`.
+
 ## Navigation availability
 
 `ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.

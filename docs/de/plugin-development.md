@@ -315,6 +315,36 @@ export default defineServer({
 
 Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
+## Slots
+
+`ctx.ui.slot(name, component, { order, when })` in `defineClient` fügt eine Komponente deines Plugins an einer Stelle der App ein. Mehrere Plugins können denselben Slot nutzen; `order` sortiert die Einträge, und `when` ist eine Funktion, die deinen ausblendet, solange sie `false` liefert. Slots sind Client-Komponenten: Sie brauchen JavaScript und laden ihre Daten über deine Aktionen. Der Typ `SlotProps` des SDK nennt jeden Slot mit seinen Props, und `SlotComponent<"protocol.sidebar">` ist der Typ einer Komponente dafür.
+
+| Slot | Ort | Props |
+| --- | --- | --- |
+| `nav.main` | das Suchfeld der Navigation, für angemeldete Personen | keine |
+| `nav.user` | das Menü der angemeldeten Person, vor „Abmelden“ | `Item`: Stelle jeden Eintrag damit dar (`<Item href="…">…</Item>`), damit er mit den Tasten des Menüs funktioniert. Der Slot wird für breite und für schmale Bildschirme dargestellt; vermeide also feste IDs |
+| `dashboard.widget` | ein Abschnitt der Startseite (auch `ctx.ui.dashboardWidget`) | keine |
+| `protocol.header` | unter dem Titel einer Protokollseite | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.sidebar` | neben dem Text einer Protokollseite, auf schmalen Bildschirmen darunter, bei den Editoren und bei der Leseansicht | wie `protocol.header`, dazu `editing`: ob die Editoren geöffnet sind |
+| `protocol.toolbar` | die Aktionen über dem Text einer Protokollseite | `protocolId`, `hasInternal`, `canEdit` |
+| `protocol.footer` | das Ende einer Protokollseite, bei den Editoren und bei der Leseansicht | wie `protocol.header` |
+| `protocol.view.footer` | direkt unter der Leseansicht | `protocolId`, `typeId`, `status`, `canEdit`: hier, ob die lesende Person `core:protocol.edit` hat, unabhängig vom Status |
+| `editor.toolbar.insert` | die Werkzeugleiste des visuellen Editors nach dem Einfügen-Menü und der Anfang der Leiste des Quelltexteditors | `protocolId`, `editor` (`visual` oder `source`), `canEdit`, `Tool`, `insert` |
+| `editor.toolbar.extra` | das Ende beider Werkzeugleisten | wie `editor.toolbar.insert` |
+| `agenda.item.actions` | unter der Überschrift jedes Tagesordnungspunkts, in der Leseansicht und in der Vorschau der Editoren (nicht in deren öffentlicher Fassung) | `protocolId`, `anchor` (wie `ctx.protocols.appendToItem` ihn nimmt), `title`, `canEdit` |
+| `block.actions:<lang>` | unter einem Block dieses Typs in der Vorschau der Editoren | `protocolId`, `lang`, `source`, `attributes`, `body` |
+| `type.form.section` | ein Abschnitt im Formular des Sitzungstyps | `TypeFormSectionProps` |
+| `settings.admin`, `settings.user` | dein Abschnitt der Administration und der persönlichen Einstellungen (nutze `ctx.ui.settingsPanel`) | keine |
+| `settings.widget:<name>` | das Bedienelement einer Einstellung (nutze `ctx.ui.settingWidget`) | `SettingWidgetProps` |
+| `docs.sidebar` | das Ende der Seitenleiste der Dokumentation | keine |
+| `public.header` | der Kopf der öffentlichen Seiten | keine |
+
+- **Die Rechte dienen nur der Anzeige.** `canEdit` und `canReadInternal` sagen dir, was du zeigen sollst. Deine Aktionen prüfen die Rechte noch einmal.
+- **Zeige nichts, wenn es nichts zu zeigen gibt.** Auch wer keinen internen Zugriff hat, sieht die Seitenleiste eines veröffentlichten Protokolls. Hat dein Bereich nichts für diese Person, gib gar kein Element aus; die App blendet die Seitenleiste und die Aktionen eines Tagesordnungspunkts aus, wenn sie leer sind.
+- **Knöpfe der Werkzeugleisten** nutzen das übergebene `Tool`; so sehen sie aus wie die anderen und sind mit den Pfeiltasten erreichbar: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` macht daraus einen Schalter. `insert` setzt Markdown als eigenen Block hinter den Block mit der Schreibmarke und tut nichts, solange der Text schreibgeschützt ist.
+
+**Symbole.** Wo das SDK ein `icon` nimmt (ein Navigationseintrag, ein Suchergebnis oder dessen Kennzeichen, ein Eintrag des Einfügen-Menüs), ist es entweder ein Name aus dem Satz des SDK (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` und weitere, siehe `icons` in `@tingbok/plugin-sdk/ui`) oder die Pfaddaten einer eigenen Zeichnung für eine Fläche von 16 × 16, etwa `"M2 2h12v12H2z"`. Ein unbekannter Name zeichnet nichts. Ein Symbol trägt nie allein die Bedeutung. In eigenen Komponenten zeichnest du eines mit `<Icon name="star" />`.
+
 ## Verfügbarkeit in der Navigation
 
 `ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.

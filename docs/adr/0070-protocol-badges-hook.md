@@ -28,5 +28,5 @@ The state often refers to another protocol (the meeting that approved the minute
 - Badges work without JavaScript and in every theme and language, and they are part of the cached public page.
 - Plugins never build links to other protocols themselves, so they cannot leak the existence or address of a protocol a reader may not read.
 - The hook runs on every protocol page view: handlers must be quick (one indexed query). A failing handler is handled by the hooks engine like any collect handler.
-- The `protocol.header` slot stays declared and unrendered; client components that need an interactive header can still be added to it later.
+- The `protocol.header` slot stays declared and unrendered; client components that need an interactive header can still be added to it later. *Amended 2026-12-26 (B10): the app's protocol page renders the slot below the badges. Badges stay the way to show a state without JavaScript and on the public page.*
 - The SDK change is additive (a new hook point and type), a minor bump of the SDK's 0.x version, and changes the API snapshot.

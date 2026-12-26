@@ -201,6 +201,7 @@ A plugin contract that external plugins do not have to wait for, decided 2026-12
 | Task | Summary | Status | Notes |
 | --- | --- | --- | --- |
 | B9 | Contract guard | ✅ done | `tests/tooling/plugin-surface.test.ts` compares the plugin contract with what the host consumes; its list `GAPS` names what is open, with the task that closes it (B10 to B13). The conformance suite checks that `setup` defines every declared hook point, and the version check warns of one that is never fired. Removed: `ctx.permissions.can` and `require`, and the `before` step of `protocol.update-meta`, none of which ever worked. The API snapshots of todos and retention no longer list the exports of other plugins. The fixture `example-surface` uses each extension point. |
+| B10 | Slots | ✅ done | Rendered now: `nav.user`, `protocol.header`, `protocol.footer`, `editor.toolbar.insert`, `editor.toolbar.extra` and `agenda.item.actions`; the sidebar also stands beside the read-only view. `SlotProps` in the SDK types the props of every slot, and the developer guide lists them. Icons of navigation entries, search results and Insert menu entries are drawn (`Icon`, `iconPath`). `pdf.section` stays open for B13, where it becomes a server hook. |
 
 ## Official plugins
 
