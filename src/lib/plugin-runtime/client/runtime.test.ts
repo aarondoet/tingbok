@@ -257,10 +257,14 @@ describe("overrides, navigation, renderers and editor extensions", () => {
 		const a = page("a");
 		const b = page("b");
 		const runtime = new ClientRuntime([
-			plugin("builtin:one", "1.0.0", (ctx) => ctx.ui.override("TodoRow", a)),
-			plugin("builtin:two", "1.0.0", (ctx) => ctx.ui.override("TodoRow", b)),
+			plugin("builtin:one", "1.0.0", (ctx) =>
+				ctx.ui.override("ProtocolHeader", a),
+			),
+			plugin("builtin:two", "1.0.0", (ctx) =>
+				ctx.ui.override("ProtocolHeader", b),
+			),
 		]);
-		expect(runtime.overrides("TodoRow")).toEqual([
+		expect(runtime.overrides("ProtocolHeader")).toEqual([
 			{ plugin: "builtin:one", component: a },
 			{ plugin: "builtin:two", component: b },
 		]);

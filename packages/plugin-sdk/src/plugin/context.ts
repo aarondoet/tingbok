@@ -943,8 +943,7 @@ export interface TypeFormSectionProps {
 }
 
 /** Host components that may be replaced by `override`. */
-export type ReplaceableComponent =
-	"ProtocolHeader" | "ProtocolCard" | "TodoRow";
+export type ReplaceableComponent = "ProtocolHeader" | "ProtocolCard";
 
 export interface RouteOptions {
 	/** Mounts the page under `/p/x/<ns>/<name>/…` for anonymous readers. */

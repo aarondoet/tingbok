@@ -56,19 +56,27 @@ describe("server rendering of the runtime components", () => {
 
 	it("renders an override around the host component, and the host component without one", () => {
 		const runtime = new ClientRuntime([
-			plugin("builtin:one", (ctx) => ctx.ui.override("TodoRow", Wrap)),
+			plugin("builtin:one", (ctx) => ctx.ui.override("ProtocolHeader", Wrap)),
 		]);
 		const overridden = render(Provide, {
 			props: {
 				runtime,
 				target: Replaceable,
-				props: { key: "TodoRow", component: Text, props: { text: "row" } },
+				props: {
+					key: "ProtocolHeader",
+					component: Text,
+					props: { text: "row" },
+				},
 			},
 		}).body;
 		expect(overridden).toContain('<p class="wrap">');
 		expect(overridden).toContain("row");
 		const host = render(Replaceable, {
-			props: { key: "TodoRow", component: Text, props: { text: "host" } },
+			props: {
+				key: "ProtocolHeader",
+				component: Text,
+				props: { text: "host" },
+			},
 		}).body;
 		expect(host).toContain("host");
 		expect(host).not.toContain("wrap");

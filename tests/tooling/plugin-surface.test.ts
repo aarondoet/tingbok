@@ -34,7 +34,7 @@ const GAPS = {
 	/** `SlotName`s that no page renders. */
 	slots: ["pdf.section"], // B13: becomes a server hook
 	/** `ReplaceableComponent`s that no page offers for replacement. */
-	overrides: ["ProtocolHeader", "ProtocolCard", "TodoRow"], // B11
+	overrides: ["ProtocolHeader", "ProtocolCard"], // B11
 	/** `UiExtensions` methods whose registrations nothing reads. */
 	ui: ["editor"], // B12
 	/** Fields of a navigation entry that the navigation does not show. */
