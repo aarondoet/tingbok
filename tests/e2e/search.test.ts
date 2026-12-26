@@ -14,8 +14,11 @@ test.describe("search", () => {
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 				"Search",
 			);
+			// The page's own form: the public header gets a search field with the same button once the page runs.
 			await expect(
-				page.getByRole("button", { name: "Search", exact: true }),
+				page
+					.getByRole("main")
+					.getByRole("button", { name: "Search", exact: true }),
 			).toBeVisible();
 			await page.goto("/p/x/builtin/search?q=zzz-nothing-here");
 			await expect(

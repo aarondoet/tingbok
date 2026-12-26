@@ -491,13 +491,15 @@ describe("odd states", () => {
 		await rows(
 			`INSERT INTO plugin_builtin_people.handle_claim (handle, owner_kind, owner_id) SELECT CASE WHEN n = 1 THEN 'full' ELSE 'full-' || n END, 'person', 'x' FROM generate_series(1, 1000) n`,
 		);
-		await deliver("user.created", {
-			userId: "u-full",
-			username: "full",
-			name: "Full",
-			email: "full@example.org",
-			locale: "en",
-		}).catch(() => undefined);
+		await expect(
+			deliver("user.created", {
+				userId: "u-full",
+				username: "full",
+				name: "Full",
+				email: "full@example.org",
+				locale: "en",
+			}),
+		).rejects.toThrow("handle-taken");
 		expect(
 			await rows(
 				`SELECT 1 FROM plugin_builtin_people.person WHERE user_id = 'u-full'`,
