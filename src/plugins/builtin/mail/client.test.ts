@@ -6,11 +6,12 @@ vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_mail_", Object.keys(en)),
 );
 
-// The component has its own component tests in the browser; the entry only registers it.
+// The components have their own component tests in the browser; the entry only registers them.
 vi.doMock("./MailAdmin.svelte", () => ({ default: {} }));
+vi.doMock("./TypeSettings.svelte", () => ({ default: {} }));
 
 describe("the client entry", () => {
-	it("adds the delivery log and the test mail to the administration, and nothing else", async () => {
+	it("adds the delivery log and the test mail to the administration, a section to the type form, and nothing else", async () => {
 		const panels: { scope: string }[] = [];
 		const slots: unknown[] = [];
 		const routes: unknown[] = [];
@@ -25,7 +26,7 @@ describe("the client entry", () => {
 			},
 		} as never);
 		expect(panels).toEqual([{ scope: "admin" }]);
-		expect(slots).toEqual([]);
+		expect(slots).toEqual(["type.form.section"]);
 		expect(routes).toEqual([]);
 		expect(navItems).toEqual([]);
 	});

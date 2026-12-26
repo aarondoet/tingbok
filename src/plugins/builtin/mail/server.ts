@@ -5,9 +5,13 @@ import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import manifest, {
 	globalSettings,
+	hasCompleteTemplate,
+	recipientRow,
 	ruleMailConfig as ruleMailConfigSchema,
+	template,
 	typeSettings,
 } from "./manifest.ts";
+import { HANDLE_WARNINGS, handleWarnings, parseTarget } from "./recipients.ts";
 import { DELIVERY_STATES, type DeliveryState } from "./schema.ts";
 import {
 	fanOutPublication,
@@ -40,6 +44,9 @@ const MAX_LOG_ROWS = 200;
 /** The administrators' actions: the log, a retry and a test mail. All need `builtin:mail.manage`. */
 const PERMISSION = "builtin:mail.manage";
 
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
+
 const deliveryView = v.object({
 	id: v.string(),
 	kind: v.picklist(["publish", "send", "test"]),
@@ -60,7 +67,31 @@ const ruleDraft = v.object({
 	config: v.record(v.string(), v.unknown()),
 });
 
+/** The type's settings as its section of the meeting type form holds them: both languages, empty where unset. */
+const typeForm = v.object({
+	recipients: v.array(recipientRow),
+	dryRun: v.boolean(),
+	templates: v.object({ en: template, de: template }),
+});
+
 const declared = {
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: typeForm,
+	},
+	saveTypeSettings: {
+		input: v.object({ typeId: v.string(), ...typeForm.entries }),
+		output: v.object({
+			/** Nothing was saved: the places of the recipients that are neither an address nor a handle. */
+			invalid: v.array(v.number()),
+			/** Nothing was saved: there are recipients, and no language has a complete template. */
+			noTemplate: v.boolean(),
+			/** Saved, but these handles reach nobody now. */
+			warnings: v.array(
+				v.object({ target: v.string(), reason: v.picklist(HANDLE_WARNINGS) }),
+			),
+		}),
+	},
 	deliveries: {
 		input: v.object({
 			state: v.optional(v.picklist(DELIVERY_STATES)),
@@ -225,6 +256,52 @@ export default defineServer({
 			await schedulePurge(Temporal.PlainDate.from(day).add({ days: 1 }));
 		});
 		const ensurePurge = () => schedulePurge(nextPurgeDay(deps().now()));
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => {
+				const { recipients, dryRun, templates } =
+					await deps().typeConfig(typeId);
+				const empty = { subject: "", body: "" };
+				return {
+					recipients,
+					dryRun,
+					templates: { en: empty, de: empty, ...templates },
+				};
+			},
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId, ...form }, { db, actor }) => {
+				const invalid = form.recipients.flatMap(({ target }, index) =>
+					parseTarget(target) === undefined ? [index] : [],
+				);
+				const noTemplate =
+					form.recipients.length > 0 && !hasCompleteTemplate(form.templates);
+				if (invalid.length > 0 || noTemplate) {
+					return { invalid, noTemplate, warnings: [] };
+				}
+				await ctx.settings.type(typeId).set(form);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return {
+					invalid,
+					noTemplate,
+					warnings: await handleWarnings(
+						form.recipients,
+						ctx.plugins.get("builtin:people"),
+					),
+				};
+			},
+		});
 
 		ctx.actions.define("deliveries", {
 			...declared.deliveries,

@@ -129,7 +129,7 @@ const templatesSetting = v.pipe(
 );
 
 /** Whether some language has a complete template (the requirement of a type or rule with recipients). */
-function hasCompleteTemplate(templates: {
+export function hasCompleteTemplate(templates: {
 	en?: { subject: string; body: string };
 	de?: { subject: string; body: string };
 }): boolean {
@@ -195,7 +195,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.5.1",
+	version: "0.6.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

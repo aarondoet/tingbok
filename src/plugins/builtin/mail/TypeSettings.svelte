@@ -1,0 +1,201 @@
+<!--
+	The plugin's section of the meeting type form: who gets the published protocol by mail, whether the mails are only
+	logged, and the subject and body in each language. It sits inside the core form, so it has no form of its own and
+	no named field, and registers its save with the form, which calls it after the type itself was saved. Needs
+	JavaScript, and shows nothing without it.
+-->
+<script lang="ts">
+	import type { TypeFormSectionProps } from "@tingbok/plugin-sdk";
+	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import {
+		Alert,
+		Button,
+		Checkbox,
+		Field,
+		Input,
+		P,
+		Select,
+		Textarea,
+	} from "@tingbok/plugin-sdk/ui";
+	import { onMount, tick } from "svelte";
+	import { m } from "./i18n.gen.js";
+
+	const { typeId, registerSave }: TypeFormSectionProps = $props();
+
+	const actions = usePluginActions("builtin:mail");
+	type Stored = Awaited<ReturnType<typeof actions.typeSettings>>;
+	type Answer = Awaited<ReturnType<typeof actions.saveTypeSettings>>;
+
+	const LANGUAGES = [
+		{ key: "en", label: m.setting_template_en },
+		{ key: "de", label: m.setting_template_de },
+	] as const;
+
+	/** What a template may use: `TemplateVariables` without the agenda, which only rule mails have. */
+	const VARIABLES =
+		"protocol.title, protocol.date, protocol.slug, protocol.id, type.name, access, recipient.address, recipient.locale";
+
+	let phase = $state<"loading" | "failed" | "ready" | undefined>();
+	let outcome = $state<"saved" | "refused" | "failed" | undefined>();
+	let answer = $state.raw<Answer | undefined>();
+	let section = $state<HTMLFieldSetElement>();
+	const form = $state<Stored>({
+		recipients: [],
+		dryRun: false,
+		templates: {
+			en: { subject: "", body: "" },
+			de: { subject: "", body: "" },
+		},
+	});
+
+	const warnings = {
+		"unknown-handle": m.type_warning_unknown,
+		archived: m.type_warning_archived,
+		"people-unavailable": m.type_warning_people_off,
+	};
+
+	onMount(async () => {
+		phase = "loading";
+		try {
+			Object.assign(form, await actions.typeSettings({ typeId }));
+			phase = "ready";
+		} catch {
+			phase = "failed";
+		}
+	});
+
+	/** Adds a line and moves the focus into it. */
+	async function add() {
+		form.recipients.push({ target: "", access: "public" });
+		await tick();
+		const inputs = section!.querySelectorAll<HTMLElement>(
+			"[data-recipient] input",
+		);
+		inputs[inputs.length - 1]!.focus();
+	}
+
+	/** Removes a line. Its button had the focus, which goes to the one that adds a line. */
+	async function remove(index: number) {
+		form.recipients.splice(index, 1);
+		// The marks name places in the list that was sent.
+		answer = undefined;
+		await tick();
+		section!.querySelector<HTMLElement>("[data-add-recipient]")!.focus();
+	}
+
+	/** Saves the section; reports whether it was saved. Called by the form after the type was saved. */
+	async function save(): Promise<boolean> {
+		outcome = undefined;
+		answer = undefined;
+		// An empty line is no recipient.
+		form.recipients = form.recipients.filter(
+			({ target }) => target.trim() !== "",
+		);
+		try {
+			answer = await actions.saveTypeSettings({
+				typeId,
+				...$state.snapshot(form),
+			});
+			outcome =
+				answer.invalid.length > 0 || answer.noTemplate ? "refused" : "saved";
+		} catch {
+			outcome = "failed";
+		}
+		return outcome === "saved";
+	}
+
+	// Registered only once the settings have loaded: saving earlier would overwrite them with blanks.
+	$effect(() => (phase === "ready" ? registerSave(save) : undefined));
+</script>
+
+{#if phase !== undefined}
+	<fieldset class="space-y-2" bind:this={section}>
+		<legend class="font-medium">{m.title()}</legend>
+		{#if phase === "failed"}
+			<Alert kind="danger">{m.type_settings_load_failed()}</Alert>
+		{:else if phase === "loading"}
+			<P role="status">{m.type_settings_loading()}</P>
+		{:else}
+			<P class="text-sm text-muted">{m.type_recipients_hint()}</P>
+			{#each form.recipients as recipient, index (index)}
+				{@const number = index + 1}
+				<div class="flex flex-wrap items-start gap-2" data-recipient>
+					<Field
+						label={m.type_recipient({ number })}
+						error={answer?.invalid.includes(index)
+							? m.type_recipient_invalid()
+							: undefined}
+					>
+						<Input bind:value={recipient.target} maxlength={320} />
+					</Field>
+					<Field label={m.type_recipient_access({ number })}>
+						<Select bind:value={recipient.access}>
+							<option value="public">{m.access_public()}</option>
+							<option value="internal">{m.access_internal()}</option>
+						</Select>
+					</Field>
+					<Button
+						type="button"
+						color="secondary"
+						class="self-end"
+						onclick={() => remove(index)}
+					>
+						{m.type_recipient_remove({ number })}
+					</Button>
+				</div>
+			{/each}
+			{#if form.recipients.some(({ access }) => access === "internal")}
+				<P role="note">{m.type_internal_note()}</P>
+			{/if}
+			<div>
+				<Button
+					type="button"
+					color="secondary"
+					data-add-recipient
+					onclick={add}
+				>
+					{m.type_recipient_add()}
+				</Button>
+			</div>
+			{#if form.recipients.length > 0}
+				<div>
+					<Checkbox bind:checked={form.dryRun}>{m.type_dry_run()}</Checkbox>
+				</div>
+				<P class="text-sm text-muted">
+					{m.type_templates_hint({
+						example: "{{ protocol.title }}",
+						names: VARIABLES,
+					})}
+				</P>
+				{#if answer?.noTemplate}
+					<Alert kind="danger">{m.type_template_missing()}</Alert>
+				{/if}
+				{#each LANGUAGES as { key, label } (key)}
+					<fieldset class="space-y-2 rounded border border-border p-2">
+						<legend class="text-sm font-medium">{label()}</legend>
+						<Field label={m.setting_template_subject()}>
+							<Input bind:value={form.templates[key].subject} maxlength={300} />
+						</Field>
+						<Field label={m.setting_template_body()}>
+							<Textarea
+								bind:value={form.templates[key].body}
+								rows={5}
+								maxlength={20_000}
+							/>
+						</Field>
+					</fieldset>
+				{/each}
+			{/if}
+			{#if outcome === "saved"}
+				<P role="status">{m.type_settings_saved()}</P>
+				{#each answer!.warnings as { target, reason } (target)}
+					<Alert kind="warning">{warnings[reason]({ target })}</Alert>
+				{/each}
+			{:else if outcome === "refused"}
+				<Alert kind="danger">{m.type_settings_not_saved()}</Alert>
+			{:else if outcome === "failed"}
+				<Alert kind="danger">{m.type_settings_save_failed()}</Alert>
+			{/if}
+		{/if}
+	</fieldset>
+{/if}

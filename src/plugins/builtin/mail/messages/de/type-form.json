@@ -1,0 +1,41 @@
+{
+	"type_settings_loading": "Die E-Mail-Einstellungen werden geladen …",
+	"type_settings_load_failed": "Die E-Mail-Einstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die E-Mail-Einstellungen wurden gespeichert.",
+	"type_settings_save_failed": "Die E-Mail-Einstellungen konnten nicht gespeichert werden.",
+	"type_settings_not_saved": "Die E-Mail-Einstellungen wurden nicht gespeichert. Bitte die markierten Felder prüfen.",
+	"type_recipients_hint": "Wer das PDF eines Protokolls bei der Veröffentlichung per E-Mail erhält: eine E-Mail-Adresse oder das @Handle einer Person oder Personengruppe.",
+	"type_recipient": {
+		"message": "Empfänger {$number}: Adresse oder @Handle",
+		"description": "Bezeichnung einer Empfängerzeile im Formular des Sitzungstyps. {$number} ist der Platz der Zeile."
+	},
+	"type_recipient_access": {
+		"message": "Fassung für Empfänger {$number}",
+		"description": "Bezeichnung der Auswahl zwischen öffentlicher und interner Fassung. {$number} ist der Platz der Zeile."
+	},
+	"type_recipient_remove": "Empfänger {$number} entfernen",
+	"type_recipient_add": "Empfänger hinzufügen",
+	"type_recipient_invalid": "Eine E-Mail-Adresse oder ein Handle eingeben, das mit @ beginnt.",
+	"type_internal_note": "Die interne Fassung enthält die internen Teile. Ihre Empfänger erhalten sie auch ohne Zugriff auf den Sitzungstyp.",
+	"type_dry_run": {
+		"message": "E-Mails nur protokollieren, nichts senden (Probelauf)",
+		"description": "Kontrollkästchen im Formular des Sitzungstyps: Eine Veröffentlichung schreibt ihre E-Mails ins Versandprotokoll, ohne sie zu senden."
+	},
+	"type_templates_hint": {
+		"message": "Eine Sprache braucht Betreff und Text. Variablen wie {$example} werden ersetzt: {$names}.",
+		"description": "Hinweis über den E-Mail-Vorlagen. {$example} ist eine Variable, wie sie eingegeben wird, {$names} die Liste aller Variablen; beides ist Code."
+	},
+	"type_template_missing": "In mindestens einer Sprache Betreff und Text eingeben.",
+	"type_warning_unknown": {
+		"message": "{$target} ist unbekannt: Für diesen Eintrag erhält niemand E-Mails, bis es das Handle gibt.",
+		"description": "Warnung nach dem Speichern. {$target} ist das eingegebene Handle."
+	},
+	"type_warning_archived": {
+		"message": "{$target} ist archiviert: Für diesen Eintrag erhält niemand E-Mails.",
+		"description": "Warnung nach dem Speichern. {$target} ist das eingegebene Handle."
+	},
+	"type_warning_people_off": {
+		"message": "{$target} erhält keine E-Mails, solange das Personen-Plugin ausgeschaltet ist.",
+		"description": "Warnung nach dem Speichern. {$target} ist das eingegebene Handle."
+	}
+}

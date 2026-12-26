@@ -1,0 +1,41 @@
+{
+	"type_settings_loading": "Loading the mail settings…",
+	"type_settings_load_failed": "The mail settings could not be loaded.",
+	"type_settings_saved": "The mail settings were saved.",
+	"type_settings_save_failed": "The mail settings could not be saved.",
+	"type_settings_not_saved": "The mail settings were not saved. Check the marked fields.",
+	"type_recipients_hint": "Who gets the PDF of a protocol by mail when it is published: an email address, or the @handle of a person or people group.",
+	"type_recipient": {
+		"message": "Recipient {$number}: address or @handle",
+		"description": "Label of a recipient line in the meeting type form. {$number} is the place of the line."
+	},
+	"type_recipient_access": {
+		"message": "Version for recipient {$number}",
+		"description": "Label of the choice between the public and the internal version. {$number} is the place of the line."
+	},
+	"type_recipient_remove": "Remove recipient {$number}",
+	"type_recipient_add": "Add recipient",
+	"type_recipient_invalid": "Enter an email address or a handle that starts with @.",
+	"type_internal_note": "The internal version contains the internal parts. Its recipients get it even if they have no access to the meeting type.",
+	"type_dry_run": {
+		"message": "Only log the mails, send nothing (dry run)",
+		"description": "Checkbox in the meeting type form: a publication writes its mails to the delivery log without sending them."
+	},
+	"type_templates_hint": {
+		"message": "One language needs both a subject and a body. Variables such as {$example} are replaced: {$names}.",
+		"description": "Hint above the mail templates. {$example} is a variable as it is typed, {$names} the list of all variables; both are code."
+	},
+	"type_template_missing": "Enter a subject and a body in at least one language.",
+	"type_warning_unknown": {
+		"message": "{$target} is unknown: nobody gets mail for this entry until the handle exists.",
+		"description": "Warning after saving. {$target} is the handle as entered."
+	},
+	"type_warning_archived": {
+		"message": "{$target} is archived: nobody gets mail for this entry.",
+		"description": "Warning after saving. {$target} is the handle as entered."
+	},
+	"type_warning_people_off": {
+		"message": "{$target} gets no mail while the People plugin is disabled.",
+		"description": "Warning after saving. {$target} is the handle as entered."
+	}
+}
