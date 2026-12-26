@@ -9,10 +9,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer as createHttpServer, request } from "node:http";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll } from "vitest";
+import { reservePort } from "../helpers/ports.ts";
 import type { TestDatabase } from "../helpers/postgres.ts";
 
 export type Instance = {
@@ -25,18 +25,6 @@ export type Instance = {
 };
 
 const SERVER = "build/server.js";
-
-/** A free TCP port on the loopback interface. */
-function freePort(): Promise<number> {
-	return new Promise((resolve, reject) => {
-		const server = createServer();
-		server.once("error", reject);
-		server.listen(0, "127.0.0.1", () => {
-			const { port } = server.address() as { port: number };
-			server.close(() => resolve(port));
-		});
-	});
-}
 
 /** Polls `url` until it answers 200, or fails after `timeout` milliseconds. */
 async function waitUntilReady(
@@ -83,7 +71,7 @@ export async function startInstances(
 		rmSync(storageDir, { recursive: true, force: true });
 	});
 	for (let i = 0; i < count; i++) {
-		const port = await freePort();
+		const port = await reservePort();
 		const start = () =>
 			spawn(process.execPath, [SERVER], {
 				stdio: ["ignore", "ignore", "inherit"],

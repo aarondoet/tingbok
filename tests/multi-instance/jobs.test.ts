@@ -1,9 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
+import { reservePort } from "../helpers/ports.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { type Instance, startInstances } from "./harness.ts";
 
@@ -66,18 +66,6 @@ async function logged(
 	}
 }
 
-/** A free port on the loopback interface. */
-function freePort(): Promise<number> {
-	return new Promise((resolve, reject) => {
-		const server = createServer();
-		server.once("error", reject);
-		server.listen(0, "127.0.0.1", () => {
-			const { port } = server.address() as { port: number };
-			server.close(() => resolve(port));
-		});
-	});
-}
-
 const spawned: ChildProcess[] = [];
 afterAll(() => {
 	for (const child of spawned) child.kill("SIGKILL");
@@ -92,7 +80,7 @@ it("reports the job queue of every instance as ready on /readyz", async () => {
 
 it("drains on SIGTERM: stops the job queue, closes the pool and exits with code 0", async () => {
 	const instance = spawnInstance({
-		PORT: String(await freePort()),
+		PORT: String(await reservePort()),
 		HOST: "127.0.0.1",
 	});
 	spawned.push(instance.child);
@@ -104,7 +92,7 @@ it("drains on SIGTERM: stops the job queue, closes the pool and exits with code 
 });
 
 it("runs jobs without listening on a worker-only instance", async () => {
-	const port = await freePort();
+	const port = await reservePort();
 	const instance = spawnInstance({
 		WORKER_ONLY: "1",
 		PORT: String(port),
