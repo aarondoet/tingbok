@@ -211,6 +211,7 @@ registerPermission({
 		"src/plugins/builtin/meetings/server.ts",
 		"src/plugins/builtin/motions/server.ts",
 		"src/plugins/builtin/search/server.ts",
+		"src/plugins/builtin/todos/server.ts",
 		"src/routes/(app)/meeting-types/+page.server.ts",
 		"src/routes/(app)/meeting-types/[id]/+page.server.ts",
 	],

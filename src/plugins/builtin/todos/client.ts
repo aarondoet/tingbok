@@ -8,6 +8,7 @@ import TodoPage from "./TodoPage.svelte";
 import TodosBlock from "./TodosBlock.svelte";
 import TodoSettings from "./TodoSettings.svelte";
 import TodosWidget from "./TodosWidget.svelte";
+import TypeSettings from "./TypeSettings.svelte";
 
 // The pages are served under /x/builtin/todos/…; `all` is a page of its own, any other segment a todo's number.
 export default defineClient(({ ui }) => {
@@ -16,6 +17,7 @@ export default defineClient(({ ui }) => {
 	ui.route("/:id", TodoPage, { title: m.page_todo_title });
 	ui.navItem({ label: m.nav_todos, href: "/x/builtin/todos", order: 30 });
 	ui.slot("protocol.sidebar", ProtocolTodos, { order: 30 });
+	ui.slot("type.form.section", TypeSettings, { order: 45 });
 	ui.dashboardWidget(TodosWidget);
 	ui.render("todos", TodosBlock);
 	ui.settingsPanel("user", TodoSettings);

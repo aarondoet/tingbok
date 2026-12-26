@@ -7,7 +7,9 @@
 			"list": "builtin:todos.read",
 			"ofProtocol": "builtin:todos.read",
 			"query": "builtin:todos.read",
-			"status": "builtin:todos.read"
+			"saveTypeSettings": "core:meeting-type.manage",
+			"status": "builtin:todos.read",
+			"typeSettings": "core:meeting-type.manage"
 		},
 		"events": {
 			"todo.assigned": "event",
@@ -482,5 +484,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.8.0"
+	"version": "0.9.0"
 }

@@ -89,7 +89,7 @@ Mit dem Kalender- und dem Personen-Plugin erscheint eine Aufgabe mit Fälligkeit
 Mit dem Personen-Plugin und einem eingerichteten Mailserver erhalten die Zuständigen Erinnerungsmails: eine Mail für alles, was zur selben Zeit ansteht. Voreingestellt sind ein Tag vor der Fälligkeit, der Fälligkeitstag, alle 7 Tage bei Überfälligkeit und 7 Tage nach dem Anlegen.
 
 - Du kannst deine Erinnerungen in deinen Einstellungen abschalten. Administratorinnen und Administratoren können sie für eine Person oder eine Personengruppe abschalten.
-- Jede Sitzungsart kann eigene Tage verwenden.
+- Jede Sitzungsart kann die Erinnerungen an ihre Aufgaben ein- oder ausschalten und eigene Tage verwenden, im Abschnitt **Erinnerungen an Aufgaben** auf der Seite der Sitzungsart. Was sie nicht selbst festlegt, folgt den Einstellungen der Instanz. Alle, die die Sitzungsart verwalten, können das ändern.
 
 **Eine zusätzliche Erinnerung:** `remind` verschickt eine weitere Mail zu einer Zeit deiner Wahl: `remind="2027-04-01 12:00"`, ein Datum (zur üblichen Versandzeit) oder einen Abstand wie `+10h`, `+2d` oder `+1w`. Ein Abstand zählt ab dem Zeitpunkt, an dem das Protokoll erstmals zum Entwurf wird, nicht ab dem Tippen. Der Editor bietet an, ihn durch eine feste Zeit zu ersetzen. Ein bereits vergangener Zeitpunkt verschickt nichts.
 

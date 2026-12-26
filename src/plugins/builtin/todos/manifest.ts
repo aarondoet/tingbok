@@ -12,13 +12,14 @@ import {
 /** A count of whole days. */
 const days = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3650));
 /** Days between repeats, at least one. */
-const interval = v.pipe(
+export const interval = v.pipe(
 	v.number(),
 	v.integer(),
 	v.minValue(1),
 	v.maxValue(3650),
 );
-const dayList = v.pipe(v.array(days), v.maxLength(10));
+/** The days of reminders, at most ten. */
+export const dayList = v.pipe(v.array(days), v.maxLength(10));
 
 /** The defaults of the reminder settings, also what an instance uses that saved none. */
 export const REMINDER_DEFAULTS = {
@@ -150,7 +151,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.8.0",
+	version: "0.9.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

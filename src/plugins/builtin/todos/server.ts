@@ -45,6 +45,7 @@ import {
 	todoKind,
 	todoSource,
 } from "./search.ts";
+import { ownReminders } from "./type-form.ts";
 import type {} from "./types.ts";
 import {
 	type Changes,
@@ -66,6 +67,8 @@ const SEARCH_BATCH = 200;
 const PERMISSION_READ = "builtin:todos.read";
 /** Carrying todos over writes into the protocol. */
 const PERMISSION_EDIT = "core:protocol.edit";
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
 
 const status = v.picklist(STATUSES);
 
@@ -175,6 +178,23 @@ const declared = {
 	carryOver: {
 		input: v.object({ protocolId: v.string(), anchor: v.string() }),
 		output: v.object({ added: v.number() }),
+	},
+	// The plugin's section of the meeting type form: the type's own reminder settings and the instance's.
+	typeSettings: {
+		input: v.object({ typeId: v.string() }),
+		output: v.object({
+			own: ownReminders,
+			instance: v.object({
+				enabled: v.boolean(),
+				offsetsDays: v.array(v.number()),
+				afterCreatedDays: v.array(v.number()),
+				overdueRepeatDays: v.nullable(v.number()),
+			}),
+		}),
+	},
+	saveTypeSettings: {
+		input: v.object({ typeId: v.string(), own: ownReminders }),
+		output: v.object({ saved: v.boolean() }),
 	},
 	status: {
 		input: v.object({}),
@@ -626,6 +646,51 @@ export default defineServer({
 			ids?: readonly string[],
 			access: ReadAccess = ctx.access,
 		) => visibleTodos(access, actor, (await load(db, ids)).values());
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => {
+				const instance = await notify.settings();
+				return {
+					own: v.parse(typeSettings, await ctx.settings.type(typeId).get())
+						.reminders,
+					instance: {
+						enabled: instance.enabled,
+						offsetsDays: [...instance.offsetsDays],
+						afterCreatedDays: [...instance.afterCreatedDays],
+						overdueRepeatDays: instance.overdueRepeatDays,
+					},
+				};
+			},
+		});
+
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId, own }, { db, actor }) => {
+				// `null` clears a value, so the instance's applies; "off" stores no repeat.
+				await ctx.settings.type(typeId).set({
+					reminders: {
+						enabled: own.enabled ?? null,
+						offsetsDays: own.offsetsDays ?? null,
+						afterCreatedDays: own.afterCreatedDays ?? null,
+						overdueRepeatDays:
+							own.overdueRepeatDays === null
+								? "off"
+								: (own.overdueRepeatDays ?? null),
+					},
+				} as never);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return { saved: true };
+			},
+		});
 
 		ctx.actions.define("list", {
 			...declared.list,

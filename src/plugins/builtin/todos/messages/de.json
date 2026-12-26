@@ -122,5 +122,36 @@
 	"export_due": "Fällig",
 	"export_day": "{$date :date}",
 	"export_protocol": "ID des Protokolls",
-	"export_withheld": "Interner Text, ausgelassen"
+	"export_withheld": "Interner Text, ausgelassen",
+	"type_settings_title": {
+		"message": "Erinnerungen an Aufgaben",
+		"description": "Überschrift des Abschnitts des Plugins im Formular des Sitzungstyps."
+	},
+	"type_settings_loading": "Die Aufgabeneinstellungen werden geladen …",
+	"type_settings_load_failed": "Die Aufgabeneinstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die Aufgabeneinstellungen wurden gespeichert.",
+	"type_settings_save_failed": "Die Aufgabeneinstellungen konnten nicht gespeichert werden.",
+	"type_settings_not_saved": "Die Aufgabeneinstellungen wurden nicht gespeichert. Bitte die markierten Felder prüfen.",
+	"type_instance": {
+		"message": "Einstellung der Instanz verwenden (derzeit: {$value})",
+		"description": "Die Auswahl, die eine Erinnerungseinstellung der Instanz übernimmt. {$value} ist ihr aktueller Wert, etwa Tage, an oder aus."
+	},
+	"type_on": "An",
+	"type_off": "Aus",
+	"type_own_days": "Eigene Tage",
+	"type_own_number": "Eigene Anzahl Tage",
+	"type_never": {
+		"message": "Nie",
+		"description": "An eine überfällige Aufgabe wird nicht erneut erinnert."
+	},
+	"type_days_none": {
+		"message": "keine",
+		"description": "Steht für eine leere Liste von Tagen in der Einstellung der Instanz."
+	},
+	"type_offsets_own": "Eigene Tage vor dem Fälligkeitsdatum",
+	"type_created_own": "Eigene Tage nach dem Anlegen einer Aufgabe",
+	"type_repeat_own": "Eigene Anzahl Tage zwischen Erinnerungen",
+	"type_days_hint": "Ganze Tage, durch Kommas getrennt, zum Beispiel 7, 1, 0. Leer für keine.",
+	"type_days_invalid": "Höchstens zehn ganze Zahlen von 0 bis 3650 eingeben, durch Kommas getrennt.",
+	"type_repeat_invalid": "Eine ganze Zahl von 1 bis 3650 eingeben."
 }

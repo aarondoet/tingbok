@@ -128,5 +128,36 @@
 	"export_withheld": {
 		"message": "Internal text, left out",
 		"description": "Stands for a text in the summary of a person export that the exporting user may not read"
-	}
+	},
+	"type_settings_title": {
+		"message": "Todo reminders",
+		"description": "Heading of the plugin's section in the meeting type form."
+	},
+	"type_settings_loading": "Loading the todo settings…",
+	"type_settings_load_failed": "The todo settings could not be loaded.",
+	"type_settings_saved": "The todo settings were saved.",
+	"type_settings_save_failed": "The todo settings could not be saved.",
+	"type_settings_not_saved": "The todo settings were not saved. Check the marked fields.",
+	"type_instance": {
+		"message": "Use the instance setting (currently: {$value})",
+		"description": "The choice that takes a reminder setting over from the instance. {$value} is the instance's current value, such as days, on or off."
+	},
+	"type_on": "On",
+	"type_off": "Off",
+	"type_own_days": "Own days",
+	"type_own_number": "Own number of days",
+	"type_never": {
+		"message": "Never",
+		"description": "An overdue todo is not reminded of again."
+	},
+	"type_days_none": {
+		"message": "none",
+		"description": "Stands for an empty list of days in the instance setting."
+	},
+	"type_offsets_own": "Own days before the due date",
+	"type_created_own": "Own days after a todo was created",
+	"type_repeat_own": "Own number of days between reminders",
+	"type_days_hint": "Whole days, separated by commas, for example 7, 1, 0. Empty for none.",
+	"type_days_invalid": "Enter at most ten whole numbers from 0 to 3650, separated by commas.",
+	"type_repeat_invalid": "Enter a whole number from 1 to 3650."
 }
