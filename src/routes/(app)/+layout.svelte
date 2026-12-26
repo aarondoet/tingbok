@@ -16,7 +16,11 @@
 			? runtime
 					.navigation()
 					.filter((entry) => entry.when?.() ?? true)
-					.map((entry) => ({ label: entry.label(), href: entry.href }))
+					.map((entry) => ({
+						label: entry.label(),
+						href: entry.href,
+						icon: entry.icon,
+					}))
 			: [],
 	);
 </script>

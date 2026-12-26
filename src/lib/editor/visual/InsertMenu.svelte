@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { Icon } from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 	import { type InsertEntry, entryLabel, insertAllowed } from "./inserts.ts";
@@ -123,6 +124,10 @@
 					aria-describedby={allowed ? undefined : reasonId}
 					onclick={() => choose(entry)}
 				>
+					<!-- Every entry keeps the icon's place, so the labels stand in one column. -->
+					<span class="visual-menu-icon">
+						{#if entry.icon}<Icon name={entry.icon} />{/if}
+					</span>
 					{entryLabel(entry)}
 				</button>
 			{/each}
@@ -157,6 +162,9 @@
 	}
 
 	.visual-menu-item {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 		min-height: 24px;
 		padding: 0.125rem 0.5rem;
 		border: 0;
@@ -165,6 +173,11 @@
 		color: inherit;
 		text-align: start;
 		cursor: pointer;
+	}
+
+	.visual-menu-icon {
+		width: 1rem;
+		height: 1rem;
 	}
 
 	.visual-menu-item:focus-visible {

@@ -4,7 +4,7 @@
 	inside the small-screen menu (the caller then passes the menu's entries among the items).
 -->
 <script lang="ts">
-	import { Dropdown, DropdownItem, cn } from "@tingbok/plugin-sdk/ui";
+	import { Dropdown, DropdownItem, Icon, cn } from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { NavItem } from "./shell.ts";
 
@@ -18,7 +18,7 @@
 	const { items, more, vertical = false, class: className }: Props = $props();
 
 	const link =
-		"flex min-h-control items-center rounded px-2.5 text-sm font-medium hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch";
+		"flex min-h-control items-center gap-1.5 rounded px-2.5 text-sm font-medium hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:min-h-touch";
 	const current =
 		"text-primary-700 underline underline-offset-4 dark:text-primary-400";
 </script>
@@ -33,7 +33,7 @@
 					aria-current={item.current ? "page" : undefined}
 					class={cn(link, item.current ? current : "text-fg")}
 				>
-					{item.label}
+					{#if item.icon}<Icon name={item.icon} />{/if}{item.label}
 				</a>
 			</li>
 		{/each}
@@ -50,7 +50,7 @@
 							{name}<svg
 								aria-hidden="true"
 								viewBox="0 0 16 16"
-								class="ms-1 size-3 fill-none stroke-current stroke-2"
+								class="size-3 fill-none stroke-current stroke-2"
 							>
 								<path d="M3.5 6 8 10.5 12.5 6" />
 							</svg>
