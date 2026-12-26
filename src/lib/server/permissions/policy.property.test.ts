@@ -3,7 +3,7 @@
  * access lists and random actors: `can` and `filter` agree, a hook's deny never grants, higher
  * levels include lower ones, and holding a source yields everything it implies.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { I18nKey } from "#lib/i18n/runtime.ts";
 import {
@@ -162,8 +162,8 @@ const world = registryArb.chain(({ ids, registry }) =>
 );
 
 describe("the policy over random registries", () => {
-	it("can and filter agree on every row, implied grants included", () => {
-		fc.assert(
+	it("can and filter agree on every row, implied grants included", async () => {
+		await fc.assert(
 			fc.property(world, ({ ids, registry, types, actor }) => {
 				const policy = createPolicy({ registry, types, adminGroup: "admin" });
 				for (const id of ids) {
@@ -185,8 +185,8 @@ describe("the policy over random registries", () => {
 		);
 	});
 
-	it("a hook's deny never grants anything", () => {
-		fc.assert(
+	it("a hook's deny never grants anything", async () => {
+		await fc.assert(
 			fc.property(world, ({ ids, registry, types, actor, denied }) => {
 				const plain = createPolicy({ registry, types, adminGroup: "admin" });
 				const check: PermissionCheck = (_actor, permission) =>
@@ -209,8 +209,8 @@ describe("the policy over random registries", () => {
 		);
 	});
 
-	it("higher levels include lower ones", () => {
-		fc.assert(
+	it("higher levels include lower ones", async () => {
+		await fc.assert(
 			fc.property(
 				registryArb,
 				fc.boolean(),
@@ -248,8 +248,8 @@ describe("the policy over random registries", () => {
 		);
 	});
 
-	it("holding a source always yields its closure", () => {
-		fc.assert(
+	it("holding a source always yields its closure", async () => {
+		await fc.assert(
 			fc.property(world, ({ ids, registry, types, actor }) => {
 				const policy = createPolicy({ registry, types, adminGroup: "admin" });
 				// Anonymous visitors and tokens are capped after implications; their own tests cover them.

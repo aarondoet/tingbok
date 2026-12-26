@@ -1,5 +1,5 @@
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
@@ -448,8 +448,8 @@ describe("canonical form (property tests)", () => {
 		)
 		.map(([frontMatter, sections]) => `${frontMatter}${sections.join("\n")}`);
 
-	it("is a fixed point: serializing the canonical text again returns it", () => {
-		fc.assert(
+	it("is a fixed point: serializing the canonical text again returns it", async () => {
+		await fc.assert(
 			fc.property(document, (text) => {
 				const once = canonical(read(text));
 				expect(canonical(read(once))).toBe(once);
@@ -458,8 +458,8 @@ describe("canonical form (property tests)", () => {
 		);
 	});
 
-	it("copies a canonical text unchanged when the source is given", () => {
-		fc.assert(
+	it("copies a canonical text unchanged when the source is given", async () => {
+		await fc.assert(
 			fc.property(document, (text) => {
 				const once = canonical(read(text));
 				expect(serialize(read(once), registry, { source: once })).toBe(once);
@@ -468,8 +468,8 @@ describe("canonical form (property tests)", () => {
 		);
 	});
 
-	it("leaves every other block byte for byte when one block is edited", () => {
-		fc.assert(
+	it("leaves every other block byte for byte when one block is edited", async () => {
+		await fc.assert(
 			fc.property(document, fc.nat(), (text, pick) => {
 				const source = canonical(read(text));
 				const tree = read(source);

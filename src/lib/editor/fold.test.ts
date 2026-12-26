@@ -620,8 +620,8 @@ function runHistory(steps: readonly Step[]): void {
 }
 
 describe("the fold store under random edits", () => {
-	it("keeps each page's collapsed headings through edits, moves and remote changes", () => {
-		fc.assert(
+	it("keeps each page's collapsed headings through edits, moves and remote changes", async () => {
+		await fc.assert(
 			fc.property(fc.array(stepArb, { maxLength: 30 }), (steps) => {
 				runHistory(steps);
 			}),

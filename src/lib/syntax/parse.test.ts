@@ -3,7 +3,7 @@
  * and the task-status extensions. Properties: the parser never throws, and every node's source
  * offsets lie inside the text, in document order.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Root } from "mdast";
 import { describe, expect, it } from "vitest";
 import { parse, parseSafely } from "./parse.ts";
@@ -307,8 +307,8 @@ describe("parse: never throws and keeps offsets inside the text", () => {
 		.array(markdownAlphabet, { maxLength: 60 })
 		.map((parts) => parts.join(""));
 
-	it("never throws on arbitrary strings", () => {
-		fc.assert(
+	it("never throws on arbitrary strings", async () => {
+		await fc.assert(
 			fc.property(fc.string({ maxLength: 200 }), (text) => {
 				expect(() => parse(text)).not.toThrow();
 			}),
@@ -316,8 +316,8 @@ describe("parse: never throws and keeps offsets inside the text", () => {
 		);
 	});
 
-	it("never throws on markdown-like strings", () => {
-		fc.assert(
+	it("never throws on markdown-like strings", async () => {
+		await fc.assert(
 			fc.property(markdownLike, (text) => {
 				expect(() => parse(text)).not.toThrow();
 			}),
@@ -325,8 +325,8 @@ describe("parse: never throws and keeps offsets inside the text", () => {
 		);
 	});
 
-	it("gives every node offsets inside the text, in document order", () => {
-		fc.assert(
+	it("gives every node offsets inside the text, in document order", async () => {
+		await fc.assert(
 			fc.property(markdownLike, (text) => {
 				const tree = parse(text);
 				walk(asLoose(tree), (node, parent) => {
@@ -361,8 +361,8 @@ describe("parse: never throws and keeps offsets inside the text", () => {
 		);
 	});
 
-	it("maps wiki links back to their source text", () => {
-		fc.assert(
+	it("maps wiki links back to their source text", async () => {
+		await fc.assert(
 			fc.property(markdownLike, (text) => {
 				for (const node of nodesOf(parse(text))) {
 					if (node.type === "wikiLink") {

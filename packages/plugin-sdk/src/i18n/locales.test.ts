@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	canonicalLocale,
@@ -81,8 +81,8 @@ describe("chain", () => {
 		"ar",
 	);
 
-	it("is deterministic, deduplicated, starts with the locale and contains every build locale", () => {
-		fc.assert(
+	it("is deterministic, deduplicated, starts with the locale and contains every build locale", async () => {
+		await fc.assert(
 			fc.property(locale, fc.array(locale), (l, build) => {
 				const result = chain(l, build);
 				expect(chain(l, [...build].reverse())).toEqual(result);
@@ -159,8 +159,8 @@ describe("negotiateLocale", () => {
 });
 
 describe("bitsets", () => {
-	it("round-trip", () => {
-		fc.assert(
+	it("round-trip", async () => {
+		await fc.assert(
 			fc.property(fc.array(fc.boolean(), { maxLength: 70 }), (bits) => {
 				const set = new Set(bits.flatMap((b, i) => (b ? [i] : [])));
 				const decoded = decodeBitset(encodeBitset(set, bits.length));

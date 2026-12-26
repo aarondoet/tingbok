@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { legacyToRule } from "./category.ts";
 import {
@@ -146,7 +146,7 @@ describe("outcomeOf", () => {
 		).toBe("declined");
 	});
 
-	it("never turns an accepted M into declined with a larger count", () => {
+	it("never turns an accepted M into declined with a larger count", async () => {
 		const fraction = fc
 			.tuple(fc.nat(5), fc.integer({ min: 1, max: 5 }), fc.boolean())
 			.map(([num, den, strict]) => ({ num: Math.min(num, den), den, strict }));
@@ -160,7 +160,7 @@ describe("outcomeOf", () => {
 				{ nil: undefined },
 			),
 		}) as fc.Arbitrary<Rule>;
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				rules,
 				fc.nat(20),

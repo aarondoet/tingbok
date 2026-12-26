@@ -2,7 +2,7 @@
  * Old categories keep their results: the outcome function before conditions, kept here as the reference,
  * against the current one on the same rule read in the current shape (`legacyToRule`).
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { legacyToRule } from "./category.ts";
 import { outcomeOf, type Tally } from "./outcome.ts";
@@ -133,8 +133,8 @@ const populations = fc.record(
 );
 
 describe("an old category", () => {
-	it("gives the same outcome in the current shape as before", () => {
-		fc.assert(
+	it("gives the same outcome in the current shape as before", async () => {
+		await fc.assert(
 			fc.property(
 				legacyRules,
 				tallies,

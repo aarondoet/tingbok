@@ -9,7 +9,7 @@
  */
 import * as Y from "@y/y";
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -164,8 +164,8 @@ describe("applyStructuredEdit", () => {
 		expect(origins).toEqual([]);
 	});
 
-	it("equals the serialisation of the edited parse for any document", () => {
-		fc.assert(
+	it("equals the serialisation of the edited parse for any document", async () => {
+		await fc.assert(
 			fc.property(documentText, (text) => {
 				const { ytext } = documentWith(text);
 				applyStructuredEdit(ytext, appendParagraph("Added"), "local", registry);
@@ -192,8 +192,8 @@ describe("minimalPatch", () => {
 		});
 	});
 
-	it("applies to the same text it was made from, with the smallest changed region", () => {
-		fc.assert(
+	it("applies to the same text it was made from, with the smallest changed region", async () => {
+		await fc.assert(
 			fc.property(
 				stringOf(["a", "b", "c"], 0, 12),
 				stringOf(["a", "b", "c"], 0, 12),
@@ -381,7 +381,7 @@ describe("assignIds", () => {
 	it("gives every guest an id once, and a second run writes nothing", async () => {
 		const guestLine = stringOf(["A", "B", "C", "x", "y"], 1, 4);
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.array(
 					fc.oneof(
 						guestLine.map((name) => `  - { guest: ${name} }`),

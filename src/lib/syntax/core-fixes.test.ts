@@ -7,7 +7,7 @@
 import * as Y from "@y/y";
 import type { Diagnostic, QuickFix } from "@tingbok/plugin-sdk";
 import { Temporal } from "#lib/time/temporal.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { Root } from "mdast";
@@ -900,9 +900,9 @@ const corpus = [
 ];
 
 describe("every offered core fix, over the corpus", () => {
-	it("leaves a parseable text, and an unchanged text when it fails", () => {
+	it("leaves a parseable text, and an unchanged text when it fails", async () => {
 		let applied = 0;
-		fc.assert(
+		await fc.assert(
 			fc.property(fc.constantFrom(...corpus), (text) => {
 				for (const diagnostic of lint(text)) {
 					for (const fix of fixesOf(text, diagnostic)) {

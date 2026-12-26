@@ -1,6 +1,6 @@
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
 import type { Root } from "mdast";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { publicTitleOf } from "./internal.ts";
@@ -899,8 +899,8 @@ describe("properties", () => {
 				: `<!-- lint-ignore ${id} reason="${text}" -->`,
 		);
 
-	it("a line with its suppression comments round-trips, and its canonical text is stable", () => {
-		fc.assert(
+	it("a line with its suppression comments round-trips, and its canonical text is stable", async () => {
+		await fc.assert(
 			fc.property(
 				word,
 				fc.option(fc.constant(" {#T-1}"), { nil: "" }),
@@ -923,8 +923,8 @@ describe("properties", () => {
 		);
 	});
 
-	it("a suppression never changes the parsed structure", () => {
-		fc.assert(
+	it("a suppression never changes the parsed structure", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(word, { minLength: 1, maxLength: 4 }),
 				fc.array(fc.boolean(), { minLength: 4, maxLength: 4 }),
@@ -951,7 +951,7 @@ describe("properties", () => {
 		);
 	});
 
-	it("reading any text with suppression fragments never throws", () => {
+	it("reading any text with suppression fragments never throws", async () => {
 		const fragment = fc.constantFrom(
 			"<!--",
 			"-->",
@@ -977,7 +977,7 @@ describe("properties", () => {
 			"---\n",
 			"internal",
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(fc.array(fragment, { maxLength: 30 }), (parts) => {
 				const text = parts.join("");
 				for (const record of read(text)) {
