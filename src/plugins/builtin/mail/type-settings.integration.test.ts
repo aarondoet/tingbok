@@ -110,15 +110,65 @@ describe("the section of the meeting type form", () => {
 				...UNSET,
 				recipients: [entry("ada@example.org"), entry("ada"), entry("@")],
 			}),
-		).resolves.toEqual({ invalid: [1, 2], noTemplate: true, warnings: [] });
+		).resolves.toEqual({
+			invalid: [1, 2],
+			noTemplate: true,
+			broken: [],
+			warnings: [],
+		});
 		await expect(
 			run("saveTypeSettings", {
 				...UNSET,
 				recipients: [entry("ada@example.org")],
 				templates: { en: { subject: "Minutes", body: "" }, de: empty },
 			}),
-		).resolves.toEqual({ invalid: [], noTemplate: true, warnings: [] });
+		).resolves.toEqual({
+			invalid: [],
+			noTemplate: true,
+			broken: [],
+			warnings: [],
+		});
 		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+	});
+
+	it("stores nothing while a template cannot be rendered, also beside a complete one", async () => {
+		const broken = { ...templates, de: { subject: "{{", body: "{% nope %}" } };
+		await expect(
+			run("saveTypeSettings", {
+				...UNSET,
+				recipients: [entry("ada@example.org")],
+				templates: broken,
+			}),
+		).resolves.toEqual({
+			invalid: [],
+			noTemplate: false,
+			broken: [
+				{
+					language: "de",
+					field: "subject",
+					message: expect.stringContaining("not closed"),
+				},
+				{
+					language: "de",
+					field: "body",
+					message: expect.stringContaining('"nope" not found'),
+				},
+			],
+			warnings: [],
+		});
+		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+	});
+
+	it("does not check the templates of a type without recipients, which the form does not show", async () => {
+		const unused = {
+			...UNSET,
+			templates: { en: { subject: "{{", body: "" }, de: empty },
+		};
+		await expect(run("saveTypeSettings", unused)).resolves.toMatchObject({
+			broken: [],
+		});
+		await expect(run("typeSettings")).resolves.toEqual(unused);
+		await run("saveTypeSettings", UNSET);
 	});
 
 	it("stores handles that reach nobody now, and warns about them", async () => {
@@ -133,6 +183,7 @@ describe("the section of the meeting type form", () => {
 		).resolves.toEqual({
 			invalid: [],
 			noTemplate: false,
+			broken: [],
 			warnings: [
 				{ target: "@old", reason: "archived" },
 				{ target: "@nobody", reason: "unknown-handle" },

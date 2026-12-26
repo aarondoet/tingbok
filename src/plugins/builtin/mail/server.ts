@@ -29,6 +29,7 @@ import {
 	sendQueued,
 } from "./service.ts";
 import { smtpSettingsOf, smtpTransport } from "./transport.ts";
+import { SAMPLES, templateProblems } from "./templates.ts";
 import type { MailExports, SendMailInput } from "./types.ts";
 import { TEMPLATE_LOCALES } from "./types.ts";
 import {
@@ -86,6 +87,14 @@ const declared = {
 			invalid: v.array(v.number()),
 			/** Nothing was saved: there are recipients, and no language has a complete template. */
 			noTemplate: v.boolean(),
+			/** Nothing was saved: the texts of the templates that cannot be rendered, and why. */
+			broken: v.array(
+				v.object({
+					language: v.picklist(TEMPLATE_LOCALES),
+					field: v.picklist(["subject", "body"]),
+					message: v.string(),
+				}),
+			),
 			/** Saved, but these handles reach nobody now. */
 			warnings: v.array(
 				v.object({ target: v.string(), reason: v.picklist(HANDLE_WARNINGS) }),
@@ -281,10 +290,14 @@ export default defineServer({
 				const invalid = form.recipients.flatMap(({ target }, index) =>
 					parseTarget(target) === undefined ? [index] : [],
 				);
-				const noTemplate =
-					form.recipients.length > 0 && !hasCompleteTemplate(form.templates);
-				if (invalid.length > 0 || noTemplate) {
-					return { invalid, noTemplate, warnings: [] };
+				// Without recipients the form does not show the templates, and nothing uses them.
+				const used = form.recipients.length > 0;
+				const noTemplate = used && !hasCompleteTemplate(form.templates);
+				const broken = used
+					? templateProblems(form.templates, SAMPLES.publication)
+					: [];
+				if (invalid.length > 0 || noTemplate || broken.length > 0) {
+					return { invalid, noTemplate, broken, warnings: [] };
 				}
 				await ctx.settings.type(typeId).set(form);
 				await ctx.audit.write(db, {
@@ -295,6 +308,7 @@ export default defineServer({
 				return {
 					invalid,
 					noTemplate,
+					broken,
 					warnings: await handleWarnings(
 						form.recipients,
 						ctx.plugins.get("builtin:people"),

@@ -69,7 +69,14 @@ test("the settings of the plugins are saved with the meeting type", async ({
 	await english
 		.getByRole("textbox", { name: "Subject" })
 		.fill("Minutes: {{ protocol.title }}");
-	await english.getByRole("textbox", { name: "Body" }).fill("See the PDF.");
+	const body = english.getByRole("textbox", { name: "Body" });
+	await body.fill("{% if access %}See the PDF.");
+	await save.click();
+	await expect(body).toHaveAccessibleDescription(
+		/The template has an error: .*not closed/,
+	);
+	await expect(mail.getByText(/were not saved/)).toBeVisible();
+	await body.fill("See the PDF.");
 	await save.click();
 	await expect(
 		attendance.getByText("The attendance settings were saved."),

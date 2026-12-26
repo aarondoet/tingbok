@@ -102,10 +102,16 @@ test("an invitation rule mails the agenda of a new protocol, once per protocol",
 	await english
 		.getByRole("textbox", { name: "Subject", exact: true })
 		.fill(`Invitation ${suffix}`);
-	await english
-		.getByRole("textbox", { name: "Body", exact: true })
-		.fill("Agenda:\n{{ agenda }}");
-	await rules.getByRole("button", { name: "Save rules" }).click();
+	const body = english.getByRole("textbox", { name: "Body", exact: true });
+	const saveRules = rules.getByRole("button", { name: "Save rules" });
+	// A template that cannot be rendered is refused.
+	await body.fill("Agenda:\n{{ agenda");
+	await saveRules.click();
+	await expect(
+		rules.getByText(/A rule's settings do not fit its action/),
+	).toBeVisible();
+	await body.fill("Agenda:\n{{ agenda }}");
+	await saveRules.click();
 	await expect(rules.getByRole("status")).toHaveText("Rules saved.");
 	await expectAccessible();
 

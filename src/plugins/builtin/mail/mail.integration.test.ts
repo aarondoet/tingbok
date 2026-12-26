@@ -1255,6 +1255,16 @@ describe("rule mails: invitations and agenda-lock notices", () => {
 		).toEqual({ outcome: "invalid-config" });
 		expect(
 			await preview({
+				protocolId: "p-1",
+				locale: "en",
+				config: {
+					...RULE_CONFIG,
+					templates: { en: { subject: "S", body: "{{ agenda" } },
+				},
+			}),
+		).toEqual({ outcome: "invalid-config" });
+		expect(
+			await preview({
 				protocolId: "p-missing",
 				locale: "en",
 				config: RULE_CONFIG,

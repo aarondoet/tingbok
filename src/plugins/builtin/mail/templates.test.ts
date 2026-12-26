@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	pickTemplate,
 	renderTemplate,
+	SAMPLES,
+	templateProblems,
 	type TemplateVariables,
 } from "./templates.ts";
 
@@ -36,16 +39,76 @@ describe("renderTemplate", () => {
 		).toBe("R&D <x> & <b>");
 	});
 
-	it("cannot read the file system: an include finds no file", async () => {
-		await expect(
-			renderTemplate("{% include 'secret.txt' %}", variables),
-		).rejects.toThrow();
-	});
+	it.each(["include", "render", "layout"])(
+		"cannot read the file system: %s does not find a file that exists",
+		async (tag) => {
+			expect(existsSync("package.json")).toBe(true);
+			await expect(
+				renderTemplate(`{% ${tag} 'package.json' %}`, variables),
+			).rejects.toThrow(/Failed to lookup/);
+		},
+	);
 
 	it("refuses an unknown filter rather than skipping it", async () => {
 		await expect(
 			renderTemplate("{{ protocol.title | no_such_filter }}", variables),
 		).rejects.toThrow();
+	});
+});
+
+describe("templateProblems", () => {
+	const problemOf = (body: string, sample = SAMPLES.publication) =>
+		templateProblems({ en: { subject: "S", body } }, sample).map(
+			({ message }) => message,
+		);
+
+	it("finds nothing in templates that render, an unknown variable and an empty text among them", () => {
+		const text =
+			"{% if access == 'public' %}{{ protocol.titel }}{% endif %}{{ agenda }}";
+		for (const sample of Object.values(SAMPLES)) {
+			expect(problemOf(text, sample)).toEqual([]);
+		}
+		expect(templateProblems({}, SAMPLES.publication)).toEqual([]);
+	});
+
+	it.each([
+		[
+			"a tag that is not closed",
+			"Hello\n{% if access %}",
+			/not closed, line:2/,
+		],
+		["an output that is not closed", "{{ protocol.title", /not closed/],
+		["an unknown tag", "{% nope %}", /"nope" not found/],
+		["an unknown filter", "{{ access | nope }}", /undefined filter: nope/],
+		["an include", "{% include 'package.json' %}", /Failed to lookup/],
+		[
+			"a loop above the limits",
+			"{% for i in (1..99999999) %}{% endfor %}",
+			/limit/,
+		],
+	])("finds %s", (_, body, message) => {
+		expect(problemOf(body)).toEqual([expect.stringMatching(message)]);
+	});
+
+	it("tries a rule mail with an agenda", () => {
+		const body = "{% if agenda %}{% include 'x' %}{% endif %}";
+		expect(problemOf(body)).toEqual([]);
+		expect(problemOf(body, SAMPLES.rule)).toHaveLength(1);
+	});
+
+	it("names the language and the text of every problem", () => {
+		expect(
+			templateProblems(
+				{
+					en: { subject: "{{", body: "Fine" },
+					de: { subject: "Gut", body: "{% if %}" },
+				},
+				SAMPLES.publication,
+			),
+		).toMatchObject([
+			{ language: "en", field: "subject" },
+			{ language: "de", field: "body" },
+		]);
 	});
 });
 

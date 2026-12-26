@@ -1,6 +1,7 @@
 import { definePlugin } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+import { canRender } from "./template-check.ts";
 import {
 	ACCESS_LEVELS,
 	MAX_RETENTION_DAYS,
@@ -146,7 +147,8 @@ export const ruleRecipient = v.object({
 
 /**
  * The config an invitation or a lock notice stores with its rule: the recipients and the templates. A rule with
- * recipients needs one complete template, in English or German, like a meeting type's publish mailing.
+ * recipients needs one complete template, in English or German, like a meeting type's publish mailing. A template that
+ * cannot be rendered is refused on the server, because it would stop the mails to every recipient.
  */
 export const ruleMailConfig = v.pipe(
 	v.object({
@@ -164,12 +166,20 @@ export const ruleMailConfig = v.pipe(
 		),
 		["templates"],
 	),
+	v.forward(
+		v.check(
+			(value) => canRender(value.templates),
+			"A template of the rule cannot be rendered.",
+		),
+		["templates"],
+	),
 );
 
 /**
  * The settings of one meeting type: who receives the published protocol, whether a publication only logs
  * its mails (a dry run), and the templates. Every language is optional; a type with recipients needs at
- * least one complete template, and a recipient gets the one in its own language when that is complete.
+ * least one complete template, and a recipient gets the one in its own language when that is complete. Whether the
+ * templates can be rendered is checked where they are saved, not here: stored ones must stay readable.
  */
 export const typeSettings = v.pipe(
 	v.object({
@@ -195,7 +205,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.6.0",
+	version: "0.6.1",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

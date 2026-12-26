@@ -26,6 +26,10 @@
 		"description": "Hinweis über den E-Mail-Vorlagen. {$example} ist eine Variable, wie sie eingegeben wird, {$names} die Liste aller Variablen; beides ist Code."
 	},
 	"type_template_missing": "In mindestens einer Sprache Betreff und Text eingeben.",
+	"type_template_broken": {
+		"message": "Die Vorlage enthält einen Fehler: {$message}",
+		"description": "Fehler am Betreff oder Text einer E-Mail-Vorlage. {$message} ist die englische Meldung der Vorlagen-Engine, mit Zeile und Spalte."
+	},
 	"type_warning_unknown": {
 		"message": "{$target} ist unbekannt: Für diesen Eintrag erhält niemand E-Mails, bis es das Handle gibt.",
 		"description": "Warnung nach dem Speichern. {$target} ist das eingegebene Handle."

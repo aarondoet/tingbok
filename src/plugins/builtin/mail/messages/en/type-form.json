@@ -26,6 +26,10 @@
 		"description": "Hint above the mail templates. {$example} is a variable as it is typed, {$names} the list of all variables; both are code."
 	},
 	"type_template_missing": "Enter a subject and a body in at least one language.",
+	"type_template_broken": {
+		"message": "The template has an error: {$message}",
+		"description": "Error at the subject or body of a mail template. {$message} is the English message of the template engine, with line and column."
+	},
 	"type_warning_unknown": {
 		"message": "{$target} is unknown: nobody gets mail for this entry until the handle exists.",
 		"description": "Warning after saving. {$target} is the handle as entered."
