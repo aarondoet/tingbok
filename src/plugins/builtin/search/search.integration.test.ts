@@ -48,7 +48,7 @@ const notesPlugin = {
 		apiVersion: "^0.0.0",
 		title: message,
 		description: message,
-		dependencies: { optional: { [SEARCH]: "^0.1.0" } },
+		dependencies: { optional: { [SEARCH]: "^0.2.0" } },
 	}),
 	server: defineServer({
 		manifest: {},

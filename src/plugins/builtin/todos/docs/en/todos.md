@@ -89,7 +89,7 @@ With the Calendar and People plugins, a todo with a due date appears as an all-d
 With the People plugin and a mail server set up, the people a todo is assigned to get reminder mails: one mail for everything due at a time. By default one day before the due date, on the due date, every 7 days while overdue, and 7 days after the todo was created.
 
 - You can switch your reminders off in your settings. An administrator can switch them off for a person or a people group.
-- Each meeting type can use its own days.
+- Each meeting type can switch the reminders of its todos on or off and use its own days, in the **Todo reminders** section of the meeting type's page. Whatever it does not set itself follows the instance settings. Everyone who manages the type can change this.
 
 **One extra reminder:** `remind` sends one more mail at a time of your choice: `remind="2027-04-01 12:00"`, a date (at the usual send time), or an offset such as `+10h`, `+2d` or `+1w`. An offset counts from the moment the protocol first becomes a draft, not from when you type it. The editor offers to replace it with a fixed time. A time that has already passed sends nothing.
 

@@ -106,5 +106,22 @@
 	"export_name": "Name",
 	"export_role": "Rolle",
 	"export_weight": "Stimmgewicht",
-	"export_protocol": "ID des Protokolls"
+	"export_protocol": "ID des Protokolls",
+	"type_settings_loading": "Die Anwesenheitseinstellungen werden geladen …",
+	"type_settings_load_failed": "Die Anwesenheitseinstellungen konnten nicht geladen werden.",
+	"type_settings_saved": "Die Anwesenheitseinstellungen wurden gespeichert.",
+	"type_settings_save_failed": "Die Anwesenheitseinstellungen konnten nicht gespeichert werden.",
+	"type_settings_not_saved": "Die Anwesenheitseinstellungen wurden nicht gespeichert. Bitte die markierten Felder prüfen.",
+	"type_group_chosen": {
+		"message": "Eine Personengruppe ist gewählt",
+		"description": "Steht im Formular des Sitzungstyps für den Namen der gewählten Personengruppe, wenn er nicht gelesen werden kann."
+	},
+	"type_expected_group_hint": "Die Personengruppe, deren aktive Mitglieder die Checkliste bilden. Ihre Gewichte sind die Stimmgewichte.",
+	"type_max_proxies_invalid": "Eine ganze Zahl von 0 bis 100 eingeben oder das Feld leer lassen.",
+	"type_quorum_min_invalid": "Eine ganze Zahl eingeben oder das Feld leer lassen.",
+	"type_quorum_share_invalid": "Beide Zahlen des Anteils eingeben, höchstens das Ganze (zum Beispiel 1 und 2), oder beide leer lassen.",
+	"type_quorum_needs_group": {
+		"message": "Der Anteil braucht die erwarteten Mitglieder: Ohne Personengruppe ist nicht bekannt, ob die Sitzung beschlussfähig ist.",
+		"description": "Hinweis im Formular des Sitzungstyps, solange ein Anteil eingegeben und keine Personengruppe gewählt ist."
+	}
 }

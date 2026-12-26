@@ -4,7 +4,9 @@
 			"availability": "builtin:search.use",
 			"overview": "builtin:search.manage",
 			"query": "builtin:search.use",
-			"rebuild": "builtin:search.manage"
+			"rebuild": "builtin:search.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"typeSettings": "core:meeting-type.manage"
 		},
 		"events": {},
 		"exports": {
@@ -97,5 +99,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:search",
-	"version": "0.1.0"
+	"version": "0.2.0"
 }

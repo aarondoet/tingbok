@@ -18,9 +18,9 @@ Mail needs a mail server (SMTP). Without one, nothing is sent, and publishing st
 - **Sends per minute** (60 by default, at most 10 000): the limit on all mail the instance sends. Mail above the limit waits for the next minute.
 - **Keep the delivery log for (days)** (90 by default, at most 3 650): older log rows are removed once a day, with the files they still hold.
 
-**Settings of a meeting type** (administrators with the permission to manage mail):
+**Settings of a meeting type** (everyone who manages the type), in the **Mail** section of the meeting type's page:
 
-- **Recipients**: one line per recipient. A recipient is an email address, or a handle of a person or people group from the People plugin (for example `@ada`). A group sends to its members; archived people are skipped. Each recipient has an access level: **public** receives the public PDF, **internal** receives the internal PDF. A public recipient never receives the internal PDF.
+- **Recipients**: one line per recipient. A recipient is an email address, or a handle of a person or people group from the People plugin (for example `@ada`). A group sends to its members; archived people are skipped. Each recipient has an access level: **public** receives the public PDF, **internal** receives the internal PDF. A public recipient never receives the internal PDF. An internal recipient receives the internal parts by mail even without access to the meeting type, so check these entries with care. An entry that is neither an address nor a handle is refused; a handle that is unknown or archived, or any handle while the People plugin is disabled, is saved with a warning.
 - **Dry run**: the mails are written to the log as *dry run* and nothing is sent. Use it to check the recipients before a live run.
 - **Templates**: a subject and a body for each language. A type with recipients needs one complete template, in English or in German; the other one is optional. A recipient gets the template in its own language when that is complete; otherwise the English one if it is complete, otherwise the German one.
 

@@ -48,5 +48,14 @@
 	"admin_rebuilt_never": "The index has never been rebuilt.",
 	"admin_rebuild": "Rebuild index",
 	"admin_rebuild_started": "The rebuild has started. The counts update when it has finished.",
-	"loading": "Loading…"
+	"loading": "Loading…",
+	"type_settings_loading": "Loading the search settings…",
+	"type_settings_load_failed": "The search settings could not be loaded.",
+	"type_settings_saved": "The search settings were saved.",
+	"type_settings_save_failed": "The search settings could not be saved.",
+	"type_language_default": {
+		"message": "Instance default ({$language})",
+		"description": "The choice that takes the language of the instance settings. {$language} is the name of that language."
+	},
+	"type_language_hint": "How words are matched in the texts of this meeting type. After a change its entries are rewritten in the background."
 }

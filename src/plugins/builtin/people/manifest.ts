@@ -42,7 +42,7 @@ export default definePlugin({
 	},
 	// The search index is optional: without it, the people are simply not indexed.
 	dependencies: {
-		optional: { "builtin:search": "^0.1.0" },
+		optional: { "builtin:search": ">=0.1.0 <0.3.0" },
 	},
 	hookPoints: [
 		{ name: "person.created", modes: ["after"] },

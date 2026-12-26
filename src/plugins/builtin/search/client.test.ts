@@ -11,12 +11,13 @@ for (const component of [
 	"SearchAdminPanel",
 	"SearchField",
 	"SearchPage",
+	"TypeSettings",
 ]) {
 	vi.doMock(`./${component}.svelte`, () => ({ default: {} }));
 }
 
 describe("the search client registrations", () => {
-	it("registers the search page for both sites, the navigation item, the fields and the admin panel", async () => {
+	it("registers the search page for both sites, the navigation item, the fields, the section of the type form and the admin panel", async () => {
 		const ui = {
 			route: vi.fn(),
 			navItem: vi.fn(),
@@ -41,6 +42,11 @@ describe("the search client registrations", () => {
 		expect(ui.slot).toHaveBeenCalledWith("public.header", expect.anything(), {
 			order: 40,
 		});
+		expect(ui.slot).toHaveBeenCalledWith(
+			"type.form.section",
+			expect.anything(),
+			{ order: 70 },
+		);
 		expect(ui.settingsPanel).toHaveBeenCalledWith("admin", expect.anything());
 	});
 });

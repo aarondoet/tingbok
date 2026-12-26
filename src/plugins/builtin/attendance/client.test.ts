@@ -7,12 +7,12 @@ vi.mock("./i18n.gen.js", () =>
 );
 
 // The components have their own component tests in the browser; the entry only registers them.
-for (const component of ["AttendancePanel", "StatisticsPage"]) {
+for (const component of ["AttendancePanel", "StatisticsPage", "TypeSettings"]) {
 	vi.doMock(`./${component}.svelte`, () => ({ default: {} }));
 }
 
 describe("the client entry", () => {
-	it("adds the attendance panel to the protocol sidebar and the statistics page to its routes", async () => {
+	it("adds the attendance panel to the protocol sidebar, its section to the type form and the statistics page to its routes", async () => {
 		const slots: { name: string; order?: number }[] = [];
 		const routes: { path: string; title: unknown }[] = [];
 		const entry = (await import("./client.ts")).default;
@@ -30,7 +30,10 @@ describe("the client entry", () => {
 				) => routes.push({ path, title: options?.title }),
 			},
 		} as never);
-		expect(slots).toEqual([{ name: "protocol.sidebar", order: 10 }]);
+		expect(slots).toEqual([
+			{ name: "protocol.sidebar", order: 10 },
+			{ name: "type.form.section", order: 10 },
+		]);
 		expect(routes.map((route) => route.path)).toEqual(["/statistics"]);
 		expect(routes[0]!.title).toBeDefined();
 	});

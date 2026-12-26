@@ -58,6 +58,9 @@ import type { SearchExports, SearchSourceKind } from "./types.ts";
 const PERMISSION_USE = "builtin:search.use";
 const PERMISSION_MANAGE = "builtin:search.manage";
 
+/** The section of the meeting type form is for those who manage the type. */
+const PERMISSION_TYPE = "core:meeting-type.manage";
+
 /** The kinds of the core content, which the search plugin registers itself. */
 const OWN_KINDS: SearchSourceKind[] = [
 	{
@@ -507,6 +510,34 @@ export default defineServer({
 					actor,
 				});
 				return { started: true };
+			},
+		});
+
+		ctx.actions.define("typeSettings", {
+			...declared.typeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId }) => ({
+				...v.parse(typeSettings, await ctx.settings.type(typeId).get()),
+				defaultLanguage: await languageOf(),
+			}),
+		});
+		// The hook on `settings.changed` rewrites the type's entries in the new language.
+		ctx.actions.define("saveTypeSettings", {
+			...declared.saveTypeSettings,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
+			handler: async ({ typeId, language }, { db, actor }) => {
+				// `null` clears the setting.
+				await ctx.settings
+					.type(typeId)
+					.set({ language: language ?? null } as never);
+				await ctx.audit.write(db, {
+					action: "type-settings.saved",
+					subject: typeId,
+					actor,
+				});
+				return { saved: true };
 			},
 		});
 

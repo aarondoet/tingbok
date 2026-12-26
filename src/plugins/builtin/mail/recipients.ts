@@ -20,6 +20,14 @@ export type PlannedRecipient = {
 /** A target that is left out, with the reason code the log shows. */
 export type OmittedRecipient = { target: string; reason: OmitReason };
 
+/** The reasons a handle in the settings reaches nobody, which the form warns about. */
+export const HANDLE_WARNINGS = [
+	"unknown-handle",
+	"people-unavailable",
+	"archived",
+] as const;
+export type HandleWarning = (typeof HANDLE_WARNINGS)[number];
+
 export type OmitReason =
 	| "invalid-target"
 	| "unknown-handle"
@@ -64,6 +72,31 @@ export function parseTarget(
 		return HANDLE.test(handle) ? { kind: "handle", handle } : undefined;
 	}
 	return EMAIL.test(target) ? { kind: "address", address: target } : undefined;
+}
+
+/** Why the handles among the entries reach nobody now: they are unknown, archived, or the registry does not run. */
+export async function handleWarnings(
+	entries: readonly RecipientEntry[],
+	people: Pick<PeopleDirectory, "resolveHandle"> | undefined,
+): Promise<{ target: string; reason: HandleWarning }[]> {
+	const warnings = [];
+	for (const { target } of entries) {
+		const parsed = parseTarget(target);
+		if (parsed?.kind !== "handle") continue;
+		const reason = await handleWarning(parsed.handle, people);
+		if (reason !== undefined) warnings.push({ target, reason });
+	}
+	return warnings;
+}
+
+async function handleWarning(
+	handle: string,
+	people: Pick<PeopleDirectory, "resolveHandle"> | undefined,
+): Promise<HandleWarning | undefined> {
+	if (people === undefined) return "people-unavailable";
+	const found = await people.resolveHandle(handle);
+	if (found === undefined) return "unknown-handle";
+	return found.archived ? "archived" : undefined;
 }
 
 /**

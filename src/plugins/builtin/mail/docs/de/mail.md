@@ -18,9 +18,9 @@ Für den Versand wird ein Mailserver (SMTP) benötigt. Ohne Mailserver wird nich
 - **Sendungen pro Minute** (standardmäßig 60, höchstens 10 000): die Grenze für alle Mails der Instanz. Mails oberhalb der Grenze warten bis zur nächsten Minute.
 - **Protokoll des Versands aufbewahren (Tage)** (standardmäßig 90, höchstens 3 650): ältere Einträge werden einmal täglich entfernt, mit den Dateien, die sie noch halten.
 
-**Einstellungen eines Sitzungstyps** (Administratoren mit der Berechtigung, E-Mails zu verwalten):
+**Einstellungen eines Sitzungstyps** (alle, die den Typ verwalten), im Abschnitt **E-Mail** auf der Seite des Sitzungstyps:
 
-- **Empfänger**: eine Zeile je Empfänger. Ein Empfänger ist eine E-Mail-Adresse oder ein Handle einer Person oder Personengruppe aus dem Plugin Personen (zum Beispiel `@ada`). Eine Gruppe erhält die Mail über ihre Mitglieder; archivierte Personen werden übersprungen. Jeder Empfänger hat eine Zugriffsstufe: **öffentlich** erhält das öffentliche PDF, **intern** das interne PDF. Ein öffentlicher Empfänger erhält nie das interne PDF.
+- **Empfänger**: eine Zeile je Empfänger. Ein Empfänger ist eine E-Mail-Adresse oder ein Handle einer Person oder Personengruppe aus dem Plugin Personen (zum Beispiel `@ada`). Eine Gruppe erhält die Mail über ihre Mitglieder; archivierte Personen werden übersprungen. Jeder Empfänger hat eine Zugriffsstufe: **öffentlich** erhält das öffentliche PDF, **intern** das interne PDF. Ein öffentlicher Empfänger erhält nie das interne PDF. Ein interner Empfänger erhält die internen Teile per E-Mail auch ohne Zugriff auf den Sitzungstyp; prüfe diese Einträge daher sorgfältig. Ein Eintrag, der weder Adresse noch Handle ist, wird abgelehnt; ein unbekanntes oder archiviertes Handle, oder jedes Handle, solange das Personen-Plugin ausgeschaltet ist, wird mit einer Warnung gespeichert.
 - **Probelauf**: Die Mails werden als *Probelauf* im Protokoll eingetragen, und nichts wird gesendet. So lassen sich die Empfänger vor dem echten Versand prüfen.
 - **Vorlagen**: ein Betreff und ein Text je Sprache. Eine Sitzungsart mit Empfängern braucht eine vollständige Vorlage, auf Englisch oder auf Deutsch; die andere ist optional. Ein Empfänger erhält die Vorlage in seiner Sprache, wenn sie vollständig ist; sonst die englische, wenn sie vollständig ist, sonst die deutsche.
 

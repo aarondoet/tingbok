@@ -4,8 +4,10 @@
 			"deliveries": "builtin:mail.manage",
 			"previewRule": "builtin:mail.manage",
 			"retry": "builtin:mail.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
 			"testMail": "builtin:mail.manage",
-			"testRule": "builtin:mail.manage"
+			"testRule": "builtin:mail.manage",
+			"typeSettings": "core:meeting-type.manage"
 		},
 		"events": {},
 		"exports": {
@@ -338,5 +340,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:mail",
-	"version": "0.5.1"
+	"version": "0.6.0"
 }

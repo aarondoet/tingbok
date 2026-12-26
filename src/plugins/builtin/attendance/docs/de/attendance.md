@@ -12,7 +12,7 @@ Das Plugin **Anwesenheit** hält fest, wer an einer Sitzung teilgenommen hat: Mi
 
 Jedes Protokoll hat in seiner Seitenleiste das Feld **Anwesenheit**, neben dem Text. Es ist allen sichtbar, die die internen Teile des Protokolls lesen dürfen; ändern können es nur Bearbeitende.
 
-- **Erwartete Mitglieder** ist eine Liste zum Abhaken. Aufgeführt werden die Personen der erwarteten Gruppe der Sitzungsart (in deren Einstellungen festgelegt). Anhaken markiert eine Person als anwesend, Abhaken als abwesend.
+- **Erwartete Mitglieder** ist eine Liste zum Abhaken. Aufgeführt werden die Personen der erwarteten Gruppe der Sitzungsart (festgelegt im Abschnitt **Anwesenheit** auf der Seite der Sitzungsart). Anhaken markiert eine Person als anwesend, Abhaken als abwesend.
 - **Teilnehmende** zeigt alle, die für das Protokoll erfasst sind; Gäste tragen die Kennzeichnung „Gast“. Jede Person hat eine Ankunfts- und eine Abfahrtszeit: Zeiten setzen und „Zeiten speichern“ wählen. Wer nur einen Teil der Sitzung da war, behält diese Zeiten, damit die Anwesenheit zu jeder Uhrzeit stimmt. „Entfernen“ nimmt die Person von der Liste.
 - **Person aus dem Register hinzufügen** übernimmt jedes Mitglied, jeden Gast und jeden Kontakt aus dem Personenregister.
 - **Gäste** fügt einen Gast mit Namen und optionaler Notiz hinzu. Ein Gast, der nicht im Register steht, wird dort angelegt und mit dem Protokoll erfasst.
@@ -39,7 +39,7 @@ Solange die bevollmächtigte Person anwesend ist, zählt jede vertretene Person 
 
 ## Beschlussfähigkeit
 
-Eine Sitzungsart kann in den Einstellungen der Anwesenheit eine **Beschlussfähigkeit** festlegen: eine Mindestzahl anwesender Mitglieder und einen Anteil aller Mitglieder (zum Beispiel mehr als 1/2), nach Köpfen oder nach Stimmgewicht. „Alle Mitglieder“ sind die Mitglieder der Gruppe der erwarteten Mitglieder.
+Eine Sitzungsart kann im Abschnitt **Anwesenheit** ihrer Seite eine **Beschlussfähigkeit** festlegen: eine Mindestzahl anwesender Mitglieder und einen Anteil aller Mitglieder (zum Beispiel mehr als 1/2), nach Köpfen oder nach Stimmgewicht. „Alle Mitglieder“ sind die Mitglieder der Gruppe der erwarteten Mitglieder; ein Anteil braucht daher eine solche Gruppe. Alle, die die Sitzungsart verwalten, können diese Einstellungen ändern.
 
 Der Abschnitt **Anwesend** im Bereich zeigt die anwesenden Mitglieder (mit Vollmachten), ihr Stimmgewicht, die Gäste und ob die Sitzung beschlussfähig ist. Am Tag der Sitzung zählt er zur aktuellen Uhrzeit, sodass Mitglieder berücksichtigt werden, die gekommen oder gegangen sind; wähle eine andere Uhrzeit, um es für diesen Zeitpunkt zu prüfen, oder **Ganze Sitzung** für alle, die irgendwann anwesend waren. Ankunft und Weggang zählen nur, wo ihre Uhrzeiten erfasst sind.
 

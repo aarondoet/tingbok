@@ -112,5 +112,22 @@
 	"export_name": "Name",
 	"export_role": "Role",
 	"export_weight": "Vote weight",
-	"export_protocol": "ID of the protocol"
+	"export_protocol": "ID of the protocol",
+	"type_settings_loading": "Loading the attendance settings…",
+	"type_settings_load_failed": "The attendance settings could not be loaded.",
+	"type_settings_saved": "The attendance settings were saved.",
+	"type_settings_save_failed": "The attendance settings could not be saved.",
+	"type_settings_not_saved": "The attendance settings were not saved. Check the marked fields.",
+	"type_group_chosen": {
+		"message": "A people group is chosen",
+		"description": "Stands for the name of the chosen people group in the meeting type form when its name cannot be read."
+	},
+	"type_expected_group_hint": "The people group whose active members form the checklist. Its weights are the vote weights.",
+	"type_max_proxies_invalid": "Enter a whole number from 0 to 100, or leave the field empty.",
+	"type_quorum_min_invalid": "Enter a whole number, or leave the field empty.",
+	"type_quorum_share_invalid": "Enter both numbers of the share, at most the whole (for example 1 and 2), or leave both empty.",
+	"type_quorum_needs_group": {
+		"message": "The share needs the expected members: without a people group it is not known whether the meeting is quorate.",
+		"description": "Note in the meeting type form while a quorum share is entered and no people group is chosen."
+	}
 }
