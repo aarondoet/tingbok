@@ -103,6 +103,8 @@ type FakeParts = {
 	permissions?: RegisteredPermission[];
 	permissionWarnings?: { owner: string; target: string; source: string }[];
 	logs?: LogEntry[];
+	/** The hook points the plugins' setups defined. */
+	defined?: string[];
 	execute?: (query: unknown) => Promise<unknown>;
 	reprovision?: () => Promise<{ applied: number; version: number }>;
 	deliverEvents?: () => Promise<void>;
@@ -124,6 +126,9 @@ function fakeHost(parts: FakeParts = {}): TestHost {
 		order: parts.order ?? [],
 		failures: parts.failures ?? new Map(),
 		logs: parts.logs ?? [],
+		hooks: {
+			defined: (point: string) => (parts.defined ?? []).includes(point),
+		},
 		db: () => ({ execute }),
 		admin: { unsafe: async () => [] },
 		reprovision:
@@ -262,6 +267,24 @@ describe("permissions", () => {
 		await expect(runCheck([app()], "declares its permissions")).rejects.toThrow(
 			"the permission warnings of the plugin",
 		);
+	});
+});
+
+describe("hook points", () => {
+	const plugin = app(undefined, "^1.0.0", {
+		hookPoints: [{ name: "saved" }, { name: "gone" }],
+	});
+
+	it("passes when setup defines every declared point", async () => {
+		hostsAre({ defined: [`${APP}/saved`, `${APP}/gone`] });
+		await runCheck([plugin], "defines every hook point");
+	});
+
+	it("fails for a declared point that setup does not define", async () => {
+		hostsAre({ defined: [`${APP}/saved`] });
+		await expect(
+			runCheck([plugin], "defines every hook point"),
+		).rejects.toThrow("declared hook points that setup does not define");
 	});
 });
 

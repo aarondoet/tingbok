@@ -738,6 +738,8 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		/** Whether a handler of this mode runs for the point now (to skip work no handler needs). */
 		has: (point: PointArg, mode: HookMode): boolean =>
 			active(keyOf(point), mode).length > 0,
+		/** Whether a plugin's setup defined this point (`defineHook`). */
+		defined: (point: PointKey): boolean => definitions.has(point),
 		/** Whether a `permission.check` handler denies the action. */
 		denies,
 		/** Forgets a plugin's registrations and definitions (before its setup runs again). */

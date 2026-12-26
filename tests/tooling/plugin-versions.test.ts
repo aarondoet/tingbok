@@ -138,6 +138,7 @@ describe("plugin-versions", () => {
 		expect(unbumped!.ok).toBe(false);
 		expect(unbumped!.messages).toEqual([
 			"example:lib: the public API changed (hookPoints.saved.name added) and needs at least 1.3.0; found 1.2.0",
+			"warning: the hook point saved is declared, but nothing fires it",
 		]);
 
 		writeManifest("1.3.0", true);
