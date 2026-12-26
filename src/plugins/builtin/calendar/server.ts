@@ -4,6 +4,7 @@ import {
 	exportsFor,
 	HookAbort,
 	type PluginDb,
+	type TimezoneContext,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
@@ -74,7 +75,6 @@ import type {
 	CalendarAudience,
 	CalendarEventInput,
 	CalendarExports,
-	TimezoneContext,
 } from "./types.ts";
 
 /** The actor the host passes to an action or a job's caller (a user, a token, the system or nobody). */
@@ -333,8 +333,10 @@ export default defineServer({
 		const readGlobal = async () =>
 			v.parse(globalSettings, await settings.get());
 		// The meeting type of a source event: the one its time zone context names, else the type of the protocol it names.
-		const typeIdOf = async (context: unknown): Promise<string | undefined> => {
-			const { typeId, protocolId } = (context ?? {}) as TimezoneContext;
+		const typeIdOf = async (
+			context: TimezoneContext | null,
+		): Promise<string | undefined> => {
+			const { typeId, protocolId } = context ?? {};
 			if (typeId !== undefined || protocolId === undefined) return typeId;
 			return (await ctx.protocols.get(protocolId))?.typeId;
 		};
@@ -342,10 +344,14 @@ export default defineServer({
 		const sharedCalendarOfType = async (typeId: string) =>
 			v.parse(typeSettings, await ctx.settings.type(typeId).get())
 				.sharedCalendarId;
-		const sharedCalendarOf = async (context: unknown) => {
+		const sharedCalendarOf = async (context: TimezoneContext | null) => {
 			const typeId = await typeIdOf(context);
 			return typeId === undefined ? undefined : sharedCalendarOfType(typeId);
 		};
+
+		/** The zone of a source event: that of the context its plugin gave, if any. */
+		const zoneOfContext = (context: TimezoneContext | null) =>
+			ctx.time.getTimezone(context ?? {});
 
 		/** A check that a kind is registered (events of an unknown kind are refused). */
 		const kindKnown = (key: string) => registry.get(key) !== undefined;
@@ -405,7 +411,7 @@ export default defineServer({
 			now: nowInstant,
 			baseUrl: ctx.config.baseUrl,
 			removeMode: async () => (await readGlobal()).removeMode,
-			zoneOf: (context: unknown) => ctx.time.getTimezone(context),
+			zoneOf: zoneOfContext,
 			connectionOf,
 		});
 
@@ -1153,7 +1159,7 @@ export default defineServer({
 		const feedEnv = (): FeedEnv => ({
 			baseUrl: ctx.config.baseUrl,
 			removeMode: async () => (await readGlobal()).removeMode,
-			zoneOf: (context: unknown) => ctx.time.getTimezone(context),
+			zoneOf: zoneOfContext,
 			withGroups: (groups) => ctx.users.withGroups(groups),
 			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
 		});

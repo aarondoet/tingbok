@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import type { PluginDb } from "@tingbok/plugin-sdk";
+import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import {
 	createObject,
@@ -35,7 +35,7 @@ export interface PushEnv {
 	/** `delete` removes events from calendars, `cancel` marks them cancelled (the instance setting). */
 	removeMode(): Promise<"delete" | "cancel">;
 	/** The time zone of an event's context (`ctx.time.getTimezone`). */
-	zoneOf(context: unknown): Promise<string>;
+	zoneOf(context: TimezoneContext | null): Promise<string>;
 	/** The connection of an account: its server, its user and its password (opened here). */
 	connectionOf(accountRow: {
 		id: string;

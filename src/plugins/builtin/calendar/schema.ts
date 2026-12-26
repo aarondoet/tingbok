@@ -10,6 +10,7 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { TimezoneContext } from "@tingbok/plugin-sdk";
 
 /*
  * The tables of `builtin:calendar`, in the plugin's own schema.
@@ -129,7 +130,7 @@ export const sourceEvent = calendarSchema.table(
 		/** The audience (`{ users, groups, everyone, sharedCalendar }`). */
 		audience: jsonb("audience").notNull(),
 		/** The time zone context the caller passed, sent to `ctx.time.getTimezone` when the event is written. */
-		context: jsonb("context"),
+		context: jsonb("context").$type<TimezoneContext>(),
 		payloadHash: text("payload_hash").notNull(),
 		removed: boolean("removed").notNull().default(false),
 		updatedAt: text("updated_at").notNull(),

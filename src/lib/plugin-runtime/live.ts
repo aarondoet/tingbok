@@ -5,12 +5,16 @@
  * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
  * message cannot leave the instance behind for long.
  */
-import type { PluginId, ServerContext } from "@tingbok/plugin-sdk";
+import type {
+	PluginId,
+	ServerContext,
+	TimezoneContext,
+} from "@tingbok/plugin-sdk";
 import { meta } from "#lib/i18n/generated/meta.js";
 import { textInSources } from "#lib/i18n/runtime.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { Temporal } from "#lib/time/temporal.ts";
-import { getTimezone, type TimezoneContext } from "#lib/time/timezone.ts";
+import { getTimezone } from "#lib/time/timezone.ts";
 import { bus } from "../server/bus/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import type { Config } from "../server/config.ts";
@@ -443,6 +447,21 @@ function outboundPolicyOf(id: PluginId) {
 	return startupConfig().plugins[id]?.policy ?? NO_OUTBOUND_POLICY;
 }
 
+const refOf = (id: string | undefined) =>
+	id === undefined ? undefined : { id };
+
+/** The zone a plugin asks for (`ctx.time.getTimezone`): plugins give ids, `getTimezone()` takes references. */
+const zoneForPlugin = ({
+	protocolId,
+	typeId,
+	userId,
+}: TimezoneContext = {}): Promise<string> =>
+	getTimezone({
+		protocol: refOf(protocolId),
+		meetingType: refOf(typeId),
+		user: refOf(userId),
+	});
+
 function contextFor(
 	entry: SetupEntry,
 	registered: Parameters<typeof buildServerContext>[0]["registrations"],
@@ -476,7 +495,7 @@ function contextFor(
 			return row.locale;
 		},
 		users: userDirectory(),
-		timeZone: (context) => getTimezone(context as TimezoneContext),
+		timeZone: zoneForPlugin,
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
 		cache: pluginCache(id),

@@ -52,8 +52,8 @@ export default defineServer({
 			if (url !== roomUrl(protocolId)) return;
 
 			const timeZone = await ctx.time.getTimezone({
-				protocol: { id: protocolId },
-				meetingType: { id: protocol.typeId },
+				protocolId,
+				typeId: protocol.typeId,
 			});
 			const window = windowOf(protocol.date, {
 				openMinutes: settings.openMinutes,
