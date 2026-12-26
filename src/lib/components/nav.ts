@@ -9,7 +9,7 @@ export const isCurrent = (href: string, pathname: string): boolean =>
 	pathname === href || (!href.endsWith("/") && pathname.startsWith(`${href}/`));
 
 /** A link before its current state is known. */
-type Link = { label: string; href: string };
+type Link = { label: string; href: string; icon?: string };
 
 /**
  * The absolute path of a link as the browser follows it from `pathname`. While the server renders,

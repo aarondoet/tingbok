@@ -7,6 +7,8 @@ export type NavItem = {
 	href: string;
 	/** The current page (or its section): marked with `aria-current="page"`. */
 	current?: boolean;
+	/** A name of the SDK's icon set or path data (see `Icon`). */
+	icon?: string;
 };
 
 /**

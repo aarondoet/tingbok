@@ -24,7 +24,7 @@ import {
 	canReadInternal,
 	protocolRefOf,
 } from "../protocol-access/access.ts";
-import { agendaOf } from "../indexer/project.ts";
+import { agendaOf } from "#lib/syntax/agenda.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import { raise } from "../errors.ts";
 import type { AuditRequest } from "../audit/log.ts";

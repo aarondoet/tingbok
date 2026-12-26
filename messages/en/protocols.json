@@ -35,6 +35,7 @@
 	"protocol_view_version_internal": "You are reading the internal version.",
 	"protocol_view_empty": "This protocol has no text yet.",
 	"protocol_view_read_only": "You can read this protocol but not change it.",
+	"agenda_item_actions_label": "Actions for {$title}",
 	"protocol_sidebar_label": "Protocol details",
 	"protocol_toolbar_label": "Protocol actions",
 	"protocol_view_published": "This protocol is published and cannot be edited.",

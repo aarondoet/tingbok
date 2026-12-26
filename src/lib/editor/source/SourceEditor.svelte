@@ -17,6 +17,8 @@
 	import type { FoldStore } from "../fold.svelte.ts";
 	import type { AgendaLock } from "../agenda-lock.ts";
 	import { type AuthorSpan, authorLegend } from "./authorship.ts";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import SourceTool from "./SourceTool.svelte";
 	import {
 		createSourceEditor,
 		type SourceEditor,
@@ -24,6 +26,8 @@
 	} from "./editor.ts";
 
 	type Props = {
+		/** The protocol being edited; without it the toolbar has no tools of plugins. */
+		protocolId?: string;
 		/** The protocol's Yjs text. */
 		ytext: SourceText;
 		/** The awareness of the room: the collaborators' cursors and presence. */
@@ -59,6 +63,7 @@
 	};
 
 	let {
+		protocolId,
 		ytext,
 		awareness,
 		registry,
@@ -160,6 +165,18 @@
 	>
 		{#if editor !== undefined}
 			{const current = $derived(editor)}
+			{const slotProps = $derived({
+				editor: "source" as const,
+				canEdit: !readOnly,
+				Tool: SourceTool,
+				insert: (markdown: string) => current.insertBlock(markdown),
+			})}
+			{#if protocolId !== undefined}
+				<Slot
+					name="editor.toolbar.insert"
+					props={{ protocolId, ...slotProps }}
+				/>
+			{/if}
 			{#if loadAuthorship !== undefined}
 				{const load = $derived(loadAuthorship)}
 				<Button
@@ -181,6 +198,12 @@
 			>
 				{m.source_editor_problems({ count: problems })}
 			</Button>
+			{#if protocolId !== undefined}
+				<Slot
+					name="editor.toolbar.extra"
+					props={{ protocolId, ...slotProps }}
+				/>
+			{/if}
 		{/if}
 	</div>
 	<p id={hintId} class="source-editor-hint">{m.source_editor_expand_hint()}</p>

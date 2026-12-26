@@ -65,6 +65,13 @@
 	const title = $derived(
 		m.protocol_view_title({ type: data.typeName, date: data.date }),
 	);
+	const slotProps = $derived({
+		protocolId: data.id,
+		typeId: data.typeId,
+		status: data.status,
+		canEdit: data.canEdit,
+		canReadInternal: data.canInternal,
+	});
 </script>
 
 <div class="flex flex-col gap-2">
@@ -77,6 +84,7 @@
 		<HelpLink topic="editors" subject={m.docs_subject_protocols()} />
 	</div>
 	<ProtocolBadges badges={data.badges} />
+	<Slot name="protocol.header" props={slotProps} />
 
 	{#if data.actions.length > 0}
 		<div class="flex flex-wrap items-center gap-2">
@@ -191,11 +199,12 @@
 		canEdit={data.canEdit}
 	/>
 
-	{#if data.openEditors}
-		<div
-			class="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:items-start"
-		>
-			<div class="min-w-0">
+	<!-- The column of the sidebar exists only when a plugin shows a panel. -->
+	<div
+		class="flex flex-col gap-4 md:has-[>aside:not(:empty)]:grid md:grid-cols-[minmax(0,1fr)_18rem] md:items-start"
+	>
+		<div class="min-w-0 md:w-full">
+			{#if data.openEditors}
 				<NoScriptNotice />
 				<noscript>
 					<OutlineView items={data.outline} />
@@ -228,30 +237,29 @@
 					canChangeIndexing={data.canIndexing}
 					{title}
 				/>
-			</div>
-			<ProtocolSidebar
-				protocolId={data.id}
-				typeId={data.typeId}
-				canEdit={data.canEdit}
-			/>
+			{:else}
+				{#if data.outline.length === 0}
+					<P>{m.protocol_view_empty()}</P>
+				{:else}
+					<OutlineView
+						items={data.outline}
+						protocol={{ id: data.id, canEdit: data.canEdit }}
+					/>
+				{/if}
+				<!-- Below the read-only view: what plugins add to a protocol that is not edited here (such as the approval of published minutes). -->
+				<Slot
+					name="protocol.view.footer"
+					props={{
+						protocolId: data.id,
+						typeId: data.typeId,
+						status: data.status,
+						canEdit: data.isEditor,
+					}}
+				/>
+			{/if}
 		</div>
-	{:else}
-		{#if data.outline.length === 0}
-			<P>{m.protocol_view_empty()}</P>
-		{:else}
-			<OutlineView items={data.outline} />
-		{/if}
-		<!-- Below the read-only view: what plugins add to a protocol that is not edited here (such as the approval of published minutes). -->
-		<Slot
-			name="protocol.view.footer"
-			props={{
-				protocolId: data.id,
-				typeId: data.typeId,
-				status: data.status,
-				canEdit: data.isEditor,
-			}}
-		/>
-	{/if}
+		<ProtocolSidebar {...slotProps} editing={data.openEditors} />
+	</div>
 
 	{#if data.canIndexing}
 		<div id="search-engines">
@@ -295,4 +303,5 @@
 			<Button type="submit" color="danger">{m.protocol_action_delete()}</Button>
 		</Form>
 	{/if}
+	<Slot name="protocol.footer" props={slotProps} />
 </div>

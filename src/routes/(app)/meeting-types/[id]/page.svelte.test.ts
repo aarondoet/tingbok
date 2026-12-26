@@ -3,6 +3,9 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
+import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
+import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../../../tests/helpers/plugin-client/slots.ts";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
 import { m } from "#lib/i18n/generated/messages.js";
 import {
@@ -188,6 +191,18 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 }
 
 describe("the meeting type settings page", () => {
+	it("shows the sections plugins add to the form, and hands them the meeting type", async () => {
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWithSlots({ "type.form.section": PropsProbe }),
+				target: Page as never,
+				props: { data: dataOf() },
+			},
+		});
+		const probe = screen.container.querySelector("[data-props]")!;
+		expect(JSON.parse(probe.textContent!)).toEqual({ typeId: id });
+	});
+
 	it("shows the type's name, its short name and its settings as they are stored", async () => {
 		const screen = await render(Page, { data: dataOf() } as never);
 		await expect

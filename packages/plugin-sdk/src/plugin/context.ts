@@ -12,7 +12,7 @@ import type {
 } from "valibot";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { EmptyRelations } from "drizzle-orm";
-import type { Component } from "svelte";
+import type { Component, Snippet } from "svelte";
 import type { Auth } from "../auth/index.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Logger } from "../log/index.ts";
@@ -787,32 +787,135 @@ export interface SlotOptions {
 	when?: SlotCondition;
 }
 
-/** The initial slots; plugins may add their own names. */
-export type SlotName =
-	| "nav.main"
-	| "nav.user"
-	| "dashboard.widget"
-	| "protocol.header"
-	| "protocol.sidebar"
-	| "protocol.toolbar"
-	| "protocol.footer"
+/** An entry of the user menu. It renders as a menu item or, in the menu of small screens, as a link. */
+export type UserMenuItem = Component<{ href: string; children: Snippet }>;
+
+export interface UserMenuSlotProps {
 	/**
-	 * Below the read-only view of the app's protocol page (a published protocol, or a reader who does not open
-	 * the editors). Props: `protocolId`, `typeId`, `status`, and `canEdit`: whether the reader holds
-	 * `core:protocol.edit` on the protocol, whatever its status (the server checks again).
+	 * The component to render each entry with, so it takes part in the menu's keyboard handling. The slot is
+	 * rendered twice on a page (for wide and for small screens), so its content must not contain fixed ids.
 	 */
-	| "protocol.view.footer"
-	| "editor.toolbar.insert"
-	| "editor.toolbar.extra"
-	| `block.actions:${string}`
-	| "agenda.item.actions"
-	| "type.form.section"
-	| "settings.admin"
-	| "settings.user"
-	| `settings.widget:${string}`
-	| "pdf.section"
-	| "docs.sidebar"
-	| "public.header";
+	Item: UserMenuItem;
+}
+
+/** What the slots of a protocol's page get. */
+export interface ProtocolSlotProps {
+	protocolId: string;
+	typeId: string;
+	/** `planned`, `in-progress`, `draft`, `publishing` or `published`. */
+	status: string;
+	/** Whether the reader may change the text now: they hold `core:protocol.edit` and it is not published. */
+	canEdit: boolean;
+	/** Whether the reader may read the internal parts (`core:protocol.read-internal`). */
+	canReadInternal: boolean;
+}
+
+export interface ProtocolSidebarSlotProps extends ProtocolSlotProps {
+	/** Whether the editors are open beside the sidebar; otherwise it stands beside the read-only view. */
+	editing: boolean;
+}
+
+export interface ProtocolToolbarSlotProps {
+	protocolId: string;
+	hasInternal: boolean;
+	canEdit: boolean;
+}
+
+export interface ProtocolViewFooterSlotProps {
+	protocolId: string;
+	typeId: string;
+	status: string;
+	/** Whether the reader holds `core:protocol.edit`, whatever the status (the server checks again). */
+	canEdit: boolean;
+}
+
+/** A button of an editor's toolbar. */
+export interface EditorToolProps {
+	/** The button's text, from a message. */
+	label: string;
+	onclick: () => void;
+	/** For a button that switches something on and off: whether it is on. */
+	pressed?: boolean;
+	disabled?: boolean;
+}
+
+export interface EditorToolbarSlotProps {
+	protocolId: string;
+	editor: "visual" | "source";
+	/** Whether the text can be changed now. A tool that changes it is `disabled` while this is false. */
+	canEdit: boolean;
+	/** The component to render each button with, so it takes part in the toolbar's keyboard handling. */
+	Tool: Component<EditorToolProps>;
+	/** Inserts Markdown as a block of its own after the block the cursor is in; nothing without `canEdit`. */
+	insert: (markdown: string) => void;
+}
+
+export interface BlockActionsSlotProps {
+	protocolId: string;
+	lang: string;
+	/** The fence text of the whole block. */
+	source: string;
+	attributes: Readonly<Record<string, unknown>>;
+	body: string;
+}
+
+export interface AgendaItemSlotProps {
+	protocolId: string;
+	/** What names the item (see `AgendaEntry`), as `ctx.protocols.appendToItem` takes it. */
+	anchor: string;
+	title: string;
+	canEdit: boolean;
+}
+
+/** A slot that hands nothing to its components. */
+export type NoSlotProps = Record<never, never>;
+
+/** The slots of the host and what each hands to its components. */
+export interface SlotProps {
+	/** The search field of the navigation; shown to signed-in users. */
+	"nav.main": NoSlotProps;
+	/** Entries of the signed-in user's menu, before "Sign out". */
+	"nav.user": UserMenuSlotProps;
+	/** A section of the start page. */
+	"dashboard.widget": NoSlotProps;
+	/** Below the title of a protocol's page. */
+	"protocol.header": ProtocolSlotProps;
+	/** Beside the text of a protocol's page, below it on small screens. */
+	"protocol.sidebar": ProtocolSidebarSlotProps;
+	/** The actions above the text of a protocol's page. */
+	"protocol.toolbar": ProtocolToolbarSlotProps;
+	/** The end of a protocol's page, with the editors and with the read-only view. */
+	"protocol.footer": ProtocolSlotProps;
+	/** Below the read-only view of a protocol's page (published, or a reader who does not open the editors). */
+	"protocol.view.footer": ProtocolViewFooterSlotProps;
+	/** The editors' toolbars, beside the Insert menu (the visual editor) or at the start (the source editor). */
+	"editor.toolbar.insert": EditorToolbarSlotProps;
+	/** The end of the editors' toolbars. */
+	"editor.toolbar.extra": EditorToolbarSlotProps;
+	/** Below a block of this type in the editors' preview. */
+	[blockActions: `block.actions:${string}`]: BlockActionsSlotProps;
+	/** Below the heading of each agenda item, in the read-only view and in the editors' preview. */
+	"agenda.item.actions": AgendaItemSlotProps;
+	/** A section of the meeting type form. */
+	"type.form.section": TypeFormSectionProps;
+	/** The plugin section of the administration (see `ui.settingsPanel`). */
+	"settings.admin": NoSlotProps;
+	/** The user's own settings (see `ui.settingsPanel`). */
+	"settings.user": NoSlotProps;
+	/** The control of a setting (see `ui.settingWidget`). */
+	[settingWidget: `settings.widget:${string}`]: SettingWidgetProps;
+	"pdf.section": NoSlotProps;
+	/** The end of the documentation's sidebar. */
+	"docs.sidebar": NoSlotProps;
+	/** The header of the public pages. */
+	"public.header": NoSlotProps;
+}
+
+export type SlotName = keyof SlotProps;
+
+/** A component that takes some or none of the props a slot hands it. */
+export type SlotComponent<Name extends SlotName> =
+	Component<SlotProps[Name]> | Component<Record<string, never>>;
 
 /** What the settings form hands to the component of a custom widget. */
 export interface SettingWidgetProps {
@@ -852,7 +955,12 @@ export interface RouteOptions {
 
 /** `ctx.ui`: UI extension points. */
 export interface UiExtensions {
-	slot(name: SlotName, component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/** Adds a component to a slot of the host; `SlotProps` lists the slots and what each hands over. */
+	slot<Name extends SlotName>(
+		name: Name,
+		component: SlotComponent<Name>,
+		options?: SlotOptions,
+	): void;
 	/** Replaces a replaceable host component; the original is passed as `Original`. */
 	override(
 		key: ReplaceableComponent,
@@ -863,6 +971,7 @@ export interface UiExtensions {
 	navItem(item: {
 		label: I18nKey;
 		href: string;
+		/** A name of the SDK's icon set, or the path data of your own drawing in a 16 × 16 view box. */
 		icon?: string;
 		order?: number;
 		when?: SlotCondition;

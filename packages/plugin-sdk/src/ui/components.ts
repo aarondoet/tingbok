@@ -23,6 +23,8 @@ export { default as EmptyState } from "./EmptyState.svelte";
 export { default as Field } from "./Field.svelte";
 export { default as Heading } from "./Heading.svelte";
 export { default as Hr } from "./Hr.svelte";
+export { default as Icon } from "./Icon.svelte";
+export { type IconName, icons } from "./icons.ts";
 export { default as IconButton } from "./IconButton.svelte";
 export { default as Img } from "./Img.svelte";
 export { default as Input } from "./Input.svelte";

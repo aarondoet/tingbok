@@ -105,7 +105,7 @@ describe("Slot", () => {
 				"builtin:todos",
 				"1.0.0",
 				(ctx) => {
-					ctx.ui.slot("nav.main", Consumer, { order: 0 });
+					ctx.ui.slot("nav.main", Consumer as never, { order: 0 });
 				},
 				{ required: { "builtin:calendar": "^2.0.0" } },
 			),

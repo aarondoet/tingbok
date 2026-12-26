@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";
@@ -142,13 +145,18 @@ describe("the plugin admin page's load", () => {
 		expect(off.updates).toBeUndefined();
 
 		current.config = configFor(database, { PLUGIN_UPDATE_CHECK: "1" });
+		// A folder without a build record: a build of this checkout may have left one in `build/`.
+		const empty = mkdtempSync(join(tmpdir(), "no-build-record-"));
+		const cwd = vi.spyOn(process, "cwd").mockReturnValue(empty);
 		try {
 			const on = (await load({ locals, url } as never)) as {
 				updates?: unknown;
 			};
-			// No build record in the test folder: the check has nothing to show, but the section is on.
+			// The check has nothing to show, but the section is on.
 			expect(on.updates).toEqual([]);
 		} finally {
+			cwd.mockRestore();
+			rmSync(empty, { recursive: true });
 			current.config = config;
 		}
 	});

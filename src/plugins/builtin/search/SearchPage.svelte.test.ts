@@ -46,7 +46,7 @@ const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
 			title: "Budget meeting",
 			url: "/protocols/p-1",
 			date: "2026-03-10",
-			badges: [{ label: "Draft", icon: "" }],
+			badges: [{ label: "Draft", icon: "pin" }],
 			snippet: [
 				{ text: "The ", match: false },
 				{ text: "rats", match: true },
@@ -107,6 +107,9 @@ describe("the search page", () => {
 			.element(screen.getByRole("link", { name: "Previous page" }))
 			.toHaveAttribute("href", "?q=rat&from=2026-01-01&page=1");
 		await expect.element(screen.getByText("Page 2 of 2")).toBeVisible();
+		// The badge is drawn with its icon; the icon's name is not a text of the page.
+		expect(screen.container.querySelectorAll("li svg")).toHaveLength(1);
+		expect(screen.getByText("pin").query()).toBeNull();
 	});
 
 	it("shows the reason a query did not run, and nothing for a visit without a query", async () => {

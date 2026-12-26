@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import PropsProbe from "../../../tests/helpers/plugin-client/PropsProbe.svelte";
+import Provide from "../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../tests/helpers/plugin-client/slots.ts";
 import type { OutlineItem } from "./outline.ts";
 import OutlineView from "./OutlineView.svelte";
 
@@ -54,5 +57,47 @@ describe("the read-only outline of a protocol", () => {
 	it("has no accessibility violations", async () => {
 		const screen = await render(OutlineView, { items });
 		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("shows what plugins add to each agenda item on the protocol's page, and nowhere else", async () => {
+		const agenda: OutlineItem[] = [
+			{
+				kind: "section",
+				level: 2,
+				title: "Welcome",
+				anchor: "welcome",
+				open: true,
+				items: [
+					{
+						kind: "section",
+						level: 3,
+						title: "Greeting",
+						open: true,
+						items: [],
+					},
+				],
+			},
+		];
+		const show = (protocol?: { id: string; canEdit: boolean }) =>
+			render(Provide, {
+				props: {
+					runtime: runtimeWithSlots({ "agenda.item.actions": PropsProbe }),
+					target: OutlineView as never,
+					props: { items: agenda, protocol },
+				},
+			});
+		const onPage = await show({ id: "p-1", canEdit: false });
+		const probes = [...onPage.container.querySelectorAll("[data-props]")];
+		expect(probes.map((probe) => JSON.parse(probe.textContent!))).toEqual([
+			{
+				protocolId: "p-1",
+				anchor: "welcome",
+				title: "Welcome",
+				canEdit: false,
+			},
+		]);
+		await expectNoAxeViolationsInBothThemes(onPage.container);
+		const elsewhere = await show();
+		expect(elsewhere.container.querySelector("[data-props]")).toBeNull();
 	});
 });

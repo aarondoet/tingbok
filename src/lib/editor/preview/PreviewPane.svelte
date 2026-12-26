@@ -15,6 +15,7 @@
 	import { collapsedIndices, previewRows, shownText } from "./rows.ts";
 	import { previewBlocks } from "./render.ts";
 	import HastNodes from "./HastNodes.svelte";
+	import AgendaItemActions from "#lib/protocols/AgendaItemActions.svelte";
 	import BlockView from "./BlockView.svelte";
 
 	/** A plugin's renderer for a block type, mounted with the block's lang, source, attributes and body. */
@@ -38,6 +39,8 @@
 		publicFolds: PublicFolds;
 		/** Whether the pane shows the public version (`redactInternal`). */
 		publicView: boolean;
+		/** Whether the user may change the text now (told to what plugins add to an agenda item). */
+		canEdit?: boolean;
 		/** The plugin renderer of a block type, if one is registered. */
 		renderer?: (lang: string) => BlockRenderer | undefined;
 	};
@@ -49,6 +52,7 @@
 		folds,
 		publicFolds,
 		publicView,
+		canEdit = false,
 		renderer,
 	}: Props = $props();
 
@@ -185,6 +189,13 @@
 								</span>
 							{/if}
 						</p>
+					{:else if !publicView && row.block.anchor !== undefined}
+						<AgendaItemActions
+							{protocolId}
+							anchor={row.block.anchor}
+							title={row.block.title}
+							{canEdit}
+						/>
 					{/if}
 				{:else if row.block.kind === "html"}
 					<div id={blockId(row.index)} class="preview-html">

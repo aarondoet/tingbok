@@ -142,6 +142,7 @@ async function show(
 			props: {
 				protocolId: "proto-1",
 				canEdit: options.canEdit ?? true,
+				canReadInternal: true,
 			},
 		},
 	});
@@ -150,6 +151,24 @@ async function show(
 }
 
 describe("AttendancePanel", () => {
+	it("shows nothing and asks for nothing when the reader may not read the internal parts", async () => {
+		const server = fakeServer({ entries: [anna], expected });
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWith(server.call, true),
+				scope: "builtin:attendance",
+				target: AttendancePanel as never,
+				props: {
+					protocolId: "proto-1",
+					canEdit: false,
+					canReadInternal: false,
+				},
+			},
+		});
+		expect(screen.container.textContent).toBe("");
+		expect(server.calls).toEqual([]);
+	});
+
 	it("lists the expected members as a checklist and the attendees with their times", async () => {
 		const { screen } = await show({ entries: [anna, carl], expected });
 		await expect

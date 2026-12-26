@@ -20,6 +20,7 @@ import remarkRehype from "remark-rehype";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
+import { agendaOf } from "#lib/syntax/agenda.ts";
 import { parse, type ParseOptions } from "#lib/syntax/parse.ts";
 
 /** A top-level block of the preview. Offsets are in the text. */
@@ -31,6 +32,8 @@ export type PreviewBlock =
 			readonly level: number;
 			/** The heading's title as plain text. */
 			readonly title: string;
+			/** The agenda item's anchor (level 2 only): what names it to plugins and in links. */
+			readonly anchor?: string;
 	  }
 	| {
 			readonly kind: "html";
@@ -153,7 +156,11 @@ export function previewBlocks(
 	text: string,
 	options: ParseOptions = {},
 ): PreviewBlock[] {
-	return parse(text, options).children.map((node): PreviewBlock => {
+	const tree = parse(text, options);
+	const anchors = new Map(
+		agendaOf(tree).map((item) => [item.startOffset, item.anchor]),
+	);
+	return tree.children.map((node): PreviewBlock => {
 		const position = node.position as {
 			start: { offset: number };
 			end: { offset: number };
@@ -170,6 +177,7 @@ export function previewBlocks(
 				end,
 				level: node.depth,
 				title: textOf(node as unknown as CustomNode),
+				...(node.depth === 2 ? { anchor: anchors.get(start) } : {}),
 			};
 		}
 		if (isBlock(node)) {

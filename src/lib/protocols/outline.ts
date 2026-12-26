@@ -15,6 +15,8 @@ type SectionItem = {
 	kind: "section";
 	level: number;
 	title: string;
+	/** The agenda item's anchor (level 2 only). */
+	anchor?: string;
 	/** Whether the section starts expanded: agenda items of a planned protocol do not. */
 	open: boolean;
 	items: OutlineItem[];
@@ -52,6 +54,7 @@ export function outlineOf(
 				kind: "section",
 				level: block.level,
 				title: block.title,
+				...(block.anchor === undefined ? {} : { anchor: block.anchor }),
 				open: !(planned && block.level === SECTION_MIN),
 				items: [],
 			};

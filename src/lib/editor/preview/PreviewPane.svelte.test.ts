@@ -12,6 +12,8 @@ import { createFoldStore } from "../fold.svelte.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import PreviewPane from "./PreviewPane.svelte";
 import RendererProbe from "../../../../tests/helpers/RendererProbe.svelte";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
+import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import Wrap from "../../../../tests/helpers/plugin-client/Wrap.svelte";
 import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
@@ -57,6 +59,43 @@ function protocol(text = TEXT) {
 }
 
 describe("PreviewPane", () => {
+	it("shows what plugins add to each agenda item, but not in the public version", async () => {
+		const { ytext, folds, publicFolds } = protocol();
+		const show = (extra: Record<string, unknown>) =>
+			render(Provide, {
+				props: {
+					runtime: runtimeWithSlots({ "agenda.item.actions": PropsProbe }),
+					target: PreviewPane as never,
+					props: {
+						protocolId: "protocol-1",
+						ytext,
+						registry,
+						folds,
+						publicFolds,
+						publicView: false,
+						...extra,
+					},
+				},
+			});
+		const shown = (container: Element) =>
+			[...container.querySelectorAll("[data-props]")].map((probe) =>
+				JSON.parse(probe.textContent!),
+			);
+		const item = { protocolId: "protocol-1", canEdit: true };
+		const editing = await show({ canEdit: true });
+		expect(shown(editing.container)).toEqual([
+			{ ...item, anchor: "one", title: "One" },
+			{ ...item, anchor: "two", title: "Two" },
+		]);
+		editing.unmount();
+		// Without word about the right, plugins are told that the text cannot be changed.
+		const reading = await show({});
+		expect(shown(reading.container)[0]).toMatchObject({ canEdit: false });
+		reading.unmount();
+		const publicly = await show({ publicView: true });
+		expect(shown(publicly.container)).toEqual([]);
+	});
+
 	it("renders headings, paragraphs and the text of a block", async () => {
 		const { ytext, folds, publicFolds } = protocol(
 			"## Budget\n\nSome **bold** text\n\n```unknown\nraw body\n```\n",

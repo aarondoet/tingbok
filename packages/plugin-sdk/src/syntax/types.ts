@@ -334,6 +334,7 @@ export interface SyntaxContribution {
 	/** Toolbar and slash palette entry. */
 	insert?: {
 		label: I18nKey;
+		/** A name of the SDK's icon set, or the path data of your own drawing in a 16 × 16 view box. */
 		icon: string;
 		order: number;
 		defaultData?: unknown;

@@ -19,10 +19,8 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-	agendaOf,
-	indexableTree,
-} from "../../src/lib/server/indexer/project.ts";
+import { indexableTree } from "../../src/lib/server/indexer/project.ts";
+import { agendaOf } from "#lib/syntax/agenda.ts";
 import { parse } from "../../src/lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
 import en from "../../src/plugins/builtin/todos/messages/en.json" with { type: "json" };

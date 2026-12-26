@@ -67,6 +67,17 @@ describe("previewBlocks", () => {
 		]);
 	});
 
+	it("names the agenda items by their anchors, and no other heading", () => {
+		const headings = previewBlocks("## Budget\n\n### Sub\n\n## Budget\n");
+		const anchors = headings.map(
+			(block) => (block as { anchor?: string }).anchor,
+		);
+		expect(anchors[0]).toBe("budget");
+		expect(anchors[1]).toBeUndefined();
+		expect(anchors[2]).toBeDefined();
+		expect(anchors[2]).not.toBe("budget");
+	});
+
 	it("shows the title of a heading with an image as the text it has", () => {
 		const [heading] = previewBlocks("## Logo ![mark](mark.png)\n");
 		expect(heading).toMatchObject({ kind: "heading", level: 2 });

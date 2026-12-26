@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { messageByKey } from "@tingbok/plugin-sdk/i18n";
-	import { A, Badge, Heading } from "@tingbok/plugin-sdk/ui";
+	import { A, Badge, Heading, Icon } from "@tingbok/plugin-sdk/ui";
 	import type { ResultRowDto } from "./actions.ts";
 	import { m } from "./i18n.gen.js";
 
@@ -21,13 +21,13 @@
 	{#each rows as row (row.id)}
 		<li class="space-y-1 border-s-2 border-border ps-2">
 			<p class="flex flex-wrap items-center gap-2 text-sm">
-				<span aria-hidden="true">{row.kindIcon}</span>
+				<Icon name={row.kindIcon} />
 				<span>{textOf(row.kindLabel)}</span>
 				{#if row.date}<time datetime={row.date}>{row.date}</time>{/if}
 				{#each row.badges as badge (badge.label)}
 					<Badge>
-						<span aria-hidden="true">{badge.icon}</span>
-						{textOf(badge.label)}
+						<Icon name={badge.icon} class="size-3" />
+						<span>{textOf(badge.label)}</span>
 					</Badge>
 				{/each}
 			</p>

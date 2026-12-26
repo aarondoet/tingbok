@@ -6,7 +6,7 @@
  * plugin reader (`ctx.protocols`, run as the system actor) and the plugin access check
  * (`ctx.access.canReadInternal`). The policy is the only code that looks at groups.
  */
-import { agendaOf } from "../indexer/project.ts";
+import { agendaOf } from "#lib/syntax/agenda.ts";
 import type {
 	AccessChecker,
 	ProtocolReader,

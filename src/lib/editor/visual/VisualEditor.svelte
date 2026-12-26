@@ -8,7 +8,7 @@
 	Typing `/` on an empty line opens the block palette; Tab on a shorthand line expands it.
 -->
 <script lang="ts">
-	import { onMount, tick, untrack } from "svelte";
+	import { onMount, setContext, tick, untrack } from "svelte";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { Selection, TextSelection } from "@tiptap/pm/state";
 	import { EditorView } from "@tiptap/pm/view";
@@ -52,7 +52,10 @@
 		tagContextAt,
 		tagOptions,
 	} from "./tag-completion.ts";
+	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import InsertMenu from "./InsertMenu.svelte";
+	import { FIRST_TOOL, moveToolFocus, type Roving, ROVING } from "./roving.ts";
+	import VisualTool from "./VisualTool.svelte";
 	import AttachmentPicker from "./AttachmentPicker.svelte";
 	import {
 		IMAGE_INSERT_ID,
@@ -85,6 +88,8 @@
 	import { SvelteSet } from "svelte/reactivity";
 
 	type Props = {
+		/** The protocol being edited; without it the toolbar has no tools of plugins. */
+		protocolId?: string;
 		/** The protocol's Yjs text. */
 		ytext: Y.Node;
 		/** The awareness of the room: the collaborators' cursors. */
@@ -150,6 +155,7 @@
 	};
 
 	let {
+		protocolId,
 		ytext,
 		awareness,
 		registry,
@@ -210,8 +216,7 @@
 	let menuOpen = $state(false);
 	let paletteOpen = $state(false);
 	let pickerOpen = $state(false);
-	let toolFocus = $state(0);
-	let tools: HTMLButtonElement[] = $state([]);
+	let insertButton: HTMLButtonElement | undefined = $state();
 	let current = $state<CurrentBlock>({
 		index: 0,
 		type: "paragraph",
@@ -826,25 +831,20 @@
 		}
 	}
 
-	/** Moves the toolbar's roving tab stop with the arrow keys, Home and End. */
-	function onToolKeydown(event: KeyboardEvent, index: number): void {
-		const last = toolbar.length;
-		let target: number | undefined;
-		if (event.key === "ArrowRight") {
-			target = index === last ? 0 : index + 1;
-		} else if (event.key === "ArrowLeft") {
-			target = index === 0 ? last : index - 1;
-		} else if (event.key === "Home") {
-			target = 0;
-		} else if (event.key === "End") {
-			target = last;
-		}
-		if (target !== undefined) {
-			event.preventDefault();
-			toolFocus = target;
-			tools[target]?.focus();
-		}
-	}
+	/** The id of the tool with the toolbar's one tab stop: the last focused tool, "undo" at first. */
+	let toolStop = $state(FIRST_TOOL);
+	/** The toolbar's tools share it with the plugins' (`VisualTool`), whose order only the page knows. */
+	const roving: Roving = {
+		tabindex: (id) => (id === toolStop ? 0 : -1),
+		focused(id) {
+			toolStop = id;
+		},
+		removed(id) {
+			if (id === toolStop) toolStop = FIRST_TOOL;
+		},
+		onkeydown: moveToolFocus,
+	};
+	setContext(ROVING, roving);
 
 	/** The toolbar's buttons: each has its text, and runs one action on the mounted editor. */
 	const toolbar: Array<{
@@ -1340,12 +1340,12 @@
 			aria-label={m.visual_editor_toolbar()}
 			aria-describedby={hintId}
 		>
-			{#each toolbar as tool, index (tool.id)}
+			{#each toolbar as tool (tool.id)}
 				<button
-					bind:this={tools[index]}
 					type="button"
 					class="visual-tool"
-					tabindex={index === toolFocus ? 0 : -1}
+					data-tool
+					tabindex={roving.tabindex(tool.id)}
 					aria-pressed={tool.id === "internal" ? internalPressed : undefined}
 					aria-disabled={readOnly ||
 					(tool.id === "internal" && internalInherited)
@@ -1354,10 +1354,8 @@
 					aria-describedby={tool.id === "internal" && internalInherited
 						? reasonId
 						: undefined}
-					onfocus={() => {
-						toolFocus = index;
-					}}
-					onkeydown={(event) => onToolKeydown(event, index)}
+					onfocus={() => roving.focused(tool.id)}
+					onkeydown={roving.onkeydown}
 					onclick={() => {
 						if (!readOnly) tool.run(mounted);
 					}}
@@ -1366,23 +1364,35 @@
 				</button>
 			{/each}
 			<button
-				bind:this={tools[toolbar.length]}
+				bind:this={insertButton}
 				type="button"
 				class="visual-tool"
-				tabindex={toolbar.length === toolFocus ? 0 : -1}
+				data-tool
+				tabindex={roving.tabindex("insert")}
 				aria-haspopup="menu"
 				aria-disabled={readOnly ? "true" : undefined}
 				aria-expanded={menuOpen}
-				onfocus={() => {
-					toolFocus = toolbar.length;
-				}}
-				onkeydown={(event) => onToolKeydown(event, toolbar.length)}
+				onfocus={() => roving.focused("insert")}
+				onkeydown={roving.onkeydown}
 				onclick={() => {
 					if (!readOnly) menuOpen = !menuOpen;
 				}}
 			>
 				{m.visual_editor_insert()} ▾
 			</button>
+			{#if protocolId !== undefined}
+				{const slotProps = $derived({
+					protocolId,
+					editor: "visual" as const,
+					canEdit: !readOnly,
+					Tool: VisualTool,
+					insert: (markdown: string) => {
+						if (!readOnly) insertSource(mounted, markdown);
+					},
+				})}
+				<Slot name="editor.toolbar.insert" props={slotProps} />
+				<Slot name="editor.toolbar.extra" props={slotProps} />
+			{/if}
 		</div>
 		<p id={hintId} class="visual-editor-hint">{m.visual_editor_hint()}</p>
 		{#if internalInherited}
@@ -1401,7 +1411,7 @@
 				onPick={(entry) => pick(mounted, entry)}
 				onClose={() => {
 					menuOpen = false;
-					tools[toolbar.length]?.focus();
+					insertButton?.focus();
 				}}
 			/>
 		{/if}
@@ -1475,7 +1485,7 @@
 		gap: 0.25rem;
 	}
 
-	.visual-tool {
+	.visual-editor-tools :global(.visual-tool) {
 		min-width: 24px;
 		min-height: 24px;
 		padding: 0.125rem 0.375rem;
@@ -1487,7 +1497,7 @@
 		cursor: pointer;
 	}
 
-	.visual-tool[aria-pressed="true"] {
+	.visual-editor-tools :global(.visual-tool[aria-pressed="true"]) {
 		/* A tint of the surface, so the text keeps its contrast in both themes. */
 		background: color-mix(
 			in srgb,
@@ -1497,12 +1507,12 @@
 		font-weight: 600;
 	}
 
-	.visual-tool[aria-disabled="true"] {
+	.visual-editor-tools :global(.visual-tool[aria-disabled="true"]) {
 		color: var(--color-muted);
 		cursor: not-allowed;
 	}
 
-	.visual-tool:focus-visible {
+	.visual-editor-tools :global(.visual-tool:focus-visible) {
 		outline: 2px solid var(--color-primary-600);
 		outline-offset: 2px;
 	}
@@ -1692,7 +1702,7 @@
 	}
 
 	@media (pointer: coarse) {
-		.visual-tool,
+		.visual-editor-tools :global(.visual-tool),
 		.visual-tag-option,
 		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button),

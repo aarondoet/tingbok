@@ -56,7 +56,7 @@ it("lists the navigation entries of enabled plugins whose condition holds", asyn
 			version: "1.0.0",
 			manifest: { id: "builtin:todos", version: "1.0.0" } as never,
 			entry: defineClient((ctx) => {
-				ctx.ui.navItem({ label, href: "/x/builtin/todos" });
+				ctx.ui.navItem({ label, href: "/x/builtin/todos", icon: "star" });
 				ctx.ui.navItem({
 					label: (() => "Hidden") as unknown as never,
 					href: "/x/builtin/hidden",
@@ -84,6 +84,9 @@ it("lists the navigation entries of enabled plugins whose condition holds", asyn
 	await expect
 		.element(screen.getByRole("link", { name: "Todos" }))
 		.toHaveAttribute("href", "/x/builtin/todos");
+	expect(
+		screen.getByRole("link", { name: "Todos" }).element().querySelector("svg"),
+	).not.toBeNull();
 	await expect
 		.element(screen.getByRole("link", { name: "Hidden" }))
 		.not.toBeInTheDocument();

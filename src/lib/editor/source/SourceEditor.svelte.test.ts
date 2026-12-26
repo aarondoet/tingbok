@@ -9,6 +9,9 @@ import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import type { LintOptions } from "#lib/syntax/lint.ts";
+import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { personSource, tagSource } from "./autocomplete.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -561,5 +564,62 @@ describe("SourceEditor, read-only", () => {
 		await userEvent.keyboard("Refused");
 		expect(ytext.toString()).not.toContain("Refused");
 		screen.unmount();
+	});
+});
+
+describe("the tools of plugins in the source editor", () => {
+	const show = async (extra: Record<string, unknown>) => {
+		const { ytext, awareness } = room("One\n");
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWithSlots({
+					"editor.toolbar.insert": EditorTools,
+					"editor.toolbar.extra": EditorTools,
+				}),
+				target: SourceEditor as never,
+				props: {
+					ytext,
+					awareness,
+					registry,
+					lint,
+					user: { name: "Anna", color: "#2563eb" },
+					...extra,
+				},
+			},
+		});
+		return { screen, ytext };
+	};
+
+	it("shows them at the start and at the end of the toolbar, and lets them insert text", async () => {
+		const { screen, ytext } = await show({ protocolId: "p-1" });
+		const labels = [
+			...screen.container.querySelectorAll(".source-editor-tools button"),
+		].map((button) => button.textContent!.trim());
+		expect(labels).toEqual([
+			...["Add", "Force", "Mark", "Leave"],
+			"Problems (0)",
+			...["Add", "Force", "Mark", "Leave"],
+		]);
+		await screen.getByRole("button", { name: "Add" }).first().click();
+		expect(ytext.toString()).toBe("One\n\nFrom p-1 in source\n");
+		const mark = screen.getByRole("button", { name: "Mark" }).first();
+		await expect.element(mark).toHaveAttribute("aria-pressed", "false");
+		await mark.click();
+		await expect.element(mark).toHaveAttribute("aria-pressed", "true");
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("tells them that a read-only text cannot be changed", async () => {
+		const { screen, ytext } = await show({ protocolId: "p-1", readOnly: true });
+		await expect
+			.element(screen.getByRole("button", { name: "Add" }).first())
+			.toBeDisabled();
+		await screen.getByRole("button", { name: "Force" }).first().click();
+		expect(ytext.toString()).toBe("One\n");
+	});
+
+	it("has none without a protocol", async () => {
+		const { screen } = await show({});
+		expect(screen.getByRole("button", { name: "Add" }).query()).toBeNull();
 	});
 });

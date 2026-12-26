@@ -95,4 +95,12 @@ describe("the outline of a protocol", () => {
 			{ kind: "source", source: "```todo\nx\n```" },
 		]);
 	});
+
+	it("keeps the anchor of an agenda item, which names it to plugins", () => {
+		const [section] = outlineOf(
+			[{ ...heading(2, "Welcome"), anchor: "welcome" } as PreviewBlock],
+			{ planned: false },
+		);
+		expect(section).toMatchObject({ kind: "section", anchor: "welcome" });
+	});
 });

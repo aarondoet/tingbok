@@ -7,9 +7,15 @@
 	import { Details } from "@tingbok/plugin-sdk/ui";
 	import HastNodes from "#lib/editor/preview/HastNodes.svelte";
 	import type { OutlineItem } from "./outline.ts";
+	import AgendaItemActions from "./AgendaItemActions.svelte";
 	import OutlineView from "./OutlineView.svelte";
 
-	let { items }: { items: OutlineItem[] } = $props();
+	type Props = {
+		items: OutlineItem[];
+		/** The protocol on the app's page: its agenda items then show what plugins add to them. */
+		protocol?: { id: string; canEdit: boolean };
+	};
+	let { items, protocol }: Props = $props();
 
 	/** The element of a heading: level 1 is the page's own heading, so the text starts at level 2. */
 	const tagOf = (level: number) => `h${Math.max(2, level)}`;
@@ -26,7 +32,15 @@
 					{item.title}
 				</svelte:element>
 			{/snippet}
-			<OutlineView items={item.items} />
+			{#if protocol && item.anchor !== undefined}
+				<AgendaItemActions
+					protocolId={protocol.id}
+					anchor={item.anchor}
+					title={item.title}
+					canEdit={protocol.canEdit}
+				/>
+			{/if}
+			<OutlineView items={item.items} {protocol} />
 		</Details>
 	{:else if item.kind === "heading"}
 		<svelte:element this={tagOf(item.level)} class="font-semibold">

@@ -35,6 +35,20 @@ describe("Navbar", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
+	it("draws the icon of an entry, and nothing for an icon it does not know", async () => {
+		const screen = await render(Navbar, {
+			items: [
+				{ label: "Todos", href: "/todos", icon: "square-check" },
+				{ label: "Other", href: "/other", icon: "sparkles" },
+			],
+		});
+		const icons = (name: string) =>
+			screen.getByRole("link", { name }).element().querySelectorAll("svg");
+		expect(icons("Todos")).toHaveLength(1);
+		expect(icons("Other")).toHaveLength(0);
+		expect(screen.container.textContent).not.toContain("sparkles");
+	});
+
 	it("stacks the links when vertical", async () => {
 		const screen = await render(Navbar, { items, vertical: true });
 		expect(screen.container.querySelector("ul")?.className).toContain(

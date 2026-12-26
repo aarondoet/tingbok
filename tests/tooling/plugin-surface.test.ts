@@ -32,21 +32,13 @@ const FIXTURE = "tests/fixtures/plugins/example-surface";
 
 const GAPS = {
 	/** `SlotName`s that no page renders. */
-	slots: [
-		"nav.user", // B10
-		"protocol.header", // B10
-		"protocol.footer", // B10
-		"editor.toolbar.insert", // B10
-		"editor.toolbar.extra", // B10
-		"agenda.item.actions", // B10
-		"pdf.section", // B13: becomes a server hook
-	],
+	slots: ["pdf.section"], // B13: becomes a server hook
 	/** `ReplaceableComponent`s that no page offers for replacement. */
 	overrides: ["ProtocolHeader", "ProtocolCard", "TodoRow"], // B11
 	/** `UiExtensions` methods whose registrations nothing reads. */
 	ui: ["editor"], // B12
 	/** Fields of a navigation entry that the navigation does not show. */
-	navigation: ["icon"], // B10
+	navigation: [] as string[],
 	/** Fields of a syntax contribution that nothing reads. */
 	syntax: [
 		"SyntaxContribution.transforms", // B13
@@ -180,12 +172,14 @@ describe("the fixture plugin", () => {
 		vi.doMock("../fixtures/plugins/example-surface/i18n.gen.js", () =>
 			sampleMessages("plugin_example_surface_", Object.keys(texts)),
 		);
-		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", () => ({
-			default: {},
-		}));
-		vi.doMock("../fixtures/plugins/example-surface/Widget.svelte", () => ({
-			default: {},
-		}));
+		const component = () => ({ default: {} });
+		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", component);
+		vi.doMock("../fixtures/plugins/example-surface/Tool.svelte", component);
+		vi.doMock(
+			"../fixtures/plugins/example-surface/UserEntry.svelte",
+			component,
+		);
+		vi.doMock("../fixtures/plugins/example-surface/Widget.svelte", component);
 		const entry = (
 			await import("../fixtures/plugins/example-surface/client.ts")
 		).default;
