@@ -14,8 +14,13 @@ useLocale("en");
 
 const seo = { page: "sign-in", locale: "en", path: "/login" };
 
-const serverData = (query: string, user?: App.Locals["user"]) =>
+const serverData = (
+	query: string,
+	user?: App.Locals["user"],
+	cookies: Record<string, string> = {},
+) =>
 	loadServer({
+		cookies: { get: (name: string) => cookies[name] },
 		locals: { user, i18n: { locale: "en" } } as App.Locals,
 		url: new URL(`http://localhost/login${query}`),
 	} as never);
@@ -27,6 +32,7 @@ describe("the sign-in page's data", () => {
 		).toEqual({
 			redirect: "/protocols",
 			problem: "rate-limited",
+			reason: undefined,
 			seo,
 		});
 		expect(
@@ -36,13 +42,34 @@ describe("the sign-in page's data", () => {
 		).toEqual({
 			redirect: "/",
 			problem: "failed",
+			reason: undefined,
 			seo,
 		});
 		expect(await serverData("")).toEqual({
 			redirect: "/",
 			problem: undefined,
+			reason: undefined,
 			seo,
 		});
+	});
+
+	it("gives the reason of a plugin that refused the sign-in, once there is one", async () => {
+		const reason = "Members only";
+		expect(
+			await serverData("?error=refused", undefined, {
+				"tingbok.login-refused": reason,
+			}),
+		).toMatchObject({ problem: "refused", reason });
+		expect(await serverData("?error=refused")).toMatchObject({
+			problem: "failed",
+			reason: undefined,
+		});
+		// A reason left over from before does not explain another problem.
+		expect(
+			await serverData("?error=rate-limited", undefined, {
+				"tingbok.login-refused": reason,
+			}),
+		).toMatchObject({ problem: "rate-limited", reason: undefined });
 	});
 
 	it("sends someone already signed in straight on", async () => {
@@ -81,10 +108,12 @@ describe("the sign-in page on the server", () => {
 			| "rate-limited"
 			| "session-ended"
 			| "session-expired"
-			| "signed-out",
+			| "signed-out"
+			| "refused",
+		reason?: string,
 	) =>
 		render(Page, {
-			props: { data: { redirect: "/protocols", problem } } as never,
+			props: { data: { redirect: "/protocols", problem, reason } } as never,
 		}).body.replaceAll(/<!--.*?-->/g, "");
 
 	it("is a plain form post that starts signing in, without JavaScript", () => {
@@ -102,5 +131,11 @@ describe("the sign-in page on the server", () => {
 		expect(html("session-ended")).toContain("no longer confirms your account");
 		expect(html("session-expired")).toContain("could not be reached");
 		expect(html("signed-out")).toContain("Your session has ended. Sign in");
+	});
+
+	it("shows the reason a plugin gave for a refusal, as plain text", () => {
+		expect(html("refused", "Only <b>members</b>")).toContain(
+			"Only &lt;b>members&lt;/b>",
+		);
 	});
 });

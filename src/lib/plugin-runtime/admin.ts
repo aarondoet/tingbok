@@ -7,7 +7,11 @@
  * plugin disabled. The functions take their dependencies, so the rules are testable without a database.
  */
 import { eq, sql } from "drizzle-orm";
-import { PLUGIN_ID_PATTERN, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	HookAbort,
+	PLUGIN_ID_PATTERN,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import { auditPluginEnablement } from "../server/audit/core.ts";
 import { emit } from "../server/outbox/index.ts";
 import type { AuditActor, AuditRequest } from "../server/audit/log.ts";
@@ -28,10 +32,13 @@ export class PluginCommandError extends Error {
 			| "plugin-blocked"
 			| "plugin-migration-failed"
 			| "plugin-still-enabled"
-			| "plugin-has-dependants",
+			| "plugin-has-dependants"
+			| "hook-aborted",
 		readonly reasons: readonly BlockReason[] = [],
 		/** The running plugins that need the plugin (`plugin-has-dependants`). */
 		readonly dependants: readonly PluginId[] = [],
+		/** Why another plugin refused the change (`hook-aborted`), in the language of the request. */
+		readonly refusal?: string,
 	) {
 		super(code);
 		this.name = "PluginCommandError";
@@ -49,6 +56,11 @@ export type CommandDeps = {
 	bundled(id: PluginId): BundledPlugin | undefined;
 	/** Creates the plugin's schema and runs its migrations (`provisionPlugin`). */
 	provision(id: PluginId, folder: string | undefined): Promise<unknown>;
+	/** Asks the `before` handlers of the change; one that refuses it throws `HookAbort`. */
+	ask(
+		name: "plugin.enable" | "plugin.disable",
+		pluginId: PluginId,
+	): Promise<unknown>;
 	/** Runs the `plugin.enable` / `plugin.disable` hook; its after-event is recorded in `tx`. */
 	hook(
 		name: "plugin.enable" | "plugin.disable",
@@ -80,6 +92,20 @@ function checkedId(id: string): PluginId {
 		throw new PluginCommandError("plugin-not-found");
 	}
 	return id as PluginId;
+}
+
+/** Asks the other plugins whether the change may be made; throws `hook-aborted` with the reason of the one that refuses. */
+async function askPlugins(
+	deps: CommandDeps,
+	name: "plugin.enable" | "plugin.disable",
+	id: PluginId,
+): Promise<void> {
+	try {
+		await deps.ask(name, id);
+	} catch (caught) {
+		if (!(caught instanceof HookAbort)) throw caught;
+		throw new PluginCommandError("hook-aborted", [], [], caught.reason());
+	}
 }
 
 /** The ids the admin has enabled. */
@@ -123,6 +149,7 @@ export async function enablePlugin(
 			state?.status === "blocked" ? state.reasons : [],
 		);
 	}
+	await askPlugins(deps, "plugin.enable", pluginId);
 	try {
 		await deps.provision(pluginId, bundled.folder);
 	} catch {
@@ -182,6 +209,7 @@ export async function enablePlugin(
  * Disables a plugin. Its data is kept; only a purge removes it. A running plugin that needs it as a
  * required dependency blocks the change (`plugin-has-dependants`, naming them): the admin disables
  * those first. Plugins that list it as optional keep running and degrade (the admin page warns).
+ * Another plugin may refuse the change (`hook-aborted`, with its reason); `force` makes it anyway.
  */
 export async function disablePlugin(
 	deps: CommandDeps,
@@ -189,7 +217,13 @@ export async function disablePlugin(
 		id,
 		actor,
 		request,
-	}: { id: string; actor: AuditActor; request?: AuditRequest },
+		force = false,
+	}: {
+		id: string;
+		actor: AuditActor;
+		request?: AuditRequest;
+		force?: boolean;
+	},
 ): Promise<ChangeResult> {
 	const pluginId = checkedId(id);
 	const rows = await deps.rows();
@@ -210,6 +244,7 @@ export async function disablePlugin(
 	if (cascade.length > 0) {
 		throw new PluginCommandError("plugin-has-dependants", [], cascade);
 	}
+	if (!force) await askPlugins(deps, "plugin.disable", pluginId);
 	// raw-sql: the database clock stamps the row, as every other row of the schema does.
 	const clock = sql`now()`;
 	const epoch = await deps.database.transaction(async (tx) => {

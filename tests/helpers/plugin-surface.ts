@@ -177,6 +177,7 @@ export function firedPoints(): Set<string> {
 			// The policy's deny-only check, and the enablement's event (`live.ts` runs it with its transaction).
 			if (callee === "denies") fired.add(`${point} own`);
 			if (callee === "hook") fired.add(`${point} after`);
+			if (callee === "askPlugins") fired.add(`${point} own`);
 		});
 	}
 	// The sign-in event is written by the database itself, with the session (a trigger).

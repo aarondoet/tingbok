@@ -67,6 +67,18 @@
 		"message": "{$title} is enabled.",
 		"description": "Confirmation after enabling a plugin"
 	},
+	"admin_plugins_disable_force": {
+		"message": "Disable anyway",
+		"description": "Button that disables a plugin although another plugin refused it"
+	},
+	"admin_plugins_disable_force_label": {
+		"message": "Disable anyway: {$title}",
+		"description": "Accessible name of the button that disables a plugin although another plugin refused it"
+	},
+	"admin_plugins_disable_refused": {
+		"message": "Another plugin objects: {$reason}",
+		"description": "Shown after another plugin refused that this plugin is disabled; the reason is that plugin's text"
+	},
 	"admin_plugins_disabled": {
 		"message": "{$title} is disabled.",
 		"description": "Confirmation after disabling a plugin"

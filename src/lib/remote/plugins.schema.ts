@@ -6,6 +6,13 @@ export const PluginRef = v.object({
 });
 export type PluginRef = v.InferOutput<typeof PluginRef>;
 
+/** A plugin to disable; with `force` also when another plugin refuses it. */
+export const DisablePlugin = v.object({
+	id: PluginRef.entries.id,
+	force: v.optional(v.literal("yes")),
+});
+export type DisablePlugin = v.InferOutput<typeof DisablePlugin>;
+
 /** The global settings of a bundled plugin: the patch of `applyPatch` (`null` clears a value). */
 export const SavePluginSettings = v.object({
 	id: PluginRef.entries.id,

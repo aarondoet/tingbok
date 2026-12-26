@@ -48,11 +48,7 @@ const GAPS = {
 		"CheckboxState.icon", // B13
 	],
 	/** Steps of core hook points that never run. */
-	points: [
-		"auth.login before",
-		"plugin.enable before",
-		"plugin.disable before",
-	], // B13
+	points: [] as string[],
 	/** Hook points a plugin declares and never fires. */
 	pluginPoints: ["builtin:people/person.resolve-extra"], // B13
 };

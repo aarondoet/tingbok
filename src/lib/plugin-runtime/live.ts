@@ -275,6 +275,7 @@ export function commandDeps(config: Config): CommandDeps {
 		registry: pluginRegistry(),
 		bundled: (id: PluginId) => bundledInfo(id),
 		provision: (id, folder) => provisionPlugin(config, id, folder),
+		ask: (name, pluginId) => hookEngine.run(name, { pluginId }),
 		hook: (name, pluginId, tx) => hookEngine.run(name, { pluginId }, { tx }),
 		publish: async (tx, epoch) => {
 			await bus().publish(tx, "plugin", String(epoch));

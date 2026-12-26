@@ -16,7 +16,8 @@ describe("the instance's authentication", () => {
 	it("is created from the configuration and the pool", () => {
 		const config = { publicUrl: "http://localhost" } as Config;
 		startAuth(config);
-		expect(createAuth).toHaveBeenCalledWith({ config, db: pool });
-		expect(auth()).toEqual({ options: { config, db: pool } });
+		const options = { config, db: pool, refuseLogin: expect.any(Function) };
+		expect(createAuth).toHaveBeenCalledWith(options);
+		expect(auth()).toEqual({ options });
 	});
 });

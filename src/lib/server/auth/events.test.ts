@@ -1,8 +1,8 @@
-import type { Hooks } from "@tingbok/plugin-sdk";
+import { HookAbort, type Hooks } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { Transaction } from "../db/client.ts";
 import { logger } from "../log.ts";
-import { emitLogin, hookUserEvents } from "./events.ts";
+import { emitLogin, hookLoginGate, hookUserEvents } from "./events.ts";
 
 describe("emitLogin", () => {
 	it("logs the sign-in as the auth.login hook until the hooks engine exists", () => {
@@ -50,5 +50,32 @@ describe("hookUserEvents", () => {
 			["user.deleted", { userId: "u1" }, { tx }],
 			["group.changed", change, { tx }],
 		]);
+	});
+});
+
+describe("the gate of a sign-in", () => {
+	const gate = (run: () => Promise<unknown>) =>
+		hookLoginGate({ run: vi.fn(run) } as never)("u", "de");
+
+	it("lets a sign-in through that no plugin refuses", async () => {
+		expect(await gate(async () => ({ userId: "u" }))).toBeUndefined();
+	});
+
+	it("answers with the reason in the visitor's language", async () => {
+		const reason = Object.assign(
+			(_inputs: object, { locale }: { locale: string }) => `Nein (${locale})`,
+			{ key: "reason" },
+		);
+		expect(
+			await gate(async () => {
+				throw new HookAbort(reason as never);
+			}),
+		).toBe("Nein (de)");
+	});
+
+	it("passes any other failure on", async () => {
+		await expect(
+			gate(() => Promise.reject(new Error("no engine"))),
+		).rejects.toThrow("no engine");
 	});
 });

@@ -40,7 +40,7 @@
 		purge,
 		saveGlobalSettings,
 	} from "#lib/remote/plugins.remote.ts";
-	import { PluginRef } from "#lib/remote/plugins.schema.ts";
+	import { DisablePlugin, PluginRef } from "#lib/remote/plugins.schema.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -130,6 +130,54 @@
 	} as const;
 </script>
 
+{#snippet disableForm(
+	plugin: PageProps["data"]["plugins"][number],
+	refused: string | undefined,
+)}
+	{#if refused}
+		<Alert kind="danger" role="alert">
+			{m.admin_plugins_disable_refused({ reason: refused })}
+		</Alert>
+	{/if}
+	<Form form={disable.for(plugin.id).preflight(DisablePlugin)}>
+		{#snippet confirmation({ confirm, abort })}
+			<ConfirmDialog
+				title={m.admin_plugins_disable_title({
+					title: plugin.title,
+				})}
+				confirmLabel={m.admin_plugins_disable_confirm()}
+				danger
+				onconfirm={confirm}
+				onabort={abort}
+			>
+				<p>{m.admin_plugins_disable_consequence()}</p>
+				{#if refused}<p>{refused}</p>{/if}
+				{#if plugin.degradedDependents.length > 0}
+					<p>
+						{m.admin_plugins_disable_degrades({
+							names: plugin.degradedDependents.join(", "),
+						})}
+					</p>
+				{/if}
+			</ConfirmDialog>
+		{/snippet}
+		<input {...disable.for(plugin.id).fields.id.as("hidden", plugin.id)} />
+		{#if refused}
+			<input {...disable.for(plugin.id).fields.force.as("hidden", "yes")} />
+		{/if}
+		<Button
+			type="submit"
+			aria-label={refused
+				? m.admin_plugins_disable_force_label({
+						title: plugin.title,
+					})
+				: m.admin_plugins_disable_label({ title: plugin.title })}
+		>
+			{refused ? m.admin_plugins_disable_force() : m.admin_plugins_disable()}
+		</Button>
+	</Form>
+{/snippet}
+
 <div class="flex flex-col gap-2">
 	<div class="flex flex-wrap items-center justify-between gap-x-3">
 		<Heading level={1}>{m.admin_plugins_title()}</Heading>
@@ -216,41 +264,10 @@
 						</TableCell>
 						<TableCell>
 							{#if plugin.enabled}
-								<Form form={disable.for(plugin.id).preflight(PluginRef)}>
-									{#snippet confirmation({ confirm, abort })}
-										<ConfirmDialog
-											title={m.admin_plugins_disable_title({
-												title: plugin.title,
-											})}
-											confirmLabel={m.admin_plugins_disable_confirm()}
-											danger
-											onconfirm={confirm}
-											onabort={abort}
-										>
-											<p>{m.admin_plugins_disable_consequence()}</p>
-											{#if plugin.degradedDependents.length > 0}
-												<p>
-													{m.admin_plugins_disable_degrades({
-														names: plugin.degradedDependents.join(", "),
-													})}
-												</p>
-											{/if}
-										</ConfirmDialog>
-									{/snippet}
-									<input
-										{...disable
-											.for(plugin.id)
-											.fields.id.as("hidden", plugin.id)}
-									/>
-									<Button
-										type="submit"
-										aria-label={m.admin_plugins_disable_label({
-											title: plugin.title,
-										})}
-									>
-										{m.admin_plugins_disable()}
-									</Button>
-								</Form>
+								{const refused = $derived(
+									disable.for(plugin.id).result?.refused,
+								)}
+								{@render disableForm(plugin, refused)}
 							{:else}
 								{const purged = $derived(purge.for(plugin.id).result)}
 								<Form
