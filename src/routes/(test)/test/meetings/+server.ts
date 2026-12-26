@@ -7,7 +7,10 @@ import {
 } from "#lib/plugin-runtime/instance.ts";
 import { settingsStore } from "#lib/plugin-runtime/settings-instance.ts";
 import { db } from "#lib/server/db/index.ts";
-import { replaceAccessLists } from "#lib/server/meeting-types/admin.ts";
+import {
+	replaceAccessLists,
+	updateMeetingType,
+} from "#lib/server/meeting-types/admin.ts";
 import { loadPolicy } from "#lib/server/permissions/index.ts";
 import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import { compileProtocol } from "#lib/server/indexer/compile.ts";
@@ -25,6 +28,7 @@ const PLUGIN = "builtin:meetings" as const;
 /**
  * Test-only. `?op=compile&protocol=<id>` compiles the protocol on this instance, as the compile of a draft does,
  * and answers its status. `?op=type-settings&type=<id>&patch=<JSON>` writes a meeting type's settings.
+ * `?op=rename&type=<id>&name=<name>` saves its settings with another name, as the settings form does.
  * `?op=access&type=<id>&public=<a,b>` replaces its access lists by these groups on the public one, as the admin form does.
  * `?op=approval&input=<JSON>` sets a protocol's approval on this instance through the plugin's `setApproval`
  * action, as the system, and answers the approval.
@@ -50,6 +54,19 @@ async function handle(url: URL) {
 				})
 				.type(url.searchParams.get("type") ?? "")
 				.set(patch as never, { actor: { kind: "user", id: "test-admin" } });
+			return json({ ok: true, marker: MARKER });
+		}
+		case "rename": {
+			const id = url.searchParams.get("type") ?? "";
+			await db().transaction(async (tx) => {
+				const row = await tx.query.meetingType.findFirst({ where: { id } });
+				await updateMeetingType(
+					tx,
+					id,
+					{ ...row!, name: url.searchParams.get("name") ?? "" },
+					{ hooks: hookEngine.core, actor: { kind: "system" } },
+				);
+			});
 			return json({ ok: true, marker: MARKER });
 		}
 		case "access": {

@@ -272,12 +272,11 @@ describe("the events after a change of the settings", () => {
 		});
 	});
 
-	it("are written again after a change of the type's access lists", async () => {
-		await host.hooks.core.run(
-			"type.access-changed",
-			{ typeId: BOARD },
-			{ tx: TX },
-		);
+	it.each([
+		["the type was saved, which may have renamed it", "type.save"],
+		["the type's access lists changed", "type.access-changed"],
+	] as const)("are written again after %s", async (_, point) => {
+		await host.hooks.core.run(point, { typeId: BOARD }, { tx: TX });
 		await host.deliverEvents();
 		expect(jobs()).toEqual([
 			{ name: JOB, payload: { typeId: BOARD }, key: `${BOARD}:` },

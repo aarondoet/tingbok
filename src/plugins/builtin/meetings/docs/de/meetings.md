@@ -48,7 +48,7 @@ Das Dashboard zeigt eine Liste **Nächste Sitzungen**: die geplanten Sitzungen a
 
 Ist das Plugin **Kalender** aktiv, wird jede Sitzung zusätzlich ein Termin in Kalendern:
 
-- **Sitzungen in Kalender übertragen** (je Sitzungstyp, standardmäßig an) schaltet die Termine ein oder aus. Eine geplante Sitzung erscheint als vorläufig, eine begonnene oder veröffentlichte als bestätigt.
+- **Sitzungen in Kalender übertragen** (je Sitzungstyp, standardmäßig an) schaltet die Termine ein oder aus. Ein Termin trägt den Titel seines Sitzungsblocks, sonst den Namen des Sitzungstyps; wird der Typ umbenannt, folgen die Termine ab heute. Eine geplante Sitzung erscheint als vorläufig, eine begonnene oder veröffentlichte als bestätigt.
 - **Kalenderpublikum** (je Sitzungstyp) bestimmt, wer die Termine erhält: alle, die den Typ lesen dürfen (Standard), oder die unter **Kalendergruppen** angegebenen Gruppen. Der Team-Kalender einer Sitzungsart ist ihr **Gemeinsamer Kalender**, der auf derselben Seite unter **Kalender** gewählt wird; er erhält die Sitzungen bei beiden Einstellungen. Ist keine Gruppe angegeben, erhält nur er sie. Ändern sich die Zugriffslisten des Sitzungstyps, folgen die Termine der Sitzungen ab heute: Neue Lesende erhalten sie, und aus den Kalendern von Personen, die den Typ nicht mehr lesen dürfen, werden sie entfernt (oder dort als abgesagt markiert, wenn die Administration das für entfernte Termine gewählt hat). Vergangene Termine bleiben unverändert.
 
 Die URL der Online-Sitzung wird als URL des Termins eingetragen, außer bei Terminen, die an alle gehen. Ändert sich die URL einer Sitzung, wird ihr Termin neu geschrieben.

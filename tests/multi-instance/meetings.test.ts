@@ -8,7 +8,7 @@ import { PUBLIC_URL } from "./session.ts";
  * `builtin:meetings` on two instances: a draft with a meeting block is compiled on both at once. The compile
  * is serialised per protocol, so the block gets one number, the meeting is recorded once, and the planned
  * protocol it creates is created once, whichever instance runs the compile hook. The calendar events of a type's
- * coming protocols follow its settings and its access lists, whichever instance they were changed on.
+ * coming protocols follow its name, its settings and its access lists, whichever instance they were changed on.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -296,4 +296,63 @@ it("lets the calendar events of coming protocols follow the type's access lists,
 	// Without a list, everyone who is signed in reads the type.
 	await readBy(b!.url, []);
 	await settled({ everyone: true });
+});
+
+it("names the calendar events of coming protocols after the type, renamed on two instances at once", async () => {
+	for (const { url } of [a!, b!]) await activate(url, "builtin:calendar");
+	// raw-sql: a type of its own with two coming protocols, one of them planned by a meeting with a title, and one
+	// that is over; no hook has seen them.
+	const [own] = await database.sql`
+		INSERT INTO meeting_type (name, short_name) VALUES ('Old name', 'RN') RETURNING id`;
+	const ownId = own!.id as string;
+	await announceMeetingType([a!, b!], ownId);
+	const added = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, starts_at_local)
+		VALUES ('rn-2999-01-01', ${ownId}, 'planned', '2999-01-01 19:00:00'),
+			('rn-2999-02-01', ${ownId}, 'planned', '2999-02-01 19:00:00'),
+			('rn-2000-01-01', ${ownId}, 'planned', '2000-01-01 19:00:00')
+		RETURNING id, slug`;
+	const idOf = (slug: string) =>
+		added.find((row) => row.slug === slug)!.id as string;
+	await database.sql`
+		INSERT INTO plugin_builtin_meetings.meeting (id, source_protocol_id, type_id, planned_protocol_id, date, title)
+		VALUES ('N-9001', ${protocolId}, ${ownId}, ${idOf("rn-2999-02-01")}, '2999-02-01T19:00:00', 'Budget talk')`;
+	const rename = async (url: string, name: string) => {
+		const response = await fetch(
+			`${url}/test/meetings?${new URLSearchParams({ op: "rename", type: ownId, name })}`,
+		);
+		expect(response.status).toBe(200);
+	};
+	/** The titles of the events of the type's protocols, by the protocol's slug. */
+	const titles = async () => {
+		const rows = await database.sql`
+			SELECT source_key, payload FROM plugin_builtin_calendar.source_event
+			WHERE source_key IN ${database.sql(added.map((row) => `builtin:meetings/meeting:${row.id as string}`))}`;
+		return Object.fromEntries(
+			rows.map((row) => [
+				added.find((one) =>
+					(row.source_key as string).endsWith(one.id as string),
+				)!.slug as string,
+				(row.payload as { title: string }).title,
+			]),
+		);
+	};
+	const settled = (name: string) =>
+		vi.waitFor(
+			async () =>
+				expect(await titles()).toEqual({
+					"rn-2999-01-01": name,
+					"rn-2999-02-01": "Budget talk",
+				}),
+			{ timeout: 30_000, interval: 200 },
+		);
+
+	await rename(a!.url, "New name");
+	await settled("New name");
+
+	// Both instances rename the type at once: the event ends with the name that was stored last.
+	await Promise.all([rename(a!.url, "Name A"), rename(b!.url, "Name B")]);
+	const [stored] = await database.sql`
+		SELECT name FROM meeting_type WHERE id = ${ownId}`;
+	await settled(stored!.name as string);
 });
