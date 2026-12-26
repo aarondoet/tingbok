@@ -44,6 +44,7 @@
 	let rows = $state<Row[]>([]);
 	let defaultPrinterId = $state("");
 	let maxCopies = $state("10");
+	/** The settings have arrived. Until then nothing can be changed or saved, which would overwrite them. */
 	let loaded = $state(false);
 	let failed = $state(false);
 	let notice = $state("");
@@ -73,16 +74,13 @@
 		}));
 		defaultPrinterId = settings.defaultPrinterId ?? "";
 		maxCopies = String(settings.maxCopies);
+		loaded = true;
 	}
 
 	onMount(() => {
-		load()
-			.catch(() => {
-				failed = true;
-			})
-			.finally(() => {
-				loaded = true;
-			});
+		load().catch(() => {
+			failed = true;
+		});
 	});
 
 	/** A new printer row with a random id, which the server checks when the rows are saved. */
@@ -302,12 +300,12 @@
 			</section>
 		{/each}
 
-		<Button type="button" color="secondary" onclick={addRow}>
+		<Button type="button" color="secondary" disabled={!loaded} onclick={addRow}>
 			{m.admin_add()}
 		</Button>
 
 		<Field label={m.setting_default_printer()}>
-			<Select bind:value={defaultPrinterId}>
+			<Select bind:value={defaultPrinterId} disabled={!loaded}>
 				<option value="">{m.admin_default_none()}</option>
 				{#each rows.filter((row) => row.saved) as row (row.key)}
 					<option value={row.id + ""}>{row.name || row.id}</option>
@@ -315,11 +313,17 @@
 			</Select>
 		</Field>
 		<Field label={m.setting_max_copies()}>
-			<Input type="number" min="1" max="100" bind:value={maxCopies} />
+			<Input
+				type="number"
+				min="1"
+				max="100"
+				disabled={!loaded}
+				bind:value={maxCopies}
+			/>
 		</Field>
 
 		<div class="flex justify-end">
-			<Button type="submit">{m.admin_save()}</Button>
+			<Button type="submit" disabled={!loaded}>{m.admin_save()}</Button>
 		</div>
 	</form>
 
