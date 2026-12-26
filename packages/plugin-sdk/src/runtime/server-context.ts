@@ -171,11 +171,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		time: { getTimezone: services.timeZone },
 		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
 		permissions: {
-			can: () => false,
 			allows: services.permissionsAllows ?? (async () => false),
-			require: () => {
-				throw new PluginServiceUnavailable("permissions.require");
-			},
 		},
 		audit: {
 			async write(

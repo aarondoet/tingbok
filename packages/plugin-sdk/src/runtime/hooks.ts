@@ -70,7 +70,7 @@ const SUBJECT_FIELD: Partial<Record<keyof CoreHookPoints, string>> = {
 /** The modes of every core point (the SDK types them; this table is what the engine checks at runtime). */
 export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"protocol.create": ["before", "after"],
-	"protocol.update-meta": ["before", "after"],
+	"protocol.update-meta": ["after"],
 	"protocol.before-publish": ["before"],
 	"protocol.publish": ["before", "after"],
 	"protocol.unpublish": ["before", "after"],

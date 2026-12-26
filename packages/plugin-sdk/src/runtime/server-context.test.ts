@@ -125,14 +125,6 @@ describe("the server context", () => {
 		});
 	});
 
-	it("denies every permission the plugin asks about, and says why it cannot ask", () => {
-		const ctx = buildServerContext(services());
-		expect(ctx.permissions.can("core:protocol.read" as never)).toBe(false);
-		expect(() =>
-			ctx.permissions.require("core:protocol.read" as never),
-		).toThrow(PluginServiceUnavailable);
-	});
-
 	it("reports every service this release lacks as unavailable, naming the method", () => {
 		const ctx = buildServerContext(services()) as unknown as Record<
 			string,

@@ -346,14 +346,6 @@ export interface Users {
 
 /** `ctx.permissions`: checks against the policy. */
 export interface Permissions {
-	can(
-		permission: PermissionId,
-		resource?: { kind: "type" | "protocol"; id: string },
-	): boolean;
-	require(
-		permission: PermissionId,
-		resource?: { kind: "type" | "protocol"; id: string },
-	): void;
 	/**
 	 * Whether an actor holds a permission, as the host checks it: the permission's rule for the actor, and
 	 * when `groups` is given, membership of one of them (an admin passes). A user actor is checked with their
