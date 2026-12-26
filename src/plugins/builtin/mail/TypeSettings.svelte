@@ -130,7 +130,7 @@
 		{:else}
 			<P class="text-sm text-muted">{m.type_recipients_hint()}</P>
 			{#each form.recipients as recipient, index (index)}
-				{@const number = index + 1}
+				{const number = $derived(index + 1)}
 				<div class="flex flex-wrap items-start gap-2" data-recipient>
 					<Field
 						label={m.type_recipient({ number })}

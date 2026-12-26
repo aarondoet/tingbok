@@ -375,7 +375,7 @@
 		{/if}
 	</div>
 	{#if shownLinks !== undefined}
-		{@const links = shownLinks}
+		{const links = $derived(shownLinks)}
 		<Field label={m.feed_webcal_label()} hint={m.feed_shown_once()}>
 			<Input readonly value={links.webcalUrl} />
 		</Field>
@@ -385,7 +385,7 @@
 	{/if}
 
 	{#if confirmFeed !== undefined}
-		{@const kind = confirmFeed}
+		{const kind = $derived(confirmFeed)}
 		<ConfirmDialog
 			title={kind === "rotate"
 				? m.feed_rotate_title()
@@ -402,7 +402,7 @@
 	{/if}
 
 	{#if confirmRemove !== undefined}
-		{@const target = confirmRemove}
+		{const target = $derived(confirmRemove)}
 		<ConfirmDialog
 			title={m.account_delete_title()}
 			confirmLabel={m.account_delete_confirm()}

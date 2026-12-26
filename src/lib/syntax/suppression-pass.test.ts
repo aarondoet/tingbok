@@ -5,7 +5,7 @@
  * reported, redaction removes internal suppressions, the result is deterministic).
  */
 import type { Diagnostic, SyntaxContribution } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { lintPublicVersion, redactInternal } from "./access.ts";
@@ -521,8 +521,8 @@ describe("properties", () => {
 		"```note\n---\nlint-ignore:\n  - rule: core/external-image\n---\nbody\n```",
 	];
 
-	it("never suppresses a critical diagnostic", () => {
-		fc.assert(
+	it("never suppresses a critical diagnostic", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...FRAGMENTS), { maxLength: 12 }),
 				(parts) => {
@@ -537,9 +537,9 @@ describe("properties", () => {
 		);
 	});
 
-	it("reports every unused instance comment, and only those", () => {
+	it("reports every unused instance comment, and only those", async () => {
 		const lines = ["plain <!-- lint-ignore core/image-alt -->", IMAGE, "text"];
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...lines), { minLength: 1, maxLength: 10 }),
 				(parts) => {
@@ -555,11 +555,11 @@ describe("properties", () => {
 		);
 	});
 
-	it("keeps internal markers out of the public version and its diagnostics", () => {
+	it("keeps internal markers out of the public version and its diagnostics", async () => {
 		const secret = fc
 			.string({ minLength: 1, maxLength: 8 })
 			.map((s) => `S${s.replace(/\W/g, "")}X`);
-		fc.assert(
+		await fc.assert(
 			fc.property(secret, (marker) => {
 				const text = [
 					"## Public",
@@ -579,8 +579,8 @@ describe("properties", () => {
 		);
 	});
 
-	it("gives the same result when linted twice", () => {
-		fc.assert(
+	it("gives the same result when linted twice", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...FRAGMENTS), { maxLength: 10 }),
 				(parts) => {

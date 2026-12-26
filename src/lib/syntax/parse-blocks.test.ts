@@ -3,7 +3,7 @@
  * cache holds one entry per current block, and a definition re-parses only the blocks that refer to
  * its label. The assertions count parser runs, never time, so they are deterministic.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BlockCache } from "./block-cache.ts";
 import { combine, toRoot } from "./combine.ts";
@@ -82,8 +82,8 @@ const LINES = [
 ];
 
 describe("parseBlocks and combine equal parse", () => {
-	it("gives the same tree for generated documents", () => {
-		fc.assert(
+	it("gives the same tree for generated documents", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...LINES), { minLength: 1, maxLength: 18 }),
 				fc.boolean(),
@@ -101,9 +101,9 @@ describe("parseBlocks and combine equal parse", () => {
 		// The 1500 runs took 5.1 s under the concurrent coverage run, over the default 5 s timeout.
 	}, 30_000);
 
-	it("gives the same tree when the blocks come from the cache", () => {
+	it("gives the same tree when the blocks come from the cache", async () => {
 		const cache = newCache();
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...LINES), { minLength: 1, maxLength: 14 }),
 				(lines) => {
@@ -130,8 +130,8 @@ describe("parseBlocks and combine equal parse", () => {
 		}
 	});
 
-	it("never throws on any text", () => {
-		fc.assert(
+	it("never throws on any text", async () => {
+		await fc.assert(
 			fc.property(fc.string({ unit: "binary" }), (text) => {
 				expect(() => parseBlocks(text)).not.toThrow();
 			}),
@@ -160,9 +160,9 @@ describe("parseBlocks: the cache", () => {
 		expect(cache.size).toBe(3);
 	});
 
-	it("keeps one entry per current block through a random sequence of edits", () => {
+	it("keeps one entry per current block through a random sequence of edits", async () => {
 		const cache = newCache();
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(
 					fc.record({

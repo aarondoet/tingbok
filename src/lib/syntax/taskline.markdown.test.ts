@@ -1,7 +1,7 @@
 import type { ListItem, Root } from "mdast";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parse } from "./parse.ts";
 import {
@@ -256,8 +256,8 @@ const taskLine = fc
 	});
 
 describe("task lines: property", () => {
-	it("writes a parsed line in one canonical form, and that form is stable", () => {
-		fc.assert(
+	it("writes a parsed line in one canonical form, and that form is stable", async () => {
+		await fc.assert(
 			fc.property(taskLine, (line) => {
 				const once = serialize(parse(line));
 				expect(serialize(parse(once))).toBe(once);
@@ -266,8 +266,8 @@ describe("task lines: property", () => {
 		);
 	});
 
-	it("keeps the meaning of every task line through the writer", () => {
-		fc.assert(
+	it("keeps the meaning of every task line through the writer", async () => {
+		await fc.assert(
 			fc.property(taskLine, (line) => {
 				const written = serialize(parse(line));
 				expect(meaningOf(written)).toEqual(meaningOf(line));

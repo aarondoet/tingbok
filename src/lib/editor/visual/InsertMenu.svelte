@@ -112,7 +112,9 @@
 	{#each groups as group (group.pluginId)}
 		<div role="group" aria-label={group.pluginId} class="visual-menu-group">
 			{#each group.items as entry (entry.id)}
-				{@const allowed = insertAllowed(entry, registry, insideInternal)}
+				{const allowed = $derived(
+					insertAllowed(entry, registry, insideInternal),
+				)}
 				<button
 					type="button"
 					role="menuitem"

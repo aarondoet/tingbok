@@ -19,7 +19,7 @@
 {:else}
 	<ol class="flex flex-col gap-2">
 		{#each events as event (event.id)}
-			{@const Row = row}
+			{const Row = $derived(row)}
 			<li class="flex flex-col gap-1">
 				<Row {event} />
 			</li>

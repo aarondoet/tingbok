@@ -488,9 +488,13 @@
 			{#each rows(months) as row, index (index)}
 				<tr>
 					{#each row as date (date.month)}
-						{@const month = date.toPlainYearMonth()}
-						{@const isCurrent = current.toPlainYearMonth().equals(month)}
-						{@const selected = value?.toPlainYearMonth().equals(month) ?? false}
+						{const month = $derived(date.toPlainYearMonth())}
+						{const isCurrent = $derived(
+							current.toPlainYearMonth().equals(month),
+						)}
+						{const selected = $derived(
+							value?.toPlainYearMonth().equals(month) ?? false,
+						)}
 						<td class="p-0" aria-selected={selected}>
 							<button
 								type="button"
@@ -525,7 +529,7 @@
 			{#each rows(years) as row, index (index)}
 				<tr>
 					{#each row as date (date.year)}
-						{@const selected = value?.year === date.year}
+						{const selected = $derived(value?.year === date.year)}
 						<td class="p-0" aria-selected={selected}>
 							<button
 								type="button"

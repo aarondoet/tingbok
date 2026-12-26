@@ -53,7 +53,7 @@
 		{#if typeof node === "string"}
 			{node}
 		{:else}
-			{@const tag = snippets[node.name]}
+			{const tag = $derived(snippets[node.name])}
 			{#snippet children()}
 				{@render nodes(node.children ?? [])}
 			{/snippet}

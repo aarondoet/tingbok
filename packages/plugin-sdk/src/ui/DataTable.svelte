@@ -151,7 +151,7 @@
 			</thead>
 			<tbody>
 				{#each rows as row (key(row))}
-					{@const rowKey = key(row)}
+					{const rowKey = $derived(key(row))}
 					<tr
 						class={[
 							"border-b border-border",

@@ -3,7 +3,7 @@
  * heading of the full parse, so the scanner never splits inside a fence, an HTML block, the front
  * matter or a container. Examples pin the rules one by one.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parse } from "./parse.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
@@ -252,8 +252,8 @@ describe("splitStarts: properties", () => {
 		"- item",
 	];
 
-	it("never throws and always starts with 0, in ascending order", () => {
-		fc.assert(
+	it("never throws and always starts with 0, in ascending order", async () => {
+		await fc.assert(
 			fc.property(fc.string({ unit: "binary" }), (text) => {
 				const starts = splitStarts(text);
 				expect(starts[0]).toBe(0);
@@ -264,8 +264,8 @@ describe("splitStarts: properties", () => {
 		);
 	});
 
-	it("only splits at top-level level-2 headings of the full parse", () => {
-		fc.assert(
+	it("only splits at top-level level-2 headings of the full parse", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...LINES), { minLength: 1, maxLength: 16 }),
 				fc.constantFrom("\n", "\r\n"),

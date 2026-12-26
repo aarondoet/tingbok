@@ -72,7 +72,7 @@
 		"drizzle-orm": "^1.0.0-rc.6",
 		"postgres": "^4.2.0",
 		"semver": "^7.6.0",
-		"svelte": "^5.0.0",
+		"svelte": "^5.56.5",
 		"tailwind-variants": "^4.1.0",
 		"temporal-polyfill": "^1.0.9",
 		"typescript": "^6.0.0",

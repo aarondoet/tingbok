@@ -81,7 +81,7 @@
 	{#if data.actions.length > 0}
 		<div class="flex flex-wrap items-center gap-2">
 			{#each data.actions as action (action)}
-				{@const form = { start, compile, reopen }[action]}
+				{const form = $derived({ start, compile, reopen }[action])}
 				<Form form={form.preflight(ProtocolAction)}>
 					<input {...form.fields.protocolId.as("hidden", data.id)} />
 					<input {...form.fields.version.as("hidden", String(data.version))} />

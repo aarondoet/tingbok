@@ -11,7 +11,7 @@
 </script>
 
 {#if calendar}
-	{@const Picker = calendar.CalendarPicker}
+	{const Picker = $derived(calendar.CalendarPicker)}
 	<Picker bind:value label="Calendar for the meeting" />
 {:else}
 	<p>Calendars are off, so this meeting is not sent to a calendar.</p>

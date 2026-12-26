@@ -21,7 +21,7 @@
 {#if runtime}
 	{#each runtime.slots(name) as entry (entry)}
 		{#if entry.when?.() ?? true}
-			{@const Entry = entry.component}
+			{const Entry = $derived(entry.component)}
 			<PluginScope plugin={entry.plugin}>
 				<Entry {...props} />
 			</PluginScope>

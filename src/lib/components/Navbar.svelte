@@ -41,7 +41,7 @@
 			<li>
 				<Dropdown label={more.label}>
 					{#snippet trigger(attrs)}
-						{@const name = more.label}
+						{const name = $derived(more.label)}
 						<button
 							type="button"
 							class={cn(link, more.current ? current : "text-fg")}

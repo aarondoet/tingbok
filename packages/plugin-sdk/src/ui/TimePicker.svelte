@@ -313,8 +313,8 @@
 		onkeydown={onlistkeydown}
 	>
 		{#each slots as slot, index (slot.toString())}
-			{@const selected = value?.equals(slot) ?? false}
-			{@const isCurrent = index === currentSlot}
+			{const selected = $derived(value?.equals(slot) ?? false)}
+			{const isCurrent = $derived(index === currentSlot)}
 			<!-- svelte-ignore a11y_click_events_have_key_events (the list handles the keys) -->
 			<li
 				role="option"

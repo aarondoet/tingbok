@@ -8,9 +8,9 @@
  * Wire format: `<origin instance id>:<payload>`. Instance ids contain no `:`.
  *
  * Liveness: a heartbeat travels through this connection every interval. Without one coming back
- * for the timeout, the connection counts as dead and is closed and opened again; postgres.js
- * reconnects by itself after a connection error, and either way every `onResync` handler runs
- * once the listening is back.
+ * for the timeout, the connection counts as dead and is closed and opened again. A connection error
+ * counts at once, and postgres.js reconnects by itself. Either way every `onResync` handler runs once
+ * the listening is back.
  */
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -109,6 +109,13 @@ export async function createPostgresBus(
 		for (const handler of [...resyncHandlers]) runResync(handler);
 	}
 
+	/** The connection broke, or an attempt to listen again failed: only the first one is news. */
+	function onLost(error: Error): void {
+		if (!listening) return;
+		listening = false;
+		log.warn({ err: error }, "The bus lost its connection; it is opened again");
+	}
+
 	function receive(channel: BusChannel, raw: string): void {
 		const colon = raw.indexOf(":");
 		if (colon < 0) return;
@@ -151,7 +158,12 @@ export async function createPostgresBus(
 				await next.listen(channelName(channel), (raw) => receive(channel, raw));
 			}
 			// The last LISTEN of a (re)connection: its callback means all channels listen again.
-			await next.listen(heartbeatChannel, receiveHeartbeat, onListening);
+			await next.listen(
+				heartbeatChannel,
+				receiveHeartbeat,
+				onListening,
+				onLost,
+			);
 		} catch (error) {
 			await Promise.allSettled([next.end({ timeout: 0 })]);
 			throw error;

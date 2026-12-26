@@ -150,7 +150,7 @@
 		{#each rows as row (row.index)}
 			{#if !row.hidden}
 				{#if row.block.kind === "heading"}
-					{@const level = Math.min(Math.max(row.block.level, 1), 6)}
+					{const level = $derived(Math.min(Math.max(row.block.level, 1), 6))}
 					<svelte:element this={`h${level}`} class="preview-heading">
 						{#if row.foldable}
 							<button

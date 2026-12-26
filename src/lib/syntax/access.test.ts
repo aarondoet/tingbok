@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
 	internalAnchor,
@@ -195,8 +195,8 @@ const fillers = fc.array(fc.integer({ min: 0, max: 40 }), {
 });
 
 describe("redaction properties", () => {
-	it("the public version holds no internal text", () => {
-		fc.assert(
+	it("the public version holds no internal text", async () => {
+		await fc.assert(
 			fc.property(kinds, fillers, (ks, fs) => {
 				const redacted = redactInternal(protocol(ks, fs));
 				expect(redacted).not.toContain(SECRET);
@@ -204,8 +204,8 @@ describe("redaction properties", () => {
 		);
 	});
 
-	it("is idempotent, and its parse has no internal part", () => {
-		fc.assert(
+	it("is idempotent, and its parse has no internal part", async () => {
+		await fc.assert(
 			fc.property(kinds, fillers, (ks, fs) => {
 				const once = redactInternal(protocol(ks, fs));
 				expect(redactInternal(once)).toBe(once);
@@ -214,7 +214,7 @@ describe("redaction properties", () => {
 		);
 	});
 
-	it("an unindented body of an internal fence in a list never leaks, whatever follows", () => {
+	it("an unindented body of an internal fence in a list never leaks, whatever follows", async () => {
 		// Before the fence: lines that cannot open a code block or a quote around it.
 		const before = fc.array(
 			fc.constantFrom("", "text", "## Heading", "- item", "> quote"),
@@ -233,7 +233,7 @@ describe("redaction properties", () => {
 			),
 			{ maxLength: 6 },
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(before, after, (lines, rest) => {
 				const text =
 					[...lines, "- ```internal", `${SECRET} body`, ...rest].join("\n") +
@@ -245,8 +245,8 @@ describe("redaction properties", () => {
 		);
 	});
 
-	it("hides the size: scopes of different length redact to the same text", () => {
-		fc.assert(
+	it("hides the size: scopes of different length redact to the same text", async () => {
+		await fc.assert(
 			fc.property(kinds, fillers, fillers, (ks, fs, other) => {
 				expect(redactInternal(protocol(ks, fs))).toBe(
 					redactInternal(protocol(ks, other)),
@@ -255,8 +255,8 @@ describe("redaction properties", () => {
 		);
 	});
 
-	it("keeps the public text of a redacted protocol in canonical form", () => {
-		fc.assert(
+	it("keeps the public text of a redacted protocol in canonical form", async () => {
+		await fc.assert(
 			fc.property(kinds, fillers, (ks, fs) => {
 				const once = redactInternal(protocol(ks, fs));
 				const registry = createSyntaxRegistry([]);
@@ -265,7 +265,7 @@ describe("redaction properties", () => {
 		);
 	});
 
-	it("parsing marker insertions never throws, and redaction is idempotent for them", () => {
+	it("parsing marker insertions never throws, and redaction is idempotent for them", async () => {
 		const insertions = fc.constantFrom(
 			"{",
 			"}",
@@ -280,7 +280,7 @@ describe("redaction properties", () => {
 			"=",
 			"#",
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				kinds,
 				fillers,

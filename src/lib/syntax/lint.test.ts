@@ -4,7 +4,7 @@
  * the combined tree). Both tree kinds give the same diagnostics, in a stable order.
  */
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Root } from "mdast";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
@@ -476,7 +476,7 @@ describe("ordering and equivalence", () => {
 		expect(keys).toEqual(sorted);
 	});
 
-	it("gives the same diagnostics for the full parse and the split parse of the same text", () => {
+	it("gives the same diagnostics for the full parse and the split parse of the same text", async () => {
 		const lines = [
 			"## Heading",
 			"",
@@ -497,7 +497,7 @@ describe("ordering and equivalence", () => {
 			"```",
 			"text",
 		];
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...lines), { maxLength: 14 }),
 				(picked) => {

@@ -379,6 +379,52 @@ describe("resync", () => {
 		);
 	});
 
+	it("reports a lost connection at once, not only after the heartbeat timeout, and logs it once", async () => {
+		const proxy = await startTcpProxy({
+			host: config.db.host,
+			port: config.db.port,
+		});
+		proxies.push(proxy);
+		const own = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+		const a = await createPostgresBus(
+			options("instance-lost", {
+				connection: {
+					...dbConnectionOptions(config.db, "bus"),
+					host: "127.0.0.1",
+					port: proxy.port,
+				},
+				heartbeatTimeoutSeconds: 60,
+			}),
+			{ database: pool.db, log: own },
+		);
+		buses.push(a);
+		const resync = vi.fn();
+		a.onResync(resync);
+		await until(() => resync.mock.calls.length === 1);
+		expect(a.health().state).toBe("connected");
+
+		// The connection breaks, and every attempt to reconnect fails too.
+		proxy.blackhole();
+		proxy.reset();
+		await until(() => a.health().state === "disconnected", 5000);
+		for (let attempt = 0; attempt < 10; attempt++) {
+			await pause(100);
+			proxy.reset();
+		}
+		expect(own.warn.mock.calls).toEqual([
+			[
+				{ err: expect.any(Error) },
+				"The bus lost its connection; it is opened again",
+			],
+		]);
+
+		proxy.restore();
+		proxy.reset();
+		await until(() => a.health().state === "connected");
+		await until(() => resync.mock.calls.length === 2);
+		expect(a.health().reconnects).toBe(1);
+	});
+
 	it("logs an unexpected failure of a heartbeat round and keeps beating", async () => {
 		let broken = false;
 		const bus = await createPostgresBus(options("instance-y"), {

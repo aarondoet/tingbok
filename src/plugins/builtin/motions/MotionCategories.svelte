@@ -89,7 +89,7 @@
 	{:else}
 		<form class="space-y-3" novalidate onsubmit={save}>
 			{#each drafts as draft, index (index)}
-				{@const number = index + 1}
+				{const number = $derived(index + 1)}
 				<fieldset class="space-y-2 rounded border border-border p-2">
 					<legend class="text-sm font-medium">
 						{m.category_entry({ number })}
@@ -217,7 +217,7 @@
 </section>
 
 {#if removing !== undefined}
-	{@const name = drafts![removing]!.label || String(removing + 1)}
+	{const name = $derived(drafts![removing]!.label || String(removing + 1))}
 	<ConfirmDialog
 		title={m.category_remove_title({ name })}
 		confirmLabel={m.category_remove_confirm()}

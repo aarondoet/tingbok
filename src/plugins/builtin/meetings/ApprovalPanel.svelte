@@ -279,7 +279,7 @@
 		{/if}
 	</section>
 	{#if clearing !== undefined}
-		{@const input = clearing}
+		{const input = $derived(clearing)}
 		<ConfirmDialog
 			title={m.approval_clear_title()}
 			confirmLabel={m.approval_clear_confirm()}

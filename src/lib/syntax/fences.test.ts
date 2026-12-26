@@ -1,5 +1,5 @@
 import type { SyntaxContribution } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { Root } from "mdast";
@@ -354,7 +354,7 @@ describe("raw-text bodies", () => {
 		);
 	});
 
-	it("round-trips any body byte for byte and yields no references, tags or nested nodes", () => {
+	it("round-trips any body byte for byte and yields no references, tags or nested nodes", async () => {
 		const lines = [
 			"",
 			"---",
@@ -372,7 +372,7 @@ describe("raw-text bodies", () => {
 			"[ref]: https://example.com",
 			"a -> b ",
 		];
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(fc.constantFrom(...lines), { maxLength: 8 }),
 				(body) => {

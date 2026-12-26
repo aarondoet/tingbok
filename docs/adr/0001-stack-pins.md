@@ -9,29 +9,31 @@ Before any production code is written, every part of the stack that was not yet 
 
 ## Decision: versions
 
+The table holds the current versions; they were last updated on 2026-12-26 (`docs/decisions.md`). The findings below were made with the versions of 2026-12-02.
+
 | Concern | Package / tool | Version | Notes |
 | --- | --- | --- | --- |
 | Runtime | Node.js | 26.14.0 | LTS line "Lithium". Pinned in `.node-version` and `engines` (`^26.14.0`). Matches the `node:26-slim` image (`sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389`). |
-| Framework | `@sveltejs/kit` | 3.4.1 | `@sveltejs/adapter-node` 6.0.6, `@sveltejs/vite-plugin-svelte` 7.3.2 |
-| UI compiler | `svelte` | 5.59.2 | |
-| Build | `vite` | 8.4.0 | bundles with `rolldown` 1.3.4 |
-| Language | `typescript` | 6.0.3 | TypeScript 7 exists, but `typescript-eslint` 8.74 supports only `<6.1`. |
+| Framework | `@sveltejs/kit` | 3.7.0 | `@sveltejs/adapter-node` 6.0.8, `@sveltejs/vite-plugin-svelte` 7.4.0 |
+| UI compiler | `svelte` | 5.63.0 | |
+| Build | `vite` | 8.4.6 | bundles with `rolldown` 1.6.0 |
+| Language | `typescript` | 6.0.3 | TypeScript 7 exists, but `typescript-eslint` 8.77 supports only `<6.1`. |
 | Database | PostgreSQL | 19.0 | image `postgres:19` |
 | ORM | `drizzle-orm`, `drizzle-kit` | 1.0.0-rc.6 | installed from the `rc` tag |
-| Driver | `postgres` (postgres.js) | 4.2.0 | v4 line (since 2026-10-29); Drizzle detects v4 explicitly |
-| Jobs | `pg-boss` | 12.40.1 | brings its own `pg` pool |
-| Auth | `better-auth` | 1.7.29 | with `@better-auth/drizzle-adapter` 1.7.29, `@better-auth/api-key` 1.7.29; schema CLI is the `auth` package 1.7.29 |
-| Collaboration | `@y/y` | 14.0.0-rc.30 (exact) | with `@y/protocols` 1.0.6-rc.1 and `@y/codemirror` 0.0.0-4 (exact); `lib0` 1.0.0-rc.37 |
-| WebSocket | `ws` | 8.23.1 | |
-| Validation | `valibot` | 1.5.0 | `@valibot/to-json-schema` 1.8.0 |
+| Driver | `postgres` (postgres.js) | 4.4.0 | v4 line (since 2026-10-29); Drizzle detects v4 explicitly |
+| Jobs | `pg-boss` | 12.43.0 | brings its own `pg` pool |
+| Auth | `better-auth` | 1.7.32 | with `@better-auth/drizzle-adapter` 1.7.32, `@better-auth/api-key` 1.7.32; schema CLI is the `auth` package of the same version |
+| Collaboration | `@y/y` | 14.0.0-rc.31 (exact) | with `@y/protocols` 1.0.6-rc.1 and `@y/codemirror` 0.0.0-4 (exact); `lib0` 1.0.0-rc.37 |
+| WebSocket | `ws` | 8.23.4 | |
+| Validation | `valibot` | 1.6.0 | `@valibot/to-json-schema` 1.8.1 |
 | Time | native `Temporal` | Node 26 | `temporal-polyfill` 1.0.9 for runtimes without it |
-| Tokens | `jose` | 6.2.19 | |
-| PDF | `playwright-core` | 1.65.2 | system Chromium in the image |
-| Templates | `liquidjs` | 10.31.0 | |
-| CalDAV | `tsdav` | 2.5.2 | |
+| Tokens | `jose` | 6.3.1 | |
+| PDF | `playwright-core` | 1.66.1 | system Chromium in the image |
+| Templates | `liquidjs` | 10.31.1 | |
+| CalDAV | `tsdav` | 2.5.3 | |
 | iCalendar | `ical.js` | 2.2.1 | |
 | IPP | in-repo encoder | — | no usable library, see below |
-| Changelog | `@changesets/cli` | 3.1.0 | Release PR through `changesets/action` v2.1.2 |
+| Changelog | `@changesets/cli` | 3.2.0 | Release PR through `changesets/action` v2.1.2 |
 | Image build | Docker Buildx / BuildKit | `docker/setup-buildx-action` v4.4.1, `docker/build-push-action` v7.4.0 | GitHub-hosted `ubuntu-latest`, `linux/amd64` only |
 
 Exact pins (no range) apply to the Yjs 14 packages because they are release candidates. Everything else is pinned through `package-lock.json`.

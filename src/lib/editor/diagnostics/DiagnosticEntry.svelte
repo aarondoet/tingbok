@@ -81,8 +81,7 @@
 </script>
 
 <div
-	class="diagnostic-entry"
-	class:ignored={suppressed}
+	class={["diagnostic-entry", { ignored: suppressed }]}
 	bind:this={entry}
 	role="group"
 	tabindex="-1"

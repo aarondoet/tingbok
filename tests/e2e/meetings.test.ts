@@ -57,6 +57,8 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	gotoHydrated,
 	expectAccessible,
 }) => {
+	// The planned protocol waits for the compile's job, which queues behind those of the other journeys.
+	test.setTimeout(90_000);
 	await signInAdmin(page, "Mira Meetings");
 	const { id, shortName } = await createType(page);
 

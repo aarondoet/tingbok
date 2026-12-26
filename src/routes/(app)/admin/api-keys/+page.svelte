@@ -87,7 +87,7 @@
 	</TableHead>
 	<TableBody>
 		{#each list as key (key.id)}
-			{@const revoke = revokeApiKey.for(key.id)}
+			{const revoke = $derived(revokeApiKey.for(key.id))}
 			<TableRow>
 				<TableCell>{key.name}</TableCell>
 				<TableCell><code>{`${key.start}…`}</code></TableCell>

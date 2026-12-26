@@ -6,7 +6,7 @@
  */
 import * as Y from "@y/y";
 import type { Diagnostic, ProtocolTree, QuickFix } from "@tingbok/plugin-sdk";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { markRewritten } from "./edit.ts";
 import type { LintContext, LintOptions } from "./lint.ts";
@@ -329,8 +329,8 @@ describe("applying a fix, over generated documents", () => {
 			(diagnostic) => diagnostic.ruleId === "core/unknown-flag",
 		);
 
-	it("changes only its line, removes its diagnostic and is one undo step", () => {
-		fc.assert(
+	it("changes only its line, removes its diagnostic and is one undo step", async () => {
+		await fc.assert(
 			fc.property(
 				before,
 				fc.constantFrom(...typos),
@@ -371,8 +371,8 @@ describe("applying a fix, over generated documents", () => {
 		);
 	});
 
-	it("changes nothing when the problem has changed since the menu opened", () => {
-		fc.assert(
+	it("changes nothing when the problem has changed since the menu opened", async () => {
+		await fc.assert(
 			fc.property(
 				before,
 				fc.constantFrom(...typos),

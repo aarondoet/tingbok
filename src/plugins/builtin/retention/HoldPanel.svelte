@@ -111,7 +111,7 @@
 {#snippet protocolCell(row: Hold)}{row.title}{/snippet}
 {#snippet reasonCell(row: Hold)}{row.reason}{/snippet}
 {#snippet sinceCell(row: Hold)}
-	{@const at = Temporal.Instant.from(row.at)}
+	{const at = $derived(Temporal.Instant.from(row.at))}
 	{row.by === undefined ? m.at({ at }) : m.holds_by({ name: row.by, at })}
 {/snippet}
 {#snippet actionCell(row: Hold)}

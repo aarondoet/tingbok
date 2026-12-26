@@ -429,13 +429,42 @@ describe("PrinterAdmin", () => {
 			.toBeVisible();
 	});
 
-	it("reports a failure to load the configuration", async () => {
+	it("can be changed and saved only once the configuration has loaded", async () => {
+		const settings = Promise.withResolvers<unknown>();
+		const { screen } = await show({ settings: settings.promise });
+		const controls = [
+			screen.getByRole("button", { name: "Add printer" }),
+			screen.getByRole("combobox", { name: "Default printer" }),
+			screen.getByRole("spinbutton", { name: "Maximum copies" }),
+			screen.getByRole("button", { name: "Save printers" }),
+		];
+		for (const control of controls)
+			await expect.element(control).toBeDisabled();
+		await expectNoAxeViolations(screen.container);
+
+		settings.resolve(SETTINGS);
+		for (const control of controls) await expect.element(control).toBeEnabled();
+		await expect
+			.element(screen.getByRole("region", { name: "Office" }))
+			.toBeVisible();
+	});
+
+	it("reports a failure to load the configuration, and cannot overwrite it", async () => {
 		const { screen } = await show({
 			fail: { printerSettings: new Error("x") },
 		});
 		await expect
 			.element(screen.getByRole("alert"))
 			.toHaveTextContent("The printers could not be saved or loaded.");
+		await expect
+			.element(screen.getByRole("button", { name: "Add printer" }))
+			.toBeDisabled();
+		await expect
+			.element(screen.getByRole("button", { name: "Save printers" }))
+			.toBeDisabled();
+		await expect
+			.element(screen.getByText("No printer is configured yet."))
+			.not.toBeInTheDocument();
 	});
 
 	it("has no accessibility violations", async () => {
