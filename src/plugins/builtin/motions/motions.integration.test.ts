@@ -253,6 +253,9 @@ const MOTION_IDS = [
 	"M-64",
 	"M-65",
 	"M-66",
+	"M-80",
+	"M-81",
+	"M-82",
 	"M-404",
 ];
 await issueIds({
@@ -822,6 +825,93 @@ describe("the exports", () => {
 		await expect(
 			api.motionsOfType({ typeId: "board", from: "2028-01-04" }),
 		).resolves.toEqual([]);
+	});
+});
+
+describe("what a plugin that runs votes reads and writes", () => {
+	it("lists the numbered motions of the public text, with what decides how they are voted on", async () => {
+		const api = host.exportsOf(MOTIONS) as MotionsExports;
+		const earlier = write(
+			protocol("p-80", "2029-01-08"),
+			...motion("id: M-80; category: weighted", "Raise the fee"),
+		);
+		await compile(earlier);
+		const voting = write(
+			protocol("p-81", "2029-02-05"),
+			"## Votes",
+			"",
+			...motion("id: M-80", ""),
+			...motion("id: M-81; status: accepted; votes: 3/1/0; category: simple"),
+			...motion("id: M-81; category: weighted", "Named twice"),
+			...motion("id: M-9999", "Never issued"),
+			...motion("tags: [new]", "No number yet"),
+			...motion("id: M-82; category: gone", "Unknown category"),
+		);
+		await expect(api.motionsIn(voting.id)).resolves.toEqual([
+			{ motionId: "M-80", body: "", voted: false, weighted: true },
+			{
+				motionId: "M-81",
+				body: "Buy a shed",
+				status: "accepted",
+				voted: true,
+				weighted: false,
+			},
+			{
+				motionId: "M-82",
+				body: "Unknown category",
+				voted: false,
+				weighted: false,
+			},
+		]);
+		await expect(api.motionsIn("p-none")).resolves.toEqual([]);
+	});
+
+	it("replaces everything an earlier vote left in the block, and says when there is no block", async () => {
+		const api = host.exportsOf(MOTIONS) as MotionsExports;
+		const voting = write(
+			protocol("p-82", "2029-03-05"),
+			...motion(
+				"id: M-80; tags: [fee]; votes: 2/2/0; casting: for; time: 18:00; weightedVotes: 5/5/0",
+			),
+			...motion("id: M-82; votes: 1/0/0"),
+		);
+		const system = { kind: "system" } as const;
+		const named = { for: ["anna"], against: ["bea"], abstain: [] };
+		await expect(
+			api.recordVote({
+				protocolId: voting.id,
+				motionId: "M-80",
+				votes: named,
+				actor: system,
+			}),
+		).resolves.toEqual({ found: true });
+		expect(voting.blocks!.map((block) => block.data)).toEqual([
+			{ id: "M-80", tags: ["fee"], votes: named },
+			{ id: "M-82", votes: "1/0/0" },
+		]);
+		await api.recordVote({
+			protocolId: voting.id,
+			motionId: "M-80",
+			votes: "4/1/0",
+			weightedVotes: "40/10/0",
+			time: "19:15",
+			actor: system,
+		});
+		expect(voting.blocks![0]!.data).toEqual({
+			id: "M-80",
+			tags: ["fee"],
+			votes: "4/1/0",
+			weightedVotes: "40/10/0",
+			time: "19:15",
+		});
+		await expect(
+			api.recordVote({
+				protocolId: voting.id,
+				motionId: "M-81",
+				votes: "1/0/0",
+				actor: system,
+			}),
+		).resolves.toEqual({ found: false });
 	});
 });
 

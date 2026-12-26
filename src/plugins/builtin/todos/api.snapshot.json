@@ -48,11 +48,13 @@
 				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
 				"memberWeights": "(groupId: string) => Promise<{ personId: string; weight: number; }[]>",
 				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
+				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }, actor: PrinterActor) => Promise<string>",
 				"quorumOf": "(typeId: string) => Promise<AttendanceQuorum | undefined>",
 				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
+				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
@@ -484,5 +486,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.9.0"
+	"version": "0.10.0"
 }

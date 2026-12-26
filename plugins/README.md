@@ -6,6 +6,7 @@ The namespace `tingbok:` is only a convention. The app and the image builder hav
 
 | Plugin | What it does |
 | --- | --- |
+| [`ballots`](ballots/docs/en/ballots.md) | Votes on motions in the room and on people's own devices, by name or in secret |
 | [`feeds`](feeds/docs/en/feeds.md) | Atom and RSS feeds of the newly published public protocols |
 | [`online-meetings`](online-meetings/docs/en/online-meetings.md) | Rooms for meetings on your own Jitsi or BigBlueButton server |
 
