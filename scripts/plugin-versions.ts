@@ -181,14 +181,23 @@ export async function runPluginChecks({
 		logLevel: "silent" as const,
 		plugins: [messageResolver(() => root)],
 	};
-	const sources = folders.flatMap((folder) =>
-		[folder.server, folder.client].filter(
-			(file): file is string => file !== undefined,
-		),
-	);
-	const program = ts.createProgram(sources, SNAPSHOT_COMPILER_OPTIONS);
+	const programOver = (over: readonly PluginFolder[], old?: ts.Program) =>
+		ts.createProgram(
+			over.flatMap((folder) =>
+				[folder.server, folder.client].filter(
+					(file): file is string => file !== undefined,
+				),
+			),
+			SNAPSHOT_COMPILER_OPTIONS,
+			undefined,
+			old,
+		);
+	// Plugins outside the host know nothing of each other. In one program, the exports that one of them declares
+	// would show up in the API of the others.
+	let program = programOver(external ? [] : folders);
 	const results: PluginCheck[] = [];
 	for (const folder of folders) {
+		if (external) program = programOver([folder], program);
 		const manifest = await defaultExport<PluginManifest>(
 			folder.manifest,
 			runner,
