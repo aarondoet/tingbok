@@ -403,16 +403,18 @@ test.describe("the confidentiality matrix", () => {
 			}
 
 			// Remote functions: the pages that call them, and the answers they send to the browser.
-			const remote: { name: string; text: string }[] = [];
+			const remote: { name: string; text: string; path: string }[] = [];
+			let visited = "";
 			const pending: Promise<void>[] = [];
 			page.on("response", (response) => {
 				if (!response.url().includes("/_app/remote/")) return;
 				const name = new URL(response.url()).pathname.split("/").pop() ?? "";
+				const path = visited;
 				pending.push(
 					response
 						.text()
 						.then((text) => {
-							remote.push({ name, text });
+							remote.push({ name, text, path });
 						})
 						.catch(() => {}),
 				);
@@ -435,12 +437,18 @@ test.describe("the confidentiality matrix", () => {
 							"/x/builtin/todos",
 						];
 			for (const path of pages) {
+				visited = path;
 				await page.goto(path);
 				await page.waitForLoadState("networkidle");
 			}
 			await Promise.all(pending);
+			// An admin may read every internal part, so the panels of plugins beside the protocol show it to them.
+			const mayShowInternal = (answer: { name: string; path: string }) =>
+				reader.level === "admin" &&
+				answer.name === "callPluginAction" &&
+				answer.path === `/protocols/${seeded.slug}`;
 			for (const answer of remote) {
-				if (checksAnswers) {
+				if (checksAnswers && !mayShowInternal(answer)) {
 					leaks.push(
 						...leaksIn(`the remote function ${answer.name}`, answer.text),
 					);
