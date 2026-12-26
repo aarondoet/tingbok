@@ -13,6 +13,10 @@ import {
 	expectNoAxeViolationsInBothThemes,
 } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
+import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
+import { icons } from "@tingbok/plugin-sdk/ui";
 import { m } from "#lib/i18n/generated/messages.js";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import VisualEditor from "./VisualEditor.svelte";
@@ -262,6 +266,21 @@ describe("VisualEditor", () => {
 		expect(container.querySelector(".visual-chip-internal")).not.toBeNull();
 		expect(toolButton(container, "Internal").ariaPressed).toBe("true");
 		await expectNoAxeViolationsInBothThemes(container);
+	});
+
+	it("draws the icon a plugin gives its insert entry, and none for core's own", async () => {
+		const { container } = await mount("Body");
+		await settle();
+		toolButton(container, "Insert").click();
+		await settle();
+		const pathsOf = (group: string) =>
+			[
+				...container.querySelectorAll(
+					`[role="group"][aria-label="${group}"] path`,
+				),
+			].map((path) => path.getAttribute("d"));
+		expect(pathsOf("test:motions")).toEqual([icons.plus]);
+		expect(pathsOf("core")).toEqual([]);
 	});
 
 	it("disables a plugin's insert inside an internal part, with the reason, and allows it outside", async () => {
@@ -1387,5 +1406,85 @@ describe("VisualEditor tag completion", () => {
 		});
 		await settle();
 		expect(readable.container.querySelector('[role="listbox"]')).toBeNull();
+	});
+});
+
+describe("the tools of plugins in the visual editor", () => {
+	const show = async (extra: Record<string, unknown> = {}) => {
+		const { ytext, awareness } = room("Body");
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWithSlots({ "editor.toolbar.insert": EditorTools }),
+				target: VisualEditor as never,
+				props: {
+					ytext,
+					awareness,
+					registry,
+					user,
+					locale: "en",
+					timeZone: "UTC",
+					protocolId: "p-1",
+					...extra,
+				},
+			},
+		});
+		await settle();
+		return { container: screen.container as HTMLElement, ytext };
+	};
+	const stops = (container: HTMLElement) =>
+		[...container.querySelectorAll<HTMLElement>(".visual-tool")]
+			.filter((tool) => tool.tabIndex === 0)
+			.map((tool) => tool.textContent?.trim());
+
+	it("shares the toolbar's one tab stop and arrow keys with them", async () => {
+		const { container } = await show();
+		toolButton(container, "Insert").focus();
+		await userEvent.keyboard("{ArrowRight}");
+		expect(document.activeElement).toBe(toolButton(container, "Add"));
+		expect(stops(container)).toEqual(["Add"]);
+		await userEvent.keyboard("{End}");
+		expect(document.activeElement).toBe(toolButton(container, "Leave"));
+		await expectNoAxeViolations(container);
+	});
+
+	it("gives the tab stop back to the first tool when the tool that had it goes", async () => {
+		const { container } = await show();
+		const first = container.querySelector(".visual-tool")!.textContent!.trim();
+		toolButton(container, "Leave").focus();
+		await userEvent.keyboard("{Enter}");
+		await settle();
+		expect(stops(container)).toEqual([first]);
+	});
+
+	it("keeps the tab stop where it is when another tool goes", async () => {
+		const { container } = await show();
+		toolButton(container, "Mark").focus();
+		// A click by script does not move the focus.
+		toolButton(container, "Leave").click();
+		await settle();
+		expect(stops(container)).toEqual(["Mark"]);
+	});
+
+	it("lets them insert text and show a pressed state", async () => {
+		const { container, ytext } = await show();
+		contentOf(container).focus();
+		toolButton(container, "Add").click();
+		await settle();
+		expect(ytext.toString()).toBe("Body\n\nFrom p-1 in visual");
+		const mark = toolButton(container, "Mark");
+		expect(mark.getAttribute("aria-pressed")).toBe("false");
+		mark.click();
+		await settle();
+		expect(mark.getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("keeps a read-only text as it is, whatever a tool does", async () => {
+		const { container, ytext } = await show({ readOnly: true });
+		const tool = toolButton(container, "Add");
+		expect(tool.getAttribute("aria-disabled")).toBe("true");
+		tool.click();
+		toolButton(container, "Force").click();
+		await settle();
+		expect(ytext.toString()).toBe("Body");
 	});
 });

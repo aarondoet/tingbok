@@ -178,3 +178,37 @@ describe("createSourceEditor", () => {
 		parent.remove();
 	});
 });
+
+describe("insertBlock", () => {
+	const inserted = (text: string, cursor: number, readOnly = false) => {
+		const { editor, ytext } = mount();
+		ytext.insert(0, text);
+		editor.goTo(cursor);
+		editor.setReadOnly(readOnly);
+		editor.insertBlock("New");
+		return ytext.toString();
+	};
+
+	it("puts the text after the block the cursor is in, as a block of its own", () => {
+		expect(inserted("One\n\nTwo\n", 1)).toBe("One\n\nNew\n\nTwo\n");
+	});
+
+	it("appends after the last block, and starts an empty text", () => {
+		expect(inserted("One\n\nTwo\n", 6)).toBe("One\n\nTwo\n\nNew\n");
+		expect(inserted("", 0)).toBe("New");
+	});
+
+	it("leaves the cursor behind the new text", async () => {
+		const { editor, ytext, content } = mount();
+		ytext.insert(0, "One\n\nTwo\n");
+		editor.goTo(0);
+		editor.insertBlock("New");
+		expect(content.contains(document.activeElement)).toBe(true);
+		await userEvent.keyboard("!");
+		expect(ytext.toString()).toBe("One\n\nNew!\n\nTwo\n");
+	});
+
+	it("changes nothing while the text is read-only", () => {
+		expect(inserted("One\n", 0, true)).toBe("One\n");
+	});
+});

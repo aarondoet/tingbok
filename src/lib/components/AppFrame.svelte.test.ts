@@ -4,6 +4,9 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import Provide from "../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../tests/helpers/plugin-client/slots.ts";
+import UserEntry from "../../../tests/helpers/plugin-client/UserEntry.svelte";
 import AppFrame from "./AppFrame.svelte";
 
 // Svelte's client build sets the title as `document.title = <expression> ?? ""`. A test below
@@ -126,6 +129,35 @@ describe("AppFrame in English", () => {
 			signedIn.getByRole("menuitem", { name: "Administration" }).query(),
 		).toBeNull();
 		await expectNoAxeViolationsInBothThemes(signedIn.container);
+	});
+
+	it("adds the entries of plugins to the user menu, on wide and on small screens", async () => {
+		await page.viewport(1024, 768);
+		const show = () =>
+			render(Provide, {
+				props: {
+					runtime: runtimeWithSlots({ "nav.user": UserEntry }),
+					target: AppFrame,
+					props: { ...props("Protocols"), user: { name: "Ida Integration" } },
+				},
+			});
+		const wide = await show();
+		await wide.getByRole("button", { name: "Ida Integration" }).click();
+		const entries = wide.getByRole("menuitem");
+		await expect.element(entries.nth(1)).toHaveTextContent("API tokens");
+		await expect
+			.element(entries.nth(1))
+			.toHaveAttribute("href", "/plugins/acme/tokens");
+		await expectNoAxeViolationsInBothThemes(wide.container);
+		wide.unmount();
+
+		await page.viewport(400, 700);
+		const small = await show();
+		await small.getByText("Menu", { exact: true }).click();
+		await expect
+			.element(small.getByRole("link", { name: "API tokens" }))
+			.toHaveAttribute("href", "/plugins/acme/tokens");
+		await expectNoAxeViolationsInBothThemes(small.container);
 	});
 
 	it("shows the administration sidebar and link to an administrator on an admin page", async () => {

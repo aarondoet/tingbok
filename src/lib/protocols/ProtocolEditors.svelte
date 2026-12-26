@@ -363,6 +363,7 @@
 	<div class="panes">
 		{#if panes.visual}
 			<VisualEditor
+				{protocolId}
 				{ytext}
 				{awareness}
 				{registry}
@@ -382,6 +383,7 @@
 		{/if}
 		{#if panes.source}
 			<SourceEditor
+				{protocolId}
 				{ytext}
 				{awareness}
 				{registry}
@@ -404,6 +406,7 @@
 				{folds}
 				{publicFolds}
 				{publicView}
+				canEdit={!readOnly}
 				renderer={(lang) => runtime?.renderer(lang)}
 			/>
 		{/if}

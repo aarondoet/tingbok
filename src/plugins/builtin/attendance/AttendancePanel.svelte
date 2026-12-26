@@ -2,9 +2,11 @@
 	The attendance panel of a protocol, in its sidebar: the expected members of the meeting type as a
 	checklist, the counts and the quorum at a time, the attendees with their arrival and departure times,
 	weights and proxies, and the guests. Editors change the
-	attendance; a reader of the internal parts sees it read-only. Needs JavaScript.
+	attendance; a reader of the internal parts sees it read-only, and other readers see no panel. Needs
+	JavaScript.
 -->
 <script lang="ts">
+	import type { ProtocolSidebarSlotProps } from "@tingbok/plugin-sdk";
 	import {
 		usePluginAccess,
 		usePluginActions,
@@ -24,8 +26,14 @@
 	import QuorumStatus from "./QuorumStatus.svelte";
 	import { m } from "./i18n.gen.js";
 
-	const { protocolId, canEdit }: { protocolId: string; canEdit: boolean } =
-		$props();
+	const {
+		protocolId,
+		canEdit,
+		canReadInternal,
+	}: Pick<
+		ProtocolSidebarSlotProps,
+		"protocolId" | "canEdit" | "canReadInternal"
+	> = $props();
 
 	const actions = usePluginActions("builtin:attendance");
 	// The people plugin's picker, when it is running; without it the panel offers no person picker.
@@ -61,6 +69,7 @@
 	}
 
 	onMount(() => {
+		if (!canReadInternal) return;
 		load().catch(() => {
 			failed = true;
 			status = m.panel_failed();
@@ -105,87 +114,89 @@
 	}
 </script>
 
-<div class="flex flex-col gap-4">
-	<Heading level={2}>{m.panel_title()}</Heading>
-	{#if failed}
-		<Alert kind="danger">{m.panel_failed()}</Alert>
-	{/if}
-	<p class="text-sm" role="status" aria-live="polite">{status}</p>
-
-	{#if view === undefined}
-		{#if !failed}<p class="text-sm">{m.panel_loading()}</p>{/if}
-	{:else}
-		<QuorumStatus {protocolId} now={view.now} {version} />
-
-		{#if view.expected.length > 0}
-			<Heading level={3}>{m.panel_expected()}</Heading>
-			<ul class="flex flex-col gap-2">
-				{#each view.expected as person (person.personId)}
-					<li class="flex flex-wrap items-center gap-2">
-						<Checkbox
-							checked={person.present}
-							disabled={!canEdit}
-							onchange={(event) =>
-								setPresent(person.personId, event.currentTarget.checked)}
-						>
-							{person.displayName}
-						</Checkbox>
-						{#if person.kind === "guest"}
-							<Badge>{m.panel_guest()}</Badge>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+{#if canReadInternal}
+	<div class="flex flex-col gap-4">
+		<Heading level={2}>{m.panel_title()}</Heading>
+		{#if failed}
+			<Alert kind="danger">{m.panel_failed()}</Alert>
 		{/if}
+		<p class="text-sm" role="status" aria-live="polite">{status}</p>
 
-		<Heading level={3}>{m.panel_attendees()}</Heading>
-		{#if view.entries.length === 0}
-			<p class="text-sm">{m.panel_none()}</p>
+		{#if view === undefined}
+			{#if !failed}<p class="text-sm">{m.panel_loading()}</p>{/if}
 		{:else}
-			<ul class="flex flex-col gap-4">
-				{#each view.entries as entry (entry.personId)}
-					<li>
-						<AttendeeRow
-							{entry}
-							{canEdit}
-							onsave={(from, until) =>
-								change(() =>
-									actions.setTimes({
-										protocolId,
-										personId: entry.personId,
-										from,
-										until,
-									}),
-								)}
-							onremove={() => setPresent(entry.personId, false)}
-						/>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+			<QuorumStatus {protocolId} now={view.now} {version} />
 
-		{#if canEdit}
-			{#if Picker}
-				<Field label={m.panel_add_person()}>
-					<Picker bind:selected={chosen} />
-				</Field>
-				{#if chosenPerson !== undefined}
-					<Button color="secondary" onclick={() => addChosen(chosenPerson)}>
-						{m.panel_add_person_button()}
-					</Button>
-				{/if}
+			{#if view.expected.length > 0}
+				<Heading level={3}>{m.panel_expected()}</Heading>
+				<ul class="flex flex-col gap-2">
+					{#each view.expected as person (person.personId)}
+						<li class="flex flex-wrap items-center gap-2">
+							<Checkbox
+								checked={person.present}
+								disabled={!canEdit}
+								onchange={(event) =>
+									setPresent(person.personId, event.currentTarget.checked)}
+							>
+								{person.displayName}
+							</Checkbox>
+							{#if person.kind === "guest"}
+								<Badge>{m.panel_guest()}</Badge>
+							{/if}
+						</li>
+					{/each}
+				</ul>
 			{/if}
 
-			<Heading level={3}>{m.panel_guests_heading()}</Heading>
-			<form class="flex flex-col gap-3" onsubmit={addGuest}>
-				<Field label={m.panel_guest_name()}>
-					<Input bind:value={guestName} required maxlength={100} />
-				</Field>
-				<Field label={m.panel_guest_note()}>
-					<Input bind:value={guestNote} maxlength={500} />
-				</Field>
-				<Button type="submit">{m.panel_add_guest()}</Button>
-			</form>
+			<Heading level={3}>{m.panel_attendees()}</Heading>
+			{#if view.entries.length === 0}
+				<p class="text-sm">{m.panel_none()}</p>
+			{:else}
+				<ul class="flex flex-col gap-4">
+					{#each view.entries as entry (entry.personId)}
+						<li>
+							<AttendeeRow
+								{entry}
+								{canEdit}
+								onsave={(from, until) =>
+									change(() =>
+										actions.setTimes({
+											protocolId,
+											personId: entry.personId,
+											from,
+											until,
+										}),
+									)}
+								onremove={() => setPresent(entry.personId, false)}
+							/>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+
+			{#if canEdit}
+				{#if Picker}
+					<Field label={m.panel_add_person()}>
+						<Picker bind:selected={chosen} />
+					</Field>
+					{#if chosenPerson !== undefined}
+						<Button color="secondary" onclick={() => addChosen(chosenPerson)}>
+							{m.panel_add_person_button()}
+						</Button>
+					{/if}
+				{/if}
+
+				<Heading level={3}>{m.panel_guests_heading()}</Heading>
+				<form class="flex flex-col gap-3" onsubmit={addGuest}>
+					<Field label={m.panel_guest_name()}>
+						<Input bind:value={guestName} required maxlength={100} />
+					</Field>
+					<Field label={m.panel_guest_note()}>
+						<Input bind:value={guestNote} maxlength={500} />
+					</Field>
+					<Button type="submit">{m.panel_add_guest()}</Button>
+				</form>
+			{/if}
 		{/if}
-	{/if}
-</div>
+	</div>
+{/if}

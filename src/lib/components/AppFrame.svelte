@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { Button, Dropdown, DropdownItem } from "@tingbok/plugin-sdk/ui";
 	import type { Snippet } from "svelte";
+	import type { UserMenuItem } from "@tingbok/plugin-sdk";
 	import { resolve } from "$app/paths";
 	import type { AdminSectionId } from "#lib/admin-sections.ts";
 	import type { DocsGroup } from "#lib/docs/library.ts";
@@ -24,6 +25,7 @@
 		moreNav,
 		sidebarFor,
 	} from "./nav.ts";
+	import UserMenuLink from "./UserMenuLink.svelte";
 	import ThemeToggle from "./ThemeToggle.svelte";
 	import type { UserMode } from "./shell.ts";
 
@@ -43,7 +45,7 @@
 		languages: { locale: string; label: string }[];
 		locale: string;
 		/** The navigation entries of enabled plugins, shown after the core entries. */
-		pluginNav?: { label: string; href: string }[];
+		pluginNav?: { label: string; href: string; icon?: string }[];
 		/** The administration sections the user may open (none for a visitor). */
 		adminSections?: readonly AdminSectionId[];
 		/** The pages of the documentation, on a documentation page: they fill the sidebar. */
@@ -121,6 +123,10 @@
 							{m.shell_administration()}
 						</DropdownItem>
 					{/if}
+					<Slot
+						name="nav.user"
+						props={{ Item: DropdownItem as unknown as UserMenuItem }}
+					/>
 					<DropdownItem type="submit">{m.auth_sign_out()}</DropdownItem>
 				</Dropdown>
 			{:else}
@@ -134,6 +140,7 @@
 						{m.shell_administration()}
 					</a>
 				{/if}
+				<Slot name="nav.user" props={{ Item: UserMenuLink }} />
 				<Button color="secondary">{m.auth_sign_out()}</Button>
 			{/if}
 		</form>

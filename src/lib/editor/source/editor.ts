@@ -44,6 +44,7 @@ import { bindPanel, createProblemsPanel } from "./problems-panel.ts";
 import { shorthandExtension } from "./shorthand-view.ts";
 import { foldExtension } from "./folding.ts";
 import { createFoldStore, type FoldStore } from "../fold.svelte.ts";
+import { blocksOf } from "../bridge/projection.ts";
 import { labelsOf } from "../fold-summary.ts";
 import { type AgendaLock, refusesAgendaChange } from "../agenda-lock.ts";
 import { m } from "#lib/i18n/generated/messages.js";
@@ -111,6 +112,8 @@ export type SourceEditor = {
 	openProblems(): void;
 	/** Moves the cursor to a character offset, brings it into view and focuses the text. */
 	goTo(offset: number): void;
+	/** Inserts Markdown as a block of its own after the block the cursor is in, unless the text is read-only. */
+	insertBlock(markdown: string): void;
 	/** Makes the text read-only, or writable again. */
 	setReadOnly(readOnly: boolean): void;
 	/** Sets the agenda lock of this user (see `agendaLock`). */
@@ -316,6 +319,24 @@ export function createSourceEditor(options: SourceEditorOptions): SourceEditor {
 			const at = Math.min(Math.max(offset, 0), view.state.doc.length);
 			view.dispatch({
 				selection: EditorSelection.cursor(at),
+				scrollIntoView: true,
+			});
+			view.focus();
+		},
+		insertBlock(source) {
+			if (view.state.readOnly) return;
+			const text = view.state.doc.toString();
+			const blocks = blocksOf(text, registry);
+			const { head } = view.state.selection.main;
+			const next = blocks.find((block) => block.start > head);
+			const from = next?.start ?? blocks.at(-1)?.end ?? 0;
+			const before = next || from === 0 ? "" : "\n\n";
+			view.dispatch({
+				changes: {
+					from,
+					insert: `${before}${source}${next ? "\n\n" : ""}`,
+				},
+				selection: { anchor: from + before.length + source.length },
 				scrollIntoView: true,
 			});
 			view.focus();

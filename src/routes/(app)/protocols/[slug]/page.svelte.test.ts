@@ -11,6 +11,7 @@ import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
 import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import WithConfirmations from "../../../../../tests/helpers/WithConfirmations.svelte";
+import { runtimeWithSlots } from "../../../../../tests/helpers/plugin-client/slots.ts";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Page from "./+page.svelte";
 
@@ -345,6 +346,38 @@ describe("the protocol page", () => {
 		await expect
 			.element(screen.getByRole("complementary", { name: "Protocol details" }))
 			.toBeVisible();
+	});
+
+	it("shows what plugins add below the title, beside the text and at the end, in both views", async () => {
+		for (const openEditors of [true, false]) {
+			const screen = await renderWith(Provide, {
+				props: {
+					runtime: runtimeWithSlots({
+						"protocol.header": PropsProbe,
+						"protocol.sidebar": PropsProbe,
+						"protocol.footer": PropsProbe,
+					}),
+					target: Page as never,
+					props: {
+						data: { ...base, canInternal: true, canEdit: true, openEditors },
+					},
+				},
+			});
+			const shared = {
+				protocolId: base.id,
+				typeId: "t-board",
+				status: "draft",
+				canEdit: true,
+				canReadInternal: true,
+			};
+			const probes = [...screen.container.querySelectorAll("[data-props]")];
+			expect(probes.map((probe) => JSON.parse(probe.textContent!))).toEqual([
+				shared,
+				{ ...shared, editing: openEditors },
+				shared,
+			]);
+			await screen.unmount();
+		}
 	});
 
 	it("shows the plugins' badges under the title", async () => {
