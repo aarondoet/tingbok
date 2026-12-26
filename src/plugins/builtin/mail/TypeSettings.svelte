@@ -97,11 +97,23 @@
 				...$state.snapshot(form),
 			});
 			outcome =
-				answer.invalid.length > 0 || answer.noTemplate ? "refused" : "saved";
+				answer.invalid.length > 0 ||
+				answer.noTemplate ||
+				answer.broken.length > 0
+					? "refused"
+					: "saved";
 		} catch {
 			outcome = "failed";
 		}
 		return outcome === "saved";
+	}
+
+	/** The error at a text of a template that cannot be rendered. */
+	function errorOf(language: "en" | "de", field: "subject" | "body") {
+		const found = answer?.broken.find(
+			(entry) => entry.language === language && entry.field === field,
+		);
+		return found && m.type_template_broken({ message: found.message });
 	}
 
 	// Registered only once the settings have loaded: saving earlier would overwrite them with blanks.
@@ -173,10 +185,16 @@
 				{#each LANGUAGES as { key, label } (key)}
 					<fieldset class="space-y-2 rounded border border-border p-2">
 						<legend class="text-sm font-medium">{label()}</legend>
-						<Field label={m.setting_template_subject()}>
+						<Field
+							label={m.setting_template_subject()}
+							error={errorOf(key, "subject")}
+						>
 							<Input bind:value={form.templates[key].subject} maxlength={300} />
 						</Field>
-						<Field label={m.setting_template_body()}>
+						<Field
+							label={m.setting_template_body()}
+							error={errorOf(key, "body")}
+						>
 							<Textarea
 								bind:value={form.templates[key].body}
 								rows={5}

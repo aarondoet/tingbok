@@ -45,7 +45,7 @@ const nothing = {
 	dryRun: false,
 	templates: { en: empty, de: empty },
 };
-const ok = { invalid: [], noTemplate: false, warnings: [] };
+const ok = { invalid: [], noTemplate: false, broken: [], warnings: [] };
 
 /** Mounts the section in a form that keeps the registered save. */
 async function mount(answers: Answers = {}) {
@@ -176,6 +176,36 @@ describe("the mail settings of a type", () => {
 		await expect
 			.element(screen.getByText(/in at least one language/))
 			.not.toBeInTheDocument();
+	});
+
+	it("mark each text of a template that cannot be rendered, with the reason", async () => {
+		const { screen, save } = await mount({
+			saveTypeSettings: () => ({
+				...ok,
+				broken: [
+					{ language: "en", field: "body", message: "tag not closed, line:2" },
+					{ language: "de", field: "subject", message: "no such filter" },
+				],
+			}),
+		});
+		expect(await save()).toBe(false);
+		const text = (group: string, name: string) =>
+			screen.getByRole("group", { name: group }).getByRole("textbox", { name });
+		await expect
+			.element(text("English", "Body"))
+			.toHaveAccessibleDescription(
+				/The template has an error: .?tag not closed, line:2/,
+			);
+		await expect
+			.element(text("German", "Subject"))
+			.toHaveAccessibleDescription(/no such filter/);
+		await expect
+			.element(text("English", "Subject"))
+			.toHaveAccessibleDescription("");
+		await expect
+			.element(screen.getByText(/The mail settings were not saved/))
+			.toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
 	it("warn about handles that reach nobody now", async () => {
