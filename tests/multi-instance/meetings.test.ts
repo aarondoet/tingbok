@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { announceMeetingType, startInstances, until } from "./harness.ts";
 import { PUBLIC_URL } from "./session.ts";
@@ -8,7 +8,7 @@ import { PUBLIC_URL } from "./session.ts";
  * `builtin:meetings` on two instances: a draft with a meeting block is compiled on both at once. The compile
  * is serialised per protocol, so the block gets one number, the meeting is recorded once, and the planned
  * protocol it creates is created once, whichever instance runs the compile hook. The calendar events of a type's
- * coming protocols follow its settings, whichever instance they were changed on.
+ * coming protocols follow its settings and its access lists, whichever instance they were changed on.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -243,4 +243,57 @@ it("lets the calendar events of coming protocols follow the type's settings, cha
 
 	await set(b!.url, { pushToCalendars: false });
 	await settled(calendarGroups, true);
+});
+
+it("lets the calendar events of coming protocols follow the type's access lists, changed on two instances at once", async () => {
+	for (const { url } of [a!, b!]) await activate(url, "builtin:calendar");
+	// raw-sql: a type of its own with a coming protocol and one that is over, which no hook has seen.
+	const [own] = await database.sql`
+		INSERT INTO meeting_type (name, short_name) VALUES ('Access', 'AX') RETURNING id`;
+	const ownId = own!.id as string;
+	await announceMeetingType([a!, b!], ownId);
+	const added = await database.sql`
+		INSERT INTO protocol (slug, type_id, status, starts_at_local)
+		VALUES ('ax-2999-01-01', ${ownId}, 'planned', '2999-01-01 19:00:00'),
+			('ax-2000-01-01', ${ownId}, 'planned', '2000-01-01 19:00:00')
+		RETURNING id, slug`;
+	const keyOf = (slug: string) =>
+		`builtin:meetings/meeting:${added.find((row) => row.slug === slug)!.id as string}`;
+	const readBy = async (url: string, groups: string[]) => {
+		const response = await fetch(
+			`${url}/test/meetings?${new URLSearchParams({ op: "access", type: ownId, public: groups.join(",") })}`,
+		);
+		expect(response.status).toBe(200);
+	};
+	/** The audiences of the events of the type's protocols, by source key. */
+	const audiences = async () =>
+		Object.fromEntries(
+			(
+				await database.sql`
+					SELECT source_key, audience FROM plugin_builtin_calendar.source_event
+					WHERE source_key IN ${database.sql([keyOf("ax-2999-01-01"), keyOf("ax-2000-01-01")])}`
+			).map((row) => [row.source_key as string, row.audience as unknown]),
+		);
+	const settled = (audience: Record<string, unknown>) =>
+		vi.waitFor(
+			async () =>
+				expect(await audiences()).toEqual({
+					[keyOf("ax-2999-01-01")]: { ...audience, sharedCalendar: true },
+				}),
+			{ timeout: 30_000, interval: 200 },
+		);
+
+	await readBy(a!.url, ["board", "staff"]);
+	await settled({ groups: ["board", "staff"] });
+
+	// Both instances change the lists at once: the event ends with the readers that were stored last.
+	await Promise.all([readBy(a!.url, ["staff"]), readBy(b!.url, ["guests"])]);
+	// raw-sql: the type's stored access lists, which the event must match.
+	const stored = await database.sql`
+		SELECT group_name FROM meeting_type_access WHERE type_id = ${ownId} ORDER BY group_name`;
+	await settled({ groups: stored.map((row) => row.group_name as string) });
+
+	// Without a list, everyone who is signed in reads the type.
+	await readBy(b!.url, []);
+	await settled({ everyone: true });
 });

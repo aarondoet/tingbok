@@ -326,9 +326,9 @@ export default defineServer({
 			await ctx.jobs.enqueue(RECURRENCE_JOB, {}, { key: RECURRENCE_JOB });
 		});
 
-		// The events follow the type's settings: a change rewrites those of the protocols from today on. The hook
-		// comes after the settings are stored, and each page reads them when it runs, so a change made while a page
-		// waits needs no second one: the key holds the page.
+		// The events follow the type's settings and its readers: a change rewrites those of the protocols from today
+		// on. The hook comes after the change is stored, and each page reads both when it runs, so a change made
+		// while a page waits needs no second one: the key holds the page.
 		const refreshEvents = async (job: EventsJob) => {
 			await ctx.jobs.enqueue(EVENTS_JOB, job, {
 				key: `${job.typeId}:${job.after ?? ""}`,
@@ -345,6 +345,9 @@ export default defineServer({
 			if (!change.changed.some((key) => EVENT_SETTINGS.includes(key))) return;
 			await refreshEvents({ typeId: change.scopeId! });
 		});
+		ctx.hooks.after("type.access-changed", ({ typeId }) =>
+			refreshEvents({ typeId }),
+		);
 
 		// Registers the calendar's "Meetings" source kind when the calendar runs at setup; users choose whether they
 		// receive the meetings of the types they read.

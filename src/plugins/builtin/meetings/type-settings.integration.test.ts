@@ -272,6 +272,18 @@ describe("the events after a change of the settings", () => {
 		});
 	});
 
+	it("are written again after a change of the type's access lists", async () => {
+		await host.hooks.core.run(
+			"type.access-changed",
+			{ typeId: BOARD },
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		expect(jobs()).toEqual([
+			{ name: JOB, payload: { typeId: BOARD }, key: `${BOARD}:` },
+		]);
+	});
+
 	it("stay as they are after a change that is not about them", async () => {
 		await expect(changed({ changed: ["createAtCompile"] })).resolves.toEqual(
 			[],
