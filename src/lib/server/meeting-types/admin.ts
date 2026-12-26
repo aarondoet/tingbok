@@ -246,9 +246,19 @@ function listsOf(
 	return lists;
 }
 
+/** Whether two versions of a type's lists hold the same groups, in any order. */
+function sameLists(before: AccessLists, after: AccessLists): boolean {
+	return ACCESS_LEVELS.every(
+		(level) =>
+			before[level].length === after[level].length &&
+			before[level].every((group) => after[level].includes(group)),
+	);
+}
+
 /**
  * Replaces a type's four access lists as a whole, in one transaction, and drops the cached lists on
  * every instance. Returns false when the type does not exist. Duplicate names on one list are kept once.
+ * Lists that differ from before emit `type.access-changed`.
  */
 export async function replaceAccessLists(
 	tx: Transaction,
@@ -285,6 +295,9 @@ export async function replaceAccessLists(
 		request: change.request,
 	});
 	await invalidateTypeAccess(tx);
+	if (!sameLists(before, after)) {
+		await change.hooks.run("type.access-changed", { typeId: id }, { tx });
+	}
 	return true;
 }
 

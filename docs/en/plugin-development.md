@@ -242,6 +242,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `document.before-store` | before | every update a person sends to the editor (not the server's own edits, such as the indexer's IDs) | `protocolId`, `typeId`, `text` (the text the update would produce). A patched `text` is stored as a further edit by the server; `HookAbort` refuses the update, which then stays unsaved in the editor |
 | `document.indexed` | after | the end of an indexing run | `protocolId`, `typeId`, `upToId` |
 | `type.save` | before, after | saving a meeting type's settings (`before` runs for an update; creating a type has the `after` event only) | `typeId` |
+| `type.access-changed` | after | a change of a meeting type's access lists (not when the same groups are saved again) | `typeId`. `ctx.types.readers(typeId)` answers with the new readers |
 | `attachment.upload` | before, after | uploading an attachment | `protocolId`, `typeId`, `name`; a `before` patch may rename the file. The `after` event adds `attachmentId` |
 | `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
 | `settings.changed` | after | a plugin's settings change in a scope, in the transaction that stores them; the outbox event is `core:settings.changed` | `pluginId`, `scope` (`global`, `user` or `meetingType`), `scopeId?`, `changed` (the names of the keys, never their values). A plugin receives it for its own settings and those of the plugins it declares as dependencies |

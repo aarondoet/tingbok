@@ -189,6 +189,12 @@ export interface CoreHookPoints {
 	/** Runs before a rule locks the protocol's agenda (`agenda_locked_at`); a handler may veto the lock. */
 	"agenda.lock": HookSpec<ProtocolRefPayload, "before">;
 	"type.save": HookSpec<{ typeId: string }, "before" | "after">;
+	/**
+	 * A meeting type's access lists changed, so other people may read or edit its protocols. Emitted in the
+	 * transaction that stores the lists, and only when they differ from before. `ctx.types.readers` answers with
+	 * the new readers.
+	 */
+	"type.access-changed": HookSpec<{ typeId: string }, "after">;
 	"rule.fire": HookSpec<
 		ProtocolRefPayload & { ruleId: string },
 		"before" | "after"
