@@ -6,6 +6,7 @@ import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
+import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
 type Minutes = {
@@ -14,6 +15,9 @@ type Minutes = {
 	date: Temporal.PlainDate;
 	markdown: string;
 };
+
+/** What a todo cannot be made to wait for. */
+const KEPT = "surface";
 
 /** Stands for the signature another service puts on what it sends; a real one is keyed (HMAC). */
 async function digestOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -32,6 +36,7 @@ export default defineServer({
 		hooks,
 		live,
 		permissions,
+		plugins,
 		protocols,
 		routes,
 		rules,
@@ -51,6 +56,11 @@ export default defineServer({
 		hooks.collect("lint.occurrences", () => ({
 			data: { renamed: { kim: "lee" } } satisfies SurfaceLintData,
 		}));
+		// Another plugin's points work like the app's: a reason refuses, nothing agrees.
+		hooks.collect("builtin:todos/todo.before-change", ({ change }) =>
+			change.waiting === KEPT ? { reason: m.kept } : undefined,
+		);
+		hooks.collect("builtin:todos/reminder.before-send", () => undefined);
 		actions.define("save", {
 			...declared.save,
 			permission: "example:surface.use",
@@ -170,6 +180,14 @@ export default defineServer({
 					key: noteId,
 					matches: ({ word }) => text.includes(String(word)),
 				}),
+			/** Writes a todo into a protocol for whoever the calling code acts for, and says when it is due. */
+			follow: async (protocolId: string, text: string, due: string) => {
+				const todos = plugins.get("builtin:todos");
+				return (await todos?.create({ protocolId, text, due }))?.todoId;
+			},
+			/** Marks a todo as done, outside of its protocol. */
+			finish: async (todoId: string) =>
+				plugins.get("builtin:todos")?.setStatus(todoId, "resolved"),
 			/** Takes recorded minutes off the public page. */
 			withdraw: (protocolId: string) =>
 				asSystem(() => protocols.unpublish(protocolId)),

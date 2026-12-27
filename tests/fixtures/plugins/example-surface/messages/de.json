@@ -11,5 +11,6 @@
 	"trigger_word": "Nur bei Notizen mit diesem Wort",
 	"renamed_author": "Diese Person heißt jetzt {$name}",
 	"use_new_name": "Den neuen Namen verwenden",
-	"waiting": ".input {$count :integer}\n.match $count\n0 {{Keine Nachrichten}}\none {{Eine Nachricht}}\n* {{{$count} Nachrichten}}"
+	"waiting": ".input {$count :integer}\n.match $count\n0 {{Keine Nachrichten}}\none {{Eine Nachricht}}\n* {{{$count} Nachrichten}}",
+	"kept": "Das Beispiel lässt dieses Todo, wie es ist."
 }
