@@ -114,5 +114,33 @@
 	"admin_default_none": {
 		"message": "No default printer",
 		"description": "Printer message admin_default_none."
+	},
+	"admin_transport": {
+		"message": "Connection",
+		"description": "Label of the choice what connects a printer: IPP, or a way another plugin offers."
+	},
+	"admin_transport_ipp": {
+		"message": "IPP (network printer)",
+		"description": "The choice of IPP as the connection of a printer."
+	},
+	"admin_transport_missing": {
+		"message": "{$transport} (its plugin is not running)",
+		"description": "The chosen connection of a printer while the plugin that offers it does not run. {$transport} is its technical name."
+	},
+	"admin_test_state": {
+		"message": "Printer state: {$state}.",
+		"description": "Result of a connection test that names no document formats. {$state} is the printer's state."
+	},
+	"admin_test_page_failed": {
+		"message": "The test page could not be queued.",
+		"description": "Result when a test page could not be queued."
+	},
+	"error_transport_unknown": {
+		"message": "The connection of a printer is no longer available. Choose another one.",
+		"description": "Error when printers are saved with a connection no running plugin offers."
+	},
+	"error_address_missing": {
+		"message": "A printer needs an address for the connection you chose.",
+		"description": "Error when printers are saved without the address their connection needs."
 	}
 }

@@ -45,6 +45,8 @@ Administrators add printers in the **Printers** section of the plugin settings:
 4. Name the **allowed groups** if not everyone may print there. The names are compared exactly, as in the access lists of meeting types. Administrators may always print.
 5. Save, then use **Test connection** and **Print test page**.
 
+Plugins can add other ways to reach a printer, such as a print service on the web. Each printer then has a choice of its **connection**, and the form asks for what that connection needs instead of an IPP URI. While the plugin is off, its printers are not offered; jobs that wait for them are tried again and then fail. They never go to another printer.
+
 With **Add IPP attribute** a printer gets special settings that it understands, such as an output tray. They are sent with every job of that printer.
 
 Tingbok only ever contacts the printers that are set up here. Users cannot enter addresses.
@@ -57,3 +59,11 @@ A printer on a private network address (such as `192.168.…`) is refused unless
 - **Manage printers**: administrators.
 
 Every print job is recorded in the audit log.
+
+## For other plugins
+
+Plugins print through the exports of `builtin:printer`: `printDocument` prints a protocol or a block, `printPdf` any PDF. A job of a signed-in user follows the same rules as the print dialog and appears in their job list; a job a plugin queues as the system appears in nobody's. A printed PDF cannot be printed again from the list. `jobStatus` tells where a job stands: to a user for their own jobs, and to the system for all.
+
+A handler of `builtin:printer/job.before-queue` sees every new job before it is stored, the test page included. It may change the name, the options and the document, or refuse the job by throwing a `HookAbort`, whose reason the user reads. `builtin:printer/job.queued` and the events `builtin:printer/job.completed` and `builtin:printer/job.failed` report what became of it.
+
+`registerTransport` adds a way to reach printers. The plugin development guide shows it.

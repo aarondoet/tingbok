@@ -19,12 +19,28 @@
 			"client": {},
 			"server": {
 				"canPrint": "() => Promise<boolean>",
+				"jobStatus": "(jobId: string) => Promise<{ state: \"unknown\" | \"queued\" | \"submitting\" | \"submitted\" | \"completed\" | \"aborted\" | \"canceled\" | \"failed\"; error?: string | undefined; } | undefined>",
 				"listPrinters": "() => Promise<PrinterChoice[]>",
-				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }) => Promise<string>"
+				"printDocument": "(input: { source: PrintSource; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }) => Promise<string>",
+				"printPdf": "(input: { document: Uint8Array<ArrayBufferLike>; name: string; printerId?: string | undefined; options?: Partial<PrintOptions> | undefined; }) => Promise<string>",
+				"registerTransport": "(transport: PrintTransport) => void"
 			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"job.before-queue": {
+				"modes": [
+					"before"
+				],
+				"name": "job.before-queue"
+			},
+			"job.queued": {
+				"modes": [
+					"after"
+				],
+				"name": "job.queued"
+			}
+		},
 		"permissions": {
 			"builtin:printer.manage": {
 				"rule": {
@@ -158,6 +174,12 @@
 									"name": {
 										"schema": "string"
 									},
+									"transport": {
+										"schema": "optional",
+										"wrapped": {
+											"schema": "string"
+										}
+									},
 									"uri": {
 										"schema": "string"
 									},
@@ -198,5 +220,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:printer",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

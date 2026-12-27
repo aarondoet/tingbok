@@ -1,0 +1,79 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "8cc91dc2-15e9-48ff-ac38-d746f1f0b388",
+	"prevIds": ["465fed9b-ce91-4ce3-85cc-36178690fd46"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_printer",
+				"print_job",
+				"transport"
+			],
+			"writes": [
+				"s|col|plugin_builtin_printer.print_job.transport",
+				"n|col|plugin_builtin_printer.print_job.transport",
+				"e|col|plugin_builtin_printer.print_job.transport"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_printer.print_job",
+				"n|sch|plugin_builtin_printer"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_printer",
+				"print_job",
+				"handle"
+			],
+			"writes": [
+				"s|col|plugin_builtin_printer.print_job.handle",
+				"n|col|plugin_builtin_printer.print_job.handle",
+				"e|col|plugin_builtin_printer.print_job.handle"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_printer.print_job",
+				"n|sch|plugin_builtin_printer"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_printer",
+				"table": "print_job",
+				"name": "transport",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_printer",
+				"table": "print_job",
+				"name": "handle",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

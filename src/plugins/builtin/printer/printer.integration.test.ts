@@ -265,21 +265,23 @@ describe("printing a protocol", () => {
 	it("rejects a printer the instance does not have and an internal version for a reader without it", async () => {
 		await expect(
 			act("print", { protocolId: "p-1", printerId: "nowhere" }),
-		).rejects.toThrow("printer-unknown");
+		).rejects.toThrow("printer_unknown");
 		await expect(
 			act("print", { protocolId: "p-1", version: "internal" }),
 		).rejects.toThrow();
 	});
 
-	it("refuses a print from an actor who is not a user", async () => {
-		await expect(
-			act("print", { protocolId: "p-1" }, { kind: "system" }),
-		).rejects.toThrow("signed-in user");
+	it("refuses a print for somebody without an account", async () => {
+		for (const kind of ["anonymous", "token", "user"] as const) {
+			await expect(
+				act("print", { protocolId: "p-1" }, { kind }),
+			).rejects.toThrow("signed-in user");
+		}
 	});
 
 	it("reports a missing protocol", async () => {
 		await expect(act("print", { protocolId: "nope" })).rejects.toThrow(
-			"protocol-not-found",
+			"protocol_missing",
 		);
 	});
 });
@@ -401,7 +403,7 @@ describe("administration", () => {
 				...settingsFor(office.uri),
 				defaultPrinterId: "missing",
 			}),
-		).rejects.toThrow("printer-unknown");
+		).rejects.toThrow("printer_unknown");
 		await act("savePrinters", {
 			...settingsFor(office.uri, [{ id: "second", uri: office.uri }]),
 		});
@@ -478,7 +480,7 @@ describe("the printers a user's groups allow, and the library API", () => {
 			]);
 			await expect(
 				act("print", { protocolId: "p-1", printerId: "board" }, GRACE),
-			).rejects.toThrow("printer-unknown");
+			).rejects.toThrow("printer_unknown");
 		} finally {
 			await act("savePrinters", settingsFor(office.uri));
 		}
@@ -502,7 +504,7 @@ describe("the printers a user's groups allow, and the library API", () => {
 						printerId: "board",
 					}),
 				),
-			).rejects.toThrow("printer-unknown");
+			).rejects.toThrow("printer_unknown");
 			const jobId = await host.as(ADA, () =>
 				api.printDocument({
 					source: { protocolId: "p-1" },

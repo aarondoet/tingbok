@@ -20,6 +20,7 @@
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
 
 	const actions = usePluginActions("builtin:printer");
@@ -27,7 +28,8 @@
 
 	let jobs = $state<Job[]>([]);
 	let loaded = $state(false);
-	let failed = $state(false);
+	/** Why the jobs cannot be shown, or the last one not printed again. */
+	let failure = $state("");
 	let notice = $state("");
 	let confirming = $state<string | undefined>(undefined);
 
@@ -50,7 +52,7 @@
 	onMount(() => {
 		load()
 			.catch(() => {
-				failed = true;
+				failure = m.jobs_failed();
 			})
 			.finally(() => {
 				loaded = true;
@@ -60,12 +62,16 @@
 	async function reprint(jobId: string): Promise<void> {
 		confirming = undefined;
 		notice = "";
+		failure = "";
 		try {
 			await actions.printAgain({ jobId });
 			notice = m.print_queued();
 			await load();
-		} catch {
-			failed = true;
+		} catch (caught) {
+			failure = errorText(
+				caught,
+				notice === "" ? m.print_error() : m.jobs_failed(),
+			);
 		}
 	}
 </script>
@@ -74,9 +80,9 @@
 
 <Heading level={1}>{m.jobs_title()}</Heading>
 
-{#if failed}
+{#if failure}
 	<Alert kind="danger">
-		<p role="alert">{m.jobs_failed()}</p>
+		<p role="alert">{failure}</p>
 	</Alert>
 {/if}
 {#if notice}

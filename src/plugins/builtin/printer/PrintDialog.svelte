@@ -16,6 +16,7 @@
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
 
 	const {
@@ -59,14 +60,6 @@
 			});
 	});
 
-	/** The stated error for a refusal: a known code has its own text, anything else shows its reason. */
-	function reasonOf(caught: unknown): string {
-		const code = caught instanceof Error ? caught.message : String(caught);
-		return code === "printer-unknown"
-			? m.print_no_printer()
-			: m.print_error({ reason: code });
-	}
-
 	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		busy = true;
@@ -84,7 +77,7 @@
 			});
 			queued = true;
 		} catch (caught) {
-			error = reasonOf(caught);
+			error = errorText(caught, m.print_error());
 		} finally {
 			busy = false;
 		}
