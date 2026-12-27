@@ -40,8 +40,8 @@
 		"description": "Ankündigung, nachdem ein Druckauftrag eingereiht wurde."
 	},
 	"print_error": {
-		"message": "Der Auftrag konnte nicht eingereiht werden: {$reason}",
-		"description": "Fehler, wenn ein Druckauftrag nicht eingereiht werden konnte. {$reason} ist der Grund in knappen Worten."
+		"message": "Der Auftrag konnte nicht eingereiht werden.",
+		"description": "Error shown when a print job could not be queued."
 	},
 	"print_no_printer": {
 		"message": "Es ist kein Drucker eingerichtet.",
@@ -90,5 +90,13 @@
 	"print_again_confirm": {
 		"message": "Erneut drucken",
 		"description": "Bestätigungsschaltfläche der Bestätigung zum erneuten Drucken."
+	},
+	"error_printer_unknown": {
+		"message": "Dieser Drucker steht dir nicht zur Verfügung.",
+		"description": "Error when somebody prints on a printer that was removed, that their groups may not use, or whose plugin is not running."
+	},
+	"error_protocol_missing": {
+		"message": "Das Protokoll existiert nicht mehr.",
+		"description": "Error when the protocol to print was deleted."
 	}
 }

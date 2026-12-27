@@ -4,6 +4,8 @@
  * rule. Every dependency is passed in, so the rules are tested against the real database with fakes for
  * the printer and the files.
  *
+ * A printer is reached through its transport: IPP, or one another plugin registered (`types.ts`).
+ *
  * The states (see `schema.ts`):
  *   queued --send--> submitting --accepted--> submitted --poll--> completed | aborted | canceled
  *   submitting --refused before it was sent (retried)--> queued; after the last attempt --> failed
@@ -14,21 +16,18 @@
 import { desc, eq } from "drizzle-orm";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { JOB_STATE, newRequestId } from "./ipp.ts";
+import { newRequestId } from "./ipp.ts";
+import type { JobTransport, SendIpp } from "./ipp-transport.ts";
 import {
-	getJobAttributesRequest,
 	getPrinterAttributesRequest,
 	isSuccess,
-	jobStateOf,
-	printerJobIdOf,
 	printerSummaryOf,
-	printJobRequest,
 	responseOf,
 	type PrinterSummary,
 } from "./requests.ts";
 import type { PrintOptions } from "./options.ts";
 import { FINAL_STATES, printJob, type PrintJobState } from "./schema.ts";
-import { IppSendError } from "./transport.ts";
+import type { PrintOutcome, PrintProgress } from "./types.ts";
 
 /** The attempts a job gets before a refused send is final: the queue's five retries and the first try. */
 export const MAX_SEND_ATTEMPTS = 6;
@@ -36,6 +35,10 @@ export const MAX_SEND_ATTEMPTS = 6;
 export const POLL_TIMEOUT = Temporal.Duration.from({ hours: 24 });
 /** The delay before the first poll, and between polls. */
 export const POLL_INTERVAL = Temporal.Duration.from({ seconds: 30 });
+
+/** Why a job waits while the plugin that connects its printer does not run. */
+const TRANSPORT_MISSING =
+	"The plugin that connects this printer is not running";
 
 /** A transaction on the plugin's connection, as the actions and jobs receive it. */
 export type Tx = PluginDb;
@@ -52,8 +55,8 @@ export type Deps = {
 		get(key: string): Promise<Uint8Array | undefined>;
 		delete(key: string): Promise<void>;
 	};
-	/** Posts an IPP message to a printer (`transport.ts`). */
-	send(uri: string, body: Uint8Array): Promise<Uint8Array>;
+	/** The transport with this key, IPP for null; undefined while the plugin that has it does not run. */
+	transportOf(key: string | null): JobTransport | undefined;
 	now(): Temporal.Instant;
 	newId(): string;
 	/** Records the job-queued point in the transaction; its after handler enqueues the send. */
@@ -79,22 +82,19 @@ export type Deps = {
 	): Promise<void>;
 };
 
-/** A printer as the settings hold it. */
-export type PrinterRef = { id: string; name: string; uri: string };
+/** A printer as the settings hold it; without a transport it is an IPP printer. */
+export type PrinterRef = {
+	id: string;
+	name: string;
+	uri: string;
+	transport?: string;
+};
 
 export type JobRow = typeof printJob.$inferSelect;
 
 /** The stored form of an instant: ISO text in UTC with milliseconds, ordered as text. */
 export function isoOf(instant: Temporal.Instant): string {
 	return instant.toString({ smallestUnit: "millisecond" });
-}
-
-/** The state a printer's `job-state` names as a final one, or `undefined` for a job still running. */
-export function finalStateOf(jobState: number): PrintJobState | undefined {
-	if (jobState === JOB_STATE.completed) return "completed";
-	if (jobState === JOB_STATE.aborted) return "aborted";
-	if (jobState === JOB_STATE.canceled) return "canceled";
-	return undefined;
 }
 
 /**
@@ -128,6 +128,7 @@ export async function queueJob(
 				blockRef: input.blockRef ?? null,
 				version: input.version ?? null,
 				printerId: input.printer.id,
+				transport: input.printer.transport ?? null,
 				printerUri: input.printer.uri,
 				printerName: input.printer.name,
 				requestedBy: input.requestedBy ?? null,
@@ -172,7 +173,7 @@ export async function jobRow(
 async function setState(
 	deps: Deps,
 	jobId: string,
-	change: { state: PrintJobState; error?: string; printerJobId?: number },
+	change: { state: PrintJobState; error?: string; handle?: string },
 ): Promise<string | undefined> {
 	return deps.db.transaction(async (tx) => {
 		const [row] = await tx
@@ -192,9 +193,11 @@ async function setState(
 			.set({
 				state: change.state,
 				lastError: change.error ?? null,
-				...(change.printerJobId !== undefined
-					? { printerJobId: change.printerJobId }
-					: {}),
+				...(change.handle === undefined
+					? {}
+					: row.transport === null
+						? { printerJobId: Number(change.handle) }
+						: { handle: change.handle }),
 				...(final ? { fileKey: null } : {}),
 				updatedAt: isoOf(deps.now()),
 			})
@@ -217,13 +220,9 @@ async function finish(
 	deps: Deps,
 	jobId: string,
 	state: PrintJobState,
-	error?: string,
+	more: { error?: string; handle?: string } = {},
 ): Promise<void> {
-	const fileKey = await setState(deps, jobId, {
-		state,
-		...(error !== undefined ? { error } : {}),
-	});
-	await removeDocument(deps, fileKey);
+	await removeDocument(deps, await setState(deps, jobId, { state, ...more }));
 }
 
 /**
@@ -264,78 +263,61 @@ export async function submit(deps: Deps, jobId: string): Promise<void> {
 	const document =
 		row.fileKey === null ? undefined : await deps.storage.get(row.fileKey);
 	if (document === undefined) {
-		await finish(deps, jobId, "failed", "The document is no longer stored");
+		await finish(deps, jobId, "failed", {
+			error: "The document is no longer stored",
+		});
 		return;
 	}
+	let outcome: PrintOutcome;
 	try {
-		const reply = responseOf(
-			await deps.send(
-				row.printerUri,
-				printJobRequest({
-					printerUri: row.printerUri,
-					requestingUser: row.requestedBy ?? "tingbok",
-					jobName: row.jobName,
-					options: row.options as PrintOptions,
-					document,
-					requestId: newRequestId(),
-				}),
-			),
-		);
-		if (reply === undefined) {
-			// The printer answered something that is not IPP: it may have printed the job.
-			await finish(deps, jobId, "unknown", "The printer's reply is not IPP");
-			return;
-		}
-		if (!isSuccess(reply)) {
-			await finish(
-				deps,
-				jobId,
-				"failed",
-				`The printer refused the job (status ${reply.code.toString(16)})`,
-			);
-			return;
-		}
-		const printerJobId = printerJobIdOf(reply);
-		if (printerJobId === undefined) {
-			await finish(deps, jobId, "unknown", "The printer named no job");
-			return;
-		}
-		const state = jobStateOf(reply);
-		const final = state === undefined ? undefined : finalStateOf(state);
-		if (final !== undefined) {
-			await removeDocument(
-				deps,
-				await setState(deps, jobId, { state: final, printerJobId }),
-			);
-			return;
-		}
-		await setState(deps, jobId, { state: "submitted", printerJobId });
-		await deps.enqueue("poll", jobId, deps.now().add(POLL_INTERVAL));
+		const transport = deps.transportOf(row.transport);
+		outcome =
+			transport === undefined
+				? { state: "unreachable", reason: TRANSPORT_MISSING }
+				: await transport.send({
+						jobId,
+						address: row.printerUri,
+						jobName: row.jobName,
+						...(row.requestedBy === null
+							? {}
+							: { requestedBy: row.requestedBy }),
+						options: row.options as PrintOptions,
+						document,
+					});
 	} catch (error) {
-		if (error instanceof IppSendError && error.beforeSend) {
-			if (row.attempts >= MAX_SEND_ATTEMPTS) {
-				await finish(deps, jobId, "failed", error.message);
-				return;
-			}
-			await deps.db
-				.update(printJob)
-				.set({
-					state: "queued",
-					lastError: error.message,
-					updatedAt: isoOf(deps.now()),
-				})
-				.where(eq(printJob.id, jobId));
-			// Thrown, so that the queue retries the send after its delay.
-			throw error;
-		}
-		await finish(
-			deps,
-			jobId,
-			"unknown",
-			error instanceof Error ? error.message : "The connection was lost",
-		);
+		// It may have printed the job before it failed.
+		await finish(deps, jobId, "unknown", {
+			error: error instanceof Error ? error.message : "The connection was lost",
+		});
+		return;
+	}
+	if (outcome.state === "printing") {
+		await setState(deps, jobId, { state: "submitted", handle: outcome.handle });
+		await deps.enqueue("poll", jobId, deps.now().add(POLL_INTERVAL));
+	} else if (outcome.state === "refused") {
+		await finish(deps, jobId, "failed", { error: outcome.reason });
+	} else if (outcome.state !== "unreachable") {
+		const { state, handle } = outcome;
+		await finish(deps, jobId, state, handle === undefined ? {} : { handle });
+	} else if (row.attempts >= MAX_SEND_ATTEMPTS) {
+		await finish(deps, jobId, "failed", { error: outcome.reason });
+	} else {
+		await deps.db
+			.update(printJob)
+			.set({
+				state: "queued",
+				lastError: outcome.reason,
+				updatedAt: isoOf(deps.now()),
+			})
+			.where(eq(printJob.id, jobId));
+		// Thrown, so that the queue retries the send after its delay.
+		throw new Error(outcome.reason);
 	}
 }
+
+/** What the printer named the job, as its transport gave it; null before it accepted the job. */
+const handleOf = ({ transport, printerJobId, handle }: JobRow) =>
+	transport === null ? (printerJobId?.toString() ?? null) : handle;
 
 /**
  * Asks the printer for a submitted job's state and records a final one. Polling only reads, so a failed
@@ -343,47 +325,33 @@ export async function submit(deps: Deps, jobId: string): Promise<void> {
  */
 export async function poll(deps: Deps, jobId: string): Promise<void> {
 	const row = await jobRow(deps, jobId);
-	if (
-		row === undefined ||
-		row.state !== "submitted" ||
-		row.printerJobId === null
-	)
-		return;
+	const handle = row === undefined ? null : handleOf(row);
+	if (row === undefined || row.state !== "submitted" || handle === null) return;
 	const expired =
 		deps
 			.now()
 			.since(Temporal.Instant.from(row.createdAt))
 			.total({ unit: "millisecond" }) >
 		POLL_TIMEOUT.total({ unit: "millisecond" });
-	let state: number | undefined;
+	let progress: PrintProgress | undefined;
 	try {
-		const reply = responseOf(
-			await deps.send(
-				row.printerUri,
-				getJobAttributesRequest({
-					printerUri: row.printerUri,
-					requestingUser: row.requestedBy ?? "tingbok",
-					printerJobId: row.printerJobId,
-					requestId: newRequestId(),
-				}),
-			),
-		);
-		state = reply === undefined ? undefined : jobStateOf(reply);
+		progress = await deps.transportOf(row.transport)?.status?.({
+			jobId,
+			address: row.printerUri,
+			...(row.requestedBy === null ? {} : { requestedBy: row.requestedBy }),
+			handle,
+		});
 	} catch {
-		state = undefined;
+		progress = undefined;
 	}
-	const final = state === undefined ? undefined : finalStateOf(state);
-	if (final !== undefined) {
-		await finish(deps, jobId, final);
+	if (progress !== undefined && progress !== "printing") {
+		await finish(deps, jobId, progress);
 		return;
 	}
 	if (expired) {
-		await finish(
-			deps,
-			jobId,
-			"unknown",
-			"The printer named no final state in time",
-		);
+		await finish(deps, jobId, "unknown", {
+			error: "The printer named no final state in time",
+		});
 		return;
 	}
 	await deps.enqueue("poll", jobId, deps.now().add(POLL_INTERVAL));
@@ -399,9 +367,9 @@ export function jobsOf(deps: Deps, userId: string): Promise<JobRow[]> {
 		.limit(50);
 }
 
-/** Asks a printer for its attributes: the "test connection" of the administration. */
+/** Asks an IPP printer for its attributes: the "test connection" of the administration. */
 export async function testConnection(
-	send: Deps["send"],
+	send: SendIpp,
 	printer: PrinterRef,
 ): Promise<PrinterSummary | undefined> {
 	try {

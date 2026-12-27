@@ -1,8 +1,17 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import {
+	ActionAbort,
+	createProviders,
+	defineServer,
+	exportsFor,
+	HookAbort,
+	type I18nKey,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
+import { ippTransport, type SendIpp } from "./ipp-transport.ts";
 import manifest, {
 	globalSettings,
 	type PrinterSetting,
@@ -11,11 +20,15 @@ import manifest, {
 	userSettings,
 } from "./manifest.ts";
 import {
+	COLOR_MODES,
 	type OptionChoice,
 	type OptionKey,
+	ORIENTATIONS,
+	printerDefaultsSchema,
 	type PrintOptions,
 	printOptionsSchema,
 	resolvePrintOptions,
+	SIDES,
 } from "./options.ts";
 import { PRINT_JOB_STATES, type PrintJobState } from "./schema.ts";
 import {
@@ -31,7 +44,12 @@ import {
 	testConnection,
 } from "./service.ts";
 import { testPagePdf } from "./test-page.ts";
-import type { PrinterChoice, PrinterExports } from "./types.ts";
+import type {
+	PrintBeforeQueue,
+	PrinterChoice,
+	PrinterExports,
+	PrintTransport,
+} from "./types.ts";
 import { sendIpp } from "./transport.ts";
 
 const PRINT_VERSION = v.picklist(["public", "internal"]);
@@ -54,7 +72,30 @@ const jobView = v.object({
 	reprintable: v.boolean(),
 });
 
+/** Whether this is the content of a PDF. */
+const isPdf = (document: unknown) =>
+	document instanceof Uint8Array &&
+	new TextDecoder("latin1").decode(document.subarray(0, 5)) === "%PDF-";
+
 const queued = v.object({ jobId: v.string() });
+const beforeQueue = v.object({
+	sender: v.string(),
+	printerId: v.string(),
+	protocolId: v.optional(v.string()),
+	version: v.optional(PRINT_VERSION),
+	blockRef: v.optional(v.string()),
+	requestedBy: v.optional(v.string()),
+	jobName: v.string(),
+	options: v.object({
+		...printerDefaultsSchema.entries,
+		copies: v.pipe(v.number(), v.integer(), v.minValue(1)),
+		sides: v.picklist(SIDES),
+		colorMode: v.picklist(COLOR_MODES),
+		media: v.string(),
+		orientation: v.picklist(ORIENTATIONS),
+	}),
+	document: v.custom<Uint8Array>(isPdf, "The document is not a PDF"),
+});
 const jobEvent = v.object({
 	jobId: v.string(),
 	state: v.picklist(PRINT_JOB_STATES),
@@ -93,6 +134,16 @@ const declared = {
 		input: v.object({}),
 		output: v.object({
 			printers: v.array(printerSetting),
+			/** What other plugins offer to connect a printer, besides IPP. */
+			transports: v.array(
+				v.object({
+					key: v.string(),
+					label: v.string(),
+					/** The label of the address it asks for; absent when it asks for none. */
+					address: v.optional(v.string()),
+					testable: v.boolean(),
+				}),
+			),
 			defaultPrinterId: v.optional(v.string()),
 			maxCopies: v.number(),
 		}),
@@ -152,13 +203,19 @@ function chooseRef(
 ): StoredPrinter {
 	const id = requested ?? defaultPrinterId;
 	const printer = printers.find((candidate) => candidate.id === id);
-	if (printer === undefined) throw new Error("printer-unknown");
+	if (printer === undefined) throw new ActionAbort(m.error_printer_unknown);
 	return printer;
 }
 
-function refOf(printer: StoredPrinter): PrinterRef {
-	return { id: printer.id, name: printer.name, uri: printer.uri };
-}
+const refOf = ({ id, name, uri, transport }: StoredPrinter): PrinterRef => ({
+	id,
+	name,
+	uri,
+	...(transport === undefined ? {} : { transport }),
+});
+
+/** The text of a message another plugin gave as a label. */
+const textOf = (label: I18nKey) => (label as unknown as () => string)();
 
 export default defineServer({
 	manifest,
@@ -167,12 +224,14 @@ export default defineServer({
 		registerDatasets(ctx.datasets);
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
 		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
-		const send: Deps["send"] = (uri, body) =>
-			sendIpp(uri, body, { http: ctx.http });
+		const send: SendIpp = (uri, body) => sendIpp(uri, body, { http: ctx.http });
+		const ipp = ippTransport(send);
+		const transports = createProviders<PrintTransport>(ctx.plugins);
 		const deps = (db: Deps["db"] = ctx.db): Deps => ({
 			db,
 			storage: ctx.storage,
-			send,
+			transportOf: (key) =>
+				key === null ? ipp : transports.get(key)?.provider,
 			now: () => Temporal.Now.instant(),
 			newId: () => crypto.randomUUID(),
 			queued: async (tx, id) => {
@@ -200,6 +259,7 @@ export default defineServer({
 
 		// The point a queued job records in its transaction; its after handler sends the job once the
 		// transaction has committed (the outbox delivers at least once; the key makes the send single).
+		const beforePoint = ctx.hooks.defineHook("job.before-queue", beforeQueue);
 		const queuedPoint = ctx.hooks.defineHook("job.queued", queued);
 		ctx.hooks.after(queuedPoint, async ({ jobId: id }) => {
 			await ctx.jobs.enqueue("submit", { jobId: id }, { key: `submit:${id}` });
@@ -228,7 +288,9 @@ export default defineServer({
 				requested ?? user.preferredPrinterId,
 			);
 			// A printer the caller's groups exclude is unknown to them, so the refusal does not name it.
-			if (!(await mayPrint(printer))) throw new Error("printer-unknown");
+			if (!(await mayPrint(printer))) {
+				throw new ActionAbort(m.error_printer_unknown);
+			}
 			return { settings, user, printer };
 		};
 
@@ -248,8 +310,51 @@ export default defineServer({
 				job,
 			);
 
+		/**
+		 * Shows a new job to the other plugins, which may change its name, options and document or refuse it, and
+		 * queues it. A refusal answers the caller with the plugin's reason.
+		 */
+		const queueNew = async (
+			{
+				printer,
+				...job
+			}: Omit<PrintBeforeQueue, "printerId"> & { printer: StoredPrinter },
+			db: Deps["db"] = ctx.db,
+		): Promise<string> => {
+			let shown: PrintBeforeQueue;
+			try {
+				shown = (await ctx.hooks.run(beforePoint, {
+					...job,
+					printerId: printer.id,
+				})) as unknown as PrintBeforeQueue;
+			} catch (error) {
+				if (!(error instanceof HookAbort)) throw error;
+				throw new ActionAbort(error.reason, { cause: error });
+			}
+			// The other plugins' changes are checked here: the point itself takes any patch.
+			const { jobName, options, document } = v.parse(beforeQueue, shown);
+			return queueJob(deps(db), {
+				...job,
+				jobName,
+				options,
+				document,
+				printer: refOf(printer),
+			});
+		};
+
+		/** Who a job is for: the signed-in user, or nobody at system level. Nobody else may print. */
+		const requester = (): { requestedBy?: string } => {
+			const { kind, id } = ctx.actor();
+			if (kind === "system") return {};
+			if (kind !== "user" || id === undefined) {
+				throw new Error("printing needs a signed-in user");
+			}
+			return { requestedBy: id };
+		};
+
 		/** Exports the PDF for the caller (the export checks what they may read), then queues it. */
 		const queueProtocol = async (
+			sender: PluginId,
 			input: {
 				protocolId: string;
 				version?: "public" | "internal";
@@ -257,12 +362,9 @@ export default defineServer({
 				printerId?: string;
 				options?: OptionChoice;
 			},
-			db: Deps["db"] = ctx.db,
+			db?: Deps["db"],
 		): Promise<string> => {
-			const { kind, id: requestedBy } = ctx.actor();
-			if (kind !== "user" || requestedBy === undefined) {
-				throw new Error("printing needs a signed-in user");
-			}
+			const asked = requester();
 			const { settings, user, printer } = await printerFor(input.printerId);
 			const version = input.version ?? "public";
 			const pdf = await ctx.protocols.exportPdf({
@@ -270,26 +372,35 @@ export default defineServer({
 				version,
 				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
 			});
-			if (pdf === undefined) throw new Error("protocol-not-found");
-			return queueJob(deps(db), {
-				protocolId: input.protocolId,
-				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
-				version,
-				printer: refOf(printer),
-				requestedBy,
-				jobName: pdf.filename,
-				options: optionsFor(
+			if (pdf === undefined) throw new ActionAbort(m.error_protocol_missing);
+			return queueNew(
+				{
+					sender,
+					protocolId: input.protocolId,
+					...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
+					version,
+					...asked,
 					printer,
-					settings.maxCopies,
-					{ copies: user.copies },
-					input.options,
-				),
-				document: pdf.bytes,
-			});
+					jobName: pdf.filename,
+					options: optionsFor(
+						printer,
+						settings.maxCopies,
+						{ copies: user.copies },
+						input.options,
+					),
+					document: pdf.bytes,
+				},
+				db,
+			);
 		};
 
-		/** Whether the caller may print on the printer: the print permission, and one of its allowed groups. */
-		const mayPrint = (printer: StoredPrinter) =>
+		/**
+		 * Whether the caller may print on the printer: the print permission, and one of its allowed groups. Nobody can
+		 * while the plugin that connects it does not run.
+		 */
+		const mayPrint = async (printer: StoredPrinter) =>
+			(printer.transport === undefined ||
+				transports.get(printer.transport) !== undefined) &&
 			ctx.permissions.allows({
 				permission: PRINT_PERMISSION,
 				groups: printer.allowedGroups ?? [],
@@ -326,7 +437,7 @@ export default defineServer({
 			...declared.print,
 			permission: "builtin:printer.print",
 			handler: async (input, { db }) => ({
-				jobId: await queueProtocol(input, db),
+				jobId: await queueProtocol(manifest.id, input, db),
 			}),
 		});
 
@@ -357,6 +468,7 @@ export default defineServer({
 				}
 				return {
 					jobId: await queueProtocol(
+						manifest.id,
 						{
 							protocolId: row.protocolId,
 							version: row.version as "public" | "internal",
@@ -381,6 +493,14 @@ export default defineServer({
 				// The stored printers passed the checks of `savePrinters` when they were saved.
 				return {
 					printers: settings.printers as PrinterSetting[],
+					transports: transports.list().map(({ key, provider }) => ({
+						key,
+						label: textOf(provider.label),
+						...(provider.address === undefined
+							? {}
+							: { address: textOf(provider.address) }),
+						testable: provider.test !== undefined,
+					})),
 					defaultPrinterId: settings.defaultPrinterId,
 					maxCopies: settings.maxCopies,
 				};
@@ -398,7 +518,25 @@ export default defineServer({
 					input.defaultPrinterId !== undefined &&
 					!ids.includes(input.defaultPrinterId)
 				) {
-					throw new Error("printer-unknown");
+					throw new ActionAbort(m.error_printer_unknown);
+				}
+				const { printers: before } = v.parse(
+					globalSettings,
+					await ctx.settings.global.get(),
+				);
+				for (const { id, transport, uri } of input.printers) {
+					if (transport === undefined) continue;
+					const found = transports.get(transport)?.provider;
+					// A printer whose plugin is off stays as it is, so the others can still be saved.
+					const kept = before.some(
+						(printer) => printer.id === id && printer.transport === transport,
+					);
+					if (found === undefined && !kept) {
+						throw new ActionAbort(m.error_transport_unknown);
+					}
+					if (found?.address !== undefined && uri === "") {
+						throw new ActionAbort(m.error_address_missing);
+					}
 				}
 				await ctx.settings.global.set({
 					printers: input.printers,
@@ -421,7 +559,24 @@ export default defineServer({
 				const { printer } = await ctx.asSystem(() =>
 					printerFor(input.printerId),
 				);
-				return testConnection(send, refOf(printer));
+				if (printer.transport === undefined) {
+					return testConnection(send, refOf(printer));
+				}
+				// `printerFor` refuses a printer whose transport is not there.
+				const state = await transports
+					.get(printer.transport)!
+					.provider.test?.(printer.uri)
+					.catch(() => undefined);
+				return state === undefined
+					? undefined
+					: {
+							state,
+							reasons: [],
+							formats: [],
+							sides: [],
+							colorModes: [],
+							media: [],
+						};
 			},
 		});
 
@@ -433,25 +588,29 @@ export default defineServer({
 					printerFor(input.printerId),
 				);
 				const now = Temporal.Now.instant();
-				const jobIdOf = await queueJob(deps(db), {
-					printer: refOf(printer),
-					...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
-					jobName: m.test_page_title(),
-					options: optionsFor(printer, settings.maxCopies, {}, undefined),
-					document: testPagePdf([
-						m.test_page_title(),
-						m.test_page_printer({ name: printer.name }),
-						m.test_page_time({ time: isoOf(now) }),
-					]),
-				});
+				const jobIdOf = await queueNew(
+					{
+						sender: manifest.id,
+						printer,
+						...(actor.id !== undefined ? { requestedBy: actor.id } : {}),
+						jobName: m.test_page_title(),
+						options: optionsFor(printer, settings.maxCopies, {}, undefined),
+						document: testPagePdf([
+							m.test_page_title(),
+							m.test_page_printer({ name: printer.name }),
+							m.test_page_time({ time: isoOf(now) }),
+						]),
+					},
+					db,
+				);
 				return { jobId: jobIdOf };
 			},
 		});
 
 		// The library API: other plugins print through these, for the user they act for.
-		const api: PrinterExports = {
+		return exportsFor((caller): PrinterExports => ({
 			printDocument: (input) =>
-				queueProtocol({
+				queueProtocol(caller, {
 					protocolId: input.source.protocolId,
 					...(input.source.version !== undefined
 						? { version: input.source.version }
@@ -464,9 +623,38 @@ export default defineServer({
 						: {}),
 					...(input.options !== undefined ? { options: input.options } : {}),
 				}),
+			printPdf: async ({ document, name, printerId: requested, options }) => {
+				const asked = requester();
+				if (!isPdf(document)) throw new TypeError("The document is not a PDF");
+				const { settings, user, printer } = await printerFor(requested);
+				return queueNew({
+					sender: caller,
+					...asked,
+					printer,
+					jobName: name,
+					options: optionsFor(
+						printer,
+						settings.maxCopies,
+						{ copies: user.copies },
+						options,
+					),
+					document,
+				});
+			},
+			jobStatus: async (id) => {
+				const row = await jobRow(deps(), id);
+				if (row === undefined) return undefined;
+				const { kind, id: userId } = ctx.actor();
+				const own = kind === "user" && row.requestedBy === userId;
+				if (!own && kind !== "system") return undefined;
+				return {
+					state: row.state as PrintJobState,
+					...(row.lastError === null ? {} : { error: row.lastError }),
+				};
+			},
 			listPrinters: printersFor,
 			canPrint: () => ctx.permissions.allows({ permission: PRINT_PERMISSION }),
-		};
-		return api;
+			registerTransport: (transport) => transports.register(caller, transport),
+		}));
 	},
 });

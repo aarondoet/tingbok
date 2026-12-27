@@ -40,8 +40,8 @@
 		"description": "Announcement after a print job was queued."
 	},
 	"print_error": {
-		"message": "The job could not be queued: {$reason}",
-		"description": "Error shown when a print job could not be queued. {$reason} is the reason in short words."
+		"message": "The job could not be queued.",
+		"description": "Error shown when a print job could not be queued."
 	},
 	"print_no_printer": {
 		"message": "No printer is configured.",
@@ -90,5 +90,13 @@
 	"print_again_confirm": {
 		"message": "Print again",
 		"description": "Confirm button of the print-again confirmation."
+	},
+	"error_printer_unknown": {
+		"message": "This printer is not available to you.",
+		"description": "Error when somebody prints on a printer that was removed, that their groups may not use, or whose plugin is not running."
+	},
+	"error_protocol_missing": {
+		"message": "The protocol no longer exists.",
+		"description": "Error when the protocol to print was deleted."
 	}
 }

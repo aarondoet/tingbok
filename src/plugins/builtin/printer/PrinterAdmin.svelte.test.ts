@@ -38,7 +38,24 @@ const SETTINGS = {
 	],
 	defaultPrinterId: "office",
 	maxCopies: 10,
+	transports: [],
 };
+
+/** The office printer behind a plugin's service, and what plugins offer. */
+const SERVICE = {
+	key: "example:cloud/api",
+	label: "Print service",
+	address: "Printer number",
+	testable: true,
+};
+const behind = (
+	transport: string,
+	transports: { key: string; label: string; testable: boolean }[],
+) => ({
+	...SETTINGS,
+	printers: [{ ...SETTINGS.printers[0]!, transport, uri: "42" }],
+	transports,
+});
 
 type Options = {
 	settings?: unknown;
@@ -173,7 +190,7 @@ describe("PrinterAdmin", () => {
 			.getByRole("button", { name: "Print test page" })
 			.click();
 		await expect
-			.element(screen.getByText("The printer could not be reached."))
+			.element(screen.getByText("The test page could not be queued."))
 			.toBeVisible();
 	});
 
@@ -284,6 +301,7 @@ describe("PrinterAdmin", () => {
 	it("saves a printer without a sides choice, copies choice or default printer", async () => {
 		const { calls, screen } = await show({
 			settings: {
+				transports: [],
 				printers: [
 					{
 						id: "office",
@@ -314,6 +332,7 @@ describe("PrinterAdmin", () => {
 	it("shows the saved allowed groups and IPP attributes, and saves them as they are", async () => {
 		const { calls, screen } = await show({
 			settings: {
+				transports: [],
 				printers: [
 					{
 						id: "office",
@@ -400,6 +419,85 @@ describe("PrinterAdmin", () => {
 		});
 	});
 
+	it("connects a printer through another plugin's service, with the address it asks for", async () => {
+		const quiet = {
+			key: "example:cloud/quiet",
+			label: "Quiet service",
+			testable: false,
+		};
+		const { calls, screen } = await show({
+			settings: { ...SETTINGS, transports: [SERVICE, quiet] },
+			summary: { ...SUMMARY, state: "warming up", formats: [] },
+		});
+		const connection = screen.getByRole("combobox", { name: "Connection" });
+		await expect.element(connection).toHaveValue("");
+		await connection.selectOptions("Quiet service");
+		await expect
+			.element(screen.getByRole("textbox", { name: "IPP URI" }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("button", { name: "Test connection" }))
+			.not.toBeInTheDocument();
+		await connection.selectOptions("Print service");
+		await screen.getByRole("textbox", { name: "Printer number" }).fill("42");
+		await expect
+			.element(screen.getByRole("button", { name: "Add IPP attribute" }))
+			.not.toBeInTheDocument();
+		await screen.getByRole("button", { name: "Test connection" }).click();
+		await expect
+			.element(screen.getByText("Printer state: warming up."))
+			.toBeVisible();
+		await screen.getByRole("button", { name: "Save printers" }).click();
+		await expect
+			.element(screen.getByRole("status").first())
+			.toHaveTextContent("The printers are saved.");
+		expect(
+			calls.find((call) => call.action === "savePrinters")?.input,
+		).toMatchObject({
+			printers: [{ id: "office", transport: SERVICE.key, uri: "42" }],
+		});
+	});
+
+	it("keeps a connection whose plugin does not run until another one is chosen", async () => {
+		const { screen } = await show({ settings: behind(SERVICE.key, []) });
+		const connection = screen.getByRole("combobox", { name: "Connection" });
+		await expect.element(connection).toHaveValue(SERVICE.key);
+		await expect
+			.element(
+				screen.getByRole("option", {
+					name: "example:cloud/api (its plugin is not running)",
+				}),
+			)
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("textbox", { name: "IPP URI" }))
+			.not.toBeInTheDocument();
+		await connection.selectOptions("IPP (network printer)");
+		await expect
+			.element(screen.getByRole("textbox", { name: "IPP URI" }))
+			.toHaveValue("42");
+		await expect.element(connection).not.toBeInTheDocument();
+	});
+
+	it("shows why the server refused the printers or a test page", async () => {
+		const refused = (message: string) =>
+			({ body: { code: "action-refused", message } }) as never;
+		const { screen } = await show({
+			settings: behind(SERVICE.key, [SERVICE]),
+			fail: {
+				savePrinters: refused("A printer needs an address."),
+				testPage: refused("Printing is paused."),
+			},
+		});
+		await screen.getByRole("button", { name: "Save printers" }).click();
+		await expect
+			.element(screen.getByRole("alert"))
+			.toHaveTextContent("A printer needs an address.");
+		await screen.getByRole("button", { name: "Print test page" }).click();
+		await expect.element(screen.getByText("Printing is paused.")).toBeVisible();
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("reports a save the server refuses", async () => {
 		const { screen } = await show({ fail: { savePrinters: new Error("x") } });
 		await screen.getByRole("button", { name: "Save printers" }).click();
@@ -422,7 +520,7 @@ describe("PrinterAdmin", () => {
 
 	it("says so when no printer is configured", async () => {
 		const { screen } = await show({
-			settings: { printers: [], maxCopies: 10 },
+			settings: { printers: [], maxCopies: 10, transports: [] },
 		});
 		await expect
 			.element(screen.getByText("No printer is configured yet."))

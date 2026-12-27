@@ -55,7 +55,9 @@ export const printJob = printerSchema.table(
 		/** `public` or `internal` for a protocol; absent for a block of a draft and the test page. */
 		version: text("version"),
 		printerId: text("printer_id").notNull(),
-		/** The URI and the name as they were when the job was queued. */
+		/** What the printer is connected through (`<pluginId>/<id>`); absent for IPP. */
+		transport: text("transport"),
+		/** The address (the IPP URI) and the name as they were when the job was queued. */
 		printerUri: text("printer_uri").notNull(),
 		printerName: text("printer_name").notNull(),
 		/** The user who asked; absent for jobs the system queued. */
@@ -66,8 +68,10 @@ export const printJob = printerSchema.table(
 		/** The plugin file that holds the PDF while the job is not final. */
 		fileKey: text("file_key"),
 		state: text("state").notNull().default("queued"),
-		/** The job id the printer assigned. */
+		/** The job id an IPP printer assigned. */
 		printerJobId: integer("printer_job_id"),
+		/** What a plugin's transport named the job. */
+		handle: text("handle"),
 		/** How many times the job was sent (a retry before sending counts too). */
 		attempts: integer("attempts").notNull().default(0),
 		lastError: text("last_error"),

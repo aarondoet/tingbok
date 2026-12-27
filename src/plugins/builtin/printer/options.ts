@@ -105,7 +105,7 @@ export type PrintOptions = {
 	pageRanges?: string;
 	quality?: (typeof QUALITIES)[number];
 	/** Set by the administrator on a printer's defaults only; no user or job choice can change it. */
-	rawIppAttributes?: readonly RawAttribute[];
+	rawIppAttributes?: RawAttribute[];
 };
 
 /** A partial set of options as a setting or a job holds it. */

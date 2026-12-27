@@ -11,12 +11,12 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { encodeRequest, ipp, JOB_STATE } from "./ipp.ts";
+import { ippTransport, progressOf, type SendIpp } from "./ipp-transport.ts";
 import en from "./messages/english.ts";
 import { BUILT_IN_DEFAULTS } from "./options.ts";
 import { printJob } from "./schema.ts";
 import {
 	type Deps,
-	finalStateOf,
 	isoOf,
 	jobRow,
 	jobsOf,
@@ -54,8 +54,19 @@ beforeAll(async () => {
 	return async () => host.close();
 });
 
+/** The services with an IPP printer that answers through `send`. */
+const printing = <T extends { send: SendIpp }>({ send, ...deps }: T) => ({
+	...deps,
+	transportOf: () => ippTransport(send),
+});
+
 /** The services of a test: an in-memory document store and recorded side effects. */
-function harness(overrides: Partial<Deps> = {}) {
+function harness({
+	send = async () => {
+		throw new Error("the test sent nothing");
+	},
+	...overrides
+}: Partial<Deps> & { send?: SendIpp } = {}) {
 	const files = new Map<string, Uint8Array>();
 	const calls = {
 		audits: [] as string[],
@@ -73,9 +84,7 @@ function harness(overrides: Partial<Deps> = {}) {
 				files.delete(key);
 			},
 		},
-		send: async () => {
-			throw new Error("the test sent nothing");
-		},
+		...printing({ send }),
 		now: () => Temporal.Now.instant(),
 		newId: () => crypto.randomUUID(),
 		queued: async () => undefined,
@@ -161,10 +170,7 @@ describe("sending", () => {
 		await submit(deps, crypto.randomUUID());
 		const jobId = await queue(deps);
 		await submit(
-			{
-				...deps,
-				send: async () => jobReply(JOB_STATE.processing),
-			},
+			printing({ ...deps, send: async () => jobReply(JOB_STATE.processing) }),
 			jobId,
 		);
 		await submit(deps, jobId);
@@ -322,7 +328,10 @@ describe("polling", () => {
 		const jobId = await queue(h.deps);
 		await submit(h.deps, jobId);
 		await poll(
-			{ ...h.deps, send: async () => jobReply(JOB_STATE.completed, 11) },
+			printing({
+				...h.deps,
+				send: async () => jobReply(JOB_STATE.completed, 11),
+			}),
 			jobId,
 		);
 		expect(await jobRow(h.deps, jobId)).toMatchObject({ state: "completed" });
@@ -344,12 +353,12 @@ describe("polling", () => {
 		const h = harness({ send: async () => jobReply(JOB_STATE.processing, 13) });
 		const jobId = await queue(h.deps);
 		await submit(h.deps, jobId);
-		const failing = {
+		const failing = printing({
 			...h.deps,
 			send: async () => {
 				throw new Error("offline");
 			},
-		};
+		});
 		h.calls.enqueued.length = 0;
 		await poll(failing, jobId);
 		expect(h.calls.enqueued).toEqual(["poll@later"]);
@@ -361,7 +370,7 @@ describe("polling", () => {
 		const jobId = await queue(h.deps);
 		await submit(h.deps, jobId);
 		await poll(
-			{
+			printing({
 				...h.deps,
 				send: async () => {
 					await host
@@ -371,7 +380,7 @@ describe("polling", () => {
 						.where(eq(printJob.id, jobId));
 					return jobReply(JOB_STATE.completed, 17);
 				},
-			},
+			}),
 			jobId,
 		);
 		expect(await jobRow(h.deps, jobId)).toMatchObject({ state: "aborted" });
@@ -385,11 +394,11 @@ describe("polling", () => {
 		const row = await jobRow(h.deps, jobId);
 		const later = Temporal.Instant.from(row!.createdAt).add({ hours: 25 });
 		await poll(
-			{
+			printing({
 				...h.deps,
 				now: () => later,
 				send: async () => new Uint8Array([9, 9]),
-			},
+			}),
 			jobId,
 		);
 		expect(await jobRow(h.deps, jobId)).toMatchObject({
@@ -413,7 +422,10 @@ describe("polling", () => {
 		const jobId = await queue(h.deps);
 		await submit(h.deps, jobId);
 		await poll(
-			{ ...h.deps, send: async () => jobReply(JOB_STATE.aborted, 16) },
+			printing({
+				...h.deps,
+				send: async () => jobReply(JOB_STATE.aborted, 16),
+			}),
 			jobId,
 		);
 		expect((await jobRow(h.deps, jobId))?.state).toBe("aborted");
@@ -480,11 +492,12 @@ describe("removing documents", () => {
 });
 
 describe("helpers", () => {
-	it("maps the printer's job states to the final ones", () => {
-		expect(finalStateOf(JOB_STATE.completed)).toBe("completed");
-		expect(finalStateOf(JOB_STATE.aborted)).toBe("aborted");
-		expect(finalStateOf(JOB_STATE.canceled)).toBe("canceled");
-		expect(finalStateOf(JOB_STATE.processing)).toBeUndefined();
+	it("maps the printer's job states to the progress of a job", () => {
+		expect(progressOf(JOB_STATE.completed)).toBe("completed");
+		expect(progressOf(JOB_STATE.aborted)).toBe("aborted");
+		expect(progressOf(JOB_STATE.canceled)).toBe("canceled");
+		expect(progressOf(JOB_STATE.processing)).toBe("printing");
+		expect(progressOf(undefined)).toBe("printing");
 	});
 
 	it("stores instants as UTC text with milliseconds", () => {

@@ -1,6 +1,7 @@
 <!--
 	The administration of the printers, in the admin settings: the printers the instance may print on, their
-	addresses and defaults, the default printer and the copies limit. A printer can be tested (its state and
+	addresses and defaults, the default printer and the copies limit. Once another plugin offers a way to connect
+	printers, each printer has a choice between IPP and those. A printer can be tested (its state and
 	formats) and sent a test page once it is saved. Removing a printer is confirmed. Needs JavaScript.
 -->
 <script lang="ts">
@@ -18,6 +19,7 @@
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
+	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
 
 	const actions = usePluginActions("builtin:printer");
@@ -31,6 +33,8 @@
 		key: string;
 		id: string;
 		name: string;
+		/** What connects the printer: the key of a plugin's transport, or nothing for IPP. */
+		transport: string;
 		uri: string;
 		defaults: Record<string, unknown>;
 		sides: Sides;
@@ -41,22 +45,29 @@
 		saved: boolean;
 	};
 
+	type Transport = Awaited<
+		ReturnType<typeof actions.printerSettings>
+	>["transports"][number];
+
 	let rows = $state<Row[]>([]);
+	let transports = $state.raw<Transport[]>([]);
 	let defaultPrinterId = $state("");
 	let maxCopies = $state("10");
 	/** The settings have arrived. Until then nothing can be changed or saved, which would overwrite them. */
 	let loaded = $state(false);
-	let failed = $state(false);
+	let failure = $state("");
 	let notice = $state("");
 	let results = $state<Record<string, string>>({});
 	let removing = $state<string | undefined>(undefined);
 
 	async function load(): Promise<void> {
 		const settings = await actions.printerSettings({});
+		transports = settings.transports;
 		rows = settings.printers.map((printer) => ({
 			key: printer.id,
 			id: printer.id,
 			name: printer.name,
+			transport: printer.transport ?? "",
 			uri: printer.uri,
 			defaults: { ...printer.defaults },
 			sides: printer.defaults.sides ?? "one-sided",
@@ -79,9 +90,18 @@
 
 	onMount(() => {
 		load().catch(() => {
-			failed = true;
+			failure = m.admin_failed();
 		});
 	});
+
+	const transportOf = (row: Row) =>
+		transports.find(({ key }) => key === row.transport);
+	/** Whether the plugin that connects the printer does not run: it stays chosen until somebody picks another. */
+	const isMissing = (row: Row) =>
+		row.transport !== "" && transportOf(row) === undefined;
+	/** The label of the printer's address; none when its transport asks for none. */
+	const addressLabel = (row: Row) =>
+		row.transport === "" ? m.admin_uri() : transportOf(row)?.address;
 
 	/** A new printer row with a random id, which the server checks when the rows are saved. */
 	function addRow(): void {
@@ -92,6 +112,7 @@
 				key,
 				id: `p-${key.slice(0, 8)}`,
 				name: "",
+				transport: "",
 				uri: "",
 				defaults: {},
 				sides: "one-sided",
@@ -128,12 +149,13 @@
 	async function save(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		notice = "";
-		failed = false;
+		failure = "";
 		try {
 			await actions.savePrinters({
 				printers: rows.map((row) => ({
 					id: row.id,
 					name: row.name,
+					...(row.transport === "" ? {} : { transport: row.transport }),
 					uri: row.uri,
 					defaults: {
 						...row.defaults,
@@ -154,8 +176,8 @@
 			});
 			notice = m.admin_saved();
 			await load();
-		} catch {
-			failed = true;
+		} catch (caught) {
+			failure = errorText(caught, m.admin_failed());
 		}
 	}
 
@@ -163,10 +185,12 @@
 		try {
 			const summary = await actions.testConnection({ printerId: row.id });
 			results[row.key] = summary
-				? m.admin_test_result({
-						state: summary.state,
-						formats: summary.formats.join(", "),
-					})
+				? summary.formats.length === 0
+					? m.admin_test_state({ state: summary.state })
+					: m.admin_test_result({
+							state: summary.state,
+							formats: summary.formats.join(", "),
+						})
 				: m.admin_test_failed();
 		} catch {
 			results[row.key] = m.admin_test_failed();
@@ -177,8 +201,8 @@
 		try {
 			await actions.testPage({ printerId: row.id });
 			results[row.key] = m.admin_test_page_queued();
-		} catch {
-			results[row.key] = m.admin_test_failed();
+		} catch (caught) {
+			results[row.key] = errorText(caught, m.admin_test_page_failed());
 		}
 	}
 </script>
@@ -188,9 +212,9 @@
 
 	<Heading level={2} id="printer-admin-title">{m.admin_title()}</Heading>
 
-	{#if failed}
+	{#if failure}
 		<Alert kind="danger">
-			<p role="alert">{m.admin_failed()}</p>
+			<p role="alert">{failure}</p>
 		</Alert>
 	{/if}
 	{#if notice}
@@ -212,9 +236,30 @@
 				<Field label={m.admin_name()}>
 					<Input bind:value={row.name} />
 				</Field>
-				<Field label={m.admin_uri()} hint="ipp:// or ipps://">
-					<Input bind:value={row.uri} />
-				</Field>
+				{#if transports.length > 0 || isMissing(row)}
+					<Field label={m.admin_transport()}>
+						<Select bind:value={row.transport}>
+							<option value="">{m.admin_transport_ipp()}</option>
+							{#each transports as { key, label } (key)}
+								<!-- The value is spread: a plain `value={…}` makes Svelte add a fallback for a missing value, which can never be taken. -->
+								<option {...{ value: key }}>{label}</option>
+							{/each}
+							{#if isMissing(row)}
+								<option {...{ value: row.transport }}>
+									{m.admin_transport_missing({ transport: row.transport })}
+								</option>
+							{/if}
+						</Select>
+					</Field>
+				{/if}
+				{#if addressLabel(row) !== undefined}
+					<Field
+						label={addressLabel(row)!}
+						hint={row.transport === "" ? "ipp:// or ipps://" : undefined}
+					>
+						<Input bind:value={row.uri} />
+					</Field>
+				{/if}
 				<Field label={m.print_sides()}>
 					<Select bind:value={row.sides}>
 						<option value="one-sided">{m.sides_one_sided()}</option>
@@ -237,47 +282,51 @@
 				>
 					<Input bind:value={row.allowedGroups} />
 				</Field>
-				<div class="flex flex-col gap-3">
-					<P>{m.admin_raw_hint()}</P>
-					{#each row.rawAttributes as attribute (attribute.key)}
-						<div class="flex flex-wrap items-end gap-2">
-							<Field label={m.admin_raw_name()}>
-								<Input bind:value={attribute.name} />
-							</Field>
-							<Field label={m.admin_raw_value()}>
-								<Input bind:value={attribute.value} />
-							</Field>
+				{#if row.transport === ""}
+					<div class="flex flex-col gap-3">
+						<P>{m.admin_raw_hint()}</P>
+						{#each row.rawAttributes as attribute (attribute.key)}
+							<div class="flex flex-wrap items-end gap-2">
+								<Field label={m.admin_raw_name()}>
+									<Input bind:value={attribute.name} />
+								</Field>
+								<Field label={m.admin_raw_value()}>
+									<Input bind:value={attribute.value} />
+								</Field>
+								<Button
+									type="button"
+									color="danger"
+									onclick={() =>
+										(row.rawAttributes = row.rawAttributes.filter(
+											(item) => item.key !== attribute.key,
+										))}
+								>
+									{m.admin_raw_remove()}
+								</Button>
+							</div>
+						{/each}
+						<div>
 							<Button
 								type="button"
-								color="danger"
-								onclick={() =>
-									(row.rawAttributes = row.rawAttributes.filter(
-										(item) => item.key !== attribute.key,
-									))}
+								color="secondary"
+								onclick={() => addAttribute(row)}
 							>
-								{m.admin_raw_remove()}
+								{m.admin_raw_add()}
 							</Button>
 						</div>
-					{/each}
-					<div>
+					</div>
+				{/if}
+				<div class="flex flex-wrap gap-2">
+					{#if row.transport === "" || transportOf(row)?.testable}
 						<Button
 							type="button"
 							color="secondary"
-							onclick={() => addAttribute(row)}
+							disabled={!row.saved}
+							onclick={() => test(row)}
 						>
-							{m.admin_raw_add()}
+							{m.admin_test_connection()}
 						</Button>
-					</div>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<Button
-						type="button"
-						color="secondary"
-						disabled={!row.saved}
-						onclick={() => test(row)}
-					>
-						{m.admin_test_connection()}
-					</Button>
+					{/if}
 					<Button
 						type="button"
 						color="secondary"

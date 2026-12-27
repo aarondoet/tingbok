@@ -20,5 +20,7 @@
 	"greet_to": "Whom to greet",
 	"shelf": "The shelf of the surface sample",
 	"mailing_list": "A list of the surface sample",
-	"mailing_list_name": "Name of the list"
+	"mailing_list_name": "Name of the list",
+	"shelf_name": "Name of the shelf",
+	"shelf_ready": "ready"
 }

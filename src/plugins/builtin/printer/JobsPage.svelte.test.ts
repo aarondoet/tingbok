@@ -144,7 +144,24 @@ describe("JobsPage", () => {
 			.click();
 		await expect
 			.element(screen.getByRole("alert"))
+			.toHaveTextContent("The job could not be queued.");
+	});
+
+	it("reports a list that cannot be loaded again after a job was queued", async () => {
+		const failing: Record<string, Error> = {};
+		const { screen } = await show([PROTOCOL_JOB], failing);
+		await screen.getByRole("button", { name: "Print again" }).click();
+		failing.jobs = new Error("offline");
+		await screen
+			.getByRole("dialog", { name: "Print again?" })
+			.getByRole("button", { name: "Print again", exact: true })
+			.click();
+		await expect
+			.element(screen.getByRole("alert"))
 			.toHaveTextContent("The print jobs could not be loaded.");
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("The job is queued.");
 	});
 
 	it("shows an error only where a job has one, and reprints only protocol jobs", async () => {

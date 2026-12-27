@@ -10,6 +10,7 @@ import type {} from "../../../../src/plugins/builtin/attendance/types.js";
 import type {} from "../../../../src/plugins/builtin/mail/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/people/types.js";
+import type {} from "../../../../src/plugins/builtin/printer/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
@@ -130,9 +131,25 @@ export default defineServer({
 		};
 		extendMail();
 		hooks.before("builtin:mail/mail.before-queue", () => undefined);
+		/** A printer can be a shelf of the plugin's storage, named by its address. */
+		const extendPrinter = () =>
+			plugins.get("builtin:printer")?.registerTransport({
+				id: "shelf",
+				label: m.shelf,
+				address: m.shelf_name,
+				send: async ({ jobId, address, document }) => {
+					await storage.put(`prints/${address}/${jobId}.pdf`, document);
+					return { state: "completed" };
+				},
+				test: async () => m.shelf_ready(),
+			});
+		extendPrinter();
+		hooks.before("builtin:printer/job.before-queue", () => undefined);
+		hooks.after("builtin:printer/job.queued", () => {});
 		hooks.after("plugin.enable", ({ pluginId }) => {
 			if (pluginId === "builtin:people") addField();
 			if (pluginId === "builtin:mail") extendMail();
+			if (pluginId === "builtin:printer") extendPrinter();
 		});
 		/** The greeting an administrator wrote for a language, or the first one of the instance's languages. */
 		const greetingIn = async (locale: string) => {
@@ -278,6 +295,12 @@ export default defineServer({
 			follow: async (protocolId: string, text: string, due: string) => {
 				const todos = plugins.get("builtin:todos");
 				return (await todos?.create({ protocolId, text, due }))?.todoId;
+			},
+			/** Prints a document of its own for whoever the calling code acts for, and says where the job stands. */
+			printCard: async (document: Uint8Array, name: string) => {
+				const printer = plugins.get("builtin:printer");
+				const jobId = await printer?.printPdf({ document, name });
+				return jobId && (await printer!.jobStatus(jobId));
 			},
 			/** Marks a todo as done, outside of its protocol. */
 			finish: async (todoId: string) =>

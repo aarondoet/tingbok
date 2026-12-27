@@ -139,24 +139,26 @@ describe("PrintDialog", () => {
 			.toBeDisabled();
 	});
 
-	it("reports that no printer is configured when the server does not know the chosen one", async () => {
+	it("shows why the server refused the job", async () => {
 		const { screen } = await show({
-			fail: { print: new Error("printer-unknown") },
+			fail: {
+				print: {
+					body: { code: "action-refused", message: "Out of paper." },
+				} as never,
+			},
 		});
 		await screen.getByRole("button", { name: "Print", exact: true }).click();
 		await expect
 			.element(screen.getByRole("alert"))
-			.toHaveTextContent("No printer is configured.");
+			.toHaveTextContent("Out of paper.");
 	});
 
-	it("shows the reason of any other refusal", async () => {
-		const { screen } = await show({
-			fail: { print: new Error("protocol-not-found") },
-		});
+	it("says that the job is not queued after any other failure", async () => {
+		const { screen } = await show({ fail: { print: new Error("lost") } });
 		await screen.getByRole("button", { name: "Print", exact: true }).click();
 		await expect
 			.element(screen.getByRole("alert"))
-			.toHaveTextContent("The job could not be queued: protocol-not-found");
+			.toHaveTextContent("The job could not be queued.");
 	});
 
 	it("lets each printer, sides, colour and version choice be picked", async () => {
@@ -180,16 +182,6 @@ describe("PrintDialog", () => {
 				options: { copies: 1, sides: "one-sided", colorMode: "color" },
 			},
 		});
-	});
-
-	it("shows the reason of a refusal that is not an error object", async () => {
-		const { screen } = await show({
-			fail: { print: "queue-full" as unknown as Error },
-		});
-		await screen.getByRole("button", { name: "Print", exact: true }).click();
-		await expect
-			.element(screen.getByRole("alert"))
-			.toHaveTextContent("The job could not be queued: queue-full");
 	});
 
 	it("selects the first printer when none is the default", async () => {

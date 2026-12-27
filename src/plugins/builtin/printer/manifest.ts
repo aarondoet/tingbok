@@ -17,18 +17,28 @@ const groupName = v.pipe(
 );
 
 /**
- * One printer an administrator configures, checked when it is saved: an admin-chosen URI and the defaults
+ * One printer an administrator configures, checked when it is saved: an admin-chosen address and the defaults
  * of its jobs.
  */
-export const printerSetting = v.object({
-	id: v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
-	name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)),
-	uri: v.pipe(v.string(), v.trim(), v.regex(/^ipps?:\/\/[^\s]+$/)),
-	defaults: printerDefaultsSchema,
-	userOverridable: v.array(v.picklist(OPTION_KEYS)),
-	/** The groups allowed to print here; none means every user who may print. Admins always may. */
-	allowedGroups: v.optional(v.array(groupName)),
-});
+export const printerSetting = v.pipe(
+	v.object({
+		id: v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,39}$/)),
+		name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)),
+		/** What connects the printer, `<pluginId>/<id>` of a plugin's transport; without it the printer uses IPP. */
+		transport: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(200))),
+		/** An IPP URI, or what the transport asks for. */
+		uri: v.pipe(v.string(), v.trim(), v.maxLength(2000)),
+		defaults: printerDefaultsSchema,
+		userOverridable: v.array(v.picklist(OPTION_KEYS)),
+		/** The groups allowed to print here; none means every user who may print. Admins always may. */
+		allowedGroups: v.optional(v.array(groupName)),
+	}),
+	v.check(
+		({ transport, uri }) =>
+			transport !== undefined || /^ipps?:\/\/[^\s]+$/.test(uri),
+		"An IPP printer needs an ipp:// or ipps:// address",
+	),
+);
 
 /**
  * A printer as the settings store it: the same fields as plain text (the settings form accepts no
@@ -37,6 +47,7 @@ export const printerSetting = v.object({
 export const storedPrinter = v.object({
 	id: v.string(),
 	name: v.pipe(v.string(), v.maxLength(100)),
+	transport: v.optional(v.string()),
 	uri: v.string(),
 	defaults: printOptionsStored,
 	userOverridable: v.array(v.string()),
@@ -66,10 +77,14 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:printer",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
+	hookPoints: [
+		{ name: "job.before-queue", modes: ["before"] },
+		{ name: "job.queued", modes: ["after"] },
+	],
 	// Printing checks the protocol read permissions through the PDF export, for the version asked for; these
 	// two permissions cover the printer itself.
 	permissions: [

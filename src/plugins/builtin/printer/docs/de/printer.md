@@ -45,6 +45,8 @@ Administratorinnen und Administratoren fügen Drucker im Abschnitt **Drucker** d
 4. Nenne die **erlaubten Gruppen**, wenn dort nicht alle drucken dürfen. Die Namen werden genau verglichen, wie in den Zugriffslisten der Sitzungsarten. Administratorinnen und Administratoren dürfen immer drucken.
 5. Speichere und benutze dann **Verbindung prüfen** und **Testseite drucken**.
 
+Plugins können weitere Wege zu einem Drucker ergänzen, etwa einen Druckdienst im Web. Dann hat jeder Drucker eine Auswahl seiner **Verbindung**, und das Formular fragt statt nach einer IPP-Adresse nach dem, was diese Verbindung braucht. Solange das Plugin ausgeschaltet ist, werden seine Drucker nicht angeboten; wartende Aufträge werden erneut versucht und schlagen dann fehl. Sie gehen nie an einen anderen Drucker.
+
 Mit **IPP-Attribut hinzufügen** bekommt ein Drucker besondere Einstellungen, die er versteht, zum Beispiel ein Ausgabefach. Sie werden mit jedem Auftrag dieses Druckers gesendet.
 
 Tingbok spricht nur die Drucker an, die hier eingerichtet sind. Adressen selbst eingeben kann niemand sonst.
@@ -57,3 +59,11 @@ Ein Drucker mit einer privaten Netzadresse (etwa `192.168.…`) wird abgelehnt, 
 - **Drucker verwalten**: Administratorinnen und Administratoren.
 
 Jeder Druckauftrag steht im Prüfprotokoll.
+
+## Für andere Plugins
+
+Plugins drucken über die Exporte von `builtin:printer`: `printDocument` druckt ein Protokoll oder einen Block, `printPdf` ein beliebiges PDF. Für den Auftrag einer angemeldeten Person gelten dieselben Regeln wie im Druckdialog, und er steht in ihrer Auftragsliste; ein Auftrag, den ein Plugin als System einreiht, steht in keiner. Ein so gedrucktes PDF lässt sich aus der Liste nicht noch einmal drucken. `jobStatus` sagt, wie es um einen Auftrag steht: einer Person für ihre eigenen, dem System für alle.
+
+Ein Handler von `builtin:printer/job.before-queue` sieht jeden neuen Auftrag, bevor er gespeichert wird, auch die Testseite. Er kann Namen, Optionen und Dokument ändern oder den Auftrag mit einem `HookAbort` ablehnen, dessen Grund angezeigt wird. `builtin:printer/job.queued` und die Ereignisse `builtin:printer/job.completed` und `builtin:printer/job.failed` melden, was daraus wurde.
+
+`registerTransport` ergänzt einen Weg zu Druckern. Die Anleitung zur Plugin-Entwicklung zeigt ihn.
