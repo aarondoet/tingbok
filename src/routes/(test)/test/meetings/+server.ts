@@ -43,6 +43,7 @@ const call = async (url: URL, plugin: string, name: string) =>
  * and answers its status. `?op=type-settings&type=<id>&patch=<JSON>` writes a meeting type's settings.
  * `?op=rename&type=<id>&name=<name>` saves its settings with another name, as the settings form does.
  * `?op=access&type=<id>&public=<a,b>` replaces its access lists by these groups on the public one, as the admin form does.
+ * `?op=changed&protocol=<id>&type=<id>` reports a change of the protocol's front matter from this instance, as an edit does.
  * `?op=approval&input=<JSON>` sets a protocol's approval on this instance through the plugin's `setApproval`
  * action, as the system, and answers the approval.
  * `?op=action&plugin=<id>&name=<action>&input=<JSON>` calls an action of any plugin on this instance, as the system.
@@ -96,6 +97,18 @@ async function handle(url: URL) {
 						manage: [],
 					},
 					{ hooks: hookEngine.core, actor: { kind: "system" } },
+				),
+			);
+			return json({ ok: true, marker: MARKER });
+		}
+		case "changed": {
+			const protocolId = url.searchParams.get("protocol") ?? "";
+			const typeId = url.searchParams.get("type") ?? "";
+			await db().transaction((tx) =>
+				hookEngine.core.run(
+					"protocol.update-meta",
+					{ protocolId, typeId },
+					{ tx },
 				),
 			);
 			return json({ ok: true, marker: MARKER });

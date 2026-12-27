@@ -1,0 +1,108 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "d932a1a5-9908-411e-9b63-8e76adc6fe90",
+	"prevIds": ["6872e662-561b-4d50-b739-8ca28d6fa659"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_meetings", "scheduled"],
+			"writes": [
+				"s|tbl|plugin_builtin_meetings.scheduled",
+				"n|tbl|plugin_builtin_meetings.scheduled",
+				"e|tbl|plugin_builtin_meetings.scheduled",
+				"n|rel|plugin_builtin_meetings.scheduled",
+				"n|type|plugin_builtin_meetings.scheduled",
+				"n|rel|plugin_builtin_meetings.scheduled_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_meetings"]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"name": "scheduled",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "scheduled",
+				"name": "protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "scheduled",
+				"name": "type_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "scheduled",
+				"name": "date",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "scheduled",
+				"name": "location",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_meetings",
+				"table": "scheduled",
+				"name": "scheduled_pkey",
+				"columns": ["protocol_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		}
+	]
+}

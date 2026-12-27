@@ -66,7 +66,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.10.2",
+	version: "0.11.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -81,7 +81,12 @@ export default definePlugin({
 		},
 	},
 	// Another plugin may supply the online meeting URL of a meeting (one that runs the rooms).
-	hookPoints: [{ name: "meeting.url", modes: ["resolve"] }],
+	// Another may object to an approval of minutes.
+	hookPoints: [
+		{ name: "meeting.url", modes: ["resolve"] },
+		{ name: "protocol.before-approve", modes: ["collect"] },
+	],
+	slots: [{ name: "meeting.card" }, { name: "approval.panel" }],
 	permissions: [
 		{
 			id: "builtin:meetings.read",

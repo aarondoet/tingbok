@@ -33,6 +33,15 @@ export const meeting = meetingsSchema.table("meeting", {
 	url: text("url"),
 });
 
+/** What was last announced of each planned protocol's meeting (`schedule.ts`); a row lives as long as it is planned. */
+export const scheduled = meetingsSchema.table("scheduled", {
+	protocolId: text("protocol_id").primaryKey(),
+	typeId: text("type_id").notNull(),
+	/** `YYYY-MM-DD` or `YYYY-MM-DD HH:mm`. */
+	date: text("date").notNull(),
+	location: text("location"),
+});
+
 /**
  * The approval of a protocol's minutes, a fact beside its frozen text. `kind` is `meeting` (approved on
  * `approvedOn`, optionally at `approvingProtocolId`), `circulation` (with an optional `reference`) or null: not

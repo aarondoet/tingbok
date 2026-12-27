@@ -8,10 +8,15 @@
  * instances (an editor and a motion's event, say) never interleave their read and write. Each change that differs
  * is audited and emits `protocol.approval-changed` (metadata only) in the same transaction.
  */
-import type { PluginDb, PluginExports } from "@tingbok/plugin-sdk";
+import {
+	ActionAbort,
+	type PluginDb,
+	type PluginExports,
+} from "@tingbok/plugin-sdk";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { approval } from "./schema.ts";
+import type { ApprovalDenial, ApprovalRequest } from "./types.ts";
 
 export type ApprovalRow = typeof approval.$inferSelect;
 
@@ -52,6 +57,8 @@ export interface ApprovalPorts {
 	motions():
 		| Pick<NonNullable<PluginExports["builtin:motions"]>, "decisionOf">
 		| undefined;
+	/** The first reason another plugin gives against an approval. */
+	refusalOf(request: ApprovalRequest): Promise<ApprovalDenial | undefined>;
 	emit(tx: PluginDb, event: ApprovalEvent): Promise<void>;
 	audit(
 		tx: PluginDb,
@@ -204,6 +211,52 @@ async function write(
 	return state;
 }
 
+/** What another plugin has against the new values, when they approve something that was not approved like this. */
+async function denialOf(
+	ports: ApprovalPorts,
+	protocolId: string,
+	by: ApprovalRequest["by"],
+	before: ApprovalRow | undefined,
+	next: Values,
+): Promise<ApprovalDenial | undefined> {
+	if (next.kind === null) return undefined;
+	if (before && JSON.stringify(valuesOf(before)) === JSON.stringify(next)) {
+		return undefined;
+	}
+	return ports.refusalOf(requestOf(protocolId, by, next));
+}
+
+/** An approval as `protocol.before-approve` describes it. */
+function requestOf(
+	protocolId: string,
+	by: ApprovalRequest["by"],
+	next: Values,
+): ApprovalRequest {
+	return {
+		protocolId,
+		by,
+		kind: next.kind as ApprovalRequest["kind"],
+		...(next.approvedOn === null ? {} : { date: next.approvedOn }),
+		...(next.approvingProtocolId === null
+			? {}
+			: { approvingProtocolId: next.approvingProtocolId }),
+		...(next.motionId === null ? {} : { motionId: next.motionId }),
+	};
+}
+
+/**
+ * Why the minutes are not approved although their approval motion is accepted: what another plugin has against it.
+ */
+export async function refusedMotion(
+	ports: ApprovalPorts,
+	protocolId: string,
+	row: ApprovalRow | undefined,
+): Promise<ApprovalDenial | undefined> {
+	if (row?.kind !== null || row.motionId === null) return undefined;
+	const next = await followed(ports, protocolId, row.motionId, row);
+	return denialOf(ports, protocolId, "motion", row, next);
+}
+
 /** The values of an approval that follows `motionId`, from the motion's decision. */
 async function followed(
 	ports: ApprovalPorts,
@@ -241,14 +294,18 @@ async function hashOf(
 
 /**
  * Sets a protocol's approval, in the caller's transaction (an action's). The caller checks the rights and that the
- * protocol is published.
+ * protocol is published. Throws the reason of a plugin that objects.
  */
 export async function setApproval(
 	ports: ApprovalPorts,
 	tx: PluginDb,
-	input: { protocolId: string; change: ApprovalChange },
+	input: {
+		protocolId: string;
+		change: ApprovalChange;
+		by: ApprovalRequest["by"];
+	},
 ): Promise<ApprovalState> {
-	const { protocolId, change } = input;
+	const { protocolId, change, by } = input;
 	await lock(tx, protocolId);
 	const before = await readApproval(tx, protocolId);
 	let next: Values;
@@ -277,6 +334,8 @@ export async function setApproval(
 			};
 			break;
 	}
+	const denial = await denialOf(ports, protocolId, by, before, next);
+	if (denial !== undefined) throw new ActionAbort(denial.reason);
 	return write(ports, tx, protocolId, before, next);
 }
 
@@ -319,7 +378,16 @@ export async function followMotions(
 				before.motionId!,
 				before,
 			);
-			await write(ports, tx, before.protocolId, before, next);
+			// With an objection the minutes wait: the link stays, and the panel shows the reason.
+			const { protocolId, motionId } = before;
+			const denial = await denialOf(ports, protocolId, "motion", before, next);
+			await write(
+				ports,
+				tx,
+				protocolId,
+				before,
+				denial === undefined ? next : { ...EMPTY, motionId },
+			);
 		},
 	);
 }

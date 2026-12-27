@@ -75,7 +75,9 @@ export interface MeetingPorts {
 }
 
 /** Today in the instance zone. */
-async function todayOf(ports: MeetingPorts): Promise<Temporal.PlainDate> {
+export async function todayOf(
+	ports: MeetingPorts,
+): Promise<Temporal.PlainDate> {
 	return ports
 		.now()
 		.toZonedDateTimeISO(await ports.timeZone())
@@ -463,7 +465,7 @@ export async function audienceOf(
 }
 
 /** The location a protocol's front matter names (the `location` key the plugin claims), if any. */
-async function locationOf(
+export async function locationOf(
 	ports: MeetingPorts,
 	protocolId: string,
 ): Promise<string | undefined> {

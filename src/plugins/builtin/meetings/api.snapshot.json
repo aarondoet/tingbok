@@ -10,13 +10,18 @@
 		},
 		"components": {},
 		"events": {
+			"meeting.cancelled": "event",
+			"meeting.moved": "event",
+			"meeting.planned": "event",
 			"protocol.approval-changed": "event"
 		},
 		"exports": {
 			"client": {},
 			"server": {
+				"approvalOf": "(protocolId: string) => Promise<MinutesApproval | undefined>",
 				"approveByCirculation": "(protocolId: string, reference?: string | undefined) => Promise<{ approved: boolean; }>",
-				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>"
+				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
+				"upcoming": "(options?: { typeId?: string | undefined; limit?: number | undefined; } | undefined) => Promise<UpcomingMeeting[]>"
 			}
 		},
 		"frontmatter": {
@@ -33,6 +38,12 @@
 					"resolve"
 				],
 				"name": "meeting.url"
+			},
+			"protocol.before-approve": {
+				"modes": [
+					"collect"
+				],
+				"name": "protocol.before-approve"
 			}
 		},
 		"permissions": {
@@ -100,7 +111,14 @@
 				"schema": "object"
 			}
 		},
-		"slots": {},
+		"slots": {
+			"approval.panel": {
+				"name": "approval.panel"
+			},
+			"meeting.card": {
+				"name": "meeting.card"
+			}
+		},
 		"syntax": {
 			"bare": "yaml",
 			"body": "markdown",
@@ -160,5 +178,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.10.2"
+	"version": "0.11.0"
 }

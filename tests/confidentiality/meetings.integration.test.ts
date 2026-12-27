@@ -21,6 +21,7 @@ import { sampleMessages } from "../helpers/plugin-samples.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import en from "../../src/plugins/builtin/meetings/messages/en.json" with { type: "json" };
 import { meeting } from "../../src/plugins/builtin/meetings/schema.ts";
+import type { MeetingsExports } from "../../src/plugins/builtin/meetings/types.ts";
 import { ALL_INTERNAL_MARKERS, PUBLIC_MARKER } from "./fixtures.ts";
 
 vi.mock("../../src/plugins/builtin/meetings/i18n.gen.js", () =>
@@ -224,6 +225,38 @@ describe("confidentiality of the meetings read paths", () => {
 		// raw-sql: the plugin's own outbox (the webhook payloads), read as the migrating login.
 		const events =
 			await host.admin`SELECT payload FROM plugin_builtin_meetings._outbox WHERE name = 'builtin:meetings/protocol.approval-changed'`;
+		expect(events).toHaveLength(1);
+		expect(markersIn(events)).toEqual([]);
+	});
+
+	it("other plugins that act for a reader get the state of an approval only, never its reference", async () => {
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		// The approval of the test before: by circulation, with a reference full of internal markers.
+		expect(markersIn(await api.approvalOf(APPROVED))).not.toEqual([]);
+		const seen = await host.as({ kind: "user", id: "reader" }, () =>
+			api.approvalOf(APPROVED),
+		);
+		expect(seen).toEqual({ state: "circulation", stale: false });
+	});
+
+	it("the upcoming meetings of other plugins and the events of a meeting carry no internal marker", async () => {
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		const seen = await host.as({ kind: "user", id: "reader" }, () =>
+			api.upcoming(),
+		);
+		expect(seen.map(({ title }) => title)).toContain(PUBLIC_MARKER);
+		expect(markersIn(seen)).toEqual([]);
+		expect(seen.filter((found) => "url" in found)).toEqual([]);
+
+		await host.hooks.core.run(
+			"protocol.create",
+			{ protocolId: seen[0]!.protocolId, typeId: BOARD } as never,
+			{ tx: TX },
+		);
+		await host.deliverEvents();
+		// raw-sql: the plugin's own outbox (the webhook payloads), read as the migrating login.
+		const events =
+			await host.admin`SELECT payload FROM plugin_builtin_meetings._outbox WHERE name = 'builtin:meetings/meeting.planned'`;
 		expect(events).toHaveLength(1);
 		expect(markersIn(events)).toEqual([]);
 	});

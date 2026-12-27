@@ -61,6 +61,10 @@
 	"approval_badge_stale": "Protokoll genehmigt am {$date :date}, seitdem aber geändert",
 	"approval_badge_circulation": "Protokoll im Umlaufverfahren genehmigt",
 	"approval_badge_circulation_stale": "Protokoll im Umlaufverfahren genehmigt, seitdem aber geändert",
+	"approval_refused": {
+		"message": "Der Antrag wurde angenommen, aber das Protokoll ist nicht genehmigt: {$reason}",
+		"description": "Shown in the approval panel when another plugin refused what the approval motion would have done. {$reason} is a sentence of that plugin."
+	},
 	"approval_error_not_published": "Nur ein veröffentlichtes Protokoll kann genehmigt werden.",
 	"approval_error_date_before": "Die Genehmigung kann nicht vor der Sitzung liegen.",
 	"approval_error_protocol": "Wähle ein späteres Protokoll derselben Sitzungsart.",

@@ -6,7 +6,7 @@
 	shows the state. The server checks every change again.
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import { Slot, usePluginActions } from "@tingbok/plugin-sdk/client";
 	import { Temporal } from "@tingbok/plugin-sdk/time";
 	import {
 		Alert,
@@ -136,7 +136,7 @@
 		saving = true;
 		try {
 			const approval = await actions.setApproval(input);
-			form = { ...form!, approval };
+			form = { ...form!, approval, refusal: undefined };
 			fill(approval);
 			saved = true;
 		} catch (thrown) {
@@ -193,6 +193,11 @@
 			<P role="status">{m.approval_loading()}</P>
 		{:else}
 			<P>{currentText(form.approval)}</P>
+			{#if form.refusal !== undefined}
+				<Alert kind="warning">
+					{m.approval_refused({ reason: form.refusal })}
+				</Alert>
+			{/if}
 			{#if form.approval.stale}
 				<Alert kind="warning">{m.approval_stale_hint()}</Alert>
 			{/if}
@@ -276,6 +281,10 @@
 					<Button type="submit" disabled={saving}>{m.approval_save()}</Button>
 				</div>
 			</form>
+			<Slot
+				name="builtin:meetings/approval.panel"
+				props={{ protocolId, state: form.approval.state }}
+			/>
 		{/if}
 	</section>
 	{#if clearing !== undefined}

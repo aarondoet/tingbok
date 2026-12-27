@@ -79,6 +79,10 @@
 		"message": "Minutes approved by circulation, but changed since",
 		"description": "Badge under the title of a protocol that was republished with another text after its minutes were approved by circulation."
 	},
+	"approval_refused": {
+		"message": "The motion was accepted, but the minutes are not approved: {$reason}",
+		"description": "Shown in the approval panel when another plugin refused what the approval motion would have done. {$reason} is a sentence of that plugin."
+	},
 	"approval_error_not_published": {
 		"message": "Only the minutes of a published protocol can be approved.",
 		"description": "Error when an editor sets the approval of a protocol that is not published."

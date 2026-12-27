@@ -1,16 +1,22 @@
-import { AccessDenied, ActionAbort, defineServer } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	defineServer,
+	type I18nKey,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG, isSuppliedUrl } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
-import { meetingsIn } from "./model.ts";
+import { dateText, meetingsIn } from "./model.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type MeetingCalendar,
 	type MeetingPorts,
 	ensureRecurrences,
 	EVENT_SETTINGS,
+	locationOf,
 	meetingUrlOf,
 	nextMeetingsOf,
 	upcomingMeetingsOf,
@@ -19,10 +25,17 @@ import {
 	reconcileCompiled,
 	refreshUpcomingEvents,
 	removeProtocolEvent,
+	todayOf,
 } from "./service.ts";
-import { MEETING_SEQUENCE } from "./schema.ts";
+import { followSchedule, type SchedulePorts } from "./schedule.ts";
+import { meeting, MEETING_SEQUENCE } from "./schema.ts";
 import { m } from "./i18n.gen.js";
-import type { MeetingsExports } from "./types.ts";
+import type {
+	ApprovalDenial,
+	MeetingsExports,
+	MinutesApproval,
+	UpcomingMeeting,
+} from "./types.ts";
 import {
 	APPROVAL_REFERENCE_MAX,
 	type ApprovalPorts,
@@ -30,6 +43,7 @@ import {
 	followMotions,
 	forgetProtocol,
 	readApproval,
+	refusedMotion,
 	setApproval,
 	stateOf,
 } from "./approval.ts";
@@ -58,6 +72,9 @@ const circulationReference = v.optional(
 		v.transform((text) => (text === "" ? undefined : text)),
 	),
 );
+
+/** The text of a message another plugin gave as a reason. */
+const textOf = (reason: I18nKey) => (reason as unknown as () => string)();
 
 /** An approval as the editors' panel reads it. */
 const approvalOutput = v.object({
@@ -119,6 +136,8 @@ const declared = {
 			/** The protocol's date: an approval is never earlier. */
 			minDate: v.string(),
 			approval: approvalOutput,
+			/** What a plugin has against the approval that the accepted motion would give. */
+			refusal: v.optional(v.string()),
 			/** The later protocols of the type the editor may read. */
 			protocols: v.array(
 				v.object({
@@ -192,6 +211,30 @@ const declared = {
 		}),
 	},
 };
+
+/** When and where a meeting takes place, as its events name it. */
+const place = {
+	/** `YYYY-MM-DD` or `YYYY-MM-DD HH:mm`. */
+	date: v.string(),
+	location: v.optional(v.string()),
+};
+const plannedEvent = v.object({
+	protocolId: v.string(),
+	typeId: v.string(),
+	...place,
+});
+
+/** What `upcoming` takes. */
+const upcomingOptions = v.optional(
+	v.object({
+		typeId: v.optional(v.string()),
+		limit: v.optional(
+			v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(200)),
+			50,
+		),
+	}),
+	{},
+);
 
 export default defineServer({
 	manifest,
@@ -267,6 +310,42 @@ export default defineServer({
 			)) as unknown as { n: number | string }[];
 			return `N-${Number(rows[0]!.n)}`;
 		});
+
+		// -- What other plugins hear about the meetings still to come --------------------------------------
+
+		const planned = ctx.events.define("meeting.planned", plannedEvent);
+		const moved = ctx.events.define(
+			"meeting.moved",
+			v.object({ ...plannedEvent.entries, from: v.object(place) }),
+		);
+		const cancelled = ctx.events.define("meeting.cancelled", plannedEvent);
+		const schedule = (): SchedulePorts => ({
+			db: ctx.db,
+			current: async (protocolId) => {
+				const summary = await ctx.protocols.get(protocolId);
+				if (summary === undefined) return undefined;
+				if (summary.status !== "planned") return "started";
+				const location = await locationOf(ports(), protocolId);
+				return {
+					protocolId,
+					typeId: summary.typeId,
+					date: dateText(summary.date),
+					...(location === undefined ? {} : { location }),
+				};
+			},
+			planned: (tx, event) => planned.emit(tx, event),
+			moved: (tx, event) => moved.emit(tx, event),
+			cancelled: (tx, event) => cancelled.emit(tx, event),
+		});
+		const follow = ({ protocolId }: { protocolId?: string }) =>
+			protocolId === undefined
+				? undefined
+				: followSchedule(schedule(), protocolId);
+		const id = "schedule";
+		ctx.hooks.after("protocol.create", follow, { id });
+		ctx.hooks.after("protocol.update-meta", follow, { id });
+		ctx.hooks.after("protocol.status-change", follow, { id });
+		ctx.hooks.after("protocol.delete", follow, { id });
 
 		// Every compile and publish reads the meeting blocks of the public text, which holds them all: a meeting block
 		// in an internal part is refused by the nesting rules.
@@ -367,11 +446,29 @@ export default defineServer({
 				approvingProtocolId: v.optional(v.string()),
 			}),
 		);
+		const beforeApprove = ctx.hooks.defineHook(
+			"protocol.before-approve",
+			v.object({
+				protocolId: v.string(),
+				by: v.picklist(["user", "plugin", "motion"]),
+				kind: v.picklist(["meeting", "circulation"]),
+				date: v.optional(v.string()),
+				approvingProtocolId: v.optional(v.string()),
+				motionId: v.optional(v.string()),
+			}),
+		);
 		const approvals = (db: ApprovalPorts["db"] = ctx.db): ApprovalPorts => ({
 			db,
 			publicText: (protocolId) =>
 				ctx.protocols.readText(protocolId, { version: "public" }),
 			motions: () => ctx.plugins.get("builtin:motions"),
+			refusalOf: async (request) => {
+				const [denial] = (await ctx.hooks.run(
+					beforeApprove as never,
+					request as never,
+				)) as unknown as ApprovalDenial[];
+				return denial;
+			},
 			emit: (tx, event) => approvalChanged.emit(tx, event),
 			audit: (tx, entry) => ctx.audit.write(tx, entry),
 		});
@@ -471,11 +568,14 @@ export default defineServer({
 				const motions = await ctx.plugins
 					.get("builtin:motions")
 					?.motionsOfType({ typeId: summary!.typeId, from: minDate });
+				const row = await readApproval(db, protocolId);
+				const refused = await refusedMotion(approvals(db), protocolId, row);
 				return {
 					published: summary!.status === "published",
 					minDate,
 					// The reference text goes to editors only, which this action requires.
-					approval: stateOf(await readApproval(db, protocolId)),
+					approval: stateOf(row),
+					...(refused === undefined ? {} : { refusal: textOf(refused.reason) }),
 					protocols,
 					...(motions === undefined ? {} : { motions }),
 				};
@@ -491,7 +591,11 @@ export default defineServer({
 				const refusal = await refusalOf(input, summary);
 				if (refusal !== undefined) throw new ActionAbort(refusal);
 				const { protocolId, ...change } = input;
-				return setApproval(approvals(db), db, { protocolId, change });
+				return setApproval(approvals(db), db, {
+					protocolId,
+					change,
+					by: "user",
+				});
 			},
 		});
 
@@ -537,8 +641,61 @@ export default defineServer({
 			},
 		});
 
-		// What `builtin:mail` reads for the ICS of an invitation: the online meeting URL of a protocol.
+		// The API of other plugins; `builtin:mail` reads the online meeting URL for the ICS of an invitation.
 		const exported: MeetingsExports = {
+			approvalOf: async (protocolId): Promise<MinutesApproval | undefined> => {
+				const summary = await ctx.protocols.get(protocolId);
+				if (summary?.status !== "published") return undefined;
+				const state = stateOf(await readApproval(ctx.db, protocolId));
+				if (await ctx.access.canEdit(protocolId)) return state;
+				// A reader knows what the badge shows.
+				const { state: is } = state;
+				if (is === "unapproved") return { state: is };
+				if (is === "circulation") return { state: is, stale: state.stale };
+				const { date, stale, approvingProtocolId } = state;
+				return {
+					state: is,
+					date,
+					stale,
+					...(approvingProtocolId !== undefined &&
+					(await ctx.access.canRead(approvingProtocolId))
+						? { approvingProtocolId }
+						: {}),
+				};
+			},
+			upcoming: async (options): Promise<UpcomingMeeting[]> => {
+				const { protocols } = await ctx.protocols.find({
+					...v.parse(upcomingOptions, options),
+					status: "planned",
+					dateFrom: await todayOf(ports()),
+				});
+				const links = await ctx.db
+					.select({ id: meeting.plannedProtocolId, title: meeting.title })
+					.from(meeting)
+					.where(
+						inArray(
+							meeting.plannedProtocolId,
+							protocols.map((protocol) => protocol.id),
+						),
+					);
+				const titles = new Map(links.map((link) => [link.id, link.title]));
+				return Promise.all(
+					protocols.map(async ({ id: protocolId, slug, typeId, date }) => {
+						const title = titles.get(protocolId);
+						const location = await locationOf(ports(), protocolId);
+						const url = await exported.meetingUrlOf(protocolId);
+						return {
+							protocolId,
+							slug,
+							typeId,
+							date: dateText(date),
+							...(title == null ? {} : { title }),
+							...(location === undefined ? {} : { location }),
+							...(url === undefined ? {} : { url }),
+						};
+					}),
+				);
+			},
 			meetingUrlOf: async (protocolId: string) =>
 				(await ctx.access.canReadInternal(protocolId))
 					? meetingUrlOf(ports(), protocolId)
@@ -553,6 +710,7 @@ export default defineServer({
 				await ctx.db.transaction((tx) =>
 					setApproval(approvals(tx), tx, {
 						protocolId,
+						by: "plugin",
 						change: {
 							kind: "circulation",
 							...(reference === undefined ? {} : { reference }),
