@@ -54,9 +54,11 @@ Tagt das Gremium regelmäßig, richte die Wiederholung ein: wöchentlich oder mo
 
 ## Regeln
 
-Eine Regel tut für jedes Protokoll einmal etwas zu einem festen Zeitpunkt: vor oder nach dem Beginn, bei der Anlage, nach der Veröffentlichung oder nachdem die Tagesordnung gesperrt wurde. Tingbok selbst kann die **Tagesordnung sperren**. Plugins bringen mehr mit; das Mail-Plugin verschickt zum Beispiel Einladungen.
+Eine Regel tut für jedes Protokoll einmal etwas zu einem festen Zeitpunkt: vor oder nach dem Beginn, bei der Anlage, nach der Veröffentlichung oder nachdem die Tagesordnung gesperrt wurde. Tingbok selbst kann die **Tagesordnung sperren**. Plugins bringen weitere Aktionen mit; das Mail-Plugin verschickt zum Beispiel Einladungen. Sie können auch ergänzen, worauf eine Regel wartet. Eine solche Regel kann für ein Protokoll mehrmals laufen, einmal für jeden Anlass.
 
 Mit der Regel „vor dem Beginn, 2880 Minuten“ wird die Tagesordnung zwei Tage vor der Sitzung gesperrt. Ändert sich das Datum des Protokolls, wandert der Zeitpunkt mit. Eine Regel, die gelaufen ist, läuft für dasselbe Protokoll nicht noch einmal.
+
+Ist ein Plugin ausgeschaltet, bleiben die Regeln, die es brauchen, und sind als inaktiv gekennzeichnet. Sie laufen, sobald das Plugin wieder eingeschaltet ist. Ist das Plugin nicht mehr installiert, wähle für die Regel etwas anderes oder entferne sie.
 
 ## Suchmaschinen und PDF
 

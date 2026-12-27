@@ -54,9 +54,11 @@ The usual start and the usual length are the defaults for new protocols. All tim
 
 ## Rules
 
-A rule does something once for each protocol at a set time: before or after the start, when the protocol is created, after it is published, or after the agenda is locked. Tingbok itself can **lock the agenda**. Plugins add more; the Mail plugin, for example, sends invitations.
+A rule does something once for each protocol at a set time: before or after the start, when the protocol is created, after it is published, or after the agenda is locked. Tingbok itself can **lock the agenda**. Plugins add more actions; the Mail plugin, for example, sends invitations. They can also add things a rule waits for. Such a rule can run several times for a protocol, once for each time it happens.
 
 With a rule "before the start, 2880 minutes", the agenda is locked two days before the meeting. If the date of the protocol changes, the time of the rule moves along. A rule that has run does not run again for the same protocol.
+
+When a plugin is switched off, the rules that need it stay and are marked as inactive. They run once the plugin is back on. When the plugin is no longer installed, choose something else for the rule or remove it.
 
 ## Search engines and PDF
 
