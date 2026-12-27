@@ -234,23 +234,8 @@ jobs:
     needs: build-app
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      DB_HOST: localhost
-      DB_PORT: "5432"
-      DB_NAME: postgres
-      DB_USER: postgres
-      DB_PASSWORD: postgres
+    # No service container: it would run with PostgreSQL's default of 100 connections, too few for several
+    # app instances at once. The tests start their own with more (tests/helpers/postgres-global.ts).
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -446,23 +431,8 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      DB_HOST: localhost
-      DB_PORT: "5432"
-      DB_NAME: postgres
-      DB_USER: postgres
-      DB_PASSWORD: postgres
+    # No service container: it would run with PostgreSQL's default of 100 connections, too few for several
+    # app instances at once. The tests start their own with more (tests/helpers/postgres-global.ts).
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
