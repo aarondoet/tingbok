@@ -4,6 +4,7 @@ import {
 	beforeNavigate,
 	goto,
 	invalidateAll,
+	onNavigate,
 } from "./app-navigation.ts";
 
 describe("the navigation stubs", () => {
@@ -12,5 +13,6 @@ describe("the navigation stubs", () => {
 		await expect(invalidateAll()).resolves.toBeUndefined();
 		expect(beforeNavigate()).toBeUndefined();
 		expect(afterNavigate()).toBeUndefined();
+		expect(onNavigate()).toBeUndefined();
 	});
 });

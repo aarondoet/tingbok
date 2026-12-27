@@ -6,6 +6,7 @@ import {
 	pluginTesting,
 	SHIPPED_CATALOGUE,
 	NAVIGATION_STUB,
+	PATHS_STUB,
 	testingConfig,
 	THEME_STYLESHEET,
 } from "./vite.ts";
@@ -42,14 +43,15 @@ describe("messageModule", () => {
 });
 
 describe("testingConfig", () => {
-	it("aliases SvelteKit's navigation to the shipped no-op stubs", () => {
+	it("aliases SvelteKit's modules of the form to the shipped stubs, and no other", () => {
 		const config = testingConfig() as {
 			resolve: { alias: { find: RegExp; replacement: string }[] };
 		};
-		const [alias] = config.resolve.alias;
-		expect(alias?.find.test("$app/navigation")).toBe(true);
-		expect(alias?.find.test("$app/state")).toBe(false);
-		expect(alias?.replacement).toBe(NAVIGATION_STUB);
+		const stubFor = (id: string) =>
+			config.resolve.alias.find(({ find }) => find.test(id))?.replacement;
+		expect(stubFor("$app/navigation")).toBe(NAVIGATION_STUB);
+		expect(stubFor("$app/paths")).toBe(PATHS_STUB);
+		expect(stubFor("$app/state")).toBeUndefined();
 	});
 
 	it("compiles the SDK's Svelte files instead of loading them in Node", () => {
