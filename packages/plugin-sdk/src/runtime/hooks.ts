@@ -153,6 +153,9 @@ type Registration = {
 	handler: (...args: unknown[]) => unknown;
 };
 
+/** What one handler of a collect point answered, and whose handler it is. */
+export type Answer = { owner: Owner; value: unknown };
+
 /** The part of the record of who acts (`acting.ts`, which needs Node) that calling a handler takes. */
 export type HandlerActing = {
 	asSystem<T>(fn: () => T): T;
@@ -561,18 +564,18 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		return undefined;
 	}
 
-	/** Every handler's result that is not `undefined`, in order; a failing handler is logged and skipped. */
-	async function collect(
-		point: PointKey,
-		payload: unknown,
-	): Promise<unknown[]> {
-		const values: unknown[] = [];
+	/**
+	 * Every handler's result that is not `undefined` with the plugin that gave it, in order; a failing handler
+	 * is logged and skipped.
+	 */
+	async function answers(point: PointKey, payload: unknown): Promise<Answer[]> {
+		const values: Answer[] = [];
 		for (const reg of active(point, "collect")) {
 			try {
 				const value = await guarded(reg, () =>
 					reg.handler(Object.freeze({ ...(payload as object) })),
 				);
-				if (value !== undefined) values.push(value);
+				if (value !== undefined) values.push({ owner: reg.owner, value });
 			} catch (error) {
 				log.error(
 					{
@@ -651,7 +654,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 			case "resolve":
 				return resolve(point, input);
 			case "collect":
-				return collect(point, input);
+				return (await answers(point, input)).map(({ value }) => value);
 			case "wrap": {
 				// The point's `before` handlers run first and share the context with the wrap chain.
 				const patched = (modesOf(point) ?? ALL_MODES).includes("before")
@@ -780,6 +783,9 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		/** Runs a point (core's, a plugin's, or a handle); the same semantics as `Hooks.run`. */
 		run: (point: PointArg, payload: unknown, options?: RunOptions) =>
 			run(keyOf(point), payload, options),
+		/** Runs a collect point like `run`, and says which plugin gave each answer. */
+		answers: (point: PointArg, payload: unknown) =>
+			answers(keyOf(point), payload),
 		/** Whether a handler of this mode runs for the point now (to skip work no handler needs). */
 		has: (point: PointArg, mode: HookMode): boolean =>
 			active(keyOf(point), mode).length > 0,

@@ -128,6 +128,17 @@ describe("the editors of a protocol", () => {
 		expect(rooms.options.at(-1)!.readOnly).toBeUndefined();
 	});
 
+	it("opens the editors while no plugin provides a people directory", async () => {
+		rooms.options.length = 0;
+		const screen = await renderEditors({
+			...base,
+			directory: undefined,
+			canEdit: true,
+		});
+		expect(rooms.options).toHaveLength(1);
+		expect(screen.container.querySelector(".cm-editor")).not.toBeNull();
+	});
+
 	it("collapses and expands every section from the pane bar, and changes the layout", async () => {
 		rooms.options.length = 0;
 		const screen = await renderEditors({ ...base, canEdit: true });

@@ -12,10 +12,10 @@ export type RunDirectoryHook = (
 	payload: Record<never, never>,
 ) => Promise<unknown>;
 
-/** Every provider's directory entries, in the order the providers answered. */
+/** Every provider's directory entries, in the order the providers answered; undefined while no plugin provides any. */
 export async function lintDirectoryFrom(
 	run: RunDirectoryHook,
-): Promise<DirectoryEntry[]> {
+): Promise<DirectoryEntry[] | undefined> {
 	const lists = (await run("lint.directory", {})) as DirectoryEntry[][];
-	return lists.flat();
+	return lists.length === 0 ? undefined : lists.flat();
 }

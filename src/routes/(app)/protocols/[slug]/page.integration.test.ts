@@ -23,6 +23,7 @@ import {
 	stopPermissions,
 } from "#lib/server/permissions/index.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { load } from "./+page.server.ts";
 import { noHooks } from "../../../../../tests/helpers/hooks.ts";
 
@@ -192,6 +193,25 @@ describe("the protocol page", () => {
 		}
 	});
 
+	it("gives the people directory to those who may edit, and never to other readers", async () => {
+		const { run } = hookEngine.core;
+		const ada = { name: "Ada Directory" };
+		const answering = vi
+			.spyOn(hookEngine.core, "run")
+			.mockImplementation(((point: never, payload: never, options: never) =>
+				point === "lint.directory"
+					? Promise.resolve([[ada]])
+					: run(point, payload, options)) as never);
+		try {
+			expect((await loadFor(editor, slug)).directory).toEqual([ada]);
+			const read = await loadFor(member, slug);
+			expect(read.directory).toEqual([]);
+			expect(JSON.stringify(read)).not.toContain("Ada Directory");
+		} finally {
+			answering.mockRestore();
+		}
+	});
+
 	it("shows an editor the internal version with the editors and the planned agenda", async () => {
 		const data = await loadFor(editor, slug);
 		expect(data).toMatchObject({
@@ -201,7 +221,6 @@ describe("the protocol page", () => {
 			planned: true,
 			canInternal: true,
 			canEdit: true,
-			directory: expect.any(Array),
 			showPublic: false,
 			openEditors: true,
 			timeZone: expect.any(String),
@@ -287,7 +306,6 @@ describe("the protocol page", () => {
 			canInternal: false,
 			canDelete: false,
 			canEdit: false,
-			directory: [],
 			pluginRules: { settings: {} },
 			actions: [],
 		});

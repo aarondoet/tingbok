@@ -16,7 +16,7 @@
 		"core/archived-reference",
 		"core/unresolved-mention",
 		"core/unresolved-mention",
-		"core/assignees-without-people"
+		"core/unresolved-mention"
 	],
 	"pathological/body-on-result.md": ["core/body-not-allowed"],
 	"pathological/nested-result-in-motion.md": ["core/nesting"],

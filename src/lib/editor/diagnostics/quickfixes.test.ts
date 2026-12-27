@@ -107,18 +107,20 @@ describe("quick fixes of the motion rules", () => {
 			...lint,
 			context: {
 				...lint.context,
-				motions: {
-					categories: [
-						{
-							key: "simple",
-							majorityPlaceholder: false,
-							present: false,
-							members: false,
-						},
-					],
-					type: { majorityPlaceholder: false, proposerGroup: false },
-					available: { present: false, members: false },
-					inheritedCategories: {},
+				data: {
+					"test:motions": {
+						categories: [
+							{
+								key: "simple",
+								majorityPlaceholder: false,
+								present: false,
+								members: false,
+							},
+						],
+						type: { majorityPlaceholder: false, proposerGroup: false },
+						available: { present: false, members: false },
+						inheritedCategories: {},
+					},
 				},
 			},
 		};

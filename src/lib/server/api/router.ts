@@ -42,7 +42,7 @@ export type ApiEnv = {
 	/** The OpenAPI document, built for this request. */
 	document: () => Record<string, unknown>;
 	/** The people directory the lint checks mentions against; loaded only when an operation asks for it. */
-	directory: () => Promise<readonly DirectoryEntry[]>;
+	directory: () => Promise<readonly DirectoryEntry[] | undefined>;
 	/** The IDs the plugins know, as the caller may see them; loaded only when an operation asks. */
 	items: (protocolId: string, actor: Actor) => Promise<LintItems>;
 	/** The writes of the API, each run through the module that owns it. */

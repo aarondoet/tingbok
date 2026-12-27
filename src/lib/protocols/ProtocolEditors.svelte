@@ -66,8 +66,11 @@
 		timeZone: string;
 		/** The protocol's meeting type: its front matter is checked against the type's schema, as publishing checks it. */
 		meetingType: MeetingTypeDefinition;
-		/** The people the lint checks mentions against: their handles, archived ones flagged. */
-		directory: DirectoryEntry[];
+		/**
+		 * The people the lint checks mentions against: their handles, archived ones flagged. Absent while no
+		 * plugin provides a directory.
+		 */
+		directory: DirectoryEntry[] | undefined;
 		/** The `#tag` names the editor may complete: the tags of the protocols it may read internally. */
 		tags: string[];
 		/** The IDs the plugins know, for the lint of unknown and reopened items. */
@@ -182,7 +185,7 @@
 	}
 	/** The completions of the source editor: `@person` from the people directory, `#tag` from the protocols' tags. */
 	const completionSources = $derived([
-		personSource(directory),
+		personSource(directory ?? []),
 		tagSource(tags),
 	]);
 	/** What the plugins' lint rules read: the protocol, its type and the plugins' settings. */

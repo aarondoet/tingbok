@@ -125,22 +125,24 @@ function motionOptions(): Partial<LintOptions> {
 		]),
 		context: {
 			...context,
-			motions: {
-				categories: [
-					{
-						key: "count",
-						majorityPlaceholder: true,
-						present: true,
-						members: false,
-					},
-				],
-				type: { majorityPlaceholder: true, proposerGroup: false },
-				available: { present: false, members: false },
-				people: [
-					{ handle: "anna", name: "Anna", kind: "member" },
-					{ handle: "gus", name: "Gus", kind: "guest" },
-				],
-				inheritedCategories: {},
+			data: {
+				"builtin:motions": {
+					categories: [
+						{
+							key: "count",
+							majorityPlaceholder: true,
+							present: true,
+							members: false,
+						},
+					],
+					type: { majorityPlaceholder: true, proposerGroup: false },
+					available: { present: false, members: false },
+					people: [
+						{ handle: "anna", name: "Anna", kind: "member" },
+						{ handle: "gus", name: "Gus", kind: "guest" },
+					],
+					inheritedCategories: {},
+				},
 			},
 		},
 	};
@@ -315,7 +317,10 @@ const FIXTURES: readonly {
 		ruleId: "core/assignees-without-people",
 		text: TWO("- [ ] x {assignees=anna}"),
 		expected: 2,
-		extra: todoOptions(),
+		extra: {
+			...todoOptions(),
+			context: { ...context, directory: undefined },
+		},
 	},
 	{
 		ruleId: "core/reminder-relative",
@@ -689,6 +694,13 @@ describe("empty context data", () => {
 		const ids = lintWhole(text).map((d) => d.ruleId);
 		expect(ids).not.toContain("core/unknown-id");
 		expect(ids).not.toContain("core/unresolved-mention");
+	});
+
+	it("reports a mention while no plugin knows any people", () => {
+		const ids = lintWhole("## One\n\nAsk @anna.\n", {
+			context: { ...context, directory: undefined },
+		}).map((d) => d.ruleId);
+		expect(ids).toContain("core/unresolved-mention");
 	});
 });
 

@@ -129,23 +129,26 @@ const context: LintContext = {
 	knownNamespaces: ["Z"],
 	// A protocol of the same type dated like `pathological/date-ambiguous.md`.
 	sameDate: [{ protocolId: "earlier", date: "2031-02-03 09:15" }],
-	motions: {
-		categories: [
-			{
-				key: "count",
-				majorityPlaceholder: true,
-				present: true,
-				members: false,
-			},
-		],
-		type: { majorityPlaceholder: true, proposerGroup: false },
-		available: { present: false, members: false },
-		people: [
-			{ handle: "carla", name: "Carla", kind: "member" },
-			{ handle: "gus", name: "Gus", kind: "guest" },
-		],
-		inheritedCategories: {},
+	data: {
+		"test:motions": {
+			categories: [
+				{
+					key: "count",
+					majorityPlaceholder: true,
+					present: true,
+					members: false,
+				},
+			],
+			type: { majorityPlaceholder: true, proposerGroup: false },
+			available: { present: false, members: false },
+			people: [
+				{ handle: "carla", name: "Carla", kind: "member" },
+				{ handle: "gus", name: "Gus", kind: "guest" },
+			],
+			inheritedCategories: {},
+		},
 	},
+
 	now: Temporal.Instant.from("2026-12-09T10:00:00Z"),
 	// The protocols of the realistic folder embed these two pictures; `plan.png` is deliberately not one.
 	attachments: [
@@ -173,20 +176,21 @@ function listCorpus(): string[] {
 const options: LintOptions = { registry, context, meetingType, claims };
 
 /**
- * The pathological files run without the people plugin, so their assignees are reported. The realistic files
- * and the variants run with it, and their assignees are all in the directory.
+ * The pathological files run without a people directory, so their assignees are reported, except the one about
+ * mentions, which needs one. The realistic files and the variants have one that holds all their assignees.
  */
+const withoutPeople: LintOptions = {
+	...options,
+	context: { ...context, directory: undefined },
+};
 const withPeople: LintOptions = {
 	...options,
-	registry: createSyntaxRegistry([
-		...registrations,
-		{ pluginId: "builtin:people", contribution: {} },
-	]),
 	context: { ...context, directory: assigneeDirectory() },
 };
 
 function optionsFor(path: string): LintOptions {
-	return path.startsWith("pathological/") ? options : withPeople;
+	if (path === "pathological/wiki-links-and-mentions.md") return options;
+	return path.startsWith("pathological/") ? withoutPeople : withPeople;
 }
 
 /** Every handle that a task line of the corpus assigns. */

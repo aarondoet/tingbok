@@ -81,7 +81,7 @@ function rules(
 			attendees: [],
 			earlierOccurrences: [],
 			attachments: [],
-			...(motions === null ? {} : { motions }),
+			...(motions === null ? {} : { data: { "builtin:motions": motions } }),
 		},
 	})
 		.map((diagnostic) => diagnostic.ruleId.replace("core/", ""))
@@ -103,7 +103,7 @@ describe("a motion block without readable fields", () => {
 					attendees: [],
 					earlierOccurrences: [],
 					attachments: [],
-					motions: data(),
+					data: { "builtin:motions": data() },
 				},
 			}),
 		).not.toThrow();
@@ -113,6 +113,54 @@ describe("a motion block without readable fields", () => {
 		expect(
 			rules(block).filter((rule) => /vote|propos|categor|majority/.test(rule)),
 		).toEqual([]);
+	});
+});
+
+describe("the data of the rules", () => {
+	const block = "category: gone";
+
+	it("comes from the plugin that owns the motion block, whichever that is", () => {
+		const text = `## One\n\n\`\`\`motion\n---\n${block}\n---\nShed\n\`\`\`\n`;
+		const other = createSyntaxRegistry([
+			{
+				pluginId: "acme:motions",
+				contribution: {
+					lang: "motion",
+					bare: "markdown",
+					body: "markdown",
+					schema: v.looseObject({}),
+				},
+			},
+		]);
+		const found = (given: Record<string, unknown>) =>
+			lint(parse(text, other.parseOptions), text, {
+				registry: other,
+				context: {
+					locale: "en",
+					timeZone: "UTC",
+					attendees: [],
+					earlierOccurrences: [],
+					attachments: [],
+					data: given,
+				},
+			}).map((diagnostic) => diagnostic.ruleId);
+		expect(found({ "acme:motions": data() })).toContain(
+			"core/unknown-category",
+		);
+		expect(found({ "builtin:motions": data() })).not.toContain(
+			"core/unknown-category",
+		);
+	});
+
+	it.each([
+		"text",
+		null,
+		{},
+		{ categories: [] },
+		{ categories: [], type: {} },
+		{ categories: [], type: {}, available: {} },
+	])("is not used when it is something else (%j)", (given) => {
+		expect(rules(block, given as never)).not.toContain("unknown-category");
 	});
 });
 

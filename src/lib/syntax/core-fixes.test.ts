@@ -110,7 +110,6 @@ function fixContext(
 		now?: string;
 		draftedAt?: string;
 		lint?: Partial<LintContext>;
-		categories?: string[];
 	} = {},
 ) {
 	const lint = lintContext(options.lint);
@@ -135,9 +134,26 @@ function fixContext(
 		vocabulary: vocabularyOf({
 			registry,
 			meetingType,
-			categories: options.categories,
+			data: lint.data,
 		}),
 	});
+}
+
+/** What the plugin of the `motion` block gives the lint, with these categories. */
+function withCategories(keys: string[]) {
+	const categories = keys.map((key) => ({
+		key,
+		majorityPlaceholder: false,
+		present: false,
+		members: false,
+	}));
+	const motions = {
+		categories,
+		type: { majorityPlaceholder: false, proposerGroup: false },
+		available: { present: false, members: false },
+		inheritedCategories: {},
+	};
+	return { lint: { data: { "test:motions": motions } } };
 }
 
 /** Lints a text with the test registry. */
@@ -436,6 +452,12 @@ describe("core/unknown-status", () => {
 });
 
 describe("core/unresolved-mention", () => {
+	it("knows nobody to suggest while no plugin provides a directory", () => {
+		const context = fixContext({ lint: { directory: undefined } });
+		expect(context.directory).toEqual([]);
+		expect(context.data).toEqual({});
+	});
+
 	it("replaces a mention with the close handle of the directory, archived people left out", () => {
 		const text = "Hello @anan and @zed\n";
 		const diagnostic = byHand(text, "@anan", "core/unresolved-mention", {
@@ -461,7 +483,7 @@ describe("core/unknown-category and core/unknown-proposer", () => {
 			field: "category",
 			value: "critcal",
 		});
-		const context = fixContext({ categories: ["critical", "formal"] });
+		const context = fixContext(withCategories(["critical", "formal"]));
 		expect(ids(fixesOf(text, diagnostic, context))).toEqual([
 			"replace:critical",
 		]);
@@ -550,7 +572,8 @@ describe("core/unknown-proposer on a list", () => {
 		],
 		inheritedCategories: {},
 	};
-	const context = () => fixContext({ lint: { motions: people } });
+	const context = () =>
+		fixContext({ lint: { data: { "test:motions": people } } });
 	const list =
 		"````motion\n---\ntitle: Budget\nproposers: [Zed, Ann]\n---\n````\n";
 
@@ -676,7 +699,7 @@ describe("providerFor", () => {
 					provider("acme:style/phrase"),
 					diagnostic,
 					{} as never,
-					{} as never,
+					{ settings: {} } as never,
 				),
 			),
 		).toEqual(["one"]);
@@ -827,7 +850,7 @@ describe("core fixes on the edges of their input", () => {
 			value: "budjet",
 		});
 		expect(
-			fixesOf(text, diagnostic, fixContext({ categories: ["budget"] })),
+			fixesOf(text, diagnostic, fixContext(withCategories(["budget"]))),
 		).toEqual([]);
 	});
 

@@ -1,7 +1,7 @@
 /*
  * What the core rules about motions read (`core/majority-placeholder-not-allowed`, `core/unknown-category`,
  * `core/unknown-proposer` and the others), and how a written name finds its person. The plugin that owns the
- * `motion` block answers the `lint.occurrences` point with this data. Pure and isomorphic.
+ * `motion` block gives this as its `data` in the answer to the `lint.occurrences` point. Pure and isomorphic.
  */
 
 /** What one vote category needs, as far as the lint is concerned. */

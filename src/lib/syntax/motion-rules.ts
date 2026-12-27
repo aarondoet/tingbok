@@ -1,16 +1,17 @@
 /*
  * The core rules about motions: the majority placeholder `M`, unknown categories, and the names of
  * proposers and voters against the people registry and the attendees. They run on each `motion` block when
- * the plugin of the block has given its data. Pure and isomorphic.
+ * the plugin that owns the block has given its data, whichever plugin that is. Pure and isomorphic.
  */
 import {
 	attendanceOf,
 	attendeesOf,
+	type LintData,
 	matchPerson,
 	type MotionLintData,
 } from "@tingbok/plugin-sdk";
 import type { Report } from "./item-rules.ts";
-import type { Registration } from "./registry.ts";
+import type { Registration, SyntaxRegistry } from "./registry.ts";
 
 /** The `lang` of the block whose fields these rules read; `decision` is its alias. */
 const MOTION = "motion";
@@ -24,6 +25,33 @@ const textOf = (value: unknown): string | undefined =>
 
 const namesOf = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
+
+const isObject = (value: unknown): boolean =>
+	typeof value === "object" && value !== null;
+
+/** The motion data a plugin gave; undefined when it gave none, or something else. */
+function motionDataFrom(
+	pluginId: string,
+	data: LintData | undefined,
+): MotionLintData | undefined {
+	const given = data?.[pluginId] as MotionLintData | undefined;
+	return isObject(given) &&
+		Array.isArray(given!.categories) &&
+		isObject(given!.type) &&
+		isObject(given!.available) &&
+		isObject(given!.inheritedCategories)
+		? given
+		: undefined;
+}
+
+/** The data of the plugin that owns the `motion` block, when it is enabled and gave some. */
+export function motionDataOf(
+	registry: Pick<SyntaxRegistry, "blockFor">,
+	data: LintData | undefined,
+): MotionLintData | undefined {
+	const owner = registry.blockFor(MOTION);
+	return owner && motionDataFrom(owner.pluginId, data);
+}
 
 /** Where `M` stands in the votes: nowhere, first in the compact form, or anywhere else. */
 function placeholderOf(votes: unknown): "none" | "first" | "misplaced" {
@@ -111,11 +139,13 @@ function checkVoters(
 export function checkMotion(
 	node: Parameters<Report>[1],
 	registration: Registration,
-	motions: MotionLintData,
+	lintData: LintData | undefined,
 	frontMatter: Data,
 	report: Report,
 ): void {
 	if (registration.contribution.lang !== MOTION) return;
+	const motions = motionDataFrom(registration.pluginId, lintData);
+	if (motions === undefined) return;
 	const front = node.frontMatter as { error?: string; data?: Data };
 	if (front.error !== undefined) return;
 	const data = front.data as Data;

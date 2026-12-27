@@ -44,6 +44,7 @@ const context: QuickFixContext = {
 	settings: { phrases: ["asap"] },
 	now: () => Temporal.Instant.from("2026-12-09T10:00:00Z"),
 	directory: [],
+	data: {},
 	attendees: [],
 	earlierOccurrences: [],
 	attachments: [],
@@ -56,6 +57,7 @@ const context: QuickFixContext = {
 		kindOfLang: {},
 		forbiddenAncestors: {},
 		categories: [],
+		proposers: [],
 	},
 };
 

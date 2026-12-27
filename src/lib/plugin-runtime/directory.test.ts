@@ -15,8 +15,8 @@ describe("the lint directory", () => {
 		expect(asked).toEqual([["lint.directory", {}]]);
 	});
 
-	it("is empty when no provider answers", async () => {
-		const run: RunDirectoryHook = async () => [];
-		expect(await lintDirectoryFrom(run)).toEqual([]);
+	it("is empty when the provider knows nobody, and absent without a provider", async () => {
+		expect(await lintDirectoryFrom(async () => [[]])).toEqual([]);
+		expect(await lintDirectoryFrom(async () => [])).toBeUndefined();
 	});
 });

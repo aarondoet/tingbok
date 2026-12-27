@@ -8,6 +8,7 @@
  */
 import type {
 	DateFieldKind,
+	LintData,
 	NodeKind,
 	QuickFixVocabulary,
 } from "@tingbok/plugin-sdk";
@@ -21,6 +22,7 @@ import { CORE_INTERNAL_KIND, isForbidden, kindOf } from "./nesting.ts";
 import type { SyntaxRegistry } from "./registry.ts";
 import { KNOWN_FLAGS } from "./lint.ts";
 import { INTERNAL_LANG } from "./internal.ts";
+import { motionDataOf } from "./motion-rules.ts";
 
 /** The key that every block's front matter claims for suppressions. */
 export const SUPPRESSION_KEY = "lint-ignore";
@@ -87,19 +89,20 @@ function dateFieldsOf(schema: SchemaLike): Record<string, DateFieldKind> {
 export interface VocabularyInput {
 	readonly registry: Pick<
 		SyntaxRegistry,
-		"registrations" | "statuses" | "taskLineOwner" | "nesting"
+		"blockFor" | "registrations" | "statuses" | "taskLineOwner" | "nesting"
 	>;
 	/** The protocol's meeting type. Without it, the protocol keys are the core ones. */
 	readonly meetingType?: MeetingTypeDefinition;
 	/** The front-matter keys of the enabled plugins. */
 	readonly claims?: readonly PluginClaim[];
-	/** The defined motion categories (the motions plugin defines them). */
-	readonly categories?: readonly string[];
+	/** The lint data of the plugins: the one that owns the `motion` block defines the categories and proposers. */
+	readonly data?: LintData;
 }
 
 /** Builds the vocabulary of a registry and a protocol type. */
 export function vocabularyOf(input: VocabularyInput): QuickFixVocabulary {
 	const { registry, meetingType, claims = [] } = input;
+	const motions = motionDataOf(registry, input.data);
 	const protocolKeys = new Set<string>(CORE_KEYS);
 	const protocolDates: Record<string, DateFieldKind> = {
 		date: "either",
@@ -171,6 +174,9 @@ export function vocabularyOf(input: VocabularyInput): QuickFixVocabulary {
 		kindOfLang,
 		...(taskLineKind === undefined ? {} : { taskLineKind }),
 		forbiddenAncestors,
-		categories: [...(input.categories ?? [])],
+		categories: (motions?.categories ?? []).map(({ key }) => key),
+		proposers: (motions?.people ?? [])
+			.filter((person) => person.archived !== true)
+			.map((person) => person.handle ?? person.name),
 	};
 }

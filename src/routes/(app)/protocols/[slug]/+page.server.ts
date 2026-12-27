@@ -109,6 +109,9 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		version: showPublic ? "public" : "internal",
 		actor,
 	});
+	const directory = await lintDirectoryFrom((point, payload) =>
+		hookEngine.core.run(point, payload),
+	);
 	// Internal attachments are listed only for readers who may read internal parts.
 	const attachments = await listAttachments(db(), row.id, {
 		internal: canInternal,
@@ -158,19 +161,15 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 			},
 			{ protocolId: row.id, typeId: row.typeId, actor, page: "app" },
 		),
-		/** The people the editors' lint checks mentions against; only editors get the list. */
-		directory: canEdit
-			? await lintDirectoryFrom((point, payload) =>
-					hookEngine.core.run(point, payload),
-				)
-			: [],
+		/** The people the editors' lint checks mentions against; only editors get the list, others whether there is one. */
+		directory: canEdit ? directory : directory && [],
 		/** The `#tag` names of the protocols the editor may read internally; only editors get them. */
 		tags: canEdit ? await readableTags(db(), policy, actor) : [],
 		/** The IDs the plugins know, for the editors' lint; only editors get them. */
 		items: canEdit
 			? {
 					...(await lintOccurrencesFrom(
-						(point, payload) => hookEngine.core.run(point, payload),
+						(point, payload) => hookEngine.answers(point, payload),
 						row.id,
 						{ kind: "user", id: locals.user.id },
 					)),

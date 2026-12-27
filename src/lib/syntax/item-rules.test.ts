@@ -45,11 +45,6 @@ const motions: Registration = {
 	pluginId: "builtin:motions",
 	contribution: motion,
 };
-const people: Registration = {
-	pluginId: "builtin:people",
-	contribution: {},
-};
-
 const context: LintContext = {
 	locale: "en",
 	timeZone: "Europe/Berlin",
@@ -66,7 +61,7 @@ const context: LintContext = {
 function lint(
 	text: string,
 	extra: Partial<LintContext> = {},
-	registrations: Registration[] = [todos, motions, people],
+	registrations: Registration[] = [todos, motions],
 ) {
 	const registry = createSyntaxRegistry(registrations);
 	return lintRoot(parse(text, registry.parseOptions) as Root, text, {
@@ -156,14 +151,18 @@ describe("assignees", () => {
 		]);
 	});
 
-	it("need the people plugin", () => {
-		expect(lint("- [ ] Call {assignees=anna}\n", {}, [todos])).toEqual([
+	it("need a plugin that provides a people directory, whichever it is", () => {
+		const nobody = { directory: undefined };
+		expect(lint("- [ ] Call {assignees=anna}\n", nobody)).toEqual([
 			"core/assignees-without-people",
 		]);
-		expect(lint("- [ ] Call\n", {}, [todos])).toEqual([]);
-		expect(lint(block('assignees: "anna"'), {}, [todos])).toContain(
+		expect(lint("- [ ] Call\n", nobody)).toEqual([]);
+		expect(lint(block('assignees: "anna"'), nobody)).toContain(
 			"core/assignees-without-people",
 		);
+		expect(lint("- [ ] Call {assignees=anna}\n", { directory: [] })).toEqual([
+			"core/unresolved-mention",
+		]);
 	});
 });
 

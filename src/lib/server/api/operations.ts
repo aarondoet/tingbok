@@ -81,7 +81,7 @@ export type OperationContext = {
 	/** The language of the request, for messages the answer carries. */
 	locale: string;
 	/** The people directory, loaded on demand. */
-	directory: () => Promise<readonly DirectoryEntry[]>;
+	directory: () => Promise<readonly DirectoryEntry[] | undefined>;
 	/** The IDs the plugins know, for this caller, loaded on demand. */
 	items: (protocolId: string, actor: Actor) => Promise<LintItems>;
 	writes: ApiWrites;
@@ -653,9 +653,11 @@ const getDiagnostics: ApiOperation = {
 		const text = await readProtocolText(ctx.deps, id, ctx.actor, { version });
 		if (text === undefined) return undefined;
 		const internal = version === "internal";
+		const directory = await ctx.directory();
 		const options = await protocolLintOptions(ctx.deps.database, id, {
 			locale: ctx.locale,
-			directory: internal ? await ctx.directory() : [],
+			// Whether there is one is no secret; who is in it is.
+			directory: internal ? directory : directory && [],
 			attachments: await listAttachments(ctx.deps.database, id, { internal }),
 			items: await ctx.items(id, ctx.actor),
 		});

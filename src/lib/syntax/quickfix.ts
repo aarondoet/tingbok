@@ -52,10 +52,8 @@ export function quickFixContextOf(
 		settings: input.rules.settings,
 		now: input.now,
 		draftedAt: input.draftedAt,
-		directory: input.lint.directory,
-		...(input.lint.motions === undefined
-			? {}
-			: { motions: input.lint.motions }),
+		directory: input.lint.directory ?? [],
+		data: input.lint.data ?? {},
 		attendees: input.lint.attendees,
 		earlierOccurrences: input.lint.earlierOccurrences,
 		attachments: input.lint.attachments,

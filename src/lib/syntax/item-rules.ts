@@ -157,7 +157,7 @@ function assigneesOf(item: Item): string[] {
 	return names.map((name) => name.replace(/^@/, ""));
 }
 
-/** Assignees need the people plugin; with it, each handle is one of the directory. */
+/** Assignees need a plugin with a people directory; with it, each handle is one of the directory. */
 function checkAssignees(
 	item: Item,
 	options: LintOptions,
@@ -165,15 +165,13 @@ function checkAssignees(
 ): void {
 	const names = assigneesOf(item);
 	if (names.length === 0) return;
-	const people = options.registry.registrations.some(
-		(registration) => registration.pluginId === "builtin:people",
-	);
-	if (!people) {
+	const { directory } = options.context;
+	if (directory === undefined) {
 		report("core/assignees-without-people", item.node);
 		return;
 	}
 	for (const name of names) {
-		const matches = options.context.directory.filter(
+		const matches = directory.filter(
 			(entry) => entry.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (matches.length === 0) {

@@ -762,9 +762,7 @@ function unknownProposer(
 	return blockFieldValue(diagnostic, tree, [
 		...ctx.attendees,
 		...activeNames(ctx),
-		...(ctx.motions?.people ?? [])
-			.filter((person) => person.archived !== true)
-			.map((person) => person.handle ?? person.name),
+		...ctx.vocabulary.proposers,
 	]);
 }
 

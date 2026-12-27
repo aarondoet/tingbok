@@ -54,6 +54,7 @@ function run(
 		timeZone: "UTC",
 		rules,
 		directory: [],
+		data: {},
 		...extra,
 	});
 }
@@ -76,24 +77,24 @@ function crashOf(ruleId: string): Diagnostic {
 }
 
 describe("runPluginRules: the diagnostics a rule returns", () => {
-	it("hands a rule the data of the motion rules", () => {
-		const motions = { categories: [] } as never;
+	it("hands a rule what every plugin gave, by plugin", () => {
+		const data = { "acme:style": { words: ["asap"] }, "acme:other": 1 };
 		let seen: unknown;
 		run(
 			[
 				{
 					id: "acme:style/phrase",
 					level: "warn",
-					check: (_tree: unknown, ctx: { motions?: unknown }) => {
-						seen = ctx.motions;
+					check: (_tree: unknown, ctx: { data: unknown }) => {
+						seen = ctx.data;
 						return [];
 					},
 				} as unknown as LintRuleDef,
 			],
 			"document",
-			{ motions },
+			{ data },
 		);
-		expect(seen).toBe(motions);
+		expect(seen).toBe(data);
 	});
 
 	it("keeps the diagnostics of a declared rule with the declared level", () => {
@@ -333,6 +334,7 @@ describe("runPluginRules: scope and context", () => {
 				type: rules.type,
 				settings: { phrase: "asap" },
 				directory: [],
+				data: {},
 			},
 		]);
 	});
@@ -380,6 +382,7 @@ describe("runPluginRules: scope and context", () => {
 			timeZone: "Europe/Berlin",
 			rules,
 			directory: [],
+			data: {},
 		});
 		expect(seen).toEqual([undefined]);
 	});
@@ -411,6 +414,7 @@ describe("runPluginRules: scope and context", () => {
 			timeZone: "UTC",
 			rules,
 			directory: [],
+			data: {},
 		});
 		expect(order).toEqual(["acme:one", "acme:two"]);
 	});
@@ -427,6 +431,7 @@ describe("runPluginRules: scope and context", () => {
 				timeZone: "UTC",
 				rules,
 				directory: [],
+				data: {},
 			}),
 		).toEqual([]);
 	});

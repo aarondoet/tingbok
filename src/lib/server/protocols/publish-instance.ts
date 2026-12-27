@@ -55,7 +55,7 @@ export async function instancePublishDeps(
 				}),
 				items: {
 					...(await lintOccurrencesFrom(
-						(point, payload) => hookEngine.core.run(point, payload),
+						(point, payload) => hookEngine.answers(point, payload),
 						protocolId,
 						{ kind: "system" },
 					)),

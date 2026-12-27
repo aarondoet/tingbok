@@ -11,6 +11,7 @@
 import {
 	attendeesOf,
 	matchPerson,
+	type MotionLintData,
 	type PluginDiagnostic,
 	type RuleContext,
 	type SyntaxRoot,
@@ -19,6 +20,9 @@ import {
 import { parse as parseYaml } from "yaml";
 import { isMotionLang, tallyOf, votesValue } from "./model.ts";
 import { COMPACT_VOTES, PLACEHOLDER } from "./block.ts";
+
+/** Where the data this plugin gives the lint stands (`server.ts`). */
+const PLUGIN = "builtin:motions";
 
 export const PROPOSER_GROUP_RULE = "builtin:motions/outside-proposer-group";
 export const PROPOSER_GROUP_MESSAGE =
@@ -86,7 +90,7 @@ export function outsideProposerGroup(
 	tree: SyntaxRoot,
 	ctx: RuleContext,
 ): PluginDiagnostic[] {
-	const motions = ctx.motions;
+	const motions = ctx.data[PLUGIN];
 	const people = motions?.people;
 	if (people === undefined || !motions!.type.proposerGroup) return [];
 	return motionsIn(tree).flatMap(({ data, anchor }) => {
@@ -144,7 +148,7 @@ export function voteTotal(
 	const attendees = attendeesIn(tree);
 	const members = attendees.filter(
 		(entry) =>
-			!attendanceOf(attendees, ctx.motions?.people, entry.written).guest,
+			!attendanceOf(attendees, ctx.data[PLUGIN]?.people, entry.written).guest,
 	).length;
 	if (attendees.length === 0) return [];
 	return motionsIn(tree).flatMap(({ data, anchor }) => {
@@ -168,7 +172,7 @@ export function belowQuorum(
 	tree: SyntaxRoot,
 	ctx: RuleContext,
 ): PluginDiagnostic[] {
-	const below = new Set(ctx.motions?.belowQuorum ?? []);
+	const below = new Set(ctx.data[PLUGIN]?.belowQuorum ?? []);
 	return motionsIn(tree).flatMap(({ data, anchor }) =>
 		typeof data.id === "string" &&
 		below.has(data.id) &&
@@ -196,10 +200,7 @@ function untied(votes: unknown): boolean {
 }
 
 /** The category that judges a motion: its own, the one it inherits, or the type's default. */
-function categoryOf(
-	data: Record<string, unknown>,
-	motions: NonNullable<RuleContext["motions"]>,
-) {
+function categoryOf(data: Record<string, unknown>, motions: MotionLintData) {
 	const key =
 		(typeof data.category === "string" ? data.category : undefined) ??
 		(typeof data.id === "string"
@@ -213,7 +214,7 @@ export function castingVote(
 	tree: SyntaxRoot,
 	ctx: RuleContext,
 ): PluginDiagnostic[] {
-	const motions = ctx.motions;
+	const motions = ctx.data[PLUGIN];
 	if (motions === undefined) return [];
 	return motionsIn(tree).flatMap(({ data, anchor }): PluginDiagnostic[] => {
 		if (data.casting === undefined) return [];
@@ -249,7 +250,7 @@ export function weightedVotes(
 	tree: SyntaxRoot,
 	ctx: RuleContext,
 ): PluginDiagnostic[] {
-	const motions = ctx.motions;
+	const motions = ctx.data[PLUGIN];
 	if (motions === undefined) return [];
 	return motionsIn(tree).flatMap(({ data, anchor }): PluginDiagnostic[] => {
 		if (data.weightedVotes === undefined) return [];
