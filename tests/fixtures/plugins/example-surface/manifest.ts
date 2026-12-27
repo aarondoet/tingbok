@@ -15,6 +15,7 @@ export default definePlugin({
 		optional: {
 			"builtin:attendance": "^0.8.0",
 			"builtin:motions": "^0.10.0",
+			"builtin:people": "^0.7.0",
 			"builtin:todos": "^0.13.0",
 		},
 	},
