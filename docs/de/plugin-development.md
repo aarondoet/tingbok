@@ -405,6 +405,43 @@ Deine Komponente bekommt dieselben Props und die ersetzte Komponente als `Origin
 
 Eine Ersetzung wird auch auf dem Server ausgegeben und muss deshalb ohne JavaScript funktionieren. Die Knöpfe und Links einer Protokollseite (starten, zusammenstellen, veröffentlichen, Fassungen, Downloads) gehören nicht zum Kopf; eine Ersetzung kann sie also nicht entfernen. Willst du einer Seite nur etwas hinzufügen, ist ein Slot wie `protocol.header` einfacher.
 
+## Eigene Seiten für andere Plugins öffnen
+
+Auch deine Seiten und Karten können Slots und ersetzbare Komponenten haben. Nenne sie im Manifest, gib ihren Props Typen und stelle sie mit den Komponenten des SDK dar:
+
+```ts
+// manifest.ts
+slots: [{ name: "entry.actions" }],
+components: [{ name: "EntryRow" }],
+
+// types.ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginSlots {
+		"acme:budget/entry.actions": { entryId: string };
+	}
+	interface PluginComponents {
+		"acme:budget/EntryRow": { entryId: string; amount: string };
+	}
+}
+```
+
+```svelte
+<script lang="ts">
+	import { Replaceable, Slot } from "@tingbok/plugin-sdk/client";
+	import EntryRow from "./EntryRow.svelte";
+</script>
+
+<Replaceable key="acme:budget/EntryRow" component={EntryRow} props={entry} />
+<Slot name="acme:budget/entry.actions" props={{ entryId: entry.entryId }} />
+```
+
+Ein anderes Plugin nutzt sie wie die der App: `ctx.ui.slot("acme:budget/entry.actions", Action)` und `ctx.ui.override("acme:budget/EntryRow", Row)`. Für die Props importiert es deine `types.ts`, und es nennt dein Plugin als optionale Abhängigkeit. Was es hinzufügt, fehlt, solange dein Plugin deaktiviert ist oder seine Version außerhalb des angegebenen Bereichs liegt.
+
+- **Namen** lauten `<plugin id>/<name>`: Ein Slot heißt wie ein Hook-Punkt, eine Komponente beginnt mit einem Großbuchstaben.
+- **Sie gehören zu deiner öffentlichen API.** Wenn du einen entfernst, brauchst du eine neue Hauptversion (vor 1.0 eine Nebenversion); das findet die Versionsprüfung. Eine Änderung der Props sieht sie nicht, erhöhe die Version dann selbst.
+- **`npm run plugin:versions`** (`tingbok-plugin check` in deinem eigenen Repository) warnt vor einem Slot oder einer Komponente, die im Manifest steht und nirgends dargestellt wird. In der Entwicklung nennt die Konsole des Browsers einen Slot oder eine Komponente, die verwendet wird und nicht im Manifest steht.
+- **Übergib IDs statt Daten.** Die Komponente des anderen Plugins fragt dann deine Exporte oder Aktionen, und diese prüfen die Rechte der Person.
+
 ## Die Editoren erweitern
 
 `ctx.ui.editor.extension({ visual, source })` erweitert den visuellen Editor, den Quelltexteditor oder beide. Jeder Teil ist ein eigenes Modul mit einer Funktion als Standardexport. Die App lädt es, wenn ein Editor dieser Art geöffnet wird; die Bibliotheken der Editoren liegen also nicht auf jeder Seite:

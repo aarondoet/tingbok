@@ -405,6 +405,43 @@ Your component gets the same props, and the component it replaces as `Original`.
 
 An override is rendered on the server too, so it must work without JavaScript. The buttons and links of a protocol's page (start, compile, publish, versions, downloads) are not part of the header, so an override cannot remove them. For something that only adds to a page, a slot such as `protocol.header` is simpler.
 
+## Opening your own pages to other plugins
+
+Your pages and cards can have slots and replaceable components too. Declare them in the manifest, type their props, and render them with the components of the SDK:
+
+```ts
+// manifest.ts
+slots: [{ name: "entry.actions" }],
+components: [{ name: "EntryRow" }],
+
+// types.ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginSlots {
+		"acme:budget/entry.actions": { entryId: string };
+	}
+	interface PluginComponents {
+		"acme:budget/EntryRow": { entryId: string; amount: string };
+	}
+}
+```
+
+```svelte
+<script lang="ts">
+	import { Replaceable, Slot } from "@tingbok/plugin-sdk/client";
+	import EntryRow from "./EntryRow.svelte";
+</script>
+
+<Replaceable key="acme:budget/EntryRow" component={EntryRow} props={entry} />
+<Slot name="acme:budget/entry.actions" props={{ entryId: entry.entryId }} />
+```
+
+Another plugin uses them like those of the app: `ctx.ui.slot("acme:budget/entry.actions", Action)` and `ctx.ui.override("acme:budget/EntryRow", Row)`. It imports your `types.ts` for the props and declares your plugin as an optional dependency. What it adds is left out while your plugin is disabled or outside the range it declares.
+
+- **Names** are `<plugin id>/<name>`: a slot is written like a hook point, a component starts with a capital.
+- **They are part of your public API.** Removing one needs a new major version (before 1.0 a minor one), which the version check finds. It does not see a change of the props, so raise the version yourself.
+- **`npm run plugin:versions`** (`tingbok-plugin check` in your own repository) warns of a declared slot or component that no markup renders. In development, the browser's console names a slot or component that is used and not declared.
+- **Pass ids rather than data.** A component of another plugin then asks your exports or actions, which check the rights of its user.
+
 ## Extending the editors
 
 `ctx.ui.editor.extension({ visual, source })` adds to the visual editor, the source editor or both. Each part is a module of its own with a function as its default export. The app loads it when an editor of that kind opens, so the editor libraries are not on every page:
