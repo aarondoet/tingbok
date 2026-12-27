@@ -32,6 +32,7 @@ const badge = v.object({ label: v.string(), icon: v.string() });
 /** A result as a reader sees it. `url` is absent when the reader may not follow the link. */
 const resultRow = v.object({
 	id: v.number(),
+	sourceKey: v.string(),
 	kind: v.string(),
 	kindLabel: v.string(),
 	kindIcon: v.string(),
@@ -39,6 +40,7 @@ const resultRow = v.object({
 	title: v.string(),
 	url: v.optional(v.string()),
 	date: v.optional(v.string()),
+	facets: v.record(v.string(), v.unknown()),
 	badges: v.array(badge),
 	snippet: v.array(part),
 });
@@ -83,6 +85,10 @@ export const declared = {
 				v.object({ id: v.string(), label: v.string(), entries: v.number() }),
 			),
 			rebuiltAt: v.optional(v.string()),
+			/** The attachments whose text was read, and those that failed; absent while no plugin reads any. */
+			attachments: v.optional(
+				v.object({ read: v.number(), failed: v.number() }),
+			),
 		}),
 	},
 	rebuild: {

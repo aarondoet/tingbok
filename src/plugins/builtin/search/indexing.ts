@@ -10,6 +10,7 @@
  * `applyProtocol` writes the rows in the plugin's transaction.
  */
 import type {
+	AttachmentInfo,
 	Attachments,
 	PluginDb,
 	ProtocolReader,
@@ -18,6 +19,7 @@ import type {
 } from "@tingbok/plugin-sdk";
 import { and, eq, notInArray } from "drizzle-orm";
 import { deleteEntries, type EntryRow, writeEntry } from "./entries.ts";
+import { removeTexts } from "./extraction.ts";
 import type { SearchLanguage } from "./language.ts";
 import { searchEntry } from "./schema.ts";
 
@@ -50,7 +52,7 @@ export interface LoadedProtocol {
 	publicText: string;
 	/** The full text, present when the protocol has internal parts. */
 	internalText?: string;
-	attachments: { id: string; name: string; access: "public" | "internal" }[];
+	attachments: AttachmentInfo[];
 }
 
 /** Reads a protocol for the index; `undefined` when it does not exist. */
@@ -115,13 +117,15 @@ function protocolFields(
 
 /**
  * Writes the rows of one protocol from what `loadProtocol` read: the public entry, the internal one when the
- * protocol has internal parts (else it is removed), and its attachments (the stale ones are removed).
+ * protocol has internal parts (else it is removed), and its attachments with their texts (the stale ones are
+ * removed).
  */
 export async function applyProtocol(
 	db: PluginDb,
 	toPlainText: TextService["toPlainText"],
 	loaded: LoadedProtocol,
 	language: SearchLanguage,
+	texts: ReadonlyMap<string, string>,
 ): Promise<void> {
 	const published = loaded.summary.status === "published";
 	const anonymous = published && loaded.anonymousRead;
@@ -153,12 +157,24 @@ export async function applyProtocol(
 	for (const attachment of loaded.attachments) {
 		const key = `${ATTACHMENT_KIND}:${attachment.id}`;
 		keep.push(key);
-		await writeEntry(db, attachmentRow(loaded, attachment, language, key), "");
+		await writeEntry(
+			db,
+			{
+				...attachmentRow(loaded, attachment, language, key),
+				body: texts.get(attachment.id) ?? "",
+			},
+			"",
+		);
 	}
+	await removeTexts(
+		db,
+		loaded.summary.id,
+		loaded.attachments.map(({ id }) => id),
+	);
 	await removeStaleAttachments(db, loaded.summary.id, keep);
 }
 
-/** The entry of an attachment: its file name as the title, the protocol's type as the audience. */
+/** The entry of an attachment without its text: its file name as the title, the protocol's type as the audience. */
 function attachmentRow(
 	loaded: LoadedProtocol,
 	attachment: { name: string; access: "public" | "internal" },
@@ -199,10 +215,11 @@ async function removeStaleAttachments(
 		);
 }
 
-/** Removes everything a protocol contributed: its entries and its attachments'. */
+/** Removes everything a protocol contributed: its entries, its attachments' and their texts. */
 export async function removeProtocol(
 	db: PluginDb,
 	protocolId: string,
 ): Promise<void> {
 	await db.delete(searchEntry).where(eq(searchEntry.protocolId, protocolId));
+	await removeTexts(db, protocolId);
 }

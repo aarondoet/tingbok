@@ -1,6 +1,6 @@
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { searchEntry } from "./schema.ts";
+import { attachmentText, searchEntry } from "./schema.ts";
 
 describe("the entry's weighted text vector", () => {
 	it("is generated from the title, the headings and the body in the row's own language", () => {
@@ -16,11 +16,14 @@ describe("the entry's weighted text vector", () => {
 	});
 });
 
-describe("the entry table's indexes", () => {
+describe("the tables' indexes", () => {
 	it("declares the unique source key and access, and the search indexes", () => {
 		const { indexes } = getTableConfig(searchEntry);
 		expect(indexes.map((index) => index.config.name)).toContain(
 			"search_entry_source_access",
 		);
+		expect(
+			getTableConfig(attachmentText).indexes.map(({ config }) => config.name),
+		).toEqual(["attachment_text_protocol"]);
 	});
 });

@@ -1,5 +1,6 @@
 import {
 	ActionAbort,
+	createProviders,
 	defineServer,
 	exportsFor,
 	type PermissionId,
@@ -14,10 +15,16 @@ import {
 	declared,
 	queryParams,
 	type QueryParams,
-	type ResultRowDto,
 	type ResultsDto,
 	resultsView,
 } from "./actions.ts";
+import {
+	extractorOf,
+	extractText,
+	plannedTexts,
+	storedTexts,
+	storeText,
+} from "./extraction.ts";
 import {
 	applyProtocol,
 	ATTACHMENT_KIND,
@@ -49,11 +56,23 @@ import {
 	type FacetFilter,
 	PAGE_SIZE,
 	MAX_PAGES,
+	type QueryInput,
 	type Reader,
 	runQuery,
 } from "./query.ts";
-import { searchEntry, searchRebuild, searchSourceKind } from "./schema.ts";
-import type { SearchExports, SearchSourceKind } from "./types.ts";
+import {
+	attachmentText,
+	searchEntry,
+	searchRebuild,
+	searchSourceKind,
+} from "./schema.ts";
+import type {
+	SearchExports,
+	SearchQuery,
+	SearchResult,
+	SearchSourceKind,
+	TextExtractor,
+} from "./types.ts";
 
 /** The permission that searches, and the one that manages the index. */
 const PERMISSION_USE = "builtin:search.use";
@@ -92,19 +111,32 @@ const listOf = (text: string): string[] =>
 		.map((part) => part.trim())
 		.filter((part) => part !== "");
 
-/** The facet filters of a query: only with exactly one kind selected, as the kind declares them. */
+/** A kind as the index knows it. */
+interface KnownKind {
+	id: string;
+	label: string;
+	icon: string;
+	facets: StoredFacet[];
+}
+
+/** What a search looks for, whether the page, the API or a plugin asks. */
+type Wanted = Omit<QueryInput, "facets"> & { facets: FacetFilter[] };
+
+/** The facets of a query, which has them only when it selects exactly one kind. */
+const facetsOfKind = (
+	kinds: readonly KnownKind[],
+	selected: readonly string[],
+): StoredFacet[] =>
+	(selected.length === 1
+		? kinds.find((kind) => kind.id === selected[0])?.facets
+		: undefined) ?? [];
+
+/** The facet filters of a page's or a request's parameters, as the selected kind declares them. */
 function facetsOf(
 	params: QueryParams,
-	kinds: readonly {
-		id: string;
-		facets: { key: string; type: FacetFilter["type"] }[];
-	}[],
-	selected: readonly string[],
+	declaredFacets: readonly StoredFacet[],
 ): FacetFilter[] {
-	const kind =
-		selected.length === 1 ? kinds.find((k) => k.id === selected[0]) : undefined;
-	if (kind === undefined) return [];
-	return kind.facets.flatMap((facet) => {
+	return declaredFacets.flatMap((facet) => {
 		const raw = params[`facet.${facet.key}`];
 		if (typeof raw !== "string") return [];
 		// A date range keeps its two bounds in place, so an open end stays an empty value.
@@ -119,6 +151,48 @@ function facetsOf(
 			? []
 			: [{ key: facet.key, type: facet.type, values }];
 	});
+}
+
+/** What a page's or a request's parameters ask for. */
+function wantedOf(params: QueryParams, kinds: readonly KnownKind[]): Wanted {
+	const selected = listOf(params.kind);
+	return {
+		q: params.q.trim(),
+		kinds: selected,
+		typeIds: listOf(params.type),
+		from: params.from,
+		to: params.to,
+		facets: facetsOf(params, facetsOfKind(kinds, selected)),
+		page: Number(params.page),
+	};
+}
+
+/** What another plugin asks for; a facet its kind does not have is a mistake it should hear of. */
+function wantedByPlugin(
+	query: SearchQuery,
+	kinds: readonly KnownKind[],
+): Wanted {
+	const selected = query.kinds ?? [];
+	const known = facetsOfKind(kinds, selected);
+	return {
+		q: (query.text ?? "").trim().slice(0, 200),
+		kinds: selected,
+		typeIds: query.typeIds ?? [],
+		...(query.from === undefined ? {} : { from: query.from.toString() }),
+		...(query.to === undefined ? {} : { to: query.to.toString() }),
+		facets: Object.entries(query.facets ?? {}).flatMap(([key, values]) => {
+			const facet = known.find((candidate) => candidate.key === key);
+			if (facet === undefined) {
+				throw new SearchInputError(
+					`facet ${key} needs exactly one kind that declares it`,
+				);
+			}
+			return values.every((value) => value === "")
+				? []
+				: [{ key, type: facet.type, values }];
+		}),
+		page: query.page ?? 1,
+	};
 }
 
 export default defineServer({
@@ -148,7 +222,7 @@ export default defineServer({
 		};
 
 		/** The kinds the index knows, with their facets. */
-		const kindsOf = async (db: PluginDb) =>
+		const kindsOf = async (db: PluginDb): Promise<KnownKind[]> =>
 			(
 				await db
 					.select({
@@ -180,34 +254,24 @@ export default defineServer({
 			};
 		};
 
-		/** The answer for a reader: the page with its kinds, link rules and labels as the client shows them. */
-		const answer = async (
+		/** One page of results for whoever the code acts for, with the labels and links that reader gets. */
+		const resultsFor = async (
 			db: PluginDb,
-			params: QueryParams,
-			reader: Reader,
-		): Promise<ResultsDto> => {
-			const kinds = await kindsOf(db);
-			const selected = listOf(params.kind);
-			const types = listOf(params.type);
-			const q = params.q.trim();
-			const facets = facetsOf(params, kinds, selected);
+			wanted: Wanted,
+			kinds: readonly KnownKind[],
+		) => {
+			const reader = await readerOf(db);
 			const filtered =
-				selected.length > 0 ||
-				types.length > 0 ||
-				params.from !== "" ||
-				params.to !== "" ||
-				facets.length > 0;
-			if (q === "" && !filtered) throw new ActionAbort(m.error_query_empty);
-			const page = Math.min(Math.max(Number(params.page), 1), MAX_PAGES);
-			const found = await runQuery(db, reader, {
-				q,
-				kinds: selected,
-				typeIds: types,
-				from: params.from,
-				to: params.to,
-				facets,
-				page,
-			});
+				wanted.kinds.length > 0 ||
+				wanted.typeIds.length > 0 ||
+				(wanted.from ?? "") !== "" ||
+				(wanted.to ?? "") !== "" ||
+				wanted.facets.length > 0;
+			if (wanted.q === "" && !filtered) {
+				throw new ActionAbort(m.error_query_empty);
+			}
+			const page = Math.min(Math.max(wanted.page, 1), MAX_PAGES);
+			const found = await runQuery(db, reader, { ...wanted, page });
 			const links = new Map<string, boolean>();
 			for (const row of found.rows) {
 				const permission = row.linkPermission;
@@ -221,12 +285,13 @@ export default defineServer({
 				}
 			}
 			const iconOf = new Map(kinds.map((kind) => [kind.id, kind]));
-			const rows: ResultRowDto[] = found.rows.map((row) => {
+			const results = found.rows.map((row): SearchResult => {
 				const kind = iconOf.get(row.kind);
 				const linkable =
 					row.linkPermission !== null && links.get(row.linkPermission) === true;
 				return {
 					id: row.id,
+					sourceKey: row.sourceKey,
 					kind: row.kind,
 					kindLabel: kind?.label ?? row.kind,
 					kindIcon: kind?.icon ?? "",
@@ -234,16 +299,34 @@ export default defineServer({
 					title: row.title,
 					...(linkable ? { url: row.url } : {}),
 					...(row.date === null ? {} : { date: row.date }),
+					facets: row.facets,
 					badges: row.badges,
 					snippet: row.snippet,
 				};
 			});
 			return {
-				rows,
+				results,
 				total: found.total,
 				page,
 				pages: Math.max(1, Math.ceil(found.total / PAGE_SIZE)),
 				counts: found.counts,
+			};
+		};
+
+		/** The answer for the page and the API: the results and the kinds the filters offer. */
+		const answer = async (
+			db: PluginDb,
+			params: QueryParams,
+		): Promise<ResultsDto> => {
+			const kinds = await kindsOf(db);
+			const { results, ...page } = await resultsFor(
+				db,
+				wantedOf(params, kinds),
+				kinds,
+			);
+			return {
+				rows: results,
+				...page,
 				kinds: kinds.map((kind) => ({
 					id: kind.id,
 					label: kind.label,
@@ -286,8 +369,23 @@ export default defineServer({
 
 		// -- Protocols, attachments and their indexing ----------------------------------------
 
+		const extractors = createProviders<TextExtractor>(ctx.plugins);
+		/** The plugins that registered one, enabled or not. */
+		const extracting = new Set<PluginId>();
+		const versionOf = ({ pluginId }: { pluginId: PluginId }) =>
+			ctx.plugins.version(pluginId)!;
+
 		const protocolJob = async (protocolId: string) => {
 			const loaded = await loadProtocol(ctx, protocolId);
+			const { texts, missing } = plannedTexts(
+				loaded?.attachments ?? [],
+				await storedTexts(ctx.db, protocolId),
+				{
+					extractors: extractors.list(),
+					versionOf,
+					maxBytes: (await globalValues()).extractMaxMegabytes * 1024 * 1024,
+				},
+			);
 			const language =
 				loaded === undefined
 					? undefined
@@ -298,8 +396,15 @@ export default defineServer({
 					await removeProtocol(tx, protocolId);
 					return;
 				}
-				await applyProtocol(tx, ctx.text.toPlainText, loaded, language);
+				await applyProtocol(tx, ctx.text.toPlainText, loaded, language, texts);
 			});
+			for (const attachmentId of missing) {
+				await ctx.jobs.enqueue(
+					"extract",
+					{ protocolId, attachmentId },
+					{ key: attachmentId },
+				);
+			}
 		};
 		ctx.jobs.define<{ protocolId: string }>(
 			"protocol",
@@ -309,6 +414,50 @@ export default defineServer({
 		);
 		const enqueueProtocol = (protocolId: string) =>
 			ctx.jobs.enqueue("protocol", { protocolId }, { key: protocolId });
+
+		/** Reads one attachment, keeps its text and indexes its protocol again. */
+		ctx.jobs.define<{ protocolId: string; attachmentId: string }>(
+			"extract",
+			async ({ protocolId, attachmentId }) => {
+				const file = await ctx.attachments.read(protocolId, attachmentId);
+				if (file === undefined) return;
+				const extractor = extractorOf(extractors.list(), file.mime);
+				if (extractor === undefined) {
+					// Its plugin was switched off in the meantime.
+					await file.body.cancel();
+					return;
+				}
+				const text = await extractText(
+					extractor,
+					{ ...file, protocolId },
+					{
+						timeoutMs: (await globalValues()).extractTimeoutSeconds * 1000,
+						logger: ctx.logger,
+					},
+				);
+				await storeText(ctx.db, {
+					attachmentId,
+					protocolId,
+					extractor: extractor.key,
+					version: versionOf(extractor),
+					text: text ?? "",
+					failed: text === undefined,
+				});
+				await enqueueProtocol(protocolId);
+			},
+		);
+
+		/** Indexes every protocol again. */
+		const enqueueProtocols = async () => {
+			let after: string | undefined;
+			for (;;) {
+				const ids = await ctx.protocols.listIds({ after, limit: 200 });
+				for (const id of ids) await enqueueProtocol(id);
+				if (ids.length < 200) return;
+				after = ids[ids.length - 1];
+			}
+		};
+		ctx.jobs.define("protocols", enqueueProtocols);
 
 		ctx.jobs.define<{ typeId: string }>("type", async ({ typeId }) => {
 			let after: string | undefined;
@@ -346,13 +495,11 @@ export default defineServer({
 		};
 		ctx.jobs.define("rebuild", async () => {
 			const runId = globalThis.crypto.randomUUID();
-			let after: string | undefined;
-			for (;;) {
-				const ids = await ctx.protocols.listIds({ after, limit: 200 });
-				for (const id of ids) await enqueueProtocol(id);
-				if (ids.length < 200) break;
-				after = ids[ids.length - 1];
-			}
+			// A file that could not be read gets another chance.
+			await ctx.db
+				.delete(attachmentText)
+				.where(eq(attachmentText.failed, true));
+			await enqueueProtocols();
 			await ctx.db.transaction(async (tx) => {
 				await ensureOwnKinds(tx);
 				await removeUnprovided(tx);
@@ -405,9 +552,12 @@ export default defineServer({
 			enqueueProtocol(protocolId),
 		);
 		ctx.hooks.after("attachment.delete", async ({ attachmentId }) => {
-			await ctx.db.transaction((tx) =>
-				deleteEntries(tx, attachmentSource(attachmentId)),
-			);
+			await ctx.db.transaction(async (tx) => {
+				await deleteEntries(tx, attachmentSource(attachmentId));
+				await tx
+					.delete(attachmentText)
+					.where(eq(attachmentText.attachmentId, attachmentId));
+			});
 		});
 		ctx.hooks.after("type.save", ({ typeId }) =>
 			ctx.jobs.enqueue("type", { typeId }, { key: typeId }),
@@ -434,11 +584,20 @@ export default defineServer({
 				}
 			},
 		);
+		/** Attachments are found by their texts only while the plugin that reads them is enabled. */
+		const followExtractor = async (pluginId: string) => {
+			if (extracting.has(pluginId as PluginId)) {
+				await ctx.jobs.enqueue("protocols", {}, { key: "protocols" });
+			}
+		};
 		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
 			if (pluginId === ctx.id) {
 				await ctx.jobs.enqueue("rebuild", {}, { key: "rebuild" });
-			}
+			} else await followExtractor(pluginId);
 		});
+		ctx.hooks.after("plugin.disable", ({ pluginId }) =>
+			followExtractor(pluginId),
+		);
 
 		// -- Actions and routes -------------------------------------------------------------------
 
@@ -447,8 +606,7 @@ export default defineServer({
 			permission: PERMISSION_USE,
 			handler: async (input, { db, actor, clientAddress }) => {
 				await consume(actor, clientAddress);
-				const reader = await readerOf(db);
-				return answer(db, input, reader);
+				return answer(db, input);
 			},
 		});
 		ctx.routes.add({
@@ -459,8 +617,7 @@ export default defineServer({
 			permission: PERMISSION_USE,
 			handler: async (input, { db, actor, clientAddress }) => {
 				await consume(actor, clientAddress);
-				const reader = await readerOf(db);
-				return answer(db, input, reader);
+				return answer(db, input);
 			},
 		});
 		ctx.actions.define("overview", {
@@ -488,6 +645,20 @@ export default defineServer({
 							counts.find((row) => row.kind === kind.id)?.entries ?? 0,
 						),
 					})),
+					...(extractors.list().length === 0
+						? {}
+						: {
+								attachments: {
+									read: await ctx.db.$count(
+										attachmentText,
+										eq(attachmentText.failed, false),
+									),
+									failed: await ctx.db.$count(
+										attachmentText,
+										eq(attachmentText.failed, true),
+									),
+								},
+							}),
 					...(last?.finishedAt === undefined || last.finishedAt === null
 						? {}
 						: { rebuiltAt: last.finishedAt }),
@@ -605,6 +776,16 @@ export default defineServer({
 		};
 
 		return exportsFor((caller): SearchExports => ({
+			query: async ({ clientAddress, ...query }) => {
+				const actor = ctx.actor();
+				if (actor.kind !== "system") await consume(actor, clientAddress);
+				const kinds = await kindsOf(ctx.db);
+				return resultsFor(ctx.db, wantedByPlugin(query, kinds), kinds);
+			},
+			registerExtractor: (extractor) => {
+				extractors.register(caller, extractor);
+				extracting.add(caller);
+			},
 			registerSourceKind: async (kind) => {
 				requireSystem(ctx, "registerSourceKind");
 				await ctx.db.transaction((tx) => registerKind(tx, caller, kind, now()));

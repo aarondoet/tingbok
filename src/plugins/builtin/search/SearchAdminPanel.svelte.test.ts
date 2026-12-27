@@ -69,6 +69,20 @@ describe("the search index's admin panel", () => {
 		await expect.element(screen.getByRole("cell", { name: "3" })).toBeVisible();
 	});
 
+	it("says how many attachments were read when a plugin reads their text", async () => {
+		const { screen } = await mount({
+			overview: () => ({ ...overview, attachments: { read: 7, failed: 2 } }),
+		});
+		await settle();
+		await expect
+			.element(
+				screen.getByText(
+					"Text of attachments: 7 read, 2 failed. A rebuild tries the failed ones again.",
+				),
+			)
+			.toBeVisible();
+	});
+
 	it("starts a rebuild and says so", async () => {
 		const rebuild = vi.fn(() => ({ started: true }));
 		const { screen } = await mount({ overview: () => overview, rebuild });

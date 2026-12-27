@@ -13,6 +13,7 @@ import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/people/types.js";
 import type {} from "../../../../src/plugins/builtin/printer/types.js";
 import type {} from "../../../../src/plugins/builtin/retention/types.js";
+import type {} from "../../../../src/plugins/builtin/search/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
@@ -101,8 +102,8 @@ export default defineServer({
 		hooks.collect("builtin:people/person.before-merge", () => undefined);
 		hooks.collect("builtin:people/person.before-forget", () => undefined);
 		/** A field on people's cards; the people registry shows and edits it, this plugin keeps the values. */
-		const addField = () =>
-			plugins.get("builtin:people")?.registerField({
+		plugins.extend("builtin:people", (people) =>
+			people.registerField({
 				id: "nickname",
 				label: m.nickname,
 				type: "text",
@@ -120,12 +121,11 @@ export default defineServer({
 					if (value === null) await storage.delete(key);
 					else await storage.put(key, new TextEncoder().encode(value));
 				},
-			});
-		addField();
+			}),
+		);
 		/** Mail can go into the plugin's storage instead of to a server, and to whoever is on its list. */
-		const extendMail = () => {
-			const mail = plugins.get("builtin:mail");
-			mail?.registerTransport({
+		plugins.extend("builtin:mail", (mail) => {
+			mail.registerTransport({
 				id: "shelf",
 				label: m.shelf,
 				send: ({ deliveryId, ...sent }) =>
@@ -134,18 +134,17 @@ export default defineServer({
 						new TextEncoder().encode(JSON.stringify(sent)),
 					),
 			});
-			mail?.registerRecipientType({
+			mail.registerRecipientType({
 				id: "list",
 				label: m.mailing_list,
 				value: m.mailing_list_name,
 				resolve: async ({ value }) => [{ address: `${value}@example.org` }],
 			});
-		};
-		extendMail();
+		});
 		hooks.before("builtin:mail/mail.before-queue", () => undefined);
 		/** A printer can be a shelf of the plugin's storage, named by its address. */
-		const extendPrinter = () =>
-			plugins.get("builtin:printer")?.registerTransport({
+		plugins.extend("builtin:printer", (printer) =>
+			printer.registerTransport({
 				id: "shelf",
 				label: m.shelf,
 				address: m.shelf_name,
@@ -154,15 +153,18 @@ export default defineServer({
 					return { state: "completed" };
 				},
 				test: async () => m.shelf_ready(),
-			});
-		extendPrinter();
+			}),
+		);
+		/** Plain text files are found by what they say. */
+		plugins.extend("builtin:search", (search) =>
+			search.registerExtractor({
+				id: "text",
+				mimeTypes: ["text/plain"],
+				extract: ({ body }) => new Response(body).text(),
+			}),
+		);
 		hooks.before("builtin:printer/job.before-queue", () => undefined);
 		hooks.after("builtin:printer/job.queued", () => {});
-		hooks.after("plugin.enable", ({ pluginId }) => {
-			if (pluginId === "builtin:people") addField();
-			if (pluginId === "builtin:mail") extendMail();
-			if (pluginId === "builtin:printer") extendPrinter();
-		});
 		/** The greeting an administrator wrote for a language, or the first one of the instance's languages. */
 		const greetingIn = async (locale: string) => {
 			const { greetings } = v.parse(
@@ -321,6 +323,9 @@ export default defineServer({
 				)?.at(0),
 			minutesOf: async (protocolId: string) =>
 				(await plugins.get("builtin:meetings")?.approvalOf(protocolId))?.state,
+			/** How many things the calling code's user finds with some words. */
+			countOf: async (text: string) =>
+				(await plugins.get("builtin:search")?.query({ text }))?.total,
 			/** Keeps a protocol from being deleted while the plugin needs it, and lets it go again. */
 			keep: (protocolId: string) =>
 				asSystem(async () => {

@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
-	import { messageByKey } from "@tingbok/plugin-sdk/i18n";
 	import {
 		Alert,
 		Button,
@@ -20,6 +19,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
 	import { m } from "./i18n.gen.js";
+	import { textOf } from "./text.ts";
 
 	const actions = usePluginActions("builtin:search");
 	type Overview = Awaited<ReturnType<typeof actions.overview>>;
@@ -48,12 +48,6 @@
 	};
 
 	onMount(load);
-
-	/** A stored kind label is a message key; it reads as text where its message is loaded. */
-	const textOf = (key: string): string => {
-		const found = messageByKey(key);
-		return found === undefined ? key : (found as unknown as () => string)();
-	};
 </script>
 
 <Heading level={2}>{m.admin_heading()}</Heading>
@@ -68,6 +62,14 @@
 			? m.admin_rebuilt_at({ when: overview.rebuiltAt })
 			: m.admin_rebuilt_never()}
 	</P>
+	{#if overview.attachments}
+		<P>
+			{m.admin_attachments({
+				read: overview.attachments.read,
+				failed: overview.attachments.failed,
+			})}
+		</P>
+	{/if}
 	{#if overview.kinds.length === 0}
 		<P>{m.admin_empty()}</P>
 	{:else}
