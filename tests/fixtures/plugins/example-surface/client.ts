@@ -6,6 +6,8 @@ import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
 import NoteBlock from "./NoteBlock.svelte";
 import Notes from "./Notes.svelte";
+import MotionCard from "./MotionCard.svelte";
+import MotionNote from "./MotionNote.svelte";
 import NoteView from "./NoteView.svelte";
 import Row from "./Row.svelte";
 import TodoList from "./TodoList.svelte";
@@ -13,8 +15,10 @@ import TodoNote from "./TodoNote.svelte";
 import TodoRow from "./TodoRow.svelte";
 import Tool from "./Tool.svelte";
 import UserEntry from "./UserEntry.svelte";
+import VoteBar from "./VoteBar.svelte";
 import Widget from "./Widget.svelte";
 import type {} from "./types.ts";
+import type {} from "../../../../src/plugins/builtin/motions/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
 
 export default defineClient(({ ui }) => {
@@ -40,6 +44,10 @@ export default defineClient(({ ui }) => {
 	ui.slot("builtin:todos/todo.page", TodoNote);
 	ui.override("builtin:todos/TodoRow", TodoRow);
 	ui.override("builtin:todos/TodoList", TodoList);
+	ui.slot("builtin:motions/motion.card", MotionNote);
+	ui.slot("builtin:motions/motion.page", MotionNote);
+	ui.override("builtin:motions/MotionCard", MotionCard);
+	ui.override("builtin:motions/VoteBar", VoteBar);
 	ui.editor.extension({
 		visual: () => import("./visual.ts"),
 		source: () => import("./source.ts"),

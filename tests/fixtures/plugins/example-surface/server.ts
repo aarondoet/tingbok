@@ -6,6 +6,7 @@ import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
+import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
@@ -15,6 +16,9 @@ type Minutes = {
 	date: Temporal.PlainDate;
 	markdown: string;
 };
+
+/** The category of votes that need more than half of the votes and at least two of them. */
+const TWO_AT_LEAST = "two-at-least";
 
 /** What a todo cannot be made to wait for. */
 const KEPT = "surface";
@@ -61,6 +65,16 @@ export default defineServer({
 			change.waiting === KEPT ? { reason: m.kept } : undefined,
 		);
 		hooks.collect("builtin:todos/reminder.before-send", () => undefined);
+		// A rule of its own for the votes of one category; the others stay with their categories.
+		hooks.resolve("builtin:motions/motion.outcome", ({ category, tally }) => {
+			if (category !== TWO_AT_LEAST || typeof tally?.for !== "number") {
+				return undefined;
+			}
+			return tally.for >= 2 && tally.for > tally.against
+				? { status: "accepted" }
+				: { status: "declined", reason: "Two votes are needed." };
+		});
+		hooks.collect("builtin:motions/motion.before-decide", () => undefined);
 		actions.define("save", {
 			...declared.save,
 			permission: "example:surface.use",
@@ -188,6 +202,19 @@ export default defineServer({
 			/** Marks a todo as done, outside of its protocol. */
 			finish: async (todoId: string) =>
 				plugins.get("builtin:todos")?.setStatus(todoId, "resolved"),
+			/** Accepts the motions of a protocol that nobody decided, for whoever the calling code acts for. */
+			acceptOpen: async (protocolId: string) => {
+				const motions = plugins.get("builtin:motions");
+				const open = await motions?.list({ protocolId, status: ["undecided"] });
+				for (const { id: motionId } of open ?? []) {
+					await motions!.setStatus({
+						protocolId,
+						motionId,
+						status: "accepted",
+						rationale: "Nobody objected.",
+					});
+				}
+			},
 			/** Takes recorded minutes off the public page. */
 			withdraw: (protocolId: string) =>
 				asSystem(() => protocols.unpublish(protocolId)),
