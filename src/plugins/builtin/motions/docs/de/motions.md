@@ -26,6 +26,7 @@ Wir kaufen einen neuen Schuppen.
 | Einstellung | Bedeutung |
 | --- | --- |
 | `status` | `accepted` (angenommen) oder `declined` (abgelehnt). Solange der Antrag offen ist, weglassen. |
+| `rationale` | Warum so entschieden wurde, in einer Zeile mit höchstens 500 Zeichen, etwa „Zwei Drittel waren nötig.“. Die Begründung gehört zum Status, der daneben steht. |
 | `votes` | Dafür, dagegen und Enthaltungen: `5/1/2`, oder Namen je Wahl: `{for: [anna], against: [ben]}`. |
 | `category` | Die Abstimmungsart, nach der die Stimmen bewertet werden. |
 | `weightedVotes` | Dafür, dagegen und Enthaltungen nach Stimmgewicht, etwa Anteilen: `120/30/10`. Nur für eine Abstimmungsart, die Gewichte zählt; namentliche Stimmen werden von selbst summiert. |
@@ -38,7 +39,7 @@ Im Editor schreibt `motion @anna 5/1/2 accepted` den Block für dich.
 
 Seine Nummer (`M-1`, `M-2`, …) bekommt ein Antrag, sobald das Protokoll gespeichert wird. Wiederhole die Nummer in einem späteren Protokoll, um den Antrag fortzuführen; was du weglässt, wird übernommen. Mit `[[M-1]]` verweist du auf ihn. Eine Nummer, die noch keinem Antrag gegeben wurde, selbst zu tippen, ist ein Fehler: Er blockiert die Veröffentlichung und legt keinen Antrag an. Anträge sind immer öffentlich und können nicht in einem internen Teil stehen.
 
-Unter einem Antrag in der Vorschau des Editors änderst du mit **Abstimmung eintragen** Stimmen, Zeit der Abstimmung, Stimmen nach Gewicht, Stichentscheid, Status und Antragstellende. Wer am Sitzungstag Stimmen ohne Zeit einträgt, bekommt die aktuelle Zeit eingetragen.
+Unter einem Antrag in der Vorschau des Editors änderst du mit **Abstimmung eintragen** Stimmen, Zeit der Abstimmung, Stimmen nach Gewicht, Stichentscheid, Status mit Begründung und Antragstellende. Die Begründung gehört zum Protokoll: Sie steht überall, wo der Antrag steht, auch auf der öffentlichen Seite und auf dem Beschlussblatt. Wer am Sitzungstag Stimmen ohne Zeit einträgt, bekommt die aktuelle Zeit eingetragen.
 
 ## Abstimmungsarten
 
@@ -63,6 +64,8 @@ Abstimmungsarten, die vor den Bedingungen gespeichert wurden, behalten ihre Bede
 Der Editor warnt vor einer Abstimmung ohne Beschlussfähigkeit, vor einem Stichentscheid ohne Stimmengleichheit oder in einer Abstimmungsart, die keinen erlaubt, und vor Stimmen nach Gewicht in einer Abstimmungsart, die keine Gewichte zählt.
 
 Ein Antrag mit Stimmen und Abstimmungsart, aber ohne Status, zeigt das **vorgeschlagene Ergebnis**; **Übernehmen** schreibt es. Eine Abstimmungsart mit automatischem Ergebnis schreibt es beim Speichern des Protokolls.
+
+Andere Plugins können eigene Regeln ergänzen. Ein solches Plugin kann das Ergebnis einer Abstimmung anstelle der Abstimmungsart bestimmen, mit einer Begründung, die dann als `rationale` eingetragen wird. Es kann eine Entscheidung auch ablehnen: **Übernehmen** und **Abstimmung eintragen** sagen dann, warum, und eine Abstimmungsart, die ihr Ergebnis selbst einträgt, lässt den Antrag offen. Ein von Hand eingetippter Status wird mit derselben Begründung als Problem angezeigt, und das Protokoll lässt sich erst veröffentlichen, wenn der Status geändert ist oder das Plugin zustimmt.
 
 Jede Sitzungsart hat auf ihrer Seite eigene Einstellungen für Anträge: die **Standard-Abstimmungsart** für Anträge ohne eigene Angabe, ob der Mehrheitsplatzhalter erlaubt ist und, mit Personen, die Gruppe, deren Mitglieder Anträge stellen dürfen. Eine Abstimmungsart, die Standard einer Sitzungsart ist, lässt sich nicht entfernen.
 
