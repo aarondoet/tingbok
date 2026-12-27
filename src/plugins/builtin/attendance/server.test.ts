@@ -59,6 +59,7 @@ function fakeContext() {
 				claims[name] = handler;
 			},
 		},
+		events: { define: () => ({ emit: vi.fn() }) },
 		settings: {
 			type: vi.fn(() => ({ get: async () => ({}) as Record<string, unknown> })),
 		},
@@ -87,11 +88,12 @@ function fakeContext() {
 			transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
 				run({
 					execute: vi.fn(async () => undefined),
-					delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
+					delete: vi.fn(() => ({
+						where: vi.fn(() => ({ returning: vi.fn(async () => []) })),
+					})),
 					insert: vi.fn(() => ({ values: vi.fn(async () => undefined) })),
 				}),
 			),
-			delete: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
 		},
 	};
 	return {
@@ -122,7 +124,7 @@ describe("the attendance server entry", () => {
 			version: "internal",
 		});
 		await handlers["protocol.delete"]!({ protocolId: "p-1" } as never);
-		expect(ctx.db.delete).toHaveBeenCalled();
+		expect(ctx.db.transaction).toHaveBeenCalledTimes(2);
 	});
 
 	it("refuses to run its people access while the people plugin is not running", async () => {

@@ -8,6 +8,7 @@
 <script lang="ts">
 	import type { ProtocolSidebarSlotProps } from "@tingbok/plugin-sdk";
 	import {
+		Slot,
 		usePluginAccess,
 		usePluginActions,
 	} from "@tingbok/plugin-sdk/client";
@@ -197,6 +198,10 @@
 					<Button type="submit">{m.panel_add_guest()}</Button>
 				</form>
 			{/if}
+			<Slot
+				name="builtin:attendance/attendance.panel"
+				props={{ protocolId, canEdit }}
+			/>
 		{/if}
 	</div>
 {/if}

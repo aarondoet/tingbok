@@ -1,3 +1,4 @@
+import type { HookSpec } from "@tingbok/plugin-sdk";
 import type { PersonKind } from "./model.ts";
 
 /** One attendee of a protocol as the exports give it: the person (root after merges) and the window. */
@@ -42,10 +43,10 @@ export interface AttendanceQuorum {
 	weighted?: boolean;
 }
 
-/** The exports of `builtin:attendance` (`HH:mm` times on the protocol's date). */
 /**
- * Who came to a meeting, for whoever the plugin's code acts for. It is internal: for somebody who may not read the
- * internal parts of the protocol (or of the type's protocols), it looks as if nothing was recorded or set.
+ * Who came to a meeting, for whoever the plugin's code acts for (`HH:mm` times on the protocol's date). It is
+ * internal: for somebody who may not read the internal parts of the protocol (or of the type's protocols), it looks
+ * as if nothing was recorded or set.
  */
 export interface AttendanceExports {
 	attendanceAt(protocolId: string, time?: string): Promise<AttendanceEntry[]>;
@@ -80,10 +81,63 @@ export interface AttendanceExports {
 	expectedWeight(typeId: string): Promise<number | undefined>;
 	/** The meeting type's quorum; undefined while it sets none. */
 	quorumOf(typeId: string): Promise<AttendanceQuorum | undefined>;
+	/**
+	 * Puts a person on the list of a protocol or takes them off, in its text. As for every write below, a user needs
+	 * the permission to edit the protocol, and a published one is refused. Refused for a person nobody knows.
+	 */
+	setPresent(change: {
+		protocolId: string;
+		personId: string;
+		present: boolean;
+	}): Promise<{ changed: boolean }>;
+	/**
+	 * Writes when a listed person came or left: absent leaves a time as it is, `null` removes it. Somebody who is not
+	 * on the list is left alone.
+	 */
+	setTimes(change: {
+		protocolId: string;
+		personId: string;
+		from?: string | null;
+		until?: string | null;
+	}): Promise<{ changed: boolean }>;
+	/** Puts a guest on the list, as a new person of the people directory. */
+	addGuest(guest: {
+		protocolId: string;
+		name: string;
+		note?: string;
+	}): Promise<{ personId: string; changed: boolean }>;
 }
 
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:attendance": AttendanceExports;
+	}
+	interface PluginSlots {
+		/** At the end of the attendance panel of a protocol, for those who may read its internal parts. */
+		"builtin:attendance/attendance.panel": {
+			protocolId: string;
+			canEdit: boolean;
+		};
+	}
+	interface PluginHookPoints {
+		/** The list of a protocol changed: `personIds` came onto it, left it, or have other times, roles or proxies. */
+		"builtin:attendance/attendance.changed": HookSpec<
+			{ protocolId: string; personIds: string[] },
+			"after"
+		>;
+		/**
+		 * The quorum of a protocol's meeting type is met now, or no longer. It is checked whenever the attendance
+		 * changes: on the day of the meeting at the current time, given as `time`, on other days for the whole meeting.
+		 * `unknown` says that the number of all members is not known.
+		 */
+		"builtin:attendance/quorum.changed": HookSpec<
+			{
+				protocolId: string;
+				typeId: string;
+				status: "met" | "not-met" | "unknown";
+				time?: string;
+			},
+			"after"
+		>;
 	}
 }

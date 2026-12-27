@@ -1,8 +1,11 @@
+import { defineClient } from "@tingbok/plugin-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../../app.css";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { mountPluginComponent } from "../../../../tests/helpers/plugin-client/mount.ts";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
@@ -579,5 +582,34 @@ describe("AttendancePanel", () => {
 				failing.screen.getByText("Attendance could not be saved.").first(),
 			)
 			.toBeVisible();
+	});
+
+	it("has a place for other plugins, which hear who may edit", async () => {
+		for (const canEdit of [true, false]) {
+			const { screen } = await mountPluginComponent({
+				pluginId: "builtin:attendance",
+				entry: client,
+				target: AttendancePanel,
+				props: { protocolId: "p-1", canEdit, canReadInternal: true },
+				answers: {
+					listAttendance: () => ({ entries: [], expected: [] }),
+					count: () => plainCount,
+				},
+				enabled: [
+					{
+						pluginId: "example:extension",
+						entry: defineClient(({ ui }) => {
+							ui.slot("builtin:attendance/attendance.panel", PropsProbe);
+						}),
+					},
+				],
+			});
+			await expect
+				.element(
+					screen.getByText(JSON.stringify({ protocolId: "p-1", canEdit })),
+				)
+				.toBeVisible();
+			await screen.unmount();
+		}
 	});
 });

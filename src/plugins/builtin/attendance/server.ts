@@ -1,4 +1,8 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import {
+	defineServer,
+	type PluginDb,
+	type ProtocolSummary,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
@@ -25,6 +29,7 @@ import {
 	rebuildProtocol,
 	sourceEntries,
 	statisticsOf,
+	storeQuorum,
 } from "./service.ts";
 import type { AttendanceExports } from "./types.ts";
 import manifest from "./manifest.ts";
@@ -200,10 +205,35 @@ export default defineServer({
 		const readTree = (protocolId: string) =>
 			ctx.protocols.readTree(protocolId, { version: "internal" });
 
+		const changedEvent = ctx.events.define(
+			"attendance.changed",
+			v.object({ protocolId: v.string(), personIds: v.array(v.string()) }),
+		);
+		const quorumEvent = ctx.events.define(
+			"quorum.changed",
+			v.object({
+				protocolId: v.string(),
+				typeId: v.string(),
+				status: v.picklist(["met", "not-met", "unknown"]),
+				time: v.optional(v.string()),
+			}),
+		);
+
 		// The ID pass asks for a guest entry without an id: the people registry creates the guest.
 		// The rows follow the document after every index run; a deleted protocol keeps none.
 		ctx.hooks.after("document.indexed", async ({ protocolId }) =>
-			rebuildProtocol({ db: () => ctx.db, people, readTree }, protocolId),
+			rebuildProtocol(
+				{
+					db: () => ctx.db,
+					people,
+					readTree,
+					changed: async (tx, { personIds, entries }) => {
+						await changedEvent.emit(tx, { protocolId, personIds });
+						await tellQuorum(tx, protocolId, entries);
+					},
+				},
+				protocolId,
+			),
 		);
 		ctx.hooks.after("protocol.delete", async ({ protocolId }) =>
 			forgetProtocol(() => ctx.db, protocolId),
@@ -280,6 +310,87 @@ export default defineServer({
 			entries: readonly PresentEntry[],
 			time?: string,
 		) => countAt(entries, await weightsOf(await typeOf(protocolId)), time);
+		/** The wall-clock time in the protocol's zone on the meeting's day; undefined on any other day. */
+		const timeNow = async (
+			protocolId: string,
+			protocol: Pick<ProtocolSummary, "typeId" | "date">,
+		) =>
+			liveTime(
+				Temporal.PlainDate.from(protocol.date),
+				Temporal.Now.instant(),
+				await ctx.time.getTimezone({ protocolId, typeId: protocol.typeId }),
+			);
+		/** Tells other plugins when a change of the attendance makes the quorum met or unmet. */
+		const tellQuorum = async (
+			tx: PluginDb,
+			protocolId: string,
+			entries: readonly PresentEntry[],
+		) => {
+			const protocol = await ctx.protocols.get(protocolId);
+			if (protocol === undefined) return;
+			const { typeId } = protocol;
+			const quorum = await quorumFor(typeId);
+			if (quorum === undefined) return;
+			const time = await timeNow(protocolId, protocol);
+			const { status } = quorumState(
+				quorum,
+				countAt(entries, await weightsOf(typeId), time),
+				(await allOf(typeId)) ?? {},
+			);
+			if (!(await storeQuorum(tx, protocolId, status))) return;
+			await quorumEvent.emit(tx, {
+				protocolId,
+				typeId,
+				status,
+				...(time === undefined ? {} : { time }),
+			});
+		};
+
+		// -- Writing, for the panel and for other plugins ---------------------------------------------
+
+		const writeList = (
+			protocolId: string,
+			change: (current: unknown) => unknown,
+		) =>
+			ctx.protocols.editFrontMatter({ protocolId, key: "attendees", change });
+		const setPresent: AttendanceExports["setPresent"] = async ({
+			protocolId,
+			personId,
+			present,
+		}) => {
+			// Only a person of the registry can be on the list: an unknown id is refused, not stored.
+			if ((await people.getPerson({ personId })) === undefined) {
+				throw new Error(`No person ${personId} in the people registry`);
+			}
+			return writeList(protocolId, (current) =>
+				withPresence(current, personId, present),
+			);
+		};
+		const setTimes: AttendanceExports["setTimes"] = ({
+			protocolId,
+			personId,
+			...times
+		}) =>
+			writeList(protocolId, (current) => withTimes(current, personId, times));
+		// A guest is written without its id first, so a refusal happens before the person exists; the id
+		// follows in a second write. An id-less entry left by a failure is completed by the ID pass.
+		const addGuest: AttendanceExports["addGuest"] = async ({
+			protocolId,
+			name,
+			note,
+		}) => {
+			const placed = await writeList(protocolId, (current) =>
+				withGuest(current, name),
+			);
+			// Whoever takes the minutes may name a guest, without managing the registry.
+			const { personId } = await ctx.asSystem(() =>
+				people.createGuest({ displayName: name, ...(note ? { note } : {}) }),
+			);
+			await writeList(protocolId, (current) =>
+				withGuestId(current, name, personId),
+			);
+			return { personId, changed: placed.changed };
+		};
 
 		ctx.actions.define("typeSettings", {
 			...declared.typeSettings,
@@ -308,64 +419,28 @@ export default defineServer({
 			...declared.setPresent,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: async (input) => {
-				// Only a person of the registry can be on the list: an unknown id is refused, not stored.
-				if (
-					(await people.getPerson({ personId: input.personId })) === undefined
-				) {
-					throw new Error(`No person ${input.personId} in the people registry`);
-				}
-				return ctx.protocols.editFrontMatter({
-					protocolId: input.protocolId,
-					key: "attendees",
-					change: (current) =>
-						withPresence(current, input.personId, input.present),
-				});
-			},
+			handler: setPresent,
 		});
 
 		ctx.actions.define("setTimes", {
 			...declared.setTimes,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: (input) =>
-				ctx.protocols.editFrontMatter({
-					protocolId: input.protocolId,
-					key: "attendees",
-					change: (current) =>
-						withTimes(current, input.personId, {
-							...(input.from !== undefined ? { from: input.from } : {}),
-							...(input.until !== undefined ? { until: input.until } : {}),
-						}),
+			handler: ({ protocolId, personId, from, until }) =>
+				setTimes({
+					protocolId,
+					personId,
+					...(from === undefined ? {} : { from }),
+					...(until === undefined ? {} : { until }),
 				}),
 		});
 
-		// A guest is written without its id first, so a refusal happens before the person exists; the id
-		// follows in a second write. An id-less entry left by a failure is completed by the ID pass.
 		ctx.actions.define("addGuest", {
 			...declared.addGuest,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: async (input) => {
-				const placed = await ctx.protocols.editFrontMatter({
-					protocolId: input.protocolId,
-					key: "attendees",
-					change: (current) => withGuest(current, input.name),
-				});
-				// Whoever takes the minutes may name a guest, without managing the registry.
-				const guest = await ctx.asSystem(() =>
-					people.createGuest({
-						displayName: input.name,
-						...(input.note ? { note: input.note } : {}),
-					}),
-				);
-				await ctx.protocols.editFrontMatter({
-					protocolId: input.protocolId,
-					key: "attendees",
-					change: (current) => withGuestId(current, input.name, guest.personId),
-				});
-				return { personId: guest.personId, changed: placed.changed };
-			},
+			handler: ({ protocolId, name, note }) =>
+				addGuest({ protocolId, name, ...(note === undefined ? {} : { note }) }),
 		});
 
 		ctx.actions.define("listAttendance", {
@@ -380,14 +455,7 @@ export default defineServer({
 				const now =
 					protocol === undefined
 						? undefined
-						: liveTime(
-								Temporal.PlainDate.from(protocol.date),
-								Temporal.Now.instant(),
-								await ctx.time.getTimezone({
-									protocolId: input.protocolId,
-									typeId: protocol.typeId,
-								}),
-							);
+						: await timeNow(input.protocolId, protocol);
 				return {
 					...(now === undefined ? {} : { now }),
 					entries: entries.map(
@@ -520,6 +588,9 @@ export default defineServer({
 				(await readsType(typeId)) ? (await allOf(typeId))?.weight : undefined,
 			quorumOf: async (typeId) =>
 				(await readsType(typeId)) ? quorumFor(typeId) : undefined,
+			setPresent,
+			setTimes,
+			addGuest,
 			headcountNow: async (protocolId) => headcount(await written(protocolId)),
 			// Guests and contacts of the group do not count, as in `headcount().members`.
 			expectedMembers: async (typeId) => {
