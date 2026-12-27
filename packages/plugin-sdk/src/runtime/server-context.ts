@@ -183,6 +183,8 @@ export type ContextServices = {
 	site?: ServerContext["seo"]["site"];
 	/** The instance's time zone, or the one a `time.timezone` hook gives. */
 	timeZone(context?: TimezoneContext): Promise<string>;
+	/** The languages the instance has texts in. */
+	languages(): readonly string[];
 	/** The calls on every dataset (`ctx.datasets`, ADR 0074); unavailable when the host does not provide them. */
 	datasets?: DatasetConsumer;
 	/** The plain text of Markdown (`ctx.text`); unavailable when the host does not provide one. */
@@ -221,6 +223,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			services.users ??
 			unavailable("users", ["get", "list", "search", "withGroups"]),
 		time: { getTimezone: services.timeZone },
+		languages: services.languages,
 		// Fail closed: a permission a plugin asks about is not granted until the host can answer.
 		permissions: {
 			allows: services.permissionsAllows ?? (async () => false),

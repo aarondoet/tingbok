@@ -146,6 +146,13 @@ const plugins = [
 	},
 ];
 
+/** The languages of the instance, as the root layout gives them; one is turned off. */
+const languages = [
+	{ locale: "en", label: "English 100%", disabled: false },
+	{ locale: "de", label: "Deutsch (German) 98%", disabled: false },
+	{ locale: "fr", label: "français (French) 40%", disabled: true },
+];
+
 describe("the plugin admin page", () => {
 	it("lists every plugin with its status as text, and its actions", async () => {
 		render(Page, { data: { epoch: 3, plugins, settings: {} } } as never);
@@ -468,10 +475,50 @@ describe("the plugin admin page", () => {
 				texts: { plugin_fixture_gamma_greeting_title: "Greeting" },
 			},
 		};
-		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings, languages } } as never);
 		await expect
 			.element(page.getByRole("textbox", { name: "Greeting" }))
 			.toHaveValue("Hallo");
+	});
+
+	it("shows a setting with a value per language for every language that is on", async () => {
+		const text = {
+			optional: true,
+			secret: false,
+			kind: "text",
+			format: "text",
+		};
+		const settings = {
+			"fixture:gamma": {
+				fields: [
+					{
+						key: "greeting",
+						path: "greeting",
+						kind: "languages",
+						optional: true,
+						secret: false,
+						title: "plugin_fixture_gamma_greeting_title",
+						item: { ...text, key: "", path: "greeting" },
+					},
+				],
+				values: { greeting: { de: "Hallo" } },
+				secrets: [],
+				texts: { plugin_fixture_gamma_greeting_title: "Greeting" },
+			},
+		};
+		await render(Page, {
+			data: { epoch: 3, plugins, settings, languages },
+		} as never);
+		const group = page.getByRole("group", { name: "Greeting" });
+		await expect
+			.element(group.getByRole("textbox", { name: "Deutsch" }))
+			.toHaveValue("Hallo");
+		await expect
+			.element(group.getByRole("textbox", { name: "English" }))
+			.toHaveValue("");
+		await expect
+			.element(group.getByRole("textbox", { name: "français" }))
+			.not.toBeInTheDocument();
 	});
 
 	it("renders the custom control a plugin provides for a settings widget and saves what it reports", async () => {
@@ -504,7 +551,7 @@ describe("the plugin admin page", () => {
 			props: {
 				runtime: runtime as never,
 				target: Page,
-				props: { data: { epoch: 3, plugins, settings } },
+				props: { data: { epoch: 3, plugins, settings, languages } },
 			},
 		});
 		await page.getByRole("button", { name: "Group: g-1" }).click();
@@ -537,7 +584,7 @@ describe("the plugin admin page", () => {
 		};
 		outcomes.saves.length = 0;
 		outcomes.saveIssues = [];
-		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings, languages } } as never);
 		await expect
 			.element(
 				page.getByRole("textbox", { name: "plugin_fixture_gamma_other_title" }),
@@ -571,7 +618,9 @@ describe("the plugin admin page", () => {
 		outcomes.saves.length = 0;
 		outcomes.saveIssues = [{ path: "greeting", message: "Too short." }];
 		try {
-			render(Page, { data: { epoch: 3, plugins, settings } } as never);
+			render(Page, {
+				data: { epoch: 3, plugins, settings, languages },
+			} as never);
 			await page.getByRole("button", { name: "Save settings" }).click();
 			await expect.poll(() => outcomes.saves.length).toBe(1);
 			expect(outcomes.saves[0]).toEqual({
@@ -605,7 +654,7 @@ describe("the plugin admin page", () => {
 				texts: { plugin_fixture_gamma_token_title: "Token" },
 			},
 		};
-		render(Page, { data: { epoch: 3, plugins, settings } } as never);
+		render(Page, { data: { epoch: 3, plugins, settings, languages } } as never);
 		await expect
 			.element(
 				page.getByText("A value is stored. Leave the field empty to keep it."),

@@ -43,6 +43,7 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 		plugins: { get: vi.fn(), version: vi.fn(), satisfies: vi.fn() } as never,
 		localeOf: vi.fn(async () => "de"),
 		timeZone: vi.fn(async () => "Europe/Berlin"),
+		languages: () => ["en", "de"],
 		...overrides,
 	};
 }
@@ -66,6 +67,7 @@ describe("the server context", () => {
 		expect(s.localeOf).toHaveBeenCalledWith("user-1");
 		expect(await ctx.time.getTimezone({ userId: "u" })).toBe("Europe/Berlin");
 		expect(s.timeZone).toHaveBeenCalledWith({ userId: "u" });
+		expect(ctx.languages()).toEqual(["en", "de"]);
 	});
 
 	it("tells the plugin who it acts for, without the groups or scopes the host knows, and lets it change that", async () => {

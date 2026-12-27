@@ -1,3 +1,4 @@
+import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TRIGGER_KINDS } from "#lib/rules/values.ts";
 import { userEvent } from "vitest/browser";
@@ -100,6 +101,10 @@ vi.mock("#lib/remote/meeting-types.remote.ts", () => {
 		remove: remoteForm("remove"),
 	};
 });
+
+vi.mock("#lib/remote/plugin-actions.remote.ts", () => ({
+	callPluginAction: vi.fn(async () => ({ text: "What it would send" })),
+}));
 
 vi.mock("#lib/remote/meeting-types.schema.ts", () => ({
 	MeetingTypeRef: {},
@@ -352,8 +357,10 @@ describe("the meeting type settings page", () => {
 						fields: [],
 						texts: {},
 						inactive: false,
+						preview: "previewRule",
 					},
 				],
+				protocols: [{ id: "p-1", slug: "2027-03-28-board" }],
 			}),
 		} as never);
 		expect(
@@ -364,6 +371,19 @@ describe("the meeting type settings page", () => {
 		expect(
 			screen.container.querySelector("input[name='rules[0].config']"),
 		).not.toBeNull();
+		// The plugin gets the type, so that it can check who asks and for which protocol.
+		await screen.getByRole("button", { name: "Preview" }).click();
+		await expect.element(screen.getByText("What it would send")).toBeVisible();
+		expect(callPluginAction).toHaveBeenCalledExactlyOnceWith({
+			plugin: "builtin:mail",
+			name: "previewRule",
+			input: {
+				typeId: "5c7e4d2a-0000-4000-8000-000000000002",
+				protocolId: "p-1",
+				locale: "en",
+				config: {},
+			},
+		});
 	});
 
 	it("shows the problems of a rule on its own field, and not on the other rules", async () => {

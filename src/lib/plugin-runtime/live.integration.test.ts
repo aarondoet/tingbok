@@ -333,6 +333,7 @@ describe("the plugin servers of this instance", () => {
 			ctx.auth.localeOf("00000000-0000-7000-8000-000000000002"),
 		).rejects.toThrow(/has a saved language/);
 		await db().delete(user);
+		expect(ctx.languages()).toEqual(expect.arrayContaining(["en", "de"]));
 	});
 
 	it("asks the time zone hook with the ids a plugin gives", async () => {

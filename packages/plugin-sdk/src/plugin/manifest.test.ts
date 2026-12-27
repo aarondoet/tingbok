@@ -270,6 +270,30 @@ describe("manifest validation", () => {
 	);
 });
 
+describe("the preview and the test of a rule action", () => {
+	it("name an action of the plugin", () => {
+		const action = (patch: Record<string, unknown>) =>
+			codes({
+				...base(),
+				ruleActions: [
+					{
+						id: "myorg:budget/approve",
+						label: label("approve"),
+						config: v.object({}),
+						...patch,
+					},
+				],
+			} as unknown as PluginManifest);
+		expect(action({ preview: "previewApproval", test: "tryApproval" })).toEqual(
+			[],
+		);
+		expect(action({ preview: "", test: 3 })).toEqual([
+			["invalid-field", "ruleActions[0].preview"],
+			["invalid-field", "ruleActions[0].test"],
+		]);
+	});
+});
+
 describe("definePlugin", () => {
 	it("returns a valid manifest and throws for an invalid one", () => {
 		const manifest = base();

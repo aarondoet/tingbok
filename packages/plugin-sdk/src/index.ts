@@ -38,6 +38,12 @@ export { DATASET_OWNER_KINDS, DATASET_PAGE_LIMIT } from "./plugin/datasets.ts";
 export { summarySection, summaryText } from "./plugin/summary.ts";
 export type { SummaryField } from "./plugin/summary.ts";
 export { forActor, requireSystem } from "./plugin/acting.ts";
+export { perLanguage } from "./plugin/per-language.ts";
+export {
+	rulePreview,
+	type RulePreviewAnswer,
+	type RulePreviewInput,
+} from "./plugin/rule-preview.ts";
 export {
 	AccessDenied,
 	ActionAbort,
@@ -46,6 +52,11 @@ export {
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";
 export { exportsFor } from "./plugin/exports.ts";
+export {
+	createProviders,
+	type Provided,
+	type Providers,
+} from "./plugin/providers.ts";
 export type * from "./plugin/actions-client.ts";
 export { createActionsClient } from "./plugin/actions-client.ts";
 export { HookAbort } from "./plugin/hooks.ts";

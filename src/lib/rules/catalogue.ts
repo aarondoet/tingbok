@@ -28,6 +28,9 @@ export type RulePartEntry = {
 	owner?: PluginId;
 	/** Its name for the editor (a plugin's message); absent for core's, which the editor names. */
 	label?: I18nKey;
+	/** The plugin's actions that preview and test an action (see `RuleActionDef`). */
+	preview?: string;
+	test?: string;
 };
 
 const CORE_ACTIONS: Record<CoreActionId, RulePartEntry> = {
@@ -50,9 +53,9 @@ export function pluginRuleParts(
 ): Record<string, RulePartEntry> {
 	const parts: Record<string, RulePartEntry> = {};
 	for (const plugin of plugins) {
-		for (const { id, config, label } of plugin.manifest[part] ?? []) {
+		for (const { id, ...declared } of plugin.manifest[part] ?? []) {
 			if (Object.hasOwn(parts, id)) continue;
-			parts[id] = { config, owner: plugin.id as PluginId, label };
+			parts[id] = { ...declared, owner: plugin.id as PluginId };
 		}
 	}
 	return parts;

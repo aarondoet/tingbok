@@ -131,6 +131,13 @@ export interface RuleActionDef {
 	label: I18nKey;
 	/** The Valibot schema of the action's config. */
 	config: GenericSchema;
+	/**
+	 * The name of the plugin's action that shows what the rule action would do for a protocol, declared with
+	 * `rulePreview`. The rule editor then has a button for it.
+	 */
+	preview?: string;
+	/** The name of the plugin's action that tries it out on whoever asks, declared the same way. */
+	test?: string;
 }
 
 /** A rule trigger a plugin offers: its id, its label and the schema of the config a rule stores with it. */
@@ -370,6 +377,19 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 					path: `${path}.config`,
 					message: "must be a Valibot schema",
 				});
+			}
+			for (const key of ["preview", "test"] as const) {
+				const action = (part as RuleActionDef)[key];
+				if (
+					action !== undefined &&
+					(typeof action !== "string" || action === "")
+				) {
+					add({
+						code: "invalid-field",
+						path: `${path}.${key}`,
+						message: "must be the name of one of the plugin's actions",
+					});
+				}
 			}
 			if (seen.has(part.id)) {
 				add({

@@ -50,6 +50,11 @@ const rows = [
 	},
 ];
 
+const languages = [
+	{ tag: "de", label: "German" },
+	{ tag: "en", label: "English" },
+];
+
 /** The option of a plugin's trigger or action with one text field, `note`. */
 const option = (
 	plugin: PluginId,
@@ -64,6 +69,7 @@ const option = (
 		plugin,
 		label,
 		inactive,
+		preview: "previewNote",
 		fields: settingsFields(
 			v.object({ note: v.pipe(v.optional(v.string(), ""), v.title("note")) }),
 		),
@@ -86,6 +92,8 @@ describe("RulesEditor", () => {
 		const { container } = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows,
 			kinds,
 			actions,
@@ -114,6 +122,8 @@ describe("RulesEditor", () => {
 		const { container } = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [
 				{
 					id: "",
@@ -137,10 +147,12 @@ describe("RulesEditor", () => {
 	});
 
 	it("previews an action with the plugin that declares it", async () => {
-		call.mockResolvedValueOnce({ outcome: "queued" });
+		call.mockResolvedValueOnce({ text: "Welcome" });
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [
 				{ ...rows[0]!, action: invite.value, config: { note: "Welcome" } },
 			],
@@ -152,7 +164,12 @@ describe("RulesEditor", () => {
 		await expect.poll(() => call.mock.calls).toHaveLength(1);
 		expect(call.mock.calls[0]![0]).toMatchObject({
 			plugin: "builtin:mail",
-			input: { protocolId: "p-1", config: { note: "Welcome" } },
+			name: "previewNote",
+			input: {
+				typeId: "t-1",
+				protocolId: "p-1",
+				config: { note: "Welcome" },
+			},
 		});
 	});
 
@@ -161,6 +178,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [{ ...rows[0]!, kind: value, triggerConfig: { note: "Five" } }],
 			kinds: [...kinds, quorum],
 			actions,
@@ -186,6 +205,8 @@ describe("RulesEditor", () => {
 		const { container } = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [{ ...rows[0]!, kind: quorum.value }],
 			kinds: [
 				...kinds,
@@ -203,6 +224,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [
 				{ ...rows[0]!, action: invite.value, config: { note: "Welcome" } },
 			],
@@ -237,6 +260,8 @@ describe("RulesEditor", () => {
 			const screen = await render(RulesEditor, {
 				name: "rules",
 				legend: "Rules of this type",
+				typeId: "t-1",
+				languages,
 				rows: [
 					{
 						...rows[0]!,
@@ -291,6 +316,8 @@ describe("RulesEditor", () => {
 			const screen = await render(RulesEditor, {
 				name: "rules",
 				legend: "Rules of this type",
+				typeId: "t-1",
+				languages,
 				rows: [
 					{
 						...rows[0]!,
@@ -310,6 +337,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [],
 			kinds,
 			actions,
@@ -321,6 +350,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows,
 			kinds,
 			actions,
@@ -335,6 +366,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows,
 			kinds,
 			actions,
@@ -361,6 +394,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [],
 			kinds,
 			actions,
@@ -391,6 +426,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows,
 			kinds,
 			actions,
@@ -406,6 +443,8 @@ describe("RulesEditor", () => {
 		const { container } = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [rows[0]!],
 			kinds,
 			actions,
@@ -420,6 +459,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [rows[0]!],
 			kinds,
 			actions,
@@ -442,6 +483,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [rows[0]!],
 			kinds,
 			actions,
@@ -461,6 +504,8 @@ describe("RulesEditor", () => {
 		const screen = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
+			typeId: "t-1",
+			languages,
 			rows: [rows[0]!],
 			kinds,
 			actions,

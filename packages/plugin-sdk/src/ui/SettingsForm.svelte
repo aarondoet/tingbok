@@ -37,6 +37,7 @@
 	import {
 		OFF,
 		type Field as FieldDef,
+		type LanguagesField,
 		type SettingsIssue,
 		type Values,
 	} from "../runtime/settings-schema.ts";
@@ -51,6 +52,8 @@
 		text?: (key: string) => string;
 		/** Problems the server reported for the last save. */
 		issues?: readonly SettingsIssue[];
+		/** The languages of the instance, for settings with a value per language. */
+		languages?: readonly { tag: string; label: string }[];
 		/** The custom widgets the host can render (`widget` names of text fields), with `widget` to render one. */
 		widgets?: readonly string[];
 		widget?: Snippet<[string, SettingWidgetProps]>;
@@ -70,6 +73,7 @@
 		secrets,
 		text = (key: string) => key,
 		issues = [],
+		languages = [],
 		widgets = [],
 		widget,
 		onsave,
@@ -78,6 +82,8 @@
 	}: Props = $props();
 
 	type Container = Values;
+	/** A field, or the value of one language, which is called like the language. */
+	type Shown = FieldDef & { name?: string };
 	type Pending = { field: FieldDef; container: Container };
 
 	// The form starts from the values it was given; later changes come in through the caller's props.
@@ -107,8 +113,77 @@
 				if (!Array.isArray(target[field.key])) target[field.key] = [];
 				for (const row of target[field.key] as Container[])
 					ensure(field.fields, row);
+			} else if (field.kind === "languages") {
+				const stored = isObject(target[field.key])
+					? (target[field.key] as Container)
+					: {};
+				const { item } = field;
+				const tags = new Set([
+					...languages.map(({ tag }) => tag),
+					...Object.keys(stored).filter((tag) => hasContent(stored[tag])),
+				]);
+				target[field.key] = Object.fromEntries(
+					Array.from(tags, (tag) => {
+						if (item.kind === "text") return [tag, stored[tag] ?? ""];
+						const value = isObject(stored[tag]) ? stored[tag] : {};
+						ensure(item.fields, value);
+						return [tag, value];
+					}),
+				);
 			}
 		}
+	}
+
+	/** Whether somebody filled in anything of a value: a switch that is off and an empty text are nothing. */
+	function hasContent(value: unknown): boolean {
+		if (isObject(value)) return Object.values(value).some(hasContent);
+		if (Array.isArray(value)) return value.some(hasContent);
+		return !blank(value) && value !== false;
+	}
+
+	/** The draft without the languages nobody filled in, as a form that embeds this one stores it. */
+	function filledIn(defs: readonly FieldDef[], source: Container): Container {
+		const out = { ...source };
+		for (const field of defs) {
+			if (field.kind === "group") {
+				out[field.key] = filledIn(field.fields, out[field.key] as Container);
+			} else if (field.kind === "rows") {
+				out[field.key] = (out[field.key] as Container[]).map((row) =>
+					filledIn(field.fields, row),
+				);
+			} else if (field.kind === "languages") {
+				out[field.key] = Object.fromEntries(
+					Object.entries(out[field.key] as Container).filter(([, value]) =>
+						hasContent(value),
+					),
+				);
+			}
+		}
+		return out;
+	}
+
+	/** The value of one language as a field of its own: its paths name the language, so no two are the same. */
+	function forLanguage({ item, path }: LanguagesField, tag: string): Shown {
+		const under = <F extends FieldDef>(field: F): F => {
+			const moved = {
+				...field,
+				path: `${path}.${tag}${field.path.slice(path.length)}`,
+			};
+			return field.kind === "group" || field.kind === "rows"
+				? { ...moved, fields: field.fields.map(under) }
+				: moved;
+		};
+		const name =
+			languages.find((language) => language.tag === tag)?.label ??
+			new Intl.DisplayNames([tag], { type: "language" }).of(tag)!;
+		return { ...under(item), key: tag, name };
+	}
+
+	/** What replaces a stored value as a whole: there, a field that is left blank is not there. */
+	function withoutBlanks(patch: Container): Container {
+		return Object.fromEntries(
+			Object.entries(patch).filter(([, value]) => value !== null),
+		);
 	}
 
 	function emptyOf(defs: readonly FieldDef[]): Container {
@@ -121,8 +196,9 @@
 		return value !== null && typeof value === "object" && !Array.isArray(value);
 	}
 
-	const blank = (value: unknown) =>
-		value === undefined || value === null || value === "";
+	function blank(value: unknown): boolean {
+		return value === undefined || value === null || value === "";
+	}
 
 	/** The patch for `applyPatch`, read from the draft. */
 	function patchOf(defs: readonly FieldDef[], source: Container): Container {
@@ -142,9 +218,23 @@
 					break;
 				case "rows":
 					patch[field.key] = (value as Container[]).map((row) =>
-						patchOf(field.fields, row),
+						withoutBlanks(patchOf(field.fields, row)),
 					);
 					break;
+				case "languages": {
+					const { item } = field;
+					patch[field.key] = Object.fromEntries(
+						Object.entries(value as Container)
+							.filter(([, own]) => hasContent(own))
+							.map(([tag, own]) => [
+								tag,
+								item.kind === "group"
+									? withoutBlanks(patchOf(item.fields, own as Container))
+									: own,
+							]),
+					);
+					break;
+				}
 				case "list":
 					// An inherited list is unset in the draft.
 					patch[field.key] = Array.isArray(value)
@@ -177,7 +267,8 @@
 		return patch;
 	}
 
-	function labelOf(field: FieldDef): string {
+	function labelOf(field: Shown): string {
+		if (field.name !== undefined) return field.name;
 		return field.title === undefined ? field.key : text(field.title);
 	}
 
@@ -196,7 +287,7 @@
 	// Reports every change of the draft: the copy is taken first, so the callback sees the values as they are now.
 	$effect(() => {
 		const copy = $state.snapshot(draft);
-		untrack(() => onchange?.(copy));
+		untrack(() => onchange?.(filledIn(fields, copy)));
 	});
 
 	async function submit(event: SubmitEvent) {
@@ -211,7 +302,7 @@
 	}
 </script>
 
-{#snippet control(field: FieldDef, container: Container)}
+{#snippet control(field: Shown, container: Container)}
 	{#if field.kind === "text" && field.secret}
 		<Field label={labelOf(field)} hint={hintOf(field)} error={errorOf(field)}>
 			<Input
@@ -365,6 +456,19 @@
 			<legend class="text-sm font-medium">{labelOf(field)}</legend>
 			{#each field.fields as child (child.key)}
 				{@render control(child, container[field.key] as Container)}
+			{/each}
+		</fieldset>
+	{:else if field.kind === "languages"}
+		<fieldset class="grid gap-2">
+			<legend class="text-sm font-medium">{labelOf(field)}</legend>
+			{#if field.description !== undefined}
+				<p class="text-sm text-muted">{hintOf(field)}</p>
+			{/if}
+			{#each Object.keys(container[field.key] as Container) as tag (tag)}
+				{@render control(
+					forLanguage(field, tag),
+					container[field.key] as Container,
+				)}
 			{/each}
 		</fieldset>
 	{:else if field.kind === "list"}

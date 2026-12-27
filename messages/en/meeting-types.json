@@ -135,15 +135,7 @@
 	"meeting_type_rule_no_protocols": "This meeting type has no protocols yet, so there is nothing to preview.",
 	"meeting_type_rule_protocol": "Protocol",
 	"meeting_type_rule_locale": "Language",
-	"meeting_type_rule_locale_en": "English",
-	"meeting_type_rule_locale_de": "German",
 	"meeting_type_rule_preview": "Preview",
 	"meeting_type_rule_test": "Send a test to me",
-	"meeting_type_rule_preview_subject": "Subject: {$subject}",
-	"meeting_type_rule_outcome_invalid_config": "The settings do not fit the action. Save the rules to see the problem.",
-	"meeting_type_rule_outcome_not_found": "The protocol was not found.",
-	"meeting_type_rule_outcome_no_template": "This language has no complete template yet.",
-	"meeting_type_rule_outcome_queued": "The test mail is queued and will arrive shortly.",
-	"meeting_type_rule_outcome_no_address": "Your account has no email address for a test.",
 	"meeting_type_rule_outcome_failed": "The preview could not be made. Try again."
 }
