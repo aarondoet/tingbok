@@ -16,10 +16,18 @@ const room = {
 	name: "Board & co 2026-12-24",
 	leaveUrl: "https://t.example.org/protocols/b",
 	failedUrl: "https://t.example.org/x/tingbok/online-meetings/join?failed=1",
+	protocolId: "p1",
+	typeId: "t1",
 };
-const ada = { id: "person-1", name: "Ada Lovelace", moderator: true };
+const ada = {
+	id: "person-1",
+	name: "Ada Lovelace",
+	moderator: true,
+	userId: "u1",
+};
 const times = {
 	now: Temporal.Instant.from("2026-12-24T17:00:00Z"),
+	opens: Temporal.Instant.from("2026-12-24T16:45:00Z"),
 	closes: Temporal.Instant.from("2026-12-25T17:00:00Z"),
 };
 const instant = (seconds: number) =>
@@ -39,6 +47,8 @@ describe("the provider of a meeting type", () => {
 			{ ...jitsi, jitsiAppId: "app" },
 			bbb,
 			{ provider: "bigbluebutton" as const, bbbSecret: "s" },
+			// A service of another plugin, whatever is still stored for a server.
+			{ ...jitsi, provider: "example:talk/rooms" },
 		]) {
 			expect(providerOf(settings(values), none)).toBeUndefined();
 		}
@@ -116,7 +126,7 @@ describe("Jitsi", () => {
 			await withTokens().joinUrl(
 				room,
 				{ ...ada, moderator: false },
-				{ now: times.now, closes },
+				{ ...times, closes },
 			),
 		);
 		expect(claims["context"]).toMatchObject({

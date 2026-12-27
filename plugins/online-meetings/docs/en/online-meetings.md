@@ -44,6 +44,8 @@ A **url** in the meeting block of a protocol goes first. Such a meeting has no r
 
 Rooms on BigBlueButton are created with recording switched off.
 
+A service that another plugin adds may learn more. The guide of that plugin says what.
+
 ## For administrators
 
 Each meeting type has its own video server. Open the meeting type, go to **Online meetings** and choose the **Video server**. Then set the minutes before the start and the address of the server. The settings are saved with the meeting type. A secret is stored encrypted and never shown again: leave its field empty to keep it. When you change the address, enter the secret again.
@@ -86,6 +88,10 @@ Tingbok calls a BigBlueButton server itself, and it calls public addresses only.
 
 Several entries are separated by commas. A Jitsi server is never called by Tingbok, only by the browsers of the people who join, so it needs no entry.
 
+### Services of other plugins
+
+Other plugins can add a video service. It then appears in the list under **Video server**, and it has its own settings in its plugin. If that plugin is turned off, the meetings of the type have no room until it runs again or you choose another server. They never move to another server by themselves.
+
 ## Limits
 
-The plugin creates no rooms at Zoom, Microsoft Teams or other services: put the link of such a meeting into the **url** of its block. It does not record meetings, and it does not fill in the attendance from who joined.
+The plugin itself creates no rooms at Zoom, Microsoft Teams or other services. Without a plugin that adds the service, put the link of such a meeting into the **url** of its block. It does not record meetings, and it does not fill in the attendance from who joined.

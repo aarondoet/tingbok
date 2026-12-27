@@ -15,6 +15,10 @@
 	"provider_none": "Keine Online-Sitzungen",
 	"provider_jitsi": "Jitsi Meet",
 	"provider_bigbluebutton": "BigBlueButton",
+	"provider_missing": {
+		"message": "{$provider} (sein Plugin läuft nicht)",
+		"description": "The chosen video service while the plugin that offers it does not run. {$provider} is its technical name."
+	},
 	"open_minutes": "Minuten, die der Raum vor Beginn öffnet",
 	"open_minutes_hint": "Von 0 bis 1440. Eine Sitzung ohne Uhrzeit ist den ganzen Tag offen.",
 	"jitsi_url": "Adresse des Jitsi-Servers",
@@ -31,6 +35,7 @@
 	"settings_saved": "Die Einstellungen der Online-Sitzungen wurden gespeichert.",
 	"settings_save_failed": "Die Einstellungen der Online-Sitzungen konnten nicht gespeichert werden.",
 	"settings_not_saved": "Die Einstellungen der Online-Sitzungen wurden nicht gespeichert. Prüfe das markierte Feld.",
+	"problem_provider": "Dieser Dienst wird nicht mehr angeboten. Wähle einen anderen.",
 	"problem_open_minutes": "Gib eine ganze Zahl von 0 bis 1440 ein.",
 	"problem_jitsi_url": "Gib eine Adresse ein, die mit https:// beginnt und nach dem Namen des Servers endet.",
 	"problem_jitsi_secret": "Gib das Secret ein, das zu dieser Adresse und App-ID gehört.",

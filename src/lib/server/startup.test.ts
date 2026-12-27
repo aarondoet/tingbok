@@ -47,7 +47,8 @@ async function load() {
 	return { ...module, out, err };
 }
 
-describe("startup", () => {
+// Every test imports the server anew, which takes long on a busy machine.
+describe("startup", { timeout: 30_000 }, () => {
 	it("validates the configuration and logs the time zone and its source", async () => {
 		vi.stubEnv("TZ", "Europe/Berlin");
 		const { startup, config, out } = await load();

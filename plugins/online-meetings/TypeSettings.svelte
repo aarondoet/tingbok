@@ -29,10 +29,19 @@
 		bbbSecret: "",
 	});
 	let stored = $state({ jitsi: false, bbb: false });
+	/** What other plugins offer; the chosen one may be missing, when its plugin is off. */
+	let services = $state.raw<Stored["services"]>([]);
+	const OWN = ["none", "jitsi", "bigbluebutton"];
+	const isMissing = $derived(
+		![...OWN, ...services.map(({ key }) => key)].includes(form.provider),
+	);
 
 	/** Takes over what is stored; the secrets stay on the server, so their fields are empty. */
 	function show(found: Stored) {
-		const { jitsiSecretStored, bbbSecretStored, openMinutes, ...rest } = found;
+		const { jitsiSecretStored, bbbSecretStored, openMinutes, ...others } =
+			found;
+		const { services: offered, ...rest } = others;
+		services = offered;
 		Object.assign(form, rest, {
 			openMinutes: String(openMinutes),
 			jitsiSecret: "",
@@ -91,11 +100,23 @@
 		{:else if phase === "loading"}
 			<P role="status">{m.settings_loading()}</P>
 		{:else}
-			<Field label={m.provider()}>
+			<Field
+				label={m.provider()}
+				error={errorOf("provider", m.problem_provider)}
+			>
 				<Select bind:value={form.provider}>
 					<option value="none">{m.provider_none()}</option>
 					<option value="jitsi">{m.provider_jitsi()}</option>
 					<option value="bigbluebutton">{m.provider_bigbluebutton()}</option>
+					{#each services as { key, label } (key)}
+						<!-- Spread: Svelte would add a fallback for an empty value that never occurs. -->
+						<option {...{ value: key }}>{label}</option>
+					{/each}
+					{#if isMissing}
+						<option {...{ value: form.provider }}>
+							{m.provider_missing({ provider: form.provider })}
+						</option>
+					{/if}
 				</Select>
 			</Field>
 			{#if form.provider !== "none"}

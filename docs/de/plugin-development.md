@@ -432,6 +432,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`).
 - `builtin:mail` versendet mit `sendMail` E-Mails, wenn der Versand laut `isConfigured()` eingerichtet ist. Ein Handler von `builtin:mail/mail.before-queue` sieht jede neue Mail mit dem Plugin, das sie sendet, und ändert Empfänger, Kopien, Antwortadresse, Text und Dateien oder lehnt sie ab. `registerTransport` ergänzt einen Versandweg und `registerRecipientType` eine Art von Empfängern, siehe unten.
 - `builtin:printer` druckt ein Protokoll oder einen Block (`printDocument`) oder ein beliebiges PDF von dir (`printPdf`), für denjenigen, für den dein Code handelt, oder als System für niemanden; `jobStatus` sagt, wie es um den Auftrag steht. Ein Handler von `builtin:printer/job.before-queue` sieht jeden neuen Auftrag mit dem Plugin, das druckt, und ändert Namen, Optionen und Dokument oder lehnt ihn ab. Die Ereignisse `builtin:printer/job.completed` und `job.failed` melden sein Ende. `registerTransport` ergänzt einen Weg zu Druckern, siehe unten.
+- Offizielle Plugins, die getrennt installiert werden, beschreiben in ihren eigenen Anleitungen, was sie anderen Plugins anbieten.
 
 ### Ein Feld für Personen
 

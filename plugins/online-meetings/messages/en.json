@@ -42,6 +42,10 @@
 	"provider_none": "No online meetings",
 	"provider_jitsi": "Jitsi Meet",
 	"provider_bigbluebutton": "BigBlueButton",
+	"provider_missing": {
+		"message": "{$provider} (its plugin is not running)",
+		"description": "The chosen video service while the plugin that offers it does not run. {$provider} is its technical name."
+	},
 	"open_minutes": "Minutes the room opens before the start",
 	"open_minutes_hint": "From 0 to 1440. A meeting without a time is open all day.",
 	"jitsi_url": "Address of the Jitsi server",
@@ -64,6 +68,7 @@
 		"message": "The settings of the online meetings were not saved. Check the marked field.",
 		"description": "Shown when a field of the section is missing or not valid."
 	},
+	"problem_provider": "This service is not offered any more. Choose another one.",
 	"problem_open_minutes": "Enter a whole number from 0 to 1440.",
 	"problem_jitsi_url": "Enter an address that starts with https:// and has nothing after the name of the server.",
 	"problem_jitsi_secret": "Enter the secret that belongs to this address and app ID.",
