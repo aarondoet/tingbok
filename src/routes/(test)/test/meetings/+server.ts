@@ -25,6 +25,19 @@ import {
 const MARKER = "tingbok-test-route";
 const PLUGIN = "builtin:meetings" as const;
 
+/** Calls an action as the system, with the input of the request. */
+const call = async (url: URL, plugin: string, name: string) =>
+	callAction({
+		registrations,
+		transact: runInPluginTransaction,
+		plugin: plugin as typeof PLUGIN,
+		name,
+		input: JSON.parse(url.searchParams.get("input") ?? "{}"),
+		actor: { kind: "system" },
+		policy: await loadPolicy(),
+		...resourceRefsOf(db),
+	});
+
 /**
  * Test-only. `?op=compile&protocol=<id>` compiles the protocol on this instance, as the compile of a draft does,
  * and answers its status. `?op=type-settings&type=<id>&patch=<JSON>` writes a meeting type's settings.
@@ -32,6 +45,7 @@ const PLUGIN = "builtin:meetings" as const;
  * `?op=access&type=<id>&public=<a,b>` replaces its access lists by these groups on the public one, as the admin form does.
  * `?op=approval&input=<JSON>` sets a protocol's approval on this instance through the plugin's `setApproval`
  * action, as the system, and answers the approval.
+ * `?op=action&plugin=<id>&name=<action>&input=<JSON>` calls an action of any plugin on this instance, as the system.
  */
 async function handle(url: URL) {
 	switch (url.searchParams.get("op")) {
@@ -87,17 +101,16 @@ async function handle(url: URL) {
 			return json({ ok: true, marker: MARKER });
 		}
 		case "approval": {
-			const approval = await callAction({
-				registrations,
-				transact: runInPluginTransaction,
-				plugin: PLUGIN,
-				name: "setApproval",
-				input: JSON.parse(url.searchParams.get("input") ?? "{}"),
-				actor: { kind: "system" },
-				policy: await loadPolicy(),
-				...resourceRefsOf(db),
-			});
+			const approval = await call(url, PLUGIN, "setApproval");
 			return json({ approval, marker: MARKER });
+		}
+		case "action": {
+			const answer = await call(
+				url,
+				url.searchParams.get("plugin") ?? "",
+				url.searchParams.get("name") ?? "",
+			);
+			return json({ answer, marker: MARKER });
 		}
 		default:
 			return error(400);
