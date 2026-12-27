@@ -421,6 +421,29 @@ describe("the view of a calendar block where a protocol is read", () => {
 		}
 	});
 
+	it("leaves out the end of an event that has none", async () => {
+		const href = "/dav/calendars/office/office/briefing.ics";
+		office.externalWrite(
+			href,
+			ics([
+				"UID:briefing@x",
+				"DTSTAMP:20261201T100000Z",
+				"DTSTART:20270303T090000Z",
+				"SUMMARY:Briefing",
+			]),
+		);
+		await runPulls();
+		const [view] = (await load("live", SYSTEM)) as EventsViewData[];
+		const [offsite, briefing] = view!.events!;
+		expect(offsite).toHaveProperty("end");
+		expect(briefing).toMatchObject({ title: "Briefing", allDay: false });
+		expect(briefing).not.toHaveProperty("end");
+		office.externalRemove(href);
+		await runPulls();
+		const [after] = (await load("live", SYSTEM)) as EventsViewData[];
+		expect(after!.events).toHaveLength(1);
+	});
+
 	it("leaves everybody else to the captured list", async () => {
 		await expect(load("live", ANA)).resolves.toEqual([{}]);
 		await expect(load("live", { kind: "anonymous" })).resolves.toEqual([{}]);

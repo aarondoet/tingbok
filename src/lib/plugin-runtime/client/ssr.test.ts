@@ -162,7 +162,11 @@ describe("server rendering of the runtime components", () => {
 			body: "Remember the keys",
 			data: { text: "loaded" },
 		};
-		const show = (view: typeof Text | typeof Throws, data: unknown) =>
+		const show = (
+			view: typeof Text | typeof Throws,
+			data: unknown,
+			attributes = {},
+		) =>
 			render(Provide, {
 				props: {
 					runtime: new ClientRuntime([
@@ -172,7 +176,7 @@ describe("server rendering of the runtime components", () => {
 					]),
 					target: ReadBlock,
 					props: {
-						block: { ...block, data },
+						block: { ...block, data, attributes },
 						protocolId: "p",
 						version: "public",
 					},
@@ -183,5 +187,8 @@ describe("server rendering of the runtime components", () => {
 		expect((await show(Text, {})).body).toContain("data-text");
 		const failed = (await show(Throws, undefined)).body;
 		expect(failed).toContain("Remember the keys");
+		expect(failed).not.toContain("<dl");
+		const withField = (await show(Throws, undefined, { by: "anna" })).body;
+		expect(withField).toContain("anna");
 	});
 });

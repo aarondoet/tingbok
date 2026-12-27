@@ -1156,10 +1156,12 @@ export default defineServer({
 			blocks,
 		}: ViewRequest): Promise<EventsViewData[]> => {
 			const protocol = await ctx.protocols.get(protocolId);
-			const live =
-				protocol?.status === "draft" &&
-				(await ctx.permissions.allows({ permission: PERMISSION_READ }));
-			if (!live) return blocks.map(() => ({}));
+			const mayRead = await ctx.permissions.allows({
+				permission: PERMISSION_READ,
+			});
+			if (protocol?.status !== "draft" || !mayRead) {
+				return blocks.map(() => ({}));
+			}
 			return Promise.all(
 				blocks.map(async ({ attributes }) => {
 					try {
