@@ -4,7 +4,12 @@
  */
 import { type MotionStatus, PLACEHOLDER } from "./block.ts";
 import { type Category, effectiveCategory } from "./category.ts";
-import { type MotionValues, talliesOf, type VoterWeight } from "./model.ts";
+import {
+	type MotionValues,
+	talliesOf,
+	type VoteAt,
+	type VoterWeight,
+} from "./model.ts";
 import {
 	outcomeOf,
 	type Outcome,
@@ -24,15 +29,15 @@ export interface AttendanceAt {
 	population: Population;
 	/** The voter a name in a named vote means; absent while the attendance is not known. */
 	voterOf?: (name: string) => VoterWeight | undefined;
+	/** Whether a name in a list of voters is that of somebody without the right to vote, such as a guest. */
+	isGuest(name: string): boolean;
 }
 
 export interface ProposalFacts {
 	categories: readonly Category[];
 	type: TypeRules;
-	/** The attendance at a time of the meeting (`HH:mm`), the whole meeting's without one. */
-	at(time?: string): AttendanceAt;
-	/** Whether a name in a list of voters is a guest's, who does not vote. */
-	isGuest(name: string): boolean;
+	/** The attendance for a vote: at its time of the meeting (`HH:mm`), the whole meeting's without one. */
+	at(vote: VoteAt): AttendanceAt;
 }
 
 export type ProposalReason =
@@ -86,6 +91,7 @@ export function namedCategory(
 export function proposalOf(
 	values: MotionValues,
 	facts: ProposalFacts,
+	motionId?: string,
 ): Proposal {
 	const category = namedCategory(
 		facts.categories,
@@ -93,12 +99,15 @@ export function proposalOf(
 		facts.type.defaultCategory,
 	);
 	const found = facts.categories.find((entry) => entry.key === category?.key);
-	const attendance = facts.at(values.time);
+	const attendance = facts.at({
+		...(values.time === undefined ? {} : { time: values.time }),
+		...(motionId === undefined ? {} : { motionId }),
+	});
 	const tallies =
 		values.votes === undefined
 			? undefined
 			: talliesOf(values.votes, values.weightedVotes, {
-					isGuest: facts.isGuest,
+					isGuest: attendance.isGuest,
 					...(attendance.voterOf === undefined
 						? {}
 						: { voterOf: attendance.voterOf }),

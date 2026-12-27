@@ -99,9 +99,33 @@ const categories: Category[] = [
 	}),
 ];
 
+/** Who may not vote on a motion or gets a vote, as another plugin says; set by the test that needs it. */
+let eligible: (question: {
+	personId: string;
+	motionId?: string;
+}) => { eligible: boolean } | undefined = () => undefined;
 /** What the fake printer was asked to print. */
 const printed: unknown[] = [];
 const message = Object.assign(() => "x", { key: "x" }) as never;
+const voteRights = {
+	manifest: definePlugin({
+		id: "example:rights",
+		version: "1.0.0",
+		apiVersion: "^0.0.0",
+		title: message,
+		description: message,
+		dependencies: { required: { "builtin:attendance": "*" } },
+	}),
+	server: defineServer({
+		manifest: {},
+		actions: {},
+		setup: ({ hooks }) => {
+			hooks.resolve("builtin:attendance/voter.eligible", (question) =>
+				eligible(question),
+			);
+		},
+	}) as never,
+};
 const fakePrinter = {
 	manifest: definePlugin({
 		id: PRINTER,
@@ -215,6 +239,7 @@ const host: TestHost = await createTestHost({
 				new URL("../attendance/drizzle", import.meta.url),
 			),
 		},
+		voteRights,
 		fakePrinter,
 		{
 			manifest,
@@ -1499,6 +1524,52 @@ describe("weights, proxies and the time of a vote", () => {
 			),
 		);
 		expect(await lintData("p-17", ADMIN)).not.toHaveProperty("belowQuorum");
+	});
+
+	it("leaves out whoever another plugin excludes from one motion, also when applying its outcome", async () => {
+		const meeting = text(
+			motion(
+				"id: M-63; votes: { for: [dan], against: [eve] }; category: weighted",
+			),
+			motion(
+				"id: M-64; votes: { for: [dan], against: [eve] }; category: weighted",
+			),
+		);
+		await compile(meeting);
+		const [dan] = await call<{ personId: string }[]>(
+			"listPeople",
+			{ query: "dan" },
+			ADMIN,
+			PEOPLE,
+		);
+		eligible = ({ personId, motionId }) =>
+			personId === dan!.personId && motionId === "M-64"
+				? { eligible: false }
+				: undefined;
+		try {
+			const cardOf = (index: number) =>
+				card(meeting, club.blocks![index]!.data);
+			expect(await cardOf(0)).toMatchObject({
+				tally: { for: 1, against: 2, abstain: 0 },
+				weightedTally: { for: 3, against: 2, abstain: 0 },
+				outcome: { status: "accepted" },
+			});
+			expect(await cardOf(1)).toMatchObject({
+				tally: { for: 0, against: 2, abstain: 0 },
+				weightedTally: { for: 0, against: 2, abstain: 0 },
+				outcome: { status: "declined" },
+			});
+			await fire("protocol.before-compile", {
+				protocolId: "p-17",
+				typeId: "club",
+			});
+			expect(club.blocks!.map((block) => block.data.status)).toEqual([
+				"accepted",
+				"declined",
+			]);
+		} finally {
+			eligible = () => undefined;
+		}
 	});
 
 	it("asks for the chair's casting vote on a tie, and records it", async () => {

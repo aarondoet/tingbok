@@ -43,7 +43,8 @@ import {
 	motionsOf,
 	occurrencesOf,
 	stateOf,
-	voteTimesOf,
+	type VoteAt,
+	voteAtOf,
 } from "./model.ts";
 import {
 	type AttendanceAt,
@@ -173,95 +174,96 @@ export default defineServer({
 			});
 
 		/** The head counts of a protocol's current text (the whole meeting's); what nobody recorded is left out. */
-		const headCounts = async (protocolId: string, typeId: string) => {
-			const found = attendance();
-			if (found === undefined) return {};
-			const [now, members] = await Promise.all([
-				found.headcountNow(protocolId),
-				found.expectedMembers(typeId),
-			]);
+		const headCounts = async (protocolId: string) => {
+			const [meeting] =
+				(await attendance()?.electorateNow(protocolId, [{}])) ?? [];
+			if (meeting === undefined) return {};
+			const { recorded, count, all } = meeting;
 			return {
-				...(now.total === 0 ? {} : { present: now.members }),
-				...(members === undefined ? {} : { members }),
+				...(recorded ? { present: count.members } : {}),
+				...(all === undefined ? {} : { members: all.members }),
 			};
 		};
 
 		/**
-		 * The attendance of a protocol's current text at each of the given vote times and for the whole meeting:
-		 * the head counts with proxies and weights, the type's quorum and the voters by name. What nobody recorded
-		 * is left out; without the attendance plugin nothing is known.
+		 * The attendance of a protocol's current text for each of the given votes: the head counts with proxies and
+		 * weights, the type's quorum and the voters by name. What nobody recorded is left out; without the attendance
+		 * plugin only the kinds of the people are known.
 		 */
 		const attendanceFor = async (
 			protocolId: string,
 			typeId: string,
 			everyone: readonly Person[] | undefined,
-			times: readonly string[],
+			votes: readonly VoteAt[],
 		): Promise<ProposalFacts["at"]> => {
+			const personOf = (name: string) =>
+				everyone && matchPerson(everyone, name);
+			/** Who does not vote: the guests, unless a plugin decided otherwise about somebody. */
+			const guestsBut =
+				(rights?: ReadonlyMap<string, boolean>) => (name: string) => {
+					const person = personOf(name);
+					if (person === undefined) return false;
+					const right = rights?.get(person.personId);
+					return right === undefined ? person.kind === "guest" : !right;
+				};
 			const found = attendance();
-			if (found === undefined) return () => ({ population: {} });
-			const [now, members, membersWeight, quorum] = await Promise.all([
-				found.headcountNow(protocolId),
-				found.expectedMembers(typeId),
-				found.expectedWeight(typeId),
+			if (found === undefined) {
+				return () => ({ population: {}, isGuest: guestsBut() });
+			}
+			const keyOf = ({ time, motionId }: VoteAt) => `${motionId}@${time}`;
+			const asked = [
+				...new Map(votes.map((vote) => [keyOf(vote), vote])).values(),
+			];
+			const [reached, quorum] = await Promise.all([
+				found.electorateNow(protocolId, asked),
 				found.quorumOf(typeId),
 			]);
-			const recorded = now.total > 0;
-			const byTime = new Map<string, AttendanceAt>();
-			for (const time of ["", ...new Set(times)]) {
-				const at = time === "" ? undefined : time;
-				const [count, voters] = await Promise.all([
-					found.countNow(protocolId, at),
-					found.votersNow(protocolId, at),
-				]);
-				const byPerson = new Map(
-					voters.map((voter) => [voter.person.personId, voter] as const),
-				);
-				byTime.set(time, {
-					population: {
+			const byVote = new Map(
+				reached.map(({ recorded, count, voters, all, decided }, index) => {
+					const byPerson = new Map(
+						voters.map((voter) => [voter.person.personId, voter]),
+					);
+					const rights = new Map(
+						decided.map((entry) => [entry.person.personId, entry.eligible]),
+					);
+					const at: AttendanceAt = {
+						population: {
+							...(recorded
+								? { present: count.members, presentWeight: count.weight }
+								: {}),
+							...(all === undefined
+								? {}
+								: { members: all.members, membersWeight: all.weight }),
+							meetingQuorum: quorum ?? null,
+						},
+						isGuest: guestsBut(rights),
 						...(recorded
-							? { present: count.members, presentWeight: count.weight }
+							? {
+									voterOf: (name: string) =>
+										byPerson.get(personOf(name)?.personId ?? ""),
+								}
 							: {}),
-						...(members === undefined ? {} : { members }),
-						...(membersWeight === undefined ? {} : { membersWeight }),
-						meetingQuorum: quorum ?? null,
-					},
-					// Attendance requires the people plugin, so the registry is there whenever attendance is.
-					...(recorded
-						? {
-								voterOf: (name: string) => {
-									const person = matchPerson(everyone!, name);
-									return person === undefined
-										? undefined
-										: byPerson.get(person.personId);
-								},
-							}
-						: {}),
-				});
-			}
-			// Whoever judges a vote named its time in `times`.
-			return (time) => byTime.get(time ?? "")!;
+					};
+					return [keyOf(asked[index]!), at] as const;
+				}),
+			);
+			// Whoever judges a vote named it in `votes`.
+			return (vote) => byVote.get(keyOf(vote))!;
 		};
 
-		/** What judges the motions of one protocol, at the given vote times. */
+		/** What judges the motions of one protocol, for the given votes. */
 		const factsFor = async (
 			protocolId: string,
 			typeId: string,
 			everyone: readonly Person[] | undefined,
-			times: readonly string[] = [],
+			votes: readonly VoteAt[],
 		): Promise<ProposalFacts> => {
 			const [{ categories }, type, at] = await Promise.all([
 				global(),
 				settingsOf(typeId),
-				attendanceFor(protocolId, typeId, everyone, times),
+				attendanceFor(protocolId, typeId, everyone, votes),
 			]);
-			return {
-				categories,
-				type,
-				at,
-				isGuest: (name) =>
-					everyone !== undefined &&
-					matchPerson(everyone, name)?.kind === "guest",
-			};
+			return { categories, type, at };
 		};
 
 		const judge = createJudge(ctx);
@@ -679,17 +681,13 @@ export default defineServer({
 					inherited.get(String(input.attributes.id)) ?? {},
 					own,
 				]);
+				const id = String(input.attributes.id);
+				const vote = voteAtOf({ id, time: state.time });
 				// Who came is internal; the card shows only what follows from it for this vote.
 				const facts = await ctx.asSystem(() =>
-					factsFor(
-						input.protocolId,
-						summary.typeId,
-						everyone,
-						state.time === undefined ? [] : [state.time],
-					),
+					factsFor(input.protocolId, summary.typeId, everyone, [vote]),
 				);
-				const proposal = proposalOf(state, facts);
-				const id = String(input.attributes.id);
+				const proposal = proposalOf(state, facts, vote.motionId);
 				// Only what is still undecided is judged.
 				const outcome =
 					state.status === undefined
@@ -697,7 +695,9 @@ export default defineServer({
 								{
 									protocolId: input.protocolId,
 									typeId: summary.typeId,
-									...(MOTION_ID.test(id) ? { motionId: id } : {}),
+									...(vote.motionId === undefined
+										? {}
+										: { motionId: vote.motionId }),
 								},
 								state,
 								proposal,
@@ -906,7 +906,7 @@ export default defineServer({
 				protocolId,
 				typeId,
 				everyone,
-				voteTimesOf(blocks),
+				blocks.map(voteAtOf),
 			);
 			return blocks.flatMap((data) => {
 				const own = fieldValues(data);
@@ -915,6 +915,7 @@ export default defineServer({
 				const { outcome } = proposalOf(
 					{ ...own, ...(category ? { category } : {}) },
 					facts,
+					voteAtOf(data).motionId,
 				);
 				return outcome !== undefined &&
 					(outcome.status === undefined
@@ -987,7 +988,7 @@ export default defineServer({
 					protocolId,
 					typeId,
 					await registry(),
-					voteTimesOf(blocks),
+					blocks.map(voteAtOf),
 				),
 				inherited: await inheritedFor(protocolId, summary.date.toString()),
 			}));
@@ -998,7 +999,7 @@ export default defineServer({
 				const category =
 					own.category ?? inherited.get(String(data.id))?.category;
 				const values = { ...own, ...(category ? { category } : {}) };
-				const proposal = proposalOf(values, facts);
+				const proposal = proposalOf(values, facts, voteAtOf(data).motionId);
 				const subject = {
 					protocolId,
 					typeId,
@@ -1145,7 +1146,7 @@ export default defineServer({
 
 			const { categories } = await global();
 			const type = await settingsOf(summary.typeId);
-			const population = await headCounts(protocolId, summary.typeId);
+			const population = await headCounts(protocolId);
 			const everyone = await registry();
 			const group = type.proposerGroup;
 			const inGroup = new Set(
