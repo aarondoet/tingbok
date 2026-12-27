@@ -18,7 +18,7 @@ Die Instanzen teilen sich eine PostgreSQL-Datenbank und einen Dateispeicher und 
 - **Einen Dateispeicher** für Anhänge und PDFs: ein Verzeichnis, das jede Instanz einbindet, oder einen S3-kompatiblen Bucket. Nimm überall dieselbe Einstellung.
 - **Dieselbe Konfiguration auf jeder Instanz**, auch dieselben Geheimnisse und dieselbe Zeitzone `TZ`. Mit verschiedenen Zeitzonen liefen Erinnerungen und Regeln zu verschiedenen Zeiten.
 - **Dieselbe Version und dieselben Plugins**, also dasselbe Image.
-- **Einen Load Balancer**, der WebSocket-Verbindungen weiterreicht; das gemeinsame Schreiben braucht sie.
+- **Einen Load Balancer**, der WebSocket-Verbindungen weiterreicht, für `/collab/` (gemeinsames Schreiben) und `/live` (Seiten, die sich selbst aktualisieren).
 
 ## Einrichten
 

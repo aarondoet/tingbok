@@ -115,6 +115,10 @@ export const declared = {
 			/** The protocol still takes changes, so ballots may open and close: the client asks again. */
 			live: v.boolean(),
 			canEdit: v.boolean(),
+			/** The reader sees all ballots of the protocol; otherwise only those they vote in. */
+			readsAll: v.boolean(),
+			/** The reader's own person, if they have one. */
+			personId: v.optional(v.string()),
 			ballots: v.array(ballotView),
 		}),
 	},

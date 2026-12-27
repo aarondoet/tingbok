@@ -411,6 +411,58 @@ ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"))
 
 Ein `after`-Handler läuft einen Moment nach der Änderung; so lange kann ein gespeicherter Wert veraltet sein. Entscheide damit nie, was jemand lesen darf. `load` läuft mit den Rechten eines Besuchers, egal wer zuerst fragt; nimm darin `ctx.asSystem`, wenn es mehr braucht, und prüfe dann selbst, wer den Wert sehen darf. Ein Schlüssel darf keine ungeprüfte Eingabe aus einer Anfrage enthalten, sonst könnte ein Besucher den Speicher füllen.
 
+## Offene Seiten aktualisieren
+
+Eine Seite kann eine Änderung zeigen, die jemand anderes gemacht hat, ohne neu geladen zu werden. Der Server sagt, dass sich etwas geändert hat, und die Seite fragt über ihre Aktion noch einmal nach. Die Nachricht selbst enthält keine Daten. So entscheidet weiterhin allein die Aktion, was jemand sieht.
+
+Definiere auf dem Server in `setup` ein Thema und melde jede Änderung in ihrer eigenen Transaktion. Die Nachricht geht hinaus, sobald die Transaktion festgeschrieben ist, an die Seiten auf jeder Instanz:
+
+```ts
+ctx.live.define("poll", {
+	params: v.object({ pollId: v.string() }),
+	allow: ({ pollId }) => mayRead(pollId),
+});
+
+await ctx.db.transaction(async (tx) => {
+	await storeVote(tx, pollId, choice);
+	await ctx.live.notify(tx, "poll", { pollId });
+});
+```
+
+In einer Komponente führt `useLive` eine Funktion aus, wenn sich das Thema ändert:
+
+```svelte
+<script lang="ts">
+	import { useLive, usePluginActions } from "@tingbok/plugin-sdk/client";
+
+	const { pollId }: { pollId: string } = $props();
+	const actions = usePluginActions("acme:polls");
+	let poll = $state();
+	useLive("acme:polls/poll", () => ({ pollId }), async () => {
+		poll = await actions.poll({ pollId });
+	});
+</script>
+```
+
+Gib dem Thema einen Typ für deine Komponenten und die anderer Plugins, die es mit seinem vollen Namen verwenden:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginLiveTopics {
+		"acme:polls/poll": { pollId: string };
+	}
+}
+```
+
+- **`allow`** läuft mit den Rechten der Person, die zuhört (`ctx.actor()`), wenn sie damit anfängt und noch einmal vor jeder Nachricht. Ein Thema ist nur für Angemeldete, außer es ist mit `public: true` definiert.
+- **`params`** sind wenige einfache Werte, zusammen höchstens 1000 Zeichen. Sie kommen aus dem Browser, deshalb prüft sie das Schema. Können sie sich ändern, gib `useLive` eine Funktion; solange sie `undefined` liefert, hört die Komponente nicht zu.
+- **Wann die Funktion läuft:** sobald die Seite zuhört, nach jeder Änderung und nach einer verlorenen Verbindung. Kurz aufeinander folgende Änderungen lösen sie einmal aus. Jede Seite wartet vorher bis zu einer Sekunde, damit nicht alle im selben Moment fragen. Eine Seite, die gerade niemand ansieht, wartet, bis sie wieder sichtbar ist.
+- **Eine Nachricht kann verloren gehen**, und nicht jeder Proxy reicht WebSockets weiter. Darf eine Seite keine Änderung verpassen, frag zusätzlich ab und zu nach: oft, solange `useLive(…).connected` falsch ist, sonst selten.
+- **Der Zeitpunkt einer Nachricht ist sichtbar** für alle, die zuhören. Sende keine für etwas, das geheim bleiben muss, etwa eine einzelne Stimme in einer geheimen Abstimmung.
+- Eine Seite hört höchstens 30 Themen zu.
+
+In Tests nennt `host.liveChanges`, was dein Plugin gemeldet hat, und `host.surfaces(id).live` enthält jedes Thema mit einem `allow`, das du für beliebige Lesende fragen kannst.
+
 ## HTTP-Routen
 
 `ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads), `query` (die Query der URL, ungeprüft) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.

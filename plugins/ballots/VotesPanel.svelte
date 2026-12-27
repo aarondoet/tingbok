@@ -13,8 +13,9 @@
 	const { protocolId }: { protocolId: string } = $props();
 
 	const actions = usePluginActions("tingbok:ballots");
-	const votes = watchBallots(() =>
-		untrack(() => actions.overview({ protocol: protocolId })),
+	const votes = watchBallots(
+		() => protocolId,
+		() => untrack(() => actions.overview({ protocol: protocolId })),
 	);
 	const open = $derived(
 		(votes.answer?.ballots ?? []).filter((ballot) => ballot.state === "open"),

@@ -34,6 +34,7 @@ import type { AttachmentInfo, Attachments } from "../plugin/attachments.ts";
 import type { ProtocolAccessRight } from "../plugin/protocol-writes.ts";
 import type { Rules } from "../plugin/rules.ts";
 import type { ViewRequest } from "../plugin/views.ts";
+import type { LiveParams } from "../plugin/live.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
 	actingContext,
@@ -318,6 +319,21 @@ export interface LogEntry {
 	message: string;
 }
 
+/** A topic a plugin defined with `ctx.live`. */
+export interface TestLiveTopic {
+	/** The full name, `<plugin>/<topic>`. */
+	topic: string;
+	public: boolean;
+	/** Whether a reader may listen; params that the topic's schema refuses are refused as well. */
+	allow(params: LiveParams, reader: ActorRef): Promise<boolean>;
+}
+
+/** A change that a plugin told the open pages about (`ctx.live.notify`). */
+export interface RecordedLiveChange {
+	topic: string;
+	params: Record<string, string | number | boolean>;
+}
+
 /** The loader of a plugin's block type (`ctx.views`), run for the reader of the page. */
 export interface TestView {
 	lang: string;
@@ -359,16 +375,19 @@ export interface TestHost {
 	readonly datasets: DatasetRunner;
 	/** The rules the plugins started through `ctx.rules.fire`, of those the test gave (`rules`). */
 	readonly ruleStarts: readonly RecordedRuleStart[];
+	/** The changes the plugins told open pages about (`ctx.live.notify`); the testkit has no pages. */
+	readonly liveChanges: readonly RecordedLiveChange[];
 	/** The purges the plugins made through `ctx.datasets`, which the app audits. */
 	readonly purges: readonly RecordedPurge[];
 	/**
-	 * The actions, routes and block views a running plugin registered. The handlers run for the `actor` of their
-	 * context, and a view loads its data for the `reader` it is given.
+	 * The actions, routes, block views and live topics a running plugin registered. The handlers run for the
+	 * `actor` of their context, and a view and a topic answer for the `reader` they are given.
 	 */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
 		views: TestView[];
+		live: TestLiveTopic[];
 	};
 	/** The access a consumer gets to other plugins' exports (the consumer's declared range applies). */
 	access(consumer: PluginId): ReturnType<ServerPlugins["access"]>;
@@ -1493,10 +1512,18 @@ export async function createTestHost(
 	const enqueued: RecordedJob[] = [];
 	const blockWrites: RecordedBlockWrite[] = [];
 	const itemAppends: RecordedItemAppend[] = [];
+	const liveChanges: RecordedLiveChange[] = [];
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		recordEvent: emitInPluginOutbox,
 		subscribeEvent: () => {},
+		signalLive: async (_tx, key) => {
+			const [topic, params] = JSON.parse(key) as [
+				string,
+				[string, string | number | boolean][],
+			];
+			liveChanges.push({ topic, params: Object.fromEntries(params) });
+		},
 		asSystem: acting.asSystem,
 		enqueue: async (name, payload, options) => {
 			enqueued.push({ name, payload, key: options?.singletonKey });
@@ -1678,8 +1705,9 @@ export async function createTestHost(
 		datasets,
 		purges,
 		ruleStarts,
+		liveChanges,
 		surfaces: (id) => {
-			const { actions, routes, views } = registrations.surfaces(id);
+			const { actions, routes, views, live } = registrations.surfaces(id);
 			return {
 				actions: actions.map(forCaller),
 				routes: routes.map((entry) => ({
@@ -1693,6 +1721,20 @@ export async function createTestHost(
 					lang,
 					load: (request, reader) =>
 						acting.run(reader, () => definition.load(request)),
+				})),
+				live: live.map(({ topic, definition }) => ({
+					topic,
+					public: definition.public === true,
+					allow: async (params, reader) => {
+						if (reader.kind === "anonymous" && definition.public !== true) {
+							return false;
+						}
+						const parsed = v.safeParse(definition.params, params);
+						return (
+							parsed.success &&
+							(await acting.run(reader, () => definition.allow(parsed.output)))
+						);
+					},
 				})),
 			};
 		},

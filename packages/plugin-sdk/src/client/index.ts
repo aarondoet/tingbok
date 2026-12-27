@@ -1,6 +1,7 @@
 /**
  * Browser helpers for a plugin's Svelte components: `usePlugin`, `usePluginVersion` and `usePluginAccess`, and
- * `Slot` and `Replaceable`, with which a plugin opens its own pages and cards to other plugins.
+ * `Slot` and `Replaceable`, with which a plugin opens its own pages and cards to other plugins, and `useLive`, which
+ * tells a component that something changed.
  * `RUNTIME_CONTEXT`, `SCOPE_CONTEXT` and `ClientAccess` are the contract the host implements.
  *
  * ```svelte
@@ -18,11 +19,14 @@ export {
 	usePluginVersion,
 } from "./use-plugin.ts";
 export type { UsePluginOptions } from "./use-plugin.ts";
+export { type LiveUpdates, useLive } from "./use-live.svelte.ts";
 export {
 	RUNTIME_CONTEXT,
 	SCOPE_CONTEXT,
 	type AnyComponent,
 	type ClientAccess,
+	type LiveListener,
+	type LiveSource,
 	type OverrideLayer,
 	type SlotEntry,
 } from "./runtime.ts";

@@ -194,7 +194,8 @@ test.describe("the people pages", () => {
 		await card.getByRole("button", { name: "Edit" }).click();
 		await card.getByRole("textbox", { name: "Language" }).fill("de");
 		await card.getByRole("button", { name: "Save" }).click();
-		await expect(card.getByRole("button", { name: "Edit" })).toBeVisible();
+		// The form closes once the change is stored.
+		await expect(card.getByRole("button", { name: "Save" })).toBeHidden();
 		expect(zipText(await exported(), "summary.md")).toContain(
 			`# Daten über ${name}`,
 		);

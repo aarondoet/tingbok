@@ -26,6 +26,7 @@ export type {
 } from "./plugin/define.ts";
 export type * from "./plugin/datasets.ts";
 export type * from "./plugin/views.ts";
+export type * from "./plugin/live.ts";
 export type * from "./plugin/protocol-writes.ts";
 export type * from "./plugin/attachments.ts";
 export type * from "./plugin/rules.ts";

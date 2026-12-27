@@ -17,7 +17,7 @@ All examples serve plain HTTP on port 80, as the Caddy example does. Terminate T
 These follow from the README's "Reverse proxy" and "Running several instances" sections:
 
 - **Set `PUBLIC_URL`** to the public address that users open, and make the proxy answer for it.
-- **Forward WebSocket upgrades** for `/collab/` (live collaboration). The examples do this and were checked with a WebSocket round trip through each one.
+- **Forward WebSocket upgrades** for `/collab/` (live collaboration) and `/live` (pages that update by themselves). The examples do this and were checked with a WebSocket round trip through each one.
 - **Pass the client's address** in `X-Forwarded-For`. The app reads it when `ADDRESS_HEADER=X-Forwarded-For` and `XFF_DEPTH=1` are set, as in `docker-compose.replicas.yml`, so that sign-in limits count each client rather than the proxy. The address must be the proxy's own view of the client. All examples replace any value the client sent, so a client cannot choose its address.
 - **Use `/readyz` for readiness.** It answers 503 when an instance cannot take traffic; `/healthz` only says that the process is alive.
 - **No sticky sessions.** Any instance can serve any request.

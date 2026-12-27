@@ -104,6 +104,23 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("accepts a live topic that setup defines and uses (no page listens while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				ctx.live.define("item", {
+					params: v.object({ id: v.string() }),
+					allow: () => true,
+				});
+				await ctx.live.notify(undefined as never, "item", { id: "a" });
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+
 	it("lets setup act for somebody else, as it can in the app", async () => {
 		const seen: unknown[] = [];
 		const entry: SetupEntry = {

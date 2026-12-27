@@ -32,6 +32,8 @@ import {
 	type DatasetDefinition,
 } from "../plugin/datasets.ts";
 import type { ViewDefinition, Views } from "../plugin/views.ts";
+import type { Live, LiveTopicDefinition } from "../plugin/live.ts";
+import { liveKey } from "./live.ts";
 
 /** A predicate of `ctx.availability.define`. */
 export type AvailabilityPredicate = (
@@ -115,12 +117,20 @@ export type RegisteredView = {
 	definition: ViewDefinition;
 };
 
+/** A topic that pages can listen to, by its full name (`<plugin>/<topic>`). */
+export type RegisteredLiveTopic = {
+	plugin: PluginId;
+	topic: string;
+	definition: LiveTopicDefinition;
+};
+
 export type RegisteredSitemapSource = {
 	plugin: PluginId;
 	source: SitemapSource;
 };
 
 const SITEMAP_SOURCE_ID = /^[a-z0-9][a-z0-9-]*$/;
+const LIVE_TOPIC_NAME = /^[a-z][a-z0-9-]*$/;
 
 export type RegistrationDeps = {
 	/** Whether the plugin is enabled and set up on this instance (the plugin registry decides). */
@@ -132,6 +142,8 @@ export type RegistrationDeps = {
 	): Promise<unknown>;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
+	/** Tells the live connections of every instance about a change, when the plugin's transaction commits. */
+	signalLive(tx: PluginDb, key: string): Promise<void>;
 	/** Runs a job's handler at system level (`acting.ts`). */
 	asSystem<T>(fn: () => T): T;
 	/** Cancels the queued jobs of one job under a key (`jobs().cancelQueued`). */
@@ -175,6 +187,7 @@ export type PluginRegistrations = {
 	};
 	datasets: { register(definition: DatasetDefinition): void };
 	views: Views;
+	live: Live;
 };
 
 /** Where a data set comes from: a plugin, or core itself (its accounts, protocols, …; ADR 0073). */
@@ -213,12 +226,15 @@ export type Registrations = {
 		method: HttpMethod,
 		segments: readonly string[],
 	): RouteMatch | undefined;
-	/** Everything the plugin registered that answers readers (actions, routes and views), when it is active. */
+	/** Everything the plugin registered that answers readers, when it is active. */
 	surfaces(plugin: PluginId): {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
 		views: RegisteredView[];
+		live: RegisteredLiveTopic[];
 	};
+	/** The topic with this full name, when its plugin is active. */
+	liveTopic(topic: string): RegisteredLiveTopic | undefined;
 	/** The sitemap sources of the active plugins. */
 	sitemapSources(): RegisteredSitemapSource[];
 	/** The routes of the active plugins, for the REST API's OpenAPI document. */
@@ -367,6 +383,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const availabilities = new Map<string, RegisteredAvailability>();
 	const datasets = new Map<string, RegisteredDataset>();
 	const views = new Map<string, RegisteredView>();
+	const liveTopics = new Map<string, RegisteredLiveTopic>();
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -560,6 +577,40 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					views.set(key, { plugin, lang, definition });
 				},
 			},
+			live: {
+				define(name, definition) {
+					const topic = `${plugin}/${name}`;
+					if (!LIVE_TOPIC_NAME.test(name) || liveTopics.has(topic)) {
+						throw new RegistrationError(
+							`The live topic "${name}" of ${plugin} is not a lowercase name, or it is already defined`,
+						);
+					}
+					liveTopics.set(topic, {
+						plugin,
+						topic,
+						definition: definition as unknown as LiveTopicDefinition,
+					});
+				},
+				async notify(tx, name, params) {
+					const topic = `${plugin}/${name}`;
+					const registered = liveTopics.get(topic);
+					if (!registered) {
+						throw new RegistrationError(
+							`The live topic "${name}" is not defined by ${plugin}`,
+						);
+					}
+					const key = liveKey(
+						topic,
+						v.parse(registered.definition.params, params),
+					);
+					if (key === undefined) {
+						throw new RegistrationError(
+							`The params of the live topic "${name}" of ${plugin} are not a few plain values`,
+						);
+					}
+					await deps.signalLive(tx, key);
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -610,12 +661,19 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			return best;
 		},
 		surfaces(plugin) {
-			if (!active(plugin)) return { actions: [], routes: [], views: [] };
+			if (!active(plugin)) {
+				return { actions: [], routes: [], views: [], live: [] };
+			}
 			return {
 				actions: [...actions.values()].filter((a) => a.plugin === plugin),
 				routes: routes.filter((r) => r.plugin === plugin),
 				views: [...views.values()].filter((view) => view.plugin === plugin),
+				live: [...liveTopics.values()].filter((t) => t.plugin === plugin),
 			};
+		},
+		liveTopic(topic) {
+			const entry = liveTopics.get(topic);
+			return entry !== undefined && active(entry.plugin) ? entry : undefined;
 		},
 		sitemapSources: () => sitemaps.filter((entry) => active(entry.plugin)),
 		activeRoutes: () => routes.filter((entry) => active(entry.plugin)),
@@ -657,6 +715,9 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			}
 			for (const [key, entry] of [...views]) {
 				if (entry.plugin === plugin) views.delete(key);
+			}
+			for (const [key, entry] of [...liveTopics]) {
+				if (entry.plugin === plugin) liveTopics.delete(key);
 			}
 		},
 	};

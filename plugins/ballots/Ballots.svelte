@@ -19,6 +19,7 @@
 	const actions = usePluginActions("tingbok:ballots");
 	// The page is made anew for another protocol, so what it starts with is fixed.
 	const votes = watchBallots(
+		() => protocolId,
 		() => untrack(() => actions.overview({ protocol: protocolId })),
 		untrack(() => initial),
 	);

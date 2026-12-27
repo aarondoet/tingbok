@@ -411,6 +411,58 @@ ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"))
 
 An `after` handler runs a moment after the change, so a cached value can be that much behind. Never decide with it what someone may read. `load` runs with the rights of a visitor, whoever asks first; use `ctx.asSystem` inside it for more, and then check yourself who may see the value. A key must not contain unchecked input from a request, or a visitor could fill the memory.
 
+## Updating open pages
+
+A page can show a change that somebody else made without being reloaded. The server says that something changed, and the page asks again through its action. The message itself carries no data, so the action stays the one place that decides what a reader sees.
+
+On the server, define a topic in `setup` and report each change in its own transaction. The message is sent when the transaction commits, to the pages on every instance:
+
+```ts
+ctx.live.define("poll", {
+	params: v.object({ pollId: v.string() }),
+	allow: ({ pollId }) => mayRead(pollId),
+});
+
+await ctx.db.transaction(async (tx) => {
+	await storeVote(tx, pollId, choice);
+	await ctx.live.notify(tx, "poll", { pollId });
+});
+```
+
+In a component, `useLive` runs a function when the topic changes:
+
+```svelte
+<script lang="ts">
+	import { useLive, usePluginActions } from "@tingbok/plugin-sdk/client";
+
+	const { pollId }: { pollId: string } = $props();
+	const actions = usePluginActions("acme:polls");
+	let poll = $state();
+	useLive("acme:polls/poll", () => ({ pollId }), async () => {
+		poll = await actions.poll({ pollId });
+	});
+</script>
+```
+
+Type the topic for your components and those of other plugins, which use it by its full name:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginLiveTopics {
+		"acme:polls/poll": { pollId: string };
+	}
+}
+```
+
+- **`allow`** runs with the rights of whoever listens (`ctx.actor()`), when they start and again before each message. A topic is for signed-in users unless it is defined with `public: true`.
+- **`params`** are a few plain values, 1000 characters at most. They come from the browser, so the schema checks them. `useLive` takes a function when they can change; while it returns `undefined`, the component does not listen.
+- **When the function runs:** once the page listens, after each change, and after a lost connection. Changes in quick succession run it once. Each page waits up to a second first, so that not all of them ask at the same moment, and a page that nobody looks at waits until it is visible again.
+- **A message can get lost**, and a proxy may not pass on WebSockets. If a page must not miss a change, also ask now and then: often while `useLive(…).connected` is false, rarely while it is true.
+- **The time of a message is visible** to everyone who listens. Send none for something that must stay secret, such as a single vote in a secret ballot.
+- A page listens to 30 topics at most.
+
+In tests, `host.liveChanges` lists what your plugin reported, and `host.surfaces(id).live` has each topic with an `allow` that you can ask for any reader.
+
 ## HTTP routes
 
 `ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters), `query` (the URL's query, unchecked) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.

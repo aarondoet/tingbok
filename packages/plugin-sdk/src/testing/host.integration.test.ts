@@ -509,11 +509,13 @@ describe("the testkit's protocol reader", () => {
 				actions: [],
 				routes: [],
 				views: [],
+				live: [],
 			});
 			expect(host.surfaces("example:nobody" as PluginId)).toEqual({
 				actions: [],
 				routes: [],
 				views: [],
+				live: [],
 			});
 		} finally {
 			await host.close();
@@ -1587,6 +1589,39 @@ describe("the testkit's rules", () => {
 			expect(without.ruleStarts).toEqual([]);
 		} finally {
 			await without.close();
+		}
+	});
+
+	it("records what the sample plugin tells open pages, and asks it who may listen", async () => {
+		const host = await createTestHost({
+			database: databaseFromEnv((await database).env),
+			plugins: [await load("example-surface")],
+			permits: (actor) => actor.kind === "user" && actor.id === "u1",
+		});
+		try {
+			const { live, routes } = host.surfaces("example:surface" as PluginId);
+			const inbox = routes.find(({ path }) => path === "/inbox")!;
+			const bytes = new TextEncoder().encode("Hello");
+			const digest = await crypto.subtle.digest("SHA-256", bytes);
+			const headers = new Headers({
+				"x-signature": `sha256=${Buffer.from(digest).toString("hex")}`,
+			});
+			await inbox.route.handler(
+				bytes as never,
+				{ headers, query: new URLSearchParams("id=m1") } as never,
+			);
+			const topic = "example:surface/inbox";
+			expect(host.liveChanges).toEqual([{ topic, params: {} }]);
+
+			expect(live).toMatchObject([{ topic, public: false }]);
+			const allow = (reader: ActorRef, params: unknown = {}) =>
+				live[0]!.allow(params as never, reader);
+			expect(await allow({ kind: "user", id: "u1" })).toBe(true);
+			expect(await allow({ kind: "user", id: "u2" })).toBe(false);
+			expect(await allow({ kind: "anonymous" })).toBe(false);
+			expect(await allow({ kind: "user", id: "u1" }, "all")).toBe(false);
+		} finally {
+			await host.close();
 		}
 	});
 });

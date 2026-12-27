@@ -266,6 +266,75 @@ function cast(id: string, { token, signature }: Ready, option: Option) {
 	);
 }
 
+// -- Telling open pages -----------------------------------------------------------------------------------
+
+describe("telling open pages", () => {
+	/** What was told since the last call, in short: `protocol`, or the person of a voter. */
+	let seen = 0;
+	const told = () => {
+		const news = host!.liveChanges.slice(seen);
+		seen = host!.liveChanges.length;
+		return news
+			.map(({ params }) => params["personId"] ?? "protocol")
+			.toSorted();
+	};
+	const ready = async () => {
+		await start();
+		seen = 0;
+	};
+	const everybody = ["P-1", "P-2", "P-3", "protocol"];
+
+	it("tells of every step of a vote by name, and the voters only of its start and its end", async () => {
+		await ready();
+		const { id } = await opened("named");
+		expect(told()).toEqual(everybody);
+		await vote(id, "for", ADA);
+		expect(told()).toEqual(["protocol"]);
+		await vote(id, "against", ADA);
+		expect(told()).toEqual([]);
+		await enter(id, "P-3", "for");
+		expect(told()).toEqual(["protocol"]);
+		await enter(id, "P-4", "for");
+		expect(told()).toEqual([]);
+		await close(id);
+		expect(told()).toEqual(everybody);
+		await close(id);
+		expect(told()).toEqual([]);
+		await run("write", inBallot(id), EDITOR);
+		expect(told()).toEqual(["protocol"]);
+	});
+
+	it("says nothing when somebody collects papers or uses one", async () => {
+		await ready();
+		const { id } = await opened("secret");
+		told();
+		const [paper] = await collect(id, ADA);
+		await cast(id, paper!, "for");
+		expect(told()).toEqual([]);
+		await run("cancel", inBallot(id), EDITOR);
+		expect(told()).toEqual(everybody);
+	});
+
+	it("lets those listen to a protocol who read all of it, and everyone to their own votes", async () => {
+		await start();
+		const topics = host!.surfaces(ID).live;
+		expect(topics.map(({ topic, public: open }) => [topic, open])).toEqual([
+			["tingbok:ballots/protocol", false],
+			["tingbok:ballots/voter", false],
+		]);
+		const [all, own] = topics;
+		const readers = [ADA, EDITOR, READER, VISITOR];
+		expect(
+			await Promise.all(
+				readers.map((reader) => all!.allow({ protocolId: P1 }, reader)),
+			),
+		).toEqual([true, true, false, false]);
+		expect(await own!.allow({ personId: "P-1" }, ADA)).toBe(true);
+		expect(await own!.allow({ personId: "P-1" }, BEN)).toBe(false);
+		expect(await own!.allow({ personId: "P-1" }, READER)).toBe(false);
+	});
+});
+
 // -- Opening --------------------------------------------------------------------------------------------
 
 describe("opening a vote", () => {
@@ -836,7 +905,12 @@ describe("the votes of a protocol", () => {
 			[VISITOR, { live: false }],
 		] as const) {
 			const answer = await overview(actor);
-			expect(answer).toEqual({ ...seen, canEdit: false, ballots: [] });
+			expect(answer).toEqual({
+				...seen,
+				canEdit: false,
+				readsAll: false,
+				ballots: [],
+			});
 			const text = JSON.stringify(answer);
 			for (const marker of ALL_INTERNAL_MARKERS) {
 				expect(text).not.toContain(marker);
@@ -855,6 +929,7 @@ describe("the votes of a protocol", () => {
 		expect(await overview(EDITOR, P2)).toEqual({
 			live: false,
 			canEdit: false,
+			readsAll: false,
 			ballots: [],
 		});
 	});

@@ -27,6 +27,7 @@ import {
 import type {
 	AnyComponent,
 	ClientAccess,
+	LiveSource,
 	OverrideLayer,
 	SlotEntry,
 } from "@tingbok/plugin-sdk/client";
@@ -203,6 +204,7 @@ export class ClientRuntime implements ClientAccess {
 		call?: ActionCaller,
 		availability: Availability = new Availability(),
 		reports: RuntimeReports = {},
+		readonly live?: LiveSource,
 	) {
 		this.#call = call;
 		this.#availability = availability;

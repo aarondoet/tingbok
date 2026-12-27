@@ -30,6 +30,7 @@ import { AccessDenied } from "../plugin/errors.ts";
 import type { ActingContext } from "./acting.ts";
 import type { DatasetConsumer, DatasetDefinition } from "../plugin/datasets.ts";
 import type { ViewDefinition, Views } from "../plugin/views.ts";
+import type { Live } from "../plugin/live.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -62,6 +63,7 @@ export type ContextRegistrations = Pick<
 	};
 	datasets: { register(definition: DatasetDefinition): void };
 	views: Views;
+	live: Live;
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(
@@ -291,6 +293,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			define: (lang: string, definition: ViewDefinition) =>
 				registrations.views.define(lang, definition),
 		},
+		live: registrations.live,
 	} as unknown as ServerContext;
 }
 
