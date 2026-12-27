@@ -63,7 +63,7 @@ export default definePlugin({
 	protocolAccess: ["edit"],
 	dependencies: {
 		optional: {
-			"builtin:people": "^0.6.0",
+			"builtin:people": "^0.7.0",
 			"builtin:attendance": ">=0.8.0 <0.9.0",
 			"builtin:printer": "^0.3.0",
 			"builtin:search": ">=0.1.0 <0.3.0",

@@ -16,6 +16,14 @@ type Person = {
 	userId: string | null;
 	mergedInto: string | null;
 };
+type FieldDto = {
+	key: string;
+	label: string;
+	hint?: string;
+	type: "text" | "multiline" | "date" | "choice";
+	options: { value: string; label: string }[];
+	value: string;
+};
 type Group = {
 	groupId: string;
 	handle: string;
@@ -28,7 +36,15 @@ type Group = {
 
 export type PeopleFake = ReturnType<typeof createPeopleFake>;
 
-export function createPeopleFake() {
+export function createPeopleFake({
+	manages = true,
+	fields = [],
+}: {
+	/** Whether the reader manages the people, or only reads the directory. */
+	manages?: boolean;
+	/** The extra fields of everybody's card. */
+	fields?: FieldDto[];
+} = {}) {
 	const people: Person[] = [
 		{
 			personId: "P-1",
@@ -98,16 +114,19 @@ export function createPeopleFake() {
 		const ok = (value: unknown = null) => ({ ok: true, value });
 		switch (name) {
 			case "listPeople":
-				return people
-					.filter((p) => !p.mergedInto)
-					.filter((p) => input.includeArchived || !p.archived)
-					.filter((p) => !input.kinds?.length || input.kinds.includes(p.kind))
-					.filter(
-						(p) =>
-							!input.query ||
-							p.displayName.toLowerCase().includes(input.query.toLowerCase()),
-					)
-					.map(summary);
+				return {
+					manages,
+					people: people
+						.filter((p) => !p.mergedInto)
+						.filter((p) => input.includeArchived || !p.archived)
+						.filter((p) => !input.kinds?.length || input.kinds.includes(p.kind))
+						.filter(
+							(p) =>
+								!input.query ||
+								p.displayName.toLowerCase().includes(input.query.toLowerCase()),
+						)
+						.map(summary),
+				};
 			case "pickPeople":
 				return {
 					people: people
@@ -130,9 +149,22 @@ export function createPeopleFake() {
 			case "getPerson": {
 				const p = find(input.personId);
 				if (!p) return null;
+				const { email, locale, note, userId } = p;
 				return {
-					...p,
-					badges: [{ label: "Desk", text: "12" }],
+					...summary(p),
+					reminders: p.reminders,
+					...(manages
+						? {
+								details: {
+									badges: [{ label: "Desk", text: "12" }],
+									email,
+									locale,
+									note,
+									userId,
+								},
+							}
+						: {}),
+					fields: p.forgotten ? [] : fields,
 					groups: groups
 						.filter((g) =>
 							g.members.some((member) => member.personId === p.personId),
@@ -176,9 +208,14 @@ export function createPeopleFake() {
 				Object.assign(
 					p,
 					Object.fromEntries(
-						Object.entries(input).filter(([key]) => key !== "personId"),
+						Object.entries(input).filter(
+							([key]) => key !== "personId" && key !== "fields",
+						),
 					),
 				);
+				for (const field of fields) {
+					field.value = input.fields?.[field.key] ?? field.value;
+				}
 				return ok();
 			}
 			case "archivePerson":

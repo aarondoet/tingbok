@@ -7,7 +7,7 @@ vi.mock("./i18n.gen.js", async () => {
 	return englishMessages(texts);
 });
 
-import { errorText } from "./errors.ts";
+import { errorText, refusalReason } from "./errors.ts";
 import { pickerOptions } from "./picker.ts";
 
 describe("pickerOptions", () => {
@@ -38,7 +38,20 @@ describe("errorText", () => {
 		expect(errorText("handle-taken", undefined, "jane")).toContain("jane");
 		expect(errorText("archive-denied", ["a", "b"])).toContain("a, b");
 		expect(errorText("archive-denied")).toBeTruthy();
+		expect(errorText("merge-denied", ["paid"])).toContain("paid");
+		expect(errorText("forget-denied", ["paid"])).toContain("paid");
+		expect(errorText("field-denied", ["No such number"])).toBe(
+			"No such number",
+		);
+		expect(errorText("field-invalid", ["Phone"])).toContain("Phone");
+		expect(errorText("field-too-long", ["Phone"])).toContain("Phone");
 		expect(errorText("not-found")).toBeTruthy();
 		expect(errorText("something-else")).toBe(errorText("another"));
+	});
+
+	it("gives another plugin a reason without inputs, in the end a general one", () => {
+		const reason = (code: string) => refusalReason({ code, denials: [] }).key;
+		expect(reason("merged")).toMatch(/error_merged$/);
+		expect(reason("something-else")).toMatch(/error_generic$/);
 	});
 });

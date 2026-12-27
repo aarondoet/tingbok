@@ -76,6 +76,7 @@ export function detailsText({
 		"group-is-person": () => m.csv_reason_group_is_person({ name: detail }),
 		"group-name-missing": m.csv_reason_group_name_missing,
 		"person-unknown": m.csv_reason_person_unknown,
+		"field-denied": () => m.csv_reason_field_denied({ reason: detail }),
 	};
 	return texts[reason]();
 }

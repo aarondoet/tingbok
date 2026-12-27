@@ -95,8 +95,12 @@ const group = async (handle: string, members: object[] = []) => {
 	await ok("setGroupMembers", { groupId, members });
 	return groupId;
 };
-const card = (personId: string) =>
-	call<Record<string, unknown>>("getPerson", { personId });
+const card = async (personId: string) => {
+	const { details, ...rest } = await call<
+		Record<string, unknown> & { details: Record<string, unknown> }
+	>("getPerson", { personId });
+	return { ...rest, ...details };
+};
 const membersOf = async (groupId: string) =>
 	(
 		await call<{

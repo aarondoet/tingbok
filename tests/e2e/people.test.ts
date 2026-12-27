@@ -111,19 +111,32 @@ test.describe("the people pages", () => {
 		await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 	});
 
-	test("a signed-in user without the manage permission cannot use the admin pages", async ({
+	test("a signed-in user without the manage permission looks people up and changes nothing", async ({
 		page,
 		gotoHydrated,
+		expectAccessible,
 	}) => {
-		const email = `people-plain-${randomUUID().slice(0, 8)}@example.org`;
-		await upsertMockUser({ name: "Plain Pete", email });
+		const suffix = randomUUID().slice(0, 8);
+		const email = `people-plain-${suffix}@example.org`;
+		await upsertMockUser({ name: `Plain Pete ${suffix}`, email });
 		await signInAs(page, email);
-		await gotoHydrated("/x/builtin/people");
+		// The member is made shortly after the sign-in.
+		const own = page
+			.getByRole("table", { name: "People" })
+			.getByRole("button", { name: new RegExp(`Plain Pete ${suffix}`) });
+		await expect(async () => {
+			await gotoHydrated("/x/builtin/people");
+			await expect(own).toBeVisible({ timeout: 1000 });
+		}).toPass({ timeout: 20_000 });
+		await own.click();
+		const card = page.getByRole("region", { name: /Person P-\d+/ });
+		await expect(card.getByText(`Plain Pete ${suffix}`)).toBeVisible();
+		await expect(card.getByRole("button")).toHaveCount(0);
+		await expect(card.getByText(email)).toHaveCount(0);
 		await expect(
-			page.getByText("You need the permission to manage people", {
-				exact: false,
-			}),
-		).toBeVisible();
+			page.getByRole("button", { name: "Create person" }),
+		).toHaveCount(0);
+		await expectAccessible();
 	});
 
 	test("the groups page creates a group", async ({

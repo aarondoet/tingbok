@@ -1,5 +1,11 @@
-import { AccessDenied, defineServer } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	defineServer,
+	exportsFor,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { asc, eq } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	createPeopleService,
@@ -16,9 +22,17 @@ import {
 	ROW_STATUSES,
 } from "./csv-import.ts";
 import { registerDatasets } from "./datasets.ts";
+import { refusalReason } from "./errors.ts";
+import { createFields } from "./fields.ts";
 import { exportPerson } from "./person-export.ts";
 import { guestAssign } from "./identity.ts";
-import { MAX_WEIGHT, PERSON_KINDS } from "./schema.ts";
+import {
+	MAX_WEIGHT,
+	peopleGroup,
+	peopleGroupMember,
+	person,
+	PERSON_KINDS,
+} from "./schema.ts";
 import {
 	GROUP_KIND,
 	groupEntry,
@@ -69,15 +83,29 @@ const groupSummary = v.object({
 });
 const personCard = v.object({
 	...summary.entries,
-	badges: v.array(
-		v.object({ label: v.string(), text: v.optional(v.string()) }),
+	/** What only those see who manage the people; absent for everybody else. */
+	details: v.optional(
+		v.object({
+			badges: v.array(
+				v.object({ label: v.string(), text: v.optional(v.string()) }),
+			),
+			email: v.nullable(v.string()),
+			locale: v.nullable(v.string()),
+			note: v.nullable(v.string()),
+			userId: v.nullable(v.string()),
+		}),
 	),
-	email: v.nullable(v.string()),
-	locale: v.nullable(v.string()),
-	note: v.nullable(v.string()),
-	reminders: v.boolean(),
-	userId: v.nullable(v.string()),
-	mergedInto: v.nullable(v.string()),
+	/** The extra fields of plugins that the reader may see; without a value only for those who can add one. */
+	fields: v.array(
+		v.object({
+			key: v.string(),
+			label: v.string(),
+			hint: v.optional(v.string()),
+			type: v.picklist(["text", "multiline", "date", "choice"]),
+			options: v.array(v.object({ value: v.string(), label: v.string() })),
+			value: v.string(),
+		}),
+	),
 	groups: v.array(
 		v.object({
 			groupId: v.string(),
@@ -95,6 +123,14 @@ const groupWithMembers = v.object({
 			role: v.nullable(v.string()),
 			weight: v.nullable(v.number()),
 		}),
+	),
+});
+
+const groupMember = v.object({
+	personId,
+	role: optionalText(100),
+	weight: v.optional(
+		v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_WEIGHT)),
 	),
 });
 
@@ -152,7 +188,11 @@ const declared = {
 			includeArchived: v.optional(v.boolean()),
 			groupId: v.optional(v.string()),
 		}),
-		output: v.array(summary),
+		output: v.object({
+			/** Whether the reader manages the people, or only reads the directory. */
+			manages: v.boolean(),
+			people: v.array(summary),
+		}),
 	},
 	getPerson: { input: v.object({ personId }), output: v.nullable(personCard) },
 	similarPeople: {
@@ -189,6 +229,8 @@ const declared = {
 				v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
 			),
 			reminders: v.optional(v.boolean()),
+			/** The extra fields of plugins, by their key. */
+			fields: v.optional(v.record(v.string(), v.nullable(v.string()))),
 		}),
 		output: result(v.null()),
 	},
@@ -198,14 +240,21 @@ const declared = {
 	},
 	restorePerson: { input: v.object({ personId }), output: result(v.null()) },
 	mergePeople: {
-		input: v.object({ fromPersonId: personId, intoPersonId: personId }),
+		input: v.object({
+			fromPersonId: personId,
+			intoPersonId: personId,
+			overrideReason: optionalText(500),
+		}),
 		output: result(v.object({ personId: v.string() })),
 	},
 	linkPerson: {
 		input: v.object({ personId, userId: v.string() }),
 		output: result(v.null()),
 	},
-	forgetPerson: { input: v.object({ personId }), output: result(v.null()) },
+	forgetPerson: {
+		input: v.object({ personId, overrideReason: optionalText(500) }),
+		output: result(v.null()),
+	},
 	exportPerson: {
 		input: v.object({ personId }),
 		output: result(
@@ -265,20 +314,7 @@ const declared = {
 	setGroupMembers: {
 		input: v.object({
 			groupId: v.string(),
-			members: v.array(
-				v.object({
-					personId,
-					role: optionalText(100),
-					weight: v.optional(
-						v.pipe(
-							v.number(),
-							v.integer(),
-							v.minValue(1),
-							v.maxValue(MAX_WEIGHT),
-						),
-					),
-				}),
-			),
+			members: v.array(groupMember),
 		}),
 		output: result(v.null()),
 	},
@@ -297,12 +333,17 @@ export default defineServer({
 	setup: (ctx) => {
 		const { actions, hooks, jobs, settings } = ctx;
 		const points = definePoints(ctx);
+		const fields = createFields(ctx);
 		const service = createPeopleService({
 			ctx,
 			points,
+			fields,
 			now: () => Temporal.Now.instant(),
 		});
-		registerDatasets(ctx.datasets, { forgetUnused: service.forgetUnused });
+		registerDatasets(ctx.datasets, {
+			forgetUnused: service.forgetUnused,
+			fields,
+		});
 
 		/** Runs `fn` in a savepoint so a refusal rolls back its partial writes, and reports the refusal as a result. */
 		async function attempt<T>(
@@ -362,6 +403,31 @@ export default defineServer({
 			if (pluginId === ctx.id || pluginId === "builtin:search") {
 				await jobs.enqueue("sync-search", {}, { key: "sync-search" });
 			}
+			await jobs.enqueue("settle-fields", {}, { key: "settle-fields" });
+		});
+
+		// -- The extra fields of merged and forgotten people ----------------------------------------
+
+		/** Brings the extra fields of a record in line: those of a merged person move on, a forgotten one has none. */
+		async function settleFields(personId: string) {
+			const root = await service.getPerson(ctx.db, { personId });
+			if (!root) return;
+			if (root.forgotten) {
+				await fields.clear(await service.recordsOf(ctx.db, root.personId));
+			} else if (root.personId !== personId) {
+				await fields.move(personId, root.personId);
+			}
+		}
+		hooks.after("builtin:people/person.merged", (payload) =>
+			settleFields(mergeRef(payload).fromPersonId),
+		);
+		hooks.after("builtin:people/person.forgotten", (payload) =>
+			settleFields(personRef(payload).personId),
+		);
+		// A plugin that was off missed the merges and the forgetting in the meantime.
+		jobs.define("settle-fields", async () => {
+			const values = await fields.valuesOf(await service.goneRecords(ctx.db));
+			for (const personId of values.keys()) await settleFields(personId);
 		});
 
 		// -- The search index -----------------------------------------------------------------------
@@ -530,6 +596,12 @@ export default defineServer({
 			return [...claims, ...groups];
 		});
 
+		// Whoever the code acts for sees no more of the registry than on its pages.
+		const reads = () =>
+			ctx.permissions.allows({ permission: "builtin:people.read" });
+		const manages = () =>
+			ctx.permissions.allows({ permission: "builtin:people.manage" });
+
 		// -- Actions: reading -----------------------------------------------------------------------
 
 		actions.define("pickPeople", {
@@ -570,24 +642,26 @@ export default defineServer({
 			handler: (input, { db }) => groupWithMembersOf(db, input.groupId),
 		});
 
-		// -- Actions: managing ----------------------------------------------------------------------
-
 		actions.define("listPeople", {
 			...declared.listPeople,
-			permission: "builtin:people.manage",
-			handler: (input, { db }) =>
-				service.listPeople(db, {
+			permission: "builtin:people.read",
+			handler: async (input, { db }) => ({
+				manages: await manages(),
+				people: await service.listPeople(db, {
 					...(input.query !== undefined ? { query: input.query } : {}),
 					...(input.kinds ? { kinds: input.kinds } : {}),
 					...(input.includeArchived ? { includeArchived: true } : {}),
 					...(input.groupId ? { groupId: input.groupId } : {}),
 				}),
+			}),
 		});
 		actions.define("getPerson", {
 			...declared.getPerson,
-			permission: "builtin:people.manage",
+			permission: "builtin:people.read",
 			handler: (input, { db }) => personCardOf(db, input.personId),
 		});
+		// -- Actions: managing ----------------------------------------------------------------------
+
 		actions.define("similarPeople", {
 			...declared.similarPeople,
 			permission: "builtin:people.manage",
@@ -626,13 +700,7 @@ export default defineServer({
 			permission: "builtin:people.manage",
 			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.archivePerson(
-						tx,
-						input.personId,
-						input.overrideReason
-							? { overrideReason: input.overrideReason }
-							: {},
-					);
+					await service.archivePerson(tx, input.personId, input);
 					return null;
 				}),
 		});
@@ -650,7 +718,12 @@ export default defineServer({
 			permission: "builtin:people.manage",
 			handler: (input, { db }) =>
 				attempt(db, (tx) =>
-					service.mergePeople(tx, input.fromPersonId, input.intoPersonId),
+					service.mergePeople(
+						tx,
+						input.fromPersonId,
+						input.intoPersonId,
+						input,
+					),
 				),
 		});
 		actions.define("linkPerson", {
@@ -667,7 +740,7 @@ export default defineServer({
 			permission: "builtin:people.manage",
 			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.forgetPerson(tx, input.personId);
+					await service.forgetPerson(tx, input.personId, input);
 					return null;
 				}),
 		});
@@ -767,6 +840,7 @@ export default defineServer({
 
 		const csv = createCsv({
 			service,
+			fields,
 			users: ctx.users,
 			audit: (tx, entry) => ctx.audit.write(tx, entry),
 		});
@@ -795,9 +869,6 @@ export default defineServer({
 		async function personCardOf(db: typeof ctx.db, id: string) {
 			const found = await service.getPerson(db, { personId: id });
 			if (!found) return null;
-			const { person, peopleGroup, peopleGroupMember } =
-				await import("./schema.ts");
-			const { eq } = await import("drizzle-orm");
 			const [row] = await db
 				.select()
 				.from(person)
@@ -811,28 +882,55 @@ export default defineServer({
 				.from(peopleGroupMember)
 				.innerJoin(peopleGroup, eq(peopleGroup.id, peopleGroupMember.groupId))
 				.where(eq(peopleGroupMember.personId, found.personId));
-			const badges = (await ctx.hooks.run(points.resolveExtra, {
-				personId: found.personId,
-			})) as unknown as PersonBadge[];
+			const managing = await manages();
 			return {
 				...found,
-				badges: badges.map(({ label, text }) => ({
-					label: (label as unknown as () => string)(),
-					...(text === undefined ? {} : { text }),
-				})),
-				email: row!.email,
-				locale: row!.locale,
-				note: row!.note,
-				reminders: row!.reminders,
-				userId: row!.userId,
-				mergedInto: row!.mergedInto,
+				...(managing ? { details: await detailsOf(row!) } : {}),
+				fields: found.forgotten ? [] : await fieldsOfCard(managing, row!.id),
 				groups,
 			};
 		}
 
+		/** What a card says to those who manage the people. */
+		async function detailsOf(row: typeof person.$inferSelect) {
+			const badges = (await ctx.hooks.run(points.resolveExtra, {
+				personId: row.id,
+			})) as unknown as PersonBadge[];
+			return {
+				badges: badges.map(({ label, text }) => ({
+					label: (label as unknown as () => string)(),
+					...(text === undefined ? {} : { text }),
+				})),
+				email: row.email,
+				locale: row.locale,
+				note: row.note,
+				userId: row.userId,
+			};
+		}
+
+		/** The extra fields of a card: a manager can fill in the empty ones. */
+		async function fieldsOfCard(managing: boolean, personId: string) {
+			const shown = await fields.shown([personId], { manages: managing });
+			return shown.flatMap(({ field, values }) => {
+				const value = values.get(personId) ?? "";
+				if (value === "" && !managing) return [];
+				return [
+					{
+						key: field.key,
+						label: field.label(),
+						...(field.hint ? { hint: field.hint() } : {}),
+						type: field.type,
+						options: (field.options ?? []).map((option) => ({
+							value: option.value,
+							label: option.label(),
+						})),
+						value,
+					},
+				];
+			});
+		}
+
 		async function groupWithMembersOf(db: typeof ctx.db, groupId: string) {
-			const { eq, asc } = await import("drizzle-orm");
-			const { person, peopleGroupMember } = await import("./schema.ts");
 			const group = await service
 				.requireGroup(db, groupId)
 				.catch(() => undefined);
@@ -877,12 +975,28 @@ export default defineServer({
 		// The owner of `P` answers the ID pass for attached guest entries (see `guestAssign`).
 		ctx.identity.assign(guestAssign(createGuest));
 
-		// Whoever a caller acts for sees no more of the registry than on its pages.
-		const reads = () =>
-			ctx.permissions.allows({ permission: "builtin:people.read" });
-		const manages = () =>
-			ctx.permissions.allows({ permission: "builtin:people.manage" });
-		const exported: PeopleExports = {
+		/** Runs a change for another plugin: only for those who manage the people, and a refusal names its reason. */
+		async function change<T>(
+			run: (tx: typeof ctx.db) => Promise<T>,
+		): Promise<T> {
+			if (!(await manages())) throw new AccessDenied();
+			try {
+				return await ctx.db.transaction((tx) => run(tx as typeof ctx.db));
+			} catch (error) {
+				if (!(error instanceof PeopleError)) throw error;
+				throw new ActionAbort(refusalReason(error), { cause: error });
+			}
+		}
+		/** What another plugin passes is checked as what the pages send. */
+		const checked = <N extends keyof typeof declared>(
+			name: N,
+			input: unknown,
+		) =>
+			v.parse(declared[name].input, input) as v.InferOutput<
+				(typeof declared)[N]["input"]
+			>;
+
+		return exportsFor((caller): PeopleExports => ({
 			getPerson: async (ref) =>
 				(await reads()) ? service.getPerson(ctx.db, ref) : undefined,
 			resolveHandle: async (value) =>
@@ -891,8 +1005,57 @@ export default defineServer({
 				if (!(await manages())) throw new AccessDenied();
 				return createGuest(input);
 			},
+			createPerson: (input) =>
+				change((tx) =>
+					service.createPerson(tx, definedOnly(checked("createPerson", input))),
+				),
+			updatePerson: (id, input) =>
+				change((tx) => {
+					const { personId, ...patch } = checked("updatePerson", {
+						...input,
+						personId: id,
+					});
+					return service.updatePerson(tx, personId, definedOnly(patch));
+				}),
+			archivePerson: (id, options) =>
+				change((tx) => service.archivePerson(tx, id, options)),
+			restorePerson: (id) => change((tx) => service.restorePerson(tx, id)),
+			mergePeople: ({ fromPersonId, intoPersonId, ...options }) =>
+				change((tx) =>
+					service.mergePeople(tx, fromPersonId, intoPersonId, options),
+				),
+			linkPerson: (id, userId) =>
+				change((tx) => service.linkToAccount(tx, id, userId)),
+			forgetPerson: (id, options) =>
+				change((tx) => service.forgetPerson(tx, id, options)),
 			listPeople: async (options) =>
 				(await reads()) ? service.listPeople(ctx.db, options) : [],
+			listGroups: async (options) =>
+				(await reads()) ? service.listGroups(ctx.db, options) : [],
+			createGroup: (input) =>
+				change((tx) =>
+					service.createGroup(tx, definedOnly(checked("createGroup", input))),
+				),
+			updateGroup: (id, input) =>
+				change((tx) => {
+					const { groupId, ...patch } = checked("updateGroup", {
+						...input,
+						groupId: id,
+					});
+					return service.updateGroup(tx, groupId, definedOnly(patch));
+				}),
+			setGroupArchived: (id, archived) =>
+				change((tx) => service.setGroupArchived(tx, id, archived)),
+			setMembers: (id, members) =>
+				change((tx) =>
+					service.setMembers(tx, id, v.parse(v.array(groupMember), members)),
+				),
+			addMember: (id, member) =>
+				change((tx) =>
+					service.addMember(tx, id, definedOnly(v.parse(groupMember, member))),
+				),
+			removeMember: (id, personId) =>
+				change((tx) => service.removeMember(tx, id, personId)),
 			membersOf: async (groupId, options) =>
 				(await reads()) ? service.membersOf(ctx.db, groupId, options) : [],
 			memberWeights: async (groupId) =>
@@ -908,8 +1071,27 @@ export default defineServer({
 				(await reads()) ? service.userIdOf(ctx.db, id) : undefined,
 			personOfUser: async (userId) =>
 				(await reads()) ? service.personOfUser(ctx.db, userId) : undefined,
-		};
-		return exported;
+			registerField: (field) => fields.register(caller, field),
+			fieldsOf: async (refs) => {
+				if (!(await reads())) return [];
+				const ids = new Set<string>();
+				for (const ref of refs) {
+					const found = await service.getPerson(ctx.db, ref);
+					if (found && !found.forgotten) ids.add(found.personId);
+				}
+				const shown = await fields.shown([...ids], {
+					manages: await manages(),
+				});
+				return shown.flatMap(({ field, values }) =>
+					[...values].map(([personId, value]) => ({
+						personId,
+						field: field.key,
+						label: field.label,
+						value,
+					})),
+				);
+			},
+		}));
 	},
 });
 

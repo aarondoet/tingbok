@@ -23,6 +23,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import * as v from "valibot";
+import { type Fields, fieldValue, type RegisteredField } from "./fields.ts";
 import { handleBaseOf, handleCandidates, isHandle } from "./handles.ts";
 import {
 	handleClaim,
@@ -31,8 +32,10 @@ import {
 	person,
 } from "./schema.ts";
 import type {
-	ArchiveDenial,
+	GroupMember,
 	GroupSummary,
+	PersonChange,
+	PersonDenial,
 	PersonRef,
 	PersonSummary,
 	Recipient,
@@ -50,6 +53,12 @@ export type PeopleErrorCode =
 	| "merge-cycle"
 	| "forgotten"
 	| "archive-denied"
+	| "merge-denied"
+	| "forget-denied"
+	| "field-unknown"
+	| "field-invalid"
+	| "field-too-long"
+	| "field-denied"
 	| "group-member-unknown"
 	| "merged"
 	| "export-busy";
@@ -57,10 +66,10 @@ export type PeopleErrorCode =
 export class PeopleError extends Error {
 	override name = "PeopleError";
 	readonly code: PeopleErrorCode;
-	/** For `archive-denied`: the reasons the plugins gave. */
-	readonly denials: readonly ArchiveDenial[];
+	/** The reasons plugins gave for a refusal, or the name of the field whose value is wrong. */
+	readonly denials: readonly PersonDenial[];
 
-	constructor(code: PeopleErrorCode, denials: readonly ArchiveDenial[] = []) {
+	constructor(code: PeopleErrorCode, denials: readonly PersonDenial[] = []) {
 		super(code);
 		this.code = code;
 		this.denials = denials;
@@ -112,6 +121,11 @@ export function definePoints(ctx: Pick<ServerContext, "hooks">) {
 		membershipAdded: define("membership.added", membershipPayload),
 		membershipRemoved: define("membership.removed", membershipPayload),
 		beforeArchive: define("person.before-archive", personPayload),
+		beforeMerge: define(
+			"person.before-merge",
+			v.object({ fromPersonId: v.string(), intoPersonId: v.string() }),
+		),
+		beforeForget: define("person.before-forget", personPayload),
 		resolveExtra: define("person.resolve-extra", personPayload),
 	};
 }
@@ -120,8 +134,12 @@ export type Points = ReturnType<typeof definePoints>;
 export type Deps = {
 	ctx: Pick<ServerContext, "actor" | "hooks" | "audit" | "users" | "logger">;
 	points: Points;
+	fields: Pick<Fields, "list" | "valuesOf" | "denialOf">;
 	now: () => Temporal.Instant;
 };
+
+/** Going on although plugins object needs a reason, which the audit entry keeps. */
+export type Override = { overrideReason?: string | undefined };
 
 // ---- Rows and summaries -------------------------------------------------------------------------
 
@@ -240,7 +258,7 @@ async function claimExact(
 // ---- The service ----------------------------------------------------------------------------------
 
 export function createPeopleService(deps: Deps) {
-	const { ctx, points, now } = deps;
+	const { ctx, points, fields, now } = deps;
 
 	const emit = (
 		tx: PluginDb,
@@ -272,6 +290,36 @@ export function createPeopleService(deps: Deps) {
 		const { id, kind } = ctx.actor();
 		return id ?? kind;
 	};
+
+	/**
+	 * Asks the plugins whether they object. Without a reason to go on anyway an objection refuses the change;
+	 * the answer is what the audit entry says about an overridden one.
+	 */
+	async function overridden(
+		point: Points["beforeArchive" | "beforeMerge" | "beforeForget"],
+		payload: Record<string, string>,
+		code: PeopleErrorCode,
+		{ overrideReason }: Override,
+	): Promise<Record<string, unknown>> {
+		const denials = await denialsOf(point, payload);
+		if (denials.length === 0) return {};
+		const reason = overrideReason?.trim();
+		if (!reason) throw new PeopleError(code, denials);
+		return {
+			overridden: true,
+			overrideReason: reason,
+			denials: denials.map((denial) => denial.reason.key),
+		};
+	}
+
+	/** What the plugins object; a collect point always answers with a list (empty without handlers). */
+	const denialsOf = (
+		point: Points["beforeArchive" | "beforeMerge" | "beforeForget"],
+		payload: Record<string, string>,
+	) =>
+		ctx.hooks.run(point as never, payload as never) as unknown as Promise<
+			PersonDenial[]
+		>;
 
 	/** Inserts a person; ids come from the plugin's sequence. */
 	async function insertPerson(
@@ -527,40 +575,101 @@ export function createPeopleService(deps: Deps) {
 		return { personId: row.id };
 	}
 
-	type PersonPatch = {
-		displayName?: string;
-		email?: string | null;
-		locale?: string | null;
-		note?: string | null;
-		reminders?: boolean;
+	/** A new value of an extra field. */
+	type FieldChange = {
+		field: RegisteredField;
+		before: string | null;
+		after: string | null;
 	};
 
+	/** The extra fields that get another value, each one checked and accepted by its plugin. */
+	async function fieldChanges(
+		personId: string,
+		patch: NonNullable<PersonChange["fields"]>,
+	): Promise<FieldChange[]> {
+		const known = new Map(fields.list().map((field) => [field.key, field]));
+		const wanted = Object.entries(patch).map(([key, typed]) => {
+			const field = known.get(key);
+			if (field === undefined) throw new PeopleError("field-unknown");
+			const next = fieldValue(field, typed ?? "");
+			if ("problem" in next) {
+				throw new PeopleError(`field-${next.problem}`, [
+					{ reason: field.label },
+				]);
+			}
+			return { field, after: next.value };
+		});
+		const values = await fields.valuesOf(
+			[personId],
+			wanted.map(({ field }) => field),
+		);
+		const changes: FieldChange[] = [];
+		for (const { field, after } of wanted) {
+			const before = values.get(personId)?.[field.key] ?? null;
+			if (before === after) continue;
+			const denial = await fields.denialOf(field, after, personId);
+			if (denial) throw new PeopleError("field-denied", [denial]);
+			changes.push({ field, before, after });
+		}
+		return changes;
+	}
+
+	/**
+	 * Changes a person. The values of extra fields belong to other plugins and are out of reach of this transaction,
+	 * so they are written last; `later` collects the writes for a caller with more to do that could fail.
+	 */
 	async function updatePerson(
 		tx: PluginDb,
 		personId: string,
-		patch: PersonPatch,
+		{ fields: extra = {}, ...patch }: PersonChange,
+		later?: (() => Promise<void>)[],
 	): Promise<void> {
+		// Whoever forgets the person at the same time waits, and clears what is written here.
+		await tx
+			.select({ id: person.id })
+			.from(person)
+			.where(eq(person.id, personId))
+			.for("update");
 		const row = await requireOwn(tx, personId);
 		if (row.forgottenAt) throw new PeopleError("forgotten");
-		const changed = (Object.keys(patch) as (keyof PersonPatch)[]).filter(
+		const own = (Object.keys(patch) as (keyof typeof patch)[]).filter(
 			(key) => patch[key] !== undefined && patch[key] !== row[key],
 		);
-		if (changed.length === 0) return;
+		const others = await fieldChanges(row.id, extra);
+		if (own.length === 0 && others.length === 0) return;
 		const values: Partial<typeof person.$inferInsert> = {};
-		for (const key of changed)
+		for (const key of own)
 			(values as Record<string, unknown>)[key] = patch[key];
 		const detach = (["displayName", "email", "locale"] as const).filter(
-			(key) => changed.includes(key) && !row.detached.includes(key),
+			(key) => own.includes(key) && !row.detached.includes(key),
 		);
 		if (row.kind === "member" && detach.length > 0) {
 			values.detached = [...row.detached, ...detach];
 		}
-		await tx.update(person).set(values).where(eq(person.id, row.id));
+		if (own.length > 0) {
+			await tx.update(person).set(values).where(eq(person.id, row.id));
+		}
 		await audit(tx, "person.updated", row.id, {
-			before: Object.fromEntries(changed.map((key) => [key, row[key]])),
-			after: Object.fromEntries(changed.map((key) => [key, patch[key]])),
+			before: Object.fromEntries([
+				...own.map((key) => [key, row[key]]),
+				...others.map(({ field, before }) => [field.key, before]),
+			]),
+			after: Object.fromEntries([
+				...own.map((key) => [key, patch[key]]),
+				...others.map(({ field, after }) => [field.key, after]),
+			]),
 		});
-		await emit(tx, points.updated, { personId: row.id, changed });
+		await emit(tx, points.updated, {
+			personId: row.id,
+			changed: [...own, ...others.map(({ field }) => field.key)],
+		});
+		const write = async () => {
+			for (const { field, after } of others) {
+				await field.write({ personId: row.id, value: after });
+			}
+		};
+		if (later) later.push(write);
+		else await write();
 	}
 
 	/**
@@ -570,33 +679,21 @@ export function createPeopleService(deps: Deps) {
 	async function archivePerson(
 		tx: PluginDb,
 		personId: string,
-		options: { overrideReason?: string },
+		options: Override = {},
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.archivedAt) return;
-		// A collect point always answers with a list (empty without handlers).
-		const denials = (await ctx.hooks.run(
-			points.beforeArchive as never,
-			{
-				personId: row.id,
-			} as never,
-		)) as unknown as ArchiveDenial[];
-		if (denials.length > 0 && !options.overrideReason?.trim()) {
-			throw new PeopleError("archive-denied", denials);
-		}
+		const override = await overridden(
+			points.beforeArchive,
+			{ personId: row.id },
+			"archive-denied",
+			options,
+		);
 		await tx
 			.update(person)
 			.set({ archivedAt: now() })
 			.where(eq(person.id, row.id));
-		await audit(tx, "person.archived", row.id, {
-			...(denials.length > 0
-				? {
-						overridden: true,
-						overrideReason: options.overrideReason!.trim(),
-						denials: denials.map((denial) => denial.reason.key),
-					}
-				: {}),
-		});
+		await audit(tx, "person.archived", row.id, override);
 		await emit(tx, points.archived, { personId: row.id });
 	}
 
@@ -619,6 +716,7 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		fromId: string,
 		intoId: string,
+		options: Override = {},
 	): Promise<PersonRef> {
 		if (fromId === intoId) throw new PeopleError("merge-same");
 		// Both rows are locked in id order, so two merges in opposite directions take turns.
@@ -639,11 +737,17 @@ export function createPeopleService(deps: Deps) {
 			.from(person)
 			.where(eq(person.id, fromId));
 		if (source!.forgottenAt) throw new PeopleError("forgotten");
+		const override = await overridden(
+			points.beforeMerge,
+			{ fromPersonId: fromId, intoPersonId: rootId },
+			"merge-denied",
+			options,
+		);
 		await tx
 			.update(person)
 			.set({ mergedInto: rootId })
 			.where(or(eq(person.id, fromId), eq(person.mergedInto, fromId)));
-		await audit(tx, "person.merged", fromId, { into: rootId });
+		await audit(tx, "person.merged", fromId, { into: rootId, ...override });
 		await emit(tx, points.merged, {
 			fromPersonId: fromId,
 			intoPersonId: rootId,
@@ -687,11 +791,27 @@ export function createPeopleService(deps: Deps) {
 	async function forgetPerson(
 		tx: PluginDb,
 		personId: string,
-		/** Whoever a purge runs for; without one, whoever the code acts for. */
-		actor?: Actor,
+		options: Override = {},
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.forgottenAt) return;
+		const override = await overridden(
+			points.beforeForget,
+			{ personId: row.id },
+			"forget-denied",
+			options,
+		);
+		await clearPerson(tx, row, override);
+	}
+
+	/** Forgets somebody nobody objects to forgetting. */
+	async function clearPerson(
+		tx: PluginDb,
+		row: typeof person.$inferSelect,
+		override: Record<string, unknown>,
+		/** Whoever a purge runs for; without one, whoever the code acts for. */
+		actor?: Actor,
+	): Promise<void> {
 		await tx
 			.update(person)
 			.set({
@@ -713,6 +833,7 @@ export function createPeopleService(deps: Deps) {
 					locale: row.locale,
 					note: row.note,
 				},
+				...override,
 			},
 			actor,
 		);
@@ -721,8 +842,9 @@ export function createPeopleService(deps: Deps) {
 
 	/**
 	 * Forgets people for a retention run: only the archived ones, and guests without a handle, which nothing but a
-	 * protocol's own entry can name. Anyone else, a merged and a forgotten person is skipped. The records merged into
-	 * a person hold the same person's data, so they are cleared as well.
+	 * protocol's own entry can name. Anyone else, a merged and a forgotten person is skipped, and so is somebody a
+	 * plugin objects to forgetting: no admin is there to override it. The records merged into a person hold the same
+	 * person's data, so they are cleared as well.
 	 */
 	async function forgetUnused(
 		tx: PluginDb,
@@ -745,8 +867,23 @@ export function createPeopleService(deps: Deps) {
 			)
 			.orderBy(asc(person.id))
 			.for("update");
+		const forgotten: string[] = [];
 		for (const row of rows) {
-			await forgetPerson(tx, row.id, actor);
+			const denials = await denialsOf(points.beforeForget, {
+				personId: row.id,
+			});
+			if (denials.length > 0) {
+				ctx.logger.info(
+					{
+						personId: row.id,
+						denials: denials.map((denial) => denial.reason.key),
+					},
+					"A plugin objects to forgetting a person; the retention run keeps them",
+				);
+				continue;
+			}
+			await clearPerson(tx, row, {}, actor);
+			forgotten.push(row.id);
 			await tx
 				.update(person)
 				.set({
@@ -758,6 +895,26 @@ export function createPeopleService(deps: Deps) {
 				})
 				.where(and(eq(person.mergedInto, row.id), isNull(person.forgottenAt)));
 		}
+		return forgotten;
+	}
+
+	/** Every record that is or was this person: the one they are now, and those merged into it. */
+	async function recordsOf(db: PluginDb, personId: string): Promise<string[]> {
+		const rows = await db
+			.select({ id: person.id })
+			.from(person)
+			.where(or(eq(person.id, personId), eq(person.mergedInto, personId)))
+			.orderBy(asc(person.id));
+		return rows.map((row) => row.id);
+	}
+
+	/** The records whose extra fields must be empty: merged into another one, or forgotten. */
+	async function goneRecords(db: PluginDb): Promise<string[]> {
+		const rows = await db
+			.select({ id: person.id })
+			.from(person)
+			.where(or(isNotNull(person.mergedInto), isNotNull(person.forgottenAt)))
+			.orderBy(asc(person.id));
 		return rows.map((row) => row.id);
 	}
 
@@ -942,6 +1099,71 @@ export function createPeopleService(deps: Deps) {
 			weightsAfter: weightsOf(wanted),
 			count: wantedIds.length,
 		});
+	}
+
+	/** Changes the members of a group from what they are, while nobody else can. */
+	async function changeMembers(
+		tx: PluginDb,
+		groupId: string,
+		change: (members: GroupMember[]) => GroupMember[],
+	): Promise<void> {
+		await requireGroup(tx, groupId);
+		await tx
+			.select({ id: peopleGroup.id })
+			.from(peopleGroup)
+			.where(eq(peopleGroup.id, groupId))
+			.for("update");
+		const rows = await tx
+			.select({
+				personId: person.id,
+				mergedInto: person.mergedInto,
+				role: peopleGroupMember.role,
+				weight: peopleGroupMember.weight,
+			})
+			.from(peopleGroupMember)
+			.innerJoin(person, eq(person.id, peopleGroupMember.personId))
+			.where(eq(peopleGroupMember.groupId, groupId))
+			.orderBy(asc(peopleGroupMember.position), asc(person.id));
+		const members = new Map<string, GroupMember>();
+		for (const { personId, mergedInto, role, weight } of rows) {
+			const root = mergedInto ?? personId;
+			// Of two memberships of one person the first one counts, as for the vote weights.
+			if (members.has(root)) continue;
+			members.set(root, {
+				personId: root,
+				...(role === null ? {} : { role }),
+				...(weight === null ? {} : { weight }),
+			});
+		}
+		await setMembers(tx, groupId, change([...members.values()]));
+	}
+
+	/** Adds a member at the end, or changes the role and weight of one the group has. */
+	async function addMember(
+		tx: PluginDb,
+		groupId: string,
+		member: GroupMember,
+	): Promise<void> {
+		const root = await rootRow(tx, member.personId);
+		if (!root) throw new PeopleError("group-member-unknown");
+		const added = { ...member, personId: root.id };
+		await changeMembers(tx, groupId, (members) =>
+			members.some(({ personId }) => personId === root.id)
+				? members.map((entry) => (entry.personId === root.id ? added : entry))
+				: [...members, added],
+		);
+	}
+
+	async function removeMember(
+		tx: PluginDb,
+		groupId: string,
+		personId: string,
+	): Promise<void> {
+		const root = await rootRow(tx, personId);
+		if (!root) throw new PeopleError("group-member-unknown");
+		await changeMembers(tx, groupId, (members) =>
+			members.filter((entry) => entry.personId !== root.id),
+		);
 	}
 
 	// -- Reading ------------------------------------------------------------------------------------
@@ -1231,6 +1453,10 @@ export function createPeopleService(deps: Deps) {
 		updateGroup,
 		setGroupArchived,
 		setMembers,
+		addMember,
+		removeMember,
+		recordsOf,
+		goneRecords,
 		getPerson,
 		resolveHandle,
 		listPeople,

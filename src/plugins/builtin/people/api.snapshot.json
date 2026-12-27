@@ -8,11 +8,11 @@
 			"exportPerson": "builtin:people.manage",
 			"forgetPerson": "builtin:people.manage",
 			"getGroup": "builtin:people.read",
-			"getPerson": "builtin:people.manage",
+			"getPerson": "builtin:people.read",
 			"importCsv": "builtin:people.manage",
 			"linkPerson": "builtin:people.manage",
 			"listGroups": "builtin:people.read",
-			"listPeople": "builtin:people.manage",
+			"listPeople": "builtin:people.read",
 			"mergePeople": "builtin:people.manage",
 			"pickPeople": "builtin:people.read",
 			"previewCsv": "builtin:people.manage",
@@ -34,15 +34,31 @@
 				"PersonPicker": "LegacyComponentType"
 			},
 			"server": {
+				"addMember": "(groupId: string, member: GroupMember) => Promise<void>",
+				"archivePerson": "(personId: string, options?: { overrideReason?: string | undefined; } | undefined) => Promise<void>",
+				"createGroup": "(input: { handle: string; displayName: string; description?: string | undefined; reminders?: boolean | undefined; }) => Promise<GroupRef>",
 				"createGuest": "(input: { displayName: string; note?: string | undefined; }) => Promise<PersonRef>",
+				"createPerson": "(input: { displayName: string; kind: \"guest\" | \"contact\"; handle?: string | undefined; } & PersonDetails) => Promise<PersonRef>",
 				"expand": "(handles: readonly string[]) => Promise<PersonRef[]>",
+				"fieldsOf": "(refs: readonly PersonRef[]) => Promise<PersonFieldValue[]>",
+				"forgetPerson": "(personId: string, options?: { overrideReason?: string | undefined; } | undefined) => Promise<void>",
 				"getPerson": "(ref: PersonRef) => Promise<PersonSummary | undefined>",
+				"linkPerson": "(personId: string, userId: string) => Promise<void>",
+				"listGroups": "(options?: { includeArchived?: boolean | undefined; } | undefined) => Promise<GroupSummary[]>",
 				"listPeople": "(options?: { query?: string | undefined; kinds?: readonly (\"member\" | \"guest\" | \"contact\")[] | undefined; includeArchived?: boolean | undefined; groupId?: string | undefined; } | undefined) => Promise<PersonSummary[]>",
 				"memberWeights": "(groupId: string) => Promise<{ personId: string; weight: number; }[]>",
 				"membersOf": "(groupId: string, options?: { role?: string | undefined; } | undefined) => Promise<PersonRef[]>",
+				"mergePeople": "(input: { fromPersonId: string; intoPersonId: string; overrideReason?: string | undefined; }) => Promise<PersonRef>",
 				"personOfUser": "(userId: string) => Promise<PersonRef | undefined>",
 				"recipientsOf": "(refs: readonly PersonRef[]) => Promise<{ recipients: Recipient[]; omitted: PersonRef[]; }>",
+				"registerField": "(field: PersonField) => void",
+				"removeMember": "(groupId: string, personId: string) => Promise<void>",
 				"resolveHandle": "(handle: string) => Promise<({ type: \"person\"; } & PersonSummary) | ({ type: \"people-group\"; } & GroupSummary) | undefined>",
+				"restorePerson": "(personId: string) => Promise<void>",
+				"setGroupArchived": "(groupId: string, archived: boolean) => Promise<void>",
+				"setMembers": "(groupId: string, members: readonly GroupMember[]) => Promise<void>",
+				"updateGroup": "(groupId: string, change: { displayName?: string | undefined; description?: string | null | undefined; reminders?: boolean | undefined; }) => Promise<void>",
+				"updatePerson": "(personId: string, change: PersonChange) => Promise<void>",
 				"userIdOf": "(personId: string) => Promise<string | undefined>"
 			}
 		},
@@ -89,6 +105,18 @@
 					"collect"
 				],
 				"name": "person.before-archive"
+			},
+			"person.before-forget": {
+				"modes": [
+					"collect"
+				],
+				"name": "person.before-forget"
+			},
+			"person.before-merge": {
+				"modes": [
+					"collect"
+				],
+				"name": "person.before-merge"
 			},
 			"person.created": {
 				"modes": [
@@ -162,7 +190,14 @@
 				"schema": "object"
 			}
 		},
-		"slots": {},
+		"slots": {
+			"people-group.card": {
+				"name": "people-group.card"
+			},
+			"person.card": {
+				"name": "person.card"
+			}
+		},
 		"syntax": {
 			"identity": {
 				"assign": "function",
@@ -171,5 +206,5 @@
 		}
 	},
 	"id": "builtin:people",
-	"version": "0.6.0"
+	"version": "0.7.0"
 }
