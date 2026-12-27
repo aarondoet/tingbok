@@ -5,6 +5,7 @@ import {
 	matchPerson,
 	type MotionLintData,
 	type MotionPersonLint,
+	type ViewRequest,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
@@ -12,10 +13,11 @@ import {
 	declared,
 	type MotionDto,
 	type PlaceDto,
+	type MotionViewData,
 	type ProposerDto,
 	status,
 } from "./actions.ts";
-import { MOTION_ID, MOTION_LANG } from "./block.ts";
+import { DECISION_ALIAS, MOTION_ID, MOTION_LANG } from "./block.ts";
 import {
 	type Category,
 	effectiveCategory,
@@ -701,6 +703,49 @@ export default defineServer({
 				};
 			},
 		});
+
+		// The motion where a protocol is read: what the text says, with what the earlier protocols the reader may
+		// read gave it. No proposed outcome and no head counts: they follow from who came, which is internal.
+		const loadView = async ({
+			protocolId,
+			blocks,
+		}: ViewRequest): Promise<MotionViewData[]> => {
+			const summary = await ctx.protocols.get(protocolId);
+			if (summary === undefined) return blocks.map(() => ({ proposers: [] }));
+			const [inherited, everyone, { categories }, { defaultCategory }, linked] =
+				await Promise.all([
+					inheritedFor(protocolId, summary.date.toString()),
+					registry(),
+					global(),
+					settingsOf(summary.typeId),
+					ctx.permissions.allows({ permission: PERMISSION_READ }),
+				]);
+			return blocks.map(({ attributes }) => {
+				const id = String(attributes.id);
+				const state = stateOf([
+					inherited.get(id) ?? {},
+					fieldValues(attributes),
+				]);
+				const category = namedCategory(
+					categories,
+					state.category,
+					defaultCategory,
+				);
+				return {
+					...(MOTION_ID.test(id) ? { id, linked } : {}),
+					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.votes === undefined ? {} : { votes: state.votes }),
+					...(state.weightedVotes === undefined
+						? {}
+						: { weightedVotes: state.weightedVotes }),
+					...(category === undefined ? {} : { category }),
+					proposers: proposersOf(state.proposers, everyone),
+				};
+			});
+		};
+		for (const lang of [MOTION_LANG, DECISION_ALIAS]) {
+			ctx.views.define(lang, { load: loadView });
+		}
 
 		// -- Writing --------------------------------------------------------------------------------
 

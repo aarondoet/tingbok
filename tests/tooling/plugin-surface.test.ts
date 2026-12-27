@@ -10,7 +10,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorExtension, PluginId } from "@tingbok/plugin-sdk";
+import type {
+	EditorExtension,
+	PluginId,
+	RenderOptions,
+} from "@tingbok/plugin-sdk";
 import { plugins as builtins } from "../../plugins.config.ts";
 import { CORE_MODES } from "../../packages/plugin-sdk/src/runtime/hooks.ts";
 import { SNAPSHOT_COMPILER_OPTIONS } from "../../packages/plugin-sdk/src/tooling/api-generate.ts";
@@ -84,7 +88,7 @@ const UI_CONSUMERS: Record<string, () => boolean> = {
 	dashboardWidget: () => renderedSlots().has("dashboard.widget"),
 	settingWidget: () => usesRuntime("settingWidgets"),
 	editor: () => usesRuntime("editorExtensions") && usesRuntime("fieldWidget"),
-	render: () => usesRuntime("renderer"),
+	render: () => usesRuntime("renderer") && usesRuntime("view"),
 };
 
 describe("the parts of the contract a host page consumes", () => {
@@ -222,7 +226,12 @@ describe("the fixture plugin", () => {
 		vi.doMock("../fixtures/plugins/example-surface/Header.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Row.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", component);
+		vi.doMock(
+			"../fixtures/plugins/example-surface/NoteBlock.svelte",
+			component,
+		);
 		vi.doMock("../fixtures/plugins/example-surface/Notes.svelte", component);
+		vi.doMock("../fixtures/plugins/example-surface/NoteView.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Tool.svelte", component);
 		vi.doMock(
 			"../fixtures/plugins/example-surface/UserEntry.svelte",
@@ -236,6 +245,7 @@ describe("the fixture plugin", () => {
 		const replaced = new Set<string>();
 		const extensions: EditorExtension[] = [];
 		const fields: string[] = [];
+		const blocks: string[] = [];
 		const slot = (name: string) => used.add(name.replace(/:.*/, ":*"));
 		await entry.setup({
 			ui: {
@@ -251,11 +261,13 @@ describe("the fixture plugin", () => {
 					fieldWidget: (lang: string, field: string) =>
 						fields.push(`${lang}.${field}`),
 				},
-				render: () => {},
+				render: (lang: string, _component: unknown, options: RenderOptions) =>
+					blocks.push(`${lang} ${Object.keys(options).join()}`),
 			},
 		} as never);
 		expect([...used].sort()).toEqual([...renderedSlots()].sort());
 		expect([...replaced].sort()).toEqual([...replaceableComponents()].sort());
+		expect(blocks).toEqual(["surface-note view"]);
 		expect(extensions.map((extension) => Object.keys(extension))).toEqual([
 			["visual", "source"],
 		]);

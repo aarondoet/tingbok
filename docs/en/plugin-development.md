@@ -405,6 +405,41 @@ Your component gets the same props, and the component it replaces as `Original`.
 
 An override is rendered on the server too, so it must work without JavaScript. The buttons and links of a protocol's page (start, compile, publish, versions, downloads) are not part of the header, so an override cannot remove them. For something that only adds to a page, a slot such as `protocol.header` is simpler.
 
+## Showing your blocks to readers
+
+`ctx.ui.render(lang, component)` draws a block type in the editors' preview. On the read-only page of a protocol and on its public page, the block is drawn by a second component, the view. These pages work without JavaScript, so the view is rendered on the server, with data that your server entry loads first:
+
+```ts
+// client.ts
+ui.render("poll", PollEditor, { view: PollView });
+
+// server.ts
+ctx.views.define<PollData>("poll", {
+	load: async ({ protocolId, blocks }) => {
+		const results = await resultsOf(protocolId);
+		return blocks.map(({ attributes }) => results.get(String(attributes.id)) ?? {});
+	},
+});
+```
+
+```svelte
+<!-- PollView.svelte -->
+<script lang="ts">
+	import type { BlockViewProps } from "@tingbok/plugin-sdk";
+	import type { PollData } from "./types.ts";
+
+	const { attributes, body, data }: BlockViewProps<PollData> = $props();
+</script>
+```
+
+- **`load` runs once per page and block type**, with all blocks of that type, and answers a list with one entry per block, in the same order. Keep it to a few queries: the page waits for it, for three seconds at most.
+- **It runs for whoever reads the page**, so `ctx.protocols` and other plugins' exports answer for that reader. The public page is the same for everybody, so there it always runs for an anonymous visitor, also when somebody is signed in. Under `ctx.asSystem` you decide yourself what the reader may see.
+- **What it answers is sent to the browser**, also the parts your view does not show. Answer plain data and Temporal values.
+- **`version` says which text is shown.** In the `public` one, blocks inside internal parts are missing. A reader with internal access can open both.
+- **A view shows, it does not edit.** It gets no `source`. Do not load anything through actions, because nothing is there without JavaScript and an anonymous visitor may call none. Link to a page of yours only when the reader may open it.
+- **Without a view, or when the loader fails, takes too long or answers the wrong number of entries**, the page shows the type of the block, its fields and its text. The failure is in the server's log. A view that needs no data needs no loader; `data` is then `undefined`.
+- **Test it** with `host.surfaces(id).views` of the test kit, for a reader without rights too. The conformance suite checks that a visitor gets no internal text from a loader, and that every loader belongs to a block type of your manifest.
+
 ## Opening your own pages to other plugins
 
 Your pages and cards can have slots and replaceable components too. Declare them in the manifest, type their props, and render them with the components of the SDK:

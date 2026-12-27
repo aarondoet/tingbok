@@ -31,6 +31,8 @@ vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
 		"title",
 		"description",
 		"permission_use",
+		"starred",
+		"docs_note",
 	]),
 );
 
@@ -201,6 +203,28 @@ describe("the confidentiality check", () => {
 			}) as never,
 		);
 		await expect(check.run()).rejects.toThrow(/action leak/);
+	});
+
+	it("fails a plugin whose block view gets internal text for the public page", async () => {
+		const check = await withServer(
+			defineServer({
+				manifest: {},
+				actions: {},
+				setup: ({ views, asSystem, protocols }) => {
+					views.define("leak", {
+						load: ({ protocolId, blocks }) =>
+							Promise.all(
+								blocks.map(() =>
+									asSystem(() =>
+										protocols.readText(protocolId, { version: "internal" }),
+									),
+								),
+							),
+					});
+				},
+			}) as never,
+		);
+		await expect(check.run()).rejects.toThrow(/the view of "leak"/);
 	});
 });
 

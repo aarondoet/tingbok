@@ -30,6 +30,7 @@ import type {
 import { AccessDenied } from "../plugin/errors.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
+import type { ViewRequest } from "../plugin/views.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
 	actingContext,
@@ -278,6 +279,12 @@ export interface LogEntry {
 	message: string;
 }
 
+/** The loader of a plugin's block type (`ctx.views`), run for the reader of the page. */
+export interface TestView {
+	lang: string;
+	load(request: ViewRequest, reader: ActorRef): Promise<readonly unknown[]>;
+}
+
 export interface TestHost {
 	readonly resolution: Resolution;
 	/** The plugins that run, dependencies first. */
@@ -313,10 +320,14 @@ export interface TestHost {
 	readonly datasets: DatasetRunner;
 	/** The purges the plugins made through `ctx.datasets`, which the app audits. */
 	readonly purges: readonly RecordedPurge[];
-	/** The actions and routes a running plugin registered. Their handlers run for the `actor` of their context. */
+	/**
+	 * The actions, routes and block views a running plugin registered. The handlers run for the `actor` of their
+	 * context, and a view loads its data for the `reader` it is given.
+	 */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
+		views: TestView[];
 	};
 	/** The access a consumer gets to other plugins' exports (the consumer's declared range applies). */
 	access(consumer: PluginId): ReturnType<ServerPlugins["access"]>;
@@ -1377,7 +1388,7 @@ export async function createTestHost(
 		datasets,
 		purges,
 		surfaces: (id) => {
-			const { actions, routes } = registrations.surfaces(id);
+			const { actions, routes, views } = registrations.surfaces(id);
 			return {
 				actions: actions.map(forCaller),
 				routes: routes.map((entry) => ({
@@ -1386,6 +1397,11 @@ export async function createTestHost(
 						...entry.route,
 						handler: runsForCaller(entry.route.handler),
 					},
+				})),
+				views: views.map(({ lang, definition }) => ({
+					lang,
+					load: (request, reader) =>
+						acting.run(reader, () => definition.load(request)),
 				})),
 			};
 		},

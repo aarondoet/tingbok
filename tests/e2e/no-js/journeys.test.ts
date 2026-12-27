@@ -4,6 +4,7 @@ import { signInAs, upsertMockUser } from "../../helpers/login.ts";
 import { expectNoScriptOnlyLinks } from "../../helpers/no-js.ts";
 import { expect, test } from "../test.ts";
 import { addAuthor } from "../author.ts";
+import { publishDraft } from "../draft.ts";
 
 /*
  * The no-JavaScript journeys that need data made with JavaScript (publishing is a JavaScript-only
@@ -15,6 +16,35 @@ import { addAuthor } from "../author.ts";
 
 const DATE = "2026-12-24";
 const PDF = Buffer.from("%PDF-1.4 attachment");
+
+/** A part of each protocol: a motion, a list of todos, and an internal part that holds a list of its own. */
+const TEXT = [
+	"",
+	"",
+	"## New business",
+	"",
+	"```motion",
+	"---",
+	"votes: 5/1/2",
+	"---",
+	"We buy a new shed.",
+	"```",
+	"",
+	"```todos",
+	"```",
+	"",
+	"````internal",
+	"---",
+	"title: Staff",
+	"---",
+	"The pay goes up.",
+	"",
+	"```todos",
+	"status: open",
+	"```",
+	"````",
+	"",
+].join("\n");
 
 type Fixture = {
 	shortName: string;
@@ -55,14 +85,7 @@ async function makeFixture(
 
 	const draft = await draftProtocol(page, id, shortName, "2026-12-23");
 	const published = await draftProtocol(page, id, shortName, DATE);
-	await page.getByRole("button", { name: "Publish…" }).click();
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: "Publish protocol" })
-		.click();
-	await expect(
-		page.getByText("This protocol is published and cannot be edited."),
-	).toBeVisible();
+	await publishDraft(page);
 	await context.close();
 	return { shortName, typeName, draft, published };
 }
@@ -92,6 +115,13 @@ async function draftProtocol(
 	expect(upload.status(), await upload.text()).toBe(201);
 	await page.getByRole("button", { name: "Start meeting" }).click();
 	await addAuthor(page);
+	const source = page.getByRole("textbox", { name: "Protocol source text" });
+	await source.click();
+	await source.press("Control+End");
+	await page.keyboard.insertText(TEXT);
+	await expect(
+		page.getByText("Connected. All changes are saved."),
+	).toBeVisible();
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	return slug;
@@ -187,6 +217,36 @@ test(
 		expect((await first.body()).subarray(0, 4).toString()).toBe("%PDF");
 		// The stored PDF is the same file every time.
 		expect((await first.body()).equals(await second.body())).toBe(true);
+	},
+);
+
+test(
+	"the blocks of plugins are rendered where a protocol is read, for a visitor without the internal parts",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		const main = page.getByRole("main");
+		await page.goto(`/p/${fixture.shortName}/${fixture.published}`);
+		// The motion has its number since the compile. A visitor gets no link into the app.
+		const motion = main.getByRole("group", { name: /^Motion M-\d+$/ });
+		await expect(motion.getByText("We buy a new shed.")).toBeVisible();
+		await expect(motion.getByRole("link")).toHaveCount(0);
+		await expect(main.getByRole("group", { name: "Todos" })).toHaveCount(1);
+		// Of the internal part there is its public title and nothing else.
+		const internal = main.getByRole("group", { name: "Internal part: Staff" });
+		await expect(internal).toHaveText("Internal part: Staff");
+		await expect(main).not.toContainText("```");
+		expect(await page.content()).not.toContain("The pay goes up.");
+		await expectAccessible();
+
+		await signInAdmin(page);
+		await page.goto(`/protocols/${fixture.published}`);
+		await expect(
+			motion.getByRole("link", { name: /^Motion M-/ }),
+		).toBeVisible();
+		await expect(internal.getByText("The pay goes up.")).toBeVisible();
+		await expect(internal.getByRole("group", { name: "Todos" })).toBeVisible();
+		await expect(main).not.toContainText("```");
+		await expectAccessible();
 	},
 );
 

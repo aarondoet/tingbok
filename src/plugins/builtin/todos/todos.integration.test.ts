@@ -6,6 +6,7 @@ import {
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -29,7 +30,7 @@ import en from "./messages/en.json" with { type: "json" };
 import manifest from "./manifest.ts";
 import peopleManifest from "../people/manifest.ts";
 import peopleServer from "../people/server.ts";
-import server from "./server.ts";
+import server, { type TodosViewData } from "./server.ts";
 import { globalSettings, typeSettings, userSettings } from "./manifest.ts";
 import {
 	type NotifyDeps,
@@ -539,6 +540,36 @@ describe("reading", () => {
 		expect((await query({ status: "done" })).invalid).toBe(true);
 		expect((await query({}, "missing")).todos).toEqual([]);
 		expect((await query({}, "p-3", { kind: "anonymous" })).todos).toEqual([]);
+	});
+
+	it("loads the todos of each block for the reader of a protocol", async () => {
+		const [view] = host.surfaces(TODOS).views;
+		expect(view!.lang).toBe("todos");
+		const load = async (reader: ActorRef) =>
+			(
+				(await view!.load(
+					{
+						protocolId: "p-3",
+						version: "public",
+						blocks: [{ status: "open" }, { status: "done" }].map(
+							(attributes) => ({ attributes, body: "" }),
+						),
+					},
+					reader,
+				)) as TodosViewData[]
+			).map(({ todos, ...rest }) => ({
+				...rest,
+				todos: todos.map((todo) => todo.id),
+			}));
+		await expect(load(ADMIN)).resolves.toEqual([
+			{ invalid: false, linked: true, todos: ["T-10"] },
+			// The filter of the block only takes the statuses of work that is left.
+			{ invalid: true, linked: true, todos: [] },
+		]);
+		await expect(load({ kind: "anonymous" })).resolves.toMatchObject([
+			{ invalid: false, todos: [] },
+			{ invalid: true, todos: [] },
+		]);
 	});
 
 	it("gives the lint every known ID, with text only from earlier protocols", async () => {

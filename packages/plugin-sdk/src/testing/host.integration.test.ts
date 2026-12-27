@@ -489,10 +489,12 @@ describe("the testkit's protocol reader", () => {
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],
 				routes: [],
+				views: [],
 			});
 			expect(host.surfaces("example:nobody" as PluginId)).toEqual({
 				actions: [],
 				routes: [],
+				views: [],
 			});
 		} finally {
 			await host.close();

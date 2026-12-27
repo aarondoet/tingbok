@@ -10,8 +10,19 @@
 	import type { TodoDto } from "./server.ts";
 	import TodoHistory from "./TodoHistory.svelte";
 
-	const { todo, compact = false }: { todo: TodoDto; compact?: boolean } =
-		$props();
+	const {
+		todo,
+		compact = false,
+		linked = true,
+		history = true,
+	}: {
+		todo: TodoDto;
+		compact?: boolean;
+		/** Whether the reader may open the todo's page. */
+		linked?: boolean;
+		/** Whether to offer the history, which needs JavaScript. */
+		history?: boolean;
+	} = $props();
 
 	const title = $derived(todo.body.split("\n")[0]);
 	const names = $derived(
@@ -21,9 +32,13 @@
 
 <li class="rounded border border-border p-2 text-sm">
 	<p class="flex flex-wrap items-center gap-1">
-		<A standalone href={todoHref(todo.id)}>
-			{todo.id}
-		</A>
+		{#if linked}
+			<A standalone href={todoHref(todo.id)}>
+				{todo.id}
+			</A>
+		{:else}
+			<span>{todo.id}</span>
+		{/if}
 		<Badge color={STATUS_COLOURS[todo.status]}>
 			{statusLabel(todo.status)}
 		</Badge>
@@ -46,5 +61,5 @@
 			<span>{m.protocols({ count: todo.protocols })}</span>
 		{/if}
 	</p>
-	<TodoHistory id={todo.id} />
+	{#if history}<TodoHistory id={todo.id} />{/if}
 </li>

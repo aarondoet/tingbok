@@ -35,6 +35,6 @@
 	{#if data.outline.length === 0}
 		<P>{m.protocol_view_empty()}</P>
 	{:else}
-		<OutlineView items={data.outline} />
+		<OutlineView items={data.outline} protocolId={data.id} version="public" />
 	{/if}
 </div>

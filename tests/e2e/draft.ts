@@ -49,3 +49,26 @@ export async function draftProtocol(page: Page): Promise<string> {
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	return path;
 }
+
+/**
+ * Publishes the draft that is open. The plugins index a compiled protocol in a job after the click, and until then
+ * the IDs the compile gave its blocks are unknown and block the publishing, so it is tried again.
+ */
+export async function publishDraft(page: Page): Promise<void> {
+	await expect(async () => {
+		await page.reload();
+		await expect(page.locator("html")).toHaveAttribute("data-hydrated", "", {
+			timeout: 10_000,
+		});
+		await page
+			.getByRole("button", { name: "Publish…" })
+			.click({ timeout: 3_000 });
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Publish protocol" })
+			.click({ timeout: 3_000 });
+		await expect(
+			page.getByText("This protocol is published and cannot be edited."),
+		).toBeVisible({ timeout: 10_000 });
+	}).toPass({ timeout: 150_000 });
+}

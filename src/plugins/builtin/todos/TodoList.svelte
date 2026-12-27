@@ -9,12 +9,16 @@
 		empty,
 		label,
 		compact = false,
+		linked = true,
+		history = true,
 	}: {
 		todos: readonly TodoDto[];
 		empty: string;
 		/** The list's accessible name. */
 		label: string;
 		compact?: boolean;
+		linked?: boolean;
+		history?: boolean;
 	} = $props();
 </script>
 
@@ -23,7 +27,7 @@
 {:else}
 	<ul class="space-y-2" aria-label={label}>
 		{#each todos as todo (todo.id)}
-			<TodoItem {todo} {compact} />
+			<TodoItem {todo} {compact} {linked} {history} />
 		{/each}
 	</ul>
 {/if}

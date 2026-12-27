@@ -101,6 +101,7 @@ export async function setupRegistrations(
 			identity: registrar.identity,
 			availability: registrar.availability,
 			datasets: registrar.datasets,
+			views: registrar.views,
 		},
 		plugins: {
 			get: () => undefined,

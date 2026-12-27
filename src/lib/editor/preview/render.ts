@@ -16,11 +16,13 @@ import type {
 	RootContent as HastContent,
 } from "hast";
 import type { Root, RootContent } from "mdast";
+import type { PluginId } from "@tingbok/plugin-sdk";
 import remarkRehype from "remark-rehype";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
 import { agendaOf } from "#lib/syntax/agenda.ts";
+import { INTERNAL_LANG } from "#lib/syntax/internal.ts";
 import { parse, type ParseOptions } from "#lib/syntax/parse.ts";
 import { STATUS_CLASS } from "./attributes.ts";
 import { type Display, STATUS_NODE, type StatusNode } from "./display.ts";
@@ -48,6 +50,8 @@ export type PreviewBlock =
 			readonly kind: "block";
 			readonly start: number;
 			readonly end: number;
+			/** The plugin whose block type it is. */
+			readonly plugin: PluginId;
 			/** The block's type, as its `lang` (for a plugin's renderer). */
 			readonly lang: string;
 			/** The fence text of the whole block. */
@@ -56,6 +60,8 @@ export type PreviewBlock =
 			readonly attributes: Readonly<Record<string, unknown>>;
 			/** The body as text, without the fences and the front matter. */
 			readonly body: string;
+			/** The blocks inside core's `internal` fence, which holds a part of the protocol. */
+			readonly children?: readonly PreviewBlock[];
 	  }
 	| {
 			/** The protocol's front matter: metadata the preview does not show. */
@@ -76,6 +82,7 @@ interface CustomNode {
 /** A registered block as the parser returns it, with the fields the preview reads. */
 export interface BlockNode {
 	readonly type: "block";
+	readonly pluginId: string;
 	readonly lang: string;
 	readonly frontMatter: {
 		readonly source: string;
@@ -85,6 +92,8 @@ export interface BlockNode {
 	readonly position: { start: { offset: number }; end: { offset: number } };
 	readonly bodyOffset: number;
 	readonly body?: string;
+	/** The nodes of a Markdown body. */
+	readonly children?: RootContent[];
 }
 
 /** The closing fence line of a block, which the body does not include. */
@@ -178,7 +187,7 @@ export function previewBlocks(
 	const anchors = new Map(
 		agendaOf(tree).map((item) => [item.startOffset, item.anchor]),
 	);
-	return display(tree).children.map((node): PreviewBlock => {
+	const blockOf = (node: RootContent): PreviewBlock => {
 		const position = node.position as {
 			start: { offset: number };
 			end: { offset: number };
@@ -204,13 +213,18 @@ export function previewBlocks(
 				kind: "block",
 				start,
 				end,
+				plugin: block.pluginId as PluginId,
 				lang: block.lang,
 				source: text.slice(start, end),
 				attributes:
 					block.frontMatter.error === undefined ? block.frontMatter.data : {},
 				body: bodyOf(block, text),
+				...(block.lang === INTERNAL_LANG
+					? { children: block.children!.map(blockOf) }
+					: {}),
 			};
 		}
 		return { kind: "html", start, end, nodes: nodesOf(node) };
-	});
+	};
+	return display(tree).children.map(blockOf);
 }

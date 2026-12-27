@@ -105,6 +105,8 @@ type FakeParts = {
 	logs?: LogEntry[];
 	/** The hook points the plugins' setups defined. */
 	defined?: string[];
+	/** The block types the plugin loads the views of. */
+	views?: string[];
 	execute?: (query: unknown) => Promise<unknown>;
 	reprovision?: () => Promise<{ applied: number; version: number }>;
 	deliverEvents?: () => Promise<void>;
@@ -129,6 +131,9 @@ function fakeHost(parts: FakeParts = {}): TestHost {
 		hooks: {
 			defined: (point: string) => (parts.defined ?? []).includes(point),
 		},
+		surfaces: () => ({
+			views: (parts.views ?? []).map((lang) => ({ lang })),
+		}),
 		db: () => ({ execute }),
 		admin: { unsafe: async () => [] },
 		reprovision:
@@ -285,6 +290,24 @@ describe("hook points", () => {
 		await expect(
 			runCheck([plugin], "defines every hook point"),
 		).rejects.toThrow("declared hook points that setup does not define");
+	});
+});
+
+describe("block views", () => {
+	const plugin = app(undefined, "^1.0.0", {
+		syntax: [{ lang: "poll", aliases: ["vote"] }, { lang: "motion" }],
+	});
+
+	it("passes loaders of the plugin's own block types and their aliases", async () => {
+		hostsAre({ views: ["poll", "vote"] });
+		await runCheck([plugin], "loads views only");
+	});
+
+	it("fails a loader of a block type the manifest does not declare", async () => {
+		hostsAre({ views: ["poll", "pol"] });
+		await expect(runCheck([plugin], "loads views only")).rejects.toThrow(
+			"that the manifest does not declare",
+		);
 	});
 });
 

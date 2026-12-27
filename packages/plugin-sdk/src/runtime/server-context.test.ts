@@ -24,6 +24,7 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 		identity: { assign: vi.fn() },
 		availability: { define: vi.fn() },
 		datasets: { register: vi.fn() },
+		views: { define: vi.fn() },
 	};
 	return {
 		id,
@@ -118,6 +119,16 @@ describe("the server context", () => {
 			(s.registrations as unknown as { datasets: { register: unknown } })
 				.datasets.register,
 		).toHaveBeenCalledWith(definition);
+	});
+
+	it("defines the data of its blocks with the host", () => {
+		const s = services();
+		const definition = { load: async () => [] };
+		buildServerContext(s).views.define("note", definition);
+		expect(s.registrations.views.define).toHaveBeenCalledWith(
+			"note",
+			definition,
+		);
 	});
 
 	it("opens the plugin's own database when it is first used", () => {

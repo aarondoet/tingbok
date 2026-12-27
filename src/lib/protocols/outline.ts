@@ -4,6 +4,7 @@
  * is shown as a heading, and the other blocks as their sanitised nodes. The text comes from
  * `readProtocolText` and its blocks from the preview parser, so the view shows what the editors show.
  */
+import type { PluginId } from "@tingbok/plugin-sdk";
 import type { PreviewBlock } from "#lib/editor/preview/render.ts";
 
 /** The heading levels of the sections, the same as the editors' folds (SPEC 7.7). */
@@ -22,9 +23,31 @@ type SectionItem = {
 	items: OutlineItem[];
 };
 
+/** A block of a plugin, which the page shows with the plugin's view. */
+export type BlockItem = {
+	kind: "block";
+	plugin: PluginId;
+	lang: string;
+	attributes: Readonly<Record<string, unknown>>;
+	body: string;
+	/** What the plugin loaded for the view (`loadBlockViews`). */
+	data?: unknown;
+	/** The view cannot be shown, because its data is missing: the page shows the block in its plain form. */
+	plain?: boolean;
+};
+
+/** Core's `internal` fence: a part of the protocol that only some may read, or the placeholder of one. */
+type InternalItem = {
+	kind: "internal";
+	/** The public title of the part. */
+	title?: string;
+	items: OutlineItem[];
+};
+
 export type OutlineItem =
 	| { kind: "html"; nodes: HtmlBlock["nodes"] }
-	| { kind: "source"; source: string }
+	| BlockItem
+	| InternalItem
 	| { kind: "heading"; level: number; title: string }
 	| SectionItem;
 
@@ -66,7 +89,18 @@ export function outlineOf(
 			current().push({ kind: "html", nodes: block.nodes });
 			continue;
 		}
-		current().push({ kind: "source", source: block.source });
+		const { plugin, lang, attributes, body, children } = block;
+		if (children !== undefined) {
+			current().push({
+				kind: "internal",
+				...(typeof attributes.title === "string"
+					? { title: attributes.title }
+					: {}),
+				items: outlineOf(children, { planned }),
+			});
+			continue;
+		}
+		current().push({ kind: "block", plugin, lang, attributes, body });
 	}
 	return root;
 }

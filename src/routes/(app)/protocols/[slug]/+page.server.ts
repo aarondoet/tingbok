@@ -26,6 +26,8 @@ import {
 import { indexingOfRow, instanceNoindex } from "#lib/server/seo/index.ts";
 import { dateTextOf } from "#lib/server/protocols/list.ts";
 import { protocolBadges } from "#lib/server/protocols/badges.ts";
+import { loadBlockViews } from "#lib/server/protocols/block-views.ts";
+import { liveBlockViewDeps } from "#lib/plugin-runtime/block-views.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -102,6 +104,11 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 			planned: row.status === "planned",
 		},
 	);
+	await loadBlockViews(liveBlockViewDeps(), outline, {
+		protocolId: row.id,
+		version: showPublic ? "public" : "internal",
+		actor,
+	});
 	// Internal attachments are listed only for readers who may read internal parts.
 	const attachments = await listAttachments(db(), row.id, {
 		internal: canInternal,

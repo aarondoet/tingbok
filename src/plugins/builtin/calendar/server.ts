@@ -5,8 +5,10 @@ import {
 	exportsFor,
 	HookAbort,
 	type PluginDb,
+	type ProtocolSummary,
 	requireSystem,
 	type TimezoneContext,
+	type ViewRequest,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
@@ -77,6 +79,7 @@ import type {
 	CalendarAudience,
 	CalendarEventInput,
 	CalendarExports,
+	EventsViewData,
 } from "./types.ts";
 
 /** The actor the host passes to an action or a job's caller (a user, a token, the system or nobody). */
@@ -1083,6 +1086,35 @@ export default defineServer({
 				createEventIn(db, userOf(actor), input, "shared"),
 		});
 
+		/** The events of a block now, and the calendars it names, for a reader of the internal parts. */
+		const liveEventsOf = async (
+			db: PluginDb,
+			protocol: ProtocolSummary,
+			attributes: unknown,
+		) => {
+			if (!(await ctx.access.canReadInternal(protocol.id))) {
+				throw new ActionAbort(m.error_forbidden);
+			}
+			const parsed = v.safeParse(blockData, attributes);
+			if (!parsed.success) throw new ActionAbort(m.error_block_invalid);
+			const typeShared = await sharedCalendarOf({ typeId: protocol.typeId });
+			const ids = sharedIdsOf(parsed.output, typeShared);
+			const rows = await sharedRowsOf(db, ids);
+			if (rows === undefined)
+				throw new ActionAbort(m.error_calendar_not_shared);
+			const zone = await ctx.time.getTimezone({
+				protocolId: protocol.id,
+				typeId: protocol.typeId,
+			});
+			const window = windowOf(parsed.output, protocol, nowInstant(), zone);
+			const events = await listEventsFor(db, listingEnv(), {
+				calendarIds: ids,
+				from: window.from,
+				to: window.to,
+			});
+			return { rows, events: events.slice(0, parsed.output.max) };
+		};
+
 		ctx.actions.define("blockEvents", {
 			...declared.blockEvents,
 			permission: PERMISSION_READ,
@@ -1094,33 +1126,17 @@ export default defineServer({
 				if (protocol.status !== "draft") {
 					return { mode: "captured" as const, events: [], addable: [] };
 				}
-				if (!(await ctx.access.canReadInternal(input.protocolId))) {
-					throw new ActionAbort(m.error_forbidden);
-				}
-				const parsed = v.safeParse(blockData, input.attributes);
-				if (!parsed.success) throw new ActionAbort(m.error_block_invalid);
-				const typeShared = await sharedCalendarOf({ typeId: protocol.typeId });
-				const ids = sharedIdsOf(parsed.output, typeShared);
-				const rows = await sharedRowsOf(db, ids);
-				if (rows === undefined)
-					throw new ActionAbort(m.error_calendar_not_shared);
-				const zone = await ctx.time.getTimezone({
-					protocolId: input.protocolId,
-					typeId: protocol.typeId,
-				});
-				const window = windowOf(parsed.output, protocol, nowInstant(), zone);
-				const events = await listEventsFor(db, listingEnv(), {
-					calendarIds: ids,
-					from: window.from,
-					to: window.to,
-				});
-				const max = parsed.output.max;
+				const { rows, events } = await liveEventsOf(
+					db,
+					protocol,
+					input.attributes,
+				);
 				const canCreate = await ctx.permissions.allows({
 					permission: PERMISSION_CREATE,
 				});
 				return {
 					mode: "live" as const,
-					events: max === undefined ? events : events.slice(0, max),
+					events,
 					addable: canCreate
 						? rows
 								.filter((item) => item.row.push)
@@ -1132,6 +1148,48 @@ export default defineServer({
 				};
 			},
 		});
+
+		// Where a protocol is read, a draft shows its events of now to those who may see them, and everybody else
+		// the list captured into the text, which the view reads itself.
+		const loadView = async ({
+			protocolId,
+			blocks,
+		}: ViewRequest): Promise<EventsViewData[]> => {
+			const protocol = await ctx.protocols.get(protocolId);
+			const mayRead = await ctx.permissions.allows({
+				permission: PERMISSION_READ,
+			});
+			if (protocol?.status !== "draft" || !mayRead) {
+				return blocks.map(() => ({}));
+			}
+			return Promise.all(
+				blocks.map(async ({ attributes }) => {
+					try {
+						const { events } = await liveEventsOf(ctx.db, protocol, attributes);
+						return {
+							events: events.map(
+								({ id, title, start, end, allDay, calendar, flagged }) => ({
+									id,
+									title,
+									start,
+									...(end === undefined ? {} : { end }),
+									allDay,
+									calendar: { name: calendar.name, scope: calendar.scope },
+									flagged,
+								}),
+							),
+						};
+					} catch (error) {
+						// A block that names no calendar it may show has nothing but its captured list.
+						if (error instanceof ActionAbort) return {};
+						throw error;
+					}
+				}),
+			);
+		};
+		for (const lang of ["calendar", "upcoming"]) {
+			ctx.views.define(lang, { load: loadView });
+		}
 
 		ctx.actions.define("captureNow", {
 			...declared.captureNow,

@@ -3,19 +3,10 @@
 	(SPEC 4.4) when none is registered, and under it what plugins add in the `block.actions:<lang>` slot.
 -->
 <script lang="ts">
-	import type { Component } from "svelte";
-	import { Slot } from "@tingbok/plugin-sdk/client";
+	import { PluginScope, Slot } from "@tingbok/plugin-sdk/client";
+	import type { BlockRenderer } from "#lib/plugin-runtime/client/runtime.ts";
 	import type { PreviewBlock } from "./render.ts";
 	import DefaultBlock from "./DefaultBlock.svelte";
-
-	/** A plugin's renderer for a block type, mounted with the block's lang, source, attributes and body. */
-	type BlockRenderer = Component<{
-		lang: string;
-		source: string;
-		attributes: Readonly<Record<string, unknown>>;
-		body: string;
-		protocolId: string;
-	}>;
 
 	type Block = Extract<PreviewBlock, { kind: "block" }>;
 
@@ -29,17 +20,24 @@
 
 	let { id, protocolId, block, renderer }: Props = $props();
 
-	const Renderer = $derived(renderer?.(block.lang) ?? DefaultBlock);
+	const found = $derived(renderer?.(block.lang));
 </script>
 
 <div {id} class="preview-block">
-	<Renderer
-		lang={block.lang}
-		source={block.source}
-		attributes={block.attributes}
-		body={block.body}
-		{protocolId}
-	/>
+	{#if found}
+		{@const Renderer = found.component}
+		<PluginScope plugin={found.plugin}>
+			<Renderer
+				lang={block.lang}
+				source={block.source}
+				attributes={block.attributes}
+				body={block.body}
+				{protocolId}
+			/>
+		</PluginScope>
+	{:else}
+		<DefaultBlock lang={block.lang} body={block.body} />
+	{/if}
 	<Slot
 		name={`block.actions:${block.lang}`}
 		props={{

@@ -29,13 +29,23 @@ const items: OutlineItem[] = [
 		level: 2,
 		title: "Minutes",
 		open: false,
-		items: [{ kind: "source", source: "```todo\nx\n```" }],
+		items: [
+			{
+				kind: "block",
+				plugin: "builtin:todos",
+				lang: "todo",
+				attributes: { status: "open" },
+				body: "Call the venue",
+			},
+		],
 	},
 ];
 
+const page = { items, protocolId: "p-1", version: "internal" } as const;
+
 describe("the read-only outline of a protocol", () => {
 	it("renders each agenda item as a details element, open or closed as the outline says", async () => {
-		const screen = await render(OutlineView, { items });
+		const screen = await render(OutlineView, page);
 		const details = [...screen.container.querySelectorAll("details")];
 		expect(details.map((element) => element.open)).toEqual([true, false]);
 		await expect
@@ -44,18 +54,50 @@ describe("the read-only outline of a protocol", () => {
 		expect(screen.container.textContent).toContain("Hello there");
 	});
 
-	it("shows the other headings and the fences as text", async () => {
-		const screen = await render(OutlineView, { items });
+	it("shows the other headings, and a block without a view in its plain form", async () => {
+		const screen = await render(OutlineView, page);
 		await expect
 			.element(screen.getByRole("heading", { level: 2, name: "Intro" }))
 			.toBeInTheDocument();
-		expect(screen.container.querySelector("pre")?.textContent).toContain(
-			"todo",
-		);
+		const text = screen.container.querySelector("[role=group]")!.textContent;
+		expect(text).toContain("Call the venue");
+		expect(text).not.toContain("```");
+	});
+
+	it("shows an internal part with its title and what is in it", async () => {
+		const screen = await render(OutlineView, {
+			...page,
+			items: [
+				{
+					kind: "internal",
+					title: "Personnel",
+					items: [
+						{
+							kind: "block",
+							plugin: "builtin:todos",
+							lang: "todo",
+							attributes: {},
+							body: "Raise the pay",
+						},
+					],
+				},
+				{ kind: "internal", items: [] },
+			],
+		});
+		const part = screen.getByRole("group", {
+			name: "Internal part: Personnel",
+		});
+		await expect.element(part.getByText("Raise the pay")).toBeInTheDocument();
+		await expect
+			.element(
+				screen.getByRole("group", { name: "Internal part", exact: true }),
+			)
+			.toBeInTheDocument();
+		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
 	it("has no accessibility violations", async () => {
-		const screen = await render(OutlineView, { items });
+		const screen = await render(OutlineView, page);
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
@@ -78,15 +120,15 @@ describe("the read-only outline of a protocol", () => {
 				],
 			},
 		];
-		const show = (protocol?: { id: string; canEdit: boolean }) =>
+		const show = (actions?: { canEdit: boolean }) =>
 			render(Provide, {
 				props: {
 					runtime: runtimeWithSlots({ "agenda.item.actions": PropsProbe }),
 					target: OutlineView as never,
-					props: { items: agenda, protocol },
+					props: { ...page, items: agenda, actions },
 				},
 			});
-		const onPage = await show({ id: "p-1", canEdit: false });
+		const onPage = await show({ canEdit: false });
 		const probes = [...onPage.container.querySelectorAll("[data-props]")];
 		expect(probes.map((probe) => JSON.parse(probe.textContent!))).toEqual([
 			{

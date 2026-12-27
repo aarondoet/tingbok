@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { loginAs } from "../helpers/login.ts";
 import { addAuthor } from "./author.ts";
+import { publishDraft } from "./draft.ts";
 import { sweep } from "./sweep.ts";
 import {
 	PLUGIN_PAGES,
@@ -42,6 +43,38 @@ const TEXT = [
 	"",
 	"```internal",
 	"The price is still open.",
+	"```",
+	"",
+].join("\n");
+
+/** The published protocol has a block of each plugin that shows its blocks where a protocol is read. */
+const PUBLISHED_TEXT = [
+	"",
+	"",
+	"## Welcome",
+	"",
+	"```motion",
+	"---",
+	"status: accepted",
+	"votes: 5/1/2",
+	"---",
+	"We paint the shed green.",
+	"```",
+	"",
+	"```todos",
+	"```",
+	"",
+	"```meeting",
+	"date: 2999-03-01 19:00",
+	"title: Budget",
+	"agenda: [Figures]",
+	"```",
+	"",
+	"```internal",
+	"---",
+	"title: Staff",
+	"---",
+	"The pay goes up.",
 	"```",
 	"",
 ].join("\n");
@@ -134,15 +167,8 @@ async function makeData(page: Page): Promise<SweepData> {
 	await expect(page.getByText("The settings are saved.")).toBeVisible();
 
 	const type = { typeId, typeShortName };
-	const published = await draft(page, type, "2026-12-24", "\n\n## Welcome\n");
-	await page.getByRole("button", { name: "Publish…" }).click();
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: "Publish protocol" })
-		.click();
-	await expect(
-		page.getByText("This protocol is published and cannot be edited."),
-	).toBeVisible();
+	const published = await draft(page, type, "2026-12-24", PUBLISHED_TEXT);
+	await publishDraft(page);
 	const draftSlug = await draft(page, type, "2026-12-23", TEXT);
 	// The compile numbers the todo and the motion in a job after the click; the plugins index one protocol after
 	// the other, so with many workers starting at once the last one waits for the rest.

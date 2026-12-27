@@ -4,5 +4,7 @@
 	"permission_use": "Use the surface sample",
 	"marker": "Added by the surface sample",
 	"tool": "Insert a sample",
-	"starred": "Starred"
+	"starred": "Starred",
+	"docs_note": "A note of the surface sample.",
+	"note_of": "Note of {$title}"
 }

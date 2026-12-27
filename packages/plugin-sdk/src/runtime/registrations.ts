@@ -31,6 +31,7 @@ import {
 	DATASET_OWNER_KINDS,
 	type DatasetDefinition,
 } from "../plugin/datasets.ts";
+import type { ViewDefinition, Views } from "../plugin/views.ts";
 
 /** A predicate of `ctx.availability.define`. */
 export type AvailabilityPredicate = (
@@ -98,6 +99,13 @@ export type RegisteredJob = {
 	definition: JobDefinition;
 };
 
+/** The loader a plugin defined for the views of one of its block types. */
+export type RegisteredView = {
+	plugin: PluginId;
+	lang: string;
+	definition: ViewDefinition;
+};
+
 export type RegisteredSitemapSource = {
 	plugin: PluginId;
 	source: SitemapSource;
@@ -152,6 +160,7 @@ export type PluginRegistrations = {
 		define(name: string, predicate: AvailabilityPredicate): void;
 	};
 	datasets: { register(definition: DatasetDefinition): void };
+	views: Views;
 };
 
 /** Where a data set comes from: a plugin, or core itself (its accounts, protocols, …; ADR 0073). */
@@ -190,10 +199,11 @@ export type Registrations = {
 		method: HttpMethod,
 		segments: readonly string[],
 	): RouteMatch | undefined;
-	/** Everything the plugin registered that answers requests (actions and routes), when it is active. */
+	/** Everything the plugin registered that answers readers (actions, routes and views), when it is active. */
 	surfaces(plugin: PluginId): {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
+		views: RegisteredView[];
 	};
 	/** The sitemap sources of the active plugins. */
 	sitemapSources(): RegisteredSitemapSource[];
@@ -207,6 +217,8 @@ export type Registrations = {
 	availabilityPredicates(): RegisteredAvailability[];
 	/** The data sets of the active plugins, in the order they were registered. */
 	datasets(): RegisteredDataset[];
+	/** What loads the data of a plugin's blocks of a type where a protocol is read, when the plugin is active. */
+	view(plugin: PluginId, lang: string): ViewDefinition | undefined;
 	/** The data set under a key (`<plugin>/<name>`), when its plugin is active. */
 	dataset(key: string): RegisteredDataset | undefined;
 	/** Drops a plugin's registrations, before its `setup` runs again (hot reload, re-enable). */
@@ -302,6 +314,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const identities = new Map<PluginId, IdentityAssign>();
 	const availabilities = new Map<string, RegisteredAvailability>();
 	const datasets = new Map<string, RegisteredDataset>();
+	const views = new Map<string, RegisteredView>();
 
 	const active = (plugin: PluginId) => deps.isActive(plugin);
 
@@ -483,6 +496,17 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					datasets.set(key, { key, plugin, definition });
 				},
 			},
+			views: {
+				define(lang, definition) {
+					const key = `${plugin}/${lang}`;
+					if (views.has(key)) {
+						throw new RegistrationError(
+							`${plugin} defined the view of "${lang}" twice`,
+						);
+					}
+					views.set(key, { plugin, lang, definition });
+				},
+			},
 			events: {
 				define(name, schema) {
 					if (!EVENT_NAME.test(name)) {
@@ -537,10 +561,11 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			return best;
 		},
 		surfaces(plugin) {
-			if (!active(plugin)) return { actions: [], routes: [] };
+			if (!active(plugin)) return { actions: [], routes: [], views: [] };
 			return {
 				actions: [...actions.values()].filter((a) => a.plugin === plugin),
 				routes: routes.filter((r) => r.plugin === plugin),
+				views: [...views.values()].filter((view) => view.plugin === plugin),
 			};
 		},
 		sitemapSources: () => sitemaps.filter((entry) => active(entry.plugin)),
@@ -555,6 +580,8 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			const entry = datasets.get(key);
 			return entry !== undefined && active(entry.plugin) ? entry : undefined;
 		},
+		view: (plugin, lang) =>
+			active(plugin) ? views.get(`${plugin}/${lang}`)?.definition : undefined,
 		jobDefinitions: () => [...jobs.values()].map((job) => job.definition),
 		forget(plugin) {
 			for (const key of [...actions.keys()]) {
@@ -578,6 +605,9 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 			}
 			for (const [key, entry] of [...datasets]) {
 				if (entry.plugin === plugin) datasets.delete(key);
+			}
+			for (const [key, entry] of [...views]) {
+				if (entry.plugin === plugin) views.delete(key);
 			}
 		},
 	};

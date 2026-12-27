@@ -714,6 +714,8 @@ describe("the public page of a protocol", () => {
 					"badges",
 					"date",
 					"frontTitle",
+					// The views of plugin blocks get it (ADR 0083). It opens nothing by itself.
+					"id",
 					"outline",
 					"seo",
 					"slug",

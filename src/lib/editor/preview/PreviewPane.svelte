@@ -4,7 +4,6 @@
 	redacted text with its own folds.
 -->
 <script lang="ts">
-	import type { Component } from "svelte";
 	import type * as Y from "@y/y";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { labelsOf, summaryTexts } from "#lib/editor/fold-summary.ts";
@@ -18,15 +17,7 @@
 	import HastNodes from "./HastNodes.svelte";
 	import AgendaItemActions from "#lib/protocols/AgendaItemActions.svelte";
 	import BlockView from "./BlockView.svelte";
-
-	/** A plugin's renderer for a block type, mounted with the block's lang, source, attributes and body. */
-	type BlockRenderer = Component<{
-		lang: string;
-		source: string;
-		attributes: Readonly<Record<string, unknown>>;
-		body: string;
-		protocolId: string;
-	}>;
+	import type { BlockRenderer } from "#lib/plugin-runtime/client/runtime.ts";
 
 	type Props = {
 		/** The protocol the text belongs to. */

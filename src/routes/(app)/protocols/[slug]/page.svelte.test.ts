@@ -1,4 +1,5 @@
 import { Temporal } from "#lib/time/temporal.ts";
+import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
@@ -276,6 +277,74 @@ describe("the protocol page", () => {
 			.element(screen.getByRole("link", { name: "View the public version" }))
 			.toHaveAttribute("href", "?version=public");
 	});
+
+	it.each([
+		["public", true],
+		["internal", false],
+	])(
+		"gives a plugin's view and item actions the %s version",
+		async (version, showPublic) => {
+			const runtime = new ClientRuntime([
+				{
+					id: "acme:notes",
+					version: "1.0.0",
+					manifest: {
+						id: "acme:notes",
+						version: "1.0.0",
+					} as unknown as PluginManifest,
+					entry: defineClient(({ ui }) => {
+						ui.render("note", PropsProbe, { view: PropsProbe as never });
+						ui.slot("agenda.item.actions", PropsProbe as never);
+					}),
+				},
+			]);
+			const screen = await renderWith(Provide, {
+				props: {
+					runtime,
+					target: Page as never,
+					props: {
+						data: {
+							...base,
+							canInternal: true,
+							showPublic,
+							canEdit: true,
+							outline: [
+								{
+									kind: "section",
+									level: 2,
+									title: "Welcome",
+									anchor: "welcome",
+									open: true,
+									items: [
+										{
+											kind: "block",
+											plugin: "acme:notes",
+											lang: "note",
+											attributes: {},
+											body: "Bring the keys",
+										},
+									],
+								},
+							],
+						},
+					},
+				},
+			});
+			const shown = [...screen.container.querySelectorAll("[data-props]")].map(
+				(probe) => JSON.parse(probe.textContent!) as Record<string, unknown>,
+			);
+			expect(shown).toContainEqual(
+				expect.objectContaining({
+					body: "Bring the keys",
+					protocolId: base.id,
+					version,
+				}),
+			);
+			expect(shown).toContainEqual(
+				expect.objectContaining({ anchor: "welcome", canEdit: true }),
+			);
+		},
+	);
 
 	it("offers the PDF as a plain link, and the internal PDF to an internal reader", async () => {
 		const reader = await renderWith(Page, { data: base } as never);

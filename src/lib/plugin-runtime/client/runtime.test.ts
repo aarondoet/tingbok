@@ -299,8 +299,28 @@ describe("overrides, navigation, renderers and editor extensions", () => {
 			plugin("builtin:one", "1.0.0", (ctx) => ctx.ui.render("de", first)),
 			plugin("builtin:two", "1.0.0", (ctx) => ctx.ui.render("de", second)),
 		]);
-		expect(runtime.renderer("de")).toBe(second);
+		expect(runtime.renderer("de")).toEqual({
+			plugin: "builtin:two",
+			component: second,
+		});
 		expect(runtime.renderer("en")).toBeUndefined();
+	});
+
+	it("uses the last view registered for a language, also when a later plugin replaces the renderer only", () => {
+		const view = page("view");
+		const runtime = new ClientRuntime([
+			plugin("builtin:one", "1.0.0", (ctx) =>
+				ctx.ui.render("de", page("first"), { view }),
+			),
+			plugin("builtin:two", "1.0.0", (ctx) =>
+				ctx.ui.render("de", page("second")),
+			),
+		]);
+		expect(runtime.view("de")).toEqual({
+			plugin: "builtin:one",
+			component: view,
+		});
+		expect(runtime.view("en")).toBeUndefined();
 	});
 
 	it("collects editor extensions with their plugin", () => {

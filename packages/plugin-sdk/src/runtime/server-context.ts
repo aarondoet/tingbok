@@ -27,6 +27,7 @@ import type { AvailabilityPredicate } from "./registrations.ts";
 import { AccessDenied } from "../plugin/errors.ts";
 import type { ActingContext } from "./acting.ts";
 import type { DatasetConsumer, DatasetDefinition } from "../plugin/datasets.ts";
+import type { ViewDefinition, Views } from "../plugin/views.ts";
 
 /**
  * One scope of a plugin's settings as its context uses it: the host's store passes its own scopes,
@@ -58,6 +59,7 @@ export type ContextRegistrations = Pick<
 		define(name: string, predicate: AvailabilityPredicate): void;
 	};
 	datasets: { register(definition: DatasetDefinition): void };
+	views: Views;
 	jobs: {
 		define(name: string, handler: (payload: never) => Promise<void>): void;
 		enqueue(
@@ -257,6 +259,10 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			site: services.site ?? unavailable("seo", ["site"]).site,
 			registerSitemapSource: (source: SitemapSource) =>
 				registrations.sitemap.register(source),
+		},
+		views: {
+			define: (lang: string, definition: ViewDefinition) =>
+				registrations.views.define(lang, definition),
 		},
 	} as unknown as ServerContext;
 }

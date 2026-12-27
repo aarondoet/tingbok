@@ -8,6 +8,7 @@ import ReminderField from "./ReminderField.svelte";
 import TodoAdminSettings from "./TodoAdminSettings.svelte";
 import TodoPage from "./TodoPage.svelte";
 import TodosBlock from "./TodosBlock.svelte";
+import TodosView from "./TodosView.svelte";
 import TodoSettings from "./TodoSettings.svelte";
 import TodosWidget from "./TodosWidget.svelte";
 import TypeSettings from "./TypeSettings.svelte";
@@ -21,7 +22,7 @@ export default defineClient(({ ui }) => {
 	ui.slot("protocol.sidebar", ProtocolTodos, { order: 30 });
 	ui.slot("type.form.section", TypeSettings, { order: 45 });
 	ui.dashboardWidget(TodosWidget);
-	ui.render("todos", TodosBlock);
+	ui.render("todos", TodosBlock, { view: TodosView });
 	ui.editor.fieldWidget(TODO_LANG, "remind", ReminderField);
 	ui.settingsPanel("user", TodoSettings);
 	ui.settingsPanel("admin", TodoAdminSettings);

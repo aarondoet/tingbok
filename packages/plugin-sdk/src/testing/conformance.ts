@@ -581,6 +581,20 @@ async function checkConfidentiality(
 				});
 			}
 		}
+		for (const { lang, load } of surfaces.views) {
+			reachable.push({
+				what: `the view of "${lang}"`,
+				handler: () =>
+					load(
+						{
+							protocolId,
+							version: "public",
+							blocks: [{ attributes: {}, body: PUBLIC_MARKER }],
+						},
+						{ kind: "anonymous" },
+					),
+			});
+		}
 		for (const { name, def } of surfaces.actions) {
 			if (def.permission === "core:protocol.read") {
 				reachable.push({
@@ -726,6 +740,27 @@ export function conformanceChecks(
 				});
 			},
 		},
+		{
+			name: "loads views only for the block types its manifest declares",
+			async run() {
+				await withHost(options, options.plugins, (host) => {
+					assertProvisioned(host, options.id);
+					const declared = new Set(
+						syntaxContributions(plugin().manifest).flatMap(
+							({ lang, aliases = [] }) => [lang, ...aliases],
+						),
+					);
+					assert.deepEqual(
+						host
+							.surfaces(options.id)
+							.views.map((view) => view.lang)
+							.filter((lang) => !declared.has(lang)),
+						[],
+						"block types with a loader (ctx.views.define) that the manifest does not declare",
+					);
+				});
+			},
+		},
 	];
 
 	for (const [kind, dependency, range] of declaredDependencies(plugin())) {
@@ -808,7 +843,7 @@ export function conformanceChecks(
 	checks.push(...lintChecks(options));
 
 	checks.push({
-		name: "keeps internal text from a public reader on its routes and actions",
+		name: "keeps internal text from a public reader on its routes, actions and block views",
 		run: () => checkConfidentiality(options),
 	});
 

@@ -137,6 +137,17 @@ const card = v.object({
 
 export type CardDto = v.InferOutput<typeof card>;
 
+/** What a motion shows where a protocol is read. */
+export type MotionViewData = Pick<
+	CardDto,
+	"status" | "votes" | "category" | "proposers" | "weightedVotes"
+> & {
+	/** The motion's number, once it has one. */
+	id?: string;
+	/** Whether the reader may open the motion's page. */
+	linked?: boolean;
+};
+
 export const declared = {
 	card: {
 		input: v.object({

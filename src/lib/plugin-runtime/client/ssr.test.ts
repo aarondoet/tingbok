@@ -6,12 +6,15 @@ import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { createRawSnippet } from "svelte";
 import { render } from "svelte/server";
 import { describe, expect, it, vi } from "vitest";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../tests/helpers/plugin-client/Text.svelte";
 import Wrap from "../../../../tests/helpers/plugin-client/Wrap.svelte";
 import surface from "../../../../tests/fixtures/plugins/example-surface/manifest.ts";
 import Notes from "../../../../tests/fixtures/plugins/example-surface/Notes.svelte";
+import Throws from "../../../../tests/helpers/plugin-client/Throws.svelte";
+import ReadBlock from "#lib/protocols/ReadBlock.svelte";
 import PluginPage from "./PluginPage.svelte";
 import { PluginScope, Replaceable, Slot } from "@tingbok/plugin-sdk/client";
 import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
@@ -23,8 +26,12 @@ vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
 		"permission_use",
 		"marker",
 		"starred",
+		"docs_note",
+		"note_of",
 	]),
 );
+
+useLocale("en");
 
 const plugin = (
 	id: string,
@@ -144,5 +151,44 @@ describe("server rendering of the runtime components", () => {
 			}),
 		]);
 		expect(body.match(/data-text/g)).toHaveLength(1);
+	});
+
+	it("renders a block's view on the server, and its plain form when the view fails there", async () => {
+		const block = {
+			kind: "block",
+			plugin: "acme:notes",
+			lang: "note",
+			attributes: {},
+			body: "Remember the keys",
+			data: { text: "loaded" },
+		};
+		const show = (
+			view: typeof Text | typeof Throws,
+			data: unknown,
+			attributes = {},
+		) =>
+			render(Provide, {
+				props: {
+					runtime: new ClientRuntime([
+						plugin("acme:notes", (ctx) =>
+							ctx.ui.render("note", Text, { view: view as never }),
+						),
+					]),
+					target: ReadBlock,
+					props: {
+						block: { ...block, data, attributes },
+						protocolId: "p",
+						version: "public",
+					},
+				},
+				// As SvelteKit does: an error of a component is handled, not thrown.
+				transformError: (error) => ({ message: String(error) }),
+			});
+		expect((await show(Text, {})).body).toContain("data-text");
+		const failed = (await show(Throws, undefined)).body;
+		expect(failed).toContain("Remember the keys");
+		expect(failed).not.toContain("<dl");
+		const withField = (await show(Throws, undefined, { by: "anna" })).body;
+		expect(withField).toContain("anna");
 	});
 });

@@ -4,6 +4,7 @@
  * and in-process fakes of the services plugins talk to (a printer, a CalDAV server, a mail server and a
  * BigBlueButton server). The Vite preset follows in this package.
  */
+export type { ActorRef } from "../runtime/acting.ts";
 export { FakeClock } from "./clock.ts";
 export {
 	type ConformanceCheck,
@@ -27,6 +28,7 @@ export {
 	type TestHostOptions,
 	type TestPlugin,
 	type TestProtocol,
+	type TestView,
 } from "./host.ts";
 export {
 	type FakeBigBlueButton,

@@ -93,7 +93,7 @@ Declare each point in the manifest's `hookPoints` and fire it: a declared point 
 
 ## 5. Client
 
-`defineClient(({ ui }) => …)`: `ui.route(path, Component, { title })` (pages are served under `/x/<ns>/<name>/…`), `ui.navItem`, `ui.slot`, `ui.dashboardWidget`, `ui.render` (block renderers), `ui.settingsPanel("user" | "admin", …)`, `ui.settingWidget`. Components use the SDK's `/ui` components and `m.<key>` messages (`components.md`, `a11y.md`: both pointer modes, axe, keyboard).
+`defineClient(({ ui }) => …)`: `ui.route(path, Component, { title })` (pages are served under `/x/<ns>/<name>/…`), `ui.navItem`, `ui.slot`, `ui.dashboardWidget`, `ui.render(lang, Editor, { view })` (a block in the editors' preview and, as `view`, where a protocol is read: rendered on the server, with data from `ctx.views.define(lang, { load })` in the server entry, which runs for the reader), `ui.settingsPanel("user" | "admin", …)`, `ui.settingWidget`. Components use the SDK's `/ui` components and `m.<key>` messages (`components.md`, `a11y.md`: both pointer modes, axe, keyboard).
 
 ## 6. Messages and docs
 

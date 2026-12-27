@@ -13,6 +13,7 @@ import {
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -132,7 +133,9 @@ beforeAll(async () => {
 		],
 		database: databaseFromEnv(database.env),
 		protocols,
-		types: [{ id: "board", name: "Board", shortName: "BM" }],
+		types: [
+			{ id: "board", name: "Board", shortName: "BM", anonymousRead: true },
+		],
 		users: [
 			{
 				id: "u-reader",
@@ -204,6 +207,27 @@ describe("todos keep internal text from a reader without internal access", () =>
 		);
 		expect(JSON.stringify(found)).toContain(PUBLIC_MARKER);
 		expect(leaked(JSON.stringify(found))).toEqual([]);
+	});
+
+	it("shows no internal text in a todos block, to a signed-in reader or on the public page", async () => {
+		const [view] = host.surfaces(TODOS).views;
+		const load = async (reader: ActorRef) =>
+			JSON.stringify(
+				await view!.load(
+					{
+						protocolId: "p-3",
+						version: "public",
+						blocks: [{ attributes: {}, body: "" }],
+					},
+					reader,
+				),
+			);
+		expect(leaked(await load(SYSTEM))).toHaveLength(3);
+		for (const reader of [READER, { kind: "anonymous" } as const]) {
+			const shown = await load(reader);
+			expect(shown).toContain(PUBLIC_MARKER);
+			expect(leaked(shown)).toEqual([]);
+		}
 	});
 
 	it("puts no internal text into the public PDF of another meeting type", async () => {
