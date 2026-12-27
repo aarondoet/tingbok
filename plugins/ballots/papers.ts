@@ -9,7 +9,6 @@
  */
 import { RSABSSA } from "@cloudflare/blindrsa-ts";
 import { CAST_PATH, TOKEN_BYTES } from "./paper-format.ts";
-import type { Option } from "./model.ts";
 
 /** A paper before it is signed (`inverse` takes the blinding off), when it can be used, and when it was. */
 export type Paper =
@@ -94,7 +93,7 @@ export async function signPapers(
 export async function castVote(
 	ballot: string,
 	{ token, signature }: Extract<Paper, { state: "ready" }>,
-	option: Option,
+	option: string,
 ): Promise<"counted" | "already" | "closed" | "invalid"> {
 	const response = await fetch(CAST_PATH, {
 		method: "POST",

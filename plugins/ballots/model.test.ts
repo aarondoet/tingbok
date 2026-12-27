@@ -2,13 +2,17 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
 import {
 	areDistinct,
+	checkOptions,
 	compactOf,
 	countsFrom,
+	countsOfCompact,
 	isNamed,
 	MODES,
 	namesOf,
 	nothingTyped,
 	noVotes,
+	OPTIONS,
+	OPTIONS_MAX,
 	plus,
 	sumOf,
 	totalOf,
@@ -35,6 +39,7 @@ describe("the counts of a vote", () => {
 	it("are written like the votes of a motion", () => {
 		const counts = { for: 7, against: 2, abstain: 1 };
 		expect(compactOf(counts)).toBe("7/2/1");
+		expect(countsOfCompact("7/2/1")).toEqual(counts);
 		expect(totalOf(counts)).toBe(10);
 		expect(plus(counts, { for: 1, against: 0, abstain: 3 })).toEqual({
 			for: 8,
@@ -45,7 +50,7 @@ describe("the counts of a vote", () => {
 
 	it("add up what each voter stands for", () => {
 		expect(
-			sumOf([
+			sumOf(OPTIONS, [
 				{ option: "for", heads: 1, weight: 10 },
 				{ option: "against", heads: 3, weight: 5 },
 				{ option: "for", heads: 2, weight: 7 },
@@ -56,6 +61,15 @@ describe("the counts of a vote", () => {
 		});
 	});
 
+	it("add up the options of another plugin, also those nobody chose", () => {
+		const { heads } = sumOf(
+			["red", "blue"],
+			[{ option: "blue", heads: 2, weight: 1 }],
+		);
+		expect(heads).toEqual({ red: 0, blue: 2 });
+		expect(plus(heads, { red: 1 })).toEqual({ red: 1, blue: 2 });
+	});
+
 	it("list the names of a named vote", () => {
 		expect(
 			namesOf([
@@ -64,6 +78,31 @@ describe("the counts of a vote", () => {
 				{ option: "against", name: "cleo" },
 			]),
 		).toEqual({ for: ["ada"], against: ["ben", "cleo"], abstain: [] });
+	});
+});
+
+describe("the options of another plugin", () => {
+	const option = (id: string, label = "A colour") => ({ id, label });
+
+	it("are two or more, each with an id of its own and a label", () => {
+		expect(() =>
+			checkOptions([option("red"), option("light-blue_2")]),
+		).not.toThrow();
+	});
+
+	it.each([
+		["one option", [option("red")]],
+		[
+			"too many",
+			Array.from({ length: OPTIONS_MAX + 1 }, (_, i) => option(`o${i}`)),
+		],
+		["the same id twice", [option("red"), option("red", "Another")]],
+		["no label", [option("red"), option("blue", " ")]],
+		["a space in an id", [option("red"), option("light blue")]],
+		["a name every object has", [option("red"), option("__proto__")]],
+		["a long id", [option("red"), option("x".repeat(65))]],
+	])("are refused with %s", (_, options) => {
+		expect(() => checkOptions(options)).toThrow(RangeError);
 	});
 });
 

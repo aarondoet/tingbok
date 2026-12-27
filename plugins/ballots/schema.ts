@@ -7,6 +7,7 @@ import {
 	foreignKey,
 	index,
 	integer,
+	jsonb,
 	pgSchema,
 	primaryKey,
 	text,
@@ -14,8 +15,9 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { PluginId } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import type { Mode, Option } from "./model.ts";
+import type { BallotOption, Mode, Votes } from "./model.ts";
 
 /*
  * The tables of the plugin (ADR 0079).
@@ -45,9 +47,10 @@ export const ballot = pluginSchema.table(
 	"ballot",
 	{
 		id: uuid("id").primaryKey(),
-		/** A motion in a protocol, or the subject of another plugin (`subject_ref`). */
+		/** A motion in a protocol, or the subject of another plugin (`subject_plugin`, `subject_ref`). */
 		protocolId: text("protocol_id"),
 		motionId: text("motion_id"),
+		subjectPlugin: text("subject_plugin").$type<PluginId>(),
 		subjectRef: text("subject_ref"),
 		/** The text put to the vote, as it was when the ballot opened. */
 		question: text("question").notNull(),
@@ -73,6 +76,11 @@ export const ballot = pluginSchema.table(
 		abstain: integer("abstain").notNull().default(0),
 		/** The counts by weight, `for/against/abstain`. */
 		weightedVotes: text("weighted_votes"),
+		/** The options another plugin gave, in their order; null for `for`, `against` and `abstain`, counted above. */
+		options: jsonb("options").$type<BallotOption[]>(),
+		/** The votes on those options, by heads and by weight. In the ballot's one row, as the counts above. */
+		optionCounts: jsonb("option_counts").$type<Votes>(),
+		optionWeights: jsonb("option_weights").$type<Votes>(),
 		/** The key pair of an open secret ballot; the private key is sealed by the host. Both go when it closes. */
 		publicKey: text("public_key"),
 		sealedKey: text("sealed_key"),
@@ -84,12 +92,16 @@ export const ballot = pluginSchema.table(
 			.on(table.protocolId, table.motionId)
 			.where(sql`${table.state} = 'open'`), // raw-sql: Drizzle has no builder for the condition of a partial index.
 		uniqueIndex("ballot_open_subject")
-			.on(table.subjectRef)
+			.on(table.subjectPlugin, table.subjectRef)
 			.where(sql`${table.state} = 'open'`), // raw-sql: as above.
 		index("ballot_protocol").on(table.protocolId),
 		check(
 			"ballot_subject",
 			sql`(${table.subjectRef} IS NULL) = (${table.protocolId} IS NOT NULL AND ${table.motionId} IS NOT NULL)`, // raw-sql: Drizzle has no builder for the expression of a check constraint.
+		),
+		check(
+			"ballot_options",
+			sql`(${table.options} IS NULL) = (${table.optionCounts} IS NULL) AND (${table.options} IS NULL OR ${table.subjectRef} IS NOT NULL)`, // raw-sql: as above.
 		),
 		check(
 			"ballot_mode",
@@ -130,7 +142,8 @@ export const namedVote = pluginSchema.table(
 		id: uuid("id").notNull().unique().defaultRandom(),
 		ballotId: uuid("ballot_id").notNull(),
 		personId: text("person_id").notNull(),
-		option: text("option").$type<Option>().notNull(),
+		/** One of the ballot's options (`voteNamed`). */
+		option: text("option").notNull(),
 		/** The minute taker entered it: only such a vote can be corrected. */
 		byEditor: boolean("by_editor").notNull(),
 	},
@@ -140,10 +153,6 @@ export const namedVote = pluginSchema.table(
 			columns: [table.ballotId, table.personId],
 			foreignColumns: [voter.ballotId, voter.personId],
 		}).onDelete("cascade"),
-		check(
-			"named_vote_option",
-			sql`${table.option} IN ('for', 'against', 'abstain')`, // raw-sql: Drizzle has no builder for the expression of a check constraint.
-		),
 	],
 );
 

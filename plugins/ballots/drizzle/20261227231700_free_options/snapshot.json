@@ -1,0 +1,238 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "30439897-8ec1-4b89-8323-14f84772202f",
+	"prevIds": ["6804a4b6-7bbc-4d74-b787-c5410e155a60"],
+	"footprints": [
+		{
+			"statementType": "drop_check",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "named_vote"],
+			"writes": [
+				"s|ck|plugin_tingbok_ballots.named_vote.named_vote_option",
+				"n|ck|plugin_tingbok_ballots.named_vote.named_vote_option",
+				"e|ck|plugin_tingbok_ballots.named_vote.named_vote_option",
+				"n|con|plugin_tingbok_ballots.named_vote.named_vote_option"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.named_vote",
+				"n|sch|plugin_tingbok_ballots",
+				"e|col|plugin_tingbok_ballots.named_vote.option"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"subject_plugin"
+			],
+			"writes": [
+				"s|col|plugin_tingbok_ballots.ballot.subject_plugin",
+				"n|col|plugin_tingbok_ballots.ballot.subject_plugin",
+				"e|col|plugin_tingbok_ballots.ballot.subject_plugin"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"options"
+			],
+			"writes": [
+				"s|col|plugin_tingbok_ballots.ballot.options",
+				"n|col|plugin_tingbok_ballots.ballot.options",
+				"e|col|plugin_tingbok_ballots.ballot.options"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"option_counts"
+			],
+			"writes": [
+				"s|col|plugin_tingbok_ballots.ballot.option_counts",
+				"n|col|plugin_tingbok_ballots.ballot.option_counts",
+				"e|col|plugin_tingbok_ballots.ballot.option_counts"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"option_weights"
+			],
+			"writes": [
+				"s|col|plugin_tingbok_ballots.ballot.option_weights",
+				"n|col|plugin_tingbok_ballots.ballot.option_weights",
+				"e|col|plugin_tingbok_ballots.ballot.option_weights"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "recreate_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"ballot_open_subject"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"n|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"e|idx|plugin_tingbok_ballots.ballot_open_subject",
+				"n|rel|plugin_tingbok_ballots.ballot_open_subject"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.subject_plugin",
+				"n|col|plugin_tingbok_ballots.ballot.subject_ref"
+			],
+			"sharedWrites": [],
+			"sqlHash": "711f667c120de804"
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "ballot"],
+			"writes": [
+				"s|ck|plugin_tingbok_ballots.ballot.ballot_options",
+				"n|ck|plugin_tingbok_ballots.ballot.ballot_options",
+				"e|ck|plugin_tingbok_ballots.ballot.ballot_options",
+				"n|con|plugin_tingbok_ballots.ballot.ballot_options"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.options",
+				"n|col|plugin_tingbok_ballots.ballot.option_counts",
+				"n|col|plugin_tingbok_ballots.ballot.subject_ref"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "subject_plugin",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "options",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "option_counts",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "option_weights",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "ballot_options",
+				"value": "(\"options\" IS NULL) = (\"option_counts\" IS NULL) AND (\"options\" IS NULL OR \"subject_ref\" IS NOT NULL)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "drop",
+			"key": "checks\u0000[\"plugin_tingbok_ballots\",\"named_vote\",\"named_vote_option\"]"
+		},
+		{
+			"op": "alter",
+			"key": "indexes\u0000[\"plugin_tingbok_ballots\",\"ballot_open_subject\"]",
+			"set": {
+				"columns": [
+					{
+						"value": "subject_plugin",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "subject_ref",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				]
+			}
+		}
+	]
+}

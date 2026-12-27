@@ -107,6 +107,7 @@
 	"try_again": "Try again",
 	"vote_failed": "No answer arrived, so it is not certain that your vote was counted. Vote again: it counts only once.",
 	"vote_closed": "Your vote was not counted, because the vote is over or you may not vote in it.",
+	"vote_invalid": "Your vote was not counted, because this vote does not have the option you chose. Load the page again.",
 	"count_keys": "On one of the large buttons, the keys 1, 2 and 3 add a vote, and Backspace takes the last one back.",
 	"add_one": {
 		"message": "{$option} +1",

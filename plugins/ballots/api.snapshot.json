@@ -18,15 +18,20 @@
 			"ballot.opened": "event"
 		},
 		"exports": {
-			"client": {},
+			"client": {
+				"VoteBox": "LegacyComponentType",
+				"forgetPapers": "(ballotId: string) => void"
+			},
 			"server": {
 				"cancel": "(ballotId: string) => Promise<boolean>",
-				"cast": "(input: { ballotId: string; token: string; signature: string; option: \"for\" | \"against\" | \"abstain\"; }) => Promise<CastOutcome>",
+				"cast": "(input: { ballotId: string; token: string; signature: string; option: string; }) => Promise<CastOutcome>",
 				"close": "(ballotId: string) => Promise<\"closed\" | \"gone\" | \"too-many\">",
+				"find": "(ref: string) => Promise<BallotSummary[]>",
+				"forVoter": "(input: { ballotId: string; personId: string; }) => Promise<VoterBallot | undefined>",
 				"get": "(ballotId: string) => Promise<BallotSummary | undefined>",
 				"issue": "(input: { ballotId: string; personId: string; blinded: readonly string[]; }) => Promise<IssueOutcome>",
-				"open": "(input: { ref: string; question: string; mode: \"named\" | \"secret\"; voters: readonly Voter[]; closesAt?: Instant | undefined; }) => Promise<{ ballotId: string; } | undefined>",
-				"vote": "(input: { ballotId: string; personId: string; option: \"for\" | \"against\" | \"abstain\"; }) => Promise<VoteOutcome>"
+				"open": "(input: { ref: string; question: string; options?: readonly BallotOption[] | undefined; mode: \"named\" | \"secret\"; voters: readonly Voter[]; closesAt?: Instant | undefined; }) => Promise<{ ballotId: string; } | undefined>",
+				"vote": "(input: { ballotId: string; personId: string; option: string; }) => Promise<VoteOutcome>"
 			}
 		},
 		"frontmatter": {},

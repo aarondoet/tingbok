@@ -103,7 +103,13 @@ export type BallotView = v.InferOutput<typeof ballotView>;
 const inBallot = { protocol: id, ballot: ballotId };
 const done = v.object({ outcome: v.picklist(["done", "gone"]) });
 const voteOutcome = v.object({
-	outcome: v.picklist(["counted", "already", "closed", "not-a-voter"]),
+	outcome: v.picklist([
+		"counted",
+		"already",
+		"closed",
+		"not-a-voter",
+		"invalid",
+	]),
 });
 
 export const declared = {
@@ -195,7 +201,8 @@ export const castInput = v.object({
 	ballot: ballotId,
 	token: encoded(TOKEN_LENGTH),
 	signature: encoded(SIGNATURE_LENGTH),
-	option,
+	/** An option of the ballot: another plugin may have given it options of its own. */
+	option: v.pipe(v.string(), v.maxLength(64)),
 });
 export const castOutput = v.object({
 	outcome: v.picklist(["counted", "already", "closed", "invalid"]),

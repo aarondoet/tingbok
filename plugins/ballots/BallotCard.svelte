@@ -6,6 +6,7 @@
 	import { m } from "./i18n.gen.js";
 	import { countsText, modeLabel } from "./labels.ts";
 	import ManageBallot from "./ManageBallot.svelte";
+	import type { Option } from "./model.ts";
 	import { forgetBallot } from "./papers.ts";
 	import VoteBox from "./VoteBox.svelte";
 
@@ -19,6 +20,7 @@
 
 	const uid = $props.id();
 	const actions = usePluginActions("tingbok:ballots");
+	const own = $derived({ protocol: protocolId, ballot: ballot.id });
 	const isOpen = $derived(ballot.state === "open");
 	let busy = $state(false);
 
@@ -29,9 +31,7 @@
 	async function write() {
 		busy = true;
 		// Whether it worked is what the ballot says when it is asked for again.
-		await actions
-			.write({ protocol: protocolId, ballot: ballot.id })
-			.catch(() => undefined);
+		await actions.write(own).catch(() => undefined);
 		await onchanged();
 		busy = false;
 	}
@@ -58,7 +58,17 @@
 			<P>{m.turnout({ voted: ballot.voted, heads: ballot.heads })}</P>
 		{/if}
 		{#if ballot.mine}
-			<VoteBox {protocolId} {ballot} mine={ballot.mine} onvoted={onchanged} />
+			<VoteBox
+				ballot={{
+					ballotId: ballot.id,
+					mode: ballot.mode as "named" | "secret",
+					...ballot.mine,
+				}}
+				subject={ballot.motionId}
+				vote={(option) => actions.vote({ ...own, option: option as Option })}
+				collect={(blinded) => actions.papers({ ...own, blinded })}
+				onvoted={onchanged}
+			/>
 		{/if}
 		{#if ballot.voters}
 			<ManageBallot {protocolId} {ballot} voters={ballot.voters} {onchanged} />

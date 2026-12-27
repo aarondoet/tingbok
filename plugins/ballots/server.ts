@@ -1,7 +1,8 @@
-import { defineServer, requireSystem } from "@tingbok/plugin-sdk";
+import { defineServer, exportsFor, requireSystem } from "@tingbok/plugin-sdk";
 import type {
 	PluginDb,
 	PluginExports,
+	PluginId,
 	ProtocolSummary,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -22,6 +23,7 @@ import {
 	castPaper,
 	closeBallot,
 	type Closing,
+	countsOf,
 	enterVote,
 	issuePapers,
 	type Loaded,
@@ -29,6 +31,7 @@ import {
 	openBallot,
 	votedHeads,
 	voteNamed,
+	weightsOf,
 } from "./engine.ts";
 import manifest from "./manifest.ts";
 import {
@@ -39,6 +42,7 @@ import {
 	type Mode,
 	NAMES_MAX,
 	namesOf,
+	type Option,
 	voteTimeOf,
 } from "./model.ts";
 import { ballot, voter, type Written } from "./schema.ts";
@@ -63,16 +67,11 @@ type Person = NonNullable<
 	Awaited<ReturnType<PluginExports["builtin:people"]["getPerson"]>>
 >;
 
-const countsOf = (row: BallotRow): Counts => ({
-	for: row.for,
-	against: row.against,
-	abstain: row.abstain,
-});
-
 const eventOf = (row: BallotRow): BallotEvent => ({
 	ballotId: row.id,
 	...(row.protocolId === null ? {} : { protocolId: row.protocolId }),
 	...(row.motionId === null ? {} : { motionId: row.motionId }),
+	...(row.subjectPlugin === null ? {} : { plugin: row.subjectPlugin }),
 	...(row.subjectRef === null ? {} : { ref: row.subjectRef }),
 });
 
@@ -92,6 +91,9 @@ export default defineServer({
 			ballotId: v.string(),
 			protocolId: v.optional(v.string()),
 			motionId: v.optional(v.string()),
+			plugin: v.optional(
+				v.custom<PluginId>((value) => typeof value === "string"),
+			),
 			ref: v.optional(v.string()),
 		});
 		const opened = ctx.events.define("ballot.opened", eventSchema);
@@ -217,6 +219,17 @@ export default defineServer({
 
 		// -- What a reader sees ---------------------------------------------------------------------------
 
+		/** What a voter of an open ballot may know of their own part in it. */
+		const ownPart = (row: BallotRow, own: Loaded["voters"][number]) => ({
+			personId: own.personId,
+			heads: own.heads,
+			status:
+				own.vote === undefined && own.issued === null
+					? ("open" as const)
+					: ("done" as const),
+			...(row.publicKey === null ? {} : { publicKey: row.publicKey }),
+		});
+
 		const viewOf = async (
 			loaded: Loaded,
 			{ personId, canEdit }: { personId: string | undefined; canEdit: boolean },
@@ -240,7 +253,8 @@ export default defineServer({
 				return {
 					...view,
 					result: {
-						counts: countsOf(row),
+						// The ballots of a protocol are on motions, which have the options for, against and abstain.
+						counts: countsOf(row) as Counts,
 						...(row.weighted && row.weightedVotes !== null
 							? { weightedVotes: row.weightedVotes }
 							: {}),
@@ -249,13 +263,7 @@ export default defineServer({
 				};
 			}
 			if (own !== undefined && onDevices) {
-				view.mine = {
-					personId: own.personId,
-					heads: own.heads,
-					status:
-						own.vote === undefined && own.issued === null ? "open" : "done",
-					...(row.publicKey === null ? {} : { publicKey: row.publicKey }),
-				};
+				view.mine = ownPart(row, own);
 			}
 			if (canEdit) {
 				view.voters = [];
@@ -275,7 +283,7 @@ export default defineServer({
 										? "entered"
 										: "voted",
 						...(entry.vote?.byEditor === true
-							? { option: entry.vote.option }
+							? { option: entry.vote.option as Option }
 							: {}),
 					});
 				}
@@ -579,7 +587,7 @@ export default defineServer({
 				const person = await people().getPerson({ personId });
 				votes.push({
 					// Closing keeps only the voters who voted.
-					option: vote!.option,
+					option: vote!.option as Option,
 					name: person === undefined ? personId : writtenName(person),
 				});
 			}
@@ -672,10 +680,12 @@ export default defineServer({
 
 		const summaryOf = (loaded: Loaded): BallotSummary => {
 			const { ballot: row } = loaded;
+			const weights = weightsOf(row);
 			return {
 				ballotId: row.id,
 				state: row.state,
 				mode: row.mode,
+				...(row.options === null ? {} : { options: row.options }),
 				heads: row.heads,
 				weight: row.weight,
 				voted: votedHeads(loaded),
@@ -684,9 +694,7 @@ export default defineServer({
 					? {
 							result: {
 								counts: countsOf(row),
-								...(row.weightedVotes === null
-									? {}
-									: { weightedVotes: row.weightedVotes }),
+								...(weights === undefined ? {} : { weights }),
 							},
 						}
 					: {}),
@@ -695,16 +703,18 @@ export default defineServer({
 
 		// Only the plugin that runs a vote knows who may open it, vote in it and read it.
 		const engine = () => requireSystem(ctx, "The ballot engine");
-		const exported: BallotsExports = {
+		return exportsFor((caller): BallotsExports => ({
 			open: async ({ ref, ...input }) => {
 				engine();
 				const ballotId = await ctx.db.transaction(async (tx) => {
 					const id = await openBallot(tx, ctx.secrets, {
 						...input,
-						subject: { kind: "other", ref },
+						subject: { kind: "other", plugin: caller, ref },
 						now: Temporal.Now.instant(),
 					});
-					if (id !== undefined) await opened.emit(tx, { ballotId: id, ref });
+					if (id !== undefined) {
+						await opened.emit(tx, { ballotId: id, plugin: caller, ref });
+					}
 					return id;
 				});
 				if (ballotId === undefined) return undefined;
@@ -717,6 +727,29 @@ export default defineServer({
 				engine();
 				const [loaded] = await loadBallots(ctx.db, { ballotId });
 				return loaded === undefined ? undefined : summaryOf(loaded);
+			},
+			find: async (ref) => {
+				engine();
+				const found = await loadBallots(ctx.db, {
+					subjectPlugin: caller,
+					subjectRef: ref,
+				});
+				return found.map(summaryOf);
+			},
+			forVoter: async ({ ballotId, personId }) => {
+				engine();
+				const [loaded] = await loadBallots(ctx.db, { ballotId });
+				if (loaded === undefined) return undefined;
+				const { ballot: row, voters } = loaded;
+				const own = voters.find((entry) => entry.personId === personId);
+				if (own === undefined || row.state !== "open") return undefined;
+				if (row.mode !== "named" && row.mode !== "secret") return undefined;
+				return {
+					ballotId,
+					mode: row.mode,
+					...(row.options === null ? {} : { options: row.options }),
+					...ownPart(row, own),
+				};
 			},
 			vote: async (input) => {
 				engine();
@@ -741,7 +774,6 @@ export default defineServer({
 				engine();
 				return ctx.db.transaction((tx) => cancel(tx, ballotId));
 			},
-		};
-		return exported;
+		}));
 	},
 });
