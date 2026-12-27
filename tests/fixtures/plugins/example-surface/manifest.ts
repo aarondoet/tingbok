@@ -27,6 +27,7 @@ export default definePlugin({
 			"builtin:motions": "^0.10.0",
 			"builtin:people": "^0.7.0",
 			"builtin:printer": "^0.4.0",
+			"builtin:retention": "^0.4.0",
 			"builtin:todos": "^0.13.0",
 		},
 	},
