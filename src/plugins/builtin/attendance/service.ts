@@ -178,7 +178,6 @@ export async function entriesOf(
 	db: () => PluginDb,
 	people: People,
 	protocolId: string,
-	time?: string,
 ): Promise<PresentEntry[]> {
 	const rows = await db()
 		.select()
@@ -200,17 +199,16 @@ export async function entriesOf(
 			...(proxyFor === undefined ? {} : { proxyFor }),
 		});
 	}
-	return attendanceAt(live, time);
+	return live;
 }
 
 /** The exports answer from the rows: the entries, the head-count and whether a person was there. */
 export function exportsOf(
-	db: () => PluginDb,
-	people: People,
+	entriesAt: (protocolId: string) => Promise<PresentEntry[]>,
 ): Pick<AttendanceExports, "attendanceAt" | "headcount" | "wasPresent"> {
 	return {
 		attendanceAt: async (protocolId, time) =>
-			(await entriesOf(db, people, protocolId, time)).map(
+			attendanceAt(await entriesAt(protocolId), time).map(
 				({ personId, displayName, kind, from, until, role }) => ({
 					person: { personId },
 					displayName,
@@ -221,13 +219,9 @@ export function exportsOf(
 				}),
 			),
 		headcount: async (protocolId, time) =>
-			headcount(await entriesOf(db, people, protocolId), time),
+			headcount(await entriesAt(protocolId), time),
 		wasPresent: async (protocolId, person, time) =>
-			wasPresent(
-				await entriesOf(db, people, protocolId),
-				person.personId,
-				time,
-			),
+			wasPresent(await entriesAt(protocolId), person.personId, time),
 	};
 }
 

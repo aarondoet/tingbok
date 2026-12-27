@@ -3,17 +3,20 @@
  * root layout sends them to the browser with every page, where the navigation reads them. A predicate
  * that throws counts as unavailable (fail closed), and the failure is logged without the actor.
  */
-import type { AvailabilityActor } from "@tingbok/plugin-sdk";
 import { logger } from "../server/log.ts";
+import type { Actor } from "../server/permissions/types.ts";
+import { acting } from "./acting.ts";
 import { registrations } from "./instance.ts";
 
 /** The answers of the active plugins' predicates for `actor`, keyed `<plugin>/<name>`. */
 export async function availabilityAnswers(
-	actor: AvailabilityActor,
+	actor: Actor,
 ): Promise<Record<string, boolean>> {
 	const answers: Record<string, boolean> = {};
 	for (const { key, predicate } of registrations.availabilityPredicates()) {
-		answers[key] = await answerOf(key, () => predicate(actor));
+		answers[key] = await answerOf(key, () =>
+			acting.run(actor, () => predicate(actor)),
+		);
 	}
 	return answers;
 }

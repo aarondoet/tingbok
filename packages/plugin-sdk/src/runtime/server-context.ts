@@ -24,6 +24,8 @@ import type {
 import type { Temporal } from "../time/index.ts";
 import type { AccessChecker, IdentityAssign } from "../syntax/types.ts";
 import type { AvailabilityPredicate } from "./registrations.ts";
+import { AccessDenied } from "../plugin/errors.ts";
+import type { ActingContext } from "./acting.ts";
 import type { DatasetConsumer, DatasetDefinition } from "../plugin/datasets.ts";
 
 /**
@@ -101,6 +103,8 @@ function unavailable(
 export type ContextServices = {
 	id: PluginId;
 	version: string;
+	/** Who the plugin's code acts for, and `ctx.asSystem`, `asAnonymous` and `asUser` (`acting.ts`). */
+	acting: ActingContext;
 	/** The plugin's own database handle; created when first used. */
 	db(): PluginDb;
 	logger: ServerContext["logger"];
@@ -129,7 +133,7 @@ export type ContextServices = {
 	http?: ServerContext["http"];
 	/** The read and edit checks of a protocol (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
-	/** The actor-aware permission check (`ctx.permissions.allows`); when absent, every check is refused. */
+	/** The permission check (`ctx.permissions.allows`); when absent, every check is refused. */
 	permissionsAllows?: ServerContext["permissions"]["allows"];
 	/** The meeting type list (`ctx.types`); unavailable when the host does not provide one. */
 	types?: TypeReader;
@@ -147,10 +151,18 @@ export type ContextServices = {
 
 /** The server context of one plugin, from the host's services. */
 export function buildServerContext(services: ContextServices): ServerContext {
-	const { registrations } = services;
+	const { acting, registrations } = services;
 	return {
 		id: services.id,
 		version: services.version,
+		// The host's actor holds the groups as well, which are nobody's business.
+		actor: () => {
+			const { kind, id } = acting.current();
+			return id === undefined ? { kind } : { kind, id };
+		},
+		asSystem: acting.asSystem,
+		asAnonymous: acting.asAnonymous,
+		asUser: acting.asUser,
 		get db() {
 			return services.db();
 		},
@@ -178,9 +190,16 @@ export function buildServerContext(services: ContextServices): ServerContext {
 				tx: PluginDb,
 				entry: Parameters<ServerContext["audit"]["write"]>[1],
 			) {
+				const current = acting.current();
+				if (entry.actor !== undefined && current.kind !== "system") {
+					throw new AccessDenied("only the system names somebody else");
+				}
+				// Without an actor the relay names the plugin.
+				const { kind, id } = entry.actor ?? current;
+				const actor = kind === "system" ? undefined : { kind, id };
 				// raw-sql: writes the plugin's own _audit, a host-managed table that Drizzle does not know; the action check is the table's.
 				await tx.execute(
-					sql`INSERT INTO ${sql.identifier(pluginSchemaName(services.id))}.${sql.identifier(AUDIT_TABLE)} (action, subject, data, actor_kind, actor_id) VALUES (${entry.action}, ${entry.subject ?? null}, ${JSON.stringify(entry.data ?? {})}::text::jsonb, ${entry.actor?.kind ?? null}, ${entry.actor?.id ?? null})`,
+					sql`INSERT INTO ${sql.identifier(pluginSchemaName(services.id))}.${sql.identifier(AUDIT_TABLE)} (action, subject, data, actor_kind, actor_id) VALUES (${entry.action}, ${entry.subject ?? null}, ${JSON.stringify(entry.data ?? {})}::text::jsonb, ${actor?.kind ?? null}, ${actor?.id ?? null})`,
 				);
 			},
 		},
@@ -193,7 +212,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		access:
 			services.access ??
 			unavailable("access", ["canRead", "canReadInternal", "canEdit"]),
-		types: services.types ?? unavailable("types", ["readableBy", "readers"]),
+		types: services.types ?? unavailable("types", ["readable", "readers"]),
 		protocols:
 			services.protocols ??
 			unavailable("protocols", [

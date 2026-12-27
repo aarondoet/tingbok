@@ -21,6 +21,7 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { withoutAtLastLookup } from "../../../../tests/helpers/protocol-race.ts";
 import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
 import { TODO_SEQUENCE } from "./schema.ts";
 import { issueId } from "./service.ts";
@@ -961,6 +962,13 @@ describe("a protocol that says little", () => {
 		expect(found.places[0]).not.toHaveProperty("agendaTitle");
 		expect(found.places[0]).not.toHaveProperty("agendaAnchor");
 
+		// The same when it goes between the check of the rights and the read of its title.
+		const read = () =>
+			call<{ places: object[] }>(TODOS, "get", { id: "T-60" }, ADMIN);
+		expect(
+			(await withoutAtLastLookup(protocols, bare.id, read)).places,
+		).toEqual([]);
+
 		// A protocol deleted a moment ago is left out of the places until the projection follows.
 		protocols.splice(protocols.indexOf(bare), 1);
 		await expect(
@@ -1015,13 +1023,11 @@ describe("a protocol that says little", () => {
 			},
 		});
 		await compile(fleeting);
-		const found = await call<{ todo?: Dto }>(
-			TODOS,
-			"get",
-			{ id: "T-63" },
-			ADMIN,
-		);
-		expect(found.todo?.body).toBe("Brief");
+		// Nobody reads a protocol that is gone, so its todo is seen only once the protocol is back.
+		const get = () => call<{ todo?: Dto }>(TODOS, "get", { id: "T-63" }, ADMIN);
+		expect((await get()).todo).toBeUndefined();
+		protocols.push(fleeting);
+		expect((await get()).todo?.body).toBe("Brief");
 		await fire("protocol.delete", { protocolId: "p-63" });
 	});
 });

@@ -5,11 +5,16 @@
  * a permission (the signed-in user must hold it). Its input is validated with its schema, and its handler
  * runs in one transaction on the plugin's connection.
  */
-import type { HttpMethod, PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	type HttpMethod,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import type { KeyCheck } from "../server/api-keys/service.ts";
 import { actorOf, requirePermission } from "../server/permissions/request.ts";
 import type { Actor } from "../server/permissions/types.ts";
+import { acting } from "./acting.ts";
 import { actionActorOf, type PluginTransaction } from "./actions.ts";
 import type {
 	RegisteredRoute,
@@ -141,15 +146,25 @@ export async function handleRoute(
 		input = checked.output;
 	}
 
-	const output = await deps.transact(plugin, async (tx) =>
-		route.handler(input, {
-			db: tx,
-			actor: actionActorOf(actor),
-			params: match.params,
-			headers: request.headers,
-			clientAddress,
-		}),
-	);
+	let output: unknown;
+	try {
+		output = await acting.run(actor, () =>
+			deps.transact(plugin, async (tx) =>
+				route.handler(input, {
+					db: tx,
+					actor: actionActorOf(actor),
+					params: match.params,
+					headers: request.headers,
+					clientAddress,
+				}),
+			),
+		);
+	} catch (caught) {
+		if (!(caught instanceof AccessDenied)) throw caught;
+		return actor.kind === "anonymous"
+			? json(401, { code: "unauthenticated" })
+			: json(403, { code: "forbidden" });
+	}
 	// A handler that built its own response (a text file, a 304) is answered as it is.
 	if (output instanceof Response) return output;
 	if (output === undefined) return new Response(null, { status: 204 });

@@ -9,6 +9,7 @@ import {
 import { auditHookFailed } from "../server/audit/core.ts";
 import { logger } from "../server/log.ts";
 import { outboxHandlers } from "../server/outbox/index.ts";
+import { acting } from "./acting.ts";
 import {
 	activePluginIds,
 	connectTimezoneHook,
@@ -23,6 +24,12 @@ vi.mock("../server/audit/core.ts", () => ({
 	auditHookFailed: vi.fn(async () => undefined),
 }));
 vi.mock("../server/db/index.ts", () => ({ db: () => "the-pool" }));
+vi.mock("../server/startup.ts", () => ({ config: () => ({}) }));
+vi.mock("./db.ts", () => ({
+	pluginDb: () => ({
+		transaction: async (fn: (tx: unknown) => unknown) => fn("TX"),
+	}),
+}));
 vi.mock("../server/outbox/index.ts", () => ({
 	emit: vi.fn(async () => "event"),
 	outboxHandlers: {
@@ -81,6 +88,31 @@ describe("datasets", () => {
 			expect(datasets.all().map((entry) => entry.key)).toEqual([
 				`${PLUGIN}/items`,
 			]);
+		} finally {
+			registrations.forget(PLUGIN);
+		}
+	});
+
+	it("runs a data set's handlers at system level, whoever asks", async () => {
+		const seen: unknown[] = [];
+		registrations.registrar(PLUGIN).datasets.register({
+			name: "items",
+			label: { key: "items" } as never,
+			owners: ["person"],
+			schemaVersion: 1,
+			schema: v.object({}),
+			list: async (_query, { db }) => {
+				seen.push(db, acting.current());
+				return { refs: [] };
+			},
+			export: async () => [],
+		});
+		try {
+			setActivePlugins([PLUGIN]);
+			await acting.run({ kind: "anonymous" }, () =>
+				datasets.list(`${PLUGIN}/items`, { limit: 10 }),
+			);
+			expect(seen).toEqual(["TX", { kind: "system" }]);
 		} finally {
 			registrations.forget(PLUGIN);
 		}

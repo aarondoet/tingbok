@@ -292,14 +292,13 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, ...form }, { db, actor }) => {
+			handler: async ({ typeId, ...form }, { db }) => {
 				const { problem, settings } = settingsOfForm(form);
 				if (problem !== undefined) return { problem };
 				await ctx.settings.type(typeId).set(settings as never);
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return {};
 			},
@@ -309,7 +308,7 @@ export default defineServer({
 			...declared.setPresent,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: async (input, { actor }) => {
+			handler: async (input) => {
 				// Only a person of the registry can be on the list: an unknown id is refused, not stored.
 				if (
 					(await people.getPerson({ personId: input.personId })) === undefined
@@ -321,7 +320,6 @@ export default defineServer({
 					key: "attendees",
 					change: (current) =>
 						withPresence(current, input.personId, input.present),
-					actor,
 				});
 			},
 		});
@@ -330,7 +328,7 @@ export default defineServer({
 			...declared.setTimes,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: (input, { actor }) =>
+			handler: (input) =>
 				ctx.protocols.editFrontMatter({
 					protocolId: input.protocolId,
 					key: "attendees",
@@ -339,7 +337,6 @@ export default defineServer({
 							...(input.from !== undefined ? { from: input.from } : {}),
 							...(input.until !== undefined ? { until: input.until } : {}),
 						}),
-					actor,
 				}),
 		});
 
@@ -349,22 +346,23 @@ export default defineServer({
 			...declared.addGuest,
 			permission: "core:protocol.edit",
 			protocol: "protocolId",
-			handler: async (input, { actor }) => {
+			handler: async (input) => {
 				const placed = await ctx.protocols.editFrontMatter({
 					protocolId: input.protocolId,
 					key: "attendees",
 					change: (current) => withGuest(current, input.name),
-					actor,
 				});
-				const guest = await people.createGuest({
-					displayName: input.name,
-					...(input.note ? { note: input.note } : {}),
-				});
+				// Whoever takes the minutes may name a guest, without managing the registry.
+				const guest = await ctx.asSystem(() =>
+					people.createGuest({
+						displayName: input.name,
+						...(input.note ? { note: input.note } : {}),
+					}),
+				);
 				await ctx.protocols.editFrontMatter({
 					protocolId: input.protocolId,
 					key: "attendees",
 					change: (current) => withGuestId(current, input.name, guest.personId),
-					actor,
 				});
 				return { personId: guest.personId, changed: placed.changed };
 			},
@@ -457,7 +455,7 @@ export default defineServer({
 		ctx.actions.define("types", {
 			...declared.types,
 			permission: "builtin:attendance.statistics",
-			handler: (_input, { actor }) => ctx.types.readableBy(actor),
+			handler: () => ctx.types.readable(),
 		});
 
 		ctx.actions.define("statistics", {
@@ -489,23 +487,26 @@ export default defineServer({
 				),
 		});
 
+		// Who came is internal: for anybody else a protocol and a meeting type look as if nothing was recorded.
+		const recorded = async (protocolId: string) =>
+			(await ctx.access.canReadInternal(protocolId))
+				? entriesOf(() => ctx.db, people, protocolId)
+				: [];
+		const written = async (protocolId: string) =>
+			(await ctx.access.canReadInternal(protocolId))
+				? sourceEntries(readTree, people, protocolId)
+				: [];
+		const readsType = async (typeId: string) =>
+			(await ctx.types.readable()).some((type) => type.id === typeId);
 		const exported: AttendanceExports = {
-			...exportsOf(() => ctx.db, people),
+			...exportsOf(recorded),
 			countAt: async (protocolId, time) =>
-				countFor(
-					protocolId,
-					await entriesOf(() => ctx.db, people, protocolId),
-					time,
-				),
+				countFor(protocolId, await recorded(protocolId), time),
 			countNow: async (protocolId, time) =>
-				countFor(
-					protocolId,
-					await sourceEntries(readTree, people, protocolId),
-					time,
-				),
+				countFor(protocolId, await written(protocolId), time),
 			votersNow: async (protocolId, time) =>
 				votersAt(
-					await sourceEntries(readTree, people, protocolId),
+					await written(protocolId),
 					await weightsOf(await typeOf(protocolId)),
 					time,
 				).map((voter) => ({
@@ -515,12 +516,14 @@ export default defineServer({
 					weight: voter.weight,
 					represented: voter.represented.map((personId) => ({ personId })),
 				})),
-			expectedWeight: async (typeId) => (await allOf(typeId))?.weight,
-			quorumOf: quorumFor,
-			headcountNow: async (protocolId) =>
-				headcount(await sourceEntries(readTree, people, protocolId)),
+			expectedWeight: async (typeId) =>
+				(await readsType(typeId)) ? (await allOf(typeId))?.weight : undefined,
+			quorumOf: async (typeId) =>
+				(await readsType(typeId)) ? quorumFor(typeId) : undefined,
+			headcountNow: async (protocolId) => headcount(await written(protocolId)),
 			// Guests and contacts of the group do not count, as in `headcount().members`.
 			expectedMembers: async (typeId) => {
+				if (!(await readsType(typeId))) return undefined;
 				const expected = await expectedOf(typeId);
 				const count = expected.filter(
 					(person) => person.kind === "member",

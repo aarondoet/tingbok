@@ -7,7 +7,9 @@ import type {
 	DatasetRef,
 } from "../plugin/datasets.ts";
 import type { PluginId } from "../plugin/id.ts";
+import { AccessDenied } from "../plugin/errors.ts";
 import { Temporal } from "../time/index.ts";
+import { type ActorRef, createActing } from "./acting.ts";
 import {
 	createDatasetConsumer,
 	createDatasetRunner,
@@ -21,6 +23,7 @@ import { createRegistrations, type RegistrationDeps } from "./registrations.ts";
 const PLUGIN = "example:items" as PluginId;
 const KEY = `${PLUGIN}/items`;
 const SYSTEM = { kind: "system" } as const;
+const acting = createActing<ActorRef>(SYSTEM);
 const at = (day: number) =>
 	Temporal.Instant.from(`2026-12-${String(day).padStart(2, "0")}T12:00:00Z`);
 const TX = { tx: true } as unknown as PluginDb;
@@ -75,7 +78,8 @@ function setup(overrides: Partial<DatasetDefinition> = {}) {
 		outcomes,
 		runner: createDatasetRunner({
 			registrations,
-			transact,
+			transact: (plugin, fn) => acting.asSystem(() => transact(plugin, fn)),
+			bind: acting.bind,
 			reasons: {
 				invalid: { key: "ui_dataset_record_invalid" } as never,
 				duplicate: { key: "ui_dataset_record_duplicate" } as never,
@@ -269,7 +273,6 @@ describe("disclose", () => {
 	const options = {
 		ids: ["a", "b"],
 		subject: { person: ["p-1"], user: ["u-1"] },
-		actor: { kind: "user", id: "admin" },
 		locale: "de",
 		timeZone: "UTC",
 	} as const;
@@ -324,8 +327,27 @@ describe("disclose", () => {
 		expect(disclose).toHaveBeenCalledTimes(2);
 		expect(disclose).toHaveBeenCalledWith(
 			expect.objectContaining({ id: "a", data: { title: "A" } }),
-			{ db: TX, actor: options.actor, subject: options.subject },
+			{ db: TX, subject: options.subject },
 		);
+	});
+
+	it("runs for whoever exports, while the records are read at system level", async () => {
+		const admin = { kind: "user", id: "admin" } as const;
+		const seen: Record<string, ActorRef> = {};
+		const { runner } = setup({
+			export: async () => {
+				seen["export"] = acting.current();
+				return [record("a")];
+			},
+			disclose: async ({ data }) => {
+				seen["disclose"] = acting.current();
+				return { data, others: 0, internal: 0 };
+			},
+		});
+		await acting.run(admin, () =>
+			runner.disclose(KEY, { ...options, ids: ["a"] }),
+		);
+		expect(seen).toEqual({ export: SYSTEM, disclose: admin });
 	});
 
 	it("has no summary without the dataset's own", async () => {
@@ -568,6 +590,7 @@ describe("a plugin's calls on every dataset", () => {
 			purge: { effect: "delete", run: purge },
 			list: async () => ({ refs: [ref("a")] }),
 			export: async (ids) => ids.map((id) => record(id)),
+			disclose: async ({ data }) => ({ data, others: 0, internal: 0 }),
 		});
 		const purged = vi.fn(async () => {});
 		return {
@@ -576,6 +599,7 @@ describe("a plugin's calls on every dataset", () => {
 				plugin: "example:keeper" as PluginId,
 				access,
 				runner: () => runner,
+				actor: acting.current,
 				purged,
 			}),
 		};
@@ -591,11 +615,10 @@ describe("a plugin's calls on every dataset", () => {
 			calls.disclose(KEY, {
 				ids: ["a"],
 				subject: { person: ["p-1"] },
-				actor: SYSTEM,
 				locale: "en",
 				timeZone: "UTC",
 			}),
-			calls.purge(KEY, { ids: ["a"], actor: SYSTEM }),
+			calls.purge(KEY, { ids: ["a"] }),
 		]) {
 			await expect(call).rejects.toThrow(DatasetAccessError);
 		}
@@ -607,9 +630,33 @@ describe("a plugin's calls on every dataset", () => {
 		expect((await calls.list(KEY, { limit: 1 })).refs).toHaveLength(1);
 		expect(await calls.export(KEY, ["a"])).toHaveLength(1);
 		expect(await calls.titles(KEY, ["a"])).toHaveProperty("size", 1);
-		await expect(
-			calls.purge(KEY, { ids: ["a"], actor: SYSTEM }),
-		).rejects.toThrow('datasetAccess: "purge"');
+		await expect(calls.purge(KEY, { ids: ["a"] })).rejects.toThrow(
+			'datasetAccess: "purge"',
+		);
+		expect(purged).not.toHaveBeenCalled();
+	});
+
+	it("gives a user nothing but their disclosure: the records themselves need the system level", async () => {
+		const { calls, purged } = consumer("purge");
+		await acting.run({ kind: "user", id: "u-1" }, async () => {
+			expect(calls.all()).toHaveLength(1);
+			for (const call of [
+				calls.list(KEY, { limit: 1 }),
+				calls.export(KEY, ["a"]),
+				calls.titles(KEY, ["a"]),
+				calls.purge(KEY, { ids: ["a"] }),
+			]) {
+				await expect(call).rejects.toThrow(AccessDenied);
+			}
+			await expect(
+				calls.disclose(KEY, {
+					ids: ["a"],
+					subject: { person: ["p-1"] },
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			).resolves.toHaveLength(1);
+		});
 		expect(purged).not.toHaveBeenCalled();
 	});
 
@@ -617,7 +664,7 @@ describe("a plugin's calls on every dataset", () => {
 		const { calls, purged } = consumer("purge");
 		expect(calls.all()).toHaveLength(1);
 		const ask = (ids: string[], dryRun?: boolean) =>
-			calls.purge(KEY, { ids, actor: SYSTEM, ...(dryRun ? { dryRun } : {}) });
+			calls.purge(KEY, { ids, ...(dryRun ? { dryRun } : {}) });
 		expect(await ask(["a", "gone"], true)).toEqual(["a"]);
 		expect(await ask(["gone"])).toEqual([]);
 		expect(purged).not.toHaveBeenCalled();

@@ -86,13 +86,14 @@ async function disclosed(
 ) {
 	const { host } = await setup();
 	try {
-		return await host.datasets.disclose(KEY, {
-			ids,
-			subject,
-			actor: { kind },
-			locale: "en",
-			timeZone: "UTC",
-		});
+		return await host.as({ kind }, () =>
+			host.datasets.disclose(KEY, {
+				ids,
+				subject,
+				locale: "en",
+				timeZone: "UTC",
+			}),
+		);
 	} finally {
 		await host.close();
 	}

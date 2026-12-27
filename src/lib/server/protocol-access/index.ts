@@ -4,7 +4,6 @@
  * through `readProtocolText`, the plugin reader or the attribution check, and the collaboration room
  * uses the loader after its own admission check.
  */
-import { auth } from "../auth/index.ts";
 import { db } from "../db/index.ts";
 import { loadPolicy } from "../permissions/index.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
@@ -12,8 +11,6 @@ import type { ProtocolAccessDeps } from "./access.ts";
 export {
 	accessChecker,
 	attributionOf,
-	canEdit,
-	canReadInternal,
 	protocolReader,
 	readProtocolText,
 	type ProtocolAccessDeps,
@@ -35,6 +32,7 @@ export {
 	type VersionDiff,
 	type VersionSummary,
 } from "./history.ts";
+export { pluginWrites } from "./plugin-writes.ts";
 export {
 	compactDocument,
 	currentSource,
@@ -46,11 +44,10 @@ export {
 	type VersionInput,
 } from "./document.ts";
 
-/** The dependencies of this instance: its database, its policy and the users' group snapshots. */
+/** The dependencies of this instance: its database and its policy. */
 export function protocolAccessDeps(): ProtocolAccessDeps {
 	return {
 		database: db(),
 		loadPolicy,
-		groups: { current: (userId) => auth().groups.current(userId) },
 	};
 }

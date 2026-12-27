@@ -7,7 +7,7 @@ import type { ServerContext } from "@tingbok/plugin-sdk";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import { parse } from "yaml";
 
-/** What loading needs of the plugin's context. */
+/** What loading needs of the plugin's context, which acts for a visitor: every reader gets the same feed. */
 export type FeedSources = Pick<
 	ServerContext,
 	"access" | "protocols" | "seo" | "types"
@@ -45,10 +45,7 @@ export async function publicTypes({
 	protocols,
 }: Pick<FeedSources, "types" | "protocols">): Promise<PublicType[]> {
 	const found: PublicType[] = [];
-	for (const { id } of await types.readableBy(
-		{ kind: "system" },
-		{ level: "public" },
-	)) {
+	for (const { id } of await types.readable({ level: "public" })) {
 		const type = await protocols.getType(id);
 		if (type?.anonymousRead) {
 			found.push({ id, name: type.name, shortName: type.shortName });
@@ -105,15 +102,16 @@ export async function loadEntries(
 			const text = await protocols.readText(protocolId, { version: "public" });
 			const agenda = await protocols.readAgenda(protocolId);
 			// Asked last: a protocol that was unpublished or deleted while it was read is left out.
-			if (!(await access.canRead({ kind: "anonymous" }, protocolId))) continue;
+			const readable = await access.canRead(protocolId);
+			if (!readable || text === undefined || agenda === undefined) continue;
 			entries.push({
 				id: protocolId,
 				url: `${config.baseUrl}/p/${type.shortName.toLowerCase()}/${slug}`,
-				title: titleOf(text!),
+				title: titleOf(text),
 				typeName: type.name,
 				date,
 				publishedAt: found.publishedAt!,
-				agenda: agenda!.map((item) => item.title),
+				agenda: agenda.map((item) => item.title),
 			});
 			if (entries.length === limit) return entries;
 		}

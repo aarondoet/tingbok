@@ -316,6 +316,11 @@ describe("the meeting planning", () => {
 		const exported = host.exportsOf(MEETINGS) as MeetingsExports;
 		const { protocolId } = (await nextFor({ kind: "system" })).meetings[0]!;
 		expect(await exported.meetingUrlOf(protocolId!)).toBe(fallback);
+		expect(
+			await host.as({ kind: "user", id: "reader" }, () =>
+				exported.meetingUrlOf(protocolId!),
+			),
+		).toBeUndefined();
 		await setTypeSettings({ defaultUrl: "" });
 		await publish();
 		expect((await nextFor({ kind: "system" })).meetings[0]).not.toHaveProperty(

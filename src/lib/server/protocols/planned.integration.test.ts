@@ -10,11 +10,14 @@ import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { meetingType, user } from "../db/schema/index.ts";
+import type { Policy } from "../permissions/policy.ts";
+import type { Actor } from "../permissions/types.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createProtocol } from "./create.ts";
 import {
 	createPlannedFor,
 	deletePlannedFor,
+	type PlannedDeps,
 	plannedProtocolsOf,
 } from "./planned.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
@@ -55,6 +58,19 @@ async function newType(shortName: string) {
 
 const DATE = Temporal.PlainDate.from("2026-12-24");
 
+const SYSTEM: Actor = { kind: "system" };
+/** Lets the members of `editors` create and delete protocols. */
+const loadPolicy = async () =>
+	({
+		can: (actor: Actor) => actor.kind === "user" && actor.groups.has("editors"),
+	}) as unknown as Policy;
+const deps: PlannedDeps = {
+	database: db,
+	hooks: noHooks,
+	reconcile: async () => {},
+	loadPolicy,
+};
+
 describe("createPlannedFor under concurrency", () => {
 	it("creates one planned protocol when two creators ask for the same origin key at once", async () => {
 		const typeId = await newType("Race");
@@ -66,14 +82,8 @@ describe("createPlannedFor under concurrency", () => {
 			agenda: [],
 		};
 		const results = await Promise.all([
-			createPlannedFor(
-				{ database: db, hooks: noHooks, reconcile: async () => {} },
-				input,
-			),
-			createPlannedFor(
-				{ database: db, hooks: noHooks, reconcile: async () => {} },
-				input,
-			),
+			createPlannedFor(deps, input, SYSTEM),
+			createPlannedFor(deps, input, SYSTEM),
 		]);
 		expect(results.map((result) => result.created).sort()).toEqual([
 			false,
@@ -93,13 +103,15 @@ describe("deletePlannedFor", () => {
 	it("deletes a planned protocol, reconciling its items first", async () => {
 		const typeId = await newType("Gone");
 		const { protocolId } = await createPlannedFor(
-			{ database: db, hooks: noHooks, reconcile: async () => {} },
+			deps,
 			{ typeId, originKey: "gone-1", date: DATE, frontMatter: {}, agenda: [] },
+			SYSTEM,
 		);
 		const reconcile = vi.fn(async () => {});
 		const result = await deletePlannedFor(
-			{ database: db, hooks: noHooks, reconcile },
+			{ ...deps, reconcile },
 			protocolId,
+			SYSTEM,
 		);
 		expect(result).toEqual({ deleted: true });
 		expect(reconcile).toHaveBeenCalledWith(expect.anything(), protocolId);
@@ -119,8 +131,9 @@ describe("deletePlannedFor", () => {
 		);
 		const reconcile = vi.fn(async () => {});
 		const result = await deletePlannedFor(
-			{ database: db, hooks: noHooks, reconcile },
+			{ ...deps, reconcile },
 			created.id,
+			SYSTEM,
 		);
 		expect(result).toEqual({ deleted: false });
 		expect(reconcile).not.toHaveBeenCalled();
@@ -133,8 +146,9 @@ describe("deletePlannedFor", () => {
 
 	it("answers false for a protocol that does not exist", async () => {
 		const result = await deletePlannedFor(
-			{ database: db, hooks: noHooks, reconcile: async () => {} },
+			deps,
 			"00000000-0000-4000-8000-0000000000dd",
+			SYSTEM,
 		);
 		expect(result).toEqual({ deleted: false });
 		expect(
@@ -143,6 +157,39 @@ describe("deletePlannedFor", () => {
 				where: { id: "00000000-0000-4000-8000-0000000000dd" },
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("planned protocols for a user", () => {
+	const editor: Actor = {
+		kind: "user",
+		id: creator!.id,
+		groups: new Set(["editors"]),
+	};
+	const member: Actor = { kind: "user", id: "u-m", groups: new Set() };
+
+	it("are created and deleted by whoever may create and delete protocols", async () => {
+		const typeId = await newType("Rights");
+		const input = {
+			typeId,
+			originKey: "rights-1",
+			date: DATE,
+			frontMatter: {},
+			agenda: [],
+		};
+		await expect(createPlannedFor(deps, input, member)).rejects.toMatchObject({
+			status: 403,
+		});
+		await expect(
+			createPlannedFor(deps, input, { kind: "anonymous" }),
+		).rejects.toMatchObject({ status: 401 });
+		const { protocolId } = await createPlannedFor(deps, input, editor);
+		await expect(
+			deletePlannedFor(deps, protocolId, member),
+		).rejects.toMatchObject({ status: 403 });
+		await expect(deletePlannedFor(deps, protocolId, editor)).resolves.toEqual({
+			deleted: true,
+		});
 	});
 });
 
@@ -159,6 +206,8 @@ describe("plannedProtocolsOf", () => {
 		const planned = plannedProtocolsOf(() => ({
 			database: db,
 			hooks: noHooks,
+			loadPolicy,
+			actor: () => SYSTEM,
 			indexer,
 		}));
 		const created = await planned.create({

@@ -21,7 +21,7 @@ import { connect } from "../../src/lib/server/db/client.ts";
 import { migrateDatabase } from "../../src/lib/server/db/migrate.ts";
 import {
 	attributionOf,
-	canReadInternal,
+	accessChecker,
 	protocolReader,
 	readProtocolText,
 	type ProtocolAccessDeps,
@@ -72,9 +72,16 @@ import { indexableTree } from "../../src/lib/server/indexer/project.ts";
 import { dataOf } from "../../src/lib/server/webhooks/index.ts";
 
 const parseRegistry = createSyntaxRegistry([]);
-/** The front-matter write is not used by these reads. */
-const notWired = async () => {
-	throw new Error("the front-matter write is not wired in this test");
+const refuse = async () => {
+	throw new Error("not wired in this test");
+};
+/** The writes and the PDF of a plugin, for readers that never use them. */
+const notWired = {
+	editFrontMatter: refuse,
+	editBlocks: refuse,
+	appendToItem: refuse,
+	exportPdf: refuse,
+	readStoredExport: refuse,
 };
 
 /** The planned-protocol operations, for readers that never reach them. */
@@ -132,7 +139,6 @@ const groups = {
 const access: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups,
 };
 const collabAccess: AccessDeps = {
 	groups,
@@ -259,22 +265,17 @@ describe("confidentiality of internal parts", () => {
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
 		const reader = protocolReader(
-			access,
+			{ ...access, actor: () => member },
 			parseFor,
 			notWired,
-			notWired,
-			notWired,
 			notPlanned,
-			notWired,
-			notWired,
 		);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
 		expectNoMarkers(await reader.listAttachments(id));
 		expectNoMarkers(await reader.find({ limit: 200 }));
-		expect(
-			await canReadInternal(access, { kind: "user", id: "member" }, id),
-		).toBe(false);
+		const check = accessChecker({ ...access, actor: () => member });
+		expect(await check.canReadInternal(id)).toBe(false);
 	});
 
 	it("the plugin PDF gives a public reader no marker in the rendered page, and refuses the internal version", async () => {
@@ -299,42 +300,31 @@ describe("confidentiality of internal parts", () => {
 			template: async () => ({ template: DEFAULT_TEMPLATE, version: 1 }),
 			timeZone: async () => "UTC",
 		};
-		const reader = protocolReader(
-			access,
-			parseFor,
-			notWired,
-			notWired,
-			(id, options, actor) => pluginPdf(pdfDeps, id, options, actor),
-			notPlanned,
-			notWired,
-			notWired,
-		);
+		const readerFor = (actor: Actor) =>
+			protocolReader(
+				{ ...access, actor: () => actor },
+				parseFor,
+				{
+					...notWired,
+					exportPdf: ({ protocolId, ...options }) =>
+						pluginPdf(pdfDeps, protocolId, options, actor),
+				},
+				notPlanned,
+			);
 		for (const published of [false, true]) {
 			const id = await fixtureProtocol(published);
 			expect(
-				await reader.exportPdf({
-					protocolId: id,
-					actor: { kind: "user", id: "member" },
-				}),
+				await readerFor(member).exportPdf({ protocolId: id }),
 			).toBeDefined();
 			// Whatever an anonymous reader gets back is captured too and must hold no marker.
-			await reader
-				.exportPdf({ protocolId: id, actor: { kind: "anonymous" } })
+			await readerFor(anonymous)
+				.exportPdf({ protocolId: id })
 				.catch(() => undefined);
-			await expect(
-				reader.exportPdf({
-					protocolId: id,
-					version: "internal",
-					actor: { kind: "user", id: "member" },
-				}),
-			).rejects.toThrow();
-			await expect(
-				reader.exportPdf({
-					protocolId: id,
-					version: "internal",
-					actor: { kind: "anonymous" },
-				}),
-			).rejects.toThrow();
+			for (const actor of [member, anonymous]) {
+				await expect(
+					readerFor(actor).exportPdf({ protocolId: id, version: "internal" }),
+				).rejects.toThrow();
+			}
 		}
 		expectNoMarkers(rendered);
 		expect(rendered.join("")).toContain(PUBLIC_MARKER);

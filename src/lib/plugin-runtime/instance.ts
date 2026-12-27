@@ -25,6 +25,7 @@ import type { Transaction } from "../server/db/client.ts";
 import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
 import { config } from "../server/startup.ts";
 import { subscribeWebhooks } from "../server/webhooks/index.ts";
+import { acting } from "./acting.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
 import { cancelPluginJob, enqueuePluginJob } from "./queue.ts";
@@ -60,6 +61,7 @@ const manifests = () => bundled.map((entry) => entry.manifest);
 /** The instance's engine. Its `after` handlers are outbox handlers; a dead one is audited. */
 export const hookEngine: HookEngine<Transaction> =
 	createHookEngine<Transaction>({
+		acting,
 		activeOrder: () => activeOrder,
 		pluginPointModes: pointModesFrom(manifests),
 		dependenciesOf: dependenciesFrom(manifests),
@@ -114,6 +116,7 @@ export function connectTimezoneHook(
 export const registrations: Registrations = createRegistrations({
 	isActive: (plugin) => activeOrder.includes(plugin),
 	subscribeEvent: subscribeWebhooks,
+	asSystem: acting.asSystem,
 	enqueue: enqueuePluginJob,
 	cancelQueued: cancelPluginJob,
 });
@@ -128,7 +131,9 @@ export const runInPluginTransaction: PluginTransaction = (plugin, fn) =>
  */
 export const datasets: DatasetRunner = createDatasetRunner({
 	registrations,
-	transact: runInPluginTransaction,
+	transact: (plugin, fn) =>
+		acting.asSystem(() => runInPluginTransaction(plugin, fn)),
+	bind: acting.bind,
 	reasons: {
 		invalid: m.ui_dataset_record_invalid,
 		duplicate: m.ui_dataset_record_duplicate,

@@ -3,7 +3,8 @@ import { defineServer } from "../plugin/define.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import { conformanceChecks } from "./conformance.ts";
-import { databaseFromEnv, type TestPlugin } from "./host.ts";
+import type { ActorRef } from "../runtime/acting.ts";
+import { createTestHost, databaseFromEnv, type TestPlugin } from "./host.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 
@@ -73,6 +74,37 @@ for (const id of [
 		for (const check of checks) it(check.name, check.run);
 	});
 }
+
+describe("the exports of a plugin", () => {
+	const database = useTestDatabase();
+
+	it("answer for whoever calls them, unless the plugin asks for the system", async () => {
+		const host = await createTestHost({
+			plugins: [await load("example-surface")],
+			database: databaseFromEnv((await database).env),
+			protocols: [
+				{ id: "p-1", title: "Draft", publicText: "", internalText: "" },
+			],
+		});
+		try {
+			const surface = host.exportsOf("example:surface" as PluginId) as {
+				titleOf(id: string): Promise<string | undefined>;
+				titleOfAny(id: string): Promise<string | undefined>;
+			};
+			const titles = (actor: ActorRef) =>
+				host.as(actor, () =>
+					Promise.all([surface.titleOf("p-1"), surface.titleOfAny("p-1")]),
+				);
+			expect(await titles({ kind: "anonymous" })).toEqual([undefined, "Draft"]);
+			expect(await titles({ kind: "user", id: "ada" })).toEqual([
+				"Draft",
+				"Draft",
+			]);
+		} finally {
+			await host.close();
+		}
+	});
+});
 
 describe("the confidentiality check", () => {
 	const database = useTestDatabase();
@@ -154,14 +186,16 @@ describe("the confidentiality check", () => {
 			defineServer({
 				manifest: {},
 				actions: { leak: { input: v.object({}) } },
-				setup: ({ actions, protocols }) => {
+				setup: ({ actions, asSystem, protocols }) => {
 					actions.define("leak", {
 						input: v.object({}),
 						permission: "core:protocol.read",
 						handler: async () =>
-							protocols.readText("00000000-0000-4000-8000-000000000c0f", {
-								version: "internal",
-							}),
+							asSystem(() =>
+								protocols.readText("00000000-0000-4000-8000-000000000c0f", {
+									version: "internal",
+								}),
+							),
 					});
 				},
 			}) as never,

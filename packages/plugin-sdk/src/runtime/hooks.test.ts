@@ -4,6 +4,7 @@ import { HookAbort, type MentionClaim } from "../plugin/hooks.ts";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import type { Logger } from "../log/index.ts";
+import { type ActorRef, createActing } from "./acting.ts";
 
 /** The outbox's retry limit as the host sets it (the attempt that is dead). */
 const DELIVER_RETRY_LIMIT = 8;
@@ -98,7 +99,9 @@ function setup(
 	const emit = vi.fn(async () => "event-id");
 	const log = logs();
 	let active: PluginId[] = options.active ?? [A, B];
+	const acting = createActing<ActorRef>({ kind: "system" });
 	const engine = createHookEngine({
+		acting,
 		activeOrder: () => active,
 		dependenciesOf: (plugin) => options.dependencies?.[plugin] ?? [],
 		afterHandler: handlers.afterHandler,
@@ -110,6 +113,7 @@ function setup(
 		onDeadLetter: options.onDeadLetter,
 	});
 	return {
+		acting,
 		engine,
 		handlers,
 		emit,
@@ -137,6 +141,50 @@ async function deliver(
 	};
 	await handler.handle(event, { attempt });
 }
+
+describe("who a handler acts for", () => {
+	const ada: ActorRef = { kind: "user", id: "ada" };
+
+	it("runs every handler at system level, also when a user's action fires the point", async () => {
+		const { acting, engine, handlers } = setup();
+		const seen: string[] = [];
+		const note = () => void seen.push(acting.current().kind);
+		const hooks = engine.hooksFor(A);
+		hooks.before("protocol.before-publish", note as never);
+		hooks.resolve("time.timezone", note as never);
+		hooks.collect("mention.resolve", note as never);
+		hooks.resolve("permission.check", note as never);
+		hooks.after("user.created", note as never, { id: "seen" });
+		await acting.run(ada, async () => {
+			await engine.core.run("protocol.before-publish", {} as never);
+			await engine.core.run("time.timezone", {} as never);
+			await engine.core.run("mention.resolve", {} as never);
+			engine.denies("permission.check", {});
+			await deliver(handlers, "hook:test.alpha.user.created.seen", {});
+			expect(acting.current()).toEqual(ada);
+		});
+		expect(seen).toEqual(Array.from({ length: 5 }, () => "system"));
+	});
+
+	it("runs the code a wrap point goes around for whoever fired the point", async () => {
+		const { acting, engine } = setup();
+		const seen: unknown[] = [];
+		engine.hooksFor(A).wrap("seo.head", (async (next: () => unknown) => {
+			seen.push(acting.current());
+			return next();
+		}) as never);
+		await acting.run(ada, () =>
+			engine.core.run(
+				"seo.head",
+				{} as never,
+				{
+					inner: async () => void seen.push(acting.current()),
+				} as never,
+			),
+		);
+		expect(seen).toEqual([{ kind: "system" }, ada]);
+	});
+});
 
 describe("eventName", () => {
 	it("names a core point in the core namespace", () => {

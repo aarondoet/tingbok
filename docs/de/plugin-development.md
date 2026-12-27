@@ -260,14 +260,44 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 **Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert.
 
+## Mit wessen Rechten dein Code läuft
+
+Dein Code handelt immer für jemanden, und `ctx.protocols`, `ctx.types`, `ctx.access`, `ctx.permissions` und die Exporte anderer Plugins geben ihm, was diese Person darf. Du übergibst dabei niemanden. `ctx.actor()` sagt, wer es ist.
+
+| Code | Handelt für |
+| --- | --- |
+| Aktionen, Routen, Seitendaten, Antworten zur Verfügbarkeit | den Aufrufer: ein Benutzer, ein API-Schlüssel oder ein Besucher |
+| `disclose` eines Datenbestands | den Benutzer, der exportiert |
+| Die Ladefunktion von `ctx.cache.cached` | einen Besucher, weil alle den Wert teilen |
+| Hooks, Ereignisse, Jobs, die übrigen Funktionen eines Datenbestands, `setup` | das System, das alles darf |
+
+Wer etwas nicht lesen darf, bekommt eine Antwort, als gäbe es das nicht. Eine Änderung ohne die nötigen Rechte wirft `AccessDenied`; der Host antwortet darauf mit 403.
+
+Ändere das bewusst, und nur für den Schritt, der es braucht:
+
+- **`ctx.asSystem(fn)`** führt `fn` mit den Rechten des Systems aus. Prüfe vorher, was der Aufrufer verlangen darf, und gib nicht mehr zurück, als er sehen darf. Suche nach `asSystem(`, wenn du ein Plugin prüfst.
+- **`ctx.asUser(id, fn)`** lässt einen Job oder Webhook für einen Benutzer handeln, mit dessen aktuellen Gruppen. Das geht nur auf Systemebene.
+- **`ctx.asAnonymous(fn)`** führt `fn` als Besucher aus, für einen Text, den alle bekommen.
+
+```ts
+ctx.jobs.define("digest", async ({ userId }) => {
+	const types = await ctx.asUser(userId, () => ctx.types.readable());
+	// …
+});
+```
+
+Ein Hook läuft auf Systemebene, auch wenn ihn ein Benutzer ausgelöst hat. Nennen seine Daten einen `actor` und ist die Antwort für diesen bestimmt, nimm `forActor(ctx, actor)(fn)` aus dem SDK.
+
+**Deine eigenen Exporte** laufen für den, für den der Code des aufrufenden Plugins handelt. Prüfe also mit denselben Diensten: Antworte mit `undefined` oder einer leeren Liste, wenn der Aufrufer etwas nicht lesen darf. Ein Export, den nur sein Aufrufer beurteilen kann, etwa das Senden einer E-Mail, beginnt mit `requireSystem(ctx, "Sending a mail")`; das andere Plugin prüft dann seinen Benutzer und ruft ihn in `asSystem` auf.
+
 ## Protokolle, Zugriff und andere Plugins
 
 - `manifest.syntax` ist ein Syntaxbeitrag oder eine Liste davon, für ein Plugin mit mehreren Blocktypen. `syntaxContributions(manifest)` liest beides.
-- `ctx.access.canRead(actor, protocolId)` und `canReadInternal` sagen, was jemand lesen darf. Frage beide, bevor du etwas aus einem Protokoll zurückgibst. `canEdit` sagt, ob jemand das Protokoll bearbeiten darf (`core:protocol.edit`, auch solange der Text eingefroren ist), für eine Route oder einen Handler, der Bearbeitende anders behandelt. Eine Aktion, die nur Bearbeitende aufrufen dürfen, nennt stattdessen die Berechtigung.
-- `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` fügt an einen davon Markdown als strukturierte Änderung an.
+- `ctx.access.canRead(protocolId)`, `canReadInternal` und `canEdit` sagen, was der darf, für den der Code handelt. `ctx.protocols` lässt schon weg, was er nicht lesen darf; frage, bevor du etwas zurückgibst, das dein Plugin aus einem Protokoll gespeichert hat. `canEdit` steht für `core:protocol.edit`, auch solange der Text eingefroren ist, für eine Route oder einen Handler, der Bearbeitende anders behandelt. Eine Aktion, die nur Bearbeitende aufrufen dürfen, nennt stattdessen die Berechtigung.
+- `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown })` fügt an einen davon Markdown als strukturierte Änderung an.
 - `ctx.time.getTimezone({ protocolId, typeId, userId })` gibt die Zeitzone eines Protokolls, einer Sitzungsart oder eines Benutzers zurück. Jede ID ist optional; gib alle an, die du kennst, denn der Hook `time.timezone` eines anderen Plugins entscheidet danach. Antwortet kein Hook, ist es die Zeitzone der Instanz.
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
-- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Frage `ctx.access.canRead({ kind: "anonymous" }, id)`, bevor du eines zeigst: Ein `permission.check`-Hook kann es ablehnen.
+- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Rufe es für eine öffentliche Liste in `ctx.asAnonymous` auf: Dann fehlt, was ein `permission.check`-Hook Besuchern verweigert.
 - `ctx.seo.indexing(page)` ist die Entscheidung, ob Suchmaschinen eine Seite aufnehmen dürfen, nach allen Einstellungen und Hooks. Lass in einer öffentlichen Liste weg, was nicht aufgenommen werden darf. `ctx.seo.site()` gibt den Namen der Website.
 - `builtin:people` zeigt, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
 
@@ -282,7 +312,7 @@ const entries = await ctx.cache.cached("entries", loadEntries, {
 ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"));
 ```
 
-Ein `after`-Handler läuft einen Moment nach der Änderung; so lange kann ein gespeicherter Wert veraltet sein. Entscheide damit nie, was jemand lesen darf. Ein Schlüssel darf keine ungeprüfte Eingabe aus einer Anfrage enthalten, sonst könnte ein Besucher den Speicher füllen.
+Ein `after`-Handler läuft einen Moment nach der Änderung; so lange kann ein gespeicherter Wert veraltet sein. Entscheide damit nie, was jemand lesen darf. `load` läuft mit den Rechten eines Besuchers, egal wer zuerst fragt; nimm darin `ctx.asSystem`, wenn es mehr braucht, und prüfe dann selbst, wer den Wert sehen darf. Ein Schlüssel darf keine ungeprüfte Eingabe aus einer Anfrage enthalten, sonst könnte ein Besucher den Speicher füllen.
 
 ## HTTP-Routen
 
@@ -418,7 +448,7 @@ export default setup;
 
 ## Verfügbarkeit in der Navigation
 
-`ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion bekommt den Aufrufer (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.
+`ctx.availability.define(name, predicate)` in `defineServer` erklärt eine Ja-Nein-Antwort für die angemeldete Person. Die Funktion läuft für diese Person, bekommt sie als Argument (`{ kind, id? }`) und läuft bei jeder Anfrage der App; halte sie also billig. Wirft sie einen Fehler oder antwortet sie nicht mit `true`, gilt das als nicht verfügbar. Der Client liest seine Antwort mit `ctx.availability(name)` in `defineClient` und gibt sie als `when` eines `ui.navItem` weiter. Der Schlüssel ist `<plugin>/<name>`; ohne Anmeldung gibt es keine Antworten, und ein unbekannter Name ist nicht verfügbar. Ein Beispiel ist der Link zu den Druckaufträgen des Drucker-Plugins.
 
 ## Datenbestände
 
@@ -435,7 +465,7 @@ datasets.register({
 	export: async (ids, { db }) => records,
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
-	disclose: async ({ data }, { db, actor, subject }) => ({ data, others: 0, internal: 0 }), // optional
+	disclose: async ({ data }, { db, subject }) => ({ data, others: 0, internal: 0 }), // optional
 	summarize: ({ data }, options) =>
 		summarySection(m.note({}, options), [[m.note_title({}, options), data.title]]), // optional, Markdown
 	title: (record) => record.data.title, // optional, ein kurzer Name für Listen
@@ -453,7 +483,7 @@ datasets.register({
 
 **Der Export der Daten einer Person** (auf der Karte der Person im Plugin Personen) fragt jeden Datenbestand mit der Eigentümerart `person` oder `user` nach den Einträgen einer Person. Die Datei bekommt diese Person, deshalb entscheidet der Datenbestand, was darin stehen darf:
 
-- **`disclose(record, { db, actor, subject })`** liefert `{ data, others, internal }`. `subject` enthält alle IDs der Person (`person` und `user`). Entferne alles, was andere nennt, und zähle es in `others`. Entferne Text, den `actor`, also wer exportiert, nicht lesen darf (frage `ctx.access.canReadInternal`), und zähle ihn in `internal`. Die Daten müssen weiter zu `schema` passen; ein Feld, das du entfernen kannst, muss also `null` erlauben. Ein Datenbestand ohne `disclose` wird als nicht enthalten genannt, und seine Einträge werden nie weitergegeben.
+- **`disclose(record, { db, subject })`** liefert `{ data, others, internal }`. `subject` enthält alle IDs der Person (`person` und `user`). Entferne alles, was andere nennt, und zähle es in `others`. Die Funktion läuft für den Benutzer, der exportiert: Entferne Text, den er nicht lesen darf (frage `ctx.access.canReadInternal`), und zähle ihn in `internal`. Die Daten müssen weiter zu `schema` passen; ein Feld, das du entfernen kannst, muss also `null` erlauben. Ein Datenbestand ohne `disclose` wird als nicht enthalten genannt, und seine Einträge werden nie weitergegeben.
 - **`summarize(record, options)`** bekommt den bereinigten Eintrag und liefert Markdown für die Person. Gib `options` (`locale` und `timeZone`) an deine Nachrichtenfunktionen weiter. `summarySection(titel, felder)` aus dem SDK schreibt eine Überschrift und eine Zeile je Feld, lässt leere Werte weg und maskiert den Text.
 
 **Die Aufbewahrung** bietet für jeden Datenbestand mit `purge` Regeln nach Alter an; überlege dir also `at` und die Wirkung gut. Ein Datenbestand mit der Eigentümerart `meetingType` bekommt Regeln je Sitzungsart. Ein Eintrag, der ein Protokoll mit rechtlicher Sperre nennt, wird nicht bereinigt, und eine Person, die ein Datenbestand als Eigentümer nennt, wird nicht durch eine Regel vergessen.
@@ -463,8 +493,8 @@ datasets.register({
 - `all()` nennt die Datenbestände des Kerns (`core/<name>`) und der laufenden Plugins und was jeder unterstützt.
 - `list(key, query)` und `export(key, ids)` liefern Verweise und Einträge.
 - `titles(key, ids)` liefert einen kurzen Namen je Eintrag: den `title` des Datenbestands oder die ID.
-- `disclose(key, { ids, subject, actor, locale, timeZone })` liefert die Einträge dieser IDs so, wie die Person sie bekommen darf, mit `others`, `internal` und der `summary`. Einträge, die nicht zur Person gehören, fehlen; bei einem Datenbestand ohne `disclose` (`discloses` in `all()`) wirft der Aufruf einen Fehler.
-- `purge(key, { ids, actor, dryRun })` liefert die geänderten IDs. Der Host schreibt für eine Bereinigung, die etwas geändert hat, einen Eintrag ins Prüfprotokoll.
+- `disclose(key, { ids, subject, locale, timeZone })` liefert die Einträge dieser IDs so, wie die Person sie bekommen darf, mit `others`, `internal` und der `summary`. Einträge, die nicht zur Person gehören, fehlen; bei einem Datenbestand ohne `disclose` (`discloses` in `all()`) wirft der Aufruf einen Fehler.
+- `purge(key, { ids, dryRun })` liefert die geänderten IDs. Der Host schreibt für eine Bereinigung, die etwas geändert hat, einen Eintrag ins Prüfprotokoll.
 
 Jeder Aufruf hat eine eigene Transaktion auf der Verbindung des Eigentümers. Er ist nie atomar mit deinen eigenen Änderungen; sorge also dafür, dass sich jeder Schritt wiederholen lässt.
 
@@ -485,7 +515,7 @@ Sie prüfen das Blättern ohne Wiederholungen, die Filter nach Alter und Eigent�
 
 ## Signaturen
 
-Das SDK nimmt ein Optionenobjekt statt drei oder mehr einzelner Argumente; so lässt sich später ein Parameter ergänzen, ohne dass ein Aufruf bricht. Ein Aufruf nennt, was er übergibt, zum Beispiel `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` und `ctx.permissions.allows({ actor, permission, groups })`. Zwei einzelne Argumente gibt es nur, wenn beide nötig und verschiedener Art sind, etwa ein Name und Nutzdaten.
+Das SDK nimmt ein Optionenobjekt statt drei oder mehr einzelner Argumente; so lässt sich später ein Parameter ergänzen, ohne dass ein Aufruf bricht. Ein Aufruf nennt, was er übergibt, zum Beispiel `ctx.protocols.editFrontMatter({ protocolId, key, change })` und `ctx.permissions.allows({ permission, groups })`. Zwei einzelne Argumente gibt es nur, wenn beide nötig und verschiedener Art sind, etwa ein Name und Nutzdaten.
 
 ## Einstellungsformulare
 
@@ -622,7 +652,7 @@ Ignoriert werden deine Meldungen wie die des Kerns, mit den Formen der Syntax: e
 
 Das Testkit prüft diese Regeln mit dem Dokumentkern des Hosts: `conformanceChecks({ …, syntax })` nimmt ein `SyntaxHarness` (Prüfen, Einlesen, Schreiben, die Beispiele und den Kontext), das der Host bereitstellt. Es lässt durchfallen: eine Regel außerhalb des Namensraums, eine Regel ohne `check` oder `lintBody`, eine Regel, deren Prüfung nicht rein ist, eine Meldung, die keine Form der Ignorierung erreicht, eine kritische Meldung, bei der eine Ignorierung wirkt, und eine Schnellkorrektur, die ihre Meldung nicht beseitigt.
 
-**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an das System), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das `version: "internal"` liest, muss für alle ohne internen Zugriff filtern (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` nennt die Konten, die interne Teile lesen, und die, die bearbeiten (`ctx.access`).
+**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an die Systemebene), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das in `ctx.asSystem` liest, muss für seinen Aufrufer filtern. `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` nennt die Konten, die interne Teile lesen, und die, die bearbeiten. `host.as(actor, fn)` führt einen Aufruf für jemanden aus, etwa einen Export; ohne das läuft ein Aufruf als System.
 
 ## Beispiel-Plugins
 

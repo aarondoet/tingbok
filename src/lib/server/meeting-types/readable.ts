@@ -1,33 +1,19 @@
 /*
- * The meeting types a plugin lists (`ctx.types.readableBy`): the types on which the caller may read the
- * internal parts, as the core policy decides. A user is checked with their current groups, and a
- * session that has ended gets none. The system sees every type. Tokens and anonymous callers get none:
- * a plugin page that lists types is for signed-in users, so the answer fails closed.
+ * The meeting types a plugin lists (`ctx.types.readable`): the types whoever its code acts for may read, as
+ * the core policy decides. The system sees every type.
  */
 import type { TypeReader, TypeReaders, TypeSummary } from "@tingbok/plugin-sdk";
-import type { CurrentGroups } from "../auth/groups.ts";
 import type { Database } from "../db/client.ts";
+import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
 import type { StoredRecurrence } from "#lib/time/recurrence.ts";
 
 export interface TypeReaderDeps {
 	database: () => Database;
-	groups: { current(userId: string): Promise<CurrentGroups> };
+	/** Who the plugin's code acts for now. */
+	actor(): Actor;
 	policy: () => Promise<Policy>;
-}
-
-/** The policy's actor for a plugin's actor, or undefined when the caller may list no types. */
-async function policyActorOf(
-	actor: Parameters<TypeReader["readableBy"]>[0],
-	groups: TypeReaderDeps["groups"],
-): Promise<Actor | undefined> {
-	if (actor.kind === "system") return { kind: "system" };
-	if (actor.kind !== "user" || actor.id === undefined) return undefined;
-	const current = await groups.current(actor.id);
-	return current.kind === "groups"
-		? { kind: "user", id: actor.id, groups: current.groups }
-		: undefined;
 }
 
 /**
@@ -72,27 +58,34 @@ export async function readersOf(
 /** The `ctx.types` reader of the host. */
 export function typeReaderOf(deps: TypeReaderDeps): TypeReader {
 	return {
-		readers: (typeId) => readersOf(deps.database(), typeId),
-		async readableBy(actor, options): Promise<TypeSummary[]> {
-			const who = await policyActorOf(actor, deps.groups);
-			if (who === undefined) return [];
+		readers: async (typeId) => {
+			// The groups of the access lists are nobody's business but the system's.
+			if (deps.actor().kind !== "system") raise("forbidden");
+			return readersOf(deps.database(), typeId);
+		},
+		async readable({ level = "internal" } = {}): Promise<TypeSummary[]> {
+			const actor = deps.actor();
 			const policy = await deps.policy();
 			const rows = await deps.database().query.meetingType.findMany({
 				columns: { id: true, name: true, shortName: true, recurrence: true },
 				orderBy: { name: "asc", id: "asc" },
 			});
+			const permission =
+				level === "public"
+					? "core:protocol.read"
+					: "core:protocol.read-internal";
 			return rows
-				.filter((row) =>
-					policy.can(
-						who,
-						options?.level === "public"
-							? "core:protocol.read"
-							: "core:protocol.read-internal",
-						{
-							kind: "type",
-							id: row.id,
-						},
-					),
+				.filter(
+					({ id }) =>
+						actor.kind === "system" ||
+						policy.can(
+							actor,
+							permission,
+							// Visitors read published protocols, and hold nothing on a type itself.
+							actor.kind === "anonymous"
+								? { kind: "protocol", id: "", typeId: id, published: true }
+								: { kind: "type", id },
+						),
 				)
 				.map(typeSummaryOf);
 		},

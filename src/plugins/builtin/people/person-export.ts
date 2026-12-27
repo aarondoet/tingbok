@@ -4,7 +4,6 @@
  * person; nothing here knows what a record holds, so a dataset that does not disclose is only named.
  */
 import {
-	type DatasetActor,
 	type DatasetConsumer,
 	type DatasetInfo,
 	type DatasetSubject,
@@ -86,7 +85,14 @@ const total = (numbers: number[]) => numbers.reduce((sum, n) => sum + n, 0);
 export async function exportPerson(
 	deps: PersonExportDeps,
 	db: PluginDb,
-	{ personId, actor }: { personId: string; actor: DatasetActor },
+	{
+		personId,
+		userId,
+	}: {
+		personId: string;
+		/** The account that exports: its language is the last choice before English. */
+		userId: string | undefined;
+	},
 ): Promise<PersonExport> {
 	const { datasets } = deps;
 	const root = await deps.service.getPerson(db, { personId });
@@ -110,7 +116,7 @@ export async function exportPerson(
 	const locale =
 		rows.find((row) => row.id === root.personId)!.locale ??
 		(await localeOf(subject.user[0])) ??
-		(await localeOf(actor.kind === "user" ? actor.id : undefined)) ??
+		(await localeOf(userId)) ??
 		"en";
 	const options = { locale, timeZone: await deps.timeZone() };
 
@@ -138,7 +144,6 @@ export async function exportPerson(
 				...(await datasets.disclose(dataset.key, {
 					ids: ids.slice(from, from + PAGE_SIZE),
 					subject,
-					actor,
 					...options,
 				})),
 			);
@@ -228,7 +233,6 @@ export async function exportPerson(
 			internal,
 			notIncluded: notIncluded.map(({ key }) => key),
 		},
-		actor,
 	});
 	return {
 		filename: `${root.personId}.zip`,

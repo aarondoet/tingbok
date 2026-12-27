@@ -210,13 +210,14 @@ describe("the disclosure of a motion", () => {
 					agendaIndex: 0,
 				})),
 			);
-			const [record] = await host.datasets.disclose(KEY, {
-				ids: ["M-1"],
-				subject: { person: ["P-1"] },
-				actor,
-				locale: "en",
-				timeZone: "UTC",
-			});
+			const [record] = await host.as(actor, () =>
+				host.datasets.disclose(KEY, {
+					ids: ["M-1"],
+					subject: { person: ["P-1"] },
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			);
 			return record!;
 		} finally {
 			await host.close();

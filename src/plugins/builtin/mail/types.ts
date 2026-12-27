@@ -45,7 +45,7 @@ export type SendMailInput = {
 export interface MailExports {
 	/**
 	 * Queues a mail and returns its log row. `duplicate` is true when the key was already queued (the mail is
-	 * not sent again). Refused with a `MailNotConfiguredError` when no SMTP server is set.
+	 * not sent again). Only at system level: the calling plugin decides who may send what to whom. Refused with a `MailNotConfiguredError` when no SMTP server is set.
 	 */
 	sendMail(input: SendMailInput): Promise<{
 		deliveryId: string;

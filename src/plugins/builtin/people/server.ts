@@ -1,8 +1,7 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import { AccessDenied, defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
-	type Actor,
 	createPeopleService,
 	definePoints,
 	PeopleError,
@@ -324,7 +323,6 @@ export default defineServer({
 				};
 			}
 		}
-		const actorOf = (actor: Actor): Actor => actor;
 
 		// -- Account events ------------------------------------------------------------------------
 
@@ -599,43 +597,34 @@ export default defineServer({
 			...declared.createPerson,
 			permission: "builtin:people.manage",
 			audit: false,
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, (tx) =>
-					service.createPerson(
-						tx,
-						{
-							displayName: input.displayName,
-							kind: input.kind,
-							...(input.handle ? { handle: input.handle } : {}),
-							...(input.email ? { email: input.email } : {}),
-							...(input.locale ? { locale: input.locale } : {}),
-							...(input.note ? { note: input.note } : {}),
-							...(input.reminders !== undefined
-								? { reminders: input.reminders }
-								: {}),
-						},
-						actorOf(actor),
-					),
+					service.createPerson(tx, {
+						displayName: input.displayName,
+						kind: input.kind,
+						...(input.handle ? { handle: input.handle } : {}),
+						...(input.email ? { email: input.email } : {}),
+						...(input.locale ? { locale: input.locale } : {}),
+						...(input.note ? { note: input.note } : {}),
+						...(input.reminders !== undefined
+							? { reminders: input.reminders }
+							: {}),
+					}),
 				),
 		});
 		actions.define("updatePerson", {
 			...declared.updatePerson,
 			permission: "builtin:people.manage",
-			handler: ({ personId: id, ...patch }, { db, actor }) =>
+			handler: ({ personId: id, ...patch }, { db }) =>
 				attempt(db, async (tx) => {
-					await service.updatePerson(
-						tx,
-						id,
-						definedOnly(patch),
-						actorOf(actor),
-					);
+					await service.updatePerson(tx, id, definedOnly(patch));
 					return null;
 				}),
 		});
 		actions.define("archivePerson", {
 			...declared.archivePerson,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
 					await service.archivePerson(
 						tx,
@@ -643,7 +632,6 @@ export default defineServer({
 						input.overrideReason
 							? { overrideReason: input.overrideReason }
 							: {},
-						actorOf(actor),
 					);
 					return null;
 				}),
@@ -651,45 +639,35 @@ export default defineServer({
 		actions.define("restorePerson", {
 			...declared.restorePerson,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.restorePerson(tx, input.personId, actorOf(actor));
+					await service.restorePerson(tx, input.personId);
 					return null;
 				}),
 		});
 		actions.define("mergePeople", {
 			...declared.mergePeople,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, (tx) =>
-					service.mergePeople(
-						tx,
-						input.fromPersonId,
-						input.intoPersonId,
-						actorOf(actor),
-					),
+					service.mergePeople(tx, input.fromPersonId, input.intoPersonId),
 				),
 		});
 		actions.define("linkPerson", {
 			...declared.linkPerson,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.linkToAccount(
-						tx,
-						input.personId,
-						input.userId,
-						actorOf(actor),
-					);
+					await service.linkToAccount(tx, input.personId, input.userId);
 					return null;
 				}),
 		});
 		actions.define("forgetPerson", {
 			...declared.forgetPerson,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.forgetPerson(tx, input.personId, actorOf(actor));
+					await service.forgetPerson(tx, input.personId);
 					return null;
 				}),
 		});
@@ -701,14 +679,24 @@ export default defineServer({
 					const { zip, ...rest } = await exportPerson(
 						{
 							service,
-							datasets: ctx.datasets,
+							datasets: {
+								all: ctx.datasets.all,
+								// Which records are about the person is a question for the system; what they say to
+								// whoever exports them, `disclose` decides for that user.
+								list: (key, query) =>
+									ctx.asSystem(() => ctx.datasets.list(key, query)),
+								disclose: ctx.datasets.disclose,
+							},
 							users: ctx.users,
 							audit: (inner, entry) => ctx.audit.write(inner, entry),
 							timeZone: () => ctx.time.getTimezone(),
 							now: () => Temporal.Now.instant(),
 						},
 						tx,
-						{ personId: input.personId, actor },
+						{
+							personId: input.personId,
+							userId: actor.kind === "user" ? actor.id : undefined,
+						},
 					);
 					return { ...rest, zip: zip.toString("base64") };
 				}),
@@ -727,61 +715,42 @@ export default defineServer({
 		actions.define("createGroup", {
 			...declared.createGroup,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, (tx) =>
-					service.createGroup(
-						tx,
-						{
-							handle: input.handle,
-							displayName: input.displayName,
-							...(input.description ? { description: input.description } : {}),
-							...(input.reminders !== undefined
-								? { reminders: input.reminders }
-								: {}),
-						},
-						actorOf(actor),
-					),
+					service.createGroup(tx, {
+						handle: input.handle,
+						displayName: input.displayName,
+						...(input.description ? { description: input.description } : {}),
+						...(input.reminders !== undefined
+							? { reminders: input.reminders }
+							: {}),
+					}),
 				),
 		});
 		actions.define("updateGroup", {
 			...declared.updateGroup,
 			permission: "builtin:people.manage",
-			handler: ({ groupId, ...patch }, { db, actor }) =>
+			handler: ({ groupId, ...patch }, { db }) =>
 				attempt(db, async (tx) => {
-					await service.updateGroup(
-						tx,
-						groupId,
-						definedOnly(patch),
-						actorOf(actor),
-					);
+					await service.updateGroup(tx, groupId, definedOnly(patch));
 					return null;
 				}),
 		});
 		actions.define("setGroupArchived", {
 			...declared.setGroupArchived,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.setGroupArchived(
-						tx,
-						input.groupId,
-						input.archived,
-						actorOf(actor),
-					);
+					await service.setGroupArchived(tx, input.groupId, input.archived);
 					return null;
 				}),
 		});
 		actions.define("setGroupMembers", {
 			...declared.setGroupMembers,
 			permission: "builtin:people.manage",
-			handler: (input, { db, actor }) =>
+			handler: (input, { db }) =>
 				attempt(db, async (tx) => {
-					await service.setMembers(
-						tx,
-						input.groupId,
-						input.members,
-						actorOf(actor),
-					);
+					await service.setMembers(tx, input.groupId, input.members);
 					return null;
 				}),
 		});
@@ -810,17 +779,15 @@ export default defineServer({
 		actions.define("importCsv", {
 			...declared.importCsv,
 			permission: "builtin:people.manage",
-			handler: async ({ file, text: content }, { db, actor }) => {
-				const done = await attempt(db, (tx) =>
-					csv.run(tx, file, content, actorOf(actor)),
-				);
+			handler: async ({ file, text: content }, { db }) => {
+				const done = await attempt(db, (tx) => csv.run(tx, file, content));
 				return done.ok ? done.value : { ok: false, error: "conflict" };
 			},
 		});
 		actions.define("exportCsv", {
 			...declared.exportCsv,
 			permission: "builtin:people.manage",
-			handler: ({ file }, { db, actor }) => csv.write(db, file, actorOf(actor)),
+			handler: ({ file }, { db }) => csv.write(db, file),
 		});
 
 		// -- Cards ----------------------------------------------------------------------------------
@@ -900,28 +867,47 @@ export default defineServer({
 
 		const createGuest: PeopleExports["createGuest"] = ({ displayName, note }) =>
 			ctx.db.transaction((tx) =>
-				service.createPerson(
-					tx,
-					{ displayName, kind: "guest", ...(note ? { note } : {}) },
-					{ kind: "system" },
-				),
+				service.createPerson(tx, {
+					displayName,
+					kind: "guest",
+					...(note ? { note } : {}),
+				}),
 			);
 
 		// The owner of `P` answers the ID pass for attached guest entries (see `guestAssign`).
 		ctx.identity.assign(guestAssign(createGuest));
 
+		// Whoever a caller acts for sees no more of the registry than on its pages.
+		const reads = () =>
+			ctx.permissions.allows({ permission: "builtin:people.read" });
+		const manages = () =>
+			ctx.permissions.allows({ permission: "builtin:people.manage" });
 		const exported: PeopleExports = {
-			getPerson: (ref) => service.getPerson(ctx.db, ref),
-			resolveHandle: (value) => service.resolveHandle(ctx.db, value),
-			createGuest,
-			listPeople: (options) => service.listPeople(ctx.db, options),
-			membersOf: (groupId, options) =>
-				service.membersOf(ctx.db, groupId, options),
-			memberWeights: (groupId) => service.memberWeights(ctx.db, groupId),
-			expand: (handles) => service.expand(ctx.db, handles),
-			recipientsOf: (refs) => service.recipientsOf(ctx.db, refs, "en"),
-			userIdOf: (id) => service.userIdOf(ctx.db, id),
-			personOfUser: (userId) => service.personOfUser(ctx.db, userId),
+			getPerson: async (ref) =>
+				(await reads()) ? service.getPerson(ctx.db, ref) : undefined,
+			resolveHandle: async (value) =>
+				(await reads()) ? service.resolveHandle(ctx.db, value) : undefined,
+			createGuest: async (input) => {
+				if (!(await manages())) throw new AccessDenied();
+				return createGuest(input);
+			},
+			listPeople: async (options) =>
+				(await reads()) ? service.listPeople(ctx.db, options) : [],
+			membersOf: async (groupId, options) =>
+				(await reads()) ? service.membersOf(ctx.db, groupId, options) : [],
+			memberWeights: async (groupId) =>
+				(await reads()) ? service.memberWeights(ctx.db, groupId) : [],
+			expand: async (handles) =>
+				(await reads()) ? service.expand(ctx.db, handles) : [],
+			// Addresses are for those who manage the people.
+			recipientsOf: async (refs) =>
+				(await manages())
+					? service.recipientsOf(ctx.db, refs, "en")
+					: { recipients: [], omitted: [...refs] },
+			userIdOf: async (id) =>
+				(await reads()) ? service.userIdOf(ctx.db, id) : undefined,
+			personOfUser: async (userId) =>
+				(await reads()) ? service.personOfUser(ctx.db, userId) : undefined,
 		};
 		return exported;
 	},

@@ -5,6 +5,7 @@ import {
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
+	type TestProtocol,
 } from "@tingbok/plugin-sdk/testing";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,11 @@ const MANAGER = { kind: "user", id: "admin-1" } as const;
 const database = await useTestDatabase();
 let host: TestHost;
 
+/** The protocols of the host; `index` adds the ones it writes rows for. */
+const protocols: TestProtocol[] = [
+	{ id: "p-proxies", typeId: "board", publicText: "", internalText: "" },
+];
+
 beforeAll(async () => {
 	const people = await import("../people/manifest.ts");
 	const peopleServer = await import("../people/server.ts");
@@ -48,9 +54,7 @@ beforeAll(async () => {
 			},
 		],
 		database: databaseFromEnv(database.env),
-		protocols: [
-			{ id: "p-proxies", typeId: "board", publicText: "", internalText: "" },
-		],
+		protocols,
 		users: [
 			{
 				id: "u-ada",
@@ -103,6 +107,9 @@ function treeOf(frontMatter: string): SyntaxRoot {
 
 /** Rebuilds a protocol's rows from a front matter text, as the indexer's event does. */
 async function index(protocolId: string, frontMatter: string) {
+	if (!protocols.some(({ id }) => id === protocolId)) {
+		protocols.push({ id: protocolId, publicText: "", internalText: "" });
+	}
 	await rebuildProtocol(
 		{
 			db: () => host.db(ATTENDANCE),

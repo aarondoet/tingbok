@@ -18,6 +18,7 @@ function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
 	const deps = {
 		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
 		subscribeEvent: vi.fn(),
+		asSystem: <T>(fn: () => T) => fn(),
 		enqueue: vi.fn(async () => "job-id"),
 		cancelQueued: vi.fn(async () => 2),
 	};
@@ -158,6 +159,7 @@ describe("declared actions", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
+			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
 			cancelQueued: vi.fn(async () => 0),
 		});
@@ -179,6 +181,7 @@ describe("declared actions", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
 			subscribeEvent: vi.fn(),
+			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
 			cancelQueued: vi.fn(async () => 0),
 		});
@@ -235,6 +238,20 @@ describe("jobs", () => {
 		});
 		await definition!.handler({ n: 1 }, { id: "x", attempt: 0 });
 		expect(handler).toHaveBeenCalledWith({ n: 1 });
+	});
+
+	it("runs a job at system level", async () => {
+		const { deps, registrations, todos } = setup();
+		const order: string[] = [];
+		deps.asSystem = (fn) => {
+			order.push("system");
+			return fn();
+		};
+		todos.jobs.define("rebuild", (async () => {
+			order.push("handler");
+		}) as never);
+		await registrations.jobDefinitions()[0]!.handler({}, undefined as never);
+		expect(order).toEqual(["system", "handler"]);
 	});
 
 	it("skips a job whose plugin is not active", async () => {

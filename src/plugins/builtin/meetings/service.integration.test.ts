@@ -166,7 +166,7 @@ function portsWith(
 		protocols: protocols as never,
 		types: {
 			readers: async () => ({ everyone: false, groups: ["staff"] }),
-			readableBy: async () => [],
+			readable: async () => [],
 		},
 		calendar: {
 			upsertEvent: async (input: unknown) => {
@@ -247,13 +247,11 @@ describe("planning the meetings of a protocol", () => {
 			protocolId: "planned-new",
 			key: "date",
 			change: expect.any(Function),
-			actor: { kind: "system" },
 		});
 		expect(protocols.editFrontMatter).toHaveBeenCalledWith({
 			protocolId: "planned-new",
 			key: "location",
 			change: expect.any(Function),
-			actor: { kind: "system" },
 		});
 	});
 });
@@ -604,7 +602,7 @@ describe("the audience of a meeting's calendar event", () => {
 			value: { everyone: boolean; groups: string[] } | undefined,
 		) =>
 			portsWith(protocols, {
-				types: { readers: async () => value, readableBy: async () => [] },
+				types: { readers: async () => value, readable: async () => [] },
 			});
 		expect(
 			await audienceOf(readers(undefined), BOARD, {
@@ -650,7 +648,7 @@ describe("the recurrence pass", () => {
 		const ports = portsWith(protocols, {
 			types: {
 				readers: async () => undefined,
-				readableBy: async () => [
+				readable: async () => [
 					{ id: "plain", name: "Plain" },
 					{
 						id: BOARD,
@@ -824,7 +822,7 @@ describe("the online meeting URL", () => {
 				...withDefault(protocols),
 				types: {
 					readers: async () => ({ everyone: true, groups: [] }),
-					readableBy: async () => [],
+					readable: async () => [],
 				},
 			},
 			"planned-e",

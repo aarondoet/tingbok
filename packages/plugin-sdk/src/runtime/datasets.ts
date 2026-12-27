@@ -7,6 +7,7 @@
  * build the runner from this same code.
  */
 import * as v from "valibot";
+import { requireSystem } from "../plugin/acting.ts";
 import type { PluginDb } from "../plugin/context.ts";
 import {
 	DATASET_OWNER_KINDS,
@@ -26,6 +27,7 @@ import {
 	type DisclosedRecord,
 	type DiscloseOptions,
 } from "../plugin/datasets.ts";
+import type { Acting, ActorRef } from "./acting.ts";
 import type { I18nKey } from "../i18n/types.ts";
 import type { PluginId } from "../plugin/id.ts";
 import { Temporal } from "../time/index.ts";
@@ -68,7 +70,7 @@ export interface DatasetRunner {
 	export(key: string, ids: readonly string[]): Promise<DatasetRecord[]>;
 	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
 	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
-	/** The records of these ids that the subject owns, as they may be given to the subject by the actor. */
+	/** The records of these ids that the subject owns, as whoever calls may give them to the subject. */
 	disclose(key: string, options: DiscloseOptions): Promise<DisclosedRecord[]>;
 	/** The Markdown summary of an exported record, or `undefined` when the dataset has none. */
 	summarize(
@@ -100,6 +102,8 @@ export interface DatasetRunnerDeps<Source extends DatasetSource = PluginId> {
 		dataset(key: string): RegisteredDataset<Source> | undefined;
 	};
 	transact: DatasetTransaction<Source>;
+	/** `fn` for whoever acts now, wherever it is called: `transact` runs the handlers at system level. */
+	bind: Acting<ActorRef>["bind"];
 	/**
 	 * The reasons of the import errors the runner reports itself: the SDK's messages
 	 * `ui_dataset_record_invalid` and `ui_dataset_record_duplicate`. The host passes its compiled messages,
@@ -135,6 +139,7 @@ type AnyDataset = RegisteredDataset<DatasetSource>;
 export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 	registrations,
 	transact,
+	bind,
 	reasons,
 }: DatasetRunnerDeps<Source>): DatasetRunner {
 	function find(key: string): RegisteredDataset<Source> {
@@ -233,20 +238,20 @@ export function createDatasetRunner<Source extends DatasetSource = PluginId>({
 			return titles;
 		},
 
-		async disclose(key, { ids, subject, actor, locale, timeZone }) {
+		async disclose(key, { ids, subject, locale, timeZone }) {
 			const entry = find(key);
 			const { definition } = entry;
 			if (definition.disclose === undefined) {
 				throw unsupported(entry, "disclose");
 			}
-			const disclose = definition.disclose.bind(definition);
+			const disclose = bind(definition.disclose.bind(definition));
 			const own = (await exportRecords(key, ids)).filter((record) =>
 				belongsTo(record, subject),
 			);
 			return transact(entry.plugin, async (db) => {
 				const disclosed: DisclosedRecord[] = [];
 				for (const record of own) {
-					const answer = await disclose(record, { db, actor, subject });
+					const answer = await disclose(record, { db, subject });
 					const data = v.safeParse(definition.schema, answer.data);
 					if (
 						!data.success ||
@@ -365,6 +370,8 @@ export interface DatasetConsumerDeps {
 	access: DatasetAccess | undefined;
 	/** The runner over every dataset of the instance, read at each call. */
 	runner: () => DatasetRunner;
+	/** Whoever the plugin's code acts for now. */
+	actor(): DatasetActor;
 	/** Audits a real purge that changed something. */
 	purged(entry: {
 		plugin: PluginId;
@@ -374,11 +381,16 @@ export interface DatasetConsumerDeps {
 	}): Promise<void>;
 }
 
-/** The dataset calls of one plugin (`ctx.datasets`), refused without the access its manifest declares. */
+/**
+ * The dataset calls of one plugin (`ctx.datasets`), refused without the access its manifest declares. The records
+ * are everybody's, whatever a reader may see of them, so the calls need the system level. Only `disclose` answers
+ * a user: with what that user may read.
+ */
 export function createDatasetConsumer({
 	plugin,
 	access,
 	runner,
+	actor,
 	purged,
 }: DatasetConsumerDeps): DatasetConsumer {
 	const allowed = (needed: DatasetAccess): DatasetRunner => {
@@ -387,20 +399,28 @@ export function createDatasetConsumer({
 		}
 		return runner();
 	};
+	const asSystem = (needed: DatasetAccess, call: string): DatasetRunner => {
+		const found = allowed(needed);
+		requireSystem({ actor }, `ctx.datasets.${call}`);
+		return found;
+	};
 	return {
 		all: () => allowed("read").all(),
-		list: async (key, query) => allowed("read").list(key, query),
-		export: async (key, ids) => allowed("read").export(key, ids),
-		titles: async (key, ids) => allowed("read").titles(key, ids),
+		list: async (key, query) => asSystem("read", "list").list(key, query),
+		export: async (key, ids) => asSystem("read", "export").export(key, ids),
+		titles: async (key, ids) => asSystem("read", "titles").titles(key, ids),
 		disclose: async (key, options) => allowed("read").disclose(key, options),
 		async purge(key, options) {
-			const ids = await allowed("purge").purge(key, options);
+			const ids = await asSystem("purge", "purge").purge(key, {
+				...options,
+				actor: actor(),
+			});
 			if (ids.length > 0 && !options.dryRun) {
 				await purged({
 					plugin,
 					dataset: key,
 					count: ids.length,
-					actor: options.actor,
+					actor: actor(),
 				});
 			}
 			return ids;

@@ -1,7 +1,6 @@
 /*
  * The write path of a plugin's change to a protocol's text (`ctx.protocols.editFrontMatter` and
- * `ctx.protocols.editBlocks`). The actor is checked with the policy (`core:protocol.edit`) with its
- * groups as the session has them now, a frozen protocol is refused, the text is read under the shared
+ * `ctx.protocols.editBlocks`). The actor is checked with the policy (`core:protocol.edit`), a frozen protocol is refused, the text is read under the shared
  * append lock, the caller's structured edit runs on it, and the minimal difference is appended with its
  * author, so history and attribution name the user who acted. These writes of one protocol run one after
  * another on every instance: two that read the same text would each insert the same line.
@@ -16,15 +15,6 @@ import type { UpdateAuthor } from "../collab/store.ts";
 import { lockProtocolShared, readDocument, SOURCE_TEXT } from "./document.ts";
 import type { AppendIn } from "./history.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
-
-/**
- * Who asks for the write: a user (checked with their groups) or the system. Tokens are refused: an update
- * names a user as its author, and a token has no user of its own here. Anonymous callers are refused.
- */
-export type FrontMatterActor = {
-	kind: "user" | "token" | "system" | "anonymous";
-	id?: string;
-};
 
 export type ProtocolWriteDeps = ProtocolAccessDeps & {
 	registry(): SyntaxRegistry;
@@ -45,20 +35,16 @@ export function frozen(status: string): boolean {
 export async function writeProtocol(
 	deps: ProtocolWriteDeps,
 	protocolId: string,
-	actor: FrontMatterActor,
+	actor: Actor,
 	apply: (text: Y.Node, registry: SyntaxRegistry) => void,
 ): Promise<{ changed: boolean }> {
 	if (actor.kind === "anonymous") raise("unauthenticated");
+	// An update names a user as its author, and a key belongs to none.
 	if (actor.kind === "token") raise("forbidden");
-	let author: UpdateAuthor = { kind: "system" };
-	let policyActor: Actor = { kind: "system" };
-	if (actor.kind === "user") {
-		if (actor.id === undefined) raise("forbidden");
-		const groups = await deps.groups.current(actor.id);
-		if (groups.kind !== "groups") raise("forbidden");
-		author = { kind: "user", userId: actor.id };
-		policyActor = { kind: "user", id: actor.id, groups: groups.groups };
-	}
+	const author: UpdateAuthor =
+		actor.kind === "user"
+			? { kind: "user", userId: actor.id }
+			: { kind: "system" };
 	const policy: Policy = await deps.loadPolicy();
 	const result = await deps.database.transaction(async (tx) => {
 		const row = await tx.query.protocol.findFirst({
@@ -71,7 +57,7 @@ export async function writeProtocol(
 			typeId: row.typeId,
 			published: frozen(row.status),
 		};
-		if (!policy.can(policyActor, "core:protocol.edit", ref)) raise("forbidden");
+		if (!policy.can(actor, "core:protocol.edit", ref)) raise("forbidden");
 		if (frozen(row.status)) raise("protocol-frozen");
 
 		// Taken before the append lock: a holder of that one never waits for this one.

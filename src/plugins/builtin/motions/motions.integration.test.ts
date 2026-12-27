@@ -21,6 +21,7 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { withoutAtLastLookup } from "../../../../tests/helpers/protocol-race.ts";
 import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
 import { MOTION_SEQUENCE } from "./schema.ts";
 import { issueId } from "./service.ts";
@@ -103,7 +104,7 @@ const message = Object.assign(() => "x", { key: "x" }) as never;
 const fakePrinter = {
 	manifest: definePlugin({
 		id: PRINTER,
-		version: "0.2.0",
+		version: "0.3.0",
 		apiVersion: "^0.0.0",
 		title: message,
 		description: message,
@@ -111,9 +112,9 @@ const fakePrinter = {
 	server: defineServer({
 		manifest: {},
 		actions: {},
-		setup: () =>
+		setup: (ctx) =>
 			({
-				canPrint: async (actor: { id?: string }) => actor.id !== undefined,
+				canPrint: async () => ctx.actor().id !== undefined,
 				printDocument: async (input: unknown) => {
 					printed.push(input);
 					return "job-1";
@@ -223,6 +224,7 @@ const host: TestHost = await createTestHost({
 	database: databaseFromEnv(database.env),
 	settings: { [MOTIONS]: { categories } },
 	protocols,
+	protocolAccess: { edit: ["u-admin"] },
 	types: [
 		{ id: "board", name: "Board", shortName: "BM" },
 		{ id: "club", name: "Club", shortName: "CL" },
@@ -813,6 +815,11 @@ describe("the exports", () => {
 			date: "2028-01-03",
 		});
 		await expect(api.decisionOf("M-62")).resolves.toEqual({});
+		// A protocol deleted while its motion is read is left out of the places.
+		expect((await get("M-62")).places).toHaveLength(1);
+		expect(
+			(await withoutAtLastLookup(protocols, "p-62", () => get("M-62"))).places,
+		).toEqual([]);
 		await expect(api.decisionOf("M-9999")).resolves.toBeUndefined();
 		await expect(
 			api.motionsOfType({ typeId: "board", from: "2028-01-01" }),
@@ -823,6 +830,13 @@ describe("the exports", () => {
 		await expect(
 			api.motionsOfType({ typeId: "board", from: "2028-01-04" }),
 		).resolves.toEqual([]);
+		// A caller learns nothing about a type or a motion they may not read.
+		await expect(
+			api.motionsOfType({ typeId: "hidden", from: "2028-01-01" }),
+		).resolves.toEqual([]);
+		await expect(
+			host.as(NOBODY, () => api.decisionOf("M-60")),
+		).resolves.toBeUndefined();
 	});
 });
 
@@ -873,14 +887,12 @@ describe("what a plugin that runs votes reads and writes", () => {
 			),
 			...motion("id: M-82; votes: 1/0/0"),
 		);
-		const system = { kind: "system" } as const;
 		const named = { for: ["anna"], against: ["bea"], abstain: [] };
 		await expect(
 			api.recordVote({
 				protocolId: voting.id,
 				motionId: "M-80",
 				votes: named,
-				actor: system,
 			}),
 		).resolves.toEqual({ found: true });
 		expect(voting.blocks!.map((block) => block.data)).toEqual([
@@ -893,7 +905,6 @@ describe("what a plugin that runs votes reads and writes", () => {
 			votes: "4/1/0",
 			weightedVotes: "40/10/0",
 			time: "19:15",
-			actor: system,
 		});
 		expect(voting.blocks![0]!.data).toEqual({
 			id: "M-80",
@@ -907,7 +918,6 @@ describe("what a plugin that runs votes reads and writes", () => {
 				protocolId: voting.id,
 				motionId: "M-81",
 				votes: "1/0/0",
-				actor: system,
 			}),
 		).resolves.toEqual({ found: false });
 	});

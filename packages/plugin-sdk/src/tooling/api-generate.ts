@@ -11,6 +11,11 @@ import ts from "typescript";
 import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
+import {
+	actingContext,
+	type ActorRef,
+	createActing,
+} from "../runtime/acting.ts";
 import { createRegistrations } from "../runtime/registrations.ts";
 import {
 	buildServerContext,
@@ -61,11 +66,14 @@ export async function setupRegistrations(
 ): Promise<Registered> {
 	const declared = Object.keys(entry.actions);
 	const events: string[] = [];
+	const system: ActorRef = { kind: "system" };
+	const acting = createActing(system);
 	const registrations = createRegistrations({
 		isActive: () => true,
 		subscribeEvent: (name) => {
 			events.push(name);
 		},
+		asSystem: acting.asSystem,
 		enqueue: async () => undefined,
 		cancelQueued: async () => 0,
 	});
@@ -73,6 +81,11 @@ export async function setupRegistrations(
 	const services = {
 		id,
 		version,
+		acting: actingContext(acting, {
+			system,
+			anonymous: { kind: "anonymous" },
+			user: async (id) => ({ kind: "user", id }),
+		}),
 		db: () => {
 			throw new Error("the database is not available while the API is read");
 		},

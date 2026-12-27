@@ -19,11 +19,7 @@ import {
 	readProtocolText,
 	type ProtocolAccessDeps,
 } from "../protocol-access/index.ts";
-import {
-	canRead,
-	canReadInternal,
-	protocolRefOf,
-} from "../protocol-access/access.ts";
+import { protocolRefOf } from "../protocol-access/access.ts";
 import { agendaOf } from "#lib/syntax/agenda.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 import { raise } from "../errors.ts";
@@ -449,8 +445,15 @@ const listAttachmentsOp: ApiOperation = {
 	response: v.object({ items: v.array(AttachmentView) }),
 	async run(input, ctx) {
 		const id = input.params.id!;
-		if (!(await canRead(ctx.deps, ctx.actor, id))) return undefined;
-		const internal = await canReadInternal(ctx.deps, ctx.actor, id);
+		const ref = await protocolRefOf(ctx.deps.database, id);
+		if (!ref || !ctx.policy.can(ctx.actor, "core:protocol.read", ref)) {
+			return undefined;
+		}
+		const internal = ctx.policy.can(
+			ctx.actor,
+			"core:protocol.read-internal",
+			ref,
+		);
 		return {
 			items: await listAttachments(ctx.deps.database, id, { internal }),
 		};

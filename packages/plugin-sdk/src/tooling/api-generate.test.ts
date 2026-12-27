@@ -87,6 +87,27 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("lets setup act for somebody else, as it can in the app", async () => {
+		const seen: unknown[] = [];
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				const note = async () => void seen.push(ctx.actor());
+				await note();
+				await ctx.asUser("ada", note);
+				await ctx.asAnonymous(note);
+				await ctx.asSystem(note);
+			},
+		};
+		await setupRegistrations(ID, "1.0.0", entry);
+		expect(seen).toEqual([
+			{ kind: "system" },
+			{ kind: "user", id: "ada" },
+			{ kind: "anonymous" },
+			{ kind: "system" },
+		]);
+	});
+
 	it("reports a setup that throws, naming the plugin", async () => {
 		const entry: SetupEntry = {
 			actions: {},

@@ -1,4 +1,9 @@
-import { ActionAbort, type PluginDb, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	type PluginDb,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -14,6 +19,7 @@ import {
 	type PluginTransaction,
 } from "./actions.ts";
 import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
+import { acting } from "./acting.ts";
 
 useLocale("en");
 
@@ -51,6 +57,7 @@ function fixture(
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
+		asSystem: (fn) => fn(),
 		enqueue: vi.fn(async () => null),
 		cancelQueued: vi.fn(async () => 0),
 	});
@@ -118,6 +125,20 @@ describe("calling an action", () => {
 		);
 	});
 
+	it("runs the handler and its transaction for the caller, with the caller's groups", async () => {
+		const seen: unknown[] = [];
+		const { transact, run } = fixture({
+			handler: () => void seen.push(acting.current()),
+		});
+		transact.mockImplementationOnce(async (plugin, fn) => {
+			seen.push(acting.current());
+			return runTransaction(plugin, fn);
+		});
+		await run({ id: "a" });
+		expect(seen).toEqual([USER, USER]);
+		expect(acting.current()).toEqual({ kind: "system" });
+	});
+
 	it("refuses an unknown or inactive action as invalid input, before anything runs", async () => {
 		const { handler, transact, run } = fixture();
 		await expect(
@@ -172,6 +193,18 @@ describe("calling an action", () => {
 			status: 409,
 			body: { code: "action-refused", message: "The calendar is full." },
 		});
+	});
+
+	it("answers a handler that may not do something for its caller as a missing permission", async () => {
+		const { run } = fixture({
+			handler: () => {
+				throw new AccessDenied();
+			},
+		});
+		await expect(run({ id: "a" })).rejects.toMatchObject({ status: 403 });
+		await expect(run({ id: "a" }, { kind: "anonymous" })).rejects.toMatchObject(
+			{ status: 401 },
+		);
 	});
 
 	it("lets any other failure of a handler through unchanged", async () => {

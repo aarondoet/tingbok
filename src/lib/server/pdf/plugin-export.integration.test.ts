@@ -1,6 +1,6 @@
 /**
  * `pluginPdf` (`ctx.protocols.exportPdf`) against PostgreSQL: the protocol's text is read through the
- * protocol access, the actor is resolved, and the export rules decide what comes back. Rendering goes to
+ * protocol access, and the export rules decide what comes back. Rendering goes to
  * a fake pool (the Chromium pool has its own tests); the policy answers the two permissions the export
  * checks.
  */
@@ -81,20 +81,30 @@ First note body
 
 const READER = "00000000-0000-4000-8000-0000000000d1";
 const MEMBER = "00000000-0000-4000-8000-0000000000b1";
-const ENDED = "00000000-0000-4000-8000-0000000000c1";
 const UNSAVED = "00000000-0000-4000-8000-0000000000e1";
 
-/** The groups each account holds; an account not listed has ended its session. */
-const groupsOf: Record<string, string[]> = {
-	[READER]: ["readers"],
-	[MEMBER]: ["members"],
-	[UNSAVED]: ["members"],
+const AS_READER: Actor = {
+	kind: "user",
+	id: READER,
+	groups: new Set(["readers"]),
 };
+const AS_MEMBER: Actor = {
+	kind: "user",
+	id: MEMBER,
+	groups: new Set(["members"]),
+};
+const AS_UNSAVED: Actor = { ...AS_MEMBER, id: UNSAVED } as Actor;
 
-/** The two permissions the export checks: anyone reads the public version, groups read the internal one. */
+/** The two permissions the export checks: a visitor and the members read the public version, readers the internal one. */
 const policy = {
 	can(actor: Actor, permission: string) {
-		if (permission === "core:protocol.read") return true;
+		if (permission === "core:protocol.read") {
+			return (
+				actor.kind === "anonymous" ||
+				actor.kind === "system" ||
+				(actor.kind === "user" && actor.groups.size > 0)
+			);
+		}
 		if (permission === "core:protocol.read-internal") {
 			return (
 				actor.kind === "system" ||
@@ -108,12 +118,6 @@ const policy = {
 const access = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: {
-		current: async (userId: string) =>
-			groupsOf[userId] === undefined
-				? { kind: "ended" as const, reason: "expired" as const }
-				: { kind: "groups" as const, groups: new Set(groupsOf[userId]) },
-	},
 } as unknown as ProtocolAccessDeps;
 
 const storage = {
@@ -197,32 +201,20 @@ async function refusalOf(promise: Promise<unknown>): Promise<number> {
 describe("pluginPdf", () => {
 	it("renders the public version by default, as a file named after the protocol", async () => {
 		const { id, slug } = await protocolWith(SOURCE);
-		const file = await pluginPdf(deps, id, {}, { kind: "user", id: MEMBER });
+		const file = await pluginPdf(deps, id, {}, AS_MEMBER);
 		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
 	});
 
 	it("renders the internal version for a reader with the internal permission", async () => {
 		const { id, slug } = await protocolWith(SOURCE);
-		const file = await pluginPdf(
-			deps,
-			id,
-			{ version: "internal" },
-			{ kind: "user", id: READER },
-		);
+		const file = await pluginPdf(deps, id, { version: "internal" }, AS_READER);
 		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
 	});
 
 	it("refuses the internal version to a user without the internal permission", async () => {
 		const { id } = await protocolWith(SOURCE);
 		expect(
-			await refusalOf(
-				pluginPdf(
-					deps,
-					id,
-					{ version: "internal" },
-					{ kind: "user", id: MEMBER },
-				),
-			),
+			await refusalOf(pluginPdf(deps, id, { version: "internal" }, AS_MEMBER)),
 		).toBe(403);
 	});
 
@@ -236,21 +228,12 @@ describe("pluginPdf", () => {
 
 	it("renders the block the id names, and nothing for an unknown block", async () => {
 		const { id, slug } = await protocolWith(BLOCKS);
+		expect(await pluginPdf(deps, id, { blockRef: "N-1" }, AS_MEMBER)).toEqual({
+			bytes: PDF,
+			filename: `${slug}-N-1.pdf`,
+		});
 		expect(
-			await pluginPdf(
-				deps,
-				id,
-				{ blockRef: "N-1" },
-				{ kind: "user", id: MEMBER },
-			),
-		).toEqual({ bytes: PDF, filename: `${slug}-N-1.pdf` });
-		expect(
-			await pluginPdf(
-				deps,
-				id,
-				{ blockRef: "N-9" },
-				{ kind: "user", id: MEMBER },
-			),
+			await pluginPdf(deps, id, { blockRef: "N-9" }, AS_MEMBER),
 		).toBeUndefined();
 	});
 
@@ -260,29 +243,22 @@ describe("pluginPdf", () => {
 				deps,
 				"00000000-0000-4000-8000-0000000000f0",
 				{},
-				{ kind: "user", id: MEMBER },
+				AS_MEMBER,
 			),
 		).toBeUndefined();
 	});
 
-	it("refuses a user whose groups have ended, a user without an id, and a token", async () => {
+	it("refuses a user the type is closed to, and an API key without the scope", async () => {
 		const { id } = await protocolWith(SOURCE);
-		expect(
-			await refusalOf(pluginPdf(deps, id, {}, { kind: "user", id: ENDED })),
-		).toBe(403);
-		expect(await refusalOf(pluginPdf(deps, id, {}, { kind: "user" }))).toBe(
-			403,
-		);
-		expect(
-			await refusalOf(pluginPdf(deps, id, {}, { kind: "token", id: "t" })),
-		).toBe(403);
+		const outsider: Actor = { kind: "user", id: "u-out", groups: new Set() };
+		expect(await refusalOf(pluginPdf(deps, id, {}, outsider))).toBe(403);
+		const key: Actor = { kind: "token", id: "t", scopes: new Set() };
+		expect(await refusalOf(pluginPdf(deps, id, {}, key))).toBe(403);
 	});
 
 	it("renders for a user without an account row, in the default language", async () => {
 		const { id } = await protocolWith(SOURCE);
-		expect(
-			await pluginPdf(deps, id, {}, { kind: "user", id: UNSAVED }),
-		).toBeDefined();
+		expect(await pluginPdf(deps, id, {}, AS_UNSAVED)).toBeDefined();
 	});
 });
 
@@ -326,14 +302,15 @@ describe("pluginStoredExport", () => {
 	};
 	const read = (
 		protocolId: string,
-		over: { kind?: string; pluginId?: string; actor?: Actor["kind"] } = {},
+		over: { kind?: string; pluginId?: string; actor?: Actor } = {},
 		from = holding,
 	) =>
-		pluginStoredExport(from, over.pluginId ?? "test:sheets", {
-			protocolId,
-			kind: over.kind ?? KIND,
-			actor: { kind: over.actor ?? "anonymous" },
-		});
+		pluginStoredExport(
+			from,
+			over.pluginId ?? "test:sheets",
+			{ protocolId, kind: over.kind ?? KIND },
+			over.actor ?? { kind: "anonymous" },
+		);
 
 	it("serves a plugin's own file of a published protocol", async () => {
 		const { id, slug } = await published();
@@ -358,7 +335,13 @@ describe("pluginStoredExport", () => {
 			loadPolicy: async () => ({ can: () => false }) as unknown as Policy,
 		};
 		expect(await refusalOf(read(id, {}, closed))).toBe(401);
-		expect(await refusalOf(read(id, { actor: "system" }, closed))).toBe(403);
-		expect(await refusalOf(read(id, { actor: "token" }))).toBe(403);
+		expect(
+			await refusalOf(read(id, { actor: { kind: "system" } }, closed)),
+		).toBe(403);
+		expect(
+			await refusalOf(
+				read(id, { actor: { kind: "token", id: "t", scopes: new Set() } }),
+			),
+		).toBe(403);
 	});
 });

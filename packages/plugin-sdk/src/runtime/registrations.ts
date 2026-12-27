@@ -110,6 +110,8 @@ export type RegistrationDeps = {
 	isActive(plugin: PluginId): boolean;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
+	/** Runs a job's handler at system level (`acting.ts`). */
+	asSystem<T>(fn: () => T): T;
 	/** Cancels the queued jobs of one job under a key (`jobs().cancelQueued`). */
 	cancelQueued(name: JobName, key: string): Promise<number>;
 	/** The queue's enqueue (`jobs().enqueue`): the job's name, payload and options. */
@@ -386,7 +388,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 						handler: async (data) => {
 							// A job of a plugin that was disabled since it was queued does nothing.
 							if (!active(plugin)) return;
-							await handler(data as never);
+							await deps.asSystem(() => handler(data as never));
 						},
 					};
 					jobs.set(full, { plugin, name: full as JobName, definition });

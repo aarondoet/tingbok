@@ -61,7 +61,7 @@ export default definePlugin({
 		optional: {
 			"builtin:people": "^0.6.0",
 			"builtin:attendance": ">=0.6.0 <0.8.0",
-			"builtin:printer": "^0.2.0",
+			"builtin:printer": "^0.3.0",
 			"builtin:search": ">=0.1.0 <0.3.0",
 		},
 	},

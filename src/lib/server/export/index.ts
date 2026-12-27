@@ -1,4 +1,5 @@
 /** Exports (ADR 0073): the instance's dependencies, its datasets and the service. Import from here. */
+import { acting } from "#lib/plugin-runtime/acting.ts";
 import { createDatasetRunner } from "@tingbok/plugin-sdk/runtime/server";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { m } from "#lib/i18n/generated/messages.js";
@@ -64,7 +65,8 @@ export const instanceDatasets = createDatasetRunner({
 	transact: (source, fn) =>
 		source === "core"
 			? db().transaction((tx) => fn(tx as unknown as PluginDb))
-			: runInPluginTransaction(source, fn),
+			: acting.asSystem(() => runInPluginTransaction(source, fn)),
+	bind: acting.bind,
 	reasons: {
 		invalid: m.ui_dataset_record_invalid,
 		duplicate: m.ui_dataset_record_duplicate,

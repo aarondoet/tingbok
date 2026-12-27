@@ -47,7 +47,10 @@ export interface SearchEntryInput {
 	badges?: { label: I18nKey; icon: string }[];
 }
 
-/** The search plugin's public server API. */
+/**
+ * The search plugin's public server API. Everything but `toPlainText` needs the system level, which hooks, events
+ * and jobs have: what is written there is found by others.
+ */
 export interface SearchExports {
 	/** Registers a kind (idempotent). The id must start with the calling plugin's id. */
 	registerSourceKind(kind: SearchSourceKind): Promise<void>;

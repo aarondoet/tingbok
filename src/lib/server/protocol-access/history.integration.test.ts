@@ -54,7 +54,6 @@ const policy = createPolicy({
 const deps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: { current: async () => ({ kind: "groups", groups: new Set() }) },
 };
 const actorWith = (...groups: string[]): Actor => ({
 	kind: "user",

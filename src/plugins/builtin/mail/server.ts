@@ -1,4 +1,4 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import { defineServer, requireSystem } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { registerDatasets } from "./datasets.ts";
@@ -288,7 +288,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, ...form }, { db, actor }) => {
+			handler: async ({ typeId, ...form }, { db }) => {
 				const invalid = form.recipients.flatMap(({ target }, index) =>
 					parseTarget(target) === undefined ? [index] : [],
 				);
@@ -305,7 +305,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return {
 					invalid,
@@ -417,6 +416,7 @@ export default defineServer({
 		const api: MailExports = {
 			isConfigured: async () => (await deps().smtp()) !== undefined,
 			sendMail: async (input: SendMailInput) => {
+				requireSystem(ctx, "sendMail");
 				await ensurePurge();
 				if (
 					input.idempotencyKey.trim() === "" ||

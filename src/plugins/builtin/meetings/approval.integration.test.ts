@@ -1,4 +1,9 @@
-import { ActionAbort, definePlugin, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	definePlugin,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -8,7 +13,15 @@ import {
 } from "@tingbok/plugin-sdk/testing";
 import * as v from "valibot";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+	onTestFinished,
+} from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import type { MotionDecision } from "../motions/types.ts";
@@ -120,6 +133,12 @@ const fakeMotions: TestPlugin = {
 	} as never,
 };
 
+const board = {
+	id: BOARD,
+	name: "Board",
+	shortName: "Board",
+	anonymousRead: false,
+};
 const database = await useTestDatabase();
 const host: TestHost = await createTestHost({
 	plugins: [
@@ -132,10 +151,7 @@ const host: TestHost = await createTestHost({
 	],
 	database: databaseFromEnv(database.env),
 	protocols,
-	types: [
-		{ id: BOARD, name: "Board", shortName: "Board" },
-		{ id: CLUB, name: "Club", shortName: "Club" },
-	],
+	types: [board, { id: CLUB, name: "Club", shortName: "Club" }],
 });
 afterAll(() => host.close());
 
@@ -382,6 +398,9 @@ describe("setting the approval by hand", () => {
 	});
 
 	it("refuses a protocol the editor may not read", async () => {
+		// Visitors read the published minutes, and not the draft that approves them.
+		board.anonymousRead = true;
+		onTestFinished(() => void (board.anonymousRead = false));
 		const refused = call(
 			"setApproval",
 			{
@@ -393,15 +412,12 @@ describe("setting the approval by hand", () => {
 			{ kind: "anonymous" },
 		);
 		await expectRefused(refused, "protocol");
-		expect(
-			(
-				await call<{ protocols: unknown[] }>(
-					"approvalForm",
-					{ protocolId: MINUTES.id },
-					{ kind: "anonymous" },
-				)
-			).protocols,
-		).toEqual([]);
+		const { protocols: offered } = await call<{
+			protocols: { protocolId: string }[];
+		}>("approvalForm", { protocolId: MINUTES.id }, { kind: "anonymous" });
+		const ids = offered.map(({ protocolId }) => protocolId);
+		expect(ids).toContain(LATER.id);
+		expect(ids).not.toContain(NEXT.id);
 	});
 });
 
@@ -437,7 +453,7 @@ describe("the approval motion", () => {
 				approvingProtocolId: NEXT.id,
 			},
 		]);
-		expect((await audit())[0]).toMatchObject({ actor_kind: "system" });
+		expect((await audit())[0]).toMatchObject({ actor_kind: null });
 
 		// The same decision again keeps the approval as it is, staleness included.
 		MINUTES.publicText = "## Changed\n";
@@ -700,7 +716,20 @@ describe("the circulation export", () => {
 			state: "circulation",
 			stale: false,
 		});
-		expect((await audit()).at(-1)).toMatchObject({ actor_kind: "system" });
+		expect((await audit()).at(-1)).toMatchObject({ actor_kind: null });
+	});
+});
+
+describe("the circulation export for a user", () => {
+	it("refuses somebody who may not edit the protocol, and changes nothing", async () => {
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		const before = (await form()).approval;
+		await expect(
+			host.as({ kind: "user", id: "reader" }, () =>
+				api.approveByCirculation(MINUTES.id, "Mine"),
+			),
+		).rejects.toThrow(AccessDenied);
+		expect((await form()).approval).toEqual(before);
 	});
 });
 

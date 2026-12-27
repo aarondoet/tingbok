@@ -1,4 +1,4 @@
-import { defineServer } from "@tingbok/plugin-sdk";
+import { defineServer, requireSystem } from "@tingbok/plugin-sdk";
 import type { PluginDb, PluginExports } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq } from "drizzle-orm";
@@ -238,9 +238,9 @@ export default defineServer({
 				if (summary === undefined) {
 					return { live: false, canEdit: false, ballots: [] };
 				}
-				const canEdit = await ctx.access.canEdit(actor, protocol);
+				const canEdit = await ctx.access.canEdit(protocol);
 				const readsAll =
-					canEdit || (await ctx.access.canReadInternal(actor, protocol));
+					canEdit || (await ctx.access.canReadInternal(protocol));
 				const personId = await personOf(actor);
 				const ballots: BallotView[] = [];
 				for (const loaded of await loadBallots(db, { protocolId: protocol })) {
@@ -350,7 +350,6 @@ export default defineServer({
 					action: "ballot.opened",
 					subject: protocol,
 					data: { motion, mode },
-					actor,
 				});
 				return {};
 			},
@@ -458,7 +457,6 @@ export default defineServer({
 							mode: result.ballot.mode,
 							votes: compactOf(countsOf(result.ballot)),
 						},
-						actor,
 					});
 				}
 				return { outcome: result.outcome };
@@ -490,7 +488,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "ballot.cancelled",
 					subject: input.protocol,
-					actor,
 				});
 				return { outcome: "done" };
 			},
@@ -544,7 +541,6 @@ export default defineServer({
 						? {}
 						: { weightedVotes: row.weightedVotes }),
 					...(row.voteTime === null ? {} : { time: row.voteTime }),
-					actor: { kind: "system" },
 				});
 				if (found) written = "written";
 			}
@@ -564,7 +560,9 @@ export default defineServer({
 			protocol: "protocol",
 			handler: async (input, { db }) => ({
 				written:
-					(await isOf(db, input)) && (await writeResult(db, input.ballot)),
+					(await isOf(db, input)) &&
+					// The voters decided: the result is written the same whoever asks for it.
+					(await ctx.asSystem(() => writeResult(db, input.ballot))),
 			}),
 		});
 
@@ -618,8 +616,11 @@ export default defineServer({
 			};
 		};
 
+		// Only the plugin that runs a vote knows who may open it, vote in it and read it.
+		const engine = () => requireSystem(ctx, "The ballot engine");
 		const exported: BallotsExports = {
 			open: async ({ ref, ...input }) => {
+				engine();
 				const ballotId = await ctx.db.transaction(async (tx) => {
 					const id = await openBallot(tx, ctx.secrets, {
 						...input,
@@ -636,20 +637,33 @@ export default defineServer({
 				return { ballotId };
 			},
 			get: async (ballotId) => {
+				engine();
 				const [loaded] = await loadBallots(ctx.db, { ballotId });
 				return loaded === undefined ? undefined : summaryOf(loaded);
 			},
-			vote: (input) => ctx.db.transaction((tx) => voteNamed(tx, input)),
-			issue: (input) =>
-				ctx.db.transaction((tx) => issuePapers(tx, ctx.secrets, input)),
-			cast: (input) => ctx.db.transaction((tx) => castPaper(tx, input)),
-			close: async (ballotId) =>
-				(
-					await ctx.db.transaction((tx) =>
-						close(tx, { ballotId, now: Temporal.Now.instant() }),
-					)
-				).outcome,
-			cancel: (ballotId) => ctx.db.transaction((tx) => cancel(tx, ballotId)),
+			vote: async (input) => {
+				engine();
+				return ctx.db.transaction((tx) => voteNamed(tx, input));
+			},
+			issue: async (input) => {
+				engine();
+				return ctx.db.transaction((tx) => issuePapers(tx, ctx.secrets, input));
+			},
+			cast: async (input) => {
+				engine();
+				return ctx.db.transaction((tx) => castPaper(tx, input));
+			},
+			close: async (ballotId) => {
+				engine();
+				const result = await ctx.db.transaction((tx) =>
+					close(tx, { ballotId, now: Temporal.Now.instant() }),
+				);
+				return result.outcome;
+			},
+			cancel: async (ballotId) => {
+				engine();
+				return ctx.db.transaction((tx) => cancel(tx, ballotId));
+			},
 		};
 		return exported;
 	},

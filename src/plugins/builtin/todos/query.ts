@@ -7,29 +7,23 @@ import { handleResolver, type People } from "./assignees.ts";
 import type { AppearanceEntry, OccurrenceRow, Stored } from "./service.ts";
 import { type Rights, type TodoView, viewOf } from "./view.ts";
 
-export type Actor = {
-	kind: "user" | "token" | "system" | "anonymous";
-	id?: string;
-};
-
 /** The checks a list of todos needs: who may read a protocol, and its internal parts. */
 export type ReadAccess = Pick<
 	ServerContext["access"],
 	"canRead" | "canReadInternal"
 >;
 
-/** What the actor may read of each protocol, asked once per protocol. */
+/** What whoever the code acts for may read of each protocol, asked once per protocol. */
 export async function rightsFor(
 	access: ReadAccess,
-	actor: Actor,
 	protocolIds: Iterable<string>,
 ): Promise<(protocolId: string) => Rights> {
 	const rights = new Map<string, Rights>();
 	for (const protocolId of new Set(protocolIds)) {
-		const read = await access.canRead(actor, protocolId);
+		const read = await access.canRead(protocolId);
 		rights.set(protocolId, {
 			read,
-			internal: read && (await access.canReadInternal(actor, protocolId)),
+			internal: read && (await access.canReadInternal(protocolId)),
 		});
 	}
 	return (protocolId) =>
@@ -41,16 +35,14 @@ export interface VisibleTodo {
 	view: TodoView<OccurrenceRow, AppearanceEntry>;
 }
 
-/** The todos the actor may see, each with what they see of it. */
+/** The todos whoever the code acts for may see, each with what they see of it. */
 export async function visibleTodos(
 	access: ReadAccess,
-	actor: Actor,
 	stored: Iterable<Stored>,
 ): Promise<VisibleTodo[]> {
 	const all = [...stored];
 	const rights = await rightsFor(
 		access,
-		actor,
 		all.flatMap((entry) => entry.appearances.map((a) => a.protocolId)),
 	);
 	return all.flatMap((entry) => {

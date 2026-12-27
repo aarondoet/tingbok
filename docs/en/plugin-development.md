@@ -260,14 +260,44 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 **Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.
 
+## Whose rights your code has
+
+Your code always acts for somebody, and `ctx.protocols`, `ctx.types`, `ctx.access`, `ctx.permissions` and the exports of other plugins give it what that somebody may do. You pass no user to them. `ctx.actor()` says who it is.
+
+| Code | Acts for |
+| --- | --- |
+| Actions, routes, page loads, availability answers | the caller: a user, an API key or a visitor |
+| `disclose` of a dataset | the user who exports |
+| The loader of `ctx.cache.cached` | a visitor, because everybody shares the value |
+| Hooks, events, jobs, the other dataset handlers, `setup` | the system, which may do everything |
+
+A read answers a caller without the rights as if the thing did not exist. A write throws `AccessDenied`, which the host answers with 403.
+
+Change it on purpose, for the one step that needs it:
+
+- **`ctx.asSystem(fn)`** runs `fn` at system level. Check first what the caller may ask for, and return no more than they may see. Search for `asSystem(` when you review a plugin.
+- **`ctx.asUser(id, fn)`** lets a job or a webhook act for a user, with their current groups. It works only at system level.
+- **`ctx.asAnonymous(fn)`** runs `fn` as a visitor, for a text that everybody gets.
+
+```ts
+ctx.jobs.define("digest", async ({ userId }) => {
+	const types = await ctx.asUser(userId, () => ctx.types.readable());
+	// …
+});
+```
+
+A hook runs at system level even when a user caused it. When its payload names an `actor` and the answer is for them, use `forActor(ctx, actor)(fn)` from the SDK.
+
+**Your own exports** run for whoever the calling plugin's code acts for, so check with the same services: answer `undefined` or an empty list for what the caller may not read. An export that only its caller can judge, such as sending a mail, starts with `requireSystem(ctx, "Sending a mail")`; the other plugin then checks its user and calls it in `asSystem`.
+
 ## Protocols, access and other plugins
 
 - `manifest.syntax` is one syntax contribution or a list of them, for a plugin that declares several block types. `syntaxContributions(manifest)` reads either.
-- `ctx.access.canRead(actor, protocolId)` and `canReadInternal` say what an actor may read. Ask both before returning anything from a protocol. `canEdit` says whether the actor may edit the protocol (`core:protocol.edit`, also while its text is frozen), for a route or a handler that treats editors differently. An action that only editors may call names the permission instead.
-- `ctx.protocols.readAgenda(protocolId)` lists the agenda items with their public-safe titles, and `ctx.protocols.appendToItem({ protocolId, anchor, markdown, actor })` appends Markdown to one of them as a structured edit.
+- `ctx.access.canRead(protocolId)`, `canReadInternal` and `canEdit` say what whoever the code acts for may do. `ctx.protocols` already leaves out what they may not read; ask before you return something your plugin stored from a protocol. `canEdit` stands for `core:protocol.edit`, also while the text is frozen, for a route or a handler that treats editors differently. An action that only editors may call names the permission instead.
+- `ctx.protocols.readAgenda(protocolId)` lists the agenda items with their public-safe titles, and `ctx.protocols.appendToItem({ protocolId, anchor, markdown })` appends Markdown to one of them as a structured edit.
 - `ctx.time.getTimezone({ protocolId, typeId, userId })` answers with the time zone of a protocol, a meeting type or a user. Each id is optional; give all you know, because the `time.timezone` hook of another plugin decides by them. Without an answer from a hook it is the zone of the instance.
 - `ProtocolSummary.draftedAt` is when a protocol first became a draft.
-- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Ask `ctx.access.canRead({ kind: "anonymous" }, id)` before you show one: a `permission.check` hook may refuse it.
+- `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Call it in `ctx.asAnonymous` for a public list: that leaves out what a `permission.check` hook refuses to visitors.
 - `ctx.seo.indexing(page)` is the decision whether search engines may list a page, after every setting and hook. Leave out of a public list what may not be listed. `ctx.seo.site()` gives the name of the site.
 - `builtin:people` shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
 
@@ -282,7 +312,7 @@ const entries = await ctx.cache.cached("entries", loadEntries, {
 ctx.hooks.after("protocol.publish", () => ctx.cache.invalidate(ctx.db, "feeds"));
 ```
 
-An `after` handler runs a moment after the change, so a cached value can be that much behind. Never decide with it what someone may read. A key must not contain unchecked input from a request, or a visitor could fill the memory.
+An `after` handler runs a moment after the change, so a cached value can be that much behind. Never decide with it what someone may read. `load` runs with the rights of a visitor, whoever asks first; use `ctx.asSystem` inside it for more, and then check yourself who may see the value. A key must not contain unchecked input from a request, or a visitor could fill the memory.
 
 ## HTTP routes
 
@@ -418,7 +448,7 @@ export default setup;
 
 ## Navigation availability
 
-`ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate gets the actor (`{ kind, id? }`) and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.
+`ctx.availability.define(name, predicate)` in `defineServer` declares a yes-or-no answer for the signed-in user. The predicate runs for that user, gets them as its argument (`{ kind, id? }`), and runs on every request of the app, so keep it cheap; a predicate that throws, or does not answer `true`, counts as unavailable. The client reads its own answer with `ctx.availability(name)` in `defineClient` and passes it as the `when` of a `ui.navItem`. The answer key is `<plugin>/<name>`; visitors get no answers, and an unknown name is unavailable. The printer's jobs link is the example.
 
 ## Datasets
 
@@ -435,7 +465,7 @@ datasets.register({
 	export: async (ids, { db }) => records,
 	purge: { effect: "delete", run: async (ids, { db, actor, dryRun }) => purgedIds }, // optional
 	import: async (records, { db, actor, dryRun }) => ({ created, updated, unchanged, errors }), // optional
-	disclose: async ({ data }, { db, actor, subject }) => ({ data, others: 0, internal: 0 }), // optional
+	disclose: async ({ data }, { db, subject }) => ({ data, others: 0, internal: 0 }), // optional
 	summarize: ({ data }, options) =>
 		summarySection(m.note({}, options), [[m.note_title({}, options), data.title]]), // optional, Markdown
 	title: (record) => record.data.title, // optional, a short name for lists
@@ -453,7 +483,7 @@ datasets.register({
 
 **The export of a person's data** (on the person card of the People plugin) asks every dataset with the owner kind `person` or `user` for the records of one person. The file is given to that person, so the dataset decides what may be in it:
 
-- **`disclose(record, { db, actor, subject })`** answers `{ data, others, internal }`. `subject` holds every id of the person (`person` and `user`). Remove everything that names someone else and count it in `others`. Remove text that `actor`, the user who exports, may not read (ask `ctx.access.canReadInternal`) and count it in `internal`. The data must still match `schema`, so make a field you may remove nullable. A dataset without `disclose` is named as not included, and its records are never passed on.
+- **`disclose(record, { db, subject })`** answers `{ data, others, internal }`. `subject` holds every id of the person (`person` and `user`). Remove everything that names someone else and count it in `others`. It runs for the user who exports: remove text they may not read (ask `ctx.access.canReadInternal`) and count it in `internal`. The data must still match `schema`, so make a field you may remove nullable. A dataset without `disclose` is named as not included, and its records are never passed on.
 - **`summarize(record, options)`** gets the disclosed record and answers Markdown for the person. Pass `options` (`locale` and `timeZone`) on to your message functions. `summarySection(title, fields)` from the SDK writes a heading and one line per field, leaves out empty values and escapes the text.
 
 **Retention** offers rules by age for every dataset with a `purge`, so think about `at` and the effect. A dataset with the owner kind `meetingType` gets rules per meeting type. A record that lists a protocol under a legal hold is not purged, and a person whom a dataset lists as an owner is not forgotten by a rule.
@@ -463,8 +493,8 @@ datasets.register({
 - `all()` lists the datasets of core (`core/<name>`) and of the running plugins, with what each supports.
 - `list(key, query)` and `export(key, ids)` answer references and records.
 - `titles(key, ids)` answers a short name per record: the dataset's `title`, or the id.
-- `disclose(key, { ids, subject, actor, locale, timeZone })` answers the records of these ids as the subject may get them, with `others`, `internal` and the `summary`. It leaves out records that do not belong to the subject and throws for a dataset without `disclose` (`discloses` in `all()`).
-- `purge(key, { ids, actor, dryRun })` answers the ids that were changed. The host writes an audit entry for a purge that changed something.
+- `disclose(key, { ids, subject, locale, timeZone })` answers the records of these ids as the subject may get them, with `others`, `internal` and the `summary`. It leaves out records that do not belong to the subject and throws for a dataset without `disclose` (`discloses` in `all()`).
+- `purge(key, { ids, dryRun })` answers the ids that were changed. The host writes an audit entry for a purge that changed something.
 
 Each call has a transaction of its own on the connection of the dataset's owner. It is never atomic with your own writes, so make every step repeatable.
 
@@ -485,7 +515,7 @@ They check paging without repeats, the age and owner filters, the export against
 
 ## Signatures
 
-The SDK takes one options object instead of three or more positional arguments, so a parameter can be added later without breaking a call. A call names what it passes, for example `ctx.protocols.editFrontMatter({ protocolId, key, change, actor })` and `ctx.permissions.allows({ actor, permission, groups })`. Two positional arguments are used only when both are required and of different kinds, such as a name and a payload.
+The SDK takes one options object instead of three or more positional arguments, so a parameter can be added later without breaking a call. A call names what it passes, for example `ctx.protocols.editFrontMatter({ protocolId, key, change })` and `ctx.permissions.allows({ permission, groups })`. Two positional arguments are used only when both are required and of different kinds, such as a name and a payload.
 
 ## Settings forms
 
@@ -622,7 +652,7 @@ Users suppress your diagnostics like core ones, with the forms of the syntax ref
 
 The testkit checks these rules through the host's document engine: `conformanceChecks({ …, syntax })` takes a `SyntaxHarness` (lint, parse, serialize, the samples and the context), which the host supplies. It fails a rule outside the namespace, a rule without a check or `lintBody`, a rule whose check is not pure, a diagnostic that no suppression form reaches, a critical diagnostic that a suppression takes effect on, and a quick fix that does not remove its diagnostic.
 
-**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system actor only), and the check fails when a handler returns the marker. A plugin that reads `version: "internal"` must filter for readers without internal read (`ctx.access.canReadInternal`). `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` names the accounts that read internal parts and the ones that edit (`ctx.access`).
+**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system level only), and the check fails when a handler returns the marker. A plugin that reads in `ctx.asSystem` must filter for its caller. `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` names the accounts that read internal parts and the ones that edit. `host.as(actor, fn)` runs a call for somebody, such as an export; without it a call runs as the system.
 
 ## Sample plugins
 

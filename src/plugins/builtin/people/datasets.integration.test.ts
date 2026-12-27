@@ -173,13 +173,14 @@ it("discloses a person's own record and memberships only", async () => {
 			})
 			.where(eq(person.id, "P-1"));
 		const disclosed = async (name: string, user: string[]) => {
-			const [record] = await host.datasets.disclose(`${ID}/${name}`, {
-				ids: ["P-1", "g-1"],
-				subject: { person: ["P-1"], user },
-				actor: { kind: "user", id: "u-admin" },
-				locale: "en",
-				timeZone: "UTC",
-			});
+			const [record] = await host.as({ kind: "user", id: "u-admin" }, () =>
+				host.datasets.disclose(`${ID}/${name}`, {
+					ids: ["P-1", "g-1"],
+					subject: { person: ["P-1"], user },
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			);
 			return record!;
 		};
 		const own = await disclosed("people", ["u-ada"]);
@@ -211,13 +212,14 @@ it("discloses a person's own record and memberships only", async () => {
 it("says nothing about who created a record the system created, or one already cleared", async () => {
 	const { host } = await setup();
 	try {
-		const [record] = await host.datasets.disclose(`${ID}/people`, {
-			ids: ["P-2"],
-			subject: { person: ["P-2"] },
-			actor: { kind: "system" },
-			locale: "en",
-			timeZone: "UTC",
-		});
+		const [record] = await host.as({ kind: "system" }, () =>
+			host.datasets.disclose(`${ID}/people`, {
+				ids: ["P-2"],
+				subject: { person: ["P-2"] },
+				locale: "en",
+				timeZone: "UTC",
+			}),
+		);
 		expect(record).toMatchObject({ others: 0, data: { createdBy: "system" } });
 	} finally {
 		await host.close();

@@ -1,4 +1,4 @@
-import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
+import { ActionAbort, defineServer, forActor } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { assigneesOf, handleResolver, mineResolver } from "./assignees.ts";
@@ -29,7 +29,6 @@ import {
 	sendOneOff,
 } from "./notify.ts";
 import {
-	type Actor,
 	byDue,
 	filterTodos,
 	type ReadAccess,
@@ -554,17 +553,19 @@ export default defineServer({
 		 * one, of types whose internal parts the reader may read.
 		 */
 		ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => {
+			const forReader = forActor(ctx, actor);
 			const readable = new Set(
-				(await ctx.types.readableBy(actor)).map((type) => type.id),
+				(await forReader(() => ctx.types.readable())).map((type) => type.id),
 			);
 			const summary = await ctx.protocols.get(protocolId);
 			const startsAt = summary?.date.toString() ?? "";
 			const stored = await load(ctx.db);
-			const rights = await rightsFor(
-				ctx.access,
-				actor,
-				[...stored.values()].flatMap((entry) =>
-					entry.occurrences.map((found) => found.protocolId),
+			const rights = await forReader(() =>
+				rightsFor(
+					ctx.access,
+					[...stored.values()].flatMap((entry) =>
+						entry.occurrences.map((found) => found.protocolId),
+					),
 				),
 			);
 			const occurrences = [...stored.values()].flatMap((entry) =>
@@ -616,7 +617,10 @@ export default defineServer({
 			const typeName = (typeId: string) => {
 				let name = types.get(typeId);
 				if (name === undefined) {
-					name = ctx.protocols.getType(typeId).then((type) => type?.name ?? "");
+					// The type that owns a todo can be another one than the reader's: its name is no secret.
+					name = ctx
+						.asSystem(() => ctx.protocols.getType(typeId))
+						.then((type) => type?.name ?? "");
 					types.set(typeId, name);
 				}
 				return name;
@@ -642,10 +646,9 @@ export default defineServer({
 		// while one is held, can leave concurrent calls waiting for each other.
 		const visible = async (
 			db: typeof ctx.db,
-			actor: Actor,
 			ids?: readonly string[],
 			access: ReadAccess = ctx.access,
-		) => visibleTodos(access, actor, (await load(db, ids)).values());
+		) => visibleTodos(access, (await load(db, ids)).values());
 
 		ctx.actions.define("typeSettings", {
 			...declared.typeSettings,
@@ -670,7 +673,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, own }, { db, actor }) => {
+			handler: async ({ typeId, own }, { db }) => {
 				// `null` clears a value, so the instance's applies; "off" stores no repeat.
 				await ctx.settings.type(typeId).set({
 					reminders: {
@@ -686,7 +689,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return { saved: true };
 			},
@@ -698,7 +700,7 @@ export default defineServer({
 			handler: async (input, { db, actor }) => {
 				const directory = people();
 				const present = presenter();
-				let todos = await visible(db, actor);
+				let todos = await visible(db);
 				const mine = new Map<string, NonNullable<TodoDto["mine"]>>();
 				if (input.scope === "mine") {
 					const user =
@@ -762,8 +764,8 @@ export default defineServer({
 		ctx.actions.define("get", {
 			...declared.get,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) => {
-				const [entry] = await visible(db, actor, [input.id]);
+			handler: async (input, { db }) => {
+				const [entry] = await visible(db, [input.id]);
 				if (entry === undefined) return { places: [] };
 				const present = presenter();
 				const places: PlaceDto[] = [];
@@ -814,9 +816,9 @@ export default defineServer({
 		ctx.actions.define("ofProtocol", {
 			...declared.ofProtocol,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const present = presenter();
-				const todos = (await visible(db, actor)).filter(({ view }) =>
+				const todos = (await visible(db)).filter(({ view }) =>
 					view.places.some((found) => found.protocolId === input.protocolId),
 				);
 				return {
@@ -830,18 +832,17 @@ export default defineServer({
 			db: typeof ctx.db,
 			protocolId: string,
 			attributes: unknown,
-			actor: Actor,
 			access: ReadAccess = ctx.access,
 		) => {
 			const none = { invalid: false, assigneeIgnored: false, todos: [] };
 			const parsed = v.safeParse(todosBlock, attributes);
 			if (!parsed.success) return { ...none, invalid: true };
-			const rights = await rightsFor(access, actor, [protocolId]);
+			const rights = await rightsFor(access, [protocolId]);
 			const summary = await ctx.protocols.get(protocolId);
 			if (!rights(protocolId).read || summary === undefined) return none;
 			const startsAt = summary.date.toString();
 			const { status: statuses, assignee: names, tag, type } = parsed.output;
-			const earlier = (await visible(db, actor, undefined, access)).filter(
+			const earlier = (await visible(db, undefined, access)).filter(
 				({ view }) =>
 					view.occurrences.some(
 						(found) =>
@@ -888,9 +889,10 @@ export default defineServer({
 			const sameType = async (protocolId: string) =>
 				(await ctx.protocols.get(protocolId))?.typeId === typeId;
 			return {
-				canRead: async (actor, protocolId) =>
-					(await sameType(protocolId)) || ctx.access.canRead(actor, protocolId),
-				canReadInternal: async (_actor, protocolId) =>
+				canRead: async (protocolId) =>
+					(await sameType(protocolId)) ||
+					ctx.asAnonymous(() => ctx.access.canRead(protocolId)),
+				canReadInternal: async (protocolId) =>
 					version === "internal" && (await sameType(protocolId)),
 			};
 		};
@@ -902,7 +904,6 @@ export default defineServer({
 				ctx.db,
 				payload.protocolId,
 				payload.attributes,
-				{ kind: "anonymous" },
 				exportAccess(payload.typeId, payload.version),
 			);
 			return invalid ? next() : todosHtml(todos);
@@ -911,17 +912,13 @@ export default defineServer({
 		ctx.actions.define("query", {
 			...declared.query,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) =>
-				queryBlock(db, input.protocolId, input.attributes, actor),
+			handler: async (input, { db }) =>
+				queryBlock(db, input.protocolId, input.attributes),
 		});
 
 		// -- Carry-over -----------------------------------------------------------------------------
 
-		const carried = async (
-			db: typeof ctx.db,
-			protocolId: string,
-			actor: Actor,
-		) => {
+		const carried = async (db: typeof ctx.db, protocolId: string) => {
 			const summary = await ctx.protocols.get(protocolId);
 			if (summary === undefined) return [];
 			const { carryOver } = v.parse(
@@ -934,7 +931,7 @@ export default defineServer({
 				...(carryOver.waiting ? (["waiting"] as const) : []),
 			];
 			const todos = carryCandidates(
-				await visible(db, actor),
+				await visible(db),
 				{
 					id: protocolId,
 					typeId: summary.typeId,
@@ -955,11 +952,11 @@ export default defineServer({
 			...declared.carryOptions,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async (input, { db, actor }) => ({
+			handler: async (input, { db }) => ({
 				agenda: ((await ctx.protocols.readAgenda(input.protocolId)) ?? []).map(
 					({ anchor, title }) => ({ anchor, title }),
 				),
-				count: (await carried(db, input.protocolId, actor)).length,
+				count: (await carried(db, input.protocolId)).length,
 			}),
 		});
 
@@ -967,17 +964,16 @@ export default defineServer({
 			...declared.carryOver,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const agenda = await ctx.protocols.readAgenda(input.protocolId);
 				const item = agenda?.find((entry) => entry.anchor === input.anchor);
 				if (item === undefined) throw new ActionAbort(m.error_agenda_item);
-				const todos = (await carried(db, input.protocolId, actor)).sort(byDue);
+				const todos = (await carried(db, input.protocolId)).sort(byDue);
 				if (todos.length === 0) return { added: 0 };
 				await ctx.protocols.appendToItem({
 					protocolId: input.protocolId,
 					anchor: input.anchor,
 					markdown: carryLines(todos, item),
-					actor,
 				});
 				await ctx.audit.write(db, {
 					action: "todos.carried-over",
@@ -986,7 +982,6 @@ export default defineServer({
 						todos: todos.map((entry) => entry.stored.todo.id),
 						anchor: input.anchor,
 					},
-					actor,
 				});
 				return { added: todos.length };
 			},

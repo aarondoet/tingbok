@@ -40,6 +40,7 @@ registerPermission({
 	label: m.permission_meeting_type_read,
 	uses: [
 		"src/lib/server/api/operations.ts",
+		"src/lib/server/protocol-access/access.ts",
 		"src/routes/(app)/meeting-types/+page.server.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 		"src/routes/(app)/protocols/new/+page.server.ts",
@@ -52,6 +53,7 @@ registerPermission({
 	label: m.permission_protocol_read_internal,
 	impliedBy: ["core:protocol.edit"],
 	uses: [
+		"src/lib/server/api/operations.ts",
 		"src/lib/server/attachments/service.ts",
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/attribution.ts",
@@ -88,6 +90,7 @@ registerPermission({
 	label: m.permission_protocol_create,
 	uses: [
 		"src/lib/remote/protocols.remote.ts",
+		"src/lib/server/protocols/planned.ts",
 		"src/routes/(app)/protocols/+page.server.ts",
 		"src/routes/(app)/protocols/new/+page.server.ts",
 	],
@@ -179,6 +182,7 @@ registerPermission({
 	label: m.permission_protocol_delete,
 	uses: [
 		"src/lib/remote/protocols.remote.ts",
+		"src/lib/server/protocols/planned.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/delete/+page.server.ts",
 	],

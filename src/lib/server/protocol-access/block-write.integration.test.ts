@@ -14,7 +14,7 @@ import { connect } from "../db/client.ts";
 import { corePermissions } from "../permissions/core.ts";
 import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
-import { blockWriter, editBlocksIn } from "./block-write.ts";
+import { editBlocksIn } from "./block-write.ts";
 import { SOURCE_TEXT, readDocument } from "./document.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
 
@@ -49,10 +49,6 @@ const store = createCollabStore({
 	recordAttribution: noop,
 });
 
-const GROUPS: Record<string, string[]> = {
-	[recorder!]: ["member", "recorder"],
-	[member!]: ["member"],
-};
 const policy = createPolicy({
 	registry: buildRegistry([corePermissions]),
 	types: await loadTypeAccess(db),
@@ -61,13 +57,6 @@ const policy = createPolicy({
 const readDeps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: {
-		current: async (userId) => {
-			const groups = GROUPS[userId];
-			if (groups === undefined) throw new Error(`no user ${userId}`);
-			return { kind: "groups", groups: new Set(groups) };
-		},
-	},
 };
 
 // A plugin's block type: its canonical name, a front matter with a range, and a Markdown body.
@@ -219,6 +208,19 @@ describe("editing the blocks of a plugin's type", () => {
 		expect(await sourceOf(id)).toContain("range: P1D");
 	});
 
+	it("writes the body alone and keeps the front matter with its comment", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "```upcoming\nrange: P30D # a month\n```\n");
+		await expect(
+			editBlocksIn(writeDeps, id, "upcoming", () => ({ body: "- One" }), {
+				kind: "system",
+			}),
+		).resolves.toEqual({ changed: true });
+		const text = await sourceOf(id);
+		expect(text).toContain("range: P30D # a month");
+		expect(text).toContain("- One");
+	});
+
 	it("never passes a block of another plugin, nor a block in an internal part", async () => {
 		const id = await newProtocol();
 		await writeSource(
@@ -280,25 +282,7 @@ describe("editing the blocks of a plugin's type", () => {
 		expect(text).toContain("range: [");
 	});
 
-	it("binds the plugin, its registry and the append, so a bound write makes the same edit", async () => {
-		const id = await newProtocol("draft");
-		await writeSource(id, "```upcoming\nrange: P30D\n```\n");
-		const write = blockWriter(
-			readDeps,
-			LISTS,
-			() => registry,
-			store.appendIn,
-			() => {},
-		);
-		expect(
-			await write(id, "upcoming", () => ({ body: "bound" }), {
-				kind: "system",
-			}),
-		).toEqual({ changed: true });
-		expect(await sourceOf(id)).toContain("bound");
-	});
-
-	it("checks a user's permission with their groups, and refuses a frozen protocol and tokens", async () => {
+	it("checks a user's permission, and refuses a frozen protocol and tokens", async () => {
 		const id = await newProtocol();
 		await writeSource(id, "```upcoming\nrange: P7D\n```\n");
 		const change = () => ({ data: { range: "P2D" } });
@@ -307,6 +291,7 @@ describe("editing the blocks of a plugin's type", () => {
 				editBlocksIn(writeDeps, id, "upcoming", change, {
 					kind: "user",
 					id: member!,
+					groups: new Set(["member"]),
 				}),
 				403,
 			),
@@ -316,6 +301,7 @@ describe("editing the blocks of a plugin's type", () => {
 				editBlocksIn(writeDeps, id, "upcoming", change, {
 					kind: "token",
 					id: "k",
+					scopes: new Set(["core:protocol.edit"]),
 				}),
 				403,
 			),
@@ -333,6 +319,7 @@ describe("editing the blocks of a plugin's type", () => {
 			await editBlocksIn(writeDeps, id, "upcoming", change, {
 				kind: "user",
 				id: recorder!,
+				groups: new Set(["member", "recorder"]),
 			}),
 		).toEqual({ changed: true });
 	});

@@ -12,15 +12,8 @@ import {
 } from "#lib/syntax/edit.ts";
 import { frontMatterEdit } from "#lib/syntax/frontmatter-edit.ts";
 import { parse } from "#lib/syntax/parse.ts";
-import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
-import {
-	type FrontMatterActor,
-	type ProtocolWriteDeps,
-	writeProtocol,
-} from "./protocol-write.ts";
-import type { AppendIn } from "./history.ts";
-
-export type { FrontMatterActor };
+import type { Actor } from "../permissions/types.ts";
+import { type ProtocolWriteDeps, writeProtocol } from "./protocol-write.ts";
 
 /** The new value of a key from its current one; `undefined` removes the key. */
 export type FrontMatterChange = (current: unknown) => unknown;
@@ -66,7 +59,7 @@ export function editFrontMatter(
 	protocolId: string,
 	key: string,
 	change: FrontMatterChange,
-	actor: FrontMatterActor,
+	actor: Actor,
 ): Promise<{ changed: boolean }> {
 	return writeProtocol(deps, protocolId, actor, (text, registry) => {
 		const source = text.toString();
@@ -83,29 +76,4 @@ export function editFrontMatter(
 			registry,
 		);
 	});
-}
-
-/**
- * The write as the plugin reader takes it: the same dependencies, with this instance's syntax registry,
- * the collaboration append and the refresh of this instance's open rooms after a commit.
- */
-export function frontMatterWriter(
-	deps: Omit<FrontMatterWriteDeps, "registry" | "appendIn" | "afterCommit">,
-	registry: () => SyntaxRegistry,
-	appendIn: AppendIn,
-	afterCommit: (protocolId: string) => void,
-): (
-	protocolId: string,
-	key: string,
-	change: FrontMatterChange,
-	actor: FrontMatterActor,
-) => Promise<{ changed: boolean }> {
-	return (protocolId, key, change, actor) =>
-		editFrontMatter(
-			{ ...deps, registry, appendIn, afterCommit },
-			protocolId,
-			key,
-			change,
-			actor,
-		);
 }

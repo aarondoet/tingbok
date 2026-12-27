@@ -1,11 +1,5 @@
 import type { OptionChoice } from "./options.ts";
 
-/** An actor as a plugin names it: a user (by id), a token, the system or nobody. */
-export type PrinterActor = {
-	kind: "user" | "token" | "system" | "anonymous";
-	id?: string;
-};
-
 /** A printer a caller may choose: its id, its name, and whether it is the instance's default. */
 export type PrinterChoice = { id: string; name: string; isDefault: boolean };
 
@@ -19,17 +13,18 @@ export type PrintSource = {
 /** The library API of `builtin:printer`, for other plugins (motions print through it). */
 export interface PrinterExports {
 	/**
-	 * Queues the document for a signed-in user on the chosen printer (the default when none is named) and
+	 * Queues the document for the signed-in user the code acts for on the chosen printer (the default when none is named) and
 	 * returns the job's id. Refused when the user may not print there, or the printer is unknown to them.
 	 */
-	printDocument(
-		input: { source: PrintSource; printerId?: string; options?: OptionChoice },
-		actor: PrinterActor,
-	): Promise<string>;
-	/** The printers the actor may print on. Printers the actor's groups exclude are left out. */
-	listPrinters(actor: PrinterActor): Promise<PrinterChoice[]>;
-	/** Whether the actor may print at all (`builtin:printer.print`). */
-	canPrint(actor: PrinterActor): Promise<boolean>;
+	printDocument(input: {
+		source: PrintSource;
+		printerId?: string;
+		options?: OptionChoice;
+	}): Promise<string>;
+	/** The printers whoever the code acts for may print on. Printers their groups exclude are left out. */
+	listPrinters(): Promise<PrinterChoice[]>;
+	/** Whether they may print at all (`builtin:printer.print`). */
+	canPrint(): Promise<boolean>;
 }
 
 declare module "@tingbok/plugin-sdk" {

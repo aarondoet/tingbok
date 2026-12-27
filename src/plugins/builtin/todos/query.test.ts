@@ -6,7 +6,6 @@ describe("the rights of a reader", () => {
 	it("grant nothing for a protocol that was not asked about", async () => {
 		const rights = await rightsFor(
 			{ canRead: async () => true, canReadInternal: async () => true },
-			{ kind: "system" },
 			["a"],
 		);
 		expect(rights("a")).toEqual({ read: true, internal: true });

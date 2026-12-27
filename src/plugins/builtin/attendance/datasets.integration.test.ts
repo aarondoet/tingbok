@@ -128,13 +128,14 @@ it("tells attendees and the represented about themselves alone", async () => {
 			ids: string[],
 			kind: "user" | "system",
 		) =>
-			host.datasets.disclose(KEY, {
-				ids,
-				subject: { person: [person] },
-				actor: { kind },
-				locale: "en",
-				timeZone: "UTC",
-			});
+			host.as({ kind }, () =>
+				host.datasets.disclose(KEY, {
+					ids,
+					subject: { person: [person] },
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			);
 		const none = { from: null, until: null, role: null, weight: null };
 
 		const [attended] = await disclosed("P-2", ["r-1/0"], "system");

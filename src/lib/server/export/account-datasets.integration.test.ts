@@ -53,6 +53,7 @@ const datasets = createDatasetRunner({
 		dataset: (key: string) => entries.get(key),
 	},
 	transact: (_source: "core", fn) => db().transaction((tx) => fn(tx as never)),
+	bind: (fn) => fn,
 	reasons: { invalid: (() => "") as never, duplicate: (() => "") as never },
 });
 
@@ -75,7 +76,6 @@ async function disclosed(
 	return datasets.disclose(key, {
 		ids: [...ids],
 		subject,
-		actor: { kind: "user", id: MAX },
 		locale,
 		timeZone: "UTC",
 	});

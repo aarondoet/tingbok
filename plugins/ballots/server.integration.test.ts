@@ -660,7 +660,6 @@ describe("the end of a vote", () => {
 				motionId: "M-1",
 				votes: { for: ["ada"], against: ["P-2"], abstain: [] },
 				time: voteTime,
-				actor: { kind: "system" },
 			},
 		]);
 		expect((await viewOf(id, EDITOR))!.written).toBe("written");
@@ -831,14 +830,13 @@ describe("the votes of a protocol", () => {
 			(await overview(BEN)).ballots.map(({ motionId }) => motionId),
 		).toEqual(["M-2", "M-1"]);
 		present = [];
-		for (const actor of [READER, VISITOR]) {
+		for (const [actor, seen] of [
+			[READER, { slug: "board-1", live: true }],
+			// To a visitor, a draft does not exist.
+			[VISITOR, { live: false }],
+		] as const) {
 			const answer = await overview(actor);
-			expect(answer).toEqual({
-				slug: "board-1",
-				live: true,
-				canEdit: false,
-				ballots: [],
-			});
+			expect(answer).toEqual({ ...seen, canEdit: false, ballots: [] });
 			const text = JSON.stringify(answer);
 			for (const marker of ALL_INTERNAL_MARKERS) {
 				expect(text).not.toContain(marker);
@@ -1053,7 +1051,6 @@ describe("the export of a person", () => {
 		return seeded.datasets.disclose(KEY, {
 			ids: refs.map(({ id }) => id),
 			subject: { person: [person] },
-			actor: { kind: "system" },
 			locale: "en",
 			timeZone: "UTC",
 		});

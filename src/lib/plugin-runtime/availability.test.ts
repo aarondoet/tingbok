@@ -9,9 +9,10 @@ vi.mock("./instance.ts", () => ({
 const warn = vi.hoisted(() => vi.fn());
 vi.mock("../server/log.ts", () => ({ logger: { warn } }));
 
+import { acting } from "./acting.ts";
 import { availabilityAnswers } from "./availability.ts";
 
-const actor = { kind: "user", id: "u1" } as const;
+const actor = { kind: "user", id: "u1", groups: new Set(["staff"]) } as const;
 
 beforeEach(() => {
 	registered.predicates = [];
@@ -23,8 +24,8 @@ describe("availabilityAnswers", () => {
 		expect(await availabilityAnswers(actor)).toEqual({});
 	});
 
-	it("asks each predicate about the actor, and only a true answer is available", async () => {
-		const ask = vi.fn(() => true);
+	it("asks each predicate for the actor and as the actor, and only a true answer is available", async () => {
+		const ask = vi.fn((asked: unknown) => acting.current() === asked);
 		registered.predicates = [
 			{ key: "builtin:printer/jobs", predicate: ask },
 			{ key: "builtin:one/yes-async", predicate: async () => true },

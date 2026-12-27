@@ -58,7 +58,9 @@ export interface CalendarRef {
 
 /** The exports of `builtin:calendar`, for other plugins (`ctx.plugins.get("builtin:calendar")`). */
 export interface CalendarExports {
-	/** Writes an event for everyone its audience names. Idempotent: the same source key updates the same event. */
+	/**
+	 * Writes an event for everyone its audience names. Only at system level, like the other calls about the events of
+	 * the calling plugin: the plugin decides who may change them. Idempotent: the same source key updates the same event. */
 	upsertEvent(
 		input: CalendarEventInput,
 		context?: TimezoneContext,

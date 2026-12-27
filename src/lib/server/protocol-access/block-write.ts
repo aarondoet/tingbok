@@ -16,12 +16,8 @@ import type { BlockNode } from "#lib/syntax/fences.ts";
 import { parse } from "#lib/syntax/parse.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { serialize } from "#lib/syntax/serialize.ts";
-import {
-	type FrontMatterActor,
-	type ProtocolWriteDeps,
-	writeProtocol,
-} from "./protocol-write.ts";
-import type { AppendIn } from "./history.ts";
+import type { Actor } from "../permissions/types.ts";
+import { type ProtocolWriteDeps, writeProtocol } from "./protocol-write.ts";
 
 /** A block as the plugin's change sees it: its front matter (an object) and its Markdown body. */
 export interface BlockView {
@@ -130,7 +126,7 @@ export function editBlocksIn(
 	protocolId: string,
 	lang: string,
 	change: BlockChange,
-	actor: FrontMatterActor,
+	actor: Actor,
 ): Promise<{ changed: boolean }> {
 	return writeProtocol(deps, protocolId, actor, (text, registry) => {
 		const source = text.toString();
@@ -141,33 +137,4 @@ export function editBlocksIn(
 			registry,
 		);
 	});
-}
-
-/**
- * The write as the plugin reader takes it: bound to the plugin's id, this instance's syntax registry, the
- * collaboration append and the refresh of this instance's open rooms after a commit.
- */
-export function blockWriter(
-	deps: Omit<
-		BlockWriteDeps,
-		"registry" | "appendIn" | "afterCommit" | "pluginId"
-	>,
-	pluginId: string,
-	registry: () => SyntaxRegistry,
-	appendIn: AppendIn,
-	afterCommit: (protocolId: string) => void,
-): (
-	protocolId: string,
-	lang: string,
-	change: BlockChange,
-	actor: FrontMatterActor,
-) => Promise<{ changed: boolean }> {
-	return (protocolId, lang, change, actor) =>
-		editBlocksIn(
-			{ ...deps, pluginId, registry, appendIn, afterCommit },
-			protocolId,
-			lang,
-			change,
-			actor,
-		);
 }

@@ -69,10 +69,6 @@ await database.sql`
 	INSERT INTO "user" (id, name, email, locale) VALUES
 		(${MEMBER_ID}, 'Member', 'member@example.test', 'en'),
 		(${BOARD_ID}, 'Board member', 'board@example.test', 'en')`;
-const GROUPS: Record<string, string[]> = {
-	[MEMBER_ID]: ["member"],
-	[BOARD_ID]: ["member", "board"],
-};
 
 // raw-sql: the test's fixtures are written as an admin would: a meeting type with its access lists, and
 // a second type nobody but admins may read.
@@ -93,16 +89,9 @@ const policy = createPolicy({
 	types: await loadTypeAccess(db),
 	adminGroup: "admin",
 });
-const groups = {
-	current: async (userId: string) => ({
-		kind: "groups" as const,
-		groups: new Set(GROUPS[userId] ?? []),
-	}),
-};
 const deps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups,
 };
 const store = createCollabStore({
 	database: db,

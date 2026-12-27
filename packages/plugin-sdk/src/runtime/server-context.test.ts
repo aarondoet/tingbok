@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { AccessDenied } from "../plugin/errors.ts";
+import { actingContext, type ActorRef, createActing } from "./acting.ts";
 import {
 	buildServerContext,
 	type ContextServices,
@@ -9,6 +11,8 @@ import {
 } from "./server-context.ts";
 
 const id = "fixture:ctx" as PluginId;
+const SYSTEM: ActorRef = { kind: "system" };
+const acting = createActing(SYSTEM);
 
 function services(overrides: Partial<ContextServices> = {}): ContextServices {
 	const registrations = {
@@ -24,6 +28,11 @@ function services(overrides: Partial<ContextServices> = {}): ContextServices {
 	return {
 		id,
 		version: "1.2.3",
+		acting: actingContext(acting, {
+			system: SYSTEM,
+			anonymous: { kind: "anonymous" },
+			user: async (userId) => ({ kind: "user", id: userId }),
+		}),
 		db: vi.fn(() => ({ marker: "db" }) as never),
 		logger: { info: vi.fn() } as never,
 		config: { baseUrl: "https://example.org", timeZone: "Europe/Berlin" },
@@ -56,6 +65,27 @@ describe("the server context", () => {
 		expect(s.localeOf).toHaveBeenCalledWith("user-1");
 		expect(await ctx.time.getTimezone({ userId: "u" })).toBe("Europe/Berlin");
 		expect(s.timeZone).toHaveBeenCalledWith({ userId: "u" });
+	});
+
+	it("tells the plugin who it acts for, without the groups or scopes the host knows, and lets it change that", async () => {
+		const ctx = buildServerContext(services());
+		expect(ctx.actor()).toEqual({ kind: "system" });
+		const ada = {
+			kind: "user",
+			id: "ada",
+			groups: new Set(["board"]),
+		} as const;
+		await acting.run(ada, async () => {
+			expect(ctx.actor()).toEqual({ kind: "user", id: "ada" });
+			expect(await ctx.asSystem(async () => ctx.actor())).toEqual(SYSTEM);
+			expect(await ctx.asAnonymous(async () => ctx.actor())).toEqual({
+				kind: "anonymous",
+			});
+		});
+		expect(await ctx.asUser("bob", async () => ctx.actor())).toEqual({
+			kind: "user",
+			id: "bob",
+		});
 	});
 
 	it("gives the plugin its own environment values, and none when the host gives no values", () => {
@@ -98,28 +128,25 @@ describe("the server context", () => {
 		expect(s.db).toHaveBeenCalledOnce();
 	});
 
-	it("refuses an actor-aware permission check when the host has no permission service", async () => {
+	it("refuses a permission check when the host has no permission service", async () => {
 		const ctx = buildServerContext(services());
 		await expect(
 			ctx.permissions.allows({
-				actor: { kind: "system" },
 				permission: "core:protocol.read" as never,
 			}),
 		).resolves.toBe(false);
 	});
 
-	it("passes an actor-aware permission check, with its groups, to the host", async () => {
+	it("passes a permission check, with its groups, to the host", async () => {
 		const permissionsAllows = vi.fn(async () => true);
 		const ctx = buildServerContext(services({ permissionsAllows }));
 		await expect(
 			ctx.permissions.allows({
-				actor: { kind: "user", id: "u" },
 				permission: "builtin:printer.print" as never,
 				groups: ["board"],
 			}),
 		).resolves.toBe(true);
 		expect(permissionsAllows).toHaveBeenCalledWith({
-			actor: { kind: "user", id: "u" },
 			permission: "builtin:printer.print",
 			groups: ["board"],
 		});
@@ -135,7 +162,7 @@ describe("the server context", () => {
 			access: ["canRead", "canReadInternal", "canEdit"],
 			protocols: ["get", "readText", "listAttachments", "getType", "listIds"],
 			seo: ["indexing", "site"],
-			types: ["readableBy"],
+			types: ["readable", "readers"],
 			users: ["get", "list", "search", "withGroups"],
 			secrets: ["seal", "open"],
 			cache: ["cached", "invalidate"],
@@ -167,12 +194,12 @@ describe("the server context", () => {
 
 	it("lists the meeting types through the host's reader", async () => {
 		const found = [{ id: "t-1", name: "Board", shortName: "bd" }];
-		const types = { readableBy: vi.fn(async () => found) };
+		const types = { readable: vi.fn(async () => found) };
 		const ctx = buildServerContext(services({ types } as never));
-		await expect(
-			ctx.types.readableBy({ kind: "user", id: "u-1" }),
-		).resolves.toEqual(found);
-		expect(types.readableBy).toHaveBeenCalledWith({ kind: "user", id: "u-1" });
+		await expect(ctx.types.readable({ level: "public" })).resolves.toEqual(
+			found,
+		);
+		expect(types.readable).toHaveBeenCalledWith({ level: "public" });
 	});
 
 	it("registers sitemap sources and answers indexing through the host", async () => {
@@ -219,13 +246,8 @@ describe("the server context", () => {
 		const ctx = buildServerContext(services({ protocols, access } as never));
 		await expect(ctx.protocols.get("p-1")).resolves.toBeUndefined();
 		expect(protocols.get).toHaveBeenCalledWith("p-1");
-		await expect(
-			ctx.access.canReadInternal({ kind: "user" }, "p-1"),
-		).resolves.toBe(true);
-		expect(access.canReadInternal).toHaveBeenCalledWith(
-			{ kind: "user" },
-			"p-1",
-		);
+		await expect(ctx.access.canReadInternal("p-1")).resolves.toBe(true);
+		expect(access.canReadInternal).toHaveBeenCalledWith("p-1");
 	});
 
 	it("names the unavailable service in its message", () => {
@@ -288,5 +310,26 @@ describe("the rate limit service", () => {
 		expect(() =>
 			ctx.rateLimit.consume({ key: "k", limit: 1, windowSeconds: 60 }),
 		).toThrow(PluginServiceUnavailable);
+	});
+});
+
+describe("the audit of a plugin", () => {
+	it("names whoever the code acts for, and lets only the system name somebody else", async () => {
+		const ctx = buildServerContext(services());
+		const execute = vi.fn(async () => undefined);
+		const write = (actor?: { kind: "user"; id: string }) =>
+			ctx.audit.write({ execute } as never, {
+				action: "thing.done",
+				...(actor === undefined ? {} : { actor }),
+			});
+		const ada = { kind: "user", id: "ada" } as const;
+		const bob = { kind: "user", id: "bob" } as const;
+		await write(ada);
+		expect(execute).toHaveBeenCalledTimes(1);
+		await acting.run(ada, async () => {
+			await write();
+			await expect(write(bob)).rejects.toThrow(AccessDenied);
+		});
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });

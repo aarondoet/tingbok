@@ -40,6 +40,10 @@ export interface Recipient {
 	locale: string;
 }
 
+/**
+ * What another plugin reads and writes in the registry, for whoever its code acts for: a reader needs
+ * `builtin:people.read`, else the registry looks empty. The system reads and writes everything.
+ */
 export interface PeopleExports {
 	getPerson(ref: PersonRef): Promise<PersonSummary | undefined>;
 	resolveHandle(
@@ -49,6 +53,7 @@ export interface PeopleExports {
 		| ({ type: "people-group" } & GroupSummary)
 		| undefined
 	>;
+	/** Refused without `builtin:people.manage`. */
 	createGuest(input: {
 		displayName: string;
 		note?: string;
@@ -65,6 +70,7 @@ export interface PeopleExports {
 		groupId: string,
 	): Promise<{ personId: string; weight: number }[]>;
 	expand(handles: readonly string[]): Promise<PersonRef[]>;
+	/** The mail addresses. Without `builtin:people.manage` every person is omitted. */
 	recipientsOf(
 		refs: readonly PersonRef[],
 	): Promise<{ recipients: Recipient[]; omitted: PersonRef[] }>;

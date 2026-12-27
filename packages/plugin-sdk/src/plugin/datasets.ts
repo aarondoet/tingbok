@@ -101,10 +101,11 @@ export interface DatasetSubject {
 	readonly user?: readonly string[];
 }
 
-/** What `disclose` gets: who asks, and about whom. */
+/**
+ * What `disclose` gets: about whom it answers. Unlike the other handlers it runs for the user who exports, not at
+ * system level, so `ctx.access` says what that user may read.
+ */
 export interface DatasetDiscloseContext extends DatasetReadContext {
-	/** The user who exports. Text they may not read themselves is left out. */
-	readonly actor: DatasetActor;
 	readonly subject: DatasetSubject;
 }
 
@@ -114,7 +115,7 @@ export interface DatasetDisclosure<T = unknown> {
 	readonly data: T;
 	/** How many entries about other people were removed. */
 	readonly others: number;
-	/** How many texts were removed because the actor may not read them. */
+	/** How many texts were removed because whoever exports may not read them. */
 	readonly internal: number;
 }
 
@@ -193,7 +194,7 @@ export interface DatasetDefinition<S extends GenericSchema = GenericSchema> {
 	readonly bulkExport?: boolean;
 	/**
 	 * The record's data as it may be given to a person it belongs to (the person export): without what names
-	 * anyone else, and without text the actor may not read. Without it the dataset is left out of the person
+	 * anyone else, and without text whoever exports may not read. Without it the dataset is left out of the person
 	 * export, which names it as not included.
 	 */
 	disclose?(
@@ -233,7 +234,6 @@ export interface DatasetInfo {
 export interface DiscloseOptions {
 	readonly ids: readonly string[];
 	readonly subject: DatasetSubject;
-	readonly actor: DatasetActor;
 	/** The language of the summaries. */
 	readonly locale: string;
 	/** The zone the instants of the summaries are shown in. */
@@ -261,7 +261,7 @@ export interface DatasetConsumer {
 	/** A short name for each of these records, by id: the dataset's `title`, else the id. */
 	titles(key: string, ids: readonly string[]): Promise<Map<string, string>>;
 	/**
-	 * The records of these ids as they may be given to `subject` by `actor`, with their summaries in `locale` and `timeZone`. A
+	 * The records of these ids as whoever the code acts for may give them to `subject`, with their summaries in `locale` and `timeZone`. A
 	 * record the subject does not own is left out. Throws for a dataset that does not disclose (`DatasetInfo`).
 	 */
 	disclose(key: string, options: DiscloseOptions): Promise<DisclosedRecord[]>;
@@ -273,7 +273,6 @@ export interface DatasetConsumer {
 		key: string,
 		options: {
 			ids: readonly string[];
-			actor: DatasetActor;
 			dryRun?: boolean;
 		},
 	): Promise<string[]>;

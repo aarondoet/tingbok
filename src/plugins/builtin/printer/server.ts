@@ -34,9 +34,6 @@ import { testPagePdf } from "./test-page.ts";
 import type { PrinterChoice, PrinterExports } from "./types.ts";
 import { sendIpp } from "./transport.ts";
 
-/** The actor the host passes to an action (a user, a token, the system or nobody). */
-type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
-
 const PRINT_VERSION = v.picklist(["public", "internal"]);
 const jobId = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const printerId = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,39}$/));
@@ -218,19 +215,20 @@ export default defineServer({
 		);
 
 		/** The printer and the options of a print, with the caller's saved preferences applied. */
-		const printerFor = async (actor: Actor, requested?: string) => {
+		const printerFor = async (requested?: string) => {
 			const settings = v.parse(globalSettings, await ctx.settings.global.get());
+			const { id } = ctx.actor();
 			const user =
-				actor.id === undefined
+				id === undefined
 					? {}
-					: v.parse(userSettings, await ctx.settings.user(actor.id).get());
+					: v.parse(userSettings, await ctx.settings.user(id).get());
 			const printer = chooseRef(
 				settings.printers,
 				settings.defaultPrinterId,
 				requested ?? user.preferredPrinterId,
 			);
-			// A printer the actor's groups exclude is unknown to them, so the refusal does not name it.
-			if (!(await mayPrint(actor, printer))) throw new Error("printer-unknown");
+			// A printer the caller's groups exclude is unknown to them, so the refusal does not name it.
+			if (!(await mayPrint(printer))) throw new Error("printer-unknown");
 			return { settings, user, printer };
 		};
 
@@ -250,9 +248,8 @@ export default defineServer({
 				job,
 			);
 
-		/** Exports the PDF for the actor (the export checks the version and the actor), then queues it. */
+		/** Exports the PDF for the caller (the export checks what they may read), then queues it. */
 		const queueProtocol = async (
-			actor: Actor,
 			input: {
 				protocolId: string;
 				version?: "public" | "internal";
@@ -262,19 +259,16 @@ export default defineServer({
 			},
 			db: Deps["db"] = ctx.db,
 		): Promise<string> => {
-			if (actor.kind !== "user" || actor.id === undefined) {
+			const { kind, id: requestedBy } = ctx.actor();
+			if (kind !== "user" || requestedBy === undefined) {
 				throw new Error("printing needs a signed-in user");
 			}
-			const { settings, user, printer } = await printerFor(
-				actor,
-				input.printerId,
-			);
+			const { settings, user, printer } = await printerFor(input.printerId);
 			const version = input.version ?? "public";
 			const pdf = await ctx.protocols.exportPdf({
 				protocolId: input.protocolId,
 				version,
 				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
-				actor: { kind: "user", id: actor.id },
 			});
 			if (pdf === undefined) throw new Error("protocol-not-found");
 			return queueJob(deps(db), {
@@ -282,7 +276,7 @@ export default defineServer({
 				...(input.blockRef !== undefined ? { blockRef: input.blockRef } : {}),
 				version,
 				printer: refOf(printer),
-				requestedBy: actor.id,
+				requestedBy,
 				jobName: pdf.filename,
 				options: optionsFor(
 					printer,
@@ -294,19 +288,18 @@ export default defineServer({
 			});
 		};
 
-		/** Whether the actor may print on the printer: the print permission, and one of its allowed groups. */
-		const mayPrint = (actor: Actor, printer: StoredPrinter) =>
+		/** Whether the caller may print on the printer: the print permission, and one of its allowed groups. */
+		const mayPrint = (printer: StoredPrinter) =>
 			ctx.permissions.allows({
-				actor,
 				permission: PRINT_PERMISSION,
 				groups: printer.allowedGroups ?? [],
 			});
 
-		/** The printers the actor may print on, as the caller chooses them. */
-		const printersFor = async (actor: Actor): Promise<PrinterChoice[]> => {
+		/** The printers the caller may print on. */
+		const printersFor = async (): Promise<PrinterChoice[]> => {
 			const settings = v.parse(globalSettings, await ctx.settings.global.get());
 			const allowed = await Promise.all(
-				settings.printers.map((printer) => mayPrint(actor, printer)),
+				settings.printers.map((printer) => mayPrint(printer)),
 			);
 			return settings.printers
 				.filter((_printer, index) => allowed[index])
@@ -320,20 +313,20 @@ export default defineServer({
 		// The jobs navigation link shows to a user who may print on at least one printer.
 		ctx.availability.define(
 			"jobs",
-			async (actor) => (await printersFor(actor)).length > 0,
+			async () => (await printersFor()).length > 0,
 		);
 
 		ctx.actions.define("printers", {
 			...declared.printers,
 			permission: "builtin:printer.print",
-			handler: async (_input, { actor }) => printersFor(actor),
+			handler: () => printersFor(),
 		});
 
 		ctx.actions.define("print", {
 			...declared.print,
 			permission: "builtin:printer.print",
-			handler: async (input, { actor, db }) => ({
-				jobId: await queueProtocol(actor, input, db),
+			handler: async (input, { db }) => ({
+				jobId: await queueProtocol(input, db),
 			}),
 		});
 
@@ -364,7 +357,6 @@ export default defineServer({
 				}
 				return {
 					jobId: await queueProtocol(
-						actor,
 						{
 							protocolId: row.protocolId,
 							version: row.version as "public" | "internal",
@@ -425,9 +417,9 @@ export default defineServer({
 			...declared.testConnection,
 			permission: "builtin:printer.manage",
 			handler: async (input) => {
-				const { printer } = await printerFor(
-					{ kind: "system" },
-					input.printerId,
+				// Whoever manages the printers tests each of them, whichever groups may print there.
+				const { printer } = await ctx.asSystem(() =>
+					printerFor(input.printerId),
 				);
 				return testConnection(send, refOf(printer));
 			},
@@ -437,9 +429,8 @@ export default defineServer({
 			...declared.testPage,
 			permission: "builtin:printer.manage",
 			handler: async (input, { actor, db }) => {
-				const { settings, printer } = await printerFor(
-					{ kind: "system" },
-					input.printerId,
+				const { settings, printer } = await ctx.asSystem(() =>
+					printerFor(input.printerId),
 				);
 				const now = Temporal.Now.instant();
 				const jobIdOf = await queueJob(deps(db), {
@@ -459,8 +450,8 @@ export default defineServer({
 
 		// The library API: other plugins print through these, for the user they act for.
 		const api: PrinterExports = {
-			printDocument: (input, actor) =>
-				queueProtocol(actor, {
+			printDocument: (input) =>
+				queueProtocol({
 					protocolId: input.source.protocolId,
 					...(input.source.version !== undefined
 						? { version: input.source.version }
@@ -473,9 +464,8 @@ export default defineServer({
 						: {}),
 					...(input.options !== undefined ? { options: input.options } : {}),
 				}),
-			listPrinters: (actor) => printersFor(actor),
-			canPrint: (actor) =>
-				ctx.permissions.allows({ actor, permission: PRINT_PERMISSION }),
+			listPrinters: printersFor,
+			canPrint: () => ctx.permissions.allows({ permission: PRINT_PERMISSION }),
 		};
 		return api;
 	},

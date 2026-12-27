@@ -33,15 +33,12 @@ export default defineServer({
 		const settingsOf = async (typeId: string): Promise<TypeSettings> =>
 			v.parse(typeSettings, await ctx.settings.type(typeId).get());
 
-		/** The room of a protocol, when the actor may enter it at some time and people meet there. */
-		const meetingFor = async (
-			actor: { kind: string; id?: string },
-			protocolId: string,
-		) => {
-			// Like the URL of any meeting, the room is for the readers of the internal parts.
-			if (!(await ctx.access.canReadInternal(actor, protocolId))) return;
+		/** The room of a protocol, when the caller may enter it at some time and people meet there. */
+		const meetingFor = async (protocolId: string) => {
 			const protocol = await ctx.protocols.get(protocolId);
 			if (protocol === undefined) return;
+			// Like the URL of any meeting, the room is for the readers of the internal parts.
+			if (!(await ctx.access.canReadInternal(protocolId))) return;
 			const settings = await settingsOf(protocol.typeId);
 			const provider = providerOf(settings, ctx.http);
 			if (provider === undefined) return;
@@ -85,8 +82,8 @@ export default defineServer({
 			...declared.status,
 			permission: "core:protocol.read",
 			protocol: "protocol",
-			handler: async ({ protocol: protocolId }, { actor }) => {
-				const meeting = await meetingFor(actor, protocolId);
+			handler: async ({ protocol: protocolId }) => {
+				const meeting = await meetingFor(protocolId);
 				if (meeting === undefined) return { state: "none" as const };
 				const { state, window, now, timeZone, roomName, protocol } = meeting;
 				const shown = { room: roomName, slug: protocol.slug };
@@ -157,7 +154,7 @@ export default defineServer({
 						? await ctx.users.get(actor.id!)
 						: undefined;
 				if (user === undefined) return to(joinPage(protocolId));
-				const meeting = await meetingFor(actor, protocolId);
+				const meeting = await meetingFor(protocolId);
 				if (meeting?.state !== "open") return to(joinPage(protocolId));
 
 				const { provider, window, now, roomName, protocol } = meeting;
@@ -173,7 +170,7 @@ export default defineServer({
 				const person = {
 					id: personIdOf(key, user.id),
 					name: user.name,
-					moderator: await ctx.access.canEdit(actor, protocolId),
+					moderator: await ctx.access.canEdit(protocolId),
 				};
 				return to(
 					await provider.joinUrl(room, person, { now, closes: window.closes }),
@@ -201,7 +198,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, ...form }, { db, actor }) => {
+			handler: async ({ typeId, ...form }, { db }) => {
 				const checked = checkForm(form, await settingsOf(typeId));
 				if ("problem" in checked) return checked;
 				await ctx.settings.type(typeId).set(checked.patch as never);
@@ -210,7 +207,6 @@ export default defineServer({
 					action: "type-settings.saved",
 					subject: typeId,
 					data: { provider: form.provider },
-					actor,
 				});
 				return {};
 			},
