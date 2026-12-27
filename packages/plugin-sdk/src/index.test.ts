@@ -14,6 +14,8 @@ it("exports the authoring helpers and runtime values", () => {
 			"LEVELS",
 			"ManifestValidationError",
 			"PLUGIN_ID_PATTERN",
+			"PROTOCOL_ACCESS_RIGHTS",
+			"ProtocolDraftError",
 			"attendanceOf",
 			"attendeesOf",
 			"bumpVersion",

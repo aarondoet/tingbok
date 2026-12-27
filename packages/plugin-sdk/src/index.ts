@@ -26,6 +26,11 @@ export type {
 } from "./plugin/define.ts";
 export type * from "./plugin/datasets.ts";
 export type * from "./plugin/views.ts";
+export type * from "./plugin/protocol-writes.ts";
+export {
+	PROTOCOL_ACCESS_RIGHTS,
+	ProtocolDraftError,
+} from "./plugin/protocol-writes.ts";
 export { DATASET_OWNER_KINDS, DATASET_PAGE_LIMIT } from "./plugin/datasets.ts";
 export { summarySection, summaryText } from "./plugin/summary.ts";
 export type { SummaryField } from "./plugin/summary.ts";

@@ -86,6 +86,29 @@ export class PluginServiceUnavailable extends Error {
 	}
 }
 
+/** Every method of `ctx.protocols`; the type makes a new one show up here. */
+const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
+	get: true,
+	readText: true,
+	readTree: true,
+	readAgenda: true,
+	appendToItem: true,
+	editFrontMatter: true,
+	editBlocks: true,
+	edit: true,
+	create: true,
+	deletePlanned: true,
+	changeStatus: true,
+	publish: true,
+	unpublish: true,
+	listAttachments: true,
+	getType: true,
+	listIds: true,
+	find: true,
+	exportPdf: true,
+	readStoredExport: true,
+};
+
 /** Throws `PluginServiceUnavailable` for each named method, so using the service says what is missing. */
 function unavailable(
 	service: string,
@@ -217,21 +240,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		types: services.types ?? unavailable("types", ["readable", "readers"]),
 		protocols:
 			services.protocols ??
-			unavailable("protocols", [
-				"get",
-				"readText",
-				"readTree",
-				"readAgenda",
-				"appendToItem",
-				"editFrontMatter",
-				"editBlocks",
-				"listAttachments",
-				"getType",
-				"listIds",
-				"find",
-				"exportPdf",
-				"readStoredExport",
-			]),
+			unavailable("protocols", Object.keys(PROTOCOL_METHODS)),
 		text: services.text ?? unavailable("text", ["toPlainText"]),
 		identity: {
 			assign: (handler: IdentityAssign) =>

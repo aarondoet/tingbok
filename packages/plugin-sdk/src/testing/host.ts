@@ -30,6 +30,7 @@ import type {
 import { AccessDenied } from "../plugin/errors.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
+import type { ProtocolAccessRight } from "../plugin/protocol-writes.ts";
 import type { ViewRequest } from "../plugin/views.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
@@ -43,6 +44,9 @@ import {
 	type HookEngine,
 	pointModesFrom,
 } from "../runtime/hooks.ts";
+import { requireProtocolAccess } from "../runtime/protocol-access.ts";
+import { createProtocolDraft } from "../runtime/protocol-draft.ts";
+import { testDraftEngine, withoutInternalItems } from "./draft-engine.ts";
 import { PluginRegistry, type Resolution } from "../runtime/registry.ts";
 import {
 	type Field,
@@ -197,6 +201,10 @@ export interface TestProtocol {
 	date?: string;
 	/** The status; without it `published` when `publishedAt` is set, else `draft`. */
 	status?: ProtocolStatus;
+	/**
+	 * The two versions of the text. `ctx.protocols.edit` works on the internal one, read line by line: the kit has
+	 * no parser of the document format. The public one is then the same text without its internal agenda items.
+	 */
 	publicText: string;
 	internalText: string;
 	/**
@@ -209,7 +217,7 @@ export interface TestProtocol {
 	 * takes the place of `blocks`; the public version leaves the internal nodes out.
 	 */
 	tree?: SyntaxRoot;
-	/** The agenda `readAgenda` serves; empty without it. */
+	/** The agenda `readAgenda` serves; without it, the level-2 headings of the internal text. */
 	agenda?: AgendaEntry[];
 	/** The files `readStoredExport` serves, by kind: the text of each. */
 	storedExports?: Record<string, string>;
@@ -419,6 +427,8 @@ interface FakeRights {
 	read(found: ProtocolSummary): boolean;
 	internal(): boolean;
 	edit(): boolean;
+	/** Refuses a system-level write that the plugin's manifest does not declare. */
+	demand(right: ProtocolAccessRight): void;
 }
 
 /** A copy of a tree without its internal nodes, as the public version is read. */
@@ -433,66 +443,84 @@ function publicNodes<T extends SyntaxNode>(node: T): T {
 			};
 }
 
+/** What became of the protocols of a test host, for all its plugins. The protocols the test gave stay as they are. */
+interface FakeProtocolState {
+	/** The texts and the status a plugin changed, by protocol. */
+	readonly changed: Map<
+		string,
+		{
+			internalText?: string;
+			publicText?: string;
+			status?: ProtocolStatus;
+			publishedAt?: string;
+		}
+	>;
+	/** The protocols plugins created, by their id, and the origin keys that name them. */
+	readonly created: Map<string, { typeId: string; slug: string }>;
+	readonly byOrigin: Map<string, string>;
+	/** How many were created, for their ids. */
+	count: number;
+}
+
+/** The date a front matter holds, as the host reads it. */
+function dateIn(value: unknown): Temporal.PlainDate | Temporal.PlainDateTime {
+	const text = String(value).replace(" ", "T");
+	return text.includes("T")
+		? Temporal.PlainDateTime.from(text)
+		: Temporal.PlainDate.from(text);
+}
+
 /** `ctx.protocols` over fixed protocols, with the host's rules: what the reader may not see is left out. */
 function fakeProtocolReader(
 	rights: FakeRights,
-	protocols: readonly TestProtocol[],
-	blockWrites: RecordedBlockWrite[],
-	itemAppends: RecordedItemAppend[],
+	given: readonly TestProtocol[],
+	state: FakeProtocolState,
+	{
+		blockWrites,
+		itemAppends,
+	}: { blockWrites: RecordedBlockWrite[]; itemAppends: RecordedItemAppend[] },
 	types: readonly TestType[],
+	now: () => Temporal.Instant,
 ): {
 	reader: ProtocolReader;
 	summary(id: string): ProtocolSummary | undefined;
 } {
-	const find = (id: string) => protocols.find((p) => p.id === id);
-	// Planned protocols the plugin created: by origin key (an idempotent create) and by id, with their front matter.
-	const plannedByKey = new Map<string, string>();
-	const planned = new Map<
-		string,
-		{
-			typeId: string;
-			slug: string;
-			date: Temporal.PlainDate | Temporal.PlainDateTime;
-			frontMatter: Record<string, string>;
-			agenda: readonly string[];
-		}
-	>();
-	/** The text of a planned protocol; asked only for one that exists. */
-	const plannedText = (id: string): string => {
-		const found = planned.get(id)!;
-		const keys = Object.entries(found.frontMatter).map(
-			([key, value]) => `${key}: ${JSON.stringify(value)}`,
-		);
-		return ["---", `date: ${found.date.toString()}`, ...keys, "---", ""].join(
-			"\n",
-		);
+	/** A protocol as it is now: as the test gave it or a plugin created it, with what plugins changed. */
+	const find = (id: string): TestProtocol | undefined => {
+		const created = state.created.get(id);
+		const base =
+			given.find((p) => p.id === id) ??
+			(created && {
+				id,
+				...created,
+				status: "planned" as const,
+				publicText: "",
+				internalText: "",
+			});
+		const changed = state.changed.get(id);
+		return base && changed ? { ...base, ...changed } : base;
 	};
+	const ids = () => [...given.map((p) => p.id), ...state.created.keys()];
+	const changeText = (id: string, internalText: string) =>
+		state.changed.set(id, {
+			...state.changed.get(id),
+			internalText,
+			publicText: withoutInternalItems(internalText),
+		});
 	const summary = (id: string): ProtocolSummary | undefined => {
 		const found = find(id);
-		if (!found) {
-			const plannedOne = planned.get(id);
-			return plannedOne === undefined
-				? undefined
-				: {
-						id,
-						slug: plannedOne.slug,
-						typeId: plannedOne.typeId,
-						date: plannedOne.date,
-						status: "planned",
-						hasInternal: false,
-					};
-		}
+		if (!found) return undefined;
+		const date = state.created.has(id)
+			? dateIn(testDraftEngine.frontMatter(found.internalText).date)
+			: found.date === undefined
+				? FAKE_PROTOCOL_DATE
+				: dateIn(found.date);
 		return {
 			id,
 			slug: found.slug ?? id,
 			typeId: found.typeId ?? "",
 			...(found.title !== undefined ? { title: found.title } : {}),
-			date:
-				found.date === undefined
-					? FAKE_PROTOCOL_DATE
-					: /[T ]/.test(found.date)
-						? Temporal.PlainDateTime.from(found.date)
-						: Temporal.PlainDate.from(found.date),
+			date,
 			status:
 				found.status ??
 				(found.publishedAt === undefined ? "draft" : "published"),
@@ -517,20 +545,49 @@ function fakeProtocolReader(
 		}
 		return version !== "public" && rights.internal();
 	};
-	const writable = (): void => {
+	const writable = (right: ProtocolAccessRight): void => {
+		rights.demand(right);
 		if (!rights.edit()) refused("a write needs edit");
+	};
+	/** The protocol a write names, unless it is published. */
+	const open = (id: string): TestProtocol => {
+		const found = find(id);
+		if (found === undefined) throw new Error(`There is no protocol ${id}`);
+		if (summary(id)!.status === "published") {
+			throw new Error(`The protocol ${id} is published and cannot be changed`);
+		}
+		return found;
+	};
+	const move = (id: string, to: ProtocolStatus, publishedAt?: string) =>
+		state.changed.set(id, {
+			...state.changed.get(id),
+			status: to,
+			publishedAt,
+		});
+	/** Moves a protocol whose status allows it. */
+	const step = (
+		id: string,
+		from: readonly ProtocolStatus[],
+		to: ProtocolStatus,
+		publishedAt?: string,
+	) => {
+		const status = summary(id)?.status;
+		if (status === undefined || !from.includes(status)) {
+			throw new Error(
+				`The protocol ${id} is ${status ?? "missing"} and cannot become ${to}`,
+			);
+		}
+		move(id, to, publishedAt);
 	};
 	const reader: ProtocolReader = {
 		get: async (id) => readable(id),
 		readText: async (id, { version }) => {
 			const internal = internalVersion(version);
 			if (readable(id) === undefined) return undefined;
-			const found = find(id);
-			if (!found) return plannedText(id);
+			const found = find(id)!;
 			return internal ? found.internalText : found.publicText;
 		},
-		// The testkit has no syntax engine or document store: a fake protocol without blocks has no tree, and a write
-		// changes nothing. The blocks of a fake protocol form its tree: the public version serves the public blocks,
+		// The testkit has no parser: a fake protocol without blocks has no tree, and a block write changes nothing. The blocks of a fake protocol form its tree: the public version serves the public blocks,
 		// the internal version every block, as the real tree does.
 		readTree: async (id, { version }) => {
 			const internal = internalVersion(version);
@@ -554,31 +611,30 @@ function fakeProtocolReader(
 					})),
 			};
 		},
-		// A planned protocol's front matter changes in its record; the testkit keeps no other document.
+		// An account that edits reads the internal parts here, so the draft may show them.
+		edit: async ({ protocolId, change }) => {
+			writable("edit");
+			const before = open(protocolId).internalText;
+			const draft = createProtocolDraft(testDraftEngine, before);
+			change(draft);
+			if (draft.text === before) return { changed: false };
+			changeText(protocolId, draft.text);
+			return { changed: true };
+		},
 		editFrontMatter: async ({ protocolId: id, key, change }) => {
-			writable();
-			const record = planned.get(id);
-			if (record === undefined) return { changed: false };
-			if (key === "date") {
-				const before = record.date.toString();
-				const next = change(before);
-				if (typeof next !== "string") return { changed: false };
-				record.date = /[T ]/.test(next)
-					? Temporal.PlainDateTime.from(next.replace(" ", "T"))
-					: Temporal.PlainDate.from(next);
-				return { changed: next !== before.replace("T", " ") };
-			}
-			const before = record.frontMatter[key];
+			writable("edit");
+			const source = find(id)?.internalText;
+			if (source === undefined) return { changed: false };
+			const before = testDraftEngine.frontMatter(source)[key];
 			const next = change(before);
-			if (next === undefined) {
-				delete record.frontMatter[key];
-			} else {
-				record.frontMatter[key] = String(next);
+			if (JSON.stringify(next) === JSON.stringify(before)) {
+				return { changed: false };
 			}
-			return { changed: next !== before };
+			changeText(id, testDraftEngine.withFrontMatter(source, key, next));
+			return { changed: true };
 		},
 		editBlocks: async ({ protocolId, lang, change }) => {
-			writable();
+			writable("edit");
 			blockWrites.push({ protocolId, lang, actor: rights.actor(), change });
 			let changed = false;
 			for (const block of find(protocolId)?.blocks ?? []) {
@@ -595,10 +651,20 @@ function fakeProtocolReader(
 				({ access }) => access === "public" || rights.internal(),
 			),
 		readAgenda: async (id) =>
-			readable(id) === undefined ? undefined : (find(id)?.agenda ?? []),
+			readable(id) === undefined
+				? undefined
+				: (find(id)!.agenda ??
+					testDraftEngine
+						.sections(find(id)!.internalText)
+						.map(({ anchor, title, internal }, position) => ({
+							position,
+							anchor,
+							title: internal ? "" : title,
+							internal,
+						}))),
 		// The testkit has no document store: an append is recorded, and its text is not added.
 		appendToItem: async (input) => {
-			writable();
+			writable("edit");
 			itemAppends.push({ ...input, actor: rights.actor() });
 			return { changed: true };
 		},
@@ -607,7 +673,7 @@ function fakeProtocolReader(
 			const type = types.find((candidate) => candidate.id === typeId);
 			if (
 				type === undefined &&
-				!protocols.some((protocol) => protocol.typeId === typeId)
+				!given.some((protocol) => protocol.typeId === typeId)
 			) {
 				return undefined;
 			}
@@ -645,8 +711,7 @@ function fakeProtocolReader(
 			};
 		},
 		listIds: async ({ after, limit }) =>
-			protocols
-				.map((p) => p.id)
+			ids()
 				.filter((id) => readable(id) !== undefined)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
@@ -665,7 +730,7 @@ function fakeProtocolReader(
 			}
 			const byPublish = order === "published";
 			const matching: { summary: ProtocolSummary; key: string }[] = [];
-			for (const id of [...protocols.map((p) => p.id), ...planned.keys()]) {
+			for (const id of ids()) {
 				const summary = readable(id);
 				if (summary === undefined) continue;
 				// The listed day as the host compares it: the first ten characters of the ISO form.
@@ -699,29 +764,72 @@ function fakeProtocolReader(
 				...(ordered.length > limit ? { next: last!.key } : {}),
 			};
 		},
-		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
-		createPlanned: async ({ originKey, typeId, date, frontMatter, agenda }) => {
-			writable();
-			const known = plannedByKey.get(originKey);
-			if (known !== undefined) return { protocolId: known, created: false };
-			const protocolId = `planned-${plannedByKey.size + 1}`;
-			plannedByKey.set(originKey, protocolId);
-			planned.set(protocolId, {
+		// A protocol is remembered by its origin key: a second create with the key returns the first one.
+		create: async ({
+			originKey,
+			typeId,
+			date,
+			frontMatter = {},
+			agenda = [],
+			markdown,
+		}) => {
+			writable("create");
+			const known = originKey && state.byOrigin.get(originKey);
+			if (known) return { protocolId: known, created: false };
+			state.count += 1;
+			const protocolId = `planned-${state.count}`;
+			if (originKey !== undefined) state.byOrigin.set(originKey, protocolId);
+			const day = date.toString().replace("T", " ");
+			state.created.set(protocolId, {
 				typeId,
-				slug: `${protocolId}-${date.toString().slice(0, 10)}`,
-				date,
-				frontMatter: { ...(frontMatter ?? {}) },
-				agenda: agenda ?? [],
+				slug: `${protocolId}-${day.slice(0, 10)}`,
 			});
+			const text =
+				markdown ?? agenda.map((title) => `## ${title}\n`).join("\n");
+			changeText(
+				protocolId,
+				[
+					"---",
+					`date: ${day.slice(0, 16)}`,
+					...Object.entries(frontMatter).flatMap(([key, value]) =>
+						value === undefined ? [] : [`${key}: ${JSON.stringify(value)}`],
+					),
+					"---",
+					"",
+					text,
+				].join("\n"),
+			);
 			return { protocolId, created: true };
 		},
 		deletePlanned: async (protocolId) => {
-			writable();
-			if (!planned.delete(protocolId)) return { deleted: false };
-			for (const [key, id] of plannedByKey) {
-				if (id === protocolId) plannedByKey.delete(key);
+			writable("create");
+			// Only what a plugin created: the given protocols are the test's own.
+			const deleted =
+				summary(protocolId)?.status === "planned" &&
+				state.created.delete(protocolId);
+			if (!deleted) return { deleted };
+			state.changed.delete(protocolId);
+			for (const [key, id] of state.byOrigin) {
+				if (id === protocolId) state.byOrigin.delete(key);
 			}
 			return { deleted: true };
+		},
+		// The status alone moves: the testkit compiles, checks and renders nothing.
+		changeStatus: async ({ protocolId, to }) => {
+			writable("lifecycle");
+			step(
+				protocolId,
+				to === "draft" ? ["in-progress", "draft"] : ["planned", "draft"],
+				to,
+			);
+		},
+		publish: async ({ protocolId }) => {
+			writable("lifecycle");
+			step(protocolId, ["draft"], "published", now().toString());
+		},
+		unpublish: async (protocolId) => {
+			writable("lifecycle");
+			step(protocolId, ["published"], "draft");
 		},
 	};
 	return { reader, summary };
@@ -737,8 +845,11 @@ function fakeProtocolServices(
 	recorded: {
 		blockWrites: RecordedBlockWrite[];
 		itemAppends: RecordedItemAppend[];
+		state: FakeProtocolState;
 	},
 	actor: () => ActorRef,
+	manifest: Pick<PluginManifest, "id" | "protocolAccess">,
+	now: () => Temporal.Instant,
 ): { protocols: ProtocolReader; access: ServerContext["access"] } {
 	const may = (accounts: readonly string[]) => {
 		const { kind, id } = actor();
@@ -752,13 +863,21 @@ function fakeProtocolServices(
 		read: (found) => actor().kind !== "anonymous" || isPublic(found, types),
 		internal: () => may([...internal, ...edit]),
 		edit: () => may(edit),
+		demand: (right) =>
+			requireProtocolAccess(
+				manifest.id,
+				manifest.protocolAccess,
+				right,
+				actor(),
+			),
 	};
 	const { reader, summary } = fakeProtocolReader(
 		rights,
 		protocols,
-		recorded.blockWrites,
-		recorded.itemAppends,
+		recorded.state,
+		recorded,
 		types,
+		now,
 	);
 	const known = async (protocolId: string, allowed: () => boolean) =>
 		summary(protocolId) !== undefined && allowed();
@@ -1265,6 +1384,12 @@ export async function createTestHost(
 		},
 	});
 	const purges: RecordedPurge[] = [];
+	const protocolState: FakeProtocolState = {
+		changed: new Map(),
+		created: new Map(),
+		byOrigin: new Map(),
+		count: 0,
+	};
 	const entries = order.flatMap((id) => {
 		const plugin = byId.get(id)!;
 		return plugin.server
@@ -1335,8 +1460,10 @@ export async function createTestHost(
 				...(options.protocols
 					? fakeProtocolServices(
 							options,
-							{ blockWrites, itemAppends },
+							{ blockWrites, itemAppends, state: protocolState },
 							acting.current,
+							entry.manifest,
+							clock.now,
 						)
 					: {}),
 			}),

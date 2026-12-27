@@ -93,6 +93,20 @@ describe("manifest validation", () => {
 		).toMatchObject([{ code: "invalid-field", path: "datasetAccess" }]);
 	});
 
+	it("accepts a list of protocol accesses and rejects anything else", () => {
+		expect(
+			manifestIssues({
+				...base(),
+				protocolAccess: ["edit", "create", "lifecycle"],
+			}),
+		).toEqual([]);
+		for (const protocolAccess of ["edit", ["edit", "delete"]]) {
+			expect(
+				manifestIssues({ ...base(), protocolAccess: protocolAccess as never }),
+			).toMatchObject([{ code: "invalid-field", path: "protocolAccess" }]);
+		}
+	});
+
 	it("rejects titles that are not message references", () => {
 		expect(
 			codes({
