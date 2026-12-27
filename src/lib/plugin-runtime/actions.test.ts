@@ -14,6 +14,7 @@ import {
 	type PluginTransaction,
 } from "./actions.ts";
 import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
+import { acting } from "./acting.ts";
 
 useLocale("en");
 
@@ -51,6 +52,7 @@ function fixture(
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
+		asSystem: (fn) => fn(),
 		enqueue: vi.fn(async () => null),
 		cancelQueued: vi.fn(async () => 0),
 	});
@@ -116,6 +118,20 @@ describe("calling an action", () => {
 			{ id: "a" },
 			{ db: "TX", actor: { kind: "user", id: "u1" } },
 		);
+	});
+
+	it("runs the handler and its transaction for the caller, with the caller's groups", async () => {
+		const seen: unknown[] = [];
+		const { transact, run } = fixture({
+			handler: () => void seen.push(acting.current()),
+		});
+		transact.mockImplementationOnce(async (plugin, fn) => {
+			seen.push(acting.current());
+			return runTransaction(plugin, fn);
+		});
+		await run({ id: "a" });
+		expect(seen).toEqual([USER, USER]);
+		expect(acting.current()).toEqual({ kind: "system" });
 	});
 
 	it("refuses an unknown or inactive action as invalid input, before anything runs", async () => {

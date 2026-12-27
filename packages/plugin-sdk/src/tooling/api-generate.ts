@@ -66,6 +66,7 @@ export async function setupRegistrations(
 		subscribeEvent: (name) => {
 			events.push(name);
 		},
+		asSystem: (fn) => fn(),
 		enqueue: async () => undefined,
 		cancelQueued: async () => 0,
 	});

@@ -18,6 +18,7 @@ import type {
 	TypeRef,
 } from "../server/permissions/types.ts";
 import type { Registrations } from "@tingbok/plugin-sdk/runtime/server";
+import { acting } from "./acting.ts";
 
 /** Runs `fn` in one transaction on the plugin's connection. */
 export type PluginTransaction = <T>(
@@ -102,12 +103,14 @@ export async function callAction({
 	if (!policy.can(actor, def.permission, resource)) raise(refusalOf(actor));
 	let output: unknown;
 	try {
-		output = await transact(plugin, async (tx) =>
-			def.handler(checked.output, {
-				db: tx,
-				actor: actionActorOf(actor),
-				clientAddress,
-			}),
+		output = await acting.run(actor, () =>
+			transact(plugin, async (tx) =>
+				def.handler(checked.output, {
+					db: tx,
+					actor: actionActorOf(actor),
+					clientAddress,
+				}),
+			),
 		);
 	} catch (caught) {
 		// A handler that refuses with a reason (`ActionAbort`) answers the call with that reason, in the

@@ -30,6 +30,7 @@ import type {
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
+import { type ActorRef, createActing } from "../runtime/acting.ts";
 import {
 	createHookEngine,
 	dependenciesFrom,
@@ -1073,7 +1074,9 @@ export async function createTestHost(
 	/** The events whose after handlers have run: each event is delivered once. */
 	const delivered = new Set<string>();
 	const manifests = () => options.plugins.map((plugin) => plugin.manifest);
+	const acting = createActing<ActorRef>({ kind: "system" });
 	const hooks = createHookEngine<unknown>({
+		acting,
 		activeOrder: () => runningOrder(),
 		pluginPointModes: pointModesFrom(manifests),
 		dependenciesOf: dependenciesFrom(manifests),
@@ -1145,6 +1148,7 @@ export async function createTestHost(
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
 		subscribeEvent: () => {},
+		asSystem: acting.asSystem,
 		enqueue: async (name, payload, options) => {
 			enqueued.push({ name, payload, key: options?.singletonKey });
 			return null;
@@ -1178,10 +1182,12 @@ export async function createTestHost(
 			dataset: (key) => coreDatasets.get(key) ?? registrations.dataset(key),
 		},
 		transact: (source, fn) =>
-			(source === "core"
-				? (drizzle({ client: admin }) as PluginDb)
-				: pluginDatabase(source)
-			).transaction(fn),
+			acting.asSystem(() =>
+				(source === "core"
+					? (drizzle({ client: admin }) as PluginDb)
+					: pluginDatabase(source)
+				).transaction(fn),
+			),
 		reasons: {
 			invalid: keyReference("ui_dataset_record_invalid"),
 			duplicate: keyReference("ui_dataset_record_duplicate"),

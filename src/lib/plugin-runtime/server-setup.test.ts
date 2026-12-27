@@ -123,6 +123,7 @@ describe("the setup of the bundled servers", () => {
 		const registrations: Registrations = createRegistrations({
 			isActive: () => true,
 			subscribeEvent: () => undefined,
+			asSystem: (fn) => fn(),
 			enqueue: vi.fn() as never,
 			cancelQueued: vi.fn(async () => 0),
 		});

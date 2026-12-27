@@ -41,6 +41,16 @@ describe("createActing", () => {
 	});
 });
 
+describe("bind", () => {
+	it("keeps the actor of a callback that other code calls later", async () => {
+		const { acting, seen } = setup();
+		const callback = acting.run(user("ada"), () => acting.bind(seen));
+		expect(await callback()).toEqual(user("ada"));
+		expect(await acting.asSystem(callback)).toEqual(user("ada"));
+		expect(await acting.run(user("bob"), callback)).toEqual(user("ada"));
+	});
+});
+
 describe("actingContext", () => {
 	it("changes to the system or to a visitor for one function only", async () => {
 		const { acting, ctx, seen } = setup();

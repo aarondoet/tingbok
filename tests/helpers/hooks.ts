@@ -4,6 +4,7 @@
  * recorded events and runs every pending delivery, as the job queue would (twice is safe: a
  * delivered delivery is skipped).
  */
+import { acting } from "../../src/lib/plugin-runtime/acting.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { CORE_MODES, createHookEngine } from "@tingbok/plugin-sdk/runtime";
 import { FakeClock } from "./clock.ts";
@@ -20,6 +21,7 @@ export function hookHarness(database: Database, active: PluginId[] = []) {
 	const jobs = { enqueue: async () => "job" };
 	const clock = new FakeClock("2026-12-11T10:00:00Z");
 	const engine = createHookEngine<Transaction>({
+		acting,
 		activeOrder: () => active,
 		dependenciesOf: () => [],
 		afterHandler: (name, event, deliver) => {

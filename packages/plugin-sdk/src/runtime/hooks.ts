@@ -153,6 +153,12 @@ type Registration = {
 	handler: (...args: unknown[]) => unknown;
 };
 
+/** The part of the record of who acts (`acting.ts`, which needs Node) that calling a handler takes. */
+export type HandlerActing = {
+	asSystem<T>(fn: () => T): T;
+	bind<P extends unknown[], T>(fn: (...args: P) => T): (...args: P) => T;
+};
+
 export type HookEngineDeps<Tx> = {
 	/** The plugins that run, dependencies first. A plugin not listed has no active hooks. */
 	activeOrder: () => readonly PluginId[];
@@ -174,6 +180,11 @@ export type HookEngineDeps<Tx> = {
 	 * (`after` handlers on `<ns>:<name>/<event>`). A plugin always observes its own events too.
 	 */
 	dependenciesOf: (plugin: PluginId) => readonly PluginId[];
+	/**
+	 * Who the handlers act for: every handler runs at system level, and the code a wrap point goes around
+	 * runs for whoever fired the point.
+	 */
+	acting: HandlerActing;
 	/** The per-call timeout (default `HOOK_TIMEOUT_MS`). */
 	timeoutMs?: number;
 	log: Pick<Logger, "debug" | "info" | "warn" | "error">;
@@ -261,7 +272,7 @@ export function dependenciesFrom(
 
 export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	const timeoutMs = deps.timeoutMs ?? HOOK_TIMEOUT_MS;
-	const log = deps.log;
+	const { acting, log } = deps;
 	const registrations: Registration[] = [];
 	/** The `after` registrations by outbox handler name; a removed plugin's entries are dropped. */
 	const afterByHandler = new Map<string, Registration>();
@@ -340,7 +351,7 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		});
 		try {
 			const result = await Promise.race([
-				Promise.resolve().then(call),
+				Promise.resolve().then(() => acting.asSystem(call)),
 				timedOut,
 			]);
 			trace(reg, "ok", started);
@@ -584,14 +595,18 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		context: object,
 	): Promise<unknown> {
 		const handlers = active(point, "wrap");
+		// The caller's own code: it must not gain the level of the handlers around it.
+		const own = acting.bind(inner);
 		const call = (index: number, current: unknown): Promise<unknown> => {
 			const reg = handlers[index];
-			if (!reg) return inner(current);
+			if (!reg) return own(current);
 			return Promise.resolve().then(() =>
-				reg.handler(
-					(next?: unknown) => call(index + 1, next ?? current),
-					Object.freeze({ ...(current as object) }),
-					context,
+				acting.asSystem(() =>
+					reg.handler(
+						(next?: unknown) => call(index + 1, next ?? current),
+						Object.freeze({ ...(current as object) }),
+						context,
+					),
 				),
 			);
 		};
@@ -667,7 +682,9 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 			const started = performance.now();
 			let value: unknown;
 			try {
-				value = reg.handler(Object.freeze({ ...payload }));
+				value = acting.asSystem(() =>
+					reg.handler(Object.freeze({ ...payload })),
+				);
 			} catch (error) {
 				trace(reg, "error", started);
 				log.error(

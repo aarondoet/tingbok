@@ -10,6 +10,7 @@ import * as v from "valibot";
 import type { KeyCheck } from "../server/api-keys/service.ts";
 import { actorOf, requirePermission } from "../server/permissions/request.ts";
 import type { Actor } from "../server/permissions/types.ts";
+import { acting } from "./acting.ts";
 import { actionActorOf, type PluginTransaction } from "./actions.ts";
 import type {
 	RegisteredRoute,
@@ -141,14 +142,16 @@ export async function handleRoute(
 		input = checked.output;
 	}
 
-	const output = await deps.transact(plugin, async (tx) =>
-		route.handler(input, {
-			db: tx,
-			actor: actionActorOf(actor),
-			params: match.params,
-			headers: request.headers,
-			clientAddress,
-		}),
+	const output = await acting.run(actor, () =>
+		deps.transact(plugin, async (tx) =>
+			route.handler(input, {
+				db: tx,
+				actor: actionActorOf(actor),
+				params: match.params,
+				headers: request.headers,
+				clientAddress,
+			}),
+		),
 	);
 	// A handler that built its own response (a text file, a 304) is answered as it is.
 	if (output instanceof Response) return output;

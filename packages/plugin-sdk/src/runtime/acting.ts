@@ -18,14 +18,24 @@ export interface Acting<A extends ActorRef> {
 	current(): A;
 	/** Runs `fn`, and all it starts, for `actor`. */
 	run<T>(actor: A, fn: () => T): T;
+	/** Runs `fn`, and all it starts, at system level. */
+	asSystem<T>(fn: () => T): T;
+	/** `fn` for the actor of now, wherever it is called later (a callback given to other code). */
+	bind<P extends unknown[], T>(fn: (...args: P) => T): (...args: P) => T;
 }
 
 /** The record of who acts. An instance of the app has one, and so has each test host. */
 export function createActing<A extends ActorRef>(system: A): Acting<A> {
 	const store = new AsyncLocalStorage<A>();
+	const current = () => store.getStore() ?? system;
 	return {
-		current: () => store.getStore() ?? system,
+		current,
 		run: (actor, fn) => store.run(actor, fn),
+		asSystem: (fn) => store.run(system, fn),
+		bind(fn) {
+			const actor = current();
+			return (...args) => store.run(actor, () => fn(...args));
+		},
 	};
 }
 

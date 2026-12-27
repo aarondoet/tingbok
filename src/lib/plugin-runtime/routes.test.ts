@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { KeyCheck } from "../server/api-keys/service.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
+import { acting } from "./acting.ts";
 import { handleRoute, type RouteDeps } from "./routes.ts";
 
 vi.mock("../server/permissions/request.ts", () => ({
@@ -36,14 +37,16 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
 		subscribeEvent: vi.fn(),
+		asSystem: (fn) => fn(),
 		enqueue: vi.fn(async () => null),
 		cancelQueued: vi.fn(async () => 0),
 	});
 	const plugin = registrations.registrar(TODOS);
-	const seen: { input?: unknown; actor?: unknown } = {};
+	const seen: { input?: unknown; actor?: unknown; acting?: unknown } = {};
 	const handler = vi.fn(async (input: unknown, ctx: { actor: unknown }) => {
 		seen.input = input;
 		seen.actor = ctx.actor;
+		seen.acting = acting.current();
 		return { ok: true };
 	});
 	plugin.routes.add({
@@ -136,6 +139,7 @@ describe("plugin routes", () => {
 		expect(await response!.json()).toEqual({ ok: true });
 		expect(seen.input).toEqual({ q: "hello" });
 		expect(seen.actor).toEqual({ kind: "anonymous" });
+		expect(seen.acting).toEqual({ kind: "anonymous" });
 		expect(deps.transact).toHaveBeenCalledWith(TODOS, expect.any(Function));
 		expect(handler).toHaveBeenCalledTimes(1);
 	});
@@ -187,6 +191,7 @@ describe("plugin routes", () => {
 		const ok = await good.call("GET", "/token", { token: "abc" });
 		expect(ok!.status).toBe(200);
 		expect(good.seen.actor).toEqual({ kind: "token", id: "t1" });
+		expect(good.seen.acting).toMatchObject({ kind: "token", id: "t1" });
 		expect(good.deps.verifyToken).toHaveBeenCalledWith("abc");
 
 		const none = await good.call("GET", "/token");
