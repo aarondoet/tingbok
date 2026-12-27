@@ -3,16 +3,23 @@
  * the tests of what renders a slot or a replaceable component.
  */
 import type { Component } from "svelte";
-import type { ReplaceableComponent, SlotName } from "@tingbok/plugin-sdk";
+import type {
+	ReplaceableComponent,
+	SlotName,
+	UiExtensions,
+} from "@tingbok/plugin-sdk";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props
 type Any = Component<any>;
 type Register = (name: string, component: unknown) => void;
+type Ui = {
+	slot: Register;
+	override: Register;
+	editor: UiExtensions["editor"];
+};
 
-function runtimeOf(
-	register: (ui: { slot: Register; override: Register }) => void,
-): ClientRuntime {
+function runtimeOf(register: (ui: Ui) => void): ClientRuntime {
 	const id = "acme:slots";
 	return new ClientRuntime(
 		[
@@ -22,8 +29,7 @@ function runtimeOf(
 				manifest: { id, version: "1.0.0" },
 				entry: {
 					kind: "client",
-					setup: (ctx: { ui: { slot: Register; override: Register } }) =>
-						register(ctx.ui),
+					setup: (ctx: { ui: Ui }) => register(ctx.ui),
 				},
 			},
 		] as never,
@@ -50,3 +56,8 @@ export const runtimeWithOverrides = (
 			ui.override(key, component);
 		}
 	});
+
+/** One plugin that adds to the editors what `register` says. */
+export const runtimeWithEditor = (
+	register: (editor: UiExtensions["editor"]) => void,
+): ClientRuntime => runtimeOf((ui) => register(ui.editor));

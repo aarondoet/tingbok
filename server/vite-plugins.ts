@@ -12,6 +12,7 @@ import {
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
 import { loadManifests } from "../src/lib/plugin-runtime/build/load.ts";
+import { sharedPackages } from "../src/lib/plugin-runtime/build/shared.ts";
 import { classifyChange } from "../src/lib/plugin-runtime/build/development.ts";
 import { messageResolver } from "../src/lib/plugin-runtime/build/message-resolver.ts";
 import { writePluginEnv } from "../src/lib/plugin-runtime/build/env.ts";
@@ -21,6 +22,7 @@ import {
 } from "../src/lib/plugin-runtime/build/virtual.ts";
 import type { LoadedPlugin } from "../src/lib/plugin-runtime/build/validate.ts";
 import { localPluginFolders } from "./plugin-local.ts";
+import sdk from "../packages/plugin-sdk/package.json" with { type: "json" };
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
 
 const PREFIX = "virtual:plugins/";
@@ -146,10 +148,12 @@ export function plugins(
 				pluginEntries([...configured, ...local], env),
 			);
 			for (const folder of folders) writePluginI18n(folder.dir);
-			// The development plugins live outside the host, so Vite must be allowed to serve them.
-			return local.length > 0
-				? { server: { fs: { allow: local } } }
-				: undefined;
+			return {
+				// A plugin with its own `node_modules` must not bring a second copy of the SDK or the editors.
+				resolve: { dedupe: sharedPackages(sdk) },
+				// The development plugins live outside the host, so Vite must be allowed to serve them.
+				...(local.length > 0 && { server: { fs: { allow: local } } }),
+			};
 		},
 		async buildStart() {
 			await load();

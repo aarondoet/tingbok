@@ -122,7 +122,7 @@ sha256sum -c plugin-sdk-<version>.tgz.sha256
 The template (`tingbok-plugin new`) is the normal start. To set up a project by hand instead:
 
 1. **Lay it out:** a `package.json` with the `tingbokPlugin` block (the plugin id and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`. A plugin with many messages may split a locale into topic files, `messages/<locale>/<topic>.json` (any file names, any depth): all files of a locale are merged, and a key defined twice is reported as a warning.
-2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
+2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`, and the editor libraries for `@tingbok/plugin-sdk/editor`) when you use them.
 3. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from `messages/`. Run it after every change to the messages, and do not edit the files.
 4. **Type check:** `npx svelte-check --tsconfig ./tsconfig.json`.
 5. **Test:** see below.
@@ -368,6 +368,47 @@ Your component gets the same props, and the component it replaces as `Original`.
 ```
 
 An override is rendered on the server too, so it must work without JavaScript. The buttons and links of a protocol's page (start, compile, publish, versions, downloads) are not part of the header, so an override cannot remove them. For something that only adds to a page, a slot such as `protocol.header` is simpler.
+
+## Extending the editors
+
+`ctx.ui.editor.extension({ visual, source })` adds to the visual editor, the source editor or both. Each part is a module of its own with a function as its default export. The app loads it when an editor of that kind opens, so the editor libraries are not on every page:
+
+```ts
+// client.ts
+ui.editor.extension({
+	visual: () => import("./visual.ts"),
+	source: () => import("./source.ts"),
+});
+```
+
+```ts
+// visual.ts
+import {
+	pmKeymap,
+	type VisualEditorSetup,
+} from "@tingbok/plugin-sdk/editor";
+
+const setup: VisualEditorSetup = ({ announce }) => ({
+	plugins: [
+		pmKeymap.keymap({
+			"Mod-Shift-y": () => {
+				announce(m.done());
+				return true;
+			},
+		}),
+	],
+});
+export default setup;
+```
+
+- **Import the libraries from `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` and others), and only in these modules. ProseMirror and CodeMirror compare classes, so a second copy of them does not work. In a repository of its own, the plugin installs them as development dependencies for its types and tests: `@tiptap/pm` and `@codemirror/autocomplete`, `commands`, `language`, `lint`, `state` and `view`, because this entry needs all of them. The build of the app always uses the app's copies of the SDK and its peers, never the plugin's.
+- **The setup function gets** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (ask each time, it changes), `announce(message)` for screen readers and, in the visual editor, `setField(getPos, key, value)`, which writes a field of the block a node view shows.
+- **The visual part returns** `plugins` (ProseMirror plugins: keys, decorations, state of your own) and `nodeViews` (your own view of a block type, by its `lang`, in place of the generated form).
+- **The source part returns** a CodeMirror extension. It comes after the app's own, so wrap it in `cmState.Prec` when it must come first.
+- **The Markdown text is the document.** An extension cannot add node or mark types, and a ProseMirror plugin with `appendTransaction` or `filterTransaction` is refused. To change the text, dispatch a transaction on the view; it is written into the text like the user's own edits, and the app's undo takes it back.
+- **An extension that cannot be loaded or added is left out**, with an error in the browser's console, and the editor works without it. A plugin that fails later, while somebody types, is not caught, so test it.
+
+`ctx.ui.editor.fieldWidget(lang, field, component)` replaces the control of one field in the form the visual editor shows for a block type, yours or another plugin's. The component gets `FieldWidgetProps`: give your input the `id`, so that the form's label names it, show `value`, and call `onchange` with the new one (`undefined` removes the field). The value comes from the text, so it can be of any type. When the component fails, the form shows its own control.
 
 ## Navigation availability
 

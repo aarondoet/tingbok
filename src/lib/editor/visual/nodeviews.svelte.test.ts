@@ -3,7 +3,7 @@ import { Awareness } from "@y/protocols/awareness";
 import type { Node as ProseNode, NodeType } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { DecorationSet, EditorView, type NodeView } from "@tiptap/pm/view";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as v from "valibot";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
@@ -17,7 +17,11 @@ import {
 	visualSchemaFor,
 } from "../bridge/schema.ts";
 import VisualEditor from "./VisualEditor.svelte";
-import { nodeViewsFor } from "./nodeviews.ts";
+import {
+	type NodeViewActions,
+	nodeViewsFor,
+	withNodeViews,
+} from "./nodeviews.ts";
 
 useLocale("en");
 
@@ -301,10 +305,10 @@ function nodeType(name: string): NodeType {
 function viewOf(
 	name: string,
 	protocolSchema?: v.GenericSchema,
-	explicitReminder?: (offset: string) => string | undefined,
+	fieldWidget?: NodeViewActions["fieldWidget"],
 ) {
 	const views = nodeViewsFor({
-		...(explicitReminder === undefined ? {} : { explicitReminder }),
+		...(fieldWidget === undefined ? {} : { fieldWidget }),
 		registry,
 		moveAgendaItem: () => {},
 		editFrontMatter: recordWrite,
@@ -478,26 +482,60 @@ describe("node views built directly", () => {
 		view.destroy();
 	});
 
-	it("offers to make a relative reminder of a todo block explicit", () => {
+	it("lets a plugin give a field of a block type its own control", () => {
 		writes = [];
 		const node = nodeType(typeNodeName("todo")).create(
 			{ frontMatter: "remind: +10h\n" },
 			visualSchemaFor(registry).schema.text("Body"),
 		);
 		const view = editorOn(nodeType("doc").create(null, [node]));
-		const nodeView = viewOf(typeNodeName("todo"), undefined, (offset) =>
-			offset === "+10h" ? "2026-05-01 10:00" : undefined,
-		)(node, view, () => 0) as NodeView;
-		const assist = [
-			...nodeView.dom.querySelectorAll<HTMLElement>(".visual-field-assist"),
-		].filter((box) => !box.hidden);
-		expect(assist).toHaveLength(1);
-		expect(assist[0]!.textContent).toContain("becomes a draft");
-		assist[0]!.querySelector("button")!.click();
+		const destroy = vi.fn();
+		const asked: string[] = [];
+		const nodeView = viewOf(typeNodeName("todo"), undefined, (lang, key) => {
+			asked.push(`${lang}.${key}`);
+			return key === "remind"
+				? (target, field) => {
+						target.textContent = String(field.value);
+						field.onchange("2026-05-01 10:00");
+						return { show: () => {}, destroy };
+					}
+				: undefined;
+		})(node, view, () => 0) as NodeView;
+		expect(asked).toContain("todo.status");
+		expect(
+			nodeView.dom.querySelector(".visual-field-widget")!.textContent,
+		).toBe("+10h");
 		expect(writes).toEqual([
 			[0, "remind: +10h\n", "remind", "2026-05-01 10:00"],
 		]);
+		nodeView.destroy!();
+		expect(destroy).toHaveBeenCalledTimes(1);
 		view.destroy();
+	});
+
+	it("shows a plugin's view of a block type, and the form when that view fails", () => {
+		const host = { [typeNodeName("todo")]: viewOf(typeNodeName("todo")) };
+		const dom = document.createElement("div");
+		const failed = vi.fn();
+		const node = nodeType(typeNodeName("todo")).create({ frontMatter: "" });
+		const args = [node, noView, none, [], DecorationSet.empty] as never;
+		const show = (own: () => NodeView) => {
+			const views = withNodeViews(host, { todo: own, unknown: own }, failed);
+			expect(Object.keys(views)).toEqual([typeNodeName("todo")]);
+			return (views[typeNodeName("todo")] as (...all: unknown[]) => NodeView)(
+				...(args as unknown[]),
+			);
+		};
+		expect(show(() => ({ dom })).dom).toBe(dom);
+		expect(failed).not.toHaveBeenCalled();
+		const error = new Error("no");
+		const fallback = show(() => {
+			throw error;
+		});
+		expect(
+			(fallback.dom as HTMLElement).querySelector(".visual-form"),
+		).not.toBeNull();
+		expect(failed).toHaveBeenCalledWith(error);
 	});
 
 	it("gives the protocol's front matter a form of its schema, and writes a change of it", () => {

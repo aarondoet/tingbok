@@ -1,5 +1,6 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import { m } from "./i18n.gen.js";
+import DueField from "./DueField.svelte";
 import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
 import Row from "./Row.svelte";
@@ -25,6 +26,11 @@ export default defineClient(({ ui }) => {
 	ui.slot("block.actions:todos", Marker);
 	ui.override("ProtocolHeader", Header);
 	ui.override("ProtocolRow", Row);
+	ui.editor.extension({
+		visual: () => import("./visual.ts"),
+		source: () => import("./source.ts"),
+	});
+	ui.editor.fieldWidget("todo", "due", DueField);
 	ui.dashboardWidget(Marker);
 	ui.settingsPanel("user", Marker);
 	ui.settingsPanel("admin", Marker);

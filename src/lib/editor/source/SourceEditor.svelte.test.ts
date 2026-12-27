@@ -4,14 +4,22 @@ import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import type { SyntaxContribution } from "@tingbok/plugin-sdk";
+import type {
+	EditorExtensionContext,
+	SyntaxContribution,
+	UiExtensions,
+} from "@tingbok/plugin-sdk";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import type { LintOptions } from "#lib/syntax/lint.ts";
 import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
-import { runtimeWithSlots } from "../../../../tests/helpers/plugin-client/slots.ts";
+import {
+	runtimeWithEditor,
+	runtimeWithSlots,
+} from "../../../../tests/helpers/plugin-client/slots.ts";
+import { cmView } from "@tingbok/plugin-sdk/editor";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { personSource, tagSource } from "./autocomplete.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -621,5 +629,82 @@ describe("the tools of plugins in the source editor", () => {
 	it("has none without a protocol", async () => {
 		const { screen } = await show({});
 		expect(screen.getByRole("button", { name: "Add" }).query()).toBeNull();
+	});
+});
+
+describe("SourceEditor, extended by plugins", () => {
+	const attribute = (name: string) =>
+		cmView.EditorView.contentAttributes.of({ [name]: "" });
+	const show = (register: (editor: UiExtensions["editor"]) => void) => {
+		const { ytext, awareness } = room("One\n");
+		return render(Provide, {
+			props: {
+				runtime: runtimeWithEditor(register),
+				target: SourceEditor as never,
+				props: {
+					ytext,
+					awareness,
+					registry,
+					lint,
+					user: { name: "Anna", color: "#2563eb" },
+					protocolId: "p-1",
+				},
+			},
+		});
+	};
+
+	it("adds what they bring, and leaves out what does not work", async () => {
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		let context: EditorExtensionContext | undefined;
+		const screen = await show((editor) => {
+			editor.extension({
+				source: async () => ({
+					default: (given) => {
+						context = given;
+						return attribute("data-first");
+					},
+				}),
+			});
+			editor.extension({
+				source: async () => ({ default: () => ({ not: "one" }) as never }),
+			});
+			editor.extension({
+				source: async () => ({ default: () => attribute("data-last") }),
+			});
+		});
+		const content = contentOf(screen.container as HTMLElement);
+		await expect.element(content).toHaveAttribute("data-last");
+		await expect.element(content).toHaveAttribute("data-first");
+		expect(log).toHaveBeenCalledTimes(1);
+		log.mockRestore();
+		expect(context).toMatchObject({
+			protocolId: "p-1",
+			locale: "en",
+			timeZone: "UTC",
+		});
+		expect(context!.isReadOnly()).toBe(false);
+		context!.announce("Said by a plugin");
+		await expect
+			.element(screen.getByText("Said by a plugin"))
+			.toBeInTheDocument();
+	});
+
+	it("does not add an extension that arrives after the editor is gone", async () => {
+		let arrive = () => {};
+		const setup = vi.fn(() => attribute("data-late"));
+		const screen = await show((editor) =>
+			editor.extension({
+				source: () =>
+					new Promise((resolve) => {
+						arrive = () => resolve({ default: setup });
+					}),
+			}),
+		);
+		const content = contentOf(screen.container as HTMLElement);
+		await screen.unmount();
+		arrive();
+		await vi.waitFor(() => expect(setup).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(content.hasAttribute("data-late")).toBe(false);
 	});
 });

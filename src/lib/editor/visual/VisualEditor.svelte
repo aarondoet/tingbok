@@ -8,7 +8,14 @@
 	Typing `/` on an empty line opens the block palette; Tab on a shorthand line expands it.
 -->
 <script lang="ts">
-	import { onMount, setContext, tick, untrack } from "svelte";
+	import {
+		getAllContexts,
+		getContext,
+		onMount,
+		setContext,
+		tick,
+		untrack,
+	} from "svelte";
 	import { Button } from "@tingbok/plugin-sdk/ui";
 	import { Selection, TextSelection } from "@tiptap/pm/state";
 	import { EditorView } from "@tiptap/pm/view";
@@ -52,7 +59,12 @@
 		tagContextAt,
 		tagOptions,
 	} from "./tag-completion.ts";
+	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
+	import { addEach, loadVisualExtensions, logFailure } from "../extensions.ts";
+	import { writeFrontMatterKey } from "./front-matter-form.ts";
+	import { widgetMounter } from "./field-widget.svelte.ts";
 	import InsertMenu from "./InsertMenu.svelte";
 	import { FIRST_TOOL, moveToolFocus, type Roving, ROVING } from "./roving.ts";
 	import VisualTool from "./VisualTool.svelte";
@@ -71,7 +83,7 @@
 		setInternalSource,
 		wrapSpan,
 	} from "./operations.ts";
-	import { nodeViewsFor } from "./nodeviews.ts";
+	import { type NodeViews, nodeViewsFor, withNodeViews } from "./nodeviews.ts";
 	import type { GenericSchema } from "valibot";
 	import { undoKeymap } from "./undo-keys.ts";
 	import { type PresenceUser, presencePlugin } from "./presence.ts";
@@ -138,6 +150,8 @@
 		 * again every minute, so a fix that depends on the time stays current.
 		 */
 		quickFixes?: QuickFixes;
+		/** When the protocol first became a draft, once it has; the controls of plugins get it. */
+		draftedAt?: Temporal.Instant;
 		/**
 		 * A request to move the cursor to a character offset of the text (the publish dialog's "Go to text").
 		 * Each request is a new object, so the same offset can be asked for again.
@@ -169,6 +183,7 @@
 		agendaLock,
 		lint,
 		quickFixes,
+		draftedAt,
 		goTo,
 		attachments = [],
 		onUpload,
@@ -831,6 +846,9 @@
 		}
 	}
 
+	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
+	const contexts = getAllContexts();
+
 	/** The id of the tool with the toolbar's one tab stop: the last focused tool, "undo" at first. */
 	let toolStop = $state(FIRST_TOOL);
 	/** The toolbar's tools share it with the plugins' (`VisualTool`), whose order only the page knows. */
@@ -1180,7 +1198,7 @@
 			`${uid}-fold`,
 			announce,
 		);
-		connected.setPlugins([
+		const hostPlugins = [
 			presencePlugin(connected, awareness),
 			foldPlugin(store, registry, `${uid}-fold`, labelOf),
 			shorthandGhost({
@@ -1195,27 +1213,38 @@
 				(marker, element) => openMarker(marker, element),
 			),
 			internalItems(),
-		]);
+		];
+		connected.setPlugins(hostPlugins);
+		const hostViews = nodeViewsFor({
+			registry,
+			moveAgendaItem: (index, to, button) =>
+				moveAgenda(connected, index, to, button),
+			structureLocked: () => structureLocked(agendaLock),
+			subscribeLock: (listener) => {
+				lockListeners.add(listener);
+				return () => {
+					lockListeners.delete(listener);
+				};
+			},
+			editFrontMatter: (index, expected, key, value) =>
+				connected.editFrontMatter(index, expected, key, value),
+			fold,
+			fieldWidget: (lang, field) => {
+				const widget = runtime?.fieldWidget(lang, field);
+				if (widget === undefined || protocolId === undefined) return undefined;
+				return widgetMounter(
+					widget,
+					{ protocolId, locale, timeZone, draftedAt },
+					contexts,
+					logFailure,
+				);
+			},
+			protocolSchema: frontMatterSchema,
+		});
 		const editor: EditorView = new EditorView(host as HTMLDivElement, {
 			state: connected.state,
 			editable: () => !readOnly,
-			nodeViews: nodeViewsFor({
-				registry,
-				moveAgendaItem: (index, to, button) =>
-					moveAgenda(connected, index, to, button),
-				structureLocked: () => structureLocked(agendaLock),
-				subscribeLock: (listener) => {
-					lockListeners.add(listener);
-					return () => {
-						lockListeners.delete(listener);
-					};
-				},
-				editFrontMatter: (index, expected, key, value) =>
-					connected.editFrontMatter(index, expected, key, value),
-				fold,
-				explicitReminder: (offset) => quickFixes?.explicitReminder(offset),
-				protocolSchema: frontMatterSchema,
-			}),
+			nodeViews: hostViews,
 			attributes: {
 				role: "textbox",
 				"aria-multiline": "true",
@@ -1274,6 +1303,50 @@
 		awareness.on("change", redraw);
 		afterChange(editor, connected);
 		live = mounted;
+		let open = true;
+		if (protocolId !== undefined && runtime !== undefined) {
+			void loadVisualExtensions(
+				runtime.editorExtensions(),
+				{
+					protocolId,
+					locale,
+					timeZone,
+					isReadOnly: () => readOnly,
+					announce,
+					setField: (getPos, key, value) =>
+						writeFrontMatterKey(
+							editor,
+							getPos,
+							(index, expected, name, next) =>
+								connected.editFrontMatter(index, expected, name, next),
+							key,
+							value,
+						),
+				},
+				logFailure,
+			).then((loaded) => {
+				if (!open) return;
+				addEach(
+					loaded,
+					(used) => {
+						connected.setPlugins([
+							...hostPlugins,
+							...used.flatMap(({ value }) => value.plugins ?? []),
+						]);
+						editor.setProps({
+							nodeViews: used.reduce<NodeViews>(
+								(views, { plugin, value }) =>
+									withNodeViews(views, value.nodeViews ?? {}, (error) =>
+										logFailure(plugin, error),
+									),
+								hostViews,
+							),
+						});
+					},
+					logFailure,
+				);
+			});
+		}
 		// The diagnostics follow the text, a moment after the last change (the same delay as the source editor).
 		let lintTimer: ReturnType<typeof setTimeout> | undefined;
 		const schedule = () => {
@@ -1287,6 +1360,7 @@
 				? undefined
 				: setInterval(() => relint(mounted), FIX_REFRESH_MS);
 		return () => {
+			open = false;
 			clearInterval(refresh);
 			clearTimeout(lintTimer);
 			ytext.unobserve(schedule);
@@ -1682,32 +1756,12 @@
 		min-height: 24px;
 	}
 
-	.visual-editor-host :global(.visual-field-assist) {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.25rem;
-	}
-
-	.visual-editor-host :global(.visual-field-assist[hidden]) {
-		display: none;
-	}
-
-	.visual-editor-host :global(.visual-field-action) {
-		min-width: 24px;
-		min-height: 24px;
-		padding: 0 0.5rem;
-		border: 1px solid var(--color-control);
-		border-radius: 0.25rem;
-	}
-
 	@media (pointer: coarse) {
 		.visual-editor-tools :global(.visual-tool),
 		.visual-tag-option,
 		.visual-editor-host :global(.visual-fold-toggle),
 		.visual-editor-host :global(.visual-agenda-controls button),
-		.visual-editor-host :global(.visual-field > :is(label, input, select)),
-		.visual-editor-host :global(.visual-field-action) {
+		.visual-editor-host :global(.visual-field > :is(label, input, select)) {
 			min-width: 44px;
 			min-height: 44px;
 		}

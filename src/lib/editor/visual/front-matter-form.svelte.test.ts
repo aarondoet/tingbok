@@ -6,11 +6,14 @@
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { tick } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as v from "valibot";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import FieldProbe from "../../../../tests/helpers/plugin-client/FieldProbe.svelte";
 import { formFieldsOf } from "#lib/syntax/frontmatter-edit.ts";
+import { widgetMounter } from "./field-widget.svelte.ts";
 import { PROTOCOL_FRONT_MATTER, visualSchemaFor } from "../bridge/schema.ts";
 import {
 	frontMatterData,
@@ -312,33 +315,87 @@ describe("protocolFrontMatterView", () => {
 	});
 });
 
-describe("help beside a field", () => {
-	it("appears while the value calls for it, and its button writes the value", () => {
+describe("a plugin's control of a field", () => {
+	const report = vi.fn();
+	/** A form of one optional and one required field, whose first has the given control. */
+	function formWith(component: unknown) {
+		report.mockReset();
 		const changes: [string, unknown][] = [];
-		let next: string | undefined = "2026-05-01 10:00";
+		const mountWidget = widgetMounter(
+			{ plugin: "acme:fields", component: component as never },
+			{ protocolId: "p-1", locale: "en", timeZone: "UTC" },
+			new Map([["from", "the editor"]]),
+			report,
+		);
 		const form = frontMatterForm(
-			formFieldsOf(v.object({ remind: v.optional(v.string()) })),
+			formFieldsOf(
+				v.object({ remind: v.optional(v.string()), title: v.string() }),
+			),
 			(key, value) => changes.push([key, value]),
-			(key, value) =>
-				key === "remind" && String(value).startsWith("+")
-					? { hint: "Counts later.", label: "Convert", value: () => next }
-					: undefined,
+			(key) => (key === "remind" ? mountWidget : undefined),
 		);
 		document.body.append(form.dom);
-		const box = form.dom.querySelector<HTMLElement>(".visual-field-assist")!;
-		const button = box.querySelector("button")!;
-		form.sync("remind: 2026-05-01\n");
-		expect(box.hidden).toBe(true);
-		form.sync("remind: +10h\n");
-		expect(box.hidden).toBe(false);
-		expect(box.textContent).toBe("Counts later.Convert");
-		button.click();
-		expect(changes).toEqual([["remind", "2026-05-01 10:00"]]);
-		expect(control<HTMLInputElement>(form.dom, "remind").value).toBe(
-			"2026-05-01 10:00",
-		);
-		next = undefined;
-		button.click();
-		expect(changes).toHaveLength(1);
+		const label = [...form.dom.querySelectorAll("label")].find((element) =>
+			element.textContent!.startsWith("remind"),
+		)!;
+		return { form, changes, label };
+	}
+
+	it("stands in place of the generated one, follows the text and writes into it", async () => {
+		const { form, changes, label } = formWith(FieldProbe);
+		form.sync("remind: +10h\ntitle: A\n");
+		const input = label.control as HTMLInputElement;
+		expect(input.dataset.probe).toBe("acme:fields the editor p-1 en UTC false");
+		expect(input.value).toBe("+10h");
+		// The first value is there from the start.
+		expect(input.dataset.first).toBe("+10h");
+		form.sync("remind: +1d\ntitle: A\n");
+		await tick();
+		expect(input.value).toBe("+1d");
+		input.value = "+2d";
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		expect(changes).toEqual([["remind", "+2d"]]);
+		expect(control<HTMLInputElement>(form.dom, "title").value).toBe("A");
+		form.destroy();
+		await tick();
+		expect(input.isConnected).toBe(false);
+		expect(report).not.toHaveBeenCalled();
+		form.dom.remove();
+	});
+
+	it("gives way to the generated one when it fails at once", async () => {
+		const { form, changes, label } = formWith(FieldProbe);
+		form.sync("remind: fail\n");
+		await tick();
+		const input = label.control as HTMLInputElement;
+		expect(input).toBe(control(form.dom, "remind"));
+		expect(input.value).toBe("fail");
+		expect(report).toHaveBeenCalledWith("acme:fields", expect.any(Error));
+		form.sync("remind: +1d\n");
+		expect(input.value).toBe("+1d");
+		input.value = "+2d";
+		input.dispatchEvent(new Event("change"));
+		expect(changes).toEqual([["remind", "+2d"]]);
+		form.destroy();
+		form.dom.remove();
+	});
+
+	it("gives way to the generated one when it fails later", async () => {
+		const { form, label } = formWith(FieldProbe);
+		form.sync("remind: +1d\n");
+		form.sync("remind: fail\n");
+		await tick();
+		expect(label.control).toBe(control(form.dom, "remind"));
+		expect(control<HTMLInputElement>(form.dom, "remind").value).toBe("fail");
+		expect(report).toHaveBeenCalledTimes(1);
+		form.destroy();
+		form.dom.remove();
+	});
+
+	it("is gone with a form that never showed a value", () => {
+		const { form } = formWith(FieldProbe);
+		form.destroy();
+		expect(form.dom.querySelector("[data-probe]")).toBeNull();
+		form.dom.remove();
 	});
 });

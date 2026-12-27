@@ -15,7 +15,10 @@ import {
 	rewriteDeclarationSpecifiers,
 } from "../../packages/plugin-sdk/scripts/finish-dist.ts";
 import { buildCatalogue } from "../../packages/plugin-sdk/scripts/build-catalogue.ts";
-import { tarballProblems } from "../../scripts/sdk-pack-smoke.ts";
+import {
+	optionalPeers,
+	tarballProblems,
+} from "../../scripts/sdk-pack-smoke.ts";
 
 /** A tree of files under a fresh folder. */
 function tree(files: Record<string, string>): string {
@@ -104,6 +107,18 @@ describe("tarballProblems", () => {
 		expect(
 			tarballProblems(SHIPPED, { exports: { "./time": "./time/index.js" } }),
 		).toEqual(["export ./time points at missing time/index.js"]);
+	});
+});
+
+describe("optionalPeers", () => {
+	it("names the optional peers with their ranges and leaves the required ones to npm", () => {
+		expect(
+			optionalPeers({
+				peerDependencies: { svelte: "^5.0.0", "@tiptap/pm": "^3.0.0" },
+				peerDependenciesMeta: { "@tiptap/pm": { optional: true } },
+			}),
+		).toEqual(["@tiptap/pm@^3.0.0"]);
+		expect(optionalPeers({})).toEqual([]);
 	});
 });
 

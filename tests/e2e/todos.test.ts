@@ -124,7 +124,7 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 	).toBeVisible();
 	await expectAccessible();
 	await page.getByRole("button", { name: "Convert to explicit time" }).click();
-	await expect(page.locator('input[data-key="remind"]')).toHaveValue(
+	await expect(page.getByRole("textbox", { name: "remind" })).toHaveValue(
 		/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
 	);
 });

@@ -1,8 +1,10 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import AllTodosPage from "./AllTodosPage.svelte";
+import { TODO_LANG } from "./block.ts";
 import { m } from "./i18n.gen.js";
 import MyTodosPage from "./MyTodosPage.svelte";
 import ProtocolTodos from "./ProtocolTodos.svelte";
+import ReminderField from "./ReminderField.svelte";
 import TodoAdminSettings from "./TodoAdminSettings.svelte";
 import TodoPage from "./TodoPage.svelte";
 import TodosBlock from "./TodosBlock.svelte";
@@ -20,6 +22,7 @@ export default defineClient(({ ui }) => {
 	ui.slot("type.form.section", TypeSettings, { order: 45 });
 	ui.dashboardWidget(TodosWidget);
 	ui.render("todos", TodosBlock);
+	ui.editor.fieldWidget(TODO_LANG, "remind", ReminderField);
 	ui.settingsPanel("user", TodoSettings);
 	ui.settingsPanel("admin", TodoAdminSettings);
 });

@@ -8,7 +8,9 @@
 import {
 	type ClientContext,
 	type ClientEntry,
+	type EditorExtension,
 	type ExportsOf,
+	type FieldWidgetProps,
 	type I18nKey,
 	type PluginAccess,
 	type PluginClientExports,
@@ -68,7 +70,13 @@ export interface OverrideLayer {
 
 export interface EditorExtensionEntry {
 	plugin: PluginId;
-	extension: unknown;
+	extension: EditorExtension;
+}
+
+/** The control of a field in the visual editor's forms. */
+export interface FieldWidgetEntry {
+	plugin: PluginId;
+	component: Component<FieldWidgetProps>;
 }
 
 export interface PluginMatch {
@@ -121,7 +129,13 @@ type Registration =
 			title?: I18nKey;
 	  }
 	| { kind: "renderer"; lang: string; component: AnyComponent }
-	| { kind: "editor"; extension: unknown };
+	| { kind: "editor"; extension: EditorExtension }
+	| {
+			kind: "field";
+			lang: string;
+			field: string;
+			component: Component<FieldWidgetProps>;
+	  };
 
 const byOrder = (a: { order: number }, b: { order: number }) =>
 	a.order - b.order;
@@ -155,6 +169,8 @@ export class ClientRuntime implements ClientAccess {
 	readonly #routes: RouteEntry[] = [];
 	readonly #renderers = new Map<string, AnyComponent[]>();
 	readonly #editors: EditorExtensionEntry[] = [];
+	/** By `lang` and field. */
+	readonly #fields = new Map<string, Map<string, FieldWidgetEntry>>();
 	readonly #failures: PluginFailure[] = [];
 
 	readonly #call: ActionCaller | undefined;
@@ -213,6 +229,11 @@ export class ClientRuntime implements ClientAccess {
 
 	editorExtensions(): readonly EditorExtensionEntry[] {
 		return this.#editors;
+	}
+
+	/** The control of a field of a block type: the last registered wins. */
+	fieldWidget(lang: string, field: string): FieldWidgetEntry | undefined {
+		return this.#fields.get(lang)?.get(field);
 	}
 
 	/**
@@ -405,6 +426,13 @@ export class ClientRuntime implements ClientAccess {
 						extension: registration.extension,
 					});
 					break;
+				case "field": {
+					const { lang, field, component } = registration;
+					const fields = this.#fields.get(lang) ?? new Map();
+					fields.set(field, { plugin: plugin.id, component });
+					this.#fields.set(lang, fields);
+					break;
+				}
 			}
 		}
 		this.#manifests.set(plugin.id, plugin.manifest);
@@ -479,6 +507,9 @@ export class ClientRuntime implements ClientAccess {
 			editor: {
 				extension: (extension) => {
 					staged.push({ kind: "editor", extension });
+				},
+				fieldWidget: (lang, field, component) => {
+					staged.push({ kind: "field", lang, field, component });
 				},
 			},
 			render: (lang, component) => {

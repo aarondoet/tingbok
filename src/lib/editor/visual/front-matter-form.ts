@@ -11,6 +11,7 @@ import type { EditorView, NodeView } from "@tiptap/pm/view";
 import type { GenericSchema } from "valibot";
 import { parse } from "yaml";
 import { m } from "#lib/i18n/generated/messages.js";
+import type { MountedWidget, MountWidget } from "./field-widget.svelte.ts";
 import { type FormField, formFieldsOf } from "#lib/syntax/frontmatter-edit.ts";
 
 /** Writes one key of the front matter of the top-level node at `index`; see `VisualBridge.editFrontMatter`. */
@@ -58,20 +59,6 @@ function listText(value: unknown): string {
 		? value.map((item) => String(item)).join(", ")
 		: "";
 }
-
-/** Help beside a field while its value calls for it: a sentence and a button that rewrites the value. */
-export interface FieldAssist {
-	readonly hint: string;
-	readonly label: string;
-	/** The value the button writes, made when it is pressed; `undefined` writes nothing. */
-	value(): string | undefined;
-}
-
-/** The help a field's current value calls for, if any. */
-export type AssistFor = (
-	key: string,
-	value: unknown,
-) => FieldAssist | undefined;
 
 /** One control of the form: its input, the value it reads and the value it shows. */
 interface Control {
@@ -154,58 +141,111 @@ function controlFor(field: FormField, id: string, hintId: string): Control {
 	};
 }
 
-/**
- * The help under one field, shown while its value calls for it. Returns what updates it for a value.
- */
-function assistRow(
+/** The plugin's control of a field, if one has any. */
+export type WidgetFor = (key: string) => MountWidget | undefined;
+
+/** One field of the form: it shows the value of the text, and lets go of what it mounted. */
+interface FieldRow {
+	sync(value: unknown): void;
+	destroy(): void;
+}
+
+/** The row of a field with the control its schema gives, which keeps its value while it has the focus. */
+function generatedRow(
 	row: HTMLElement,
-	key: string,
-	control: Control,
-	assistFor: AssistFor,
+	field: FormField,
+	id: string,
 	onChange: (key: string, value: unknown) => void,
-): (value: unknown) => void {
-	const box = el("div", "visual-field-assist");
-	const hint = el("p", "visual-field-hint");
-	const button = el("button", "visual-field-action");
-	button.type = "button";
-	box.append(hint, button);
-	box.hidden = true;
-	row.append(box);
-	let shown: FieldAssist | undefined;
-	button.addEventListener("click", () => {
-		const value = shown?.value();
-		if (value !== undefined) {
-			control.show(value);
-			onChange(key, value);
-		}
+): FieldRow {
+	const hintId = `${id}-hint`;
+	const control = controlFor(field, id, hintId);
+	control.input.id = id;
+	control.input.dataset.key = field.key;
+	if (field.required) {
+		control.input.required = true;
+	}
+	control.input.addEventListener("change", () => {
+		onChange(field.key, control.read());
 	});
-	return (value) => {
-		shown = assistFor(key, value);
-		box.hidden = shown === undefined;
-		hint.textContent = shown?.hint ?? "";
-		button.textContent = shown?.label ?? "";
+	row.append(control.input);
+	if (field.kind === "list") {
+		const hint = el("p", "visual-field-hint", m.visual_editor_list_hint());
+		hint.id = hintId;
+		row.append(hint);
+	}
+	return {
+		sync(value) {
+			if (document.activeElement !== control.input) {
+				control.show(value);
+			}
+		},
+		destroy() {},
+	};
+}
+
+/**
+ * The row of a field with a plugin's control. It is mounted with the first value, so the control never sees the
+ * field without it. A control that fails gives way to the generated one.
+ */
+function widgetRow(
+	row: HTMLElement,
+	field: FormField,
+	id: string,
+	onChange: (key: string, value: unknown) => void,
+	mountWidget: MountWidget,
+): FieldRow {
+	const box = el("div", "visual-field-widget");
+	row.append(box);
+	let latest: unknown;
+	let widget: MountedWidget | undefined;
+	let fallback: FieldRow | undefined;
+	return {
+		sync(value) {
+			latest = value;
+			if (fallback !== undefined) {
+				fallback.sync(value);
+			} else if (widget !== undefined) {
+				widget.show(value);
+			} else {
+				widget = mountWidget(
+					box,
+					{
+						id,
+						value,
+						required: field.required,
+						onchange: (next) => onChange(field.key, next),
+					},
+					() => {
+						box.remove();
+						fallback = generatedRow(row, field, id, onChange);
+						fallback.sync(latest);
+					},
+				);
+			}
+		},
+		destroy() {
+			widget?.destroy();
+		},
 	};
 }
 
 /**
  * The form of a set of fields. `onChange` receives the key and the value a change makes (`undefined`
- * removes the key). `sync` shows the values of a front matter, except in the control that has focus.
+ * removes the key). `sync` shows the values of a front matter, except in a generated control that has focus.
  */
 export function frontMatterForm(
 	fields: readonly FormField[],
 	onChange: (key: string, value: unknown) => void,
-	assistFor?: AssistFor,
-): { dom: HTMLElement; sync(source: string): void } {
+	widgetFor?: WidgetFor,
+): { dom: HTMLElement; sync(source: string): void; destroy(): void } {
 	const fieldset = el("fieldset", "visual-form");
 	fieldset.append(el("legend", undefined, m.visual_editor_fields()));
 	if (fields.length === 0) {
 		fieldset.append(el("p", "visual-form-empty", m.visual_editor_no_fields()));
 	}
-	const controls = new Map<string, Control>();
-	const assists = new Map<string, (value: unknown) => void>();
+	const rows = new Map<string, FieldRow>();
 	for (const field of fields) {
 		const id = `${crypto.randomUUID()}-${field.key}`;
-		const hintId = `${id}-hint`;
 		const row = el("div", "visual-field");
 		const label = el("label", undefined, field.key);
 		label.htmlFor = id;
@@ -215,39 +255,27 @@ export function frontMatterForm(
 				el("span", "visual-field-required", m.visual_editor_field_required()),
 			);
 		}
-		const control = controlFor(field, id, hintId);
-		control.input.id = id;
-		control.input.dataset.key = field.key;
-		if (field.required) {
-			control.input.required = true;
-		}
-		control.input.addEventListener("change", () => {
-			onChange(field.key, control.read());
-		});
-		row.append(label, control.input);
-		if (field.kind === "list") {
-			const hint = el("p", "visual-field-hint", m.visual_editor_list_hint());
-			hint.id = hintId;
-			row.append(hint);
-		}
-		if (assistFor !== undefined) {
-			assists.set(
-				field.key,
-				assistRow(row, field.key, control, assistFor, onChange),
-			);
-		}
-		controls.set(field.key, control);
+		row.append(label);
+		const mountWidget = widgetFor?.(field.key);
+		rows.set(
+			field.key,
+			mountWidget === undefined
+				? generatedRow(row, field, id, onChange)
+				: widgetRow(row, field, id, onChange, mountWidget),
+		);
 		fieldset.append(row);
 	}
 	return {
 		dom: fieldset,
 		sync(source) {
 			const data = frontMatterData(source);
-			for (const [key, control] of controls) {
-				if (document.activeElement !== control.input) {
-					control.show(data[key]);
-				}
-				assists.get(key)?.(data[key]);
+			for (const [key, row] of rows) {
+				row.sync(data[key]);
+			}
+		},
+		destroy() {
+			for (const row of rows.values()) {
+				row.destroy();
 			}
 		},
 	};

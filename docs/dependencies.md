@@ -21,6 +21,7 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | Peer | Why |
 | --- | --- |
 | `postgres` | The testkit's connections (`@tingbok/plugin-sdk/testing`), which open the scratch databases and the plugin roles. Only the testkit imports it at run time. |
+| `@tiptap/pm`, `@codemirror/autocomplete`, `commands`, `language`, `lint`, `state` and `view` (optional) | The `./editor` entry hands the host's copies of the editor libraries to the editor extensions of plugins (ADR 0080). The other entries only use their types. |
 | `vite` (optional) | Types of the testing preset (`@tingbok/plugin-sdk/testing/vite`). The preset itself imports nothing at run time from Vite. |
 | `typescript` (optional) | The `./tooling` entry generates the plugin API snapshots with the TypeScript compiler API (ADR 0042). The other entries do not import it. |
 

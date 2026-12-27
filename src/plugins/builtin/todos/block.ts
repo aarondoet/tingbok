@@ -47,6 +47,37 @@ export function parseDate(text: unknown): Temporal.PlainDate | undefined {
 	}
 }
 
+/** The duration of a relative reminder's unit. */
+const UNITS: Readonly<
+	Record<string, (count: number) => Temporal.DurationLike>
+> = {
+	m: (minutes) => ({ minutes }),
+	h: (hours) => ({ hours }),
+	d: (days) => ({ days }),
+	w: (weeks) => ({ weeks }),
+};
+
+/**
+ * The absolute form of a relative reminder that counts from `from`: a date and time of day in `timeZone`.
+ * Undefined for any other value.
+ */
+export function explicitReminder(
+	value: unknown,
+	from: Temporal.Instant,
+	timeZone: string,
+): string | undefined {
+	const [, count, unit] =
+		typeof value === "string" ? (RELATIVE_REMINDER.exec(value) ?? []) : [];
+	const duration = unit === undefined ? undefined : UNITS[unit];
+	if (duration === undefined) return undefined;
+	return from
+		.toZonedDateTimeISO(timeZone)
+		.add(duration(Number(count)))
+		.toPlainDateTime()
+		.toString({ smallestUnit: "minute" })
+		.replace("T", " ");
+}
+
 /** Whether a `remind` value is one of the two forms and, when absolute, a real date and time. */
 export function isReminder(text: string): boolean {
 	if (RELATIVE_REMINDER.test(text)) return true;
