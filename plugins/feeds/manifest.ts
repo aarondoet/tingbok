@@ -32,5 +32,6 @@ export default definePlugin({
 	title: m.title,
 	description: m.description,
 	settings: { global: globalSettings },
+	hookPoints: [{ name: "entry", modes: ["wrap"] }],
 	docs: { dir: "docs" },
 });

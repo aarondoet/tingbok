@@ -1,18 +1,14 @@
 /*
  * Writes a feed as Atom 1.0 (RFC 4287) or RSS 2.0. Both carry the same entries with the same IDs. An entry's text
- * is a small piece of HTML, escaped as both formats ask for: the date and the list of agenda items.
+ * is a small piece of HTML, escaped as both formats ask for: a paragraph and a list, or what a plugin wrote.
  */
 import type { Temporal } from "@tingbok/plugin-sdk/time";
+import type { EntryContent } from "./types.ts";
 
-export type FeedItem = {
-	/** The protocol's ID, a UUID: the entry keeps its ID when the title, the address or the text changes. */
+export type FeedItem = EntryContent & {
+	/** An IRI: the entry keeps it when the title, the address or the text changes. */
 	id: string;
-	url: string;
-	title: string;
-	/** The date of the meeting, written out. */
-	date: string;
 	publishedAt: Temporal.Instant;
-	agenda: readonly string[];
 };
 
 export type Feed = {
@@ -49,22 +45,29 @@ export const escapeXml = (text: string): string =>
 const element = (name: string, text: string, attributes = ""): string =>
 	`<${name}${attributes}>${escapeXml(text)}</${name}>`;
 
-/** The text of an entry as HTML. */
-export function contentHtml({ date, agenda }: FeedItem): string {
-	const items = agenda.map((title) => element("li", title)).join("");
-	return `${element("p", date)}${items === "" ? "" : `<ol>${items}</ol>`}`;
+/** The text of an entry as HTML. RSS asks for one, so an entry without a text repeats its title. */
+export function contentHtml({
+	title,
+	summary = "",
+	items = [],
+	html,
+}: EntryContent): string {
+	if (html !== undefined && html.trim() !== "") return html;
+	const list = items.map((item) => element("li", item)).join("");
+	return (
+		(summary === "" ? "" : element("p", summary)) +
+			(list === "" ? "" : `<ol>${list}</ol>`) || element("p", title)
+	);
 }
 
 /** The time of a feed that lists nothing: Atom asks for one, and it must not change from one request to the next. */
 const NOTHING_YET = "1970-01-01T00:00:00Z";
 
-const urn = (id: string): string => `urn:uuid:${id}`;
-
 export function atomXml(feed: Feed): string {
 	const entries = feed.items.map((item) =>
 		[
 			"<entry>",
-			element("id", urn(item.id)),
+			element("id", item.id),
 			element("title", item.title),
 			element("updated", item.publishedAt.toString()),
 			`<link rel="alternate" type="text/html" href="${escapeXml(item.url)}"/>`,
@@ -118,7 +121,7 @@ export function rssXml(feed: Feed): string {
 			"<item>",
 			element("title", item.title),
 			element("link", item.url),
-			element("guid", urn(item.id), ' isPermaLink="false"'),
+			element("guid", item.id, ' isPermaLink="false"'),
 			element("pubDate", rfc822(item.publishedAt)),
 			element("description", contentHtml(item)),
 			"</item>",

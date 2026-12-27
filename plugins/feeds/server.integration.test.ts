@@ -1,4 +1,9 @@
-import type { SeoHead } from "@tingbok/plugin-sdk";
+import {
+	definePlugin,
+	type PluginId,
+	type SeoHead,
+	type ServerContext,
+} from "@tingbok/plugin-sdk";
 import {
 	conformanceChecks,
 	createTestHost,
@@ -8,6 +13,7 @@ import {
 	type TestPlugin,
 	type TestProtocol,
 } from "@tingbok/plugin-sdk/testing";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	ALL_INTERNAL_MARKERS,
@@ -20,6 +26,7 @@ import { useTestDatabase } from "../../tests/helpers/postgres.ts";
 import { publicTextOf } from "../../tests/helpers/public-text.ts";
 import manifest from "./manifest.ts";
 import server from "./server.ts";
+import type { FeedsExports, PluginFeed, PluginFeedEntry } from "./types.ts";
 
 const ID = "tingbok:feeds";
 const BASE = "https://t.example.org";
@@ -343,6 +350,266 @@ describe("the links in a page's head", () => {
 			typeId: BOARD,
 		});
 		expect(links![2]!.title).toHaveLength(200);
+	});
+});
+
+describe("other plugins", () => {
+	const POLLS = "acme:polls" as PluginId;
+	const FOLDER = `${ROOT}/from/acme/polls/open`;
+	/** A plugin that uses the feeds in its setup. */
+	const other = (
+		setup: (feeds: FeedsExports, ctx: ServerContext) => void,
+	): TestPlugin => ({
+		manifest: definePlugin({
+			id: POLLS,
+			version: "1.0.0",
+			apiVersion: ">=0.0.0",
+			title: manifest.title,
+			description: manifest.description,
+			dependencies: { optional: { [ID]: "*" } },
+		}),
+		server: {
+			actions: {},
+			setup: (ctx: ServerContext) =>
+				ctx.plugins.extend(ID, (feeds) => setup(feeds, ctx)),
+		} as never,
+	});
+	const startWith = (
+		setup: Parameters<typeof other>[0],
+		protocols: TestProtocol[] = [],
+		options: Partial<TestHostOptions> = {},
+	) => start(protocols, { plugins: [plugin, other(setup)], ...options });
+	const entry = (
+		id: string,
+		over: Partial<PluginFeedEntry> = {},
+	): PluginFeedEntry => ({
+		id,
+		title: `Poll ${id}`,
+		url: `${BASE}/p/x/acme/polls/${id}`,
+		publishedAt: Temporal.Instant.from("2026-03-05T08:00:00Z"),
+		...over,
+	});
+	const feed = (over: Partial<PluginFeed> = {}): PluginFeed => ({
+		id: "open",
+		title: (locale) => (locale === "de" ? "Offene Umfragen" : "Open polls"),
+		description: () => "Polls to take part in",
+		load: async () => [entry("1")],
+		...over,
+	});
+	const pollFeed = (file = "atom.xml", name = "open") =>
+		get(`/from/:scope/:plugin/:feed/${file}`, {
+			scope: "acme",
+			plugin: "polls",
+			feed: name,
+		});
+	const polls = async () => readAtom(await (await pollFeed()).text());
+
+	it("offer a feed of their own in both formats, the newest entry first", async () => {
+		const asked: unknown[] = [];
+		await startWith((feeds) => {
+			feeds.registerFeed(
+				feed({
+					load: async (options) => {
+						asked.push(options);
+						return [
+							entry("old", {
+								publishedAt: Temporal.Instant.from("2026-03-01T08:00:00Z"),
+							}),
+							entry("a b", { summary: "Until Friday", items: ["Yes", "No"] }),
+							// The same entry once more, from before it changed.
+							entry("a b", {
+								title: "Before",
+								publishedAt: Temporal.Instant.from("2026-03-02T08:00:00Z"),
+							}),
+						];
+					},
+				}),
+			);
+			expect(feeds.addressOf("open")).toEqual({
+				atom: `${FOLDER}/atom.xml`,
+				rss: `${FOLDER}/rss.xml`,
+			});
+		});
+		const found = await polls();
+		expect(found).toMatchObject({
+			id: `${FOLDER}/atom.xml`,
+			title: "Open polls",
+			author: "Council",
+			self: `${FOLDER}/atom.xml`,
+			updated: "2026-03-05T08:00:00Z",
+		});
+		expect(found.entries).toEqual([
+			{
+				id: `${FOLDER}#a%20b`,
+				title: "Poll a b",
+				url: `${BASE}/p/x/acme/polls/a b`,
+				html: "<p>Until Friday</p><ol><li>Yes</li><li>No</li></ol>",
+				time: "2026-03-05T08:00:00Z",
+			},
+			expect.objectContaining({ title: "Poll old" }),
+		]);
+		const rss = await pollFeed("rss.xml");
+		expect(rss.headers.get("content-type")).toMatch(/^application\/rss\+xml/);
+		const { entries } = readRss(await rss.text());
+		expect(entries.map(({ id }) => id)).toEqual(
+			found.entries.map(({ id }) => id),
+		);
+		// Both formats are written from the same entries.
+		expect(asked).toEqual([{ limit: 50, locale: "en" }]);
+	});
+
+	it("get the language and the number of entries of the settings", async () => {
+		await startWith(
+			(feeds) =>
+				feeds.registerFeed(
+					feed({ load: async () => ["1", "2", "3"].map((id) => entry(id)) }),
+				),
+			[],
+			{ settings: { [ID]: { language: "de", entries: 2 } } },
+		);
+		const found = await polls();
+		expect(found).toMatchObject({ title: "Offene Umfragen", language: "de" });
+		expect(found.entries).toHaveLength(2);
+	});
+
+	it("load their entries with the rights of a visitor", async () => {
+		const internal = protocol({ typeId: CLOSED });
+		const open = protocol();
+		await startWith(
+			(feeds, ctx) =>
+				feeds.registerFeed(
+					feed({
+						load: async () => {
+							const readable = [];
+							for (const { id } of [internal, open]) {
+								if (await ctx.access.canRead(id)) readable.push(entry(id));
+							}
+							return readable;
+						},
+					}),
+				),
+			[internal, open],
+		);
+		expect((await polls()).entries.map(({ title }) => title)).toEqual([
+			`Poll ${open.id}`,
+		]);
+	});
+
+	it("have no feed at an unknown address", async () => {
+		await startWith((feeds) => feeds.registerFeed(feed()));
+		expect((await pollFeed("atom.xml", "closed")).status).toBe(404);
+	});
+
+	it("make the feeds be read again", async () => {
+		const entries = [entry("1")];
+		let exported: FeedsExports | undefined;
+		await startWith((feeds) => {
+			exported = feeds;
+			feeds.registerFeed(feed({ load: async () => [...entries] }));
+		});
+		expect((await polls()).entries).toHaveLength(1);
+		entries.push(entry("2"));
+		expect((await polls()).entries).toHaveLength(1);
+		await exported!.refresh();
+		expect((await polls()).entries).toHaveLength(2);
+	});
+
+	it("change an entry or leave it out, and another one takes its place", async () => {
+		const [first, second, third] = [1, 2, 3].map((day) =>
+			protocol({ publishedAt: `2026-03-0${day}T08:00:00Z` }),
+		) as [TestProtocol, TestProtocol, TestProtocol];
+		const seen: unknown[] = [];
+		await startWith(
+			(_, ctx) =>
+				ctx.hooks.wrap("tingbok:feeds/entry", async (next, payload) => {
+					seen.push(payload);
+					const { source } = payload;
+					const own = await next();
+					if (source.kind !== "protocol" || own === undefined) return own;
+					if (source.protocolId === third.id) return undefined;
+					return { ...own, title: `${own.title}!`, summary: "Changed" };
+				}),
+			[first, second, third],
+			{ settings: { [ID]: { language: "en", entries: 2 } } },
+		);
+		const { entries } = await atom();
+		expect(entries.map(({ id }) => id)).toEqual([urn(second), urn(first)]);
+		expect(entries[0]).toMatchObject({
+			title: expect.stringMatching(/^Board & co, .*!$/),
+			html: "<p>Changed</p><ol><li>Welcome</li></ol>",
+			time: "2026-03-02T08:00:00Z",
+		});
+		expect(seen[0]).toEqual({
+			source: { kind: "protocol", protocolId: third.id, typeId: BOARD },
+			locale: "en",
+		});
+	});
+
+	it("have a say in the feeds of plugins as well", async () => {
+		await startWith((feeds, ctx) => {
+			feeds.registerFeed(
+				feed({ load: async () => [entry("1"), entry("2"), entry("2")] }),
+			);
+			ctx.hooks.wrap("tingbok:feeds/entry", async (next, { source }) =>
+				source.kind === "plugin" &&
+				source.plugin === POLLS &&
+				source.feed === "open" &&
+				source.id === "2"
+					? undefined
+					: next(),
+			);
+		});
+		expect((await polls()).entries.map(({ title }) => title)).toEqual([
+			"Poll 1",
+		]);
+	});
+
+	it.each([
+		["crashes", () => Promise.reject(new Error("broken"))],
+		["gives no title", async () => ({ title: " ", url: BASE })],
+		[
+			"gives an address that is no page",
+			async () => ({ title: "x", url: "javascript:alert(1)" }),
+		],
+	])("leave out an entry whose handler %s", async (_, handler) => {
+		await startWith(
+			(_feeds, ctx) => ctx.hooks.wrap("tingbok:feeds/entry", handler),
+			[protocol()],
+		);
+		expect((await atom()).entries).toEqual([]);
+		expect(JSON.stringify(host!.logs)).toContain(
+			"An entry was left out of a feed",
+		);
+	});
+
+	it("are named in the head of the pages they choose, up to the number a head may have", async () => {
+		const linksOn = async (page: object, links: SeoHead["links"] = []) => {
+			const head = (await host!.hooks.run("seo.head", { page, locale: "de" }, {
+				inner: async () => ({ title: "Page", links }),
+			} as never)) as unknown as SeoHead;
+			return head.links!.map(({ href, title }) => [href, title]);
+		};
+		await startWith((feeds) => {
+			feeds.registerFeed(
+				feed({ isLinkedOn: (page) => page.kind === "app-page" }),
+			);
+			feeds.registerFeed(feed({ id: "all" }));
+		});
+		const start = { kind: "app-page", page: "start" };
+		expect((await linksOn(start)).slice(2)).toEqual([
+			[`${ROOT}/from/acme/polls/all/atom.xml`, "Offene Umfragen (Atom)"],
+			[`${ROOT}/from/acme/polls/all/rss.xml`, "Offene Umfragen (RSS)"],
+			[`${FOLDER}/atom.xml`, "Offene Umfragen (Atom)"],
+			[`${FOLDER}/rss.xml`, "Offene Umfragen (RSS)"],
+		]);
+		const page = { kind: "protocol", protocolId: "p", typeId: CLOSED };
+		expect(await linksOn(page)).toHaveLength(4);
+		const others = Array.from({ length: 18 }, (_, index) => ({
+			rel: "alternate" as const,
+			type: "text/calendar",
+			href: `${BASE}/${index}.ics`,
+		}));
+		expect(await linksOn(start, others)).toHaveLength(20);
 	});
 });
 

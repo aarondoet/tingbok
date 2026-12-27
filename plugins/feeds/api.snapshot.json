@@ -5,10 +5,21 @@
 		"events": {},
 		"exports": {
 			"client": {},
-			"server": {}
+			"server": {
+				"addressOf": "(id: string) => { atom: string; rss: string; }",
+				"refresh": "() => Promise<void>",
+				"registerFeed": "(feed: PluginFeed) => void"
+			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"entry": {
+				"modes": [
+					"wrap"
+				],
+				"name": "entry"
+			}
+		},
 		"permissions": {},
 		"ruleActions": {},
 		"ruleTriggers": {},
