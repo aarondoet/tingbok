@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { defineServer } from "../plugin/define.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
+import { Temporal } from "../time/index.ts";
 import { conformanceChecks } from "./conformance.ts";
 import type { ActorRef } from "../runtime/acting.ts";
 import { createTestHost, databaseFromEnv, type TestPlugin } from "./host.ts";
@@ -104,6 +105,64 @@ describe("the exports of a plugin", () => {
 			]);
 		} finally {
 			await host.close();
+		}
+	});
+});
+
+describe("a plugin's changes to protocols", () => {
+	const database = useTestDatabase();
+
+	it("are its caller's in an export, and its own where it asks for the system", async () => {
+		const surface = await load("example-surface");
+		type Surface = {
+			addItem(id: string, title: string): Promise<{ changed: boolean }>;
+			record(minutes: object): Promise<string>;
+			withdraw(id: string): Promise<void>;
+		};
+		const open = async (plugin: TestPlugin) => {
+			const host = await createTestHost({
+				plugins: [plugin],
+				database: databaseFromEnv((await database).env),
+				protocols: [],
+				protocolAccess: { edit: ["editor"] },
+			});
+			return {
+				host,
+				calls: host.exportsOf("example:surface" as PluginId) as Surface,
+			};
+		};
+		const minutes = {
+			key: "1",
+			typeId: "t",
+			date: Temporal.PlainDate.from("2027-02-01"),
+			markdown: "## Opening\n",
+		};
+		const declared = await open(surface);
+		try {
+			const { host, calls } = declared;
+			const visitor = { kind: "anonymous" } as const;
+			const id = await host.as(visitor, () => calls.record(minutes));
+			expect(await host.as(visitor, () => calls.record(minutes))).toBe(id);
+			await host.as(visitor, () => calls.withdraw(id));
+			await expect(
+				host.as({ kind: "user", id: "reader" }, () => calls.addItem(id, "New")),
+			).rejects.toThrow();
+			await expect(
+				host.as({ kind: "user", id: "editor" }, () => calls.addItem(id, "New")),
+			).resolves.toEqual({ changed: true });
+		} finally {
+			await declared.host.close();
+		}
+		const undeclared = await open({
+			...surface,
+			manifest: { ...surface.manifest, protocolAccess: [] },
+		});
+		try {
+			await expect(undeclared.calls.record(minutes)).rejects.toThrow(
+				'protocolAccess: ["create"]',
+			);
+		} finally {
+			await undeclared.host.close();
 		}
 	});
 });

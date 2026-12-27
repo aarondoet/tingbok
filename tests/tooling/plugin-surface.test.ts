@@ -16,6 +16,7 @@ import type {
 	RenderOptions,
 } from "@tingbok/plugin-sdk";
 import { plugins as builtins } from "../../plugins.config.ts";
+import { PROTOCOL_ACCESS_RIGHTS } from "../../packages/plugin-sdk/src/plugin/protocol-writes.ts";
 import { CORE_MODES } from "../../packages/plugin-sdk/src/runtime/hooks.ts";
 import { SNAPSHOT_COMPILER_OPTIONS } from "../../packages/plugin-sdk/src/tooling/api-generate.ts";
 import { unfiredHookPoints } from "../../packages/plugin-sdk/src/tooling/hook-points.ts";
@@ -23,6 +24,7 @@ import { unrenderedParts } from "../../packages/plugin-sdk/src/tooling/surface.t
 import { testedPlugins } from "../../scripts/official/folders.ts";
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import {
+	demandedAccess,
 	firedPoints,
 	membersOf,
 	readMembers,
@@ -178,6 +180,14 @@ describe("hook points", () => {
 			),
 		).toEqual(GAPS.pluginPoints);
 	}, 120_000);
+});
+
+describe("the changes to protocols a plugin declares", () => {
+	it("asks for the declaration of every kind", () => {
+		expect([...demandedAccess()].sort()).toEqual(
+			[...PROTOCOL_ACCESS_RIGHTS].sort(),
+		);
+	});
 });
 
 describe("the slots and components of plugins", () => {
