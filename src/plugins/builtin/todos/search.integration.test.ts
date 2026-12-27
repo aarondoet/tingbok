@@ -158,7 +158,7 @@ beforeAll(async () => {
 		],
 	});
 	/** The IDs the texts below refer to. A typed ID refers to an existing item, so each one is issued first. */
-	const ISSUED_IDS = ["T-1", "T-3", "T-5"];
+	const ISSUED_IDS = ["T-1", "T-3", "T-5", "T-7"];
 	await issueIds({
 		admin: host.admin,
 		sequence: TODO_SEQUENCE,
@@ -248,6 +248,36 @@ describe("todos in the search index", () => {
 		expect(publicEntry?.facets).toEqual({ draft: false });
 		expect(entries.find((row) => row.key === "T-5/internal")?.title).toContain(
 			"SECRETCOST",
+		);
+	});
+
+	it("never gives a public entry what a later public occurrence inherits from an internal one", async () => {
+		write(
+			protocol("p-4", "2099-05-01"),
+			"## Salaries {internal}",
+			"",
+			"- [ ] SECRETBODY {#T-7 assignees=anna due=2099-06-01 tags=secrettag}",
+		);
+		write(
+			protocol("p-5", "2099-05-08"),
+			"## Hall",
+			"",
+			"- [/] {#T-7 tags=open}",
+		);
+		await compile(protocols.find((made) => made.id === "p-4")!);
+		await compile(protocols.find((made) => made.id === "p-5")!);
+
+		const entries = await todoEntries();
+		const publicEntry = entries.find((row) => row.key === "T-7/public");
+		expect(JSON.stringify(publicEntry)).not.toMatch(/SECRETBODY|secrettag/);
+		expect(publicEntry).toMatchObject({
+			title: "T-7",
+			body: "",
+			facets: { status: "in-progress", tags: ["open"], draft: false },
+		});
+		expect(publicEntry?.facets).not.toHaveProperty("due");
+		expect(entries.find((row) => row.key === "T-7/internal")?.title).toContain(
+			"SECRETBODY",
 		);
 	});
 
