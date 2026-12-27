@@ -363,7 +363,12 @@ describe("what other plugins say about a person", () => {
 			displayName: "Badge Bearer",
 			kind: "guest",
 		});
-		const card = () => plain<{ badges: unknown }>("getPerson", { personId });
+		const card = async () =>
+			(
+				await plain<{ details: { badges: unknown } }>("getPerson", {
+					personId,
+				})
+			).details;
 		expect((await card()).badges).toEqual([]);
 		collectFor("person.resolve-extra", personId, {
 			label: () => "Desk",

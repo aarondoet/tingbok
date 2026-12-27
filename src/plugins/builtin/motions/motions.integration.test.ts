@@ -306,6 +306,17 @@ async function call<T = Record<string, unknown>>(
 		)) as T;
 }
 
+/** The people a search in the directory finds. */
+async function peopleNamed(query: string) {
+	const { people } = await call<{ people: { personId: string }[] }>(
+		"listPeople",
+		{ query },
+		ADMIN,
+		PEOPLE,
+	);
+	return people;
+}
+
 /** Fires a core hook and delivers what follows from it, the plugins' own events included. */
 async function fire(point: string, payload: Record<string, unknown>) {
 	await host
@@ -574,12 +585,7 @@ describe("categories and outcomes", () => {
 			call("apply", { protocolId: "p-4", id: "M-21" }),
 		).resolves.toEqual({ changed: false });
 
-		const person = await call<{ personId: string }[]>(
-			"listPeople",
-			{ query: "bea" },
-			ADMIN,
-			PEOPLE,
-		);
+		const person = await peopleNamed("bea");
 		await call("record", {
 			protocolId: "p-4",
 			id: "M-22",
@@ -1064,12 +1070,7 @@ describe("writing with less to go on", () => {
 
 describe("the group that may propose", () => {
 	it("marks its members for the lint and narrows the picker", async () => {
-		const found = await call<{ personId: string }[]>(
-			"listPeople",
-			{ query: "anna" },
-			ADMIN,
-			PEOPLE,
-		);
+		const found = await peopleNamed("anna");
 		const made = await call<{ value: { groupId: string } }>(
 			"createGroup",
 			{ handle: "exec", displayName: "Executive" },
@@ -1321,12 +1322,7 @@ describe("a motion with little around it", () => {
 	it("counts the members present and expected, when attendance knows them", async () => {
 		// A member of the registry is someone with an account; the expected group counts only those.
 		await host.admin`UPDATE plugin_builtin_people.person SET kind = 'member', user_id = 'u-cy' WHERE display_name = 'Cy Contact'`;
-		const [cy] = await call<{ personId: string }[]>(
-			"listPeople",
-			{ query: "Cy Contact" },
-			ADMIN,
-			PEOPLE,
-		);
+		const [cy] = await peopleNamed("Cy Contact");
 		const groups = await call<{ groupId: string }[]>(
 			"listGroups",
 			{},
@@ -1376,12 +1372,7 @@ describe("weights, proxies and the time of a vote", () => {
 			);
 			// raw-sql: a member needs an account, which the test host has no action for.
 			await host.admin`UPDATE plugin_builtin_people.person SET kind = 'member', user_id = ${`u-${handle}`} WHERE handle = ${handle}`;
-			const [found] = await call<{ personId: string }[]>(
-				"listPeople",
-				{ query: handle },
-				ADMIN,
-				PEOPLE,
-			);
+			const [found] = await peopleNamed(handle);
 			ids[handle] = found!.personId;
 		}
 		await call(
@@ -1536,12 +1527,7 @@ describe("weights, proxies and the time of a vote", () => {
 			),
 		);
 		await compile(meeting);
-		const [dan] = await call<{ personId: string }[]>(
-			"listPeople",
-			{ query: "dan" },
-			ADMIN,
-			PEOPLE,
-		);
+		const [dan] = await peopleNamed("dan");
 		eligible = ({ personId, motionId }) =>
 			personId === dan!.personId && motionId === "M-64"
 				? { eligible: false }

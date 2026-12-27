@@ -67,6 +67,8 @@ async function call<T>(name: string, input: Record<string, unknown> = {}) {
 		);
 	return out as T;
 }
+const listed = async (input: Record<string, unknown>) =>
+	(await call<{ people: { personId: string }[] }>("listPeople", input)).people;
 const act = <T = unknown>(name: string, input: Record<string, unknown> = {}) =>
 	call<Result<T>>(name, input);
 async function ok<T = unknown>(
@@ -143,12 +145,10 @@ describe("people", () => {
 			ok: false,
 			error: "not-found",
 		});
-		const all = await call<{ personId: string }[]>("listPeople", {});
+		const all = await listed({});
 		expect(all.length).toBeGreaterThan(3);
-		expect(
-			await call<unknown[]>("listPeople", { kinds: ["guest"], query: "dora" }),
-		).toHaveLength(1);
-		expect(await call<unknown[]>("listPeople", { query: "100%_" })).toEqual([]);
+		expect(await listed({ kinds: ["guest"], query: "dora" })).toHaveLength(1);
+		expect(await listed({ query: "100%_" })).toEqual([]);
 		const g = await ok<{ groupId: string }>("createGroup", {
 			handle: "club",
 			displayName: "Club",
@@ -157,15 +157,11 @@ describe("people", () => {
 			groupId: g.groupId,
 			members: [{ personId: a }],
 		});
-		expect(
-			await call<unknown[]>("listPeople", { groupId: g.groupId }),
-		).toHaveLength(1);
+		expect(await listed({ groupId: g.groupId })).toHaveLength(1);
 		await ok("archivePerson", { personId: a });
-		expect(await call<unknown[]>("listPeople", { query: "dora" })).toHaveLength(
-			0,
-		);
+		expect(await listed({ query: "dora" })).toHaveLength(0);
 		expect(
-			await call<unknown[]>("listPeople", {
+			await listed({
 				query: "dora",
 				includeArchived: true,
 			}),
@@ -441,21 +437,22 @@ describe("what the read permission shows", () => {
 			),
 		]);
 		expect(everything).not.toContain(marker);
-		// Reading cards and the registry needs the manage permission; only the pickers need the read one.
+		// A reader gets the list and the cards without what `details` holds (see fields.integration.test.ts).
 		const permissionOf = (name: string) =>
 			host.action(ID, name)!.def.permission;
-		for (const name of ["pickPeople", "listGroups", "getGroup"]) {
-			expect(permissionOf(name)).toBe("builtin:people.read");
-		}
 		for (const name of [
+			"pickPeople",
+			"listGroups",
+			"getGroup",
 			"getPerson",
 			"listPeople",
-			"similarPeople",
-			"searchAccounts",
 		]) {
+			expect(permissionOf(name)).toBe("builtin:people.read");
+		}
+		for (const name of ["similarPeople", "searchAccounts"]) {
 			expect(permissionOf(name)).toBe("builtin:people.manage");
 		}
-		// The manage-only card does carry them, so the check above is not vacuous.
+		// A manager's card does carry them, so the check above is not vacuous.
 		expect(JSON.stringify(await call("getPerson", { personId: id }))).toContain(
 			marker,
 		);

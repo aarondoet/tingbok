@@ -4,7 +4,7 @@ import { m } from "./i18n.gen.js";
 
 export default definePlugin({
 	id: "builtin:people",
-	version: "0.6.0",
+	version: "0.7.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -57,8 +57,11 @@ export default definePlugin({
 		{ name: "membership.added", modes: ["after"] },
 		{ name: "membership.removed", modes: ["after"] },
 		{ name: "person.before-archive", modes: ["collect"] },
+		{ name: "person.before-merge", modes: ["collect"] },
+		{ name: "person.before-forget", modes: ["collect"] },
 		{ name: "person.resolve-extra", modes: ["collect"] },
 	],
+	slots: [{ name: "person.card" }, { name: "people-group.card" }],
 	docs: { dir: "docs" },
 	// The export of a person's data reads what every dataset holds about them (ADR 0075).
 	datasetAccess: "read",

@@ -9,6 +9,7 @@ import {
 	type DatasetRef,
 	type Datasets,
 	type DatasetSubject,
+	type DatasetSummaryOptions,
 	type PluginDb,
 	summarySection,
 } from "@tingbok/plugin-sdk";
@@ -25,6 +26,7 @@ import {
 	type SQL,
 } from "drizzle-orm";
 import * as v from "valibot";
+import type { Fields, RegisteredField } from "./fields.ts";
 import { m } from "./i18n.gen.js";
 import {
 	peopleGroup,
@@ -49,6 +51,8 @@ const PersonData = v.object({
 	mergedInto: v.nullable(v.string()),
 	archivedAt: v.nullable(v.string()),
 	forgottenAt: v.nullable(v.string()),
+	/** The extra fields of plugins that are filled in, by their key (`<plugin>/<id>`). */
+	fields: v.record(v.string(), v.string()),
 	/** Null in a person export when it was someone else. */
 	createdBy: v.nullable(v.string()),
 });
@@ -148,7 +152,17 @@ export type DatasetPorts = {
 		ids: readonly string[],
 		actor: DatasetActor,
 	): Promise<string[]>;
+	fields: Pick<Fields, "list" | "valuesOf">;
 };
+
+/** A value as the summary shows it: a choice by its name. */
+const shownValue = (
+	field: RegisteredField,
+	value: string,
+	options: DatasetSummaryOptions,
+) =>
+	field.options?.find((option) => option.value === value)?.label({}, options) ??
+	value;
 
 export function registerDatasets(
 	datasets: Datasets,
@@ -158,7 +172,7 @@ export function registerDatasets(
 		name: "people",
 		label: m.dataset_people,
 		owners: ["person"],
-		schemaVersion: 1,
+		schemaVersion: 2,
 		schema: PersonData,
 		title: (record) => record.data.displayName,
 		async disclose({ data }, { subject }) {
@@ -177,6 +191,13 @@ export function registerDatasets(
 					m.column_status({}, options),
 					data.archivedAt === null ? null : m.status_archived({}, options),
 				],
+				...ports.fields.list().map((field) => {
+					const value = data.fields[field.key];
+					return [
+						field.label({}, options),
+						value === undefined ? null : shownValue(field, value, options),
+					] as const;
+				}),
 			]);
 		},
 		purge: {
@@ -204,6 +225,7 @@ export function registerDatasets(
 				.select()
 				.from(person)
 				.where(inArray(person.id, [...ids]));
+			const values = await ports.fields.valuesOf(rows.map((row) => row.id));
 			return rows.map((row) => ({
 				...personRef(row),
 				createdAt: row.createdAt,
@@ -220,6 +242,7 @@ export function registerDatasets(
 					mergedInto: row.mergedInto,
 					archivedAt: text(row.archivedAt),
 					forgottenAt: text(row.forgottenAt),
+					fields: { ...values.get(row.id) },
 					createdBy: row.createdBy,
 				},
 			}));

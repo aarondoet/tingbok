@@ -8,6 +8,7 @@ import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
 import type {} from "../../../../src/plugins/builtin/attendance/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
+import type {} from "../../../../src/plugins/builtin/people/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
@@ -80,6 +81,34 @@ export default defineServer({
 		hooks.resolve("builtin:attendance/voter.eligible", () => undefined);
 		hooks.after("builtin:attendance/attendance.changed", () => {});
 		hooks.after("builtin:attendance/quorum.changed", () => {});
+		// Nobody is kept from being merged or forgotten.
+		hooks.collect("builtin:people/person.before-merge", () => undefined);
+		hooks.collect("builtin:people/person.before-forget", () => undefined);
+		/** A field on people's cards; the people registry shows and edits it, this plugin keeps the values. */
+		const addField = () =>
+			plugins.get("builtin:people")?.registerField({
+				id: "nickname",
+				label: m.nickname,
+				type: "text",
+				visible: "readers",
+				read: async (personIds) => {
+					const names = new Map<string, string>();
+					for (const personId of personIds) {
+						const kept = await storage.get(`nicknames/${personId}`);
+						if (kept) names.set(personId, new TextDecoder().decode(kept));
+					}
+					return names;
+				},
+				write: async ({ personId, value }) => {
+					const key = `nicknames/${personId}`;
+					if (value === null) await storage.delete(key);
+					else await storage.put(key, new TextEncoder().encode(value));
+				},
+			});
+		addField();
+		hooks.after("plugin.enable", ({ pluginId }) => {
+			if (pluginId === "builtin:people") addField();
+		});
 		actions.define("save", {
 			...declared.save,
 			permission: "example:surface.use",

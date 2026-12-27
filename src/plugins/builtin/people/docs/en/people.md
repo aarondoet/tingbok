@@ -16,14 +16,20 @@ The **People** plugin keeps the registry of everyone a meeting can mention: memb
 
 ## What you can do (permission "Manage people and people groups")
 
-The **People** and **Groups** pages in the navigation are for admins and everyone with the permission `builtin:people.manage`. Every signed-in user may pick people and groups in other plugins and sees names and handles, never email addresses or notes.
+The **People** and **Groups** pages in the navigation are where admins and everyone with the permission `builtin:people.manage` keep the registry. Every other signed-in user can look people up on the **People** page: names, handles, kinds and groups, and the fields a plugin opens to everyone. They never see email addresses, notes or languages and cannot change, import or export anything.
 
-- **Archive** hides a person from suggestions, mail and active group members; documents that mention them still resolve. Another plugin may deny an archive (for example, someone who still owns open todos); the dialog then shows the reasons and lets you archive anyway with a recorded reason. **Restore** brings the person and their group memberships back.
+- **Archive** hides a person from suggestions, mail and active group members; documents that mention them still resolve. Another plugin may deny an archive (for example, someone who still owns open todos); the dialog then shows the reasons and lets you archive anyway with a recorded reason. The same goes for merging and forgetting. **Restore** brings the person and their group memberships back.
 - **Merge** two entries of the same person: the first entry redirects to the second, which keeps all references. A merge never rewrites a document and cannot be undone.
 - **Link to an account** turns a guest or contact into a member of an account. The id and history stay.
-- **Forget** removes email, note and language and replaces the name by the id. This cannot be undone and asks you to type the name.
+- **Forget** removes email, note, language and the fields of plugins, and replaces the name by the id. This cannot be undone and asks you to type the name.
 
 Merge, link and forget are audited and ask for confirmation.
+
+## Fields added by plugins
+
+A plugin can add fields to people, such as a phone number. They are on the person's card, and you change them with **Edit**. Only those who manage the people see such a field, unless the plugin opens it to everyone who may read the directory.
+
+The plugin keeps the values. While it is off the fields are missing from the card, the CSV files and the export of a person's data. When two people are merged, the remaining one keeps their own values and gets the other's where they have none. This takes a moment, as does removing the values of a forgotten person; a plugin that is off catches up when it is enabled again.
 
 ## Exporting a person's data
 
@@ -57,7 +63,7 @@ At the bottom of the **People** and **Groups** pages you can export the registry
 
 The first row holds the column names, in any order. The import reads commas, semicolons and tabs as separators, and the encodings UTF-8, UTF-16 (with a byte order mark) and Windows-1252, so it reads what Excel and LibreOffice save. A file has at most 2000 rows and 256 KB; split a larger one.
 
-**People:** `handle`, `name`, `kind` (`member`, `guest` or `contact`; empty means guest for a new person), `email`, `locale`, `note`, `reminders` (`yes` or `no`) and `archived`.
+**People:** `handle`, `name`, `kind` (`member`, `guest` or `contact`; empty means guest for a new person), `email`, `locale`, `note`, `reminders` (`yes` or `no`) and `archived`. Each field added by a plugin has a column too, such as `example:phone/phone`; export a file to see the names.
 
 - A row is about the person with its **handle**, otherwise with its **email**. A row with neither is matched by the **exact name** (and kind, if given). If several people match, the row is an error; add a handle or an email.
 - **An empty cell or a missing column keeps the stored value.** To clear a field, edit the person.
@@ -80,4 +86,4 @@ Other plugins can use a group as a setting: a text setting with the widget `peop
 
 ## In the data export
 
-An administrator's data export contains the data sets `people` and `groups` (with their members, roles and vote weights). The age of a person or group counts from when it was archived, or from when it was created while it is in use.
+An administrator's data export contains the data sets `people` (with the fields added by plugins) and `groups` (with their members, roles and vote weights). The age of a person or group counts from when it was archived, or from when it was created while it is in use.

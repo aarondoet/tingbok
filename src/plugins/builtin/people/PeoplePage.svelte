@@ -1,10 +1,11 @@
 <!--
-	The People admin page: a searchable list of people, the form to add one and the card of the chosen
-	person with its critical actions (archive, merge, link to an account, forget), each behind a
-	confirmation, and the export of their data. The page needs JavaScript. Reading the list needs `builtin:people.manage`.
+	The People page: a searchable list of people and the card of the chosen person, with the fields other
+	plugins add. Whoever manages the people also gets the form to add one, the CSV files, and on the card the
+	critical actions (archive, merge, link to an account, forget), each behind a confirmation, and the export of
+	their data. The server leaves out what a reader may not see. The page needs JavaScript.
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import { Slot, usePluginActions } from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
 		Button,
@@ -14,6 +15,7 @@
 		Combobox,
 		type ComboboxOption,
 		DataTable,
+		DatePicker,
 		Field,
 		Heading,
 		Input,
@@ -23,6 +25,7 @@
 		Textarea,
 		toast,
 	} from "@tingbok/plugin-sdk/ui";
+	import { Temporal } from "@tingbok/plugin-sdk/time";
 	import { onMount } from "svelte";
 	import CsvPanel from "./CsvPanel.svelte";
 	import ExportPerson from "./ExportPerson.svelte";
@@ -38,6 +41,7 @@
 	type Similar = Awaited<ReturnType<typeof actions.similarPeople>>;
 
 	let people = $state<PersonSummary[]>([]);
+	let manages = $state(false);
 	let query = $state("");
 	let kind = $state("");
 	let includeArchived = $state(false);
@@ -52,11 +56,11 @@
 	async function load() {
 		failure = undefined;
 		try {
-			people = await actions.listPeople({
+			({ people, manages } = await actions.listPeople({
 				query,
 				kinds: kinds(),
 				includeArchived,
-			});
+			}));
 		} catch (caught) {
 			failure =
 				(caught as { status?: number }).status === 403 ? "forbidden" : "failed";
@@ -138,16 +142,21 @@
 		locale: "",
 		note: "",
 		reminders: true,
+		fields: {} as Record<string, string>,
 	});
 
 	function startEdit() {
 		const current = card!;
+		const details = current.details!;
 		edit = {
 			displayName: current.displayName,
-			email: current.email ?? "",
-			locale: current.locale ?? "",
-			note: current.note ?? "",
+			email: details.email ?? "",
+			locale: details.locale ?? "",
+			note: details.note ?? "",
 			reminders: current.reminders,
+			fields: Object.fromEntries(
+				current.fields.map(({ key, value }) => [key, value]),
+			),
 		};
 		editing = true;
 	}
@@ -164,11 +173,22 @@
 					locale: edit.locale.trim() || null,
 					note: edit.note.trim() || null,
 					reminders: edit.reminders,
+					fields: $state.snapshot(edit.fields),
 				}),
 			)
 		) {
 			editing = false;
 		}
+	}
+
+	const dateOf = (text: string) =>
+		text === "" ? undefined : Temporal.PlainDate.from(text);
+
+	/** A date in the reader's format and a choice by its name; anything else as it was typed. */
+	function shownValue({ type, options, value }: Card["fields"][number]) {
+		const date = type === "date" ? dateOf(value) : undefined;
+		if (date) return m.date({ date });
+		return options.find((option) => option.value === value)?.label ?? value;
 	}
 
 	// -- The critical actions ----------------------------------------------------------------------
@@ -183,24 +203,44 @@
 			label: `${account.name} (${account.username ?? account.email})`,
 		}));
 
-	async function archive() {
-		const current = card!;
-		if (!(await requestConfirmation(confirmArchive, current.displayName)))
-			return;
-		const first = await actions.archivePerson({ personId: current.personId });
-		if (first.ok || first.error !== "archive-denied") {
-			await run(async () => first);
+	type Critical = "archive" | "merge" | "forget";
+	const overrideTexts = {
+		archive: {
+			title: m.archive_override_title,
+			go: m.archive_override_confirm,
+		},
+		merge: { title: m.merge_override_title, go: m.merge_override_confirm },
+		forget: { title: m.forget_override_title, go: m.forget_override_confirm },
+	} as const;
+
+	/** Runs an action other plugins may object to: with their reasons the admin decides whether to go on. */
+	async function runCritical(
+		kind: Critical,
+		call: (override: {
+			overrideReason?: string;
+		}) => Promise<
+			| { ok: true }
+			| { ok: false; error: string; reasons?: string[] | undefined }
+		>,
+		reopen?: string,
+	) {
+		const first = await call({});
+		if (first.ok || first.error !== `${kind}-denied`) {
+			await run(async () => first, reopen);
 			return;
 		}
 		overrideReason = "";
-		const denial = first.reasons ?? [];
-		if (!(await requestConfirmation(confirmOverride, denial.join(", "))))
+		const reasons = (first.reasons ?? []).join(", ");
+		if (!(await requestConfirmation(confirmOverride, { kind, reasons })))
 			return;
-		await run(() =>
-			actions.archivePerson({
-				personId: current.personId,
-				overrideReason,
-			}),
+		await run(() => call({ overrideReason }), reopen);
+	}
+
+	async function archive() {
+		const { personId, displayName } = card!;
+		if (!(await requestConfirmation(confirmArchive, displayName))) return;
+		await runCritical("archive", (override) =>
+			actions.archivePerson({ personId, ...override }),
 		);
 	}
 
@@ -214,11 +254,13 @@
 		if (!(await requestConfirmation(confirmMerge, current.displayName))) return;
 		const target = mergeTarget[0]?.value.replace(/^person:/, "");
 		if (!target) return;
-		await run(
-			() =>
+		await runCritical(
+			"merge",
+			(override) =>
 				actions.mergePeople({
 					fromPersonId: current.personId,
 					intoPersonId: target,
+					...override,
 				}),
 			target,
 		);
@@ -241,7 +283,9 @@
 		const current = card!;
 		if (!(await requestConfirmation(confirmForget, current.displayName)))
 			return;
-		await run(() => actions.forgetPerson({ personId: current.personId }));
+		await runCritical("forget", (override) =>
+			actions.forgetPerson({ personId: current.personId, ...override }),
+		);
 	}
 </script>
 
@@ -265,16 +309,16 @@
 	confirm,
 	abort,
 	data,
-}: Parameters<ConfirmationSnippet<string>>[0])}
+}: Parameters<ConfirmationSnippet<{ kind: Critical; reasons: string }>>[0])}
 	<ConfirmDialog
-		title={m.archive_override_title({ name: card!.displayName })}
-		confirmLabel={m.archive_override_confirm()}
+		title={overrideTexts[data.kind].title({ name: card!.displayName })}
+		confirmLabel={overrideTexts[data.kind].go()}
 		danger
 		onconfirm={() => overrideReason.trim() && confirm()}
 		onabort={abort}
 	>
-		<p>{m.archive_override_consequence({ reasons: data })}</p>
-		<Field label={m.archive_override_reason()} required>
+		<p>{m.override_consequence({ reasons: data.reasons })}</p>
+		<Field label={m.override_reason()} required>
 			<Input bind:value={overrideReason} />
 		</Field>
 	</ConfirmDialog>
@@ -386,8 +430,8 @@
 			<Heading level={2} id="person-card">
 				{m.person_card({ id: card.personId })}
 			</Heading>
-			<PersonChip person={card} badges={card.badges} />
-			{#if card.mergedInto}<p>{m.card_merged({ id: card.mergedInto })}</p>{/if}
+			<PersonChip person={card} badges={card.details?.badges ?? []} />
+			{#if card.handle}<p>{`@${card.handle}`}</p>{/if}
 			{#if !card.forgotten}
 				{#if editing}
 					<form class="flex max-w-xl flex-col gap-2" onsubmit={saveEdit}>
@@ -406,6 +450,33 @@
 						<Checkbox bind:checked={edit.reminders}>
 							{m.field_reminders()}
 						</Checkbox>
+						{#each card.fields as field (field.key)}
+							<Field label={field.label} hint={field.hint}>
+								{#if field.type === "multiline"}
+									<Textarea bind:value={edit.fields[field.key]} />
+								{:else if field.type === "choice"}
+									<Select bind:value={edit.fields[field.key]}>
+										<option value="">{m.choice_none()}</option>
+										{#each field.options as option (option.value)}
+											<!-- The value is spread: a plain `value={…}` makes Svelte add a fallback for a missing value, which can never be taken. -->
+											<option {...{ value: option.value }}>
+												{option.label}
+											</option>
+										{/each}
+									</Select>
+								{:else if field.type === "date"}
+									<DatePicker
+										bind:value={
+											() => dateOf(edit.fields[field.key]!),
+											(date) =>
+												(edit.fields[field.key] = date?.toString() ?? "")
+										}
+									/>
+								{:else}
+									<Input bind:value={edit.fields[field.key]} />
+								{/if}
+							</Field>
+						{/each}
 						<div class="flex gap-2">
 							<Button type="submit">{m.save()}</Button>
 							<Button
@@ -417,22 +488,30 @@
 							</Button>
 						</div>
 					</form>
-				{:else}
+				{:else if card.details || card.fields.length > 0}
 					<dl class="grid max-w-xl grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-						<dt>{m.field_email()}</dt>
-						<dd>{card.email ?? ""}</dd>
-						<dt>{m.field_locale()}</dt>
-						<dd>{card.locale ?? ""}</dd>
-						<dt>{m.field_note()}</dt>
-						<dd>{card.note ?? ""}</dd>
+						{#if card.details}
+							<dt>{m.field_email()}</dt>
+							<dd>{card.details.email ?? ""}</dd>
+							<dt>{m.field_locale()}</dt>
+							<dd>{card.details.locale ?? ""}</dd>
+							<dt>{m.field_note()}</dt>
+							<dd>{card.details.note ?? ""}</dd>
+						{/if}
+						{#each card.fields as field (field.key)}
+							<dt>{field.label}</dt>
+							<dd class="whitespace-pre-line">{shownValue(field)}</dd>
+						{/each}
 					</dl>
 				{/if}
 			{/if}
-			<p>
-				{card.userId
-					? m.card_account({ userId: card.userId })
-					: m.card_no_account()}
-			</p>
+			{#if card.details}
+				<p>
+					{card.details.userId
+						? m.card_account({ userId: card.details.userId })
+						: m.card_no_account()}
+				</p>
+			{/if}
 			<Heading level={3}>{m.card_groups()}</Heading>
 			{#if card.groups.length === 0}
 				<p>{m.card_no_groups()}</p>
@@ -447,7 +526,11 @@
 					{/each}
 				</ul>
 			{/if}
-			{#if !card.mergedInto}
+			<Slot
+				name="builtin:people/person.card"
+				props={{ personId: card.personId }}
+			/>
+			{#if card.details}
 				<div class="flex flex-wrap gap-2">
 					{#if !card.forgotten}
 						<Button color="secondary" onclick={startEdit}>{m.edit()}</Button>
@@ -474,36 +557,44 @@
 		</section>
 	{/if}
 
-	<section class="my-3" aria-labelledby="add-person">
-		<Heading level={2} id="add-person">{m.add_person()}</Heading>
-		<form class="flex max-w-xl flex-col gap-2" onsubmit={create}>
-			<Field label={m.field_display_name()} required>
-				<Input bind:value={draft.displayName} required oninput={checkSimilar} />
-			</Field>
-			{#each similar as other (other.personId)}
-				<Alert kind="info">
-					{m.similar_hint({ name: other.displayName, id: other.personId })}
-					{#if other.note}{m.similar_note({ note: other.note })}{/if}
-				</Alert>
-			{/each}
-			<Field label={m.field_kind()}>
-				<Select bind:value={draft.kind}>
-					<option value="guest">{m.kind_guest()}</option>
-					<option value="contact">{m.kind_contact()}</option>
-				</Select>
-			</Field>
-			<Field label={m.field_handle()} hint={m.hint_handle()}>
-				<Input bind:value={draft.handle} />
-			</Field>
-			<Field label={m.field_email()}>
-				<Input type="email" bind:value={draft.email} />
-			</Field>
-			<Field label={m.field_note()}><Textarea bind:value={draft.note} /></Field>
-			<div><Button type="submit">{m.create()}</Button></div>
-		</form>
-	</section>
+	{#if manages}
+		<section class="my-3" aria-labelledby="add-person">
+			<Heading level={2} id="add-person">{m.add_person()}</Heading>
+			<form class="flex max-w-xl flex-col gap-2" onsubmit={create}>
+				<Field label={m.field_display_name()} required>
+					<Input
+						bind:value={draft.displayName}
+						required
+						oninput={checkSimilar}
+					/>
+				</Field>
+				{#each similar as other (other.personId)}
+					<Alert kind="info">
+						{m.similar_hint({ name: other.displayName, id: other.personId })}
+						{#if other.note}{m.similar_note({ note: other.note })}{/if}
+					</Alert>
+				{/each}
+				<Field label={m.field_kind()}>
+					<Select bind:value={draft.kind}>
+						<option value="guest">{m.kind_guest()}</option>
+						<option value="contact">{m.kind_contact()}</option>
+					</Select>
+				</Field>
+				<Field label={m.field_handle()} hint={m.hint_handle()}>
+					<Input bind:value={draft.handle} />
+				</Field>
+				<Field label={m.field_email()}>
+					<Input type="email" bind:value={draft.email} />
+				</Field>
+				<Field label={m.field_note()}>
+					<Textarea bind:value={draft.note} />
+				</Field>
+				<div><Button type="submit">{m.create()}</Button></div>
+			</form>
+		</section>
 
-	<CsvPanel file="people" onimported={load} />
+		<CsvPanel file="people" onimported={load} />
+	{/if}
 {/if}
 
 {#snippet nameCell(row: PersonSummary)}

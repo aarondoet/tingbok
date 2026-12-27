@@ -1,3 +1,4 @@
+import { defineClient } from "@tingbok/plugin-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
@@ -6,8 +7,10 @@ import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { createPeopleFake } from "../../../../tests/helpers/people-fake.ts";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import WithConfirmations from "../../../../tests/helpers/WithConfirmations.svelte";
+import client from "./client.ts";
 import GroupsPage from "./GroupsPage.svelte";
 
 vi.mock("./i18n.gen.js", async () => {
@@ -22,10 +25,10 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
-async function open(fake = createPeopleFake()) {
+async function open(fake = createPeopleFake(), plugins: object[] = []) {
 	const screen = await render(Provide, {
 		props: {
-			runtime: new ClientRuntime([], fake.call as never),
+			runtime: new ClientRuntime(plugins as never, fake.call as never),
 			scope: "builtin:people",
 			target: WithConfirmations,
 			props: { component: GroupsPage },
@@ -34,7 +37,32 @@ async function open(fake = createPeopleFake()) {
 	return { fake, screen };
 }
 
+const enabled = (id: string, entry: unknown) => ({
+	id,
+	version: "0.1.0",
+	manifest: { id, version: "0.1.0" },
+	entry,
+});
+/** The people plugin with one that shows the props of its slot. */
+const withProbe = () => [
+	enabled("builtin:people", client),
+	enabled(
+		"example:extension",
+		defineClient(({ ui }) => {
+			ui.slot("builtin:people/people-group.card", PropsProbe);
+		}),
+	),
+];
+
 describe("GroupsPage", () => {
+	it("has room for other plugins on the card", async () => {
+		const { screen } = await open(createPeopleFake(), withProbe());
+		await screen.getByRole("button", { name: /Open Executive/ }).click();
+		await expect
+			.element(screen.getByText(JSON.stringify({ groupId: "g-1" })))
+			.toBeVisible();
+	});
+
 	it("lists the groups and has no accessibility violations", async () => {
 		const { screen } = await open();
 		await expect

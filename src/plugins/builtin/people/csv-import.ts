@@ -21,6 +21,7 @@ import {
 	type Match,
 	type Target,
 } from "./csv-directory.ts";
+import { type Fields, fieldValue } from "./fields.ts";
 import { isHandle } from "./handles.ts";
 import {
 	MAX_WEIGHT,
@@ -31,6 +32,7 @@ import {
 	type PersonKind,
 } from "./schema.ts";
 import type { PeopleService } from "./service.ts";
+import type { PersonRef } from "./types.ts";
 
 export const CSV_FILES = ["people", "memberships"] as const;
 export type CsvFile = (typeof CSV_FILES)[number];
@@ -67,6 +69,7 @@ export const ROW_REASONS = [
 	"group-is-person",
 	"group-name-missing",
 	"person-unknown",
+	"field-denied",
 ] as const;
 export type RowReason = (typeof ROW_REASONS)[number];
 
@@ -92,6 +95,9 @@ export type ImportReport = {
 };
 
 type PeopleCells = CsvRow<(typeof PEOPLE_COLUMNS)[number]>["cells"];
+type PeopleTable = Extract<CsvTable<string>, { ok: true }>;
+/** The values of extra fields by their key, which is also the name of their column. */
+type FieldPatch = Record<string, string>;
 type Verdict = Omit<RowReport, "row" | "label" | "group">;
 
 const skipped = (reason: RowReason): Verdict => ({ status: "skipped", reason });
@@ -176,6 +182,7 @@ type NewPerson = {
 	locale?: string;
 	note?: string;
 	reminders?: boolean;
+	fields: FieldPatch;
 } & ({ kind: "guest" | "contact" } | { kind: "member"; account: UserRecord });
 
 type PeoplePlan = {
@@ -226,14 +233,46 @@ function patchOf(
 }
 
 async function planPeople(
-	table: Extract<CsvTable<(typeof PEOPLE_COLUMNS)[number]>, { ok: true }>,
+	table: PeopleTable,
 	directory: Directory,
 	users: Users,
+	fields: Fields,
 ): Promise<PeoplePlan> {
 	const creates: NewPerson[] = [];
 	const updates: PeoplePlan["updates"] = [];
+	const columns = fields
+		.list()
+		.filter(({ key }) => table.rows.some(({ cells }) => cells[key]));
+	const values = await fields.valuesOf(directory.ids(), columns);
 
-	function update(row: number, cells: PeopleCells, candidate: Candidate) {
+	/**
+	 * The new values of a row for the extra fields, or why one of them is refused. Without a person every value
+	 * is new.
+	 */
+	async function fieldsOf(
+		cells: Partial<Record<string, string>>,
+		personId?: string,
+	): Promise<Verdict | { patch: FieldPatch }> {
+		const patch: FieldPatch = {};
+		for (const field of columns) {
+			const cell = cells[field.key];
+			if (!cell) continue;
+			const next = fieldValue(field, cell);
+			if ("problem" in next) return refused(next.problem, field.key);
+			const value = next.value!;
+			if (personId && values.get(personId)?.[field.key] === value) continue;
+			const denial = await fields.denialOf(field, value, personId);
+			if (denial) return refused("field-denied", denial.reason());
+			patch[field.key] = value;
+		}
+		return { patch };
+	}
+
+	async function update(
+		row: number,
+		cells: PeopleCells,
+		candidate: Candidate,
+	): Promise<Verdict> {
 		const { target, source } = candidate;
 		const problem = personProblem(target);
 		if (problem) return problem;
@@ -248,6 +287,12 @@ async function planPeople(
 			? directory.emailHolder(patch.email, target)
 			: undefined;
 		if (holder) return refused("email-taken", holder.displayName);
+		const extra = await fieldsOf(cells, target.id!);
+		if (!("patch" in extra)) return extra;
+		if (Object.keys(extra.patch).length > 0) {
+			patch.fields = extra.patch;
+			changed.push(...Object.keys(extra.patch));
+		}
 		target.row = row;
 		if (changed.length === 0) return skipped("unchanged");
 		directory.addKeys(candidate, {
@@ -256,7 +301,7 @@ async function planPeople(
 		});
 		// Only a person of the registry has no row yet: the import's own ones have theirs.
 		updates.push({ personId: target.id!, patch });
-		return { status: "update" as const, changed };
+		return { status: "update", changed };
 	}
 
 	/** The account a new member belongs to, or why there is none. */
@@ -284,6 +329,8 @@ async function planPeople(
 		}
 		const displayName = cells.name ?? account?.name;
 		if (!displayName) return refused("name-missing");
+		const extra = await fieldsOf(cells);
+		if (!("patch" in extra)) return extra;
 		directory.add(
 			{
 				handle: handle ?? null,
@@ -306,6 +353,7 @@ async function planPeople(
 			...(cells.locale ? { locale: cells.locale } : {}),
 			...(cells.note ? { note: cells.note } : {}),
 			...(reminders === undefined ? {} : { reminders }),
+			fields: extra.patch,
 			...(account
 				? { kind: "member" as const, account }
 				: { kind: kind as "guest" | "contact" }),
@@ -523,16 +571,24 @@ const countsOf = ({ rows }: ImportReport) =>
 
 export function createCsv({
 	service,
+	fields,
 	users,
 	audit,
 }: {
 	service: PeopleService;
+	fields: Fields;
 	users: Users;
 	audit: (
 		tx: PluginDb,
 		entry: { action: string; data: Record<string, unknown> },
 	) => Promise<void>;
 }) {
+	/** The columns of the people file: the registry's own, and one for each extra field. */
+	const peopleColumns = (): string[] => [
+		...PEOPLE_COLUMNS,
+		...fields.list().map((field) => field.key),
+	];
+
 	/** What importing the file would do; writes nothing. */
 	async function preview(
 		db: PluginDb,
@@ -540,10 +596,10 @@ export function createCsv({
 		text: string,
 	): Promise<CsvResult> {
 		if (file === "people") {
-			const table = parseCsv(text, PEOPLE_COLUMNS);
+			const table = parseCsv(text, peopleColumns());
 			if (!table.ok) return table;
 			const directory = await Directory.load(db);
-			const { report } = await planPeople(table, directory, users);
+			const { report } = await planPeople(table, directory, users, fields);
 			return { ok: true, value: report };
 		}
 		const table = parseCsv(text, MEMBERSHIP_COLUMNS);
@@ -559,18 +615,28 @@ export function createCsv({
 			...creates.filter((input) => input.handle),
 			...creates.filter((input) => !input.handle),
 		];
-		for (const input of ordered) {
+		// The values of extra fields are out of reach of this transaction, so they come when all else is done.
+		const later: (() => Promise<void>)[] = [];
+		for (const { fields: extra, ...input } of ordered) {
+			let created: PersonRef;
 			if (input.kind === "member") {
 				const { account, kind, email, ...rest } = input;
 				void [kind, email];
-				await service.createMember(tx, account, rest);
+				created = await service.createMember(tx, account, rest);
 			} else {
-				await service.createPerson(tx, input);
+				created = await service.createPerson(tx, input);
 			}
+			await service.updatePerson(
+				tx,
+				created.personId,
+				{ fields: extra },
+				later,
+			);
 		}
 		for (const { personId, patch } of updates) {
-			await service.updatePerson(tx, personId, patch);
+			await service.updatePerson(tx, personId, patch, later);
 		}
+		for (const write of later) await write();
 	}
 
 	async function applyMemberships(tx: PluginDb, { groups }: MembershipPlan) {
@@ -605,9 +671,14 @@ export function createCsv({
 		);
 		let report: ImportReport;
 		if (file === "people") {
-			const table = parseCsv(text, PEOPLE_COLUMNS);
+			const table = parseCsv(text, peopleColumns());
 			if (!table.ok) return table;
-			const plan = await planPeople(table, await Directory.load(tx), users);
+			const plan = await planPeople(
+				table,
+				await Directory.load(tx),
+				users,
+				fields,
+			);
 			await applyPeople(tx, plan);
 			report = plan.report;
 		} else {
@@ -637,7 +708,9 @@ export function createCsv({
 			.from(person)
 			.where(and(isNull(person.mergedInto), isNull(person.forgottenAt)))
 			.orderBy(asc(person.displayName), asc(person.id));
+		const values = await fields.valuesOf(rows.map((row) => row.id));
 		return rows.map((row) => ({
+			...values.get(row.id),
 			handle: row.handle,
 			name: row.displayName,
 			kind: row.kind,
@@ -687,7 +760,7 @@ export function createCsv({
 			data: { file, count: (people ?? memberships).length },
 		});
 		return people
-			? writeCsv(PEOPLE_COLUMNS, people)
+			? writeCsv(peopleColumns(), people)
 			: writeCsv(MEMBERSHIP_COLUMNS, memberships);
 	}
 

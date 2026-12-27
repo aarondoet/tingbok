@@ -3,7 +3,7 @@
 	members, their roles and vote weights. A group grants no permissions. The page needs JavaScript.
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import { Slot, usePluginActions } from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
 		Badge,
@@ -252,6 +252,10 @@
 					{group.archived ? m.group_restore() : m.group_archive()}
 				</Button>
 			</div>
+			<Slot
+				name="builtin:people/people-group.card"
+				props={{ groupId: group.groupId }}
+			/>
 		</section>
 	{/if}
 

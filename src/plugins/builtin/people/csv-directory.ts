@@ -131,6 +131,13 @@ export class Directory {
 		return this.#ids.get(id)!;
 	}
 
+	/** The ids of everybody a row can change. */
+	ids(): string[] {
+		return [...new Set(this.#ids.values())].flatMap((target) =>
+			target.forgotten ? [] : [target.id!],
+		);
+	}
+
 	/** The people group with this handle. */
 	groupOf(handle: string): Group | undefined {
 		return this.#groupHandles.get(handle);
