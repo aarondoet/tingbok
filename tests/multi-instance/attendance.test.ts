@@ -101,4 +101,12 @@ it("rebuilds the rows once the id is assigned, and keeps one row and one guest a
 		},
 	]);
 	expect(await guests()).toHaveLength(1);
+	// Other plugins hear of the guest once: the later runs found the same list.
+	const told = () => database.sql`
+		SELECT payload FROM event_outbox
+		WHERE name = 'builtin:attendance/attendance.changed'`;
+	await until(async () => (await told()).length > 0);
+	expect((await told()).map((event) => event.payload)).toEqual([
+		{ protocolId, personIds: [first!.person_id] },
+	]);
 });
