@@ -34,6 +34,9 @@ export default defineConfig({
 			adapter: adapter(),
 			compilerOptions: { runes: true, experimental: { async: true } },
 			experimental: { remoteFunctions: true },
+			// The app checks the origin of form posts itself, with one exception for the routes of plugins
+			// (src/lib/server/http/origin.ts). This switches off SvelteKit's own check, not the one of remote functions.
+			csrf: { trustedOrigins: ["*"] },
 			// Scripts run only with a per-response nonce (SvelteKit adds it to its own scripts and to
 			// `%sveltekit.nonce%` in app.html). `form-action` is left out on purpose: the sign-in form
 			// answers with a redirect to the identity provider, and browsers apply `form-action` to that

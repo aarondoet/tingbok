@@ -11,8 +11,9 @@ import type {
 	HttpMethod,
 	PluginDb,
 	PluginId,
+	JsonRouteDef,
 	RouteDeclaration,
-	RouteDef,
+	RouteContext,
 	SitemapSource,
 } from "../index.ts";
 import { sql } from "drizzle-orm";
@@ -80,12 +81,22 @@ export type RegisteredAction = {
 /** A route path segment: a literal, or a named parameter (`:id`). */
 export type Segment = { literal: string } | { param: string };
 
+/** A route's definition as it is kept: `body` says what its handler takes, which only the plugin's types know. */
+export type RegisteredRouteDef = Pick<
+	JsonRouteDef<GenericSchema, GenericSchema>,
+	"input" | "output" | "permission" | "auth" | "resource"
+> & {
+	body?: "json" | "raw" | "form";
+	maxBytes?: number;
+	handler(input: unknown, ctx: RouteContext): unknown;
+};
+
 export type RegisteredRoute = {
 	plugin: PluginId;
 	method: HttpMethod;
 	path: string;
 	segments: readonly Segment[];
-	route: RouteDef<GenericSchema, GenericSchema>;
+	route: RegisteredRouteDef;
 };
 
 export type RouteMatch = {
@@ -304,6 +315,44 @@ function matchSegments(
 	return params;
 }
 
+/**
+ * Refuses a body a route cannot have, one that is read whole without a limit, and a resource that nothing would be
+ * checked against.
+ */
+function checkRoute(
+	name: string,
+	method: HttpMethod,
+	{
+		body = "json",
+		maxBytes,
+		permission,
+		resource,
+	}: {
+		body?: string;
+		maxBytes?: number;
+		permission?: string;
+		resource?: unknown;
+	},
+): void {
+	if (resource !== undefined && permission === undefined) {
+		throw new RegistrationError(
+			`${name} names a resource, but no permission that is checked against it`,
+		);
+	}
+	if (!["json", "raw", "form"].includes(body)) {
+		throw new RegistrationError(`${name} has the unknown body "${body}"`);
+	}
+	if (body === "json") return;
+	if (method === "GET") {
+		throw new RegistrationError(`${name} has a body, which a GET never has`);
+	}
+	if (!Number.isSafeInteger(maxBytes) || maxBytes! < 1) {
+		throw new RegistrationError(
+			`${name} needs the size of its largest body in bytes (maxBytes)`,
+		);
+	}
+}
+
 /** Creates the registrations: one instance per process, built at startup from the plugins' setup. */
 export function createRegistrations(deps: RegistrationDeps): Registrations {
 	const actions = new Map<string, RegisteredAction>();
@@ -360,6 +409,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					if (!METHODS.includes(method)) {
 						throw new RegistrationError(`Unknown HTTP method "${method}"`);
 					}
+					checkRoute(`Route ${method} ${path} of ${plugin}`, method, route);
 					const segments = parseRoutePath(path);
 					const clash = routes.find(
 						(other) =>
@@ -377,7 +427,7 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 						method,
 						path,
 						segments,
-						route: route as RouteDef<GenericSchema, GenericSchema>,
+						route: route as RegisteredRouteDef,
 					});
 				},
 			},

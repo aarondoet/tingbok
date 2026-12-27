@@ -1,13 +1,15 @@
 import { error } from "@sveltejs/kit";
-import { handleRoute } from "#lib/plugin-runtime/routes.ts";
+import { handleRoute, pluginPath } from "#lib/plugin-runtime/routes.ts";
 import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { clientAddressOf } from "#lib/server/client-address.ts";
+import { db } from "#lib/server/db/index.ts";
+import { resourceRefsOf } from "#lib/server/permissions/resources.ts";
 import {
 	registrations,
 	verifyApiToken,
 	runInPluginTransaction,
 } from "#lib/plugin-runtime/instance.ts";
-import { isPluginId, type HttpMethod } from "@tingbok/plugin-sdk";
+import type { HttpMethod } from "@tingbok/plugin-sdk";
 import type { RequestEvent, RequestHandler } from "./$types";
 
 /**
@@ -15,14 +17,12 @@ import type { RequestEvent, RequestHandler } from "./$types";
  * the handler of the active route that matches the rest answers. Unknown or inactive routes are 404.
  */
 async function route(event: RequestEvent, method: HttpMethod) {
-	const [namespace, name, ...segments] = event.params.path.split("/");
-	const plugin = `${namespace}:${name}`;
-	if (!namespace || !name || !isPluginId(plugin)) error(404, "Not found");
+	const target = pluginPath(event.params.path);
+	if (!target) error(404, "Not found");
 	const response = await handleRoute(
 		{
-			plugin,
+			...target,
 			method,
-			segments,
 			request: event.request,
 			url: event.url,
 			locals: event.locals,
@@ -32,6 +32,7 @@ async function route(event: RequestEvent, method: HttpMethod) {
 			registrations,
 			transact: runInPluginTransaction,
 			verifyToken: (token) => verifyApiToken(token, auditRequestOf(event)),
+			...resourceRefsOf(db),
 		},
 	);
 	if (!response) error(404, "Not found");

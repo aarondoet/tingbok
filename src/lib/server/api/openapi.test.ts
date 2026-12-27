@@ -86,6 +86,40 @@ describe("the OpenAPI document", () => {
 		]);
 	});
 
+	it("documents the raw and form bodies of plugin routes with their limit", async () => {
+		const content = (body: string) => {
+			const path = route("POST", [{ literal: body }], {
+				auth: "public",
+				body,
+				maxBytes: 2048,
+			});
+			const made = buildOpenApiDocument({
+				operations: [],
+				routes: [path],
+				version: "1",
+			});
+			return {
+				made,
+				post: (made as Doc).paths[`/api/v1/plugins/builtin/mail/${body}`]!
+					.post!,
+			};
+		};
+		for (const [body, types] of [
+			["raw", ["*/*"]],
+			["form", ["multipart/form-data", "application/x-www-form-urlencoded"]],
+		] as const) {
+			const { made, post } = content(body);
+			const requestBody = post.requestBody as {
+				description: string;
+				content: object;
+			};
+			expect(Object.keys(requestBody.content)).toEqual(types);
+			expect(requestBody.description).toBe("At most 2048 bytes.");
+			expect(post.responses).toHaveProperty("413");
+			expect((await validate(made)).valid).toBe(true);
+		}
+	});
+
 	it("documents the plugin routes by their mount point, with their parameters and bodies", () => {
 		const paths = (document() as Doc).paths;
 		const item = paths["/api/v1/plugins/builtin/mail/items/{id}"]!.get!;

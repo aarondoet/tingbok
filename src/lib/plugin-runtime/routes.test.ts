@@ -1,11 +1,17 @@
 import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
+import { useLocale } from "../../../tests/helpers/i18n.ts";
 import type { KeyCheck } from "../server/api-keys/service.ts";
 import type { Actor } from "../server/permissions/types.ts";
 import { createRegistrations } from "@tingbok/plugin-sdk/runtime/server";
 import { acting } from "./acting.ts";
-import { handleRoute, type RouteDeps } from "./routes.ts";
+import {
+	handleRoute,
+	pluginPath,
+	type RouteDeps,
+	takesWithoutOrigin,
+} from "./routes.ts";
 
 vi.mock("../server/permissions/request.ts", () => ({
 	actorOf: (locals: { user?: { id: string; groups: Set<string> } }) =>
@@ -15,9 +21,11 @@ vi.mock("../server/permissions/request.ts", () => ({
 	requirePermission: vi.fn(
 		async (
 			permission: string,
-			_resource: unknown,
+			resource: { id: string } | undefined,
 			locals: { user?: unknown },
 		) => {
+			if (resource?.id === "closed")
+				throw Object.assign(new Error("403"), { status: 403 });
 			if (!locals.user) throw Object.assign(new Error("401"), { status: 401 });
 			return {
 				actor: { kind: "user", id: "u1", groups: new Set() },
@@ -26,6 +34,8 @@ vi.mock("../server/permissions/request.ts", () => ({
 		},
 	),
 }));
+
+useLocale("en");
 
 const TODOS = "builtin:todos" as PluginId;
 const SIGNED_IN = {
@@ -86,12 +96,18 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 		registrations,
 		transact: vi.fn(async (_plugin, fn) => fn("TX" as never)),
 		verifyToken: vi.fn(async () => verified),
+		protocolRef: async (id) =>
+			id === "missing"
+				? undefined
+				: { kind: "protocol", id, typeId: "t1", published: false },
+		meetingTypeRef: async (id) =>
+			id === "missing" ? undefined : { kind: "type", id },
 	};
 	const call = (
 		method: "GET" | "POST" | "DELETE",
 		path: string,
 		options: {
-			body?: string;
+			body?: BodyInit;
 			locals?: App.Locals;
 			token?: string;
 			headers?: Record<string, string>;
@@ -106,12 +122,15 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 			method,
 			headers,
 			body: method === "GET" || method === "DELETE" ? undefined : options.body,
-		});
+			// A body that is a stream can only be sent in this mode.
+			duplex: "half",
+		} as RequestInit);
 		return handleRoute(
 			{
 				plugin: TODOS,
 				method,
 				segments: path
+					.split("?", 1)[0]!
 					.split("/")
 					.filter((part, i) => i > 0 || part !== "")
 					.slice(0),
@@ -270,5 +289,264 @@ describe("plugin routes", () => {
 		expect(response!.headers.get("retry-after")).toBe("42");
 		await expect(response!.json()).resolves.toEqual({ code: "rate-limited" });
 		expect(limited.handler).not.toHaveBeenCalled();
+	});
+
+	it("hands the parameters of the query to every handler", async () => {
+		const { call, deps } = fixture();
+		const seen: (string | null)[] = [];
+		deps.registrations.registrar(TODOS).routes.add({
+			method: "POST",
+			path: "/hook",
+			auth: "public",
+			handler: async (_input: unknown, ctx: { query: URLSearchParams }) => {
+				seen.push(ctx.query.get("token"));
+			},
+		} as never);
+		const response = await call("POST", "/hook?token=abc%20d");
+		expect(response!.status).toBe(204);
+		expect(seen).toEqual(["abc d"]);
+	});
+
+	it("never takes a post that another website may have caused for the signed-in user", async () => {
+		const { call, seen } = fixture();
+		const post = async (headers: Record<string, string>) => {
+			await call("POST", "/write", {
+				body: '{"n":3}',
+				locals: SIGNED_IN,
+				headers,
+			});
+			return seen.actor;
+		};
+		const own = { origin: "http://localhost" };
+		const form = { "content-type": "text/plain" };
+		expect(await post(form)).toEqual({ kind: "anonymous" });
+		expect(seen.acting).toEqual({ kind: "anonymous" });
+		expect(await post({ ...form, ...own })).toEqual({ kind: "user", id: "u1" });
+		expect(await post({ "content-type": "application/json" })).toEqual({
+			kind: "user",
+			id: "u1",
+		});
+	});
+});
+
+describe("the body of a route", () => {
+	function withBody(body: "raw" | "form", maxBytes = 1000) {
+		const { call, deps } = fixture();
+		const handler = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+		deps.registrations.registrar(TODOS).routes.add({
+			method: "POST",
+			path: "/body",
+			auth: "public",
+			body,
+			maxBytes,
+			handler,
+		} as never);
+		return {
+			handler,
+			post: async (
+				content?: BodyInit,
+				headers: Record<string, string> = {},
+			): Promise<Response> =>
+				(await call("POST", "/body", { body: content, headers }))!,
+		};
+	}
+
+	/** A body that is sent in pieces, without a length; `sent` counts the pieces taken from it. */
+	function pieces(...parts: string[]) {
+		const state = { sent: 0, cancelled: false };
+		const stream = new ReadableStream<Uint8Array>(
+			{
+				pull(controller) {
+					const part = parts[state.sent];
+					if (part === undefined) return controller.close();
+					state.sent += 1;
+					controller.enqueue(new TextEncoder().encode(part));
+				},
+				cancel() {
+					state.cancelled = true;
+				},
+			},
+			{ highWaterMark: 0 },
+		);
+		return { state, stream };
+	}
+
+	it("reaches a raw route byte by byte, whatever its type", async () => {
+		const { post, handler } = withBody("raw");
+		const bytes = new Uint8Array([0, 255, 10, 123]);
+		const response = await post(bytes, { "content-type": "application/json" });
+		expect(response.status).toBe(204);
+		expect(handler.mock.calls[0]![0]).toEqual(bytes);
+	});
+
+	it("is empty for a raw route when the request has none", async () => {
+		const { post, handler } = withBody("raw");
+		await post();
+		expect(handler.mock.calls[0]![0]).toEqual(new Uint8Array(0));
+	});
+
+	it("is put together from the pieces it arrives in", async () => {
+		const { post, handler } = withBody("raw");
+		await post(pieces("one ", "two").stream);
+		expect(handler.mock.calls[0]![0]).toEqual(
+			new TextEncoder().encode("one two"),
+		);
+	});
+
+	it("reaches a form route with its fields and files", async () => {
+		const { post, handler } = withBody("form");
+		const form = new FormData();
+		form.set("name", "Anna");
+		form.set("file", new File(["content"], "notes.txt"));
+		expect((await post(form)).status).toBe(204);
+		const received = handler.mock.calls[0]![0] as FormData;
+		expect(received.get("name")).toBe("Anna");
+		const file = received.get("file") as File;
+		expect(file.name).toBe("notes.txt");
+		expect(await file.text()).toBe("content");
+	});
+
+	it("reaches a form route from a form without files", async () => {
+		const { post, handler } = withBody("form");
+		await post(new URLSearchParams({ command: "/todo", text: "a & b" }));
+		const received = handler.mock.calls[0]![0] as FormData;
+		expect([...received]).toEqual([
+			["command", "/todo"],
+			["text", "a & b"],
+		]);
+	});
+
+	it("is refused by a form route when it is no form", async () => {
+		const { post, handler } = withBody("form");
+		const response = await post("{}", { "content-type": "application/json" });
+		expect(response.status).toBe(400);
+		expect((await post()).status).toBe(400);
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it.each(["raw", "form"] as const)(
+		"is refused by a %s route when it says it is too large, without being read",
+		async (body) => {
+			const { post, handler } = withBody(body, 10);
+			const { stream, state } = pieces("x");
+			const response = await post(stream, { "content-length": "11" });
+			expect(response.status).toBe(413);
+			expect(await response.json()).toEqual({ code: "body-too-large" });
+			expect(state.sent).toBe(0);
+			expect(handler).not.toHaveBeenCalled();
+		},
+	);
+
+	it("is refused as soon as it passes the limit, and the rest is not read", async () => {
+		const { post, handler } = withBody("raw", 10);
+		const { stream, state } = pieces("12345", "67890", "1", "never", "read");
+		const response = await post(stream);
+		expect(response.status).toBe(413);
+		expect(state).toEqual({ sent: 3, cancelled: true });
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("may be exactly as large as the limit", async () => {
+		const { post } = withBody("raw", 10);
+		expect((await post("1234567890")).status).toBe(204);
+	});
+
+	it("is refused with 413 when it is too large for the server", async () => {
+		const { post } = withBody("raw");
+		const tooLarge = Object.assign(new Error("Payload Too Large"), {
+			status: 413,
+		});
+		const stream = new ReadableStream({
+			pull: (controller) => controller.error(tooLarge),
+		});
+		expect((await post(stream)).status).toBe(413);
+	});
+});
+
+describe("the resource of a route", () => {
+	function withResource() {
+		const { call, deps, handler } = fixture();
+		const { routes } = deps.registrations.registrar(TODOS);
+		routes.add({
+			method: "GET",
+			path: "/protocols/:protocol",
+			permission: "core:protocol.read",
+			resource: ({ protocol }: Record<string, string>) => ({
+				protocolId: protocol,
+			}),
+			handler,
+		} as never);
+		routes.add({
+			method: "GET",
+			path: "/types/:type",
+			permission: "core:meeting-type.read",
+			resource: ({ type }: Record<string, string>) => ({ typeId: type }),
+			handler,
+		} as never);
+		return { call, deps, handler };
+	}
+
+	it("is what the permission is checked against", async () => {
+		const { call, handler } = withResource();
+		const { requirePermission } =
+			await import("../server/permissions/request.ts");
+		await call("GET", "/protocols/p1", { locals: SIGNED_IN });
+		expect(requirePermission).toHaveBeenLastCalledWith(
+			"core:protocol.read",
+			{ kind: "protocol", id: "p1", typeId: "t1", published: false },
+			SIGNED_IN,
+		);
+		await call("GET", "/types/t7", { locals: SIGNED_IN });
+		expect(requirePermission).toHaveBeenLastCalledWith(
+			"core:meeting-type.read",
+			{ kind: "type", id: "t7" },
+			SIGNED_IN,
+		);
+		expect(handler).toHaveBeenCalledTimes(2);
+	});
+
+	it("is refused like a denial when it does not exist", async () => {
+		const { call, handler } = withResource();
+		for (const path of [
+			"/protocols/missing",
+			"/types/missing",
+			"/protocols/closed",
+		]) {
+			await expect(
+				call("GET", path, { locals: SIGNED_IN }),
+			).rejects.toMatchObject({ status: 403 });
+		}
+		await expect(call("GET", "/protocols/missing")).rejects.toMatchObject({
+			status: 401,
+		});
+		expect(handler).not.toHaveBeenCalled();
+	});
+});
+
+describe("the path of a plugin", () => {
+	it("is its id and the segments below", () => {
+		expect(pluginPath("builtin/todos/public/1")).toEqual({
+			plugin: TODOS,
+			segments: ["public", "1"],
+		});
+		expect(pluginPath("builtin/todos")).toEqual({
+			plugin: TODOS,
+			segments: [],
+		});
+		for (const path of ["", "builtin", "builtin/", "Built In/todos/x"]) {
+			expect(pluginPath(path)).toBeUndefined();
+		}
+	});
+
+	it("takes a post without an origin only for an active route that needs no sign-in", () => {
+		const { deps } = fixture();
+		const takes = (path: string, method = "POST") =>
+			takesWithoutOrigin(deps.registrations, path, method);
+		expect(takes("builtin/todos/write")).toBe(true);
+		expect(takes("builtin/todos/token", "GET")).toBe(true);
+		expect(takes("builtin/todos/secret", "GET")).toBe(false);
+		expect(takes("builtin/todos/write", "PUT")).toBe(false);
+		expect(takes("builtin/other/write")).toBe(false);
+		expect(takes("nothing")).toBe(false);
 	});
 });

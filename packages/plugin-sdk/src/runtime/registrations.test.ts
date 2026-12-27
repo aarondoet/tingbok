@@ -152,6 +152,42 @@ describe("routes", () => {
 			todos.routes.add({ method: "GET", path: "items", ...route() } as never),
 		).toThrow(RegistrationError);
 	});
+
+	it("takes a raw and a form body with the size of the largest one", () => {
+		const { registrations, todos } = setup();
+		for (const body of ["raw", "form"]) {
+			todos.routes.add({
+				method: "POST",
+				path: `/${body}`,
+				...route({ body, maxBytes: 1 }),
+			} as never);
+			expect(
+				registrations.match(TODOS, "POST", [body])?.route.route,
+			).toMatchObject({ body, maxBytes: 1 });
+		}
+	});
+
+	it.each([
+		["GET", { body: "raw", maxBytes: 10 }, "which a GET never has"],
+		["POST", { body: "raw" }, "needs the size of its largest body"],
+		["POST", { body: "form", maxBytes: 0 }, "needs the size of its largest"],
+		["POST", { body: "form", maxBytes: 1.5 }, "needs the size of its largest"],
+		["POST", { body: "xml" }, 'has the unknown body "xml"'],
+		[
+			"GET",
+			{ auth: "public", permission: undefined, resource: () => ({}) },
+			"names a resource, but no permission",
+		],
+	])("refuses a %s route with %o", (method, fields, message) => {
+		const { todos } = setup();
+		expect(() =>
+			todos.routes.add({
+				method,
+				path: "/items",
+				...route(fields),
+			} as never),
+		).toThrow(message);
+	});
 });
 
 describe("declared actions", () => {

@@ -130,9 +130,43 @@ describe("handle", () => {
 			handleRequests,
 			handleSeo,
 			handleActivation,
+			expect.any(Function),
 			handleAuth,
 			handleLocale,
 		]);
+	});
+
+	it("checks where a form post comes from before the session is loaded, but not in development", async () => {
+		const post = {
+			event: {
+				request: new Request("https://app.example/x", { method: "POST" }),
+				url: new URL("https://app.example/x"),
+				route: { id: "/x" },
+				params: {},
+			},
+			resolve: async () => new Response("answered"),
+		};
+		const checkOf = (hooks: typeof handle) =>
+			(hooks as unknown as (typeof handle)[])[5]!;
+		expect((await checkOf(handle)(post as never)).status).toBe(200);
+		vi.stubEnv("DEV", false);
+		vi.resetModules();
+		try {
+			const check = checkOf((await import("./hooks.server.ts")).handle);
+			expect((await check(post as never)).status).toBe(403);
+			// A plugin's path that no route answers is refused like any other.
+			const toPlugin = {
+				...post,
+				event: {
+					...post.event,
+					route: { id: "/api/v1/plugins/[...path]" },
+					params: { path: "builtin/none/hook" },
+				},
+			};
+			expect((await check(toPlugin as never)).status).toBe(403);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 
