@@ -405,6 +405,41 @@ Deine Komponente bekommt dieselben Props und die ersetzte Komponente als `Origin
 
 Eine Ersetzung wird auch auf dem Server ausgegeben und muss deshalb ohne JavaScript funktionieren. Die Knöpfe und Links einer Protokollseite (starten, zusammenstellen, veröffentlichen, Fassungen, Downloads) gehören nicht zum Kopf; eine Ersetzung kann sie also nicht entfernen. Willst du einer Seite nur etwas hinzufügen, ist ein Slot wie `protocol.header` einfacher.
 
+## Deine Blöcke Lesenden zeigen
+
+`ctx.ui.render(lang, component)` zeichnet einen Blocktyp in der Vorschau der Editoren. Auf der Leseseite eines Protokolls und auf seiner öffentlichen Seite zeichnet ihn eine zweite Komponente, die Ansicht. Diese Seiten funktionieren ohne JavaScript, deshalb wird die Ansicht auf dem Server gerendert, mit Daten, die dein Servereinstieg vorher lädt:
+
+```ts
+// client.ts
+ui.render("poll", PollEditor, { view: PollView });
+
+// server.ts
+ctx.views.define<PollData>("poll", {
+	load: async ({ protocolId, blocks }) => {
+		const results = await resultsOf(protocolId);
+		return blocks.map(({ attributes }) => results.get(String(attributes.id)) ?? {});
+	},
+});
+```
+
+```svelte
+<!-- PollView.svelte -->
+<script lang="ts">
+	import type { BlockViewProps } from "@tingbok/plugin-sdk";
+	import type { PollData } from "./types.ts";
+
+	const { attributes, body, data }: BlockViewProps<PollData> = $props();
+</script>
+```
+
+- **`load` läuft einmal je Seite und Blocktyp**, mit allen Blöcken dieses Typs, und antwortet mit einer Liste mit einem Eintrag je Block in derselben Reihenfolge. Komm mit wenigen Abfragen aus: Die Seite wartet darauf, höchstens drei Sekunden.
+- **Es läuft für die Person, die die Seite liest**, also antworten `ctx.protocols` und die Exporte anderer Plugins für sie. Die öffentliche Seite ist für alle gleich, deshalb läuft es dort immer für einen anonymen Besuch, auch wenn jemand angemeldet ist. Unter `ctx.asSystem` entscheidest du selbst, was die lesende Person sehen darf.
+- **Die Antwort wird an den Browser gesendet**, auch die Teile, die deine Ansicht nicht zeigt. Antworte mit einfachen Daten und Temporal-Werten.
+- **`version` sagt, welcher Text gezeigt wird.** In der Version `public` fehlen die Blöcke aus internen Teilen. Wer internen Zugriff hat, kann beide öffnen.
+- **Eine Ansicht zeigt, sie bearbeitet nicht.** Sie bekommt kein `source`. Lade nichts über Aktionen nach, denn ohne JavaScript ist dann nichts da, und ein anonymer Besuch darf keine aufrufen. Verlinke eine eigene Seite nur, wenn die lesende Person sie öffnen darf.
+- **Ohne Ansicht oder wenn das Laden fehlschlägt, zu lange dauert oder die falsche Zahl an Einträgen liefert**, zeigt die Seite den Typ des Blocks, seine Felder und seinen Text. Der Fehler steht im Protokoll des Servers. Eine Ansicht, die keine Daten braucht, braucht auch kein `load`; `data` ist dann `undefined`.
+- **Teste es** mit `host.surfaces(id).views` aus dem Testkit, auch für jemanden ohne Rechte. Die Konformitätstests prüfen, dass ein anonymer Besuch keinen internen Text bekommt und dass jedes `load` zu einem Blocktyp deines Manifests gehört.
+
 ## Eigene Seiten für andere Plugins öffnen
 
 Auch deine Seiten und Karten können Slots und ersetzbare Komponenten haben. Nenne sie im Manifest, gib ihren Props Typen und stelle sie mit den Komponenten des SDK dar:
