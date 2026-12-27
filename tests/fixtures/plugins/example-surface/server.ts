@@ -7,6 +7,7 @@ import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
 import manifest, { greetingSettings } from "./manifest.js";
 import type {} from "../../../../src/plugins/builtin/attendance/types.js";
+import type {} from "../../../../src/plugins/builtin/calendar/types.js";
 import type {} from "../../../../src/plugins/builtin/mail/types.js";
 import type {} from "../../../../src/plugins/builtin/meetings/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
@@ -155,6 +156,8 @@ export default defineServer({
 				test: async () => m.shelf_ready(),
 			}),
 		);
+		// Events are written as they are.
+		hooks.before("builtin:calendar/event.before-write", () => undefined);
 		/** Plain text files are found by what they say. */
 		plugins.extend("builtin:search", (search) =>
 			search.registerExtractor({
