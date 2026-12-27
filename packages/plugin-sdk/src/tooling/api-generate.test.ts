@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import * as v from "valibot";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import {
 	exportDeprecations,
@@ -14,6 +14,9 @@ import {
 	setupRegistrations,
 	settingsDeprecations,
 } from "./api-generate.ts";
+
+// Most of these tests start the TypeScript compiler, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const message = Object.assign(() => "", { key: "m.title" });
 
@@ -302,7 +305,7 @@ declare module "${sdk}/exports.ts" {
 export default defineServer({ manifest: {}, actions: {}, setup: () => {} });`,
 		});
 		expect(exportMembers(program, paths[0]!)).toEqual({});
-	}, 30_000);
+	});
 
 	it("records a value that is not an object as one member", () => {
 		const { paths, program } = programOf({
