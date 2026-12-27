@@ -5,11 +5,21 @@
 import { error } from "@sveltejs/kit";
 import type { HandleServerError } from "@sveltejs/kit/hooks";
 import { ERROR_STATUS, type ErrorCode, errorMessages } from "#lib/errors.ts";
+import { DEFAULT_LOCALE } from "#lib/i18n/locales.ts";
 import { type Logger, logger } from "./log.ts";
+
+/** The error's text in the request's language. A job of a plugin has no request: its refusals are in English. */
+function messageOf(code: ErrorCode): string {
+	try {
+		return errorMessages[code]();
+	} catch {
+		return errorMessages[code]({}, { locale: DEFAULT_LOCALE });
+	}
+}
 
 /** Ends the request with a typed error: `App.Error` with `code` and a localised `message`. */
 export function raise(code: ErrorCode): never {
-	error(ERROR_STATUS[code], { code, message: errorMessages[code]() });
+	error(ERROR_STATUS[code], { code, message: messageOf(code) });
 }
 
 /**

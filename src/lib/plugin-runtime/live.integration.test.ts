@@ -427,10 +427,10 @@ describe("the plugin servers of this instance", () => {
 			id: ok,
 			manifest: { ...manifestOf(ok), protocolAccess: ["lifecycle"] },
 		});
-		// The refusal of a missing protocol: outside a request its message finds no language.
-		await expect(calls.publish(missing)).rejects.toThrow(
-			"error_code_protocol_not_found",
-		);
+		// Outside a request, as in a job, the refusal is in English.
+		await expect(calls.publish(missing)).rejects.toMatchObject({
+			body: { code: "protocol-not-found" },
+		});
 		const [type] = await db()
 			.insert(meetingType)
 			.values({

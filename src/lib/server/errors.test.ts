@@ -1,6 +1,7 @@
 import { isHttpError } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import { setContextProvider } from "#lib/i18n/runtime.ts";
 import { createHandleError, raise } from "./errors.ts";
 
 useLocale("de");
@@ -37,6 +38,18 @@ describe("raise", () => {
 				400,
 			),
 		).toBe(true);
+	});
+});
+
+describe("raise outside a request", () => {
+	it("still ends with its code, in English", () => {
+		setContextProvider(() => undefined);
+		const error = thrown(() => raise("forbidden"));
+		expect((error as { body: App.Error }).body).toEqual({
+			status: 403,
+			code: "forbidden",
+			message: "You are not allowed to do this.",
+		});
 	});
 });
 
