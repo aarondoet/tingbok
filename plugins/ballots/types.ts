@@ -41,8 +41,8 @@ export interface BallotSummary {
 }
 
 /**
- * The server-side exports of `tingbok:ballots`. The caller decides who may do what: the engine only knows the voters
- * it was given. The votes on the papers of a secret ballot arrive at the plugin's own public route.
+ * The server-side exports of `tingbok:ballots`. They need the system level (`ctx.asSystem`): the caller decides who may do
+ * what first, since the engine only knows the voters it was given. The votes on the papers of a secret ballot arrive at the plugin's own public route.
  */
 export interface BallotsExports {
 	/** Opens a ballot on a subject of the calling plugin; undefined while that subject has an open one. */
