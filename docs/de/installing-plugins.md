@@ -117,7 +117,7 @@ secrets:
 
 ## Ein Plugin aktivieren
 
-Ein Plugin, das du hinzufügst, ist zunächst deaktiviert, bei einer neuen wie bei einer vorhandenen Installation. Aktiviert wird es auf der Plugin-Seite der Administration, `<PUBLIC_URL>/admin/plugins`. Sie zeigt auch, warum ein Plugin nicht laufen kann, zum Beispiel wegen einer fehlenden Abhängigkeit. Die Wahl steht in der Datenbank und übersteht daher neue Builds und Upgrades.
+Ein Plugin, das du hinzufügst, ist zunächst deaktiviert, bei einer neuen wie bei einer vorhandenen Installation. Aktiviert wird es auf der Plugin-Seite der Administration, `<PUBLIC_URL>/admin/plugins`. Sie zeigt auch, warum ein Plugin nicht laufen kann, zum Beispiel wegen einer fehlenden Abhängigkeit. Die Wahl steht in der Datenbank und übersteht daher neue Builds und Upgrades. Ein anderes Plugin kann einer Änderung mit einer Begründung widersprechen; widerspricht es dem Deaktivieren eines Plugins, geht das mit **Trotzdem deaktivieren** dennoch.
 
 Bei den mitgelieferten Plugins ist es anders: Eine neue Installation aktiviert sie beim ersten Start. Kommt mit einer späteren Version eines hinzu, ist es zunächst deaktiviert.
 

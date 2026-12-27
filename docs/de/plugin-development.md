@@ -239,6 +239,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `protocol.publish` | before, after | das Veröffentlichen: `before` nach der Prüfung des Textes und bevor der Status zu `publishing` wechselt (ein Veto beendet es, das Protokoll bleibt ein Entwurf); `after` im Commit der Veröffentlichung | `protocolId`, `typeId`. Die Plugins für Aufgaben und Anträge nehmen in ihren `after`-Handlern die Entwurfskennzeichnung weg |
 | `protocol.unpublish` | before, after | die Rücknahme einer Veröffentlichung | `protocolId`, `typeId`. Handler kennzeichnen die Einträge des Protokolls wieder als Entwürfe |
 | `export.publish.extra` | before | das Veröffentlichen, wenn die PDFs entstehen | `protocolId`, `typeId`, `extras`: Füge Einträge `{ kind, filename, html }` hinzu; jede Seite wird unter der Content Security Policy des Exports gedruckt (kein Skript, kein Netz) und im Commit der Veröffentlichung als öffentlicher Export der angegebenen `kind` gespeichert |
+| `export.pdf.section` | collect | jeder PDF-Export eines Protokolls | `protocolId`, `typeId`, `version` (`public` oder `internal`), `locale`; antworte mit einer Liste von `{ id, title?, html }`. Vorlagen drucken die Abschnitte als `sections`, die eingebaute nach der Tagesordnung. Die Seite führt kein Skript aus und lädt nichts aus dem Netz. Maskiere, was von Nutzenden kommt, und zeige interne Teile nur, wenn `version` gleich `internal` ist |
 | `protocol.delete` | before, after | das Löschen eines Protokolls | `protocolId`, `typeId` |
 | `document.before-store` | before | jede Änderung, die eine Person an den Editor schickt (nicht die eigenen Änderungen des Servers, etwa die Nummern des Indexers) | `protocolId`, `typeId`, `text` (der Text, der daraus entstünde). Ein geänderter `text` wird als weitere Änderung des Servers gespeichert; `HookAbort` lehnt die Änderung ab, sie bleibt dann im Editor ungespeichert |
 | `document.indexed` | after | das Ende eines Indexlaufs | `protocolId`, `typeId`, `upToId` |
@@ -248,9 +249,14 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `attachment.delete` | after | das Entfernen eines Anhangs | `protocolId`, `attachmentId` |
 | `settings.changed` | after | eine Änderung der Einstellungen eines Plugins in einem Geltungsbereich, in der Transaktion, die sie speichert; das Ereignis heißt `core:settings.changed` | `pluginId`, `scope` (`global`, `user` oder `meetingType`), `scopeId?`, `changed` (die Namen der Schlüssel, nie ihre Werte). Ein Plugin bekommt es für seine eigenen Einstellungen und die der Plugins, die es als Abhängigkeit erklärt |
 | `protocol.badges` | collect | die Protokollseite (für die angemeldete Person) und die öffentliche Seite (für den anonymen Akteur, weil sie für alle gleich ist), bei jedem Aufruf | `protocolId`, `typeId`, `actor`; antworte mit einer Liste von `{ label, tone, protocolId? }`: `label` trägt die ganze Bedeutung in der Sprache der lesenden Person, `tone` (`neutral`, `success`, `warning`) unterstützt sie nur. Der Kern zeigt die Abzeichen auf dem Server unter dem Titel. Zu `protocolId` setzt der Kern einen Link mit der öffentlichen Bezeichnung dieses Protokolls, nur wenn die lesende Person es dort lesen darf. Ein Abzeichen ist öffentliche Metadaten, nie interner Text; halte den Handler schnell |
+| `auth.login` | before, after | eine Anmeldung: `before` vor der Sitzung (`HookAbort` lehnt sie ab, und die Anmeldeseite zeigt deine Meldung), `after`, sobald es sie gibt | `userId` |
+| `plugin.enable` | before, after | das Aktivieren eines Plugins; `HookAbort` lehnt es ab | `pluginId` |
+| `plugin.disable` | before, after | das Deaktivieren eines Plugins. Nach einer Ablehnung sieht die Administration deine Meldung und kann das Plugin trotzdem deaktivieren. Zu sich selbst wird ein Plugin nicht gefragt | `pluginId` |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; gib eine IANA-Zeitzone zurück oder nichts, um die Frage dem nächsten Handler und der Zeitzone der Instanz zu überlassen |
 | `seo.head` | wrap | den Kopf einer öffentlichen Seite sowie der Start- und der Anmeldeseite der App | `page` (`protocol`, `plugin-page` oder `app-page`), `locale`; rufe `next()` auf und gib dessen Kopf mit deinen Änderungen zurück, etwa mit `links` zu einem Feed (`rel: "alternate"`, ein Medientyp, eine absolute Adresse und ein Titel). Der Kern prüft das Ergebnis und nimmt seinen eigenen Kopf, wenn es ungültig ist. Ob eine Seite indexiert wird, gehört nicht dazu |
 | `seo.indexing-changed` | after | eine Änderung der Einstellungen für Suchmaschinen: eines Protokolls, einer Sitzungsart oder der Website | `scope` (`protocol`, `type` oder `settings`), `id?` |
+
+**Ein Fehler sperrt niemanden aus.** Bei `auth.login` und `plugin.disable` lehnt nur ein `HookAbort` ab. Ein `before`-Handler, der dort anders scheitert oder zu lange braucht, wird protokolliert und übersprungen.
 
 **Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert.
 
@@ -581,6 +587,16 @@ syntax: {
 ```
 
 `description` ist ein Text aus `messages/`, `example` das Markdown, das jemand schreiben würde, und `shorthand` eine optionale Zeile für einen Blocktyp mit `abbreviation`. Die Felder werden aus dem Schema gelesen. Markiere ein Feld, das nur die App schreibt, mit `v.metadata({ undocumented: true })`; dann fehlt es in der Liste.
+
+## Was Lesende von deiner Syntax sehen
+
+Diese Felder eines `syntax`-Beitrags wirken überall, wo ein Protokoll gezeigt wird: in der Vorschau, auf den Leseseiten und im PDF.
+
+- **`checkboxStates`** ergänzen Status für Aufgabenzeilen: `{ char: ">", status: "deferred", label: m.deferred, icon: "clock" }` macht aus `- [>] Max anrufen` eine Aufgabe, die mit dem Symbol und der Beschriftung beginnt. Das PDF druckt nur die Beschriftung.
+- **`identity.resolve(id)`** antwortet mit dem, was für einen Verweis `[[ID]]` deines Namensraums steht, meist `referenceLink(id, href)` aus dem SDK. Ohne Antwort bleibt der Verweis, wie er geschrieben ist. Die Funktion kennt nur die ID, für alle Lesenden gleich; gib also nichts Vertrauliches zurück. Auf der öffentlichen Seite und im PDF erscheint ein Link in die App nur als Text, denn wer dort liest, hat vielleicht kein Konto.
+- **`transforms`** sind Durchläufe über den gelesenen Text, zum Beispiel für eine Summe, die ein Block zeigt. Sie bekommen eine Kopie: Der Text ändert sich nie, und `ctx.protocols.readTree` sieht sie nicht. Dein `index`-Handler schon. Ein Durchlauf darf ändern, was die obersten Knoten enthalten, aber keine obersten Knoten hinzufügen, entfernen, verschieben oder in einen anderen Typ verwandeln. In der öffentlichen Fassung enthält der Baum nur die öffentlichen Teile.
+
+Was hier scheitert, wird protokolliert und weggelassen; das Protokoll erscheint ohne es.
 
 ## Lint-Regeln
 
