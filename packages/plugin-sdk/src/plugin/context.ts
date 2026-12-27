@@ -233,8 +233,9 @@ export interface Audit {
 	/**
 	 * Records an entry in the plugin's own transaction, so it exists exactly when the change commits.
 	 * `action` is a verb such as `person.merged` (no colon); the log shows it as `<plugin id>.<action>`.
-	 * The actor defaults to the plugin; pass the action context's actor for a user's change. `data`
-	 * is redacted like every audit entry's details.
+	 * The log names whoever the code acts for, or the plugin at system level. A job that works off somebody's
+	 * request names them with `actor`, which only the system may give. `data` is redacted like every audit
+	 * entry's details.
 	 */
 	write(
 		tx: PluginDb,
@@ -302,7 +303,8 @@ export interface CacheOptions {
  * change. Every write path that changes such a value calls `invalidate` with its topic; the time to live
  * covers what no event reports. Keys and topics are the plugin's own (the host prefixes them). Use a small,
  * fixed set of keys: never a key made from unchecked input, because an entry is kept until its topic is
- * invalidated. Never cache what one reader may see and another may not.
+ * invalidated. Every caller shares the values, so `loader` runs with the rights of a visitor, whoever asks
+ * first; a loader that needs more uses `ctx.asSystem`, and its caller then checks who may see the value.
  */
 export interface PluginCache {
 	/** The value for `key`: cached, or loaded by `loader` (concurrent callers share one load; a failure is not kept). */
@@ -348,13 +350,12 @@ export interface Users {
 /** `ctx.permissions`: checks against the policy. */
 export interface Permissions {
 	/**
-	 * Whether an actor holds a permission, as the host checks it: the permission's rule for the actor, and
-	 * when `groups` is given, membership of one of them (an admin passes). A user actor is checked with their
-	 * current groups; a token and an unknown actor are refused. A plugin passes group names as data and never
-	 * reads a user's groups itself.
+	 * Whether whoever the code acts for holds a permission, as the host checks it: the permission's rule, and
+	 * when `groups` is given, membership of one of them (an admin passes). The system holds every permission.
+	 * A plugin passes group names as data and never reads a user's groups itself. To ask about somebody else,
+	 * ask inside `ctx.asUser` or `ctx.asAnonymous`.
 	 */
 	allows(input: {
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 		permission: PermissionId;
 		/** Group names, given as data: the check passes when the actor is in one of them (an admin always passes). */
 		groups?: readonly string[];
@@ -405,26 +406,19 @@ export interface TypeSummary {
 /** The meeting types a plugin may list: the core policy decides, per type and per caller. */
 export interface TypeReader {
 	/**
-	 * The meeting types the actor may read internally (`core:protocol.read-internal` on each type), or with
-	 * `level: "public"` the ones whose public protocols it may read (`core:protocol.read`), by name.
-	 * A user actor is checked with their current groups; a system actor sees every type. Tokens and
-	 * anonymous callers get none. The caller gates the answer with its own permission.
+	 * The meeting types whoever the code acts for may read internally (`core:protocol.read-internal` on each
+	 * type), or with `level: "public"` the ones whose public protocols they may read (`core:protocol.read`),
+	 * by name. The system sees every type.
 	 */
-	readableBy(
-		actor: {
-			kind: "user" | "token" | "system" | "anonymous";
-			id?: string;
-		},
-		options?: {
-			/** `internal` by default; `public` lists the types whose public version the actor may read. */
-			level?: "public" | "internal";
-		},
-	): Promise<TypeSummary[]>;
+	readable(options?: {
+		/** `internal` by default; `public` lists the types whose public version may be read. */
+		level?: "public" | "internal";
+	}): Promise<TypeSummary[]>;
 	/**
 	 * Who may read a type's protocols, for a plugin that addresses them (a calendar audience): `everyone` when the
 	 * type's public list is empty, so every signed-in user may read it. `groups` holds the SSO groups of the public,
 	 * internal, editorial and manage lists in both cases, so check `everyone` first: the groups are all the readers
-	 * only when it is false. `undefined` for an unknown type. The system actor only.
+	 * only when it is false. `undefined` for an unknown type. Only at system level (`ctx.asSystem`).
 	 */
 	readers(typeId: string): Promise<TypeReaders | undefined>;
 }
@@ -474,9 +468,11 @@ export interface ProtocolBlockUpdate {
 }
 
 /**
- * The API for core protocol data: reads run as the `system` actor, and the front-matter write is a
- * structured edit (the same path as the editors). Text read with `version: "internal"` carries the
- * plugin contract: keep the `access` flag, and filter for readers without internal read.
+ * The API for core protocol data. Everything answers for whoever the code acts for (see `ServerContext.asSystem`):
+ * what they may not read is left out as if it did not exist, `version: "internal"` without the permission is
+ * refused, and a write needs their permission and names them as its author. Writes are structured edits (the same
+ * path as the editors). At system level nothing is left out: a plugin that shows such a text to somebody keeps
+ * the `access` flag and filters.
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
@@ -487,37 +483,37 @@ export interface ProtocolReader {
 	/**
 	 * Changes one key of the protocol's leading front matter. `change` gets the key's current value and
 	 * returns the new one (`undefined` removes it); it runs inside the write, so it must be pure and quick.
-	 * A user actor is checked with `core:protocol.edit` and their current groups; the author of the update
-	 * is that user. A publishing or published protocol is refused, and so are tokens (an update cannot name
-	 * a token as its author) and anonymous callers. Returns whether the text changed: an unchanged value
-	 * writes nothing.
+	 * A user needs `core:protocol.edit` and is the author of the update. A publishing or published protocol is
+	 * refused, and so are tokens (an update cannot name a token as its author) and anonymous callers. Returns
+	 * whether the text changed: an unchanged value writes nothing.
 	 */
 	editFrontMatter(input: {
 		protocolId: string;
 		key: string;
 		change: (current: unknown) => unknown;
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ changed: boolean }>;
 	/**
 	 * Changes the blocks of one type that this plugin registered: every such block in a public part of the
 	 * protocol is passed to `change` with its front matter (an object) and its Markdown body, and `change`
 	 * returns the new front matter and body (a field left out keeps its value), or `undefined` to leave the
 	 * block as it is. Blocks in internal parts are never passed. It runs inside the write, so it must be pure
-	 * and quick. The write is a structured edit through the editors' path: a user actor is checked with
-	 * `core:protocol.edit` and their current groups, and is the author of the update. A publishing or
+	 * and quick. The write is a structured edit through the editors' path: a user needs
+	 * `core:protocol.edit` and is the author of the update. A publishing or
 	 * published protocol is refused, and so are tokens and anonymous callers. Returns whether the text changed.
 	 */
 	editBlocks(input: {
 		protocolId: string;
 		lang: string;
 		change: (block: ProtocolBlockView) => ProtocolBlockUpdate | undefined;
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ changed: boolean }>;
-	/** The agenda of the protocol's current text, in order; `undefined` for an unknown protocol. */
+	/**
+	 * The agenda of the protocol's current text, in order; `undefined` for a protocol the caller may not read.
+	 * Every reader gets all items, an internal one with its public title.
+	 */
 	readAgenda(protocolId: string): Promise<AgendaEntry[] | undefined>;
 	/**
 	 * Adds Markdown to the end of an agenda item, as a structured edit through the editors' path: a user
-	 * actor is checked with `core:protocol.edit` and their current groups, and is the author of the update.
+	 * needs `core:protocol.edit` and is the author of the update.
 	 * Text that would change the agenda outline is refused, and so are a publishing or published protocol,
 	 * tokens and anonymous callers.
 	 */
@@ -525,7 +521,6 @@ export interface ProtocolReader {
 		protocolId: string;
 		anchor: string;
 		markdown: string;
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ changed: boolean }>;
 	/**
 	 * The parsed protocol (the tree the indexer and the lint read, with every node's access flag), for
@@ -542,17 +537,14 @@ export interface ProtocolReader {
 	getType(
 		typeId: string,
 	): Promise<(TypeSummary & { anonymousRead: boolean }) | undefined>;
-	/** All protocol ids in id order, for backfills. */
+	/** The ids of the readable protocols in id order, for backfills. */
 	listIds(options: { after?: string; limit: number }): Promise<string[]>;
 	/**
-	 * The summaries (no text, no titles of internal parts) of the protocols that match, read as the system
-	 * actor. Ordered by date (the start, else the date in the slug, as `date` reports it), then id. The
+	 * The summaries (no text, no titles of internal parts) of the readable protocols that match. Ordered by date (the start, else the date in the slug, as `date` reports it), then id. The
 	 * dates are inclusive. Planned protocols are included. `after` is the `next` cursor of an earlier page with
 	 * the same `order`, and `limit` is 1 to 200. `order: "published"` lists the protocols that were published by
 	 * their last publish, newest first. `publicOnly` keeps the protocols that have a public page: published, of a
-	 * type that allows anonymous reading (ask `ctx.access.canRead` for the anonymous actor before showing one).
-	 * A plugin that shows a summary to a reader checks that reader with `ctx.access` first: the reader may know
-	 * that a protocol exists, but not more than the policy allows.
+	 * type that allows anonymous reading.
 	 */
 	find(options: {
 		typeId?: string;
@@ -566,10 +558,9 @@ export interface ProtocolReader {
 		limit: number;
 	}): Promise<{ protocols: ProtocolSummary[]; next?: string }>;
 	/**
-	 * The PDF of a protocol, or of one of its blocks (`blockRef` is the block's `id`), for the actor the
-	 * plugin acts for. The same rules as the download: `version` is `public` by default, `internal` needs
-	 * `core:protocol.read-internal`, and a reader without `core:protocol.read` is refused. A user actor is
-	 * checked with its current groups; a token is refused. Returns `undefined` when the protocol or the
+	 * The PDF of a protocol, or of one of its blocks (`blockRef` is the block's `id`).
+	 * The same rules as the download: `version` is `public` by default, `internal` needs
+	 * `core:protocol.read-internal`, and a reader without `core:protocol.read` is refused. Returns `undefined` when the protocol or the
 	 * block does not exist.
 	 */
 	exportPdf(input: {
@@ -577,21 +568,19 @@ export interface ProtocolReader {
 		/** The version to print; the public one by default. */
 		version?: "public" | "internal";
 		blockRef?: string;
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
 	 * A file this plugin added at publish (`export.publish.extra`), by its `kind`, of a published protocol.
-	 * The kind must be the plugin's own (`<plugin id>/…`). Stored extras are public: the actor needs
-	 * `core:protocol.read` (a user with its current groups; a token is refused). Returns `undefined` when the
+	 * The kind must be the plugin's own (`<plugin id>/…`). Stored extras are public: the reader needs
+	 * `core:protocol.read`. Returns `undefined` when the
 	 * protocol is not published or holds no such file.
 	 */
 	readStoredExport(input: {
 		protocolId: string;
 		kind: string;
-		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
-	 * Creates a planned protocol of a meeting type, for the system actor: its date (a date, or a date and a time),
+	 * Creates a planned protocol of a meeting type; a user needs `core:protocol.create` on it: its date (a date, or a date and a time),
 	 * the agenda items of the meeting (their titles, placed between the type's agenda before and after the meeting),
 	 * and the front-matter keys the caller claims (`frontMatter`, string values, written as YAML strings).
 	 * `originKey` names what asked for it and must be stable: a request with a key that already created a protocol
@@ -606,7 +595,7 @@ export interface ProtocolReader {
 		agenda?: readonly string[];
 	}): Promise<{ protocolId: string; created: boolean }>;
 	/**
-	 * Deletes a protocol that is still `planned`, for the system actor. Any other status is refused and nothing
+	 * Deletes a protocol that is still `planned`; a user needs `core:protocol.delete` on it. Any other status is refused and nothing
 	 * changes: `deleted` is then `false`. A deleted protocol goes with its items as a protocol deletion does.
 	 */
 	deletePlanned(protocolId: string): Promise<{ deleted: boolean }>;
@@ -723,6 +712,25 @@ export interface ServerContext<
 	id: PluginId;
 	/** This plugin's own SemVer version. */
 	version: string;
+	/**
+	 * Whoever the code acts for now: the caller of the action, the route or the page load, also inside the
+	 * exports of another plugin; the system in hooks, events, jobs and the setup.
+	 */
+	actor(): { kind: "user" | "token" | "system" | "anonymous"; id?: string };
+	/**
+	 * Runs `fn` at system level. Actions, routes and page loads run for their caller: the services of this
+	 * context and the exports of other plugins then give them no more than that caller may do. Hooks, events,
+	 * jobs and the setup already run at system level. Use it on purpose, for the one step that needs it, and
+	 * check first what the caller may ask for.
+	 */
+	asSystem<T>(fn: () => Promise<T>): Promise<T>;
+	/** Runs `fn` with the rights of a visitor who is not signed in, such as for a text that everybody gets. */
+	asAnonymous<T>(fn: () => Promise<T>): Promise<T>;
+	/**
+	 * Runs `fn` for a user, with their current groups; an account without access has the rights of a visitor.
+	 * Only at system level: a job or a webhook that acts for somebody. A caller cannot act as somebody else.
+	 */
+	asUser<T>(userId: string, fn: () => Promise<T>): Promise<T>;
 	db: PluginDb;
 	logger: Logger;
 	config: Readonly<InstanceConfig>;
@@ -766,9 +774,9 @@ export interface ServerContext<
 	datasets: Datasets;
 	auth: Auth;
 	users: Users;
-	/** Whether an actor may read a protocol, read its internal parts, or edit it. */
+	/** Whether whoever the code acts for may read a protocol, read its internal parts, or edit it. */
 	access: AccessChecker;
-	/** The meeting types a plugin may list (`ctx.types.readableBy`). */
+	/** The meeting types a plugin may list (`ctx.types.readable`). */
 	types: TypeReader;
 	protocols: ProtocolReader;
 	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */

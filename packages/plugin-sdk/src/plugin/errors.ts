@@ -49,3 +49,15 @@ export class ActionAbort extends Error {
 		this.reason = reason;
 	}
 }
+
+/**
+ * Thrown to refuse whoever the code acts for: the caller of an action or a route gets the same answer as for a
+ * missing permission (403, or 401 for a visitor who is not signed in). The message is for the developer; no
+ * caller sees it. An export that writes throws it for a caller without the rights.
+ */
+export class AccessDenied extends Error {
+	constructor(message = "whoever this code acts for may not do this") {
+		super(message);
+		this.name = "AccessDenied";
+	}
+}

@@ -5,6 +5,7 @@ import * as i18n from "./i18n/index.ts";
 it("exports the authoring helpers and runtime values", () => {
 	expect(Object.keys(sdk).sort()).toEqual(
 		[
+			"AccessDenied",
 			"ActionAbort",
 			"DATASET_OWNER_KINDS",
 			"DATASET_PAGE_LIMIT",
@@ -22,6 +23,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"definePlugin",
 			"defineServer",
 			"exportsFor",
+			"forActor",
 			"isPluginId",
 			"isValidRange",
 			"isValidVersion",
@@ -37,6 +39,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"parseOutboundPolicy",
 			"readOutboundPolicy",
 			"referenceLink",
+			"requireSystem",
 			"satisfiesRange",
 			"summarySection",
 			"summaryText",

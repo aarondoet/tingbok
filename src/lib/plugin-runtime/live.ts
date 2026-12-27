@@ -78,9 +78,7 @@ import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
-import { frontMatterWriter } from "../server/protocol-access/front-matter-write.ts";
-import { itemAppender } from "../server/protocol-access/append.ts";
-import { blockWriter } from "../server/protocol-access/block-write.ts";
+import { pluginWrites } from "../server/protocol-access/plugin-writes.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
 	type PlannedProtocols,
@@ -88,13 +86,19 @@ import {
 } from "../server/protocols/planned.ts";
 import { instanceIndexerDeps } from "../server/indexer/index.ts";
 import { toPlainText } from "#lib/syntax/plain-text.ts";
-import { acting } from "./acting.ts";
+import { auth } from "../server/auth/index.ts";
+import { acting, userActor } from "./acting.ts";
+import { actionActorOf } from "./actions.ts";
 import {
 	activePluginIds,
 	hookEngine,
 	registrations,
 	setActivePlugins,
 } from "./instance.ts";
+import {
+	type ActingContext,
+	actingContext,
+} from "@tingbok/plugin-sdk/runtime/server";
 import {
 	buildServerContext,
 	pluginSettings,
@@ -396,15 +400,21 @@ export function livePluginPdfDeps(): PluginPdfDeps {
 	};
 }
 
-/** The arguments of a plugin's PDF export: the protocol, the options and the actor. */
-type PdfExportArgs =
-	Parameters<typeof pluginPdf> extends [unknown, ...infer Rest] ? Rest : never;
-
-/** A plugin's PDF export on this instance, for the protocol reader. */
-export function livePluginExportPdf(
-	...args: PdfExportArgs
-): ReturnType<typeof pluginPdf> {
-	return pluginPdf(livePluginPdfDeps(), ...args);
+/** The PDFs of one plugin (`ctx.protocols.exportPdf` and `readStoredExport`), for whoever it acts for. */
+export function livePluginPdfs(
+	pluginId: PluginId,
+): Pick<ServerContext["protocols"], "exportPdf" | "readStoredExport"> {
+	return {
+		exportPdf: ({ protocolId, ...options }) =>
+			pluginPdf(livePluginPdfDeps(), protocolId, options, acting.current()),
+		readStoredExport: (input) =>
+			pluginStoredExport(
+				livePluginPdfDeps(),
+				pluginId,
+				input,
+				acting.current(),
+			),
+	};
 }
 
 /**
@@ -415,32 +425,27 @@ function plannedProtocols(): PlannedProtocols {
 	return plannedProtocolsOf(() => ({
 		database: db(),
 		hooks: hookEngine.core,
+		loadPolicy,
+		actor: acting.current,
 		indexer: instanceIndexerDeps,
 	}));
 }
 
-/** `ctx.protocols.readStoredExport` of one plugin. */
-export function livePluginStoredExport(
-	...[pluginId, input]: Parameters<typeof pluginStoredExport> extends [
-		unknown,
-		...infer Rest,
-	]
-		? Rest
-		: never
-): ReturnType<typeof pluginStoredExport> {
-	return pluginStoredExport(livePluginPdfDeps(), pluginId, input);
+/** The host's answer to a plugin's `permissions.allows`: the policy decides for whoever the plugin acts for. */
+export function livePermissionsAllows(
+	deps: PluginPermissionDeps,
+): ServerContext["permissions"]["allows"] {
+	return ({ permission, groups }) =>
+		allowsPluginActor(deps, permission, groups);
 }
 
-/** The server context of one plugin, from this instance's services. */
-/**
- * The host's answer to a plugin's `permissions.allows`: the policy decides for the actor the plugin names,
- * with the groups the plugin passes as data.
- */
-export function livePermissionsAllows(
-	protocols: PluginPermissionDeps,
-): ServerContext["permissions"]["allows"] {
-	return ({ actor, permission, groups }) =>
-		allowsPluginActor(protocols, actor, permission, { groups });
+/** Who a plugin's code can act for on this instance. A user counts with their current groups. */
+export function liveActingContext(): ActingContext {
+	return actingContext(acting, {
+		system: { kind: "system" },
+		anonymous: { kind: "anonymous" },
+		user: (userId) => userActor(auth().groups, userId),
+	});
 }
 
 /**
@@ -466,14 +471,16 @@ const zoneForPlugin = ({
 		user: refOf(userId),
 	});
 
+/** The server context of one plugin, from this instance's services. */
 function contextFor(
 	entry: SetupEntry,
 	registered: Parameters<typeof buildServerContext>[0]["registrations"],
 	access: Parameters<typeof buildServerContext>[0]["plugins"],
 ): ServerContext {
 	const id = entry.id;
-	const protocols = protocolAccessDeps();
+	const protocols = { ...protocolAccessDeps(), actor: acting.current };
 	return buildServerContext({
+		acting: liveActingContext(),
 		id,
 		version: entry.version,
 		db: () => pluginDb(startupConfig(), id),
@@ -508,35 +515,25 @@ function contextFor(
 			policy: outboundPolicyOf(id),
 		}),
 		protocols: protocolReader(
-			{ ...protocols, actor: acting.current },
+			protocols,
 			parsedTreeOf,
-			frontMatterWriter(
-				protocols,
-				liveSyntaxRegistry,
-				appendUpdateIn,
-				notifyOpenRooms,
-			),
-			blockWriter(
-				protocols,
-				id,
-				liveSyntaxRegistry,
-				appendUpdateIn,
-				notifyOpenRooms,
-			),
-			livePluginExportPdf,
+			{
+				...pluginWrites({
+					...protocols,
+					pluginId: id,
+					registry: liveSyntaxRegistry,
+					appendIn: appendUpdateIn,
+					afterCommit: notifyOpenRooms,
+				}),
+				...livePluginPdfs(id),
+			},
 			plannedProtocols(),
-			itemAppender({
-				...protocols,
-				registry: liveSyntaxRegistry,
-				appendIn: appendUpdateIn,
-				afterCommit: notifyOpenRooms,
-			}),
-			livePluginStoredExport.bind(null, id),
 		),
 		datasets: createDatasetConsumer({
 			plugin: id,
 			access: entry.manifest.datasetAccess,
 			runner: () => instanceDatasets,
+			actor: () => actionActorOf(acting.current()),
 			purged: async (purge) => {
 				const actor = auditActorOf(purge.actor);
 				await transaction((tx) => auditDatasetPurged(tx, { ...purge, actor }));
@@ -555,7 +552,7 @@ function contextFor(
 		permissionsAllows: livePermissionsAllows(protocols),
 		types: typeReaderOf({
 			database: db,
-			groups: protocols.groups,
+			actor: acting.current,
 			policy: protocols.loadPolicy,
 		}),
 	});

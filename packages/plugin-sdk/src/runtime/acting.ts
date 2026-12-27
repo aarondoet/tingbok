@@ -6,6 +6,7 @@
  * at the same time each have their own.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { AccessDenied } from "../plugin/errors.ts";
 
 /** An actor as the runtime needs it; the host's own carries the groups or the scopes as well. */
 export type ActorRef = {
@@ -47,8 +48,9 @@ export type ActingActors<A extends ActorRef> = {
 	user(userId: string): Promise<A | undefined>;
 };
 
-/** The part of a plugin's context that changes who its code acts for. */
+/** Who a plugin's code acts for, and the part of its context that changes it. */
 export interface ActingContext {
+	current(): ActorRef;
 	asSystem<T>(fn: () => Promise<T>): Promise<T>;
 	asAnonymous<T>(fn: () => Promise<T>): Promise<T>;
 	asUser<T>(userId: string, fn: () => Promise<T>): Promise<T>;
@@ -59,6 +61,7 @@ export function actingContext<A extends ActorRef>(
 	actors: ActingActors<A>,
 ): ActingContext {
 	return {
+		current: acting.current,
 		asSystem: async (fn) => acting.run(actors.system, fn),
 		asAnonymous: async (fn) => acting.run(actors.anonymous, fn),
 		async asUser(userId, fn) {
@@ -66,7 +69,7 @@ export function actingContext<A extends ActorRef>(
 			if (kind === "user" && id === userId) return fn();
 			// Somebody's click must not borrow the rights of somebody else.
 			if (kind !== "system") {
-				throw new Error(
+				throw new AccessDenied(
 					"asUser needs the system level: call it in a job, an event or inside asSystem",
 				);
 			}

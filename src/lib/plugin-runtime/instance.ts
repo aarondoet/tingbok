@@ -133,6 +133,7 @@ export const datasets: DatasetRunner = createDatasetRunner({
 	registrations,
 	transact: (plugin, fn) =>
 		acting.asSystem(() => runInPluginTransaction(plugin, fn)),
+	bind: acting.bind,
 	reasons: {
 		invalid: m.ui_dataset_record_invalid,
 		duplicate: m.ui_dataset_record_duplicate,

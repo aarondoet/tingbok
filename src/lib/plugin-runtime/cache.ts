@@ -5,6 +5,7 @@
 import type { PluginDb, PluginId, ServerContext } from "@tingbok/plugin-sdk";
 import { bus, cached } from "#lib/server/bus/index.ts";
 import type { Transaction } from "#lib/server/db/client.ts";
+import { acting } from "./acting.ts";
 
 export type PluginCacheDeps = {
 	cached: typeof cached;
@@ -25,7 +26,8 @@ export function pluginCache(
 	const own = (name: string) => `plugin:${id}:${name}`;
 	return {
 		cached: (key, loader, { invalidatedBy, ttl }) =>
-			deps.cached(own(key), loader, {
+			// The value is everybody's, so it holds what every visitor may see, whoever asked first.
+			deps.cached(own(key), () => acting.run({ kind: "anonymous" }, loader), {
 				invalidatedBy: [invalidatedBy].flat().map(own),
 				...(ttl === undefined ? {} : { ttl }),
 			}),

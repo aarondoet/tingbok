@@ -40,11 +40,10 @@ import {
 	pluginRunning,
 	ensurePluginActivation,
 	handleActivation,
-	livePluginExportPdf,
-	livePluginStoredExport,
 	livePermissionsAllows,
 	livePluginFileDeps,
 	livePluginPdfDeps,
+	livePluginPdfs,
 	pluginCatalogue,
 	pluginRegistry,
 	pluginServers,
@@ -431,7 +430,6 @@ describe("the plugin servers of this instance", () => {
 		const purge = (dryRun: boolean) =>
 			ctx.datasets.purge("core/protocols", {
 				ids: [protocolId],
-				actor: { kind: "system" },
 				dryRun,
 			});
 		const audited = () =>
@@ -631,51 +629,31 @@ describe("the services a plugin's files and PDF export use", () => {
 		expect(display).toBeDefined();
 	});
 
-	it("answers a plugin's permission check with the policy for the actor and its groups", async () => {
+	it("answers a plugin's permission check with the policy for whoever it acts for", async () => {
+		const visitor = { kind: "anonymous" } as const;
+		const can = vi.fn(() => true);
 		const allows = livePermissionsAllows({
 			loadPolicy: async () =>
-				({
-					can: () => true,
-					isAdmin: () => false,
-					hasGroup: () => false,
-				}) as never,
-			groups: {
-				current: async () => ({ kind: "groups", groups: [] }) as never,
-			},
+				({ can, isAdmin: () => false, hasGroup: () => false }) as never,
+			actor: () => visitor,
 		});
-		await expect(
-			allows({
-				actor: { kind: "anonymous" },
-				permission: "core:protocol.read" as never,
-			}),
-		).resolves.toBe(true);
-		await expect(
-			allows({
-				actor: { kind: "token" },
-				permission: "core:protocol.read" as never,
-			}),
-		).resolves.toBe(false);
-		await expect(
-			allows({
-				actor: { kind: "user", id: MISSING },
-				permission: "core:protocol.read" as never,
-				groups: ["board"],
-			}),
-		).resolves.toBe(false);
+		const permission = "core:protocol.read" as never;
+		await expect(allows({ permission })).resolves.toBe(true);
+		expect(can).toHaveBeenCalledWith(visitor, permission);
+		await expect(allows({ permission, groups: ["board"] })).resolves.toBe(
+			false,
+		);
 	});
 
-	it("exports no PDF for a protocol that does not exist", async () => {
+	it("exports no PDF, and reads no stored export, of a protocol that does not exist", async () => {
+		const pdfs = livePluginPdfs("fixture:sample" as PluginId);
 		await expect(
-			livePluginExportPdf(MISSING, {}, actor),
+			pdfs.exportPdf({ protocolId: MISSING }),
 		).resolves.toBeUndefined();
-	});
-
-	it("reads no stored export of a protocol that does not exist", async () => {
 		await expect(
-			livePluginStoredExport("fixture:sample", {
+			pdfs.readStoredExport({
 				protocolId: MISSING,
 				kind: "fixture:sample/sheet",
-				actor: { kind: "system" },
 			}),
 		).resolves.toBeUndefined();
 	});

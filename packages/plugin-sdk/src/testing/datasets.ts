@@ -135,7 +135,6 @@ export function datasetChecks(
 					const disclosed = await runner.disclose(key, {
 						ids: ids(all),
 						subject: { [kind]: [id] },
-						actor,
 						locale: "en",
 						timeZone: "UTC",
 					});

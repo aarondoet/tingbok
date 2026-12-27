@@ -28,7 +28,12 @@ export type * from "./plugin/datasets.ts";
 export { DATASET_OWNER_KINDS, DATASET_PAGE_LIMIT } from "./plugin/datasets.ts";
 export { summarySection, summaryText } from "./plugin/summary.ts";
 export type { SummaryField } from "./plugin/summary.ts";
-export { ActionAbort, ManifestValidationError } from "./plugin/errors.ts";
+export { forActor, requireSystem } from "./plugin/acting.ts";
+export {
+	AccessDenied,
+	ActionAbort,
+	ManifestValidationError,
+} from "./plugin/errors.ts";
 export type { ManifestErrorCode, ManifestIssue } from "./plugin/errors.ts";
 export type * from "./plugin/exports.ts";
 export { exportsFor } from "./plugin/exports.ts";

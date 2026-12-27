@@ -107,21 +107,25 @@ function appendingTo(
  * A plugin's append (`ctx.protocols.appendToItem`): the same insertion as the API's, through the plugins'
  * write path, which checks the user and names them as the author.
  */
-export function itemAppender(
+export async function appendToItem(
 	deps: ProtocolWriteDeps,
-): ProtocolReader["appendToItem"] {
-	return async ({ protocolId, anchor, markdown, actor }) => {
-		const body = appendBody(markdown);
-		return writeProtocol(deps, protocolId, actor, (text, registry) => {
-			const { offset, insertion } = appendingTo(
-				text.toString(),
-				anchor,
-				body,
-				registry,
-			);
-			text.insert(offset, insertion);
-		});
-	};
+	{
+		protocolId,
+		anchor,
+		markdown,
+	}: Parameters<ProtocolReader["appendToItem"]>[0],
+	actor: Actor,
+): Promise<{ changed: boolean }> {
+	const body = appendBody(markdown);
+	return writeProtocol(deps, protocolId, actor, (text, registry) => {
+		const { offset, insertion } = appendingTo(
+			text.toString(),
+			anchor,
+			body,
+			registry,
+		);
+		text.insert(offset, insertion);
+	});
 }
 
 /**

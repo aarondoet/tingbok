@@ -1,15 +1,20 @@
 /*
  * Planned protocols for plugins (P8-8): the operations behind `ctx.protocols.createPlanned` and
- * `ctx.protocols.deletePlanned`, run as the system actor. Creation delegates to the shared creation path
+ * `ctx.protocols.deletePlanned`, for whoever the plugin's code acts for. Creation delegates to the shared creation path
  * (`createPlanned` in `create.ts`); deletion locks the row, checks that it is still `planned` and then
  * deletes it through the protocol deletion path, so items and the `protocol.delete` hook behave as usual.
  */
 import { eq } from "drizzle-orm";
+import { isFrozen } from "../collab/access.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
+import { raise } from "../errors.ts";
+import { auditActorOf } from "../export/core-datasets.ts";
 import type { CoreHooks } from "../hook-points.ts";
 import { reconcileDeleted } from "../indexer/compile.ts";
 import type { IndexerDeps } from "../indexer/index.ts";
+import type { Policy } from "../permissions/policy.ts";
+import type { Actor, PermissionId, Resource } from "../permissions/types.ts";
 import { deleteProtocol } from "./delete.ts";
 import {
 	type CreatePlannedInput,
@@ -22,17 +27,35 @@ export type PlannedDeps = {
 	hooks: CoreHooks;
 	/** Reconciles a protocol's tracked items against an empty text, in the caller's transaction. */
 	reconcile: (tx: Transaction, protocolId: string) => Promise<void>;
+	loadPolicy(): Promise<Policy>;
 };
 
+/** Refuses an actor without the permission; the system needs none. */
+async function demand(
+	deps: PlannedDeps,
+	actor: Actor,
+	permission: PermissionId,
+	resource: Resource,
+): Promise<void> {
+	if (actor.kind === "system") return;
+	if ((await deps.loadPolicy()).can(actor, permission, resource)) return;
+	raise(actor.kind === "anonymous" ? "unauthenticated" : "forbidden");
+}
+
 /** Creates a planned protocol for a plugin, or returns the one its origin key already created. */
-export function createPlannedFor(
+export async function createPlannedFor(
 	deps: PlannedDeps,
 	input: CreatePlannedInput,
+	actor: Actor,
 ): Promise<CreatedPlanned> {
+	await demand(deps, actor, "core:protocol.create", {
+		kind: "type",
+		id: input.typeId,
+	});
 	return deps.database.transaction((tx) =>
 		createPlanned(tx, input, {
 			hooks: deps.hooks,
-			actor: { kind: "system" },
+			actor: auditActorOf(actor),
 		}),
 	);
 }
@@ -44,18 +67,27 @@ export function createPlannedFor(
 export function deletePlannedFor(
 	deps: PlannedDeps,
 	protocolId: string,
+	actor: Actor,
 ): Promise<{ deleted: boolean }> {
 	return deps.database.transaction(async (tx) => {
 		const [row] = await tx
-			.select({ status: protocol.status })
+			.select({ status: protocol.status, typeId: protocol.typeId })
 			.from(protocol)
 			.where(eq(protocol.id, protocolId))
 			.for("update");
+		if (row) {
+			await demand(deps, actor, "core:protocol.delete", {
+				kind: "protocol",
+				id: protocolId,
+				typeId: row.typeId,
+				published: isFrozen(row.status),
+			});
+		}
 		if (row?.status !== "planned") return { deleted: false };
 		const deleted = await deleteProtocol(tx, protocolId, {
 			hooks: deps.hooks,
 			reconcile: deps.reconcile,
-			actor: { kind: "system" },
+			actor: auditActorOf(actor),
 		});
 		return { deleted };
 	});
@@ -71,6 +103,9 @@ export type PlannedProtocols = {
 export type PlannedProtocolDeps = {
 	database: Database;
 	hooks: CoreHooks;
+	loadPolicy(): Promise<Policy>;
+	/** Who the plugin's code acts for now. */
+	actor(): Actor;
 	indexer: () => Promise<IndexerDeps>;
 };
 
@@ -87,12 +122,14 @@ export function plannedProtocolsOf(
 		return {
 			database: current.database,
 			hooks: current.hooks,
+			loadPolicy: current.loadPolicy,
 			reconcile: async (tx, protocolId) =>
 				reconcileDeleted(await current.indexer(), tx, protocolId),
 		};
 	};
 	return {
-		create: (input) => createPlannedFor(withReconcile(), input),
-		remove: (protocolId) => deletePlannedFor(withReconcile(), protocolId),
+		create: (input) => createPlannedFor(withReconcile(), input, deps().actor()),
+		remove: (protocolId) =>
+			deletePlannedFor(withReconcile(), protocolId, deps().actor()),
 	};
 }

@@ -27,10 +27,15 @@ import type {
 	SyntaxNode,
 	SyntaxRoot,
 } from "../syntax/types.ts";
+import { AccessDenied } from "../plugin/errors.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { Logger, LogFields } from "../log/index.ts";
-import { type ActorRef, createActing } from "../runtime/acting.ts";
+import {
+	actingContext,
+	type ActorRef,
+	createActing,
+} from "../runtime/acting.ts";
 import {
 	createHookEngine,
 	dependenciesFrom,
@@ -126,9 +131,9 @@ export interface TestHostOptions {
 	userGroups?: Readonly<Record<string, readonly string[]>>;
 	/**
 	 * The protocols `ctx.protocols` serves. Without them the reader is unavailable, as for a host that
-	 * does not model protocols. The internal-read check grants internal read to the `system` actor and to the
-	 * accounts in `protocolAccess`, and an anonymous
-	 * visitor reads the published protocols of the `types` that allow anonymous reading.
+	 * does not model protocols. The system reads and writes everything. Every account reads the public version of
+	 * every protocol; `protocolAccess` names the ones with more. An anonymous visitor reads the published
+	 * protocols of the `types` that allow anonymous reading.
 	 */
 	protocols?: readonly TestProtocol[];
 	/**
@@ -238,13 +243,16 @@ export interface RecordedJob {
 	key?: string;
 }
 
-/** A call of `ctx.protocols.editBlocks` a plugin made: the protocol, the block type and the actor. The change is kept for the test to run. */
-export type RecordedItemAppend = Parameters<ProtocolReader["appendToItem"]>[0];
+/** A call of `ctx.protocols.appendToItem` a plugin made, and who it acted for. */
+export type RecordedItemAppend = Parameters<
+	ProtocolReader["appendToItem"]
+>[0] & { actor: ActorRef };
 
+/** A call of `ctx.protocols.editBlocks` a plugin made, and who it acted for. The change is kept for the test to run. */
 export interface RecordedBlockWrite {
 	protocolId: string;
 	lang: string;
-	actor: { kind: string; id?: string };
+	actor: ActorRef;
 	change: (block: {
 		readonly data: Readonly<Record<string, unknown>>;
 		readonly body: string;
@@ -290,8 +298,10 @@ export interface TestHost {
 	exportsOf(id: PluginId): unknown;
 	/** The settings store of a plugin whose setup ran, so a test can set a meeting type's values (`type(id).set`). */
 	settingsOf(id: PluginId): SettingsStore | undefined;
-	/** A registered action of a running plugin. */
+	/** A registered action of a running plugin. Its handler runs for the `actor` of the context it is given. */
 	action(id: PluginId, name: string): RegisteredAction | undefined;
+	/** Runs `fn` for an actor, as the host does for the caller of an action: for a test of a plugin's exports. */
+	as<T>(actor: ActorRef, fn: () => T): T;
 	/** The server identity handler a running plugin registered, which answers the ID pass of its namespace. */
 	identityAssign(id: PluginId): IdentityAssign | undefined;
 	/** The availability predicates of the running plugins, keyed `<plugin>/<name>` (the root layout asks them). */
@@ -303,7 +313,7 @@ export interface TestHost {
 	readonly datasets: DatasetRunner;
 	/** The purges the plugins made through `ctx.datasets`, which the app audits. */
 	readonly purges: readonly RecordedPurge[];
-	/** The actions and routes a running plugin registered. */
+	/** The actions and routes a running plugin registered. Their handlers run for the `actor` of their context. */
 	surfaces(id: PluginId): {
 		actions: RegisteredAction[];
 		routes: RegisteredRoute[];
@@ -331,11 +341,18 @@ function keyReference(key: string): I18nKey {
 	return Object.assign(() => key, { key, parts: () => [key] }) as I18nKey;
 }
 
-/** The fixed key of the testkit's plugin role passwords (tests only). */
+/** What the host answers to somebody without the permission. */
+function refused(what: string): never {
+	throw new AccessDenied(what);
+}
+
 /** `ctx.types` over fixed meeting types. The testkit has no policy: every type is listed for every caller. */
-function fakeTypeReader(types: readonly TestType[]): ServerContext["types"] {
+function fakeTypeReader(
+	types: readonly TestType[],
+	actor: () => ActorRef,
+): ServerContext["types"] {
 	return {
-		readableBy: async () =>
+		readable: async () =>
 			types.map((type) => ({
 				id: type.id,
 				name: type.name,
@@ -345,6 +362,8 @@ function fakeTypeReader(types: readonly TestType[]): ServerContext["types"] {
 					: { recurrence: type.recurrence }),
 			})),
 		readers: async (typeId) => {
+			if (actor().kind !== "system")
+				refused("only the system reads the groups");
 			const type = types.find((candidate) => candidate.id === typeId);
 			if (type === undefined) return undefined;
 			return type.readers
@@ -374,21 +393,23 @@ function fakeSeo(
 }
 
 /** Whether an anonymous visitor may read a fake protocol: published, of a type that allows anonymous reading. */
-async function isPublic(
-	reader: ProtocolReader,
-	types: readonly TestType[],
-	protocolId: string,
-): Promise<boolean> {
-	const found = await reader.get(protocolId);
+function isPublic(found: ProtocolSummary, types: readonly TestType[]): boolean {
 	return (
-		found?.status === "published" &&
+		found.status === "published" &&
 		types.some(
 			(type) => type.id === found.typeId && type.anonymousRead === true,
 		)
 	);
 }
 
-/** `ctx.protocols` over fixed protocols: the public text, or the full one for `version: "internal"`. */
+/** What whoever a plugin acts for may do with a fake protocol. */
+interface FakeRights {
+	actor(): ActorRef;
+	read(found: ProtocolSummary): boolean;
+	internal(): boolean;
+	edit(): boolean;
+}
+
 /** A copy of a tree without its internal nodes, as the public version is read. */
 function publicNodes<T extends SyntaxNode>(node: T): T {
 	return node.children === undefined
@@ -401,12 +422,17 @@ function publicNodes<T extends SyntaxNode>(node: T): T {
 			};
 }
 
+/** `ctx.protocols` over fixed protocols, with the host's rules: what the reader may not see is left out. */
 function fakeProtocolReader(
+	rights: FakeRights,
 	protocols: readonly TestProtocol[],
 	blockWrites: RecordedBlockWrite[],
 	itemAppends: RecordedItemAppend[],
-	types: readonly TestType[] = [],
-): ProtocolReader {
+	types: readonly TestType[],
+): {
+	reader: ProtocolReader;
+	summary(id: string): ProtocolSummary | undefined;
+} {
 	const find = (id: string) => protocols.find((p) => p.id === id);
 	// Planned protocols the plugin created: by origin key (an idempotent create) and by id, with their front matter.
 	const plannedByKey = new Map<string, string>();
@@ -430,66 +456,83 @@ function fakeProtocolReader(
 			"\n",
 		);
 	};
+	const summary = (id: string): ProtocolSummary | undefined => {
+		const found = find(id);
+		if (!found) {
+			const plannedOne = planned.get(id);
+			return plannedOne === undefined
+				? undefined
+				: {
+						id,
+						slug: plannedOne.slug,
+						typeId: plannedOne.typeId,
+						date: plannedOne.date,
+						status: "planned",
+						hasInternal: false,
+					};
+		}
+		return {
+			id,
+			slug: found.slug ?? id,
+			typeId: found.typeId ?? "",
+			...(found.title !== undefined ? { title: found.title } : {}),
+			date:
+				found.date === undefined
+					? FAKE_PROTOCOL_DATE
+					: /[T ]/.test(found.date)
+						? Temporal.PlainDateTime.from(found.date)
+						: Temporal.PlainDate.from(found.date),
+			status:
+				found.status ??
+				(found.publishedAt === undefined ? "draft" : "published"),
+			hasInternal: found.internalText !== found.publicText,
+			...(found.publishedAt !== undefined
+				? { publishedAt: Temporal.Instant.from(found.publishedAt) }
+				: {}),
+			...(found.draftedAt !== undefined
+				? { draftedAt: Temporal.Instant.from(found.draftedAt) }
+				: {}),
+		};
+	};
+	/** The summary, when the reader may see the protocol. */
+	const readable = (id: string): ProtocolSummary | undefined => {
+		const found = summary(id);
+		return found !== undefined && rights.read(found) ? found : undefined;
+	};
+	/** Whether the internal version is read: asked for or by default, as the host decides it. */
+	const internalVersion = (version?: "public" | "internal"): boolean => {
+		if (version === "internal" && !rights.internal()) {
+			refused("the internal version needs read-internal");
+		}
+		return version !== "public" && rights.internal();
+	};
+	const writable = (): void => {
+		if (!rights.edit()) refused("a write needs edit");
+	};
 	const reader: ProtocolReader = {
-		get: async (id) => {
-			const found = find(id);
-			if (!found) {
-				const plannedOne = planned.get(id);
-				return plannedOne === undefined
-					? undefined
-					: {
-							id,
-							slug: plannedOne.slug,
-							typeId: plannedOne.typeId,
-							date: plannedOne.date,
-							status: "planned",
-							hasInternal: false,
-						};
-			}
-			return {
-				id,
-				slug: found.slug ?? id,
-				typeId: found.typeId ?? "",
-				...(found.title !== undefined ? { title: found.title } : {}),
-				date:
-					found.date === undefined
-						? FAKE_PROTOCOL_DATE
-						: /[T ]/.test(found.date)
-							? Temporal.PlainDateTime.from(found.date)
-							: Temporal.PlainDate.from(found.date),
-				status:
-					found.status ??
-					(found.publishedAt === undefined ? "draft" : "published"),
-				hasInternal: found.internalText !== found.publicText,
-				...(found.publishedAt !== undefined
-					? { publishedAt: Temporal.Instant.from(found.publishedAt) }
-					: {}),
-				...(found.draftedAt !== undefined
-					? { draftedAt: Temporal.Instant.from(found.draftedAt) }
-					: {}),
-			};
-		},
+		get: async (id) => readable(id),
 		readText: async (id, { version }) => {
+			const internal = internalVersion(version);
+			if (readable(id) === undefined) return undefined;
 			const found = find(id);
 			if (!found) return plannedText(id);
-			return version === "internal" ? found.internalText : found.publicText;
+			return internal ? found.internalText : found.publicText;
 		},
 		// The testkit has no syntax engine or document store: a fake protocol without blocks has no tree, and a write
 		// changes nothing. The blocks of a fake protocol form its tree: the public version serves the public blocks,
 		// the internal version every block, as the real tree does.
 		readTree: async (id, { version }) => {
-			const found = find(id);
+			const internal = internalVersion(version);
+			const found = readable(id) && find(id);
 			if (found?.tree !== undefined) {
-				return version === "internal" ? found.tree : publicNodes(found.tree);
+				return internal ? found.tree : publicNodes(found.tree);
 			}
 			if (found === undefined || found.blocks === undefined) return undefined;
 			return {
 				type: "root",
 				access: "public",
 				children: found.blocks
-					.filter(
-						(block) => version === "internal" || block.access === "public",
-					)
+					.filter((block) => internal || block.access === "public")
 					.map((block) => ({
 						type: "block",
 						access: block.access,
@@ -502,6 +545,7 @@ function fakeProtocolReader(
 		},
 		// A planned protocol's front matter changes in its record; the testkit keeps no other document.
 		editFrontMatter: async ({ protocolId: id, key, change }) => {
+			writable();
 			const record = planned.get(id);
 			if (record === undefined) return { changed: false };
 			if (key === "date") {
@@ -522,8 +566,9 @@ function fakeProtocolReader(
 			}
 			return { changed: next !== before };
 		},
-		editBlocks: async ({ protocolId, lang, change, actor }) => {
-			blockWrites.push({ protocolId, lang, actor, change });
+		editBlocks: async ({ protocolId, lang, change }) => {
+			writable();
+			blockWrites.push({ protocolId, lang, actor: rights.actor(), change });
 			let changed = false;
 			for (const block of find(protocolId)?.blocks ?? []) {
 				if (block.lang !== lang || block.access !== "public") continue;
@@ -534,14 +579,16 @@ function fakeProtocolReader(
 			}
 			return { changed };
 		},
-		listAttachments: async (id) => find(id)?.attachments ?? [],
-		readAgenda: async (id) => {
-			const found = find(id);
-			return found === undefined ? undefined : (found.agenda ?? []);
-		},
+		listAttachments: async (id) =>
+			((readable(id) && find(id)?.attachments) ?? []).filter(
+				({ access }) => access === "public" || rights.internal(),
+			),
+		readAgenda: async (id) =>
+			readable(id) === undefined ? undefined : (find(id)?.agenda ?? []),
 		// The testkit has no document store: an append is recorded, and its text is not added.
 		appendToItem: async (input) => {
-			itemAppends.push(input);
+			writable();
+			itemAppends.push({ ...input, actor: rights.actor() });
 			return { changed: true };
 		},
 		// A type is known when the test gives it or a fake protocol names it.
@@ -562,13 +609,12 @@ function fakeProtocolReader(
 			};
 		},
 		// The testkit renders no real PDF: a fake protocol exports a marked stand-in, and an internal version
-		// only to the system actor (the same rule as the host's reader).
-		exportPdf: async ({ protocolId: id, version, blockRef, actor }) => {
+		// only to a reader of it. Unlike a read, an export refuses a reader of nothing, as the host's does.
+		exportPdf: async ({ protocolId: id, version, blockRef }) => {
 			const found = find(id);
 			if (!found) return undefined;
-			if (version === "internal" && actor.kind !== "system") {
-				throw new Error("forbidden: the internal version needs read-internal");
-			}
+			if (readable(id) === undefined) refused("an export needs read");
+			if (version === "internal") internalVersion(version);
 			const suffix = blockRef === undefined ? "" : `-${blockRef}`;
 			return {
 				bytes: new TextEncoder().encode(
@@ -580,16 +626,17 @@ function fakeProtocolReader(
 		readStoredExport: async ({ protocolId: id, kind }) => {
 			const found = find(id);
 			const text = found?.storedExports?.[kind];
-			return text === undefined
-				? undefined
-				: {
-						bytes: new TextEncoder().encode(text),
-						filename: `${found!.slug ?? id}.pdf`,
-					};
+			if (text === undefined) return undefined;
+			if (readable(id) === undefined) refused("an export needs read");
+			return {
+				bytes: new TextEncoder().encode(text),
+				filename: `${found!.slug ?? id}.pdf`,
+			};
 		},
 		listIds: async ({ after, limit }) =>
 			protocols
 				.map((p) => p.id)
+				.filter((id) => readable(id) !== undefined)
 				.filter((id) => after === undefined || id > after)
 				.slice(0, limit),
 		find: async ({
@@ -608,11 +655,12 @@ function fakeProtocolReader(
 			const byPublish = order === "published";
 			const matching: { summary: ProtocolSummary; key: string }[] = [];
 			for (const id of [...protocols.map((p) => p.id), ...planned.keys()]) {
-				const summary = (await reader.get(id))!;
+				const summary = readable(id);
+				if (summary === undefined) continue;
 				// The listed day as the host compares it: the first ten characters of the ISO form.
 				const listed = summary.date.toString().slice(0, 10);
 				if (byPublish && summary.publishedAt === undefined) continue;
-				if (publicOnly && !(await isPublic(reader, types, id))) continue;
+				if (publicOnly && !isPublic(summary, types)) continue;
 				if (
 					(typeId === undefined || summary.typeId === typeId) &&
 					(status === undefined || summary.status === status) &&
@@ -642,6 +690,7 @@ function fakeProtocolReader(
 		},
 		// A planned protocol is remembered by its origin key: a second create with the key returns the first one.
 		createPlanned: async ({ originKey, typeId, date, frontMatter, agenda }) => {
+			writable();
 			const known = plannedByKey.get(originKey);
 			if (known !== undefined) return { protocolId: known, created: false };
 			const protocolId = `planned-${plannedByKey.size + 1}`;
@@ -656,6 +705,7 @@ function fakeProtocolReader(
 			return { protocolId, created: true };
 		},
 		deletePlanned: async (protocolId) => {
+			writable();
 			if (!planned.delete(protocolId)) return { deleted: false };
 			for (const [key, id] of plannedByKey) {
 				if (id === protocolId) plannedByKey.delete(key);
@@ -663,7 +713,7 @@ function fakeProtocolReader(
 			return { deleted: true };
 		},
 	};
-	return reader;
+	return { reader, summary };
 }
 
 /** `ctx.protocols` over fixed protocols, and the access checks that go with them (`ctx.access`). */
@@ -677,29 +727,37 @@ function fakeProtocolServices(
 		blockWrites: RecordedBlockWrite[];
 		itemAppends: RecordedItemAppend[];
 	},
+	actor: () => ActorRef,
 ): { protocols: ProtocolReader; access: ServerContext["access"] } {
-	const reader = fakeProtocolReader(
+	const may = (accounts: readonly string[]) => {
+		const { kind, id } = actor();
+		return (
+			kind === "system" ||
+			(kind === "user" && id !== undefined && accounts.includes(id))
+		);
+	};
+	const rights: FakeRights = {
+		actor,
+		read: (found) => actor().kind !== "anonymous" || isPublic(found, types),
+		internal: () => may([...internal, ...edit]),
+		edit: () => may(edit),
+	};
+	const { reader, summary } = fakeProtocolReader(
+		rights,
 		protocols,
 		recorded.blockWrites,
 		recorded.itemAppends,
 		types,
 	);
-	const listed = (
-		actor: { kind: string; id?: string },
-		accounts: readonly string[],
-	) =>
-		actor.kind === "user" &&
-		actor.id !== undefined &&
-		accounts.includes(actor.id);
+	const known = async (protocolId: string, allowed: () => boolean) =>
+		summary(protocolId) !== undefined && allowed();
 	return {
 		protocols: reader,
 		access: {
-			canRead: async (actor, protocolId) =>
-				actor.kind !== "anonymous" || isPublic(reader, types, protocolId),
-			canReadInternal: async (actor) =>
-				actor.kind === "system" || listed(actor, [...internal, ...edit]),
-			// The host refuses the system actor here: a plugin edits as the system through `ctx.protocols`.
-			canEdit: async (actor) => listed(actor, edit),
+			canRead: async (protocolId) =>
+				(await reader.get(protocolId)) !== undefined,
+			canReadInternal: (protocolId) => known(protocolId, rights.internal),
+			canEdit: (protocolId) => known(protocolId, rights.edit),
 		},
 	};
 }
@@ -753,9 +811,12 @@ function fakeRateLimit(
 /**
  * `ctx.cache` of one plugin, over the testkit's clock: the same rules as the host for one instance (a value is
  * dropped by its topics and after its time to live). An invalidation applies at once: the testkit has one
- * instance and does not wait for the transaction.
+ * instance and does not wait for the transaction. A loader runs with the rights of a visitor.
  */
-function fakeCache(clock: () => Temporal.Instant): ServerContext["cache"] {
+function fakeCache(
+	clock: () => Temporal.Instant,
+	asVisitor: <T>(fn: () => T) => T,
+): ServerContext["cache"] {
 	const entries = new Map<
 		string,
 		{ value: Promise<unknown>; until: Temporal.Instant; topics: string[] }
@@ -770,7 +831,7 @@ function fakeCache(clock: () => Temporal.Instant): ServerContext["cache"] {
 			if (hit && Temporal.Instant.compare(clock(), hit.until) < 0) {
 				return hit.value as Promise<T>;
 			}
-			const value = loader();
+			const value = asVisitor(loader);
 			entries.set(key, {
 				value,
 				until: clock().add(ttl),
@@ -795,12 +856,10 @@ function fakeCache(clock: () => Temporal.Instant): ServerContext["cache"] {
 function fakePermissionsAllows(
 	userGroups: Readonly<Record<string, readonly string[]>>,
 	permits: TestHostOptions["permits"],
-): (input: {
-	actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
-	permission: string;
-	groups?: readonly string[];
-}) => Promise<boolean> {
-	return async ({ actor, permission, groups = [] }) => {
+	acting: () => ActorRef,
+): ServerContext["permissions"]["allows"] {
+	return async ({ permission, groups = [] }) => {
+		const actor = acting();
 		if (permits !== undefined && !permits(actor, permission)) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
@@ -1174,6 +1233,7 @@ export async function createTestHost(
 		]),
 	);
 	const datasets = createDatasetRunner<DatasetSource>({
+		bind: acting.bind,
 		registrations: {
 			datasets: (): RegisteredDataset<DatasetSource>[] => [
 				...coreDatasets.values(),
@@ -1213,6 +1273,16 @@ export async function createTestHost(
 		plugins: serverPlugins,
 		context: (entry, registered, access) =>
 			buildServerContext({
+				acting: actingContext(acting, {
+					system: { kind: "system" },
+					anonymous: { kind: "anonymous" },
+					// Without a list of accounts, every id is one.
+					user: async (id) =>
+						options.users === undefined ||
+						options.users.some((user) => user.id === id)
+							? { kind: "user", id }
+							: undefined,
+				}),
 				id: entry.id,
 				version: entry.version,
 				db: () => pluginDatabase(entry.id),
@@ -1227,29 +1297,36 @@ export async function createTestHost(
 				permissionsAllows: fakePermissionsAllows(
 					options.userGroups ?? {},
 					options.permits,
+					acting.current,
 				),
 				storage: fakeStorage(),
 				rateLimit: fakeRateLimit(clock.now),
-				cache: fakeCache(clock.now),
+				cache: fakeCache(clock.now, (fn) =>
+					acting.run({ kind: "anonymous" }, fn),
+				),
 				secrets: fakeSecrets(entry.id),
 				http: fakeHttp(),
 				datasets: createDatasetConsumer({
 					plugin: entry.id,
 					access: entry.manifest.datasetAccess,
 					runner: () => datasets,
+					actor: acting.current,
 					purged: async ({ plugin, dataset, count }) => {
 						purges.push({ plugin, dataset, count });
 					},
 				}),
 				timeZone: async () => timeZone,
-				...(options.types ? { types: fakeTypeReader(options.types) } : {}),
+				...(options.types
+					? { types: fakeTypeReader(options.types, acting.current) }
+					: {}),
 				...(options.text ? { text: options.text } : {}),
 				...fakeSeo(options.siteName ?? "Tingbok", options.protocols ?? []),
 				...(options.protocols
-					? fakeProtocolServices(options, {
-							blockWrites,
-							itemAppends,
-						})
+					? fakeProtocolServices(
+							options,
+							{ blockWrites, itemAppends },
+							acting.current,
+						)
 					: {}),
 			}),
 		log: logger,
@@ -1258,6 +1335,19 @@ export async function createTestHost(
 		failures.set(id, reason);
 		running.delete(id);
 	}
+
+	/** A handler for the actor of its context, as the host calls it; without one, at system level. */
+	const runsForCaller =
+		<I, C, R>(handler: (input: I, ctx: C) => R) =>
+		(input: I, ctx: C): R =>
+			acting.run(
+				(ctx as { actor?: ActorRef } | undefined)?.actor ?? { kind: "system" },
+				() => handler(input, ctx),
+			);
+	const forCaller = (action: RegisteredAction): RegisteredAction => ({
+		...action,
+		def: { ...action.def, handler: runsForCaller(action.def.handler) },
+	});
 
 	return {
 		resolution,
@@ -1273,12 +1363,32 @@ export async function createTestHost(
 		// A plugin reads its own exports, which is never an undeclared read.
 		exportsOf: (id) => serverPlugins.access(id).get(id),
 		settingsOf: (id) => settingsStores.get(id),
-		action: (id, name) => registrations.action(id, name),
+		action: (id, name) => {
+			const found = registrations.action(id, name);
+			return found && forCaller(found);
+		},
+		as: acting.run,
 		identityAssign: (id) => registrations.identityAssignOf(id),
-		availabilityPredicates: () => registrations.availabilityPredicates(),
+		availabilityPredicates: () =>
+			registrations.availabilityPredicates().map((entry) => ({
+				...entry,
+				predicate: (actor) => acting.run(actor, () => entry.predicate(actor)),
+			})),
 		datasets,
 		purges,
-		surfaces: (id) => registrations.surfaces(id),
+		surfaces: (id) => {
+			const { actions, routes } = registrations.surfaces(id);
+			return {
+				actions: actions.map(forCaller),
+				routes: routes.map((entry) => ({
+					...entry,
+					route: {
+						...entry.route,
+						handler: runsForCaller(entry.route.handler),
+					},
+				})),
+			};
+		},
 		access: (consumer) => serverPlugins.access(consumer),
 		db: pluginDatabase,
 		admin,

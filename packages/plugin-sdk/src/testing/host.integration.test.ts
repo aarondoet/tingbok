@@ -3,10 +3,12 @@ import * as v from "valibot";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import type { ServerContext } from "../plugin/context.ts";
+import { AccessDenied } from "../plugin/errors.ts";
 import { defineServer } from "../plugin/define.ts";
 import type { TestPlugin, TestHost, TestProtocol } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
 import type { SyntaxNode } from "../syntax/types.ts";
+import type { ActorRef } from "../runtime/acting.ts";
 import { FakeClock } from "./clock.ts";
 import { Temporal } from "../time/index.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -143,13 +145,11 @@ describe("the testkit's protocol reader", () => {
 			expect(
 				await ctx.protocols.readTree("u", { version: "public" }),
 			).toBeUndefined();
-			const system = { kind: "system" } as const;
 			expect(
 				await ctx.protocols.editBlocks({
 					protocolId: "t",
 					lang: "note",
 					change: (block) => ({ body: `${block.body}!` }),
-					actor: system,
 				}),
 			).toEqual({ changed: true });
 			expect(blocks[0]!.body).toBe("one!");
@@ -159,7 +159,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId: "t",
 					lang: "other",
 					change: () => undefined,
-					actor: system,
 				}),
 			).toEqual({ changed: false });
 			expect(
@@ -167,7 +166,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId: "u",
 					lang: "note",
 					change: () => ({ body: "x" }),
-					actor: system,
 				}),
 			).toEqual({ changed: false });
 			expect(
@@ -175,7 +173,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId: "zz",
 					lang: "note",
 					change: () => ({ body: "x" }),
-					actor: system,
 				}),
 			).toEqual({ changed: false });
 		} finally {
@@ -217,9 +214,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId,
 					key: "location",
 					change: () => undefined,
-					actor: {
-						kind: "system",
-					},
 				}),
 			).resolves.toEqual({ changed: true });
 			expect(
@@ -230,7 +224,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId,
 					key: "date",
 					change: () => "2027-02-08 18:30",
-					actor: { kind: "system" },
 				}),
 			).resolves.toEqual({ changed: true });
 			expect(
@@ -240,9 +233,6 @@ describe("the testkit's protocol reader", () => {
 				protocolId,
 				key: "date",
 				change: () => "2027-03-01",
-				actor: {
-					kind: "system",
-				},
 			});
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
@@ -258,9 +248,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId,
 					key: "date",
 					change: () => 7,
-					actor: {
-						kind: "system",
-					},
 				}),
 			).resolves.toEqual({ changed: false });
 			await expect(
@@ -268,9 +255,6 @@ describe("the testkit's protocol reader", () => {
 					protocolId: "no-such-planned",
 					key: "date",
 					change: () => "x",
-					actor: {
-						kind: "system",
-					},
 				}),
 			).resolves.toEqual({ changed: false });
 			// The same origin key returns the planned protocol it created, and a deletion forgets the key.
@@ -330,7 +314,7 @@ describe("the testkit's protocol reader", () => {
 		});
 		try {
 			const ctx = captured!;
-			const listed = await ctx.types.readableBy({ kind: "system" });
+			const listed = await ctx.types.readable();
 			expect(listed).toEqual([
 				expect.objectContaining({
 					id: "t1",
@@ -372,10 +356,11 @@ describe("the testkit's protocol reader", () => {
 		});
 		try {
 			const { access } = captured!;
-			const rights = async (actor: { kind: string; id?: string }) => [
-				await access.canReadInternal(actor, "a"),
-				await access.canEdit(actor, "a"),
-			];
+			const rights = (actor: ActorRef) =>
+				host.as(actor, async () => [
+					await access.canReadInternal("a"),
+					await access.canEdit("a"),
+				]);
 			expect(await rights({ kind: "user", id: "board" })).toEqual([
 				true,
 				false,
@@ -391,14 +376,13 @@ describe("the testkit's protocol reader", () => {
 			]);
 			expect(await rights({ kind: "user" })).toEqual([false, false]);
 			expect(await rights({ kind: "anonymous" })).toEqual([false, false]);
-			// As in the host, the system edits through `ctx.protocols` and not through this check.
-			expect(await rights({ kind: "system" })).toEqual([true, false]);
+			expect(await rights({ kind: "system" })).toEqual([true, true]);
 		} finally {
 			await host.close();
 		}
 	});
 
-	it("serves the given protocols to a plugin, and grants internal read to the system actor only", async () => {
+	it("serves the given protocols to a plugin, and the internal parts to the system only", async () => {
 		const given: TestProtocol[] = [
 			{ id: "b", publicText: "open", internalText: "open+secret" },
 			{ id: "a", publicText: "open", internalText: "open+secret" },
@@ -440,31 +424,26 @@ describe("the testkit's protocol reader", () => {
 					protocolId: "a",
 					key: "attendees",
 					change: () => [],
-					actor: {
-						kind: "system",
-					},
 				}),
 			).toEqual({ changed: false });
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
 			expect(await ctx.protocols.listIds({ after: "a", limit: 5 })).toEqual([
 				"b",
 			]);
-			expect(await ctx.access.canReadInternal({ kind: "system" }, "a")).toBe(
-				true,
-			);
-			expect(await ctx.access.canReadInternal({ kind: "anonymous" }, "a")).toBe(
-				false,
-			);
+			expect(await ctx.access.canReadInternal("a")).toBe(true);
+			expect(
+				await host.as({ kind: "anonymous" }, () =>
+					ctx.access.canReadInternal("a"),
+				),
+			).toBe(false);
 			const pdf = async (
 				id: string,
 				options: { version?: "public" | "internal"; blockRef?: string },
-				actor: { kind: "system" } | { kind: "anonymous" },
+				actor: ActorRef,
 			) => {
-				const exported = await ctx.protocols.exportPdf({
-					protocolId: id,
-					...options,
-					actor,
-				});
+				const exported = await host.as(actor, () =>
+					ctx.protocols.exportPdf({ protocolId: id, ...options }),
+				);
 				return exported && new TextDecoder().decode(exported.bytes);
 			};
 			expect(await pdf("a", {}, { kind: "system" })).toBe("%PDF-fake public a");
@@ -477,13 +456,12 @@ describe("the testkit's protocol reader", () => {
 			).toBe("%PDF-fake internal a-b1");
 			await expect(
 				pdf("a", { version: "internal" }, { kind: "anonymous" }),
-			).rejects.toThrow("forbidden");
+			).rejects.toThrow(AccessDenied);
 			expect(await pdf("zz", {}, { kind: "system" })).toBeUndefined();
 			const stored = async (protocolId: string, kind: string) => {
 				const found = await ctx.protocols.readStoredExport({
 					protocolId,
 					kind,
-					actor: { kind: "system" },
 				});
 				return found && found.filename;
 			};
@@ -507,7 +485,7 @@ describe("the testkit's protocol reader", () => {
 	});
 });
 
-describe("the testkit's actor-aware permission check", () => {
+describe("the testkit's permission check", () => {
 	const database = useTestDatabase();
 
 	it("lets the system and a signed-in user pass, by the groups the test host gives", async () => {
@@ -527,45 +505,20 @@ describe("the testkit's actor-aware permission check", () => {
 		});
 		try {
 			const ctx = captured!;
-			const permission = "builtin:printer.print";
-			expect(
-				await ctx.permissions.allows({ actor: { kind: "system" }, permission }),
-			).toBe(true);
-			expect(
-				await ctx.permissions.allows({
-					actor: { kind: "user", id: "bo" },
-					permission,
-				}),
-			).toBe(true);
-			expect(
-				await ctx.permissions.allows({
-					actor: { kind: "user", id: "ana" },
-					permission,
-					groups: ["board"],
-				}),
-			).toBe(true);
-			expect(
-				await ctx.permissions.allows({
-					actor: { kind: "user", id: "bo" },
-					permission,
-					groups: ["board"],
-				}),
-			).toBe(false);
-			expect(
-				await ctx.permissions.allows({
-					actor: { kind: "anonymous" },
-					permission,
-				}),
-			).toBe(false);
-			expect(
-				await ctx.permissions.allows({
-					actor: { kind: "token", id: "t-1" },
-					permission,
-				}),
-			).toBe(false);
-			expect(
-				await ctx.permissions.allows({ actor: { kind: "user" }, permission }),
-			).toBe(false);
+			const allowed = (actor: ActorRef, groups?: string[]) =>
+				host.as(actor, () =>
+					ctx.permissions.allows({
+						permission: "builtin:printer.print",
+						...(groups ? { groups } : {}),
+					}),
+				);
+			expect(await allowed({ kind: "system" })).toBe(true);
+			expect(await allowed({ kind: "user", id: "bo" })).toBe(true);
+			expect(await allowed({ kind: "user", id: "ana" }, ["board"])).toBe(true);
+			expect(await allowed({ kind: "user", id: "bo" }, ["board"])).toBe(false);
+			expect(await allowed({ kind: "anonymous" })).toBe(false);
+			expect(await allowed({ kind: "token", id: "t-1" })).toBe(false);
+			expect(await allowed({ kind: "user" })).toBe(false);
 		} finally {
 			await host.close();
 		}
@@ -890,7 +843,9 @@ describe("the testkit's protocol finder", () => {
 
 			const visitor = { kind: "anonymous" } as const;
 			const readable = await Promise.all(
-				["a", "d", "e", "zz"].map((id) => access.canRead(visitor, id)),
+				["a", "d", "e", "zz"].map((id) =>
+					host.as(visitor, () => access.canRead(id)),
+				),
 			);
 			expect(readable).toEqual([true, false, false, false]);
 
@@ -1027,17 +982,18 @@ describe("agenda, tree and access of fake protocols", () => {
 				protocolId: "c",
 				anchor: "one",
 				markdown: "Text.",
-				actor: { kind: "system" },
 			} as const;
 			expect(await ctx.protocols.appendToItem(append)).toEqual({
 				changed: true,
 			});
-			expect(host.itemAppends).toEqual([append]);
+			expect(host.itemAppends).toEqual([
+				{ ...append, actor: { kind: "system" } },
+			]);
 
-			expect(await ctx.access.canRead({ kind: "user", id: "u" }, "c")).toBe(
-				true,
-			);
-			expect(await ctx.access.canRead({ kind: "anonymous" }, "c")).toBe(false);
+			const canRead = (actor: ActorRef) =>
+				host.as(actor, () => ctx.access.canRead("c"));
+			expect(await canRead({ kind: "user", id: "u" })).toBe(true);
+			expect(await canRead({ kind: "anonymous" })).toBe(false);
 		} finally {
 			await host.close();
 		}

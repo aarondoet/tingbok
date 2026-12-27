@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CurrentGroups } from "../auth/groups.ts";
-import {
-	allowsPluginActor,
-	type PluginPermissionDeps,
-} from "./plugin-check.ts";
+import { allowsPluginActor } from "./plugin-check.ts";
 import type { Policy } from "./policy.ts";
 import type { Actor, PermissionId } from "./types.ts";
 
@@ -28,103 +24,48 @@ function policyWith(admins: readonly string[] = []) {
 	return { policy, asked };
 }
 
-function depsWith(
-	policy: Policy,
-	groups: Record<string, CurrentGroups> = {},
-): PluginPermissionDeps {
-	return {
-		loadPolicy: async () => policy,
-		groups: {
-			current: async (userId) =>
-				groups[userId] ?? { kind: "groups", groups: new Set() },
-		},
-	};
-}
+const userIn = (id: string, ...groups: string[]): Actor => ({
+	kind: "user",
+	id,
+	groups: new Set(groups),
+});
 
-describe("the plugin's actor-aware permission check", () => {
-	it("checks a user with the current groups the account has", async () => {
+const ask = (policy: Policy, actor: Actor, groups?: string[]) =>
+	allowsPluginActor(
+		{ loadPolicy: async () => policy, actor: () => actor },
+		PERMISSION,
+		groups,
+	);
+
+describe("the permission check of plugins", () => {
+	it("asks the policy about whoever the code acts for", async () => {
 		const { policy, asked } = policyWith();
-		const deps = depsWith(policy, {
-			ana: { kind: "groups", groups: new Set(["staff"]) },
-		});
-		await expect(
-			allowsPluginActor(deps, { kind: "user", id: "ana" }, PERMISSION),
-		).resolves.toBe(true);
-		expect(asked).toEqual([
-			{ kind: "user", id: "ana", groups: new Set(["staff"]) },
-		]);
-	});
-
-	it("refuses a user the policy does not grant the permission to", async () => {
-		const { policy } = policyWith();
-		await expect(
-			allowsPluginActor(
-				depsWith(policy),
-				{ kind: "user", id: "bo" },
-				PERMISSION,
-			),
-		).resolves.toBe(false);
-	});
-
-	it("refuses a user whose account has ended", async () => {
-		const { policy } = policyWith();
-		const deps = depsWith(policy, { ana: { kind: "ended" } as CurrentGroups });
-		await expect(
-			allowsPluginActor(deps, { kind: "user", id: "ana" }, PERMISSION),
-		).resolves.toBe(false);
-	});
-
-	it("refuses a user actor without an id, and a token", async () => {
-		const { policy } = policyWith();
-		const deps = depsWith(policy);
-		await expect(
-			allowsPluginActor(deps, { kind: "user" }, PERMISSION),
-		).resolves.toBe(false);
-		await expect(
-			allowsPluginActor(deps, { kind: "token", id: "t-1" }, PERMISSION),
-		).resolves.toBe(false);
-	});
-
-	it("answers for the system and anonymous actors by the policy", async () => {
-		const { policy } = policyWith();
-		const deps = depsWith(policy);
-		await expect(
-			allowsPluginActor(deps, { kind: "system" }, PERMISSION),
-		).resolves.toBe(true);
-		await expect(
-			allowsPluginActor(deps, { kind: "anonymous" }, PERMISSION),
-		).resolves.toBe(false);
+		const ana = userIn("ana", "staff");
+		await expect(ask(policy, ana)).resolves.toBe(true);
+		await expect(ask(policy, userIn("bo"))).resolves.toBe(false);
+		await expect(ask(policy, { kind: "system" })).resolves.toBe(true);
+		await expect(ask(policy, { kind: "anonymous" })).resolves.toBe(false);
+		expect(asked[0]).toBe(ana);
 	});
 
 	it("requires membership of one of the given groups, and lets an admin pass", async () => {
 		const { policy } = policyWith(["admin-ana"]);
-		const deps = depsWith(policy, {
-			ana: { kind: "groups", groups: new Set(["staff", "board"]) },
-			"admin-ana": { kind: "groups", groups: new Set(["staff"]) },
-			bo: { kind: "groups", groups: new Set(["staff"]) },
-		});
-		const ask = (id: string, groups: string[]) =>
-			allowsPluginActor(deps, { kind: "user", id }, PERMISSION, { groups });
-		await expect(ask("ana", ["board", "finance"])).resolves.toBe(true);
-		await expect(ask("ana", ["finance"])).resolves.toBe(false);
-		await expect(ask("bo", ["board"])).resolves.toBe(false);
-		await expect(ask("admin-ana", ["finance"])).resolves.toBe(true);
+		const ana = userIn("ana", "staff", "board");
+		await expect(ask(policy, ana, ["board", "finance"])).resolves.toBe(true);
+		await expect(ask(policy, ana, ["finance"])).resolves.toBe(false);
+		await expect(ask(policy, userIn("bo", "staff"), ["board"])).resolves.toBe(
+			false,
+		);
+		await expect(
+			ask(policy, userIn("admin-ana", "staff"), ["finance"]),
+		).resolves.toBe(true);
 	});
 
-	it("ignores an empty group list, and never applies groups to the system actor", async () => {
+	it("ignores an empty group list, and never applies groups to the system", async () => {
 		const { policy } = policyWith();
-		const deps = depsWith(policy, {
-			ana: { kind: "groups", groups: new Set(["staff"]) },
-		});
-		await expect(
-			allowsPluginActor(deps, { kind: "user", id: "ana" }, PERMISSION, {
-				groups: [],
-			}),
-		).resolves.toBe(true);
-		await expect(
-			allowsPluginActor(deps, { kind: "system" }, PERMISSION, {
-				groups: ["finance"],
-			}),
-		).resolves.toBe(true);
+		await expect(ask(policy, userIn("ana", "staff"), [])).resolves.toBe(true);
+		await expect(ask(policy, { kind: "system" }, ["finance"])).resolves.toBe(
+			true,
+		);
 	});
 });

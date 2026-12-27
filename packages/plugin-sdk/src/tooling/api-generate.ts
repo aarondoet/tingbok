@@ -74,6 +74,12 @@ export async function setupRegistrations(
 	const services = {
 		id,
 		version,
+		acting: {
+			current: () => ({ kind: "system" }),
+			asSystem: <T>(run: () => Promise<T>) => run(),
+			asAnonymous: <T>(run: () => Promise<T>) => run(),
+			asUser: <T>(_userId: string, run: () => Promise<T>) => run(),
+		},
 		db: () => {
 			throw new Error("the database is not available while the API is read");
 		},

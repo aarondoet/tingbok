@@ -19,7 +19,7 @@ import { type ProtocolAccessDeps, attributionOf } from "./access.ts";
 import {
 	APPEND_MAX_LENGTH,
 	appendToAgendaItem,
-	itemAppender,
+	appendToItem,
 } from "./append.ts";
 import { readDocument, SOURCE_TEXT } from "./document.ts";
 
@@ -67,9 +67,6 @@ const policy = createPolicy({
 const readDeps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: {
-		current: async () => ({ kind: "groups", groups: new Set(["board"]) }),
-	},
 };
 const registry = createSyntaxRegistry([]);
 const deps = {
@@ -489,26 +486,22 @@ describe("an API update against the agenda lock", () => {
 });
 
 describe("a plugin's append to an agenda item", () => {
-	const append = itemAppender({ ...readDeps, ...deps });
-
 	it("adds the text at the end of the item as the user's edit", async () => {
 		const id = await newProtocol(TWO_ITEMS);
-		// The groups of the session count, and the board's members do not edit.
+		// The board's members read the internal parts, but do not edit.
 		await expect(
-			append({
-				protocolId: id,
-				anchor: "one",
-				markdown: "Added.",
-				actor: { kind: "user", id: member! },
-			}),
+			appendToItem(
+				deps,
+				{ protocolId: id, anchor: "one", markdown: "Added." },
+				boardMember,
+			),
 		).rejects.toMatchObject({ body: { code: "forbidden" } });
 		await expect(
-			append({
-				protocolId: id,
-				anchor: "one",
-				markdown: "\nAdded.\n",
-				actor: { kind: "system" },
-			}),
+			appendToItem(
+				deps,
+				{ protocolId: id, anchor: "one", markdown: "\nAdded.\n" },
+				{ kind: "system" },
+			),
 		).resolves.toEqual({ changed: true });
 		expect(await sourceOf(id)).toBe(
 			"## One\n\nAlpha.\n\nAdded.\n\n## Two\n\nBeta.\n",
@@ -518,9 +511,14 @@ describe("a plugin's append to an agenda item", () => {
 	it("refuses what the API's append refuses", async () => {
 		const id = await newProtocol(TWO_ITEMS);
 		const published = await newProtocol(TWO_ITEMS, "published");
-		const actor = { kind: "system" } as const;
 		const code = (protocolId: string, anchor: string, markdown: string) =>
-			codeOf(append({ protocolId, anchor, markdown, actor }));
+			codeOf(
+				appendToItem(
+					deps,
+					{ protocolId, anchor, markdown },
+					{ kind: "system" },
+				),
+			);
 		expect(await code(id, "one", "\n")).toBe("invalid-input");
 		expect(await code(id, "one", "x".repeat(APPEND_MAX_LENGTH + 1))).toBe(
 			"invalid-input",

@@ -15,9 +15,11 @@ import { connect } from "../db/client.ts";
 import { corePermissions } from "../permissions/core.ts";
 import { createPolicy } from "../permissions/policy.ts";
 import { loadTypeAccess } from "../permissions/type-access.ts";
-import { editFrontMatter, frontMatterWriter } from "./front-matter-write.ts";
+import type { Actor } from "../permissions/types.ts";
+import { editFrontMatter } from "./front-matter-write.ts";
 import { SOURCE_TEXT } from "./document.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
+import { pluginWrites } from "./plugin-writes.ts";
 import { readDocument } from "./document.ts";
 
 useLocale("en");
@@ -38,12 +40,11 @@ await database.sql`
 		(${boardId}, 'internal', 'board'),
 		(${boardId}, 'editorial', 'recorder')`;
 
-// raw-sql: the three users the cases act as; the write records them as the document's authors.
-const [recorder, member, gone] = await database.sql`
+// raw-sql: the users the cases act as; the write records them as the document's authors.
+const [recorder, member] = await database.sql`
 	INSERT INTO "user" (name, email, locale) VALUES
 		('Recorder', 'recorder@example.test', 'en'),
-		('Member', 'member@example.test', 'en'),
-		('Gone', 'gone@example.test', 'en')
+		('Member', 'member@example.test', 'en')
 	RETURNING id`.then((rows) => rows.map((row) => row.id as string));
 const noop = async () => {};
 const store = createCollabStore({
@@ -53,10 +54,15 @@ const store = createCollabStore({
 	recordAttribution: noop,
 });
 
-const GROUPS: Record<string, string[] | "ended"> = {
-	[recorder!]: ["member", "recorder"],
-	[member!]: ["member"],
-	[gone!]: "ended",
+const AS_RECORDER: Actor = {
+	kind: "user",
+	id: recorder!,
+	groups: new Set(["member", "recorder"]),
+};
+const AS_MEMBER: Actor = {
+	kind: "user",
+	id: member!,
+	groups: new Set(["member"]),
 };
 const policy = createPolicy({
 	registry: buildRegistry([corePermissions]),
@@ -66,14 +72,6 @@ const policy = createPolicy({
 const readDeps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: {
-		current: async (userId) => {
-			const groups = GROUPS[userId];
-			if (groups === undefined) throw new Error(`no user ${userId}`);
-			if (groups === "ended") return { kind: "ended", reason: "rejected" };
-			return { kind: "groups", groups: new Set(groups) };
-		},
-	},
 };
 const registry = createSyntaxRegistry([]);
 const writeDeps = {
@@ -178,48 +176,42 @@ describe("editing a front-matter key", () => {
 		expect(await sourceOf(id)).toBe(before);
 	});
 
-	it("checks a user's permission with their groups, and refuses a frozen protocol", async () => {
+	it("checks a user's permission, and refuses a frozen protocol", async () => {
 		const id = await newProtocol();
 		await writeSource(id, "---\nattendees: []\n---\n\nText.\n");
 		expect(
 			await ends(
-				editFrontMatter(writeDeps, id, "attendees", () => ["x"], {
-					kind: "user",
-					id: member!,
-				}),
+				editFrontMatter(writeDeps, id, "attendees", () => ["x"], AS_MEMBER),
 				403,
 			),
 		).toBe(true);
 		expect(
-			await ends(
-				editFrontMatter(writeDeps, id, "attendees", () => ["x"], {
-					kind: "user",
-					id: gone!,
-				}),
-				403,
+			await editFrontMatter(
+				writeDeps,
+				id,
+				"attendees",
+				() => ["x"],
+				AS_RECORDER,
 			),
-		).toBe(true);
-		expect(
-			await editFrontMatter(writeDeps, id, "attendees", () => ["x"], {
-				kind: "user",
-				id: recorder!,
-			}),
 		).toEqual({ changed: true });
 
 		const published = await newProtocol("published");
 		await writeSource(published, "---\nattendees: []\n---\n");
 		expect(
 			await ends(
-				editFrontMatter(writeDeps, published, "attendees", () => ["x"], {
-					kind: "user",
-					id: recorder!,
-				}),
+				editFrontMatter(
+					writeDeps,
+					published,
+					"attendees",
+					() => ["x"],
+					AS_RECORDER,
+				),
 				409,
 			),
 		).toBe(true);
 	});
 
-	it("refuses a token, an anonymous caller and a user without an id, and writes nothing", async () => {
+	it("refuses an API key, whatever its scopes, and an anonymous caller, and writes nothing", async () => {
 		const id = await newProtocol();
 		await writeSource(id, "---\nattendees: []\n---\n\nText.\n");
 		const before = await sourceOf(id);
@@ -229,6 +221,7 @@ describe("editing a front-matter key", () => {
 				editFrontMatter(writeDeps, id, "attendees", change, {
 					kind: "token",
 					id: "t1",
+					scopes: new Set(["core:protocol.edit"]),
 				}),
 				403,
 			),
@@ -239,12 +232,6 @@ describe("editing a front-matter key", () => {
 					kind: "anonymous",
 				}),
 				401,
-			),
-		).toBe(true);
-		expect(
-			await ends(
-				editFrontMatter(writeDeps, id, "attendees", change, { kind: "user" }),
-				403,
 			),
 		).toBe(true);
 		expect(await sourceOf(id)).toBe(before);
@@ -296,10 +283,7 @@ describe("editing a front-matter key", () => {
 			id,
 			"attendees",
 			() => ["anna", { guest: "Max", id: "P-3" }],
-			{
-				kind: "user",
-				id: recorder!,
-			},
+			AS_RECORDER,
 		);
 		const tree = parse(await sourceOf(id), registry.parseOptions);
 		expect(indexableTree(tree, registry).children[0]).toMatchObject({
@@ -310,55 +294,46 @@ describe("editing a front-matter key", () => {
 	});
 });
 
-describe("frontMatterWriter", () => {
-	it("is the plugin's write with this instance's registry, collaboration append and room refresh", async () => {
+describe("the writes of a plugin", () => {
+	it("are made for whoever its code acts for, and reach the open rooms", async () => {
 		const id = await newProtocol();
 		await writeSource(id, "## Opening\n\nWelcome.\n");
 		const afterCommit = vi.fn();
-		const write = frontMatterWriter(
-			readDeps,
-			() => registry,
-			store.appendIn,
+		let actor = AS_MEMBER;
+		const writes = pluginWrites({
+			...writeDeps,
 			afterCommit,
-		);
-		expect(
-			await write(id, "attendees", () => ["anna"], { kind: "system" }),
-		).toEqual({ changed: true });
-		expect(await sourceOf(id)).toMatch(/^---\nattendees:\n {2}- anna\n---/);
-		expect(afterCommit).toHaveBeenCalledTimes(1);
-		expect(afterCommit).toHaveBeenCalledWith(id);
-	});
-});
-
-describe("refreshing this instance's open rooms", () => {
-	it("is told about a committed change, and not about an unchanged value", async () => {
-		const id = await newProtocol();
-		await writeSource(id, "## Opening\n\nWelcome.\n");
-		const afterCommit = vi.fn();
-		const deps = { ...writeDeps, afterCommit };
-		await editFrontMatter(deps, id, "attendees", () => ["anna"], {
-			kind: "system",
+			pluginId: "test:lists",
+			actor: () => actor,
 		});
-		expect(afterCommit).toHaveBeenCalledTimes(1);
-		expect(afterCommit).toHaveBeenLastCalledWith(id);
-		await editFrontMatter(deps, id, "attendees", () => ["anna"], {
-			kind: "system",
-		});
-		expect(afterCommit).toHaveBeenCalledTimes(1);
-	});
-
-	it("is not told about a refused write", async () => {
-		const id = await newProtocol("published");
-		const afterCommit = vi.fn();
-		await expect(
-			editFrontMatter(
-				{ ...writeDeps, afterCommit },
-				id,
-				"attendees",
-				() => ["anna"],
-				{ kind: "system" },
-			),
-		).rejects.toThrow();
+		const all = () => [
+			writes.editFrontMatter({
+				protocolId: id,
+				key: "attendees",
+				change: () => ["anna"],
+			}),
+			writes.editBlocks({
+				protocolId: id,
+				lang: "upcoming",
+				change: () => undefined,
+			}),
+			writes.appendToItem({
+				protocolId: id,
+				anchor: "opening",
+				markdown: "Added.",
+			}),
+		];
+		for (const refused of all()) expect(await ends(refused, 403)).toBe(true);
 		expect(afterCommit).not.toHaveBeenCalled();
+		actor = AS_RECORDER;
+		expect(await Promise.all(all())).toEqual([
+			{ changed: true },
+			{ changed: false },
+			{ changed: true },
+		]);
+		const text = await sourceOf(id);
+		expect(text).toMatch(/^---\nattendees:\n {2}- anna\n---/);
+		expect(text).toContain("Welcome.\n\nAdded.");
+		expect(afterCommit).toHaveBeenCalledWith(id);
 	});
 });

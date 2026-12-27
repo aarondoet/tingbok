@@ -66,6 +66,7 @@ export const instanceDatasets = createDatasetRunner({
 		source === "core"
 			? db().transaction((tx) => fn(tx as unknown as PluginDb))
 			: acting.asSystem(() => runInPluginTransaction(source, fn)),
+	bind: acting.bind,
 	reasons: {
 		invalid: m.ui_dataset_record_invalid,
 		duplicate: m.ui_dataset_record_duplicate,

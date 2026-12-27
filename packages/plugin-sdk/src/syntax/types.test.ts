@@ -30,16 +30,12 @@ describe("syntax contribution types", () => {
 
 	it("checks internal reads through ctx.access.canReadInternal", () => {
 		const access = typeStub<AccessChecker>();
-		expectTypeOf(
-			access.canReadInternal({ kind: "user", id: "u" }, "p"),
-		).toEqualTypeOf<Promise<boolean>>();
+		expectTypeOf(access.canReadInternal("p")).toEqualTypeOf<Promise<boolean>>();
 	});
 
 	it("checks edits through ctx.access.canEdit", () => {
 		const access = typeStub<AccessChecker>();
-		expectTypeOf(access.canEdit({ kind: "user", id: "u" }, "p")).toEqualTypeOf<
-			Promise<boolean>
-		>();
+		expectTypeOf(access.canEdit("p")).toEqualTypeOf<Promise<boolean>>();
 	});
 
 	it("accepts a block type, shorthand, identity and lint rules", () => {

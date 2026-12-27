@@ -6,14 +6,16 @@ import * as v from "valibot";
 export default defineServer({
 	manifest,
 	actions: {},
-	setup: ({ routes, protocols }) => {
+	setup: ({ asSystem, routes, protocols }) => {
 		routes.add({
 			method: "GET",
 			path: "/text",
 			input: v.object({ protocolId: v.string() }),
 			auth: "public",
 			handler: async ({ protocolId }) => ({
-				text: await protocols.readText(protocolId, { version: "internal" }),
+				text: await asSystem(() =>
+					protocols.readText(protocolId, { version: "internal" }),
+				),
 			}),
 		});
 	},

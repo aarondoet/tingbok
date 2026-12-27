@@ -99,7 +99,7 @@ describe("the readers of a meeting type", () => {
 		});
 		const reader = typeReaderOf({
 			database: () => db,
-			groups: { current: async () => ({ kind: "anonymous" }) } as never,
+			actor: () => ({ kind: "system" }),
 			policy: async () => ({}) as never,
 		});
 		expect(await reader.readers(id)).toEqual({

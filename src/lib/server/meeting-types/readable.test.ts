@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CurrentGroups } from "../auth/groups.ts";
 import type { Database } from "../db/client.ts";
 import type { Policy } from "../permissions/policy.ts";
+import type { Actor } from "../permissions/types.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { typeReaderOf } from "./readable.ts";
+
+useLocale("en");
 
 const rows = [
 	{ id: "t-board", name: "Board", shortName: "bd", anonymousRead: true },
@@ -21,11 +24,14 @@ function databaseWith() {
 	};
 }
 
-/** A policy that lets the given actors read the internal parts of the given types only. */
+/** A policy that allows everything on the given types only. */
 function policyAllowing(allowed: string[]) {
 	const can = vi.fn(
-		(_actor: unknown, _permission: string, resource?: { id: string }) =>
-			resource !== undefined && allowed.includes(resource.id),
+		(
+			_actor: unknown,
+			_permission: string,
+			resource: { id: string; typeId?: string },
+		) => allowed.includes(resource.typeId ?? resource.id),
 	);
 	return {
 		can,
@@ -33,103 +39,73 @@ function policyAllowing(allowed: string[]) {
 	};
 }
 
-function groupsOf(current: CurrentGroups) {
-	return { current: vi.fn(async () => current) };
-}
+const ANA: Actor = { kind: "user", id: "u-1", groups: new Set(["staff"]) };
 
 describe("typeReaderOf", () => {
-	it("lists the types a user may read internally, ordered by the query, with the user's groups", async () => {
+	it("lists the types the acting user may read internally, ordered by the query", async () => {
 		const { findMany, database } = databaseWith();
 		const { can, policy } = policyAllowing(["t-board"]);
-		const groups = new Set(["staff"]);
-		const reader = typeReaderOf({
-			database,
-			groups: groupsOf({ kind: "groups", groups }),
-			policy,
-		});
+		const reader = typeReaderOf({ database, actor: () => ANA, policy });
 
-		await expect(
-			reader.readableBy({ kind: "user", id: "u-1" }),
-		).resolves.toEqual([{ id: "t-board", name: "Board", shortName: "bd" }]);
+		await expect(reader.readable()).resolves.toEqual([
+			{ id: "t-board", name: "Board", shortName: "bd" },
+		]);
 		expect(findMany).toHaveBeenCalledWith({
 			columns: { id: true, name: true, shortName: true, recurrence: true },
 			orderBy: { name: "asc", id: "asc" },
 		});
-		expect(can).toHaveBeenCalledWith(
-			{ kind: "user", id: "u-1", groups },
-			"core:protocol.read-internal",
-			{ kind: "type", id: "t-board" },
-		);
+		expect(can).toHaveBeenCalledWith(ANA, "core:protocol.read-internal", {
+			kind: "type",
+			id: "t-board",
+		});
 	});
 
-	it("lists the types whose public protocols a user may read when asked for the public level", async () => {
+	it("lists the types whose public protocols the acting user may read when asked for the public level", async () => {
 		const { database } = databaseWith();
 		const { can, policy } = policyAllowing(["t-staff"]);
-		const reader = typeReaderOf({
-			database,
-			groups: groupsOf({ kind: "groups", groups: new Set(["staff"]) }),
-			policy,
+		const reader = typeReaderOf({ database, actor: () => ANA, policy });
+		await expect(reader.readable({ level: "public" })).resolves.toEqual([
+			{ id: "t-staff", name: "Staff", shortName: "st" },
+		]);
+		expect(can).toHaveBeenCalledWith(ANA, "core:protocol.read", {
+			kind: "type",
+			id: "t-staff",
 		});
-		await expect(
-			reader.readableBy({ kind: "user", id: "u-1" }, { level: "public" }),
-		).resolves.toEqual([{ id: "t-staff", name: "Staff", shortName: "st" }]);
-		expect(can).toHaveBeenCalledWith(
-			expect.objectContaining({ id: "u-1" }),
-			"core:protocol.read",
-			{ kind: "type", id: "t-staff" },
-		);
 	});
 
-	it("shows every type to the system actor, which is not subject to groups", async () => {
+	it("asks for a visitor about published protocols, since they hold nothing on a type", async () => {
 		const { database } = databaseWith();
-		const { can, policy } = policyAllowing(["t-board", "t-staff"]);
-		const reader = typeReaderOf({
-			database,
-			groups: groupsOf({ kind: "ended", reason: "expired" }),
-			policy,
-		});
-		await expect(reader.readableBy({ kind: "system" })).resolves.toHaveLength(
-			2,
-		);
-		expect(can).toHaveBeenCalledWith(
-			{ kind: "system" },
-			"core:protocol.read-internal",
-			{
-				kind: "type",
-				id: "t-staff",
-			},
-		);
-	});
-
-	it("lists nothing for a user whose session has ended, without asking the policy", async () => {
-		const { findMany, database } = databaseWith();
 		const { can, policy } = policyAllowing(["t-board"]);
-		const reader = typeReaderOf({
-			database,
-			groups: groupsOf({ kind: "ended", reason: "rejected" }),
-			policy,
+		const visitor: Actor = { kind: "anonymous" };
+		const reader = typeReaderOf({ database, actor: () => visitor, policy });
+		await expect(reader.readable({ level: "public" })).resolves.toEqual([
+			{ id: "t-board", name: "Board", shortName: "bd" },
+		]);
+		expect(can).toHaveBeenCalledWith(visitor, "core:protocol.read", {
+			kind: "protocol",
+			id: "",
+			typeId: "t-board",
+			published: true,
 		});
-		await expect(
-			reader.readableBy({ kind: "user", id: "u-1" }),
-		).resolves.toEqual([]);
-		expect(findMany).not.toHaveBeenCalled();
-		expect(can).not.toHaveBeenCalled();
 	});
 
-	it("lists nothing for a user without an id, a token or an anonymous caller", async () => {
-		const { findMany, database } = databaseWith();
-		const groups = groupsOf({ kind: "groups", groups: new Set<string>() });
+	it("shows every type to the system, whatever the policy knows", async () => {
+		const { database } = databaseWith();
+		const { policy } = policyAllowing([]);
 		const reader = typeReaderOf({
 			database,
-			groups,
-			policy: policyAllowing([]).policy,
+			actor: () => ({ kind: "system" }),
+			policy,
 		});
-		await expect(reader.readableBy({ kind: "user" })).resolves.toEqual([]);
-		await expect(
-			reader.readableBy({ kind: "token", id: "tok" }),
-		).resolves.toEqual([]);
-		await expect(reader.readableBy({ kind: "anonymous" })).resolves.toEqual([]);
-		expect(groups.current).not.toHaveBeenCalled();
-		expect(findMany).not.toHaveBeenCalled();
+		await expect(reader.readable()).resolves.toHaveLength(2);
+	});
+
+	it("tells nobody but the system who else may read a type", async () => {
+		const { database } = databaseWith();
+		const { policy } = policyAllowing(["t-board"]);
+		const reader = typeReaderOf({ database, actor: () => ANA, policy });
+		await expect(reader.readers("t-board")).rejects.toMatchObject({
+			status: 403,
+		});
 	});
 });

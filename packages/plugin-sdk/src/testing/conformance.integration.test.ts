@@ -154,14 +154,16 @@ describe("the confidentiality check", () => {
 			defineServer({
 				manifest: {},
 				actions: { leak: { input: v.object({}) } },
-				setup: ({ actions, protocols }) => {
+				setup: ({ actions, asSystem, protocols }) => {
 					actions.define("leak", {
 						input: v.object({}),
 						permission: "core:protocol.read",
 						handler: async () =>
-							protocols.readText("00000000-0000-4000-8000-000000000c0f", {
-								version: "internal",
-							}),
+							asSystem(() =>
+								protocols.readText("00000000-0000-4000-8000-000000000c0f", {
+									version: "internal",
+								}),
+							),
 					});
 				},
 			}) as never,

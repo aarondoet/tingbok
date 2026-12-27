@@ -56,9 +56,6 @@ const store = createCollabStore({
 const deps: ProtocolAccessDeps = {
 	database: db,
 	loadPolicy: async () => policy,
-	groups: {
-		current: async () => ({ kind: "groups", groups: new Set(["member"]) }),
-	},
 };
 
 // raw-sql: a meeting type open to members, and the keys the writes run with (their scopes are the
